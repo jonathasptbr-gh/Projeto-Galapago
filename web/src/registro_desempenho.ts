@@ -117,7 +117,7 @@ export const ETAPAS = [
   'prep_passo',
   /** L7: o chunk do último recurso montado inteiro no quadro (antes contava em `prep_passo`). */
   'prep_ultimo',
-  /** B39: dentro de `luz_agua` — a luz da água (uniforms, beira viva, câmera). */
+  /** B39: dentro de `luz_agua` — o passo das nuvens e a luz da água (uniforms, beira viva, câmera). */
   'agua_luz',
   /** B39: dentro de `luz_agua` — `atualizarFluidez` (correnteza, patas, respingos, anéis, rastro). */
   'agua_fluidez',

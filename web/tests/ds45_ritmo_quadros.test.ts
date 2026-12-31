@@ -328,17 +328,21 @@ describe('DS45: as voltas do quadro numa conta só', () => {
     expect(ORCAMENTO.vezes).toBe(1);
   });
 
-  it('o jogo: as segundas voltas vêm depois de todas as primeiras, e o quadro abre e fecha a conta', () => {
+  // Que as segundas voltas vêm depois de todas as primeiras, `ordem_do_quadro.test.ts` prova.
+  it('o jogo: cada volta gasta o que a primeira mediu, e o quadro abre e fecha a conta', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8'), laco = main.slice(main.indexOf('\nfunction loop('));
     const ordem = [
       'const limite = testeGpu.ativo || coordenador?.salto ? null : limiteQuadros.limite;',
       '  if (!ritmoDeQuadros.libera(now, limite)) return;\n  ORCAMENTO.abrir(limite === 30, now - last);\n  quadroDoLoop(now);',
-      'quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte)', 'ORCAMENTO.volta(agoraMs, voltaRefeitos)', '  atualizarPrefetch();',
-      'ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos)', 'ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte)',
+      '  ligado.quadro(quadroAgora);',
       'ORCAMENTO.fechar(performance.now() - inicioTrabalho)',
     ].map((t) => laco.indexOf(t));
     expect(ordem[0]).toBeGreaterThan(0);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    for (const [linha, faz] of [
+      ['descartar', 'custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte)'], ['refazer', 'custouRefeitos = ORCAMENTO.volta(agoraMs, voltaRefeitos)'],
+      ['refazerDeNovo', 'ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos)'], ['descartarDeNovo', 'ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte)'],
+    ]) expect(main.split(`\n      ${linha}() {\n`)[1]?.split('\n      },')[0], linha).toContain(faz);
     // As medições julgam pelo ritmo da tela em que se joga.
     for (const t of ['medidorStreaming.ritmo = ritmoEmUso();', '\n    ritmo: ritmoEmUso,', '\n    telaHz: () => ritmoDeQuadros.telaHz,', 'limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60']) expect(main).toContain(t);
   });

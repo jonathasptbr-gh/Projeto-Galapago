@@ -106,6 +106,15 @@ describe('estilo E5 — chão e grama pintados', () => {
     }
   });
 
+  it('o fundo transparente tem a cor da lâmina: a beira filtrada não escurece', () => {
+    const { dados } = texturaCartaoPintada();
+    const cor = (k: number): string => `${dados[k]},${dados[k + 1]},${dados[k + 2]}`;
+    const daLamina = new Set<string>(), doFundo = new Set<string>();
+    for (let k = 0; k < dados.length; k += 4) (dados[k + 3] > 0 ? daLamina : doFundo).add(cor(k));
+    expect(doFundo.size).toBeGreaterThan(1);
+    expect([...doFundo].filter((c) => !daLamina.has(c))).toEqual([]);
+  });
+
   it('matiz não escurece nem clareia (luminância 1)', () => {
     for (const hex of ['#ffd27a', '#86c9b4', '#4a7a4c']) {
       const v = matiz(hex);

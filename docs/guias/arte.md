@@ -97,7 +97,7 @@ A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só de
 - **Composição** (`COMPOSICOES`): um bloco, dois encostados, um partido por uma fenda, um baixo e comprido, três portes ou, só na rocha em camadas e mais rara, bancos na mesma rocha. Os blocos são das famílias da montanha de pedra (`criarForma`).
 - **Lugar** (`LUGARES_DA_PEDRA`): na encosta a quina é viva; no campo, gasta e quente; na mata, arredondada, escura e com limo no pé. A cor é a do paredão ([montanha](mundo.md#montanha)).
 - **Custo:** as de um chunk vão com as [da água](agua.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA`, menor que a pata, a pedra sai de um conjunto fixo (`sementeDaForma`), sem quina gasta: são muitas, e montar cada uma atrasaria o chão.
-- **O que barra** (`Unica.pegada`): uma cápsula no rumo mais comprido da pedra vista, com a altura do topo dela.
+- **O que barra** (`Unica.pegada`): uma cápsula no rumo mais comprido da pedra vista, com a altura do topo dela. A medida fica num `Float64Array`, não em campos: no V8 do Node 24.22 dois objetos às vezes dividiam os números dos campos, e a pedra barraria com a medida de outra.
 
 ## Pedras da serra
 

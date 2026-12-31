@@ -1,0 +1,91 @@
+/**
+ * A LISTA (`docs/guias/sistema.md`): os sistemas, na ordem em que nascem, e o quadro, na ordem em que anda. Cria e chama, mais
+ * nada. Sistema novo entra aqui; `r` são as linhas que ainda moram no `main.ts`.
+ */
+import { E, F } from '../registro_desempenho';
+import type { Marcas, Nascimento } from '../nucleo';
+import { criarChao } from './chao';
+import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
+
+export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
+  const chao = criarChao(jogo);
+  const faces: Nascidos = { chao };
+  /** A ordem de ouvir os avisos e de preparar. */
+  const sistemas: readonly Sistema[] = [chao];
+
+  function quadro(q: Quadro): void {
+    chao.passo(q);
+    r.criatura.passo(q);
+    fase(F.corpo);
+    // Depois do passo (o corpo já se moveu) e antes dos efeitos dele: depósitos, marcas e tiros nascem na janela nova.
+    r.streaming.trocar(q);
+    fase(F.janela);
+    r.streaming.descartar(q);
+    fase(F.descarte);
+    r.streaming.refazer(q);
+    fase(F.refeitos);
+    r.streaming.preparar(q);
+    fase(F.preparo);
+    r.streaming.refazerDeNovo(q);
+    fase(F.refeitos);
+    r.streaming.descartarDeNovo(q);
+    fase(F.descarte);
+    const fatos = r.criatura.fatos();
+    r.vento.bote(q, fatos);
+    const batida = r.flora.batida(fatos);
+    r.frutos.passo(q, batida);
+    etapa(E.vida_eventos);
+    r.fauna.micro(q, fatos);
+    etapa(E.vida_micro);
+    // O último leitor dos abalos: os daqui para baixo chegam aos bichos no quadro seguinte.
+    r.fauna.cenario(q);
+    etapa(E.vida_cenario);
+    fase(F.vida);
+    r.relevo.cratera(q, fatos);
+    r.fogo.impactos(q, fatos);
+    fase(F.acoes);
+    r.agua.corrida(q);
+    r.agua.passo(q);
+    etapa(E.agua_passo);
+    r.agua.pocas(q);
+    etapa(E.agua_pocas);
+    fase(F.agua);
+    // O fogo lê a água deste quadro, e o clima, o vento, a neve e a câmera do anterior.
+    r.fogo.passo(q);
+    r.fogo.copas(q);
+    fase(F.fogo);
+    r.caminho.passo(q);
+    fase(F.caminho);
+    r.criatura.vista(q);
+    fase(F.camera);
+    const hora = r.tempo.passo(q);
+    r.clima.passo(q, hora);
+    r.ceu.passo(q, hora);
+    r.flora.folhagem(q, hora);
+    fase(F.ceu);
+    r.superficie.passo(q, hora);
+    fase(F.superficie);
+    r.flora.grama(q, hora);
+    r.caminho.marcas(q);
+    r.vento.passo(q, hora);
+    fase(F.vento);
+    r.flora.passagem(q);
+    r.montanha.pedras(q);
+    r.flora.folhasDoChao(q);
+    r.criatura.pegadas(q);
+    fase(F.pegadas);
+    r.clima.particulas(q, hora);
+    r.vento.desenho(q);
+    fase(F.particulas);
+    r.ceu.nuvens(q);
+    r.agua.luz(q);
+    etapa(E.agua_luz);
+    r.agua.fluidez(q, fatos);
+    etapa(E.agua_fluidez);
+    fase(F.luz_agua);
+    r.tela.estilo(q);
+    r.som.passo(q, fatos);
+    fase(F.estilo);
+  }
+  return { faces, sistemas, quadro };
+}

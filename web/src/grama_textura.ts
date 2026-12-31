@@ -25,6 +25,7 @@
  *   **borda da silhueta** escurece até `CARTAO_PINTADO_TOM_BORDA` — o vão
  *   entre uma pincelada e a de trás. Quem pinta a base mais
  *   escura que a ponta é o shader (`COR_PINTADA` em `grama_view.ts`).
+ * - **O fundo tem a cor da lâmina** (alfa 0): preto, ele vazaria para a beira.
  * - **Cor quase neutra**: a lâmina é um cinza-esverdeado claro. O MATIZ vem da
  *   estação (`uGramaA`/`uGramaB` multiplicam esta textura no fragmento); pintar
  *   verde aqui escureceria tudo (verde × verde).
@@ -137,7 +138,26 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
     }
   }
 
+  preencherFundo(dados, lado);
   return { dados, lado, laminas };
+}
+
+/**
+ * O fundo (alfa 0) leva a cor da lâmina mais perto. Preto, o filtro bilinear e
+ * o mip o misturavam à beira da lâmina, e cada uma saía com um contorno escuro.
+ */
+function preencherFundo(dados: Uint8Array, lado: number): void {
+  const fila: number[] = [], visto = new Uint8Array(lado * lado);
+  for (let i = 0; i < visto.length; i++) if (dados[i * 4 + 3] > 0) { visto[i] = 1; fila.push(i); }
+  for (let f = 0; f < fila.length; f++) {
+    const i = fila[f], x = i % lado;
+    for (const j of [x > 0 ? i - 1 : -1, x < lado - 1 ? i + 1 : -1, i - lado, i + lado]) {
+      if (j < 0 || j >= visto.length || visto[j]) continue;
+      visto[j] = 1;
+      for (let c = 0; c < 3; c++) dados[j * 4 + c] = dados[i * 4 + c];
+      fila.push(j);
+    }
+  }
 }
 
 /**

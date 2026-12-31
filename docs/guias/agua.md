@@ -164,7 +164,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 **Armadilhas:**
 
-- O corpo acompanha a cheia (`alturaCorpoEm` lê a grade), mas a câmera e `alturaChaoEm` (marcadores, caminho) leem o nível fixo, até `cheia_max` mais baixo.
+- O corpo acompanha a cheia (`jogo.chao.doCorpo` lê a grade), mas a câmera e `jogo.chao.visivel` (marcadores, caminho) leem o nível fixo, até `cheia_max` mais baixo.
 - A chuva cai em pulsos: cada célula, 1 vez a cada `CICLO_CHUVA` passos. `SECO` alto apaga a película entre dois pulsos, e a chuva comum nunca empoça.
 - Despejar a chuva da bacia numa célula só criava "nascentes"; por isso `encherBacia`.
 - A microdepressão conta para baixo do chão (`fundo`). Somada por cima, a poça virava uma plataforma.

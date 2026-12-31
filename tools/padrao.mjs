@@ -18,7 +18,7 @@ const FOLGA = 150;
 /** O que o avisador chama em todos os sistemas: a lista não os cita pelo nome. */
 const AVISOS = new Set(['mudou', 'preparar', 'rebase', 'aquecer', 'tela', 'save']);
 /** As partes de `jogo` que têm dono: só o arquivo dele escreve nelas. Parte nova ganha a sua linha na sessão que a migra. */
-const DONO_DA_PARTE = { 'janela.agua': 'agua.ts', 'janela.fogo': 'fogo.ts' };
+const DONO_DA_PARTE = { 'janela.agua': 'agua.ts', 'janela.fogo': 'fogo.ts', 'janela.mundo': 'chao.ts' };
 const MUTAM = new Set(['set', 'add', 'delete', 'clear', 'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copy']);
 const JANELA_DO_NAVEGADOR = new Set(['window', 'globalThis', 'self', 'top', 'parent']);
 /** Onde moram os nomes de bicho nos dados (`especies` dos outros arquivos são plantas). */

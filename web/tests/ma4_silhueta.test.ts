@@ -29,12 +29,15 @@ describe('MA4: o relevo tapa o lobo?', () => {
     expect([pedraTapa(pedra(5), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU)]).toEqual([true, false, true]);
   });
 
-  it.each([42, 7, 1234])('semente %i: com a encosta de blocos do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s) => {
+  // Por faixa de distância: o que custa é a montanha de cada lugar, feita na primeira leitura.
+  const PARTES = 4, encosta = new Map<number, { partes: number; tapada: number; olhados: number }>();
+  const casos = [42, 7, 1234].flatMap((s) => Array.from({ length: PARTES }, (_, parte) => [s, parte] as const));
+  it.each(casos)('semente %i, parte %i: com a encosta de blocos do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s, parte) => {
     MONTANHA.ligada = true;
     const chao = (x: number, z: number): number => alturaJogoEm(x, z, s), m = primeiraMontanha(s);
     let tapada = 0, olhados = 0;
     const some: string[] = [];
-    for (let k = 0; k < 160; k++) {
+    for (let k = (parte * 160) / PARTES; k < ((parte + 1) * 160) / PARTES; k++) {
       // Da coroa do cume à beira da montanha, com a câmera do lado de cima.
       const d = 30 + 1.2 * k, a = k * 2.4, g = { c: Math.cos(a), s: Math.sin(a) }, x = m.x + d * g.c, z = m.z + d * g.s;
       if (inclinacaoJogoEm(x, z, s) > 35) continue;
@@ -53,6 +56,12 @@ describe('MA4: o relevo tapa o lobo?', () => {
       }
     }
     expect(some).toEqual([]);
+    const soma = encosta.get(s) ?? { partes: 0, tapada: 0, olhados: 0 };
+    encosta.set(s, { partes: soma.partes + 1, tapada: soma.tapada + tapada, olhados: soma.olhados + olhados });
+  });
+  it.each([42, 7, 1234])('semente %i: a encosta teve onde olhar, e em algum lugar a parede a taparia', (s) => {
+    const { partes, tapada, olhados } = encosta.get(s)!;
+    expect(partes).toBe(PARTES);
     expect(olhados).toBeGreaterThan(150);
     expect(tapada).toBeGreaterThan(0);
   });

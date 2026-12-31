@@ -526,7 +526,7 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
       for (const p of it.pes) out.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: p.raio, altura: p.altura ?? ALTURA_DO_PE * sy });
     } else if (it.malha.startsWith(PREFIXO_PEDRA.solta)) {
       // RC1: a pegada da forma dela, comprida ou redonda.
-      const { ux, uz, meia, r } = malhaUnica(sementeDoLugar(it.x, it.z), Number(it.malha.slice(it.malha.lastIndexOf('_') + 1)), Math.max(sx, sz) < MIUDA_UNICA).pegada, c = Math.cos(it.giro), s = Math.sin(it.giro);
+      const [ux, uz, meia, r] = malhaUnica(sementeDoLugar(it.x, it.z), Number(it.malha.slice(it.malha.lastIndexOf('_') + 1)), Math.max(sx, sz) < MIUDA_UNICA).pegada, c = Math.cos(it.giro), s = Math.sin(it.giro);
       if (!(r * sx > 0.03)) continue;
       const dx = (ux * c + uz * s) * meia * sx, dz = (uz * c - ux * s) * meia * sx;
       out.push({ tipo: 'pedra', ax: it.x - dx, az: it.z - dz, bx: it.x + dx, bz: it.z + dz, raio: r * sx, altura: TOPO_UNICA * sy });

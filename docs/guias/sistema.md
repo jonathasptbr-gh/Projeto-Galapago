@@ -1,8 +1,10 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Vale para todo sistema novo; os de hoje ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já está nele o [chão](../../web/src/sistemas/chao.ts).
 
-A sessão 4 cria a pasta dos sistemas e os tipos citados aqui; até lá, o que sai do central vai para um arquivo próprio em `web/src/`, com o estado fechado numa fábrica.
+Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
+
+Os [tipos](../../web/src/sistemas/tipos.ts) descrevem o quadro, os avisos, as faces e o `jogo`; o [núcleo](../../web/src/nucleo.ts) monta o `jogo`, entrega os avisos e marca o tempo de cada linha; a [lista](../../web/src/sistemas/lista.ts) cria e chama.
 
 ## Formato
 
@@ -19,17 +21,22 @@ export function criarFlores(jogo: Pick<Jogo, 'janela' | 'chao'>) {
 ```
 
 - **`mudou` é obrigatório**, com uma resposta por aviso: `janela` (trocou), `salto` (ela apareceu em outro lugar), `relevo`, `queimada` (e rebrota), `copas`, `lajes`. A resposta é uma função ou um destes motivos: `'não o afeta'` (também para quem avisa) ou `'relê a cada uso'`.
-- **Só quem precisa:** `preparar(em)` (a parte dele na janela seguinte, uma etapa por quadro, só se faltar), `rebase` (quem guarda px locais), `tela` (tamanho e MODO, sempre antes de `aquecer`), `aquecer(raiz)` (compila o desenho: boot, chunk novo, troca de MODO), `save: { chave, gravar, ler }`.
+- **Só quem precisa:** `preparar(em)` (a parte dele na janela seguinte), `rebase` (quem guarda px locais), `tela` (tamanho e MODO, sempre antes de `aquecer`), `aquecer(raiz)` (compila o desenho: boot, chunk novo, troca de MODO).
+  O `preparar` vem antes da troca ou, na feita às pressas, no quadro dela. O `save` chega com a sessão 7.
 - **O que os outros perguntam e pedem** é uma interface escrita à mão nos tipos, e `jogo` só mostra ela. `ReturnType` da fábrica fecha em círculo quando dois sistemas se leem. Botão de ⚙ é pedido também: sai junto, em `testes`.
-- **A fábrica nasce antes do mundo:** na hora, só usa o que é da casca (cena, câmera, medição); o resto lê de `jogo` dentro das funções. Não desestruturar `jogo` nem `jogo.janela` na fábrica, nem copiar com `{ ...jogo }`: a referência envelhece.
+- **A fábrica nasce antes do mundo:** na hora, só usa o que é da casca (`palco`, `pipeline`, `medicao`); o resto lê de `jogo` dentro das funções. Não desestruturar `jogo` nem `jogo.janela` na fábrica, nem copiar com `{ ...jogo }`: a referência envelhece.
 - Mais de 10 campos no `Pick` é sinal de dois estados juntos. Se um pedaço lê no quadro o que o outro escreveu, fica inteiro, e o arquivo diz por quê (a fauna).
 
 ## Lista e quadro
 
-A lista (`web/src/sistemas/lista.ts`) só cria e chama; cada sistema fica no nome da fábrica (`const flores = criarFlores(jogo)`). O `main.ts` guarda relógio, entrada (o gesto decide a câmera lenta), saídas antecipadas, render e o fim da medição.
+A lista só cria e chama; cada sistema fica no nome da fábrica (`const flores = criarFlores(jogo)`).
 
-- **Nascer:** primeiro a casca (tela, câmera, HUD, medição), depois o mundo, com o mapa pronto: nascem todos, `save.ler`, `preparar`, a cena, `tela`, o aviso `copas`, `aquecer`. A ordem da lista é a de `preparar` e a de ouvir os avisos.
-- **O quadro:** uma chamada por linha, com `fase(F.x)` e `etapa(E.y)` entre elas, sem condição, conta nem estado. O que só vale no quadro vai por argumento (`const fatos = corpo.fatos()`): fora de ordem, não compila. A ordem entre momentos do mesmo sistema pede teste.
+**Sistema novo:** o arquivo dele, a linha em que nasce, a do quadro e, se outro o pergunta, a face em `Nascidos`. O `main.ts` não muda: ele guarda relógio, entrada (o gesto decide a câmera lenta), saídas antecipadas, render e o fim da medição.
+
+- **Nascer:** todos quando a página carrega, e logo a primeira `tela`, ainda sem mundo; com o mapa pronto, `preparar`, a cena, o aviso `copas`, `tela` de novo, `aquecer`. A ordem da lista é a de `preparar` e a de ouvir os avisos.
+- **O quadro:** uma chamada por linha, com `fase(F.x)` e `etapa(E.y)` entre elas, sem condição, conta nem estado. O que só vale no quadro vai por argumento (`const fatos = corpo.fatos()`): fora de ordem, não compila.
+  A ordem inteira está também em `tests/ordem_do_quadro.test.ts`, que cobra linha por linha: a nova entra nos dois.
+- **O que ainda é do central** chega à lista em `r`, pelo dono que vai ter (`r.vento.passo(q, hora)`; `linhasDoCentral`), e ao `jogo` já na forma dele (`partesDoCentral`). Migrar troca essas linhas; quem lê não muda.
 - **`q`** é um objeto só, reescrito, que ninguém guarda: `real` (s), `dt` (com a câmera lenta), `tempo` (soma de `dt`), `calendario` (segundos dele no quadro, sempre positivos) e `agora` (relógio do navegador).
 
 ## Dono único
@@ -41,7 +48,7 @@ A lista (`web/src/sistemas/lista.ts`) só cria e chama; cada sistema fica no nom
 - **A resposta** copia os números e não guarda o aviso, que prenderia a janela velha na memória.
 - **Na troca de janela:** `rebase` de todos, a janela nova no lugar, `janela` de todos e só então `salto`. As copas vêm num quadro seguinte.
 - **`jogo.janela`** é o que troca junto (origem, mapa, mundo, superfície, água, fogo); refaz-se da semente e nunca vai ao save. **`jogo.mudancas`** é o que o jogo fez ao mundo, em metros, e vai ao save.
-- **`jogo.chao`:** cada pergunta tem nome e uma resposta só (chão, leito, lâmina para o corpo, lâmina para os bichos, topo com laje). O mesmo assunto com outro número é outra pergunta: juntar as duas é mudar o jogo.
+- **`jogo.chao`:** cada pergunta tem nome e uma resposta só (o que se vê, o leito, a lâmina, onde o corpo se sustenta). O mesmo assunto com outro número é outra pergunta: juntar as duas é mudar o jogo.
 - **Corpos:** não escrever nada novo que suponha um corpo só; o fato diz quem e onde, e o que o sistema guarda sobre a criatura fica junto num objeto.
 
 ## Conteúdo é dado

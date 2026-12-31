@@ -37,7 +37,7 @@ function tronco(ponte: boolean, a = A, b = B): Colisor {
 const FORMA: FormaCaida = { tipo: 'recente', x0: A.x, y0: RAIO, z0: A.z, x1: B.x, y1: RAIO, z1: B.z, raio: RAIO, altura: 2 * RAIO };
 const chao = (): number => 0;
 const rio = (x: number): number => (x > 9 && x < 13 ? 1 : 0);
-/** A profundidade onde ela pisa, como o `main` (`profundidadeAguaEm`): 0 em cima da ponte. */
+/** A profundidade onde ela pisa, como o jogo (`jogo.chao.fundura`): 0 em cima da ponte. */
 const profundidade = (p: Vec2): number => {
   const x = p.x / PX, z = p.y / PX;
   const d = rio(x);
