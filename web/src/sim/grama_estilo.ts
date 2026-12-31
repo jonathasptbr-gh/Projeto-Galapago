@@ -9,7 +9,7 @@
  * (`manchaEscala`, `terraEscala`, `terraLimiar`), escritos uma vez na
  * montagem da cena — nada de estação, neve nem uniform vivo. Então saem
  * aqui, uma vez por instância, no preparo do lote (Worker ou thread
- * principal), e a vista lê o atributo `aEstilo` = (quente, terra).
+ * principal), e a vista lê o atributo `aEstilo` = (quente, terra, campo).
  *
  * As contas são as do GLSL em float32: `Math.fround` em cada operação, `mix`
  * como `a + (b − a)·t`, `smoothstep` como `t·t·(3 − 2t)` e `mod` como
@@ -34,8 +34,8 @@ export interface ParamsEstiloGrama {
   terraLimiar: number;
 }
 
-/** Números por instância no `aEstilo`: quente, terra. */
-export const PASSO_ESTILO = 2;
+/** Números por instância no `aEstilo`: quente, terra, campo. */
+export const PASSO_ESTILO = 3;
 
 const f = Math.fround;
 const K_HASH = f(0.1031);
@@ -107,9 +107,20 @@ export function estiloRuido(px: number, py: number): number {
   return mistura(mistura(a, b, fx), mistura(c, d, fx), fy);
 }
 
+/** `faixa` é o quanto vai do começo ao fim, e não o fim. */
 function smoothstep(e0: number, faixa: number, x: number): number {
   const t = clamp01(f(f(x - e0) / faixa));
   return suave(t);
+}
+
+/** As manchas largas do campo: dois ruídos do mundo (frequência em x e z, deslocamento, peso) e a rampa. O chão faz a mesma conta no pixel. */
+export const CAMPO = { largo: [0.55, 0.8, 7.3, 0.65], miudo: [1.7, 2.3, 31, 0.35], rampa: [0.25, 0.75] } as const;
+/** `estiloCampo(xz)`: 0 = mancha funda, 1 = clara. */
+export function estiloCampo(x: number, z: number): number {
+  const [a, b, c, p] = CAMPO.largo, [d, e, g, q] = CAMPO.miudo;
+  const em = (v: number, freq: number, soma: number): number => f(f(v * f(freq)) + f(soma));
+  const n = f(f(estiloRuido(em(x, a, c), em(z, b, c)) * f(p)) + f(estiloRuido(em(x, d, g), em(z, e, g)) * f(q)));
+  return smoothstep(CAMPO.rampa[0], CAMPO.rampa[1] - CAMPO.rampa[0], n);
 }
 
 /** `estiloQuente(xz)`: 0 = mancha fria, 1 = quente. */
@@ -223,7 +234,7 @@ export function mesmoEstilo(a: ParamsEstiloGrama | undefined, b: ParamsEstiloGra
 export const FIOS_POR_PASSO = 512;
 
 /**
- * Estilo de uma camada (cartões ou tufos): calcula (quente, terra) na base de
+ * Estilo de uma camada (cartões ou tufos): calcula (quente, terra, campo) na base de
  * cada instância e tira as de `some = 1`, mantendo a ordem das que ficam e
  * refazendo os cortes por balde. Devolve as matrizes e o estilo compactados.
  * B115: em pedaços; parando ou não, o resultado é o mesmo.
@@ -258,8 +269,9 @@ export function* estilizarCamadaAosPoucos(
     while (b + 1 < cortes.length && cortes[b + 1] <= i) novos[++b] = j;
     if (!fica[i]) continue;
     if (saida !== matrizes) saida.set(matrizes.subarray(i * 16, i * 16 + 16), j * 16);
-    estilo[j * 2] = q[i];
-    estilo[j * 2 + 1] = t[i];
+    estilo[j * PASSO_ESTILO] = q[i];
+    estilo[j * PASSO_ESTILO + 1] = t[i];
+    estilo[j * PASSO_ESTILO + 2] = estiloCampo(matrizes[i * 16 + 12], matrizes[i * 16 + 14]);
     j++;
   }
   while (b + 1 < cortes.length) novos[++b] = j;

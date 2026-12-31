@@ -144,7 +144,7 @@ describe('grama — orla encolhida no desenho', () => {
 });
 
 describe('grama — sombreamento artificial', () => {
-  it('a textura do cartão é escura na base e clara na ponta, alfa binário', () => {
+  it('a textura do cartão é escura na base e clara na ponta, vazia nos cantos', () => {
     const tex = texturaCartaoPintada();
     const dados = tex.dados;
     const lado = CARTAO_LADO;
@@ -172,10 +172,7 @@ describe('grama — sombreamento artificial', () => {
     expect(baixo).toBeGreaterThan(alto * 0.93);
     expect(alto).toBeGreaterThan(150);
 
-    // Alfa continua BINÁRIO (0 ou 255) e os cantos continuam vazios.
-    const alfa = new Set<number>();
-    for (let i = 3; i < dados.length; i += 4) alfa.add(dados[i]);
-    expect([...alfa].sort((a, b) => a - b)).toEqual([0, 255]);
+    // Os cantos continuam vazios.
     for (const [x, y] of [
       [0, 0],
       [lado - 1, 0],

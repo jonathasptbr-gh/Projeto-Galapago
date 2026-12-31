@@ -26,7 +26,7 @@ import { misturaDeEstacao } from './tempo';
 import { adiante, quantoLevanta, tipoDoChao, ventoNoPonto, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
 import { FOLHAGENS } from './folhas_especie';
 import { MEDIA_DO_ATLAS } from './folha_cartao';
-import { estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
+import { estiloCampo, estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
 import { quandoCai } from './mapa/folhas_chao';
 import { soltaFolha, type CopaDaFolha } from './folhas_queda';
 import dados from '../../../dados/vento_visivel.json';
@@ -54,10 +54,13 @@ export const MODO_PECA = { folhaNoAr: 0, folhaDoCapim: 1, capim: 2, folhaSeca: 3
 /** O modo e, na fração, a umidade do lugar: o `forma.z` do desenho. */
 export const formaDaPeca = (modo: number, umido: number): number => modo + 0.4 * umido;
 
-/** Onde a peça estava: a mancha da grama ali, a umidade e até que data já caiu folha no chão (0: nenhuma). */
-export interface LugarDaPeca { quente: number; umidade: number; caiu: number }
+/** Num número só, o quanto a peça é mais clara que a grama (em centésimos, na parte inteira) e a mancha do campo (0 a 1, na fração). */
+export const tintaDaPeca = (campo: number, brilho: number): number => Math.round(brilho * 100) + 0.99 * campo;
 
-/** `cor`: rgb na folha seca; nas da cor da grama, a mancha, o tufo e quanto é mais clara que ela (0: igual). */
+/** Onde a peça estava: a mancha da grama e a do campo ali, a umidade e até que data já caiu folha no chão (0: nenhuma). */
+export interface LugarDaPeca { quente: number; campo: number; umidade: number; caiu: number }
+
+/** `cor`: rgb na folha seca; nas da cor da grama, a mancha, o tufo e `tintaDaPeca`. */
 export interface PecaDoLugar {
   cor: readonly number[];
   modo: number;
@@ -68,7 +71,7 @@ export interface PecaDoLugar {
 export function lugarDaPeca(x: number, z: number, estilo: ParamsEstiloGrama, umidade: number, caiu: number, fio?: number): LugarDaPeca {
   // Sem fio por perto, só a mancha do campo: o tom do bioma não se calcula aqui,
   // porque em região fria a consulta ao mundo travava o quadro.
-  return { quente: fio ?? estiloQuente(x, z, estilo), umidade, caiu };
+  return { quente: fio ?? estiloQuente(x, z, estilo), campo: estiloCampo(x, z), umidade, caiu };
 }
 
 // --- soltas -----------------------------------------------------------------
@@ -183,7 +186,7 @@ export class SoltasNoVento {
       return { modo: MODO_PECA.folhaSeca, umido: lugar.umidade, cor: a.map((v, k) => (v + (b[k] - v) * MEDIA_DO_ATLAS.veio) * tom) };
     }
     // Quem pinta é o shader da grama (`ar_vento_view`): aqui vão a mancha do lugar e o tufo.
-    return { modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, 0] };
+    return { modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, tintaDaPeca(lugar.campo, 0)] };
   }
 
   /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */
@@ -341,7 +344,7 @@ export class SoltasNoVento {
       if (!c || !Number.isFinite(c.y) || tipoDoChao(c) !== 'planta' || r.next() >= quantoLevanta('folha', v.forca, c.umidade)) continue;
       const y = c.y, lugar = q.lugar(x, z, c.umidade);
       const modo = r.next() < G.folhas ? MODO_PECA.folhaDoCapim : MODO_PECA.capim;
-      this.por({ tipo: GRAMA, modo, x, y: y + r.range(G.altura[0], G.altura[1]), z, chao: y, sobe: G.sobe, teto: Infinity, desloca, umido: lugar.umidade }, G, [lugar.quente, r.next(), r.range(G.brilho[0], G.brilho[1])]);
+      this.por({ tipo: GRAMA, modo, x, y: y + r.range(G.altura[0], G.altura[1]), z, chao: y, sobe: G.sobe, teto: Infinity, desloca, umido: lugar.umidade }, G, [lugar.quente, r.next(), tintaDaPeca(lugar.campo, r.range(G.brilho[0], G.brilho[1]))]);
       vivas++;
     }
   }

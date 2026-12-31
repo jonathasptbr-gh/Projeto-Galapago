@@ -43,6 +43,8 @@ Dados: `estilo.json`
 | noite, com e sem lua | `*_noite`, `*_lua_*` | o olho perde a cor, mais ainda sem lua; a exposição é a do sol limpo, para não clarear a noite |
 
 - **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam.
+  - **O piso do gramado tem a cor da grama de cima** (operador): o chão usa a conta da lâmina (`corMediaDaGrama`) e as manchas largas do campo (`estiloCampo`), com o tom do lugar por vértice (`tomDoChunk`: bosque, monte, montanha, serra). O furo entre as lâminas não lê como terra.
+  - Pedra, terra, lama, praia, barranco e leito descontam em `pisoVerde`: chão novo que não é gramado desconta também. O miolo da clareira é a terra sobre a cor do bioma, sem o verde.
 - **O tom é vivo:** a cor vem das massas (chão, copa, água, flor), não do ruído entre lâminas. A lâmina quase não muda da base à ponta, nem de um tufo ao outro (`grama_base`, `grama_variacao`), e o cartão do carpete tem pouco tom gravado (`CARTAO_PINTADO_TOM_BASE`).
 - **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`, faixa mais larga que a do chão pintado), e a terra esfarela na borda, mais escura e úmida.
   - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.

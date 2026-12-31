@@ -11,7 +11,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `orla_sem_dentes.test.ts`.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`).
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
-- **Sem verde pintado:** onde a beira é verde, é planta. Exceções: o musgo rente à nascente e o limo sob a água.
+- **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente e o limo sob a água.
 - **Laje:** placas e fendas, mais escura onde molha. O capim nasce só nas fendas.
 
 ### Grama na beira

@@ -16,8 +16,8 @@
  * - **128×128 RGBA, fundo transparente**: a linha 0 do `Uint8Array` é a BASE do
  *   cartão (a textura é usada com `flipY = false` e `uv.y = 0` na base), e os
  *   quatro cantos ficam com alfa 0.
- * - **Arte pintada (E5)**: `CARTAO_PINTADO_LAMINAS` pinceladas largas
- *   (16–30 px), curvas e afiladas — a largura cai da base até quase nada na
+ * - **Arte pintada (E5)**: `CARTAO_PINTADO_LAMINAS` pinceladas finas
+ *   (9–18 px), curvas e afiladas — a largura cai da base até quase nada na
  *   ponta e o centro anda com a verga (`verga · t²`); reta é o que o operador
  *   recusou.
  * - **Sombreamento gravado fraco**: cada pincelada vai de
@@ -36,7 +36,7 @@
  */
 import { hexParaRgb as hex, misturarRgb } from './sim/cor';
 import { preencherFundo } from './sim/fundo_textura';
-import { sorteio } from './sim/rng';
+import { clamp, clamp01, sorteio } from './sim/rng';
 import { BEIRA_COLUNAS } from './sim/mapa/beira_plantas';
 
 /** Lado da textura em pixels (quadrada, potência de dois: mipmap sem dor). */
@@ -68,13 +68,12 @@ export interface TexturaCartao {
 }
 
 /**
- * ARTE PINTADA (E5): poucas lâminas e LARGAS — pinceladas de 16–30 px —, com
- * cobertura suficiente (o cartão não pode sumir no mipmap: alfa médio acima
- * do `alphaTest`). O gradiente gravado é fraco (`CARTAO_PINTADO_TOM_BASE`):
+ * ARTE PINTADA (E5): lâminas finas, de 9 a 18 px, que cobrem o mesmo que as
+ * pinceladas largas de antes, de perto e de longe (`COBERTURA_DO_CARTAO`). O gradiente gravado é fraco (`CARTAO_PINTADO_TOM_BASE`):
  * quem pinta a base mais escura que a ponta é o shader (`COR_PINTADA`
  * em `grama_view.ts`).
  */
-export const CARTAO_PINTADO_LAMINAS = 7;
+export const CARTAO_PINTADO_LAMINAS = 16;
 export const CARTAO_PINTADO_TOM_BASE = 0.88;
 export const CARTAO_PINTADO_TOM_BORDA = 0.9;
 export const SEMENTE_CARTAO_PINTADO = 20261210;
@@ -86,8 +85,8 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
     // Bases espalhadas por faixa (nada de duas pinceladas no mesmo ponto).
     const faixa = (CARTAO_LADO - 40) / CARTAO_PINTADO_LAMINAS;
     const x = 20 + faixa * (i + 0.15 + r() * 0.7);
-    const largura = 16 + r() * 14;
-    const altura = 58 + r() * (CARTAO_LADO - 6 - 58);
+    const largura = 9.4 + r() * 8.4;
+    const altura = 50 + r() * (CARTAO_LADO - 6 - 50);
     const tom = 0.93 + r() * 0.07;
     const limite = Math.max(4, Math.min(x - 10, CARTAO_LADO - 10 - x));
     const verga = (r() - 0.5) * 2 * limite * 0.8;
@@ -97,13 +96,33 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
 }
 
 export function texturaCartaoPintada(semente = SEMENTE_CARTAO_PINTADO): TexturaCartao {
-  return rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
+  const t = rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
+  alfaDaBeira(t.dados, t.lado);
+  return t;
+}
+
+/** O alfa na silhueta (o `alphaTest` do carpete) e a quantos texels para dentro ele chega a 1. */
+export const ALFA_NA_BEIRA = 0.3;
+export const BEIRA_MACIA_PX = 4;
+
+/** O alfa vira distância à silhueta: o corte segue no mesmo lugar, e o fragmento sabe quão perto da beira está. */
+function alfaDaBeira(dados: Uint8Array, lado: number): void {
+  const dentro = new Uint8Array(lado * lado), R = BEIRA_MACIA_PX + 1;
+  for (let i = 0; i < dentro.length; i++) dentro[i] = dados[i * 4 + 3] > 127 ? 1 : 0;
+  for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
+    const i = y * lado + x;
+    let m = R;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const X = x + dx, Y = y + dy, v = X < 0 || Y < 0 || X >= lado || Y >= lado ? 0 : dentro[Y * lado + X];
+      if (v !== dentro[i]) m = Math.min(m, Math.hypot(dx, dy) - 0.5);
+    }
+    dados[i * 4 + 3] = Math.round(255 * clamp01(ALFA_NA_BEIRA + ((dentro[i] ? m : -m) * (1 - ALFA_NA_BEIRA)) / BEIRA_MACIA_PX));
+  }
 }
 
 /**
- * Rasteriza as lâminas num RGBA 128×128. Alfa é BINÁRIO (0 ou 255) de
- * propósito: com `alphaTest` no material, alfa parcial viraria serrilhado
- * piscando com a câmera; o mipmap já suaviza a distância.
+ * Rasteriza as lâminas num RGBA 128×128, com alfa 0 ou 255 (`alfaDaBeira`
+ * faz dele, depois, a distância à silhueta).
  *
  * A cor não é plana: cada linha escurece em direção à base (gradiente vertical)
  * e cada coluna escurece em direção à silhueta da lâmina — arte gravada, não
@@ -684,6 +703,39 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
   return niveis;
 }
 
+/** A parte do cartão que passa do corte em cada nível (128, 64, 32, 16 e 8 px): a das pinceladas largas de antes, para o carpete não ralear de longe. */
+export const COBERTURA_DO_CARTAO = [0.435, 0.454, 0.486, 0.514, 0.521] as const;
+
+/** O alfa bilinear (0..1) de um nível em (u, v) ∈ [0, 1]² (centro do texel, `ClampToEdge`). */
+export function alfaNoNivel(n: NivelMip, u: number, v: number): number {
+  const x = u * n.width - 0.5, y = v * n.height - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const em = (i: number, j: number): number => n.dados[(clamp(j, 0, n.height - 1) * n.width + clamp(i, 0, n.width - 1)) * 4 + 3] / 255;
+  return (em(x0, y0) * (1 - fx) + em(x0 + 1, y0) * fx) * (1 - fy) + (em(x0, y0 + 1) * (1 - fx) + em(x0 + 1, y0 + 1) * fx) * fy;
+}
+
+/**
+ * A cadeia de mips do cartão, até 1 × 1: a média 2 × 2, com o alfa de cada
+ * nível multiplicado para cobrir `COBERTURA_DO_CARTAO`. O alfa macio, só
+ * reduzido, cobriria até 16% menos no zoom aberto.
+ */
+export function mipsDoCartao(t: { dados: Uint8Array; lado: number }): NivelMip[] {
+  const niveis: NivelMip[] = [{ dados: t.dados, width: t.lado, height: t.lado }], G = 96;
+  let nivel = niveis[0], ganho = 1;
+  while (nivel.width > 1) {
+    nivel = reduzirMetade(nivel.dados, nivel.width, nivel.height);
+    const alvo = COBERTURA_DO_CARTAO[niveis.length];
+    if (alvo) {
+      const alfas = new Float32Array(G * G);
+      for (let i = 0; i < alfas.length; i++) alfas[i] = alfaNoNivel(nivel, ((i % G) + 0.5) / G, (Math.floor(i / G) + 0.5) / G);
+      ganho = ALFA_NA_BEIRA / alfas.sort()[Math.floor(alfas.length * (1 - alvo))];
+    }
+    const dados = nivel.dados.slice();
+    for (let i = 3; i < dados.length; i += 4) dados[i] = Math.min(255, Math.round(dados[i] * ganho));
+    niveis.push({ dados, width: nivel.width, height: nivel.height });
+  }
+  return niveis;
+}
+
 /**
  * AC7 — O CONTORNO DO CARTÃO PINTADO (o do jogo): um polígono convexo (no
  * espaço do `uv`, 0..1) que cobre tudo o que o `alphaTest` do cartão pode
@@ -702,8 +754,8 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
  * contém o da textura de agora.
  */
 export const CARTAO_CONTORNO: readonly (readonly [number, number])[] = [
-  [0.0774, 0],
-  [0.9491, 0],
-  [0.8723, 0.8871],
-  [0.1142, 0.9325],
+  [0.0766, 0],
+  [0.9308, 0],
+  [0.8785, 0.9426],
+  [0.1122, 0.9179],
 ];

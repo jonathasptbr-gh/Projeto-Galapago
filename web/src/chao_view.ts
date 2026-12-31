@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
+import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { LADO_RESTOS, RESTOS_U, TOM_TERRA, ladrilhoDosRestos } from './sim/chao_restos';
@@ -312,6 +313,9 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       #endif
       vChaoXZ = chaoMundo.xz;`;
 
+/** A que altura da lâmina o piso do gramado tira a cor. */
+const PISO_DO_GRAMADO = 0.3;
+
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform sampler2D tMascaraGrama;
@@ -334,7 +338,15 @@ uniform vec3 uTinta;
 uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
-${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}`;
+${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}
+uniform vec3 uGramaA;
+uniform vec3 uGramaB;
+uniform float uGramaVariacao;
+uniform float uGramaMatiz;
+uniform float uGramaBaseTom;
+uniform vec3 uGramaBaseCor;
+uniform float uGramaPontaTom;
+${GLSL_COR_MEDIA_GRAMA}`;
 
 /**
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
@@ -354,7 +366,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // limiar, então a borda do gramado no chão é orgânica (antes: Nearest,
       // o quadrado da célula). Miolo continua exatamente 0/1.
       float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;
-      float grama = smoothstep(0.25, 0.75, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5);
+      float gramaNaBorda = gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5;
+      float grama = smoothstep(0.25, 0.75, gramaNaBorda);
       float faceUp = smoothstep(0.35, 0.75, normalize(vChaoNormal).y);
 
       // E5 (estilo_chao.ts): manchas quente/fria largas e clareiras de terra.
@@ -368,6 +381,13 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
       cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, uChaoGrao);
       cor *= estiloTinta(quenteChao);
+      // O piso do gramado tem a cor da grama de cima (a mesma conta, com o tom do lugar): o furo entre as lâminas
+      // não lê como terra. Onde o bioma põe pedra, lama ou areia (pisoVerde), ela fica.
+      float pisoVerde = 1.0;
+      float quenteGrama = quenteChao;
+      vec3 corSemVerde = cor;
+      float verdeChao = smoothstep(0.1, 0.9, gramaNaBorda + (grao - 0.5) * 0.3) * faceUp * pisoVerde;
+      if (verdeChao > 0.0) cor = mix(cor, corMediaDaGrama(quenteGrama, 0.5, ${PISO_DO_GRAMADO.toFixed(2)}) * corDoCampo(estiloCampo(vChaoXZ)), verdeChao);
       // LC10: a terra da clareira, com torrão, pedrinha, graveto, raiz e folha
       // seca (\`sim/chao_restos\`), úmida e escura junto da grama. A folha
       // cresce com a serapilheira da estação, e a pata a varre e bate a terra.
@@ -389,7 +409,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         luzResto = mix(1.0, resto.r * ${(1 / TOM_TERRA).toFixed(4)}, 0.9);
         terraSolta *= luzResto;
       }
-      cor = mix(cor, terraSolta, terraRota);
+      // O miolo da clareira é a terra sobre o chão do bioma, e não sobre o verde do piso.
+      vec3 terraMiolo = mix(corSemVerde, terraSolta, max(uChaoTerraForca, terraRota));
+      float terraPeso = min(1.0, terraRota / max(uChaoTerraForca, 0.01));
+      cor = mix(cor, terraMiolo, terraPeso);
 
       // 2) Umidade: escurece e esfria. O smoothstep faz a chuva LEVE aparecer
       //    (G=0,05 já pinta) sem transformar uma garoa em chão encharcado.

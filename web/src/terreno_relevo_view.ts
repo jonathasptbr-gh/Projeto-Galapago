@@ -28,6 +28,7 @@ import * as THREE from 'three';
 import { limitarGeometria } from './limites_geometria';
 import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
 import { indiceNivel, normaisDaFileira } from './sim/niveis';
+import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
@@ -211,6 +212,7 @@ export function* terrenoAosPoucos(c: ChunkRelevo): AosPoucos<THREE.BufferGeometr
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
   // LC5: a trilha de bicho da mata; sem o atributo o shader lê 0.
   if (c.trilha) geo.setAttribute('trilhaChao', new THREE.BufferAttribute(c.trilha, 1, true));
+  if (c.tom) geo.setAttribute('tomChao', new THREE.BufferAttribute(c.tom, 2, true));
   // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
   // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
   // água. Zero (o padrão sem atributo) = seco.
@@ -268,6 +270,8 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material, geo
 const VERTICE_DECL = `attribute vec4 pesosBioma;
 attribute float trilhaChao;
 varying float vTrilhaChao;
+attribute vec2 tomChao;
+varying vec2 vTomChao;
 attribute float beiraAgua;
 attribute vec4 margemViva;
 attribute float margemCorte;
@@ -291,6 +295,7 @@ varying float vChaoY;
 const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
       vTrilhaChao = trilhaChao;
+      vTomChao = tomChao;
       vBeiraAgua = beiraAgua;
       vMargemViva = margemViva;
       vMargemCorte = margemCorte;
@@ -322,6 +327,7 @@ uniform vec3 uCamada;
 uniform vec3 uLaje;
 uniform vec3 uLajeEscura;
 varying float vTrilhaChao;
+varying vec2 vTomChao;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
@@ -339,6 +345,8 @@ varying float vChaoY;
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
       float leitoMarca = 1.0;
+      // Quanto do ponto é chão de gramado: a rocha, a terra, a lama, a areia e o leito descontam.
+      float pisoVerde = 1.0;
       // Uma conta só de cada: o chao_view, mais adiante, usa as quatro (JA_LIDOS).
       float quenteChao = estiloQuente(vChaoXZ);
       float rb1 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.x).r;
@@ -412,6 +420,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
                       + pesoFino.y * mix(uBiomaA[1], uBiomaB[1], tomBioma)
                       + pesoFino.z * mix(uBiomaA[2], uBiomaB[2], tomBioma)
                       + pesoFino.w * mix(uBiomaA[3], uBiomaB[3], tomBioma);
+        // Antes da linha da luz: a montanha entra no lugar dela e desconta daqui.
+        pisoVerde = pesoFino.z + pesoFino.w;
         corBioma *= luzBioma;
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
@@ -461,7 +471,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Sob a grama da beira o chão é terra úmida neutra, até ~0,35 u
         // acima da água, em vez do verde saturado de base.
         float umidoVerde = (1.0 - smoothstep(0.12, 0.4, hAgua + (rb2 - 0.5) * 0.1)) * naBeira;
-        // A8b (operador): chão verde não é gramado — o gramado são os fios.
+        // A8b (operador): chão verde não é gramado — o gramado são os fios. Onde a máscara tem grama, o piso (\`chao_view\`) leva a cor deles por cima desta.
         // Chão da beira: nem limo pintado — onde o chão seria verde, o tapete
         // de cartões cobre a terra (mesmo limiar dos fios, \`sim/grama_lote\`).
         vec3 corUmida = uTerraMolhada * 1.18 * luzBioma;
@@ -472,12 +482,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma = mix(corBioma, corUmida, umidoVerde * (1.0 - 0.75 * cascalho));
         // N1: rente à água, sem lama, só o chão mais escuro do encharcado.
         corBioma = mix(corBioma, corUmida * 0.82, zonaRente * naBeira * (1.0 - cascalho) * 0.6);
+        pisoVerde *= 1.0 - zonaRente * naBeira;
         // R3: várzea / brejo — a faixa inteira, entre os dedos e as poças, é
         // terra encharcada e escura até perto do fim dela (o desenho lê até 2 u da
         // água mais perto: as poças levam a faixa adiante). A lama da beira
         // continua em volta de cada poça. Sem musgo pintado (chão da beira).
         float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
         corBioma = mix(corBioma, corUmida * 0.8, brejo);
+        pisoVerde *= (1.0 - brejo) * (1.0 - molhadoBeira * naBeira);
         // CB2 (operador: fronteiras sem suavização): na franja da lama a cor
         // começa perto da terra úmida em volta e escurece para o miolo.
         corMolhada *= mix(1.1, 1.0, smoothstep(0.2, 0.7, molhadoBeira));
@@ -500,6 +512,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corPraia *= mix(1.0, 0.62 + 0.5 * smoothstep(0.32, 0.6, calhau), cascalho);
         corPraia *= mix(0.72, 1.0, smoothstep(0.05, 0.5, distTerra));
         corBioma = mix(corBioma, corPraia, ondePraia);
+        pisoVerde *= 1.0 - ondePraia;
         }
         // Barranco: terra exposta e escura, cortada pela correnteza, rente à
         // água — só no corte (a face inclinada); o pé plano é lama da beira.
@@ -528,7 +541,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
           corBarranco = mix(corBarranco, corCamada, parede);
         }
         float corte = 1.0 - smoothstep(0.8, 0.95, abs(nParede.y));
-        corBioma = mix(corBioma, corBarranco, max(max(naBarranco * corte, encostaBeira * 0.85), parede) * naBeira);
+        float ondeBarranco = max(max(naBarranco * corte, encostaBeira * 0.85), parede) * naBeira;
+        corBioma = mix(corBioma, corBarranco, ondeBarranco);
+        pisoVerde *= 1.0 - ondeBarranco;
         // R5: laje de pedra — rocha lavada em placas com fendas, na parede
         // (com estratos horizontais) e numa faixa recortada rente à água;
         // mais escura onde a água molha. Toma o lugar da terra e da lama.
@@ -540,6 +555,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corLaje *= mix(0.72, 1.0, smoothstep(0.0, 0.12, hAgua));
         float naLaje = max(1.0 - smoothstep(1.0, 1.8, distTerra + (lajeT1 - 0.5) * 0.8), ingreme);
         corBioma = mix(corBioma, corLaje, laje * naLaje);
+        pisoVerde *= 1.0 - laje * naLaje;
         }
         // Musgo da nascente: verde fechado só rente às pedras do olho d'água.
         float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15) *
@@ -547,6 +563,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma = mix(corBioma, uMusgo * (0.8 + 0.4 * tomBioma) * luzBioma, musgo * naBeira);
         // R7: o recém-molhado — a faixa que a ondulação acabou de descobrir.
         corBioma *= 1.0 - 0.32 * bvRecem;
+        pisoVerde *= (1.0 - bvRecem) * (1.0 - musgo * naBeira);
         }
         }
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
@@ -565,6 +582,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corLajeLeito = mix(corLajeLeito, uLeitoLimo * 0.8 * luzBioma, limo * 0.3);
         corLeito = mix(corLeito, corLajeLeito, laje * 0.85);
         corBioma = mix(corBioma, corLeito, dentroAgua);
+        pisoVerde *= 1.0 - dentroAgua;
         }
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma;
@@ -642,6 +660,8 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           // Entre os fios curtos o chão aparece: o verde dele fica no tom da base do capim.
           corBioma *= 1.0 - 0.38 * mtVerde * noMonte;
           corBioma = mix(corBioma, mtTerra * 0.75 * luzBioma, (0.3 + 0.3 * mtNoAlto) * mtVerde * noMonte);
+          // O fio curto e ralo do alto deixa ver a terra; na parede não há gramado.
+          pisoVerde *= 1.0 - noMonte * max(max(mtRocha, mtQueda), 0.3 + 0.3 * mtNoAlto);
           mtClareira = mtTerra * luzBioma;
           mtCascalho = mtChao;
           mtLimpa = mtTinta;
@@ -668,8 +688,9 @@ const TERRA_NA_TRILHA = [
 /** O que o código da cor (que vem antes) já calculou: o splat, a máscara de grama, a mancha quente e fria e o ruído largo do detalhe, a leitura de `BORDA_PADRAO.escala[0]`. */
 const JA_LIDOS = [
   ['vec2 chaoUv = (vChaoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));\n      vec4 sp = texture2D(tSplat, chaoUv);\n      float grao', 'float grao'],
-  ['float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;\n      float grama', 'float grama'],
+  ['float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;\n      float gramaNaBorda', 'float gramaNaBorda'],
   ['float quenteChao = estiloQuente(vChaoXZ);\n      // O ruído da clareira', '// O ruído da clareira'],
+  ['float pisoVerde = 1.0;\n      float quenteGrama = quenteChao;', `float quenteGrama = quenteChao * (1.0 + vTomChao.x) + vTomChao.y * ${TOM_MAXIMO.toFixed(1)};`],
   [`texture2D(tDetalhe, vChaoXZ * ${BORDA_PADRAO.escala[0]}).r`, 'rb1'],
 ] as const;
 /** Na serra não há clareira de terra: a marca de rocha do vértice (`relevo_chunk.MARCA_DA_SERRA`) a apaga. */
@@ -680,8 +701,8 @@ const CLAREIRA_NA_SERRA = [
 const MARCA_NO_CHAO = ['float leitoMarca = 1.0;', 'float leitoMarca = 1.0;\n      float serraMarca = smoothstep(0.02, 0.07, vPesosBioma.y);'] as const;
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
-  'cor = mix(cor, terraSolta, terraRota);',
-  'cor = mix(cor, mix(terraSolta, mtClareira, noMonte), mix(terraRota, terraChao * mtVerde, noMonte));\n      terraRota *= 1.0 - noMonte;',
+  'cor = mix(cor, terraMiolo, terraPeso);',
+  'cor = mix(cor, mix(terraMiolo, mtClareira, noMonte), mix(terraPeso, terraChao * mtVerde, noMonte));\n      terraRota *= 1.0 - noMonte;',
 ] as const;
 
 /** A pisada na pedra é cascalho revirado, mais escuro; a terra batida é do chão de terra. */
@@ -723,6 +744,7 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
           vec3 btTerra = mix(uBarranco * 1.12, uCamada, 0.2 + 0.5 * smoothstep(0.25, 0.75, btFaixa)) * (0.74 + 0.5 * btTorrao) * luzBioma;
           vec3 btRocha = mix(uLajeEscura, uLaje, 0.15 + 0.5 * smoothstep(0.2, 0.8, btFaixa) + 0.5 * (btTorrao - 0.3)) * luzBioma;
           corBioma = mix(corBioma, mix(btTerra, btRocha, pesoFino.y), btOnde);
+          pisoVerde *= 1.0 - btOnde;
         }
         `;
 

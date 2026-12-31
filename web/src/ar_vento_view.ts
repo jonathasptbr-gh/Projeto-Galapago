@@ -179,7 +179,10 @@ export class ArVentoView {
           float umido = clamp((forma.z - modo) * 2.5, 0.0, 1.0);
           vForma = vec3(forma.y, modo == ${MODO_PECA.capim.toFixed(1)} ? 1.0 : modo >= ${MODO_PECA.gota.toFixed(1)} ? modo - ${(MODO_PECA.gota - 2).toFixed(1)} : 0.0, gl_PointSize);
           vec3 rgb = cor.rgb * uLuz;
-          if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * (1.0 + cor.b) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) {
+            // cor.b: o brilho e a mancha do campo (tintaDaPeca).
+            rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * corDoCampo(fract(cor.b) / 0.99) * (1.0 + floor(cor.b) * 0.01) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          }
           else if (modo == ${MODO_PECA.folhaSeca.toFixed(1)}) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
           else if (modo == ${MODO_PECA.pedrinha.toFixed(1)}) rgb = cor.rgb * uLuzChao;
           vCor = vec4(rgb, cor.a);
