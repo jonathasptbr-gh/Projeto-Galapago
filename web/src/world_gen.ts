@@ -13,6 +13,7 @@ import { aplicarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comTentativas, urlDoArquivo } from './arquivos';
+import { amaciarCorpo } from './criatura_estilo';
 
 /**
  * PEÇAS DE CENA A PARTIR DA SIM, usadas pela janela em chunks
@@ -318,7 +319,12 @@ export function construirMata(
 
 // --- lobo ------------------------------------------------------------------
 
-const baixarLobo = () => comTentativas(() => new GLTFLoader().loadAsync(urlDoArquivo('models/Lobo.glb')));
+const baixarLobo = async () => {
+  const gltf = await comTentativas(() => new GLTFLoader().loadAsync(urlDoArquivo('models/Lobo.glb')));
+  // Na leitura, que é uma só: a normal não se amacia duas vezes.
+  amaciarCorpo(gltf.scene);
+  return gltf;
+};
 let loboPedido: ReturnType<typeof baixarLobo> | null = null;
 /** DS21: baixa e lê o lobo já, para `carregarLobo` o achar pronto (a falha aparece lá). */
 export function anteciparLobo(): void {
