@@ -21,6 +21,7 @@ import type { MemoChunks } from './regiao';
 import { chaoDoChunk, gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
 import type { MapaGerado } from './janela';
 import { cachoeirasNaArea } from './cachoeiras';
+import { bordaDaQueda } from './traco_queda';
 import {
   FAIXA_AGUA,
   pesoAguaEditavel,
@@ -285,20 +286,27 @@ export interface LaminaAgua {
    * um está. Ausente sem queda no chunk.
    */
   corte?: { entre: Uint32Array; fracao: Float32Array };
+  /** O teto da margem (u) junto da borda de cima de uma queda: ali a lâmina estreita até a largura da soleira. Ausente sem queda. */
+  tetoNaBorda?: Float32Array;
 }
 
 /** R48: a linha da borda de uma queda, que parte a lâmina em duas: a de cima e a do poço. */
-interface CorteDaQueda { x: number; z: number; dx: number; dz: number; meia: number; topo: number; baixo: number }
+interface CorteDaQueda { x: number; z: number; dx: number; dz: number; meia: number; topo: number; baixo: number; naBorda: { meio: number; w: number } | null }
 /** Até onde (u) da borda, ao longo do rio e além da água, os vértices têm lado. */
 const PERTO_DO_CORTE = 1.6;
 /** O vértice nunca fica (u) em cima da linha: o corte não faz triângulo sem área. */
 const FORA_DA_LINHA = 0.02;
+/** Quanto (u) a lâmina, na borda, acaba para dentro da beira da folha: na coluna e na larga, de soleira mais redonda. */
+const DENTRO_DA_SOLEIRA: readonly [number, number] = [0.02, 0.13];
+/** Quanto (u) ela se alarga a `a` u da borda, rio acima: `[0]·a + [1]·a²`. */
+const APERTA_NA_BORDA: readonly [number, number] = [0.6, 1.2];
 
 function cortesNoChunk(c: ChunkRelevo): CorteDaQueda[] {
   const [ox, oz] = c.campo.origem, f = PERTO_DO_CORTE;
   return cachoeirasNaArea(ox - f, oz - f, ox + c.campo.largura + f, oz + c.campo.altura + f, c.semente).map((q) => {
     const [x, z] = q.linha[0], [bx, bz] = q.linha[1], l = Math.hypot(bx - x, bz - z) || 1;
-    return { x, z, dx: (bx - x) / l, dz: (bz - z) / l, meia: q.meia[0], topo: q.topo, baixo: q.topo - q.alto };
+    const borda = bordaDaQueda(q, c.semente), naBorda = borda && { meio: borda.meio, w: borda.w - DENTRO_DA_SOLEIRA[q.aperta ? 0 : 1] };
+    return { x, z, dx: (bx - x) / l, dz: (bz - z) / l, meia: q.meia[0], topo: q.topo, baixo: q.topo - q.alto, naBorda };
   });
 }
 
@@ -533,7 +541,18 @@ export function laminaDoCampo(
   const l: LaminaAgua = { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, lado, indices: idx };
   const corredeira = bravaH ? corredeiraDoCampo(bravaH, fluxoH, nx, nz, r) : undefined;
   if (corredeira) l.corredeira = corredeira;
-  if (!fracao.length) return l;
+  /** Junto da borda de uma queda, também na do chunk vizinho, a lâmina cabe na largura da folha. */
+  const apertar = (): void => {
+    if (!cortes.length) return;
+    const m = l.pos.length / 3, teto = l.tetoNaBorda = new Float32Array(m).fill(MARGEM_MAX);
+    for (let i = 0; i < m; i++) {
+      const v = i < total ? i : entre[(i - total) * 2], q = queda![v] ? cortes[queda![v] - 1] : null;
+      if (!q?.naBorda || !(alem![v] < 0)) continue;
+      const rx = l.pos[i * 3] - q.x, rz = l.pos[i * 3 + 2] - q.z, ao = Math.min(0, rx * q.dx + rz * q.dz), lado = rz * q.dx - rx * q.dz - q.naBorda.meio;
+      teto[i] = Math.min(MARGEM_MAX, q.naBorda.w - Math.abs(lado) - APERTA_NA_BORDA[0] * ao + APERTA_NA_BORDA[1] * ao * ao);
+    }
+  };
+  if (!fracao.length) { apertar(); return l; }
   // Os do corte levam a água do vértice do lado deles; só o lugar e o anel mudam pelo caminho.
   const n = fracao.length, corte = { entre: Uint32Array.from(entre), fracao: Float32Array.from(fracao) };
   l.pos = comOsDoCorte(pos, 3, corte);
@@ -555,6 +574,7 @@ export function laminaDoCampo(
     for (let k = 0; k < n; k++) l.corredeira[(total + k) * 3 + 2] = 0;
   }
   for (let k = 0; k < n; k++) l.pos[(total + k) * 3 + 1] = niveis[k];
+  apertar();
   l.corte = corte;
   return l;
 }

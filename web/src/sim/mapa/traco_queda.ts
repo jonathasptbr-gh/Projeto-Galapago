@@ -100,15 +100,23 @@ function doCaminho(a: Float64Array, b: Float64Array, j: number, perto: number, b
 /** A lâmina sobre a soleira: plana, dobra até a quina e, além dela, já cai. */
 const naDobra = (ao: number, q: { ao: number; y: number }, topo: number): number => topo + 0.03 - (topo + 0.03 - q.y) * Math.max(0, (ao - q.ao) / DOBRA_DE + 1) ** 2;
 
-/** O traçado da queda `q`; `null` se a água não chega a ela. */
-export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null {
+/** A água na borda de `q`: o meio (u do eixo) e a meia largura dela, os dois níveis e o ponto a `ao` u da borda e `lado` u do eixo; `null` se ela não chega lá. A folha e a lâmina (`margem_chunk`) leem a mesma. */
+export function bordaDaQueda(q: Cachoeira, semente: number): { em: (ao: number, lado: number) => [number, number]; dx: number; dz: number; topo: number; baixo: number; meio: number; w: number } | null {
   const [bx, bz] = q.linha[0], [cx, cz] = q.linha[1], l = Math.hypot(cx - bx, cz - bz) || 1, dx = (cx - bx) / l, dz = (cz - bz) / l;
   const em = (ao: number, lado: number): [number, number] => [bx + dx * ao - dz * lado, bz + dz * ao + dx * lado];
   const nivel = (ao: number, lado: number): number | null => aguaFixaEm(...em(ao, lado), semente)?.nivel ?? null;
   const topo = nivel(-0.1, 0) ?? nivel(-0.35, 0), baixo = nivel(1.4, 0) ?? nivel(2, 0);
   if (topo === null || baixo === null || topo - baixo < 0.5) return null;
   const lado = (s: number): number => { let w = 0; while (w < MEIA_MAX && nivel(-0.3, s * (w + 0.1)) !== null) w += 0.1; return w; };
-  const wa = lado(-1), wb = lado(1), meio = (wb - wa) / 2, w = Math.min((wa + wb) / 2 - 0.05, q.aperta ? q.meia[0] : MEIA_MAX), alto = topo - baixo;
+  const wa = lado(-1), wb = lado(1);
+  return { em, dx, dz, topo, baixo, meio: (wb - wa) / 2, w: Math.min((wa + wb) / 2 - 0.05, q.aperta ? q.meia[0] : MEIA_MAX) };
+}
+
+/** O traçado da queda `q`; `null` se a água não chega a ela. */
+export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null {
+  const borda = bordaDaQueda(q, semente);
+  if (!borda) return null;
+  const { em, topo, baixo, meio, w } = borda, [bx, bz] = q.linha[0], { dx, dz } = borda, alto = topo - baixo;
   const s0 = sal(S, semente), h = (k: number): number => hash2(Math.floor(bx * 8) + 131 * k, Math.floor(bz * 8), s0);
   const pedra = (ao: number, lado: number): number => pedraEm(...em(ao, lado), semente, LONGE_DO_RELEVO).alto;
   // A quina da laje que está ali, ou da vizinha que avança mais: entre as duas a folha não corta canto.
