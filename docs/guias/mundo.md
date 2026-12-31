@@ -8,6 +8,7 @@ Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na 
 
 - 1 célula = 1 unidade de cena = `PX` px da simulação. Chunk de `TAMANHO_CHUNK` células, janela de `CHUNKS_JANELA` × `CHUNKS_JANELA` chunks (80×80 células).
 - ±`LIMITE_COORDENADA` células é só a faixa em que a conta é segura: valida URL e save, não é borda do mundo. `sim/mapa/` é puro: tudo sai de (coordenada, semente), sem estado de quem perguntou antes.
+- **Conferir:** testes `mapa` (contínuo, igual em qualquer ordem) e `semente`.
 
 ## Campo, bacias e biomas
 
@@ -26,14 +27,16 @@ Arquivos: `sim/mapa/campo.ts`, `sim/mapa/bacia.ts`, `sim/mapa/ruido.ts`, `sim/ma
 - O ruído é hash inteiro (`ruido.ts`), sem `Math.sin`: seno muda entre aparelhos. Os três hashes, `hash2` (mapa), `sementeDaCelula` (grama e fogo) e o das brisas, não se trocam: muda o que cada semente mostra.
 - Mudar o gerador muda o chão sob as edições guardadas: sobe `VERSAO_GERADOR` ([save](#edições-do-relevo-e-save)).
 
+**Conferir:** testes `mapa`, `habitat_biomas`, `bacias_worker`, `floresta_longa` e `floresta_longa_matas`.
+
 ## Início da partida
 
 Arquivos: `sim/mapa/inicio.ts`
 
-Sem vida salva nem canto no link, a criatura começa na margem seca do lago da bacia da origem, do lado oposto à chegada dos rios e, entre os candidatos, onde há mais mata por perto.
+Sem canto no link, a criatura começa na margem seca do lago da bacia da origem, do lado oposto à chegada dos rios e, entre os candidatos, onde há mais mata por perto.
 
 - O lugar é seco num quadrado de 5×5 células, longe do leito dos rios e, se houver, em chão manso (`chaoManso`), fora de colina e barranco. Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
-- `mundo_sementes.test.ts` confere, em sementes fixas e sorteadas, que o começo é seco e que há lago, rios e lagoas em volta.
+- **Conferir:** `mundo_sementes.test.ts` prova, em sementes fixas e sorteadas, que o começo é seco e que há lago, rios e lagoas em volta.
 
 ## Relevo
 
@@ -42,9 +45,10 @@ Dados: `relevo.json`, `terrenos.json`
 
 - **Altura contínua:** o perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva a elevação à altura em unidades. A base já sai escavada por rios e lagos (`alturaProcedural`).
 - **Malha por chunk:** 2 segmentos por célula, sem parede vertical. Os vértices de fora do chunk (halo) entram só na normal, e a emenda não aparece.
-- **Material:** cada vértice mistura quatro materiais (terra, rocha, chão de mata, campo) por pesos que somam 255. O fragmento recorta a borda com ruído; as cores vêm de [`terrenos.json`](../../dados/terrenos.json).
+- **Material:** cada vértice mistura quatro materiais (terra, rocha, chão de mata, campo) por pesos que somam 255 fora da [montanha](#montanha). O fragmento recorta a borda com ruído; as cores vêm de [`terrenos.json`](../../dados/terrenos.json), menos a da rocha (`COR_DA_SERRA`).
 - **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar. `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
 - **Regra cara que muda devagar** se guarda por nó numa `GradeMemo`. Na margem e na grama da montanha e no capim da mata, entre os nós vale a média dos quatro; `margemPodeChegar` e `temAguaPerto` leem o mais perto. As zonas da serra só guardam o nó exato; fora dele, fazem a conta.
+- **Conferir:** testes `relevo_campo`, `terreno_relevo`, `grade_memo` e `grades_da_geracao`.
 
 ## Relevo novo
 
@@ -54,15 +58,18 @@ Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/rai
 - **Depois da água** (`chaoComFormas`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`relevo_novo_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
+- **Conferir:** ⚙ › TELEPORTE › LUGARES › **COLINAS** e **RAVINAS**; testes `relevo_novo`, `relevo_novo_lugares` e `relevo_novo_passagem`.
 
 ## Serra
 
 Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/zimbro.ts`
 
 **Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva a ela.
-- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras.
+- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`.
+  De um ao outro: o abrigo ao pé da face, onde ela dá para o lado sem vento (zimbro, giesta, framboesa, mirtilo), o urzal e o capim dourado, em mantos que o ruído parte, e a relva curta antes do degrau seguinte.
 - **Degraus** (`bancadasNaArea`): blocos rachados que se sobem andando e entram na relva de um lado; às vezes um pinheiro só na ponta. Seguem raros pelo pé da montanha, até `PE_ATE`. No topo, a coroa ([arte](arte.md#pedras-da-serra)).
 - **Lugar** (`expostoEm`, `umidoEm`): o alto e a encosta de frente para o vento são secos; na dobra úmida a urze cede ao capim verde e ao bosquete. A **ilha pequena** (`LARGA`) segue o vizinho. Bichos do campo, urze que queima mais, poça na laje.
+- **Conferir:** testes `serra` e `serra_mundo`.
 
 ## Montanha
 
@@ -79,16 +86,17 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
-  - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. Caem [a prumo](agua.md#cachoeira-a-prumo) num poço.
+  - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`beiraMaisBaixa`, cavando até `CAVA_LADO`) e desce mais onde o declive paga (`cavarVale`); o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, de 70 a 150 de 1 a 4,5 u, algumas até 6, e de 1 a 7 de 6 a 13 u (`MEDIA_ALTA`); entre duas há um trecho plano. Caem [a prumo](agua.md#cachoeira-a-prumo) num poço.
   - **Rocha da queda** (`blocosDaQueda`): blocos da família da encosta fazem a soleira, as laterais e, na média, os degraus (`degrausDaQueda`), dentro da parede. A laje da soleira acaba rente à borda (`LAJE_ATE`). Em volta, laje rachada. A travessia e a pedra solta ficam longe dela.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
-- **Pedras** (`pedrasDaMontanha`, em `pedra_malha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
+- **Pedras** (`pedrasDaMontanha`, em `pedras_montanha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
 - **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, todas as trilhas livres de ponta a ponta e 98% do chão andável ao alcance.
 - **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio após o boot e vai às outras threads (`receberFormas`); as travessias dos rios, 1 a 3 s depois. Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
-- **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
+- **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (fendas a prumo, placas claras) da rocha em camadas (estratos deitados). Pináculo, arco, pedra solta e cor da parede leem a mesma conta; a forma do bloco, não.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume, fincados entre os blocos, e um ou dois arcos, portões da trilha. São uma lista só; a laje rente sai por célula.
-- **O que barra:** a pedra solta, o pináculo e os dois pés do arco; cascalho e laje, não. O bloco da montanha é chão: barra pela inclinação. Nada que barre cai no caminho nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
+- **O que barra:** a pedra solta, o pináculo e os dois pés do arco; cascalho e laje, não. O bloco da montanha é chão: barra pela inclinação.
+  A pedra que barra não cai na trilha, fora a do vau, nem onde fecharia uma passagem (`fechaPassagem`) ou, longe da água, deixaria um canto de chão preso entre ela e a queda (`fechaCanto`). O pináculo se afasta da trilha, da água e da clareira, sem essas duas provas.
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Capim nas juntas da pedra: `matoDoBloco`. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
@@ -99,31 +107,37 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: quem precisa da altura lê `altura_jogo.ts`.
 - A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta: para sumir perto da água, `distanciaDaAguaEm` ou `foraDaAguaEm`. A primeira erra uns 4 u e salta até 8: quem ergue ou cava o chão confere com `daLamina`, contada nó a nó.
 
+**Conferir:** testes `montanha_forma`, `montanha_rios`, `montanha_pedra`, `montanha_cobertura`, `formacoes` e `montanha_volta`; e2e `montanha`.
+
 ## Andar no relevo
 
 Arquivos: `sim/mundo.ts`
 
 A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`mundo.ts`](../../web/src/sim/mundo.ts) a aplica.
 
-- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`). Os bichos freiam igual.
+- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`).
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce`, salvo em água funda (`aguaAmpara`), como o poço da [cachoeira](agua.md#cachoeira-a-prumo), e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para na borda (`alvoDoBote`).
+- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` que não se faça a pé, salvo em água funda (`aguaAmpara`), como o poço da [cachoeira](agua.md#cachoeira-a-prumo), e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para na borda (`alvoDoBote`).
 - **Pulo:** pousa até `pulo_sobe` acima do ponto de saída, ou aonde a reta se suba a pé (`sobeDemais`), e desce qualquer altura; nunca pousa na falésia.
 - **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](agua.md#água-simulada)). Fora da janela não se anda.
+- **Conferir:** testes `relevo_regra`, `pulo_falesia`, `bote_no_paredao` e `cachoeira_mergulho`.
 
 ## Streaming dos chunks
 
 Arquivos: `mundo_chunks.ts`, `montagem_chunk.ts`, `cache_chunks.ts`, `chunks_refeitos.ts`, `passo_chunks.ts`, `fila_descarte.ts`, `sim/mapa/dados_chunk.ts`
 Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `subida_adiantada.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`, `sim/espera_bacias.ts`
 
-A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda (mais, na [tela larga](criatura.md#câmera)). A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez. O salto de uma janela ou mais cai com ela no meio.
+A janela de 5×5 chunks anda quando o corpo chega perto da borda (`margemDaVista`: `MARGEM_PROXIMA` células no Natural, `MARGEM_JANELA` no Artístico e mais na [tela larga](criatura.md#câmera)). 
+A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez. O salto de uma janela ou mais cai com ela no meio.
 
 - **Quem faz o quê:** o Worker gera mapa, vegetação, grama, água, flora, pesos do relevo, copas, os campos estáticos e as pedras da montanha (`pedrasNaArea`). A cena só monta malhas: a janela em `mundo_chunks`, cada chunk em `montagem_chunk` (jobs e descarte); quem guarda e troca é o `cache_chunks`.
 - **Fila por chunk** ([`coordenador_fila.ts`](../../web/src/coordenador_fila.ts)): dado e chunk montado ficam guardados por chunk; mudar o alvo não os joga fora. Vai ao Worker um pedido de janela por vez, com até `LOTE_CHUNKS` chunks.
-- **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto. Em x e z juntos, mira a diagonal. Parado é `QUADROS_PARADO` quadros sem passo; a janela que deixa de ser alvo fica por um tempo.
+- **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto.
+  Andando em x e z juntos, W1 é a do eixo que chega primeiro, e W2 soma o outro. Parado é `QUADROS_PARADO` quadros sem passo; a janela que deixa de ser alvo fica por um tempo.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegada`, da [câmera](../../web/src/sistemas/camera.ts)), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
-- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o da [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
+- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro roda sempre, se nada mais foi preparado no quadro.
+  O da flora e o da [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
 - **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
 - **Quadro da troca:** sem preparo (salvo urgente, no salto ou o plantio que a tela alcança logo), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
@@ -156,7 +170,7 @@ Arquivos: `origem_render.ts`
 A simulação anda em px locais da janela e o campo em float64: longe da origem, regra e altura são exatas. O problema é a GPU, que faz conta em float32: a 100 000 células a translação da câmera anda em degraus e a imagem treme.
 [`origem_render.ts`](../../web/src/origem_render.ts) divide a vista a cada quadro. A translação vai já arredondada em float32 e o resto (menos de 1/256 de célula) entra na projeção: `P·V = P′·V′`, sem mexer em malha. O erro que sobra em cada vértice fica parado, e não treme.
 
-**Conferir:** `?semente=20261130&x=0&z=100000` (a semente é obrigatória; canto múltiplo de 16) abre a janela lá, sem vida salva nessa semente; `origem_flutuante.test.ts` emula a conta em float32.
+**Conferir:** `?semente=20261130&x=0&z=100000` (a semente é obrigatória; canto múltiplo de 16) abre a janela lá; `origem_flutuante.test.ts` emula a conta em float32.
 
 **Armadilhas:**
 - Supõe que a GPU soma a translação por último em `mat4 * vec4`, a ordem do GLSL.
@@ -171,6 +185,8 @@ Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
 - **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
 - **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
 Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo. **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
+
+**Conferir:** teste `semente`; e2e `abertura`.
 
 ## Edições do relevo e save
 
@@ -192,9 +208,13 @@ Sem edição, nada se grava. Falha do armazenamento só avisa no console.
 - Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre. Os chunks de um tiro trocam juntos; o 2º tiro num deles segura os outros (`tirarDaFila`), senão a cratera aparece cortada na divisa.
 - O chunk refeito pela cratera tem a grama plantada numa região só dele (`gramaPorChunk`); no streaming, o lote é plantado junto. Misturar os dois modos espelha outros cartões.
 
+**Conferir:** testes `edicao_relevo`, `relevo_editado`, `cratera_atraso`, `cratera_worker` e `save`.
+
 ## Nuvem da cratera
 
 Arquivos: `sim/nuvem_cratera.ts`, `nuvem_cratera_view.ts`, `pontos_dinamicos.ts`
 
 Cobre a espera do chão novo: poeira e torrões em terra, névoa e gotas se o centro do selo está na água. Dura enquanto algum chunk do selo monta, entre o mínimo e o máximo de `TEMPO_NUVEM`, e depois some. Se o Worker passar do máximo, o chão velho aparece sem nuvem até a troca.
 [`pontos_dinamicos.ts`](../../web/src/pontos_dinamicos.ts) é a base dos `Points` que mudam a cada quadro, aqui e nos respingos da água: tamanho do ponto em metros, névoa da cena e desenho depois da lâmina.
+
+**Conferir:** teste `cratera_atraso`.

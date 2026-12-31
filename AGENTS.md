@@ -79,7 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤200), [sistema](docs/guias/sistema.md) (≤80), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md) (≤400), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤200).
+- [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤80), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md) (≤400), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
 
 #### Conceito
 

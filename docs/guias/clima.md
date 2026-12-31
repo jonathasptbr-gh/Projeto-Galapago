@@ -30,7 +30,7 @@ Dados: `calendario.json`
 **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **VIRADA DA ESTAÇÃO** pula ao meio da próxima virada.
 
 **Armadilha:** mudar a duração do dia muda o ritmo real de tudo o que se mede em hora de jogo. Taxa de neve, secagem, pisada, pegada e rampa do clima precisam da mesma razão.
-
+Testes `tempo`, `estacoes_sem_degrau` e `virada_grama_chao`.
 
 ## Clima
 
@@ -39,10 +39,11 @@ Arquivos: `sim/clima.ts`
 Dados: `clima.json`
 
 - **Plano do dia:** 1 ou 2 trechos longos, cada um com um estado (limpo, ensolarado, nublado, chuva, tempestade, ventania, neblina) sorteado pelos pesos da estação. Repetir o estado anterior pesa menos.
-- **Canais contínuos:** nuvens, precipitação, vento, neblina e temperatura andam em rampa entre os trechos, com um ruído lento. O rótulo do cartão sai dos canais (`rotuloDe`); o nome do estado só importa ao raio que acende [fogo](#fogo).
+- **Canais contínuos:** nuvens, precipitação, vento, neblina e temperatura andam em rampa entre os trechos; todos menos a temperatura têm também um ruído lento. O rótulo do cartão sai dos canais (`rotuloDe`); o nome do estado só importa ao raio que acende [fogo](#fogo).
 - **Neve** é precipitação com frio (`neve.limiar_c`), não um estado.
 - O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
 - **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia.
+- **Conferir:** teste `clima`.
 
 ## Céu e luz
 
@@ -64,22 +65,24 @@ Arquivos: `ceu_view.ts`, `luz_dos_elementos.ts`, `nuvens.ts`, `sim/pantano.ts`
 - A luz tem piso de elevação; com o sol rente, a sombra ficaria sem fim. O reflexo na água usa os astros reais (`luminaresAgua`).
 - A sombra da nuvem é uma rampa larga; com limiar, vira mancha recortada no chão.
 
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **PÔR DO SOL** e as três luas; testes `noite_lua`, `sombra_troca_luminar` e `pantano`.
+
 ## Superfície do chão
 
 Arquivos: `sim/superficie.ts`, `sim/superficie_volta.ts`, `sim/mapa/neve_montanha.ts`, `sim/relevo.ts`, `chao_view.ts`, `relevo_view.ts`, `neve_objetos.ts`
 
 Dados: `superficie.json`
 
-A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janela: R neve, G umidade, B serapilheira, A pegada.
+A `Superficie` guarda quatro canais numa grade de 2 × 2 texels por célula, na janela: R neve, G umidade, B serapilheira, A pegada.
 
 - **Neve** acumula com frio e precipitação, menos sob a copa e nunca na água. O degelo vira umidade. A copa queimada deixa de cobrir e a rebrota volta a cobrir (`definirCopas`). A cratera leva a neve do fundo, e a que enche de água não junta outra (`tirarNeve`).
 - **Neve perene** (`neve_montanha.ts`): no alto da [montanha](mundo.md#montanha) o chão tem um piso de neve que não derrete: a frieza do lugar (`friezaEm`: altura, ruído, cova, dobra e sombra, menos a parede) contra a linha da estação (`LINHA_DA_NEVE`), que desce no inverno e fica sempre abaixo do cume.
   - A neve pisada volta devagar (`REPOE_HORA`). Atrás das rochas ela junta mais (`ROCHA_NA_NEVE`), e na água não há. A grade vem pronta do Worker (`friezaDaJanela`). Na divisa a neve acaba em mais de um texel (`nevePereneDaArea`): num só, ela mostraria a grade.
-- **Na volta ao jogo**, o chão e a neve das copas são refeitos pelo clima dos dias que passaram (`sim/superficie_volta.ts`): o save guarda a hora, não a grade. A neve perene do alto já nasce no chão, também no jogo novo (`nascerNeve`). A trilha pisada se perde.
+- **Ao abrir o jogo**, o chão nasce só com a neve perene do alto (`superficieDoJogoNovo`, `nascerNeve`): neve caída, poça e trilha não se guardam. `superficieDepoisDe` faz o chão que horas de um clima deixam, com a neve da copa: hoje, só nas cenas do ensaio.
 - **Umidade** sobe com a chuva e seca em horas de jogo. No banhado ela tem piso: os baixos são lama sempre, menos na praia (`praiaNoPonto`), que é pedra lavada. **Serapilheira** segue a estação, com pico no outono.
 - **Marcha:** neve funda fora da trilha atrasa; a lama do banhado atrasa menos. A conta lê o chão logo adiante, na trilha mesmo em curva, não o que a própria pata acabou de baixar, e a trilha pela metade alivia pela metade.
 - **Pisada:** andar, e não voar no pulo ou no bote, carimba o canal A, em discos que se sobrepõem. Na neve abre trilha e vala, que duram dias de jogo; fora dela o rastro some em dezenas de segundos reais. É ela que segura a [grama baixa aberta](#passagem-na-vegetação).
-- **Troca de janela:** a área comum passa por cópia e a faixa nova recebe só a umidade típica da anterior; neve, serapilheira e pegada nela começam do zero. O que sai da janela se perde.
+- **Troca de janela:** a área comum passa por cópia e a faixa nova recebe só a umidade típica da anterior; neve caída, serapilheira e pegada nela começam do zero, e a neve perene já vem. O que sai da janela se perde.
 
 **No desenho:**
 
@@ -93,6 +96,8 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 - A malha tem um vértice a cada 0,5 u: uma pata não cabe nela. Marca fina se faz por cor e normal, e a vala da pisada só vale na neve (na lama saía em triângulos).
 - A textura só sobe quando um byte muda. Canal que mexe todo quadro mata a economia.
 - `origem` no JSON é do mapa antigo; a janela passa a dela. As chaves `visual.grama` e `visual.flores` são da [flora](flora.md).
+
+**Conferir:** testes `superficie`, `neve_montanha`, `neve_cobertura`, `neve_objetos` e `continuidade` (a troca de janela).
 
 ## Pegadas na lama
 
@@ -121,7 +126,7 @@ Arquivos: `sim/folhagem.ts`, `sim/folhas_especie.ts`, `folhagem_view.ts`
 
 Dados: `folhagem.json`
 
-- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores, as da espécie dela.
+- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores: as da espécie, na estação em que ela tem cor própria, ou as gerais; a perene sem cor própria fica com a da malha.
 - **Queda:** as folhas brotam no começo da primavera e caem ao longo do outono, aos poucos (`desfolhaGradual`); o salgueiro é o último.
 - **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
 - **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.
@@ -129,6 +134,7 @@ Dados: `folhagem.json`
 - **Fontes:** folha seca retida em faia e carvalho novos ([Clemson](https://hgic.clemson.edu/winter-leaf-marcescence/)), alfeneiro semiperene ([Virginia Tech](https://dendro.cnre.vt.edu/dendrology/syllabus/factsheet.cfm?ID=1053)), azinheira perene ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC4885944)), salgueiro por último ([NC State](https://plants.ces.ncsu.edu/plants/salix-babylonica/common-name/weeping-willow)). As cores da macieira e da pereira e a metade do cerquinho são escolha de desenho.
 - **Neve na copa** acumula e derrete em tempo de jogo; a chuva não a lava.
 - **Folha molhada** escurece e brilha em segundos reais, e o brilho segue a [luz do céu](#céu-e-luz).
+- **Conferir:** testes `folhagem`, `folhas_especie` e `copa_com_folhas`.
 
 ## Folhas no chão
 
@@ -143,9 +149,9 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Também a levantam** o sopro do pulo e a rajada. Molhada, podre ou sob a neve, quase não se mexe. No chão, o vento só treme a ponta dela; a neve cobre e o fogo queima.
 - **No ar** ela sai do lote (tamanho zero) e é desenhada numa malha só (`folhas-chao:no-ar`, até `MAX_VOANDO`); ao pousar volta. O buffer do lote só é escrito nessas duas horas.
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
-- **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% a mais de triângulos na tela que os cartões antigos; o resto da janela fica fora do recorte da câmera.
+- **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700); o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
-- **Conferir:** `__GALAPAGO__.folhasNoAr()`; a etapa da GPU `grama` as soma.
+- **Conferir:** `__GALAPAGO__.folhasNoAr()`; a etapa da GPU `grama` as soma. Testes `folhas_chao` e `folhas_soltas`.
 
 ## Partículas
 
@@ -166,6 +172,8 @@ Andam em tempo real: não aceleram com o relógio.
 
 - O deslocamento é acumulado quadro a quadro. Posição + velocidade × tempo teleporta tudo quando o vento muda.
 - As copas chegam por `definirCopas` na troca de janela, na cratera ou aterro que mexe no pé de uma árvore (`seloMoveArvore`) e quando o fogo queima ou a rebrota devolve uma copa (`CopasDoFogo`). Quem tira árvore precisa avisar.
+
+**Conferir:** testes `particulas` e `folhas_queda`.
 
 ## Campo de vento
 
@@ -189,6 +197,8 @@ Um campo só, na CPU, com semente. Dele leem plantas, árvores, partículas, nuv
 - Vaivém contínuo em toda a vegetação foi recusado pelo operador: lê como água. Fora de um sopro, a planta baixa fica quieta. Só dois movimentos nunca param, de propósito: as cortinas do salgueiro e um tremor mínimo na ponta dos galhos.
 - Rajadas e brisas vivas vêm juntas no começo do uniforme (`sim/vagas.ts`), e os sopros também (`SoprosBaixos`): o shader para na primeira vaga vazia.
 
+**Conferir:** testes `vento`, `vento_brisas`, `vento_camadas` e `clima_luz_vento`.
+
 ## Plantas baixas no vento
 
 Arquivos: `sim/vento_porte.ts`, `sim/resposta_altura.ts`, `sim/vento_forte.ts`, `sim/flor_vento.ts`, `flora_vento.ts`, `sim/tomba_planta.ts`
@@ -200,13 +210,15 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 - **Rajada** deita a planta quando a faixa passa no ponto dela.
 - **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A fase anda quadro a quadro a partir do lugar do animal (`FasesDoForte`): longe da origem do mundo a onda tem a mesma velocidade. A planta alta só acompanha as longas.
 - **Inclinar, não esticar** ([`tomba_planta.ts`](../../web/src/sim/tomba_planta.ts)): samambaia, folha larga, taboa e arbustos de malha giram inteiros em volta do pé, como a árvore. A moita de vara, vara por vara (`tombarHaste`). O fruto faz a mesma conta. A de cartões, da camada da beira, dobra pouco, com o capim.
-- **Flor da grama:** balança com o porte do capim, na altura dela. Quando a criatura passa, a flor do campo (nas duas camadas) acena: inclina de leve para longe do corpo, pela mola da [passagem](#passagem-na-vegetação) com contato curto (`florAceno`, `FLOR_ACENO`), e volta sem vaivém.
+- **Flor da grama:** balança com o porte do capim, na altura dela. Quando a criatura passa, a flor do campo (nas duas camadas) acena: inclina de leve para longe do corpo, pela mola da [passagem](#passagem-na-vegetação) com contato curto (`florAceno`, `FLOR_ACENO`), e volta com um só contrabalanço, pequeno.
 
 **Armadilhas:**
 
 - O `flexivel` do capim move só a flor. Mude-o junto com `visual.grama.vento`, ou a flor se solta da grama.
 - Os números do shader são gerados das constantes. Mudar a conta pede mudar os dois textos da mesma função.
 - O deslocamento tem teto por porte, e o [recorte da flora](render.md#menos-vértices-e-menos-instâncias) conta com ele.
+
+**Conferir:** testes `vento_altura`, `flora_vento_porte`, `planta_tomba`, `flores_vento` e `flor_acena`.
 
 ## Passagem na vegetação
 
@@ -222,19 +234,21 @@ A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memó
 
 **Armadilhas:** o empurrão na taboa, na moita de vara e no tufo da de cartões cai a 0 perto do pé (`HASTE_MACIO`); sem isso a haste troca de lado num quadro quando o animal o cruza. A pisada mora numa grade de 0,5 u: o caminho que fica não afina abaixo disso.
 
+**Conferir:** testes `vento_passagem`, `fronde` e `moitas_de_vara`.
+
 ## Sopro do bote e do pulo
 
 Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
 Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
-- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. Linhas, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
+- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. Fitas de névoa, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
 - **Batida:** correr contra uma árvore balança só aquela árvore (`baterArvore`), mesmo com outra na mesma célula do campo, sem sopro e sem mexer a grama.
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **SOPRO DO PULO AGORA** solta o sopro sem pular.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **SOPRO DO PULO AGORA** solta o sopro sem pular. Testes `sopro_do_bote`, `plantas_baixas_sopro` e `sopro_troca_janela`.
 
 **Armadilhas:**
 
@@ -257,6 +271,7 @@ A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho m
 - **Peso da altura:** parábola até `DOBRA_ALTURA` e daí uma reta. Só com a parábola, a copa da árvore alta batia no teto e parava enquanto o corpo seguia curvando.
 
 **Conferir:** **RAJADA FORTE AGORA**, em ⚙ › TELEPORTE › MOMENTOS. Nas [etapas da GPU](medicao.md#etapas-da-gpu), `copas-sem-vento` e `arvores-campo-parado` medem o custo.
+Testes `arvore_dobra`, `arvore_elastica`, `arvore_vento_acumula`, `arvore_sopros_somam` e `arvore_empurrao`.
 
 **Armadilhas:**
 
@@ -273,7 +288,7 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 - O vento da cortina sobe com a rajada e volta devagar (`ACUMULO_CORTINA`): o ar segura a mecha.
 - O sopro do bote a empurra para fora da linha do pulo, com atraso por mecha.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem. Testes `arvore_vento_acumula` e `arvore_sopros_somam`.
 
 ## Vento visível
 
@@ -296,7 +311,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
   - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as fitas velhas somem logo.
 - **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças, escondidas quando nada vive.
 
-**Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).
+**Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama). Testes `vento_nevoa`, `vento_visivel`, `pulo_anel` e `folha_do_pulo`.
 
 ## Fogo
 
@@ -313,7 +328,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere; no passeio, ela só não entra nas chamas.
+- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere; no passeio, não entra nas chamas, salvo com a habilidade FOGO ligada (`imuneAoFogo`).
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
 - **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
 - **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.
@@ -325,3 +340,5 @@ Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. 
 
 - A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
 - Um quadrado por célula deitado sobre o chão mostra a grade, e o relevo o fura.
+
+**Conferir:** testes `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.
