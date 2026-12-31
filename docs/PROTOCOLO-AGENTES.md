@@ -26,11 +26,12 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 
 | mudança | comando |
 |---|---|
-| só documentação | `tools/docs.sh` (roda `tools/docs.mjs` e os testes dele) |
+| só documentação | `tools/docs.sh` (roda `tools/docs.mjs`, os testes dele e a conferência do índice de provas) |
 | edição de texto | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar (`tools/patch.mjs`); o lote (`-`) é atômico |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
 | sobras, chaves, comentários, pureza, cópias e [padrão de sistema](guias/sistema.md#guardião) | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
 | o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
+| que teste prova a regra; que regra o teste prova | `node tools/regras.mjs <guia#seção \| teste \| "palavras">` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh enxuto`, o que segura a publicação; sem argumento, a suíte inteira |
 | pode ir ao `main`? | `node tools/completo.mjs trava` (§Publicar) |

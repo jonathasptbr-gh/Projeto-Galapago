@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 
 // Fixtures em memória: nenhum teste altera o clone, lê segredos ou usa rede.
 const ROADMAP = '# Roadmap\n\n' + H2_ROADMAP.map(h => `## ${h}\n\n- x\n`).join('\n');
-const FERRAMENTAS = ['tools/codigo.mjs', 'tools/docs.mjs', 'tools/docs.sh', 'tools/testes.sh'];
+const FERRAMENTAS = ['tools/codigo.mjs', 'tools/docs.mjs', 'tools/docs.sh', 'tools/regras.mjs', 'tools/testes.sh'];
 function base() {
   const arquivos = new Map([
     ['docs/ROADMAP.md', ROADMAP],
@@ -91,7 +91,7 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
   };
   for (const [nome, texto] of base().arquivos) gravar(nome, texto);
   gravar('.gitignore', '*.ignorado.md\n');
-  for (const nome of ['docs.mjs', 'docs.sh', 'testes.sh']) {
+  for (const nome of ['docs.mjs', 'docs.sh', 'regras.mjs', 'testes.sh']) {
     gravar(`tools/${nome}`, fs.readFileSync(new URL(`./${nome}`, import.meta.url)), 0o755);
   }
   // O docs.sh roda `node --test tools/docs.test.mjs`: no clone sintético é uma
@@ -155,15 +155,15 @@ test('Git, CLI e gate: não ignorados entram; o pnpm só roda com documentação
 });
 
 // RV-B B23: formas de link que o guardião deixava passar.
-rejeita('texto do link quebrado em duas linhas reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [a\nb](nao.md).\n'));
-rejeita('âncora com texto quebrado reprova (B23)', 'ANCORA', a => a.set('README.md', 'Veja [o\nconceito](docs/conceito/README.md#sumiu).\n'));
-rejeita('colchete aninhado no texto reprova (B23)', 'LINK', a => a.set('README.md', '[o [x] aqui](nao.md)\n'));
-rejeita('definição de referência quebrada reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [x][r].\n\n[r]: nao.md\n'));
-rejeita('referência sem definição reprova (B23)', 'LINK', a => a.set('README.md', 'Veja [x][sumida].\n'));
-rejeita('<a href> local quebrado reprova (B23)', 'LINK', a => a.set('README.md', '<a href="nao.md">x</a>\n'));
-aceita('referência, quebra de linha e href válidos passam (B23)', a => a.set('README.md',
+rejeita('texto do link quebrado em duas linhas reprova', 'LINK', a => a.set('README.md', 'Veja [a\nb](nao.md).\n'));
+rejeita('âncora com texto quebrado reprova', 'ANCORA', a => a.set('README.md', 'Veja [o\nconceito](docs/conceito/README.md#sumiu).\n'));
+rejeita('colchete aninhado no texto reprova', 'LINK', a => a.set('README.md', '[o [x] aqui](nao.md)\n'));
+rejeita('definição de referência quebrada reprova', 'LINK', a => a.set('README.md', 'Veja [x][r].\n\n[r]: nao.md\n'));
+rejeita('referência sem definição reprova', 'LINK', a => a.set('README.md', 'Veja [x][sumida].\n'));
+rejeita('<a href> local quebrado reprova', 'LINK', a => a.set('README.md', '<a href="nao.md">x</a>\n'));
+aceita('referência, quebra de linha e href válidos passam', a => a.set('README.md',
   'Veja [o\nconceito](docs/conceito/README.md#conceito), [x][r], [R][] e <a href="docs/ROADMAP.md">r</a>.\n\n[r]: docs/ROADMAP.md\n[R]: <docs/conceito/README.md>\n'));
-aceita('parágrafo não vira texto de link (B23)', a => a.set('README.md', 'um [solto\n\nfim](x) e nada mais\n'));
+aceita('parágrafo não vira texto de link', a => a.set('README.md', 'um [solto\n\nfim](x) e nada mais\n'));
 
 // ---- Regras da revisão completa: um caso que passa e um que falha por regra.
 const comMapa = (a, linha) => a.set('AGENTS.md', a.get('AGENTS.md').replace('- [r](docs/ROADMAP.md) (≤99)', linha));
