@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AnelDoPulo, FITAS_ANEL, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaPeca, prepararPeca, tempoDeQueda, type QuadroAnel,
+  AnelDoPulo, FITAS_ANEL, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL, PONTOS_VEU, anguloDoRolo, bordaDoAnel, caminhoDaPeca, prepararPeca, tempoDeQueda, type QuadroAnel,
 } from '../src/sim/anel_pulo';
-import { PONTOS_VEU, type LeChao } from '../src/sim/ar_vento';
+import type { LeChao } from '../src/sim/ar_vento';
 import { chegadaDoSopro, foraDaLinha } from '../src/sim/sopro';
 import { GLSL_CORPO_DA_NEVOA } from '../src/ar_vento_view';
+import { GRAMADO } from './apoio/chao_do_vento';
 import { Glsl } from './apoio/glsl';
 import dados from '../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const O = { x: 0, y: 0, z: 0 };
 const PECA = { modo: 0, umido: 0, cor: [1, 0, 0] };
-const CAMPO = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 };
+const CAMPO = GRAMADO;
 type Ponto = { x: number; y: number; z: number };
 
 /** Roda `s` segundos a 60 fps; `pulos` = [quando (s), linha do bote ax, az, bx, bz]. `ver` a cada quadro. */
@@ -339,8 +340,20 @@ describe('as folhas do pulo', () => {
     }
   });
 
+  it('o chão úmido segura parte das folhas do pulo', () => {
+    let n = 0;
+    for (let semente = 1; semente <= 6; semente++) {
+      let mais = 0;
+      rodar(2, [PULO], (a) => { mais = Math.max(mais, a.pecas); }, { semente, chao: () => ({ ...CAMPO, umidade: 0.85 }) });
+      n += mais / 6;
+    }
+    // No meio da faixa de umidade da folha, metade.
+    expect(n / PECAS_ANEL).toBeGreaterThan(0.35);
+    expect(n / PECAS_ANEL).toBeLessThan(0.65);
+  });
+
   it('na água, na neve e na terra nua não há o que levar', () => {
-    for (const c of [{ ...CAMPO, agua: true }, { ...CAMPO, neve: 1 }, { ...CAMPO, campo: 0, terra: 1 }]) {
+    for (const c of [{ ...CAMPO, agua: true }, { ...CAMPO, neve: 1 }, { ...CAMPO, campo: 0, terra: 1, grama: false }]) {
       rodar(2, [PULO], (a) => expect(a.pecas).toBe(0), { chao: () => c });
     }
   });

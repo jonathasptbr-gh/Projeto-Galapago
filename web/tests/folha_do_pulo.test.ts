@@ -6,8 +6,9 @@ import { quandoCai } from '../src/sim/mapa/folhas_chao';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { atlasDasFolhas, MEDIA_DO_ATLAS } from '../src/sim/folha_cartao';
 import { ESTILO_PADRAO } from '../src/estilo';
-import { estiloQuente, gradeDosFios, quenteNaGrade } from '../src/sim/grama_estilo';
+import { cobertoDeFios, coberturaDosFios, estiloQuente, gradeDosFios, quenteNaGrade } from '../src/sim/grama_estilo';
 import { ArVentoView } from '../src/ar_vento_view';
+import { GRAMADO } from './apoio/chao_do_vento';
 import * as THREE from 'three';
 
 const ESTILO = ESTILO_PADRAO.chao;
@@ -48,12 +49,45 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
     expect(quenteNaGrade(grade, 0, 0, 16, 5000, 5000)).toBeUndefined();
   });
 
+  it('o chão à mostra é onde o lote não tem fios: nem o gramado tem buraco, nem um fio da franja o cobre', () => {
+    for (const semente of [42, 777, 1234]) {
+      const { lote } = gramaDosChunks([[0, 0]], semente, undefined, undefined, ESTILO)[0], cobre = coberturaDosFios(lote, 0, 0, 16), grade = gradeDosFios(lote, 0, 0, 16);
+      let cheias = 0, furos = 0;
+      for (let z = 0.25; z < 16; z += 0.5) for (let x = 0.25; x < 16; x += 0.5) {
+        const la = cobertoDeFios(cobre, 0, 0, 16, x, z), viz = [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !Number.isNaN(grade[Math.floor(z + b) * 16 + Math.floor(x + a)] ?? Number.NaN)));
+        if (viz) { cheias++; if (!la) furos++; }
+      }
+      expect(cheias).toBeGreaterThan(200);
+      expect(furos / cheias).toBeLessThan(0.03);
+    }
+    const m = new Float32Array(48);
+    for (const [i, x] of [3.1, 3.2, 7.1].entries()) { m[i * 16 + 12] = x; m[i * 16 + 14] = 5.1; }
+    const g = coberturaDosFios({ matrizesCartoes: m, matrizesTufos: new Float32Array(0) } as never, 0, 0, 16);
+    expect([3.4, 3.6, 7.1].map((x) => cobertoDeFios(g, 0, 0, 16, x, 5.4))).toEqual([true, false, false]);
+    /** Um lote com dois fios em cada meia unidade da lista: a meia unidade `q` está coberta? */
+    const coberta = (q: readonly number[], ...tufos: readonly (readonly number[])[]): boolean => {
+      const l = new Float32Array(tufos.length * 32);
+      for (const [i, [cx, cz]] of tufos.entries()) for (let k = 0; k < 2; k++) { l[i * 32 + k * 16 + 12] = cx / 2 + 0.1 + k * 0.1; l[i * 32 + k * 16 + 14] = cz / 2 + 0.1; }
+      return cobertoDeFios(coberturaDosFios({ matrizesCartoes: l, matrizesTufos: new Float32Array(0) } as never, 0, 0, 16), 0, 0, 16, q[0] / 2 + 0.25, q[1] / 2 + 0.25);
+    };
+    // O vão de até duas meias unidades entre fios é gramado, em qualquer rumo; o de três já é chão.
+    for (const [dx, dz] of [[1, 0], [0, 1], [1, 1], [1, -1]]) for (const [longe, sim] of [[3, true], [4, false]] as const) {
+      expect(coberta([10 + dx, 10 + dz], [10, 10], [10 + longe * dx, 10 + longe * dz])).toBe(sim);
+    }
+    // Na divisa, o vão fecha com os fios de um lado só; sem fios perto, a beira e o canto seguem nus.
+    for (const [q, perto, longe] of [[[0, 10], [2, 10], [3, 10]], [[31, 10], [29, 10], [28, 10]], [[10, 0], [10, 2], [10, 3]], [[10, 31], [10, 29], [10, 28]]]) {
+      expect(coberta(q, perto)).toBe(true);
+      expect(coberta(q, longe)).toBe(false);
+    }
+    expect(coberta([0, 0], [10, 10])).toBe(false);
+  });
+
   it('o desenho copia da grama a cor da estação e leva a luz do chão', () => {
     const vista = new ArVentoView(new THREE.Scene(), []);
     const u = vista.pontos.material.uniforms, grama: Record<string, THREE.IUniform> = {};
     for (const n of Object.keys(u)) if (n.startsWith('uGrama') || n.startsWith('uChao')) grama[n] = { value: u[n].value instanceof THREE.Vector3 ? new THREE.Vector3(0.1, 0.2, 0.3) : 0.7 };
     // Só com peça no ar o desenho sobe os uniformes dos pontos.
-    const chao = () => ({ agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 });
+    const chao = () => GRAMADO;
     for (let i = 0; i < 60; i++) vista.anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ modo: MODO_PECA.capim, umido: 0, cor: [0, 0.5, 0] }) }, chao, () => 0);
     vista.atualizar(new THREE.Vector3(), 400, 800, 1, new THREE.Color(1, 1, 1), { grama, luz: new THREE.Color(0.2, 0.3, 0.4) });
     expect((u.uGramaA.value as THREE.Vector3).toArray()).toEqual([0.1, 0.2, 0.3]);
@@ -86,7 +120,7 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('o anel leva o modo e a umidade até o buffer do desenho', () => {
     const anel = new AnelDoPulo();
-    const chao = () => ({ agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 });
+    const chao = () => GRAMADO;
     for (let i = 0; i < 60; i++) {
       anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ modo: MODO_PECA.folhaSeca, umido: 0.5, cor: [0.1, 0.2, 0.3] }) }, chao, () => 0);
     }
@@ -97,8 +131,8 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
   });
 
   it('a umidade que chega à peça é a do ponto dela, lida uma vez só, numa amostra que se repete como a do jogo', () => {
-    const umida = (x: number, z: number): number => Math.round((0.5 + 0.4 * Math.sin(x * 1.3 + z * 0.7)) * 1000) / 1000;
-    const amostra = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 };
+    const umida = (x: number, z: number): number => Math.round((0.25 + 0.2 * Math.sin(x * 1.3 + z * 0.7)) * 1000) / 1000;
+    const amostra = { ...GRAMADO };
     let leituras = 0;
     const chao = (x: number, z: number) => { leituras++; amostra.umidade = umida(x, z); return amostra; };
     const pedidas: number[] = [], certas: number[] = [];

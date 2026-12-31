@@ -12,7 +12,7 @@ import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
-import { ventoVisivelEm } from '../src/sim/vento_visivel';
+import { ventoNoPonto } from '../src/sim/vento_visivel';
 
 // B48 (operador, 2026-12-17, sobre a 0.1.122): a batida na árvore na corrida
 // não gera vento; só aquela árvore balança; o esbarrão para e desfaz o caminho.
@@ -149,7 +149,7 @@ describe('a batida balança só a árvore batida, sem vento', () => {
       for (const p of [de, arv, { x: 10.5, z: 10.4 }]) {
         expect(soproEm(sopro, p.x, p.z)).toEqual({ x: 0, z: 0 });
         expect(soproBaixoNaPonta(sopro, p.x, p.z, 0.5)).toEqual({ x: 0, z: 0 });
-        expect(ventoVisivelEm({ bandas: [], base: 0, dirX: 1, dirZ: 0, sopro }, p.x, p.z).sopro).toBe(false);
+        expect(ventoNoPonto({ bandas: [], base: 0, dirX: 1, dirZ: 0, sopro }, p.x, p.z).sopro).toBe(false);
       }
     }
     // a batida não entra em shader nenhum: a CPU a lê no campo das árvores (`sim/vento_arvores`)

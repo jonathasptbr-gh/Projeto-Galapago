@@ -18,12 +18,14 @@
  */
 import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { chegadaDoSopro, frenteDoSopro, mesmoSopro, velocidadeDoSopro } from './sopro';
-import { tipoDoChao } from './vento_visivel';
-import { PONTOS_VEU, formaDaPeca, type LeAltura, type LeChao, type PecaDoLugar } from './ar_vento';
+import { quantoLevanta, tipoDoChao } from './vento_visivel';
+import { formaDaPeca, type LeAltura, type LeChao, type PecaDoLugar } from './ar_vento';
 import dados from '../../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const F = A.pecas;
+/** Pontos por fita, da cabeça (0) ao rabo. */
+export const PONTOS_VEU = 16;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
 export const FITAS_ANEL = A.fitas;
@@ -265,7 +267,7 @@ export class AnelDoPulo {
         }
         const o = this.ponto(a, p.a, p.de, 0);
         const c = chao(o.x, o.z);
-        p.estado = c && Number.isFinite(c.y) && tipoDoChao(c) === 'planta' ? 1 : -1;
+        p.estado = c && Number.isFinite(c.y) && tipoDoChao(c) === 'planta' && (p.sorte * 7.13) % 1 < quantoLevanta('folha', a.sopro[5], c.umidade) ? 1 : -1;
         if (c && p.estado > 0) Object.assign(p, q.peca(o.x, o.z, p.sorte, c.umidade));
       }
     }
@@ -397,7 +399,7 @@ export class AnelDoPulo {
     return { y: this.naColuna(solo, n, i, f) * (1 - t) + this.naColuna(solo, n, j, f) * t, ate };
   }
 
-  /** As fitas, no formato das fitas de `VeusDoVento.preencher`. Devolve quantas. */
+  /** As fitas, `PONTOS_VEU` pontos cada: `pos` (relativa a `origem`), `outro` (o vizinho rumo à cabeça) e `fita` = [meia largura (m), alfa, metros ao longo dela, fase]. Devolve quantas. */
   preencherFitas(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
     // Só os mais novos têm fitas: as do sucedido já somem.

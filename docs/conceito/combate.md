@@ -11,6 +11,15 @@ A luta é o motor para voltar ao jogo. O marcado como proposta espera o operador
   - Proposta: bem lento enquanto se lê e desenha, mais rápido quando o golpe sai.
 - **Até 3 ou 4 inimigos** (decidido pelo operador). Na manada, a maioria só segue o grupo e não ataca. Proposta: no máximo dois atacando por vez.
 
+## Abaixar-se (decidido pelo operador)
+
+- **Sozinho:** sem comando, ele senta e depois deita, só no visual; qualquer comando o levanta na hora.
+- **Segurar parado, sem ícone,** abaixa na hora: longe de tudo, deita; perto de bicho ou em combate, fica **sorrateiro**.
+- **Sorrateiro:** o traço curto anda abaixado, bem devagar, e os bichos demoram mais a notar. Trotar, correr ou atacar desfaz.
+- **Em combate, só some fora da vista:** em moita, junco, fumaça ou atrás de algo. O inimigo o procura onde o viu por último, e o ataque surpresa vale.
+- **Na toca, deitar é dormir;** fora dela, é só descanso. Proposta: cada animal se abaixa do seu jeito (o lobo agacha, a cobra se enrola, a garça fica imóvel).
+- **Etapas** (divisão do agente): poses e andar abaixado, na E6b (o lobo só tem o clipe `Idle_2_HeadLow`); o quanto os bichos notam, na E6c, a partir de `escondidaAgora`; o combate, na LU1.
+
 ## Motivo do conflito
 
 A luta vem de um desequilíbrio, e afastar ou acalmar basta ([perigo e combate](nucleo.md#perigo-e-combate-decidido-pelo-operador)). Propostas:

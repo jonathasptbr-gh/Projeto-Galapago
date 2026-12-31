@@ -1,21 +1,33 @@
 {
- "_leia": "O vento na tela. O limiar, a poeira e as gotículas são de web/src/sim/vento_visivel.ts e não têm números aqui.",
- "_veus_soltas": "R22 (sim/ar_vento.ts). `veus`: o vento forte como névoa — `max` fitas, `meia_largura`, `comprimento`, `altura`, `onda` (m), `vida` (s), `velocidade` (m/s), `alfa` do corpo. `soltas`: folha e grama na mesma mecânica — o ar anda a `fundo_ms` × a força de fundo + `rajada_ms` × a rajada (m/s); o jeito de cada peça, para não irem em linha (R57): `espalha` (m) quanto antes ou depois da faixa ela sente a rajada, `leva` a parte do ar que pega, `arrasto` (1/s) a pressa em pegá-la, `abre` a fração que desvia para o lado; `vaivem_ms` o balanço de lado; `sustenta_ms` quanto a rajada levanta; `giro` e `giro_vento` (rad/s) o rodopio; `raio` (m) em volta do foco. `folha.por_copa`: folhas no ar por copa de raio `raio_ref` com a queda cheia (a do outono com vento); `peso` limita copa pequena e grande; `tempo_no_ar` (s) é a queda média. `grama`: só com rajada a até `espalha` m, `sobe` (m) é o teto acima do chão; a cor é a do lugar.",
+ "_leia": "O vento na tela: o que ele levanta do chão. Unidades: metros e segundos; cores em rgb linear.",
+ "_levanta": "sim/vento_visivel.ts: quanto (0..1) o vento levanta de cada coisa, uma conta só para a rajada e o sopro do pulo. `forca`: a que começa e a que levanta tudo, na régua das bandas da grama (dia limpo até ~0,63, ventania ~1,3 a 1,6, pulo ~2,2). `umidade` do chão: onde ela começa a segurar e onde segura tudo (a água não tem).",
+ "_levantado": "sim/levantado.ts. `levantado`: `candidatos_s` pontos por segundo a até `raio` do foco; na rajada a peça anda a `vento_ms` × a força; a do sopro parte na velocidade dele e perde o embalo a `freia_sopro` (1/s). `poeira`: os fios, `max` ao mesmo tempo; `velocidade` é a parte do ar que levam, `altura` do chão, `onda` de lado; o chão é lido a cada `passo_chao`, e o fio acaba num `degrau` (m) maior que esse. `graos`, com `max` de cada um ao mesmo tempo: a `gota` sai em `punhado` e sobe a `sobe_ms`; a `pedrinha` é a `parte` dos candidatos da rocha, salta a `salto_ms`, quica com `quica` da velocidade e para abaixo de `para_ms` ou num `degrau`. `leva`: a parte do ar; `abre`: o desvio de lado (fração).",
+ "_soltas": "R22 (sim/ar_vento.ts). `soltas`: folha e grama na mesma mecânica — o ar anda a `fundo_ms` × a força de fundo + `rajada_ms` × a rajada (m/s); o jeito de cada peça, para não irem em linha (R57): `espalha` (m) quanto antes ou depois da faixa ela sente a rajada, `leva` a parte do ar que pega, `arrasto` (1/s) a pressa em pegá-la, `abre` a fração que desvia para o lado; `vaivem_ms` o balanço de lado; `sustenta_ms` quanto a rajada levanta; `giro` e `giro_vento` (rad/s) o rodopio; `raio` (m) em volta do foco. `folha.por_copa`: folhas no ar por copa de raio `raio_ref` com a queda cheia (a do outono com vento); `peso` limita copa pequena e grande; `tempo_no_ar` (s) é a queda média. `grama`: o que sai do capim, `folhas` a parte que tem forma de folha e `brilho` quanto ela é mais clara que a grama, com a luz por trás; só com rajada a até `espalha` m, `sobe` (m) é o teto acima do chão; a cor é a do lugar.",
  "_anel_pulo": "R22 (sim/anel_pulo.ts), o vento do pulo: o chão é lido em `direcoes` em volta (`desvio`: fração do vão) e `fitas` delas levam uma fita de névoa: nasce a `nasce` m da linha do bote, corre a `altura` m do chão e some entre as frações `some` da `borda` (m; `frente`: fração a mais no rumo do pulo), sem subir. Na borda só as peças sobem, num rolo de raio `rolo` que perde a força antes do topo (`topo`, rad; o topo é 3,14). `rabo_s` é o comprimento da fita em segundos (`meia_largura` m, `alfa`), e ela sai até `atraso_s` depois. `parede` e `mergulha` (m por m): a subida que para a fita e a descida que ela acompanha. `sucede_s`: o anel velho some quando vem outro pulo. `pecas`: folha e grama, cada uma com o seu sorteio. `no_punhado` delas saem em `punhados` (de meia largura `punhado_rad`; `punhado_m` tira o punhado da borda), o resto solto em volta. `cedo`: a fração que fica pelo caminho, entre as frações `fica` da borda, num salto de `salto` m; as outras o rolo pega entre as frações `passa`, larga no ângulo `larga` (rad) e elas caem no `peso` (m/s), freadas pelo ar (`freia`, 1/s). `pega_s`: quanto demoram a pegar a velocidade do ar; `vira` (rad) e `abre_s`: quanto abrem para o lado; `encosta` (m): onde a queda se desfaz; `balanco` (m), `ritmo` (rad/s), `roda` (× os giros `giro_m`, `giro_volta` e `giro_queda`).",
- "veus": {
-  "max": 14, "candidatos_s": 9, "raio": 8,
-  "vida": [1.8, 3.0], "velocidade": [2.6, 4.4],
-  "comprimento": [5.0, 9.0], "meia_largura": [0.4, 0.8], "altura": [0.5, 1.8],
-  "alfa": [0.1, 0.165], "onda": [0.12, 0.3], "onda_ritmo": [0.6, 1.1]
+ "levanta": {
+  "poeira": {"forca": [0.65, 1.9], "umidade": [0.2, 0.6]},
+  "pedrinha": {"forca": [0.7, 1.9], "umidade": [0.4, 0.9]},
+  "respingo": {"forca": [0.95, 2.1]},
+  "folha": {"forca": [0.7, 1.5], "umidade": [0.5, 1.2]}
+ },
+ "levantado": {"candidatos_s": 280, "raio": 9, "teleporte": 8, "vento_ms": 2.4, "freia_sopro": 2.4},
+ "poeira": {
+  "max": 36, "vida": [0.8, 1.4], "velocidade": [0.6, 1], "comprimento": [1, 2.2], "meia_largura": [0.07, 0.13], "altura": [0.03, 0.1],
+  "alfa": [0.55, 0.85], "onda": [0.03, 0.09], "passo_chao": 0.5, "degrau": 0.7, "cor_terra": [1.15, 0.92, 0.64], "cor_rocha": [1, 0.94, 0.82]
+ },
+ "graos": {
+  "vida_max": 4,
+  "gota": {"max": 60, "punhado": [2, 4], "leva": [0.4, 0.9], "abre": 0.25, "sobe_ms": [1.2, 2.4], "gravidade": 7, "tamanho": [0.03, 0.065], "alfa": 0.8, "cor": [0.86, 0.96, 1]},
+  "pedrinha": {"max": 40, "parte": 0.5, "leva": [0.35, 0.7], "abre": 0.3, "salto_ms": [0.5, 1.1], "gravidade": 9, "tamanho": [0.05, 0.09], "quica": 0.55, "para_ms": 0.25, "repouso_s": 0.7, "reler_chao": 0.1, "degrau": 0.35, "giro": 6, "cor": [0.36, 0.33, 0.29]}
  },
  "soltas": {
-  "max": 320, "raio": 17, "teleporte": 8, "encher_s": 2.5, "reler_chao": 0.4, "desce_ms": 4, "repouso_s": 1.6, "vida_max": 16,
+  "max": 410, "raio": 17, "teleporte": 8, "encher_s": 2.5, "reler_chao": 0.4, "desce_ms": 4, "repouso_s": 1.6, "vida_max": 16,
   "fundo_ms": 0.55, "rajada_ms": 3.4,
   "espalha": 11, "leva": [0.5, 1.4], "arrasto": [1.1, 3.2], "abre": 0.2,
   "vaivem_ms": 0.45, "vaivem_rajada": 0.8, "sustenta_ms": 1.5,
   "ritmo": [1.4, 2.6], "giro": 0.5, "giro_vento": 1.3,
   "folha": {"por_copa": 5, "raio_ref": 2, "peso": [0.25, 2.5], "tempo_no_ar": 5, "mais_na_rajada": 2, "queda": [0.7, 1.1], "tamanho": [0.13, 0.19]},
-  "grama": {"max": 80, "candidatos_s": 40, "raio": 8, "campo_min": 0.3, "altura": [0.15, 0.45], "sobe": 1.5, "queda": [0.5, 0.8], "tamanho": [0.09, 0.15]}
+  "grama": {"max": 170, "candidatos_s": 220, "raio": 10, "folhas": 0.65, "brilho": [0.3, 1.1], "altura": [0.15, 0.45], "sobe": 1.5, "queda": [0.5, 0.8], "tamanho": [0.1, 0.16]}
  },
  "anel_pulo": {
   "aneis": 12, "aneis_de_fitas": 3, "direcoes": 16, "fitas": 9, "desvio": 0.12, "nasce": 0.8, "borda": 2.6, "frente": 0.18,

@@ -1,55 +1,26 @@
 /**
- * VENTO VISÍVEL (AC12, conceito do operador, 2026-12-17) — LÓGICA PURA: onde o
- * vento aparece, e a poeira e a gotícula que ele tira do chão. A névoa, a folha
- * e a grama no ar são de `ar_vento`; o vento do pulo, de `anel_pulo`.
+ * O LUGAR REAGE AO VENTO — LÓGICA PURA: a força do vento num ponto e quanto ela tira do chão dali.
  *
- * O vento forte aparece na tela só no SOPRO do bote (`sim/sopro`, B38) e nas
- * RAJADAS FORTES do clima. A brisa calma fica limpa. A poeira sai só do chão
- * seco (terra, areia: nunca da grama nem da água), e a microgotícula, de onde o
- * vento passa sobre a água.
+ * O vento não tem desenho próprio: quem o mostra é o que ele levanta (operador). Terra nua e seca, poeira; rocha, poeira e
+ * pedrinhas; água, respingos; planta, folhas. A brisa fica limpa.
  *
- * Tudo num ORÇAMENTO FIXO (pool): `MAX_PARTICULAS`; sem vaga livre, não nasce.
- * Determinístico (`Rng`), sem `three`, DOM nem `Math.random`; o desenho
- * (`vento_visivel_view.ts`) só lê os buffers.
- *
- * **Limiar da rajada** (`intensidadeDaRajada`): a rajada no ponto, na escala
- * das bandas da grama (`sim/vento_porte`, `rajadaEm`, já × o fator do clima do
- * sistema do vento), mais `PESO_FORTE` × a parte do vento forte (`partesDoVento`).
- * Começa em `LIMIAR_RAJADA` (0,7) e fica inteira em `RAJADA_CHEIA` (1,1). No
- * dia limpo a rajada automática chega a ~0,63: nunca passa. Na chuva as mais
- * fortes (~0,8) mal passam; na tempestade e na ventania toda rajada passa.
+ * A força é uma régua só, a das bandas da grama: a rajada no ponto (`sim/vento_porte`) mais a parte forte do fundo, ou o
+ * sopro do pulo (`sim/sopro`), o que for maior. No dia limpo a rajada chega a ~0,63; na ventania passa de 1; o sopro nasce
+ * acima de 2, e por isso levanta mais (`quantoLevanta`, números em `dados/vento_visivel.json`, `levanta`).
+ * Quem voa: `sim/ar_vento` (folhas) e `sim/levantado` (o resto).
  */
-import { Rng, clamp, smoothstep } from './rng';
-import { SOPRO_VIDA, frenteDoSopro, soproEm, velocidadeDoSopro } from './sopro';
+import { type Rng, clamp01, smoothstep } from './rng';
+import { SOPRO_VIDA, frenteDoSopro, soproEm } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
+import dados from '../../../dados/vento_visivel.json';
 
-/** A rajada (escala das bandas da grama) em que o vento começa a aparecer. */
-export const LIMIAR_RAJADA = 0.7;
-/** A rajada em que o efeito está inteiro. */
-export const RAJADA_CHEIA = 1.1;
-/** Quanto a parte forte do vento de fundo (0..1) soma à rajada no limiar. */
+/** Quanto a parte forte do vento de fundo (0..1) soma à rajada. */
 export const PESO_FORTE = 0.6;
-/** O sopro do bote (|`soproEm`|: força × onda) em que começa e em que está inteiro. */
-export const LIMIAR_SOPRO = 0.15;
-export const SOPRO_CHEIO = 0.9;
-
-/** O orçamento fixo (os buffers do desenho têm este tamanho). */
-export const MAX_PARTICULAS = 160;
-
-/** Quantos candidatos por segundo (cada um nasce com a probabilidade = intensidade no ponto). */
-export const CANDIDATOS_PARTICULA_S = 70;
-/** Raio (m) em volta do foco onde nascem. */
-export const RAIO_NASCER = 7.5;
-/** Com o sopro vivo: quantas vezes mais candidatos e a fração sorteada na crista dele. */
-export const SOPRO_MAIS_CANDIDATOS = 2.5;
+/** Com o sopro vivo, a fração dos pontos sorteada na crista dele. */
 export const FRACAO_NA_CRISTA = 0.7;
 
-export const TIPO_POEIRA = 0;
-export const TIPO_GOTA = 1;
-export type TipoParticula = typeof TIPO_POEIRA | typeof TIPO_GOTA;
-
-/** O que há no chão num ponto (o `main` lê do mapa, da superfície e das copas). */
-export interface AmostraChao {
+/** O que há no chão num ponto (`jogo.chao.materia`). */
+export interface MateriaDoChao {
   /** A lâmina de água cobre o ponto. */
   agua: boolean;
   /** Altura (m) do que se vê: a lâmina na água, o chão fora dela. */
@@ -66,32 +37,31 @@ export interface AmostraChao {
   copa: number;
 }
 
-export type TipoChao = 'agua' | 'seco' | 'planta' | 'nada';
+/** A matéria e se há fio de grama ali: sem ele, o chão está à mostra. */
+export interface AmostraChao extends MateriaDoChao { grama: boolean }
 
-/**
- * O tipo do chão para o que o vento levanta: água; SECO (terra ou areia à mostra,
- * sem grama alta, sem umidade nem neve: a poeira só sai daqui); PLANTA (copa,
- * mata ou campo por perto) ou nada.
- */
+export type TipoChao = 'agua' | 'seco' | 'rocha' | 'planta' | 'nada';
+
+/** O que o vento encontra ali. Terra úmida segue `seco`: quem a segura é a umidade, em `quantoLevanta`. */
 export function tipoDoChao(a: AmostraChao): TipoChao {
   if (a.agua) return 'agua';
   if (a.neve > 0.3) return 'nada';
-  // A terra (plano 0: margem, leito seco, fundo de cratera) dominante, sem grama.
-  if (a.terra >= 0.4 && a.terra >= a.mata && a.terra >= a.campo && a.campo < 0.35 && a.umidade < 0.35) return 'seco';
-  if (a.copa > 0.1 || a.mata + a.campo >= 0.4) return 'planta';
-  return 'nada';
+  if (!a.grama) return a.rocha >= 0.5 ? 'rocha' : 'seco';
+  return a.copa > 0.1 || a.mata + a.campo + a.rocha + a.terra >= 0.4 ? 'planta' : 'nada';
 }
 
-/** Intensidade (0..1) da rajada no ponto: `rajada` (bandas) + `PESO_FORTE` × `forte`. */
-export function intensidadeDaRajada(rajada: number, forte: number): number {
-  const r = (Number.isFinite(rajada) ? Math.max(0, rajada) : 0) + PESO_FORTE * (Number.isFinite(forte) ? Math.max(0, forte) : 0);
-  return smoothstep(LIMIAR_RAJADA, RAJADA_CHEIA, r);
+/** O que o vento levanta. */
+export type Materia = keyof typeof dados.levanta;
+
+/** Quanto (0..1) o vento de força `forca` levanta: nada até `forca[0]`, tudo em `forca[1]`; o chão úmido segura, de `umidade[0]` a `umidade[1]` (a água, não). */
+export function quantoLevanta(o: Materia, forca: number, umidade: number): number {
+  const l: { forca: number[]; umidade?: number[] } = dados.levanta[o], { forca: f, umidade: u } = l;
+  if (!(forca > f[0])) return 0;
+  return clamp01((forca - f[0]) / (f[1] - f[0])) * (u ? 1 - smoothstep(u[0], u[1], umidade) : 1);
 }
 
-/** Intensidade (0..1) do sopro do bote no ponto (|`soproEm`|). */
-export function intensidadeDoSopro(modulo: number): number {
-  return smoothstep(LIMIAR_SOPRO, SOPRO_CHEIO, Number.isFinite(modulo) ? Math.abs(modulo) : 0);
-}
+/** A menor força que levanta alguma coisa: abaixo dela o chão nem se lê. */
+export const FORCA_QUE_LEVANTA = Math.min(...Object.values(dados.levanta).map((l) => l.forca[0]));
 
 /** O vento do quadro que o efeito lê (os MESMOS dados que vão à grama). */
 export interface VentoDoQuadro {
@@ -112,21 +82,19 @@ export function adiante(v: VentoDoQuadro, x: number, z: number, desloca: number)
   return l > 1e-6 ? { x: x + (v.dirX / l) * desloca, z: z + (v.dirZ / l) * desloca } : { x, z };
 }
 
-/** O vento visível num ponto: intensidade 0..1 e rumo (unitário). A rajada é lida `desloca` m adiante; o sopro, sempre no ponto. */
-export function ventoVisivelEm(v: VentoDoQuadro, x: number, z: number, desloca = 0): { i: number; dx: number; dz: number; sopro: boolean } {
-  const { forte } = partesDoVento(v.base);
-  const p = adiante(v, x, z, desloca);
-  const iR = intensidadeDaRajada(rajadaEm(v.bandas, p.x, p.z), forte);
-  const s = soproEm(v.sopro, x, z);
-  const m = Math.hypot(s.x, s.z);
-  const iS = intensidadeDoSopro(m);
-  if (iS > iR && m > 1e-6) return { i: iS, dx: s.x / m, dz: s.z / m, sopro: true };
+export interface VentoNoPonto { forca: number; dx: number; dz: number; /** É o sopro do pulo, e não a rajada. */ sopro: boolean }
+
+/** A força e o rumo (unitário) do vento num ponto. A rajada é lida `desloca` m adiante; o sopro, sempre no ponto. */
+export function ventoNoPonto(v: VentoDoQuadro, x: number, z: number, desloca = 0): VentoNoPonto {
+  const p = adiante(v, x, z, desloca), rajada = rajadaEm(v.bandas, p.x, p.z) + PESO_FORTE * partesDoVento(v.base).forte;
+  const s = soproEm(v.sopro, x, z), m = Math.hypot(s.x, s.z);
+  if (m > rajada && m > 1e-6) return { forca: m, dx: s.x / m, dz: s.z / m, sopro: true };
   const l = Math.hypot(v.dirX, v.dirZ);
-  return l > 1e-6 ? { i: iR, dx: v.dirX / l, dz: v.dirZ / l, sopro: false } : { i: 0, dx: 1, dz: 0, sopro: false };
+  return l > 1e-6 ? { forca: rajada, dx: v.dirX / l, dz: v.dirZ / l, sopro: false } : { forca: 0, dx: 1, dz: 0, sopro: false };
 }
 
 /** Um ponto a experimentar até `raio` do foco: com o sopro vivo, quase sempre na crista dele. */
-function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: number, raio: number): { x: number; z: number } {
+export function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: number, raio: number): { x: number; z: number } {
   // No sopro, parte dos candidatos cai NA CRISTA (o anel que sai da linha
   // do bote): ela é estreita e passaria quase sem candidato no disco todo.
   if (s[5] > 0 && s[4] < SOPRO_VIDA && rng.next() < FRACAO_NA_CRISTA) {
@@ -140,174 +108,4 @@ function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: numb
   const a = rng.next() * Math.PI * 2;
   const r = raio * Math.sqrt(rng.next());
   return { x: focoX + Math.cos(a) * r, z: focoZ + Math.sin(a) * r };
-}
-
-
-/** Cor da poeira (terra seca clara) e da gotícula (rgb 0..1). */
-export const COR_POEIRA: readonly [number, number, number] = [0.78, 0.68, 0.5];
-export const COR_GOTA: readonly [number, number, number] = [0.93, 0.98, 1.0];
-
-/** O quadro do efeito. */
-export interface QuadroVentoVisivel {
-  dt: number;
-  focoX: number;
-  focoZ: number;
-  vento: VentoDoQuadro;
-}
-
-/** Campos de cada partícula no pool. */
-const P = { x: 0, y: 1, z: 2, vx: 3, vy: 4, vz: 5, nasc: 6, vida: 7, tipo: 8, r: 9, g: 10, b: 11, tam: 12, fase: 13, alfa: 14, freia: 15 } as const;
-const NP = 16;
-/** A poeira do sopro perde o embalo no ar neste ritmo (1/s); a da rajada segue com o vento. */
-const POEIRA_FREIA = 2.4;
-
-/** Gravidade (m/s²) por tipo: a poeira quase solta, a gota como os respingos. */
-const GRAVIDADE = [0.25, 7.0];
-
-export class VentoVisivel {
-  private readonly parts = new Float64Array(MAX_PARTICULAS * NP);
-  private readonly rng: Rng;
-  /** Relógio próprio (s). */
-  tempo = 0;
-  private acc = 0;
-  /** Contador para verificação (não controla o desenho). */
-  readonly nascidasPorTipo = [0, 0];
-
-  constructor(semente = 7) {
-    this.rng = new Rng(semente);
-    // vida 0 = vaga livre
-  }
-
-  /** Partículas vivas agora. */
-  get particulasVivas(): number {
-    let n = 0;
-    for (let i = 0; i < MAX_PARTICULAS; i++) if (this.vivaParticula(i)) n++;
-    return n;
-  }
-
-  private vivaParticula(i: number): boolean {
-    const k = i * NP;
-    return this.parts[k + P.vida] > 0 && this.tempo - this.parts[k + P.nasc] < this.parts[k + P.vida];
-  }
-
-  private vagaParticula(): number {
-    for (let i = 0; i < MAX_PARTICULAS; i++) if (!this.vivaParticula(i)) return i;
-    return -1;
-  }
-
-  /**
-   * Avança o relógio e faz nascer o que o vento do quadro pede. `chao(x, z)`
-   * só é chamado para candidatos que o vento aceitou (na calmaria, nunca).
-   */
-  atualizar(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null): void {
-    const dt = Number.isFinite(q.dt) ? clamp(q.dt, 0, 0.25) : 0;
-    this.tempo += dt;
-    if (!Number.isFinite(q.focoX + q.focoZ)) return;
-    // Mais candidatos enquanto o sopro vive: a crista é curta.
-    const s = q.vento.sopro;
-    const soproVivo = s[5] > 0 && s[4] < SOPRO_VIDA;
-    // Um quadro longo não despeja de uma vez (o teto do pool já segura; isto poupa consultas).
-    this.acc = Math.min(this.acc + dt * CANDIDATOS_PARTICULA_S * (soproVivo ? SOPRO_MAIS_CANDIDATOS : 1), 12);
-    while (this.acc >= 1) {
-      this.acc -= 1;
-      this.candidato(q, chao);
-    }
-  }
-
-  private candidato(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null): void {
-    const p = pontoDoVento(this.rng, q.vento.sopro, q.focoX, q.focoZ, RAIO_NASCER);
-    const v = ventoVisivelEm(q.vento, p.x, p.z);
-    if (!(v.i > 0) || this.rng.next() >= v.i) return;
-    const c = chao(p.x, p.z);
-    if (!c || !Number.isFinite(c.y)) return;
-    const tipoChao = tipoDoChao(c);
-    if (tipoChao !== 'agua' && tipoChao !== 'seco') return;
-    // A gota sai em punhados (2 a 4): microgotículas respingando.
-    const n = tipoChao === 'agua' ? 2 + Math.floor(this.rng.next() * 3) : 1;
-    for (let j = 0; j < n; j++) {
-      const i = this.vagaParticula();
-      if (i < 0) return;
-      this.nascer(i, tipoChao, p.x, p.z, c.y, v, q.vento.sopro);
-    }
-  }
-
-  private nascer(
-    i: number, tipoChao: 'agua' | 'seco', x: number, z: number, chaoY: number,
-    v: { i: number; dx: number; dz: number; sopro: boolean }, sopro: ArrayLike<number>,
-  ): void {
-    const k = i * NP;
-    const r = this.rng;
-    const lado = r.range(-0.35, 0.35);
-    let tipo: TipoParticula, vel: number, vy: number, y: number, vida: number, cor: readonly number[], tam: number, alfa: number;
-    if (tipoChao === 'agua') {
-      tipo = TIPO_GOTA;
-      vel = r.range(0.8, 2.0) * (0.6 + 0.4 * v.i);
-      vy = r.range(0.9, 1.6);
-      y = chaoY + 0.01;
-      vida = (2 * vy) / GRAVIDADE[TIPO_GOTA];
-      cor = COR_GOTA;
-      tam = r.range(0.05, 0.07);
-      alfa = 0.85;
-    } else {
-      tipo = TIPO_POEIRA;
-      // No sopro, a poeira sai na velocidade da frente: forte no começo, mansa no fim.
-      vel = (v.sopro ? velocidadeDoSopro(sopro[4]) * r.range(0.5, 1) : r.range(1.6, 3.2)) * (0.6 + 0.4 * v.i);
-      vy = r.range(0.35, 0.8);
-      y = chaoY + r.range(0.02, 0.12);
-      vida = r.range(0.8, 1.3);
-      const tom = r.range(0.85, 1.08);
-      cor = [COR_POEIRA[0] * tom, COR_POEIRA[1] * tom, COR_POEIRA[2] * tom];
-      tam = r.range(0.05, 0.08);
-      alfa = 0.7;
-    }
-    this.parts[k + P.x] = x;
-    this.parts[k + P.y] = y;
-    this.parts[k + P.z] = z;
-    this.parts[k + P.vx] = (v.dx - v.dz * lado) * vel;
-    this.parts[k + P.vy] = vy;
-    this.parts[k + P.vz] = (v.dz + v.dx * lado) * vel;
-    this.parts[k + P.nasc] = this.tempo;
-    this.parts[k + P.vida] = vida;
-    this.parts[k + P.tipo] = tipo;
-    this.parts[k + P.r] = cor[0];
-    this.parts[k + P.g] = cor[1];
-    this.parts[k + P.b] = cor[2];
-    this.parts[k + P.tam] = tam;
-    this.parts[k + P.fase] = r.range(0, Math.PI * 2);
-    this.parts[k + P.alfa] = alfa;
-    this.parts[k + P.freia] = v.sopro && tipo === TIPO_POEIRA ? POEIRA_FREIA : 0;
-    this.nascidasPorTipo[tipo]++;
-  }
-
-  /** As partículas para o desenho: `pos` (xyz), `cor` (rgba) e `tam` (m). Morta: alfa 0. Devolve quantas vivas. */
-  preencherParticulas(pos: Float32Array, cor: Float32Array, tam: Float32Array): number {
-    let vivas = 0;
-    for (let i = 0; i < MAX_PARTICULAS; i++) {
-      const k = i * NP;
-      if (!this.vivaParticula(i)) {
-        cor[i * 4 + 3] = 0;
-        tam[i] = 0;
-        continue;
-      }
-      vivas++;
-      const t = this.tempo - this.parts[k + P.nasc];
-      const u = t / this.parts[k + P.vida];
-      const tipo = this.parts[k + P.tipo];
-      const freia = this.parts[k + P.freia];
-      const th = freia > 0 ? (1 - Math.exp(-freia * t)) / freia : t;
-      const o = i * 3;
-      pos[o] = this.parts[k + P.x] + this.parts[k + P.vx] * th;
-      // A poeira se espalha e sobe um pouco no redemoinho.
-      pos[o + 1] = this.parts[k + P.y] + this.parts[k + P.vy] * t - 0.5 * GRAVIDADE[tipo] * t * t
-        + (tipo === TIPO_POEIRA ? Math.sin(t * 4 + this.parts[k + P.fase]) * 0.03 : 0);
-      pos[o + 2] = this.parts[k + P.z] + this.parts[k + P.vz] * th;
-      const env = tipo === TIPO_GOTA ? 1 - u * u : Math.min(1, u / 0.15) * (1 - smoothstep(0.6, 1, u));
-      cor[i * 4] = this.parts[k + P.r];
-      cor[i * 4 + 1] = this.parts[k + P.g];
-      cor[i * 4 + 2] = this.parts[k + P.b];
-      cor[i * 4 + 3] = this.parts[k + P.alfa] * env;
-      tam[i] = this.parts[k + P.tam];
-    }
-    return vivas;
-  }
 }

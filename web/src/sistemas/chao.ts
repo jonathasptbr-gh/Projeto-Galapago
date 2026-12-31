@@ -8,12 +8,14 @@ import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, type Colisor
 import type { AlturasSeparadas } from '../sim/camera3d';
 import { alturaChao } from '../sim/mapa/altura_jogo';
 import { ALTURA_JANELA, LARGURA_JANELA } from '../sim/mapa/campo';
-import { trechoSolto } from '../sim/mapa/edicao_relevo';
+import { criarCraterasMemo, terraDeCratera, trechoSolto } from '../sim/mapa/edicao_relevo';
 import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
+import { indicePesoJanela } from '../sim/mapa/janela';
 import { alturaDaLajeEm, lajeSob, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
+import type { MateriaDoChao } from '../sim/vento_visivel';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
 
@@ -24,7 +26,7 @@ const RELE_PONTES_S = 1;
 /** MA4: na montanha o raio da câmera passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
 const SEM_CHAO = -1e6;
 
-export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mudancas' | 'avisar'>) {
+export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mudancas' | 'flora' | 'avisar'>) {
   /** O tempo do último quadro (s). */
   let tempo = 0;
   /** A `versaoDasLajes` que os outros já sabem; `null` antes do primeiro quadro. */
@@ -69,6 +71,28 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     nivel: (x, z) => aguaFixaEm(x, z, jogo.janela.mapa.semente)?.nivel ?? null,
     teto: (x, z) => (dentro(x, z) ? tetoAguaFixaEm(x, z, jogo.janela.mapa.semente) : SEM_CHAO),
   };
+
+  /** Reescrita a cada leitura. */
+  const daqui: MateriaDoChao = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, copa: 0 };
+  const craterasDe = criarCraterasMemo();
+  function materia(x: number, z: number): MateriaDoChao | null {
+    const { mapa, superficie } = jogo.janela, { edicoes } = jogo.mudancas;
+    const lx = Math.floor(x - mapa.origem[0]), lz = Math.floor(z - mapa.origem[1]);
+    if (!(lx >= 0 && lz >= 0 && lx < mapa.largura && lz < mapa.altura)) return null;
+    const peso = (k: number): number => mapa.pesos[indicePesoJanela(lx, lz, k)] ?? 0, s = superficie.amostrar(x, z);
+    daqui.y = visivel(x, z);
+    daqui.agua = daqui.y > leito(x, z) + 0.02;
+    // O fundo da cratera é terra revolvida (o chão do chunk usa a mesma conta); os pesos da janela não mudam com a edição.
+    const t = edicoes.length ? terraDeCratera(craterasDe(edicoes), x, z) : 0;
+    daqui.terra = Math.max(peso(0), t);
+    daqui.rocha = peso(1);
+    daqui.mata = peso(2) * (1 - t);
+    daqui.campo = peso(3) * (1 - t);
+    daqui.umidade = s.umidade;
+    daqui.neve = s.neve;
+    daqui.copa = jogo.flora.copa(x, z);
+    return daqui;
+  }
 
   function celulaDaAgua(x: number, z: number): number {
     const { agua, mapa } = jogo.janela;
@@ -184,6 +208,6 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     },
     contato,
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
-    visivel, comLaje, leito, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+    visivel, comLaje, leito, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }

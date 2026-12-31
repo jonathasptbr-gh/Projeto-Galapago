@@ -22,7 +22,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
-import { atualizarFolhasDoChao, folhasDoChaoAgora, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
+import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
@@ -30,14 +30,9 @@ import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { QuedasView } from './quedas_view';
 import { RespingosChuvaView } from './agua_respingos_chuva_view';
-import { VentoVisivelView } from './vento_visivel_view';
-import { ArVentoView, paletaLinear } from './ar_vento_view';
 import { ligar, novoQuadro, criarMarcas, pronto } from './nucleo';
 import { nascer } from './sistemas/lista';
 import type { DoCentral, Quadro, Restos, VistaDela } from './sistemas/tipos';
-import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from './sim/ar_vento';
-import type { AmostraChao, VentoDoQuadro } from './sim/vento_visivel';
-import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
@@ -106,7 +101,7 @@ import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type Wor
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
 import { anteciparLobo } from './world_gen';
 import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
-import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
 import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
@@ -195,7 +190,6 @@ import {
   raioSoltura,
   recusaEdicao,
   removerArvoresDasCrateras,
-  terraDeCratera,
   trechoSolto,
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
@@ -269,10 +263,6 @@ const respingosAgua = new RespingosAguaView(scene);
 /** R48: as cachoeiras a prumo. */
 const quedas = new QuedasView(scene);
 const respingosChuva = new RespingosChuvaView(scene);
-/** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
-const ventoVisivel = new VentoVisivelView(scene);
-/** R22: a névoa do vento e a folha e a grama que ele leva. */
-const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores));
 /** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
@@ -1027,65 +1017,8 @@ function superficieRespingo(c: ContatoRespingo): void {
     leito: c.leito, pesoAguaEditavel: edicoesRelevo.length ? pesoAguaEditavel(edicoesRelevo, c.x, c.z) : 0,
   });
 }
-/**
- * AC12: o que há no chão num ponto de MUNDO para o vento visível: a lâmina
- * (a altura visível acima do leito), os pesos de material da janela, a
- * umidade e a neve da superfície e a cobertura de copa. Só é chamado para os
- * candidatos que o vento já aceitou (na brisa calma, nunca); as peças no ar
- * leem só a altura (`alturaDoAr`).
- */
-const amostraVento: AmostraChao = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, copa: 0 };
-function amostraChaoVento(x: number, z: number): AmostraChao | null {
-  const m = mapaJanela;
-  if (!m) return null;
-  const lx = Math.floor(x - m.origem[0]);
-  const lz = Math.floor(z - m.origem[1]);
-  if (lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura) return null;
-  const a = amostraVento;
-  const visivel = alturaDoPonto(m, x, z);
-  a.agua = visivel > alturaDoLeito(m, x, z) + 0.02;
-  a.y = visivel;
-  a.terra = m.pesos[indicePesoJanela(lx, lz, 0)] ?? 0;
-  a.rocha = m.pesos[indicePesoJanela(lx, lz, 1)] ?? 0;
-  a.mata = m.pesos[indicePesoJanela(lx, lz, 2)] ?? 0;
-  a.campo = m.pesos[indicePesoJanela(lx, lz, 3)] ?? 0;
-  const s = superficie?.amostrar(x, z);
-  a.umidade = s?.umidade ?? 0;
-  a.neve = s?.neve ?? 0;
-  a.copa = particulas?.mataEm(x, z) ?? 0;
-  // O fundo da cratera é terra revolvida (o chão do chunk usa a mesma conta);
-  // os pesos da janela não mudam com a edição.
-  if (edicoesRelevo.length) {
-    const t = terraDeCratera(craterasAtuais(edicoesRelevo), x, z);
-    if (t > 0) {
-      a.terra = Math.max(a.terra, t);
-      a.campo *= 1 - t;
-      a.mata *= 1 - t;
-    }
-  }
-  return a;
-}
-/** As crateras da sessão para as consultas por ponto (vento visível, som, flores). */
+/** As crateras da sessão para as consultas por ponto (som, flores). */
 const craterasAtuais = criarCraterasMemo();
-
-/** R22: só a altura do que se vê sob o que anda no ar (cada folha a relê no caminho); `null` fora da janela. */
-function alturaDoAr(x: number, z: number): number | null {
-  const m = mapaJanela;
-  if (!m || x < m.origem[0] || z < m.origem[1] || x >= m.origem[0] + m.largura || z >= m.origem[1] + m.altura) return null;
-  return alturaVisivelPeloTeto(m, x, z);
-}
-
-/** AC12, R22: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
-function passoVentoVisivel({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>, ventoAqui: VentoDoQuadro): void {
-  if (!world?.grama || !corpo) return;
-  const aqui = jogo.chao.local(corpo.pos);
-  ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui }, amostraChaoVento);
-  const foco = rig.focus;
-  arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr);
-  const lugar = (x: number, z: number, umidade: number): LugarDaPeca => lugarDaPeca(x, z, ESTILO.chao, umidade, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z));
-  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, peca: (x, z, s, umidade) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z, umidade)) }, amostraChaoVento, alturaDoAr);
-  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
-}
 
 /** Pés do lobo após o mixer, em mundo; os mesmos x/z continuam no rastro A5b. */
 function patasDoLobo(): number[] | undefined {
@@ -2635,12 +2568,12 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     // AU1b: o passo do som segue a fase do clipe de marcha (a passada do corpo).
     passada: world.wolf.faseMarcha?.() ?? undefined,
     chao: () => {
-      const a = amostraChaoVento(r.x, r.z);
+      const a = jogo.chao.materia(r.x, r.z);
       if (!a) return null;
       const s = superficie?.amostrar(r.x, r.z);
       somChao.profAgua = jogo.chao.fundura(r.x, r.z);
       somChao.terra = a.terra; somChao.rocha = a.rocha; somChao.mata = a.mata; somChao.campo = a.campo;
-      somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa; 
+      somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa;
       somChao.grama = pisaGrama(r.x, r.z);
       somChao.arbusto = atravessaArbusto(r.x, r.z);
       somChao.serapilheira = s?.serapilheira ?? 0;
@@ -2721,6 +2654,10 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
     fauna: { abalar },
+    flora: {
+      copa: (x, z) => particulas?.mataEm(x, z) ?? 0,
+      queda: () => particulas?.folhasAgora ?? { intensidade: 0, copas: [] },
+    },
     montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },
   };
 }
@@ -2754,16 +2691,6 @@ function linhasDoCentral(): Restos {
       },
       descartarDeNovo() {
         ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte);
-      },
-    },
-    vento: {
-      visivel: passoVentoVisivel,
-      // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
-      desenho() {
-        const alvo = pipeline.getSize();
-        ventoVisivel.atualizar(alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color);
-        arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color,
-          ceu && world!.grama ? { grama: world!.grama.uniforms, luz: ceu.luzNoChao } : undefined);
       },
     },
     flora: {
@@ -3188,8 +3115,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     silhueta: jogo.silhueta.acesa,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
-    // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
-    arVento: () => ({ veus: arVento.veus.vivos, aneis: arVento.anel.vivos, pecasDoAnel: arVento.anel.pecas, folhas: arVento.soltas.quantas(FOLHA), grama: arVento.soltas.quantas(GRAMA) }),
+    // R22: quanta poeira, quantos anéis do pulo, folhas e lâminas de grama no ar agora.
+    noAr: jogo.noAr.quantos,
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.

@@ -32,10 +32,11 @@ import type { Mundo } from '../sim/mundo';
 import type { PataNoChao } from '../sim/pegadas';
 import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
+import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Seletor } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
-import type { VentoDoQuadro } from '../sim/vento_visivel';
+import type { MateriaDoChao } from '../sim/vento_visivel';
 
 // ------------------------------------------------------------------ o quadro
 /** Um objeto só, reescrito pelo laço a cada quadro: ninguém o guarda. */
@@ -161,6 +162,8 @@ export interface FaceDoChao {
   };
   /** Só o terreno, sem água. */
   leito(x: number, z: number): number;
+  /** Do que ele é feito no ponto, sem contar a laje; `null` fora da janela. O objeto é reescrito na próxima pergunta. */
+  materia(x: number, z: number): Readonly<MateriaDoChao> | null;
   /** O ponto está na janela? Fora dela nada se desenha. */
   dentro(x: number, z: number): boolean;
   /** O que pode tapar a vista: o leito, o nível da água fixa e o teto dele; fora da janela, nada tapa. */
@@ -285,6 +288,16 @@ export interface FaceDoVento {
   bater(de: Ponto, arvore: Ponto): void;
   readonly testes: { /** Uma faixa forte logo atrás dela. */ rajada(): void; /** O sopro para a frente do olhar, sem pular. */ sopro(): void };
 }
+export interface FaceDoNoAr {
+  /** O que está no ar agora. */
+  quantos(): Readonly<Record<'fios' | 'gotas' | 'pedrinhas' | 'aneis' | 'pecasDoAnel' | 'folhas' | 'capim', number>>;
+}
+export interface FaceDaFlora {
+  /** A cobertura de copa por cima do ponto (0 a 1). */
+  copa(x: number, z: number): number;
+  /** As copas da janela e quanto cai delas agora. */
+  queda(): Pick<QuadroSoltas, 'intensidade' | 'copas'>;
+}
 export interface FaceDoClima {
   /** `null` antes do primeiro quadro. */
   readonly agora: EstadoClima | null;
@@ -329,6 +342,7 @@ export interface Nascidos {
   readonly pegadas: FaceDasPegadas;
   readonly vento: FaceDoVento;
   readonly fogo: FaceDoFogo;
+  readonly noAr: FaceDoNoAr;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {
@@ -348,6 +362,7 @@ export interface DoCentral {
   readonly clima: FaceDoClima;
   readonly ceu: Ceu;
   readonly fauna: FaceDaFauna;
+  readonly flora: FaceDaFlora;
   readonly montanha: FaceDaMontanha;
 }
 export type Jogo = DoCentral & Nascidos;
@@ -371,7 +386,6 @@ export interface Restos {
   readonly superficie: { passo: ComHora };
   readonly flora: { batida(fatos: FatosDoCorpo): Ponto | null; folhagem: ComHora; grama: ComHora; passagem: P; folhasDoChao: P; clareira: ComEla };
   readonly montanha: { pedras: ComEla };
-  readonly vento: { visivel(q: Quadro, hora: Readonly<EstadoTempo>, ar: VentoDoQuadro): void; desenho: P };
   readonly tela: { sombra(): void; estilo: P };
   readonly som: { passo: ComFatos };
 }
