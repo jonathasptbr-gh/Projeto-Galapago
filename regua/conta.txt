@@ -1,0 +1,56 @@
+S1 antes total 4 | dado 1 novo 2 índice 0 SISTEMA 1 | existentes 1
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +53)
+     índice: 
+     sistema: main.ts(6l +20)
+S2 antes total 5 | dado 1 novo 2 índice 1 SISTEMA 1 | existentes 2
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +53)
+     índice: index.html(1l +1)
+     sistema: main.ts(7l +28)
+S3 antes total 5 | dado 1 novo 2 índice 1 SISTEMA 1 | existentes 2
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +57)
+     índice: index.html(1l +1)
+     sistema: main.ts(8l +29)
+S1 hoje  total 5 | dado 1 novo 3 índice 1 SISTEMA 0 | existentes 1
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +53) sistemas/poeira.ts(1l +20)
+     índice: sistemas/lista.ts(4l +4)
+     sistema: 
+S2 hoje  total 8 | dado 1 novo 3 índice 3 SISTEMA 1 | existentes 4
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +53) sistemas/poeira.ts(1l +29)
+     índice: index.html(1l +1) sistemas/lista.ts(4l +5) sistemas/tipos.ts(2l +5)
+     sistema: main.ts(1l +1)
+S3 hoje  total 9 | dado 1 novo 3 índice 3 SISTEMA 2 | existentes 5
+     novo: poeira_view.ts(1l +47) sim/poeira.ts(1l +57) sistemas/poeira.ts(1l +30)
+     índice: index.html(1l +1) sistemas/lista.ts(4l +5) sistemas/tipos.ts(2l +7)
+     sistema: main.ts(1l +1) sistemas/pegadas.ts(2l +2)
+H1 antes total 7 | dado 1 novo 2 índice 3 SISTEMA 1 | existentes 4
+     novo: sim/tremor.ts(1l +31) tremor_view.ts(1l +32)
+     índice: index.html(1l +1) hud.ts(1l +1) sim/toque.ts(2l +3)
+     sistema: main.ts(6l +21)
+H2 antes total 7 | dado 1 novo 2 índice 3 SISTEMA 1 | existentes 4
+     novo: sim/tremor.ts(1l +31) tremor_view.ts(1l +32)
+     índice: index.html(1l +1) hud.ts(1l +1) sim/toque.ts(2l +3)
+     sistema: main.ts(6l +23)
+H1 hoje  total 8 | dado 1 novo 3 índice 4 SISTEMA 0 | existentes 4
+     novo: sim/tremor.ts(1l +31) sistemas/tremor.ts(1l +21) tremor_view.ts(1l +32)
+     índice: index.html(1l +1) hud.ts(1l +1) sim/toque.ts(2l +3) sistemas/lista.ts(4l +4)
+     sistema: 
+H2 hoje  total 10 | dado 1 novo 3 índice 5 SISTEMA 1 | existentes 6
+     novo: sim/tremor.ts(1l +31) sistemas/tremor.ts(1l +22) tremor_view.ts(1l +32)
+     índice: index.html(1l +1) hud.ts(1l +1) sim/toque.ts(2l +3) sistemas/lista.ts(4l +4) sistemas/tipos.ts(2l +5)
+     sistema: main.ts(1l +1)
+C1 antes total 4 | dado 1 novo 2 índice 0 SISTEMA 1 | existentes 1
+     novo: companheira_view.ts(1l +72) sim/roteiro.ts(1l +26)
+     índice: 
+     sistema: main.ts(8l +54)
+C2 antes total 4 | dado 1 novo 2 índice 0 SISTEMA 1 | existentes 1
+     novo: companheira_view.ts(1l +72) sim/roteiro.ts(1l +26)
+     índice: 
+     sistema: main.ts(12l +64)
+C1 hoje  total 4 | dado 1 novo 2 índice 1 SISTEMA 0 | existentes 1
+     novo: sim/roteiro.ts(1l +26) sistemas/companheira.ts(1l +69)
+     índice: sistemas/lista.ts(4l +4)
+     sistema: 
+C2 hoje  total 9 | dado 1 novo 3 índice 2 SISTEMA 3 | existentes 5
+     novo: sim/roteiro.ts(1l +26) sistemas/companheira.ts(1l +62) terreno_do_corpo.ts(1l +19)
+     índice: sistemas/lista.ts(4l +4) sistemas/tipos.ts(2l +4)
+     sistema: sistemas/chao.ts(3l +9) sistemas/criatura.ts(4l +2) sistemas/pegadas.ts(1l +3)

@@ -1,0 +1,61 @@
+diff --git a/web/src/sim/poeira.ts b/web/src/sim/poeira.ts
+index 568bb7ece..c0f7cc6ac 100644
+--- a/web/src/sim/poeira.ts
++++ b/web/src/sim/poeira.ts
+@@ -42,6 +42,10 @@ export class Poeira {
+     for (const g of this.graos) if (g.idade < defs.vida_s) this.graos[vivos++] = g;
+     this.graos.length = vivos;
+   }
++  /** Quanto pó (0 a 1) há a até 1 m do ponto. */
++  noAr(x: number, z: number): number {
++    return Math.min(1, this.graos.filter((g) => Math.hypot(g.x - x, g.z - z) < 1).length / 40);
++  }
+   limpar(): void {
+     this.graos.length = 0;
+   }
+diff --git a/web/src/sistemas/pegadas.ts b/web/src/sistemas/pegadas.ts
+index 8e331ab23..e0fb0f039 100644
+--- a/web/src/sistemas/pegadas.ts
++++ b/web/src/sistemas/pegadas.ts
+@@ -11,14 +11,14 @@ import type { FaceDasPegadas, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+ const QUADRO_DO_ENSAIO = 1 / 60;
+ const PASSO_DO_ENSAIO = 0.05;
+ 
+-export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | 'chao' | 'criatura' | 'clima'>) {
++export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | 'chao' | 'criatura' | 'clima' | 'poeira'>) {
+   const marcas = new Pegadas();
+   let desenho: PegadasView | null = null;
+   aoVoltarContexto(jogo.pipeline.renderer, () => desenho?.repintar());
+ 
+   /** A lama do ponto decide se marca; `true` se marcou. */
+   const pisar = (pata: PataNoChao): boolean =>
+-    marcas.marcar(pata, lamaNoPonto(jogo.janela.superficie, jogo.cena.conteudoAtual?.chunks, pata.x, pata.z));
++    marcas.marcar(pata, lamaNoPonto(jogo.janela.superficie, jogo.cena.conteudoAtual?.chunks, pata.x, pata.z) * (1 - jogo.poeira.noAr(pata.x, pata.z)));
+ 
+   return {
+     // As marcas feitas ficam em metros de mundo e não mudam; a lama se lê a cada pouso, na janela e na malha de agora.
+diff --git a/web/src/sistemas/poeira.ts b/web/src/sistemas/poeira.ts
+index 3f0f2dd60..591e55e11 100644
+--- a/web/src/sistemas/poeira.ts
++++ b/web/src/sistemas/poeira.ts
+@@ -16,6 +16,7 @@ export function criarPoeira(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | '
+       poeira.passo(dt, { x: dir.value.x * force.value, z: dir.value.y * force.value });
+       desenho.desenhar(poeira, jogo.pipeline.getSize().h, jogo.ceu.luzGotas);
+     },
++    noAr: (x, z) => poeira.noAr(x, z),
+     testes: {
+       emVolta(): void {
+         const c = jogo.chao.cena(jogo.criatura.corpo.pos);
+diff --git a/web/src/sistemas/tipos.ts b/web/src/sistemas/tipos.ts
+index 259786d35..5b6efa280 100644
+--- a/web/src/sistemas/tipos.ts
++++ b/web/src/sistemas/tipos.ts
+@@ -271,6 +271,8 @@ export interface FaceDasPegadas {
+   ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number;
+ }
+ export interface FaceDaPoeira {
++  /** Quanto pó (0 a 1) há em volta do ponto. */
++  noAr(x: number, z: number): number;
+   /** Os botões de ⚙. */
+   readonly testes: { emVolta(): void };
+ }

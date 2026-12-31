@@ -1,0 +1,90 @@
+diff --git a/web/src/main.ts b/web/src/main.ts
+index c472b8371..a28a8e0b2 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -1428,7 +1428,6 @@ function atualizarFluidez(dt: number): void {
+ const queimandoEm = (x: number, z: number): boolean =>
+   !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
+ /** As chamas dali a ferem? Com a habilidade FOGO, não. */
+-const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
+ /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
+ let microfauna: MicrofaunaView | null = null;
+ /** E3d: dias de jogo contínuos (o bicho queimado volta em ~1 dia) e o contexto do último quadro. */
+@@ -1738,8 +1737,10 @@ const aguaDoCorpo: AguaDoCorpo = {
+     const x = origemMundo.x + p.x / PX, z = origemMundo.y + p.y / PX;
+     return profundidadeAguaEm(x, z) >= LAMINA_SUSTENTA ? laminaEm(x, z) : null;
+   },
+-  profNado: () => (correSobreAgua() ? 0 : profNadoDela()),
++  profNado: () => nadoDeQuemAnda ?? (correSobreAgua() ? 0 : profNadoDela()),
+ };
++/** O de outro corpo, enquanto ele anda. */
++let nadoDeQuemAnda: number | null = null;
+ 
+ /** A lâmina d'água (topo) no ponto de mundo; sem água, -∞. */
+ function laminaEm(x: number, z: number): number {
+@@ -3350,22 +3351,26 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
+   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
+ }
+ 
+-/** Ela nasce 2 m ao lado da criatura. */
+-function nascerCompanheira(): void {
+-  if (!corpo) return;
+-  const c = paraCena(corpo.pos), x = c.x + 2, z = c.z, novo = new Corpo(acoesJson as unknown as Defs);
+-  novo.autonomia = 'parado';
+-  novo.pos = simDeMundo(x, z);
+-  novo.terreno = {
++/** O que o chão faz com o passo de um corpo. Lê a janela de agora: a troca não o religa. */
++function terrenoDo(c: Corpo, seu: { naLamina(): boolean; imune(): boolean; passo(): number }): NonNullable<Corpo['terreno']> {
++  return {
+     fatorVelocidade(px, py) {
+       const p = paraCena({ x: px, y: py });
+-      return (superficie?.fatorVelocidade(p.x, p.z, novo.olhar) ?? 1) * fatorVau(profundidadeAguaDela(p.x, p.z), novo.porte);
++      return seu.passo() * (superficie?.fatorVelocidade(p.x, p.z, c.olhar) ?? 1) * (seu.naLamina() ? 1 : fatorVau(profundidadeAguaDela(p.x, p.z), c.porte));
+     },
+     emChamas(px, py) {
+       const p = paraCena({ x: px, y: py });
+-      return !!fogo && fogo.estado({ x: Math.floor(p.x - fogo.origem[0]), y: Math.floor(p.z - fogo.origem[1]) }) === 'queimando';
++      return !seu.imune() && queimandoEm(p.x, p.z);
+     },
+   };
++}
++/** Ela nasce 2 m ao lado da criatura. */
++function nascerCompanheira(): void {
++  if (!corpo) return;
++  const c = paraCena(corpo.pos), x = c.x + 2, z = c.z, novo = new Corpo(acoesJson as unknown as Defs);
++  novo.autonomia = 'parado';
++  novo.pos = simDeMundo(x, z);
++  novo.terreno = terrenoDo(novo, { naLamina: () => false, imune: () => false, passo: () => 1 });
+   const prof = PROF_NADO * novo.porte;
+   companheira = { corpo: novo, roteiro: new Roteiro({ x, z }), desenho: new CompanheiraView({
+     local: localDe, doCorpo: (px, pz) => alturaCorpoEm({ x: px, z: pz }, prof), semApoio: (px, pz) => alturaCorpoSemPonte({ x: px, z: pz }, prof),
+@@ -3379,9 +3384,11 @@ function atualizarCompanheira(dt: number): void {
+   atorDaCompanheira.root.visible = !(x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA);
+   if (!atorDaCompanheira.root.visible) return;
+   roteiro.passo(dt, comandosDaCompanheira, simDeMundo);
++  nadoDeQuemAnda = PROF_NADO * ela.porte;
+   for (accCompanheira += dt; accCompanheira >= FIXED; accCompanheira -= FIXED) ela.passo(FIXED, mundo, []);
++  nadoDeQuemAnda = null;
+   ela.drenarEventos();
+-  desenho.quadro(dt, ela, atorDaCompanheira, accCompanheira / FIXED);
++  pousosLobo.push(...desenho.quadro(dt, ela, atorDaCompanheira, accCompanheira / FIXED));
+ }
+ 
+ const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo();
+@@ -4281,15 +4288,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
+   // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
+   // corpo, em px da SIM. O adaptador lê `superficie` e `origemMundo` VIVOS, então
+   // o streaming troca a janela sem recriar o corpo nem religar a regra.
+-  corpo.terreno = {
+-    // Vau (2026-12-04): na água a marcha cai com a profundidade.
+-    // MA3b: o deslizamento atrasa o passo por um instante.
+-    fatorVelocidade: (x, y) =>
+-      (pedrasSoltas?.sim.fatorPasso() ?? 1) *
+-      (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
+-      (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
+-    emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
+-  };
++  corpo.terreno = terrenoDo(corpo, { naLamina: correSobreAgua, imune: () => imuneAoFogo(habilidades), passo: () => pedrasSoltas?.sim.fatorPasso() ?? 1 });
+ 
+   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.
+   tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });

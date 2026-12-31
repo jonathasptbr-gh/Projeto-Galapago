@@ -1,0 +1,92 @@
+diff --git a/web/index.html b/web/index.html
+index 3a3d9d117..d1c88f99f 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -247,6 +247,7 @@
+                 <button id="testeVirada">VIRADA DA ESTAÇÃO: PULAR AO MEIO</button>
+                 <button id="testeRajada">RAJADA FORTE AGORA</button>
+                 <button id="testeSoproPulo">SOPRO DO PULO AGORA</button>
++                <button id="testePoeira">POEIRA EM VOLTA AGORA</button>
+                 <button id="testeSons">TESTAR SONS</button>
+               </div>
+               <div class="subgrupo" id="sonsBox" hidden></div>
+diff --git a/web/src/main.ts b/web/src/main.ts
+index 6a53762a4..f39660859 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -3839,6 +3839,7 @@ async function boot(): Promise<void> {
+   ligarBotoesCenario();
+   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
+   // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
++  document.getElementById('testePoeira')?.addEventListener('click', () => jogo.poeira.testes.emVolta());
+   const rajadaBotao = document.getElementById('testeRajada');
+   let rajadasTeste = 0;
+   rajadaBotao?.addEventListener('click', () => {
+diff --git a/web/src/sistemas/lista.ts b/web/src/sistemas/lista.ts
+index fca2f4e75..20893459c 100644
+--- a/web/src/sistemas/lista.ts
++++ b/web/src/sistemas/lista.ts
+@@ -23,7 +23,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
+   const silhueta = criarSilhueta(jogo);
+   const pegadas = criarPegadas(jogo);
+   const poeira = criarPoeira(jogo);
+-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas };
++  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas, poeira };
+   /** A ordem de ouvir os avisos e de preparar. */
+   const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas, poeira];
+ 
+diff --git a/web/src/sistemas/poeira.ts b/web/src/sistemas/poeira.ts
+index 8360cf362..3f0f2dd60 100644
+--- a/web/src/sistemas/poeira.ts
++++ b/web/src/sistemas/poeira.ts
+@@ -1,9 +1,9 @@
+ /** A POEIRA: a pata que bate correndo no chão seco levanta pó, que o vento leva. */
+ import { PoeiraView } from '../poeira_view';
+ import { Poeira, secura } from '../sim/poeira';
+-import type { Jogo, Quadro, Sistema, VistaDela } from './tipos';
++import type { FaceDaPoeira, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+ 
+-export function criarPoeira(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'ceu'>) {
++export function criarPoeira(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'criatura' | 'ceu'>) {
+   const poeira = new Poeira(), desenho = new PoeiraView(jogo.palco);
+   return {
+     mudou: { janela: 'relê a cada uso', salto: () => poeira.limpar(), relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
+@@ -16,5 +16,14 @@ export function criarPoeira(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | '
+       poeira.passo(dt, { x: dir.value.x * force.value, z: dir.value.y * force.value });
+       desenho.desenhar(poeira, jogo.pipeline.getSize().h, jogo.ceu.luzGotas);
+     },
+-  } satisfies Sistema & Record<string, unknown>;
++    testes: {
++      emVolta(): void {
++        const c = jogo.chao.cena(jogo.criatura.corpo.pos);
++        for (let i = 0; i < 12; i++) {
++          const a = (i / 12) * Math.PI * 2, x = c.x + Math.cos(a), z = c.z + Math.sin(a);
++          poeira.levantar(x, jogo.chao.visivel(x, z), z, 1);
++        }
++      },
++    },
++  } satisfies Sistema & FaceDaPoeira & Record<string, unknown>;
+ }
+diff --git a/web/src/sistemas/tipos.ts b/web/src/sistemas/tipos.ts
+index bede71062..259786d35 100644
+--- a/web/src/sistemas/tipos.ts
++++ b/web/src/sistemas/tipos.ts
+@@ -270,6 +270,10 @@ export interface FaceDasPegadas {
+   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */
+   ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number;
+ }
++export interface FaceDaPoeira {
++  /** Os botões de ⚙. */
++  readonly testes: { emVolta(): void };
++}
+ export interface FaceDoClima {
+   /** `null` antes do primeiro quadro. */
+   readonly agora: EstadoClima | null;
+@@ -300,6 +304,7 @@ export interface Nascidos {
+   readonly entrada: FaceDaEntrada;
+   readonly silhueta: FaceDaSilhueta;
+   readonly pegadas: FaceDasPegadas;
++  readonly poeira: FaceDaPoeira;
+ }
+ /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
+ export interface DoCentral {

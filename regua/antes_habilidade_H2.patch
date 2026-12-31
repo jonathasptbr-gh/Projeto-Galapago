@@ -1,0 +1,13 @@
+diff --git a/web/src/main.ts b/web/src/main.ts
+index 650a49de2..ceff99ba2 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -2323,6 +2323,8 @@ function atualizarTremor(dt: number, eventos: readonly string[]): void {
+   if (eventos.includes('bote:pouso') && habilidades.tremor) {
+     const { x, z } = paraCena(corpo.pos);
+     tremores.bater(x, z, corpo.porte);
++    // O fruto das árvores em volta cai.
++    quedaFrutos.bote({ x: x - 1, z }, { x: x + 1, z });
+     for (const p of sentidoEm(x, z, corpo.porte)) abalar('cratera', p.x, p.z);
+     rig.chacoalhar();
+   }

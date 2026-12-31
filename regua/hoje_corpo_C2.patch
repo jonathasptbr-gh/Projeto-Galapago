@@ -1,0 +1,194 @@
+diff --git a/web/src/sistemas/chao.ts b/web/src/sistemas/chao.ts
+index c6e48a855..6fd9207b8 100644
+--- a/web/src/sistemas/chao.ts
++++ b/web/src/sistemas/chao.ts
+@@ -141,8 +141,15 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
+       const { x, y: z } = local(p);
+       return fundura(x, z) >= LAMINA_SUSTENTA ? lamina(x, z) : null;
+     },
+-    profNado: () => (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),
++    profNado: () => nadoDeQuemAnda ?? (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),
+   };
++  /** O de outro corpo, enquanto ele anda. */
++  let nadoDeQuemAnda: number | null = null;
++  function andarCom(nado: number, passo: () => void): void {
++    nadoDeQuemAnda = nado;
++    passo();
++    nadoDeQuemAnda = null;
++  }
+   /** R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela viram colisores do corpo (px locais). */
+   function contato(): void {
+     const { mundo, origem } = jogo.janela;
+@@ -172,7 +179,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
+       if (!onde || onde.length) jogo.avisar.lajes({ onde });
+       contato();
+     },
+-    contato,
++    contato, andarCom,
+     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
+     visivel, comLaje, leito, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
+diff --git a/web/src/sistemas/companheira.ts b/web/src/sistemas/companheira.ts
+index 7314ddd31..76e7bacb7 100644
+--- a/web/src/sistemas/companheira.ts
++++ b/web/src/sistemas/companheira.ts
+@@ -1,20 +1,19 @@
+ /** A COMPANHEIRA: um segundo corpo, mandado por um roteiro, que anda em volta de onde nasceu. */
+ import acoesJson from '../../../dados/acoes.json';
+-import { CorpoView } from '../corpo_view';
+-import { fatorVau } from '../sim/agua';
++import { CorpoView, nadoDe } from '../corpo_view';
+ import { criarComandos } from '../sim/comandos';
+ import { Corpo, type Defs } from '../sim/corpo';
+ import { Roteiro } from '../sim/roteiro';
+ import { PX_CELULA as PX } from '../streaming_comum';
++import { PASSO_S, terrenoDo } from '../terreno_do_corpo';
+ import type { WolfActor } from '../world';
+ import { carregarLobo } from '../world_gen';
+ import type { Jogo, Quadro, Sistema } from './tipos';
+ 
+-const PASSO_S = 1 / 60;
+ /** Onde ela nasce, ao lado da criatura (m). */
+ const AO_LADO = 2;
+ 
+-export function criarCompanheira(jogo: Pick<Jogo, 'palco' | 'janela' | 'chao' | 'criatura' | 'fogo'>) {
++export function criarCompanheira(jogo: Pick<Jogo, 'palco' | 'janela' | 'chao' | 'criatura' | 'pegadas' | 'fogo'>) {
+   let vive: { corpo: Corpo; roteiro: Roteiro; desenho: CorpoView } | null = null;
+   let ator: WolfActor | null = null, pedido = false;
+   let sobra = 0;
+@@ -25,16 +24,7 @@ export function criarCompanheira(jogo: Pick<Jogo, 'palco' | 'janela' | 'chao' |
+     const corpo = new Corpo(acoesJson as unknown as Defs);
+     corpo.autonomia = 'parado';
+     corpo.pos = jogo.chao.px(x, z);
+-    corpo.terreno = {
+-      fatorVelocidade(px, py) {
+-        const p = jogo.chao.cena({ x: px, y: py });
+-        return jogo.janela.superficie.fatorVelocidade(p.x, p.z, corpo.olhar) * fatorVau(jogo.chao.funduraSentida(p.x, p.z), corpo.porte);
+-      },
+-      emChamas(px, py) {
+-        const p = jogo.chao.cena({ x: px, y: py });
+-        return jogo.fogo.queimando(p.x, p.z);
+-      },
+-    };
++    corpo.terreno = terrenoDo(corpo, jogo, { naLamina: () => false, imune: () => false, passo: () => 1 });
+     vive = { corpo, roteiro: new Roteiro({ x, z }), desenho: new CorpoView() };
+   }
+ 
+@@ -61,9 +51,12 @@ export function criarCompanheira(jogo: Pick<Jogo, 'palco' | 'janela' | 'chao' |
+       ator.root.visible = jogo.chao.dentro(x, z);
+       if (!ator.root.visible) return;
+       roteiro.passo(dt, comandos, jogo.chao.px);
+-      for (sobra += dt; sobra >= PASSO_S; sobra -= PASSO_S) corpo.passo(PASSO_S, jogo.janela.mundo, []);
++      jogo.chao.andarCom(nadoDe(corpo.porte), () => {
++        for (sobra += dt; sobra >= PASSO_S; sobra -= PASSO_S) corpo.passo(PASSO_S, jogo.janela.mundo, []);
++      });
+       corpo.drenarEventos();
+-      desenho.quadro({ dt, corpo, ator, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: false });
++      const { pousos } = desenho.quadro({ dt, corpo, ator, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: false });
++      jogo.pegadas.marcar(pousos);
+     },
+   } satisfies Sistema & Record<string, unknown>;
+ }
+diff --git a/web/src/sistemas/criatura.ts b/web/src/sistemas/criatura.ts
+index fccaf95dd..f66154a29 100644
+--- a/web/src/sistemas/criatura.ts
++++ b/web/src/sistemas/criatura.ts
+@@ -3,16 +3,14 @@ import acoesJson from '../../../dados/acoes.json';
+ import { gravarPreferencia, lerEscolhaDoJogador } from '../armazenamento';
+ import { CorpoView, nadoDe } from '../corpo_view';
+ import { pronto } from '../nucleo';
+-import { fatorVau } from '../sim/agua';
+ import { criarComandos } from '../sim/comandos';
+ import { Corpo, type Defs } from '../sim/corpo';
+ import { imuneAoFogo } from '../sim/toque';
+ import type { Vec2 } from '../sim/vec';
+ import { PX_CELULA as PX } from '../streaming_comum';
++import { PASSO_S, terrenoDo } from '../terreno_do_corpo';
+ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+ 
+-/** O passo da física (s): o mesmo em qualquer taxa de quadros. */
+-const PASSO_S = 1 / 60;
+ const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
+ 
+ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'habilidades' | 'montanha' | 'fogo'>) {
+@@ -45,18 +43,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
+       const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
+       if (puloGuardado !== null) novo.puloAuto = puloGuardado === '1';
+       novo.pos = { ...pos };
+-      // A superfície e o fogo falam em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
+-      novo.terreno = {
+-        // Na água a marcha cai com a fundura; o deslizamento atrasa o passo por um instante.
+-        fatorVelocidade(px, py) {
+-          const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
+-          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
+-        },
+-        emChamas(px, py) {
+-          const { origem } = jogo.janela;
+-          return !imuneAoFogo(jogo.habilidades) && jogo.fogo.queimando(origem.x + px / PX, origem.y + py / PX);
+-        },
+-      };
++      novo.terreno = terrenoDo(novo, jogo, { naLamina: correSobreAgua, imune: () => imuneAoFogo(jogo.habilidades), passo: () => jogo.montanha.fatorPasso() });
+       corpo = novo;
+       return novo;
+     },
+diff --git a/web/src/sistemas/pegadas.ts b/web/src/sistemas/pegadas.ts
+index 8e331ab23..4c9d6fea7 100644
+--- a/web/src/sistemas/pegadas.ts
++++ b/web/src/sistemas/pegadas.ts
+@@ -34,6 +34,9 @@ export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | '
+       const { x, z } = jogo.chao.cena(corpo.pos);
+       desenho?.atualizar(jogo.pipeline.renderer, marcas.lista, marcas.versao, x, z, dt);
+     },
++    marcar(pousos: readonly PataNoChao[]): void {
++      for (const pata of pousos) pisar(pata);
++    },
+     ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number {
+       const { corpo } = jogo.criatura, { wolf } = jogo.cena;
+       let marcou = 0;
+diff --git a/web/src/sistemas/tipos.ts b/web/src/sistemas/tipos.ts
+index bede71062..0ed2c4745 100644
+--- a/web/src/sistemas/tipos.ts
++++ b/web/src/sistemas/tipos.ts
+@@ -182,6 +182,8 @@ export interface FaceDoChao {
+   caidas(): readonly FormaCaida[];
+   /** Põe na `Mundo` os colisores que a cena já montou, sem esperar o próximo quadro. */
+   contato(): void;
++  /** O passo de um corpo que não é a criatura, com a fundura (m) em que ele perde o pé. */
++  andarCom(nado: number, passo: () => void): void;
+   /** Ponto local da janela (px da simulação) em metros, `{ x, y }`. */
+   local(p: Vec2): Vec2;
+   /** O mesmo, `{ x, z }`, em `em` se vier. */
+@@ -267,6 +269,8 @@ export interface FaceDaCriatura {
+   comprimento(): number;
+ }
+ export interface FaceDasPegadas {
++  /** As patas de outro corpo que tocaram o chão neste quadro. */
++  marcar(pousos: readonly PataNoChao[]): void;
+   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */
+   ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number;
+ }
+diff --git a/web/src/terreno_do_corpo.ts b/web/src/terreno_do_corpo.ts
+new file mode 100644
+index 000000000..ccdbdc077
+--- /dev/null
++++ b/web/src/terreno_do_corpo.ts
+@@ -0,0 +1,19 @@
++/** O que o chão faz com o passo de um corpo: a neve, a água pelas pernas e a chama. Lê a janela de agora: a troca não o religa. */
++import { fatorVau } from './sim/agua';
++import type { Corpo } from './sim/corpo';
++import type { Jogo } from './sistemas/tipos';
++
++/** O passo da física (s): o mesmo em qualquer taxa de quadros. */
++export const PASSO_S = 1 / 60;
++/** O que este corpo tem de seu. */
++export interface DoCorpo { naLamina(): boolean; imune(): boolean; passo(): number }
++export const terrenoDo = (corpo: Corpo, jogo: Pick<Jogo, 'janela' | 'chao' | 'fogo'>, seu: DoCorpo): NonNullable<Corpo['terreno']> => ({
++  fatorVelocidade(px, py) {
++    const { x, z } = jogo.chao.cena({ x: px, y: py });
++    return seu.passo() * jogo.janela.superficie.fatorVelocidade(x, z, corpo.olhar) * (seu.naLamina() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), corpo.porte));
++  },
++  emChamas(px, py) {
++    const { x, z } = jogo.chao.cena({ x: px, y: py });
++    return !seu.imune() && jogo.fogo.queimando(x, z);
++  },
++});

@@ -1,0 +1,201 @@
+diff --git a/dados/tremor.json b/dados/tremor.json
+new file mode 100644
+index 000000000..10832cfe6
+--- /dev/null
++++ b/dados/tremor.json
+@@ -0,0 +1,6 @@
++{
++ "_leia": "Habilidade TREMOR (web/src/sim/tremor.ts): o pouso do bote sacode o chão. raio_m: o alcance de um corpo de porte 1; dura_s: o anel abre até o alcance; abalos: em quantos pontos da beira os bichos sentem, além do centro.",
++ "raio_m": 4,
++ "dura_s": 0.6,
++ "abalos": 6
++}
+diff --git a/web/index.html b/web/index.html
+index 3a3d9d117..ea92a7dda 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -195,6 +195,7 @@
+               <button id="habCratera">CRATERA · SEGURAR PARADO: OFF</button>
+               <button id="habAgua">ÁGUA · CORRER: OFF</button>
+               <button id="habVento">VENTO · BOTE: OFF</button>
++              <button id="habTremor">TREMOR · POUSO DO BOTE: OFF</button>
+             </div>
+           </details>
+           <details class="grupo" id="grupoTempo">
+diff --git a/web/src/hud.ts b/web/src/hud.ts
+index 307f539b2..2cd41f941 100644
+--- a/web/src/hud.ts
++++ b/web/src/hud.ts
+@@ -10,6 +10,7 @@ const BOTAO_HABILIDADE: Record<Habilidade, { id: string; nome: string }> = {
+   cratera: { id: 'habCratera', nome: 'CRATERA' },
+   agua: { id: 'habAgua', nome: 'ÁGUA' },
+   vento: { id: 'habVento', nome: 'VENTO' },
++  tremor: { id: 'habTremor', nome: 'TREMOR' },
+ };
+ 
+ export interface HudCallbacks {
+diff --git a/web/src/main.ts b/web/src/main.ts
+index dcf6ac291..650a49de2 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -41,6 +41,8 @@ import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from './sim/ar_vento';
+ import type { AmostraChao } from './sim/vento_visivel';
+ import { indicePesoJanela } from './sim/mapa/janela';
+ import { NuvemCrateraView } from './nuvem_cratera_view';
++import { Tremores, sentidoEm } from './sim/tremor';
++import { TremorView } from './tremor_view';
+ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
+ import { fluxoVisualGrade } from './sim/agua_poca';
+ import { espelho, informarAnimal } from './agua_espelho';
+@@ -347,6 +349,9 @@ function moverFolhas(dt: number): void {
+ }
+ /** M-L9: poeira (ou respingo e névoa) que cobre a cratera enquanto os chunks dela montam. */
+ const nuvemCratera = new NuvemCrateraView(scene);
++/** O tremor (habilidade): o pouso do bote sacode o chão. */
++const tremores = new Tremores();
++const tremorView = new TremorView(scene);
+ const contatoNuvem: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
+ const rig = new CameraRig();
+ /** A faixa de zoom da caixa da sombra em uso (`caixa_sombra`: perto 6–15, longe 14–18,75). */
+@@ -908,6 +913,7 @@ function iniciarEnsaio(): void {
+     porEm: (x, z, yaw) => {
+       if (!corpo || !mundo) return;
+       corpo.porEm(simDeMundo(x, z));
++      tremores.limpar();
+       comandos.pararDeCorrer();
+       corpo._autoEspera = 1e9;
+       corpo.autonomia = 'parado';
+@@ -2038,6 +2044,7 @@ function porNoPonto(x: number, z: number): void {
+   if (!corpo) return;
+   caminho?.cancelar();
+   corpo.porEm(simDeMundo(x, z));
++  tremores.limpar();
+ }
+ 
+ /** Adianta `segundos` de chuva na água da janela, de uma vez. */
+@@ -2309,6 +2316,19 @@ const quedaFrutos = criarQuedaDeFrutos({
+   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
+ });
+ 
++/** A habilidade TREMOR: ligada, o pouso do bote sacode o chão, espanta os bichos e balança a vista. */
++function atualizarTremor(dt: number, eventos: readonly string[]): void {
++  if (!corpo) return;
++  tremores.passo(dt);
++  if (eventos.includes('bote:pouso') && habilidades.tremor) {
++    const { x, z } = paraCena(corpo.pos);
++    tremores.bater(x, z, corpo.porte);
++    for (const p of sentidoEm(x, z, corpo.porte)) abalar('cratera', p.x, p.z);
++    rig.chacoalhar();
++  }
++  tremorView.desenhar(tremores, (x, z) => Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z)));
++}
++
+ /** Bote → vento (habilidade VENTO): o sopro na linha do bote e um anel de rajadas para fora do corpo. */
+ function ventoDoBote(): void {
+   if (!vento || !corpo) return;
+@@ -3767,6 +3787,7 @@ function quadroDoLoop(now: number): void {
+   pulsoAgua ||= eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
+   // E2b: o bote solta o vento (se ligado no seletor).
+   if (eventosCorpo.includes('bote:on') && habilidades.vento) ventoDoBote();
++  atualizarTremor(dt, eventosCorpo);
+   // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
+   // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
+   const batidaArvore = eventosCorpo.includes('esbarrao:arvore') ? corpo.esbarraoEm : null;
+diff --git a/web/src/sim/toque.ts b/web/src/sim/toque.ts
+index 6325ec680..44a24673f 100644
+--- a/web/src/sim/toque.ts
++++ b/web/src/sim/toque.ts
+@@ -60,8 +60,8 @@ export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx:
+ // ------------------------------------------------------------- seletor
+ 
+ /** As quatro habilidades por gesto, cada uma no seletor de ⚙. */
+-export type Habilidade = 'fogo' | 'cratera' | 'agua' | 'vento';
+-export const HABILIDADES_GESTO: readonly Habilidade[] = ['fogo', 'cratera', 'agua', 'vento'];
++export type Habilidade = 'fogo' | 'cratera' | 'agua' | 'vento' | 'tremor';
++export const HABILIDADES_GESTO: readonly Habilidade[] = ['fogo', 'cratera', 'agua', 'vento', 'tremor'];
+ 
+ /** Gesto de cada habilidade (rótulo do seletor e do guia). */
+ export const GESTO_DA_HABILIDADE: Record<Habilidade, string> = {
+@@ -69,6 +69,7 @@ export const GESTO_DA_HABILIDADE: Record<Habilidade, string> = {
+   cratera: 'SEGURAR PARADO',
+   agua: 'CORRER',
+   vento: 'BOTE',
++  tremor: 'POUSO DO BOTE',
+ };
+ 
+ export type Seletor = Record<Habilidade, boolean>;
+diff --git a/web/src/sim/tremor.ts b/web/src/sim/tremor.ts
+new file mode 100644
+index 000000000..f7002229f
+--- /dev/null
++++ b/web/src/sim/tremor.ts
+@@ -0,0 +1,31 @@
++/** O TREMOR: quem pousa o bote sacode o chão em volta. Em metros de mundo; vale para qualquer corpo, pelo porte. */
++import defs from '../../../dados/tremor.json';
++
++interface Tremor { readonly x: number; readonly z: number; readonly raio: number; idade: number }
++/** Os pontos em que os bichos sentem o tremor: o centro e a beira. */
++export function sentidoEm(x: number, z: number, porte: number): { x: number; z: number }[] {
++  const raio = defs.raio_m * porte, out = [{ x, z }];
++  for (let i = 0; i < defs.abalos; i++) {
++    const a = (i / defs.abalos) * Math.PI * 2;
++    out.push({ x: x + Math.cos(a) * raio, z: z + Math.sin(a) * raio });
++  }
++  return out;
++}
++export class Tremores {
++  readonly vivos: Tremor[] = [];
++  bater(x: number, z: number, porte: number): void {
++    this.vivos.push({ x, z, raio: defs.raio_m * porte, idade: 0 });
++  }
++  passo(dt: number): void {
++    for (const t of this.vivos) t.idade += dt;
++    while (this.vivos.length && this.vivos[0].idade >= defs.dura_s) this.vivos.shift();
++  }
++  limpar(): void {
++    this.vivos.length = 0;
++  }
++  /** O raio (m) e a força (0 a 1) do anel agora. */
++  anel(t: Tremor): { raio: number; forca: number } {
++    const u = t.idade / defs.dura_s;
++    return { raio: t.raio * Math.sqrt(u), forca: 1 - u };
++  }
++}
+diff --git a/web/src/tremor_view.ts b/web/src/tremor_view.ts
+new file mode 100644
+index 000000000..857b2282a
+--- /dev/null
++++ b/web/src/tremor_view.ts
+@@ -0,0 +1,32 @@
++/** O anel do tremor no chão: uma fita que acompanha o relevo. */
++import * as THREE from 'three';
++import type { Tremores } from './sim/tremor';
++
++const LADOS = 48, LARGURA_M = 0.25, FOLGA_M = 0.06;
++export class TremorView {
++  private readonly pos = new Float32Array((LADOS + 1) * 2 * 3);
++  private readonly malha: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
++
++  constructor(cena: THREE.Scene) {
++    const geo = new THREE.BufferGeometry(), indice: number[] = [];
++    for (let i = 0; i < LADOS; i++) indice.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
++    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
++    geo.setIndex(indice);
++    this.malha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd8c39a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
++    Object.assign(this.malha, { name: 'tremor', visible: false, frustumCulled: false, renderOrder: 4 });
++    cena.add(this.malha);
++  }
++  /** Só o último: dois botes não cabem no tempo de um anel. */
++  desenhar(tremores: Tremores, chao: (x: number, z: number) => number): void {
++    const t = tremores.vivos.at(-1);
++    this.malha.visible = !!t;
++    if (!t) return;
++    const { raio, forca } = tremores.anel(t);
++    for (let i = 0; i <= LADOS; i++) for (const [k, r] of [raio, raio + LARGURA_M].entries()) {
++      const a = (i / LADOS) * Math.PI * 2, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r;
++      this.pos.set([x, chao(x, z) + FOLGA_M, z], (i * 2 + k) * 3);
++    }
++    this.malha.geometry.attributes.position.needsUpdate = true;
++    this.malha.material.opacity = 0.7 * forca;
++  }
++}

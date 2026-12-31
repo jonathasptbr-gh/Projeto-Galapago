@@ -1,0 +1,237 @@
+diff --git a/dados/roteiro.json b/dados/roteiro.json
+new file mode 100644
+index 000000000..d78df77ac
+--- /dev/null
++++ b/dados/roteiro.json
+@@ -0,0 +1,6 @@
++{
++ "_leia": "O roteiro do segundo corpo (web/src/sim/roteiro.ts): pontos (m) em volta de onde ele nasceu, na ordem, em volta; pausa_s: parado em cada um; corre: nos trechos com 1.",
++ "pontos_m": [[5, 0], [5, 5], [0, 5], [0, 0]],
++ "corre": [1, 0, 1, 0],
++ "pausa_s": 0.4
++}
+diff --git a/web/src/companheira_view.ts b/web/src/companheira_view.ts
+new file mode 100644
+index 000000000..5af7d040d
+--- /dev/null
++++ b/web/src/companheira_view.ts
+@@ -0,0 +1,72 @@
++/** A COMPANHEIRA na tela: onde o segundo corpo aparece, em que se apoia, o clipe no ritmo do passo e as patas no chão. */
++import type { Laje } from './sim/mapa/lajes_montanha';
++import { pousosAVista, ritmoDoLobo, toqueDoLeitor } from './patas_lobo';
++import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
++import type { Corpo } from './sim/corpo';
++import { InclinacaoDoCorpo } from './sim/inclina_corpo';
++import { patasNoChao, type AmostraPata, type PataNoChao } from './sim/pegadas';
++import type { Vec2 } from './sim/vec';
++import { PX_CELULA as PX } from './streaming_comum';
++import type { WolfActor } from './world';
++
++/** O chão, que mora no `main`. */
++export interface ChaoDaCompanheira {
++  local(p: Vec2): Vec2;
++  doCorpo(x: number, z: number): number;
++  semApoio(x: number, z: number): number;
++  apoioAlto(x: number, z: number): number | null;
++  lajeSob(x: number, z: number): Laje | null;
++  topoDaLaje(x: number, z: number): number;
++  fundura(x: number, z: number): number;
++}
++export class CompanheiraView {
++  private readonly altura = new AlturaDoCorpo();
++  private readonly inclinacao = new InclinacaoDoCorpo();
++  private readonly amostras: AmostraPata[] = [];
++  private readonly antes: Vec2 = { x: 0, y: 0 };
++  private marcha = 0;
++
++  constructor(private readonly chao: ChaoDaCompanheira) {}
++
++  rebasear(dxPx: number, dyPx: number): void {
++    this.antes.x -= dxPx;
++    this.antes.y -= dyPx;
++  }
++  quadro(dt: number, corpo: Corpo, ator: WolfActor, fracao: number): PataNoChao[] {
++    const { inclinacao, antes, chao } = this, visto = corpo.vista(fracao), local = chao.local(visto);
++    const chaoY = this.alturaDoApoio(dt, corpo, local.x, local.y);
++    ator.root.position.set(local.x, chaoY + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
++    ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacao.lado, 'YXZ');
++    const andando = corpo.emDeslocamento();
++    const clipe = corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : andando ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle';
++    ator.setClip(clipe);
++    const passoPx = Math.hypot(visto.x - antes.x, visto.y - antes.y), velPx = dt > 0 ? passoPx / dt : 0;
++    antes.x = visto.x;
++    antes.y = visto.y;
++    this.marcha += (velPx - this.marcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
++    ator.setMarcha(andando ? ritmoDoLobo(clipe, this.marcha / PX / inclinacao.noPlano) : 1);
++    ator.patas?.soltar();
++    ator.mixer.update(dt);
++    const leitor = ator.patas;
++    if (!leitor) return [];
++    const c = chao.local(corpo.pos), toque = toqueDoLeitor(leitor);
++    const pousos = toque.amostrar(leitor.ler(this.amostras), dt, this.marcha / PX, Math.atan2(corpo.olhar.y, corpo.olhar.x),
++      patasNoChao(corpo.noAr(), chao.fundura(c.x, c.y), corpo.porte));
++    leitor.fixar(toque.desvio, inclinacao.chao);
++    return pousosAVista(leitor, pousos);
++  }
++  private alturaDoApoio(dt: number, corpo: Corpo, x: number, z: number): number {
++    const { chao } = this, salto = corpo.saltoDePedra(), cai = corpo.mergulho(), ali = chao.doCorpo(x, z);
++    const em = (p: Vec2): number => {
++      const l = chao.local(p);
++      return chao.doCorpo(l.x, l.y);
++    };
++    const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
++    const laje = chao.lajeSob(x, z);
++    const apoio: Apoio = salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.topoDaLaje(x, z) ? laje : 'chao';
++    const plano = apoio === 'ponte' ? null
++      : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.topoDaLaje(px, pz), chao.semApoio(px, pz));
++    this.inclinacao.quadro(dt, plano, x, z, corpo.olhar.x, corpo.olhar.y, corpo.porte, corpo.z / PX);
++    return this.altura.quadro(dt, apoio, y, x, z);
++  }
++}
+diff --git a/web/src/main.ts b/web/src/main.ts
+index dcf6ac291..c472b8371 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -131,7 +131,10 @@ import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_
+ import { faltaDaMontanha, pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
+ import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
+ import { guardaDaJanela, lembrarInicio } from './janela_guardada';
+-import { anteciparLobo } from './world_gen';
++import { anteciparLobo, carregarLobo } from './world_gen';
++import { CompanheiraView } from './companheira_view';
++import { Roteiro } from './sim/roteiro';
++import type { WolfActor } from './world';
+ import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
+ import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
+ import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
+@@ -465,6 +468,11 @@ const passagem = new Passagem();
+ const pegadas = new Pegadas();
+ /** L14: a reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
+ const passadaLobo = new Passada();
++/** A companheira: um segundo corpo, mandado por um roteiro, que anda em volta de onde nasceu. */
++let companheira: { corpo: Corpo; roteiro: Roteiro; desenho: CompanheiraView } | null = null;
++let atorDaCompanheira: WolfActor | null = null;
++let accCompanheira = 0;
++const comandosDaCompanheira = criarComandos(() => (companheira && mundo ? { corpo: companheira.corpo, mundo, alvos: [], comFogo: false } : null));
+ const amostrasPatas: AmostraPata[] = [];
+ /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
+ const gramaCaptura = new Map<string, CrescerDaGrama>();
+@@ -908,6 +916,7 @@ function iniciarEnsaio(): void {
+     porEm: (x, z, yaw) => {
+       if (!corpo || !mundo) return;
+       corpo.porEm(simDeMundo(x, z));
++      nascerCompanheira();
+       comandos.pararDeCorrer();
+       corpo._autoEspera = 1e9;
+       corpo.autonomia = 'parado';
+@@ -2038,6 +2047,7 @@ function porNoPonto(x: number, z: number): void {
+   if (!corpo) return;
+   caminho?.cancelar();
+   corpo.porEm(simDeMundo(x, z));
++  nascerCompanheira();
+ }
+ 
+ /** Adianta `segundos` de chuva na água da janela, de uma vez. */
+@@ -2217,6 +2227,8 @@ function rebasearJanela(dx: number, dz: number): void {
+     p.y -= dz * PX;
+   }
+   caminho?.rebasear(dx * PX, dz * PX);
++  companheira?.corpo.rebasear(dx * PX, dz * PX);
++  companheira?.desenho.rebasear(dx * PX, dz * PX);
+   ultimoCarimbo = null;
+ }
+ 
+@@ -3338,6 +3350,40 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
+   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
+ }
+ 
++/** Ela nasce 2 m ao lado da criatura. */
++function nascerCompanheira(): void {
++  if (!corpo) return;
++  const c = paraCena(corpo.pos), x = c.x + 2, z = c.z, novo = new Corpo(acoesJson as unknown as Defs);
++  novo.autonomia = 'parado';
++  novo.pos = simDeMundo(x, z);
++  novo.terreno = {
++    fatorVelocidade(px, py) {
++      const p = paraCena({ x: px, y: py });
++      return (superficie?.fatorVelocidade(p.x, p.z, novo.olhar) ?? 1) * fatorVau(profundidadeAguaDela(p.x, p.z), novo.porte);
++    },
++    emChamas(px, py) {
++      const p = paraCena({ x: px, y: py });
++      return !!fogo && fogo.estado({ x: Math.floor(p.x - fogo.origem[0]), y: Math.floor(p.z - fogo.origem[1]) }) === 'queimando';
++    },
++  };
++  const prof = PROF_NADO * novo.porte;
++  companheira = { corpo: novo, roteiro: new Roteiro({ x, z }), desenho: new CompanheiraView({
++    local: localDe, doCorpo: (px, pz) => alturaCorpoEm({ x: px, z: pz }, prof), semApoio: (px, pz) => alturaCorpoSemPonte({ x: px, z: pz }, prof),
++    apoioAlto: apoioAltoEm, lajeSob, topoDaLaje: alturaDaLajeEm, fundura: profundidadeAguaDela,
++  }) };
++}
++function atualizarCompanheira(dt: number): void {
++  if (!companheira || !atorDaCompanheira || !mundo || !mapaJanela) return;
++  const { corpo: ela, roteiro, desenho } = companheira, { x, z } = paraCena(ela.pos), [ox, oz] = mapaJanela.origem;
++  // Longe da janela não há chão: ela espera ali.
++  atorDaCompanheira.root.visible = !(x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA);
++  if (!atorDaCompanheira.root.visible) return;
++  roteiro.passo(dt, comandosDaCompanheira, simDeMundo);
++  for (accCompanheira += dt; accCompanheira >= FIXED; accCompanheira -= FIXED) ela.passo(FIXED, mundo, []);
++  ela.drenarEventos();
++  desenho.quadro(dt, ela, atorDaCompanheira, accCompanheira / FIXED);
++}
++
+ const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo();
+ /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
+ function alturaDoApoio(dt: number, x: number, z: number): number {
+@@ -3404,6 +3450,7 @@ function syncViews(dt: number, dtReal: number): void {
+   // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
+   // para o render e para quem ler os pés depois neste quadro).
+   pousosLobo = patasQueTocaram(dt);
++  atualizarCompanheira(dt);
+   desempenho.marca(F.lobo);
+ 
+   // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
+@@ -4482,6 +4529,12 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
+     const l = localDe(corpo.pos), e = tempo?.estado();
+     cenarioVivo.antecipar(l.x, l.y, e?.posicaoEstacao ?? e?.estacao ?? 0, mundoCena);
+   }
++  nascerCompanheira();
++  const { x: xC, z: zC } = companheira!.roteiro.centro;
++  void carregarLobo(scene, xC, zC, alturaChaoEm({ x: xC, z: zC })).then(({ wolf }) => {
++    atorDaCompanheira = wolf;
++    wolf.root.name = 'companheira';
++  });
+   pegadasView ??= criarPegadasView();
+   pegadasView.aquecer(pipeline.renderer);
+   const registrados = prepararAquecimentos(pipeline.renderer);
+diff --git a/web/src/sim/roteiro.ts b/web/src/sim/roteiro.ts
+new file mode 100644
+index 000000000..9f86efa92
+--- /dev/null
++++ b/web/src/sim/roteiro.ts
+@@ -0,0 +1,26 @@
++/** UM CORPO MANDADO POR ROTEIRO: quem anda sozinho pede pelos mesmos comandos do jogador, um trecho depois do outro. */
++import defs from '../../../dados/roteiro.json';
++import type { Comandos } from './comandos';
++import type { Vec2 } from './vec';
++
++export class Roteiro {
++  /** Quantos trechos já pediu. */
++  trechos = 0;
++  private parado = 0;
++  /** `centro` (m) é onde o corpo nasceu. */
++  constructor(readonly centro: { readonly x: number; readonly z: number }) {}
++
++  /** `px`: o ponto de mundo (m) em px da simulação, na janela de agora. */
++  passo(dt: number, comandos: Comandos, px: (x: number, z: number) => Vec2): void {
++    const corpo = comandos.corpo();
++    if (!corpo || corpo.emRota()) return;
++    this.parado += dt;
++    if (this.parado < defs.pausa_s) return;
++    this.parado = 0;
++    const i = this.trechos++ % defs.pontos_m.length, [x, z] = defs.pontos_m[i], ate = px(this.centro.x + x, this.centro.z + z), { pos } = corpo;
++    const pontos = Array.from({ length: 9 }, (_, k) => ({ x: pos.x + ((ate.x - pos.x) * k) / 8, y: pos.y + ((ate.y - pos.y) * k) / 8 }));
++    // Trecho barrado: fica, e tenta o seguinte depois da pausa.
++    if (comandos.seguir(pontos).startsWith('ok') && defs.corre[i]) comandos.correr();
++    else comandos.pararDeCorrer();
++  }
++}

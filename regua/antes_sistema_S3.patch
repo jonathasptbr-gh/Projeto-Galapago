@@ -1,0 +1,28 @@
+diff --git a/web/src/main.ts b/web/src/main.ts
+index 0e0998bec..0995c30aa 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -3349,7 +3349,7 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
+   const c = paraCena(corpo.pos);
+   const chunks = cenaJanela?.conteudoAtual?.chunks;
+   for (const pata of pousosLobo) {
+-    pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
++    pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z) * (1 - poeira.noAr(pata.x, pata.z)));
+   }
+   pousosLobo = [];
+   pegadas.passo(dtJogo, climaAgora?.chuva ?? 0);
+diff --git a/web/src/sim/poeira.ts b/web/src/sim/poeira.ts
+index 568bb7ece..c0f7cc6ac 100644
+--- a/web/src/sim/poeira.ts
++++ b/web/src/sim/poeira.ts
+@@ -42,6 +42,10 @@ export class Poeira {
+     for (const g of this.graos) if (g.idade < defs.vida_s) this.graos[vivos++] = g;
+     this.graos.length = vivos;
+   }
++  /** Quanto pó (0 a 1) há a até 1 m do ponto. */
++  noAr(x: number, z: number): number {
++    return Math.min(1, this.graos.filter((g) => Math.hypot(g.x - x, g.z - z) < 1).length / 40);
++  }
+   limpar(): void {
+     this.graos.length = 0;
+   }

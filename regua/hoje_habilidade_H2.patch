@@ -1,0 +1,56 @@
+diff --git a/web/src/main.ts b/web/src/main.ts
+index 6a53762a4..10bc55430 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -2925,6 +2925,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
+     get ceu() { return pronto(ceu, 'ceu'); },
+     fogo: { queimando: queimandoEm, acender: acenderEm },
+     fauna: { abalar },
++    frutos: { derrubar: (de, ate) => quedaFrutos.bote(de, ate) },
+     montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },
+   };
+ }
+diff --git a/web/src/sistemas/tipos.ts b/web/src/sistemas/tipos.ts
+index bede71062..fc181706f 100644
+--- a/web/src/sistemas/tipos.ts
++++ b/web/src/sistemas/tipos.ts
+@@ -285,6 +285,10 @@ export interface FaceDaFauna {
+   abalar(tipo: TipoAbalo, x: number, z: number): void;
+ }
+ 
++export interface FaceDosFrutos {
++  /** Os das árvores perto da linha caem. */
++  derrubar(de: Ponto, ate: Ponto): void;
++}
+ export interface FaceDaMontanha {
+   /** Quanto o chão que escorre sob ela atrasa o passo (1: nada). */
+   fatorPasso(): number;
+@@ -321,6 +325,7 @@ export interface DoCentral {
+   readonly ceu: Ceu;
+   readonly fogo: FaceDoFogo;
+   readonly fauna: FaceDaFauna;
++  readonly frutos: FaceDosFrutos;
+   readonly montanha: FaceDaMontanha;
+ }
+ export type Jogo = DoCentral & Nascidos;
+diff --git a/web/src/sistemas/tremor.ts b/web/src/sistemas/tremor.ts
+index 752e6f7f5..f22cc5ef9 100644
+--- a/web/src/sistemas/tremor.ts
++++ b/web/src/sistemas/tremor.ts
+@@ -3,7 +3,7 @@ import { Tremores, sentidoEm } from '../sim/tremor';
+ import { TremorView } from '../tremor_view';
+ import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
+ 
+-export function criarTremor(jogo: Pick<Jogo, 'palco' | 'chao' | 'camera' | 'fauna' | 'habilidades'>) {
++export function criarTremor(jogo: Pick<Jogo, 'palco' | 'chao' | 'camera' | 'fauna' | 'frutos' | 'habilidades'>) {
+   const tremores = new Tremores(), desenho = new TremorView(jogo.palco);
+   return {
+     mudou: { janela: 'relê a cada uso', salto: () => tremores.limpar(), relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso' },
+@@ -12,6 +12,7 @@ export function criarTremor(jogo: Pick<Jogo, 'palco' | 'chao' | 'camera' | 'faun
+       if (eventos.includes('bote:pouso') && jogo.habilidades.tremor) {
+         const { x, z } = jogo.chao.cena(corpo.pos);
+         tremores.bater(x, z, corpo.porte);
++        jogo.frutos.derrubar({ x: x - 1, z }, { x: x + 1, z });
+         for (const p of sentidoEm(x, z, corpo.porte)) jogo.fauna.abalar('cratera', p.x, p.z);
+         jogo.camera.chacoalhar();
+       }

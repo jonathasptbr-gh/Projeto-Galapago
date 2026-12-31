@@ -1,0 +1,199 @@
+diff --git a/dados/poeira.json b/dados/poeira.json
+new file mode 100644
+index 000000000..ab2d5adb3
+--- /dev/null
++++ b/dados/poeira.json
+@@ -0,0 +1,10 @@
++{
++ "_leia": "Poeira que a pata levanta no chão seco (web/src/sim/poeira.ts). umidade_max: acima dela o chão não solta pó; graos: por pouso, correndo; sobe_ms e abre_ms: velocidade inicial; vida_s; raio_m: do nascer ao sumir.",
++ "umidade_max": 0.75,
++ "graos": 5,
++ "sobe_ms": 0.7,
++ "abre_ms": 0.5,
++ "freio_por_s": 2.5,
++ "vida_s": 0.9,
++ "raio_m": [0.08, 0.35]
++}
+diff --git a/web/src/poeira_view.ts b/web/src/poeira_view.ts
+new file mode 100644
+index 000000000..b67aaf357
+--- /dev/null
++++ b/web/src/poeira_view.ts
+@@ -0,0 +1,47 @@
++/** O desenho da poeira: pontos macios num buffer só. */
++import type * as THREE from 'three';
++import { criarPontosDinamicos, subirPontos } from './pontos_dinamicos';
++import { MAX_POEIRA, type Poeira } from './sim/poeira';
++
++export class PoeiraView {
++  private readonly posicoes = new Float32Array(MAX_POEIRA * 3);
++  private readonly formas = new Float32Array(MAX_POEIRA * 2);
++  private readonly pontos;
++
++  constructor(cena: THREE.Scene) {
++    this.pontos = criarPontosDinamicos(cena, 'poeira', { position: [this.posicoes, 3], forma: [this.formas, 2] }, `
++      attribute vec2 forma;
++      uniform float uAltura;
++      varying float vAlfa;
++      #include <fog_pars_vertex>
++      void main() {
++        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
++        gl_Position = projectionMatrix * mvPosition;
++        gl_PointSize = max(1.0, forma.x * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w);
++        vAlfa = forma.y;
++        #include <fog_vertex>
++      }`, `
++      uniform vec3 uLuz;
++      varying float vAlfa;
++      #include <fog_pars_fragment>
++      void main() {
++        float alfa = (1.0 - smoothstep(0.1, 1.0, length(gl_PointCoord - 0.5) * 2.0)) * vAlfa;
++        if (alfa < 0.01) discard;
++        gl_FragColor = vec4(vec3(0.62, 0.52, 0.38) * uLuz, alfa);
++        #include <tonemapping_fragment>
++        #include <colorspace_fragment>
++        #include <fog_fragment>
++      }`);
++  }
++  desenhar(poeira: Poeira, alturaPixels: number, luz: THREE.Color): void {
++    const { graos } = poeira;
++    this.pontos.visible = graos.length > 0;
++    if (!graos.length) return;
++    graos.forEach((g, i) => {
++      this.posicoes.set([g.x, g.y, g.z], i * 3);
++      this.formas.set(poeira.forma(g), i * 2);
++    });
++    this.pontos.geometry.setDrawRange(0, graos.length);
++    subirPontos(this.pontos, alturaPixels, luz);
++  }
++}
+diff --git a/web/src/sim/poeira.ts b/web/src/sim/poeira.ts
+new file mode 100644
+index 000000000..568bb7ece
+--- /dev/null
++++ b/web/src/sim/poeira.ts
+@@ -0,0 +1,53 @@
++/** A POEIRA: a pata que bate correndo no chão seco levanta grãos, que sobem, abrem e somem. Em metros de mundo. */
++import defs from '../../../dados/poeira.json';
++import { Rng } from './rng';
++
++/** Quantos grãos vivem ao mesmo tempo. */
++export const MAX_POEIRA = 160;
++
++/** O chão em que a pata bateu. */
++export interface ChaoDaPoeira { readonly umidade: number; readonly neve: number; readonly fundura: number }
++/** Quanto pó o chão solta (0 a 1): nada molhado, nevado ou dentro da água. */
++export function secura({ umidade, neve, fundura }: ChaoDaPoeira): number {
++  if (fundura > 0 || neve > 0.05) return 0;
++  return Math.max(0, 1 - umidade / defs.umidade_max);
++}
++
++interface Grao { x: number; y: number; z: number; vx: number; vy: number; vz: number; idade: number; forca: number }
++export class Poeira {
++  readonly graos: Grao[] = [];
++  private readonly rng = new Rng(0x90e1);
++
++  levantar(x: number, y: number, z: number, forca: number): number {
++    if (forca <= 0) return 0;
++    const n = Math.min(Math.ceil(defs.graos * forca), MAX_POEIRA - this.graos.length);
++    for (let i = 0; i < n; i++) {
++      const a = this.rng.next() * Math.PI * 2, v = defs.abre_ms * (0.4 + 0.6 * this.rng.next());
++      this.graos.push({ x, y, z, vx: Math.cos(a) * v, vy: defs.sobe_ms * (0.5 + 0.5 * this.rng.next()), vz: Math.sin(a) * v, idade: 0, forca });
++    }
++    return Math.max(0, n);
++  }
++  passo(dt: number, vento: { readonly x: number; readonly z: number }): void {
++    const freio = Math.exp(-defs.freio_por_s * dt);
++    for (const g of this.graos) {
++      g.idade += dt;
++      g.vx = vento.x + (g.vx - vento.x) * freio;
++      g.vz = vento.z + (g.vz - vento.z) * freio;
++      g.vy *= freio;
++      g.x += g.vx * dt;
++      g.y += g.vy * dt;
++      g.z += g.vz * dt;
++    }
++    let vivos = 0;
++    for (const g of this.graos) if (g.idade < defs.vida_s) this.graos[vivos++] = g;
++    this.graos.length = vivos;
++  }
++  limpar(): void {
++    this.graos.length = 0;
++  }
++  /** O diâmetro (m) e a força (0 a 1) de um grão agora. */
++  forma(g: Grao): [number, number] {
++    const u = g.idade / defs.vida_s, [r0, r1] = defs.raio_m;
++    return [2 * (r0 + (r1 - r0) * u), g.forca * (1 - u) * 0.6];
++  }
++}
+diff --git a/web/src/sistemas/lista.ts b/web/src/sistemas/lista.ts
+index 5dfbe884f..fca2f4e75 100644
+--- a/web/src/sistemas/lista.ts
++++ b/web/src/sistemas/lista.ts
+@@ -10,6 +10,7 @@ import { criarChao } from './chao';
+ import { criarCriatura } from './criatura';
+ import { criarEntrada } from './entrada';
+ import { criarPegadas } from './pegadas';
++import { criarPoeira } from './poeira';
+ import { criarSilhueta } from './silhueta';
+ import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
+ 
+@@ -21,9 +22,10 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
+   const entrada = criarEntrada(jogo);
+   const silhueta = criarSilhueta(jogo);
+   const pegadas = criarPegadas(jogo);
++  const poeira = criarPoeira(jogo);
+   const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas };
+   /** A ordem de ouvir os avisos e de preparar. */
+-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas];
++  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas, poeira];
+ 
+   function quadro(q: Quadro): void {
+     chao.passo(q);
+@@ -90,6 +92,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
+     r.montanha.pedras(q, dela);
+     r.flora.folhasDoChao(q);
+     pegadas.passo(q, dela);
++    poeira.passo(q, dela);
+     fase(F.pegadas);
+     r.clima.particulas(q, hora);
+     r.vento.desenho(q);
+diff --git a/web/src/sistemas/poeira.ts b/web/src/sistemas/poeira.ts
+new file mode 100644
+index 000000000..8360cf362
+--- /dev/null
++++ b/web/src/sistemas/poeira.ts
+@@ -0,0 +1,20 @@
++/** A POEIRA: a pata que bate correndo no chão seco levanta pó, que o vento leva. */
++import { PoeiraView } from '../poeira_view';
++import { Poeira, secura } from '../sim/poeira';
++import type { Jogo, Quadro, Sistema, VistaDela } from './tipos';
++
++export function criarPoeira(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'ceu'>) {
++  const poeira = new Poeira(), desenho = new PoeiraView(jogo.palco);
++  return {
++    mudou: { janela: 'relê a cada uso', salto: () => poeira.limpar(), relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
++    passo({ dt }: Quadro, { corpo, pousos, chao }: VistaDela): void {
++      if (corpo.trotando()) for (const { x, z } of pousos) {
++        const { umidade, neve } = jogo.janela.superficie.amostrar(x, z);
++        poeira.levantar(x, chao, z, secura({ umidade, neve, fundura: jogo.chao.fundura(x, z) }));
++      }
++      const { dir, force } = jogo.cena.wind;
++      poeira.passo(dt, { x: dir.value.x * force.value, z: dir.value.y * force.value });
++      desenho.desenhar(poeira, jogo.pipeline.getSize().h, jogo.ceu.luzGotas);
++    },
++  } satisfies Sistema & Record<string, unknown>;
++}
+diff --git a/web/tests/ordem_do_quadro.test.ts b/web/tests/ordem_do_quadro.test.ts
+index dd858a9a7..15c2886aa 100644
+--- a/web/tests/ordem_do_quadro.test.ts
++++ b/web/tests/ordem_do_quadro.test.ts
+@@ -19,7 +19,7 @@ camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
+ tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
+ superficie.passo(hora) =superficie
+ flora.grama(hora) caminho.marcas(dela) vento.passo(hora) =vento
+-flora.passagem montanha.pedras(dela) flora.folhasDoChao pegadas.passo(dela) =pegadas
++flora.passagem montanha.pedras(dela) flora.folhasDoChao pegadas.passo(dela) poeira.passo(dela) =pegadas
+ clima.particulas(hora) vento.desenho =particulas
+ ceu.nuvens agua.luz +agua_luz agua.fluidez(fatos) +agua_fluidez =luz_agua
+ tela.estilo som.passo(fatos) =estilo

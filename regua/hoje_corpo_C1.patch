@@ -1,0 +1,164 @@
+diff --git a/dados/roteiro.json b/dados/roteiro.json
+new file mode 100644
+index 000000000..d78df77ac
+--- /dev/null
++++ b/dados/roteiro.json
+@@ -0,0 +1,6 @@
++{
++ "_leia": "O roteiro do segundo corpo (web/src/sim/roteiro.ts): pontos (m) em volta de onde ele nasceu, na ordem, em volta; pausa_s: parado em cada um; corre: nos trechos com 1.",
++ "pontos_m": [[5, 0], [5, 5], [0, 5], [0, 0]],
++ "corre": [1, 0, 1, 0],
++ "pausa_s": 0.4
++}
+diff --git a/web/src/sim/roteiro.ts b/web/src/sim/roteiro.ts
+new file mode 100644
+index 000000000..9f86efa92
+--- /dev/null
++++ b/web/src/sim/roteiro.ts
+@@ -0,0 +1,26 @@
++/** UM CORPO MANDADO POR ROTEIRO: quem anda sozinho pede pelos mesmos comandos do jogador, um trecho depois do outro. */
++import defs from '../../../dados/roteiro.json';
++import type { Comandos } from './comandos';
++import type { Vec2 } from './vec';
++
++export class Roteiro {
++  /** Quantos trechos já pediu. */
++  trechos = 0;
++  private parado = 0;
++  /** `centro` (m) é onde o corpo nasceu. */
++  constructor(readonly centro: { readonly x: number; readonly z: number }) {}
++
++  /** `px`: o ponto de mundo (m) em px da simulação, na janela de agora. */
++  passo(dt: number, comandos: Comandos, px: (x: number, z: number) => Vec2): void {
++    const corpo = comandos.corpo();
++    if (!corpo || corpo.emRota()) return;
++    this.parado += dt;
++    if (this.parado < defs.pausa_s) return;
++    this.parado = 0;
++    const i = this.trechos++ % defs.pontos_m.length, [x, z] = defs.pontos_m[i], ate = px(this.centro.x + x, this.centro.z + z), { pos } = corpo;
++    const pontos = Array.from({ length: 9 }, (_, k) => ({ x: pos.x + ((ate.x - pos.x) * k) / 8, y: pos.y + ((ate.y - pos.y) * k) / 8 }));
++    // Trecho barrado: fica, e tenta o seguinte depois da pausa.
++    if (comandos.seguir(pontos).startsWith('ok') && defs.corre[i]) comandos.correr();
++    else comandos.pararDeCorrer();
++  }
++}
+diff --git a/web/src/sistemas/companheira.ts b/web/src/sistemas/companheira.ts
+new file mode 100644
+index 000000000..7314ddd31
+--- /dev/null
++++ b/web/src/sistemas/companheira.ts
+@@ -0,0 +1,69 @@
++/** A COMPANHEIRA: um segundo corpo, mandado por um roteiro, que anda em volta de onde nasceu. */
++import acoesJson from '../../../dados/acoes.json';
++import { CorpoView } from '../corpo_view';
++import { fatorVau } from '../sim/agua';
++import { criarComandos } from '../sim/comandos';
++import { Corpo, type Defs } from '../sim/corpo';
++import { Roteiro } from '../sim/roteiro';
++import { PX_CELULA as PX } from '../streaming_comum';
++import type { WolfActor } from '../world';
++import { carregarLobo } from '../world_gen';
++import type { Jogo, Quadro, Sistema } from './tipos';
++
++const PASSO_S = 1 / 60;
++/** Onde ela nasce, ao lado da criatura (m). */
++const AO_LADO = 2;
++
++export function criarCompanheira(jogo: Pick<Jogo, 'palco' | 'janela' | 'chao' | 'criatura' | 'fogo'>) {
++  let vive: { corpo: Corpo; roteiro: Roteiro; desenho: CorpoView } | null = null;
++  let ator: WolfActor | null = null, pedido = false;
++  let sobra = 0;
++  const comandos = criarComandos(() => (vive ? { corpo: vive.corpo, mundo: jogo.janela.mundo, alvos: [], comFogo: false } : null));
++
++  function nascer(): void {
++    const c = jogo.chao.cena(jogo.criatura.corpo.pos), x = c.x + AO_LADO, z = c.z;
++    const corpo = new Corpo(acoesJson as unknown as Defs);
++    corpo.autonomia = 'parado';
++    corpo.pos = jogo.chao.px(x, z);
++    corpo.terreno = {
++      fatorVelocidade(px, py) {
++        const p = jogo.chao.cena({ x: px, y: py });
++        return jogo.janela.superficie.fatorVelocidade(p.x, p.z, corpo.olhar) * fatorVau(jogo.chao.funduraSentida(p.x, p.z), corpo.porte);
++      },
++      emChamas(px, py) {
++        const p = jogo.chao.cena({ x: px, y: py });
++        return jogo.fogo.queimando(p.x, p.z);
++      },
++    };
++    vive = { corpo, roteiro: new Roteiro({ x, z }), desenho: new CorpoView() };
++  }
++
++  return {
++    mudou: { janela: 'relê a cada uso', salto: nascer, relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso' },
++    rebase(dx: number, dz: number): void {
++      vive?.corpo.rebasear(dx * PX, dz * PX);
++      vive?.desenho.rebasear(dx * PX, dz * PX);
++    },
++    aquecer(): void {
++      if (pedido) return;
++      pedido = true;
++      nascer();
++      const { x, z } = vive!.roteiro.centro;
++      void carregarLobo(jogo.palco, x, z, jogo.chao.visivel(x, z)).then(({ wolf }) => {
++        ator = wolf;
++        wolf.root.name = 'companheira';
++      });
++    },
++    passo({ dt }: Quadro): void {
++      if (!vive || !ator) return;
++      const { corpo, roteiro, desenho } = vive, { x, z } = jogo.chao.cena(corpo.pos);
++      // Longe da janela não há chão: ela espera ali.
++      ator.root.visible = jogo.chao.dentro(x, z);
++      if (!ator.root.visible) return;
++      roteiro.passo(dt, comandos, jogo.chao.px);
++      for (sobra += dt; sobra >= PASSO_S; sobra -= PASSO_S) corpo.passo(PASSO_S, jogo.janela.mundo, []);
++      corpo.drenarEventos();
++      desenho.quadro({ dt, corpo, ator, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: false });
++    },
++  } satisfies Sistema & Record<string, unknown>;
++}
+diff --git a/web/src/sistemas/lista.ts b/web/src/sistemas/lista.ts
+index 5dfbe884f..729cd9eeb 100644
+--- a/web/src/sistemas/lista.ts
++++ b/web/src/sistemas/lista.ts
+@@ -7,6 +7,7 @@ import type { Marcas, Nascimento } from '../nucleo';
+ import { criarCaminho } from './caminho';
+ import { criarCamera } from './camera';
+ import { criarChao } from './chao';
++import { criarCompanheira } from './companheira';
+ import { criarCriatura } from './criatura';
+ import { criarEntrada } from './entrada';
+ import { criarPegadas } from './pegadas';
+@@ -21,9 +22,10 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
+   const entrada = criarEntrada(jogo);
+   const silhueta = criarSilhueta(jogo);
+   const pegadas = criarPegadas(jogo);
++  const companheira = criarCompanheira(jogo);
+   const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas };
+   /** A ordem de ouvir os avisos e de preparar. */
+-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas];
++  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas, companheira];
+ 
+   function quadro(q: Quadro): void {
+     chao.passo(q);
+@@ -69,6 +71,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
+     caminho.passo(q);
+     fase(F.caminho);
+     const dela = criatura.vista(q);
++    companheira.passo(q);
+     fase(F.lobo);
+     camera.passo(q, dela);
+     r.flora.clareira(q, dela);
+diff --git a/web/tests/ordem_do_quadro.test.ts b/web/tests/ordem_do_quadro.test.ts
+index dd858a9a7..c8288fc96 100644
+--- a/web/tests/ordem_do_quadro.test.ts
++++ b/web/tests/ordem_do_quadro.test.ts
+@@ -14,7 +14,7 @@ fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
+ relevo.cratera(fatos) fogo.impactos(fatos) =acoes
+ agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua
+ fogo.passo fogo.copas =fogo
+-caminho.passo =caminho criatura.vista =lobo
++caminho.passo =caminho criatura.vista companheira.passo =lobo
+ camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
+ tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
+ superficie.passo(hora) =superficie
