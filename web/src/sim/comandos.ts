@@ -18,12 +18,10 @@ export interface Comandado {
   corpo: Corpo;
   mundo: Mundo;
   alvos: readonly Alvo[];
-  /** A habilidade FOGO ligada: sem ela, não há tiro. */
-  comFogo: boolean;
 }
 
 /** O que quem pede pode perguntar ao corpo. */
-export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'rotaCfg'>>;
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto'>>;
 
 export interface Comandos {
   corpo(): FatosDoCorpo | null;
@@ -42,29 +40,29 @@ export interface Comandos {
   /** O caminho deixa de valer, também o que se desenha, e ela para onde está. */
   desfazerCaminho(): void;
 
-  /** Corre, andando; parada, recusa. */
+  /** Corre, andando; parada ou quase no fim do caminho, recusa. */
   correr(): string;
   /** Para de correr, com o embalo do fim. */
   pararDeCorrer(): string;
-  /** A corrida e a habilidade em curso acabam na hora, sem embalo nem efeito. */
+  /** A corrida acaba na hora, sem embalo. */
   interromper(): void;
-  /** Segurar parada, sem nada ao alcance. Hoje só abre a cratera, com ela ligada; andando, recusa. */
-  abaixar(): string;
   /** Ela para, vira para o `alvo` (px) e começa. Diz que acabou no evento `fez:<o quê>`. */
   interagir(oque: Fazer, alvo: Vec2 | null): string;
   /** Larga no meio o que começou. */
   desistir(): void;
   /** O bote. */
   pular(): string;
-  /** O tiro, no ponto; sem a habilidade FOGO, recusa. */
+  /** O tiro, no ponto. */
   atirar(destino: Vec2): string;
+  /** O toque depois do tiro: ele acaba onde está, ou onde caiu, numa cratera. */
+  segundoToque(): string;
 }
 
 const SEM_CORPO = 'recusado: sem corpo';
 
-/** Ela tem para onde correr: um caminho ou uma direção. */
-export function temRumo(corpo: Pick<FatosDoCorpo, 'emRota' | 'dirigindo'>): boolean {
-  return corpo.emRota() || corpo.dirigindo();
+/** Ela tem para onde correr: uma direção, ou um caminho que não está no fim. */
+export function temRumo(corpo: Pick<FatosDoCorpo, 'emRota' | 'dirigindo' | 'quaseNoFim'>): boolean {
+  return corpo.dirigindo() || (corpo.emRota() && !corpo.quaseNoFim());
 }
 
 /** Os comandos de um corpo. `quem` devolve `null` enquanto ele não nasceu, e aí todo pedido é recusado. */
@@ -72,12 +70,6 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
   const pedir = (acao: string, mais: { pontos?: Vec2[]; destino?: Vec2 } = {}): string => {
     const q = quem();
     return q ? q.corpo.comandar({ acao, ...mais }, q.mundo, q.alvos) : SEM_CORPO;
-  };
-  /** No corpo, correr e abaixar são um comando só (`segurar`), que ele resolve pelo rumo. */
-  const segurar = (comRumo: boolean, recusa: string): string => {
-    const q = quem();
-    if (!q) return SEM_CORPO;
-    return temRumo(q.corpo) === comRumo ? pedir('segurar') : recusa;
   };
   return {
     corpo: () => quem()?.corpo ?? null,
@@ -102,16 +94,13 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     },
     desfazerCaminho: () => void quem()?.corpo.cancelarRota(),
 
-    correr: () => segurar(true, 'recusado: parada'),
+    correr: () => pedir('segurar'),
     pararDeCorrer: () => pedir('soltar_segurar'),
     interromper: () => void quem()?.corpo.cancelarSegurar(),
-    abaixar: () => segurar(false, 'recusado: andando'),
     interagir: (oque, alvo) => quem()?.corpo.interagir(oque, alvo, INTERAGIR.fazer[oque].dura_s) ?? SEM_CORPO,
     desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),
-    atirar(destino) {
-      const q = quem();
-      return q && !q.comFogo ? 'recusado: sem fogo' : pedir('tiro', { destino });
-    },
+    atirar: (destino) => pedir('tiro', { destino }),
+    segundoToque: () => pedir('segundo_toque'),
   };
 }

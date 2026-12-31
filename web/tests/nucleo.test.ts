@@ -167,7 +167,6 @@ describe('o central', () => {
     expect(corpoDe('atualizarFluidez')).toContain('comprimento: jogo.criatura.comprimento() / PX,');
     expect(corpoDe('atualizarFluidez')).toContain('jogo.criatura.osso(peitoLobo, pataMundo);');
     expect(corpoDe('patasDoLobo')).toContain('jogo.criatura.osso(patasLobo[i], pataMundo);');
-    expect(corpoDe('rastroDeAgua')).toContain('|| !jogo.criatura.correSobreAgua() ||');
     expect(corpoDe('linhasDoCentral')).toMatch(/ pedras\(\{ dt \}, \{ pousos \}\) \{[\s\S]* patas: pousos \}, chaoDasPedras\);/);
     expect(corpoDe('partesDoCentral')).toContain('montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },');
     expect(main).toContain('jogo.pegadas.ensaiar(x0, z0, x1, z1, galope)');

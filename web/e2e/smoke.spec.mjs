@@ -162,14 +162,12 @@ test('opções abrem pela HUD real', async ({ page }) => {
   // Commit só de teste depois do selo: o build é da própria versão estável.
   const selo = !estavel ? '' : estavel === versao ? ' · ESTÁVEL' : ` · ÚLTIMA ESTÁVEL ${estavel}`;
   await expect(page.locator('#versaoInfo')).toHaveText(`VERSÃO ${versao}${selo}`);
-  await expect(page.locator('#habFogo')).toBeHidden();
+  await expect(page.locator('#cameraAuto')).toBeHidden();
   for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
     await page.locator('#configPanel summary', { hasText: grupo }).click();
   }
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
-  // E2b: o seletor de habilidades (as 4 desligadas por padrão) substituiu HABILIDADES DE TESTE.
-  await expect(page.getByRole('button', { name: 'FOGO · TIRO: OFF', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'VENTO · BOTE: OFF', exact: true })).toBeVisible();
+  await expect(page.locator('#cameraAuto')).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
   await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
   await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();

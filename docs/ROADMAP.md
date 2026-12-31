@@ -55,8 +55,8 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a2 | **[Controles](conceito/controles.md)** | caminho só trilha; **joystick invisível**, que basta por todo o esqueleto (operador) |
-| E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto; abaixar-se |
+| E6a2 | **[Controles](conceito/controles.md)** | **joystick invisível**, que basta por todo o esqueleto (operador) |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | chama de base larga e fumaça que fica; queimada em pó, com as plantas miúdas (VF1d); corte e queda da árvore (VF1e) |

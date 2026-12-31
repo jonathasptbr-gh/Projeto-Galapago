@@ -25,7 +25,7 @@ function setup(celulas = LIVRE): [Mundo, Corpo] {
   return [m, c];
 }
 
-const pedir = (corpo: Corpo, mundo: Mundo): Comandos => criarComandos(() => ({ corpo, mundo, alvos: [], comFogo: false }));
+const pedir = (corpo: Corpo, mundo: Mundo): Comandos => criarComandos(() => ({ corpo, mundo, alvos: [] }));
 
 function rodar(c: Corpo, m: Mundo, k: ControleTeclado, s: number, yaw = 0): void {
   for (let i = 0; i < Math.round(s / DT); i++) {
@@ -152,8 +152,7 @@ describe('teclado: corpo', () => {
     const k = new ControleTeclado();
     k.pressionar('ShiftLeft');
     rodar(c, m, k, 0.2);
-    expect(c.correndo()).toBe(false); // parado não vira a habilidade
-    expect(c.habilidade).toBe('');
+    expect(c.correndo()).toBe(false);
     k.pressionar('KeyW');
     rodar(c, m, k, 0.6);
     expect(c.correndo()).toBe(true);

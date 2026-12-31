@@ -10,7 +10,7 @@ import { DT, Mesa } from './apoio/mesa';
 
 type Jeito = 'dedo' | 'tecla' | 'direto';
 const JEITOS: Jeito[] = ['dedo', 'tecla', 'direto'];
-const ACOES = ['correr', 'pararDeCorrer', 'abaixar', 'pular', 'atirar', 'interromper'];
+const ACOES = ['correr', 'pararDeCorrer', 'pular', 'atirar', 'segundoToque', 'interromper'];
 
 /** Quantos quadros o dedo parado leva até o segurar valer. */
 const SEGURA = Math.ceil(gestosJson.limiares.segurar_min_ms / 1000 / DT);
@@ -82,37 +82,25 @@ describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
     expect(JSON.stringify(filmes[0].filme)).toMatch(/sprint:on.*sprint:off/);
   });
 
-  /** O teclado não atira nem cava: comparam-se o dedo e o pedido direto. */
-  it('o tiro no meio do caminho', () => {
-    let quando = -1;
+  /** O teclado não atira: comparam-se o dedo e o pedido direto. */
+  it('o tiro no meio do caminho, e o segundo toque', () => {
+    let quando = -1, segundo = -1;
     const [dedo, direto] = [true, false].map((comDedo) => {
-      const m = new Mesa({ comFogo: true });
+      const m = new Mesa();
       m.tracoComum(700);
       const fim = m.corpo.destinoDoTraco()!;
       return filmar(m, 200, (k) => {
         if (comDedo && quando < 0 && m.pedidos.includes('atirar')) quando = k - 1;
-        if (comDedo && k === 3) m.descer(v2(20, 20));
-        if (comDedo && k === 6) m.soltar();
+        if (comDedo && segundo < 0 && m.pedidos.includes('segundoToque')) segundo = k - 1;
+        if (comDedo && (k === 3 || k === 60)) m.descer(v2(20, 20));
+        if (comDedo && (k === 6 || k === 63)) m.soltar();
         if (!comDedo && k === quando) m.comandos.atirar(fim);
+        if (!comDedo && k === segundo) m.comandos.segundoToque();
       });
     });
-    expect(dedo.acoes).toEqual(['atirar']);
+    expect(dedo.acoes).toEqual(['atirar', 'segundoToque']);
     expect(direto).toEqual(dedo);
     expect(JSON.stringify(dedo.filme)).toContain('tiro:disparo');
-  });
-  it('a cratera, parada', () => {
-    const [dedo, direto] = [true, false].map((comDedo) => {
-      const m = new Mesa();
-      return filmar(m, 200, (k) => {
-        if (comDedo && k === 5) m.descer();
-        if (comDedo && k === 60) m.soltar();
-        if (!comDedo && k === 4 + SEGURA) m.comandos.abaixar();
-        if (!comDedo && k === 60) m.comandos.pararDeCorrer();
-      });
-    });
-    expect(dedo.acoes).toEqual(['abaixar', 'pararDeCorrer']);
-    expect(direto).toEqual(dedo);
-    expect(JSON.stringify(dedo.filme)).toContain('cratera:pedido');
   });
 
   it('o caminho e a direção direta andam e correm na mesma velocidade', () => {
@@ -132,32 +120,14 @@ describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
 });
 
 describe('o que cada pedido recusa', () => {
-  it('correr parada não a abaixa, e abaixar andando não corre', () => {
+  it('correr parada, e no embalo do fim do caminho', () => {
     const m = new Mesa();
     expect(m.comandos.correr()).toBe('recusado: parada');
-    m.quadro();
-    expect(m.eventos).toEqual([]);
-    expect(m.comandos.abaixar()).toBe('ok: cratera');
-    m.quadro();
-    expect(m.eventos).toEqual(['cratera:pedido']);
     m.tracoComum(300);
-    expect(m.comandos.abaixar()).toBe('recusado: andando');
-    expect(m.corpo.correndo()).toBe(false);
     expect(m.comandos.correr()).toBe('ok: sprint');
-  });
-  it('no embalo do fim do caminho, nem corre nem cava', () => {
-    const m = new Mesa();
-    m.tracoComum(200);
-    for (let k = 0; k < 600 && !m.corpo.emInercia(); k++) m.quadro();
-    expect(m.corpo.emInercia()).toBe(true);
-    m.eventos.length = 0;
-    expect([m.comandos.correr(), m.comandos.abaixar()]).toEqual(['recusado: parada', 'recusado: andando']);
-    m.quadro();
-    expect(m.eventos).not.toContain('cratera:pedido');
-  });
-  it('sem a habilidade FOGO, atirar não carrega, venha de onde vier', () => {
-    const [sem, com] = [false, true].map((comFogo) => { const m = new Mesa({ comFogo }); return [m.comandos.atirar(v2(500, 640)), m.corpo.carregando()]; });
-    expect([sem, com]).toEqual([['recusado: sem fogo', false], ['ok: carregando', true]]);
+    m.comandos.interromper();
+    for (let k = 0; k < 900 && !m.corpo.emInercia(); k++) m.quadro();
+    expect([m.corpo.emInercia(), m.comandos.correr(), m.corpo.correndo()]).toEqual([true, 'recusado: parada', false]);
   });
   it('atordoada, dirigir não a põe a andar, e diz que não', () => {
     const m = new Mesa();
@@ -170,7 +140,7 @@ describe('o que cada pedido recusa', () => {
     const c = criarComandos(() => null);
     expect(c.corpo()).toBeNull();
     expect(c.dirigir(v2(1, 0), 'trote')).toBe(false);
-    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.abaixar(), c.pular(), c.atirar(v2(1, 1))]) expect(r).toBe('recusado: sem corpo');
+    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.pular(), c.atirar(v2(1, 1)), c.segundoToque()]) expect(r).toBe('recusado: sem corpo');
     c.concluirTraco([v2(0, 0), v2(9, 9)], true);
     c.desfazerCaminho();
     c.interromper();
@@ -189,7 +159,7 @@ describe('o que cada pedido recusa', () => {
       (corpo as unknown as Record<string, unknown>)[nome] = (...a: unknown[]) => { vistos.push([nome, a.at(-1)]); return real(...a); };
     }
     let alvos: Alvo[] = [];
-    const c = criarComandos(() => ({ corpo, mundo, alvos, comFogo: true })), p = [v2(200, 640), v2(500, 640)];
+    const c = criarComandos(() => ({ corpo, mundo, alvos })), p = [v2(200, 640), v2(500, 640)];
     alvos = [];
     c.pular();
     c.tracar(p, true);
@@ -200,7 +170,7 @@ describe('o que cada pedido recusa', () => {
   it('o pedido vale no mundo de agora, não no de quando os comandos nasceram', () => {
     const a = new Mesa(), b = new Mesa();
     let quem = a;
-    const c = criarComandos(() => ({ corpo: quem.corpo, mundo: quem.mundo, alvos: [], comFogo: false }));
+    const c = criarComandos(() => ({ corpo: quem.corpo, mundo: quem.mundo, alvos: [] }));
     quem = b;
     c.pular();
     expect([a.corpo.noAr(), b.corpo.noAr()]).toEqual([false, true]);

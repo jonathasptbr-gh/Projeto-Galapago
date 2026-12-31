@@ -26,11 +26,11 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 
 ## Movimento curto e interação (decidido pelo operador)
 
-O [traço curto, o caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é o mundo](../guias/criatura.md#segurar-é-o-mundo)) já são do jogo. Falta o que segue.
+O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é o mundo](../guias/criatura.md#segurar-é-o-mundo)) já são do jogo. Falta o que segue.
 
 - **O jogo é um só** (decidido pelo operador): sem necessidades básicas nem opção em ⚙, e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.
-- **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje só abre a cratera, com ela ligada em ⚙.
+- **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje não faz nada.
 - **De longe,** a cor e o lugar já mostram o que se usa, e o modo foco ajuda a procurar (decidido pelo operador).
 - **Em perigo** não há ícone.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
@@ -68,7 +68,7 @@ O [traço curto, o caminho](../guias/criatura.md#gestos-e-traço), o ícone e co
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
 - **No capim alto, bola e cobra somem mesmo** (decidido pelo operador): basta a passagem na grama cair no lugar certo de cada corpo.
-- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, [aprovados em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md), em retoque; (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se, e a cratera sai do gesto.
+- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, [aprovados em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md), em retoque; (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se.
 - **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`), e o porte, que o corpo já lê e é sempre 1. Para a E6c, no git:
   - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
   - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
