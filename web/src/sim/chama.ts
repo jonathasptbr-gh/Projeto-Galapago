@@ -262,7 +262,7 @@ export interface ArDaFumaca {
 const CANSA = 0.16;
 export const MAX_NUVENS = 230;
 /** O chão que uma nuvem que dura guarda só para si (raio, m). */
-const LUGAR = 2.3;
+const LUGAR = 2.4;
 /** Da fumaça da regra, quanto a rasteira começa a mostrar e com quanto aparece inteira: antes de ela espantar, e onde esconde. */
 const REGRA_VISTA = [0.08, FUMACA_ESCONDE] as const;
 
@@ -299,7 +299,7 @@ export class NuvensDeFumaca {
     const { total, macio, porte, largura: L, caixa, origem } = campo;
     // No vento ela se espalha por mais chão: sai mais, para não virar tufo solto.
     const sopro = ar.leva(origem[0] + (caixa[0] + caixa[2]) / 2, origem[1] + (caixa[1] + caixa[3]) / 2), ralo = 1 + Math.min(1, Math.hypot(sopro.x, sopro.y) / 6);
-    this.sobra += dt * Math.min(19, 4 + total * 0.4) * Math.min(1, total * 0.8) * ralo;
+    this.sobra += dt * Math.min(17, 4 + total * 0.4) * Math.min(1, total * 0.8) * ralo;
     for (; this.sobra >= 1; this.sobra--) {
       if (vivas.length >= MAX_NUVENS) continue;
       // A célula sai pelo peso do calor dela.
@@ -318,7 +318,7 @@ export class NuvensDeFumaca {
       // A que some logo se segura no calor; as que duram andam com a da regra.
       const leva = rasteira || alta ? sorte.range(0.85, 1.15) : sorte.range(0.4, 0.6), nx = x + sorte.next(), nz = z + sorte.next(), v = ar.leva(nx, nz), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
       vivas.push({
-        x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, visto: tempo, vida: rasteira ? sorte.range(15, 21) : alta ? sorte.range(12, 18) : sorte.range(3.2, 5),
+        x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, visto: tempo, vida: rasteira ? sorte.range(15, 21) : alta ? sorte.range(16, 24) : sorte.range(3.2, 5),
         // Ela nasce devagar, no calor, e o vento a pega em seguida.
         vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: rasteira ? sorte.range(0.1, 0.32) : alta ? sorte.range(1.5, 2.1) : sorte.range(1.25, 1.95), leva, abreX, abreZ,
         r0: sorte.range(0.3, 0.45), r1: (rasteira ? sorte.range(1.7, 2.3) : alta ? sorte.range(2.2, 3) : sorte.range(1.2, 1.95)) * (0.85 + 0.4 * porte[em]),

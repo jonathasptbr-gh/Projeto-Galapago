@@ -197,9 +197,9 @@ describe('a fumaça', () => {
       return n;
     };
     for (let x = 36; x < 44; x++) for (let z = 36; z < 44; z++) f.acender(x, z);
-    const parado = correr(0), vento = correr(8), firmes = parado.vivas.filter((n) => n.rasteira && n.densa > 0.5);
+    const parado = correr(0), vento = correr(8), firmes = parado.vivas.filter((n) => n.rasteira && n.densa > 0.95) /* a que cede o lugar já começou a sumir */;
     expect(firmes.length).toBeGreaterThan(3);
-    for (const [i, a] of firmes.entries()) for (const b of firmes.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.5);
+    for (const [i, a] of firmes.entries()) for (const b of firmes.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2.2);
     expect(vento.vivas.length).toBeGreaterThan(1.4 * parado.vivas.length);
     const comuns = parado.vivas.filter((n) => !n.dura);
     expect(comuns.length).toBeGreaterThan(10);

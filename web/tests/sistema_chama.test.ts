@@ -34,7 +34,7 @@ describe('a chama e a fumaça no quadro', () => {
     p.regra.fumaca = 0;
     p.anda(8);
     expect(p.conta().nuvens, 'a do alto fica').toBeGreaterThan(0);
-    p.anda(12);
+    p.anda(17);
     expect(p.conta().nuvens).toBe(0);
     expect(p.cola.visible).toBe(false);
     const parou = p.pintou.vezes;

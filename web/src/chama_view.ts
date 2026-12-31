@@ -131,7 +131,7 @@ void main() {
     float desce = uOlhar.y > 0.3 ? max(0.0, c.y - iC.x - 0.5) / uOlhar.y : 0.0;
     float tapa = uOlhar.y > 0.3 ? sv(0.1, 0.55, calorCru(c.xz - uOlhar.xz * desce)) : 0.0;
     forca = iB.z * (1.0 - 0.93 * tapa);
-    if (forca < 0.07) { some(); return; }
+    if (forca < 0.1) { some(); return; }
     calor = -(0.01 + 0.99 * (1.0 - sv(0.0, 0.3, u)) * min(1.0, iB.z));
     vI = u;
   } else {
@@ -153,7 +153,9 @@ void main() {
       }
       p = iA.xz + (p - 0.5) * iB.xy;
       float qs = sv(0.15, 0.64, calorEm(p, 0.1)), hs = S(46.0, 0.0);
-      if (hs > qs * 1.4 + 0.1) { some(); return; }
+      // Sem leito embaixo não há língua: sozinha, na borda que se apaga, ela seria uma pétala solta.
+      float leito = sv(0.2, 0.34, calorCru(p));
+      if (hs > qs * 1.4 + 0.1 || leito < 0.02) { some(); return; }
       // Alturas bem diferentes: quase todas baixas, algumas o dobro, uma ou outra bem acima, e cada uma respira no seu tempo.
       float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
       float sobe = porte * animo * (0.4 + 0.75 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
@@ -171,9 +173,13 @@ void main() {
       calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
       sorte = S(i, 9.0);
       // De cima, a ponta escura cairia no meio da base clara, como um olho: ali ela rareia.
-      forca = (0.85 - 0.1 * t) * (1.0 - 0.75 * sv(0.75, 1.0, uOlhar.y) * sv(0.45, 0.95, t));
-      // Cada grumo se estica até o de cima: a ponta é uma linha só, e não gotas em fila.
-      lado = vec2(1.0 + 0.6 * pe + 0.15 * corpo, clamp(sobe / nK * 1.6 * length(uOlhar.xz) / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 7.0));
+      forca = leito * (0.85 - 0.1 * t) * (1.0 - 0.75 * sv(0.75, 1.0, uOlhar.y) * sv(0.45, 0.95, t));
+      // Cada grumo se estica até o de cima, no rumo em que a língua anda na tela, deitada ou não pelo vento: a ponta é uma linha só, e não
+      // gotas em fila.
+      vec2 sobeTela = (viewMatrix * vec4(uVento.x * (0.25 + 0.24 * alto), 1.0, uVento.y * (0.25 + 0.24 * alto), 0.0)).xy;
+      float anda = length(sobeTela);
+      eixo = vec2(sobeTela.y, -sobeTela.x) / max(anda, 1e-3);
+      lado = vec2(1.0 + 0.6 * pe + 0.15 * corpo, clamp(sobe / nK * 1.6 * anda / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 10.0));
     } else if (k < nK + uNivel.y) {
       // O solto: um fiapo que se desprende da ponta, sobe e some.
       float id = 300.0 + k, v = 0.7 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = mod(floor(u), 512.0), t = fract(u);

@@ -46,7 +46,7 @@ Só no Natural: grumos macios que se mesclam, com volume, sem memória de um qua
 
 - **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), as nuvens e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo; um ruído abre as falhas e entorta a frente.
 - **Chama:** o **leito** é um ladrilho por pedaço de célula, deitado nos cantos do chão e pintado pelo calor do mundo, sem emenda com o do lado.
-  Dele sobe a **língua**, de altura sorteada: o pé se abre até a do lado, e cada grumo se estica até o de cima, até a ponta. Do chão para baixo o grumo não pinta (`vH`).
+  Dele sobe a **língua**, de altura sorteada: o pé se abre até a do lado, e cada grumo se estica até o de cima, no rumo em que o vento a deita. Sem leito embaixo não há língua. Do chão para baixo o grumo não pinta (`vH`).
 - **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A comum some logo acima do fogo; a **rasteira** só se vê onde a da regra está (`REGRA_VISTA`).
   A **alta** sobe e fica depois que o fogo apaga. As que duram guardam lugar (`LUGAR`): o ar parado não as empilha.
 - **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, em duas chamadas com a mesma lista: o leito e, por cima, os grumos.
