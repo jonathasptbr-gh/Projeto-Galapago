@@ -99,7 +99,7 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 
 Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da beira:
 
-1. **Cores e transparência.**
+1. **Cores e transparência.** O operador aprovou as cores do ensaio, vistas sobre os fundos novos (terceira coluna das folhas de fotos do ramo `claude/cm2-fundos`): são elas que entram.
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
 3. **Rastro novo**, que usa o alvo da etapa 2.
 4. **Fundo vivo:** a regra e o lodo do banhado primeiro, com imagem; depois os outros fundos e os lagos da montanha.
