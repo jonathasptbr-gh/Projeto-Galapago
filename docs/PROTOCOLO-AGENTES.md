@@ -136,13 +136,13 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
   - **Arquivar** (operador): cada sessão, assim que a entrega dela estiver conferida ou o trabalho passar a outra.
-- **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande).
-  - **Metade do contexto** (operador; só a gerência): na primeira vez, compacta num momento calmo (pede ao operador `/compact`); na segunda, troca de sessão.
+- **Sessão limpa** (operador, sem perguntar), com rigor em erro, retrabalho e limite, sem exceção por pressa. A gerência se mede e mede cada sessão (`context_usage` e `cost_usd` do `get_session`) a cada entrega e antes de cada pedido.
+  - **Gerência:** na primeira metade do contexto, compacta (pede ao operador `/compact`); na segunda, ou se já compactou sozinha uma vez, troca de sessão na hora ou no fim de um ciclo (tema publicado).
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
   - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
-- Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
+- **Pedido novo só a sessão nova** (operador) se a antiga passou da metade do contexto ou de 25 pontos, se o operador recusou o que ela fez, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega e longe disso, volta a quem fez.
 
 ### Rotina da gerência
 
