@@ -1,13 +1,15 @@
-# Criatura — controle e corpo
+# Criatura — comandos e corpo
 
 A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) decide caminho, velocidade, colisão, salto e ações. O modelo só mostra: nenhuma regra depende do clipe. O que falta do núcleo está no [conceito](../conceito/nucleo.md). O que mora em outro guia:
 
 | assunto | guia |
 |---|---|
+| câmera e caminho desenhado | [câmera](camera.md) |
 | bichos | [fauna](fauna.md) |
 | modelo do lobo, pelo e som | [arte](arte.md) |
 | neve e lama | [clima](clima.md#superfície-do-chão) |
-| vau, nado e rastro na água | [água](agua.md#rastro-e-obstáculos) |
+| vau e nado | [rios](rios.md#água-simulada) |
+| rastro na água | [água](agua.md#rastro-e-obstáculos) |
 | subir e descer o relevo | [mundo](mundo.md#andar-no-relevo) |
 | painel ⚙ e preferências | [web](web.md#painel-de-opções) |
 
@@ -78,42 +80,6 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - Um evento só de distância pode ser o passo de um dedo que arrasta junto com o outro: por isso a pinça pede dois.
 - Objeto do mapa (árvore, tronco, clareira) nunca é alvo: não recebe batida, mira nem golpe no fim da rota.
 
-## Câmera
-
-Arquivos: `sistemas/camera.ts`, `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
-
-O [sistema da câmera](../../web/src/sistemas/camera.ts) é o dono: a cada quadro segue a criatura, vira, sobe pelo morro e a segura na tela. Os outros leem `jogo.camera.rig` e pedem (`girar`, `zoom`, `focar`, `chacoalhar`).
-
-A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts)): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, vira a perspectiva da [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
-
-- **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
-- **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
-- **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
-- **Morro na frente:** `pitchSemOclusaoSeparado` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). No jogo ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
-- **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
-- **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
-- **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
-- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra do meio da pinça; longe, vale o meio-termo com o destino.
-- **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`): caminho para a esquerda, ela fica à direita; para cima, abaixo do centro, com quase três quartos da tela à frente dela. Na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
-  - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
-- **De perto a vista é elástica** (`FrenteDaCorrida.junto`): segue o passo dela por uma mola sem balanço, mais dura quando ela se afasta (`PASSO_FOLGA`). Arrancada, freada, pulo e golpe chegam macios. A outra mola só leva o adianto. O traço soma o deslocamento do dedo: a vista anda sem o entortar.
-- **Giro devagar de perto** (`calmaDoGiro`): inclinada, a vista varre mais tela por grau. O teto vai de 45°/s longe a 24°/s na mínima: a imagem passa até `GIRO_PERTO` vezes mais depressa (1,85 no caminho para cima). A espera é a metade. Arranca e para aos poucos, sem o reforço da borda.
-- **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move.
-- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom. De perto, só o tranco dela passa (`FOLGA_ELASTICA`): num golpe forte parte do corpo sai por um instante.
-- **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
-- **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
-  - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
-- **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
-- **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
-- **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
-
-**Conferir:** `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera3d.test.ts`, `tela_deitada.test.ts` e o e2e `paisagem`.
-
-**Armadilhas:**
-
-- A inclinação e o deslocamento já foram de repente, só no meio da pinça, e a passagem incomodava. As duas são retas da ponta à ponta.
-- `CameraRig.elasticFollow` ignora alvo inválido e salta direto ao alvo a mais de `FOCO_SALTO_M`; sem isso a câmera atravessa o mapa depois de um teleporte.
-
 ## Teclado e mouse
 
 Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
@@ -128,22 +94,6 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
 
 **Conferir:** `teclado.test.ts` e `mouse.test.ts`.
-
-## Caminho desenhado
-
-Arquivos: `sistemas/caminho.ts`, `path_view.ts`, `overlays.ts`, `cor_caminho.ts`
-
-O pontilhado e a marca do destino são desenhados numa cena própria **depois** do passe final (`Pipeline.cenaPorCima`), sem profundidade: nada os cobre, e névoa e tilt-shift não os borram.
-
-- **Começa à frente do corpo** (`inicioDoPontilhado`): `FOLGA_CORPO` vezes o comprimento dela, na escala do corpo, contado do centro do corpo. Perto do destino, o último ponto também respeita a folga.
-- **Cor:** um creme só para pontos, anel e diamante (`COR_CAMINHO`), lido na grama, na noite e na neve.
-- **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › CONTROLE E CÂMERA, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.
-
-**Conferir:** `caminho_por_cima.test.ts` e `caminho_corpo_cor.test.ts`.
-
-**Armadilhas:**
-
-- O contorno escuro e o ouro saturado foram recusados: o tom se lê sozinho.
 
 ## A pata não desliza no apoio (L17/B30)
 
@@ -228,7 +178,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater.
 - **Na batida,** ela bate no tronco, para e a rota se desfaz. Só aquela árvore balança e solta fruto. Conta só o passo reto dela que entra no tronco: o contorno de uma pedra sonda a árvore ao lado sem tocá-la. Num bicho, uma batida por traço, mesmo com o dedo na tela.
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas), não em terra firme. Se o traço corre junto dele, ela sobe (por cima das raízes também), anda no topo sem contar a água e desce na ponta ou onde o traço sai; o que só cruza segue a tabela. O puxão para o meio é de até meio passo.
-- **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO, e ela salta de apoio em apoio.
+- **Travessia de pedras** ([o dado](beira.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO, e ela salta de apoio em apoio.
 - **Atração** (`atrair`), dela e do tronco-ponte: o traço que cruza a água perto (`ATRAI_MEDIA_M`, `ATRAI_PONTA_M`) passa pela linha; não o longe, ao longo do rio, de volta à mesma margem ou que acaba na água. Com o dedo na água, espera em terra (`dedoNoTraco`). Barrada, volta ao traço.
 - **Na pedra:** o traço que acaba no rio a deixa de pé na mais perto, sem passear; o que sai para o lado a leva à água; o bote pousa nela. O golpe a derruba para o lado em que bateu (`ponte:cai`), e às pedras ela só volta depois de sair em terra.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
@@ -259,4 +209,3 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **Derrubados** ficam em `RegistroPorLugar`, só na sessão.
 
 **Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `frutos_derrubar.test.ts`.
-

@@ -7,7 +7,7 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 | assunto | guia |
 |---|---|
 | cor da estação, queda da folha, neve, vento, passagem do animal, pisada | [clima](clima.md#folhagem-na-estação-e-no-tempo) |
-| onde nascem junco, nenúfar, arbusto da beira e a mata ciliar; grama na beira | [água](agua.md#plantas-da-beira) |
+| onde nascem junco, nenúfar, arbusto da beira e a mata ciliar; grama na beira | [beira](beira.md#plantas-da-beira) |
 | pré-passe, recorte de instâncias, sombra e custo do quadro | [desenho](render.md#folhagem-recortada) |
 | derrubar fruto | [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c) |
 | esconder-se dos bichos | [fauna](fauna.md#volta-e-abrigo-da-microfauna) |
@@ -106,7 +106,7 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 
 - **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
 
-**Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](agua.md#plantas-da-beira)), em duas metades:
+**Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](beira.md#plantas-da-beira)), em duas metades:
 
 - O **tronco** sai inclinado, chega ao máximo no meio (`CURVA_SOBE`) e volta à vertical no **encaixe**, sem quebra.
 - A **copa** só anda de lado com o encaixe e fica de pé. O encaixe (`encaixeDaMalha`) é o mais alto entre o fim do fuste e a base da copa.
@@ -342,7 +342,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 
 ## Cartões da beira
 
-O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio. Onde cada planta nasce está na [água](agua.md#plantas-da-beira); aqui, o desenho.
+O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio. Onde cada planta nasce está na [beira](beira.md#plantas-da-beira); aqui, o desenho.
 
 **Atlas** (`texturaBeira`): `BEIRA_COLUNAS` colunas geradas em código. A cor da instância leva a coluna, o tom e um canal livre.
 
