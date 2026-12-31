@@ -86,7 +86,6 @@ function andar(cols: Colisor[], de: Vec2, ate: Vec2, noMapa: (p: Vec2) => Vec2, 
   colisoresDe(m).definir('flora', cols);
   const c = new Corpo(acoesJson as unknown as Defs), corpo = limitesDoPorte(CONTATO_DADOS, porte).raioCorpo * PX;
   c.rng = new Rng(5);
-  c._autoEspera = 1e9;
   c.porte = porte;
   c.pos = noMapa(de);
   const pts = Array.from({ length: 41 }, (_, i) => noMapa(v2(de.x + ((ate.x - de.x) * i) / 40, de.y + ((ate.y - de.y) * i) / 40)));

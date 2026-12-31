@@ -48,11 +48,6 @@ test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ 
   await esperarJogo();
   // A escolha de um botão que saiu some na abertura.
   expect(await page.evaluate(() => ['galapago-teste-sub-bosque', 'galapago-debug'].map((c) => localStorage.getItem(c)))).toEqual([null, null]);
-  await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.corpo._autoEspera = 1e9;
-    g.corpo.autonomia = 'parado';
-  });
   // O botão mora em MEDIÇÃO E TESTES, com a frase do que faz.
   await expect(page.locator('#grupoMedicao #testeGeral')).toHaveText('TESTE GERAL (≈4 MIN)');
   const antes = await lugar();

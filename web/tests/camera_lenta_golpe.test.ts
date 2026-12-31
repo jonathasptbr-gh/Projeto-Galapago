@@ -35,7 +35,8 @@ describe('câmera lenta: só com o traço sendo desenhado', () => {
       return r;
     };
     g.iniciar(1, v2(x, y), t);
-    anda(lim.desenho_min_ms + 200);
+    // o bastante para passar do limite do joystick, e mais o tempo do desenho
+    anda(lim.desenho_min_ms + 500);
     expect(anda(500).every(Boolean)).toBe(true);
     // parado (o tremor de menos de 1 px não conta)
     const parou = t;
@@ -65,7 +66,6 @@ describe('o bote e o tronco de árvore em pé', () => {
     const m = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 40 }, () => ','.repeat(40)), objetos: [] } as never, terrenosJson as unknown as Terrenos);
     const c = new Corpo(acoesJson as unknown as Defs);
     c.rng = new Rng(s);
-    c._autoEspera = 1e9;
     c.porte = [0.5, 0.75, 1][s % 3];
     c.pos = v2(20 * PX + rng.range(-9, 9), 20 * PX + rng.range(-9, 9));
     const a = rng.range(0, Math.PI * 2), frente = v2(Math.cos(a), Math.sin(a));
@@ -120,7 +120,6 @@ describe('o golpe do fim do traço', () => {
     const rng = new Rng(s);
     const m = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 40 }, () => ','.repeat(40)), objetos: [] } as never, terrenosJson as unknown as Terrenos);
     const c = new Corpo(acoesJson as unknown as Defs);
-    c._autoEspera = 1e9;
     c.pos = v2(20 * PX, 20 * PX);
     const a = rng.range(0, Math.PI * 2), d = rng.range(3, 6) * PX;
     const boneco = new Boneco();

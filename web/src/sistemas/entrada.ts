@@ -49,7 +49,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     const gesto = jogo.caminho.gesto();
     if (!gesto || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
     jogoNaTela.setPointerCapture(e.pointerId);
-    if (!gesto.desenhando()) {
+    if (!gesto.conduzindo()) {
       // Sem salto na barra: o dedo dela muda de lugar sem girar a vista.
       for (const [id, p] of dedosNoGiro.naTela()) {
         dedos.mover(id, p);
@@ -57,8 +57,8 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       }
     }
     dedosNoGiro.baixar(e.pointerId, naTela(e));
-    const descida = dedos.baixar(e.pointerId, naTela(e), gesto.desenhando(), jogo.camera.rig.height);
-    // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue); um 3º dedo não faz nada.
+    const descida = dedos.baixar(e.pointerId, naTela(e), gesto.conduzindo(), jogo.camera.rig.height);
+    // CAM1: o 2º dedo com o 1º desenhando ou dirigindo só gira a câmera (ela segue); um 3º dedo não faz nada.
     // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço.
     if (descida === 'giro_traco' || descida === 'dois_dedos') jogo.camera.esperarOTraco();
     if (descida === 'giro_traco' || descida === 'ignorar') return;

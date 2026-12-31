@@ -10,6 +10,7 @@ import { PathView } from '../path_view';
 import { AlturaDaRota } from '../sim/altura_da_rota';
 import { criarCaminho as criarGesto, type Caminho } from '../sim/caminho';
 import { sensibilidadeTraco } from '../sim/gestos';
+import { direcaoNoChao } from '../sim/teclado';
 import { FOLGA_TOQUE_PX, pontoVisto, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
@@ -62,6 +63,11 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     chao: mundoDeTela,
     // E2b: o toque nela não atira, mesmo com FOGO e caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
+    // Na tela a profundidade aparece encurtada pela inclinação da câmera: desfeito isso, ela anda para onde o dedo aponta.
+    rumo({ x, y }) {
+      const { yaw, pitch, ajustePitch } = jogo.camera.rig;
+      return direcaoNoChao(x, -y / Math.max(Math.sin(-(pitch + ajustePitch)), 0.1), yaw);
+    },
     sensibilidade: () => sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),

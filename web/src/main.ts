@@ -766,7 +766,7 @@ let vazao: MotorVazao | null = null;
 const ALTURA_ENSAIO = rig.height;
 /**
  * AC21: liga o roteiro no mundo de ensaio — relógio a 1×, sem
- * câmera automática; o animal parado, sem autonomia, nas estações.
+ * câmera automática; o animal parado nas estações.
  */
 function iniciarEnsaio(): void {
   tempo?.definirVelocidade(1);
@@ -799,8 +799,6 @@ function iniciarEnsaio(): void {
       if (!corpo || !mundo) return;
       porEm(x, z);
       jogo.criatura.comandos.pararDeCorrer();
-      corpo._autoEspera = 1e9;
-      corpo.autonomia = 'parado';
       corpo.olhar = v2(0, -1);
       jogo.camera.olharPara(yaw);
       jogo.camera.zoom(ALTURA_ENSAIO);

@@ -203,98 +203,31 @@ describe('corpo', () => {
     checar(c._sprintCaudaT > 0, 'mantém cauda');
   });
 
-  // ---------------------------------------------------------------- v0.45: marcha pelo caminho
+  // ---------------------------------------------------------------- marcha
 
-  /** Caminho curto (até ~o comprimento do corpo) = CAMINHADA. */
-  it('caminho curto caminha', () => {
+  it.each([30, 60, 190])('o caminho trota, mesmo o de %i px', (longe) => {
     const [m, c] = setup(MAPA);
-    checar(
-      c.comandar({ acao: 'mover', pontos: [v2(84, 48)] }, m, []).startsWith('ok'),
-      'rota curta'
-    );
-    checar(!c.trotando(), 'caminho curto = caminhada');
-    perto(c.velocidadeBase(), 28.0, 0.001, 'cruzeiro de caminhada');
-    rodar(c, m, 0.35); // vence a rampa de 0,3 s
-    const p0 = { ...c.pos };
-    for (let i = 0; i < 6; i++) c.passo(DT, m, []); // 0,2 s exatos
-    perto(distance(c.pos, p0) / 0.2, 28.0, 2.0, 'anda em velocidade de caminhada');
-  });
-
-  /** Caminho maior que o corpo = TROTE na velocidade normal (sem acelerar). */
-  it('caminho longo trota', () => {
-    const [m, c] = setup(MAPA);
-    checar(
-      c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []).startsWith('ok'),
-      'rota longa'
-    );
-    checar(c.trotando(), 'caminho longo = trote');
+    checar(c.tracar([{ ...c.pos }, add(c.pos, v2(longe, 0))], m, true).startsWith('ok'), 'traço');
+    checar(c.trotando(), 'caminho = trote');
     perto(c.velocidadeBase(), 110.0, 0.001, 'cruzeiro de trote');
-    rodar(c, m, 0.35);
-    const p0 = { ...c.pos };
-    for (let i = 0; i < 6; i++) c.passo(DT, m, []);
-    perto(distance(c.pos, p0) / 0.2, 110.0, 3.0, 'anda em velocidade de trote');
   });
 
-  /** O traço ao vivo só PROMOVE: nasce curto e sobe para o trote ao crescer. */
-  it('traço ao vivo promove caminhada para trote', () => {
-    const [m, c] = setup(MAPA);
-    const o = v2(48, 48);
-    checar(
-      c.tracar([o, add(o, v2(30, 0))], m, true).startsWith('ok'),
-      'primeiro traço'
-    );
-    checar(!c.trotando(), 'traço curto caminha');
-    checar(
-      c.tracar([o, add(o, v2(30, 0)), add(o, v2(120, 0))], m, false).startsWith('ok'),
-      'traço cresce'
-    );
-    checar(c.trotando(), 'passou do comprimento do corpo = trote');
-  });
-
-  /** Trote travado: traço novo e curto no meio da corrida não rebaixa a marcha. */
-  it('trote trava contra traço novo curto', () => {
+  it('o traço novo no meio do trote parte da mesma velocidade', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []);
     rodar(c, m, 0.5);
-    checar(c.trotando(), 'começou trotando');
     checar(
-      c.tracar([{ ...c.pos }, add(c.pos, v2(0, 20))], m, true).startsWith('ok'),
+      c.tracar([{ ...c.pos }, add(c.pos, v2(20, 0))], m, true).startsWith('ok'),
       'traço novo curto'
     );
-    checar(c.trotando(), 'traço curto no meio da corrida NÃO rebaixa');
-    perto(c.velocidadeBase(), 110.0, 0.001, 'segue em velocidade de trote');
-    // e SEM rearmar a rampa: continua correndo na mesma velocidade
-    const p1 = { ...c.pos };
-    for (let i = 0; i < 3; i++) c.passo(DT, m, []); // 0,1 s
-    checar(distance(c.pos, p1) / 0.1 > 90, 'mantém a velocidade ao adotar o traço novo');
-    // até acabar e entrar na autonomia: a marcha volta a ser decidida do zero
-    let t = 0;
-    while ((c.emRota() || c.emInercia()) && t < 6) {
-      c.passo(DT, m, []);
-      t += DT;
-    }
-    rodar(c, m, 0.1);
-    checar(!c.trotando(), 'parada/vagueando volta à caminhada');
-    checar(
-      c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(30, 0))] }, m, []).startsWith('ok'),
-      'rota curta parada'
-    );
-    checar(!c.trotando(), 'novo caminho curto parado = caminhada');
-  });
-
-  /** Correr acelerado (segurar) força o trote mesmo num caminho curto. */
-  it('segurar força trote mesmo em caminho curto', () => {
-    const [m, c] = setup(MAPA);
-    c.comandar({ acao: 'mover', pontos: [v2(84, 48)] }, m, []);
-    rodar(c, m, 0.1);
-    checar(!c.trotando(), 'caminhava');
-    igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: sprint', 'segurar liga a corrida');
-    checar(c.trotando(), 'corrida acelerada força o trote');
+    const p1 = { ...c.pos }, antes = c._vel;
+    c.passo(DT, m, []);
+    checar(distance(c.pos, p1) / DT > antes * 0.85, 'mantém a velocidade ao adotar o traço novo');
   });
 
   // ---------------------------------------------------------------- rota
 
-  it('rota percorre até o fim e entra em autonomia', () => {
+  it('rota percorre até o fim, e ela fica ali', () => {
     const [m, c] = setup(MAPA);
     checar(
       c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []).startsWith('ok'),
@@ -305,8 +238,10 @@ describe('corpo', () => {
     checar(!c.emRota(), 'rota terminou');
     checar(c.pos.x > 225, 'chegou ao fim da rota');
     checar(evs.includes('rota:fim'), 'avisou o fim');
-    rodar(c, m, 3.0);
-    checar(['parado', 'vagar'].includes(c.autonomia), 'depois fica parada ou vagueia');
+    rodar(c, m, 1.0);
+    const parou = { ...c.pos };
+    rodar(c, m, 60.0);
+    pertoV(c.pos, parou, 1e-9, 'sem comando, fica onde está');
   });
 
   /** A REGRA CENTRAL: ataque NÃO cancela a rota. */
@@ -354,24 +289,6 @@ describe('corpo', () => {
     rodar(c, m, 0.2);
     c.comandar({ acao: 'ataque' }, m, []);
     checar(c.ataqueDir.x > 0.5, 'golpe na direção em que segue');
-  });
-
-  // ---------------------------------------------------------------- autonomia
-
-  it('autonomia é determinística com a mesma semente', () => {
-    const [ma, a] = setup(MAPA, [], 99);
-    const [mb, b] = setup(MAPA, [], 99);
-    for (let i = 0; i < 150; i++) {
-      a.passo(DT, ma, []);
-      b.passo(DT, mb, []);
-    }
-    pertoV(a.pos, b.pos, 0.001, 'mesma semente, mesmo passeio');
-  });
-
-  it('autonomia não sai do mundo', () => {
-    const [m, c] = setup(MAPA, [], 3);
-    rodar(c, m, 20.0);
-    checar(m.dentro(m.celulaDe(c.pos)), 'ficou dentro do mapa');
   });
 
   // ---------------------------------------------------------------- mundo
@@ -1020,9 +937,8 @@ describe('corpo', () => {
     checar(c.drenarEventos().some((evento) => evento.startsWith('acerto:')), 'acerto preservado');
   });
 
-  it('toque em movimento sem caminho/alvo não atira', () => {
+  it('toque sem caminho nem alvo não atira', () => {
     const [m, c] = setup(MAPA);
-    c.autonomia = 'vagar';
     igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo');
     igual(c.drenarImpactos(), []);
   });
@@ -1098,7 +1014,6 @@ describe('corpo', () => {
   it('rampa rearma só com rota nova', () => {
     const [m, c] = setup(MAPA);
     const origem = { ...c.pos };
-    // v0.45: caminho CURTO = caminhada (a rampa continua valendo para ela)
     checar(c.tracar([origem, add(origem, v2(36, 0))], m, true).startsWith('ok'), 'traço');
     rodar(c, m, 0.2);
     const tAntes = c._rampaT;
@@ -1108,8 +1023,10 @@ describe('corpo', () => {
       'o traço cresce'
     );
     checar(c._rampaT >= tAntes, 'crescer o traço NÃO reinicia a rampa');
+    c.cancelarRota();
+    rodar(c, m, DT);
     c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(24, 0))] }, m, []);
-    perto(c._rampaT, 0.0, 0.001, 'um caminho NOVO (ainda curto) rearma a rampa');
+    perto(c._rampaT, 0.0, 0.001, 'parada, o caminho novo parte do zero');
   });
 
   /** Traço ao vivo que CONTINUA um SEGURAR preserva sprint e rampa. */
@@ -1731,8 +1648,7 @@ describe('toque interrompido: o corpo anula o que o toque começou', () => {
     expect(c.traco).toEqual([]);
     expect(c.marcas).toEqual([]);
     expect(c.miraFinalId).toBe('');
-    // Descansa a pausa de depois de um caminho: não sai andando sozinho.
-    const eventos = rodar(c, m, (acoes.rota?.auto_espera_s ?? 5) - 0.2);
+    const eventos = rodar(c, m, 5);
     expect(eventos).not.toContain('rota:fim');
     pertoV(c.pos, parou, 0.001, 'ficou onde o toque foi interrompido');
   });
@@ -1780,15 +1696,6 @@ describe('toque interrompido: o corpo anula o que o toque começou', () => {
 });
 
 describe('fim de rota: trote e pausa', () => {
-  /** Roda até acabar a rota E a inércia de chegada. */
-  function ateParar(c: Corpo, m: Mundo, limiteS = 12): void {
-    let t = 0;
-    while ((c.emRota() || c.emInercia()) && t < limiteS) {
-      c.passo(DT, m, []);
-      t += DT;
-    }
-  }
-
   it('a inércia de chegada continua sendo marcha (animação de trote)', () => {
     const [m, c] = setup(MAPA);
     checar(c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []).startsWith('ok'), 'rota');
@@ -1804,22 +1711,7 @@ describe('fim de rota: trote e pausa', () => {
     checar(c.trotando(), 'ainda em trote');
   });
 
-  it('descansa 5 s depois do caminho antes da autonomia agir', () => {
-    const [m, c] = setup(MAPA);
-    checar(c.comandar({ acao: 'mover', pontos: [v2(220, 48)] }, m, []).startsWith('ok'), 'rota');
-    ateParar(c, m);
-    checar(!c.emRota() && !c.emInercia(), 'parou de andar');
-    const p0 = { ...c.pos };
-    // 4,5 s: a autonomia ainda NÃO se mexeu (nem sorteou destino).
-    rodar(c, m, 4.5);
-    pertoV(c.pos, p0, 0.001, 'parado durante a pausa');
-    igual(c.autonomia, 'parado', 'autonomia em espera');
-    // Passados os 5 s, a decisão acontece (o relógio da autonomia zera).
-    rodar(c, m, 0.9);
-    checar(c._autoT < 1, 'decidiu depois da pausa');
-  });
-
-  it('emDeslocamento cobre rota, inércia e vaguear da autonomia', () => {
+  it('emDeslocamento cobre a rota, a inércia e a direção direta', () => {
     const [m, c] = setup(MAPA);
     checar(!c.emDeslocamento(), 'parado no começo');
     checar(c.tracar([v2(48, 48), v2(300, 48)], m, true).startsWith('ok'), 'traço');
@@ -1830,11 +1722,10 @@ describe('fim de rota: trote e pausa', () => {
       c.passo(DT, m, []);
       t += DT;
     }
-    checar(!c.emDeslocamento(), 'parado na pausa depois do caminho');
-    // O VAGAR da autonomia move o corpo com emRota() falso: é marcha também.
-    c.autonomia = 'vagar';
-    checar(c.emDeslocamento(), 'vagueando conta como deslocamento');
-    c.autonomia = 'parado';
-    checar(!c.emDeslocamento(), 'parado não conta');
+    checar(!c.emDeslocamento(), 'parado depois do caminho');
+    c.dirigir(v2(0.3, 0), 'passo');
+    checar(c.emDeslocamento(), 'a passo, sem rota, é marcha também');
+    c.dirigir(v2(0, 0), 'passo');
+    checar(!c.emDeslocamento(), 'solta, está parada');
   });
 });

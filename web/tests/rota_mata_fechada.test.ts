@@ -65,7 +65,6 @@ function desenho(via: Vec2[]): Vec2[] {
 function criatura(s: number, em: Vec2, porte = [0.5, 0.75, 1][s % 3]): Corpo {
   const c = new Corpo(acoesJson as unknown as Defs);
   c.rng = new Rng(s);
-  c._autoEspera = 1e9;
   c.porte = porte;
   c.pos = { ...em };
   return c;
