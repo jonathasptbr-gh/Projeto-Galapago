@@ -15,8 +15,8 @@ import { RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, fbm, hash2, ruidoValor, smoothstep } from './ruido';
 import { TAU } from '../vec';
 
-/** A água perto de um ponto: a distância (u) à linha dela e o nível, contínuos. */
-export interface AguaPerto { dist: number; nivel: number }
+/** A água perto de um ponto: a distância (u) à linha dela e o nível, contínuos; `lamina` é o nível sem a planície aterrada, que é seca. */
+export interface AguaPerto { dist: number; nivel: number; lamina: number }
 
 /** O chão de antes das formas e a água dele: vêm de `relevo.ts`, para não haver ciclo. */
 export interface ChaoDeBase {
@@ -132,8 +132,9 @@ export interface Ravina { pontos: Float64Array; fundo: Float64Array; topo: Float
 let mundo = Number.NaN;
 const colinas = new Map<number, Colina | null>();
 const ravinas = new Map<number, Ravina | null>();
-/** `x`, `z`, distância e nível por nó da treliça da água. */
-const nos = new Float64Array(VAGAS * 4).fill(Number.NaN);
+/** `x`, `z`, distância, nível e nível só das lâminas por nó da treliça da água. */
+const NUMEROS_DO_NO = 5;
+const nos = new Float64Array(VAGAS * NUMEROS_DO_NO).fill(Number.NaN);
 /** `x`, `z` e a soma de tudo, menos a ravina e com ela. */
 const lisas = new Float64Array(VAGAS * 3).fill(Number.NaN);
 const somas = new Float64Array(VAGAS * 3).fill(Number.NaN);
@@ -164,12 +165,16 @@ function daCelula<T>(memo: Map<number, T>, i: number, j: number, criar: () => T)
   return v;
 }
 
+/** 0..1: quanto o ponto já está fora da montanha: 0 até o fim do maciço, 1 depois da coroa em volta dele. */
+function foraDaMontanha(x: number, z: number, semente: number): number {
+  if (!MONTANHA.ligada) return 1;
+  const m = primeiraMontanha(semente);
+  return smoothstep(RAIO_MACICO, FORA_DA_MONTANHA, Math.hypot(x - m.x, z - m.z));
+}
+
 /** 0..1: a força das formas no ponto: suave no início, nenhuma na montanha. */
 function forcaDoLugar(x: number, z: number, semente: number): number {
-  const f = INICIO_SUAVE + (1 - INICIO_SUAVE) * smoothstep(INICIO_FAIXA[0], INICIO_FAIXA[1], Math.hypot(x - inicio[0], z - inicio[1]));
-  if (!MONTANHA.ligada) return f;
-  const m = primeiraMontanha(semente);
-  return f * smoothstep(RAIO_MACICO, FORA_DA_MONTANHA, Math.hypot(x - m.x, z - m.z));
+  return (INICIO_SUAVE + (1 - INICIO_SUAVE) * smoothstep(INICIO_FAIXA[0], INICIO_FAIXA[1], Math.hypot(x - inicio[0], z - inicio[1]))) * foraDaMontanha(x, z, semente);
 }
 
 /** 0..1: a força da correção do lado do rio: na montanha ela entra onde o vale da montanha acaba, antes das formas. */
@@ -183,13 +188,14 @@ function ladoDoLugar(x: number, z: number, semente: number, forca: number): numb
 const perfil = (f: number, patamar: number, parede: number): number => patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
 
 function no(i: number, j: number, semente: number, base: ChaoDeBase): number {
-  const x = i * TRELICA, z = j * TRELICA, v = vagaDoPonto(i / 2, j / 2) * 4;
+  const x = i * TRELICA, z = j * TRELICA, v = vagaDoPonto(i / 2, j / 2) * NUMEROS_DO_NO;
   if (nos[v] !== x || nos[v + 1] !== z) {
     const a = base.perto(x, z, ALCANCE, semente);
     nos[v] = x;
     nos[v + 1] = z;
     nos[v + 2] = a.dist;
     nos[v + 3] = a.nivel;
+    nos[v + 4] = a.lamina;
   }
   return v;
 }
@@ -197,19 +203,21 @@ function no(i: number, j: number, semente: number, base: ChaoDeBase): number {
 /** O peso do nó `a` (−1, 0, 1) com o ponto a `f` (−0,5..0,5) do nó do meio. */
 const pesoDoNo = (a: number, f: number): number => (a === 0 ? 0.75 - f * f : 0.5 * (0.5 + a * f) ** 2);
 
-const perto: AguaPerto = { dist: 0, nivel: 0 };
-/** A água perto do ponto, pela treliça: `perto.nivel` é `-Infinity` onde algum canto não tem água por perto. */
+const perto: AguaPerto = { dist: 0, nivel: 0, lamina: 0 };
+/** A água perto do ponto, pela treliça: `perto.nivel` é `-Infinity` onde nenhum canto tem água por perto, e `perto.lamina` é ele onde só há planície seca. */
 function medirAgua(x: number, z: number, semente: number, base: ChaoDeBase): void {
   // B-spline quadrática: os três nós mais perto em cada eixo.
   const u = x / TRELICA, w = z / TRELICA, i = Math.round(u), j = Math.round(w), fx = u - i, fz = w - j;
   perto.dist = 0;
-  let nivel = 0, pesos = 0;
+  let nivel = 0, pesos = 0, lamina = 0, pesosDaLamina = 0;
   for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
     const p = pesoDoNo(a, fx) * pesoDoNo(b, fz), v = no(i + a, j + b, semente, base);
     perto.dist += p * nos[v + 2];
     if (nos[v + 2] < ALCANCE) { nivel += p * nos[v + 3]; pesos += p; }
+    if (!Number.isNaN(nos[v + 4])) { lamina += p * nos[v + 4]; pesosDaLamina += p; }
   }
   perto.nivel = pesos > 0 ? nivel / pesos : -Infinity;
+  perto.lamina = pesosDaLamina > 0 ? lamina / pesosDaLamina : perto.nivel;
 }
 
 /** A colina da célula `(i, j)`; `null` se a sorte, a água ou a montanha não deixam. */
@@ -298,9 +306,11 @@ function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): 
   if (seco <= 0) return 0;
   medirAgua(x, z, semente, base);
   let soma = 0;
-  // B84: o chão ao lado da água nunca fica abaixo dela.
+  // B84: o chão ao lado da água nunca fica abaixo dela. Na coroa da montanha o rio desce depressa, e a planície seca
+  // logo abaixo puxava o nível para menos que o dele: ali só a lâmina conta.
   if (perto.dist < LADO_SOME[1] && perto.nivel > -Infinity) {
-    const alvo = perto.nivel + LADO_ALTO * smoothstep(0, LADO_LONGE, perto.dist);
+    const nivel = perto.nivel + (perto.lamina - perto.nivel) * (1 - foraDaMontanha(x, z, semente));
+    const alvo = nivel + LADO_ALTO * smoothstep(0, LADO_LONGE, perto.dist);
     const falta = alvo - base.chao(x, z, semente);
     // O máximo suave: a correção nasce sem vinco onde o chão cruza o nível.
     soma += 0.5 * (falta + Math.sqrt(falta * falta + LADO_VINCO)) * seco * smoothstep(RENTE, 3.5, fora) * (1 - smoothstep(LADO_SOME[0], LADO_SOME[1], perto.dist)) * doLado;

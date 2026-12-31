@@ -14,7 +14,8 @@ MONTANHA.ligada = true;
 afterAll(() => { MONTANHA.ligada = antes; vi.unstubAllGlobals(); });
 
 describe('os rios da coroa da montanha (B84)', () => {
-  it.each([7, 99])('semente %i: correm com o chão ao lado mais alto', (s) => {
+  // Na 11, na 2 e na 1 há planície seca logo abaixo do trecho que desce.
+  it.each([7, 99, 11, 2, 1])('semente %i: correm com o chão ao lado mais alto', (s) => {
     const m = primeiraMontanha(s), R = 600, r = riosNoVale(m.x - R, m.z - R, m.x + R, m.z + R, s, 4, 455, R);
     expect(r.pontos).toBeGreaterThan(500);
     expect(r.crista).toBe(0);

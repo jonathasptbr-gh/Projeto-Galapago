@@ -4909,16 +4909,20 @@ export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente
  * RT8: a distância (u, até `alcance`) à água, como em `distanciaDaAguaEm`, e o
  * nível dela pela média dos rios e lagos perto, cada um com o inverso da
  * distância à quarta: entre dois rios de níveis diferentes ele passa de um ao
- * outro sem degrau.
+ * outro sem degrau. A planície aterrada, seca, conta como água; `lamina` é a
+ * mesma média sem ela (`NaN` sem rio nem lago ao alcance).
  */
-export function aguaPertoEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): { dist: number; nivel: number } {
-  let dist = alcance, soma = 0, pesos = 0;
-  const conta = (d: number, nivel: number): void => {
+export function aguaPertoEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): { dist: number; nivel: number; lamina: number } {
+  let dist = alcance, soma = 0, pesos = 0, somaDaLamina = 0, pesosDaLamina = 0;
+  const conta = (d: number, nivel: number, seca = false): void => {
     if (d >= alcance) return;
     if (d < dist) dist = d;
     const w = (1 - d / alcance) / (d + 0.5) ** 4;
     soma += w * nivel;
     pesos += w;
+    if (seca) return;
+    somaDaLamina += w * nivel;
+    pesosDaLamina += w;
   };
   for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
     if (hipot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) conta(Math.max(0, -contornoDoLago(b, x, z, semente)), b.nivelLago);
@@ -4927,11 +4931,11 @@ export function aguaPertoEm(x: number, z: number, alcance: number, semente: numb
       const p = pontoNoRio(rr, x, z, alcance + LARGURA_FORA);
       if (p.distancia < alcance + LARGURA_FORA) conta(Math.max(0, p.distancia - AGUA_NO_RAIO * raioRio(rr, p.s)), p.nivel);
       for (const pa of rr.passagens) {
-        if (naCaixa(pa.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) conta(Math.max(0, distanciaAoTrecho(pa, x, z) - pa.alcance), pa.nivel);
+        if (naCaixa(pa.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) conta(Math.max(0, distanciaAoTrecho(pa, x, z) - pa.alcance), pa.nivel, true);
       }
     }
   }
-  return { dist, nivel: pesos > 0 ? soma / pesos : -Infinity };
+  return { dist, nivel: pesos > 0 ? soma / pesos : -Infinity, lamina: pesosDaLamina > 0 ? somaDaLamina / pesosDaLamina : Number.NaN };
 }
 
 /** RT8: até onde (u) `foraDaAguaEm` mede o rio e o lago. */
