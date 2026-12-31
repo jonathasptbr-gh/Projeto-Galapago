@@ -27,13 +27,16 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 ### Vento e fogo (VF1)
 
-Conceito em conversa com o operador; o de hoje está no [guia](../guias/clima.md#campo-de-vento). O marcado como proposta espera por ele.
+Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [guia](../guias/clima.md#campo-de-vento). O marcado como proposta espera por ele.
 
+- **Imagens antes** (as seis, aprovadas pelo operador), numa beira de riacho com capim, árvores, terra e pedra: vento forte passando; pulo em anel, visto de cima; lâmina no capim e num galho; incêndio de dia, com dois estilos de chama; o mesmo à noite; queimada fresca e rebrotando.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
 - **O vento não tem destaque; o lugar é que reage** (decidido pelo operador), e é assim que ele se vê: na água, respingos levados; na vegetação, folhas que sobem; na terra, poeira; na rocha, poeira e pedras menores.
+  - A névoa clara de hoje sai nas imagens dos dois jeitos, com um fio dela e sem nenhuma, e ele escolhe vendo.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira.
   - Proposta: a árvore fina cai num golpe só, e a lâmina se vê pelo corte que abre em cada lugar.
+- **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
 - **No mato seco o fogo segue** (decidido pelo operador) até água, chão úmido, terra nua ou chuva: vira incêndio de verdade. No verde continua pequeno.
 - **O fogo fere todos,** menos quem está com o elemento fogo (decidido pelo operador).
 - **A brasa voa com o vento e acende onde cai,** só no mato seco (decidido pelo operador): o incêndio pode pular um riacho, e o vento das habilidades a leva mais longe.
