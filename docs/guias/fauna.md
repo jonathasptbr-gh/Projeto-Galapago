@@ -59,7 +59,7 @@ Arquivos: `sim/clima_fauna.ts`
 
 Arquivos: `sim/abalo.ts`
 
-Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça, água, cratera e vento. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
+Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça e cratera; água e vento, sem quem os solte, esperam as [habilidades](../conceito/habilidades.md). O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
 
 - **No chão:** o bicho corre ao refúgio dele, se fica mais longe do susto que ele; senão, ao primeiro abrigo do lado de fora (`abrigoParaEsconder`); senão, para longe, à vista.
 - **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado volta: a microfauna em `volta_dias`, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
@@ -81,7 +81,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa encurta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `passaro_asa.test.ts`, `passaro_bicada_tamanho.test.ts`, `microfauna_refinada.test.ts` (o voo e o chão) e `relevo_editado.test.ts`.
+**Conferir:** abrir uma cratera (o segundo toque depois do tiro) perto dos bichos. Testes `passaro_asa.test.ts`, `passaro_bicada_tamanho.test.ts`, `microfauna_refinada.test.ts` (o voo e o chão) e `relevo_editado.test.ts`.
 
 ## Peixe e sapo
 

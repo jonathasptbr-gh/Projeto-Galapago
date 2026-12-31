@@ -61,7 +61,7 @@ O que ainda mora no central passa ao formato quando um item do jogo o refizer, n
 - **Conta do chão:** na pasta não há dívida de MUNDO, então se pergunta a `jogo.chao`; a pergunta que falta nasce no `chao.ts`. Quem importa a conta hoje: `node tools/codigo.mjs --divida MUNDO`.
 - **O chão que falta:** em `mundo_chunks.ts` fica a janela (luz, materiais, troca e boot). O de cada chunk já saiu: `montagem_chunk.ts`, `cache_chunks.ts`, `chunks_refeitos.ts`, `passo_chunks.ts`, `fila_descarte.ts`.
 - **A água escreve na grama:** a cheia, as ondas e os toques do que boia são uniformes dela.
-- **Atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera, fogo e água chega aos bichos no quadro seguinte.
+- **Atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera e fogo chega aos bichos no quadro seguinte.
 - **Prova de jogo igual:** dois builds no mesmo navegador, relógio e sorteio fixos, comparando quadro a quadro o que vai à placa de vídeo e o estado do corpo.
   - É cega a quase toda troca de linhas vizinhas: pede roteiro rico e um teste que trave a ordem. Depois de uma cratera ela varia sozinha se não esperar 400 ms de silêncio do Worker (a do rascunho espera 80: pedir 400).
 - **Rascunhos**, em ramos que não vão ao `main`: `claude/organizacao-1-papel`, pasta `prototipo/` do estudo de então: a prova, em `igual/`; fogo, água e fauna no formato, em `papel_v2/`, com o que o papel ensinou.

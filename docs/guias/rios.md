@@ -146,7 +146,6 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` × o porte nada-se, na velocidade `FATOR_NADO`.
 - **Fio estreito:** onde a célula é seca mas a lâmina passa pelo ponto, vale a fundura pelo contorno (`fundoDoFio`).
 - **A lâmina sustenta quem nada:** falésia, encosta, altura do pulo e pouso contam da superfície, não do leito (`Mundo.agua`, `apoioEm`). Acima de meia fundura de nado já vale.
-- Só a criatura com a habilidade de água deposita água, e o tiro não deposita.
 - Este campo é local: não vai ao save. O que volta é o relevo editado ([mundo](mundo.md#edições-do-relevo-e-save)).
 
 **Armadilhas:**
@@ -155,7 +154,7 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - A ordem do conjunto ativo muda a soma em ponto flutuante. Reordenar quebra a igualdade entre janelas.
 - O rio logo abaixo do trecho solto segue fixo: um aterro não o seca.
 
-**Conferir:** abrir uma cratera (segurar parada, com a habilidade CRATERA) ao lado de um rio, em ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `agua`, `rio_interativo`, `agua_cratera` e `corpo_na_agua`.
+**Conferir:** abrir uma cratera (um toque no meio do caminho e, com o tiro solto, outro) ao lado de um rio, em ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `agua`, `rio_interativo`, `agua_cratera` e `corpo_na_agua`.
 
 ## Chuva e cheia
 

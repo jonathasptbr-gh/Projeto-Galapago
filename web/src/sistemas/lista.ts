@@ -53,9 +53,8 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.streaming.descartarDeNovo(q);
     fase(F.descarte);
     const fatos = criatura.fatos();
-    const soprou = vento.bote(fatos);
     const batida = r.flora.batida(fatos);
-    r.frutos.passo(q, batida, soprou);
+    r.frutos.passo(q, batida);
     interacao.passo(q, fatos);
     etapa(E.vida_eventos);
     r.fauna.micro(q, fatos);
@@ -67,7 +66,6 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.relevo.cratera(q, fatos);
     fogo.impactos(fatos);
     fase(F.acoes);
-    r.agua.corrida(q);
     r.agua.passo(q);
     etapa(E.agua_passo);
     r.agua.pocas(q);

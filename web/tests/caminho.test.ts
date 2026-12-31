@@ -7,7 +7,6 @@ import { DT, Mesa } from './apoio/mesa';
 /** O jeito de jogar com um dedo: o que ele faz na tela vira pedido aos comandos. */
 
 const LIM = gestosJson.limiares;
-const comFogo = (le: object = {}): Mesa => new Mesa({ comFogo: true, le });
 /** O toque só se decide depois da janela do duplo. */
 const DUPLO = LIM.toque_duplo_janela_ms / 1000 + 2 * DT;
 /** Guarda para onde foi cada tiro pedido. */
@@ -27,11 +26,11 @@ describe('a tabela de gestos', () => {
 });
 
 describe('o segurar', () => {
-  it('com caminho corre; parada, cava', () => {
+  it('com caminho corre; parada, nada', () => {
     const m = new Mesa();
     m.segurar();
-    expect(m.pedidos).toEqual(['abaixar']);
     m.soltar();
+    expect([m.corpo.correndo(), m.eventos]).toEqual([false, []]);
     m.tracoComum(400);
     m.pedidos.length = 0;
     m.segurar();
@@ -49,25 +48,65 @@ describe('o segurar', () => {
 });
 
 describe('o toque', () => {
-  it('com FOGO, no meio do traço, atira para o fim dele; sem FOGO ou sem traço, nada', () => {
-    const m = comFogo(), para = tiros(m);
+  it('no meio do traço, atira para o fim dele; sem traço, nada', () => {
+    const m = new Mesa(), para = tiros(m);
     m.tracoComum(500, 80);
     m.tocar(v2(20, 20));
     m.rodar(DUPLO);
     const fim = m.corpo.rota.at(-1)!;
     expect(para).toEqual([{ x: fim.x, y: fim.y }]);
     expect(m.corpo.carregando()).toBe(true);
-    for (const [q, traco] of [[new Mesa(), true], [comFogo(), false]] as const) {
-      if (traco) q.tracoComum(500);
-      q.tocar(v2(20, 20));
-      q.rodar(DUPLO);
-      expect(q.corpo.carregando()).toBe(false);
-    }
+    const q = new Mesa();
+    q.tocar(v2(20, 20));
+    q.rodar(DUPLO);
+    expect(q.corpo.carregando()).toBe(false);
+  });
+  describe('o segundo toque, com o tiro solto', () => {
+    /** Atira e espera o tiro sair. */
+    const atirou = (le: object = {}): Mesa => {
+      const m = new Mesa({ le });
+      m.tracoComum(300);
+      m.tocar(v2(20, 20));
+      for (let k = 0; k < 90 && !m.corpo.tiroSolto(); k++) m.quadro();
+      expect(m.corpo.tiroSolto()).toBe(true);
+      return m;
+    };
+    it('abre uma cratera onde o tiro está, também com o dedo nela e sem caminho; o terceiro não abre outra', () => {
+      let nela = false;
+      const m = atirou({ animal: () => ({ pos: nela ? v2(20, 20) : v2(9e3, 9e3), raio: 12 }) });
+      nela = true;
+      m.corpo.cancelarRota();
+      m.tocar(v2(20, 20));
+      m.rodar(DUPLO);
+      expect(m.pedidos.filter((p) => p === 'segundoToque')).toHaveLength(1);
+      expect(m.corpo.drenarCrateras()).toHaveLength(1);
+      m.tocar(v2(20, 20));
+      m.rodar(DUPLO);
+      expect(m.corpo.drenarCrateras()).toEqual([]);
+    });
+    it('dois toques seguidos seguem sendo o pulo', () => {
+      const m = atirou();
+      m.tocar(v2(20, 20));
+      m.quadro(3);
+      m.tocar(v2(20, 20));
+      m.rodar(DUPLO);
+      expect([m.pedidos.includes('pular'), m.pedidos.includes('segundoToque'), m.corpo.drenarCrateras()]).toEqual([true, false, []]);
+    });
+    it('enquanto ela ainda carrega, nada', () => {
+      const m = new Mesa();
+      m.tracoComum(500);
+      m.tocar(v2(20, 20));
+      m.rodar(DUPLO);
+      expect(m.corpo.carregando()).toBe(true);
+      m.tocar(v2(20, 20));
+      m.rodar(DUPLO);
+      expect([m.pedidos.includes('segundoToque'), m.corpo.drenarCrateras()]).toEqual([false, []]);
+    });
   });
   it('vale o que estava sob o dedo ao soltar, não quando o toque se decide', () => {
     for (const [soltando, depois, atira] of [[true, false, false], [false, true, true]] as const) {
       let nela = soltando;
-      const m = comFogo({ animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) });
+      const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
       m.tracoComum(500);
       m.tocar(v2(300, 300));
       nela = depois;
@@ -77,7 +116,7 @@ describe('o toque', () => {
   });
   it('com a tela girada no meio do toque, vale o ponto da tela de agora', () => {
     for (const [sob, atira] of [[v2(20, 20), true], [v2(300, 300), false]] as const) {
-      const m = comFogo({ animal: () => ({ pos: v2(300, 300), raio: 12 }) });
+      const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
       m.tracoComum(500);
       m.descer(v2(atira ? 300 : 20, atira ? 300 : 20));
       m.quadro(3);
@@ -89,7 +128,7 @@ describe('o toque', () => {
   it('decidido mais de um segundo depois, vale o que está sob o dedo agora', () => {
     for (const [idade, atira] of [[900, false], [1100, true]] as const) {
       let nela = true;
-      const m = comFogo({ animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) });
+      const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
       m.tracoComum(500);
       m.tocar(v2(300, 300));
       nela = false;
@@ -99,7 +138,7 @@ describe('o toque', () => {
     }
   });
   it('decidido tarde e ela ainda sob o dedo, não atira', () => {
-    const m = comFogo({ animal: () => ({ pos: v2(300, 300), raio: 12 }) });
+    const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.ms += 1100;
@@ -108,7 +147,7 @@ describe('o toque', () => {
   });
   it('vencido só na soltura do toque seguinte, vale o que estava sob ele, não o que está sob o novo', () => {
     let nela = false;
-    const m = comFogo({ animal: () => ({ pos: nela ? v2(600, 300) : v2(9e3, 9e3), raio: 12 }) });
+    const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(600, 300) : v2(9e3, 9e3), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(20, 20));
     nela = true;
@@ -120,7 +159,7 @@ describe('o toque', () => {
     expect(m.pedidos.filter((p) => p === 'atirar')).toHaveLength(1);
   });
   it('um traço novo antes de o toque se decidir: ele já não atira para o caminho velho', () => {
-    const m = comFogo();
+    const m = new Mesa();
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.descer(v2(60, 60)); // longe do toque: os dois não são um duplo
@@ -129,7 +168,7 @@ describe('o toque', () => {
     expect(m.pedidos).not.toContain('atirar');
   });
   it('um toque e, no mesmo lugar, um traço rápido: o traço que se solta não é o segundo toque nem atira', () => {
-    const m = comFogo();
+    const m = new Mesa();
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.quadro(2);
@@ -140,7 +179,7 @@ describe('o toque', () => {
     expect(m.pedidos.filter((p) => p === 'atirar' || p === 'pular')).toEqual([]);
   });
   it('o que espera anda com a janela: o tiro vai ao mesmo lugar do mundo', () => {
-    const m = comFogo({ animal: () => ({ pos: v2(900, 900), visto: v2(900, 890), raio: 12 }) }), para = tiros(m);
+    const m = new Mesa({ le: { animal: () => ({ pos: v2(900, 900), visto: v2(900, 890), raio: 12 }) } }), para = tiros(m);
     m.tracoComum(500);
     m.tocar(v2(20, 20));
     const fim = { ...m.corpo.rota.at(-1)! }; // cópia: a rota também anda com a janela
@@ -151,7 +190,7 @@ describe('o toque', () => {
     expect(distance(para[0], v2(fim.x - 64, fim.y + 32))).toBeLessThan(1e-9);
   });
   it('o toque nela segue sendo nela depois que a janela anda', () => {
-    const m = comFogo({ animal: () => ({ pos: v2(300, 330), visto: v2(300, 300), raio: 12 }) });
+    const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 330), visto: v2(300, 300), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.corpo.rebasear(200, 0);
@@ -163,32 +202,31 @@ describe('o toque', () => {
 
 describe('o traço no chão', () => {
   it('parte dela, não do dedo, e rende o dobro para os lados e para baixo, vezes a sensibilidade', () => {
-    for (const s of [0.5, 1, 2]) for (const [dx, dy, ganho] of [[140, 0, 2], [0, 140, 2], [0, -140, 1]]) {
-      const m = new Mesa({ le: { sensibilidade: () => s } });
+    for (const s of [0.5, 1, 2]) for (const [dx, dy, ganho] of [[80, 0, 2], [0, 80, 2], [0, -80, 1]]) {
+      const m = new Mesa({ le: { sensibilidade: () => s } }), de = { ...m.corpo.pos };
       m.descer(v2(37, 91));
       m.arrastar(dx, dy);
-      const fim = m.caminho.fim()!, de = m.corpo.traco[0];
-      expect(distance(de, v2(200, 640))).toBeLessThan(4);
+      const fim = m.caminho.fim()!;
       expect([fim.x - de.x, fim.y - de.y].map((n) => n.toFixed(6))).toEqual([dx * ganho * s, dy * ganho * s].map((n) => (n + 0).toFixed(6)));
     }
   });
-  it('já com o primeiro ponto além do limite há caminho, e o começo dele é ela', () => {
+  it('já com o primeiro ponto do dedo há caminho, e o começo dele é ela', () => {
     const m = new Mesa(), tracar = vi.spyOn(m.corpo, 'tracar'), de = { ...m.corpo.pos };
     m.descer(v2(37, 91));
-    m.arrastar(140, 0, 1);
-    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 280, de.y)]]);
+    m.arrastar(60, 0, 1);
+    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 120, de.y)]]);
   });
   it('o ponto que não projeta no chão é pulado e contado, e o traço segue sem salto', () => {
-    const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } });
+    const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } }), de = m.corpo.pos.x;
     m.descer(v2(200, 400));
-    m.arrastar(140, 0, 14); // 210 … 340, um ponto por quadro: 250 e 260 não projetam
+    m.arrastar(100, 0, 10); // 210 … 300, um ponto por quadro: 250 e 260 não projetam
     expect(m.caminho.perdidos()).toBe(3); // 240→250, 250→260, 260→270
-    expect(m.caminho.fim()!.x - m.corpo.traco[0].x).toBeCloseTo(2 * 110, 6);
+    expect(m.caminho.fim()!.x - de).toBeCloseTo(2 * 70, 6);
   });
   it('a rota se refaz uma vez por quadro, não por evento do dedo', () => {
     const m = new Mesa();
     m.descer();
-    for (let k = 1; k <= 20; k++) m.caminho.mover(1, v2(200 + k * 8, 400), m.ms);
+    for (let k = 1; k <= 20; k++) m.caminho.mover(1, v2(200 + k * 5, 400), m.ms);
     expect(m.pedidos).toEqual([]);
     m.quadro();
     expect(m.pedidos).toEqual(['tracar']);
@@ -197,11 +235,11 @@ describe('o traço no chão', () => {
     let escala = 1;
     const m = new Mesa({ le: { chao: (p) => v2(p.x * escala, p.y * escala) } }), de = m.corpo.pos.x;
     m.descer();
-    for (const x of [230, 340]) m.caminho.mover(1, v2(x, 400), m.ms);
+    for (const x of [230, 260]) m.caminho.mover(1, v2(x, 400), m.ms);
     m.caminho.fixar();
     escala = 10;
     m.quadro();
-    expect(m.caminho.fim()!.x - de).toBeCloseTo(280, 6);
+    expect(m.caminho.fim()!.x - de).toBeCloseTo(120, 6);
   });
   it('sem desenho em curso, fixar não lê o dedo que só desceu', () => {
     const m = new Mesa();
@@ -241,7 +279,7 @@ describe('o traço no chão', () => {
     expect(m.corpo.dedoNoTraco).toBe(false);
     m.rodar(6);
     m.descer();
-    m.arrastar(150);
+    m.arrastar(60);
     for (let k = 0; k < 900 && !m.corpo.tracoFeito(); k++) m.quadro();
     expect(m.corpo.tracoFeito()).toBe(true);
     fecha.mockClear();
@@ -270,11 +308,11 @@ describe('o gesto interrompido não é soltar', () => {
     m.tracoComum(100);
     expect(m.corpo.emRota()).toBe(true);
   });
-  it.each(fins)('%s antes de o traço chegar aos comandos: o caminho de antes fica', (_, fim) => {
+  it.each(fins)('%s antes de o traço virar caminho: o caminho de antes fica', (_, fim) => {
     const m = new Mesa();
     m.tracoComum(500);
     m.descer();
-    m.caminho.mover(1, v2(340, 400), m.ms);
+    m.caminho.mover(1, v2(260, 400), m.ms);
     expect(m.caminho.desenhando()).toBe(true);
     fim(m);
     expect(m.corpo.emRota()).toBe(true);
@@ -298,7 +336,7 @@ describe('o gesto interrompido não é soltar', () => {
     expect(m.corpo.correndo()).toBe(true);
   });
   it('o toque que esperava o segundo não atira mais', () => {
-    const m = comFogo();
+    const m = new Mesa();
     m.tracoComum(500);
     m.tocar(v2(20, 20));
     m.caminho.cancelar();
