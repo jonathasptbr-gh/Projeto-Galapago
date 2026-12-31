@@ -874,7 +874,9 @@ export function geometriaDaLamina(
   geo.setAttribute('position', new THREE.BufferAttribute(l.pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
   const margem = margemChunk ? inteiro(margemChunk) : new Float32Array(total).fill(MARGEM_MAX);
-  geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
+  // Na borda da cachoeira ela acaba na largura da soleira, sem aba reta no ar.
+  const daBorda = l.tetoNaBorda ? margem.map((m, i) => Math.min(m, l.tetoNaBorda![i])) : margem;
+  geo.setAttribute('margemAgua', new THREE.BufferAttribute(daBorda, 1));
   geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
   geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
   geo.setAttribute('turvoAgua', new THREE.BufferAttribute(l.turvo, 1));
