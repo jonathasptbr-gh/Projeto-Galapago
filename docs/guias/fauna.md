@@ -23,12 +23,13 @@ Cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 
 - **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta.
 
-**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero.
+**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie (mais a da água, onde ela chegou a um lugar seco), sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero.
 
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
-- **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
+- **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro (com o [orçamento](web.md#limite-de-quadros) do ritmo), as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte.
+  Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `microfauna.test.ts` e `bichos_sem_estalo.test.ts`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo do quadro dela. Testes `microfauna.test.ts`, `peixes_sapos.test.ts` (o anel lido aos poucos) e `bichos_sem_estalo.test.ts`.
 
 **Armadilhas:**
 
@@ -39,7 +40,7 @@ Cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 
 Arquivos: `sim/clima_fauna.ts`
 
-- **Volta quando é seguro** (bloco `volta`): ela longe, ou parada e escondida, sem correr nem pular. Sapo e peixe reaparecem em casa.
+- **Volta quando é seguro** (bloco `volta`): ela longe, ou parada e escondida, sem correr nem pular. O sapo sai da água aos pulos até a margem, e o peixe volta nadando.
 - **Rato e pássaro demoram a confiar:** o rato sai da toca depois de um tempo e volta a pé, em arrancadas com pausas. O pássaro espera onde pousou e volta em voos curtos; longe de casa, os dois se assustam de mais longe.
 - **Ela está escondida** parada sob copa cheia, árvore caída, moita ou junco (`escondidaAgora`, em [`main.ts`](../../web/src/main.ts)).
 
@@ -52,7 +53,7 @@ Arquivos: `sim/clima_fauna.ts`
 
 **Armadilhas:**
 
-- A casa é sempre a da célula: com o pouso da fuga por casa, o pássaro nunca volta.
+- A casa do pássaro é sempre a da célula: com o pouso da fuga por casa, ele nunca volta.
 
 ## Reação a pulo, vento e habilidade
 
@@ -74,13 +75,13 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 
 - **Voo em arco** (`VooAve`): sobe, atravessa e pousa, acelerando na saída e freando na chegada. O corpo aponta para onde vai: subindo bate as asas, descendo plana.
 - **Pousa no seco:** com água à frente, procura mais para o lado, mais perto ou mais longe; por fim, uma copa.
-- **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro, só vira a cabeça.
+- **No chão nunca fica parado:** bica, saltita ou dá uns pulinhos com batida de asa, perto do lugar dele (bloco `ave`). No poleiro não sai do lugar: vira a cabeça e, de tempos em tempos, o corpo.
 - **Árvore que sai ou muda de altura** (`copasMudaram`): quem estava nela voa e passa a viver no chão, ou acompanha a copa.
 - **Bicada dividida** (`BICADA`): parte o corpo inclina, parte a cabeça desce no pescoço. Só a cabeça, ela descolava do corpo.
 - **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa encurta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `passaro_asa.test.ts`, `passaro_bicada_tamanho.test.ts` e `relevo_editado.test.ts`.
+**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `passaro_asa.test.ts`, `passaro_bicada_tamanho.test.ts`, `microfauna_refinada.test.ts` (o voo e o chão) e `relevo_editado.test.ts`.
 
 ## Peixe e sapo
 
@@ -92,14 +93,14 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 - **Assustado,** nada pela água, sem cruzar a terra, ela nem uma queda (`QUEDA_M`), até um **esconderijo**, e só some nele: feixe de juncos (o cheio, longe dela), o vão entre duas pedras grandes (`PEDRA_QUE_ESCONDE`, `VAO_QUE_ESCONDE`) ou, só no lago, água de `FUNDO_QUE_ESCONDE` ou mais.
 - **Temperamento** (`temperamentoDoPeixe`): a semente do peixe diz até onde ele vai (a maioria perto, poucos longe), quando se assusta, a demora e a velocidade. A cada susto só o alcance varia um pouco.
 - **Sem esconderijo até `esconde_m`,** nada para longe, de trecho em trecho (`lerAdiante`), seja qual for o temperamento, até achar um ou sair da vista; sem saída, fica à vista. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e dispara por um lado.
-- **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
-- **Volta** nadando para casa, com ela longe da casa e dele. Sem caminho, o que está à vista passa a morar ali e o escondido reaparece em casa. O que a regra não quer mais (a estação) foge e só sai da lista escondido ou fora da vista. Aparece aos poucos, fundo e transparente. O pego some na hora.
+- **O mapa da fuga** (`mapearFuga`) é um por célula, e outro em volta do peixe que se afastou dela, lido aos poucos quando a criatura se aproxima, com o que sobra do limite de leituras do quadro.
+- **Volta** nadando para casa, com ela longe da casa e dele. Sem caminho, o que está à vista passa a morar ali e o escondido reaparece em casa. O que a regra não quer mais (a estação) foge e só sai da lista escondido ou fora da vista. Aparece aos poucos, fundo e transparente.
 
 **Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
 
 **Cratera e aterro** (`agua_editada.ts`):
 
-- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa. O junco que a cratera arrancou não conta: vale o próximo de pé.
+- No trecho que eles soltam, a borda e o junco saem da água da grade, não da do mapa; o fundo da cratera conta como margem aberta. O junco que a cratera arrancou não conta: vale o próximo de pé.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
 - Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre a casa do rato e do pássaro do chão (`ALAGADO_M`), também na cheia do rio; ela baixando, eles voltam. Alcançado por ela longe de casa, o pássaro volta voando.
 - O sapo vai aos pulos para o lugar novo. O peixe que fica no seco corre para a água vizinha (`aguaVizinha`) e dali se esconde; o que não tem água ao alcance se apaga deitado no chão e pode aparecer noutra água da célula. A água nova pode ganhar os dois.
@@ -123,7 +124,7 @@ Arquivos: `microfauna_view.ts`, `bichos_forma.ts`, `sim/angulos.ts`
 Quatro chamadas no máximo: pontos, formas, buracos e água.
 
 - **Formas:** uma malha só tem todos os desenhos (`geometriaDasFormas`); a instância escolhe o dela em `aPose.x` e o resto colapsa num ponto. Pose e cor vêm por instância; patas e cauda se mexem no vértice, pelo osso (`aOsso`, `GLSL_BICHO_ANIMA`).
-- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua. No ARTÍSTICO é uma silhueta lisa na [cor da água](agua.md#água-plana).
+- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada logo abaixo e ao lado dele, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua. No ARTÍSTICO é uma silhueta lisa na [cor da água](agua.md#água-plana).
 - **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos (de noite, clara sobre o capim) e, de longe, a cigarra.
 
 **Conferir:** etapa `microfauna` das [etapas da GPU](medicao.md#etapas-da-gpu). Testes `bichos_forma_e_lugar.test.ts` e `esquilo_rato.test.ts`.
@@ -158,18 +159,20 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água, que elas acompanham (`REVER_MANCHAS_S`), nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
-- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
+- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro (em 30, outra volta se couber). A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **O chão lido** (`sim/chao_lembrado`): só ele diz se uma leitura ainda vale. A da planta vale até a cratera, a troca de janela ou a laje que a alcança. Quem muda o chão avisa, e a rasteira se refaz `ja` (cratera) ou `aosPoucos` (janela).
 
-**Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos, em `formas_cena_view`), asas e rasteira (`rasteira_view`, com a conta do pé e do topo e o shader). A vista só dá a vaga de cada ser, na ordem deles.
+**Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos, em `formas_cena_view`), asas e rasteira (`rasteira_view`, com a conta do pé e do topo e o shader).
+O laço dos seres é um só, em `cenario_vivo_view`: a ordem deles dá a vaga, e ali saem o voo, o pisca e as asas.
 
 - **Vagalume** é um disco de borda suave de tamanho fixo na tela: em tamanho de mundo sumia na câmera alta.
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES**, as [três luas](clima.md#céu-e-luz) e **PRIMAVERA FLORIDA**; etapa da GPU `cenario-vivo`. Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esquilo_casca` e `esquilo_peixe_acuados`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES**, as [três luas](clima.md#céu-e-luz) e **PRIMAVERA FLORIDA**; etapa da GPU `cenario-vivo`.
+Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esquilo_casca`, `esquilo_peixe_acuados` e `chao_lembrado`.
 
 **Armadilhas:**
 
