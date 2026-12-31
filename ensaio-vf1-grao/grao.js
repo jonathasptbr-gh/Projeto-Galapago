@@ -1,7 +1,8 @@
 // Efeitos de ENSAIO do fogo em grão (VF1d, terceira imagem), por cima do primeiro ensaio (`ensaio-vf1/efeitos.js`: o fogo
 // que anda, o mato seco, as folhas ao vento e a luz do fogo). Um caminho só para cada peça:
-//  - chama e fumaça: gotas macias somadas num quadro PEQUENO, em que cada ponto é um grão da tela, refeito 12 vezes por
-//    segundo; no quadro do jogo, a chama é recorte (três degraus secos) e a fumaça com o halo é uma camada só;
+//  - chama: uma nuvem de grumos macios com lugar no mundo (leito, línguas e soltos), desenhada de trás para a frente num
+//    quadro menor, com cor e fundo; o quadro do jogo a recebe numa camada só, tapada pelo que está na frente;
+//  - fumaça e halo: nuvens somadas num quadro pequeno, e uma camada só no quadro do jogo;
 //  - queimada: conta no material do chão, por grão (`web/src/queima_chao.ts`), mais galho e haste finos;
 //  - poeira: fios de grãos opacos rente à terra nua.
 (() => {
@@ -14,8 +15,8 @@
   const suave = (x, z) => { const i = Math.floor(x), j = Math.floor(z), f = sv(0, 1, x - i), g = sv(0, 1, z - j), a = (u, v) => semente(i + u, j + v, 13); return (a(0, 0) * (1 - f) + a(1, 0) * f) * (1 - g) + (a(0, 1) * (1 - f) + a(1, 1) * f) * g; };
   for (const p of ['fumaca', 'brasas', 'poeira']) E.pecas[p].nasce = () => {}; // bolas e losangos do primeiro ensaio saem
 
-  /** O que as cenas mudam. `grao`: lado do grão em pixels do quadro de 720p; `forma(x, z)`: calor posto à mão (foco, cordão); `vida(x, z)`: quanto resta dele. */
-  const cfg = { liga: false, grao: 3, ritmo: 12, vida: null, forma: null, fumaca: 1, halo: 1, noite: false, fios: 0, seco: 1, para: false, degraus: [0.2, 0.46, 0.76] };
+  /** O que as cenas mudam. `grao`: lado, em pixels do quadro de 720p, do pó do chão e do ponto da fumaça; `quadro`: o do ponto da chama; `miudo` e `corpo`: quantos grumos e de que tamanho; `forma(x, z)`: calor posto à mão (foco, cordão); `vida(x, z)`: quanto resta dele. */
+  const cfg = { liga: false, grao: 3, ritmo: 30, miudo: 1, corpo: 1, quadro: 2, vida: null, forma: null, fumaca: 1, halo: 1, noite: false, fios: 0, seco: 1, para: false };
 
   // ---- o ruído: 4 canais que se repetem (nuvem, nuvem, crista, nuvem fina) ----
   const LR = 128, tRuido = (() => {
@@ -49,7 +50,7 @@
   }
 
   // ---- o quadro pequeno: R calor, G calor x fundo, B fumaça, A fumaça x fundo ----
-  const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.NearestFilter, generateMipmaps: true });
+  const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
   const cenaG = new T.Scene(), camP = new T.Camera(), MARG = 16, LAD = 8;
   const quadrado = () => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
   const inst = (g, n, k, max) => g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(max * k), k).setUsage(T.DynamicDrawUsage));
@@ -57,26 +58,19 @@
   const COMUM = `uniform sampler2D tR,tC; uniform vec3 uCx; uniform float uT,uConta; uniform vec2 uV;
   float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`;
   U.uConta = { value: 0 };
-  const MAXG = 6400, gGota = quadrado(); inst(gGota, 'iA', 4, MAXG); inst(gGota, 'iB', 4, MAXG);
-  const gotas = new T.Mesh(gGota, new T.ShaderMaterial({ ...soma, uniforms: U,
-    vertexShader: `${COMUM} attribute vec4 iA,iB; varying vec2 vP; varying vec4 vD;
-    // iA: base e tipo (0 leito, 1 língua, 2 grumo solto); iB: três sorteios e a altura do lugar.
-    void main(){ vec4 c=textureLod(tC,(iA.xz-uCx.xy)*uCx.z,0.); float q=smoothstep(.2,.74,c.r); vec2 b=iA.xz;
-      // A labareda respira em manchas largas (umas altas, outras rasteiras), com picos mais estreitos.
-      float a1=textureLod(tR,b*.06+vec2(uT*.02,-uT*.031),0.).r,a2=textureLod(tR,b*.19+vec2(-uT*.08,uT*.055)+.3,0.).g; float porte=mix(.62,1.75,c.g)*(.2+.7*smoothstep(.32,.72,a1)+1.*smoothstep(.5,.85,a2));
-      float r,h,f,sy=1.; vec2 des=vec2(0.);
-      if(iA.w<.5){ float t=uT*(1.1+iB.x)+iB.y*6.28; des=vec2(sin(t),cos(t*.83))*.09; r=(.34+.16*iB.z)*(.35+.65*q)*(.92+.16*sin(t*2.3)); h=.1+.12*iB.x; f=.14+.6*q; sy=.74; }
-      // Língua: gotas em fila que sobem da mesma raiz, gordas embaixo e finas em cima; a forma viaja para o alto com elas.
-      else if(iA.w<1.5){ float vida=.55+.4*iB.y,t=fract(uT/vida+iB.x+iB.w),te=uT-t*vida; des=(vec2(iB.y,iB.z)-.5)*.3; float s3=textureLod(tR,vec2(iB.x*3.1+te*.11,iB.z*2.3),0.).b,H=porte*(.35+1.35*s3*s3+.25*iB.z)*(.25+.75*q);
-        h=.08+H*t*(1.2-.2*t); r=(.13+.13*iB.z)*(.6+.4*q)*pow(1.-t,.85)*smoothstep(-.12,.1,t)*(.75+.5*s3); f=(.1+.72*q)*(1.-.5*t); sy=1.35+.7*t;
-        des+=vec2(sin(te*4.1+iB.z*6.28),cos(te*3.3+iB.x*6.28))*(.05+.16*h)*(.3+t); }
-      else { float vida=.75+.5*iB.y,a=uT/vida+iB.x,g=floor(a),t=a-g; float s1=h1(vec2(g*7.+iB.z*911.,iB.x*537.)),s2=h1(vec2(iB.y*733.+g*3.,g+iB.z*97.));
-        des=(vec2(s1,s2)-.5)*.7; h=porte*(.45+.4*s1)*(.6+1.2*t)+.15; r=(.04+.05*s1)*(1.-t)*step(.34,q*(.45+s2)); f=.8-.3*t; sy=1.3; des+=vec2(sin(uT*5.+iB.z*6.28+h*3.4),cos(uT*4.3+iB.x*6.28+h*2.7))*.085*h; }
-      if(q<=0.) r=0.;
-      vec3 p=vec3(b.x+des.x,iA.y+h,b.y+des.y); p.xz+=uV*h*(.25+.3*h);
-      vec4 m=viewMatrix*vec4(p,1.); m.y+=h*.3; m.xy+=position.xy*vec2(r,r*sy); vP=position.xy; vD=vec4(iB.x*7.+iB.z*3.,r,f,-m.z-.22-h*.2); gl_Position=projectionMatrix*m; }`,
-    fragmentShader: `${COMUM} varying vec2 vP; varying vec4 vD;
-    void main(){ if(uConta>.5){ gl_FragColor=vec4(1.); return; } float d=1.-dot(vP,vP); if(d<=0.) discard; float n=texture2D(tR,vP*vD.y*.42+vD.x+vec2(0.,-uT*.12)).g; float f=d*sqrt(d)*vD.z*(.3+1.4*n); gl_FragColor=vec4(f,f*vD.w,0.,0.); }` }));
+  // ---- a chama: uma nuvem de grumos com lugar no mundo, de trás para a frente, num quadro próprio (cor e fundo) ----
+  const alvoF = new T.WebGLRenderTarget(8, 8, { count: 2, type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true });
+  const MAXG = 14000, gGrumo = quadrado(); inst(gGrumo, 'iA', 4, MAXG); inst(gGrumo, 'iB', 4, MAXG);
+  const cenaF = new T.Scene(), grumos = new T.Mesh(gGrumo, new T.ShaderMaterial({ glslVersion: T.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, uniforms: U,
+    // iA: centro e raio; iB: calor, sorteio, força e o quanto é comprido.
+    vertexShader: `attribute vec4 iA,iB; varying vec2 vP; varying vec4 vD;
+    void main(){ vec4 m=viewMatrix*vec4(iA.xyz,1.); vP=position.xy; vD=vec4(iB.xyz,-m.z-.1); m.xy+=position.xy*iA.w*vec2(1.,iB.w); gl_Position=projectionMatrix*m; }`,
+    fragmentShader: `uniform sampler2D tR; uniform float uConta,uT; varying vec2 vP; varying vec4 vD; layout(location=0) out vec4 oC; layout(location=1) out vec4 oD;
+    vec3 brasa(float h){ vec3 c=mix(vec3(.3,.014,.002),vec3(.86,.085,.006),smoothstep(.02,.24,h)); c=mix(c,vec3(1.,.27,.014),smoothstep(.2,.46,h)); c=mix(c,vec3(1.,.62,.075),smoothstep(.46,.74,h)); return mix(c,vec3(1.,.95,.72),smoothstep(.68,.94,h)); }
+    void main(){ if(uConta>.5){ oC=vec4(1.,0.,0.,0.); oD=vec4(0.); return; } float d=1.-dot(vP,vP); if(d<=0.) discard;
+      // Cada grumo é uma bola macia de beira irregular: quente no meio e em baixo, mais fria na volta, o que deixa ver um por um.
+      float n=texture(tR,vP*.2+vD.y*7.+vec2(0.,uT*.12)).g-.5,a=smoothstep(.0,.95,d+n*1.1*(1.15-d))*vD.z; vec3 c=brasa(vD.x*(.74+.32*d)+n*.2-.06*vP.y); oC=vec4(c*a,a*.86); oD=vec4(vD.w*a*.86,0.,0.,a*.86); }` }));
+  grumos.frustumCulled = grumos.visible = false; cenaF.add(grumos);
   const MAXF = 260, gFumo = quadrado(); inst(gFumo, 'iA', 4, MAXF); inst(gFumo, 'iB', 4, MAXF);
   const fumo = new T.Mesh(gFumo, new T.ShaderMaterial({ ...soma, uniforms: { ...U, uRumo: { value: new T.Vector2(1, 0) } },
     vertexShader: `${COMUM} uniform vec2 uRumo; attribute vec4 iA,iB; varying vec2 vP; varying vec4 vD;
@@ -85,42 +79,32 @@
     // O desfiado: ruído esticado no rumo do vento, que anda dentro da nuvem.
     void main(){ if(uConta>.5){ gl_FragColor=vec4(1.); return; } float d=1.-dot(vP,vP); if(d<=0.) discard; vec2 q=vP*vD.y*vec2(.2,.29)+vD.x; vec2 w=texture2D(tR,q*.6+uT*.01).rg-.5; float n=texture2D(tR,q+w*.22-vec2(uT*.03,0.)).r*.62+texture2D(tR,q*2.3-w*.3).b*.38;
       float s=smoothstep(0.,.7,d)*smoothstep(.38,.62,n+.24*d-.07)*vD.z; gl_FragColor=vec4(0.,0.,s,s*vD.w); }` }));
-  for (const m of [gotas, fumo]) { m.frustumCulled = m.visible = false; cenaG.add(m); }
+  fumo.frustumCulled = fumo.visible = false; cenaG.add(fumo);
 
   // ---- no quadro do jogo: uma malha de ladrilhos presa ao mundo, onde o quadro pequeno fica colado até o próximo passo ----
-  const uC = { ...U, tG: { value: alvo.texture }, uCel: { value: new T.Vector2() }, uGr: { value: new T.Vector2() }, uO0: { value: new T.Vector3() }, uOx: { value: new T.Vector3() }, uOy: { value: new T.Vector3() }, uPersp: { value: 0 }, uR0: { value: new T.Vector3() }, uRx: { value: new T.Vector3() }, uRy: { value: new T.Vector3() }, uPl: { value: new T.Vector3() }, uVP: { value: new T.Matrix4() }, uDeg: { value: new T.Vector3() }, uLuz: { value: new T.Color() }, uSolT: { value: new T.Vector2() }, uHalo: { value: 1 }, uNoite: { value: 0 } };
+  const uC = { ...U, tG: { value: alvo.texture }, tF: { value: alvoF.textures[0] }, tD: { value: alvoF.textures[1] }, uCel: { value: new T.Vector2() }, uGr: { value: new T.Vector2() }, uO0: { value: new T.Vector3() }, uOx: { value: new T.Vector3() }, uOy: { value: new T.Vector3() }, uPersp: { value: 0 }, uR0: { value: new T.Vector3() }, uRx: { value: new T.Vector3() }, uRy: { value: new T.Vector3() }, uPl: { value: new T.Vector3() }, uVP: { value: new T.Matrix4() }, uDeg: { value: new T.Vector3() }, uLuz: { value: new T.Color() }, uSolT: { value: new T.Vector2() }, uHalo: { value: 1 }, uNoite: { value: 0 } };
   const MALHA_V = `uniform vec2 uCel; uniform vec3 uO0,uOx,uOy,uR0,uRx,uRy,uPl; uniform float uPersp; uniform mat4 uVP; varying vec3 vQ;
     void main(){ vec2 u=min(position.xy*${LAD}.,uCel)/uCel; vec3 o=uO0+u.x*uOx+u.y*uOy,d=uR0+u.x*uRx+u.y*uRy; float k=d.y<-.02?clamp((uPl.x-o.y)/d.y,uPl.y*.45,uPl.y*1.9):uPl.y*1.9; vQ=vec3(u,1.)*mix(1.,k,uPersp); gl_Position=uVP*vec4(o+d*k,1.); }`;
-  const MALHA_F = `${COMUM} precision highp sampler2D; uniform sampler2D tG; uniform vec2 uCel,uGr,uSolT; uniform vec3 uO0,uOx,uOy,uR0,uRx,uRy,uDeg,uLuz; uniform mat4 uVP; uniform float uHalo,uNoite; varying vec3 vQ;
-    vec4 em(ivec2 c){ return texelFetch(tG,clamp(c,ivec2(0),ivec2(uCel)-1),0); }
+  const MALHA_F = `${COMUM} precision highp sampler2D; uniform sampler2D tG,tF,tD; uniform vec2 uCel,uGr,uSolT; uniform vec3 uO0,uOx,uOy,uR0,uRx,uRy,uDeg,uLuz; uniform mat4 uVP; uniform float uHalo,uNoite; varying vec3 vQ;
     float fundo(vec2 u,float k){ vec4 p=uVP*vec4(uO0+u.x*uOx+u.y*uOy+(uR0+u.x*uRx+u.y*uRy)*k,1.); return clamp(p.z/p.w*.5+.5,0.,1.); }`;
   const malha = (nome, frag, op) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3)); g.setIndex(new T.BufferAttribute(new Uint16Array(6), 1)); const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: uC, vertexShader: MALHA_V, fragmentShader: MALHA_F + frag, ...op })); m.name = `vf1:${nome}`; m.frustumCulled = false; m.visible = false; grupo.add(m); return m; };
   const chama = malha('grao-chama', `
-    void main(){ vec2 u=vQ.xy/vQ.z; ivec2 c=ivec2(floor(u*uCel)); vec4 v=em(c); if(v.r<uDeg.x*.6) discard; vec2 w=vec2(c)+uGr;
-      // Furos e veios que sobem com a labareda; o ruído anda preso ao grão, não à tela.
-      vec4 n=textureLod(tR,w*vec2(.021,.0135)-vec2(0.,uT*.5),0.); float roi=textureLod(tR,w*vec2(.071,.052)-vec2(.1*uT,uT*1.35),0.).a-.5,h=v.r*(.4+.86*n.g+.4*(n.a-.5)+.5*roi); if(h<uDeg.x) discard;
-      // O calor em volta: pouco, o laranja vira vermelho; demais, o branco se fecha e o corpo mostra os veios.
-      float perto=textureLod(tG,(vec2(c)+.5)/uCel,3.).r; 
-      // Sozinho (so), o grumo perde primeiro o branco, depois o amarelo, e acaba vermelho.
-      // Por dentro o desenho é liso e os degraus são secos; os veios são cristas finas do ruído, que deixam ver a cor de fora.
-      h=v.r*(.5+.9*n.g+.12*roi)/(1.+.42*max(0.,perto-.4))*(1.-.7*smoothstep(.76,.92,textureLod(tR,w*vec2(.0165,.0085)-vec2(.02*uT,uT*.36)+(n.rg-.5)*.08,0.).b));
-      vec3 k=mix(vec3(.78,.07,.006),vec3(1.,.25,.012),smoothstep(.12,.5,perto+.3*(h-uDeg.x))); float so=1.-smoothstep(.2,.68,perto); if(h>uDeg.y+.3*so) k=mix(vec3(1.,.42,.02),vec3(1.,.68,.07),smoothstep(.12,.36,perto)); if(h>uDeg.z+1.1*so) k=vec3(1.,.985,.9);
-      gl_FragColor=vec4(k,1.); gl_FragDepth=fundo((vec2(c)+.5)/uCel,v.g/v.r);
+    void main(){ vec2 u=vQ.xy/vQ.z; vec4 f=textureLod(tF,u,0.); if(f.a<.02) discard; float k=textureLod(tD,u,0.).r/f.a,a=smoothstep(.02,.7,f.a);
+      gl_FragColor=vec4(f.rgb/f.a,1.); gl_FragDepth=fundo(u,k);
       #include <colorspace_fragment>
-      gl_FragColor.a=0.; // o passe final deixa este ponto cru
-    }`, {});
+      gl_FragColor=vec4(gl_FragColor.rgb*a,a); }`, { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }); // o alfa que sobra diz ao passe final o quanto deixar cru
   const veu = malha('grao-veu', `
-    void main(){ vec2 u=vQ.xy/vQ.z; ivec2 c=ivec2(floor(u*uCel)); vec2 uc=(vec2(c)+.5)/uCel,px=1./uCel; vec4 v=em(c);
-      vec4 b=textureLod(tG,u,4.)*.4+textureLod(tG,u+px*vec2(9.,5.),4.5)*.3+textureLod(tG,u+px*vec2(-7.,-9.),4.5)*.3,L=textureLod(tG,u+px*vec2(5.,-11.),5.4); float hl=b.r*.75+L.r*.5; hl=hl*hl/(hl+.09);
-      // Fumaça: quatro opacidades secas, com o limite de cada uma roído grão a grão.
-      float so=h1(vec2(c)+uGr+400.),s=v.b*(.86+.28*so)+(so-.5)*.05; float a=s<.25?0.:s<.4?.5:s<.62?.76:s<1.?.89:.95; a*=1.-.92*smoothstep(uDeg.x*.8,uDeg.y,v.r);
-      ivec2 ds=ivec2(round(uSolT*3.)); float l=(v.b-em(c+ds).b)*1.5+(v.b-em(c+ds*3).b)*.7; l=floor((clamp(.38+l*.55,0.,1.)+(so-.5)*.16)*4.+.5)/4.;
+    void main(){ vec2 u=vQ.xy/vQ.z; ivec2 c=ivec2(floor(u*uCel)); vec2 px=1./uCel; vec4 v=textureLod(tG,u,0.); float fg=textureLod(tF,u,0.).a;
+      float hl=textureLod(tF,u,3.8).r*.42+textureLod(tF,u+px*vec2(7.,4.),4.4).r*.34+textureLod(tF,u+px*vec2(-5.,-8.),5.1).r*.6; hl=max(0.,hl*hl/(hl+.09)-.035); vec2 b=textureLod(tD,u,4.6).ra;
+      // Fumaça: densa e macia, com um resto de grão na beira.
+      float so=h1(vec2(c)+uGr+400.),s=v.b*(.93+.14*so)+(so-.5)*.03,a=.95*smoothstep(.1,.95,s); a*=1.-.9*smoothstep(.15,.8,fg);
+      vec2 ds=uSolT*3.*px; float l=clamp(.38+.55*((v.b-textureLod(tG,u+ds,0.).b)*1.5+(v.b-textureLod(tG,u+ds*3.,0.).b)*.7)+(so-.5)*.05,0.,1.);
       vec3 k=mix(vec3(.0145,.0108,.0082),vec3(.075,.059,.045),l)*mix(1.5,.8,smoothstep(.3,1.3,v.b))*mix(vec3(dot(uLuz,vec3(.3,.59,.11))),uLuz,.3);
       k+=vec3(1.,.27,.04)*min(hl,1.)*mix(.13,.24,uNoite);
       vec3 luz=vec3(1.,.36,.06)*hl*uHalo*(1.-a*.75); if(a<.01&&hl<.012) discard;
       gl_FragColor=vec4(k,1.);
       #include <colorspace_fragment>
-      gl_FragColor=vec4(gl_FragColor.rgb*a+luz,a); gl_FragDepth=a>.01?fundo(uc,v.a/max(v.b,1e-4)):fundo(uc,b.g/max(b.r,1e-4)-.5); }`, { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+      gl_FragColor=vec4(gl_FragColor.rgb*a+luz,a); gl_FragDepth=a>.01?fundo(u,v.a/max(v.b,1e-4)):fundo(u,b.x/max(b.y,1e-4)-.5); }`, { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
   veu.renderOrder = 6; chama.renderOrder = 3;
 
   // ---- o passo: 12 vezes por segundo ----
@@ -128,14 +112,45 @@
   const quando = new Map();
   let fogos = [];
   function listar() {
-    const F = G.fogo, [ox, oz] = F.origem, f = G.rig.focus, A = gGota.attributes.iA, B = gGota.attributes.iB; let n = 0; fogos = [];
+    const F = G.fogo, [ox, oz] = F.origem, f = G.rig.focus; fogos = [];
     for (let z = 1; z < LC - 1; z++) for (let x = 1; x < LC - 1; x++) {
-      const q = macio[z * LC + x]; if (q < 0.15) continue; const wx = ox + x, wz = oz + z; if (Math.abs(wx - f.x) > 22 || Math.abs(wz - f.z) > 22) continue; fogos.push([wx + 0.5, wz + 0.5, q, tCalor.image.data[(z * LC + x) * 4 + 1] / 255]);
-      // Onde o calor é uma ponta (foco) ou uma crista (cordão), as raízes se juntam no meio dela: peça única, e não um anel.
-      const m = z * LC + x, junta = (d) => { const a = macio[m - d], b = macio[m + d], k = 0.75 * Math.min(1, Math.max(0, q - (a + b) / 2) * 3.2), g = Math.max(-0.4, Math.min(0.4, (b - a) * 0.9)); return (u) => 0.5 + (u - 0.5) * (1 - k) + g; }, jx = junta(1), jz = junta(LC);
-      for (let k = 0; k < 26 && n < MAXG; k++) { const e = k > 3 && k < 24 ? 4 + Math.floor((k - 4) / 5) : k, px = wx + jx(e < 8 ? ((e % 2) + semente(wx, wz, e)) / 2 : semente(wx, wz, e)), pz = wz + jz(e < 8 ? (((e >> 1) % 2) + semente(wx, wz, e + 20)) / 2 : semente(wx, wz, e + 20)); A.setXYZW(n, px, alt(px, pz), pz, k < 4 ? 0 : k < 24 ? 1 : 2); B.setXYZW(n++, semente(wx, wz, e + 40), semente(wx, wz, e + 60), semente(wx, wz, e + 80), k > 3 && k < 24 ? ((k - 4) % 5) / 5 : 0); }
+      const m = z * LC + x, q = macio[m]; if (q < 0.05) continue; const wx = ox + x, wz = oz + z; if (Math.abs(wx - f.x) > 22 || Math.abs(wz - f.z) > 22) continue;
+      // Onde o calor é uma ponta (foco) ou uma crista (cordão), as raízes se juntam no meio dela: massa única, e não um anel.
+      const junta = (d) => { const a = macio[m - d], b = macio[m + d], k = 0.6 * Math.min(1, Math.max(0, q - (a + b) / 2) * 3.2), g = Math.max(-0.4, Math.min(0.4, (b - a) * 0.9)); return (u) => 0.5 + (u - 0.5) * (1 - k) + g; };
+      fogos.push([wx + 0.5, wz + 0.5, q, tCalor.image.data[m * 4 + 1] / 255, junta(1), junta(LC)]);
     }
-    gGota.instanceCount = n; A.needsUpdate = B.needsUpdate = true; gotas.visible = n > 0;
+  }
+  /** O calor num ponto qualquer, macio: é ele, e não a célula, que diz o tamanho e a cor de cada grumo. */
+  const calorEm = (x, z) => { const [ox, oz] = G.fogo.origem, a = x - ox - 0.5, b = z - oz - 0.5, i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j, m = j * LC + i; return (macio[m] * (1 - f) + macio[m + 1] * f) * (1 - g) + (macio[m + LC] * (1 - f) + macio[m + LC + 1] * f) * g; };
+  // Cada célula acesa tem um leito que ferve (baixo e largo), línguas (colunas redondas que sobem, afinam e se partem) e soltos.
+  const X = new Float32Array(MAXG * 8), ordem = new Uint32Array(MAXG), fundos = new Float32Array(MAXG); let nG = 0;
+  function grumar() {
+    const M = G.rig.camera.matrixWorld.elements, vx = M[8], vy = M[9], vz = M[10], px = M[12], py = M[13], pz = M[14], T0 = tFogo, wv = U.uV.value; nG = 0;
+    const poe = (x, y, z, r, h, s, a, e) => { if (r < 0.012 || a < 0.03 || nG >= MAXG) return; const o = nG * 8; X[o] = x + wv.x * (y * 0.25 + y * y * 0.12); X[o + 1] = y; X[o + 2] = z + wv.y * (y * 0.25 + y * y * 0.12); X[o + 3] = r; X[o + 4] = h; X[o + 5] = s; X[o + 6] = a; X[o + 7] = e; ordem[nG] = nG++; };
+    const PV = new T.Matrix4().multiplyMatrices(camP.projectionMatrix, camP.matrixWorldInverse);
+    for (const [cx, cz, q, p, jx, jz] of fogos) {
+      v4.set(cx, alt(cx, cz) + 0.6, cz, 1).applyMatrix4(PV); if (v4.w <= 0.1 || Math.max(Math.abs(v4.x), Math.abs(v4.y)) > v4.w * 1.12 + 2 * camP.projectionMatrix.elements[5]) continue; // fora da vista
+      const wx = cx - 0.5, wz = cz - 0.5, porte = 0.62 + 1.13 * p, H = cfg.miudo, s = (i, k) => semente(wx + i * 0.137, wz + i * 0.071, k);
+      const respira = 0.45 + 0.9 * sv(0.25, 0.75, suave(cx * 0.31 + T0 * 0.22, cz * 0.31 - T0 * 0.17));
+      const NL = Math.round(28 * H), NT = 4, NK = Math.round(28 * H), NS = 6;
+      for (let i = 0; i < NL; i++) { const v = 0.6 + 0.6 * s(i, 1), u = T0 / v + s(i, 2), g = Math.floor(u), t = u - g, a1 = s(i, g + 3), a2 = s(i, g + 31), w = Math.sin(3.14 * Math.sqrt(t)), gx = wx + jx(a1 * 1.24 - 0.12), gz = wz + jz(a2 * 1.24 - 0.12), qs = sv(0.15, 0.64, calorEm(gx, gz)); if (s(i, 8) > qs * 1.7) continue; poe(gx, 0.06 + (0.12 + 0.42 * porte * respira * qs) * t * (0.5 + s(i, g + 7)), gz, (0.11 + 0.08 * s(i, 5)) * w * (0.5 + 0.5 * qs) * cfg.corpo, (0.24 + 0.86 * qs) * (1 - 0.35 * t) * (0.86 + 0.2 * s(i, 6)), s(i, g + 9), 0.75, 1.25); }
+      for (let j = 0; j < NT; j++) {
+        const lx = wx + jx(s(j, 41)), lz = wz + jz(s(j, 42)), qs = sv(0.15, 0.64, calorEm(lx, lz)); if (s(j, 46) > qs * 1.25 + 0.05) continue;
+        const pulso = suave(lx * 1.7 + T0 * 1.25, lz * 1.7 + j * 9.1), alto = porte * respira * (0.4 + 2.7 * pulso * pulso) * (0.25 + 0.8 * qs), v = 0.5 + 0.45 * alto, R0 = (0.19 + 0.1 * s(j, 43)) * (0.6 + 0.4 * qs);
+        for (let k = 0; k < NK; k++) {
+          const i = 100 + j * 40 + k, u = T0 / v + (k + s(i, 1)) / NK, g = Math.floor(u), t = u - g, an = 6.283 * s(i, g + 3), ra = Math.sqrt(s(i, g + 5)), y = alto * t * (0.85 + 0.3 * s(i, 4)), R = R0 * (1.05 - 0.8 * t), tn = T0 - t * v; // o vaivém nasce na raiz e sobe com o grumo: a coluna serpenteia
+          const dx = Math.cos(an) * ra * R, dz = Math.sin(an) * ra * R, bx = Math.sin(tn * 3.3 + s(j, 44) * 6.28) * 0.2 * t, bz = Math.cos(tn * 2.7 + s(j, 45) * 6.28) * 0.2 * t, rasga = 1 - sv(0.45, 1, t) * 1.5 * s(i, g + 8);
+          // Frio na volta da coluna vista daqui (e não na frente dela): o miolo aparece claro de qualquer lado.
+          const pr = dx * vx + dz * vz, vol = Math.hypot(dx - pr * vx, pr * vy, dz - pr * vz) / R0;
+          poe(lx + dx + bx, 0.05 + y, lz + dz + bz, (0.12 + 0.055 * s(i, 6)) * Math.pow(1 - t, 0.6) * sv(-0.1, 0.12, t) * rasga * (0.7 + 0.3 * qs) * cfg.corpo, (0.36 + 0.98 * qs) * (1 - 0.7 * Math.pow(t, 1.25)) * (1 - 0.55 * vol) + 0.12 * (s(i, 7) - 0.5), s(i, g + 9), 0.8 - 0.1 * t, 1.5 + 0.6 * t);
+        }
+      }
+      for (let k = 0; k < NS; k++) { const i = 300 + k, v = 0.7 + 0.6 * s(i, 1), u = T0 / v + s(i, 2), g = Math.floor(u), t = u - g, a1 = s(i, g + 3); const qs = sv(0.1, 0.62, q); if (a1 > 0.12 + 0.4 * qs) continue; const y = porte * respira * (0.35 + 0.35 * s(i, g + 4)) * (0.6 + 1.7 * t), ox = jx(s(i, g + 5)), oz = jz(s(i, g + 6)); for (let c = 0; c < 3; c++) poe(wx + ox + (s(i + c, g + 11) - 0.5) * 0.12 + 0.1 * Math.sin(T0 * 5 + i), 0.1 + y + (s(i + c, g + 12) - 0.5) * 0.16, wz + oz + (s(i + c, g + 13) - 0.5) * 0.12, (0.045 + 0.05 * s(i + c, g + 14)) * (1 - t) * cfg.corpo, 0.5 - 0.36 * t, s(i + c, g + 9), 0.95, 1.2); }
+    }
+    for (let i = 0; i < nG; i++) { const o = i * 8, x = X[o], z = X[o + 2]; X[o + 1] += alt(x, z); fundos[i] = (x - px) * vx + (X[o + 1] - py) * vy + (z - pz) * vz; }
+    const vis = ordem.subarray(0, nG).sort((a, b) => fundos[a] - fundos[b]), A = gGrumo.attributes.iA, B = gGrumo.attributes.iB;
+    for (let i = 0; i < nG; i++) { const o = vis[i] * 8; A.array.set(X.subarray(o, o + 4), i * 4); B.array.set(X.subarray(o + 4, o + 8), i * 4); }
+    gGrumo.instanceCount = nG; A.needsUpdate = B.needsUpdate = true; grumos.visible = nG > 0;
   }
   function solta(x, z, forca, o = {}) { if (nuvens.length < MAXF) nuvens.push({ x, z, y: alt(x, z) + ent(0.35, 0.8), t: 0, vida: ent(3.2, 5), r0: ent(0.3, 0.45), r1: ent(0.95, 1.6), a: forca, s: rnd(), vx: E.vento.x * ent(1.0, 1.7), vz: E.vento.z * ent(1.0, 1.7), vy: ent(0.7, 1.15), es: ent(1.3, 1.9), ...o }); }
   function fumegar(dt) {
@@ -150,7 +165,7 @@
   /** Refaz o quadro pequeno pela câmera de agora. A grade dos grãos anda com o chão do fogo, não com a tela. */
   function pintarQuadro() {
     const cam = G.rig.camera; cam.updateMatrixWorld(); R.getDrawingBufferSize(tam); const W = tam.x, H = tam.y, g = cfg.grao, nx = Math.ceil((W / g + 2 * MARG) / LAD) * LAD, ny = Math.ceil((H / g + 2 * MARG) / LAD) * LAD;
-    if (alvo.width !== nx || alvo.height !== ny) { alvo.setSize(nx, ny); for (const m of [chama, veu]) { const a = nx / LAD, b = ny / LAD, p = new Float32Array((a + 1) * (b + 1) * 3); for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) p.set([i, j, 0], (j * (a + 1) + i) * 3); m.geometry.dispose(); m.geometry.setAttribute('position', new T.BufferAttribute(p, 3)); m.geometry.setIndex(new T.BufferAttribute(new Uint16Array(a * b * 6), 1).setUsage(T.DynamicDrawUsage)); } }
+    if (alvo.width !== nx || alvo.height !== ny) { alvo.setSize(nx, ny); alvoF.setSize(Math.round(nx * g / cfg.quadro), Math.round(ny * g / cfg.quadro)); for (const m of [chama, veu]) { const a = nx / LAD, b = ny / LAD, p = new Float32Array((a + 1) * (b + 1) * 3); for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) p.set([i, j, 0], (j * (a + 1) + i) * 3); m.geometry.dispose(); m.geometry.setAttribute('position', new T.BufferAttribute(p, 3)); m.geometry.setIndex(new T.BufferAttribute(new Uint16Array(a * b * 6), 1).setUsage(T.DynamicDrawUsage)); } }
     let cx = 0, cz = 0, s = 0; for (const [x, z, q] of fogos) { cx += x * q; cz += z * q; s += q; } if (!s) for (const p of nuvens) { cx += p.x; cz += p.z; s++; } if (!s) { cx = G.rig.focus.x; cz = G.rig.focus.z; s = 1; } cx /= s; cz /= s; const cy = alt(cx, cz) + 0.3;
     const vp = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), tela = (M) => { v4.set(cx, cy, cz, 1).applyMatrix4(M); return [(v4.x / v4.w * 0.5 + 0.5) * W, (0.5 - v4.y / v4.w * 0.5) * H]; };
     if (grade.tem) { const a = tela(grade.ant), b = tela(vp); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < W) { grade.x += b[0] - a[0]; grade.y += b[1] - a[1]; } } grade.ant.copy(vp); grade.tem = true;
@@ -167,11 +182,12 @@
     // Os ladrilhos: só onde há labareda (recorte) e onde há halo ou fumaça (camada).
     const a = nx / LAD, b = ny / LAD, mC = new Uint8Array(a * b), mV = new Uint8Array(a * b), PV = new T.Matrix4().multiplyMatrices(camP.projectionMatrix, camP.matrixWorldInverse), esc = (camP.projectionMatrix.elements[5] * ny) / 2 / LAD;
     const marca = (M, x, y, z, rx, r0, r1) => { v4.set(x, y, z, 1).applyMatrix4(PV); if (v4.w <= 0.1) return; const e = esc / v4.w, i = ((v4.x / v4.w) * 0.5 + 0.5) * a, j = ((v4.y / v4.w) * 0.5 + 0.5) * b; for (let q = Math.max(0, Math.floor(j - r0 * e)); q <= Math.min(b - 1, Math.floor(j + r1 * e)); q++) for (let p = Math.max(0, Math.floor(i - rx * e)); p <= Math.min(a - 1, Math.floor(i + rx * e)); p++) M[q * a + p] = 1; };
-    for (const [x, z, q, p] of fogos) { const y = alt(x, z), al = (0.55 + 1.5 * p) * (0.35 + 0.65 * Math.min(1, q * 1.6)); marca(mC, x, y, z, 0.75, 0.5, al * 0.95 + 0.25); if (cfg.halo) marca(mV, x, y, z, 1.15, 0.95, al + 0.5); }
+    grumar(); for (let i = 0; i < nG; i++) { const o = i * 8, r = X[o + 3] * 1.4; marca(mC, X[o], X[o + 1], X[o + 2], r, r, r); }
+    if (cfg.halo) for (const [x, z, q, p] of fogos) { const y = alt(x, z), al = (0.55 + 1.5 * p) * (0.35 + 0.65 * Math.min(1, q * 1.6)); marca(mV, x, y, z, 1.6, 1.4, al + 0.8); }
     const ru = fumo.material.uniforms.uRumo.value, ax = Math.abs(ru.x), ay = Math.abs(ru.y); // a nuvem é esticada no rumo do vento: a caixa é a da elipse
     for (const p of nuvens) if (p.a > 0.05) { const rh = p.r * Math.hypot(ax * p.es, ay), rv = p.r * Math.hypot(ay * p.es, ax); marca(mV, p.x, p.y, p.z, rh * 0.94, rv * 0.94, rv * 0.94); }
     for (const [m, M] of [[chama, mC], [veu, mV]]) { const X = m.geometry.index.array; let c = 0; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (M[j * a + i]) { const k = j * (a + 1) + i; X[c++] = k; X[c++] = k + 1; X[c++] = k + a + 1; X[c++] = k + 1; X[c++] = k + a + 2; X[c++] = k + a + 1; } m.geometry.setDrawRange(0, c); m.geometry.index.needsUpdate = true; m.visible = c > 0; }
-    const antes = R.getRenderTarget(), limpa = R.autoClear, cor = R.getClearColor(new T.Color()), al = R.getClearAlpha(), sm = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setClearColor(0, 0); R.autoClear = true; R.setRenderTarget(alvo); R.render(cenaG, camP); R.setRenderTarget(antes); R.autoClear = limpa; R.setClearColor(cor, al); R.shadowMap.autoUpdate = sm;
+    const antes = R.getRenderTarget(), limpa = R.autoClear, cor = R.getClearColor(new T.Color()), al = R.getClearAlpha(), sm = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setClearColor(0, 0); R.autoClear = true; R.setRenderTarget(alvo); R.render(cenaG, camP); R.setRenderTarget(alvoF); R.render(cenaF, camP); R.setRenderTarget(antes); R.autoClear = limpa; R.setClearColor(cor, al); R.shadowMap.autoUpdate = sm;
   }
 
   // ---- a poeira: fios de grãos opacos, rente à terra nua e seca ----
@@ -237,7 +253,7 @@
     resto += dt; const P = 1 / cfg.ritmo; let andou = false; while (resto >= P - 1e-6) { resto -= P; tFogo += P; andou = true; aquecer(P); listar(); fumegar(P); passoFeito++; }
     U.uT.value = tFogo; const [ox, oz] = F.origem, L = F.largura;
     if (cfg.liga && andou) for (const i of F.ativos()) if (F.queimado[i] > 0.6 || (F.calor[i] > 0 && F.resta.capim[i] < 0.08 * F.carga.capim[i])) { if (!quando.has(i)) quando.set(i, tFogo); if (tFogo - quando.get(i) > 0.2) restosDaCelula(ox + (i % L), oz + Math.floor(i / L), 0); }
-    uC.uDeg.value.set(...cfg.degraus); uC.uHalo.value = cfg.halo * (cfg.noite ? 0.5 : 0.26); uC.uNoite.value = cfg.noite ? 1 : 0; uC.uLuz.value.copy(V.ceu.luzCena);
+    uC.uHalo.value = cfg.halo * (cfg.noite ? 0.5 : 0.26); uC.uNoite.value = cfg.noite ? 1 : 0; uC.uLuz.value.copy(V.ceu.luzCena);
     if (window.__desenha !== false && passoTela !== passoFeito && passoFeito >= 0) { passoTela = passoFeito; pintarQuadro(); }
     cam.updateMatrixWorld(); uC.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   });
@@ -257,9 +273,10 @@
   const parar = (sim) => { const F = G.fogo; cfg.para = sim; if (sim && !F._passoVf) { F._passoVf = F.passo; F.passo = () => {}; } else if (!sim && F._passoVf) { F.passo = F._passoVf; delete F._passoVf; } };
   /** A conta: chamadas e triângulos, telas cheias somadas e recortadas, e o quadro pequeno (em telas dele e em telas cheias). */
   const conta = () => {
-    chama.material.transparent = true; const c = window.VF1conta(); chama.material.transparent = false; const it = (n) => c.itens.find((i) => i.nome === `vf1:${n}`) ?? { camadas: 0, tela: 0, tri: 0 };
-    U.uConta.value = 1; pintarQuadro(); const N = alvo.width * alvo.height, b = new Uint16Array(N * 4); R.readRenderTargetPixels(alvo, 0, 0, alvo.width, alvo.height, b); let s = 0; for (let i = 0; i < b.length; i += 4) s += T.DataUtils.fromHalfFloat(b[i]); U.uConta.value = 0; pintarQuadro();
-    const vf = c.itens.filter((i) => i.nome.startsWith('vf1')); return { chamadas: vf.length + (gotas.visible ? 1 : 0) + (fumo.visible ? 1 : 0), tri: vf.reduce((q, i) => q + i.tri, 0) + 2 * ((gotas.visible ? gGota.instanceCount : 0) + (fumo.visible ? gFumo.instanceCount : 0)), somada: it('grao-veu').camadas, recortada: it('grao-chama').camadas, pequeno: `${alvo.width}x${alvo.height}`, pequenoCamadas: +(s / N).toFixed(2), pequenoEmTelas: +((s * 1) / (tam.x * tam.y)).toFixed(3), itens: vf.map((i) => `${i.nome.slice(4)} ${Math.round(i.tri)}`).join('; ') };
+    const c = window.VF1conta(); const it = (n) => c.itens.find((i) => i.nome === `vf1:${n}`) ?? { camadas: 0, tela: 0, tri: 0 };
+    const soma = (al) => { const N = al.width * al.height, b = new Uint16Array(N * 4); R.readRenderTargetPixels(al, 0, 0, al.width, al.height, b); let s = 0; for (let i = 0; i < b.length; i += 4) s += T.DataUtils.fromHalfFloat(b[i]); return +(s / (tam.x * tam.y)).toFixed(3); };
+    U.uConta.value = 1; pintarQuadro(); const cf = grumos.visible ? soma(alvoF) : 0, cs = fumo.visible ? soma(alvo) : 0; U.uConta.value = 0; const t0 = performance.now(); grumar(); const ms = performance.now() - t0; pintarQuadro();
+    const vf = c.itens.filter((i) => i.nome.startsWith('vf1')); return { chamadas: vf.length + (grumos.visible ? 1 : 0) + (fumo.visible ? 1 : 0), tri: vf.reduce((q, i) => q + i.tri, 0) + 2 * ((grumos.visible ? nG : 0) + (fumo.visible ? gFumo.instanceCount : 0)), veu: it('grao-veu').camadas, chama: it('grao-chama').camadas, grumos: nG, quadroChama: `${alvoF.width}x${alvoF.height}`, grumosEmTelas: cf, fumacaEmTelas: cs, msGrumos: +ms.toFixed(1), itens: vf.map((i) => `${i.nome.slice(4)} ${Math.round(i.tri)}`).join('; ') };
   };
   const limparAntes = E.limpar.bind(E);
   Object.assign(E, { cfg, ligar, parar, queimar, contaGrao: conta, calor, macio, fios, nuvens, chama, veu, alvo, uC, U, limpar() { parar(false); cfg.liga = false; cfg.fios = 0; cfg.vida = cfg.forma = null; est.chaoRico = est.fumega = false; chaoRico.clear(); quando.clear(); semRestos(); nuvens.length = fios.length = 0; calor.fill(0); UC.uVfRica.value.z = 0; limparAntes(); } });
