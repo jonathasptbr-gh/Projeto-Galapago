@@ -10,7 +10,8 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- **Pausa** (operador): concluir o que está em curso e não abrir nada novo até ele analisar. Depois, **até 6 sessões de trabalho** ao mesmo tempo, em áreas separadas, com as decisões fechadas antes de abrir. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
+- **Liberados** (operador): água cristalina (CM2), o resto do vento e fogo (VF1) e as formas (E6b); os outros esperam.
+- **Até 6 sessões de trabalho** ao mesmo tempo, em áreas separadas, com as decisões fechadas antes de abrir. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
 ## Decisões pendentes
 
@@ -53,11 +54,11 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a2 | **[Controles](conceito/controles.md)** | **joystick invisível**, liberado na pausa; depois, joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
+| E6a2 | **[Controles](conceito/controles.md)** | o caminho volta a ser só trilha; **joystick invisível**, que basta por todo o esqueleto (operador) |
 | E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
-| VF1 | **Vento e fogo refeitos** (operador) | o vento como força local; o fogo com chama, fumaça, brasa e queimada refeitos. Conceito e imagem antes; a base das habilidades |
+| VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | a queimada em pó, com o capim e as plantas miúdas que queimam (VF1d); corte e queda da árvore (VF1e) |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
@@ -71,6 +72,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| CT1 | **[Controles, o resto](conceito/controles.md)** | só depois de todo o esqueleto (operador): joystick na tela, em pé e deitado, com botões; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca alimento, elemento, animal, perigo e rastro ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | ES1 | **Escalada** | três alturas fixas, traço que mostra o arco do pulo e onde não passa, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); o pulo da beira pelo caminho (R50) |
 | CB1 | **[Câmera baixa](conceito/controles.md#câmera-baixa-decidido-pelo-operador) e visão a distância** | ensaio de imagens, mundo ao longe (R46), câmera livre; câmera automática na diagonal (R54) |

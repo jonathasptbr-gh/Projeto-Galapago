@@ -20,7 +20,7 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 | [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | E6 |
 | [combate](combate.md) | luta de leitura, motivo do conflito, builds, troca no recanto, raros | LU1 e RE1 |
 | [online](online.md) | coop, cosméticos, live service e o que já se prepara | — |
-| [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | E6a2 e CB1 |
+| [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | E6a2, CT1 e CB1 |
 | [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | E6 e 19 |
 | [narrativa](narrativa.md) | pesquisador, simulação, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
@@ -44,7 +44,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R51 | LC17 | **respingos ao andar na água** (operador): rever o formato dos que saltam para cima | água |
 | R52 | LC17 | **som de andar na água** (operador): hoje parece passo; deve soar como água empurrada, contínua; talvez juntar dois sons | som |
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
-| R55 | E6a2 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
+| R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |
