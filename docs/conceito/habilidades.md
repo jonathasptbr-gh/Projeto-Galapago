@@ -76,7 +76,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 | comando | habilidade | combo |
 |---|---|---|
 | segurar correndo | **Vácuo:** suga o que está em volta e leva de arrasto, na direção do caminho. | **corrida e toque:** um toque no meio da corrida joga à frente tudo o que foi sugado e lança várias lâminas, que acertam sozinhas o lugar onde aquilo caiu. |
-| um toque | **Lâmina de ar:** rasga o ar com a pata e lança até o fim do caminho um corte que atravessa tudo o que encontra. Corta cipó, galho e capim alto. | **toque e pulo:** bater o ar na hora em que a lâmina volta a parte em várias, para todos os lados. |
+| um toque | **Lâmina de ar:** rasga o ar com a pata e lança até o fim do caminho um corte que atravessa tudo o que encontra. Corta cipó, galho e capim alto; árvore grande, em dois ou mais golpes. | **toque e pulo:** bater o ar na hora em que a lâmina volta a parte em várias, para todos os lados. |
 | dois toques | **Pancada de ar:** salta e bate o ar para baixo. A rajada achata tudo em volta e derruba árvore já inclinada. | **pulo e corrida:** saltar durante a corrida joga para cima tudo o que foi sugado; depois o ar bate para baixo e achata tudo contra o chão. |
 
 **Segundo toque:** a lâmina volta para ele e corta de novo no caminho.
