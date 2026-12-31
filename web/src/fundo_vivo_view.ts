@@ -9,6 +9,7 @@ import { ALFA_LEITO } from './terreno_relevo_view';
 import { LADO_DO_DESENHO, pixelsDoFundo } from './sim/fundo_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { BOIA, type FundoVivo } from './sim/mapa/fundo_vivo';
+import { PROF_DA_COR_FUNDA } from './sim/mapa/margem_chunk';
 
 /**
  * O FUNDO VIVO NA TELA: uma malha por chunk, já pronta do Worker (`sim/mapa/fundo_vivo`), desenhada com os opacos,
@@ -65,10 +66,10 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
       vFundo = fundo;
       if (fundo.z > ${(BOIA - 0.5).toFixed(1)}) {
         transformed.y += uBeiraCheia + 0.004 * sin(uAguaTempo * 0.8 + position.x * 0.9 + position.z * 0.6);
-        // O tapete se afasta de quem passa.
+        // O tapete se afasta de quem passa, aos poucos conforme o corpo entra na água.
         vec2 dela = (modelMatrix * vec4(position, 1.0)).xz - uAguaCriatura.xy;
         float longe = max(length(dela), 0.001);
-        transformed.xz += dela / longe * max(0.0, ${ABRE.toFixed(2)} - longe) * step(0.001, uAguaCriatura.z);
+        transformed.xz += dela / longe * max(0.0, ${ABRE.toFixed(2)} - longe) * clamp(uAguaCriatura.z, 0.0, 1.0);
       }
       vFundoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;`],
       // O que boia fica na frente da lâmina, que interpola o nível (o mesmo passo do nenúfar).
@@ -91,7 +92,7 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
         vec3 vistaFundo = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vFundoMundo) : -uAguaCamDir;
         float turvoFundo = clamp(vFundo.z, 0.0, 1.0);
         vec3 razao = exp(mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvoFundo) * max(vFundo.x, 0.0) / max(0.35, vistaFundo.y));
-        vec3 corpoFundo = mix(mix(uAguaRasa, uAguaFunda, clamp((vFundo.x + vFundo.y) / 0.6, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
+        vec3 corpoFundo = mix(mix(uAguaRasa, uAguaFunda, clamp((vFundo.x + vFundo.y) / ${PROF_DA_COR_FUNDA.toFixed(1)}, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
         gl_FragColor.rgb = max(gl_FragColor.rgb * razao - corpoFundo * (razao - 1.0), 0.0);
       }
       // A marca do leito: a onda entorta a peça junto com ele.
@@ -130,6 +131,8 @@ export interface FundoVivoNaCena {
   por(grupo: THREE.Object3D, f: FundoVivo, cx: number, cz: number): () => void;
   /** Desligado, nenhuma malha existe; religado, as dos chunks montados voltam. */
   ligar(sim: boolean): void;
+  /** Uma malha mínima do material, para o desenho de aquecimento: o programa não compila no meio do jogo. */
+  aquecer(): { malha: THREE.Mesh; soltar: () => void };
   /** Os troncos dos chunks montados (`FundoVivo.troncos`), para quem nada; nenhum com ele desligado. */
   troncos(): Iterable<Float32Array>;
 }
@@ -165,6 +168,16 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
       ligado = sim;
       for (const c of chunks) if (sim) c.montar(); else c.tirar();
       relerTroncos();
+    },
+    aquecer() {
+      const f: FundoVivo = {
+        posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), uvs: new Float32Array(6), fundo: new Float32Array(9),
+        indices: Uint32Array.of(0, 1, 2), solidos: 3, troncos: new Float32Array(0),
+      };
+      const malha = malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), 0, 0);
+      // Desenha onde quer que a câmera esteja.
+      malha.frustumCulled = false;
+      return { malha, soltar: () => malha.geometry.dispose() };
     },
     troncos: () => troncos,
   };

@@ -16,7 +16,7 @@ import { fluxoDaCorredeira, fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
-import { clamp, clamp01 } from '../rng';
+import { clamp, clamp01, smoothstep } from '../rng';
 import { TAMANHO_CHUNK } from './campo';
 import type { MemoChunks } from './regiao';
 import { chaoDoChunk, gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
@@ -83,6 +83,11 @@ export function relevoDoChunkComRegiao(
   });
   return relevo;
 }
+
+/** A fundura (u) em que o corpo da água chega à cor funda da paleta. */
+export const PROF_DA_COR_FUNDA = 0.6;
+/** Quanto (u) da linha d'água para dentro o lodo leva para tomar o leito: de uma vez, a beira saía em dentes de triângulo. */
+const LODO_ENTRA = 0.5;
 
 /** O vértice está dentro da água ou a menos de `MARGEM_MAX` dela. */
 const naFaixa = (margem: number): boolean => margem > -MARGEM_MAX + 1e-3;
@@ -194,7 +199,7 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
     if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
     // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama); na água, também o lodo do banhado.
     const agua = margem[i] > 0 && v.varzea < 1 ? aguaFixaEm((ox * r + x) / r, (oz * r + z) / r, c.semente) : null;
-    res[k + 5] = agua ? Math.max(v.varzea, lodoEm((ox * r + x) / r, (oz * r + z) / r, agua, c.semente)) : v.varzea;
+    res[k + 5] = agua ? Math.max(v.varzea, smoothstep(0, LODO_ENTRA, margem[i]) * lodoEm((ox * r + x) / r, (oz * r + z) / r, agua, c.semente)) : v.varzea;
     // N1: altura do chão acima da água mais perto (sob a água, negativa) e a
     // lama com causa: a beira se desenha pela altura, não pela distância.
     const chao = c.campo.base[indiceNivel(c.campo, x, z)];
@@ -506,7 +511,7 @@ export function laminaDoCampo(
     const d = Math.max(0, nivel - h);
     prof[i] = d;
     comNivel[i] = 1;
-    mistura[i] = Math.min(1, d / 0.6);
+    mistura[i] = Math.min(1, d / PROF_DA_COR_FUNDA);
     const peso = clamp01(solto?.(wx, wz) ?? 0);
     // Água A1: cobertura cheia até a beira (a margem é a interseção com o chão
     // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.

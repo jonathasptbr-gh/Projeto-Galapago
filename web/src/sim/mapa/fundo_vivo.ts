@@ -196,8 +196,8 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
     // O tapete é cheio na beira e se desfaz para o meio do lago.
     if (!no || falta > cheio * (1 - no.borda / LENTILHA_ATE)) continue;
     const largo = 0.26 + 0.24 * r(5);
-    // O cartão inteiro na água: na beira ele cobriria o barranco.
-    if (no.borda < 0.75 * largo) continue;
+    // O desenho inteiro na água: na beira ele cobriria o barranco.
+    if (no.borda < largo) continue;
     out.push({ forma: 'lentilha', variante: 0, x, y: no.agua.nivel + NA_SUPERFICIE * (1 + r(6)), z, eixos: girado(r(7) * TAU, largo, 1), cor: entre(LENTILHA, r(8)), agua: no.agua });
   }
   return out;
@@ -228,10 +228,13 @@ function fundir(pecas: readonly Peca[], x0: number, z0: number, semente: number)
   return f;
 }
 
+/** Onde a peça está: o centro e, no tronco, também as pontas. */
+const pontosDa = ({ x, z, tronco: t }: Peca): Array<[number, number]> => (t ? [[x, z], [t[0], t[1]], [t[2], t[3]]] : [[x, z]]);
+
 /** O fundo vivo do chunk `(cx, cz)`, ou `null` sem nenhum. `solta`: a água editada (cratera, aterro) tira o fundo de onde ela passa. */
 export function fundoVivoDoChunk(cx: number, cz: number, semente: number, solta?: (x: number, z: number) => number): FundoVivo | null {
   const L = TAMANHO_CHUNK, x0 = cx * L, z0 = cz * L;
   if (!aguaPodeTocarArea(x0, z0, L, L, semente)) return null;
-  const pecas = pecasDoFundo(x0, z0, x0 + L, z0 + L, semente).filter((p) => !((solta?.(p.x, p.z) ?? 0) > 0));
+  const pecas = pecasDoFundo(x0, z0, x0 + L, z0 + L, semente).filter((p) => !solta || !pontosDa(p).some(([x, z]) => solta(x, z) > 0));
   return pecas.length ? fundir(pecas, x0, z0, semente) : null;
 }

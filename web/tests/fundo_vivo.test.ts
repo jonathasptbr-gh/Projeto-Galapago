@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
 import { BOIA, bordaComTroncos, fundoVivoDoChunk, troncosDoFundo } from '../src/sim/mapa/fundo_vivo';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
-import { aguaComBordaEm, alturaProcedural, baciasDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
+import { escolherFuga, mapaDeFuga, mapearFuga, type AguaDaFuga, type DefsFuga } from '../src/sim/fuga_peixe';
+import { DEFS_MICRO, Microfauna, type MundoMicro } from '../src/sim/microfauna';
+import { deUmaVez } from '../src/sim/aos_poucos';
+import { prepararJanela } from '../src/sim/mapa/preparo';
+import { distAoSegmento } from '../src/sim/rng';
 import type { Bacia } from '../src/sim/mapa/hidrografia';
 
 const SEMENTES = [42, 7, 2024];
@@ -112,6 +117,72 @@ describe('o lodo do banhado', () => {
       expect(livre).toBeLessThanOrEqual(agua);
       if (agua <= 0) expect(livre).toBe(agua);
     }
+  });
+
+  it.each(SEMENTES)('semente %i: o peixe assustado foge pela água sem passar por dentro de um tronco', (s) => {
+    let fugas = 0;
+    const D = DEFS_MICRO.peixe_rio as DefsFuga;
+    for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo').slice(0, 5)) {
+      const troncos = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.troncos ?? []).filter((t) => t.length);
+      if (!troncos.length) continue;
+      const memo = new Map<string, { borda: number; prof: number }>();
+      const em = (x: number, z: number): { borda: number; prof: number } => {
+        const k = `${x},${z}`;
+        let v = memo.get(k);
+        if (!v) {
+          const { agua, borda } = aguaComBordaEm(x, z, s);
+          memo.set(k, v = { borda: bordaComTroncos(x, z, borda, troncos), prof: agua && borda > 0 ? agua.nivel - alturaProcedural(x, z, s) : 0 });
+        }
+        return v;
+      };
+      const m: AguaDaFuga = { prof: (x, z) => em(x, z).prof, borda: (x, z) => em(x, z).borda, junco: () => null };
+      const [ax, az, bx, bz] = troncos[0], de = [2, -2].map((l) => ({ x: (ax + bx) / 2 + (l * (bz - az)) / Math.hypot(bx - ax, bz - az), z: (az + bz) / 2 - (l * (bx - ax)) / Math.hypot(bx - ax, bz - az) })).find((p) => em(p.x, p.z).borda > 0.3);
+      if (!de) continue;
+      const mapa = mapaDeFuga(de.x, de.z, D);
+      deUmaVez(mapearFuga(mapa, m, D));
+      for (let a = 0; a < 12; a++) {
+        let p = de;
+        for (const q of escolherFuga(mapa, m, de, { x: de.x + 2.5 * Math.cos(a * 0.52), z: de.z + 2.5 * Math.sin(a * 0.52) }, 0.4, D, 6).rota) {
+          fugas++;
+          for (let u = 0; u <= 40; u++) for (const t of troncos) for (let i = 0; i < t.length; i += 5) {
+            expect(distAoSegmento(p.x + ((q.x - p.x) * u) / 40, p.z + ((q.z - p.z) * u) / 40, t[i], t[i + 1], t[i + 2], t[i + 3])).toBeGreaterThan(t[i + 4]);
+          }
+          p = q;
+        }
+      }
+    }
+    expect(fugas).toBeGreaterThan(0);
+  });
+
+  it('o sapo que mergulha para trás de um tronco para nele e se esconde ali', () => {
+    const mf = new Microfauna(42), agua: MundoMicro = { prof: () => 0.4, bioma: () => 'planicie', junco: () => null };
+    mf.chamar(0, 0, agua);
+    const b = mf.bichos.get('teste:sapo')!, x = b.x;
+    const m: MundoMicro = { ...agua, borda: (px, pz) => bordaComTroncos(px, pz, 3, [[x + 0.6, b.z - 5, x + 0.6, b.z + 5, 0.16]]) };
+    [b.estado, b.refX, b.refZ, b.fugaX, b.fugaZ] = ['fugindo', x + 3, b.z, null, null];
+    for (let k = 0; k < 120 && b.estado === 'fugindo'; k++) mf.passo(1 / 60, { x: x - 1, z: b.z, movendo: true, correndo: false, noAr: false, escondida: false }, { estacao: 0, noite: false, dias: 0 }, m);
+    expect(b.estado).toBe('escondido');
+    expect(b.x).toBeGreaterThan(x + 0.1);
+    expect(b.x).toBeLessThan(x + 0.6 - 0.16);
+  });
+
+  it('na boca do rio a areia tira o lodo', () => {
+    let bocas = 0;
+    for (const s of SEMENTES) for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo').slice(0, 6)) {
+      for (const f of bocasDoRelevo(b.lagoX - 12, b.lagoZ - 12, b.lagoX + 12, b.lagoZ + 12, s)) {
+        bocas++;
+        expect(lodoEm(f.x, f.z, { tipo: 'lago' }, s)).toBe(0);
+      }
+    }
+    expect(bocas).toBeGreaterThan(0);
+  });
+
+  it('o Worker e a thread principal dão o mesmo fundo', () => {
+    const b = deLodo(42, false), cx = Math.floor(b.lagoX / L), cz = Math.floor(b.lagoZ / L);
+    const { margens } = prepararJanela((cx - 2) * L, (cz - 2) * L, 42, [[cx, cz], [cx + 2, cz + 2]], [], undefined, { semGrama: true });
+    expect(margens![0].fundo).toEqual(fundoVivoDoChunk(cx, cz, 42));
+    expect(margens![0].fundo).not.toBeNull();
+    expect(margens![1].fundo).toEqual(margens![1].lamina && fundoVivoDoChunk(cx + 2, cz + 2, 42));
   });
 
   it('a água editada tira o fundo de onde ela passa', () => {

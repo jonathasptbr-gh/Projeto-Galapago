@@ -354,7 +354,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
         aguaInterior.onBeforeRender = copiarFundoAgua;
         grupoChunk.add(aguaInterior);
       }
-      const fundo = agua ? agua.fundo : fundoVivoDoChunk(cx, cz, mapaJanela.semente, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
+      const fundo = agua ? agua.fundo : geoAgua && fundoVivoDoChunk(cx, cz, mapaJanela.semente, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
       if (fundo) soltarFundo = p.fundoVivo.por(grupoChunk, fundo, cx, cz);
       // R48: as cachoeiras do chunk; quem as desenha é `quedas_view`, todas juntas.
       grupoChunk.userData.quedas = doWorker.quedas ?? quedasDoChunk(x0, z0, TAMANHO_CHUNK, mapaJanela.semente);

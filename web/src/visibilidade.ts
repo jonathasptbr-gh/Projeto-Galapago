@@ -77,8 +77,8 @@ export function categoriaDe(o: THREE.Object3D): Categoria {
   if (n.startsWith('folhas-chao:')) return 'folhas-chao';
   if (n === 'terreno_gerado' || n === 'relevo') return 'chao';
   if (n === 'lago_rio' || n === 'pocas_relevo' || n.startsWith('quedas-')) return 'agua';
-  // Desenhos por cima da lâmina: a faixa do junco (B40) e os bichos da água.
-  if (n === 'sombra-junco' || n === 'microfauna-agua') return 'agua-extra';
+  // O que se desenha com a lâmina: a faixa do junco (B40), os bichos da água e o fundo vivo dos lagos.
+  if (n === 'sombra-junco' || n === 'microfauna-agua' || n.startsWith('fundo-vivo:')) return 'agua-extra';
   if (n.startsWith('ceu_')) return 'ceu';
   if (n === 'frutos' || n === 'cogumelos' || n === 'mancha-cogumelo') return 'frutos';
   if (n.startsWith('microfauna-') || n.startsWith('cenario-')) return 'vivos';

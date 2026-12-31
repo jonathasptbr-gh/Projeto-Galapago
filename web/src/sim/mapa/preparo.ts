@@ -335,14 +335,15 @@ export function prepararJanela(
     }
     const mt = margemETetoDoCampo(relevo);
     const margem = mt?.margem ?? null, solta = pesoSoltoDoChunk(edicoes, cx, cz);
+    const lamina = laminaDoCampo(relevo, solta);
     return {
       cx,
       cz,
       margem,
       teto: mt?.teto ?? null,
       viva: vivaDoCampo(relevo, margem, mt?.conta),
-      lamina: laminaDoCampo(relevo, solta),
-      fundo: fundoVivoDoChunk(cx, cz, semente, solta),
+      lamina,
+      fundo: lamina && fundoVivoDoChunk(cx, cz, semente, solta),
       pesos: relevo.pesos,
       trilha: relevo.trilha,
       blocos: blocosNoCampo(relevo.campo, semente),

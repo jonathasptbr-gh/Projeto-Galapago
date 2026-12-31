@@ -962,10 +962,11 @@ export class Microfauna {
           this.fugaEmCurso(b, dt, j, m);
           continue;
         }
-        const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
-        const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         // R18c: indo ao abrigo pelo clima, sem pressa.
         const passo = d.fuga_ms * dt * (b.abrigo || b.saindo ? 0.5 : 1);
+        if (b.esp === 'sapo' && !b.fugaAberta) pararNoTronco(b, passo, m);
+        const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
+        const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         if (l <= passo || l < 0.05) {
           b.x = tx;
           b.z = tz;
@@ -1794,6 +1795,18 @@ export function alturaNoVoo(v: VooAve, chao: number): number {
 
 /** A chave do mapa da fuga em volta do próprio peixe, longe do cardume. */
 const chaveAdiante = (b: Pick<Bicho, 'id'>): string => `adiante:${b.id}`;
+
+/** O sapo que mergulha em linha reta esbarra no tronco do fundo (beira no meio da água) e se esconde ali mesmo. */
+function pararNoTronco(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
+  if (!m.borda) return;
+  const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
+  if (l < 0.05 || m.borda(b.x, b.z) < 0) return;
+  const k = Math.min(1, passo / l), x = b.x + ax * k, z = b.z + az * k;
+  if (m.prof(x, z) <= MOLHADO || m.borda(x, z) >= 0) return;
+  b.refX = b.x;
+  b.refZ = b.z;
+  b.fugaX = b.fugaZ = null;
+}
 
 /** R25: anda `passo` m pelos pontos de `rota` (gasta os que passa); `true` no fim dela. */
 function seguirRota(b: Pick<Bicho, 'x' | 'z' | 'rumo' | 'rota' | 'fugaX' | 'fugaZ'>, rota: { x: number; z: number }[], passo: number): boolean {
