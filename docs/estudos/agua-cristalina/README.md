@@ -102,7 +102,8 @@ Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da b
 1. **Cores e transparência.**
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
 3. **Rastro novo**, que usa o alvo da etapa 2.
-4. **Fundo vivo:** a regra e o lodo do banhado prontos no ramo `claude/cm2-fundo-lodo`, à espera do sim do operador na [folha 10](10_lodo.jpg) e na [de noite](11_lodo_noite.jpg); depois os outros fundos e os lagos da montanha. Na folha 10, a terceira coluna usa as cores do lodo do ensaio, só no navegador da foto: elas são da etapa 1.
+4. **Fundo vivo:** a regra e o lodo do banhado prontos no ramo `claude/cm2-fundo-lodo`, à espera do sim do operador na folha [de cima](10_lodo.jpg), na [de perto](11_lodo_perto.jpg) e na [de noite](12_lodo_noite.jpg); depois os outros fundos e os lagos da montanha.
+   - A terceira coluna das duas primeiras usa as cores do lodo do ensaio, só no navegador da foto: elas são da etapa 1.
 
 ## O ensaio
 
