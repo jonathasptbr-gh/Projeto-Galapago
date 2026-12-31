@@ -84,7 +84,7 @@ Dados: `flora_especies.json`
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só na mata e na margem, sem sombra; cratera ganha escombros de rocha.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas`, `floresta_longa` e `floresta_longa_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; testes `mata_zonas`, `floresta_longa` e `floresta_longa_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 
 **Armadilhas:**
 

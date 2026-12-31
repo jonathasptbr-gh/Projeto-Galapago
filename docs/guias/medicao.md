@@ -43,7 +43,7 @@ Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro d
 - `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
 - Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas` e `copas-tela`, que os deixam para o resto da flora seguir como na referência.
 - O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
-- As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `etapas_chao_refracao` reprova o corte que sumiu dele), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
+- As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; teste `etapas_chao_refracao`), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
 
 ## Os dois testes
 Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `vazao_motor.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`, `sim/estresse.ts`
@@ -102,7 +102,7 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - Etapa nova no TESTE DE LIMITES (`gpu.etapas` no JSON) passa por `mapa_testes_etapas.spec.mjs`: o quadro muda com ela (ou faz menos chamadas) e volta idêntico. Que ela tira só o que o rótulo diz, ele só prova nas duas das copas.
-- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale e vai em `configuracao`: compare só rodadas iguais nele.
+- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: leitura fora da lista reprova (teste `testes_versao`). Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale e vai em `configuracao`: compare só rodadas iguais nele.
 
 ## Testes da versão
 Arquivos: `testes_versao.ts`

@@ -144,7 +144,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 **Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa (nos `B115`, preso): CPU por fase, adiamentos e chunks sem montar na tela. `GALAPAGO_OTIM_OFF=chave,…` desliga chaves de `OTIM`.
 
 **Armadilhas:**
-- O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
+- O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade. Testes `boot_worker`, `pesos_worker` e `memoria_worker`.
 - Bacias, ravinas, pedras da serra (dezenas de ms a frio) e caminhos da montanha (segundos) têm memória por thread. O Worker as manda com folga (`MARGEM_PEDRAS`); as travessias, inteiras, à parte. Em volta, esperar por elas (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
 - Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
 - Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local. Não mover a origem gráfica sem rebasear simulação, rota, traço e água.

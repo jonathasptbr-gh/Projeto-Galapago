@@ -4,7 +4,7 @@
 //   node tools/regras.mjs mundo#montanha "sem saída"           só as regras com essas palavras
 //   node tools/regras.mjs trilhas_trama                        as seções e as regras de um teste (da suíte, `e2e/pwa` ou `tools/quebra`)
 //   node tools/regras.mjs "a poça não nasce na encosta"        procura nas regras e nos títulos
-//   node tools/regras.mjs --conferir                          o gate: o teste que o guia cita só pelo nome existe
+//   node tools/regras.mjs --conferir                          o gate: existe o teste que o guia cita como "Teste `x`", "Conferir: `x`" ou "e2e `x`"
 //   node tools/regras.mjs --sem-teste                          as regras com nome do código que nenhum caso usa
 // A regra e o caso se ligam pelo teste que o guia cita e pelo nome que os dois usam (constante, função, dado); é onde
 // procurar, não prova: quem diz se o caso reprova o erro é `tools/quebra.mjs`.
@@ -195,14 +195,14 @@ export function indexar({ arquivos, caminhos, codigo }) {
 export function casosDaRegra(indice, secao, regra) {
   const { testes, peso, pesoPalavra } = indice, palavras = raizes(regra.texto.replace(/`[^`]*`/g, ' ')), achados = [];
   for (const t of testes) {
-    const dona = [...t.direto].some(a => secao.donos.has(a)), citado = secao.cita.has(t.nome), daqui = [];
+    const dona = [...t.direto].some(a => secao.donos.has(a)), citado = secao.cita.has(t.nome), naRegra = regra.cita.has(t.nome), daqui = [];
     for (const c of t.casos) {
       const comuns = [...regra.nomes].filter(n => c.nomes.has(n) && peso(n) > 0), nome = comuns.reduce((s, n) => s + peso(n), 0);
       const texto = [...palavras].filter(p => c.raizes.has(p)).reduce((s, p) => s + pesoPalavra(p), 0);
-      if (!nome && !((dona || citado) && texto > 4)) continue;
+      if (!nome && !(naRegra ? texto > 0 : (dona || citado) && texto > 4)) continue;
       daqui.push({ teste: t, caso: c, comuns, citado: false, nota: nome + texto + (dona ? 2 : 0) + (citado ? 3 : 0) });
     }
-    if (regra.cita.has(t.nome)) {
+    if (naRegra) {
       if (!daqui.length) daqui.push({ teste: t, caso: { titulo: 'o arquivo', linha: 1 }, comuns: [], nota: 0 });
       daqui.reduce((a, b) => (b.nota > a.nota ? b : a)).citado = true;
     }
@@ -236,7 +236,7 @@ export function semTeste(indice, codigo) {
   let semNome = 0;
   for (const [f, t] of codigo) if (/^web\/src\/.*\.ts$/.test(f)) for (const m of t.matchAll(/^\s*(?:export )?(?:const|let|function|class) ([\w$]+)/gm)) if (m[1].length > 4) noJogo.add(m[1]);
   for (const s of indice.secoes) for (const r of s.regras) {
-    if (r.cita.size || /recusad|armadilha/i.test(s.titulo) || /:$|^\W*(?:Conferir|Testes?|Armadilhas?|Recusados?)\b/.test(r.texto)) continue;
+    if (r.cita.size || /recusad|armadilha/i.test(s.titulo) || /:$|^\W*(?:(?:Conferir|Testes?)\b|(?:Armadilhas?|Recusados?)\W*$)/.test(r.texto)) continue;
     const nomes = [...r.nomes].filter(n => noJogo.has(n)), parecido = casosDaRegra(indice, s, r).length > 0;
     if (!nomes.length) semNome += parecido ? 0 : 1;
     else if (!nomes.some(n => indice.vezes.has(n))) lista.push({ secao: s, regra: r, nomes, parecido });
@@ -277,6 +277,7 @@ export function responder([pedido, filtro], { arquivos, caminhos, codigo }) {
   // Guia e teste têm nomes iguais (`agua`, `clima`): com seção, filtro ou `.md` é o guia; sem, o teste.
   const nome = nomeDoTeste(pedido.replace(/^\.\//, '')) ?? pedido.replace(/^.*\/(?!.*#)(?=[^/]*\.)/, '').replace(/\.(?:test\.ts|spec\.mjs|test\.mjs)$/, ''), guia = pedido.replace(/^.*\/(?=[^/#]*\.md)/, '').replace(/\.md(?=#|$)/, '');
   const secoesPedidas = indice.secoes.filter(s => s.id === guia || s.id.startsWith(`${guia}#`)), querGuia = secoesPedidas.length && (filtro || /#|\.md$/.test(pedido));
+  if (pedido.includes('#') && !secoesPedidas.length) { linhas.push(`não há a seção ${guia}; as do guia: ${indice.secoes.filter(s => s.id.startsWith(`${guia.split('#')[0]}#`)).map(s => s.id).join(', ') || 'nenhuma'}`); return fim(true); }
   const teste = querGuia ? null : indice.testes.find(t => t.nome === nome) ?? indice.testes.find(t => t.nome.endsWith(`/${nome}`));
   if (teste) {
     const l = secoesDoTeste(indice, teste);
@@ -286,7 +287,10 @@ export function responder([pedido, filtro], { arquivos, caminhos, codigo }) {
     }
     if (!l.length) linhas.push('nenhuma seção de guia achada');
     linhas.push(`${teste.casos.length} casos em ${teste.arquivo}:`, ...teste.casos.map(c => `    ${c.linha} ${curto(c.titulo, 130)}`));
-    if (secoesPedidas.length) linhas.push(`${nome} também é guia: ${nome}.md`);
+    const outros = indice.testes.filter(t => t !== teste && t.nome.endsWith(`/${nome}`)).map(t => t.nome);
+    if (secoesPedidas.length) outros.push(`o guia ${nome}.md`);
+    if (outros.length) linhas.push(`há também: ${outros.join(', ')}`);
+    if (filtro) linhas.push('o filtro só vale para guia');
     return fim();
   }
   for (const s of secoesPedidas) {
@@ -308,6 +312,8 @@ export function responder([pedido, filtro], { arquivos, caminhos, codigo }) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // `| head` fecha a saída antes do fim.
+  process.stdout.on('error', () => {});
   const { linhas, falhou } = responder(process.argv.slice(2), carregar(RAIZ));
   process.stdout.write(`${linhas.join('\n')}\n`);
   process.exitCode = falhou ? 1 : 0;
