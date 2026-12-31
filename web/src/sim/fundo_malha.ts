@@ -16,7 +16,6 @@ export interface MoldeDoFundo { v: number[]; n: number[]; c: number[]; uv: numbe
 
 /** O tronco na escala 1 (u): meio comprimento e o raio no pé e na ponta. */
 export const TRONCO_DO_FUNDO = { meio: 1.25, raio: 0.16, ponta: 0.1 } as const;
-export const VARIANTES_TRONCO = 3;
 export const VARIANTES_GALHO_DO_FUNDO = 2;
 
 const CASCA = '#4a3726', CASCA_CLARA = '#7b6547', LIMO = '#6f7f36';
@@ -45,27 +44,54 @@ function moldar(o: Oficina): MoldeDoFundo {
   return m;
 }
 
+/**
+ * Os feitios do tronco: quanto o eixo entorta (u, de lado) e os galhos: onde nascem (0..1 do pé à ponta), o
+ * comprimento e o raio no pé deles. O último é o toco, de pé: a ponta grossa embaixo, com raízes em volta.
+ */
+const FEITIOS: readonly { torto: number; galhos: readonly (readonly [number, number, number])[]; toco?: true }[] = [
+  { torto: 0.06, galhos: [[0.3, 0.75, 0.055], [0.64, 0.3, 0.045]] },
+  { torto: -0.12, galhos: [[0.22, 0.3, 0.05], [0.5, 0.95, 0.06], [0.82, 0.6, 0.045]] },
+  { torto: 0.62, galhos: [[0.4, 0.4, 0.055], [0.72, 0.7, 0.05]] },
+  { torto: -0.4, galhos: [[0.35, 0.5, 0.055], [0.5, 1, 0.06], [0.68, 0.75, 0.05], [0.85, 0.4, 0.04]] },
+  { torto: 0.3, galhos: [[0.46, 1.35, 0.1], [0.75, 0.35, 0.045]] },
+  { torto: 0.05, galhos: [], toco: true },
+];
+export const TOCO = FEITIOS.length - 1;
+/** Quantos feitios têm o eixo reto o bastante para se andar nele (os primeiros), e quantos se deitam. */
+export const FEITIOS_RETOS = 2;
+export const FEITIOS_DEITADOS = TOCO;
+const SEGMENTOS = 4;
+
+/** O eixo de cada feitio, do pé à ponta, e o raio em cada ponto dele. */
+export const EIXOS_DO_TRONCO = FEITIOS.map(({ torto, toco }, k) => {
+  const { meio, raio, ponta } = TRONCO_DO_FUNDO;
+  return Array.from({ length: SEGMENTOS + 1 }, (_, s) => {
+    const t = s / SEGMENTOS, centro: V3 = [meio * (2 * t - 1), 0.03 * Math.sin(t * 7 + k), torto * (4 * t * (1 - t) - 0.5)];
+    return { centro, raio: toco ? raio * (0.85 + 0.6 * (1 - t) ** 3) : raio + (ponta - raio) * t };
+  });
+});
+
 function tronco(k: number): MoldeDoFundo {
-  const r = sorteio(0x4c0d0 + k), o = new Oficina(), { meio, raio, ponta } = TRONCO_DO_FUNDO, lados = 6, segs = 3;
-  const centros: V3[] = [], raios: number[] = [], torto = (r() - 0.5) * 0.3;
-  for (let s = 0; s <= segs; s++) {
-    const t = s / segs;
-    centros.push([meio * (2 * t - 1), 0.03 * Math.sin(t * 7 + k), torto * 4 * t * (1 - t) - torto / 2]);
-    raios.push(raio + (ponta - raio) * t);
-  }
-  const sulcos = Array.from({ length: lados }, () => 0.9 + 0.2 * r()), limo = Array.from({ length: (segs + 1) * lados }, r);
-  // O limo toma o alto da casca, em manchas.
+  const r = sorteio(0x4c0d0 + k), o = new Oficina(), lados = 6, { galhos, toco } = FEITIOS[k];
+  const centros = EIXOS_DO_TRONCO[k].map((p) => p.centro), raios = EIXOS_DO_TRONCO[k].map((p) => p.raio);
+  const sulcos = Array.from({ length: lados }, () => (toco ? 0.8 : 0.9) + (toco ? 0.4 : 0.2) * r()), limo = Array.from({ length: (SEGMENTOS + 1) * lados }, r);
+  // O limo toma o alto da casca, em manchas; no toco, o pé.
   const cor = (s: number, lado: number): string => {
-    const cima = 0.5 + 0.5 * Math.cos((lado / lados) * TAU);
-    return misturarHex(misturarHex(CASCA, CASCA_CLARA, cima), LIMO, cima * cima * (limo[s * lados + lado] > 0.45 ? 0.75 : 0.1));
+    const cima = toco ? 1 - s / SEGMENTOS : 0.5 + 0.5 * Math.cos((lado / lados) * TAU);
+    return misturarHex(misturarHex(CASCA, CASCA_CLARA, toco ? 0.4 : cima), LIMO, cima * cima * (limo[s * lados + lado] > 0.45 ? 0.75 : 0.1));
   };
   const aneis = tubo(o, { centros, raios, lados, cor, sulcos });
-  pontaQuebrada(o, aneis[0], centros[0], [-1, 0, 0], r, 0.1, CASCA);
-  pontaQuebrada(o, aneis[segs], centros[segs], [1, 0, 0], r, 0.2, CASCA);
-  for (let g = 0; g < 3; g++) {
-    const t = 0.25 + 0.22 * g + 0.1 * r(), s = Math.min(segs - 1, Math.floor(t * segs)), f = t * segs - s;
-    const de = centros[s].map((v, e) => v + (centros[s + 1][e] - v) * f) as V3, a = (g % 2 ? 1 : -1) * (0.5 + 0.8 * r());
-    galho(o, de, [0.5 + 0.4 * r(), Math.cos(a), Math.sin(a)], g === k ? 0.75 : 0.3 + 0.15 * r(), 0.05, g === k ? 0.012 : 0.035, 4, CASCA, CASCA_CLARA, g === k ? 2 : 1);
+  if (!toco) pontaQuebrada(o, aneis[0], centros[0], [-1, 0, 0], r, 0.1, CASCA);
+  pontaQuebrada(o, aneis[SEGMENTOS], centros[SEGMENTOS], [1, 0, 0], r, toco ? 0.35 : 0.2, CASCA);
+  for (const [g, [t, comprimento, grosso]] of galhos.entries()) {
+    const s = Math.min(SEGMENTOS - 1, Math.floor(t * SEGMENTOS)), f = t * SEGMENTOS - s;
+    const de = centros[s].map((v, e) => v + (centros[s + 1][e] - v) * f) as V3, a = (g % 2 ? 1 : -1) * (0.5 + 0.8 * r()), longo = comprimento > 0.45;
+    galho(o, de, [0.5 + 0.4 * r(), Math.cos(a), Math.sin(a)], comprimento, grosso, longo ? 0.012 : 0.7 * grosso, 4, CASCA, CASCA_CLARA, longo ? 2 : 1);
+  }
+  // As raízes do toco: do pé para fora, descendo na lama.
+  if (toco) for (let g = 0; g < 5; g++) {
+    const a = ((g + 0.5 * r()) / 5) * TAU;
+    galho(o, [centros[0][0] + 0.35, 0.12 * Math.cos(a), 0.12 * Math.sin(a)], [-0.7, Math.cos(a), Math.sin(a)], 0.34 + 0.2 * r(), 0.07, 0.02, 4, CASCA, LIMO, 1);
   }
   return moldar(o);
 }
@@ -99,7 +125,7 @@ const LENTILHA: MoldeDoFundo = {
 };
 
 export const MOLDES_DO_FUNDO = {
-  tronco: Array.from({ length: VARIANTES_TRONCO }, (_, k) => tronco(k)),
+  tronco: FEITIOS.map((_, k) => tronco(k)),
   galho: Array.from({ length: VARIANTES_GALHO_DO_FUNDO }, (_, k) => galhoSolto(k)),
   alga: [alga()],
   lentilha: [LENTILHA],

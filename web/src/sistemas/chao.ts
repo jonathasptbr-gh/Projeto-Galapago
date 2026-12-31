@@ -89,7 +89,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
   const caidas = (): readonly FormaCaida[] => jogo.cena.caidas();
   /** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
   function ponte(x: number, z: number): number | null {
-    const formas = caidas();
+    const formas = jogo.cena.pontes();
     if (!formas.length) return null;
     return ponteDeCaidas(formas, x, z, leito, funduraCrua);
   }

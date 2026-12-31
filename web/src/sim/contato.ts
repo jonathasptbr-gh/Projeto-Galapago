@@ -40,7 +40,7 @@
 import { type Vec2, type Vec2i, add, distance, dot, length, mul, normalized, sub } from './vec';
 import acoesJson from '../../../dados/acoes.json';
 import { formaDaCaida } from './arvore_deitada';
-import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida } from './caidas';
+import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida, type FormaCaida } from './caidas';
 import { PREFIXO_RECENTE } from './caidos_malha';
 import { DA_AGUA, PREFIXO_PEDRA, TOPO_DAGUA } from './pedra_malha';
 import { MIUDA_UNICA, TOPO_UNICA, malhaUnica, sementeDoLugar } from './pedra_unica';
@@ -267,6 +267,11 @@ export function aderePonte(
   if (length(tang) < 1e-6) return false;
   const cos = Math.abs(dot(normalized(tang), normalized(eixo)));
   return cos >= Math.cos((d.ponte_angulo_graus * Math.PI) / 180);
+}
+
+/** O colisor do tronco de forma `f`. */
+export function colisorDaForma(f: FormaCaida): ColisorMundo {
+  return { tipo: 'tronco', ax: f.x0, az: f.z0, bx: f.x1, bz: f.z1, raio: f.raio, altura: f.altura };
 }
 
 /**

@@ -17,7 +17,12 @@ describe('o fundo vivo na cena', () => {
     f.por(g, d, cx, cz);
     expect(g.children).toHaveLength(0);
     expect([...f.troncos()]).toHaveLength(0);
+    expect(f.apoios()).toEqual({ formas: [], colisores: [] });
     f.ligar(true);
+    // As mesmas listas enquanto nenhum chunk muda: o chão só refaz os colisores quando elas trocam.
+    expect(f.apoios()).toBe(f.apoios());
+    expect(f.apoios().formas).toEqual(d.apoios);
+    expect(f.apoios().colisores).toHaveLength(d.apoios.length);
     expect(g.children).toHaveLength(1);
     expect([...f.troncos()]).toEqual(d.troncos.length ? [d.troncos] : []);
     const outro = new THREE.Group();

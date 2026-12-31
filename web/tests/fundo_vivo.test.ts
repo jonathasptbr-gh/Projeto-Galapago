@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
-import { BOIA, bordaComTroncos, comTroncos, fundoVivoDoChunk, troncosDoFundo } from '../src/sim/mapa/fundo_vivo';
+import { BOIA, bordaComTroncos, comTroncos, entreTroncos, fundoVivoDoChunk, troncosDoFundo, troncosDoLago, ENTRE_TRONCOS, type TipoDeTronco } from '../src/sim/mapa/fundo_vivo';
+import type { V3 } from '../src/sim/v3';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
 import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
 import { escolherFuga, mapaDeFuga, mapearFuga, type AguaDaFuga, type DefsFuga } from '../src/sim/fuga_peixe';
@@ -57,24 +58,43 @@ describe('o fundo de cada lago', () => {
 });
 
 describe('o lodo do banhado', () => {
-  it.each(SEMENTES)('semente %i: o tronco nasce inteiro na água, assentado no leito, e parte deles sai dela', (s) => {
-    let dentro = 0, fora = 0;
-    for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo')) {
-      for (const t of troncosDoFundo(b.lagoX - 14, b.lagoZ - 14, b.lagoX + 14, b.lagoZ + 14, s)) {
+  it.each(SEMENTES)('semente %i: poucos troncos por lago, longe uns dos outros, inteiros na água e de todo tipo', (s) => {
+    const tipos: Record<TipoDeTronco, number> = { afundado: 0, encostado: 0, flutua: 0, toco: 0 }, quantos: number[] = [], longos: number[] = [], grossos: number[] = [];
+    for (const b of lagos(s)) {
+      const ts = troncosDoLago(b, s);
+      if (fundoDoLago(b, s) !== 'lodo') expect(ts).toHaveLength(0);
+      else quantos.push(ts.length);
+      for (const [i, t] of ts.entries()) {
+        for (const o of ts.slice(i + 1)) expect(entreTroncos(t, o)).toBeGreaterThanOrEqual(ENTRE_TRONCOS);
+        tipos[t.tipo]++;
+        if (t.tipo !== 'toco') longos.push(Math.hypot(t.b[0] - t.a[0], t.b[2] - t.a[2]));
+        grossos.push(t.raio);
         for (const [x, y, z] of [t.a, t.b]) {
           const p = aguaComBordaEm(x, z, s);
           expect(p.agua).not.toBeNull();
           expect(p.borda).toBeGreaterThan(0);
-          expect(y).toBeGreaterThan(alturaProcedural(x, z, s));
+          expect(y).toBeGreaterThan(alturaProcedural(x, z, s) - 0.06);
         }
-        expect(t.a[1]).toBeLessThan(t.agua.nivel + 0.2);
-        if (t.fora) expect(t.b[1]).toBeGreaterThan(t.agua.nivel);
-        if (t.fora) fora++;
-        else dentro++;
+        expect(t.a[1]).toBeLessThan(t.agua.nivel + 0.4);
+        // Na água turva o afundado não se veria.
+        if (t.tipo === 'afundado') expect(b.pantano).toBe(false);
+        else expect(t.b[1] + t.raio).toBeGreaterThan(t.agua.nivel);
       }
     }
-    expect(fora).toBeGreaterThan(0);
-    expect(dentro).toBeGreaterThan(0);
+    // Muitos lagos sem nenhum ou com um só, e nenhum cheio.
+    expect(Math.max(...quantos)).toBeLessThanOrEqual(4);
+    expect(quantos.filter((n) => n < 2).length).toBeGreaterThan(quantos.length / 3);
+    expect(quantos).toContain(0);
+    expect(Object.values(tipos).filter((n) => n > 0).length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...longos) / Math.min(...longos)).toBeGreaterThan(1.7);
+    expect(Math.max(...grossos) / Math.min(...grossos)).toBeGreaterThan(1.7);
+  });
+
+  it('entreTroncos: cruzados dá 0, e lado a lado, a distância', () => {
+    const t = (ax: number, az: number, bx: number, bz: number): { a: V3; b: V3 } => ({ a: [ax, 0, az], b: [bx, 0, bz] });
+    expect(entreTroncos(t(-1, 0, 1, 0), t(0, -1, 0, 1))).toBe(0);
+    expect(entreTroncos(t(-1, 0, 1, 0), t(-1, 2, 1, 3))).toBeCloseTo(2, 9);
+    expect(entreTroncos(t(-1, 0, 1, 0), t(4, 0, 6, 0))).toBeCloseTo(3, 9);
   });
 
   it.each(SEMENTES)('semente %i: a malha do chunk é a mesma toda vez, com índices certos e a sombra só do que é madeira', (s) => {
@@ -198,7 +218,10 @@ describe('o lodo do banhado', () => {
     const inteiro = fundoVivoDoChunk(cx, cz, 42)!, corte = cx * L + inteiro.posicoes[0];
     const [de, ate] = [1, -1].map((l) => fundoVivoDoChunk(cx, cz, 42, (x) => ((x - corte) * l > 0 ? 1 : 0))?.indices.length ?? 0);
     expect(de).toBeLessThan(inteiro.indices.length);
-    expect(de + ate).toBe(inteiro.indices.length);
+    // Só falta dos dois lados o tronco que a divisa corta: ele sai inteiro.
+    const tronco = Math.max(...MOLDES_DO_FUNDO.tronco.map((m) => m.i.length));
+    expect(de + ate).toBeLessThanOrEqual(inteiro.indices.length);
+    expect(de + ate).toBeGreaterThanOrEqual(inteiro.indices.length - tronco);
   });
 
   it('os triângulos dos moldes olham para fora', () => {

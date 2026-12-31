@@ -21,7 +21,7 @@ function montar(semente = 42) {
   const avisos: Avisos['lajes'][] = [];
   const j = {
     janela: janelaDe(semente), mudancas: { edicoes: [] as { x: number; z: number; raio: number; altura: number }[] }, avisar: { lajes: (a: Avisos['lajes']) => void avisos.push(a) },
-    cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], caidas(): FormaCaida[] { return this.formas; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
+    cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], caidas(): FormaCaida[] { return this.formas; }, pontes(): FormaCaida[] { return this.formas; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
     criatura: { nado: () => PROF_NADO, sobre: false, correSobreAgua(): boolean { return this.sobre; } },
   };
   const { agua, origem } = j.janela;

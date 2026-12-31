@@ -108,6 +108,8 @@ export interface FormaCaida {
   raio: number;
   /** Altura do topo do tronco acima do chão onde ele deita (u): 2 × raio. */
   altura: number;
+  /** O tronco do lago: só é ponte enquanto o topo passa da água (a cheia o cobre). */
+  naAgua?: true;
   /** Recente: a elipse da copa deitada (centro, rumo do tronco, meios eixos) e a folhagem da espécie. */
   copa?: { x: number; z: number; dx: number; dz: number; a: number; b: number; folhagem: FolhagemDaEspecie };
 }
@@ -216,6 +218,7 @@ export function ponteDeCaidas(
     const { d, t } = pertoDoEixo(f, x, z);
     if (d > f.raio || t <= 0 || t >= 1) continue;
     const y = f.y0 + (f.y1 - f.y0) * t + f.raio;
+    if (f.naAgua && y <= chao(x, z) + agua(x, z)) continue;
     const ehPonte = agua(x, z) > 0.05 || y - chao(x, z) > 2 * f.raio + VAO_PONTE;
     if (ehPonte && (topo === null || y > topo)) topo = y;
   }

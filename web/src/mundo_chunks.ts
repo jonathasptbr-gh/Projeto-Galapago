@@ -606,6 +606,8 @@ export interface CenaJanela extends World, PassoDosChunks {
   colisoresCorpo(): readonly ColisorMundo[];
   /** R6: as árvores caídas nos chunks da janela atual (abrigo, ponte, obstáculo do R7). */
   caidas(): FormaCaida[];
+  /** Os troncos em que se anda sobre a água: as caídas e os do fundo dos lagos (estes não abrigam nem criam larva). */
+  pontes(): readonly FormaCaida[];
   /** R14: os arbustos e as moitas nos chunks da janela atual (abrigo para esconder-se e para a microfauna). */
   abrigosPlantas(): readonly PlantaChao[];
   /** Breakdown da última reconstrução (null antes da primeira). */
@@ -755,6 +757,18 @@ export function listaDosChunks<T>(campo: (c: ChunkCena) => readonly T[]): (chunk
       lista = listas.flat() as T[];
     }
     return lista;
+  };
+}
+
+/** Junta duas listas numa, a mesma enquanto nenhuma das duas mudar. */
+export function duasListas<T>(): (a: readonly T[], b: readonly T[]) => readonly T[] {
+  let de: readonly [readonly T[], readonly T[]] | null = null, junta: readonly T[] = [];
+  return (a, b) => {
+    if (!de || de[0] !== a || de[1] !== b) {
+      de = [a, b];
+      junta = b.length ? [...a, ...b] : a;
+    }
+    return junta;
   };
 }
 
@@ -933,6 +947,7 @@ export async function construirCenaJanela(
   const caidasDaJanela = listaDosChunks((c) => c.caidas);
   const obstaculosDaJanela = listaDosChunks((c) => c.obstaculosAgua);
   const colisoresDaJanela = listaDosChunks((c) => c.colisoresCorpo);
+  const pontesDaJanela = duasListas<FormaCaida>(), colisoresComApoios = duasListas<ColisorMundo>();
   const abrigosDaJanela = listaDosChunks((c) => c.abrigos);
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
@@ -1567,8 +1582,9 @@ export async function construirCenaJanela(
       return conteudoAtual?.flora ?? null;
     },
     caidas: () => caidasDaJanela(conteudoAtual?.chunks),
+    pontes: () => pontesDaJanela(caidasDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().formas),
     obstaculosAgua: () => obstaculosDaJanela(conteudoAtual?.chunks),
-    colisoresCorpo: () => colisoresDaJanela(conteudoAtual?.chunks),
+    colisoresCorpo: () => colisoresComApoios(colisoresDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().colisores),
     abrigosPlantas: () => abrigosDaJanela(conteudoAtual?.chunks),
     get chunksGuardados(): number {
       return cache.tamanho;

@@ -9,6 +9,8 @@ import { ALFA_LEITO } from './terreno_relevo_view';
 import { LADO_DO_DESENHO, pixelsDoFundo } from './sim/fundo_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { BOIA, type FundoVivo } from './sim/mapa/fundo_vivo';
+import type { FormaCaida } from './sim/caidas';
+import { colisorDaForma, type ColisorMundo } from './sim/contato';
 import { PROF_DA_COR_FUNDA } from './sim/mapa/margem_chunk';
 
 /**
@@ -135,18 +137,25 @@ export interface FundoVivoNaCena {
   aquecer(): { malha: THREE.Mesh; soltar: () => void };
   /** Os troncos dos chunks montados (`FundoVivo.troncos`), para quem nada; nenhum com ele desligado. */
   troncos(): Iterable<Float32Array>;
+  /** O que sustenta quem sobe neles (`FundoVivo.apoios`): a forma e o colisor, em listas que só mudam com os chunks. */
+  apoios(): { readonly formas: readonly FormaCaida[]; readonly colisores: readonly ColisorMundo[] };
 }
 
 export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUniforms, beira: Record<string, THREE.IUniform>): FundoVivoNaCena {
   let mat: THREE.Material | null = null, ligado = false;
-  const chunks = new Set<{ montar: () => void; tirar: () => void; troncos: Float32Array }>();
-  let troncos: Float32Array[] = [];
-  const relerTroncos = (): void => void (troncos = ligado ? Array.from(chunks, (c) => c.troncos).filter((t) => t.length > 0) : []);
+  const chunks = new Set<{ montar: () => void; tirar: () => void; f: FundoVivo }>();
+  let troncos: Float32Array[] = [], apoios: ReturnType<FundoVivoNaCena['apoios']> = { formas: [], colisores: [] };
+  const relerTroncos = (): void => {
+    const fs = ligado ? Array.from(chunks, (c) => c.f).filter((f) => f.troncos.length > 0) : [];
+    troncos = fs.map((f) => f.troncos);
+    const formas = fs.flatMap((f) => f.apoios);
+    if (formas.length || apoios.formas.length) apoios = { formas, colisores: formas.map(colisorDaForma) };
+  };
   return {
     por(grupo, f, cx, cz) {
       let malha: THREE.Mesh | null = null;
       const c = {
-        troncos: f.troncos,
+        f,
         montar: (): void => void grupo.add(malha ??= malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), cx, cz)),
         tirar: (): void => {
           malha?.removeFromParent();
@@ -172,7 +181,7 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
     aquecer() {
       const f: FundoVivo = {
         posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), uvs: new Float32Array(6), fundo: new Float32Array(9),
-        indices: Uint32Array.of(0, 1, 2), solidos: 3, troncos: new Float32Array(0),
+        indices: Uint32Array.of(0, 1, 2), solidos: 3, troncos: new Float32Array(0), apoios: [],
       };
       const malha = malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), 0, 0);
       // Desenha onde quer que a câmera esteja.
@@ -180,5 +189,6 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
       return { malha, soltar: () => malha.geometry.dispose() };
     },
     troncos: () => troncos,
+    apoios: () => apoios,
   };
 }
