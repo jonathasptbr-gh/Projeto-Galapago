@@ -52,8 +52,12 @@ function escolher(rocha: 0 | 1, sorte: number): Composicao {
   return COMPOSICOES[pesos.findIndex((v) => (q -= v) < 0)] ?? 'so';
 }
 
-/** A pegada na escala 1: o eixo mais comprido (unitário, em x e z da malha), a meia medida reta dele e o raio das pontas. */
-export interface Pegada { ux: number; uz: number; meia: number; r: number }
+/**
+ * A pegada na escala 1, `[ux, uz, meia, r]`: o eixo mais comprido (unitário, em x e z da malha), a meia medida reta
+ * dele e o raio das pontas. Num vetor, não em campos: no V8 13.6 (Node 24.22) dois objetos feitos
+ * aqui às vezes dividiam os números dos campos, e a pedra barraria com a pegada de outra.
+ */
+export type Pegada = Float64Array;
 export interface Unica extends MalhaPedra { n: number[]; pegada: Pegada; comp: Composicao }
 const guardadas = new Map<string, Unica>();
 
@@ -79,7 +83,7 @@ function pegadaDe(v: readonly number[]): Pegada {
     longe[q] = Math.max(longe[q], Math.abs(v[i] * Math.cos(a) + v[i + 2] * Math.sin(a)));
   }
   const q = longe.indexOf(Math.max(...longe)), a = (q * Math.PI) / RUMOS, r = NO_CORPO * longe[(q + RUMOS / 2) % RUMOS];
-  return { ux: Math.cos(a), uz: Math.sin(a), meia: Math.max(0, NO_CORPO * longe[q] - r), r };
+  return Float64Array.of(Math.cos(a), Math.sin(a), Math.max(0, NO_CORPO * longe[q] - r), r);
 }
 
 /** A malha: meia largura `LARGO_UNICA`, topo `TOPO_UNICA`, o fundo sob o chão. */

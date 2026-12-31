@@ -83,6 +83,13 @@ describe('RC1: cada pedra com a forma dela', () => {
     expect(menor).toBeGreaterThan(0.05);
   });
 
+  it('B124: a pegada de cada pedra está num vetor só dela, sem campo que o V8 possa dividir com outra', () => {
+    const pegadas = Array.from({ length: 24 }, (_, k) => malhaUnica(k, k % 6, true).pegada);
+    for (const p of pegadas) expect(p).toBeInstanceOf(Float64Array);
+    expect(new Set(pegadas.map((p) => p.buffer)).size).toBe(pegadas.length);
+    expect(new Set(pegadas.map((p) => p.join())).size).toBe(pegadas.length);
+  });
+
   it('o que barra segue a forma vista: comprida, uma cápsula no rumo dela', () => {
     let compridas = 0;
     for (let k = 0; k < 120; k++) {
