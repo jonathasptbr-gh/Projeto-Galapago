@@ -53,7 +53,7 @@ export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19,
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, camera, cola, pintou, janela: grade, estado,
+    chama, conta: vista.conta, camera, cola, pintou, janela: grade, estado, palco,
     /** Os uniformes da camada. */
     u: ((cola as THREE.Mesh).material as THREE.ShaderMaterial).uniforms,
     /** A altura do pé de cada pedaço do último quadro, a partir do foco; sem as nuvens. */

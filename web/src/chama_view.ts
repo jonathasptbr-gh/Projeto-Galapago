@@ -13,7 +13,7 @@ import { glslHashSemSeno } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { ruidoPeriodico } from './nuvens';
 import type { Pipeline } from './render';
-import { CAMPOS, type CampoDaChama, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
+import { ALCANCE_DA_LUZ, CAMPOS, type CampoDaChama, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
 import { subirAte } from './subir_atributo';
 
 /** Pixels da tela por pixel do quadro dos grumos, em cada lado. */
@@ -288,7 +288,7 @@ uniform vec3 uFrente;
 uniform vec4 uGrade;
 uniform vec2 uVeu;
 uniform float uClarao, uAcende, uToma;
-uniform vec3 uArCor;   // a névoa da cena, já como a tela a mostra
+uniform vec3 uArCor;   // a névoa da cena, com a exposição e o tom da tela
 uniform vec2 uAr;
 varying highp vec2 vU;
 varying highp vec4 vQ;
@@ -437,10 +437,16 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     for (let i = 0; i < nP; i++) {
       const p = i * CAMPOS;
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
-      // A margem é a do clarão e da luz no chão.
+      // A margem é a do clarão e a da luz no chão de dia.
       abrir(P[p], P[p + 1] + 0.8, P[p + 2], 4.5);
-      // A língua rara da árvore passa muito das outras.
-      if (P[p + 7] > 0.5) abrir(P[p], P[p + 1] + 9 * P[p + 7], P[p + 2], 2);
+      // A língua rara da árvore passa muito das outras, e o vento a deita (a conta do vértice).
+      const y = 9 * P[p + 7], leva = y * 0.25 + y * y * 0.12;
+      if (P[p + 7] > 0.5) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
+    }
+    // De noite a luz no chão se vê até onde ela chega: cortada na margem do dia, faria uma linha reta.
+    if (n && U.uNoite.value > 0.02) {
+      const { caixa: [x0, z0, x1, z1], origem: [ox, oz] } = q.campo;
+      for (const x of [x0, x1]) for (const z of [z0, z1]) abrir(x + ox - base[0], 0, z + oz - base[2], ALCANCE_DA_LUZ);
     }
     for (let i = 0; i < nN; i++) {
       nuvemEm(q.nuvens[i], q.tempo, nuvem);

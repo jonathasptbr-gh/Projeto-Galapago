@@ -16,6 +16,8 @@ const FRIO = 0.004;
 const ACESO = 0.05;
 /** Raio, em células, de cada uma das passadas que espalham a luz. */
 const RAIO_LUZ = 3;
+/** Até onde a luz chega além da célula que arde (m). */
+export const ALCANCE_DA_LUZ = 3 * RAIO_LUZ;
 
 type Fonte = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'quentes'>;
 

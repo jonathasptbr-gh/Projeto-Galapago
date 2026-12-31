@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_PEDACOS } from '../src/chama_view';
+import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import { fogoFalso, palcoDaChama } from './apoio/chama_palco';
 
 const cordao = (n = 12): ReturnType<typeof fogoFalso> => {
@@ -95,6 +96,51 @@ describe('a chama e a fumaça no quadro', () => {
       const q = new THREE.Vector3(x, y, z).project(perto.camera);
       expect(q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1, `${x},${y},${z}`).toBe(true);
     }
+  });
+  it('de noite a camada vai até onde a luz do fogo chega no chão; de dia, só em volta dele', () => {
+    const na = (noite: number): boolean => {
+      LUZ_DOS_ELEMENTOS.uElNoite.value = noite;
+      const p = palcoDaChama(cordao(2), { altura: 45 });
+      p.anda(0.5);
+      LUZ_DOS_ELEMENTOS.uElNoite.value = 0;
+      const [, y0, , y1] = p.conta().caixa, em = (z: number): number => new THREE.Vector3(40, 0, z).project(p.camera).y;
+      return y0 < em(48.5) && y1 > em(32.5);
+    };
+    expect([na(0), na(1)]).toEqual([false, true]);
+  });
+  it('a língua alta da árvore cabe na camada, deitada pelo vento', () => {
+    const f = cordao(2), dentro = (): boolean => {
+      const p = palcoDaChama(f, { altura: 90, pitch: -0.6 });
+      p.anda(3);
+      const [x0, , x1, y1] = p.conta().caixa, q = new THREE.Vector3(40 + 0.96 * 10, 8.5, 40.5).project(p.camera);
+      return q.x > x0 && q.x < x1 && q.y < y1;
+    };
+    expect(dentro()).toBe(false);
+    f.carga.arvore.fill(1);
+    f.resta.arvore.fill(1);
+    expect(dentro()).toBe(true);
+  });
+  it('a nuvem que ficou atrás do olho não abre a camada para a tela inteira', () => {
+    const f = cordao(2), p = palcoDaChama(f);
+    p.anda(2);
+    f.apagar();
+    p.anda(1.5);
+    expect(p.conta().nuvens).toBeGreaterThan(0);
+    p.camera.position.set(40, 3, 0);
+    p.camera.lookAt(40, 0, -40);
+    p.camera.updateMatrixWorld();
+    p.anda(0, 1);
+    expect(p.conta().nuvens).toBeGreaterThan(0);
+    expect(p.cola.visible).toBe(false);
+  });
+  it('a camada leva a névoa da cena', () => {
+    const p = palcoDaChama(cordao());
+    p.anda(0.1);
+    expect((p.u.uAr.value as THREE.Vector2).toArray()).toEqual([30, 90]);
+    const cor = p.u.uArCor.value as THREE.Color, antes = cor.r;
+    (p.palco.fog as THREE.Fog).color.set(0xffffff);
+    p.anda(0.1);
+    expect(cor.r).toBeGreaterThan(antes);
   });
   it('incêndio na janela inteira: cabe na lista e em nenhum quadro passa do teto', () => {
     const f = fogoFalso(), p = palcoDaChama(f, { altura: 45, pitch: -1.5 });
