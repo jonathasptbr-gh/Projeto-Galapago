@@ -138,11 +138,13 @@ export function troncosDoFundo(x0: number, z0: number, x1: number, z1: number, s
 
 /** A folga (u) do corpo de quem nada até a casca do tronco. */
 const FOLGA_DO_BICHO = 0.1;
+/** O tronco é uma beira a pique: a água abre em volta dele tantas vezes mais depressa que na margem, e o peixe nasce perto. */
+const A_PIQUE = 5;
 /** A distância (u) `borda` do ponto à beira da água, > 0 nela, com os troncos do fundo (`FundoVivo.troncos`) valendo de beira: quem nada não os atravessa. */
 export function bordaComTroncos(x: number, z: number, borda: number, troncos: Iterable<ArrayLike<number>>): number {
   if (borda <= 0) return borda;
   for (const t of troncos) for (let i = 0; i < t.length; i += 5) {
-    borda = Math.min(borda, distAoSegmento(x, z, t[i], t[i + 1], t[i + 2], t[i + 3]) - t[i + 4] - FOLGA_DO_BICHO);
+    borda = Math.min(borda, A_PIQUE * (distAoSegmento(x, z, t[i], t[i + 1], t[i + 2], t[i + 3]) - t[i + 4] - FOLGA_DO_BICHO));
   }
   return borda;
 }

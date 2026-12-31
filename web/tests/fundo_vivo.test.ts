@@ -104,6 +104,9 @@ describe('o lodo do banhado', () => {
     for (const t of troncosDoFundo(b.lagoX - 5, b.lagoZ - 5, b.lagoX + 5, b.lagoZ + 5, s)) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
       expect(livreEm(t.a[0] + (t.b[0] - t.a[0]) * k, t.a[2] + (t.b[2] - t.a[2]) * k)).toBeLessThan(0);
     }
+    // A 0,3 u da casca já é água larga (0,6): o tronco não tira os peixes do lago.
+    expect(bordaComTroncos(0, 0.46, 3, [[-1, 0, 1, 0, 0.16]])).toBeGreaterThanOrEqual(0.6);
+    expect(bordaComTroncos(0, 0.2, 3, [[-1, 0, 1, 0, 0.16]])).toBeLessThan(0);
     for (let i = 0; i < 200; i++) {
       const x = b.lagoX - 10 + (i % 20), z = b.lagoZ - 10 + Math.floor(i / 20) * 2, agua = aguaComBordaEm(x, z, s).borda, livre = livreEm(x, z);
       expect(livre).toBeLessThanOrEqual(agua);
