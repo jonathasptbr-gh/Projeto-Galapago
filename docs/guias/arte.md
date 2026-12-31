@@ -4,9 +4,11 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 | assunto | guia |
 |---|---|
-| ordem dos passes, modo e resolução, nitidez, mapa de sombra, modo Artístico | [desenho](render.md) |
+| ordem dos passes, modo e resolução, nitidez, modo Artístico | [desenho](render.md) |
+| mapa de sombra | [sombra](sombra.md) |
 | sol, lua, noite, nuvens, neblina, neve no chão | [clima](clima.md#céu-e-luz) |
-| copas, samambaia, pedra, tronco e a malha da grama | [flora](flora.md) |
+| copas | [árvores](arvores.md#copa-de-ramos-e-billboards) |
+| samambaia, pedra, tronco e a malha da grama | [flora](flora.md) |
 | cor, reflexo e margem da água | [água](agua.md#lâmina) |
 
 ## O visual do jogo

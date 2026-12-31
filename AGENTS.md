@@ -79,7 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤105), [desenho](docs/guias/render.md) (≤275), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤390), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
+- [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤105), [desenho](docs/guias/render.md) (≤225), [sombra](docs/guias/sombra.md) (≤85), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤290), [árvores](docs/guias/arvores.md) (≤125), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
 
 #### Conceito
 

@@ -205,7 +205,7 @@ Testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`,
 
 Arquivos: `frutos_queda.ts`, `sim/derrubar.ts`, `sim/registro_lugar.ts`
 
-Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o desenho do fruto são da [flora](flora.md#frutos-e-flores-das-árvores).
+Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o desenho do fruto são das [árvores](arvores.md#frutos-e-flores-das-árvores).
 
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** o maduro comível fica mais saturado, com brilho e contorno leves; o bom no chão, um pouco menos. Verde, flor e podre, nenhum.

@@ -17,7 +17,8 @@ No celular, rode `pnpm dev --host 0.0.0.0` e abra
 smoke e publicação em [guia web](../docs/guias/web.md).
 
 - [Mundo e relevo](../docs/guias/mundo.md)
-- [Flora e oficina](../docs/guias/flora.md)
+- [Flora e oficina](../docs/guias/flora.md), [árvores](../docs/guias/arvores.md)
+- [Desenho](../docs/guias/render.md) e [sombra](../docs/guias/sombra.md)
 - [Rios](../docs/guias/rios.md), [água](../docs/guias/agua.md) e [beira](../docs/guias/beira.md)
 - [Criatura e gestos](../docs/guias/criatura.md)
 - [Câmera](../docs/guias/camera.md)

@@ -137,7 +137,7 @@ A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebasei
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegada`, da [câmera](../../web/src/sistemas/camera.ts)), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
 - **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro roda sempre, se nada mais foi preparado no quadro.
-  O da flora e o da [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
+  O da flora e o da [sombra](sombra.md) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
 - **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
 - **Quadro da troca:** sem preparo (salvo urgente, no salto ou o plantio que a tela alcança logo), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.

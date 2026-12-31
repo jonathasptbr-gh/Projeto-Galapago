@@ -1,6 +1,6 @@
 # Câmera — a vista e o caminho na tela
 
-O que mostra a criatura e o rumo dela. O gesto que gira, aproxima e desenha está na [criatura](criatura.md#gestos-e-traço); a perspectiva de perto, a silhueta e o passe final, no [desenho](render.md#câmera-próxima).
+O que mostra a criatura e o rumo dela. O gesto que gira, aproxima e desenha está na [criatura](criatura.md#gestos-e-traço); a silhueta e o passe final, no [desenho](render.md#silhueta-do-lobo).
 
 ## Câmera
 
@@ -8,7 +8,7 @@ Arquivos: `sistemas/camera.ts`, `controls.ts`, `sim/camera3d.ts`, `sim/vista_lar
 
 O [sistema da câmera](../../web/src/sistemas/camera.ts) é o dono: a cada quadro segue a criatura, vira, sobe pelo morro e a segura na tela. Os outros leem `jogo.camera.rig` e pedem (`girar`, `zoom`, `focar`, `chacoalhar`).
 
-A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts)): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, no Natural, vira a perspectiva da [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
+A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts)): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, no Natural, vira a perspectiva da [câmera próxima](#câmera-próxima). A copa que some diante do animal é das [árvores](arvores.md#copa-transparente-diante-do-animal).
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
 - **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
@@ -38,6 +38,22 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 
 - A inclinação e o deslocamento já foram de repente, só no meio da pinça, e a passagem incomodava. A inclinação é uma reta da ponta à ponta, e a câmera na frente, uma reta até o meio.
 - `CameraRig.elasticFollow` ignora alvo inválido e salta direto ao alvo a mais de `FOCO_SALTO_M`; sem isso a câmera atravessa o mapa depois de um teleporte.
+
+## Câmera próxima
+
+Arquivos: `camera_vista.ts`, `sim/camera_proxima.ts`
+
+Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima: 20° deixa copa na frente, e 45° mostra o fim do mundo, com 2 a 3 vezes os triângulos. O Artístico segue na ortográfica (`CAMERA_PROXIMA.cabe`).
+
+- **Medida nela, não no foco:** a câmera fica a `olho` unidades da criatura. No plano dela a tela mostra o mesmo que a ortográfica; tamanho, lugar na tela, limites, adianto e elasticidade são os mesmos, na corrida e com o celular deitado também.
+- **Uma câmera só** (`CameraVista`): `olho` infinito é a ortográfica do three. Conta nova que use a direção da vista ou a profundidade trata as duas: o raio de um ponto da tela vem de `raioDoCanto`, e o do toque, de `screenToGround`.
+- **Véu:** o mundo some na cor do horizonte antes de `ALCANCE`, ou antes da borda da janela do mapa (`fimDoVeu`); o plano de longe corta ali, e é isso que limita o custo na beira do paredão. A janela troca mais cedo (`MARGEM_PROXIMA`), e na descida a vista baixa até achar chão (`pitchComChao`).
+- **Além do véu** (`alemDoVeu`): sem chão à vista, cristas de mata em alturas fixas; é desenho, entra com a pinça e some na neblina (`forcaDasSerras`). O pixel vazio pula antisserrilhado e nitidez, e o domo do céu não se desenha. Textura deitada no fundo do vale parece um lago.
+- **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por manchas presas ao mundo; a sombra fica. Arbusto e sub-bosque não somem. A [silhueta do lobo](render.md#silhueta-do-lobo) olha a linha dele à câmera e para nela.
+- **Toque:** longe da câmera ela aparece menor, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
+- **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela.
+
+**Conferir:** `camera_proxima.test.ts` e o e2e `sombra_teto`.
 
 ## Caminho desenhado
 

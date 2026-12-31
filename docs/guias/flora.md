@@ -1,4 +1,4 @@
-# Flora — árvores, sub-bosque, frutos e grama
+# Flora — onde nasce, sub-bosque e grama
 
 O mundo decide onde cada planta nasce por regra, sem lista de lugares: tudo sai do hash da célula de mundo e da semente. O Worker calcula o plano e os lotes; a cena só monta as malhas.
 
@@ -6,9 +6,11 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 
 | assunto | guia |
 |---|---|
+| porte, tronco, curva, copa e frutos das árvores | [árvores](arvores.md) |
 | cor da estação, queda da folha, neve, vento, passagem do animal, pisada | [clima](clima.md#folhagem-na-estação-e-no-tempo) |
 | onde nascem junco, nenúfar, arbusto da beira e a mata ciliar; grama na beira | [beira](beira.md#plantas-da-beira) |
-| pré-passe, recorte de instâncias, sombra e custo do quadro | [desenho](render.md#folhagem-recortada) |
+| pré-passe, recorte de instâncias e custo do quadro | [desenho](render.md#folhagem-recortada) |
+| sombra das plantas no mapa do sol | [sombra](sombra.md#o-que-entra-no-passe) |
 | derrubar fruto | [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c) |
 | esconder-se dos bichos | [fauna](fauna.md#volta-e-abrigo-da-microfauna) |
 
@@ -16,7 +18,7 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 
 Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 
-[`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por tipo.
+[`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por modelo.
 
 | pacote | o que tem | baixado (gzip) |
 |---|---|---|
@@ -28,9 +30,9 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 - **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
 - **Uma copa só, a T3.** O boot a espera junto da flora (`carregarFloraT3`).
 - As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano não depende dela. Teste `flora_asset`.
-- **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa T3, quando é pedida.
+- **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos, pedras, urze, zimbro e giesta. A copa deitada sai da copa T3, quando é pedida.
 - **Normal da copa é de esfera**, não do cartão (`aplicarCopaEsferica`): no verso ela não se inverte. Senão, metade das folhas ficaria preta.
-- **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.
+- **Perenes** (conífera, azinheira, que é uma variante do carvalho, azevinho e zimbro) não perdem folha; a cor no ano é do [clima](clima.md#folhagem-na-estação-e-no-tempo).
 - Material novo de flora entra em `montarAquecimento`, para não compilar no meio do jogo.
 
 **Se um arquivo falha:** quando ele não baixa, o boot avisa e espera a escolha do jogador (`floraIncompleta`; o ensaio dos testes não avisa). O que se vê sem ele:
@@ -64,14 +66,15 @@ Dados: `flora_especies.json`
 | mata | floresta, margem, campo e serra | média |
 | tília, bétula | floresta; a tília também no campo | tília ~4,8 u, bétula ~8,8 u |
 | arvoreta | campo, margem, pântano, serra, mata ciliar; pouca na floresta | pequena |
-| salgueiro | só na frente da mata ciliar | ~5 u |
+| salgueiro | na frente da mata ciliar e no salgueiral da floresta longa | ~5 u |
 | carvalho, castanheiro | floresta, pouco no campo; carvalho também na margem | grande |
 | macieira, cerejeira | campo, margem, pouco na floresta | média |
 | pereira | margem e campo | ~4,9 u |
-| conífera | na serra e na encosta da montanha | cone largo |
+| conífera | na serra, na encosta da montanha e no alto da floresta longa | cone largo |
 
-- **Densidade:** `DENSIDADE_ARVORE` por bioma e, para as cinco da base, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
+- **Densidade:** `DENSIDADE_ARVORE` por bioma e, para mata, tília, bétula e arvoreta, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
 - **Onde não nasce árvore**, em corte seco: a trilha da montanha, na largura toda; encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE` (na floresta longa ela sobe com a mata: `altitudeDoClima`).
+  O pinheiro solitário e a árvore velha passam da linha de árvore, não da encosta nem do degrau.
 - **Na MONTANHA** ([`flora_montanha.ts`](../../web/src/sim/mapa/flora_montanha.ts)) as plantas rareiam com a altura, sem corte seco: mata do pé, bosquetes de árvore cada vez menor e torta para o mesmo lado (`tortaPeloVento`), depois só moita da serra, urze e capim. A folha larga acaba antes da árvore.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque, e nada os marca no chão. No início as plantas baixas nascem, menos em cima dela (`RAIO_NASCER`).
@@ -82,103 +85,17 @@ Dados: `flora_especies.json`
   - **Trilha de bicho:** liga as clareiras, some no capim e reaparece. É terra à mostra (`terraDaTrilha`, no atributo `trilhaChao` do chão, com o desenho da clareira de terra); o miolo não tem fio e o capim baixo da beira tomba sobre ela.
   - A densidade da grama só cai nesse miolo (operador). No bosque o capim é verde de sombra: marrom, só a folha caída (operador). No conjunto, fruto e abrigo ficam perto dos da mata sem zonas (`MATA_ZONAS.ligada = false`, só em teste).
   - **Na [floresta longa](mundo.md#campo-bacias-e-biomas)** (`NA_LONGA`) a clareira é rara e menor, e a trilha ainda liga os nós. As árvores se repartem num quadro de 8×8 células (`sorteioDaArvore`), sem vazio nem monte.
-  - **As matas dela** (`MATAS`): cada trecho tem árvore dona, porte, luz e chão. No alto do morro, pinheiro com bétula; no fundo do vale, mais salgueiro, com samambaia; no resto, bétula (clara e florida), carvalho ou castanheiro. Pinheiral e salgueiral levam macieira (`fruteiras`), para a comida.
+  - **As matas dela** (`MATAS`): cada trecho tem árvore dona, porte, luz e chão. No alto do morro, pinheiro com bétula; no fundo do vale, mais salgueiro, com samambaia; no resto, bétula (clara e florida), carvalho ou castanheiro. Pinheiral e salgueiral levam macieira (`fruteiras`), para ter fruto.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só na mata e na margem, sem sombra; cratera ganha escombros de rocha.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; testes `mata_zonas`, `floresta_longa` e `floresta_longa_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; testes `mata_zonas`, `floresta_longa` e `floresta_longa_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 
 **Armadilhas:**
 
 - Cada atributo tem o seu sal fixo de sorteio. Reaproveitar um sal correlaciona posição com espécie; trocar um muda todo o mundo.
 - O sorteio olha só a própria célula. Regra que dependa do vizinho já plantado quebra a divisa dos chunks.
 - As medidas de vento e passagem de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em `flora_vento_porte.test.ts`: malha com outra altura pede mudar as duas.
-
-## Porte, tronco e curva
-
-Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
-
-**Porte.** Cada árvore sorteia uma faixa, de muda a anciã (`FAIXAS_PORTE`, 0,6 a 1,9 vezes a altura), com pesos do bioma.
-
-- A **idade do bosque** (`idadeDoBosque`, um ruído largo) desloca o sorteio: há bosque velho e capoeira nova.
-- A largura cresce um pouco mais que a altura (`LARGURA_EXPOENTE`). Arvoreta, salgueiro, macieira, cerejeira e pereira param na faixa grande (`FAIXA_MAX`).
-- Árvore maior não custa triângulo: é a mesma malha instanciada. O tronco caído segue a mesma idade e nunca é mais grosso que o tronco ancião da janela.
-
-**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam.
-
-- **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
-
-**Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](beira.md#plantas-da-beira)), em duas metades:
-
-- O **tronco** sai inclinado, chega ao máximo no meio (`CURVA_SOBE`) e volta à vertical no **encaixe**, sem quebra.
-- A **copa** só anda de lado com o encaixe e fica de pé. O encaixe (`encaixeDaMalha`) é o mais alto entre o fim do fuste e a base da copa.
-- O vértice faz a conta com o atributo `aCurva` da instância (`GLSL_CURVA`), em casca, copa e sombra. `curvarPonto` é a mesma conta em TypeScript, para os frutos.
-
-**Conferir:** testes `arvores_porte`, `arvore_duas_metades` (a curva e o encaixe) e `arvores_pendor_pe`.
-
-**Armadilhas:**
-
-- `GLSL_CURVA` e `curvarPonto` mudam juntos, senão o fruto solta do galho.
-- `CURVA_FATOR` foi acertado com o operador, em ~4 a 12°: com 1,6 a árvore lia caindo; com 0,35 quase não se via. Tombar a árvore inteira, rígida, faz as folhas caírem de lado: recusado.
-- `aCurva` obriga cada chunk a ter a sua geometria de tronco e copa; os vértices são os compartilhados. Soltar a do chunk não pode soltar os buffers comuns.
-
-## Copa de ramos e billboards
-
-Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
-
-As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, **billboards** com um tufo solto. O salgueiro ganha cortinas em camadas.
-
-- **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
-- **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
-- **Ordem dos cartões** (`doTopoParaABase`, ao montar o modelo): do mais alto para o mais baixo, na tela, na sombra e na deitada. A placa que rejeita cedo o pixel escondido poupa o de baixo. Vai o cartão inteiro, não o triângulo. O [espelho](agua.md#reflexo), que olha de baixo, usa o avesso.
-- **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve; por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.
-- **Recorte:** o alfa cresce com o mip, para a folha não afinar de longe.
-- **Em massa, no modo Artístico** (`COPA_EM_MASSA`, `definirCopaEmMassa`): a luz e a cor são da copa inteira, não de cada folha. Topo claro, base escura, folha quase lisa, e o recorte pega mais folha para a silhueta fechar.
-  - A normal é a de uma bola do tamanho da copa, pendendo para cima (`massaDaCopa`), ou o topo escurecia com o sol às costas. A rampa de cor é contínua: em degraus, a emenda aparecia nos cartões altos.
-  - Normal e altura vão num atributo de 4 bytes (`aMassaT3`), criado quando o modo o pede; o Natural não o tem, e o programa dele é o de sempre. A sombra e o reflexo são os mesmos nos dois.
-- **Queda:** cada cartão some pelo próprio sorteio misturado ao da árvore. O miolo cai primeiro e os galhos aparecem. Quando cai é do [clima](clima.md#folhagem-na-estação-e-no-tempo).
-- **Sombra:** rendada, com menos ramos e maiores que na tela, no mesmo recorte ([copa simples](render.md#sombra-do-sol)). O operador recusou a forma opaca. **Cortinas do salgueiro:** têm material próprio e balançam como [pêndulo](clima.md#cortinas-do-salgueiro). O miolo não tem pêndulo: só acompanha a árvore.
-
-**Custo hoje**, em triângulos por árvore:
-
-| espécie | tronco | copa T3 |
-|---|---|---|
-| arvoreta | 246 | 388 |
-| bétula | 684 | 976 |
-| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 |
-| carvalho, castanheiro | 882 | 1 414–1 434 |
-| tília | 843 | 1 571–1 579 |
-| conífera | 1 533 | 1 223–1 243 |
-| mata | 1 758 | 1 685 |
-| salgueiro | 819 | 4 958 |
-
-**Conferir:** `t3_folhagem.test.ts` (o jogo), `copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
-
-### Armadilhas da copa
-
-- **No aparelho a mata custa pelo vértice, não pela camada:** o `discard` desliga o descarte antecipado da GPU móvel, mas recortar o cartão ao contorno da folha não poupou nada medível e soma triângulos. Transparência de verdade seria pior: ordenar e pintar todas as camadas.
-- **O miolo de billboards fica:** só com os ramos a copa fica rala e mostra os galhos. Miolo opaco enche barato, mas os octógonos aparecem de perto; só billboards cruzados apagam a forma da espécie.
-- **Painel grande de copa inteira, não:** corta os galhos, achata a copa, faz da cortina do salgueiro um lençol e assa luz e estação numa textura por copa.
-- **Cartão grande e cheio lia como uma folha só.** Os de hoje são menores, com folhas soltas e vãos.
-
-## Copa transparente diante do animal
-
-Arquivos: `oclusao_view.ts`
-
-Dados: `camera3d.json`
-
-Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](render.md#câmera-próxima), a copa diante dela some inteira.
-
-- **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira.
-- Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
-- O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
-
-**Conferir:** testes `oclusao` e `frutos_oclusao`.
-
-**Armadilhas:**
-
-- `tronco_min_y` é a altitude do **mundo**, não a altura sobre o chão: em terreno alto o tronco em pé some inteiro. Por isso pedra, tronco caído e galho têm um material próprio (`casca`), sem o cone.
-- Disco no chão com máscara de polígonos e cilindro de corte limpo foram tentados: o primeiro saía deslocado e serrilhado, o segundo cortava reto.
 
 ## Árvores caídas
 
@@ -205,16 +122,16 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 - **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). A copa nua tapa metade, como em pé. Soma à copa das árvores para esconder-se.
 - **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
-- **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
+- **Vida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos (`troncoAntigoEm`).
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, entre os troncos caídos.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, entre os troncos caídos; testes `caida_tronco_copa` (cova, touceira, copa e abrigo), `copa_deitada`, `caidas_antigas`, `caidas_densidade` e `caida_ponte`.
 
 **Armadilhas:**
 
 - A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova. O chão leva os selos de fora do chunk. A caída deita sem as crateras; se é ponte ou está na parede, decide o chão sem selo nenhum.
-- Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO`, `RAIZES_CAIDO` e a medida da forma.
+- Cinco contas leem a mesma forma: desenho, contato, abrigo, ponte e a casa dos insetos. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO`, `RAIZES_CAIDO` e a medida da forma.
 - Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata. As chances são baixas porque o operador achou caídas em excesso.
 
 ## Chão da mata
@@ -225,13 +142,13 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 - **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (só nos testes da suíte).
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
-  - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
-  - **Onde não:** nas [clareiras](#onde-cada-planta-nasce), no miolo do monte de grama alta e no fundo de cratera.
+  - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 8; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~9 no campo, ~16 na mata.
+  - **Onde não:** nas [clareiras](#onde-cada-planta-nasce), na trilha de bicho, no miolo do monte de grama alta e no fundo de cratera.
 - **Plantas pequenas** (`MISTURA_EXTRA`): samambaia, folha larga, moitas que o chunk já tem, mirtilo e morango, espalhados por igual. Vão a tamanhos menores que os comuns, com a altura variando à parte (`ALTURA_EXTRA`).
 - **Beira do rio** (`BEIRA_EXTRA`): moitas a mais, menores, no campo e na mata. **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~20 moitas de oito cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~6 plantas, +2 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~20 moitas de oito cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **MATA**. `chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `moita_mata.test.ts`, as touceiras.
 
@@ -253,20 +170,21 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 
 | planta | onde | forma | comida |
 |---|---|---|---|
-| amora; framboesa | margem, campo; mata, serra, campo | varas em arco; eretas | fruto |
+| amora; framboesa | margem, campo, mata; mata, serra, campo | varas em arco; eretas | fruto |
 | mirtilo | serra em tapete, mata | moita baixa | fruto |
 | rosa-mosqueta | campo, margem | varas em arco, altas | fruto, no galho até o inverno |
 | azevinho; zimbro | mata; a serra | cone perene; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
 | morango | campo, margem, mata | roseta rente ao chão | fruto |
-| cenoura-selvagem (sem a cicuta: operador) | campo, margem | hastes com umbela | a raiz (cavar) |
+| cenoura-selvagem (sem a cicuta: operador) | campo, margem | hastes com umbela | a raiz (cavar), ainda sem uso |
 | boleto; mata-moscas | perto de carvalho, castanheiro, conífera; de conífera, bétula | chapéu largo; vermelho | cogumelo; **tóxico** |
 | ostra | casca do tronco caído | prateleira | cogumelo |
 
-- **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas.
-- **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
+- **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas; a troca pelo lugar pode somar uma.
+- **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita passa da linha de árvore; na serra, só no abrigo da pedra.
 - **O lugar escolhe a planta** (`lugar_planta.ts`, `lugares`): sombra, umidade e altura. A sorteada fora do lugar dá a vez à certa dali, no mesmo ponto; se a que sai esconde, a que entra também. Olha o clima (`mataEm`), não a árvore vizinha, que daria emenda entre chunks.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
-- **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco, fora de parede e de laje; a ostra, no flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
+- **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco, fora de parede e de laje; a ostra, no flanco do caído. Nascem e murcham no lugar: os do chão, do fim do verão ao outono; a ostra, até o começo do inverno.
+  Seguem só o calendário (decisão do operador).
 - **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha, na serra e no campo alto de fora. Não dá fruto, não esconde e não barra.
   - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
   - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
@@ -274,31 +192,6 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 
 **Conferir:** `f2_arbustos.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
-
-## Frutos e flores das árvores
-
-Arquivos: `sim/frutos.ts`, `frutos_view.ts`
-
-Dados: `frutos.json`
-
-As seis árvores de fruto, a tília (flor e semente) e os arbustos frutificam nas âncoras da malha. Derrubar, destacar e apodrecer é da [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c).
-
-- **Fase** (`estadoDoFruto`, `estadoAgora`): pela fração do ano e pelo sorteio de cada fruto, ele é flor, verde, maduro, está no chão, podre ou não existe. Cada um tem atraso próprio, então a árvore amadurece aos poucos.
-- **Lugar** (`pontosDoFruto`): cada âncora vira um cacho, levado pela curva, porte e giro da árvore. A âncora já vem da oficina na casca da copa, senão o fruto some dentro das folhas: `copa_resumo.mjs` repete `ancoraNaCasca`, e mudar a conta pede regerar o pacote.
-- **No chão** cai sob o galho dele, a até `ROLA_NO_CHAO`; o que cai na água some. Fica maior e erguido (`chao_x`, `chao_sobe`), senão a grama o esconde.
-- **Escala:** o fruto é exagerado de propósito; no tamanho real sumiria na tela.
-- **Desenho:** uma malha instanciada por chunk, sem sombra, mais uma de boleto e mata-moscas onde há, com a mancha de contato deles; a ostra vai com os frutos. Só os visíveis são escritos, a cada 1/8 de dia de jogo; sem nenhum, não há chamada.
-- O fruto no galho balança com a copa, e o da moita, com a moita (`frutoDaPlanta`): na de vara, com a vara dele, também quando o animal passa (`aHaste`); no chão fica parado.
-
-O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na janela, a 20 triângulos cada. No inverno, quase nada.
-
-**Conferir:** em ⚙ › TEMPO E CLIMA, CLIMA pula de estação e o ACELERADOR passa o ano. `frutos_f1.test.ts` prova as quatro estações.
-
-**Armadilhas:**
-
-- As datas de `frutos.json` ficam dentro das estações de `flora_especies.json`; as exatas são plausíveis, não medidas.
-- O fruto entra no recorte da vista com folga própria (`FOLGA_RECORTE_FRUTO`): movimento novo pede rever a folga.
-- Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
 
 ## Grama
 
@@ -375,11 +268,11 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 - Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
-- `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
+- `ALFA_BOIA` marca o cartão como leito: a refração o entorta com o fundo. O espelho não o desenha, porque não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** `juncos_faixa.test.ts`, `beira_viva.test.ts`, `moita_tufos.test.ts`.
+**Conferir:** testes `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos`, `moita_tufos` e `agua_espelho` (o que boia fora do espelho).
 
 **Armadilhas:**
 
