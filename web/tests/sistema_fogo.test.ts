@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
-import { AMBIENTE_NEUTRO, securaDoTempo } from '../src/sim/fogo';
+import { AMBIENTE_NEUTRO, fichaDaCelula, securaDoTempo } from '../src/sim/fogo';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from '../src/sim/mapa/estatico_janela';
@@ -402,6 +403,20 @@ it('a queimada de teste mostra a mesma mancha em cada idade; só a fresca tem br
     expect(m.fogo.miuda(24.5, 22.5) < 1).toBe(true);
   }
   expect(g.queimando()).toBe(0);
+});
+
+it('a queimada de teste não pinta o que o fogo não queima, e diz quando não há mato', () => {
+  const m = comecar(), g = m.fogo.testes.grade(), brejo = 22 * LADO + 24;
+  g.definirCelula({ x: 24, y: 22 }, fichaDaCelula('margem', null, false, fogoJson));
+  expect(m.fogo.testes.queimada(0)).toBe(true);
+  expect(g.queimado[brejo]).toBe(0);
+  expect(g.queimado[brejo + 1]).toBeGreaterThan(0);
+  g.carga.capim.fill(0);
+  expect(m.fogo.testes.queimada(0)).toBe(false);
+});
+
+it('o jogo: a flor e a folhagem do cenário vivo leem o fogo', () => {
+  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: jogo\.fogo\.miuda\b/);
 });
 
 it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {

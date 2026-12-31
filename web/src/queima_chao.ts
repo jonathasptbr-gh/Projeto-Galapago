@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ruidoPeriodico } from './nuvens';
-import { rebrotaVista } from './queima_grama';
+import { alargarMarca, rebrotaVista, viradaDaQueima } from './queima_grama';
 import type { EstadoQueima, Fogo } from './sim/fogo';
 import { clamp01, smoothstep, sorteio } from './sim/rng';
 
@@ -112,7 +112,7 @@ vec3 queimadaEmPo(vec3 cor, vec2 p, vec2 dx, vec2 dy, float tom, out vec3 brasa)
   float calor = q.r / max(q.a, 0.004), idade = q.b / max(q.a, 0.004);
   float tem = smoothstep(0.12, 0.88, q.a) * 1.06 - 0.03;
   // Pó mesclado: o sorteio do grão só entorta o limite, que é macio. De perto lê como pó, de longe como mancha.
-  float fica = smoothstep(-0.3, 0.3, tem - s.x * 0.6 - 0.2);
+  float fica = smoothstep(-0.3, 0.3, tem - s.x * 0.6 - 0.2) * smoothstep(0.0, 0.1, q.a);
   float velho = smoothstep(-0.28, 0.28, smoothstep(0.1, 0.95, idade + grande * 0.45 + meio * 0.2) - s.y * 0.6 - 0.2);
   vec3 tostada = mix(vec3(0.045, 0.034, 0.019), vec3(0.1, 0.075, 0.036), clamp(s.x * 0.5 + grande + 0.25, 0.0, 1.0)) * tom;
   vec3 fora = mix(cor, tostada, smoothstep(0.0, 0.3, q.a) * 0.85 * (1.0 - smoothstep(0.4, 0.9, idade)));
@@ -143,7 +143,7 @@ vec3 chaoQueimado(vec3 cor, vec2 p, vec2 dx, vec2 dy, float ruido, float grao, f
 /** Quanto a célula ainda guarda de brasa (0..1), em degraus: acesa, tudo; apagada, esfria em `BRASA_S`. */
 export function brasaDoChao(fogo: Fogo, i: number): number {
   if (fogo.calor[i] > 0) return 1;
-  // (0: não apagou nesta janela; veio do save ou de longe, já fria)
+  // (0: sem hora de apagar; veio do save, já fria)
   if (fogo.apagouEm[i] <= 0) return 0;
   return Math.ceil(clamp01(1 - (fogo.relogio - fogo.apagouEm[i]) / BRASA_S) * DEGRAUS_DA_BRASA) / DEGRAUS_DA_BRASA;
 }
@@ -152,7 +152,7 @@ export function brasaDoChao(fogo: Fogo, i: number): number {
 type Texel = readonly [number, number, number, number];
 const SEM_MARCA: Texel = [0, 0, 0, 0];
 function doNatural(fogo: Fogo, i: number): Texel {
-  const idade = fogo.calor[i] > 0 ? 0 : rebrotaVista(fogo, i), a = 1 - smoothstep(DESFAZ, 1, idade);
+  const idade = viradaDaQueima(fogo, i) * rebrotaVista(fogo, i), a = 1 - smoothstep(DESFAZ, 1, idade);
   return a > 0 ? [a * brasaDoChao(fogo, i) * (1 - smoothstep(0, 0.15, idade)), 1, a * idade, a] : SEM_MARCA;
 }
 function doArtistico(fogo: Fogo, i: number): Texel {
@@ -164,21 +164,8 @@ function doArtistico(fogo: Fogo, i: number): Texel {
 
 /** Quem leva a marca do fogo à textura do chão. Só sobe quando um byte muda. `po`: a marca é a do Natural. */
 export function criarPinturaDoChao(): (fogo: Fogo | null, po?: boolean) => void {
-  /** Os bytes da pintura de agora, antes de ir à textura; e as linhas do alargamento de `perto`. */
+  /** Os bytes da pintura de agora, antes de ir à textura; e o rascunho de `alargarMarca`. */
   let rascunho = new Uint8Array(4), linhas = new Uint8Array(1);
-  /** O `perto` de cada texel: 255 a até `PERTO` células da marca. */
-  const alargar = (b: Uint8Array, L: number, A: number): void => {
-    linhas.fill(0);
-    for (let z = 0; z < A; z++) for (let x = 0; x < L; x++) {
-      if (!b[(z * L + x) * 4 + 1]) continue;
-      linhas.fill(1, z * L + Math.max(0, x - PERTO), z * L + Math.min(L, x + PERTO + 1));
-    }
-    for (let z = 0; z < A; z++) for (let x = 0; x < L; x++) {
-      let tem = 0;
-      for (let k = Math.max(0, z - PERTO); k <= Math.min(A - 1, z + PERTO); k++) tem |= linhas[k * L + x];
-      b[(z * L + x) * 4 + 1] = tem * 255;
-    }
-  };
   return (fogo, po = false) => {
     const caixa = UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value;
     UNIFORMES_QUEIMA_CHAO.uQueimaChaoPo.value = Number(po);
@@ -194,7 +181,7 @@ export function criarPinturaDoChao(): (fogo: Fogo | null, po?: boolean) => void 
         marcas++;
         for (let k = 0; k < 4; k++) rascunho[i * 4 + k] = Math.round(v[k] * 255);
       }
-      if (marcas && po) alargar(rascunho, L, A);
+      if (marcas && po) alargarMarca(rascunho, linhas, L, A, 1, 1, PERTO);
     }
     if (!fogo || !marcas) {
       caixa.set(0, 0, 0, 0);

@@ -284,7 +284,7 @@ describe('a grama queimada', () => {
     const m = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
     for (const [mat, conta] of [[m.tufos, 'laminaNaQueima(gramaMundo.xz, vQueima);'], [m.cartoes, 'laminaNaQueima(cartaoMundo.xz, vQueima);'], [m.flores, 'florNaQueima(florMundo);'], [m.beira, 'sobraDaQueima(beiraBaseMundo.xz) : 1.0;']] as const) {
       const vs = compilar(mat).vertexShader;
-      expect(vs.split('vec3 queimaEm(').length - 1).toBe(1);
+      expect(vs.split('vec4 queimaEm(').length - 1).toBe(1);
       expect(vs).toContain(conta);
     }
   });

@@ -453,7 +453,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         fogoChao = fogo;
         tGrama = 0;
       }
-      // O capim que arde encurta sem mudar a versão do fogo: com célula ativa, a grama relê.
+      // O capim que arde some sem mudar a versão do fogo: com célula ativa, a grama relê.
       if ((tGrama -= dt) <= 0) {
         tGrama = REFRESCO_CHAO_S;
         pintarQueima(fogo, !comChama);

@@ -422,7 +422,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       vec3 brasaChao = vec3(0.0);
       vec2 queimaDx = dFdx(vChaoXZ), queimaDy = dFdy(vChaoXZ);
       if (uQueimaChaoCaixa.z > 0.0) {
-        float manchaQueima = texture2D(tDetalhe, vChaoXZ * 0.11).r;
+        // (o pó do Natural tem ruído próprio)
+        float manchaQueima = uQueimaChaoPo > 0.5 ? 0.0 : texture2D(tDetalhe, vChaoXZ * 0.11).r;
         cor = chaoQueimado(cor, vChaoXZ, queimaDx, queimaDy, manchaQueima, grao, 1.0, brasaChao);
       }
 

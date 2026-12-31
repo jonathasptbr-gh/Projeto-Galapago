@@ -679,8 +679,8 @@ export class Fogo {
 
   /**
    * `capimQueimado` no ponto de mundo `(x, z)`, entre os centros das quatro
-   * células em volta: a mesma conta que encurta a grama e a moita de cartões
-   * no desenho (`queima_grama`, a textura com filtro linear).
+   * células em volta: a mesma leitura do desenho da moita de cartões e, no
+   * Artístico, da grama (`queima_grama`, a textura com filtro linear).
    */
   capimQueimadoEm(x: number, z: number): number {
     const px = x - this.origem[0] - 0.5, pz = z - this.origem[1] - 0.5;

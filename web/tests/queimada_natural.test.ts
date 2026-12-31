@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { criarFogoView } from '../src/fogo_view';
 import { BRASA_S, GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
-import { GLSL_QUEIMA, GLSL_QUEIMA_COR, UNIFORMES_QUEIMA, rebrotaVista } from '../src/queima_grama';
+import { GLSL_QUEIMA, GLSL_QUEIMA_COR, UNIFORMES_QUEIMA, VIRADA_S, rebrotaVista } from '../src/queima_grama';
 import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import { Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { miudaDePe } from '../src/sim/fogo_janela';
+import superficieJson from '../../dados/superficie.json';
+import { criarSistemaGrama } from '../src/grama_view';
+import { criarNuvens } from '../src/nuvens';
 import { Glsl, type Textura } from './apoio/glsl';
+import { materiaisDaGrama } from './apoio/grama';
+import { compilar } from './apoio/shader';
 
 /** VF1d — a queimada do Natural: carvão e cinza em pó, o capim que some e volta por sorteio, a flor que vai e volta com ele. */
 
@@ -221,6 +226,97 @@ describe('o capim do Natural', () => {
   });
 });
 
+/** Os bytes (RGBA) da célula em cada textura. */
+const bytes = (t: THREE.DataTexture, i: number): number[] => [...(t.image.data as Uint8Array).slice(i * 4, i * 4 + 4)];
+const noChao = (i: number): number[] => bytes(UNIFORMES_QUEIMA_CHAO.tQueimaChao.value, i), noCapim = (i: number): number[] => bytes(UNIFORMES_QUEIMA.tQueima.value, i);
+
+describe('a passagem de arder para apagada', () => {
+  it.each([0.2, 0.5, 0.8])('a célula que a água apaga com %f do capim não salta: vira, em um minuto, o que sobrou nela', (k) => {
+    const i = 12 * LADO + 12, f = comIdade(campo(7), k), v = natural();
+    f.relogio = 100;
+    f.calor[i] = 1;
+    v.mostrar(f);
+    const ardendo = [noChao(i), noCapim(i)];
+    expect(ardendo[0][2]).toBe(0);
+    expect(ardendo[1][2]).toBe(ardendo[1][1]);
+    f.calor[i] = 0;
+    f.apagouEm[i] = 100;
+    let antes = ardendo;
+    for (let s = 0; s <= VIRADA_S; s += VIRADA_S / 20) {
+      f.relogio = 100 + s;
+      f.versao++;
+      v.mostrar(f);
+      const agora = [noChao(i), noCapim(i)];
+      if (s === 0) expect(agora).toEqual(ardendo);
+      for (const [t, c] of [[0, 2], [1, 1], [1, 2]]) expect(Math.abs(agora[t][c] - antes[t][c]), `${s} s`).toBeLessThan(26);
+      antes = agora;
+    }
+    // Assentada, é a mesma que volta do save.
+    f.apagouEm[i] = 0;
+    f.versao++;
+    v.mostrar(f);
+    expect([noChao(i), noCapim(i)]).toEqual(antes);
+    expect(antes[0][2] + 255 - antes[0][3]).toBeGreaterThan(20);
+  });
+
+  it('o tostado é da fresca: some antes de os brotos fecharem', () => {
+    const i = 12 * LADO + 12, v = natural(), tosta = (k: number): number => { v.mostrar(comIdade(campo(7), k)); const [, falta, b] = noCapim(i); return b / falta; };
+    expect(tosta(0)).toBe(1);
+    expect(tosta(0.6)).toBe(0);
+  });
+});
+
+describe('a borda não tem a forma da célula', () => {
+  it.each(SEMENTES)('a saída antecipada não corta nada: longe da marca, chão e capim já são os de sempre (semente %i)', (s) => {
+    const f = comIdade(campo(s), 0), v = natural(), P = pontos(f, DE - 5, DE + 1, 1500);
+    v.mostrar(f);
+    const ler = (): unknown[] => { const c = chao(), l = lamina(); return P.map(([x, z]) => [c(x, z), l(x, z)]); }, com = ler();
+    const guardados = ([[UNIFORMES_QUEIMA_CHAO.tQueimaChao.value, 1], [UNIFORMES_QUEIMA.tQueima.value, 3]] as const).map(([t, canal]) => {
+      const d = t.image.data as Uint8Array, antes = d.slice();
+      expect(d.filter((b, n) => n % 4 === canal && b === 0).length).toBeGreaterThan(50);
+      for (let n = canal; n < d.length; n += 4) d[n] = 255;
+      return (): void => d.set(antes);
+    });
+    const sem = ler();
+    for (const devolver of guardados) devolver();
+    const outros = P.flatMap((q, n) => (JSON.stringify(com[n]) === JSON.stringify(sem[n]) ? [] : [[q[0] - f.origem[0], q[1] - f.origem[1], com[n], sem[n]]]));
+    expect(outros).toEqual([]);
+  });
+
+  it('a lâmina lê a marca a até 75 cm dela: a beira do capim não é reta', () => {
+    const f = comIdade(campo(7), 0), v = natural();
+    v.mostrar(f);
+    const em = lamina(), x = f.origem[0] + DE - 0.4, tons = Array.from({ length: 60 }, (_, k) => em(x, f.origem[1] + DE + 1 + k / 6).tom[0]);
+    // Na leitura direta todas teriam o mesmo tom: a linha é paralela à borda.
+    expect(Math.max(...tons) - Math.min(...tons)).toBeGreaterThan(0.4);
+  });
+
+  it('nenhum ruído do pó segue os eixos do mapa', () => {
+    const giros = [...GLSL_QUEIMA_CHAO.matchAll(/mat2\(([^)]+)\)/g)].map((m) => m[1].split(',').map(Number)).filter((m) => m.length === 4 && m.every(Number.isFinite));
+    expect(giros.length).toBe(5);
+    for (const [a, b, c, d] of giros) for (const [u, w] of [[a, c], [b, d]]) expect(Math.min(Math.abs(u), Math.abs(w)) / Math.hypot(u, w)).toBeGreaterThan(0.25);
+  });
+
+  it('a rebrota vem em manchas: células da mesma idade não voltam juntas', () => {
+    const f = comIdade(campo(7), 0.5), r = Array.from({ length: 12 }, (_, k) => rebrotaVista(f, (DE + k) * LADO + DE + k));
+    expect(Math.max(...r) - Math.min(...r)).toBeGreaterThan(0.1);
+  });
+});
+
+it('a queimada chega ao material: a lâmina e o cartão que sumiram não têm largura, altura nem balanço, e a cor é a da queima', () => {
+  const { tufos, cartoes } = materiaisDaGrama(criarSistemaGrama({}, superficieJson, criarNuvens()));
+  for (const [mat, q] of [[tufos, 'gramaQueima'], [cartoes, 'cartaoQueima']] as const) {
+    const { vertexShader: vs, fragmentShader: fs } = compilar(mat);
+    expect(vs).toContain(`vec4 ${q} = laminaNaQueima(`);
+    expect(vs).toMatch(new RegExp(`transformed\\.xz? \\*= [^;]*${q}\\.x`));
+    expect(vs).toMatch(new RegExp(`transformed\\.y \\*= [^;]*${q}\\.y`));
+    expect(vs).toMatch(new RegExp(`\\* ${q}\\.w\\b`));
+    expect(fs).toMatch(/= capimNaQueima\(/);
+  }
+  // A largura mínima na tela também cede: sem isso, a lâmina que sumiu riscaria o carvão.
+  expect(compilar(tufos).vertexShader).toMatch(/uGramaLargura \* gramaQueima\.x/);
+});
+
 describe('a flor e a folhagem rasteira', () => {
   it.each(SEMENTES)('queimam com o capim e voltam com ele, cada uma no seu ponto (semente %i)', (s) => {
     const inteiro = campo(s), P = pontos(inteiro, DE + 1, ATE - 1, 200);
@@ -246,6 +342,16 @@ describe('a flor e a folhagem rasteira', () => {
     const meio = em(0.5);
     expect(meio.filter((a) => a > 0.95).length).toBeGreaterThan(5);
     expect(meio.filter((a) => a < 0.05).length).toBeGreaterThan(5);
+  });
+
+  it('de longe, o ponto da flor queimada também some', () => {
+    const view = criarCenarioVivoView(new THREE.Scene(), 3), j = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false };
+    let k = 1;
+    const m: MundoCenaView = { prof: () => 0, bioma: () => 'planicie', junco: () => null, tronco: () => null, altura: () => 0 };
+    const anda = (n: number): number => { for (let q = 0; q < n; q++) view.quadro(1 / 30, j, { posicao: 0, noite: false }, m, [], { miuda: () => k }); return (view.estado() as { preparo: { pontosPlantas: number } }).preparo.pontosPlantas; };
+    expect(anda(400)).toBeGreaterThan(5);
+    k = 0;
+    expect(anda(15)).toBe(0);
   });
 
   it('a malha perde as queimadas, só se refaz quando uma muda, e elas voltam ao mesmo lugar; borboleta não vai à flor queimada', () => {

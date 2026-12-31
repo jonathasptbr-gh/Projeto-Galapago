@@ -1321,7 +1321,7 @@ function quadroDoCenario(dt: number): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0, miuda: jogo.fogo.miuda });
+    { abalos: abalosMicro, vento: jogo.vento.quemVoa(), miuda: jogo.fogo.miuda, adiar: quadrosDaTroca === 0 });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.

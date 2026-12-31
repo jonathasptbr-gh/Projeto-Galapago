@@ -547,7 +547,7 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // segue por cima dela, mais escura.
       vec2 relevoQueimaDx = dFdx(vRelevoXZ), relevoQueimaDy = dFdy(vRelevoXZ);
       if (uQueimaChaoCaixa.z > 0.0) {
-        float relevoManchaQ = texture2D(tDetalhe, vRelevoXZ * 0.11).r;
+        float relevoManchaQ = uQueimaChaoPo > 0.5 ? 0.0 : texture2D(tDetalhe, vRelevoXZ * 0.11).r;
         vec3 relevoBrasa;
         relevoCorLama = chaoQueimado(relevoCorLama, vRelevoXZ, relevoQueimaDx, relevoQueimaDy, relevoManchaQ, relevoGrao, 0.6, relevoBrasa);
       }
