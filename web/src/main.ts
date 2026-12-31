@@ -194,6 +194,7 @@ import {
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
+import { FUMACA_ESCONDE } from './sim/fumaca';
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
@@ -209,7 +210,7 @@ import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
-  alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
+  alvoDaVirada, apagarChavesAposentadas, rotuloIncendio, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
 } from './testes_versao';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
@@ -1158,8 +1159,7 @@ const mundoMicro: MundoMicroView = {
   relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
-  // R18: o fogo queima quem está numa célula em chamas.
-  queimando: (x, z) => jogo.fogo.queimando(x, z),
+  queimado: (corpo) => jogo.fogo.fere(corpo),
   // R18: o pássaro pousa no alto de uma copa perto (a altura onde a copa começa).
   copa: (x, z, raio) => {
     let melhor: { x: number; z: number; raio: number; topo: number } | null = null;
@@ -1230,10 +1230,10 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   const l = jogo.chao.local(corpo.pos);
   microCtx = contextoMicro();
   const parada = !corpo.emDeslocamento();
-  // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
+  // Parada dentro de copa, moita, junco ou fumaça: escondida (lido a cada 0,5 s).
   if ((escondidaS -= dt) <= 0) {
     escondidaS = 0.5;
-    escondidaAgora = parada && abrigoParaEsconder(l.x, l.y);
+    escondidaAgora = parada && (abrigoParaEsconder(l.x, l.y) || jogo.fogo.fumaca(l.x, l.y) >= FUMACA_ESCONDE);
   }
   // R18: o pouso do bote (ou de um pulo) espanta no raio.
   if (eventos.includes('bote:pouso')) abalar('bote', l.x, l.y);
@@ -1334,15 +1334,18 @@ function ligarBotoesCenario(): void {
     const l = jogo.chao.local(corpo.pos);
     return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
   };
+  const ceuLimpo = (): void => {
+    const limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
+    if (!clima || limpo < 0) return;
+    climaForcado = limpo + 1;
+    clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
+    hud.setClimaForcado(opcoesClima[limpo].rotulo);
+  };
   document.getElementById('testePorDoSol')?.addEventListener('click', () => {
     if (!tempo) return;
     // Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro); com nuvem, não há sombra.
-    const e = tempo.estado(), limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
-    if (clima && limpo >= 0) {
-      climaForcado = limpo + 1;
-      clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
-      hud.setClimaForcado(opcoesClima[limpo].rotulo);
-    }
+    const e = tempo.estado();
+    ceuLimpo();
     mudarVelocidade(1);
     hud.setVelocidade(1);
     tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - HORAS_ANTES_DO_OCASO });
@@ -1363,6 +1366,14 @@ function ligarBotoesCenario(): void {
       atualizarHudTempo();
     });
   }
+  const incendio = document.getElementById('testeIncendio');
+  incendio?.addEventListener('click', () => {
+    if (!tempo) return;
+    ceuLimpo();
+    tempo.pularPara(VERAO_SECO);
+    incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
+    atualizarHudTempo();
+  });
   const prima = document.getElementById('testePrimavera');
   prima?.addEventListener('click', () => {
     if (!tempo) return;
@@ -1741,8 +1752,8 @@ function chaveSave(semente: number): string {
   return `galapago-save-${semente}`;
 }
 
-/** B18: o save guardado é de um build mais novo; este build não grava por cima. */
-let saveProtegido = false;
+/** O save que não se grava: o de um build mais novo (B18), e o do jogador durante o ensaio, que abre o mundo sem ele. */
+let saveProtegido = !!ENSAIO;
 
 /**
  * Selos guardados desta semente; save ausente, inválido, de outra semente ou de
@@ -1757,12 +1768,14 @@ function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   return leitura.relevo;
 }
 
-/** Grava os selos; sem edição ou com o save protegido (B18), não grava. */
+/** Grava os selos e a queimada; sem nada a guardar nem a apagar ou com o save protegido (B18), não grava. */
 function salvarEdicoesRelevo(): void {
-  if (!gerente || !corpo || saveProtegido || !edicoesRelevo.length || donoDoSave.perdeu()) return;
+  if (!gerente || !corpo || saveProtegido || donoDoSave.perdeu()) return;
+  const queimada = jogo.fogo.guardar();
+  if (!edicoesRelevo.length && !queimada && !lerPreferencia(chaveSave(gerente.semente))) return;
   const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
   try {
-    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo);
+    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo, queimada);
     if (!gravarPreferencia(chaveSave(gerente.semente), serializarSave(save))) {
       console.warn('GALAPAGO_SAVE_ERRO', 'armazenamento recusou a gravação');
     }
@@ -1876,12 +1889,14 @@ function trocarSemente(): void {
 /** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
 function apagarEdicoesRelevo(): void {
   if (!gerente) return;
-  if (!edicoesRelevo.length) {
+  if (!edicoesRelevo.length && !jogo.fogo.guardar()) {
     hud.setRelevo(textoRelevo());
     return;
   }
-  if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
+  if (!confirm('Apagar as crateras, os aterros e as queimadas desta semente? O jogo vai recarregar.')) return;
   apagarPreferencia(chaveSave(gerente.semente));
+  // A página que sai não regrava o que acabou de apagar.
+  saveProtegido = true;
   location.reload();
 }
 
@@ -2644,7 +2659,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
       get agua() { return pronto(agua, 'janela'); },
     },
     get cena() { return pronto(cenaJanela, 'cena'); },
-    mudancas: { get edicoes() { return edicoesRelevo; } },
+    mudancas: { get edicoes() { return edicoesRelevo; }, queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada) },
     get alvos() { return alvos; },
     get habilidades() { return habilidades; },
     get tempo() { return pronto(tempo, 'tempo'); },
@@ -3066,6 +3081,8 @@ function ligarTelaEAba(): void {
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') metrica.reiniciar();
+    // No celular, a aba oculta pode não voltar mais.
+    else salvarEdicoesRelevo();
     metrica.ignorarProximo();
     medidorStreaming.ignorarProximo();
     desempenho.ignorarProximo();

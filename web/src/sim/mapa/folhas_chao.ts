@@ -20,7 +20,7 @@ import { alturaChao } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { matrizDeitada } from './cartao_deitado';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
-import { COPA_NO_AR } from './estatico_janela';
+import { COPA_NO_AR } from '../cobertura_copa';
 import { campoGramaAlta } from './grama_alta';
 import { aguaComBordaEm, aguaPodeTocarArea } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';

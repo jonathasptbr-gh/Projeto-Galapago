@@ -194,8 +194,7 @@ O vento do clima tem três partes, e a planta quase não se mexe fora delas:
 - **Clima:** o canal vento multiplica a base e, acima de `clima_forte.acima`, também soma. Só multiplicar deixava a tempestade abaixo da faixa do vento forte. Dia limpo e chuva comum nunca somam.
 - **No shader:** a força de fundo vai sem a rajada (`uVentoBase`); a rajada entra pelas faixas, em cada ponto. Com ela no fundo, o campo inteiro mexia junto.
 - **Rumo** muda com inércia: nada vira de lado num quadro.
-- **Vento local** ([`vento_local.ts`](../../web/src/sim/vento_local.ts)): nasce num lugar, dura e acaba, por cima do vento do clima e sem crescer com ele. Hoje só o `anel` do pulo, em duas contas: a onda, que a tela mostra e que leva quem voa ([sopro](#sopro-do-bote-e-do-pulo));
-  e os empurrões, parados em volta de quem pulou, que o fogo sente (e o rumo dos insetos, de leve). O fogo lendo a onda queimaria mais que hoje.
+- **Vento local** ([`vento_local.ts`](../../web/src/sim/vento_local.ts)): nasce num lugar, dura e acaba, por cima do vento do clima e sem crescer com ele. Hoje só o `anel` do pulo: uma onda, a mesma que a tela mostra, que leva quem voa e que o fogo sente ([sopro](#sopro-do-bote-e-do-pulo)). Ela passa depressa: um pulo ao lado do fogo pequeno quase não o segura.
 - **Peso** ([`peso_vento.ts`](../../web/src/sim/peso_vento.ts)): cada peso só se mexe com o vento acima do `limiar` dele. Por ora há o leve, o de inseto, borboleta e pássaro: a rajada e o anel o levam. A brisa e o vento forte do clima não, porque `noQueVoa` os deixa de fora.
 
 **Armadilhas:**
@@ -321,30 +320,30 @@ O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador
 
 ## Fogo
 
-Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
+Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/brasas.ts`, `sim/fumaca.ts`, `sim/queimadura.ts`, `sim/queimada.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
 
 Dados: `fogo.json`
 
 Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas/fogo.ts) muda. Cada célula tem três camadas de combustível: capim, arbusto e árvore, conforme bioma, espécie e sub-bosque.
 
-- **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
-- **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
+- **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só na tempestade com pouca chuva, no começo dela ou quando neva; com CLIMA: TEMPESTADE forçado ele não cai.
+- **No mato verde** espalha pelo calor às vizinhas até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento, e para. O **vento forte** apaga ali o foco pequeno sem árvore.
+- **No mato seco** (`Fogo.seca`) segue até água, chão úmido, terra nua ou chuva (operador). É seco onde secura × (1 − umidade) × (1 − verdor) chega a `seco.limiar` e há o que queimar: no verão e no fim do outono; no começo dele, só o aberto. Chuva recente desconta.
+  - **O verde o segura** (operador; `verdorDaJanela`): sombra da copa, mata fechada, baixada, água perto e mancha fria do capim; só a borda chamusca. No verão um tiro queima ~30 % da terra da janela: pouco na mata, até ~90 % no campo raso (`bench/incendio.test.ts`).
+  - **`Fogo.podeQueimar`**, a pergunta única de lugar: o recanto (E6h), onde o fogo nunca entra (operador), responde não ali.
+- **Brasa** ([`brasas.ts`](../../web/src/sim/brasas.ts)): o mato seco que pega fogo às vezes solta uma, a árvore mais. Ela voa com o vento do lugar, o do pulo também, e acende onde cai se ali for mato seco: pula o riacho.
 - **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
-- **Estação:** o verão e o fim do outono secam; chuva recente desconta.
-- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
+- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`).
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
-- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
-- **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.
+- **Quem ele fere** (`jogo.fogo.fere`, em [`queimadura.ts`](../../web/src/sim/queimadura.ts)): quem está na chama ou perto do impacto do tiro, menos no alto ou com o elemento fogo. Os bichos queimam por essa conta; a criatura ainda não perde nada.
+- **Fumaça** ([`fumaca.ts`](../../web/src/sim/fumaca.ts)): grade de 2 m que as chamas enchem, o vento leva (o do pulo também) e o tempo desfaz. Não fere; espanta os bichos para o ar limpo, menos os da água, e esconde a criatura parada nela (`jogo.fogo.fumaca`). Ainda não se desenha.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco e a brasa em arco, na mesma malha; grama que encurta e afunda no chão (`queima_grama.ts`), copa que some e volta com a rebrota, com os frutos (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
+- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada. A neve a cobre, a lama a escurece, e a brasa descoberta brilha no escuro.
 - **Moita queimada** não [esconde](arte.md#sombra-e-abrigo-das-plantas-baixas) nem faz sombra, e volta com a rebrota: a de cartões com o capim do lugar (`capimQueimadoEm`, a conta do desenho), as outras com o arbusto da célula. O junco queimado também não esconde, nem o peixe (`juncoDePe`).
+- **Na troca de janela** a parte comum passa com o fogo aceso, e o que sai fica guardado como estava ([`queimada.ts`](../../web/src/sim/queimada.ts)), com a rebrota em dia. Vai ao [save](mundo.md#edições-do-relevo-e-save).
+- **Longe dela** o fogo não se calcula ao vivo: quando o mato seco em volta entra na janela, uma conta sem sorteio diz até onde a frente foi e o que rebrotou. A chuva e o fim da seca a param; brasa não conta. Nenhuma célula queima antes da última vez que ela a viu (`Queimada.visto`).
 
-Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
+**Armadilha:** a malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
 
-**Armadilhas:**
-
-- A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
-- Um quadrado por célula deitado sobre o chão mostra a grade, e o relevo o fura.
-
-**Conferir:** testes `sistema_fogo`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** (meio do verão, céu limpo). Testes `sistema_fogo`, `fogo_seco`, `fumaca`, `queimada`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.

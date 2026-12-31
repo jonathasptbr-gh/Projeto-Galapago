@@ -40,7 +40,7 @@ const PADRAO = {
   rajada: { forca: 0.55, periodo_s: 34.0, largura: 8.5, velocidade: 3.2, percurso: 90.0 },
   vento_forte: { forca: 0.38, periodo_s: 57.0, duracao_s: 6.0 },
   turbulencia: { forca: 0.09, escala: 2.2, velocidade: 1.7 },
-  anel: { forca: 2.2, empurroes: 6, distancia: 1.2, raio: 2.6, duracao_s: 1.6, teto: 8 },
+  anel: { forca: 2.2 },
   // Item 5 (operador, 2026-12-14: vento da tempestade e da ventania fraco
   // demais): acima de `acima`, o clima SOMA `ganho × (ambiente − acima)` à
   // força de fundo — a parte que entra no vento forte em ondas (V3).
@@ -156,14 +156,19 @@ export class Vento {
     this.local.avancar(dt);
   }
 
-  /** Direção unitária do vento em `p` (o vetor total, ou a brisa se não há vento). */
+  /** O rumo do vento do clima em `p`, unitário (a brisa se não há vento): o vento local não o vira. */
   direcao(p: Vec2): Vec2 {
-    return this.unitario(this.vetor(p), p);
+    return this.unitario(this.doClima(p), p);
+  }
+
+  private doClima(p: Vec2): Vec2 {
+    return add(this.baseVetor(p), this.frentesVetor(p));
   }
 
   /** Vetor do vento em `p`: direção × força. */
   vetor(p: Vec2): Vec2 {
-    return add(add(this.baseVetor(p), this.frentesVetor(p)), this.local.empurraoEm(p));
+    const v = this.doClima(p), o = this.local.ondaEm(p);
+    return { x: v.x + o.x, y: v.y + o.z };
   }
 
   /** O que leva quem voa em `p`: a rajada no rumo `rumo` e a onda dos locais, sem a brisa. O objeto é sempre o mesmo. */

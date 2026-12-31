@@ -22,6 +22,7 @@ import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Fogo } from '../sim/fogo';
 import type { Fazer } from '../sim/interagir';
+import type { CorpoNoFogo } from '../sim/queimadura';
 import type { PontoPerto } from '../sim/som';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
@@ -310,7 +311,12 @@ export interface FaceDoClima {
 }
 /** Pontos em metros de mundo. */
 export interface FaceDoFogo {
-  queimando(x: number, z: number): boolean;
+  /** Tudo o que queimou, para o save (vazio: nada). Volta por `jogo.mudancas.queimadaDoSave`. */
+  guardar(): string;
+  /** O fogo queima este corpo agora? A mesma conta para todos, com a exceção de quem carrega o elemento fogo. */
+  fere(corpo: CorpoNoFogo): boolean;
+  /** Quanta fumaça há ali (0 a 1). Os bichos ela já espanta por conta própria. */
+  fumaca(x: number, z: number): number;
   /** A chama mais perto e quantas há até `raio` (m). */
   maisPerto(x: number, z: number, raio: number): (PontoPerto & { n: number }) | null;
   /** O fogo não levou a planta. */
@@ -322,7 +328,7 @@ export interface FaceDoFogo {
   copasDePe(todas: readonly CopaParticula[], cortou: boolean): { readonly comCopa: readonly CopaParticula[]; readonly refazerChao: boolean };
   /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
   copasPerdidas(janelas: number): void;
-  readonly testes: { /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void };
+  readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
@@ -360,7 +366,7 @@ export interface DoCentral {
   readonly janela: Janela;
   readonly cena: CenaJanela;
   /** O que o jogo fez ao mundo: vai ao save. */
-  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[] };
+  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined };
   readonly alvos: readonly Alvo[];
   readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;
