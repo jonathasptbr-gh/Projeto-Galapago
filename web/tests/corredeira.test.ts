@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from '../src/agua_corredeira';
 import { atualizarFluidezAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { FORMA_PEDRA } from '../src/sim/agua_corte';
@@ -135,26 +135,37 @@ describe('a corredeira na lâmina', () => {
   });
 
   describe('nos rios bravos da montanha', () => {
-    let pedras = 0, livres = 0;
-    // Uma preparação por semente, cada uma com o seu limite de tempo.
-    for (const s of SEMENTES) beforeAll(() => {
-      const vistas = new Set<string>();
-      for (const p of corredeirasDe(s)) {
+    const PARTES = [0, 1, 2], feitas = new Map<string, { pontos: number; pedras: Map<string, boolean> }>();
+    /** As pedras dentro da água num terço das corredeiras da semente, e se a água passa dos dois lados de cada uma. */
+    const pedrasNaAgua = (s: number, parte: number): { pontos: number; pedras: Map<string, boolean> } => {
+      const guardada = feitas.get(`${s},${parte}`);
+      if (guardada) return guardada;
+      const todas = corredeirasDe(s), pontos = todas.slice(Math.floor((parte * todas.length) / PARTES.length), Math.floor(((parte + 1) * todas.length) / PARTES.length));
+      const pedras = new Map<string, boolean>();
+      for (const p of pontos) {
         for (const q of pedrasDaMontanha(Math.floor(p.x) - 2, Math.floor(p.z) - 2, Math.floor(p.x) + 2, Math.floor(p.z) + 2, s, (x, z) => alturaJogoEm(x, z, s))) {
           const a = q.zona === 'agua' && q.forma !== 'passo' ? aguaFixaEm(q.x, q.z, s) : null;
-          if (!a || corredeira(a.declive, a.tipo) <= 0.15 || vistas.has(`${q.x},${q.z}`)) continue;
-          vistas.add(`${q.x},${q.z}`);
+          if (!a || corredeira(a.declive, a.tipo) <= 0.15 || pedras.has(`${q.x},${q.z}`)) continue;
           const passa = (e: number): boolean => [0.7, 0.9, 1.1].some((d) => aguaFixaEm(q.x - a.direcao.y * e * d * q.escala, q.z + a.direcao.x * e * d * q.escala, s) !== null);
-          if (passa(1) && passa(-1)) livres++;
+          pedras.set(`${q.x},${q.z}`, passa(1) && passa(-1));
         }
       }
-      pedras += vistas.size;
+      const feita = { pontos: pontos.length, pedras };
+      feitas.set(`${s},${parte}`, feita);
+      return feita;
+    };
+
+    // A busca é longa: um caso por terço das corredeiras, e a regra, que soma as sementes, no último.
+    it.each(SEMENTES.flatMap((s) => PARTES.map((parte) => [s, parte] as const)))('semente %i, parte %i: há corredeira onde procurar pedra', (s, parte) => {
+      expect(pedrasNaAgua(s, parte).pontos).toBeGreaterThan(20);
     });
 
+    // O limite maior é só para quando ele roda sozinho e faz a busca inteira.
     it('há pedra dentro da água, quase sempre com ela passando dos dois lados', () => {
-      expect(pedras).toBeGreaterThanOrEqual(8);
-      expect(livres / pedras).toBeGreaterThan(0.8);
-    });
+      const pedras = SEMENTES.flatMap((s) => [...new Map(PARTES.flatMap((parte) => [...pedrasNaAgua(s, parte).pedras])).values()]);
+      expect(pedras.length).toBeGreaterThanOrEqual(8);
+      expect(pedras.filter(Boolean).length / pedras.length).toBeGreaterThan(0.8);
+    }, 120_000);
   });
 });
 
