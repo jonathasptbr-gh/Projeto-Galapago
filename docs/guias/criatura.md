@@ -26,11 +26,11 @@ O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o 
 
 ## Gestos e traço
 
-Arquivos: `sim/caminho.ts`, `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`
+Arquivos: `sistemas/entrada.ts`, `sim/caminho.ts`, `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`
 
 Dados: `gestos.json`, `acoes.json`
 
-O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e qual gira a câmera fica no `main.ts`.
+O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e qual gira a câmera é da [entrada](../../web/src/sistemas/entrada.ts), com a barra, o mouse e as teclas; o [sistema do caminho](../../web/src/sistemas/caminho.ts) guarda o gesto e diz que chão está sob o dedo.
 
 [`gestos.json`](../../dados/gestos.json) tem os limiares do toque e a ação do toque duplo e do segurar (`pular`, `segurar`, `soltar_segurar`; outra não faz nada); [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
 
@@ -69,7 +69,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 - **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `caminho.test.ts`, `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
+**Conferir:** `sistema_entrada.test.ts` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `caminho.test.ts`, `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -129,7 +129,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 ## Caminho desenhado
 
-Arquivos: `path_view.ts`, `cor_caminho.ts`
+Arquivos: `sistemas/caminho.ts`, `path_view.ts`, `overlays.ts`, `cor_caminho.ts`
 
 O pontilhado e a marca do destino são desenhados numa cena própria **depois** do passe final (`Pipeline.cenaPorCima`), sem profundidade: nada os cobre, e névoa e tilt-shift não os borram.
 

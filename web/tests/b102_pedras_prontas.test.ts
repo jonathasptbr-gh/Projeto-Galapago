@@ -86,8 +86,7 @@ describe('B102 — o jogo', () => {
   });
   // A câmera que vira para o fim dele também: `sistema_camera.test.ts`.
   it('o caminho lê a altura só na janela', () => {
-    // Que `AlturaDaRota` só lê dentro da janela que recebe, `altura_da_rota.test.ts` prova.
-    expect(main).toMatch(/return alturaDaRota\.em\(l\.x, l\.z, mapaJanela, /);
+    // Que `AlturaDaRota` só lê dentro da janela que recebe, `altura_da_rota.test.ts` prova; que recebe a de agora, `sistema_entrada.test.ts`.
     const j = { origem: [16, -32], largura: 80, altura: 80, semente: 1 } as const;
     expect(naJanela(j, 0, 100)).toEqual({ x: 16, z: 48 });
     expect(naJanela(j, 200, -40)).toEqual({ x: 96, z: -32 });

@@ -65,7 +65,7 @@ function visivel(dados: unknown): boolean {
  */
 const INDICES = new WeakMap<readonly Alvo[], { n: number; ids: Map<string, Alvo> }>();
 
-export function porId(out: Alvo[], id: string): Alvo | null {
+export function porId(out: readonly Alvo[], id: string): Alvo | null {
   let ix = INDICES.get(out);
   if (ix === undefined || ix.n !== out.length) {
     ix = { n: out.length, ids: new Map() };

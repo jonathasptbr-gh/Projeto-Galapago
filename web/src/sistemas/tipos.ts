@@ -8,6 +8,7 @@ import type { Ceu } from '../ceu_view';
 import type { CameraRig } from '../controls';
 import type { Caixa } from '../coordenador_fila';
 import type { CenaJanela } from '../mundo_chunks';
+import type { PathView } from '../path_view';
 import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
 import type { TipoAbalo } from '../sim/abalo';
@@ -15,7 +16,9 @@ import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
+import type { Caminho } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
+import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Fogo } from '../sim/fogo';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
@@ -138,6 +141,15 @@ export interface FaceDoChao {
   visivel(x: number, z: number): number;
   /** O visível ou o topo da laje sobre ele. */
   comLaje(x: number, z: number): number;
+  /** As lajes da montanha que a cena tem agora. */
+  readonly lajes: {
+    /** O topo da que cobre o ponto, ou `-Infinity`. */
+    topo(x: number, z: number): number;
+    /** Sobe a cada chunk de lajes que entra ou sai. */
+    versao(): number;
+    /** Onde mudaram depois daquela versão; `null`: em mais lugares do que se guarda, releia tudo. */
+    desde(versao: number): readonly Circulo[] | null;
+  };
   /** Só o terreno, sem água. */
   leito(x: number, z: number): number;
   /** O ponto está na janela? Fora dela nada se desenha. */
@@ -206,9 +218,26 @@ export interface FaceDoCaminho {
   desenhando(): boolean;
   /** O último ponto do traço em curso (px da simulação). */
   fim(): Vec2 | null;
+  /** O gesto do dedo que desenha, toca e segura; `null` antes da cena, quando a tela ainda não é do jogo. */
+  gesto(): Caminho | null;
+  /** O desenho dela no chão. */
+  readonly rota: PathView;
+  /** O multiplicador do jogador sobre o ganho do traço. */
+  sensibilidade(): number;
+  mudarSensibilidade(valor: number): void;
+}
+export interface FaceDaEntrada {
+  /** Antes do quadro: decide o gesto que o tempo decide e aplica as teclas. `intervalo`: ms desde o quadro anterior. */
+  decidir(agora: number, intervalo: number): void;
+  /** Quanto o mundo anda por segundo real: a câmera lenta de quem desenha o caminho. */
+  ritmo(): number;
+  /** O aparelho vai girar, com a câmera ainda na tela de antes. */
+  girou(): void;
 }
 export interface FaceDaCriatura {
   readonly corpo: Corpo;
+  /** O que se pede a ela, venha do dedo, da tecla ou do ensaio. */
+  readonly comandos: Comandos;
   /** O nó da cena que a leva. */
   raiz(): THREE.Object3D;
   /** A fundura (m) em que ela perde o pé. */
@@ -238,6 +267,8 @@ export interface FaceDaFauna {
 export interface Nascidos {
   readonly chao: FaceDoChao;
   readonly camera: FaceDaCamera;
+  readonly caminho: FaceDoCaminho;
+  readonly entrada: FaceDaEntrada;
   readonly silhueta: FaceDaSilhueta;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
@@ -253,7 +284,6 @@ export interface DoCentral {
   /** O que o jogo fez ao mundo: vai ao save. */
   readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[] };
   readonly criatura: FaceDaCriatura;
-  readonly caminho: FaceDoCaminho;
   readonly alvos: readonly Alvo[];
   readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;
@@ -279,7 +309,6 @@ export interface Restos {
   readonly relevo: { cratera: ComFatos };
   readonly fogo: { impactos: ComFatos; passo: P; copas: P };
   readonly agua: { corrida: P; passo: P; pocas: P; luz: P; fluidez: ComFatos };
-  readonly caminho: { passo: P; marcas: P };
   readonly tempo: { passo(q: Quadro): Readonly<EstadoTempo> };
   readonly clima: { passo: ComHora; particulas: ComHora };
   readonly ceu: { passo: ComHora; nuvens: P };

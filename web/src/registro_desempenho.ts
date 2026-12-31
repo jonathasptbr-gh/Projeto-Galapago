@@ -59,7 +59,7 @@ export const FASES = [
   'agua',
   /** `atualizarFogo`. */
   'fogo',
-  /** `livePath`: a rota desenhada. */
+  /** `caminho.passo`: a rota desenhada. */
   'caminho',
   /** Lobo: posição, clipe, mixer e patas. */
   'lobo',

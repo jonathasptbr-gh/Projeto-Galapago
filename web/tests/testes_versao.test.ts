@@ -85,7 +85,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     const permitidas = new Set([
       // O ensaio desliga a CÂMERA AUTO.
       'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')",
-      "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
+      "main.ts: lerPreferencia('galapago-velocidade')", 'sistemas/caminho.ts: lerPreferencia(CHAVE_SENSIBILIDADE)',
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
       // A posse do save entre abas: o ensaio nem a toma.
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',

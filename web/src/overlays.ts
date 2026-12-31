@@ -83,7 +83,7 @@ export class Overlays {
   }
 
   /** `visto`: onde ela é desenhada neste quadro (`Corpo.vista`). */
-  update(corpo: Corpo, visto: Vec2, alvos: Alvo[], time: number, local: Local, ground: Ground): void {
+  update(corpo: Corpo, visto: Vec2, alvos: readonly Alvo[], time: number, local: Local, ground: Ground): void {
     const cl = local(visto);
     // L1.5: a altura do corpo só é lida se carga, atingido ou golpe aparecem
     // (o mesmo número, sem a conta do chão nos quadros sem nenhum deles).

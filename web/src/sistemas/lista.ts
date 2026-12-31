@@ -4,18 +4,22 @@
  */
 import { E, F } from '../registro_desempenho';
 import type { Marcas, Nascimento } from '../nucleo';
+import { criarCaminho } from './caminho';
 import { criarCamera } from './camera';
 import { criarChao } from './chao';
+import { criarEntrada } from './entrada';
 import { criarSilhueta } from './silhueta';
 import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 
 export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
   const chao = criarChao(jogo);
   const camera = criarCamera(jogo);
+  const caminho = criarCaminho(jogo);
+  const entrada = criarEntrada(jogo);
   const silhueta = criarSilhueta(jogo);
-  const faces: Nascidos = { chao, camera, silhueta };
+  const faces: Nascidos = { chao, camera, caminho, entrada, silhueta };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, camera, silhueta];
+  const sistemas: readonly Sistema[] = [chao, camera, caminho, entrada, silhueta];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -58,7 +62,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.fogo.passo(q);
     r.fogo.copas(q);
     fase(F.fogo);
-    r.caminho.passo(q);
+    caminho.passo(q);
     fase(F.caminho);
     const dela = r.criatura.vista(q);
     fase(F.lobo);
@@ -75,7 +79,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.superficie.passo(q, hora);
     fase(F.superficie);
     r.flora.grama(q, hora);
-    r.caminho.marcas(q);
+    caminho.marcas(q, dela);
     r.vento.passo(q, hora);
     fase(F.vento);
     r.flora.passagem(q);
