@@ -3705,7 +3705,9 @@ function calcularAguaEm(
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
       const e = baixadasEncaixadas(rr, x, z, original, semente, base, aguas);
       if (e.ponto) (achados ??= new Map()).set(rr, e.ponto);
-      cava = Math.min(cava, e.cava);
+      // Na água, como dentro de um rio só: o fundo é o da lagoa mais dentro, não o da vizinha.
+      if (Math.max(e.contorno, lagoaContorno) <= 0) cava = Math.min(cava, e.cava);
+      else if (e.contorno > lagoaContorno) cava = e.cava;
       if (e.contorno > -Infinity) borda = maxSuave(borda, e.contorno, UNIAO);
       if (e.contorno > lagoaContorno) {
         lagoaContorno = e.contorno;

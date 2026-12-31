@@ -35,6 +35,12 @@ describe('B107: a beira da lâmina não fica no ar', () => {
     expect(Math.max(...b.map((p) => p.alto))).toBeLessThan(0.3);
   });
 
+  it('nem quando as duas lagoas são de rios diferentes', () => {
+    // Com o fundo da vizinha, 12,8 u da beira passavam de 0,2 u; o que sobra tem outra causa.
+    const altas = beirasEmVolta(-643, 656.5, 20, 121).filter((p) => p.alto > 0.2);
+    expect(altas.reduce((n, p) => n + p.comprimento, 0)).toBeLessThan(8);
+  });
+
   it('no trecho do relato, a beira de fora da curva fica rente', () => {
     const b = beirasEmVolta(449, -160, 8, 262301052);
     expect(b.length).toBeGreaterThan(50);
