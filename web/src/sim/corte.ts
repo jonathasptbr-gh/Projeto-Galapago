@@ -6,16 +6,18 @@
  * - **Queda:** para onde o golpe ia, virando o mínimo para não cair em cima de outro tronco. O tronco pousa no que houver embaixo:
  *   chão, pedra, barranco, outra caída ou as duas margens de um rio.
  * - **O que fica:** o toco e o tronco deitado, no formato das caídas do mapa (`sim/caidas`), que é o que o contato, a ponte e o abrigo
- *   leem. A árvore sai da lista da vegetação (`Cortes.dePe`), e com ela o fruto, a copa, a sombra e o combustível.
+ *   leem. A árvore não se desenha mais (`OpcoesPlanoFlora.cortada`, com `Cortes.caiu`): vão com ela o tronco, a copa, o fruto e a
+ *   sombra; e sai da lista que o fogo lê (`Cortes.dePe`). O plano da flora continua a receber a lista inteira, porque é por ela que
+ *   decide o que nasce em volta.
  */
 import corteJson from '../../../dados/corte.json';
-import { DEITADA, SEP } from './arvore_deitada';
-import type { ItemCaida } from './caidas';
+import { DEITADA, SEP, eixoDeitadoEm } from './arvore_deitada';
+import { TOPOS_RECENTE, eixoDaCaida, type ItemCaida } from './caidas';
 import { PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { finito, numerosDe } from './cfg';
 import type { ColisorMundo } from './contato';
 import { hash2 } from './mapa/ruido';
-import { distAoSegmento } from './rng';
+import { clamp01, distAoSegmento } from './rng';
 import { TAU, cellKey } from './vec';
 
 /** Reserva do JSON (mesmos valores). */
@@ -50,12 +52,18 @@ export interface EmVolta {
   chao: (x: number, z: number) => number;
   /** Os troncos de pé (ela mesma pode estar na lista). */
   arvores: readonly { x: number; z: number; raio: number }[];
-  /** Pedras e troncos caídos, como o contato os conhece. */
+  /** O que barra no chão, como o contato o conhece; daqui só servem as pedras e as raízes. */
   noChao: readonly ColisorMundo[];
+  /** Os troncos caídos do mapa. Os cortados, o `Cortes` junta. */
+  caidas: readonly ItemCaida[];
 }
 
+/** Arredonda ao milésimo, que é o que o save guarda. */
+const milesimo = (v: number): number => Math.round(v * 1000) / 1000;
+/** Quanto do raio um golpe desta força abre (u); sem força, nada. */
+const fundoDoGolpe = (forca: number): number => (forca > 0 && finito(forca) ? Math.max(0.001, milesimo(CORTE.golpe.raio_por_golpe * forca)) : 0);
 /** Quantos golpes de força `forca` derrubam um tronco deste raio. */
-export const golpesQueAguenta = (raio: number, forca = 1): number => Math.max(1, Math.ceil(raio / (CORTE.golpe.raio_por_golpe * forca) - 1e-9));
+export const golpesQueAguenta = (raio: number, forca = 1): number => Math.max(1, Math.ceil(raio / fundoDoGolpe(forca) - 1e-9));
 
 /** As árvores que a linha do golpe toca, na ordem em que ela chega: ele atravessa todas. */
 export function arvoresNoGolpe<T extends { x: number; z: number; raio: number }>(g: Golpe, arvores: readonly T[]): T[] {
@@ -83,20 +91,27 @@ const comprimentoDe = (escala: number): number => RECENTE.comprimento * escala;
 
 /** Onde fica o peso da árvore ao longo do tronco, e em quantos pontos se lê o chão embaixo dele. */
 const PESO = 0.45, PONTOS = 24;
-/** O vão entre o tronco deitado e o chão (u, escala 1): o que é mais baixo cabe embaixo dele. */
-const VAO = DEITADA.eixo.min - RECENTE.ponta;
+/** O tronco deitado na parte `t` dele, do pé à ponta (u, escala 1): o topo, o raio e o vão até o chão, em que cabe o que é baixo. */
+const topoEm = (t: number): number => {
+  const n = TOPOS_RECENTE.length - 1, k = Math.min(n - 1, Math.floor(t * n));
+  return TOPOS_RECENTE[k] + (TOPOS_RECENTE[k + 1] - TOPOS_RECENTE[k]) * (t * n - k);
+};
+const raioEm = (t: number): number => topoEm(t) - eixoDeitadoEm(t * RECENTE.comprimento);
+const vaoEm = (t: number): number => topoEm(t) - 2 * raioEm(t);
+/** Meia largura da copa deitada mais larga que há (u, escala 1). */
+const MEIA_COPA = 3;
 /** Quanto o pé pode sair do chão (u) para a árvore se apoiar no que está embaixo do meio dela. */
 const PE_SOBE = 0.4;
 
 /**
- * Como uma vara de comprimento `L` pousa no perfil `alto(s)`: nos dois pontos, um de cada lado do peso dela, que a seguram mais no
+ * Como uma vara de comprimento `L` pousa no perfil `alto(s, t)` (a distância no chão e a parte da vara): nos dois pontos, um de cada lado do peso dela, que a seguram mais no
  * alto. Vale igual para a encosta, a pedra embaixo, a vala que ela atravessa e a borda de barranco em que ela vira.
  */
-export function pousar(L: number, alto: (s: number) => number): { y: number; desce: number } {
+export function pousar(L: number, alto: (s: number, t: number) => number): { y: number; desce: number } {
   let y = 0, desce = 0;
   // Inclinada, ela alcança menos chão: refaz a conta com o alcance da volta anterior.
   for (let volta = 0; volta < 4; volta++) {
-    const passo = (L * Math.cos(desce)) / PONTOS, h = Array.from({ length: PONTOS + 1 }, (_, i) => alto(i * passo)), c = PESO * PONTOS;
+    const passo = (L * Math.cos(desce)) / PONTOS, h = Array.from({ length: PONTOS + 1 }, (_, i) => alto(i * passo, i / PONTOS)), c = PESO * PONTOS;
     let melhor = -Infinity;
     for (let i = 0; i < c; i++) for (let j = Math.ceil(c); j <= PONTOS; j++) {
       const sobe = (h[j] - h[i]) / (j - i), noPeso = h[i] + sobe * (c - i);
@@ -109,21 +124,37 @@ export function pousar(L: number, alto: (s: number) => number): { y: number; des
   return { y, desce };
 }
 
+/** Um tronco caído como apoio: o raio visto de cima e a altura do topo dele no mundo, onde quer que ele passe. */
+function apoioDaCaida(c: ItemCaida): { x: number; z: number; x1: number; z1: number; raio: number; topo: (t: number) => number } {
+  // O topo é o desenhado: a recente é mais alta no pé.
+  const recente = c.malha.startsWith(PREFIXO_RECENTE), e = eixoDaCaida(recente ? { ...c, malha: `${PREFIXO_RECENTE}_0` } : c);
+  const alto = (t: number): number => (recente ? topoEm(t) * c.escala[0] : 2 * e.raio);
+  return { x: c.x, z: c.z, x1: e.x1, z1: e.z1, raio: e.raio, topo: (t) => c.y + alto(t) * Math.cos(e.ang) - t * e.L * Math.sin(e.ang) };
+}
+
 /** Para onde e como cai a árvore cortada por um golpe que ia no rumo `golpe` (rad). */
-export function cair(a: ArvoreDePe, golpe: number, { chao, arvores, noChao }: EmVolta): Queda {
+export function cair(a: ArvoreDePe, golpe: number, { chao, arvores, noChao, caidas }: EmVolta): Queda {
   const escala = escalaDaDeitada(a.altura), L = comprimentoDe(escala), { desvio_max_graus, inclina_max_graus } = CORTE.queda;
-  const perto = noChao.filter((c) => distAoSegmento(a.x, a.z, c.ax, c.az, c.bx, c.bz) < L + c.raio);
-  const alto = (x: number, z: number): number => {
-    let h = 0;
-    for (const c of perto) if (distAoSegmento(x, z, c.ax, c.az, c.bx, c.bz) < c.raio) h = Math.max(h, c.altura - VAO * escala);
-    return chao(x, z) + h;
+  const pedras = noChao.filter((c) => (c.tipo === 'pedra' || c.tipo === 'raizes') && distAoSegmento(a.x, a.z, c.ax, c.az, c.bx, c.bz) < L + c.raio);
+  const troncos = caidas.map(apoioDaCaida).filter((c) => distAoSegmento(a.x, a.z, c.x, c.z, c.x1, c.z1) < L + c.raio + RECENTE.raio * escala);
+  /** O mais alto que segura o tronco em `(x, z)`, na parte `t` dele. */
+  const alto = (x: number, z: number, t: number): number => {
+    const piso = chao(x, z), vao = vaoEm(t) * escala, meu = raioEm(t) * escala;
+    let h = piso;
+    for (const c of pedras) if (distAoSegmento(x, z, c.ax, c.az, c.bx, c.bz) < c.raio) h = Math.max(h, piso + c.altura - vao);
+    for (const c of troncos) {
+      if (distAoSegmento(x, z, c.x, c.z, c.x1, c.z1) >= c.raio + meu) continue;
+      const ex = c.x1 - c.x, ez = c.z1 - c.z;
+      h = Math.max(h, c.topo(clamp01(((x - c.x) * ex + (z - c.z) * ez) / (ex * ex + ez * ez || 1))) - vao);
+    }
+    return h;
   };
   // Dos dois lados do golpe, a começar pelo que o lugar sorteia.
   const lado = hash2(Math.floor(a.x), Math.floor(a.z), 0x0c0e) < 0.5 ? 1 : -1;
   let melhor: Queda | null = null, menos = Infinity;
   for (let k = 0; k * 5 <= desvio_max_graus; k++) for (const s of k ? [lado, -lado] : [1]) {
     const rumo = golpe + s * k * 5 * POR_GRAU, dx = Math.cos(rumo), dz = Math.sin(rumo);
-    const { y, desce } = pousar(L, (d) => alto(a.x + dx * d, a.z + dz * d)), horiz = L * Math.cos(desce);
+    const { y, desce } = pousar(L, (d, t) => alto(a.x + dx * d, a.z + dz * d, t)), horiz = L * Math.cos(desce);
     // Quanto ela entra no tronco dos outros, passa da rampa que se aceita ou fica no ar: sem lugar bom, vale o menos ruim.
     let ruim = Math.max(0, Math.abs(desce) / POR_GRAU - inclina_max_graus) + 100 * Math.max(0, y - chao(a.x, a.z) - PE_SOBE);
     for (const o of arvores) {
@@ -147,11 +178,14 @@ export function troncoCortado(q: Queda, tronco: string, copaVista?: ItemCaida['c
     escala: [q.escala, q.escala, q.escala], inclina: [q.desce, dx, dz], ...(copaVista ? { copaVista } : {}),
   };
 }
-/** A forma da cortada nas tabelas das caídas (`COMPRIMENTO_CAIDO`, `RAIO_CAIDO`): as medidas da recente, sem linha em `RAIZES_CAIDO`. */
+/**
+ * A forma da cortada nas tabelas das caídas. Falta pôr as linhas dela, com as medidas da recente, em `COMPRIMENTO_CAIDO` e
+ * `RAIO_CAIDO` (sem linha em `RAIZES_CAIDO`): sem elas o contato e a ponte leem um tronco mais curto.
+ */
 export const FORMA_CORTADA = `${PREFIXO_RECENTE}_1`;
 
-/** O toco para o contato: redondo e baixo, como uma pedra. */
-export const tocoCortado = (q: Queda): ColisorMundo => ({ tipo: 'pedra', ax: q.x, az: q.z, bx: q.x, bz: q.z, raio: q.raio, altura: TOCO * q.escala });
+/** O toco para o contato: redondo e baixo, no lugar das raízes do tronco, para ela subir por ele na ponte. */
+export const tocoCortado = (q: Queda): ColisorMundo => ({ tipo: 'raizes', ax: q.x, az: q.z, bx: q.x, bz: q.z, raio: q.raio, altura: TOCO * q.escala, pe: { x: q.x, z: q.z } });
 
 /**
  * A queda no tempo: quanto ela já girou da vertical (rad) sobre o topo do toco, e a parte do caminho (0..1). Uma vara de pé que cai
@@ -166,7 +200,6 @@ export function girarNaQueda(q: Queda, t: number): { angulo: number; parte: numb
 
 interface Golpeada { x: number; z: number; entalhes: Entalhe[]; queda: Queda | null }
 const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor(x), y: Math.floor(z) });
-const passos = (v: number, n: number): number => Math.round(v * n) / n;
 
 /** O QUE JÁ FOI CORTADO NO MUNDO, em metros dele: não muda na troca de janela e vai ao save como texto. Uma árvore por célula. */
 export class Cortes {
@@ -175,16 +208,17 @@ export class Cortes {
   /** Muda a cada golpe que corta. */
   versao = 0;
 
-  /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda. */
+  /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda; golpe sem força ou sem rumo não corta. */
   golpear(a: ArvoreDePe, g: Golpe, emVolta: EmVolta): Queda | null {
     const chave = chaveDe(a.x, a.z), tem = this.arvores.get(chave) ?? { x: a.x, z: a.z, entalhes: [], queda: null };
-    if (tem.queda) return null;
-    const rumo = passos(Math.atan2(g.z1 - g.z0, g.x1 - g.x0), 1000), fundo = passos(CORTE.golpe.raio_por_golpe * g.forca, 1000);
+    const rumo = milesimo(Math.atan2(g.z1 - g.z0, g.x1 - g.x0)), fundo = fundoDoGolpe(g.forca);
+    if (tem.queda || !fundo || !(Math.hypot(g.x1 - g.x0, g.z1 - g.z0) > 0) || !(a.altura > 0)) return null;
     tem.entalhes.push([rumo, fundo]);
     if (tem.entalhes.reduce((s, e) => s + e[1], 0) >= a.raio - 1e-9) {
-      // As que já caíram não seguram ninguém de pé.
-      const q = cair(a, rumo, { ...emVolta, arvores: this.dePe(emVolta.arvores) });
-      tem.queda = { x: q.x, z: q.z, raio: passos(q.raio, 1000), escala: passos(q.escala, 1000), rumo: passos(q.rumo, 1000), desce: passos(q.desce, 1000), y: passos(q.y, 1000) };
+      // As que já caíram não estão mais de pé: contam como tronco no chão.
+      const L = comprimentoDe(escalaDaDeitada(a.altura)), cortadas = this.quedasEm(a.x - L, a.z - L, a.x + L, a.z + L).map((c) => troncoCortado(c, ''));
+      const q = cair(a, rumo, { ...emVolta, arvores: this.dePe(emVolta.arvores), caidas: [...emVolta.caidas, ...cortadas] });
+      tem.queda = { x: q.x, z: q.z, raio: milesimo(q.raio), escala: milesimo(q.escala), rumo: milesimo(q.rumo), desce: milesimo(q.desce), y: milesimo(q.y) };
       tem.entalhes = [];
     }
     this.arvores.delete(chave);
@@ -214,18 +248,23 @@ export class Cortes {
     return this.arvores.get(chaveDe(x, z))?.entalhes ?? [];
   }
 
-  /** As que continuam de pé: da lista que sai daqui nascem o tronco, a copa, o fruto, a sombra, o contato e o combustível. */
-  dePe<T extends { x: number; z: number }>(arvores: readonly T[]): T[] {
-    return arvores.filter((a) => !this.arvores.get(chaveDe(a.x, a.z))?.queda);
+  /** A árvore deste lugar foi derrubada? */
+  caiu(x: number, z: number): boolean {
+    return !!this.arvores.get(chaveDe(x, z))?.queda;
   }
 
-  /** As quedas que tocam o retângulo: também a que nasceu fora dele e deitou para dentro. */
+  /** As que continuam de pé: a lista que o fogo e a próxima queda leem. */
+  dePe<T extends { x: number; z: number }>(arvores: readonly T[]): T[] {
+    return arvores.filter((a) => !this.caiu(a.x, a.z));
+  }
+
+  /** As quedas que podem tocar o retângulo, com a copa: também a que nasceu fora dele e deitou para dentro. */
   quedasEm(x0: number, z0: number, x1: number, z1: number): Queda[] {
     const out: Queda[] = [];
     for (const { queda: q } of this.arvores.values()) {
       if (!q) continue;
-      const L = DEITADA.fim * q.escala * Math.cos(q.desce), px = q.x + Math.cos(q.rumo) * L, pz = q.z + Math.sin(q.rumo) * L;
-      if (Math.max(q.x, px) >= x0 && Math.min(q.x, px) <= x1 && Math.max(q.z, pz) >= z0 && Math.min(q.z, pz) <= z1) out.push(q);
+      const L = DEITADA.fim * q.escala * Math.cos(q.desce), px = q.x + Math.cos(q.rumo) * L, pz = q.z + Math.sin(q.rumo) * L, m = MEIA_COPA * q.escala;
+      if (Math.max(q.x, px) + m >= x0 && Math.min(q.x, px) - m <= x1 && Math.max(q.z, pz) + m >= z0 && Math.min(q.z, pz) - m <= z1) out.push(q);
     }
     return out;
   }
@@ -247,25 +286,27 @@ export class Cortes {
     });
   }
 
-  /** Lê o texto do save; o que não se entende é corte nenhum. */
+  /** Troca o que há pelo texto do save; o que não se entende é corte nenhum. */
   ler(texto: string | null | undefined): void {
-    if (!texto) return;
+    this.arvores.clear();
+    this.mato.clear();
     try {
-      const d = JSON.parse(texto) as { arvores: unknown[]; mato: string };
-      for (const v of d.arvores) {
+      const d = JSON.parse(texto || '{}') as { arvores?: unknown; mato?: unknown };
+      for (const v of Array.isArray(d.arvores) ? d.arvores : []) {
         if (!Array.isArray(v) || !finito(v[0]) || !finito(v[1])) continue;
         const [x, z, ...resto] = v as [number, number, ...unknown[]];
         if (resto.length === 5 && resto.every(finito)) {
           const [raio, escala, rumo, desce, y] = resto as number[];
+          if (!(raio > 0 && escala > 0 && Math.max(raio, escala) < 10 && Math.abs(desce) < Math.PI / 2)) continue;
           this.arvores.set(chaveDe(x, z), { x, z, entalhes: [], queda: { x, z, raio, escala, rumo, desce, y } });
         } else if (Array.isArray(resto[0])) {
           const entalhes = resto[0].filter((e): e is [number, number] => Array.isArray(e) && e.length === 2 && e.every(finito));
           this.arvores.set(chaveDe(x, z), { x, z, entalhes, queda: null });
         }
       }
-      for (const c of d.mato.split(' ')) if (/^-?\d+,-?\d+$/.test(c)) this.mato.add(c);
+      for (const c of typeof d.mato === 'string' ? d.mato.split(' ') : []) if (/^-?\d+,-?\d+$/.test(c)) this.mato.add(c);
     } catch {
-      // Texto estragado: o mundo abre inteiro.
+      // Não é JSON: o mundo abre inteiro.
     }
     this.aparar();
     this.versao++;

@@ -515,6 +515,11 @@ export interface OpcoesPlanoFlora {
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
+   * VF1e: a árvore foi derrubada (`sim/corte`)? Ela perde o tronco, a copa, os frutos e os cogumelos do pé, e segue na lista da
+   * vegetação: o lugar dela continua ocupado, e nada em volta muda.
+   */
+  cortada?: (a: ArvoreMapa) => boolean;
+  /**
    * FL1: o fator do chão da mata (1 = o de antes; 2 e 3 somam a camada a
    * mais 1 e 2 vezes). Ausente: o vigente (`CHAO_MATA.fator`).
    */
@@ -935,6 +940,7 @@ export function planejarFlora(
         contagens.raiz++;
       }
     }
+    if (opcoes.cortada?.(a)) continue;
     itens.push({
       tipo: 'tronco',
       malha: par.tronco,

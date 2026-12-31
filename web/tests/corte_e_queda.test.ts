@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEITADA } from '../src/sim/arvore_deitada';
+import { DEITADA, eixoDeitadoEm } from '../src/sim/arvore_deitada';
 import { RAIO_CAIDO, formasDeCaidas, ponteDeCaidas } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO, RECENTE } from '../src/sim/caidos_malha';
 import { colisoresDaFlora, type ColisorMundo } from '../src/sim/contato';
@@ -24,7 +24,7 @@ Object.assign(RAIO_CAIDO, { [FORMA_CORTADA]: (RECENTE.raio + RECENTE.ponta) / 2 
 const ASSET = floraDoJogo();
 const GRAU = Math.PI / 180;
 const plano = (): number => 0;
-const VAZIO: EmVolta = { chao: plano, arvores: [], noChao: [] };
+const VAZIO: EmVolta = { chao: plano, arvores: [], noChao: [], caidas: [] };
 const arvore = (x = 0.5, z = 0.5, raio = 0.2, altura = 6): ArvoreDePe => ({ x, z, raio, altura });
 /** Um golpe que passa pela árvore no rumo dado. */
 const golpeEm = (a: { x: number; z: number }, rumo: number, forca = 1): Golpe => {
@@ -48,7 +48,7 @@ function mata(s: number, x: number, z: number): Mata {
     };
     const itens = planejarFlora(mapa, veg, ASSET, { alturaChao: chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO });
     const dePe = veg.arvores.map((a) => troncoDePe(ASSET, a, s, chao, alturaDoCorte)!);
-    matas.set(s, (m = { s, veg, mapa, itens, dePe, emVolta: { chao, arvores: dePe, noChao: colisoresDaFlora(itens.itens) } }));
+    matas.set(s, (m = { s, veg, mapa, itens, dePe, emVolta: { chao, arvores: dePe, noChao: colisoresDaFlora(itens.itens), caidas: itens.itens.filter((i) => i.tipo === 'tronco_caido') } }));
   }
   return m;
 }
@@ -78,6 +78,18 @@ describe('o golpe', () => {
     }
   });
 
+  it('o golpe sem força, sem rumo ou estragado não corta nem marca; o mais fraco que corta derruba na conta que promete', () => {
+    const c = new Cortes(), a = arvore(), g = golpeEm(a, 1);
+    for (const ruim of [{ ...g, forca: 0 }, { ...g, forca: -1 }, { ...g, forca: NaN }, { ...g, x1: g.x0, z1: g.z0 }, { ...g, x1: NaN }]) expect(c.golpear(a, ruim, VAZIO)).toBeNull();
+    expect([c.texto(), c.versao]).toEqual(['', 0]);
+    for (const [raio, forca] of [[0.4465, 1.35], [0.2, 0.001], [0.31, 0.37], [0.12, 5]]) {
+      const alvo = arvore(raio * 1000, 3.5, raio);
+      let n = 1;
+      while (!c.golpear(alvo, golpeEm(alvo, 1, forca), VAZIO)) n++;
+      expect(n).toBe(golpesQueAguenta(raio, forca));
+    }
+  });
+
   it('o golpe mais forte pede menos vezes, e a que já caiu não cai de novo', () => {
     expect([1, 2, 4].map((f) => golpesQueAguenta(0.4, f))).toEqual([4, 2, 1]);
     const c = new Cortes(), a = arvore();
@@ -95,7 +107,7 @@ describe('o golpe', () => {
 
   it('na diagonal, a ordem também é a da lâmina', () => {
     const g: Golpe = { x0: 9, z0: 1, x1: 0, z1: 7, meia: 1, forca: 1 };
-    expect(arvoresNoGolpe(g, [arvore(1, 6), arvore(5.2, 3), arvore(4.4, 4.8), arvore(8, 2)]).map((a) => a.x)).toEqual([8, 5.2, 4.4, 1]);
+    expect(arvoresNoGolpe(g, [arvore(1, 6), arvore(3.6, 4.2), arvore(5.3, 4.6), arvore(5, 3), arvore(4.4, 4.6), arvore(8, 2)]).map((a) => a.x)).toEqual([8, 5, 5.3, 4.4, 3.6, 1]);
   });
 
   it('o raio que dá a conta exata não pede um golpe a mais', () => {
@@ -202,13 +214,50 @@ describe('a queda', () => {
     expect(pousar(5, (s) => (s > 3 ? -1.5 : 0)).desce).toBeCloseTo(0, 6);
   });
 
-  it('a pedra e a caída que ficam embaixo erguem a ponta; a rasteira cabe no vão', () => {
+  it('a pedra que fica embaixo ergue a ponta; a rasteira cabe no vão', () => {
     const bloco = (altura: number): ColisorMundo => ({ tipo: 'pedra', ax: 4.5, az: 0.5, bx: 4.5, bz: 0.5, raio: 0.6, altura });
     const em = (altura: number): number => cair(arvore(), 0, { ...VAZIO, noChao: [bloco(altura)] }).desce;
     expect(em(0.1)).toBeCloseTo(0, 9);
     expect(em(0.9)).toBeLessThan(-0.1);
     // Alta demais: a árvore vira para o lado.
     expect(desvio(cair(arvore(), 0, { ...VAZIO, noChao: [{ ...bloco(5), ax: 2, bx: 2 }] }).rumo, 0)).toBeGreaterThan(5);
+  });
+
+  /** A altura do eixo do tronco cortado, e o raio dele, na parte `t`. */
+  const eixo = (q: Queda, t: number): { y: number; r: number } => ({
+    y: q.y + eixoDeitadoEm(t * RECENTE.comprimento) * q.escala * Math.cos(q.desce) - t * RECENTE.comprimento * q.escala * Math.sin(q.desce),
+    r: (RECENTE.raio + (RECENTE.ponta - RECENTE.raio) * t) * q.escala,
+  });
+  /** Onde os dois troncos se cruzam vistos de cima (a parte de cada um), ou `null`. */
+  const cruza = (a: Queda, b: Queda): [number, number] | null => {
+    const [ax, az] = ponta(a), [bx, bz] = ponta(b), ux = ax - a.x, uz = az - a.z, vx = bx - b.x, vz = bz - b.z, d = ux * vz - uz * vx;
+    const t = ((b.x - a.x) * vz - (b.z - a.z) * vx) / d, u = ((b.x - a.x) * uz - (b.z - a.z) * ux) / d;
+    return t > 0 && t < 1 && u > 0 && u < 1 ? [t, u] : null;
+  };
+
+  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: derrubada a mata inteira, um tronco pousa em cima do outro, sem se atravessarem', (s, x, z) => {
+    const { dePe, emVolta } = mata(s, x, z), cortes = new Cortes(), quedas: Queda[] = [], fundo: number[] = [];
+    dePe.slice(0, 160).forEach((a, i) => {
+      const q = cortes.golpear(a, golpeEm(a, i * 2.4, 9), emVolta)!;
+      for (const b of quedas) {
+        const em = cruza(q, b);
+        if (!em) continue;
+        const de = eixo(q, em[0]), para = eixo(b, em[1]);
+        fundo.push((de.r + para.r - Math.abs(de.y - para.y)) / (de.r + para.r));
+      }
+      quedas.push(q);
+    });
+    expect(fundo.length).toBeGreaterThan(5);
+    // A casca é redonda e o apoio se lê de palmo em palmo: sobra um roçar.
+    expect(Math.max(...fundo)).toBeLessThan(0.2);
+  });
+
+  it('pousa no tronco que faz ponte sobre a vala, na altura dele, e não no fundo', () => {
+    const vala = (px: number): number => (px > 2 && px < 5 ? -3 : 0), c = new Cortes(), ponte = arvore(0.5, 0.5), outra = arvore(1.5, -2.5);
+    const p = c.golpear(ponte, golpeEm(ponte, 0, 9), { ...VAZIO, chao: vala })!, rumo = Math.atan2(3, 2), q = c.golpear(outra, golpeEm(outra, rumo, 9), { ...VAZIO, chao: vala })!;
+    expect(Math.abs(p.desce)).toBeLessThan(1e-6);
+    const em = cruza(q, p)!, de = eixo(q, em[0]), para = eixo(p, em[1]);
+    expect(de.y - para.y).toBeGreaterThan(0.9 * (de.r + para.r));
   });
 
   it('demora mais a que é mais alta: hesita, acelera e para deitada', () => {
@@ -248,6 +297,8 @@ describe('o que fica', () => {
       expect(cols[0].topos!.length).toBeGreaterThan(2);
       const toco = tocoCortado(q);
       expect(toco.raio).toBe(a.raio);
+      // No pé do tronco, como as raízes: é por aí que ela sobe na ponte.
+      expect([toco.tipo, toco.pe]).toEqual(['raizes', { x: cols[0].ax, z: cols[0].az }]);
       expect(toco.altura / a.altura).toBeLessThan(0.07);
       n++;
     }
@@ -280,17 +331,33 @@ describe('o que fica', () => {
     cortes.golpear(a, golpeEm(a, 1), emVolta);
     const dePois = { ...veg, arvores: cortes.dePe(veg.arvores) };
     expect(dePois.arvores).toEqual(veg.arvores.filter((_, k) => k !== i));
-    const depois = planejarFlora(mapa, dePois, ASSET, { alturaChao: emVolta.chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO });
-    const nela = (p: typeof itens, tipo: string): number => p.itens.filter((it) => it.tipo === tipo && it.x === a.x && it.z === a.z).length;
-    expect([nela(itens, 'tronco'), nela(itens, 'copa')]).toEqual([1, 1]);
-    expect([nela(depois, 'tronco'), nela(depois, 'copa')]).toEqual([0, 0]);
-    expect(depois.frutos.length).toBeLessThanOrEqual(itens.frutos.length);
+    const depois = planejarFlora(mapa, veg, ASSET, { alturaChao: emVolta.chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, cortada: (v) => cortes.caiu(v.x, v.z) });
+    // Some o tronco e a copa dela, e mais nada muda nem nasce no lugar.
+    expect(depois.itens).toEqual(itens.itens.filter((it) => it.arvore !== i));
+    expect(depois.itens).toHaveLength(itens.itens.length - 2);
     const arde = (v: typeof veg): number => {
       const f = fogoDaJanela(mapa, v);
       return f.carga.arvore[f.indice({ x: Math.floor(a.x) - mapa.origem[0], y: Math.floor(a.z) - mapa.origem[1] })];
     };
     expect(arde(veg)).toBeGreaterThan(0);
     expect(arde(dePois)).toBe(0);
+  });
+
+  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: derrubada a mata inteira, os frutos delas vão junto, e o resto da flora é o mesmo', (s, x, z) => {
+    const { veg, mapa, emVolta, itens } = mata(s, x, z);
+    const depois = planejarFlora(mapa, veg, ASSET, { alturaChao: emVolta.chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, cortada: () => true });
+    expect(depois.itens).toEqual(itens.itens.filter((it) => it.arvore === undefined));
+    // Os da árvore e os cogumelos do pé vêm antes, na lista, dos que nascem no chão.
+    expect(depois.frutos.length).toBeLessThan(itens.frutos.length);
+    expect(depois.frutos).toEqual(itens.frutos.slice(itens.frutos.length - depois.frutos.length));
+  });
+
+  it('nenhuma copa é mais larga do que a folga com que se procuram as quedas da janela', () => {
+    const larguras = Object.keys(ASSET.meshes).filter((n) => /^Troncos_(?!caidos)/.test(n)).map((n) => copaCaidaDoTronco(ASSET, n)?.[2] ?? 0);
+    const a = arvore(0.5, -Math.max(...larguras) * cair(arvore(), 0, VAZIO).escala + 0.01), c = new Cortes();
+    c.golpear(a, golpeEm(a, 0, 9), VAZIO);
+    expect(c.quedasEm(0, 0, 16, 16)).toHaveLength(1);
+    expect(c.quedasEm(0, 2, 16, 16)).toHaveLength(0);
   });
 });
 
@@ -327,7 +394,10 @@ describe('o que o save guarda', () => {
     expect(cortes.dePe(comuns)).toEqual(comuns.filter((a) => dePe.has(`${a.x},${a.z}`)));
     const c = new Cortes(), a = arvore(-1, 0.5, 0.1);
     c.golpear(a, golpeEm(a, 0), VAZIO);
-    expect([c.quedasEm(0, 0, 16, 16).length, c.quedasEm(0, 2, 16, 16).length, c.quedasEm(6, 0, 16, 16).length]).toEqual([1, 0, 0]);
+    expect([c.quedasEm(0, 0, 16, 16).length, c.quedasEm(0, 4, 16, 16).length, c.quedasEm(8, 0, 16, 16).length]).toEqual([1, 0, 0]);
+    // Na ladeira, ela alcança menos chão.
+    const l = new Cortes(), q = l.golpear(a, golpeEm(a, 0), { ...VAZIO, chao: (px) => -0.6 * px })!, fim = a.x + DEITADA.fim * q.escala * Math.cos(q.desce) + 3 * q.escala;
+    expect([l.quedasEm(fim - 0.05, 0, 99, 16).length, l.quedasEm(fim + 0.05, 0, 99, 16).length]).toEqual([1, 0]);
   });
 
   it('acima do teto saem as mais antigas; texto vazio ou estragado é mundo inteiro', () => {
@@ -352,5 +422,12 @@ describe('o que o save guarda', () => {
       d.ler(t);
       expect(d.texto()).toBe('');
     }
+    // O item ruim no meio não leva os outros, e ler troca o que havia.
+    const boa = '[0.5,0.5,0.2,0.9,1,0,0]';
+    d.ler(`{"arvores":[${boa},[1.5,0.5,7],[2.5,0.5,-1,0.9,1,0,0],[3.5,0.5,0.2,1e9,1,0,0],[4.5,0.5,0.2,0,1,0,0],[5.5,0.5,[[1,0.11],7]]]}`);
+    expect([0, 1, 2, 3, 4, 5].map((i) => d.caiu(i + 0.5, 0.5))).toEqual([true, false, false, false, false, false]);
+    expect(d.entalhes(5.5, 0.5)).toEqual([[1, 0.11]]);
+    d.ler('{"mato":"3,4"}');
+    expect([d.caiu(0.5, 0.5), d.matoCortado(3.5, 4.5)]).toEqual([false, true]);
   });
 });
