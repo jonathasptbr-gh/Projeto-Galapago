@@ -34,8 +34,7 @@ Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
 - **O vento não tem destaque; o lugar é que reage** (decidido pelo operador), e é assim que ele se vê: na água, respingos levados; na vegetação, folhas que sobem; na terra, poeira; na rocha, poeira e pedras menores.
   - A névoa clara de hoje sai nas imagens dos dois jeitos, com um fio dela e sem nenhuma, e ele escolhe vendo.
-- **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira.
-  - Proposta: a árvore fina cai num golpe só, e a lâmina se vê pelo corte que abre em cada lugar.
+- **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
 - **No mato seco o fogo segue** (decidido pelo operador) até água, chão úmido, terra nua ou chuva: vira incêndio de verdade. No verde continua pequeno.
 - **O fogo fere todos,** menos quem está com o elemento fogo (decidido pelo operador).
@@ -58,9 +57,10 @@ Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [
 **Decidido pelo operador:** os marcos servem para renascer e se localizar, e um mapa permite se localizar e marcar pontos. O mundo é grande, e a câmera de cima mostra pouco horizonte. O que não está marcado é proposta.
 
 - **O recanto é a base** (decidido pelo operador): só ali se troca de animal e se monta a [build](combate.md#animal-e-recanto).
-- **O marco é um recanto** (decidido pelo operador): um lugar pequeno, bonito e seguro, planejado como um mini jardim. Tem água, alimento e uma toca ou um ponto bem definido para deitar. Às vezes é isolado, às vezes mais aberto.
-  - Exemplos dele: pequeno vale com riacho e toca; clareira fechada por árvores e arbustos densos, com pequenos lagos e uma entrada só.
-  - Nasce de regra e varia com o bioma, para haver sempre um a poucos minutos de trote. O jogo começa no primeiro.
+- **O marco é um recanto** (decidido pelo operador): um lugar pequeno, bonito e seguro, planejado como um mini jardim, às vezes isolado, às vezes mais aberto. O jogo começa no primeiro.
+  - Dois tipos aprovados em imagem ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6h-recanto/ensaio-recanto/LEIA.md)): vale com riacho; clareira com lagos e uma entrada só, com árvore alta só atrás da toca. Um a cada ~600 u (3 minutos a trote).
+  - **100% seguro e abastecido:** sempre planta da estação, e água com peixe ou bicho por perto para o carnívoro.
+  - **A toca muda com o lugar:** barranco no vale, raízes na mata, laje no campo e na pedra. É um bom lugar para fazer um ninho, não o ninho de outro animal: sem palha, só terra limpa e umas folhas soltas. No vale ela precisa ler melhor de cima.
 - **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme.
 - **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e ele acorda na toca, estações depois, no animal que o jogador escolher.
 - **Menu do jogo** (decidido pelo operador, para o futuro): o fundo é o próprio animal dormindo ali mesmo, onde a pessoa saiu, em recanto ou não. Iniciar não troca de tela: as opções se fecham, e ele acorda.
