@@ -827,7 +827,7 @@ export const PALETA_AGUA_INTERIOR = [
 
 /** Lâmina de lago/afluente no relevo do próprio chunk; seca fora do selo.
  * Todo vértice dos triângulos desenhados fica no NÍVEL da água (o vértice seco
- * da margem herda o maior nível vizinho, lido em coordenada de mundo, então os
+ * da margem leva a média dos vizinhos molhados, lida em coordenada de mundo, então os
  * dois chunks da divisa concordam). Antes o vértice seco descia para baixo do
  * chão e o triângulo virava uma rampa cortada em linha reta; agora a margem é
  * a interseção do plano com o relevo, e a cobertura (alfa = cobertura 0..1,

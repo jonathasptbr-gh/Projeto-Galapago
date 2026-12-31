@@ -291,7 +291,7 @@ export interface LaminaAgua {
 }
 
 /** R48: a linha da borda de uma queda, que parte a lâmina em duas: a de cima e a do poço. */
-interface CorteDaQueda { x: number; z: number; dx: number; dz: number; meia: number; topo: number; baixo: number; naBorda: { meio: number; w: number } | null }
+interface CorteDaQueda { x: number; z: number; dx: number; dz: number; meia: number; topo: number; baixo: number; naBorda: () => { meio: number; w: number } | null }
 /** Até onde (u) da borda, ao longo do rio e além da água, os vértices têm lado. */
 const PERTO_DO_CORTE = 1.6;
 /** O vértice nunca fica (u) em cima da linha: o corte não faz triângulo sem área. */
@@ -305,7 +305,13 @@ function cortesNoChunk(c: ChunkRelevo): CorteDaQueda[] {
   const [ox, oz] = c.campo.origem, f = PERTO_DO_CORTE;
   return cachoeirasNaArea(ox - f, oz - f, ox + c.campo.largura + f, oz + c.campo.altura + f, c.semente).map((q) => {
     const [x, z] = q.linha[0], [bx, bz] = q.linha[1], l = Math.hypot(bx - x, bz - z) || 1;
-    const borda = bordaDaQueda(q, c.semente), naBorda = borda && { meio: borda.meio, w: borda.w - DENTRO_DA_SOLEIRA[q.aperta ? 0 : 1] };
+    // Só se mede a queda que tem vértice por perto: cada uma são dezenas de consultas à água.
+    let medida: { meio: number; w: number } | null | undefined;
+    const naBorda = (): { meio: number; w: number } | null => {
+      if (medida !== undefined) return medida;
+      const borda = bordaDaQueda(q, c.semente);
+      return medida = borda && { meio: borda.meio, w: borda.w - DENTRO_DA_SOLEIRA[q.aperta ? 0 : 1] };
+    };
     return { x, z, dx: (bx - x) / l, dz: (bz - z) / l, meia: q.meia[0], topo: q.topo, baixo: q.topo - q.alto, naBorda };
   });
 }
@@ -556,9 +562,11 @@ export function laminaDoCampo(
     const m = l.pos.length / 3, teto = l.tetoNaBorda = new Float32Array(m).fill(MARGEM_MAX);
     for (let i = 0; i < m; i++) {
       const v = i < total ? i : entre[(i - total) * 2], q = queda![v] ? cortes[queda![v] - 1] : null;
-      if (!q?.naBorda || !(alem![v] < 0)) continue;
-      const rx = l.pos[i * 3] - q.x, rz = l.pos[i * 3 + 2] - q.z, ao = Math.min(0, rx * q.dx + rz * q.dz), lado = rz * q.dx - rx * q.dz - q.naBorda.meio;
-      teto[i] = Math.min(MARGEM_MAX, q.naBorda.w - Math.abs(lado) - APERTA_NA_BORDA[0] * ao + APERTA_NA_BORDA[1] * ao * ao);
+      if (!q || !(alem![v] < 0)) continue;
+      const borda = q.naBorda();
+      if (!borda) continue;
+      const rx = l.pos[i * 3] - q.x, rz = l.pos[i * 3 + 2] - q.z, ao = Math.min(0, rx * q.dx + rz * q.dz), lado = rz * q.dx - rx * q.dz - borda.meio;
+      teto[i] = Math.min(MARGEM_MAX, borda.w - Math.abs(lado) - APERTA_NA_BORDA[0] * ao + APERTA_NA_BORDA[1] * ao * ao);
     }
   };
   if (!fracao.length) { apertar(); return l; }

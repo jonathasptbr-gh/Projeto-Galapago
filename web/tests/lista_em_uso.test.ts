@@ -87,6 +87,14 @@ function jogo() {
 }
 
 describe('a lista em uso no desenho, com o three de verdade', () => {
+  it('o gancho entra uma vez só: os quadros seguintes não o empilham', () => {
+    const j = jogo();
+    j.quadro();
+    const { get } = j.r.renderLists;
+    j.quadro();
+    expect(j.r.renderLists.get).toBe(get);
+  });
+
   it.each([0, 1, 3])('depois de %i erros no meio do desenho, o quadro é o de quem nunca caiu', (erros) => {
     const j = jogo(), lago = j.lamina('chunk-a'), lobo = j.animal('lobo');
     expect(j.quadro()).toEqual({ cena: ['chao', 'recortado'], menor: ['chunk-a'], corpo: ['lobo'], prof: 0 });
