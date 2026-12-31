@@ -30,6 +30,7 @@ import {
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
 import { aguaVizinha, alcancada, cortaACaminho, disparar, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, temperamentoDoPeixe, trechoMolhado, type DefsFuga, type Esconderijo, type MapaDeFuga, type PedraNaAgua } from './fuga_peixe';
 import { ORCAMENTO } from './ritmo_quadros';
+import { LEVE, sobraDoVento } from './peso_vento';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -892,7 +893,7 @@ export class Microfauna {
             b.z = b.casaZ + b.der.oz;
           }
         } else {
-          forte = Math.max(0, Math.hypot(w.x, w.z) - DEFS_REACAO.limiar);
+          forte = sobraDoVento(Math.hypot(w.x, w.z), LEVE);
           // O pássaro voa a favor do vento forte (sai de onde o vento vem), uma vez por rajada e sem se afastar demais de casa.
           b.rajadaS -= dt;
           if (forte > 0) {

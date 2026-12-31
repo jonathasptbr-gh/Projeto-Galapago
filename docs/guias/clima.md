@@ -177,15 +177,15 @@ Andam em tempo real: não aceleram com o relógio.
 
 ## Campo de vento
 
-Arquivos: `sistemas/vento.ts`, `vento_view.ts`, `sim/vento.ts`, `sim/brisas.ts`, `sim/vagas.ts`
+Arquivos: `sistemas/vento.ts`, `vento_view.ts`, `sim/vento.ts`, `sim/vento_local.ts`, `sim/peso_vento.ts`, `sim/brisas.ts`, `sim/vagas.ts`
 
 Dados: `vento.json`
 
-Um campo só, na CPU, com semente. O dono é o [sistema do vento](../../web/src/sistemas/vento.ts), que guarda também o sopro do bote e as batidas nas árvores e manda tudo ao desenho (`vento_view.ts`): plantas, árvores, partículas e nuvens.
+Um campo só, na CPU, com semente. O dono é o [sistema do vento](../../web/src/sistemas/vento.ts), que guarda também as batidas nas árvores e manda tudo ao desenho (`vento_view.ts`): plantas, árvores, partículas e nuvens.
 
 - **Quem pergunta:** o fogo, `jogo.vento.em`; os bichos que voam, `quemVoa` (a rajada e o sopro, sem a brisa). A névoa e a poeira leem o ar que o `passo` devolve.
 
-O vento do mundo tem três partes, e a planta quase não se mexe fora delas:
+O vento do clima tem três partes, e a planta quase não se mexe fora delas:
 
 1. **Brisa:** sopros espaçados no tempo e no espaço ([`brisas.ts`](../../web/src/sim/brisas.ts)). O mundo se parte em células; em cada janela de tempo uma célula pode ter um disco de vento que anda um pouco e some. Entre dois sopros no mesmo ponto há sempre calma.
 2. **Rajada:** faixa larga que nasce atrás do animal e atravessa o campo no rumo do vento, a cada 20 a 34 s. A mesma faixa deita a grama e empurra as árvores.
@@ -194,14 +194,16 @@ O vento do mundo tem três partes, e a planta quase não se mexe fora delas:
 - **Clima:** o canal vento multiplica a base e, acima de `clima_forte.acima`, também soma. Só multiplicar deixava a tempestade abaixo da faixa do vento forte. Dia limpo e chuva comum nunca somam.
 - **No shader:** a força de fundo vai sem a rajada (`uVentoBase`); a rajada entra pelas faixas, em cada ponto. Com ela no fundo, o campo inteiro mexia junto.
 - **Rumo** muda com inércia: nada vira de lado num quadro.
-- `adicionarFonte` empurra só o campo da CPU (fogo e o rumo dos insetos). O que a tela mostra do bote é o [sopro](#sopro-do-bote-e-do-pulo).
+- **Vento local** ([`vento_local.ts`](../../web/src/sim/vento_local.ts)): nasce num lugar, dura e acaba, por cima do vento do clima e sem crescer com ele. Hoje só o `anel` do pulo, em duas contas: a onda, que a tela mostra e que leva quem voa ([sopro](#sopro-do-bote-e-do-pulo));
+  e os empurrões, parados em volta de quem pulou, que o fogo sente (e o rumo dos insetos, de leve). O fogo lendo a onda queimaria mais que hoje.
+- **Peso** ([`peso_vento.ts`](../../web/src/sim/peso_vento.ts)): cada peso só se mexe com o vento acima do `limiar` dele. Por ora há o leve, o de inseto, borboleta e pássaro: a rajada e o anel o levam. A brisa e o vento forte do clima não, porque `noQueVoa` os deixa de fora.
 
 **Armadilhas:**
 
 - Vaivém contínuo em toda a vegetação foi recusado pelo operador: lê como água. Fora de um sopro, a planta baixa fica quieta. Só dois movimentos nunca param, de propósito: as cortinas do salgueiro e um tremor mínimo na ponta dos galhos.
 - Rajadas e brisas vivas vêm juntas no começo do uniforme (`sim/vagas.ts`), e os sopros também (`SoprosBaixos`): o shader para na primeira vaga vazia.
 
-**Conferir:** testes `sistema_vento`, `vento`, `vento_brisas`, `vento_camadas` e `clima_luz_vento`.
+**Conferir:** testes `sistema_vento`, `vento_local`, `vento`, `vento_brisas`, `vento_camadas` e `clima_luz_vento`.
 
 ## Plantas baixas no vento
 
@@ -252,7 +254,7 @@ Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e 
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
 - **Batida:** correr contra uma árvore balança só aquela árvore (`baterArvore`), mesmo com outra na mesma célula do campo, sem sopro e sem mexer a grama.
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **SOPRO DO PULO AGORA** solta o sopro sem pular. Testes `sopro_do_bote`, `plantas_baixas_sopro` e `sopro_troca_janela`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **SOPRO DO PULO AGORA** solta o anel sem pular. Testes `sopro_do_bote`, `plantas_baixas_sopro` e `sopro_troca_janela`.
 
 **Armadilhas:**
 

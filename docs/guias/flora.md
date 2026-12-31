@@ -164,7 +164,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 ## Arbustos, plantas de chão e cogumelos
 
-Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`, `sim/face_planta.ts`, `urze_view.ts`, `sim/mapa/lugar_planta.ts`
+Arquivos: `sim/flora_f2.ts`, `sim/beira_macia.ts`, `folha_perto.ts`, `sim/urze.ts`, `sim/face_planta.ts`, `urze_view.ts`, `sim/mapa/lugar_planta.ts`
 
 Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
@@ -189,9 +189,10 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
   - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
   - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
 - **Na [serra](mundo.md#serra):** urzal fechado (`urzeNaSerra`), em malha sem tronco nem pé de haste, que não se veem; sob ele nasce o cartão, sem a cerda (`SOB_A_COPA`). No abrigo, moitas (`moitaDoAbrigo`), como o **zimbro**, que esconde. Bosquetes nas dobras e junto da mata (`arvoreNaSerra`).
+- **Folha de perto** ([`folha_perto.ts`](../../web/src/folha_perto.ts)): com a planta grande na tela (`PERTO`), a moita e o sub-bosque desenham a beira da folha em curva: cada borda se parte uma vez (a base da folha fica reta). A sombra e o [Artístico](render.md#modo-artístico) ficam com a malha comum. A normal não se refaz: o arbusto ficaria pálido.
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 
-**Conferir:** `f2_arbustos.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
+**Conferir:** `f2_arbustos.test.ts`, `beira_macia.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
 
 ## Grama
 

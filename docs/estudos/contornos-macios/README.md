@@ -10,8 +10,7 @@ O gramado lia como muitas lâminas recortadas, e o lobo e as plantas, como facet
 - **A grama é a da coluna COMPLETO** das imagens desta pasta (`fina`, `macia`, `cor` e `nit=0`): não soma triângulos. O resto também segue essa coluna, menos o arredondamento. Vira o padrão, sem opção de voltar.
 - **O chão tem a cor da grama de cima**, junto com a grama nova: um furo no gramado não pode parecer terra exposta.
 - **Barro e caminho chegam à grama em degradê**, só onde há grama na borda ([como](#o-chão-da-cor-da-grama)).
-- **O arredondamento é leve**, menos agressivo que o do ensaio, nos arbustos e nos troncos (o lobo já está [no jogo](../../guias/arte.md#aparência-da-criatura)): primeiro só a normal macia, que não soma triângulos; depois, no máximo uma divisão, só no que está perto e onde a quina aparece.
-- No ensaio, a não repetir: 16 triângulos no lugar de cada um, no lobo e na folha de arbusto, e até 4 no tronco.
+- **O arredondamento é leve** e já está no jogo: [lobo](../../guias/arte.md#aparência-da-criatura), [troncos](../../guias/arvores.md#porte-tronco-e-curva) e [arbustos](../../guias/flora.md#arbustos-plantas-de-chão-e-cogumelos).
 - **No Artístico**, a grama e a suavização podem entrar, sempre mais simples em triângulos, formas e contornos. Não precisa ser neste lote: o ajuste próprio dele vem na [revisão do modo](../../conceito/estilo.md#cortes-do-modo-artístico).
 - O desempenho se resolve à parte, conforme a necessidade.
 - **Quando:** ao lado do fim da organização (operador, 31/12) e antes do esqueleto do jogo novo (item CM1 do [roadmap](../../ROADMAP.md#agora)).
@@ -24,7 +23,6 @@ Do jogo, semente 42, primavera, 11 h, em 720p: [campo](1_campo.jpg), [de perto](
 
 - **A nitidez cheia escurece a beira de tudo na tela**, e não só a da vegetação: sai com a grama nova. O contorno das texturas já saiu ([desenho](../../guias/render.md#folhagem-recortada)); na lâmina da grama resta a beira pintada, bem leve (`CARTAO_PINTADO_TOM_BORDA`).
 - **Antisserrilhado pesado não paga:** desenhar com o dobro de pixels em cada lado quase não mudou a borda depois do resto.
-- **Recalcular a normal do arbusto o deixa pálido:** ele guarda a normal que tem; só a beira da folha se curva.
 
 ## O chão da cor da grama
 
@@ -42,7 +40,7 @@ Do jogo, semente 42, primavera, 11 h, em 720p: [campo](1_campo.jpg), [de perto](
 git apply docs/estudos/contornos-macios/ensaio.patch
 (cd web && pnpm exec vite build)
 node docs/estudos/contornos-macios/captura.mjs completo \
-  "est=sangra,macia,cor,malha,fina,resto&nit=0" \
+  "est=sangra,macia,cor,fina,resto&nit=0" \
   '[{"n":"campo","x":151.5,"z":-52.5,"zoom":0.6}]' 1.75   # grava /tmp/campo_completo.png
 ```
 
@@ -52,7 +50,6 @@ node docs/estudos/contornos-macios/captura.mjs completo \
 | `macia` | a beira da lâmina se mistura à cor média do gramado |
 | `cor` | cor em manchas largas do mundo, menos variação por tufo |
 | `fina` | lâminas mais finas e em maior número no mesmo cartão |
-| `malha` | tronco e folha de arbusto arredondados |
 | `resto` | menos contraste no junco e nas copas |
 | `nit=0` | nitidez desligada (troca a escolha anterior do operador, a cheia) |
 
@@ -60,6 +57,5 @@ node docs/estudos/contornos-macios/captura.mjs completo \
 
 - **Terra à vista:** com a lâmina fina, o chão aparece um pouco mais em alguns pontos de sombra. Fechar sem reduzir a densidade.
 - **Custo da grama nova por pixel:** a conta de cor cresce um pouco; sem medida no aparelho.
-- **Triângulos do ensaio, a não repetir:** no campo, de 288 mil para 554 mil; de perto, de 355 mil para 823 mil. Quase tudo é `malha`, sem economia nenhuma. Sem medida no aparelho.
 - **Não conferido:** noite, chuva, neve, outros estados e estações, modo Artístico, vento, e se o `CARTAO_CONTORNO` cobre a textura nova. A suíte de testes não rodou com o ensaio aplicado.
-- **Ordem proposta**, cada uma num merge que se reverte sozinho: grama e a cor do chão sob ela; bordas da terra; contraste do junco e das copas; arbustos e troncos, com os triângulos de antes e depois no relatório.
+- **Ordem proposta**, cada uma num merge que se reverte sozinho: grama e a cor do chão sob ela; bordas da terra; contraste do junco e das copas.

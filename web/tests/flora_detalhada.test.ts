@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { geometriaNaTela } from '../src/folha_perto';
 import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import { criarFolhagem, folhasDaEspecie } from '../src/folhagem_view';
@@ -11,7 +12,8 @@ import { gerarRegiao } from '../src/sim/mapa/regiao';
 import type { Arvore } from '../src/sim/natureza';
 import { construirMata } from '../src/world_gen';
 import { FOLHAGENS, folhagemDaMalha } from '../src/sim/folhas_especie';
-import { carregarFloraDetalhada, copaDaMalha, criarSistemaFlora, validarFlora, type FloraAsset } from '../src/flora_detalhada';
+import { carregarFloraDetalhada, copaDaMalha, criarSistemaFlora,
+  definirCopaEmMassa, validarFlora, type FloraAsset } from '../src/flora_detalhada';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/mapa/preparo';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import {
@@ -23,11 +25,13 @@ import {
   planejarFlora,
   variantesDaEspecie,
   type EspecieFlora,
+  type FloraTipada,
   type ItemFlora,
+  type TipoFlora,
 } from '../src/sim/flora_plano';
 import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
-import { criarFloraDeTeste } from './apoio/flora';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { tirarFolhaCaida } from '../src/folha_caida';
 import { FOLGA_ESFERA_CURVADA, esferaRetaDe } from '../src/esfera_curvada';
 
@@ -399,6 +403,52 @@ describe('flora detalhada — cena three sem WebGL', () => {
     for (const [nome, m] of vivos) m.addEventListener('dispose', () => vivos.delete(nome));
     sistema.descartar();
     expect([...vivos.keys()]).toEqual([]);
+  });
+
+  it('o tronco recebe luz de casca redonda, a raiz guarda a quina, a folha guarda a normal dela, e só a moita tem forma de perto', () => {
+    const asset = floraDoJogo(), sistema = criarFloraDeTeste(asset), nomes = Object.keys(asset.meshes).filter((n) => /^(Troncos_(?!caidos)|Raizes_|Sub_bosque_|F2_)/.test(n));
+    const tipoDe = (n: string): TipoFlora => (n.startsWith('Troncos') ? 'tronco' : n.startsWith('Raizes') ? 'raiz' : n.startsWith('Sub') ? 'sub_bosque' : 'arbusto');
+    const grupos = nomes.map((malha, inicio) => ({ malha, tipo: tipoDe(malha), sombra: true, inicio, quantidade: 1 })), n = grupos.length;
+    const cena = sistema.montarPreparada({
+      grupos, matrizes: new Float32Array(n * 16), cores: new Float32Array(n * 3), curvas: new Float32Array(n * 4), frutos: new Float32Array(0),
+      arvores: 0, subBosque: 0, contagens: {} as FloraTipada['contagens'], malhas: nomes, triangulos: 0,
+    });
+    const malhas = cena.grupo.children as THREE.InstancedMesh[], camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    camera.updateMatrixWorld();
+    /** A maior diferença (graus) entre a luz do vértice e a face, na mediana dos triângulos. */
+    const desvio = (g: THREE.BufferGeometry): number => {
+      const p = g.getAttribute('position'), nm = g.getAttribute('normal'), graus: number[] = [];
+      for (let t = 0; t < p.count; t += 3) {
+        a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1).sub(a); c.fromBufferAttribute(p, t + 2).sub(a);
+        const face = b.cross(c).normalize();
+        graus.push(Math.max(...[t, t + 1, t + 2].map((v) => Math.acos(Math.min(1, a.fromBufferAttribute(nm, v).normalize().dot(face))) * 180 / Math.PI)));
+      }
+      return graus.sort((x, y) => x - y)[graus.length >> 1];
+    };
+    const medidos: Record<string, number[]> = {};
+    for (const m of malhas) {
+      const tipo = m.userData.tipo as string, nome = m.name.replace('flora:', ''), nArquivo = (asset.meshes[nome] as { n?: number[] }).n;
+      (medidos[tipo] ??= []).push(desvio(m.geometry));
+      // A normal que vem do arquivo (a do arbusto) chega à tela como veio.
+      if (nArquivo) for (let v = 0; v < nArquivo.length / 3; v += 9) for (const e of [0, 1, 2]) expect(m.geometry.getAttribute('normal').getComponent(v, e), nome).toBeCloseTo(nArquivo[v * 3 + e], 1);
+      expect(geometriaNaTela(m, camera) !== m.geometry, m.name).toBe(tipo === 'sub_bosque' || tipo === 'arbusto');
+    }
+    expect(Object.keys(medidos).sort()).toEqual(['arbusto', 'raiz', 'sub_bosque', 'tronco']);
+    expect(Math.min(...medidos.tronco)).toBeGreaterThan(35);
+    // O fio da raiz tem três lados: só amacia ao comprido.
+    expect(Math.min(...medidos.raiz)).toBeGreaterThan(8);
+    expect(Math.max(...medidos.raiz)).toBeLessThan(25);
+    expect(Math.max(...medidos.sub_bosque)).toBeLessThan(2);
+    // No ARTÍSTICO, a folha de sempre; de volta ao Natural, a de perto.
+    const perto = () => malhas.map((m) => geometriaNaTela(m, camera)).filter((g, i) => g !== malhas[i].geometry), antes = perto();
+    definirCopaEmMassa(true);
+    try { expect(perto()).toEqual([]); } finally { definirCopaEmMassa(false); }
+    expect(perto()).toEqual(antes);
+    // As formas de perto morrem com o sistema.
+    const vivas = new Set(antes);
+    for (const g of vivas) g.addEventListener('dispose', () => vivas.delete(g));
+    sistema.descartar();
+    expect(vivas.size).toBe(0);
   });
 
   it('as malhas montadas usam os materiais reais com vento/neve/folhagem e oclusão encadeados', () => {

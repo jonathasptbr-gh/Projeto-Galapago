@@ -5,8 +5,8 @@
  * sai da linha do bote (da decolagem ao pouso) e corre para fora, dobrando a
  * grama e balançando arbustos e copas por perto, cada vez mais devagar, até sumir.
  *
- * Por que precisa disto: as fontes do bote (`Vento.adicionarFonte`) só entram
- * no campo da CPU (`Vento.vetor`: fogo, partículas); os materiais da grama, da
+ * Por que precisa disto: os empurrões do anel (`sim/vento_local`) só entram
+ * no campo da CPU (`Vento.vetor`: o fogo); os materiais da grama, da
  * flora e das copas leem só as bandas, as brisas e a força de fundo
  * (`sim/vento_porte`). Por isso o bote "a 2,2" nunca mexeu nada na tela.
  *
@@ -203,26 +203,6 @@ export interface SoproDoBote {
   b: { x: number; y: number };
   idade: number;
   forca: number;
-}
-
-/**
- * O sopro nasce da linha do bote (`de`→`ate`, posições locais da janela, com
- * `px` por unidade) já em mundo (`origem` = o canto da janela): a troca de
- * janela não mexe nele.
- */
-export function soproDoBote(
-  origem: { x: number; y: number },
-  de: { x: number; y: number },
-  ate: { x: number; y: number },
-  px: number,
-  forca: number
-): SoproDoBote {
-  return {
-    a: { x: origem.x + de.x / px, y: origem.y + de.y / px },
-    b: { x: origem.x + ate.x / px, y: origem.y + ate.y / px },
-    idade: 0,
-    forca,
-  };
 }
 
 /** Um quadro do sopro guardado: envelhece `dt` e enche `saida` (o `uSopro`). Devolve o que segue guardado (nulo: acabou). */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tirarFolhaCaida } from './folha_caida';
+import { geometriaNaTela } from './folha_perto';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 
 /*
@@ -329,9 +330,9 @@ const _ativos = new WeakMap<THREE.Material, { programas: unknown; n: number; nom
  * NA TELA (lote 6, chave `floraIndexadaTela`, decisão 5 do operador): a
  * mesma gêmea, agora com TODOS os atributos que o programa da tela lê
  * (normal e cor incluídas). Os cartões e os billboards da copa T3 repetem
- * vértices iguais (o billboard de 6 vira 4), samambaias e salgueiro também;
- * os troncos de faces chapadas quase não repetem e ficam como estão (≥ 97 %
- * únicos). A troca é feita no `onBeforeRender` da cena (o three guarda a
+ * vértices iguais (o billboard de 6 vira 4), samambaias, salgueiro e os
+ * troncos de normal macia também. A moita perto da câmera entra na forma de
+ * perto (`folha_perto`). A troca é feita no `onBeforeRender` da cena (o three guarda a
  * geometria de cada desenho ao montar a lista); o passe de sombra e o fim do
  * desenho devolvem as originais.
  */
@@ -363,14 +364,14 @@ export function ligarIndexadaNaTela(
   cameraPrincipal: () => THREE.Camera | null,
   ligada: () => boolean,
 ): void {
-  const trocar = (m: THREE.Mesh): void => {
+  const trocar = (m: THREE.Mesh, camera: THREE.Camera): void => {
     if (!m.visible || Array.isArray(m.material)) return;
     // Material que mudou e ainda vai compilar: a lista é a do programa de antes, e a gêmea dela não teria o atributo novo.
     if (((renderer.properties.get(m.material) as { __version?: number }).__version ?? m.material.version) !== m.material.version) return;
     const ativos = ativosDoMaterial(renderer, m.material);
     if (ativos === null) return;
-    const g = gemeaDeSombra(m.geometry, ativos);
-    if (g === null) return;
+    const daTela = geometriaNaTela(m, camera), g = gemeaDeSombra(daTela, ativos) ?? daTela;
+    if (g === m.geometry) return;
     _tela.push(m);
     _telaOriginais.push(m.geometry);
     m.geometry = g;
@@ -384,7 +385,8 @@ export function ligarIndexadaNaTela(
     antes.apply(this, args);
     restaurarGemeasDaTela();
     if (!ligada() || args[2] !== cameraPrincipal()) return;
-    percorrerTipo(cena, _flora, trocar);
+    const camera = args[2];
+    percorrerTipo(cena, _flora, (m) => trocar(m, camera));
     estadoIndexadaTela.trocadas = _tela.length;
   };
   const depois = cena.onAfterRender;

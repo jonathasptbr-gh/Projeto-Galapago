@@ -17,6 +17,7 @@
  */
 
 import microJson from '../../../dados/microfauna.json';
+import { LEVE, sobraDoVento } from './peso_vento';
 
 export type TipoAbalo = 'pouso' | 'bote' | 'fogo' | 'agua' | 'cratera' | 'vento';
 
@@ -42,10 +43,7 @@ export interface DefsReacao {
   empurrao_s: number;
   vento_forca: number;
   vento_s: number;
-  /** A deriva: vento abaixo do `limiar` não leva; acima, `empurra_ms` m/s por unidade. */
-  limiar: number;
-  empurra_ms: number;
-  /** Tempo de resposta da velocidade (s), volta para casa (s), a nuvem se desfaz (s por unidade) e o teto (m). */
+  /** A deriva (o quanto ela cede ao vento é do peso `LEVE`): tempo de resposta da velocidade (s), volta para casa (s), a nuvem se desfaz (s por unidade) e o teto (m). */
   reage_s: number;
   junta_s: number;
   /** R18c: parado onde o vento o deixou (s), a confiança que cresce (s) e o teto da volta (m/s). */
@@ -99,11 +97,11 @@ export function passoDaDeriva(d: Deriva, w: { x: number; z: number }, dt: number
     d.es = Math.max(0, d.es - dt);
   }
   const l = Math.hypot(wx, wz);
-  const f = Math.max(0, l - R.limiar);
+  const f = sobraDoVento(l, LEVE);
   let tx: number, tz: number;
   if (f > 0) {
-    tx = (wx / l) * f * R.empurra_ms;
-    tz = (wz / l) * f * R.empurra_ms;
+    tx = (wx / l) * f * LEVE.leva_ms;
+    tz = (wz / l) * f * LEVE.leva_ms;
   } else if (d.calma < R.espera_s) {
     tx = 0;
     tz = 0;

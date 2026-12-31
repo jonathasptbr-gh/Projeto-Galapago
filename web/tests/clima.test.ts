@@ -248,7 +248,7 @@ describe('clima forçado (botão das opções)', () => {
 });
 
 describe('vento do clima no campo', () => {
-  it('o ambiente escala a base do vento, sem tocar nas fontes', () => {
+  it('o ambiente escala a base do vento, sem tocar nos locais', () => {
     const calmo = new Vento();
     const tempestade = new Vento();
     for (let i = 0; i < 120; i++) {

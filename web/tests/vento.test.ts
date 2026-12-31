@@ -5,7 +5,7 @@ import ventoJson from '../../dados/vento.json';
 
 /**
  * Porte de `testes/test_vento.gd`: a regra pura — brisa, rajadas que varrem o
- * mapa, vento forte, turbulência e as fontes de habilidade — e o contrato de
+ * mapa, vento forte, turbulência e os ventos locais — e o contrato de
  * `uniformizar()`, que a apresentação (shader) lê.
  */
 
@@ -15,7 +15,7 @@ interface DadosVento {
   rajada: Record<string, number>;
   vento_forte: Record<string, number>;
   turbulencia: Record<string, number>;
-  fonte: Record<string, number>;
+  anel: Record<string, number>;
 }
 
 const dados = ventoJson as unknown as DadosVento;
@@ -52,7 +52,7 @@ describe('campo de vento', () => {
       rajada: ['forca', 'periodo_s', 'largura', 'velocidade', 'percurso'],
       vento_forte: ['forca', 'periodo_s', 'duracao_s'],
       turbulencia: ['forca', 'escala', 'velocidade'],
-      fonte: ['duracao_s', 'raio', 'teto'],
+      anel: ['forca', 'empurroes', 'distancia', 'raio', 'duracao_s', 'teto'],
     };
     for (const secao of Object.keys(esperado)) {
       expect(dados).toHaveProperty(secao);
@@ -200,32 +200,10 @@ describe('campo de vento', () => {
     }
   });
 
-  it('fonte de habilidade soma e decai', () => {
-    const p: Vec2 = { x: 2.0, y: -1.0 };
-    const v = new Vento(dados);
-    const gemeo = new Vento(dados);
-    const antes = v.vetor(p);
-    const id = v.adicionarFonte(p, { x: 0.0, y: 1.0 }, 3.0, 4.0, 1.6);
-    expect(id).toBeGreaterThan(0);
-    expect(forca(v, p)).toBeGreaterThan(length(antes) + 1.0);
-    expect(gemeo.vetor(p)).toEqual(antes);
-    v.limparFontes();
-    expect(v.vetor(p)).toEqual(antes);
-    // decai com a idade e desaparece no tempo de vida
-    const id2 = v.adicionarFonte(p, { x: 0.0, y: 1.0 }, 3.0, 4.0, 1.6);
-    expect(id2).toBeGreaterThan(id);
-    gemeo.avancar(0.8);
-    v.avancar(0.8);
-    expect(forca(v, p)).toBeGreaterThan(forca(gemeo, p) + 0.5);
-    gemeo.avancar(1.0);
-    v.avancar(1.0);
-    perto(forca(v, p), forca(gemeo, p), 0.000001);
-  });
-
   it('uniformizar tem as chaves, tipos e direção do contrato', () => {
     const v = new Vento(dados);
     v.criarFrente({ x: 3.0, y: 4.0 }, 0.8);
-    v.adicionarFonte({ x: 1.0, y: 1.0 }, { x: 1.0, y: 0.0 }, 1.0, 3.0, 1.0);
+    v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 }, { x: 1.0, y: 1.0 });
     v.avancar(0.5);
     const u = v.uniformizar();
     const esperadas = ['direcao', 'forca', 'frente_total', 'tempo'];
@@ -261,14 +239,15 @@ describe('campo de vento', () => {
       { rajada: { largura: 0.0, periodo_s: 0.0, velocidade: -5.0, percurso: 0.0 } },
       { brisa: { forca: NaN, giro_s: 0.0 } },
       { turbulencia: { forca: -50.0, escala: 0.0, velocidade: 0.0 } },
-      { fonte: { teto: 0, raio: 0.0, duracao_s: 0.0 } },
+      { anel: { raio: 0.0, duracao_s: 0.0 } },
+      { anel: { teto: 0, raio: -1.0, duracao_s: -1.0 } },
       { vento_forte: { forca: Infinity, periodo_s: 0.0, duracao_s: 0.0 } },
-      { brisa: 'quebrado', rajada: 3, fonte: [] },
+      { brisa: 'quebrado', rajada: 3, anel: [] },
     ];
     for (const cfgCaso of casos) {
       const v = new Vento(cfgCaso);
       v.criarFrente({ x: 1.0, y: 1.0 }, 2.0);
-      v.adicionarFonte({ x: 1.0, y: 1.0 }, { x: 1.0, y: 0.0 }, 5.0, 0.0, 0.0);
+      v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 }, { x: 1.0, y: 1.0 });
       for (const t of [0.0, 1.3, 60.0]) {
         v.avancar(t);
         for (const q of pontos()) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LEVE } from '../src/sim/peso_vento';
 import { DEFS_REACAO, fugaDoAbalo, novaDeriva, passoDaDeriva, type Abalo, type VentoMicro } from '../src/sim/abalo';
 import {
   DEFS_MICRO, Microfauna, novoBicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro,
@@ -145,7 +146,7 @@ describe('a nuvem de insetos se desfaz no vento e se junta de novo', () => {
   it('o vento fraco (abaixo do limiar) não mexe; o sopro do pulo leva a nuvem para fora da linha', () => {
     const mf = new Microfauna(1);
     const id = por(mf, 'insetos', 0, 0);
-    rodar(mf, 2, [], () => ({ x: DEFS_REACAO.limiar * 0.9, z: 0 }));
+    rodar(mf, 2, [], () => ({ x: LEVE.limiar * 0.9, z: 0 }));
     expect(mf.bichos.get(id)!.x).toBe(0);
     const d = new Float32Array(8);
     let idade = 0;
