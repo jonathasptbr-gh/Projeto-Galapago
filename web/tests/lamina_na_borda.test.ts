@@ -19,10 +19,11 @@ describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s)
   const todas = quedasDaMontanha(s);
   const chunkDe = (x: number, z: number): [number, number] => [Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK)];
 
-  it('não passa da largura da folha, e enche o meio', () => {
-    let sobrava = 0, cheios = 0;
-    // Das altas às pequenas, até ter visto o bastante: cada uma pede um chunk inteiro.
-    for (const q of [0, 1, 2, 3].flatMap((k) => todas.filter((_, i) => i % 24 === k * 6))) {
+  // Das altas às pequenas, até ter visto o bastante: cada uma pede um chunk inteiro, e por isso vão aos pares.
+  const fila = [0, 1, 2, 3].flatMap((k) => todas.filter((_, i) => i % 24 === k * 6)), PARES = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  let sobrava = 0, cheios = 0, maiorFora = -Infinity;
+  it.each(PARES)('não passa da largura da folha, e enche o meio (par %i)', (par) => {
+    for (const q of fila.slice(par * 2, par === PARES.length - 1 ? undefined : par * 2 + 2)) {
       if (sobrava > 1 && cheios > 5) break;
       const b = bordaDaQueda(q, s), c = chunk(...chunkDe(...q.linha[0]));
       if (!b || !c) continue;
@@ -32,6 +33,7 @@ describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s)
         const teto = c.l.tetoNaBorda![i];
         if (fora > 0) {
           if (c.margem[i] > 0.05) sobrava++;
+          maiorFora = Math.max(maiorFora, teto);
           expect(teto, `a ${fora.toFixed(2)} u da folha, queda em ${q.linha[0]}`).toBeLessThanOrEqual(0);
         } else if (fora < -0.25) {
           cheios++;
@@ -39,6 +41,10 @@ describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s)
         }
       }
     }
+    expect(maiorFora).toBeLessThanOrEqual(0);
+  });
+
+  it('e viu o bastante para dizer isso', () => {
     expect(sobrava, 'a margem sozinha deixaria aba').toBeGreaterThan(0);
     expect(cheios).toBeGreaterThan(5);
   });
