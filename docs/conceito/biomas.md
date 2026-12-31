@@ -1,4 +1,4 @@
-# Mapa global — o que falta (GL2 a GL7)
+# Mapa global — o que falta (GL2 a GL5)
 
 Estado: decidido-não-implementado
 
@@ -53,8 +53,8 @@ Já foi código, com teste, e saiu do jogo com a sobrevivência, única que a li
   - Lago congelado no inverno da boreal e o ano todo na calota: a placa, o andar por cima e o gelo fino que quebra. A queda usa o molhado que a criatura já tem; o frio não fere.
   - Turfeira mais comum no frio; rio menor ou ausente na calota.
 - **GL5 — Calota infinita.** A decisão 4. Ideia para a ilusão: além da borda, o relevo repete uma faixa estreita, e a distância de volta nunca cresce.
-- **GL6 — Sol pela latitude** (opcional). Dia longo no verão do frio, sol baixo no inverno: o sol vira bússola. Hoje a latitude do céu é fixa (`latitude_graus`, −30) e o norte é `−z`.
-- **GL7 — Faixas quentes** (futuro). Estepe, deserto e savana. O eixo de hoje só esfria, então pede rever o modelo.
+
+**Fora** (decidido pelo operador): faixas quentes (o mundo só esfria) e sol pela latitude.
 
 **Quem usa depois:** a fauna lê a faixa como lê o bioma, a migração vale/serra segue a altitude fria, a zona sazonal é faixa × estação; no frio o fruto atrasa e o fogo tem menos o que queimar.
 
@@ -68,4 +68,3 @@ Pântano refeito, mata fria, taiga, turfeira e vale cárstico: a ficha de cada u
 1. O rio que corre também congela, ou só o lago (GL4)? 
 2. O caminho de ~8,2 h de trote até o polo cansa quem viaja, ou é parte da graça (GL5)?
 3. Como repetir o relevo além do polo sem quebrar "a mesma semente, o mesmo mundo" e o save (GL5)?
-4. O frio cresce para o norte e para o sul: para que lado fica o sol de cada um (GL6)?

@@ -3,7 +3,7 @@
 Estado: aberto
 Destino: aprovado como cardápio; cada ficha sai daqui para o [conceito](../../conceito/biomas.md) ou o guia quando o seu item LC do [roadmap](../../ROADMAP.md) entra.
 
-Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do estilo. Tundra, calota e estepe ficam para depois. As faixas frias são as do conceito. Este texto as detalha, refaz o pântano e propõe um novo, o vale cárstico.
+Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do estilo. Tundra e calota ficam para depois. As faixas frias são as do conceito. Este texto as detalha, refaz o pântano e propõe um novo, o vale cárstico.
 
 ## Regras para todos
 
@@ -14,7 +14,7 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 - **Bolsão frio:** a serra e a montanha recebem antes as peças de mata fria, taiga, turfeira e tundra. É assim que o jogador as vê sem horas de trote.
 - **Bicho** citado além da microfauna espera os itens 7 a 9 do roadmap. **Fruto e abrigo** seguem as regras que já existem.
 
-**Ordem sugerida:** pântano, mata fria, taiga com turfeira, vale cárstico, tundra, calota, estepe.
+**Ordem sugerida:** pântano, mata fria, taiga com turfeira, vale cárstico, tundra, calota.
 
 ## Pântano: o brejo de amieiros (refazer)
 
@@ -115,24 +115,9 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 - **No jogo:** nenhum alimento, abrigo raro, perigo de frio e queda. Decisões 4 e 5 do conceito.
 - **Modelo real:** ondas esculpidas pelo vento, gelo azul e picos de rocha: [EGU](https://blogs.egu.eu/divisions/cr/?p=15663), [gelo azul](https://www.antarcticglaciers.org/?p=18573).
 
-## Estepe seca (faixa quente, por último)
-
-- **Identidade:** mar de capim dourado que o vento penteia, com um rio seco no meio. O campo ameno é verde, florido e úmido; aqui a água é o tesouro.
-- **Onde:** proposta: uma **secura larga** no eixo x, que baixa a umidade por região. Dá o seco sem refazer o modelo de temperatura do globo.
-- **Chão e água:** terra clara e rachada, leito seco que enche na tempestade, poça de bebedouro, salina.
-- **Plantas:** capim-pluma (onda ao vento), artemísia (cinza, cheiro), cardo (espinho), planta-bola (rola), tulipa e íris anã (flor depois da chuva), tamargueira (beira do leito), arbusto-ama (abriga mudas).
-- **Animais:** marmota sentinela, gafanhoto, ave corredora; depois, bisão e víbora.
-- **Clima, som e luz:** calor de dia e frio à noite, redemoinho de pó, tempestade seca.
-- **Interação:** marmota avisa e some; bola seca rola com o vento; gafanhotos abrem em leque; capim seco leva o fogo depressa; a chuva acorda flores em horas; enxurrada desce o leito.
-- **Lugar memorável:** a **árvore única**, com a sombra, a água e as pegadas de todos os bichos em volta.
-- **Transição:** o campo clareia, as moitas somem e o rio fica intermitente.
-- **Peças:** grama, vento, fogo e cheia. Novas: 5 (pluma, artemísia, planta-bola, arbusto-ama, toca de marmota).
-- **No jogo:** caça e visão longe; sede, calor e fogo são o perigo.
-- **Modelo real:** marmota que muda o solo e a vegetação: [Bobak](https://animaldiversity.org/accounts/Marmota_bobak/). Capim que rebrota depressa depois do fogo: [Serviço Florestal](https://research.fs.usda.gov/feis/fire-regimes/plains-grassland-and-prairie). Leito seco movido a enxurrada: [Museu do Deserto](https://desertmuseum.org/desert/habitats/riparian/riparxeric.php?print=y).
-
 ## O que não recomendo agora
 
-- **Savana e deserto quente:** pedem árvores e bichos tropicais, e a palmeira já saiu por destoar do mundo temperado. A estepe cobre o papel de lugar seco.
+- **Savana e deserto quente:** pedem árvores e bichos tropicais, e a palmeira já saiu por destoar do mundo temperado. O operador cortou também a estepe: o mundo só esfria.
 - **Montanha:** o [plano](../../conceito/montanha.md) já a cobre. A ela só somo a vida do cume (LC12).
 
 ## O que não verifiquei

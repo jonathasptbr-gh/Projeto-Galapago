@@ -352,5 +352,5 @@ rejeita('§Agora com mais de 8 linhas reprova', 'ROADMAP', a => trocar(a, 'docs/
 rejeita('SHA em crase reprova', 'ROADMAP', a => trocar(a, 'docs/ROADMAP.md', '## Agora\n\n- x\n', '## Agora\n\n- `74b3346`\n'));
 rejeita('versão fora de Bugs e Decisões reprova', 'ROADMAP', a => trocar(a, 'docs/ROADMAP.md', '## Agora\n\n- x\n', '## Agora\n\n- na 0.1.213\n'));
 aceita('versão em Bugs passa', a => trocar(a, 'docs/ROADMAP.md', '## Bugs\n\n- x\n', '## Bugs\n\n- B1 visto na 0.1.213\n'));
-rejeita('item publicado no roadmap reprova', 'ROADMAP', a => trocar(a, 'docs/ROADMAP.md', '## Pele\n\n- x\n', '## Pele\n\n- AC2 publicado\n'));
+rejeita('item publicado no roadmap reprova', 'ROADMAP', a => trocar(a, 'docs/ROADMAP.md', '## Retoques\n\n- x\n', '## Retoques\n\n- AC2 publicado\n'));
 rejeita('roadmap acima de 15 KB reprova', 'ROADMAP', a => a.set('docs/ROADMAP.md', a.get('docs/ROADMAP.md') + ('x'.repeat(99) + '\n').repeat(160)));

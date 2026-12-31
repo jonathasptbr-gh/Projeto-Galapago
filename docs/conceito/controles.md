@@ -40,5 +40,5 @@ O dedo no resto da tela gira a câmera. Falta escolher as teclas e como se troca
 - **No fim da pinça,** a câmera desce até perto do chão, atrás do animal, com perspectiva, horizonte e giro livre para os lados e para cima e para baixo.
 - **Joga-se nela com controle direto, sem caminho.** Proposta: no jeito de uma mão, ali o traço é sempre joystick.
 - **O mundo ao longe** é o R46 do [Estacionamento](README.md#estacionamento).
-- **Ordem:** ensaio de imagens primeiro (vale, mata e montanha, com um horizonte simples, sem mexer no jogo). Aprovado, o mundo ao longe, medido no S24, e depois a câmera livre e o acabamento de perto. Tudo isso depois do esqueleto; só o ensaio corre ao lado dele.
+- **Ordem:** ensaio de imagens primeiro (vale, mata e montanha, com um horizonte simples, sem mexer no jogo). Aprovado, o mundo ao longe, medido no S24, e depois a câmera livre e o acabamento de perto. Tudo isso, com o ensaio, depois do esqueleto (operador).
 - **Riscos:** o quadro mostra mais triângulos (abrir a lente a 45° já custou 2 a 3 vezes mais); grama, copa, sombra e água foram feitas para a vista de cima; a câmera não pode entrar em morro, tronco nem água.

@@ -5,10 +5,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador):** a [organização](estudos/organizacao/README.md) do código e dos documentos, sozinha. Depois, o **esqueleto do jogo novo, de ponta a ponta** e cru.
-- **Aprovados, à espera dela:** E6a, ensaio da câmera baixa (R46), DS54, AE2, R49 e caça a bugs (desenho, água e som).
+- **Ordem (operador):** organização, esqueleto e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada das outras seções corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
-- **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
@@ -42,81 +41,74 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B117 | o TELEPORTE › CORREDEIRA, citado no guia da água, não existe | menu | aberto |
 | B124 | no completo #305, uma pedra miúda saiu com a forma 3, não a 12 (`worker_carrega`, semente 20261130, em (571,65, -554,72)); se voltar, sessão própria | mundo | a observar |
 
-## Esqueleto — o jogo em versão crua (Agora)
+## Esqueleto — o jogo novo, em versão crua (Agora)
 
-Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples.
+Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples. **Vem logo depois da organização, antes de tudo o que está abaixo** (operador): o mapa de hoje basta para a experiência.
 
-Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, na ordem; E6c, E6h e E6i, em paralelo.
+Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, nesta ordem; E6c, E6h e E6i, em paralelo.
 
 | # | item | o que entrega |
 |---|------|---------------|
 | E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade |
-| E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho |
+| E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
 | E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
+| VF1 | **Vento e fogo refeitos** (operador) | o vento como força local, com direção e desenho próprio, não só o balanço geral; o fogo com chama, fumaça, brasa e queimada no nível do resto do jogo; o vento do pulo em anel (R63). Conceito e imagem antes; a base das habilidades |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
+| LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
 | E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir, renascer e escolher o animal; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
 | E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
 | E6j, E6k | **Desequilíbrios; começo e fim** | os primeiros que pioram se ignorados; menu com o animal dormindo, falas do pesquisador e final, em texto cru; quais e o final, a fechar com o operador |
 
-## Acabamento — fila única, ao lado do esqueleto
+## Mecânicas novas — depois do teste do esqueleto
 
-Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa da GPU. Os RT reúnem os [pedidos](conceito/README.md#estacionamento) do Estacionamento e entram depois das correções (CB).
+A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.md#estacionamento).
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
-| ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca alimento, elemento, animal, perigo e rastro ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
-| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
-| R49 | **Montanha como mapa** | [quedas e platôs](conceito/README.md#estacionamento). Raro: barranco de 69° (semente 300) |
-| AE2, AC11b | **Artístico: arte plana e cortes** | aprovado sobre o ensaio (operador); a água está pronta. Faltam as outras [etapas](conceito/estilo.md#cortes-do-modo-artístico), uma publicação cada |
-| AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
+| ES1 | **Escalada** | três alturas fixas, traço que mostra o arco do pulo e onde não passa, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); o pulo da beira pelo caminho (R50) |
+| CB1 | **[Câmera baixa](conceito/controles.md#câmera-baixa-decidido-pelo-operador) e visão a distância** | ensaio de imagens, mundo ao longe (R46), câmera livre; câmera automática na diagonal (R54) |
+| 20 | **Cenário destrutível** | árvore que cai pelo impacto, tronco que vira obstáculo, rebrota |
+| 6 a 10 | **Fauna viva** ([ecossistema](conceito/ecossistema.md)) | microfauna a mais; coelho, cervo, águia e javali; buscar água e comida, caçar, migrar, disputar território; o mundo que guarda marcas |
+| RE1 | **Raros e eventos** | [animais raros](conceito/combate.md#raros-e-variantes-decidido-pelo-operador) e variantes de habilidade; pequenas interações |
+| 18, 19 | **[Narrativa](conceito/narrativa.md)** | falas do pesquisador, cada vez mais raras; anomalias e falhas por regra; a simulação revelada só no fim |
+
+## Mapas e ambientação
+
+| # | item | o que entrega |
+|---|------|---------------|
+| R47 | **Água do mundo** | nascente do tamanho do rio, por imagens, em etapas; fio de água na ravina (R44) |
+| R49 | **Montanha, o que falta** | quedas à vista da trilha, platôs com plantas e bichos por altura; do [plano](conceito/montanha.md#proposta-de-roadmap), já no jogo a forma, a água e as trilhas de uma por semente, faltam os maciços a mais, a flora alpina, o clima e o abrigo (M8 a M11); vida no cume (LC12). Raro: barranco de 69° (semente 300) |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
-| LC9, LC12, LC17 | **Bolsões frios; vida no cume; cor da água** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto; rio, lago e pântano distintos |
-| LC13–LC16 | **Biomas novos** | nesta ordem: mata fria, taiga, turfeira e vale cárstico, este só com conceito antes |
+| GL2 a GL5 | **Mundo frio** ([biomas](conceito/biomas.md)) | nesta ordem: clima pelo lugar, bolsões frios (LC9), mata fria, taiga e turfeira (LC13 a LC15) com a flora por faixa, tundra, gelo, calota infinita, com a precisão longe da origem (DS8) antes |
+| LC16 | **Vale cárstico e cavernas** | com tocas e túneis (R38); conceito antes |
 
-## Músculo — depois do teste do esqueleto
-
-A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada grupo já tem [conceito](conceito/README.md), pela premissa do [núcleo](conceito/nucleo.md): IA num corpo que mantém o equilíbrio do mundo, forma dos animais, elementos.
-
-**Fauna** ([ecossistema](conceito/ecossistema.md)):
+## Retoques do que já está bom
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); depois dos quatro do E6: coelho, cervo, águia e javali |
-| 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra |
-| 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
-| 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população |
+| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
+| RT8b | **Barrancos com volume** | imagem antes |
+| LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
+| R45, R61 | **Bichos** | corpo deitado na encosta; peixe que faz a curva com o corpo |
+| 5b | **Neve e inverno** | revisão com capturas, a chuva como referência; inverno sem neve (DS16) |
+| 21 | **Calibragem final** | passada única sobre luz, paleta, neblina, partículas, UI e som (interface e música, que faltam) |
 
-**Criatura** ([núcleo](conceito/nucleo.md)): **15** (em espera) [filhote e metamorfose](conceito/nucleo.md#em-espera); **20** cenário destrutível: árvore que cai pelo impacto, tronco que vira obstáculo, rebrota.
-
-**Narrativa** ([conceito](conceito/narrativa.md)): **18** falas do pesquisador, em certos lugares e momentos, cada vez mais raras; **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
-
-**Mundo que a gameplay pedir** ([biomas](conceito/biomas.md), [montanha](conceito/montanha.md)):
+## Técnico — só quando precisar
 
 | # | item | o que entrega |
 |---|------|---------------|
-| GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve permanente na calota |
-| GL3 | **Flora por faixa** | espécies frias já modeladas postas por faixa; linha de árvore; tundra |
-| GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
-| GL5 | **Calota infinita** | deserto de neve vazio, com nevasca; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
-| GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
-| M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o E6 |
-
-## Pele — depois do músculo
-
-| # | item | o que entrega |
-|---|------|---------------|
-| 5b | **Revisão visual da neve** | levantar com capturas (chão, copas, flora, água, criatura, céu, partículas, transições, a faixa nova da janela que nasce sem neve) e corrigir; a chuva é a referência |
-| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); com o que sobrar dos RT |
-| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS3, DS4, DS6, DS7 e DS14 do Estacionamento |
+| OT | **Desempenho** | uma fila só, as linhas OT do [Estacionamento](conceito/README.md#estacionamento): DS54 e água (DS7) primeiro; a instância em 2 `vec4` (AC9b). A passada final vem com a fauna e a criatura na conta |
+| CA1 | **Caça a bugs** | desenho, água e som |
 
 ## Estacionamento
 
-O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacionamento), com o item daqui que o faz. Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo vai para o Estacionamento, nunca para o meio da fila, até a gerência o encaixar num item com o operador.
+Sem utilidade agora (operador): **Artístico**, arte plana e cortes (AE2, AC11b, [etapas](conceito/estilo.md#cortes-do-modo-artístico)); **sub-bosque novo** (DS13).
+
+O detalhe de cada pedido fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo nunca entra no meio da fila, até a gerência o encaixar num item com o operador.
 
 ## Regras da lista
 
@@ -125,6 +117,7 @@ O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacioname
 
 ## Fora do roadmap (confirmados)
 
+- Cortados na revisão da lista: faixas quentes (deserto, savana, estepe), sol pela latitude, filhote e metamorfose (com o filhote órfão da história), grama com menos lâminas, um desenho por espécie na janela, `depth: false` no canvas.
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25).
 - Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
 - Endereço de teste separado do jogo (DS15): não. O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.

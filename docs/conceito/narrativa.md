@@ -10,7 +10,7 @@ Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, o tempo
 - **A história é subproduto do jogo, não o foco** (decisão do operador): corre em paralelo e se desenrola conforme o jogador experimenta as coisas.
 - **Qualquer coisa a move para a frente** (decisão do operador): uma mistura de animais conhecidos e experimentados, eventos vividos e o resto que se faz. Nenhum caminho é obrigatório, e o clímax vem quando a mistura chega a um tanto.
 - **O clímax** é a revelação da simulação, do pesquisador e do registro de DNA. A cada morte o pesquisador envia um corpo novo (decisão do operador).
-- O nome do jogo aponta para isso: adaptação e apego. Proposta, a confirmar com o operador: a pesquisa procura a empatia do jogador, pelo corpo e pelo filhote.
+- O nome do jogo aponta para isso: adaptação e apego. Proposta, a confirmar com o operador: a pesquisa procura a empatia do jogador pelo corpo.
 
 ## Pesquisador
 
@@ -26,18 +26,6 @@ Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, o tempo
 - Fontes de indício: o pesquisador que lembra, o que uma vida anterior salvou ou deixou mudar. Propostas, a confirmar: repetições genéticas, registros antigos e pequenas falhas na natureza.
 - **Eventos procedurais** (item 19): anomalia e falha nascem de regra com variação, nunca de lugar fixo.
 
-## O filhote órfão
-
-Em espera, com o filhote ([núcleo](nucleo.md#em-espera)). A antiga cena de adoção vira a chegada do órfão: ele está **sem companhia por um motivo que se vê na cena**, e o motivo é parte do que leva o jogador a se aproximar. Exemplos do operador:
-
-- preso num lamaçal, com a mãe já enterrada na lama;
-- encolhido e tremendo, sozinho, em cima de uma árvore;
-- fugindo de um predador.
-
-As cenas são procedurais, espalhadas por biomas variados, e **são várias: o jogador escolhe de qual se aproximar** e pode procurar o bioma onde quer o filhote.
-
-A cena só pode surgir para quem **anda devagar, observando**; quem passa rápido rumo a um destino não a encontra. (As duas regras foram decididas para o drone; vale confirmar no corpo.)
-
 ## Final
 
 - **Registro de DNA** da criatura vivida, e a **pesquisa interrompida** de repente como gancho do próximo jogo. Não é um final feliz fechado.
@@ -50,4 +38,3 @@ A cena só pode surgir para quem **anda devagar, observando**; quem passa rápid
 3. **Interrupção:** falha técnica, decisão ética, anomalia no mundo ou ataque de fora?
 4. **Voz do pesquisador:** só texto, ou também som?
 5. **O que o registro de DNA guarda** e o que passa de uma partida à outra no mesmo mundo.
-6. **Cena do órfão:** o gatilho por atenção e a escolha entre várias cenas valem andando no corpo?

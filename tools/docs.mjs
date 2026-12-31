@@ -88,8 +88,8 @@ export const MD_FORA_DE_DOCS = new Set([
 /** Teto fixo de linhas dos .md fora de docs/ que já estão no formato novo (estritos). */
 export const TETO_FIXO = new Map([['AGENTS.md', 90], ['CLAUDE.md', 8]]);
 /** H2 do roadmap, nesta ordem. */
-export const H2_ROADMAP = ['Agora', 'Decisões pendentes', 'Bugs', 'Esqueleto', 'Acabamento', 'Músculo', 'Pele',
-  'Estacionamento', 'Regras da lista', 'Fora do roadmap'];
+export const H2_ROADMAP = ['Agora', 'Decisões pendentes', 'Bugs', 'Esqueleto', 'Mecânicas novas',
+  'Mapas e ambientação', 'Retoques', 'Técnico', 'Estacionamento', 'Regras da lista', 'Fora do roadmap'];
 export const ROADMAP_BYTES = 15 * 1024;
 const MAX_LINHA = 300;
 const MAX_ANEXO = 250 * 1024;

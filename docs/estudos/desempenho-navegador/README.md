@@ -117,7 +117,7 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 | desenhar num Worker (`OffscreenCanvas`) | não fazemos | grande demais agora |
 | uniforms comuns num bloco (UBO) | não fazemos | dentro da proposta 7 |
 | soltar a cópia da CPU depois de subir à GPU | não serve agora | a sombra por altura, os recortes e a volta de contexto perdido releem os números; e base menor também baixa o limite, então não promete menos coletas |
-| `multi_draw`, `BatchedMesh` | não serve agora | só CPU, e pede refazer o corte e os materiais remendados; o aparelho já mostrou o dobro de chamadas com quase a mesma CPU (DS4) |
+| `multi_draw`, `BatchedMesh` | não serve agora | só CPU, e pede refazer o corte e os materiais remendados; o aparelho já mostrou o dobro de chamadas com quase a mesma CPU |
 | WASM, SIMD, memória partilhada | não serve agora | a conta pesada já está fora da thread principal |
 | MSAA, `alpha: false`, `flush` à mão | não serve aqui | o primeiro está recusado no [guia](../../guias/render.md#armadilhas-do-desenho); o segundo pode sair caro e o terceiro não é preciso com `requestAnimationFrame` ([MDN][mdn]) |
 

@@ -6,7 +6,7 @@ O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, c
 
 As [11 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, toda de pedra ([guia do mundo](../guias/mundo.md#montanha)).
 
-A ordem do que falta está na [proposta de roadmap](#proposta-de-roadmap).
+A ordem do que falta está na [proposta de roadmap](#proposta-de-roadmap); dela, a forma, a água, a rocha e as trilhas de uma montanha por semente já estão no jogo (M1 a M7, a conferir ao abrir).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 

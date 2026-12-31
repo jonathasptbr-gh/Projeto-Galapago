@@ -98,18 +98,6 @@ São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem o
 - Por dano, **volta no [marco](desafios.md#marcos-mapa-e-rumo) mais próximo** (decidido pelo operador), depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
 - **As formas ficam na memória:** no recanto se escolhe com qual animal acordar.
 
-## Em espera
-
-Ficaram para depois (operador); o que se segue é ideia, não decisão.
-
-### Filhote
-
-Órfão encontrado no mundo ([cena](narrativa.md#o-filhote-órfão)) ou broto de vínculo com um parceiro da fauna, nunca de cruzamento; poucos genes legíveis, o corpo não se herda.
-
-### A planta da metamorfose
-
-Planta rara que devolve ao slime. Talvez fique sem função.
-
 ## Saúde completa
 
 O desenho da vida fica por fazer.
