@@ -67,6 +67,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 - O que é proibido está no [contrato](../AGENTS.md#regras-do-código). Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
+- **Registro** (operador; diz se dividir o código rende): no corpo do commit, conserto de defeito leva `Causa:` (esquecimento, dois donos, pergunta repetida, conta errada ou outra) e conteúdo novo leva `Conteúdo:` (sistema, habilidade, corpo, bicho ou planta).
 
 ## Documentar
 

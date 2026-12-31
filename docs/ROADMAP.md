@@ -5,6 +5,7 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 ## Agora
 
 - **Ordem (operador):** a [organização](estudos/organizacao/README.md), sozinha; CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada mais corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
+- **A divisão do arquivo central rende?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.mjs`.
 - **CM1, [contornos macios](estudos/contornos-macios/README.md)**, depois **CM2, [água cristalina](estudos/agua-cristalina/README.md)** (operador): aprovados; o lago comum não afunda.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
@@ -16,7 +17,6 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 1. **Cortes sem mudar a imagem: liberados todos** (operador), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Núcleo e narrativa:** o que falta fechar, sem pressa (trava só E6j e E6k): desequilíbrios, pressão e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-4. **Organização 7** abre? Combinado: sem queda nos arquivos tocados, o formato estaria errado e não abriria. Não caíram ([régua](estudos/organizacao/README.md#o-que-a-régua-mediu)).
 
 ## Bugs
 
