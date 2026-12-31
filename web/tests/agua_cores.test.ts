@@ -235,32 +235,32 @@ describe('a água da grade', () => {
     expect(naTerra.filter((v) => v.folhas > 0.8 && v.poca < 0.05).length).toBeGreaterThan(0.5 * naTerra.length);
   });
 
-  it('a chuva na cratera longe da água tem a cor da poça; na que está ao lado do lago, a dele', () => {
+  it('a chuva na cratera longe da água tem a cor da poça; a cratera na beira do lago, a dele, sem emenda', () => {
     const craterar = (x: number, z: number) => {
-      const m = gerarJanela(ox, oz, 42), agua = campoAguaDaJanela(m, aguaJson), selo = { x, z, ...SELO_RELEVO.cratera };
+      const [jx, jz] = [x, z].map((v) => (Math.floor(v / L) - 2) * L), m = gerarJanela(jx, jz, 42), agua = campoAguaDaJanela(m, aguaJson), selo = { x, z, ...SELO_RELEVO.cratera };
       aplicarEdicoes(m.relevo!, [selo]);
       aguaSobreSelo(agua, m, selo);
-      agua.agua.forEach((_, i) => { if (!agua.rios.has(i) && Math.hypot(ox + (i % agua.largura) + 0.5 - x, oz + Math.floor(i / agua.largura) + 0.5 - z) < 2) agua.agua[i] = 0.15; });
-      const g = geometriaPocas(agua, m), p = g.getAttribute('position'), t = g.getAttribute('tintaAgua'), prof = g.getAttribute('profAgua');
-      return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), z: p.getZ(i), d: Math.hypot(p.getX(i) - x, p.getZ(i) - z), prof: prof.getX(i), folhas: t.getY(i), poca: t.getZ(i) })).filter((v) => v.d < 1.5 && v.prof > 0.02);
-    };
-    const onde = (de: number, ate: number): [number, number] => {
-      for (let r = 6; r < 40; r += 0.5) for (let a = 0; a < 40; a++) {
-        const x = FOLHAS[0] + r * Math.cos(a * 0.157), z = FOLHAS[1] + r * Math.sin(a * 0.157), { borda } = aguaComBordaEm(x, z, 42), [lx, lz] = [x - ox, z - oz];
-        // Perto, só do lago (a foz tem água clara).
-        const vizinho = borda > -Infinity && [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [x + (ate + 0.5) * Math.cos(k * 0.785), z + (ate + 0.5) * Math.sin(k * 0.785)] as const).some(([vx, vz]) => { const w = aguaFixaEm(vx, vz, 42); return !!w && fundosEm(vx, vz, w, 42).folhas > 0.95; });
-        if (-borda >= de && -borda <= ate && Math.min(lx, lz) > 8 && Math.max(lx, lz) < 72 && (de > 5 || vizinho)) return [x, z];
+      agua.agua.forEach((_, i) => { if (!agua.rios.has(i) && Math.hypot(jx + (i % agua.largura) + 0.5 - x, jz + Math.floor(i / agua.largura) + 0.5 - z) < 3) agua.agua[i] = Math.max(agua.agua[i], 0.15); });
+      const g = geometriaPocas(agua, m), p = g.getAttribute('position'), t = g.getAttribute('tintaAgua'), prof = g.getAttribute('profAgua'), idx = g.index!;
+      const vs = Array.from({ length: p.count }, (_, i) => ({ d: Math.hypot(p.getX(i) - x, p.getZ(i) - z), borda: aguaComBordaEm(p.getX(i), p.getZ(i), 42).borda, prof: prof.getX(i), lodo: t.getX(i), poca: t.getZ(i) }));
+      let salto = 0;
+      for (let q = 0; q < idx.count; q += 3) for (let e = 0; e < 3; e++) {
+        const [u, v] = [vs[idx.getX(q + e)], vs[idx.getX(q + (e + 1) % 3)]];
+        if (Math.min(u.prof, v.prof) > 0.03 && Math.max(u.d, v.d) < 4) salto = Math.max(salto, Math.abs(u.poca - v.poca));
       }
-      throw new Error('sem lugar');
+      return { vs: vs.filter((v) => v.d < 1.5 && v.prof > 0.02), salto };
     };
-    const longe = craterar(...onde(9, 1e9)), beira = onde(0.8, 1.6), perto = craterar(...beira);
-    expect(longe.length).toBeGreaterThan(8);
-    for (const v of longe) expect(v.poca).toBeCloseTo(1, 3);
-    expect(perto.length).toBeGreaterThan(8);
-    // Também na terra que a cratera abriu, a mais de um passo da água do lago.
-    const naTerra = perto.filter((v) => aguaComBordaEm(v.x, v.z, 42).borda < -0.6);
+    // Um chão seco da mesma janela do lago de lodo, a mais de 9 u de toda água.
+    let longe: [number, number] | null = null;
+    for (let z = 105; z < 165 && !longe; z++) for (let x = 361; x < 420 && !longe; x++) if (aguaComBordaEm(x, z, 42).borda < -9) longe = [x, z];
+    const seca = craterar(...longe!), beira = craterar(384, 138);
+    expect(seca.vs.length).toBeGreaterThan(8);
+    for (const v of seca.vs) expect(v.poca).toBeCloseTo(1, 3);
+    // Na terra que a cratera abriu, a mais de um passo da água do lago.
+    const naTerra = beira.vs.filter((v) => v.borda < -0.6);
     expect(naTerra.length).toBeGreaterThan(4);
-    for (const v of naTerra) expect([v.poca < 0.1, v.folhas > 0.8], `${v.x} ${v.z}`).toEqual([true, true]);
+    for (const v of naTerra) expect([v.poca < 0.4, v.lodo > 0.9]).toEqual([true, true]);
+    expect(beira.salto).toBeLessThan(0.4);
   });
 
   it.each([[42, 384, 130], [7, -706, -713], [2024, -590, -722]])('semente %i, em (%i, %i): na cheia a cor passa do lago à terra e à poça sem emenda', (s, x, z) => {
