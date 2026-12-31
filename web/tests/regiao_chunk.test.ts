@@ -21,7 +21,7 @@ function chaves(m: Float32Array, n: number, x0: number, z0: number): Map<string,
   return out;
 }
 
-describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
+describe('região e grama por chunk', () => {
   it('a região alinhada à janela é a própria janela (células, níveis, biomas, pesos)', () => {
     const janela = gerarJanela(-64, -48, SEMENTE);
     const regiao = gerarRegiao(-64, -48, 80, 80, SEMENTE);

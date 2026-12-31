@@ -89,7 +89,7 @@ describe('configuração', () => {
     expect(PADRAO).toEqual(semLeia);
   });
 
-  it('traz os números do plano do chão', () => {
+  it('traz os números de neve, degelo, umidade e serapilheira', () => {
     expect(BASE.resolucao).toBe(2);
     expect(BASE.acumulo?.limiar_c).toBe(1.5);
     expect(BASE.acumulo?.faixa_c).toBe(3);

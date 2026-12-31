@@ -182,11 +182,12 @@ const linhaDe = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line
 
 const CODIGO = String.raw`(?:[A-Z]{1,4}\d+[a-z]?\d?(?:\.[A-Z]?\d+[a-z]?)?|[A-Z]{2,4}-[A-Z]?\d+)`;
 const ROTULO = new RegExp(String.raw`^\s*[[(]?(?:[Bb]ug\s+)?(?:B\d+[a-z]?\s|(?:(?:[Ll]ote|[Ii]tem)\s+\w*\d\w*|${CODIGO})(?:(?:\s*[/+,e]\s*|–|-)${CODIGO})*(?:\s+\([^)]*\)|\s+(?:etapa|passo|parte|item|§)\s*[\w.]+)?\s*(?:[:—–\])]|[.-]\s))`, 'u');
-/** T3 é a copa, F1 e F2 são modelos, S20 e S24 os aparelhos, P95 um percentil: nome de coisa, não de lote. */
-const NAO_E_LOTE = /^\s*[[(]?(?:T3|F[12]|F16|F32|S2\d|P[59]\d|LOD-?\d|RGBA?\d+|UTF-\d+)\b/, ARQUIVO_DE_LOTE = /(?:^|[_-])(?!(?:t3|f[12]|f16|f32|s2\d|p[59]\d|lod\d|mat\d|vec\d|rgba?\d)[_.-])(?:lote_?\d+|[a-z]{1,3}\d+[a-z]?\d*)(?=[_.-])/i;
+/** Nome de coisa, não de lote: a copa T3, os modelos F1 e F2, os aparelhos S20 e S24, percentil, formato, licença, motor e as janelas W1 e W2 da fila. */
+const COISA = String.raw`(?:T3|F[12]|F16|F32|S2\d|P\d\d|LOD-?\d|RGB?A?\d+|UTF-\d+|GLSL\d|MP\d|CC0|V8|W[12]|UV\d)\b`;
+const NAO_E_LOTE = new RegExp(String.raw`^\s*[[(]?${COISA}`), ARQUIVO_DE_LOTE = /(?:^|[_-])(?!(?:t3|f[12]|f16|f32|s2\d|p[59]\d|lod\d|mat\d|vec\d|rgba?\d)[_.-])(?:lote_?\d+|[a-z]{1,3}\d+[a-z]?\d*)(?=[_.-])/i;
 
-/** O código do lote no meio ou no fim do título: `(B46)`, `o brilho do B45b`. As exceções são nomes de coisa: modelo, licença, motor, janela da fila, formato. */
-const CODIGO_SOLTO = /\b(?!(?:T3|F[12]|F16|F32|S2\d|P[59]\d|LOD\d|RGBA?\d+|CC0|V8|W[12]|UV\d)\b)[A-Z]{1,4}\d+[a-z]?\d?\b/;
+/** O lote em qualquer ponto do título: `(B46)`, `o brilho do B45b`, `revisão do lote 4`, e a data dele. */
+const LOTE_SOLTO = new RegExp(String.raw`\b(?!${COISA})[A-Z]{1,4}\d+[a-z]?\d?\b|\b[Ll]ote \d|\b20\d\d-\d\d-\d\d\b`);
 
 /** Os nomes de bicho, dos dados: a lista cresce sozinha com o bicho novo. */
 export function vocabulario(arquivos) {
@@ -318,8 +319,8 @@ function nomeDeTeste({ arquivo, sf, nos }, achar) {
   if (/\.test\.ts$/.test(arquivo) && ARQUIVO_DE_LOTE.test(path.posix.basename(arquivo))) achar('TESTE', sf, `nome do arquivo ${path.posix.basename(arquivo)}`);
   for (const n of nos) {
     if (!ts.isCallExpression(n) || !/^(?:describe|it|test)\b/.test(n.expression.getText()) || n.arguments.length < 2) continue;
-    const t = capa(n.arguments[0]), titulo = ts.isStringLiteralLike(t) ? t.text : ts.isTemplateExpression(t) ? t.head.text : '';
-    if ((ROTULO.test(titulo) && !NAO_E_LOTE.test(titulo)) || CODIGO_SOLTO.test(titulo)) achar('TESTE', n, titulo.slice(0, 60));
+    const t = capa(n.arguments[0]), titulo = ts.isStringLiteralLike(t) ? t.text : ts.isTemplateExpression(t) ? [t.head, ...t.templateSpans.map(s => s.literal)].map(x => x.text).join('…') : '';
+    if ((ROTULO.test(titulo) && !NAO_E_LOTE.test(titulo)) || LOTE_SOLTO.test(titulo)) achar('TESTE', n, titulo.slice(0, 60));
   }
 }
 

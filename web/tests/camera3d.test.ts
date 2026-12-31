@@ -3,7 +3,7 @@ import { distanciaMinimaCameraAuto } from '../src/sim/camera3d';
 
 const near = (a: number, b: number, eps = 1e-5) => expect(Math.abs(a - b)).toBeLessThan(eps);
 
-describe('distância mínima do giro automático (2026-12-01)', () => {
+describe('distância mínima do giro automático', () => {
   it('no zoom máximo gira com um caminho curto', () => {
     near(distanciaMinimaCameraAuto(8), 10, 1e-9);
   });

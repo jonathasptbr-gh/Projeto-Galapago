@@ -317,7 +317,7 @@ describe('vegetação — semeio dos tufos', () => {
     }
   });
 
-  it('a mesma célula de MUNDO dá a mesma grama em janelas diferentes (2026-12-03)', () => {
+  it('a mesma célula de MUNDO dá a mesma grama em janelas diferentes', () => {
     // Duas janelas de grama sobrepostas: A cobre o mundo x 0..19, B cobre
     // 8..27. No miolo comum (longe da beira de cada janela, onde a franja e os
     // campos de borda dependem do que está fora), tufos, cartões e flores têm

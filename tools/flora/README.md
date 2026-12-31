@@ -7,7 +7,7 @@ Geradores em JavaScript, sem rede nem dependência, que fazem as malhas da flora
 | `node tools/flora/cli.mjs --pack` | as cinco árvores da base em [`flora.json`](../../web/public/data/flora.json) | `flora.test.mjs` |
 | `node tools/flora/cli-f1.mjs --pack` | as seis de fruto em [`flora_f1.json`](../../web/public/data/flora_f1.json) | `f1.test.mjs` |
 | `node tools/flora/cli-estilo.mjs` | [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | `estilo.test.mjs` |
-| o mesmo `cli-estilo.mjs` | [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | `t3.test.mjs`, `t3_contorno.test.mjs`, `b25_atlas.test.mjs` |
+| o mesmo `cli-estilo.mjs` | [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | `t3.test.mjs`, `t3_contorno.test.mjs`, `atlas_frio.test.mjs` |
 | o mesmo `cli-estilo.mjs` | [`flora_frias.json`](flora_frias.json) e [`flora_frias_atlas.png`](flora_frias_atlas.png), fora do jogo | `frias.test.mjs` |
 | `node tools/flora/medir-t3.mjs [--antes <flora_t3.bin>]` | só mede: triângulos, silhueta e pintura da copa T3 contra a em cartões | — |
 

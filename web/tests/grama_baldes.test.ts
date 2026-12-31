@@ -13,7 +13,7 @@ function campos() {
   return prepararCamposGrama(linhas, { origem: [-32, 16] });
 }
 
-describe('grama — baldes de desenho (2026-12-03)', () => {
+describe('grama — baldes de desenho', () => {
   it('ordena cada camada por balde, com cortes que somam a contagem', () => {
     const c = campos();
     const lote = instanciarGrama(c, superficieJson);

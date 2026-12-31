@@ -1488,7 +1488,7 @@ describe('fila por chunk — troca', () => {
   });
 });
 
-describe('fila por chunk — revisão do lote 4', () => {
+describe('fila por chunk — sem pedido repetido, e o que fica guardado', () => {
   /**
    * Anda `quadros` quadros alternando um com passo de física e um sem (120 Hz,
    * ou o gesto planejando), respondendo cada pedido do Worker logo que sai.

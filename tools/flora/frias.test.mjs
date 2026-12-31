@@ -29,12 +29,12 @@ function caixa(m) {
   return { mn, mx, largura: Math.max(mx[0] - mn[0], mx[2] - mn[2]), altura: mx[1] - mn[1] };
 }
 
-test('GL3a: o flora_frias.json sai da oficina', () => {
+test('o flora_frias.json sai da oficina', () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(PACK_FRIAS, 'utf8')), JSON.parse(JSON.stringify(empacotarFrias(registro))));
   assert.ok(fs.readFileSync(ATLAS_FRIAS_PNG).equals(atlasFriasPng(ATLAS_FRIO)), 'flora_frias_atlas.png difere: rode node tools/flora/cli-estilo.mjs');
 });
 
-test('GL3a: atlas próprio das agulhas — as mesmas regras do T3b, o do jogo intacto', () => {
+test('atlas próprio das agulhas — as mesmas regras do da copa T3, o do jogo intacto', () => {
   assert.equal(ATLAS.altura, 1024, 'o atlas do jogo não muda');
   noAtlasFrio(() => {
     assert.equal(ATLAS.altura, 256);
@@ -56,7 +56,7 @@ test('GL3a: atlas próprio das agulhas — as mesmas regras do T3b, o do jogo in
   });
 });
 
-test('GL3a: abeto estreito, pinheiro de fuste nu e copa chata — distintos da conífera atual', () => {
+test('abeto estreito, pinheiro de fuste nu e copa chata — distintos da conífera atual', () => {
   for (const s of SEMENTES) {
     const conifera = caixa(gerarArvoreF1(registro.especies.conifera.forma, s).folhas);
     const abeto = gerarArvoreFria(registro.frias.abeto.forma, s), pinheiro = gerarArvoreFria(registro.frias.pinheiro.forma, s);
@@ -80,7 +80,7 @@ test('GL3a: abeto estreito, pinheiro de fuste nu e copa chata — distintos da c
   }
 });
 
-test('GL3a: a copa T3 de abeto e pinheiro cobre os galhos (< 2% de fora)', () => {
+test('a copa T3 de abeto e pinheiro cobre os galhos (< 2% de fora)', () => {
   for (const s of SEMENTES) for (const nome of ['abeto', 'pinheiro']) {
     const f = emRamos(() => gerarArvoreFria(registro.frias[nome].forma, s));
     const especie = nome[0].toUpperCase() + nome.slice(1);
@@ -89,7 +89,7 @@ test('GL3a: a copa T3 de abeto e pinheiro cobre os galhos (< 2% de fora)', () =>
   }
 });
 
-test('GL3a: anãs da tundra baixas e rasteiras; musgo e líquen são tapete', () => {
+test('anãs da tundra baixas e rasteiras; musgo e líquen são tapete', () => {
   for (const s of SEMENTES) {
     const { meshes, ancoras } = generateFrias(registro, s);
     const b = caixa(meshes.Frio_Betula_ana_0), sa = caixa(meshes.Frio_Salgueiro_anao_0);
@@ -106,7 +106,7 @@ test('GL3a: anãs da tundra baixas e rasteiras; musgo e líquen são tapete', ()
   }
 });
 
-test('GL3a: o líquen da rocha é a mesma rocha, com crosta pálida e alaranjada', () => {
+test('o líquen da rocha é a mesma rocha, com crosta pálida e alaranjada', () => {
   for (const s of SEMENTES) {
     const { meshes } = generateFrias(registro, s);
     for (let i = 0; i < 3; i++) {
@@ -121,7 +121,7 @@ test('GL3a: o líquen da rocha é a mesma rocha, com crosta pálida e alaranjada
   assert.deepEqual(JSON.parse(JSON.stringify(rochaEstilo(5))), JSON.parse(JSON.stringify(rochaEstilo(5, {}))));
 });
 
-test('GL3a: os dados do GL3 de cada espécie fria estão no registro', () => {
+test('os dados de clima de cada espécie fria estão no registro', () => {
   const frias = registro.frias;
   assert.deepEqual(Object.keys(frias).sort(), ['abeto', 'betula_ana', 'liquen', 'musgo', 'pinheiro', 'salgueiro_anao']);
   for (const [k, e] of Object.entries(frias)) {

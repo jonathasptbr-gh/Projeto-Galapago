@@ -6,7 +6,7 @@ import { gerarArvoreFria } from './frias.mjs';
 
 const solidoDe = (ne, a) => ne * (a.variantesRamo + a.variantesTufo);
 
-test('CELULA.solido acompanha o atlas frio e volta ao do jogo (B25)', () => {
+test('CELULA.solido acompanha o atlas frio e volta ao do jogo', () => {
   const jogo = solidoDe(ESPECIES_T3.length, ATLAS);
   assert.equal(CELULA.solido, jogo);
   noAtlasFrio(() => {
@@ -18,7 +18,7 @@ test('CELULA.solido acompanha o atlas frio e volta ao do jogo (B25)', () => {
   assert.equal(CELULA.solido, jogo);
 });
 
-test('árvore fria com ramos < 2 é recusada (B25)', () => {
+test('árvore fria com ramos < 2 é recusada', () => {
   const spec = { arquetipo: 'abeto', altura: [11, 12], copa: 1.7, ramos: 1, cor_folha: '#2b5a40' };
   assert.throws(() => gerarArvoreFria(spec, 7), /forma de árvore fria inválida/);
   assert.throws(() => gerarArvoreFria({ ...spec, arquetipo: 'pinheiro' }, 7), /inválida/);

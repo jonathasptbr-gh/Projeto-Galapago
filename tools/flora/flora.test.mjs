@@ -78,7 +78,7 @@ function perfilCopa(m, passo = 0.75) {
   return lista;
 }
 
-test('T2b: tília — copa contínua em domo, sem cintura entre pernadas e topo', () => {
+test('tília — copa contínua em domo, sem cintura entre pernadas e topo', () => {
   const cintura = mesh => {
     const p = perfilCopa(mesh), largura = Math.max(...p.map(f => f.r90));
     // Só faixas internas: base e topo da cúpula podem afinar.
@@ -92,7 +92,7 @@ test('T2b: tília — copa contínua em domo, sem cintura entre pernadas e topo'
 
 // T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
 // meta do asset) e a bétula não; o tronco da bétula é branco e fino.
-test('T2b: âncoras de flor da tília no asset; bétula de casca branca, sem âncora', () => {
+test('âncoras de flor da tília no asset; bétula de casca branca, sem âncora', () => {
   for (const seed of [20261126, 20261227, 7, 1234]) {
     const t = tilia(seed), b = betula(seed);
     assert.ok(t.ancoras.length >= 11, `${seed}: ${t.ancoras.length} âncoras`);
@@ -136,7 +136,7 @@ test('CLI creates deterministic SVG/JSON candidate and report; rejects the asset
 // T2b: o salgueiro cheio com as folhas presas no galho. Cada raminho da
 // cortina nasce NO arco (antes na corda entre dois pontos dele, solto) e
 // cada folha toca um galho ou um raminho.
-test('T2b: salgueiro — cortinas nascem no galho e nenhuma folha fica solta', () => {
+test('salgueiro — cortinas nascem no galho e nenhuma folha fica solta', () => {
   const distSeg = (p, [a, b]) => {
     const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
     const t = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1)));

@@ -10,11 +10,11 @@ import { empacotarEstilo, PACK_ESTILO } from './cli-estilo.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ler = rel => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
-test('E4: flora_estilo.json é exatamente a saída da oficina', () => {
+test('flora_estilo.json é exatamente a saída da oficina', () => {
   assert.equal(`${JSON.stringify(empacotarEstilo())}\n`, fs.readFileSync(PACK_ESTILO, 'utf8'));
 });
 
-test('E3: o modo cartões não muda o sorteio nem vaza para fora de emCartoes', () => {
+test('o modo cartões não muda o sorteio nem vaza para fora de emCartoes', () => {
   const antes = arvore(20261126);
   const cartoes = emCartoes(() => arvore(20261126));
   assert.deepEqual(arvore(20261126), antes);
@@ -23,7 +23,7 @@ test('E3: o modo cartões não muda o sorteio nem vaza para fora de emCartoes', 
   assert.equal(cartoes.folhas.tri * 4, antes.folhas.tri);
 });
 
-test('E4: samambaias, rochas e tronco caído no lugar dos históricos, com normais unitárias, poucos triângulos e do mesmo tamanho', () => {
+test('samambaias, rochas e tronco caído no lugar dos históricos, com normais unitárias, poucos triângulos e do mesmo tamanho', () => {
   const estilo = ler('web/public/data/flora_estilo.json').meshes;
   const historicas = ler('web/public/data/flora.json').meshes;
   const nomes = ['Rochas_0', 'Rochas_1', 'Rochas_2', 'Samambaias_0', 'Samambaias_1', 'Samambaias_2', 'Troncos_caidos'];
@@ -47,7 +47,7 @@ test('E4: samambaias, rochas e tronco caído no lugar dos históricos, com norma
   }
 });
 
-test('E4: a normal suave fica do lado de fora da face (a frente do triângulo é a que se vê)', () => {
+test('a normal suave fica do lado de fora da face (a frente do triângulo é a que se vê)', () => {
   const m = rochaEstilo(20261126);
   for (let t = 0; t < m.c.length; t += 3) {
     const p = k => m.v.slice((t + k) * 3, (t + k) * 3 + 3), [a, b, c] = [p(0), p(1), p(2)];

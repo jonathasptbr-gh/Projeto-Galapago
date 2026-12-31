@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { compactarVertices, gemeaDeSombra, soltarGemeas } from '../src/sombra_indexada';
 
-describe('geometria de sombra indexada (lote 6)', () => {
+describe('geometria de sombra indexada', () => {
   it('compactarVertices: índice na ordem de entrada, iguais bit a bit viram um', () => {
     // 2 triângulos soltos de um quad: 6 vértices, 4 posições; a normal (fora) não conta.
     const pos = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
@@ -55,7 +55,7 @@ describe('geometria de sombra indexada (lote 6)', () => {
   });
 });
 
-describe('flora indexada na tela (lote 6)', () => {
+describe('flora indexada na tela', () => {
   it('troca no onBeforeRender da cena com a câmera principal e devolve no fim; desligada, nada', async () => {
     const { ligarIndexadaNaTela, restaurarGemeasDaTela, estadoIndexadaTela } = await import('../src/sombra_indexada');
     const mat = new THREE.MeshLambertMaterial();
@@ -128,7 +128,7 @@ describe('a gêmea na troca do MODO', () => {
   });
 });
 
-describe('caminho rápido da gêmea (lote 9, CPU do quadro)', () => {
+describe('caminho rápido da gêmea (CPU do quadro)', () => {
   it('mesma geometria e mesma lista de ativos: a mesma gêmea; atributo trocado ou com versão nova: refeita', () => {
     const quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
     const geo = new THREE.BufferGeometry();

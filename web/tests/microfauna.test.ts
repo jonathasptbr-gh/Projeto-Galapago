@@ -59,7 +59,7 @@ describe('microfauna', () => {
     expect(l.estado).toBe('fugindo');
   });
 
-  it('o sapo foge para o junco da água (a faixa do junco)', () => {
+  it('o sapo foge para o junco da água', () => {
     const mf = new Microfauna(7);
     mf.chamar(0, 0, mundo);
     const s = mf.bichos.get('teste:sapo')!;

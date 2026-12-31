@@ -67,7 +67,7 @@ describe('a caixa anda até caber o que a vista lê', () => {
   });
 });
 
-describe('caixa da sombra pela tela (lote 12)', () => {
+describe('caixa da sombra pela tela', () => {
   it('cobre a vista em toda a faixa de zoom, com giro e sol livres', () => {
     for (const aspecto of [0.49, 1, 1.78, 2.4]) {
       const m = meiaCaixaDaVista(aspecto);

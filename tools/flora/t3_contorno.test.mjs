@@ -19,14 +19,14 @@ ESPECIES_T3.forEach((e, k) => {
   for (let v = 0; v < ATLAS.variantesTufo; v++) celulas.push({ nome: `${e}/tufo${v}`, cel: CELULA.tufo(k, v), forma: FORMA_TUFO, teto: CONTORNO_T3.verticesTufo });
 });
 
-test('AC7b: o pacote leva os contornos da oficina, uma célula de ramo e de tufo cada', () => {
+test('o pacote leva os contornos da oficina, uma célula de ramo e de tufo cada', () => {
   const pack = lerFloraT3(zlib.gunzipSync(fs.readFileSync(PACK_T3)));
   assert.deepEqual(pack.contornos, JSON.parse(JSON.stringify(contornos)));
   assert.equal(Object.keys(contornos.celulas).length, celulas.length);
   assert.equal(contornos.recuo, 1.5 / ATLAS.celula);
 });
 
-test('AC7b: o polígono cobre todo alfa acima do corte (mips 0..4, grade 2× mais fina) e fica dentro da forma de antes', () => {
+test('o polígono cobre todo alfa acima do corte (mips 0..4, grade 2× mais fina) e fica dentro da forma de antes', () => {
   const G = CONTORNO_T3.grade * 2;
   for (const { nome, cel, forma } of celulas) {
     const p = contornos.celulas[cel];
@@ -50,7 +50,7 @@ test('AC7b: o polígono cobre todo alfa acima do corte (mips 0..4, grade 2× mai
   }
 });
 
-test('AC7b: a área cai na proporção medida e os vértices ficam no teto', () => {
+test('a área cai na proporção medida e os vértices ficam no teto', () => {
   const media = forma => {
     const l = celulas.filter(c => c.forma === forma);
     for (const c of l) assert.ok(contornos.celulas[c.cel].length <= c.teto && contornos.celulas[c.cel].length >= 3, `${c.nome}: ${contornos.celulas[c.cel].length} vértices`);
