@@ -92,7 +92,6 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 | cachoeira e corredeira | mantêm a espuma própria; o traço não entra no branco |
 | noite | funciona; as pedras do fundo ficam bem à vista, talvez claras demais |
 | Artístico | a água dele fica como é, de cor sólida (operador): do fundo vivo só se monta ali o tronco que sai da água, e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
-
 | tronco meio de fora | o rastro o contorna |
 
 ## Etapas
@@ -102,9 +101,10 @@ Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da b
 1. **Cores e transparência.**
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
 3. **Rastro novo**, que usa o alvo da etapa 2.
-4. **Fundo vivo:** o lodo do banhado aprovado, pronto no ramo `claude/cm2-fundo-lodo`; sai junto com a etapa 1. Depois, os outros fundos e os lagos da montanha.
+4. **Fundo vivo:** os cinco fundos e os lagos da montanha prontos no ramo `claude/cm2-fundos` (o lodo, aprovado pelo operador, dentro dele); sai junto com a etapa 1.
    - Folhas [de cima](10_lodo.jpg), [de perto](11_lodo_perto.jpg) e [de noite](12_lodo_noite.jpg): o lodo. Dos troncos vale a folha [dos três lagos](13_lodo_tres_lagos.jpg): menos e mais variados.
-   - A terceira coluna das duas primeiras usa as cores do lodo do ensaio, só no navegador da foto: elas são da etapa 1.
+   - [Folhas](14_folhas.jpg), [plantas](15_plantas.jpg), [pedra](16_pedra.jpg) e [areia](17_areia.jpg): dois lagos de cada.
+   - A terceira coluna das folhas de fotos, menos na da noite e na dos três lagos, usa as cores do ensaio, só no navegador da foto: elas são da etapa 1.
 
 ## O ensaio
 
