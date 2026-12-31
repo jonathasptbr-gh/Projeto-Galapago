@@ -1,0 +1,131 @@
+/**
+ * O MOLDE de um corpo de formas simples: as cascas, as bolas e as mechas que os animais montam, já presas às juntas. Só
+ * junta números; a malha do three nasce em `corpo_animal.ts`.
+ *
+ * Unidades: metros. O focinho aponta para +z, y para cima, +x é a esquerda do animal, e os pés pousam em y = 0.
+ */
+import { viradoParaFora } from '../bichos_forma';
+import { cruz, soma, sub, unit, type V3 } from '../sim/v3';
+
+/** Os tons que um corpo usa; a cor de cada um é da pele (`dados/corpos.json`). */
+export const TONS = ['corpo', 'dorso', 'ventre', 'manta', 'mancha', 'ponta', 'pele', 'focinho', 'olho', 'brilho', 'casco', 'boca'] as const;
+export type Tom = (typeof TONS)[number];
+
+/** A quem o vértice se prende: uma junta, ou duas e quanto vai para a segunda (0 a 1). */
+export type Preso = string | readonly [string, string, number];
+
+export interface Molde {
+  readonly pos: number[];
+  readonly tom: Tom[];
+  readonly preso: Preso[];
+}
+
+export const novoMolde = (): Molde => ({ pos: [], tom: [], preso: [] });
+
+/** Um anel da casca: o centro, a meia-largura, quanto sobe e quanto desce dele, e a junta. */
+export interface Anel {
+  readonly c: V3;
+  readonly w: number;
+  readonly cima: number;
+  readonly baixo?: number;
+  readonly j: Preso;
+}
+
+/** O tom de um ponto da casca: `alto` vai de −1 (embaixo) a 1 (em cima); `k` é o anel. */
+export type TomDaCasca = Tom | ((alto: number, k: number) => Tom);
+
+interface Vertice { readonly p: V3; readonly j: Preso; readonly t: Tom }
+
+function tri(m: Molde, a: Vertice, b: Vertice, c: Vertice, dentro: V3): void {
+  for (const v of viradoParaFora(a.p, b.p, c.p, dentro) ? [a, b, c] : [a, c, b]) {
+    m.pos.push(v.p[0], v.p[1], v.p[2]);
+    m.tom.push(v.t);
+    m.preso.push(v.j);
+  }
+}
+
+/**
+ * A casca que passa pelos anéis, fechada nas pontas. `lado` é a direção da largura: x no tronco e na perna, z na asa.
+ * Com `bico`, a última ponta fecha nesse ponto.
+ */
+export function casca(m: Molde, aneis: readonly Anel[], lados: number, tom: TomDaCasca, { lado = [1, 0, 0] as V3, bico = null as V3 | null } = {}): void {
+  const n = aneis.length;
+  const voltas = aneis.map((a, k) => {
+    const t = unit(sub(aneis[Math.min(n - 1, k + 1)].c, aneis[Math.max(0, k - 1)].c));
+    let cima = unit(cruz(t, lado));
+    // O alto do anel é o alto do mundo, vá a casca para onde for; na perna, que desce a prumo, é a frente.
+    if (Math.abs(cima[1]) > Math.abs(cima[2]) ? cima[1] < 0 : cima[2] < 0) cima = [-cima[0], -cima[1], -cima[2]];
+    const larg = unit(cruz(cima, t));
+    return Array.from({ length: lados }, (_, i): Vertice => {
+      const ang = ((i + 0.5) / lados) * Math.PI * 2, s = Math.sin(ang), w = Math.cos(ang) * a.w, h = s * (s > 0 ? a.cima : a.baixo ?? a.cima);
+      const p: V3 = [a.c[0] + larg[0] * w + cima[0] * h, a.c[1] + larg[1] * w + cima[1] * h, a.c[2] + larg[2] * w + cima[2] * h];
+      return { p, j: a.j, t: typeof tom === 'string' ? tom : tom(s, k) };
+    });
+  });
+  for (let k = 0; k + 1 < n; k++) {
+    const A = voltas[k], B = voltas[k + 1], meio: V3 = [(aneis[k].c[0] + aneis[k + 1].c[0]) / 2, (aneis[k].c[1] + aneis[k + 1].c[1]) / 2, (aneis[k].c[2] + aneis[k + 1].c[2]) / 2];
+    for (let i = 0; i < lados; i++) {
+      const i2 = (i + 1) % lados;
+      tri(m, A[i], B[i], B[i2], meio);
+      tri(m, A[i], B[i2], A[i2], meio);
+    }
+  }
+  const tampa = (volta: Vertice[], a: Anel, dentro: V3, em: V3): void => {
+    const centro: Vertice = { p: em, j: a.j, t: typeof tom === 'string' ? tom : tom(0, a === aneis[0] ? 0 : n - 1) };
+    for (let i = 0; i < lados; i++) tri(m, volta[i], volta[(i + 1) % lados], centro, dentro);
+  };
+  tampa(voltas[0], aneis[0], aneis[1].c, aneis[0].c);
+  tampa(voltas[n - 1], aneis[n - 1], aneis[n - 2].c, bico ?? aneis[n - 1].c);
+}
+
+/** Uma bola achatada: `r` são os raios em x, y e z. */
+export function bola(m: Molde, c: V3, r: V3, lados: number, andares: number, j: Preso | ((p: V3) => Preso), tom: Tom | ((p: V3) => Tom)): void {
+  const ponto = (a: number, i: number): Vertice => {
+    const v = (a / andares) * Math.PI, h = ((i + (a % 2) / 2) / lados) * Math.PI * 2;
+    const u: V3 = [Math.sin(v) * Math.sin(h), Math.cos(v), Math.sin(v) * Math.cos(h)];
+    const p: V3 = [c[0] + u[0] * r[0], c[1] + u[1] * r[1], c[2] + u[2] * r[2]];
+    return { p, j: typeof j === 'function' ? j(u) : j, t: typeof tom === 'function' ? tom(u) : tom };
+  };
+  for (let a = 0; a < andares; a++) for (let i = 0; i < lados; i++) {
+    // Os andares se desencontram meia face: a faceta é um triângulo, e não uma placa.
+    const A = ponto(a, i), A2 = ponto(a, i + 1), B = ponto(a + 1, i), B2 = ponto(a + 1, i + 1);
+    if (a % 2 === 0) {
+      if (a + 1 < andares) tri(m, B, B2, A2, c);
+      if (a > 0) tri(m, A, A2, B, c);
+    } else {
+      if (a + 1 < andares) tri(m, A, B, B2, c);
+      tri(m, A, A2, B2, c);
+    }
+  }
+}
+
+/** Uma mecha de pelo ou pena curta: lasca de três faces, de `base` até `ate`, com `larg` de largura na raiz. */
+export function mecha(m: Molde, base: V3, ate: V3, larg: number, fora: V3, j: Preso, tom: Tom, ponta: Tom = tom): void {
+  const eixo = unit(sub(ate, base)), lado = unit(cruz(eixo, fora)), alto = unit(cruz(lado, eixo));
+  const v = (l: number, h: number): Vertice => ({ p: soma(base, [lado[0] * l + alto[0] * h, lado[1] * l + alto[1] * h, lado[2] * l + alto[2] * h]), j, t: tom });
+  const a = v(-larg / 2, 0), b = v(larg / 2, 0), c = v(0, larg * 0.32), p: Vertice = { p: ate, j, t: ponta };
+  const dentro: V3 = [(a.p[0] + b.p[0] + c.p[0] + ate[0]) / 4, (a.p[1] + b.p[1] + c.p[1] + ate[1]) / 4, (a.p[2] + b.p[2] + c.p[2] + ate[2]) / 4];
+  tri(m, a, c, p, dentro);
+  tri(m, b, c, p, dentro);
+  tri(m, a, b, p, dentro);
+}
+
+/** Uma pena: lâmina de duas águas, vista por cima e por baixo, da raiz `de` à ponta `ate`, larga no meio. */
+export function pena(m: Molde, de: V3, ate: V3, larg: number, fora: V3, jDe: Preso, jAte: Preso, tom: Tom, ponta: Tom): void {
+  const lado = unit(cruz(sub(ate, de), fora)), em = (t: number, l: number, h: number): V3 => [0, 1, 2].map((e) => de[e] + (ate[e] - de[e]) * t + lado[e] * l + fora[e] * h) as V3;
+  const raiz: Vertice = { p: em(0, 0, larg * 0.1), j: jDe, t: tom }, fim: Vertice = { p: ate, j: jAte, t: ponta };
+  const e: Vertice = { p: em(0.6, larg / 2, 0), j: jAte, t: tom }, d: Vertice = { p: em(0.6, -larg / 2, 0), j: jAte, t: tom }, meio: Vertice = { p: em(0.6, 0, larg * 0.12), j: jAte, t: tom };
+  const abaixo = em(0.5, 0, -1), acima = em(0.5, 0, 1);
+  tri(m, raiz, e, meio, abaixo);
+  tri(m, raiz, d, meio, abaixo);
+  tri(m, e, fim, meio, abaixo);
+  tri(m, d, fim, meio, abaixo);
+  tri(m, raiz, e, d, acima);
+  tri(m, e, fim, d, acima);
+}
+
+/** O mesmo pedaço dos dois lados: `f` recebe +1 (esquerda) e −1 (direita), e o sufixo da junta. */
+export function dosDoisLados(f: (s: 1 | -1, sufixo: 'E' | 'D') => void): void {
+  f(1, 'E');
+  f(-1, 'D');
+}
