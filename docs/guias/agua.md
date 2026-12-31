@@ -249,6 +249,15 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 
+### Fundo vivo
+
+Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.ts`, `fundo_vivo_view.ts`
+
+- **Um fundo por lago** (`fundoDoLago`), pelo voto da volta a 4 u da beira: serra dá pedra, mata folhas, campo plantas. Banhado só ganha com 70% (`LODO_DE`): quase todo lago tem um setor dele. Pântano é lodo. **Só o lodo se desenha**; os outros três seguem com o leito de hoje.
+- **Lodo:** lama escura (o canal da várzea, na água), troncos, galhos, alga e lentilha na beira, numa malha por chunk feita no Worker. A areia da foz e a corrente o tiram.
+- **O que está na água se pinta compensado** pela água de cima (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
+- **Tronco não barra nem sustenta**; os bichos que nadam o tratam como beira (`bordaComTroncos`). No Artístico não há malha nem tronco para eles.
+
 ### Reflexo
 
 - **Rios e lagos refletem árvore, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.

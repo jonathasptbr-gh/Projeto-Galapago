@@ -38,6 +38,7 @@ import {
 } from './margem_chunk';
 import { chaoDoChunk, type ChunkRelevo } from './relevo_chunk';
 import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
+import { fundoVivoDoChunk, type FundoVivo } from './fundo_vivo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { aguaFixaEm, blocosNoCampo } from './relevo';
@@ -111,6 +112,8 @@ export interface MargemChunk {
   blocos?: Float32Array | null;
   /** R48: as cachoeiras cuja borda está no chunk, prontas para o desenho. Não dependem dos selos. */
   quedas?: QuedaPronta[];
+  /** O fundo vivo dos lagos do chunk (`fundoVivoDoChunk`); `null` sem nenhum. */
+  fundo?: FundoVivo | null;
 }
 
 /**
@@ -331,14 +334,15 @@ export function prepararJanela(
       floraMs += performance.now() - tf;
     }
     const mt = margemETetoDoCampo(relevo);
-    const margem = mt?.margem ?? null;
+    const margem = mt?.margem ?? null, solta = pesoSoltoDoChunk(edicoes, cx, cz);
     return {
       cx,
       cz,
       margem,
       teto: mt?.teto ?? null,
       viva: vivaDoCampo(relevo, margem, mt?.conta),
-      lamina: laminaDoCampo(relevo, pesoSoltoDoChunk(edicoes, cx, cz)),
+      lamina: laminaDoCampo(relevo, solta),
+      fundo: fundoVivoDoChunk(cx, cz, semente, solta),
       pesos: relevo.pesos,
       trilha: relevo.trilha,
       blocos: blocosNoCampo(relevo.campo, semente),
@@ -440,6 +444,8 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
     if (l?.corredeira) out.push(l.corredeira.buffer as ArrayBuffer);
+    const f = m.fundo;
+    if (f) for (const a of [f.posicoes, f.normais, f.cores, f.uvs, f.fundo, f.indices, f.troncos]) out.push(a.buffer as ArrayBuffer);
     if (l?.tetoNaBorda) out.push(l.tetoNaBorda.buffer as ArrayBuffer);
     if (l?.corte) out.push(l.corte.entre.buffer as ArrayBuffer, l.corte.fracao.buffer as ArrayBuffer);
     for (const q of m.quedas ?? []) for (const a of [q.pos, q.normal, q.dado, q.tipo, q.indices, q.graos]) out.push(a.buffer as ArrayBuffer);

@@ -10,6 +10,7 @@
  */
 
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
+import { lodoEm } from './fundo_lago';
 import type { MargemViva } from './hidrografia';
 import { fluxoDaCorredeira, fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
@@ -191,8 +192,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
     // camadas de terra da parede seguem essa medida.
     res[k + 3] = v.cascalho;
     if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
-    // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama).
-    res[k + 5] = v.varzea;
+    // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama); na água, também o lodo do banhado.
+    const agua = margem[i] > 0 && v.varzea < 1 ? aguaFixaEm((ox * r + x) / r, (oz * r + z) / r, c.semente) : null;
+    res[k + 5] = agua ? Math.max(v.varzea, lodoEm((ox * r + x) / r, (oz * r + z) / r, agua, c.semente)) : v.varzea;
     // N1: altura do chão acima da água mais perto (sob a água, negativa) e a
     // lama com causa: a beira se desenha pela altura, não pela distância.
     const chao = c.campo.base[indiceNivel(c.campo, x, z)];

@@ -29,6 +29,7 @@ import {
 } from './flora_detalhada';
 import type { MalhasGrama, SistemaGrama } from './grama_view';
 import { malhaSombraMoitas } from './mancha_contato_view';
+import type { FundoVivoNaCena } from './fundo_vivo_view';
 import { fecharRamo } from './matrizes_fixas';
 import type { NuvensUniforms } from './nuvens';
 import { adiantarRamo } from './percurso_cena';
@@ -46,6 +47,7 @@ import { TAMANHO_CHUNK, chaveChunk } from './sim/mapa/campo';
 import { criarPacoteDoChunk, type DadosAoNascer, type DadosDoChunk, type FonteChunk } from './sim/mapa/dados_chunk';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { receberFormas } from './sim/mapa/formacoes_montanha';
+import { fundoVivoDoChunk } from './sim/mapa/fundo_vivo';
 import { gramaDosChunksAosPoucos } from './sim/mapa/grama_chunk';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { PlantaChao } from './sim/mapa/mancha_contato';
@@ -179,6 +181,7 @@ export interface PecasDaCena {
   /** A8c: o do chunk com beira d'água (lama de beira sem neve nem chuva). */
   materialRelevoBeira: THREE.Material;
   matAguaInterior: THREE.Material;
+  fundoVivo: FundoVivoNaCena;
   sistemaGrama: SistemaGrama;
   sistemaFlora: SistemaFlora | null;
   estiloChao: EstiloChao;
@@ -273,6 +276,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
     let terreno: THREE.Mesh | null = null;
     let relevo: Relevo | null = null;
     let aguaInterior: THREE.Mesh | null = null;
+    let soltarFundo: (() => void) | null = null;
     let regiao: MapaGerado | null = null;
     /** Um objeto só do job do relevo à lâmina: a margem é memorizada por ele. */
     let relevoChunk: ChunkRelevo | null = null;
@@ -350,6 +354,8 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
         aguaInterior.onBeforeRender = copiarFundoAgua;
         grupoChunk.add(aguaInterior);
       }
+      const fundo = agua ? agua.fundo : fundoVivoDoChunk(cx, cz, mapaJanela.semente, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
+      if (fundo) soltarFundo = p.fundoVivo.por(grupoChunk, fundo, cx, cz);
       // R48: as cachoeiras do chunk; quem as desenha é `quedas_view`, todas juntas.
       grupoChunk.userData.quedas = doWorker.quedas ?? quedasDoChunk(x0, z0, TAMANHO_CHUNK, mapaJanela.semente);
       medicao.marMs += performance.now() - t;
@@ -362,6 +368,8 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       relevoChunk = null;
       aguaInterior?.geometry.dispose();
       aguaInterior = null;
+      soltarFundo?.();
+      soltarFundo = null;
     };
 
     // --- flora ------------------------------------------------------------------

@@ -55,6 +55,7 @@ import {
   type MalhasGrama,
   type SistemaGrama,
 } from './grama_view';
+import { criarFundoVivo, type FundoVivoNaCena } from './fundo_vivo_view';
 import { criarMaterialRelevo, type Relevo } from './relevo_view';
 import { criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { criarOclusao, type UniformesOclusao } from './oclusao_view';
@@ -631,6 +632,8 @@ export interface CenaJanela extends World, PassoDosChunks {
   readonly grupoConteudo: THREE.Group;
   /** Uma instância degenerada de cada material da flora na cena, até a função devolvida rodar: a troca do MODO compila com ela o que a janela não tem. */
   porFloraDeAquecer(): () => void;
+  /** O fundo vivo dos lagos nasce desligado: o MODO o liga no NATURAL. */
+  readonly fundoVivo: Pick<FundoVivoNaCena, 'ligar' | 'troncos'>;
   /** L3.2: o grupo cujos filhos são os chunks na cena (`recorte_chunks`). */
   readonly grupoChunks: THREE.Group;
   /**
@@ -1020,6 +1023,7 @@ export async function construirCenaJanela(
   // Os chunks: quem monta, quem solta, quem guarda e quem refaz (um arquivo cada).
   const descarte = criarFilaDescarte();
   const cache = criarCacheDeChunks(chunksGrupo, descarte);
+  const fundoVivo = criarFundoVivo(chao.uniforms, nuvens, sistemaGrama.uniforms);
   const criarChunk = criarMontagemDeChunk({
     chao,
     chaoMat,
@@ -1027,6 +1031,7 @@ export async function construirCenaJanela(
     materialRelevo,
     materialRelevoBeira,
     matAguaInterior,
+    fundoVivo,
     sistemaGrama,
     sistemaFlora,
     estiloChao,
@@ -1586,6 +1591,7 @@ export async function construirCenaJanela(
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
     },
+    fundoVivo,
     refazerChunks: refeitos.refazer,
     ligarPreparoDeChunks: refeitos.ligar,
     processarRefeitos: (orcamentoMs = 4) => refeitos.processar(orcamentoMs),

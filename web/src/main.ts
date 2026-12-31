@@ -243,6 +243,7 @@ import { uMassaT3 } from './copa_t3_view';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
+import { bordaComTroncos } from './sim/mapa/fundo_vivo';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -1255,7 +1256,8 @@ let microJogador: JogadorMicro | null = null;
 const aguaMicro = consultasComSelos({
   prof: jogo.chao.fundura,
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
-  borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
+  // O tronco do fundo conta como beira: ninguém nasce nele nem o atravessa.
+  borda: (x, z) => (mapaJanela ? bordaComTroncos(x, z, aguaComBordaEm(x, z, mapaJanela.semente).borda, cenaJanela?.fundoVivo.troncos() ?? []) : -Infinity),
   junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
@@ -2488,6 +2490,7 @@ function aplicarResolucaoESombra(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
+  cenaJanela?.fundoVivo.ligar(modo !== 'artistico');
   avisarTela();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   // A água do modo novo e, na volta ao NATURAL, o espelho, que o ARTÍSTICO não usa, compilam aqui.
@@ -3801,6 +3804,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
+  cenaJanela.fundoVivo.ligar(modo !== 'artistico');
   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
   const cenaChao = cenaJanela;
   definirChaoDaSombra(() => cenaChao.chaoDaSombra());

@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
+import { BOIA, bordaComTroncos, fundoVivoDoChunk, troncosDoFundo } from '../src/sim/mapa/fundo_vivo';
+import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
+import { aguaComBordaEm, alturaProcedural, baciasDoRelevo } from '../src/sim/mapa/relevo';
+import type { Bacia } from '../src/sim/mapa/hidrografia';
+
+const SEMENTES = [42, 7, 2024];
+const L = 16;
+const lagos = (s: number): Bacia[] => baciasDoRelevo(-450, -450, 900, 900, s);
+/** Os chunks que o lago toca. */
+const chunksDo = (b: Bacia): Array<[number, number]> => {
+  const out: Array<[number, number]> = [], r = b.raioLago + 3;
+  for (let cx = Math.floor((b.lagoX - r) / L); cx <= Math.floor((b.lagoX + r) / L); cx++) for (let cz = Math.floor((b.lagoZ - r) / L); cz <= Math.floor((b.lagoZ + r) / L); cz++) out.push([cx, cz]);
+  return out;
+};
+/** O primeiro lago de lodo da semente, de água clara ou turva. */
+const deLodo = (s: number, pantano: boolean): Bacia => lagos(s).find((b) => !!b.pantano === pantano && fundoDoLago(b, s) === 'lodo')!;
+
+describe('o fundo de cada lago', () => {
+  it('sai do que há em volta: o pântano é lodo, e entre os lagos comuns o lodo não é a maioria', () => {
+    const conta: Record<FundoDoLago, number> = { lodo: 0, folhas: 0, plantas: 0, pedra: 0 };
+    for (const s of SEMENTES) for (const b of lagos(s).slice(0, 14)) {
+      const f = fundoDoLago(b, s);
+      if (b.pantano) {
+        expect(f).toBe('lodo');
+        continue;
+      }
+      conta[f]++;
+      const v = votosDaVolta(b, s);
+      expect(v.lodo + v.folhas + v.plantas + v.pedra).toBeCloseTo(1, 6);
+      if (v.lodo < LODO_DE) expect(v[f]).toBe(Math.max(v.folhas, v.plantas, v.pedra));
+      else expect(f).toBe('lodo');
+    }
+    const total = conta.lodo + conta.folhas + conta.plantas + conta.pedra;
+    expect(conta.lodo).toBeGreaterThan(0);
+    expect(conta.lodo).toBeLessThan(total / 2);
+    // Mais de um fundo além do lodo: o mundo varia.
+    expect([conta.folhas, conta.plantas, conta.pedra].filter((n) => n > 0).length).toBeGreaterThan(1);
+  });
+
+  it.each(SEMENTES)('semente %i: o lodo fica no lago dele, e nenhum no meio de um lago de outro fundo', (s) => {
+    let outros = 0;
+    for (const b of lagos(s).slice(0, 24)) {
+      const { agua } = aguaComBordaEm(b.lagoX, b.lagoZ, s);
+      if (!agua || agua.tipo !== 'lago' || fundoDoLago(b, s) === 'lodo') continue;
+      outros++;
+      expect(lodoEm(b.lagoX, b.lagoZ, agua, s)).toBe(0);
+    }
+    expect(outros).toBeGreaterThan(0);
+  });
+});
+
+describe('o lodo do banhado', () => {
+  it.each(SEMENTES)('semente %i: o tronco nasce inteiro na água, assentado no leito, e parte deles sai dela', (s) => {
+    let dentro = 0, fora = 0;
+    for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo')) {
+      for (const t of troncosDoFundo(b.lagoX - 14, b.lagoZ - 14, b.lagoX + 14, b.lagoZ + 14, s)) {
+        for (const [x, y, z] of [t.a, t.b]) {
+          const p = aguaComBordaEm(x, z, s);
+          expect(p.agua).not.toBeNull();
+          expect(p.borda).toBeGreaterThan(0);
+          expect(y).toBeGreaterThan(alturaProcedural(x, z, s));
+        }
+        expect(t.a[1]).toBeLessThan(t.agua.nivel + 0.2);
+        if (t.fora) expect(t.b[1]).toBeGreaterThan(t.agua.nivel);
+        if (t.fora) fora++;
+        else dentro++;
+      }
+    }
+    expect(fora).toBeGreaterThan(0);
+    expect(dentro).toBeGreaterThan(0);
+  });
+
+  it.each(SEMENTES)('semente %i: a malha do chunk é a mesma toda vez, com índices certos e a sombra só do que é madeira', (s) => {
+    let achou = 0;
+    for (const pantano of [false, true]) for (const [cx, cz] of chunksDo(deLodo(s, pantano))) {
+      const f = fundoVivoDoChunk(cx, cz, s);
+      if (!f) continue;
+      achou++;
+      const n = f.posicoes.length / 3;
+      expect(f.indices.every((i) => i < n)).toBe(true);
+      expect(f.posicoes.every(Number.isFinite) && f.fundo.every(Number.isFinite)).toBe(true);
+      expect(f.solidos % 3).toBe(0);
+      for (let i = 0; i < n; i++) {
+        expect(f.cores[4 * i + 3]).toBe(255);
+        const boia = f.fundo[3 * i + 2] >= BOIA;
+        // O que boia está à flor d'água; o resto, no leito ou acima dele.
+        if (boia) expect(Math.abs(f.fundo[3 * i + 1])).toBeLessThan(0.02);
+        else expect(f.fundo[3 * i]).toBeGreaterThanOrEqual(0);
+      }
+      for (const i of f.indices.subarray(0, f.solidos)) expect(f.fundo[3 * i + 2]).toBeLessThan(BOIA);
+      expect(fundoVivoDoChunk(cx, cz, s)).toEqual(f);
+      // O teto do lote inteiro são 82 mil triângulos na janela de 25 chunks.
+      expect(f.indices.length / 3).toBeLessThan(82000 / 25);
+    }
+    expect(achou).toBeGreaterThan(0);
+  });
+
+  it.each(SEMENTES)('semente %i: quem nada não atravessa o tronco, e longe dele a beira é a da água', (s) => {
+    const b = lagos(s).find((l) => troncosDoFundo(l.lagoX - 5, l.lagoZ - 5, l.lagoX + 5, l.lagoZ + 5, s).length > 0)!;
+    const listas = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.troncos ?? []);
+    const livreEm = (x: number, z: number): number => bordaComTroncos(x, z, aguaComBordaEm(x, z, s).borda, listas);
+    for (const t of troncosDoFundo(b.lagoX - 5, b.lagoZ - 5, b.lagoX + 5, b.lagoZ + 5, s)) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(livreEm(t.a[0] + (t.b[0] - t.a[0]) * k, t.a[2] + (t.b[2] - t.a[2]) * k)).toBeLessThan(0);
+    }
+    for (let i = 0; i < 200; i++) {
+      const x = b.lagoX - 10 + (i % 20), z = b.lagoZ - 10 + Math.floor(i / 20) * 2, agua = aguaComBordaEm(x, z, s).borda, livre = livreEm(x, z);
+      expect(livre).toBeLessThanOrEqual(agua);
+      if (agua <= 0) expect(livre).toBe(agua);
+    }
+  });
+
+  it('a água editada tira o fundo de onde ela passa', () => {
+    const [cx, cz] = chunksDo(deLodo(42, false)).find(([x, z]) => fundoVivoDoChunk(x, z, 42))!;
+    expect(fundoVivoDoChunk(cx, cz, 42, () => 1)).toBeNull();
+    // Só o que tem o centro do lado solto sai: os dois lados somam o inteiro.
+    const inteiro = fundoVivoDoChunk(cx, cz, 42)!, corte = cx * L + inteiro.posicoes[0];
+    const [de, ate] = [1, -1].map((l) => fundoVivoDoChunk(cx, cz, 42, (x) => ((x - corte) * l > 0 ? 1 : 0))?.indices.length ?? 0);
+    expect(de).toBeLessThan(inteiro.indices.length);
+    expect(de + ate).toBe(inteiro.indices.length);
+  });
+
+  it('os triângulos dos moldes olham para fora', () => {
+    for (const m of Object.values(MOLDES_DO_FUNDO).flat()) for (let t = 0; t < m.i.length; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((e) => m.v.slice(m.i[t + e] * 3, m.i[t + e] * 3 + 3));
+      const u = b.map((v, e) => v - a[e]), w = c.map((v, e) => v - a[e]), face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const soma = [0, 1, 2].reduce((q, e) => q + face[e] * (m.n[m.i[t] * 3 + e] + m.n[m.i[t + 1] * 3 + e] + m.n[m.i[t + 2] * 3 + e]), 0);
+      expect(soma).toBeGreaterThan(0);
+    }
+  });
+});
