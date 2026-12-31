@@ -572,7 +572,7 @@ describe('o espelho de plantas', () => {
     for (const m of feitas) expect((m.geometry.attributes.color as THREE.InstancedBufferAttribute).meshPerAttribute).toBeGreaterThan(1e5);
   });
 
-  it.each([['em pé', 'flora:Folhas_salgueiro', 'copa-t3'], ['deitada', 'flora:Copas_caidas_larga@Folhas_salgueiro', 'copa-deitada-t3']])('DS53: a copa %s vai da base para o topo, com e sem índice, e a malha do lote não se refaz por isso', (_, nome, material) => {
+  it.each([['em pé', 'flora:Folhas_salgueiro', 'copa-t3'], ['deitada', 'flora:Copas_caidas_larga@Folhas_salgueiro', 'copa-deitada-t3']])('a copa %s vai da base para o topo, com e sem índice, e a malha do lote não se refaz por isso', (_, nome, material) => {
     const { r, cru } = renderer(), cena = new THREE.Scene(), feitas: THREE.InstancedMesh[] = [], mat = new THREE.MeshBasicMaterial({ name: material });
     const programas = new Map<string, unknown>();
     Object.assign(cru, { properties: { get: () => ({ programs: programas }) } });

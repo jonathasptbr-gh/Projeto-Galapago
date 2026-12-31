@@ -68,7 +68,7 @@ const PIXEL = new Uint8Array(4);
 
 /**
  * As partes do material do chão, cada uma pelos trechos do fragmento que a escrevem na cor: sem eles o
- * compilador larga também a conta que só servia a ela. Trecho que mudou no shader do chão reprova `ds17_etapas.test.ts`.
+ * compilador larga também a conta que só servia a ela. Trecho que mudou no shader do chão reprova `etapas_chao_refracao.test.ts`.
  */
 export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: readonly (readonly [RegExp, string])[] }>> = {
   musgo: { rotulo: 'o musgo da nascente', cortes: [[/corBioma = mix\(corBioma, uMusgo [^;]+;/, '']] },

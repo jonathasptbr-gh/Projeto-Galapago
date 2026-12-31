@@ -12,7 +12,7 @@ import { LAMINAS_CERDA } from '../src/sim/grama_caixas';
 // AC3: a espessura mínima da lâmina. O shader não roda aqui; o que se prova é a
 // geometria: sem a chave, os triângulos que rasterizam são os de antes (3 por
 // lâmina, a ponta num vértice só), e a troca do índice é no lugar.
-describe('AC3: espessura mínima da lâmina (geometria das cerdas)', () => {
+describe('espessura mínima da lâmina (geometria das cerdas)', () => {
   const triangulos = (idx: ArrayLike<number>, pos: ArrayLike<number>): string[] => {
     const out: string[] = [];
     for (let k = 0; k < idx.length; k += 3) {

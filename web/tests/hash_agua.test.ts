@@ -81,7 +81,7 @@ const GRAVADO: Record<number, { chunks: string; pontos: string; n: number }> = {
   2024: { chunks: '921e1450', pontos: '005bfa06', n: 5 },
 };
 
-describe('M-L1/M-L5 — água, margem e lâmina iguais às de antes', () => {
+describe('água, margem e lâmina iguais às de antes', () => {
   for (const s of [42, 7, 2024]) {
     it(`semente ${s}`, () => {
       const h = hashDaSemente(s);

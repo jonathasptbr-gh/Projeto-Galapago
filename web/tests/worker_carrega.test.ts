@@ -43,7 +43,7 @@ describe('o Worker do preparo', () => {
   });
 
   // A montanha leva segundos de cada lado: um caso faz o chão no Worker, o outro o refaz aqui e compara.
-  describe.each(['no campo', 'na montanha'])('RT8: o Worker faz o mesmo chão da thread principal, %s', (onde) => {
+  describe.each(['no campo', 'na montanha'])('o Worker faz o mesmo chão da thread principal, %s', (onde) => {
     const m = primeiraMontanha(42), [x, z] = onde === 'no campo' ? [160, -112] : [m.x, m.z].map((v) => Math.floor(v / 16) * 16);
     let base: Float32Array | undefined;
     const noWorker = (): Float32Array => {
@@ -68,7 +68,7 @@ describe('o Worker do preparo', () => {
     });
   });
 
-  it('LC2: na serra, o Worker faz o mesmo chão, a mesma grama e as mesmas pedras da thread principal', () => {
+  it('na serra, o Worker faz o mesmo chão, a mesma grama e as mesmas pedras da thread principal', () => {
     // A janela do castelo de pedra da semente 42; o chunk dele.
     const c = castelosNaArea(-350, -350, 350, 350, 42)[0], canto = (v: number): number => Math.floor(v / TAMANHO_CHUNK) * TAMANHO_CHUNK;
     const chunks = [[Math.floor(c.x / TAMANHO_CHUNK), Math.floor(c.z / TAMANHO_CHUNK)]] as const, [ox, oz] = [canto(c.x) - 32, canto(c.z) - 32];
@@ -80,7 +80,7 @@ describe('o Worker do preparo', () => {
     expect(resumo(dados!)).toBe(resumo(daqui));
   });
 
-  it('LC5: na mata em zonas o Worker faz as mesmas árvores, plantas e marcos, a mesma grama e a mesma trilha no chão da thread principal', () => {
+  it('na mata em zonas o Worker faz as mesmas árvores, plantas e marcos, a mesma grama e a mesma trilha no chão da thread principal', () => {
     const chunks = [[35, -35]] as const, [ox, oz] = [528, -592];
     let dados: DadosJanelaPreparados | undefined;
     const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: DadosJanelaPreparados }) => void } = { postMessage: (m) => { dados = m.dados; } };

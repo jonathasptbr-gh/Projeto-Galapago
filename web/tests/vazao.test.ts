@@ -54,7 +54,7 @@ function navegador(cpu: number, gpu: (t: number) => number, { engole = 0, semDes
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe('DS34: o jogo sem esperar a tela', () => {
+describe('o jogo sem esperar a tela', () => {
   it('a vazão é a do lado que demora mais, CPU ou GPU, com as duas trabalhando juntas', () => {
     for (const [cpu, gpu] of [[4, 10], [9, 5], [3, 25]] as const) {
       const n = navegador(cpu, () => gpu), m = n.rodar()!, r = resumirVazao(m.trechos)!;
@@ -134,7 +134,7 @@ describe('DS34: o jogo sem esperar a tela', () => {
   });
 });
 
-describe('DS34: o resultado', () => {
+describe('o resultado', () => {
   const trecho = (quadros: number, ms: number, x: Partial<TrechoVazao> = {}): TrechoVazao =>
     ({ acalmando: false, inteiro: true, t_s: 5, quadros, ms, intervalos: Array(quadros).fill(ms / quadros) as number[], cpu: [4, 4], espera_ms: 0, carga_gpu_ms: 4, carga_cpu_ms: 2, ...x });
 
@@ -206,7 +206,7 @@ describe('DS34: o resultado', () => {
   });
 });
 
-describe('DS34: soltar o jogo da tela', () => {
+describe('soltar o jogo da tela', () => {
   /** O TESTE DE LIMITES num navegador de mentira, com o jogo sempre pronto. */
   function preparar(com: object) {
     const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {}, remove: () => {} });
@@ -357,7 +357,7 @@ describe('DS34: soltar o jogo da tela', () => {
   });
 });
 
-describe('DS34: a carga fixa da CPU', () => {
+describe('a carga fixa da CPU', () => {
   it('é a mesma conta em toda versão e toda máquina: mudar um número dela pede outra soma aqui', () => {
     expect(contaFixa()).toBe(contaFixa());
     expect(contaFixa()).toBe(334.509574218797);

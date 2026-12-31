@@ -73,7 +73,7 @@ function troncoDe(a: ArvoreMapa, semente: number, chao: (x: number, z: number) =
 }
 const mundoDe = (tronco: MundoCena['tronco']): MundoCena => ({ prof: () => 0, bioma: () => 'floresta', junco: () => null, tronco });
 
-describe('B62: o esquilo sobe na casca desenhada', () => {
+describe('o esquilo sobe na casca desenhada', () => {
   it.each(JANELAS_4_SEMENTES)('semente %i (%i, %i): da corrida ao buraco, os pés ficam na casca', (semente, x, z) => {
     const { chao, troncos } = cena(semente, x, z);
     expect(troncos.length).toBeGreaterThan(100);

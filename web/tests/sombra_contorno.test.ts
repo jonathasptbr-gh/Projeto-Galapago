@@ -270,7 +270,7 @@ describe('corte das instâncias', () => {
   });
 });
 
-describe('DS38: o contorno no vértice da copa', () => {
+describe('o contorno no vértice da copa', () => {
   /** A conta do `CORTE_NO_VERTICE`: o centro nos eixos da câmera da sombra. */
   const foraNoVertice = (x: number, y: number, raio: number): boolean => {
     const u = uContornoSombra.value;

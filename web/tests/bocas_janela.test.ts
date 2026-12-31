@@ -29,7 +29,7 @@ afterAll(() => {
   trocarMemoriaHidro(principal);
 });
 
-describe('bocas da janela (B39)', () => {
+describe('bocas da janela', () => {
   it('cobre toda célula que um ponto da janela pede', () => {
     for (const o of PERCURSO) {
       const t = tabelas.get(o.join(','))!;

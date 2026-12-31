@@ -52,7 +52,7 @@ function sorteio(semente: number): () => number {
   };
 }
 
-describe('encaixe da câmera da sombra em texel (L3.4)', () => {
+describe('encaixe da câmera da sombra em texel', () => {
   const antes = OTIM.encaixeTexel;
   afterEach(() => {
     OTIM.encaixeTexel = antes;
@@ -111,7 +111,7 @@ describe('encaixe da câmera da sombra em texel (L3.4)', () => {
     }
   });
 
-  it('DS42: a caixa que anda leva todo ponto o mesmo número inteiro de texels, na mesma profundidade', () => {
+  it('a caixa que anda leva todo ponto o mesmo número inteiro de texels, na mesma profundidade', () => {
     const r = sorteio(11), mapa = 4096;
     for (let caso = 0; caso < 20; caso++) {
       const dir = new THREE.Vector3(r() - 0.5, 0.4 + r(), r() - 0.5).normalize(), foco = new THREE.Vector3(500 * r(), 5 * r(), -500 * r());

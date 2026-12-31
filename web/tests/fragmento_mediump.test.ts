@@ -90,7 +90,7 @@ afterEach(() => {
   EMULACAO_MEDIUMP.bits = 0;
 });
 
-describe('AC5 — mediump no fragmento', () => {
+describe('mediump no fragmento', () => {
   it('a chave nasce ligada e a emulação desligada', () => {
     expect(OTIM.mediumpFragmento).toBe(true);
     expect(EMULACAO_MEDIUMP.bits).toBe(0);

@@ -38,7 +38,7 @@ afterEach(() => {
   configurarQualidadeAgua(true, true, 'cena');
 });
 
-describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
+describe('água — o brilho capilar (ligação sem GPU, não prova imagem/FPS)', () => {
   it('usa os astros reais do calendário, sem piso de elevação nem direção misturada', () => {
     const { ceu, atualizar } = preparar();
     const estado = atualizar(14, 0);
@@ -91,7 +91,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     mat.dispose();
   });
 
-  it('céu fechado e precipitação apagam B2 de dia e de noite, sem alterar o ambiente', () => {
+  it('céu fechado e precipitação apagam o brilho capilar de dia e de noite, sem alterar o ambiente', () => {
     const { ceu, clima, atualizar } = preparar();
     for (const hora of [0, 12]) {
       for (const [nuvens, precipitacao] of [[1, 0], [0, 0.3]]) {

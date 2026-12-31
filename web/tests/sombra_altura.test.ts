@@ -24,7 +24,7 @@ const luz = (elevacao: number, azimute: number): THREE.Vector3 => {
   return new THREE.Vector3(Math.cos(a) * Math.cos(e), -Math.sin(e), Math.sin(a) * Math.cos(e));
 };
 
-describe('quanto a sombra cai (DO1)', () => {
+describe('quanto a sombra cai', () => {
   beforeEach(() => comecarAlturas());
   afterEach(() => comecarAlturas());
 
@@ -187,7 +187,7 @@ describe('quanto a sombra cai (DO1)', () => {
     expect([0, 1].map(() => alturaDaMalha(chaoDe(-16, -16, 60, () => 1), g, d, 99) < 10)).toEqual([true, true]);
   });
 
-  it('a altura não depende da ordem dos vértices nem de como a posição está guardada (DS37)', () => {
+  it('a altura não depende da ordem dos vértices nem de como a posição está guardada', () => {
     const chao = grade(chaoDe(-32, -32, 64, () => 0));
     // Uma chapa baixa de 20 × 20 u com a ponta alta num canto: o canto em cada um dos quatro lados, no começo e no fim da lista.
     const altura = (sx: number, sz: number, inverte: boolean, solta: boolean): number => {
@@ -208,7 +208,7 @@ describe('quanto a sombra cai (DO1)', () => {
     }
   });
 
-  it('a malha adiantada (DS37) não gasta o orçamento do quadro e dá a mesma altura; a que muda depois é medida de novo', () => {
+  it('a malha adiantada não gasta o orçamento do quadro e dá a mesma altura; a que muda depois é medida de novo', () => {
     const g = grade(chaoDe(-32, -32, 64, () => 0)), d = luz(60, 0);
     const larga = (): THREE.Mesh => chaoDe(-16, -16, 60, (x, z) => 1 + Math.sin(x) + Math.cos(z), 'pedra');
     const direta = alturaDaMalha(larga(), g, d, 99);

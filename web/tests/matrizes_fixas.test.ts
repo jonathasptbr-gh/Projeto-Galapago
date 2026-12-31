@@ -43,7 +43,7 @@ function matrizes(o: THREE.Object3D): number[] {
   return out;
 }
 
-describe('L1.2 — contêineres parados', () => {
+describe('contêineres parados', () => {
   it('mesmas matrizes de mundo que a árvore com auto-atualização', () => {
     const a = montar(false), b = montar(true);
     expect(b.cena.matrixAutoUpdate).toBe(false);
@@ -82,7 +82,7 @@ describe('L1.2 — contêineres parados', () => {
   });
 });
 
-describe('DS27 — ramo fechado (o chunk montado)', () => {
+describe('ramo fechado (o chunk montado)', () => {
   const congelado = (x: number): THREE.Mesh => {
     const m = new THREE.Mesh();
     m.position.x = x;

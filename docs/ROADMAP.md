@@ -39,7 +39,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, em (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800 quedas; semente 2024, em (-795, 172)) | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
-| B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`pt1_travessia.test.ts`); traço lento corta a corrida | criatura | aberto |
+| B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`travessia_pedras.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
 | B117 | o TELEPORTE › CORREDEIRA, citado no guia da água, não existe | menu | aberto |
 

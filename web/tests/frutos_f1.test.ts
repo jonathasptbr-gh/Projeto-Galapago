@@ -66,8 +66,8 @@ function anoDaEspecie(especie: string, passos = 448, frutos = 300): Map<FaseFrut
   return porFase;
 }
 
-describe('item 2 — fenologia dos frutos', () => {
-  it('toda espécie com âncora (F1, e a tília F0 desde o T2b) tem fenologia, e só elas', () => {
+describe('fenologia dos frutos', () => {
+  it('toda espécie com âncora (as F1 e a tília) tem fenologia, e só elas', () => {
     const F0_ANCORAS = (base.meta as { ancoras: Record<string, number[][]> }).ancoras;
     const comAncora = new Set([...Object.keys(ANCORAS), ...Object.keys(F0_ANCORAS)].map((k) => k.split('_')[0].toLowerCase()));
     expect([...comAncora].sort()).toEqual([...F1].sort());
@@ -132,7 +132,7 @@ describe('item 2 — fenologia dos frutos', () => {
   });
 });
 
-describe('item 2 — frutos nas árvores do plano', () => {
+describe('frutos nas árvores do plano', () => {
   it('a âncora sai de dentro da copa para a casca: para fora, sem descer, e com poucas folhas à frente', () => {
     let andaram = 0, total = 0;
     for (const nome of Object.keys(BRUTAS)) {

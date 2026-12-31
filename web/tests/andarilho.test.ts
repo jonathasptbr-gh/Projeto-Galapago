@@ -22,7 +22,7 @@ function mapa(celulas: string[], alturas?: number[][]): Mundo {
   return Mundo.criar({ celula_px: 32, celulas, alturas }, TERRENOS);
 }
 
-describe('passo do jogador no mapa (F5)', () => {
+describe('passo do jogador no mapa', () => {
   it('anda no mesmo nível e é barrado pela água', () => {
     const m = mapa([',,~']);
     const a = andarNoMapa(m, 0.5, 0.5, 0.2, 0);

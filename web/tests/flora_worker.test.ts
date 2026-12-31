@@ -61,7 +61,7 @@ function esperadoPeloThree(plano: PlanoFlora): Map<string, { m: Float32Array; c:
     lista.forEach((it, i) => {
       // R6/R6b: a árvore inclinada para a água (a mata ciliar põe árvores
       // nestes chunks) usa a forma fechada, conferida contra a geometria em
-      // `margem_r6`; o resto continua contra o `compose` do three.
+      // `margem_beira_mata`; o resto continua contra o `compose` do three.
       if (it.inclina) {
         comporInclinado(m, i, it.x, it.y, it.z, it.giro, it.inclina[0], it.inclina[1], it.inclina[2], ...it.escala);
         cor.setScalar(it.cor).toArray(c, i * 3);

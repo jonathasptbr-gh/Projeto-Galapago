@@ -7,7 +7,7 @@ import { escolherPasso, type ChaoSom } from '../src/sim/som';
 const SEMENTES = [42, 7, 3, 20261130];
 const DE = { x: 0, z: 0 };
 
-describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () => {
+describe('as paradas, os marcos, o passo e os bichos da mata em zonas', () => {
   it.each(SEMENTES)('as cinco paradas existem, e mostram o que dizem (semente %i)', (s) => {
     const l = Object.fromEntries(PARADAS_DA_MATA.map((p) => [p, lugarDaMata(p, s, DE)!]));
     for (const p of PARADAS_DA_MATA) expect(Math.hypot(...l[p].olhar)).toBeCloseTo(1, 6);

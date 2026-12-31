@@ -39,7 +39,7 @@ describe('arquivos da abertura', () => {
     expect(pedidos).toBe(3);
   });
 
-  it('DS21: o que se adianta com a tela da semente à vista não falha antes da entrada, e nela recomeça', async () => {
+  it('o que se adianta com a tela da semente à vista não falha antes da entrada, e nela recomeça', async () => {
     let entrar!: () => void, falhou = false;
     adiantarAte(new Promise<void>((r) => { entrar = r; }));
     rede = cai;

@@ -27,7 +27,7 @@ function diaEHora(dia: number, hora: number): number {
 }
 
 describe('calendário', () => {
-  it('item 5: dia de ~6,4 min, semana de ~45 min, mês de ~3 h, ano de ~12 h reais', () => {
+  it('dia de ~6,4 min, semana de ~45 min, mês de ~3 h, ano de ~12 h reais', () => {
     const t = new Tempo(cfg);
     expect(t.segundosReaisPorDia).toBe(386);
     expect(t.fator).toBeCloseTo(86400 / 386, 9);
@@ -83,7 +83,7 @@ describe('calendário', () => {
     }
   });
 
-  it('R26: parado, o instante não anda; para trás, volta por onde veio, também antes do primeiro ano', () => {
+  it('parado, o instante não anda; para trás, volta por onde veio, também antes do primeiro ano', () => {
     const t = noInstante(diaEHora(2, 6));
     const antes = t.estado();
     t.definirVelocidade(0);
@@ -104,7 +104,7 @@ describe('calendário', () => {
     expect(t.segundos).toBeCloseTo(diaEHora(2, 6), 3);
   });
 
-  it('R26: a passagem pelo instante 0 não dá salto no céu nem no clima', () => {
+  it('a passagem pelo instante 0 não dá salto no céu nem no clima', () => {
     const t = new Tempo(cfg), clima = new Clima(climaJson as never);
     let antes: { sol: number; lua: number; temp: number; chuva: number; nuvens: number } | null = null;
     for (let s = -7200; s <= 7200; s += 60) {
@@ -120,7 +120,7 @@ describe('calendário', () => {
     }
   });
 
-  it('R26: o ACELERADOR: meio parado, 1× logo ao lado, 1000× nas pontas, e a posição volta à mesma velocidade', () => {
+  it('o ACELERADOR: meio parado, 1× logo ao lado, 1000× nas pontas, e a posição volta à mesma velocidade', () => {
     expect([-100, -8, -3, 0, 3, 8, 100].map(velocidadeDoSlider)).toEqual([-1000, -1, 0, 0, 0, 1, 1000]);
     for (let k = -100; k <= 100; k++) {
       const v = velocidadeDoSlider(k);
@@ -396,7 +396,7 @@ describe('temperatura e utilidades', () => {
   });
 });
 
-describe('item 5 — calendário novo (semana, lunação, noite)', () => {
+describe('calendário novo (semana, lunação, noite)', () => {
   it('a data do HUD conta dia e semana a partir de 1', () => {
     expect(rotuloData(noInstante(diaEHora(0, 3)).estado())).toBe('dia 1 · sem. 1');
     expect(rotuloData(noInstante(diaEHora(9, 9)).estado())).toBe('dia 10 · sem. 2');

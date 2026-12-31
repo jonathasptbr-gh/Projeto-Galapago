@@ -3,7 +3,7 @@ import { LIMITE_COORDENADA, SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { SEMENTE_MAX, normalizarSemente, origemDaBusca, sementeDaFracao } from '../src/sim/mapa/semente';
 import { decidirAbertura, urlSemMundo } from '../src/abertura';
 
-describe('origem da URL (F4)', () => {
+describe('origem da URL', () => {
   it('lê origem múltipla de 16 dentro do limite de coordenadas; resto é null', () => {
     expect(origemDaBusca('')).toBeNull();
     expect(origemDaBusca('?x=-80&z=-64')).toEqual([-80, -64]);
@@ -21,7 +21,7 @@ describe('origem da URL (F4)', () => {
   });
 });
 
-describe('S1 — a mesma regra para a URL e a tela de abertura', () => {
+describe('a mesma regra para a URL e a tela de abertura', () => {
   it('normalizarSemente: inteiro de 0 a SEMENTE_MAX; vazio, fração, negativo e acima da faixa são recusados', () => {
     expect(normalizarSemente('42')).toBe(42);
     expect(normalizarSemente('  7 ')).toBe(7);

@@ -33,7 +33,7 @@ function cobertura(dados: Uint8Array): number {
   return n / (dados.length / 4);
 }
 
-describe('estilo E5 — chão e grama pintados', () => {
+describe('estilo pintado — chão e grama', () => {
   it('chão e grama dividem os MESMOS uniforms do estilo', () => {
     const { chao, sistema } = cena();
     for (const nome of NOMES_ESTILO_CHAO) expect(sistema.uniforms[nome]).toBe(chao.uniforms[nome]);
@@ -41,7 +41,7 @@ describe('estilo E5 — chão e grama pintados', () => {
     expect(chao.uniforms.uChaoTerraForca.value).toBe(ESTILO_PADRAO.chao.terraForca);
   });
 
-  it('o cartão do carpete nasce com a arte pintada (E5), sem troca em tempo de jogo', () => {
+  it('o cartão do carpete nasce com a arte pintada, sem troca em tempo de jogo', () => {
     const { malhas } = cena();
     const mat = malhas.camadas.cartoes[0].material as THREE.MeshLambertMaterial;
     const pintada = texturaCartaoPintada();
@@ -51,7 +51,7 @@ describe('estilo E5 — chão e grama pintados', () => {
     expect(laminasDoCartaoPintado().length).toBeLessThan(12);
   });
 
-  it('estados (E8): o matiz pintado da lâmina segue a estação sem recompilar', () => {
+  it('estados: o matiz pintado da lâmina segue a estação sem recompilar', () => {
     const { sistema, malhas } = cena();
     const mat = malhas.camadas.tufos[0].material as THREE.Material;
     const chave = mat.customProgramCacheKey();

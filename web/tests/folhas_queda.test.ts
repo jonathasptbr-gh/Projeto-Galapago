@@ -16,7 +16,7 @@ import fogoJson from '../../dados/fogo.json';
  */
 
 describe('a folha que cai é da árvore da janela', () => {
-  it.each([42, 7, 1234])('B73, semente %i: a conífera da serra não solta folha, e segue abrigando', (semente) => {
+  it.each([42, 7, 1234])('semente %i: a conífera da serra não solta folha, e segue abrigando', (semente) => {
     let vistas = 0;
     for (const [dx, dz] of [[0, 0], [160, 0], [0, 160], [-160, 0], [0, -160], [320, 320], [-320, 320]]) {
       const [ox, oz] = origemDoSelo(semente);
@@ -39,7 +39,7 @@ describe('a folha que cai é da árvore da janela', () => {
 
 });
 
-describe('B64: a árvore queimada fica sem copa nas partículas', () => {
+describe('a árvore queimada fica sem copa nas partículas', () => {
   /** A janela em `dx`: as copas e o fogo dela, como o jogo monta. */
   function janela(semente: number, dx: number): { copas: CopaDaFolha[]; fogo: Fogo } {
     const [ox, oz] = origemDoSelo(semente);

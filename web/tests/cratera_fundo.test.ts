@@ -48,7 +48,7 @@ function cenario() {
   return { origem, mapa, antes, alvo, selo };
 }
 
-describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', () => {
+describe('fundo de cratera sem vegetação, chão de terra e escombros', () => {
   it('terra e fundo seguem o rebaixo: miolo sim, borda e fora não', () => {
     const e: EdicaoRelevo = { x: 0, z: 0, ...SELO_RELEVO.cratera };
     expect(terraDeCratera([e], 0, 0)).toBe(1);
@@ -150,7 +150,7 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     expect(vegNova.arvores.length).toBe(veg.arvores.length);
   });
 
-  it('B2: o preparo do Worker tira a árvore do fundo como o caminho síncrono', () => {
+  it('o preparo do Worker tira a árvore do fundo como o caminho síncrono', () => {
     const { origem, selo } = cenario();
     // `prepararJanela` sem chunks: só mapa e vegetação (a parte que importa).
     const pre = prepararJanela(origem[0], origem[1], SEMENTE, [], [selo]);
@@ -161,7 +161,7 @@ describe('T6 — fundo de cratera sem vegetação, chão de terra e escombros', 
     expect(pre.vegetacao.arvores).toEqual(vegSinc.arvores);
   });
 
-  it('B2: selo feito com o pedido no Worker sai na construção da Mundo (sem árvore fantasma)', () => {
+  it('selo feito com o pedido no Worker sai na construção da Mundo (sem árvore fantasma)', () => {
     // A corrida: o Worker preparou SEM o selo; o `main` remove as árvores das
     // crateras de todas as edições antes da `Mundo` (`construir.mundo`).
     const { origem, alvo, selo } = cenario();

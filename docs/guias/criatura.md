@@ -71,7 +71,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 - **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `sistema_entrada.test.ts` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `caminho.test.ts`, `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
+**Conferir:** `sistema_entrada` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `caminho`, `dois_dedos`, `toque_atira_e_bote`, `corrida_travada` (do toque até cada parada), `rota_acaba`, `toque_duplo_e_barra` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -107,7 +107,7 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 - **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
-**Conferir:** `sistema_camera.test.ts`, `rt2_camera.test.ts`, `camera3d.test.ts`, `r43_paisagem.test.ts` e o e2e `paisagem`.
+**Conferir:** `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera3d.test.ts`, `tela_deitada.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 
@@ -193,7 +193,7 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Alvo que reage** (`sim/alvos.ts`): o corpo já sabe perseguir, acertar no bote ou no fim do traço, empurrar e levar golpe (`invencivel_s`), mas hoje nada no mundo é esse alvo. Espera as formas e o perigo do [esqueleto](../ROADMAP.md).
 
-**Conferir:** testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts`, `b119_bote.test.ts` e `cb1_decisoes.test.ts`.
+**Conferir:** testes `toque_atira_e_bote.test.ts` e `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts` e `camera_lenta_golpe.test.ts`.
 
 **Armadilhas:**
 
@@ -234,7 +234,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, correndo contra uma árvore; a travessia de pedras, no e2e `montanha.spec.mjs`.
-Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts`, `pt1_travessia.test.ts`, `bg2_subida.test.ts`, `b119_pulo.test.ts` e `b119_quina.test.ts`.
+Testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar`, `pulo_sem_parar` e `quina_da_falesia`.
 
 **Armadilhas:**
 
@@ -258,5 +258,5 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **No chão:** fica bom uns dias, depois podre, e some.
 - **Derrubados** ficam em `RegistroPorLugar`, só na sessão.
 
-**Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `e3c_frutos.test.ts`.
+**Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `frutos_derrubar.test.ts`.
 

@@ -213,7 +213,7 @@ describe('GerenciadorJanela', () => {
     expect(noOutroCanto.deslocamento).toEqual([0, 0]);
   });
 
-  it('DO1: atualizar com o corpo longe vai direto à janela dele, por qualquer distância', () => {
+  it('atualizar com o corpo longe vai direto à janela dele, por qualquer distância', () => {
     const gerente = new GerenciadorJanela(0, 0);
 
     expect(gerente.atualizar(-1000, -1000)).toBe(true);

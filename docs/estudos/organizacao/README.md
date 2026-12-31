@@ -21,7 +21,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 - **O arquivo central é o ponto fraco:** 218 imports e 116 variáveis soltas. Nem todo conserto nasce ali, mas quase todo sistema novo obriga a mexer nele. É o que não escala.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), da abertura até hoje: CENTRAL 697 → 507, ESTADO 110 → 109, DONO 84 → 83, CICLO 56 → 53, LEQUE 6 → 5, ESPECIE 148 → 113, TESTE 1.024 → 966; MUNDO nasce com 14. O `main.ts`, de 4.100 linhas de código para 3.028.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), da abertura até hoje: CENTRAL 697 → 507, ESTADO 110 → 109, DONO 84 → 83, CICLO 56 → 53, LEQUE 6 → 5, ESPECIE 148 → 113, TESTE 1.024 → 0; MUNDO nasce com 14. O `main.ts`, de 4.100 linhas de código para 3.028.
 
 ## As sessões
 

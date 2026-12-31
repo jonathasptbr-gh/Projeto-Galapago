@@ -80,7 +80,7 @@ function desenhadas(m: THREE.InstancedMesh): number[] {
 
 afterEach(() => { (criarSistemaGrama({}, superficieJson).uniforms.uSoproBaixo.value as Float32Array).fill(0); });
 
-describe('recorte da grama por instância na tela (P3)', () => {
+describe('recorte da grama por instância na tela', () => {
   it.each([[false, 1, 1], [true, 1, 1], [false, 1.5, 3]])(
     'andando, nenhuma instância com um vértice deslocado na vista some (sopro: %s, altura %s, largura %s)',
     (sopro, alto, largo) => {
@@ -292,7 +292,7 @@ describe('recorte da grama por instância na tela (P3)', () => {
     malha.dispose();
   });
 
-  it('DS52: câmera parada, nenhuma malha se compara de novo; o que muda sem ela andar é percebido', () => {
+  it('câmera parada, nenhuma malha se compara de novo; o que muda sem ela andar é percebido', () => {
     const { sis, cena, mundo, camadas, soltar } = cenaDeGrama();
     const cam = camera(124, 172, false), todas = CAMADAS.flatMap((c) => camadas[c]);
     const foto = (): string => todas.map((m) => (m.geometry.getAttribute('instanceMatrix') ? desenhadas(m).join() : 'inteira')).join('|');

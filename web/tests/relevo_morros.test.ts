@@ -55,11 +55,11 @@ function medirRelevo(chunks: readonly ChunkRelevo[]) {
   return out;
 }
 
-describe('T4 — morros de verdade', () => {
-  it('escala D1 e encosta D2 no perfil do jogo (amostra espalhada do mundo)', () => {
+describe('morros de verdade', () => {
+  it('escala e encosta no perfil do jogo (amostra espalhada do mundo)', () => {
     const chunks = [], cume = primeiraMontanha(SEMENTE);
     for (let cz = -48; cz < 48; cz += 12) for (let cx = -48; cx < 48; cx += 12) {
-      // A montanha tem altura e parede próprias (`ma1_montanha`).
+      // A montanha tem altura e parede próprias (`montanha_forma`).
       if (Math.hypot(cx * 16 + 8 - cume.x, cz * 16 + 8 - cume.z) > RAIO_MACICO + 12) chunks.push(gerarChunkRelevo(cx, cz, SEMENTE));
     }
     const m = medirRelevo(chunks);
@@ -137,7 +137,7 @@ describe('T4 — morros de verdade', () => {
   });
 });
 
-describe('T4 — câmera não deixa o morro tapar (D4)', () => {
+describe('câmera não deixa o morro tapar', () => {
   const pitch = (-35 * Math.PI) / 180;
   const foco = { x: 0, y: 1.55, z: 0 };
 
@@ -169,7 +169,7 @@ describe('T4 — câmera não deixa o morro tapar (D4)', () => {
     expect(p).toBeCloseTo(SEM_OCLUSAO_PADRAO.limite, 12);
   });
 
-  it('D-L4: a memória dá o mesmo pitch e só refaz quando foco, giro, pitch, janela ou edição mudam', () => {
+  it('a memória dá o mesmo pitch e só refaz quando foco, giro, pitch, janela ou edição mudam', () => {
     const morro = (x: number, z: number): number => 1 + 5 * Math.exp(-((z - 4) ** 2 + x * x) / 4);
     let consultas = 0;
     const chao = soChao((x, z) => { consultas++; return morro(x, z); });

@@ -47,7 +47,7 @@ export function camadasExtras(fator = CHAO_MATA.fator): number {
  * Chance por célula de 1 u da mata, POR CAMADA, de uma planta a mais, na
  * densidade do sub-bosque do jogo (0,5; segue a densidade). Com a mistura
  * da R27, cada camada soma, com a moita da mata, ~1,6 vez o chão do 1× nas
- * células de floresta (`tests/fl1_chao_mata`).
+ * células de floresta (`tests/chao_mata`).
  */
 export const CHANCE_EXTRA_CELULA = 0.075;
 

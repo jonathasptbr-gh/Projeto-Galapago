@@ -15,7 +15,7 @@ async function modelo() {
   return { root, clips: gltf.animations };
 }
 
-describe('A5d — animação real e buffers (sem provar GPU)', () => {
+describe('animação real e buffers (sem provar GPU)', () => {
   it.each([60, 120, 144])('detecta Walk lento submerso a %i amostras/s, sem torneira', async (fps) => {
     const { root, clips } = await modelo();
     const patas = ['FFL', 'FFR', 'FFBL', 'FFBR'].map((n) => root.getObjectByName(n)!);

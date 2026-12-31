@@ -6,7 +6,7 @@ import { PathView } from '../src/path_view';
 import { criarFogoView } from '../src/fogo_view';
 import { criarPocas } from '../src/agua_relevo_view';
 
-describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
+describe('malhas vazias fora da lista de desenho', () => {
   it('visível só com instâncias', () => {
     const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
     m.count = 0;

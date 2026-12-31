@@ -16,7 +16,7 @@ const DIA = 86400;
 const estadoEm = (dias: number) => new Tempo(CAL, { segundos: dias * DIA }).estado();
 const pos = (dias: number): number => estadoEm(dias).posicaoEstacao;
 
-describe('AC10 — virada suave da grama e do chão', () => {
+describe('virada suave da grama e do chão', () => {
   it('a posição é a estação depois da rampa e anda sem degrau na virada', () => {
     const n = estadoEm(0).diasDaEstacao;
     expect(pos(n + 20)).toBe(1);

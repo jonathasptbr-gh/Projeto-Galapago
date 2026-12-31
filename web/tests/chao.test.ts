@@ -27,7 +27,7 @@ function vetor(v: unknown): THREE.Vector3 {
   return v as THREE.Vector3;
 }
 
-describe('chão (camada de desenho C4)', () => {
+describe('chão (camada de desenho)', () => {
   it('injeta o splat no fragmento e a posição de mundo no vértice', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
@@ -46,7 +46,7 @@ describe('chão (camada de desenho C4)', () => {
     expect(sh.vertexShader).toContain('varying vec3 vChaoNormal');
   });
 
-  it('GRAM-09: a cor sai do patch como entrou no `diffuseColor`, sem passar pela do vértice', () => {
+  it('a cor sai do patch como entrou no `diffuseColor`, sem passar pela do vértice', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     const sh = compilar(mat);

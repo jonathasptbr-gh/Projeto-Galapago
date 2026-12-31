@@ -89,7 +89,7 @@ describe('configuração', () => {
     expect(PADRAO).toEqual(semLeia);
   });
 
-  it('traz os números do plano da C4', () => {
+  it('traz os números do plano do chão', () => {
     expect(BASE.resolucao).toBe(2);
     expect(BASE.acumulo?.limiar_c).toBe(1.5);
     expect(BASE.acumulo?.faixa_c).toBe(3);
@@ -291,7 +291,7 @@ describe('pisada', () => {
     expect(s.amostrar(p.x, p.z).pegada).toBeCloseTo(0.2, 5);
   });
 
-  it('A7c: fora da neve a pegada volta em segundos (meia-vida 0,6 h de jogo ≈ 10 s reais)', () => {
+  it('fora da neve a pegada volta em segundos (meia-vida 0,6 h de jogo ≈ 10 s reais)', () => {
     expect(superficieJson.pisada.meia_vida_sem_neve_h).toBe(0.6);
     const s = new Superficie(config(), mapa());
     expect(s.pisar(p.x, p.z)).toBe(true);
@@ -484,7 +484,7 @@ describe('sujeira', () => {
   });
 });
 
-describe('passoEmPartes: um quarto da grade por passo (DO1)', () => {
+describe('passoEmPartes: um quarto da grade por passo', () => {
   const nevando = clima({ temperatura: -5, neve: 0.6, precipitacao: 0.6 }), chovendo = clima({ temperatura: 12, chuva: 0.7 });
   /** O maior afastamento entre os bytes das duas. */
   const longe = (a: Superficie, b: Superficie): number => a.textura.reduce((m, v, i) => Math.max(m, Math.abs(v - b.textura[i])), 0);

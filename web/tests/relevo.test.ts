@@ -80,7 +80,7 @@ describe('trilha: cor e vala (2026-11-30)', () => {
   });
 });
 
-describe('relevo (camada de desenho C6)', () => {
+describe('relevo (camada de desenho)', () => {
   it('injeta o descarte, o bump e a cor no fonte real do Lambert', () => {
     const chao = chaoDeProva();
     const fonte = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 1, 1), new THREE.MeshLambertMaterial());

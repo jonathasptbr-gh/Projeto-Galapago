@@ -3,7 +3,7 @@
  * pedra e o tronco caído. A espuma, o contorno, o V e a ondulação nascem só
  * desse corte (`sim/agua_fluidez.obstaculosNoCorte`).
  *
- * As medidas são as das malhas (`tests/b92_tronco_submerso` as confere): a
+ * As medidas são as das malhas (`tests/tronco_submerso` as confere): a
  * altura e a pegada de cada pedra, e o eixo e o raio do tronco ao longo dele.
  * O tronco afina, entorta e se inclina, e o rio desce: o corte é ponto a ponto.
  */

@@ -98,7 +98,7 @@ async function boot(comWorker: boolean): Promise<Boot> {
 
 let sincrono: Promise<Boot> | null = null;
 
-describe('M-L3 — boot pelo Worker', () => {
+describe('boot pelo Worker', () => {
   // Um caso por boot (cada um custa alguns segundos; L16).
   it('boot síncrono (referência)', async () => {
     sincrono = boot(false);
@@ -162,7 +162,7 @@ const CHUNKS = { gramaChunks: [1], margens: [], chunksMapa: [] };
 /** Deixa correr as promessas já cumpridas. */
 const assentar = async (): Promise<void> => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
-describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
+describe('o pedido do boot e o caminho de reserva', () => {
   it('o mapa sai já; os chunks, com o resumo antes deles; e o Worker quente é entregue no fim', async () => {
     const w = new WorkerFalso();
     let chegarResumo!: (r: never) => void;
@@ -194,7 +194,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
   });
   const comResumo = (malha: string) => ({ ...pedidoBase, resumo: Promise.resolve({ malhas: { [malha]: 1 } } as never) });
 
-  it('DS21: a segunda visita lê a janela guardada e o Worker só se aquece', async () => {
+  it('a segunda visita lê a janela guardada e o Worker só se aquece', async () => {
     const guarda = guardaFalsa(), w = new WorkerFalso();
     const p = pedirPreparoDoBoot({ ...comResumo('a'), guarda, criarWorker: () => w });
     await assentar();
@@ -218,7 +218,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     expect(w3.recebidas[1]).toMatchObject({ id: ID_BOOT, janela: false });
   });
 
-  it('DS21: cópia de outro canto, sem a flora ou que não se lê não vale', async () => {
+  it('cópia de outro canto, sem a flora ou que não se lê não vale', async () => {
     const w = new WorkerFalso(), guarda = guardaFalsa(new Map([['mapa', { ...MAPA, mapa: { ...MAPA.mapa, origem: [0, 0] } }]]));
     pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w });
     await assentar();
@@ -234,7 +234,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     expect(w2.recebidas[0]).toMatchObject({ id: ID_MAPA_BOOT });
   });
 
-  it('DS21: o mundo adiantado é o mesmo pedido; entrar noutro larga o primeiro', async () => {
+  it('o mundo adiantado é o mesmo pedido; entrar noutro larga o primeiro', async () => {
     const feitos: WorkerFalso[] = [];
     const pedir = umPedidoPorVez((semente, origem, edicoes): PreparoBoot => pedirPreparoDoBoot({
       ...pedidoBase, semente, origem, edicoes, criarWorker: () => { feitos.push(new WorkerFalso()); return feitos[feitos.length - 1]; },
@@ -265,14 +265,14 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     expect(feitos[4].encerrado).toBe(false);
   });
 
-  it('DS21: o gerente só adota a janela pronta da mesma semente e do mesmo canto', () => {
+  it('o gerente só adota a janela pronta da mesma semente e do mesmo canto', () => {
     const pronta = new GerenciadorJanela(0, 0, 42).mapa;
     expect(new GerenciadorJanela(0, 0, 42, pronta).mapa).toBe(pronta);
     expect(new GerenciadorJanela(16, 0, 42, pronta).mapa.origem).toEqual([16, 0]);
     expect(new GerenciadorJanela(0, 0, 7, pronta).mapa.semente).toBe(7);
   });
 
-  it('DS21: o começo do mundo é lido na mesma versão e buscado de novo na outra; a janela mais velha sai', () => {
+  it('o começo do mundo é lido na mesma versão e buscado de novo na outra; a janela mais velha sai', () => {
     const guardado = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) });
     try {
@@ -318,7 +318,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     expect(q.entregarWorker()).toBeNull();
   });
 
-  it('DS21: a espera da flora não conta no limite; com a montanha na cópia, o Worker recebe as formas antes de se aquecer', async () => {
+  it('a espera da flora não conta no limite; com a montanha na cópia, o Worker recebe as formas antes de se aquecer', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.useFakeTimers();
     try {

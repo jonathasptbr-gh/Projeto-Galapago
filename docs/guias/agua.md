@@ -56,14 +56,14 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 - **Plantas:** nada boia nem cria raiz onde a queda puxa a água nem onde ela bate (`naAguaBrava`).
 - **O corpo:** a pé, a borda a segura. Pulando da borda ela **mergulha** (`Corpo.mergulho`): o bote se estica até a água funda do poço (`pocoAdiante`), cai o tempo da altura, de qualquer altura, e ela nada e sai pela margem.
 
-**Conferir:** ⚙ › TELEPORTE › **CACHOEIRA** (um toque, a média em degraus; o seguinte, a coluna); testes `r48_queda.test.ts`, `r48_mergulho.test.ts` e `r48_quedas_view.test.ts`, e e2e `cachoeira.spec.mjs`.
+**Conferir:** ⚙ › TELEPORTE › **CACHOEIRA** (um toque, a média em degraus; o seguinte, a coluna); testes `cachoeira_queda.test.ts`, `cachoeira_mergulho.test.ts` e `cachoeira_view.test.ts`, e e2e `cachoeira.spec.mjs`.
 
 ### Lagos, delta e lagoas
 
 - **Lago pelo relevo:** o contorno recua onde o terreno sobe e avança onde desce (`contornoDoLago`). O raso vai de pouco menos de 1 u a cerca de 3 u; mais largo, o junco fecha o lago inteiro.
 - **Delta:** o rio que chega ao lago avança um lóbulo de terra baixa com um canal estreito; em rio largo, uma barra divide a saída (`deltaDoRio`). No pântano não há: o lóbulo fecharia um lago de 5 u. A pluma de água corrente começa na ponta do delta.
 - **Lagoas** da várzea, da planície e do banhado saem de uma forma só (`formaLagoa`): meia-lua com dique, ligada ou não ao rio. As da várzea se alternam de lado (`alternaEnseada`): uma de frente para a outra foi recusada.
-- **Entre as rochas** da montanha não há lagoa: ao lado do rio ela pareceria rio cortado, ou um poço (`entreAsRochas`). Teste `pn1_rios.test.ts`.
+- **Entre as rochas** da montanha não há lagoa: ao lado do rio ela pareceria rio cortado, ou um poço (`entreAsRochas`). Teste `montanha_pedra_rios.test.ts`.
 - **Banhado:** anel em volta do pântano, setores em volta dos outros lagos e os brejos de passagem. Só a água da bacia de pântano é turva (`turbidezPantano`).
 - Lama, umidade e névoa do banhado estão no [clima](clima.md#superfície-do-chão).
 
@@ -73,7 +73,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
 - **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`: fora da cheia, rio não obriga a nadar.
-- **Beira mansa:** nos primeiros `BEIRA_MANSA` u o leito desce devagar (`DESCE_NA_BEIRA`), senão a malha do chão não chega à linha d'água e a lâmina acaba no ar. Teste `b107_lamina_solta.test.ts`.
+- **Beira mansa:** nos primeiros `BEIRA_MANSA` u o leito desce devagar (`DESCE_NA_BEIRA`), senão a malha do chão não chega à linha d'água e a lâmina acaba no ar. Teste `lamina_solta.test.ts`.
 - **Vértice seco da lâmina:** leva a média dos vizinhos molhados (`laminaDoCampo`), para a beira descer com o rio.
 - **Rio estreito:** a beira mansa contém o fundo de fora, e o banco de dentro fica mais raso (`BANCO_ESTREITO`). O poço é o mesmo; a meia distância da beira a água é mais rasa.
 - **Parede:** baixa na água calma e alta com energia ou garganta (`paredeEm`). A energia vem do declive e do tamanho do rio (`energiaDoRio`).
@@ -95,9 +95,9 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 
 - **Lama em manchas** (`lamaDaBeira`): por ruído, e na borda das poças da várzea e do banhado. Rara no gramado; nenhuma no cascalho e na laje.
 - `causaHidrica` (curva, água lenta, cascalho, várzea, banhado) não muda a lama: diz só se a mancha é um bebedouro, que é a sem causa.
-- **A margem segue o chão:** a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `ds11_margem.test.ts`.
+- **A margem segue o chão:** a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `margem_segue_o_chao.test.ts`.
 - **Margem firme:** a terra encostada na água segura o nível dela por 1 u e some no chão de sempre em 3 u (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
-- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. Teste `b60_margem_firme.test.ts`, que mede a água acima da terra encostada com e sem ela.
+- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. Teste `margem_firme.test.ts`, que mede a água acima da terra encostada com e sem ela.
 - **Pedras e plantas da margem:** `decorDaMargem` põe o anel do olho-d'água, os seixos do banco e as raízes do barranco. Os seixos soltos da praia ficam acima da onda mais alta; os do banco, não.
 
 ### Memória e Worker
@@ -111,7 +111,7 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 
 **Conferir:** ⚙ › TELEPORTE › **LAGO**, onde um riacho entra nele.
 
-Testes do traçado: `agua_a5c.test.ts` (quinas da margem), `agua_a8c.test.ts` (trecho preso entre paredes) e `hash_agua.test.ts` (byte a byte; `GRAVAR_HASH=1` imprime os valores, só para regravar mudança aprovada).
+Testes do traçado: `agua_margem_continua.test.ts` (quinas da margem), `agua_nivel_rente.test.ts` (trecho preso entre paredes) e `hash_agua.test.ts` (byte a byte; `GRAVAR_HASH=1` imprime os valores, só para regravar mudança aprovada).
 
 **Armadilhas:**
 
@@ -283,7 +283,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - na cheia, o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa;
 - os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
 
-**Conferir:** ⚙ › TELEPORTE › **PÂNTANO** e abrir uma cratera na água; teste `cb5_agua_desenho.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **PÂNTANO** e abrir uma cratera na água; teste `agua_desenho_cheia.test.ts`.
 
 ### Opções de medição
 
@@ -351,7 +351,7 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 - A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V.
 - Não girar o ruído pela direção da corrente: em coordenada de mundo, um grau de diferença entre vértices desloca o desenho em metros e o estica em manchas.
 
-**Conferir:** ⚙ › TELEPORTE › **CORREDEIRA** (outra por toque); teste `r48_corredeira.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **CORREDEIRA** (outra por toque); teste `corredeira.test.ts`.
 
 ## Rastro e obstáculos
 
@@ -383,7 +383,7 @@ Nenhum dos dois põe malha nem chamada a mais.
 - **Com as ondas** elas também sobem e descem: as dos epicentros (`ondasDaBoia`), do animal, do peixe e do sapo.
 - **Poça no gramado:** a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 
-**Conferir:** ⚙ › TELEPORTE › **LAGO**, nas vitórias-régias, e **CAMPO**, na chuva, nas poças do gramado. Teste `rt7_agua_retoques.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, nas vitórias-régias, e **CAMPO**, na chuva, nas poças do gramado. Teste `agua_retoques.test.ts`.
 
 ## Respingos
 
@@ -423,7 +423,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 
 - **Pela altura, não pela distância:** a beira comum é vegetada até a água. Só a mancha de lama, o cascalho, a laje e a parede do barranco abrem o chão.
 - **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`); a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco.
-- A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `b93_orla_dentes.test.ts`.
+- A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `orla_sem_dentes.test.ts`.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`).
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
 - **Sem verde pintado:** onde a beira é verde, é planta. Exceções: o musgo rente à nascente e o limo sob a água.

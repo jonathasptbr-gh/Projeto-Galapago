@@ -24,7 +24,7 @@ function emSobreposicao(x: number, z: number): boolean {
   return x >= 18 && x < 80 && z >= 2 && z < 78;
 }
 
-describe('F1 — espécies da vegetação', () => {
+describe('as espécies F1 da vegetação', () => {
   it('a árvore F1 guarda a espécie-base dela como reserva; a densidade padrão é 1', () => {
     expect(gerarVegetacao(mapa, semente)).toEqual(gerarVegetacao(mapa, semente, { densidade: 1 }));
     const novas = gerarVegetacao(mapa, semente, opcoes);
@@ -66,7 +66,7 @@ describe('F1 — espécies da vegetação', () => {
   });
 });
 
-describe('F1 — oficial no jogo', () => {
+describe('as espécies F1 no jogo', () => {
   const origem = origemDoSelo(semente);
 
   it('Worker e síncrono geram a mesma vegetação, com a F1', () => {
@@ -83,7 +83,7 @@ describe('F1 — oficial no jogo', () => {
   it('planeja as malhas novas dentro do orçamento; sem o asset F1, cai na espécie-base (nenhuma árvore some)', () => {
     const mapaJogo = prepararJanela(origem[0], origem[1], semente, [], []);
     const veg = mapaJogo.vegetacao;
-    // FL1: o orçamento é o do chão de antes (1×); o 2× e o 3× em `fl1_chao_mata`.
+    // FL1: o orçamento é o do chão de antes (1×); o 2× e o 3× em `chao_mata`.
     const plano = planejarFlora(mapaJogo.mapa, veg, UNIDA, { densidadeSubBosque: 0.5, fatorChaoMata: 1 });
     expect(plano.arvores).toBe(veg.arvores.length);
     const novas = plano.itens.filter((i) => i.tipo === 'tronco' && /_(Carvalho|Macieira|Cerejeira|Castanheiro|Pereira|Conifera)_/.test(i.malha));

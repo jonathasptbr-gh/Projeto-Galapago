@@ -48,7 +48,7 @@ function janela(s: number, x: number, z: number) {
   return janelas.get(k)!;
 }
 const plano = (s: number, x: number, z: number): PlanoFlora => janela(s, x, z).plano;
-/** As moitas da regra da F2 (a camada a mais do FL1, espalhada por igual, tem o teste dela: `fl1_chao_mata`). */
+/** As moitas da regra da F2 (a camada a mais do FL1, espalhada por igual, tem o teste dela: `chao_mata`). */
 const arbustos = (p: PlanoFlora): ItemFlora[] => p.itens.filter((i) => i.tipo === 'arbusto' && !i.fl1);
 
 const ESTACAO: Record<string, [number, number]> = {
@@ -73,7 +73,7 @@ function anoDaEspecie(especie: string, passos = 224, frutos = 200): Map<FaseFrut
   return porFase;
 }
 
-describe('item 3 — espécies F2 (dados e malhas)', () => {
+describe('espécies F2 (dados e malhas)', () => {
   it('cada espécie tem malha do estilo com normais, âncoras na moita e fenologia', () => {
     expect(ESPECIES_F2.map((e) => e.chave).sort()).toEqual(['amora', 'azevinho', 'cenoura', 'framboesa', 'mirtilo', 'morango', 'rosa_mosqueta']);
     for (const e of ESPECIES_F2) {
@@ -97,7 +97,7 @@ describe('item 3 — espécies F2 (dados e malhas)', () => {
     }
   });
 
-  it('o azevinho é tóxico e perene; os outros, comestíveis; o mirtilo sobe à tundra (GL3)', () => {
+  it('o azevinho é tóxico e perene; os outros, comestíveis; o mirtilo sobe à tundra', () => {
     const f2 = (registro as unknown as { f2: Record<string, { comida: { scanner: string }; estacoes: { folha: string } }> }).f2;
     expect(f2.azevinho.comida.scanner).toBe('toxico');
     expect(f2.azevinho.estacoes.folha).toBe('perene');
@@ -118,7 +118,7 @@ describe('item 3 — espécies F2 (dados e malhas)', () => {
   });
 });
 
-describe('item 3 — a regra no mapa', () => {
+describe('a regra no mapa', () => {
   it('no máximo duas espécies por chunk, sempre com nicho nele (várias sementes)', () => {
     // Os blocos perto das janelas do teste (o campo ali já está aquecido).
     for (const s of [7, 1234]) {
@@ -220,8 +220,8 @@ describe('item 3 — a regra no mapa', () => {
   });
 });
 
-describe('item 3 — material das moitas', () => {
-  it('uma forma por material, com o vento pela altura (V2c) e a passagem; o azevinho sem a cor do outono', () => {
+describe('material das moitas', () => {
+  it('uma forma por material, com o vento pela altura e a passagem; o azevinho sem a cor do outono', () => {
     const passagem = criarUniformesPassagem();
     const m = criarMateriaisFlora({
       wind: { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, force: { value: 0.4 } },
@@ -245,7 +245,7 @@ describe('item 3 — material das moitas', () => {
   });
 });
 
-describe('item 3 — cogumelos por nicho', () => {
+describe('cogumelos por nicho', () => {
   it('boleto e ostra comestíveis, mata-moscas tóxico; todos só no outono', () => {
     expect(COGUMELOS_F2.map((c) => c.chave).sort()).toEqual(['boleto', 'mata_moscas', 'ostra']);
     const por = Object.fromEntries(COGUMELOS_F2.map((c) => [c.chave, c]));

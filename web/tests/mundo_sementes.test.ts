@@ -61,7 +61,7 @@ function digital(m: MapaGerado) {
   };
 }
 
-describe('S1 — mundo coerente em qualquer semente', () => {
+describe('mundo coerente em qualquer semente', () => {
   it('as sementes do teste são distintas e dentro da faixa', () => {
     expect(new Set(SEMENTES).size).toBe(SEMENTES.length);
     for (const s of SEMENTES) expect(Number.isInteger(s) && s >= 0 && s <= SEMENTE_MAX).toBe(true);

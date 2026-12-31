@@ -1,0 +1,216 @@
+/**
+ * B50b (operador, 2026-12-17, sobre a 0.1.143): "o efeito de vento empurra a
+ * árvore de repente, mas ela volta em velocidade normal; faça ela ser
+ * empurrada na mesma velocidade e ritmo que ela retorna hoje. E faça as
+ * folhas reagirem antes do tronco".
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  BATIDA_VAGAS, EMPURRAO_ARVORE, EMPURRAO_FOLHAS, SOPRO_VIDA_ARVORE, chegadaDoSopro, type Batida, type Parcela,
+  baterArvore, curvaDoEmpurrao, dadosDaBatida, dadosDoSopro, empurraoDasParcelas, parcelaDoSopro, parcelasDaBatida,
+  passoDasBatidas,
+} from '../src/sim/sopro';
+import { DOBRA_RAJADA_ATRASO, DOBRA_RAJADA_ENTRADA, GLSL_DOBRA_ARVORE, UNIFORME_RAJADAS_ARVORE } from '../src/sim/dobra_arvore';
+import { GLSL_PENDULO_CORPO } from '../src/sim/pendulo';
+import { RAJADAS_MAX, rajadaEm } from '../src/sim/vento_porte';
+import { Vento } from '../src/sim/vento';
+import { RAJADA_TESTE } from '../src/testes_versao';
+import ventoJson from '../../dados/vento.json';
+
+const QUADRO = 1 / 60;
+
+/** Do início (primeiro ≥ 2 % do pico) ao pico, e do pico ao primeiro zero (a volta). */
+function tempos(v: number[]): { sobe: number; volta: number; pico: number; iPico: number; inicio: number } {
+  const pico = Math.max(...v);
+  const iPico = v.indexOf(pico);
+  const inicio = v.findIndex((x) => x >= 0.02 * pico);
+  let zero = iPico;
+  while (zero < v.length && v[zero] > 0) zero++;
+  return { sobe: (iPico - inicio) * QUADRO, volta: (zero - iPico) * QUADRO, pico, iPico, inicio };
+}
+
+function serie(f: (t: number) => number, fim = 6): number[] {
+  const v: number[] = [];
+  for (let t = 0; t < fim; t += QUADRO) v.push(f(t));
+  return v;
+}
+
+describe('a curva do empurrão: sobe no ritmo da volta', () => {
+  it('sem salto no início: parte de zero, parada, e nenhum quadro anda mais que na volta', () => {
+    for (const [e, ini] of [[EMPURRAO_ARVORE, EMPURRAO_ARVORE.atraso], [EMPURRAO_ARVORE, 0], [EMPURRAO_FOLHAS, 0]] as const) {
+      const v = serie((t) => curvaDoEmpurrao(t, e, ini));
+      expect(curvaDoEmpurrao(0, e, ini)).toBe(0);
+      expect(curvaDoEmpurrao(-1, e, ini)).toBe(0);
+      const i0 = Math.ceil(ini / QUADRO);
+      // O primeiro quadro que anda quase não anda (meia onda: sai parada).
+      expect(v[i0 + 1]).toBeLessThan(0.01);
+      const tp = tempos(v);
+      let passoSobe = 0, passoVolta = 0;
+      for (let i = 1; i < v.length; i++) {
+        const p = Math.abs(v[i] - v[i - 1]);
+        if (i <= tp.iPico) passoSobe = Math.max(passoSobe, p);
+        else passoVolta = Math.max(passoVolta, p);
+      }
+      // A velocidade média da subida é a da volta; a máxima (meia onda) fica até ~1,25× a da volta.
+      expect(passoSobe).toBeLessThanOrEqual(passoVolta * 1.25);
+      // O pico é 1 e a volta é a de hoje (com o balanço do outro lado).
+      expect(tp.pico).toBeGreaterThan(0.999);
+      expect(Math.min(...v)).toBeLessThan(0);
+    }
+  });
+
+  it('a subida do tronco dura a volta; a das pontas, nunca menos (chegam juntas ao pico)', () => {
+    const tronco = tempos(serie((t) => curvaDoEmpurrao(t, EMPURRAO_ARVORE, EMPURRAO_ARVORE.atraso)));
+    const pontas = tempos(serie((t) => curvaDoEmpurrao(t, EMPURRAO_ARVORE, 0)));
+    expect(tronco.sobe / tronco.volta).toBeGreaterThan(0.85);
+    expect(tronco.sobe / tronco.volta).toBeLessThan(1.15);
+    expect(pontas.sobe).toBeGreaterThanOrEqual(tronco.sobe);
+    expect(pontas.sobe / pontas.volta).toBeLessThan(1.5);
+    expect(Math.abs(pontas.iPico - tronco.iPico)).toBeLessThanOrEqual(1);
+    expect(pontas.volta).toBeCloseTo(tronco.volta, 1);
+    const folhas = tempos(serie((t) => curvaDoEmpurrao(t, EMPURRAO_FOLHAS, 0)));
+    expect(folhas.sobe / folhas.volta).toBeGreaterThan(0.85);
+    expect(folhas.sobe / folhas.volta).toBeLessThan(1.15);
+  });
+});
+
+const A = { x: 10, y: 10 };
+const B = { x: 13, y: 10 };
+function sopro(idade: number): Float32Array {
+  const d = new Float32Array(8);
+  dadosDoSopro(d, A, B, idade, 2.2);
+  return d;
+}
+
+/** O empurrão (tronco ou pontas) que o campo das árvores soma das parcelas (`sim/vento_arvores`). */
+const parte = (ps: Parcela[], ponta: number): { x: number; z: number } => {
+  const e = empurraoDasParcelas(ps);
+  return ponta ? e.pontas : e.tronco;
+};
+const doSopro = (d: Float32Array, x: number, z: number): Parcela[] => {
+  const p = parcelaDoSopro(d, x, z);
+  return p ? [p] : [];
+};
+const soproNaCopa = (d: Float32Array, x: number, z: number, ponta: number): { x: number; z: number } =>
+  parte(doSopro(d, x, z), ponta);
+const batidaNaCopa = (d: Float32Array, ponta: number): { x: number; z: number } => parte(parcelasDaBatida(d), ponta);
+
+describe('sopro do bote e do pulo, e a batida: as pontas antes do tronco', () => {
+  it('no sopro, a ponta sai antes do tronco, chegam juntos ao pico e voltam juntos', () => {
+    for (const r of [1, 2.5, 4]) {
+      const tronco = serie((t) => soproNaCopa(sopro(t), 11.5, 10 + r, 0).z, SOPRO_VIDA_ARVORE);
+      const ponta = serie((t) => soproNaCopa(sopro(t), 11.5, 10 + r, 1).z, SOPRO_VIDA_ARVORE);
+      const tt = tempos(tronco);
+      const tp = tempos(ponta);
+      expect(tp.inicio, `r ${r}`).toBeLessThan(tt.inicio - 0.15 / QUADRO);
+      // Começa na chegada da crista, sem salto.
+      const chegada = Math.floor(chegadaDoSopro(r) / QUADRO);
+      expect(Math.abs(ponta[chegada])).toBeLessThan(0.01 * tp.pico);
+      // A subida do tronco ≈ a volta dele.
+      expect(tt.sobe / tt.volta, `r ${r}`).toBeGreaterThan(0.8);
+      expect(tt.sobe / tt.volta, `r ${r}`).toBeLessThan(1.2);
+      // Depois do pico, os dois andam juntos (as folhas já assentaram). B50d: as folhas
+      // seguram até o pico do tronco e voltam pela mola delas: assentam ~1 s depois dele.
+      const k = tt.iPico + Math.round(1.0 / QUADRO);
+      expect(Math.abs(ponta[k] - tronco[k])).toBeLessThan(0.1 * tt.pico);
+      // Termina parado, sem cortar no fim da vida.
+      expect(Math.abs(tronco[tronco.length - 1])).toBeLessThan(1e-6);
+      expect(Math.abs(tronco[Math.floor((SOPRO_VIDA_ARVORE - 0.05) / QUADRO)])).toBeLessThan(0.02 * tt.pico + 1e-6);
+    }
+  });
+
+  it('na batida (esbarrão), o mesmo: ritmo da volta e a ponta primeiro', () => {
+    const lista: Batida[] = baterArvore([], { x: 0, z: 0 }, { x: 1, z: 0 });
+    const d = new Float32Array(8 * BATIDA_VAGAS);
+    const tronco: number[] = [];
+    const ponta: number[] = [];
+    for (let i = 0; i < 6 / QUADRO; i++) {
+      passoDasBatidas(lista, QUADRO);
+      dadosDaBatida(d, lista);
+      tronco.push(batidaNaCopa(d, 0).x);
+      ponta.push(batidaNaCopa(d, 1).x);
+    }
+    const tt = tempos(tronco);
+    const tp = tempos(ponta);
+    expect(tp.inicio).toBeLessThan(tt.inicio - 0.15 / QUADRO);
+    expect(tt.sobe / tt.volta).toBeGreaterThan(0.8);
+    expect(tt.sobe / tt.volta).toBeLessThan(1.2);
+    expect(tronco[0]).toBe(0);
+    expect(ponta[1]).toBeLessThan(0.01 * tp.pico);
+  });
+
+  it('o sopro e a batida somam como no shader', () => {
+    const lista = baterArvore([], { x: 11.5, z: 10 }, { x: 11.5, z: 12 });
+    passoDasBatidas(lista, 0.6);
+    const b = new Float32Array(8 * BATIDA_VAGAS);
+    dadosDaBatida(b, lista);
+    const e = empurraoDasParcelas([...parcelasDaBatida(b), ...doSopro(sopro(1.2), 11.5, 12)]);
+    const so = soproNaCopa(sopro(1.2), 11.5, 12, 0);
+    const ba = batidaNaCopa(b, 0);
+    expect(e.tronco.z).toBeCloseTo(so.z + ba.z, 6);
+  });
+});
+
+describe('a rajada (RAJADA FORTE AGORA e a série) não nasce empurrando a árvore', () => {
+  /** A rajada num ponto `k` u à frente de onde a banda nasce, pelas vagas da grama e pelas das árvores. */
+  function rajadas(k: number): { grama: number[]; arvore: number[] } {
+    const v = new Vento({ ...ventoJson, rajada: { ...ventoJson.rajada, forca: 0 } });
+    const aqui = { x: 0, y: 0 };
+    const d = v.uniformizar(aqui).direcao;
+    v.criarFrente({ x: aqui.x, y: aqui.y }, RAJADA_TESTE.forca, RAJADA_TESTE.entrada);
+    const p = { x: aqui.x + d.x * k, z: aqui.y + d.y * k };
+    const g = new Float32Array(RAJADAS_MAX * 4);
+    const grama: number[] = [];
+    const arvore: number[] = [];
+    for (let t = 0; t < 14; t += QUADRO) {
+      v.bandasDeRajada(g, RAJADAS_MAX, aqui, 1);
+      grama.push(rajadaEm(g, p.x, p.z));
+      v.bandasDeRajada(UNIFORME_RAJADAS_ARVORE.value, RAJADAS_MAX, aqui, 1, DOBRA_RAJADA_ENTRADA);
+      arvore.push(rajadaEm(UNIFORME_RAJADAS_ARVORE.value, p.x, p.z));
+      v.avancar(QUADRO);
+    }
+    return { grama, arvore };
+  }
+
+  /** Do primeiro ≥ 10 % do pico ao pico, e do pico de volta a 10 %. */
+  function subidaVolta(v: number[]): { sobe: number; volta: number } {
+    const pico = Math.max(...v);
+    const i = v.indexOf(pico);
+    const ini = v.findIndex((x) => x >= 0.1 * pico);
+    let fim = i;
+    while (fim < v.length - 1 && v[fim] > 0.1 * pico) fim++;
+    return { sobe: (i - ini) * QUADRO, volta: (fim - i) * QUADRO };
+  }
+
+  it('onde estava o degrau: perto da linha de partida a grama sobe em < ½ da volta; a árvore, no ritmo da volta', () => {
+    // Medido (60 Hz): grama 0,7 s de subida e 3–4 s de volta; árvore 1,9–2,7 s e 2,9–3,4 s.
+    for (const k of [0, 3, 9]) {
+      const { grama, arvore } = rajadas(k);
+      const g = subidaVolta(grama);
+      const a = subidaVolta(arvore);
+      if (k < 9) expect(g.sobe / g.volta, `k ${k}`).toBeLessThan(0.35);
+      if (k < 9) expect(a.sobe, `k ${k}`).toBeGreaterThan(2 * g.sobe);
+      expect(a.sobe / a.volta, `k ${k}`).toBeGreaterThan(0.6);
+      // E sem degrau no primeiro quadro.
+      expect(arvore[1], `k ${k}`).toBeLessThan(0.01 * Math.max(...arvore));
+    }
+  });
+
+  it('longe da partida (a banda já inteira) a árvore sente a mesma rajada de antes', () => {
+    const { grama, arvore } = rajadas(30);
+    const pg = Math.max(...grama);
+    expect(Math.max(...arvore)).toBeGreaterThan(0.9 * pg);
+  });
+
+  it('o shader: as vagas das árvores vão ao campo; o vértice lê as folhas e a cortina dele', () => {
+    expect(UNIFORME_RAJADAS_ARVORE.value.length).toBe(RAJADAS_MAX * 4);
+    expect(DOBRA_RAJADA_ATRASO).toBeGreaterThan(0);
+    expect(GLSL_DOBRA_ARVORE).not.toContain('uRajadasArvore');
+    expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco = ');
+    expect(GLSL_DOBRA_ARVORE).toContain('dobraAvanco * (dPk * min(dW, 1.0))');
+    expect(GLSL_DOBRA_ARVORE.split('vec4 dobraDaArvoreK(')[1]).not.toContain('rajadaEm(');
+    // As cortinas do salgueiro: o vento da cortina do campo (a mesma leitura da copa).
+    expect(GLSL_PENDULO_CORPO).toContain('dobraCortina');
+    expect(GLSL_PENDULO_CORPO).not.toContain('rajadaArvoreEm(');
+  });
+});

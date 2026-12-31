@@ -193,7 +193,7 @@ function janelaComEstado(): Janela {
   return a;
 }
 
-describe('L4 — herança da troca de janela', () => {
+describe('herança da troca de janela', () => {
   let a: Janela;
   beforeAll(() => {
     a = janelaComEstado();
@@ -242,7 +242,7 @@ describe('L4 — herança da troca de janela', () => {
   });
 });
 
-describe('L4 — a Superficie com o estático do Worker', () => {
+describe('a Superficie com o estático do Worker', () => {
   /** O estático como chega do Worker: clonado com os buffers transferidos. */
   function doWorker(b: Base): EstaticoJanela {
     const est = estaticoDaJanela(b.mapa, {}, b.vegetacao);
@@ -292,7 +292,7 @@ describe('L4 — a Superficie com o estático do Worker', () => {
   });
 });
 
-describe('L4 — mediana por seleção (película típica da faixa nova)', () => {
+describe('mediana por seleção (película típica da faixa nova)', () => {
   it('o mesmo valor de ordenar e pegar o meio, com repetidos e zeros', () => {
     const rng = new Rng(7);
     for (let caso = 0; caso < 300; caso++) {

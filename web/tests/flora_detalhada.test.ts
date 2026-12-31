@@ -206,7 +206,7 @@ describe('flora detalhada — planejamento puro', () => {
   });
 
   it('respeita o orçamento da janela e usa só malhas de flora do asset', () => {
-    // FL1: o orçamento de 800 mil é o do chão de antes (1×); o 2× e o 3× têm o teto deles em `fl1_chao_mata`.
+    // FL1: o orçamento de 800 mil é o do chão de antes (1×); o 2× e o 3× têm o teto deles em `chao_mata`.
     const plano = planejarFlora(MAPA, VEGETACAO, ASSET, {
       densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
       fatorChaoMata: 1,
@@ -535,7 +535,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
     expect(() => validarFlora({ meshes: { X: { v: [0, 0, 0], c: [] } } })).toThrow(/fora de proporção/);
   });
 
-  it('o loader devolve null quando o fetch falha (fallback da F6)', async () => {
+  it('o loader devolve null quando o fetch falha (cai na reserva)', async () => {
     const original = globalThis.fetch;
     // 404: a recusa do servidor não se tenta de novo.
     globalThis.fetch = (() => Promise.resolve(new Response('', { status: 404 }))) as typeof fetch;

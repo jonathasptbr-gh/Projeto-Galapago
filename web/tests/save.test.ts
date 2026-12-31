@@ -10,7 +10,7 @@ import {
 } from '../src/sim/mapa/save';
 import { LIMITE_COORDENADA } from '../src/sim/mapa/campo';
 
-describe('save do mapa (F4)', () => {
+describe('save do mapa', () => {
   it('cria, serializa e lê de volta sem perder posição nem edições', () => {
     const save = criarSave(20261130, [123.5, -45], {
       '12,-3': 'escavado',

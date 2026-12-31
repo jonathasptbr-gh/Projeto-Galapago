@@ -67,7 +67,7 @@ function terraEmComum(a: ReturnType<typeof janela>, b: ReturnType<typeof janela>
   return out;
 }
 
-describe('continuidade na troca de janela (B1) — superfície', () => {
+describe('continuidade na troca de janela — superfície', () => {
   it.each([
     ['leste', 16, 0],
     ['oeste', -16, 0],
@@ -131,7 +131,7 @@ describe('continuidade na troca de janela (B1) — superfície', () => {
   });
 });
 
-describe('continuidade na troca de janela (B1) — água', () => {
+describe('continuidade na troca de janela — água', () => {
   /** Célula seca na área comum, com margem para o fluxo e longe dos rios. */
   function poca(a: ReturnType<typeof janela>): { x: number; y: number } {
     for (let z = 12; z < 68; z++) {

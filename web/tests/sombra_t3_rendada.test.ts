@@ -28,7 +28,7 @@ const CONTORNOS = lerContornosT3(T3)!;
 
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
-describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
+describe('a copa T3 sombreia rendada', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

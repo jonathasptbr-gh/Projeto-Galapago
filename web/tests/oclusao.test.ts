@@ -138,7 +138,7 @@ function raioDoFuro(u: UniformesOclusao, dist: number): number {
   return Math.max(u.uOclusaoConeRaioMin.value, Math.min(u.uOclusaoConeTan.value * Math.max(0, dist - u.uOclusaoConeFolga.value), teto));
 }
 
-describe('R29: o furo largo junto dela e estreito perto da câmera', () => {
+describe('o furo largo junto dela e estreito perto da câmera', () => {
   it('na copa baixa abre mais que um cone de 25° sem teto; na alta, bem menos, e nunca volta a crescer', () => {
     const u = criarOclusao(cameraJson);
     const cone = (d: number): number => Math.max(0.35, Math.tan((25 * Math.PI) / 180) * Math.max(0, d - 0.8));

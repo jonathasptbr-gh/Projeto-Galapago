@@ -1,0 +1,158 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { colisoresDaFlora } from '../src/sim/contato';
+import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
+import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
+import { formacoesDaMontanha, noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
+import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
+import { aguaFixaEm, alturaProcedural, gigantesDoRelevo, granitoDoRelevo, rampaDoRelevo } from '../src/sim/mapa/relevo';
+import { granitoEm } from '../src/sim/mapa/rochas_montanha';
+import { TOPO_PINACULO } from '../src/sim/pedra_malha';
+import { floraDoJogo } from './apoio/flora';
+
+import { HashTeste } from './apoio/hash';
+import { janelaComVegetacao } from './apoio/janelas_flora';
+
+/** MA4: pináculos, arcos, lajes e as duas rochas. A regra em dez sementes. */
+const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 21, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
+
+afterEach(() => { MONTANHA.ligada = false; });
+
+const chaoDe = (s: number) => (x: number, z: number): number => alturaJogoEm(x, z, s);
+/** As pedras de um quadrado de `lado` u em volta do ponto. */
+const em = (x: number, z: number, s: number, lado = 48): PedraDaMontanha[] => {
+  const x0 = Math.floor(x - lado / 2), z0 = Math.floor(z - lado / 2);
+  return pedrasDaMontanha(x0, z0, x0 + lado, z0 + lado, s, chaoDe(s));
+};
+
+describe('as rochas', () => {
+  it.each(SEMENTES)('semente %i: as duas rochas na mesma montanha, partidas entre dois ou três rumos', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), g = gigantesDoRelevo(s);
+    expect(g.length).toBeGreaterThanOrEqual(2);
+    expect(g.length).toBeLessThanOrEqual(3);
+    let granito = 0, n = 0;
+    for (let a = 0; a < 40; a++) for (let d = 10; d < 170; d += 10, n++) granito += granitoDoRelevo(m.x + d * Math.cos(a), m.z + d * Math.sin(a), s);
+    expect(granito / n).toBeGreaterThan(0.12);
+    expect(granito / n).toBeLessThan(0.88);
+  });
+
+  it('a divisa das rochas é estreita: quase todo ponto é de uma ou de outra', () => {
+    const d = { x: 0, z: 0, nx: 1, nz: 0, fase: 1.3 };
+    let meio = 0;
+    for (let x = -80; x < 80; x++) for (let z = -80; z < 80; z += 8) {
+      const g = granitoEm(d, x, z);
+      expect(g).toBeGreaterThanOrEqual(0);
+      expect(g).toBeLessThanOrEqual(1);
+      if (g > 0.02 && g < 0.98) meio++;
+    }
+    expect(meio / (160 * 20)).toBeLessThan(0.2);
+  });
+});
+
+describe('pináculos e arcos', () => {
+  // Que há arco e pináculo, e por onde se passa, prova-o `montanha_pedra_formacoes`.
+  it.each(PESADAS)('semente %i: até três pináculos de 5 a 10 u por cume, no seco e fora do caminho', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), f = formacoesDaMontanha(s), pinaculos = f.filter((q) => q.tipo === 'pinaculo');
+    expect(pinaculos.length).toBeGreaterThanOrEqual(1);
+    expect(pinaculos.length).toBeLessThanOrEqual(3 * m.cumes.length);
+
+    for (const p of pinaculos) {
+      const alto = TOPO_PINACULO * p.escala * p.alto - p.afunda;
+      expect(alto).toBeGreaterThanOrEqual(4.99);
+      expect(alto).toBeLessThanOrEqual(10.01);
+      expect(Math.min(...m.cumes.map((c) => Math.hypot(c.x - p.x, c.z - p.z) / c.raio))).toBeLessThan(0.31);
+    }
+    for (const q of pinaculos) for (const p of q.pes) {
+      expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
+      expect(rampaDoRelevo(p.x, p.z, s)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  // Em quartos: no runner lento do CI a metade passava do prazo.
+  it.each([100, 103].flatMap((s) => [0, 1, 2, 3].map((q) => [s, q])))('semente %i, quarto %i: nem o sub-bosque nasce dentro do pé de uma formação', (s, quarto) => {
+    MONTANHA.ligada = true;
+    const minhas = formacoesDaMontanha(s).filter((_, i) => i % 4 === quarto);
+    expect(minhas.length).toBeGreaterThan(0);
+    for (const f of minhas) {
+      const { mapa, veg } = janelaComVegetacao(s, Math.round((f.x - 40) / 16) * 16, Math.round((f.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
+      // A pedra da própria montanha pode encostar no pé; a do sub-bosque, não.
+      const dela = new Set(pedrasDaMontanha(f.x - 60, f.z - 60, f.x + 60, f.z + 60, s, chaoDe(s)).map((p) => `${p.x},${p.z}`));
+      const dentro = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens
+        .filter((i) => ((i.malha.startsWith('Soltas_') && !dela.has(`${i.x},${i.z}`)) || i.tipo === 'tronco_caido' || i.tipo === 'galho') && noPeDaFormacao(i.x, i.z, s, 0.3));
+      expect(dentro.map((i) => i.malha)).toEqual([]);
+    }
+  }, 40_000);
+
+  it.each([42, 7, 1234])('semente %i: em volta de cada uma, nenhuma outra pedra que barre encosta nos pés, e a colisão é a dos pés', (s) => {
+    MONTANHA.ligada = true;
+    for (const f of formacoesDaMontanha(s)) {
+      const perto = em(f.x, f.z, s, 16), ela = perto.filter((p) => p.zona === 'formacao' && p.x === f.x && p.z === f.z);
+      expect(ela).toHaveLength(1);
+      for (const p of perto) if (p.barra && p.zona !== 'formacao') for (const pe of f.pes) expect(Math.hypot(p.x - pe.x, p.z - pe.z)).toBeGreaterThan(pe.raio + 0.85 * p.escala + 1);
+    }
+    const [arco] = formacoesDaMontanha(s), ox = Math.round((arco.x - 40) / 16) * 16, oz = Math.round((arco.z - 40) / 16) * 16;
+    const { mapa, veg } = janelaComVegetacao(s, ox, oz, DENSIDADE_ARVORES_JOGO);
+    expect(veg.arvores.filter((a) => noPeDaFormacao(a.x, a.z, s, 0.5))).toEqual([]);
+    const item = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens.filter((i) => i.malha.startsWith('Arcos'));
+    expect(item).toHaveLength(1);
+    expect(item[0].malha).toBe(arco.granito ? 'Arcos_0' : 'Arcos_1');
+    expect(colisoresDaFlora(item).map((c) => [c.ax, c.az, c.raio])).toEqual(arco.pes.map((p) => [p.x, p.z, p.raio]));
+    expect(Math.min(...colisoresDaFlora(item).map((c) => c.altura))).toBeGreaterThan(2);
+  });
+});
+
+describe('a laje rente ao chão', () => {
+  it('há lajes nos patamares, uma aqui, outra ali, e nenhuma barra', () => {
+    MONTANHA.ligada = true;
+    // Contadas em volta do cume, onde há mais: a trama de trilhas tomou o lugar de parte delas (nas sementes 42, 3, 7 e 99, de 60 para 37), e perto de um gigante só sobram umas poucas.
+    const lajes = [42, 3].flatMap((s) => { const m = primeiraMontanha(s); return em(m.x, m.z, s, 80); }).filter((p) => p.forma === 'laje');
+    expect(lajes.length).toBeGreaterThan(8);
+    for (const p of lajes) expect(p.barra).toBe(false);
+  });
+
+  it('a mesma célula dá a mesma pedra em qualquer recorte, com as formações dentro', () => {
+    MONTANHA.ligada = true;
+    for (const s of [42, 7]) for (const f of [...formacoesDaMontanha(s).slice(0, 2), gigantesDoRelevo(s)[1]]) {
+      const x = Math.floor(f.x) - 9, z = Math.floor(f.z) - 11, c = chaoDe(s);
+      // O chão guardado interpola a partir da beira da janela: o último bit do rumo pode mudar.
+      const lista = (p: PedraDaMontanha[]): string[] => p.map((q) => JSON.stringify(q, (_, v) => (typeof v === 'number' ? +v.toFixed(6) : v))).sort();
+      const partes = [0, 12].flatMap((a) => [0, 12].flatMap((b) => pedrasDaMontanha(x + a, z + b, x + a + 12, z + b + 12, s, c)));
+      expect(lista(partes)).toEqual(lista(pedrasDaMontanha(x, z, x + 24, z + 24, s, c)));
+    }
+  });
+});
+
+
+
+describe('desligada, o mundo é o de sempre', () => {
+  const assinatura = (s: number, x: number, z: number): string => {
+    const h = new HashTeste(), { mapa, veg } = janelaComVegetacao(s, x, z, DENSIDADE_ARVORES_JOGO);
+    for (let i = 0; i <= 80; i += 2) for (let j = 0; j <= 80; j += 2) h.num(alturaProcedural(x + i, z + j, s));
+    for (const i of planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens) {
+      h.str(i.malha);
+      h.arr([i.x, i.y, i.z, i.giro, ...i.escala, i.cor]);
+      expect(i.pes).toBeUndefined();
+      // Fora da montanha, só a pedra solta e a da água levam tinta.
+      if (!/^(Soltas|Quebradas|Lavadas|Calhaus)_/.test(i.malha)) expect(i.tinta).toBeUndefined();
+    }
+    return h.valor;
+  };
+  it.each([42, 7, 1234, 99])('semente %i: no lugar dela, o mesmo chão e as mesmas pedras antes e depois de ligar', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), x = Math.round(m.x / 16) * 16 - 48, z = Math.round(m.z / 16) * 16 - 48;
+    formacoesDaMontanha(s);
+    MONTANHA.ligada = false;
+    const antes = assinatura(s, x, z);
+    MONTANHA.ligada = true;
+    alturaProcedural(m.x, m.z, s);
+    expect(formacoesDaMontanha(s).length).toBeGreaterThan(0);
+    MONTANHA.ligada = false;
+    expect(formacoesDaMontanha(s)).toEqual([]);
+    expect(assinatura(s, x, z)).toBe(antes);
+  });
+});

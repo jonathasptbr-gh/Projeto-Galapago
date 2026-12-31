@@ -38,7 +38,7 @@ function volta(g: ReturnType<typeof criarBlocosDaSombra>, malhas: THREE.Mesh[], 
 }
 let retratos: number[][] = [];
 
-describe('sombra do chão e das moitas junta por bloco (DO1)', () => {
+describe('sombra do chão e das moitas junta por bloco', () => {
   it.each(['terreno_gerado', 'sombra-moita-beira'])('%s: na volta seguinte, uma malha com os mesmos triângulos', (nome) => {
     const g = criarBlocosDaSombra({ agora: () => 0 });
     const quatro = [0, 4, 8, 12].map((x) => malha(nome, x));

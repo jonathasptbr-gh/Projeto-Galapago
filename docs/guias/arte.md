@@ -80,7 +80,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
 - **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `r14c_mancha_contato.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `mancha_contato.test.ts`.
 
 **Armadilhas:**
 
@@ -92,7 +92,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 
 Arquivos: `sim/pedra_unica.ts`, `sim/pedra_peca.ts`
 
-A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só dela: `sementeDoLugar(x, z)` sorteia a malha, sem lista de modelos. A menos de 24 u nenhuma maior que a pata se repete, nem girada ou noutro tamanho (`rc1_pedras.test.ts`).
+A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só dela: `sementeDoLugar(x, z)` sorteia a malha, sem lista de modelos. A menos de 24 u nenhuma maior que a pata se repete, nem girada ou noutro tamanho (`pedras_forma.test.ts`).
 
 - **Composição** (`COMPOSICOES`): um bloco, dois encostados, um partido por uma fenda, um baixo e comprido, três portes ou, só na rocha em camadas e mais rara, bancos na mesma rocha. Os blocos são das famílias da montanha de pedra (`criarForma`).
 - **Lugar** (`LUGARES_DA_PEDRA`): na encosta a quina é viva; no campo, gasta e quente; na mata, arredondada, escura e com limo no pé. A cor é a do paredão ([montanha](mundo.md#montanha)).
@@ -187,7 +187,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 **Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência.
 
 - Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo).
-- Também TELEPORTE › CORREDEIRA e CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `r30_som_ambiente.test.ts`, `r48_som.test.ts` e `sm3_vozes_bichos.test.ts`.
+- Também TELEPORTE › CORREDEIRA e CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `som_ambiente.test.ts`, `cachoeira_som.test.ts` e `som_vozes_bichos.test.ts`.
 
 ## Modelo 3D pronto
 

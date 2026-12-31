@@ -44,7 +44,7 @@ function emOrdem(d: DadosJanelaPreparados): DadosJanelaPreparados {
 /** Caminhada: leste, leste, diagonal, volta para oeste e um selo no meio. */
 const PASSOS: Array<[number, number]> = [[0, 0], [16, 0], [32, 16], [16, 16]];
 
-describe('M-L4 — memória do Worker entre pedidos', () => {
+describe('memória do Worker entre pedidos', () => {
   it.each([['a janela inteira', 42, 0, 1], ['a caminhada', 42, 0, 2], ['o resto da caminhada', 42, 1, 4], ['a caminhada', 7, 0, 4], ['a caminhada', 1234, 0, 4]] as const)('%s da semente %i: cada preparo é igual ao feito do zero', (nome, semente, de, ate) => {
     const [ox, oz] = origemDoSelo(semente);
     const memoria = novaMemoriaJanela(semente);

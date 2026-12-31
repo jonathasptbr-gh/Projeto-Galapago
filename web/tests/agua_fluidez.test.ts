@@ -21,7 +21,7 @@ import { MAX_OBSTACULOS_AGUA } from '../src/agua_correnteza';
 import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
-describe('água A5 — fluidez: regras puras', () => {
+describe('água — fluidez: regras puras', () => {
   it('correnteza pelo declive (Manning): lago parado, rio plano ainda corre, teto', () => {
     expect(velocidadeCorrenteza(0.05, 'lago')).toBe(0);
     expect(velocidadeCorrenteza(0)).toBe(CORRENTEZA_MIN);
@@ -83,7 +83,7 @@ describe('água A5 — fluidez: regras puras', () => {
   });
 });
 
-describe('água A5 — fluidez no mundo (semente 42)', () => {
+describe('água — fluidez no mundo (semente 42)', () => {
   it('a água fixa traz o declive: lago 0, rio finito, com corredeiras em algum ponto', () => {
     let rios = 0, lagos = 0, brancas = 0;
     for (let z = -120; z <= 120; z += 2) for (let x = -120; x <= 200; x += 2) {
@@ -146,8 +146,8 @@ describe('água A5 — fluidez no mundo (semente 42)', () => {
   });
 });
 
-describe('água A5 — fluidez no desenho', () => {
-  it('A5c r3: o ruído da água usa hash INTEIRO no canto da grade (sem seno nem fract amplificado)', () => {
+describe('água — fluidez no desenho', () => {
+  it('o ruído da água usa hash INTEIRO no canto da grade (sem seno nem fract amplificado)', () => {
     // O hash de seno amplificava 1 ulp da reassociação do compilador do celular:
     // o mesmo canto valia diferente nas duas células — cortes retos na linha
     // d'água e mosaico nas cáusticas, presos ao mapa. Não prova imagem.
@@ -160,7 +160,7 @@ describe('água A5 — fluidez no desenho', () => {
     expect(f.match(/float aguaRuido\(vec2 p\)/g)).toHaveLength(1);
   });
 
-  it('o shader usa o fluxo em fase própria, sem mexer na capilar do B2', () => {
+  it('o shader usa o fluxo em fase própria, sem mexer no brilho capilar', () => {
     const mat = materialAguaRasa();
     const shader = compilar(mat, FONTE_MINIMO_AGUA);
     expect(shader.vertexShader).toContain('attribute vec4 fluxoAgua;');

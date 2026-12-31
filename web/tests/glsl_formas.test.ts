@@ -99,7 +99,7 @@ describe('a lama e a casca do chão', () => {
   });
 });
 
-describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
+describe('a casca sem neve nem chuva só desenha a lama da beira', () => {
   const g = new Glsl(LAMA_BEIRA_GLSL), RUIDOS = [0, 0.5, 1];
   /** A maior lama do GLSL no ponto, com o micro-relevo e os dois ruídos nos extremos. */
   const maior = (beira: number, altura: number, causa: number, micro: number): number => {
@@ -194,7 +194,7 @@ describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
     expect(noDesenho()).toBe(total);
   });
 
-  it('DS31: molhado longe do chunk não o faz desenhar tudo; encostado nele, dentro dele ou com a janela andando, faz', () => {
+  it('molhado longe do chunk não o faz desenhar tudo; encostado nele, dentro dele ou com a janela andando, faz', () => {
     // Janela de 5 × 5 chunks, 2 texels por unidade; o chunk (9, -5) fica no meio.
     const LADO = 160, dados = new Uint8Array(LADO * LADO * 4), origem = new THREE.Vector2(7 * 16, -7 * 16);
     const chao = { tSplat: { value: new THREE.DataTexture(dados, LADO, LADO) }, uChaoOrigem: { value: origem }, uChaoTam: { value: new THREE.Vector2(80, 80) } };

@@ -7,7 +7,7 @@ const chave = (c: Clareira): string => `${c.x.toFixed(4)},${c.z.toFixed(4)},${c.
 /** Quantas há nestas células e as três primeiras (x, z, raio), iguais às de antes de a conta sair de `vegetacao.ts`. */
 const FIXAS = [546, '-2559.4472,-2559.5559,2.5999', '-2303.5119,-2559.6915,2.7750', '-1791.2936,-2559.4941,3.8534'];
 
-describe('as clareiras sorteadas (B87)', () => {
+describe('as clareiras sorteadas', () => {
   it('uma em cada três células, no canto da célula e com raio de 2,5 a 4 u', () => {
     const cs = CELULAS.map(([gx, gz]) => [gx, gz, clareiraDaGrade(gx, gz)] as const).filter((c) => c[2]);
     expect(cs.length / CELULAS.length).toBeGreaterThan(0.3);

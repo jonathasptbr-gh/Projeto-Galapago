@@ -196,7 +196,7 @@ describe('grama — sombreamento artificial', () => {
     expect(beira).toBeLessThan(miolo);
   });
 
-  it('a lâmina pintada (E5) carrega base→ponta e AO por instância nas duas camadas', () => {
+  it('a lâmina pintada carrega base→ponta e AO por instância nas duas camadas', () => {
     const { malhaCartoes, malhaTufos } = gramaDaCena();
     const shCartao = compilar(malhaCartoes.material as THREE.Material);
     const shCerda = compilar(malhaTufos.material as THREE.Material);

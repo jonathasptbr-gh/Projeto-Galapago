@@ -105,7 +105,7 @@ function partidos(comTeto: boolean): { cortes: number; corpos: number } {
   return { cortes, corpos };
 }
 
-describe('R7 — o gargalo da garganta não se parte', () => {
+describe('o gargalo da garganta não se parte', () => {
   it('semente 7: com o teto do recuo pela meia largura, nenhum fio se parte no ciclo', () => {
     const sem = partidos(false);
     const com = partidos(true);

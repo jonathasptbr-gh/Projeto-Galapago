@@ -36,7 +36,7 @@ afterEach(() => {
   OTIM.prepasseCopasT3 = true;
 });
 
-describe('AC1 — pré-passe de profundidade das copas T3', () => {
+describe('pré-passe de profundidade das copas T3', () => {
   it('a chave nasce ligada', () => {
     expect(OTIM.prepasseCopasT3).toBe(true);
   });

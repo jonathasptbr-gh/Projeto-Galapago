@@ -116,7 +116,7 @@ function rendererFalso(fonteDe: (m: THREE.Material) => string | null): { r: THRE
 const classeDe = (m: THREE.Material, fragmento: string | null): ClasseOpaco => classeDoRenderer(rendererFalso(() => fragmento).r)(m);
 const classe = (m: THREE.Material): ClasseOpaco => classeDe(m, fontes.get(m) ?? null);
 
-describe('AC8: ordem dos opacos', () => {
+describe('ordem dos opacos', () => {
   it('a classe: sem discard e gravando = 0; discard, alphaTest ou A2C = 1; sem gravar, sem testar ou sem cor = 2', () => {
     expect(classeDe(new THREE.MeshLambertMaterial(), LISO)).toBe(0);
     expect(classeDe(new THREE.MeshLambertMaterial(), DITHER)).toBe(1);
