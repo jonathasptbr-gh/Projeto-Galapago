@@ -56,7 +56,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **O caminho é só trilha** (operador): passou de `desenho_min_px` do toque, o traço aparece e vale desde ali, saindo dela, onde ela está. Nenhum trecho do gesto a dirige direto.
 - **Rota:** o caminho curto anda, o longo trota (`rota.curto_px`). A saída tem rampa; no fim sobra um pouco de inércia.
 - **Com pouco caminho pela frente** (o mesmo `curto_px`, contado no que falta andar), o dedo que segura vale como o de quem está parada (operador): faz o do [ícone](#segurar-é-o-mundo) e não corre.
-  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`). Sem ícone, o traço segue aberto: mexer o dedo o alonga.
+  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`), com a folga de quem segura (`toque_max_px`). Sem ícone, o traço segue aberto: mexer o dedo o alonga.
   - A corrida já em curso não vira interação: vai até o fim.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
@@ -134,13 +134,13 @@ Dados: `interagir.json`
 
 - **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`). Sem nada por perto não há ícone, e segurar parada não faz nada.
 - **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
-- **Quando há** (`atenta`): parada e logo no começo (`comeco_m`) ou no fim de um caminho (`rota.curto_px`); ela para sozinha para agir. No meio dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
+- **Quando há** (`atenta`): parada, ou com pouco caminho pela frente (`rota.curto_px`); ela para sozinha para agir. No resto dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
 - **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com as teclas a levando, `E` espera ela parar.
 - **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
 - **Só o alvo do ícone acende,** um por vez (operador): nada brilha o tempo todo.
-- **Um toque e dois toques** são sempre habilidade, também perto das coisas.
+- **Um toque e dois toques** são sempre ação dela, também perto das coisas.
 - **A pose** (cabeça baixa, a boca trabalhando) se soma ao clipe: não há clipe novo.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **FRUTOS: TODOS MADUROS**, junto de uma moita; **DEVOLVER O QUE ELA COMEU** repõe. Testes `interagir`, `sistema_interacao` e o e2e `segurar`.
@@ -155,7 +155,8 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **O toque nela é no desenho dela:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.
 - **Mira do tiro:** o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); sem traço, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
 - **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. O traço novo a desfaz. Acende fogo onde cai, só em célula com combustível e seca.
-- **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro. Dois toques seguidos seguem sendo o bote.
+- **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro.
+  Vale onde ele está quando o toque se decide, passada a janela do duplo. Dois toques seguidos seguem sendo o bote.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.

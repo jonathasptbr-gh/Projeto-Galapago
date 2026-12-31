@@ -60,8 +60,8 @@ describe('a ordem do quadro', () => {
     vem('streaming.refazerDeNovo', 'streaming.descartarDeNovo');
   });
   it('a batida encerra o traço antes de o quadro refazer a rota', () => vem('flora.batida', 'caminho.passo'));
-  it('a cratera, o fogo e a corrida na água assustam os bichos só no quadro seguinte', () => {
-    for (const depois of ['relevo.cratera', 'fogo.impactos', 'agua.corrida']) vem('fauna.cenario', depois);
+  it('a cratera e o fogo assustam os bichos só no quadro seguinte', () => {
+    for (const depois of ['relevo.cratera', 'fogo.impactos']) vem('fauna.cenario', depois);
   });
   it('o fogo lê a água deste quadro, e o clima e o vento do anterior', () => {
     vem('agua.passo', 'fogo.passo');

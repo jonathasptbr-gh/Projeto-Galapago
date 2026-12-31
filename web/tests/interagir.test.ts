@@ -6,7 +6,7 @@ import { Comidos, INTERAGIR, aoAlcance, atenta, escolher, type Achado } from '..
 import { v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
-const PX = 32, TROTE = acoesJson.mover.velocidade, COMER = INTERAGIR.fazer.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000, CURTO = acoesJson.rota.curto_px;
+const TROTE = acoesJson.mover.velocidade, COMER = INTERAGIR.fazer.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000, CURTO = acoesJson.rota.curto_px;
 const maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06, VERDE = (maca.verde + maca.maduro) / 2;
 const pomar = (semente: number): number[] => {
   const b: number[] = [];
@@ -98,8 +98,11 @@ describe('o que ela alcança', () => {
   });
 });
 
+/** Quanto (px) ela ainda tem de caminho. */
+const falta = (m: Mesa): number => m.corpo.totalRota - m.corpo.rotaT;
+
 describe('quando há ícone', () => {
-  const vez = (m: Mesa): boolean => atenta(m.corpo, INTERAGIR, PX);
+  const vez = (m: Mesa): boolean => atenta(m.corpo);
   it('parada, sim; com as teclas a levando, não', () => {
     const m = new Mesa();
     m.quadro(3);
@@ -137,21 +140,20 @@ describe('quando há ícone', () => {
     expect(vez(presa)).toBe(false);
   });
 
-  it('no caminho, só logo no começo e no fim dele; correndo, em lugar nenhum', () => {
+  it('no caminho, só com pouco pela frente; correndo, em lugar nenhum', () => {
     for (const corre of [false, true]) {
-      const m = new Mesa(), visto: { andou: number; falta: number; v: boolean }[] = [];
+      const m = new Mesa(), visto: { falta: number; v: boolean }[] = [];
       m.comandos.seguir([v2(200, 640), v2(600, 640)]);
       if (corre) m.comandos.correr();
       while (m.corpo.emRota()) {
         m.quadro();
-        if (m.corpo.emRota()) visto.push({ ...m.corpo.doCaminho(), v: vez(m) });
+        if (m.corpo.emRota()) visto.push({ falta: falta(m), v: vez(m) });
       }
       const quase = visto.filter((x) => x.v === true);
       if (corre) { expect(quase).toEqual([]); continue; }
-      expect(quase.some((x) => x.andou <= INTERAGIR.comeco_m * PX)).toBe(true);
-      expect(quase.some((x) => x.falta <= CURTO)).toBe(true);
+      expect(quase.length).toBeGreaterThan(3);
       expect(visto.filter((x) => x.v === false).length).toBeGreaterThan(20);
-      for (const x of quase) expect(Math.min(x.andou - INTERAGIR.comeco_m * PX, x.falta - CURTO)).toBeLessThanOrEqual(0);
+      for (const x of visto) expect(x.v).toBe(x.falta <= CURTO);
     }
   });
 });
@@ -266,7 +268,7 @@ describe('o gesto', () => {
       m.arrastar(0, -30);
       expect(m.corpo.emRota()).toBe(true);
       expect(pediu).not.toContain('segurar');
-      m.rodar((SEGURAR + 0.1) / passos);
+      for (let k = 0; k * DT * passos < SEGURAR + 0.1 && !m.corpo.fazendo(); k++) m.quadro();
       expect(m.corpo.fazendo()?.oque).toBe('comer');
       expect([m.corpo.emRota(), m.caminho.desenhando()]).toEqual([false, false]);
       m.rodar(BOCADA_S / passos);
@@ -294,14 +296,14 @@ describe('o gesto', () => {
       const { m, pediu } = comIcone();
       m.descer();
       m.arrastar(200);
-      let falta = Infinity;
+      let sobra = Infinity;
       for (let k = 0; k < 600 && !m.corpo.fazendo(); k++) {
-        falta = m.corpo.doCaminho().falta;
+        sobra = falta(m);
         m.quadro();
-        if (falta > CURTO + 4) expect(pediu).not.toContain('segurar');
+        if (sobra > CURTO + 4) expect(pediu).not.toContain('segurar');
       }
       expect(m.corpo.fazendo()?.oque).toBe('comer');
-      expect(falta).toBeGreaterThan(CURTO / 2);
+      expect(sobra).toBeGreaterThan(CURTO / 2);
       expect(m.pedidos).not.toContain('correr');
     });
 
@@ -348,6 +350,43 @@ describe('o gesto', () => {
         expect(pediu).not.toContain('segurar');
         m.quadro();
       }
+      expect([m.eventos.includes('rota:fim'), pediu.includes('segurar'), m.corpo.fazendo()]).toEqual([true, false, null]);
+    });
+
+    it('no ar também não corre: o pulo no meio do caminho curto não muda o que segurar faz', () => {
+      const { m } = comIcone(false);
+      m.descer();
+      m.arrastar(0, -40);
+      m.soltar();
+      m.comandos.pular();
+      m.quadro();
+      expect([m.corpo.noAr(), m.corpo.emRota()]).toEqual([true, true]);
+      m.comandos.correr();
+      expect(m.corpo.correndo()).toBe(false);
+    });
+
+    it('comeu, levantou e desenhou de novo: o caminho novo vale inteiro', () => {
+      const { m } = comIcone();
+      m.descer();
+      m.arrastar(0, -30);
+      m.rodar(SEGURAR + 0.1);
+      expect(m.corpo.fazendo()?.oque).toBe('comer');
+      m.soltar();
+      m.quadro(2);
+      m.descer();
+      m.arrastar(200, 0, 2);
+      m.soltar();
+      m.quadro();
+      expect(m.corpo.emRota()).toBe(true);
+      expect(falta(m)).toBeGreaterThan(300);
+    });
+
+    it('o dedo que treme parado no fim do traço vale como o que treme parado nela', () => {
+      const { m } = comIcone();
+      m.descer();
+      m.arrastar(0, -30);
+      for (let k = 0; k < 40 && !m.corpo.fazendo(); k++) m.arrastar(k % 2 ? 5 : -5, 0, 1);
+      expect(m.corpo.fazendo()?.oque).toBe('comer');
     });
 
     it('o dedo que desce de novo com pouco caminho pela frente não corre; com muito, corre', () => {

@@ -593,18 +593,13 @@ export class Corpo {
     return this._vel / Math.max(this.velocidade * this._fatorTerreno() * this._encostaF, 1e-6);
   }
 
-  /** O caminho em curso (px): quanto ela já andou dele e quanto falta. */
-  doCaminho(): { andou: number; falta: number } {
-    return { andou: this.tracoT, falta: Math.max(0, this.totalRota - this.rotaT) };
-  }
-
   emRota(): boolean {
     return this.rota.length >= 2;
   }
 
-  /** Sem correr e no chão, falta pouco do caminho: para quem segura, é como estar parada. */
+  /** Sem correr, falta pouco do caminho: para quem segura, é como estar parada. */
   quaseNoFim(): boolean {
-    return this.emRota() && !this._sprint && !this.noAr() && this.totalRota - this.rotaT <= this._curtoPx();
+    return this.emRota() && !this._sprint && this.totalRota - this.rotaT <= this._curtoPx();
   }
 
   _curtoPx(): number {

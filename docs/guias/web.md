@@ -158,7 +158,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 |---|---|---|
 | IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo; o ensaio dos testes não o mostra | [render](render.md#modo-e-resolução) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
-| CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) e [câmera](camera.md) |
+| CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade | [criatura](criatura.md) e [câmera](camera.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |

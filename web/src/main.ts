@@ -1185,8 +1185,8 @@ const mundoMicro: MundoMicroView = {
   },
 };
 /**
- * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo, a água, a
- * cratera e o vento da habilidade), lidos pela microfauna e pelo cenário vivo
+ * R18: os ABALOS do quadro (o pouso do pulo e do bote, o fogo e a
+ * cratera), lidos pela microfauna e pelo cenário vivo
  * no quadro seguinte (`sim/abalo`).
  */
 const abalosMicro: Abalo[] = [];
@@ -3238,7 +3238,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     get vegetacao() {
       return cenaJanela?.vegetacao ?? null;
     },
-    // E8: as capturas acendem fogo sem correr com as habilidades de teste.
+    // E8: as capturas acendem fogo sem depender do tiro.
     get fogo() {
       return jogo.fogo.testes.grade();
     },

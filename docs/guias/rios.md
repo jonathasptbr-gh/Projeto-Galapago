@@ -146,7 +146,6 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` × o porte nada-se, na velocidade `FATOR_NADO`.
 - **Fio estreito:** onde a célula é seca mas a lâmina passa pelo ponto, vale a fundura pelo contorno (`fundoDoFio`).
 - **A lâmina sustenta quem nada:** falésia, encosta, altura do pulo e pouso contam da superfície, não do leito (`Mundo.agua`, `apoioEm`). Acima de meia fundura de nado já vale.
-- Só a criatura com a habilidade de água deposita água, e o tiro não deposita.
 - Este campo é local: não vai ao save. O que volta é o relevo editado ([mundo](mundo.md#edições-do-relevo-e-save)).
 
 **Armadilhas:**

@@ -26,7 +26,7 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 
 ## Movimento curto e interação (decidido pelo operador)
 
-O [traço curto, o caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é o mundo](../guias/criatura.md#segurar-é-o-mundo)) já são do jogo. Falta o que segue.
+O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é o mundo](../guias/criatura.md#segurar-é-o-mundo)) já são do jogo. Falta o que segue.
 
 - **O jogo é um só** (decidido pelo operador): sem necessidades básicas nem opção em ⚙, e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.

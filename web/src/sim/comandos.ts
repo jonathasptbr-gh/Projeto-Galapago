@@ -44,7 +44,7 @@ export interface Comandos {
   correr(): string;
   /** Para de correr, com o embalo do fim. */
   pararDeCorrer(): string;
-  /** A corrida e a habilidade em curso acabam na hora, sem embalo nem efeito. */
+  /** A corrida acaba na hora, sem embalo. */
   interromper(): void;
   /** Ela para, vira para o `alvo` (px) e começa. Diz que acabou no evento `fez:<o quê>`. */
   interagir(oque: Fazer, alvo: Vec2 | null): string;

@@ -31,7 +31,7 @@ export interface GestoCancelado {
   ativo: boolean;
   /** O traço ao vivo já valia como caminho. */
   desenhando: boolean;
-  /** O segurar já tinha disparado (sprint ou habilidade). */
+  /** O segurar já tinha disparado. */
   segurando: boolean;
   /** Havia um toque esperando a janela do duplo (descartado). */
   tinhaPendente: boolean;
@@ -100,6 +100,9 @@ export class Gestos {
   private ondeMexeu: Vec2 = { x: 0, y: 0 };
   /** O dedo já conta como parado, e o tremor é medido do ponto em que parou. */
   private parado = false;
+  /** Desde quando, e onde, o dedo que desenha está parado, com a folga de quem segura. */
+  private tPousou = 0;
+  private ondePousou: Vec2 = { x: 0, y: 0 };
   private pontosAgora: Vec2[] = [];
   private t0 = 0;
   private inicioAgora: Vec2 = { x: 0, y: 0 };
@@ -140,6 +143,7 @@ export class Gestos {
     this.tMexeu = tMs;
     this.ondeMexeu = pos;
     this.parado = false;
+    this.pousar(pos, tMs);
     this.desenhoFlag = true;
   }
 
@@ -151,7 +155,7 @@ export class Gestos {
 
   /** O dedo que desenhava parou há tempo de segurar. */
   repousa(): boolean {
-    return this.desenhoFlag && this.agora - this.tMexeu >= this.lim.segurar_min_ms;
+    return this.desenhoFlag && this.agora - this.tPousou >= this.lim.segurar_min_ms;
   }
   /** O traço acabou com o dedo na tela: daqui ele segura, como se tivesse saído e descido de novo. */
   segurarAqui(): void {
@@ -256,6 +260,7 @@ export class Gestos {
     this.ondeMexeu = pos;
     this.parado = false;
     this.tMexeu = tMs;
+    this.pousar(pos, tMs);
     this.segurandoAgora = false;
     this.segundoToque = this.pendenteT >= 0
       && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
@@ -263,10 +268,16 @@ export class Gestos {
     return [];
   }
 
+  private pousar(pos: Vec2, tMs: number): void {
+    this.ondePousou = pos;
+    this.tPousou = tMs;
+  }
+
   private moverCaminho(pos: Vec2, tMs: number): void {
     if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) {
       this.pontosAgora.push(pos);
     }
+    if (distance(this.ondePousou, pos) > this.lim.toque_max_px) this.pousar(pos, tMs);
     if (distance(this.ondeMexeu, pos) > TREMOR_PX) {
       this.ondeMexeu = pos;
       this.tMexeu = tMs;

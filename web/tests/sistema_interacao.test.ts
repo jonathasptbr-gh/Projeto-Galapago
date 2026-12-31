@@ -94,6 +94,20 @@ describe('a interação', () => {
     j.soltar();
   });
 
+  it('com o dedo desenhando não há ícone; parado, ele volta', () => {
+    const j = montar();
+    j.m.descer(v2(200, 400));
+    for (let k = 1; k <= 24; k++) {
+      j.m.dedo = v2(200, 400 - k * 1.6);
+      j.m.caminho.mover(1, j.m.dedo, j.m.ms);
+      j.quadro();
+    }
+    expect([j.m.corpo.quaseNoFim(), j.m.caminho.planejando(), j.interacao.oferta()]).toEqual([true, true, null]);
+    j.rodar(0.32);
+    expect(j.interacao.oferta()).toBe('comer');
+    j.soltar();
+  });
+
   it('um toque não come', () => {
     const j = montar(), havia = j.perto().length;
     j.m.descer(v2(5, 5));

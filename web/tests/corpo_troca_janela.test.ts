@@ -21,6 +21,8 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
     c.efeitos = [{ tipo: 'tiro', pos: p(), dir: { x: 1, y: 0 }, elemento: 'fogo', raio: 1, andado: 0, alcance: 10, empurrao: 0, velocidade: 1 }];
   },
   impactos: (c, p) => { c.impactos = [p(), p()]; },
+  crateras: (c, p) => { c.crateras = [p(), p()]; },
+  _tiroEm: (c, p) => { c._tiroEm = p(); },
   esbarraoEm: (c, p) => { c.esbarraoEm = { de: p(), arvore: p() }; },
   _cargaPonto: (c, p) => { c._cargaPonto = p(); },
   _fazendo: (c, p) => { (c as unknown as { _fazendo: unknown })._fazendo = { oque: 'comer', alvo: p(), t: 0, dura: 1 }; },

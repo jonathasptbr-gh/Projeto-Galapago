@@ -176,8 +176,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
 
   /**
    * TOQUE INTERROMPIDO: ser cancelado NÃO é soltar. O que o toque começou é anulado
-   * (o traço ao vivo deixa de ser caminho, o segurar não deixa cauda nem termina a
-   * habilidade) e nada do que a soltura faria (tiro, bote, fechar a rota) acontece.
+   * (o traço ao vivo deixa de ser caminho, o segurar não deixa
+   * cauda) e nada do que a soltura faria (tiro, bote, fechar a rota) acontece.
    */
   function anular(estado: GestoCancelado | null): void {
     if (!estado) return;

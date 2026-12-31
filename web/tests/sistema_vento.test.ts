@@ -207,7 +207,7 @@ describe('quem voa', () => {
     const a = em(vento.quemVoa(), 201, -278.4), b = em(calmo.vento.quemVoa(), 201, -278.4);
     expect(a.z - b.z).toBeGreaterThan(1);
     // Adiante do pouso, em (202,5, -280), sai na diagonal.
-    const c = em(vento.quemVoa(), 204.1, -278.9), d = em(calmo.vento.quemVoa(), 204.1, -278.9);
+    const c = em(vento.quemVoa(), 203.6, -278.9), d = em(calmo.vento.quemVoa(), 203.6, -278.9);
     expect(c.x - d.x).toBeGreaterThan(0.7);
     expect(c.z - d.z).toBeCloseTo(c.x - d.x);
     passo(Math.ceil(SOPRO_VIDA_ARVORE / DT));

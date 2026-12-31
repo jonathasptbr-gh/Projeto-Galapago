@@ -10,7 +10,7 @@ import { ControleTeclado } from '../../src/sim/teclado';
 import { type Vec2, v2 } from '../../src/sim/vec';
 
 export const DT = 1 / 60;
-/** Nada por perto: segurar é correr ou a cratera. */
+/** Nada por perto: segurar é só correr. */
 export const SEM_ICONE: Segurar = { baixou: () => {}, segurar: () => false, soltar: () => {} };
 
 /** O corpo e as três entradas dele (dedo, tecla e pedido direto) na ordem do quadro do jogo, sem tela: 1 px de tela é 1 px de chão. */

@@ -9,7 +9,6 @@ import { IconeView } from '../interacao_view';
 import type { QuemSegura } from '../sim/caminho';
 import { DEDO_NO_ITEM_PX, INTERAGIR, atenta, escolher, mesmoFruto, type Alcance, type Fazer } from '../sim/interagir';
 import type { Vec2 } from '../sim/vec';
-import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDaInteracao, FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
 
 /** De quanto em quanto (s) se procura o que ela alcança. */
@@ -60,7 +59,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
     return { x: ((naTela.x + 1) / 2) * tela.largura, y: ((1 - naTela.y) / 2) * tela.altura };
   }
   /** Com o dedo parado no fim do traço, também. */
-  const pode = (): boolean => !jogo.caminho.gesto()?.planejando() && atenta(jogo.criatura.corpo, INTERAGIR, PX);
+  const pode = (): boolean => !jogo.caminho.gesto()?.planejando() && atenta(jogo.criatura.corpo);
   /** Os que ela alcança, ou, com `ate`, os que estão até essa distância (m). */
   function aoAlcance(ate?: number): Item[] {
     const { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), y = jogo.chao.doCorpo(x, z, jogo.criatura.nado());
