@@ -11,7 +11,7 @@ import { compilar } from './apoio/shader';
 import { FOLHAGENS, folhagemDaArvore } from '../src/sim/folhas_especie';
 import { FORMAS_DE_FOLHA, GRUPINHOS, MEIA_NA_CELULA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
 import { ALCANCE_FOLHAS, alcanceDaFolha, coresDasFolhas, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
-import { COPA_NO_AR } from '../src/sim/mapa/estatico_janela';
+import { COPA_NO_AR } from '../src/sim/cobertura_copa';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';

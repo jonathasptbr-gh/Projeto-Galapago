@@ -15,10 +15,13 @@ import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema } from '.
 
 /** O ensaio reacende o fogo em volta dela quando sobram menos células queimando que isto. */
 const FOGO_DO_ENSAIO = 24;
+/** O incêndio de teste começa entre estas distâncias dela (m), no primeiro lugar com `basta` células secas no quadrado de meio lado `em`, ou no mais seco: numa ilha de seco no verde ele não andaria. */
+const INCENDIO_DE_TESTE = { de: 7, ate: 34, em: 4, basta: 55 } as const;
 
 /** A grade de um mapa em preparo, com quantos selos ela já viu e o que a refaz se vier outro. */
 interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
   readonly serra: Uint8Array | undefined;
+  readonly verdor: Float32Array | undefined;
   readonly selos: number;
   readonly fogo: Fogo;
 }
@@ -41,8 +44,8 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     const [ox, oz] = daqui().origem;
     return { x: Math.floor(x - ox), y: Math.floor(z - oz) };
   };
-  const montar = (mapa: MapaGerado, { vegetacao, serra }: Pick<Pronta, 'vegetacao' | 'serra'>, comSelos = true): Fogo =>
-    fogoDaJanela(mapa, vegetacao, comSelos ? jogo.mudancas.edicoes : [], fogoJson, serra);
+  const montar = (mapa: MapaGerado, { vegetacao, serra, verdor }: Pick<Pronta, 'vegetacao' | 'serra' | 'verdor'>, comSelos = true): Fogo =>
+    fogoDaJanela(mapa, vegetacao, comSelos ? jogo.mudancas.edicoes : [], fogoJson, serra, verdor);
 
   /** Os dias de rebrota deste quadro (0 com o tempo voltando). */
   function avancarChuva(calendario: number): number {
@@ -50,16 +53,20 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     chuvaRecente = Math.max(jogo.clima.chuva, chuvaRecente * Math.exp(-dias));
     return jogo.tempo.velocidade < 0 ? 0 : dias;
   }
+  function secura(): number {
+    const { estacao, diaDaEstacao, diasDaEstacao } = jogo.tempo.estado();
+    return securaDoTempo(estacao, diasDaEstacao > 0 ? diaDaEstacao / diasDaEstacao : 0.5, chuvaRecente, fogoJson);
+  }
   /** Clima, estação, vento por célula e rebrota. */
   function ambiente(calendario: number): AmbienteFogo {
-    const dias = avancarChuva(calendario), { estacao, diaDaEstacao, diasDaEstacao } = jogo.tempo.estado(), { superficie } = jogo.janela, [ox, oz] = daqui().origem;
+    const dias = avancarChuva(calendario), { superficie } = jogo.janela, [ox, oz] = daqui().origem;
     return {
       vento: { x: 0, y: 0 },
       chuva: jogo.clima.chuva,
       neve: jogo.clima.agora?.neve ?? 0,
       neveEm: (x, z) => superficie.neveEm(ox + x + 0.5, oz + z + 0.5),
-      secura: securaDoTempo(estacao, diasDaEstacao > 0 ? diaDaEstacao / diasDaEstacao : 0.5, chuvaRecente, fogoJson),
-      crescimento: crescimentoDaEstacao(estacao, fogoJson),
+      secura: secura(),
+      crescimento: crescimentoDaEstacao(jogo.tempo.estado().estacao, fogoJson),
       dias,
       ventoEm: (x, z) => jogo.vento.em(ox + x + 0.5, oz + z + 0.5),
     };
@@ -71,7 +78,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       /** A parte comum passa com o fogo aceso e a queimada. */
       janela: () => {
         const { mapa } = jogo.janela, pronta = prontas.get(mapa), antes = daqui();
-        grade = pronta?.selos === jogo.mudancas.edicoes.length ? pronta.fogo : montar(mapa, { vegetacao: pronta?.vegetacao ?? jogo.cena.vegetacao, serra: pronta?.serra });
+        grade = pronta?.selos === jogo.mudancas.edicoes.length ? pronta.fogo : montar(mapa, { vegetacao: pronta?.vegetacao ?? jogo.cena.vegetacao, serra: pronta?.serra, verdor: pronta?.verdor });
         grade.copiarSobreposicaoDe(antes, grade.origem[0] - antes.origem[0], grade.origem[1] - antes.origem[1]);
       },
       salto: 'não o afeta', relevo: ({ selo }) => void aplicarSeloAoFogo(daqui(), selo, jogo.mudancas.edicoes),
@@ -79,7 +86,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },
     preparar({ mapa, vegetacao, estatico }: Preparo): void {
-      const de = { vegetacao, serra: estatico?.serra }, fogo = montar(mapa, de);
+      const de = { vegetacao, serra: estatico?.serra, verdor: estatico?.verdor }, fogo = montar(mapa, de);
       prontas.set(mapa, { ...de, selos: jogo.mudancas.edicoes.length, fogo });
       if (grade) return;
       grade = fogo;
@@ -124,7 +131,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     queimando: (x: number, z: number) => daqui().estado(celula(x, z)) === 'queimando',
     maisPerto(x: number, z: number, raio: number) {
       const f = daqui();
-      return f.nAtivos > 0 ? fogoMaisPerto(f.origem, f.largura, f.calor, f.ativos(), x, z, raio) : null;
+      return fogoMaisPerto(f.origem, f.largura, f.calor, f.quentes(), x, z, raio);
     },
     dePe: (p) => !plantaQueimada(daqui(), p),
     abrigo: (plantas, x, z) => abrigoDePlantasDePe(plantas, daqui(), x, z),
@@ -137,6 +144,22 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
 
     testes: {
       grade: daqui,
+      incendio(): boolean {
+        // O momento é o de um verão sem chuva há dias, mesmo que o céu limpo só chegue no quadro seguinte.
+        const hoje = ambiente(0);
+        chuvaRecente = 0;
+        const { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), amb = { ...hoje, chuva: 0, neve: 0, secura: secura() }, fogo = daqui(), { agua } = jogo.janela, { de, ate, em, basta } = INCENDIO_DE_TESTE;
+        const seca = (c: { x: number; y: number }): boolean => fogo.dentro(c) && fogo.seca(fogo.indice(c), amb, agua);
+        let onde: { x: number; y: number } | null = null, mais = 0;
+        for (let r = de; r <= ate && mais < basta; r += 1.5) for (let k = 0; k < 16 && mais < basta; k++) {
+          const c = celula(x + r * Math.cos((k * Math.PI) / 8), z + r * Math.sin((k * Math.PI) / 8));
+          if (!seca(c)) continue;
+          let n = 0;
+          for (let dy = -em; dy <= em; dy++) for (let dx = -em; dx <= em; dx++) n += Number(seca({ x: c.x + dx, y: c.y + dy }));
+          if (n > mais) [onde, mais] = [c, n];
+        }
+        return onde !== null && fogo.acender(onde, amb, agua);
+      },
       manterAceso(): void {
         if (daqui().queimando() >= FOGO_DO_ENSAIO) return;
         const { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), amb = ambiente(0);

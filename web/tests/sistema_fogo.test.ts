@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { AMBIENTE_NEUTRO, securaDoTempo } from '../src/sim/fogo';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
-import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from '../src/sim/mapa/estatico_janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
@@ -25,7 +25,7 @@ function montar(semente = 7) {
   const primeira = janelaEm(0, 0, semente);
   const janela = { origem: { x: 0, y: 0 }, mapa: primeira.mapa, superficie: { neveEm: (_x: number, _z: number) => 0 }, agua: undefined };
   const clima = { agora: { tipo: 'limpo', chuva: 0, neve: 0 }, get chuva() { return clima.agora.chuva; } };
-  const tempo = { velocidade: 1, estado: () => ({ estacao: 1, diaDaEstacao: 14, diasDaEstacao: 28 }) };
+  const tempo = { velocidade: 1, estacao: 0, estado: () => ({ estacao: tempo.estacao, diaDaEstacao: 14, diasDaEstacao: 28 }) };
   const corpo = { pos: { x: 20 * PX, y: 20 * PX } };
   const fogo = criarFogo({
     palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas: { edicoes }, clima, tempo, criatura: { corpo },
@@ -157,6 +157,7 @@ describe('o quadro do fogo', () => {
   it('a chuva que passou ainda umedece, e seca com os dias de jogo', () => {
     const secura = (diasDepois: number): number => {
       const m = comecar(), lidas: number[] = [];
+      m.tempo.estacao = 1;
       m.clima.agora.chuva = 0.8;
       m.passo(0.1);
       m.clima.agora.chuva = 0;
@@ -214,6 +215,45 @@ describe('o quadro do fogo', () => {
     copa.getMatrixAt(0, e);
     expect(new THREE.Vector3().setFromMatrixScale(e).y).toBeLessThan(0.5);
   });
+});
+
+it('o verdor que o Worker mandou vale em toda montagem: a primeira, a da troca e a refeita por um selo', () => {
+  const m = montar(), verdor = new Float32Array(LADO * LADO).fill(0.37), estatico = { verdor } as unknown as EstaticoJanela;
+  m.fogo.preparar({ ...m.primeira, estatico });
+  expect(m.fogo.testes.grade().verdor).toEqual(verdor);
+  const nova = janelaEm(16, 0, 7);
+  m.fogo.preparar({ ...nova, estatico });
+  m.edicoes.push({ x: 40, z: 24, ...SELO_RELEVO.cratera } as never);
+  Object.assign(m.janela, { origem: { x: 16, y: 0 }, mapa: nova.mapa });
+  m.fogo.mudou.janela();
+  expect(m.fogo.testes.grade().verdor).toEqual(verdor);
+});
+
+it('INCÊNDIO NO MATO SECO começa onde há seco em volta, e não na ilha seca mais perto', () => {
+  const m = montar(), verdor = new Float32Array(LADO * LADO), corpo = 20;
+  // Tudo verde até 14 m dela, menos uma célula aqui e ali; dali em diante, seco.
+  for (let i = 0; i < verdor.length; i++) if (Math.hypot((i % LADO) - corpo, Math.floor(i / LADO) - corpo) < 14 && i % 5) verdor[i] = 0.6;
+  m.fogo.preparar({ ...m.primeira, estatico: { verdor } as unknown as EstaticoJanela });
+  m.tempo.estacao = 1;
+  m.passo(0.1);
+  expect(m.fogo.testes.incendio()).toBe(true);
+  expect(m.fogo.maisPerto(20, 20, 60)!.d).toBeGreaterThan(11);
+});
+
+it('INCÊNDIO NO MATO SECO acende perto dela, fora do alcance do pé, e só se há mato seco', () => {
+  const m = comecar();
+  expect([m.fogo.testes.incendio(), m.fogo.testes.grade().nAtivos]).toEqual([false, 0]);
+  m.tempo.estacao = 1;
+  // Chovia até este toque: o céu limpo só chega no quadro seguinte.
+  m.clima.agora.chuva = 1;
+  m.passo(0.1);
+  expect(m.fogo.testes.incendio()).toBe(true);
+  m.clima.agora.chuva = 0;
+  const perto = m.fogo.maisPerto(20, 20, 12)!;
+  expect(perto.n).toBe(1);
+  expect(perto.d).toBeGreaterThan(5);
+  m.passo(20);
+  expect(m.fogo.maisPerto(20, 20, 60)!.n).toBeGreaterThan(40);
 });
 
 it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {

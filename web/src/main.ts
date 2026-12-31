@@ -209,7 +209,7 @@ import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
-  alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
+  alvoDaVirada, apagarChavesAposentadas, rotuloIncendio, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
 } from './testes_versao';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
@@ -1334,15 +1334,18 @@ function ligarBotoesCenario(): void {
     const l = jogo.chao.local(corpo.pos);
     return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
   };
+  const ceuLimpo = (): void => {
+    const limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
+    if (!clima || limpo < 0) return;
+    climaForcado = limpo + 1;
+    clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
+    hud.setClimaForcado(opcoesClima[limpo].rotulo);
+  };
   document.getElementById('testePorDoSol')?.addEventListener('click', () => {
     if (!tempo) return;
     // Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro); com nuvem, não há sombra.
-    const e = tempo.estado(), limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
-    if (clima && limpo >= 0) {
-      climaForcado = limpo + 1;
-      clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
-      hud.setClimaForcado(opcoesClima[limpo].rotulo);
-    }
+    const e = tempo.estado();
+    ceuLimpo();
     mudarVelocidade(1);
     hud.setVelocidade(1);
     tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - HORAS_ANTES_DO_OCASO });
@@ -1363,6 +1366,14 @@ function ligarBotoesCenario(): void {
       atualizarHudTempo();
     });
   }
+  const incendio = document.getElementById('testeIncendio');
+  incendio?.addEventListener('click', () => {
+    if (!tempo) return;
+    ceuLimpo();
+    tempo.pularPara(VERAO_SECO);
+    incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
+    atualizarHudTempo();
+  });
   const prima = document.getElementById('testePrimavera');
   prima?.addEventListener('click', () => {
     if (!tempo) return;

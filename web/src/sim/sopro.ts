@@ -5,8 +5,8 @@
  * sai da linha do bote (da decolagem ao pouso) e corre para fora, dobrando a
  * grama e balançando arbustos e copas por perto, cada vez mais devagar, até sumir.
  *
- * Por que precisa disto: os empurrões do anel (`sim/vento_local`) só entram
- * no campo da CPU (`Vento.vetor`: o fogo); os materiais da grama, da
+ * Por que precisa disto: o anel (`sim/vento_local`) só entra
+ * no campo da CPU (`Vento.vetor`: o fogo e quem voa); os materiais da grama, da
  * flora e das copas leem só as bandas, as brisas e a força de fundo
  * (`sim/vento_porte`). Por isso o bote "a 2,2" nunca mexeu nada na tela.
  *

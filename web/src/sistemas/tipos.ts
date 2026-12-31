@@ -322,7 +322,7 @@ export interface FaceDoFogo {
   copasDePe(todas: readonly CopaParticula[], cortou: boolean): { readonly comCopa: readonly CopaParticula[]; readonly refazerChao: boolean };
   /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
   copasPerdidas(janelas: number): void;
-  readonly testes: { /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void };
+  readonly testes: { /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */

@@ -54,6 +54,13 @@ export function rotuloSoproPulo(n: number): string {
   return n > 0 ? `SOPRO DO PULO AGORA (${n})` : 'SOPRO DO PULO AGORA';
 }
 
+/** INCÊNDIO NO MATO SECO: o meio do verão, de céu limpo, com o mato seco mais perto dela aceso. */
+export const VERAO_SECO = { estacao: 1, diaDaEstacao: 14, hora: 14 } as const;
+
+export function rotuloIncendio(aceso?: boolean): string {
+  return aceso === undefined ? 'INCÊNDIO NO MATO SECO' : aceso ? 'INCÊNDIO: ACESO PERTO DELA' : 'INCÊNDIO: SEM MATO SECO AQUI (VÁ AO CAMPO)';
+}
+
 /**
  * AC10: VIRADA DA ESTAÇÃO pula o relógio para o MEIO da próxima virada (dia 3
  * às 12 h da estação seguinte = 3,5 dos 7 dias da rampa, mistura de 50 %), para
