@@ -54,7 +54,7 @@ test('um período: consertos por lugar, causas, leitura do que já existia e con
   ]);
   assert.equal(p.mudancas, 7);
   const { semCausaLista, ...k } = p.consertos;
-  assert.deepEqual(k, { n: 3, arquivos: [2, 1, 1], main: 1, sistemas: 1, resto: 2, semCausa: 1, negados: 1 });
+  assert.deepEqual(k, { n: 3, arquivos: [2, 1, 1], main: 1, sistemas: 1, resto: 2, semCausa: 1, daRevisao: 0, negados: 1 });
   assert.match(semCausaLista[0], /conserta o mar/);
   assert.deepEqual([p.causas.n, p.causas.donos, p.causas.daDivisao, p.causas.por.outra], [2, 1, 1, 1]);
   assert.deepEqual(p.leitura.maior, [3000, 500, 500, 50, 3001, 3001]);
@@ -77,7 +77,7 @@ const periodo = (total, causas, mudas = 0) => contar([
 ]);
 /** Antes: 1.000 mudanças e 140 consertos pelo título; à mão, 77, 27 e 16. */
 const ANTES = contar([...varios(140, () => c('conserta', arq('web/src/a.ts'))), ...varios(860, () => c('lago', arq('web/src/a.ts')))]);
-const lidas = agora => julgar(ANTES, agora).map(m => m.leitura);
+const lidas = (agora, semanas = [ANTES, ANTES]) => julgar(ANTES, agora, semanas).map(m => m.leitura);
 const N = { antes: 'a', agora: 'b' }, IGUAL = 'igual, dentro do acaso';
 
 test('o placar pode sair a favor da divisão, contra ela ou sem diferença', () => {
@@ -90,6 +90,17 @@ test('o placar pode sair a favor da divisão, contra ela ou sem diferença', () 
   assert.deepEqual(lidas(periodo(1000, [...varios(27, () => 'dois donos'), ...varios(16, () => 'pergunta repetida'), ...varios(A_MAO.defeitos - 43, () => 'outra')])), [IGUAL, IGUAL, IGUAL]);
 });
 
+test('a semana ruim de antes não acusa a divisão, e o achado da revisão conta igual nos dois lados', () => {
+  const t = (n, k, titulo = 'conserta') => contar([...varios(k, () => c(titulo + '\n\nCausa: outra', arq('web/src/a.ts'))), ...varios(n - k, () => c('x\n\nCausa: não é defeito', arq('web/src/a.ts')))]);
+  const semanas = [t(400, 80), t(600, 60)];
+  assert.equal(lidas(t(400, 80))[0], 'subiu');
+  assert.equal(lidas(t(400, 80), semanas)[0], IGUAL);
+  assert.equal(lidas(t(400, 120), semanas)[0], 'subiu');
+  const revisao = t(1000, 200, 'Consertos da revisão do rio');
+  assert.deepEqual([revisao.consertos.n, revisao.causas.n], [0, 200]);
+  assert.match(lidas(revisao)[0], /^parece ter caído, mas 200/);
+});
+
 test('mudança que não diz o que é impede o "caiu", e poucas mudanças impedem tudo', () => {
   const causas = varios(20, () => 'outra');
   for (const l of lidas(periodo(1000, causas, 100))) assert.match(l, /^parece ter caído, mas 100 mudança/);
@@ -97,6 +108,8 @@ test('mudança que não diz o que é impede o "caiu", e poucas mudanças impedem
   // O conserto que o título entrega e que não diz a causa conta em cada causa, e uma vez só no total.
   const semCausa = contar([...varios(30, () => c('conserta', arq('web/src/a.ts'))), ...varios(970, () => c('x\n\nCausa: não é defeito', arq('web/src/a.ts')))]);
   assert.deepEqual(lidas(semCausa).map(l => l.slice(0, 6)), ['caiu', 'parece', 'parece']);
+  // Com 100 mudanças, nem zero casos provaria a queda das causas: falta amostra, não é empate.
+  assert.deepEqual(lidas(periodo(100, [])).map(l => l.slice(0, 6)), ['caiu', 'poucos', 'poucos']);
   const ruim = n => periodo(n, varios(n, () => 'esquecimento'));
   assert.equal(lidas(ruim(MINIMO))[0], 'subiu');
   assert.ok(lidas(ruim(MINIMO - 1)).every(l => l.startsWith('poucos casos')));
@@ -150,6 +163,7 @@ test('no git: a base e o agora pelas datas, as linhas do arquivo no commit, e o 
   assert.equal(git(['commit', '-qm', 'muda\n\nConteúdo: corpo, d']).status, 0);
   git(['checkout', '-q', 'main']);
   assert.equal(git(['merge', '--no-ff', '-m', 'conserta tudo', 'lado']).status, 0);
+  assert.equal(git(['commit', '--amend', '-qm', 'conserta tudo mesmo']).status, 0);
   assert.equal(medir().agora.mudancas, 5);
   assert.equal(medir().agora.conteudos.find(g => g.nome === 'd').novo, 1);
   const raso = path.join(raiz, 'raso');

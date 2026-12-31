@@ -70,7 +70,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 - **Registro** (operador; diz se dividir o código rende): no corpo do commit, conserto de defeito leva `Causa:` (esquecimento, dois donos, pergunta repetida, conta errada ou outra) e conteúdo novo leva `Conteúdo:` (sistema, habilidade, corpo, bicho ou planta).
   O detalhe vem depois da palavra: `Causa: esquecimento, da divisão` se o defeito nasceu de dividir o código; `Conteúdo: sistema, poeira do galope`, com o mesmo nome em todos os commits dele.
-  O gancho `tools/ganchos/commit-msg` recusa, antes de o commit existir, mudança do jogo sem nenhuma das duas linhas; se não é defeito nem conteúdo, `Causa: não é defeito`. O que escapar dele, o relatório conta contra a divisão.
+  O gancho `tools/ganchos/commit-msg` recusa, antes de o commit existir, mudança do jogo sem nenhuma das duas linhas (menos o `git revert`); se não é defeito nem conteúdo, `Causa: não é defeito`. O que escapar dele, o relatório conta contra a divisão.
 
 ## Documentar
 

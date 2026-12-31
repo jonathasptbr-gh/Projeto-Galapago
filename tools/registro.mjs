@@ -32,7 +32,8 @@ const CONTEUDOS = ['sistema', 'habilidade', 'corpo', 'bicho', 'planta'];
 const NAO_MAIS = /(?<!\p{L})não\s.*(?<!\p{L})mais(?!\p{L})/iu;
 /** O título que o git escreve sozinho não diz o que a mudança é. */
 const DO_GIT = /^(?:Revert "|Reapply "|fixup!|squash!)/;
-export const pareceConserto = t => !DO_GIT.test(t) && (CONSERTO.test(t) || NAO_MAIS.test(t)) && !DA_REVISAO.test(t) && !LOTE_DA_REVISAO.test(t);
+const daRevisao = t => DA_REVISAO.test(t) || LOTE_DA_REVISAO.test(t);
+export const pareceConserto = t => !DO_GIT.test(t) && (CONSERTO.test(t) || NAO_MAIS.test(t)) && !daRevisao(t);
 
 const linhas = (corpo, nome) => [...corpo.normalize('NFC').matchAll(new RegExp(`^${nome}:[ \\t]*(.*)$`, 'gimu'))].map(m => m[1].trim());
 const opcao = (texto, lista) => lista.find(o => new RegExp(`^${o}(?![\\p{L}\\p{N}])`, 'iu').test(texto)) ?? null;
@@ -82,8 +83,9 @@ export const leitura = z => (z <= -1.96 ? 'caiu' : z >= 1.96 ? 'subiu' : 'igual,
 /** Commits `{ sha, titulo, mensagem, arquivos: [{ f, estado, mais, linhas }] }` → os números de um período. */
 export function contar(commits) {
   const mudancas = commits.map(c => ({ ...c, jogo: c.arquivos.filter(a => JOGO.test(a.f)), r: registro(c.mensagem) })).filter(c => c.jogo.length);
-  const consertos = mudancas.filter(c => !c.r.nega && (c.r.causas.length || pareceConserto(c.titulo)));
-  const comCausa = consertos.filter(c => c.r.causas.length), tem = (c, ...q) => c.r.causas.some(x => q.includes(x));
+  // O achado da revisão não é conserto do que foi ao ar, mas a causa dele conta: a leitura à mão também o incluía.
+  const consertos = mudancas.filter(c => !c.r.nega && (c.r.causas.length ? !daRevisao(c.titulo) : pareceConserto(c.titulo)));
+  const comCausa = mudancas.filter(c => c.r.causas.length), tem = (c, ...q) => c.r.causas.some(x => q.includes(x));
   const toca = (c, q) => c.jogo.some(a => a.f.startsWith(q));
   // O que foi preciso abrir: o arquivo novo se escreve, e o que saiu não tem tamanho.
   const abertos = mudancas.map(c => c.jogo.filter(a => a.estado !== 'A' && a.linhas !== null).map(a => a.linhas)).filter(x => x.length);
@@ -105,7 +107,7 @@ export function contar(commits) {
       n: consertos.length, arquivos: consertos.map(c => c.jogo.length),
       main: consertos.filter(c => toca(c, MAIN)).length, sistemas: consertos.filter(c => toca(c, SISTEMAS)).length,
       resto: consertos.filter(c => !toca(c, MAIN) && !toca(c, SISTEMAS)).length,
-      semCausa: consertos.length - comCausa.length, negados: mudancas.filter(c => c.r.nega).length,
+      semCausa: consertos.filter(c => !c.r.causas.length).length, daRevisao: comCausa.filter(c => daRevisao(c.titulo)).length, negados: mudancas.filter(c => c.r.nega).length,
       semCausaLista: consertos.filter(c => !c.r.causas.length).map(c => `${c.sha.slice(0, 8)} ${c.titulo}`),
     },
     causas: {
@@ -115,7 +117,7 @@ export function contar(commits) {
     },
     leitura: { mediana: abertos.map(mediana), maior: abertos.map(x => Math.max(...x)), soma: abertos.map(x => x.reduce((a, b) => a + b, 0)) },
     conteudos: [...conteudos.values()].map(g => ({ ...g, dado: g.dado.size, novo: g.novo.size, indice: g.indice.size, sistema: g.sistema.size, total: g.dado.size + g.novo.size + g.indice.size + g.sistema.size })),
-    // Onde um defeito ou a causa dele pode se esconder: o conserto sem causa e a mudança que não diz nada.
+    // Onde um defeito ou a causa dele pode se esconder: o conserto sem causa e a mudança que não diz nada, a que o git escreveu também.
     incertos: mudancas.filter(c => !c.r.causas.length && !c.r.nega && (!c.r.conteudos.length || pareceConserto(c.titulo))).length,
     novoSemLinha: mudancas.filter(c => !c.r.conteudos.length && c.jogo.some(a => a.estado === 'A')).length,
   };
@@ -125,21 +127,24 @@ export function contar(commits) {
  * O placar, escolhido antes de haver resultado: `caiu` dá razão à divisão, `subiu` tira. Só entra o que não muda por mover
  * código nem pelo jeito de escrever o título. A mudança que não diz o que é conta contra: `caiu` só vale se valer com todas elas.
  */
-export function julgar(antes, agora) {
-  const falta = Math.min(antes.mudancas, agora.mudancas) < MINIMO ? `poucos casos: ${agora.mudancas} de ${MINIMO} mudanças` : null;
+export function julgar(antes, agora, semanas) {
   const z = (a, b) => leitura(zProporcao(a, antes.mudancas, b, agora.mudancas));
   const medida = (nome, piso, teto, certos, incertos) => {
-    let l = falta;
+    let l = null;
+    // Se nem zero casos seria queda, faltam mudanças: não é "igual".
+    if (agora.mudancas < MINIMO || z(piso, 0) !== 'caiu') l = `poucos casos: ${agora.mudancas} mudanças ainda não bastam`;
     if (!l && z(teto, certos) === 'subiu') l = 'subiu';
     if (!l && z(piso, certos + incertos) === 'caiu') l = 'caiu';
-    if (!l) l = z(piso, certos) === 'caiu' ? `parece ter caído, mas ${incertos} mudança(s) sem a linha podem desmentir` : 'igual, dentro do acaso';
+    if (!l) l = z(piso, certos) === 'caiu' ? `parece ter caído, mas ${incertos} mudança(s) sem a linha ou da revisão podem desmentir` : 'igual, dentro do acaso';
     const faixa = (a, b) => (a === b ? cem(a, antes.mudancas) : `${cem(a, antes.mudancas)} a ${cem(b, antes.mudancas)}`);
     return { nome, antes: faixa(piso, teto), agora: cem(certos, agora.mudancas), leitura: l };
   };
   const { consertos: c, causas: k } = agora;
+  // O título achava muito mais numa semana que na outra: subir é passar da pior delas.
+  const pior = Math.max(...[antes, ...semanas].map(p => (p.mudancas ? p.consertos.n / p.mudancas : 0))) * antes.mudancas;
   return [
-    // De antes há dois números, e a verdade está entre eles: o que se contou à mão e o que o título acha.
-    medida('consertos (antes, à mão e pelo título)', A_MAO.defeitos, Math.max(A_MAO.defeitos, antes.consertos.n), c.n, agora.incertos - c.semCausa),
+    // Duas estimativas de antes: à mão, com os da revisão, que por isso entram para dizer `caiu`; e pelo título, sem eles.
+    medida('consertos (antes, à mão e pelo título na pior semana)', A_MAO.defeitos, Math.max(A_MAO.defeitos, pior), c.n, agora.incertos - c.semCausa + c.daRevisao),
     medida('esquecimento ou dois donos (antes, à mão)', A_MAO.donos, A_MAO.donos, k.donos, agora.incertos),
     medida('pergunta repetida (antes, à mão)', A_MAO.repetida, A_MAO.repetida, k.repetida, agora.incertos),
   ];
@@ -173,7 +178,7 @@ const INFORMA = [
 
 /** `semanas`: a base partida em duas, para ver quanto cada número já andava sozinho. */
 export function relatorio(antes, agora, semanas, nomes) {
-  const medidas = julgar(antes, agora), quantas = q => medidas.filter(m => m.leitura === q).length, meio = (p, f) => num(mediana(f(p)));
+  const medidas = julgar(antes, agora, semanas), quantas = q => medidas.filter(m => m.leitura === q).length, meio = (p, f) => num(mediana(f(p)));
   const s = ['== A divisão do código rende?', ...periodo(nomes.antes, antes, true), ...periodo(nomes.agora, agora, false), '-- O placar, por 100 mudanças do jogo (menos é melhor)'];
   for (const m of medidas) s.push(`${m.nome}: ${m.antes} → ${m.agora} · ${m.leitura}`);
   s.push('-- Só informa (medianas; entre parênteses, a 1ª e a 2ª semana de antes)');
@@ -183,8 +188,9 @@ export function relatorio(antes, agora, semanas, nomes) {
     : 'CONCLUSÃO: ainda não dá para concluir');
   s.push('Como ler:',
     '  tamanho de arquivo e parte do main.ts caem só de mover código, e arquivos por conserto já caía antes: por isso não entram no placar. Tocar um arquivo não é lê-lo inteiro;',
-    `  antes, o conserto se acha pelo título, que erra dos dois lados; o código B12, por exemplo, marca também trabalho que não era defeito. Os ${A_MAO.defeitos} à mão saíram de 325 títulos, com os da revisão, num corte de 14 dias quase igual; aqui os da revisão ficam fora;`,
+    `  antes, o conserto se acha pelo título, que erra dos dois lados; o código B12, por exemplo, marca também trabalho que não era defeito. Os ${A_MAO.defeitos} à mão saíram de 325 títulos, com os da revisão, num corte de 14 dias quase igual; aqui os da revisão ficam fora dos consertos, e só a causa deles conta;`,
     '  a causa de antes foi lida por quem fez o estudo; a de agora é a que a sessão declara: é indício, não a mesma conta;',
+    '  o acaso é medido como se cada mudança fosse independente, e elas vêm em ondas: um resultado só, perto do limite, é fraco;',
     '  o tipo de trabalho de cada período também muda os números, e isto não o desconta.');
   return s.join('\n');
 }
@@ -238,7 +244,7 @@ export function rodar({ desde = DIVIDIDO, ate = null, json = false }) {
   const deAntes = lerCommits(BASE), antes = contar(deAntes), semanas = [deAntes.filter(c => c.quando < MEIO), deAntes.filter(c => c.quando >= MEIO)].map(contar), agora = contar(lerCommits({ desde, ate }));
   const dia = d => d.slice(0, 10);
   const nomes = { antes: `antes, de ${dia(BASE.desde)} até ${dia(BASE.ate)}, sem este dia`, agora: `agora, desde ${desde}${ate ? ` até ${ate}` : ''}` };
-  console.log(json ? JSON.stringify({ antes, agora, medidas: julgar(antes, agora) }, null, 2) : relatorio(antes, agora, semanas, nomes));
+  console.log(json ? JSON.stringify({ antes, agora, medidas: julgar(antes, agora, semanas) }, null, 2) : relatorio(antes, agora, semanas, nomes));
   if (!json && Date.parse(desde) < Date.parse(DIVIDIDO)) console.log(`aviso: a divisão só se completou em ${DIVIDIDO}; o período escolhido começa antes`);
   return 0;
 }
@@ -250,8 +256,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (existsSync(path.resolve(RAIZ, git(['rev-parse', '--git-path', 'MERGE_HEAD']).toString().trim()))) process.exit(0);
   const nomes = (...args) => git([...args, '--name-only', '--no-renames']).toString().split('\n').filter(Boolean);
   let arquivos = nomes('diff', '--cached');
-  // Nada a gravar é `--amend` ou `reword` só da mensagem: vale o que o commit refeito já traz.
-  if (!arquivos.length) try { arquivos = nomes('show', '--format=', 'HEAD'); } catch { /* o primeiro commit */ }
+  // Nada a gravar é `--amend` ou `reword` só da mensagem: vale o que o commit refeito já traz (o de um merge, não).
+  // Escapa o amend que acrescenta só um doc: o git não avisa o gancho, e o relatório conta esse commit como mudo.
+  if (!arquivos.length) try { if (git(['rev-list', '--parents', '-n1', 'HEAD']).toString().trim().split(' ').length < 3) arquivos = nomes('show', '--format=', 'HEAD'); } catch { /* o primeiro commit */ }
   const recusa = conferirMensagem(readFileSync(arquivo, 'utf8'), arquivos);
   if (recusa) { console.error(`registro: commit não feito: ${recusa}. Ver §Git do protocolo.`); process.exit(1); }
 }
