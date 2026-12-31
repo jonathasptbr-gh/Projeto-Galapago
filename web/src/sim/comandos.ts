@@ -1,5 +1,5 @@
 import type { Alvo } from './alvos';
-import { TRACO_JA_ANDADO, type Corpo } from './corpo';
+import { TRACO_JA_ANDADO, type Corpo, type Marcha } from './corpo';
 import type { Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
@@ -22,13 +22,16 @@ export interface Comandado {
 }
 
 /** O que quem pede pode perguntar ao corpo. */
-export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco'>>;
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'rotaCfg'>>;
 
 export interface Comandos {
   corpo(): FatosDoCorpo | null;
 
-  /** Anda na direção (plano do mundo), sem rota; ~0 solta. Devolve se ela está sendo dirigida. */
-  dirigir(dir: Vec2): boolean;
+  /**
+   * Anda na direção (plano do mundo), sem rota, a passo ou a trote; o comprimento, até 1, é quanto da
+   * velocidade. ~0 solta: a passo ela para na hora. Devolve se ela está sendo dirigida.
+   */
+  dirigir(dir: Vec2, marcha: Marcha): boolean;
   /** Segue um caminho dado de uma vez. */
   seguir(pontos: Vec2[]): string;
   /** O caminho ao vivo: a lista só cresce até o próximo `inicio`. */
@@ -74,9 +77,9 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
   return {
     corpo: () => quem()?.corpo ?? null,
 
-    dirigir(dir) {
+    dirigir(dir, marcha) {
       const q = quem();
-      q?.corpo.dirigir(dir);
+      q?.corpo.dirigir(dir, marcha);
       return q?.corpo.dirigindo() ?? false;
     },
     seguir: (pontos) => pedir('mover', { pontos }),

@@ -30,7 +30,7 @@ import { JANELAS_4_SEMENTES } from './apoio/janelas_flora';
 
 const PX = 32, DT = 1 / 60;
 const campo = (): Mundo => Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 50 }, () => ','.repeat(50)), objetos: [] } as never, terrenosJson as unknown as Terrenos);
-const novoCorpo = (s: number): Corpo => { const c = new Corpo(acoesJson as unknown as Defs); c.rng = new Rng(s); c.pos = { x: 10 * PX, y: 10 * PX }; c._autoEspera = 1e9; return c; };
+const novoCorpo = (s: number): Corpo => { const c = new Corpo(acoesJson as unknown as Defs); c.rng = new Rng(s); c.pos = { x: 10 * PX, y: 10 * PX }; return c; };
 
 describe('o junco que a cratera arrancou', () => {
   const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };

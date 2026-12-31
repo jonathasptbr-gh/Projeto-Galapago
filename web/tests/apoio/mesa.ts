@@ -7,7 +7,7 @@ import { Corpo, type Defs } from '../../src/sim/corpo';
 import { type ObjetoMapa, type Terrenos, Mundo } from '../../src/sim/mundo';
 import { Rng } from '../../src/sim/rng';
 import { ControleTeclado } from '../../src/sim/teclado';
-import { type Vec2, v2 } from '../../src/sim/vec';
+import { type Vec2, normalized, v2 } from '../../src/sim/vec';
 
 export const DT = 1 / 60;
 
@@ -27,6 +27,8 @@ export class Mesa {
   dedo: Vec2 = v2(0, 0);
 
   readonly dt: number;
+  /** Passos do corpo por quadro: mais de um é o quadro atrasado do aparelho lento. */
+  passosPorQuadro = 1;
 
   constructor(opcoes: { objetos?: ObjetoMapa[]; le?: Partial<LeituraDoCaminho>; dt?: number; comFogo?: boolean } = {}) {
     this.dt = opcoes.dt ?? DT;
@@ -34,8 +36,6 @@ export class Mesa {
     this.corpo.rng = new Rng(5);
     this.corpo.pos = v2(200, 640);
     this.corpo.olhar = v2(1, 0);
-    this.corpo.autonomia = 'parado';
-    this.corpo._autoEspera = 1e9;
     const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], comFogo: opcoes.comFogo ?? false }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
@@ -44,7 +44,7 @@ export class Mesa {
       },
     });
     this.le = {
-      chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
+      chao: (p) => ({ ...p }), rumo: (d) => normalized(d), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
       tracoNovo: () => void this.tracosNovos++, ...opcoes.le,
     };
     this.caminho = criarCaminho(this.comandos, gestosJson, this.le);
@@ -52,10 +52,10 @@ export class Mesa {
 
   quadro(n = 1): void {
     for (let k = 0; k < n; k++) {
-      this.ms += this.dt * 1000;
+      this.ms += this.dt * 1000 * this.passosPorQuadro;
       this.caminho.decidir(this.ms);
       this.teclado.aplicar(this.comandos, 0);
-      this.corpo.passo(this.dt, this.mundo, []);
+      for (let p = 0; p < this.passosPorQuadro; p++) this.corpo.passo(this.dt, this.mundo, []);
       this.eventos.push(...this.corpo.drenarEventos());
       this.caminho.desenhar();
     }

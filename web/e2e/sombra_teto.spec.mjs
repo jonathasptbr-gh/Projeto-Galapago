@@ -52,11 +52,6 @@ test.beforeEach(async ({ page }, { title }) => {
   await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&modo=${title.includes('no ARTÍSTICO') ? 'artistico' : 'natural'}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
-  await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.corpo._autoEspera = 1e9;
-    g.corpo.autonomia = 'parado';
-  });
   // Até o relógio parar ninguém olha a imagem: desenhar esses ~300 quadros levava minutos no CI.
   await desenhar(page, false);
   await expect.poll(() => page.evaluate(() => {

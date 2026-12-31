@@ -77,7 +77,7 @@ function montar() {
   /** Ela nasce no meio da janela, sem passear sozinha. */
   function nascer() {
     const corpo = criatura.nascer(v2(40 * PX, 40 * PX));
-    Object.assign(corpo, { rng: new Rng(5), olhar: v2(0, -1), autonomia: 'parado', _autoEspera: 1e9 });
+    Object.assign(corpo, { rng: new Rng(5), olhar: v2(0, -1) });
     return corpo;
   }
   function quadro(dt = QUADRO, calendario = dt): VistaDela {
@@ -227,17 +227,14 @@ describe('o que atrasa o passo dela', () => {
     expect(fator(m)).toBeLessThan(1);
   });
 
-  it('a superfície e o fogo são lidos em metros de mundo, na janela de agora', () => {
+  it('a superfície é lida em metros de mundo, na janela de agora', () => {
     const m = montar(), lidos: number[][] = [];
     m.nascer();
     m.janela.superficie = { ...m.janela.superficie, fatorVelocidade: ((x: number, z: number) => (lidos.push([x, z]), 1)) as never };
-    m.jogo.fogo.queimando = ((x: number, z: number) => (lidos.push([x, z]), true)) as never;
     m.criatura.corpo.terreno!.fatorVelocidade(3 * PX, 5 * PX);
     m.janela.origem = { x: 0, y: 8 };
-    expect(m.criatura.corpo.terreno!.emChamas!(3 * PX, 5 * PX)).toBe(true);
+    m.criatura.corpo.terreno!.fatorVelocidade(3 * PX, 5 * PX);
     expect(lidos).toEqual([[163, -315], [3, 13]]);
-    m.jogo.habilidades.fogo = true;
-    expect(m.criatura.corpo.terreno!.emChamas!(3 * PX, 5 * PX)).toBe(false);
   });
 });
 

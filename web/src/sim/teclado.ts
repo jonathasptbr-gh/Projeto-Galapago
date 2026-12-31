@@ -33,26 +33,27 @@ export function teclaDeCodigo(code: string): Tecla | null {
 }
 
 /**
- * Direção no plano do mundo (x, z) para as teclas apertadas, relativa ao
- * `yaw` da câmera (`CameraRig`: a câmera fica em `foco + (sin yaw, ·, cos yaw)`
- * e olha para o lado oposto). Frente = (−sin yaw, −cos yaw); direita da tela =
- * (cos yaw, −sin yaw). Diagonais normalizadas; teclas opostas se anulam.
+ * Direção no plano do mundo (x, z), de comprimento 1, para tanto à direita e
+ * tanto à frente da vista, relativa ao `yaw` da câmera (`CameraRig`: a câmera
+ * fica em `foco + (sin yaw, ·, cos yaw)` e olha para o lado oposto). Frente =
+ * (−sin yaw, −cos yaw); direita da tela = (cos yaw, −sin yaw).
  */
+export function direcaoNoChao(direita: number, frente: number, yaw: number): Vec2 {
+  if (direita === 0 && frente === 0) return v2(0, 0);
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  const x = -s * frente + c * direita, z = -c * frente - s * direita, l = Math.hypot(x, z);
+  return v2(x / l, z / l);
+}
+
+/** A direção das teclas apertadas. Diagonais normalizadas; teclas opostas se anulam. */
 export function direcaoTeclado(
   t: { frente: boolean; tras: boolean; esquerda: boolean; direita: boolean },
   yaw: number
 ): Vec2 {
   const f = (t.frente ? 1 : 0) - (t.tras ? 1 : 0);
   const r = (t.direita ? 1 : 0) - (t.esquerda ? 1 : 0);
-  if (f === 0 && r === 0) return v2(0, 0);
-  const s = Math.sin(yaw);
-  const c = Math.cos(yaw);
-  const x = -s * f + c * r;
-  const z = -c * f - s * r;
-  const l = Math.hypot(x, z);
-  return v2(x / l, z / l);
+  return direcaoNoChao(r, f, yaw);
 }
-
 
 /**
  * Estado das teclas e tradução para os comandos, uma vez por quadro (`aplicar`).
@@ -109,8 +110,8 @@ export class ControleTeclado {
     const dir = this.direcao(yaw);
     const anda = dir.x !== 0 || dir.y !== 0;
     // Só larga o corpo se FOI o teclado que o pôs a andar: não corta rota de toque.
-    if (anda) this.dirigia = comandos.dirigir(dir);
-    else if (this.dirigia) this.dirigia = comandos.dirigir(v2(0, 0));
+    if (anda) this.dirigia = comandos.dirigir(dir, 'trote');
+    else if (this.dirigia) this.dirigia = comandos.dirigir(v2(0, 0), 'trote');
     // SHIFT = corrida acelerada, só andando
     const querCorrer = this.baixas.has('corrida') && this.dirigia;
     // a corrida parou sozinha (golpe) e a tecla segue apertada: volta quando puder

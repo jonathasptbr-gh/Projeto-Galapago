@@ -62,7 +62,6 @@ const PX = 32, DT = 1 / 60, JANELA = 60, TRECHO = 14;
 function andar(m: Mundo, pts: Vec2[], semente: number): { parada: number; pulos: number; falta: number } {
   const c = new Corpo(acoesJson as unknown as Defs);
   c.rng = new Rng(semente);
-  c._autoEspera = 1e9;
   c.pos = { ...pts[0] };
   c.tracar(pts, m, true, []);
   c.finalizarRota([]);
