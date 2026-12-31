@@ -112,8 +112,19 @@ const secao = (texto, titulo) => {
   const m = semBlocos(texto).match(new RegExp(String.raw`^## ${titulo}[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))`, 'm'));
   return m ? m[1] : null;
 };
-export const globRegex = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*')
+const globRegex = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*')
   .replace(/\?/g, '[^/]').replace(/\0/g, '(?:.*/)?') + '$');
+
+/** A linha `Arquivos:` ou `Dados:` de uma seção: cada entrada e se um caminho do repositório é dela; `null` nas outras linhas. */
+export function donosNaLinha(linha) {
+  const m = linha.match(/^(Arquivos|Dados):(.*)$/);
+  if (!m) return null;
+  const pasta = m[1] === 'Arquivos' ? 'web/src/' : 'dados/';
+  return { tipo: m[1], entradas: [...m[2].matchAll(/`([^`]+)`/g)].map(([, entrada]) => {
+    const re = globRegex(pasta + entrada.replace(/^(?:web\/src|dados)\//, ''));
+    return { entrada, casa: f => re.test(f) };
+  }) };
+}
 
 /**
  * `opcoes`: `externos` (nomes que o doc cita e o repositório não tem),
@@ -314,34 +325,33 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
   }
 
   // ESPELHO e DADOS: cada .ts de web/src e cada dados/*.json com uma seção dona.
-  const fontes = [...caminhos].filter(f => /^web\/src\/.+\.ts$/.test(f)).map(f => f.slice('web/src/'.length));
-  const dados = [...caminhos].filter(f => /^dados\/.+\.json$/.test(f)).map(f => f.slice('dados/'.length));
+  const fontes = [...caminhos].filter(f => /^web\/src\/.+\.ts$/.test(f));
+  const dados = [...caminhos].filter(f => /^dados\/.+\.json$/.test(f));
   const donos = { Arquivos: new Map(), Dados: new Map() };
   for (const [arquivo, texto] of arquivos) {
     if (!/^docs\/guias\/[^/]+\.md$/.test(arquivo)) continue;
     let titulo = '';
     semBlocos(texto).split('\n').forEach((linha, i) => {
       if (/^## /.test(linha)) titulo = linha.slice(3).trim();
-      const m = linha.match(/^(Arquivos|Dados):(.*)$/);
-      if (!m) return;
-      const universo = m[1] === 'Arquivos' ? fontes : dados;
-      for (const e of m[2].matchAll(/`([^`]+)`/g)) {
-        const entrada = e[1].replace(/^(?:web\/src|dados)\//, '');
-        const casam = universo.filter(f => globRegex(entrada).test(f));
-        if (!casam.length) erro(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `entrada sem arquivo: ${e[1]}`);
-        if (casam.length > MAX_GLOB) erro(m[1] === 'Arquivos' ? 'ESPELHO' : 'DADOS', arquivo, i + 1, `glob largo demais (${casam.length} > ${MAX_GLOB}): ${e[1]}`);
+      const d = donosNaLinha(linha);
+      if (!d) return;
+      const [universo, regra] = d.tipo === 'Arquivos' ? [fontes, 'ESPELHO'] : [dados, 'DADOS'];
+      for (const { entrada, casa } of d.entradas) {
+        const casam = universo.filter(casa);
+        if (!casam.length) erro(regra, arquivo, i + 1, `entrada sem arquivo: ${entrada}`);
+        if (casam.length > MAX_GLOB) erro(regra, arquivo, i + 1, `glob largo demais (${casam.length} > ${MAX_GLOB}): ${entrada}`);
         for (const f of casam) {
-          if (!donos[m[1]].has(f)) donos[m[1]].set(f, []);
-          donos[m[1]].get(f).push(`${path.posix.basename(arquivo)} §${titulo}`);
+          if (!donos[d.tipo].has(f)) donos[d.tipo].set(f, []);
+          donos[d.tipo].get(f).push(`${path.posix.basename(arquivo)} §${titulo}`);
         }
       }
     });
   }
   for (const [tipo, universo, regra] of [['Arquivos', fontes, 'ESPELHO'], ['Dados', dados, 'DADOS']]) {
     for (const f of universo) {
-      const d = donos[tipo].get(f) ?? [];
-      if (!d.length) erro(regra, f, 1, 'sem seção dona');
-      if (d.length > 1) erro(regra, f, 1, `dono duplo: ${d.join(' e ')}`);
+      const d = donos[tipo].get(f) ?? [], nome = f.replace(/^(?:web\/src|dados)\//, '');
+      if (!d.length) erro(regra, nome, 1, 'sem seção dona');
+      if (d.length > 1) erro(regra, nome, 1, `dono duplo: ${d.join(' e ')}`);
     }
   }
 

@@ -243,4 +243,4 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **O Chrome Android quase nunca tem** o cronômetro de GPU (daí as [etapas da GPU](medicao.md#etapas-da-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
 - **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar, ou se um aparelho provar bem mais de 60 nele e o jogo tiver folga. Isolamento cross-origin e WASM: nada pede.
 - **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.
-- **`pow`, `sqrt` e `log` de base negativa** dão NaN ou lixo conforme o aparelho: a base leva `max` ou `abs`. Teste `glsl_dominio`.
+- **`pow`, `sqrt` e `log` de base negativa** dão NaN ou lixo conforme o aparelho: a base leva `max`, `clamp` ou `abs`. Teste `glsl_dominio`.
