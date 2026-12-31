@@ -389,7 +389,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         // R7: a beira viva (receita, anel seco e teto do recuo) também nasceu
         // depois (R7c: a onda), e confere do mesmo jeito.
         const atual = geometriaAguaInterior(principal.relevo)!;
-        for (const nome of ['turvoAgua', 'beiraViva', 'beiraOnda', 'beiraAnel', 'beiraRecuo']) {
+        for (const nome of ['turvoAgua', 'tintaAgua', 'beiraViva', 'beiraOnda', 'beiraAnel', 'beiraRecuo']) {
           const a = laminaW.getAttribute(nome), b = atual.getAttribute(nome);
           // A beira vem intercalada num buffer só: o lugar de cada atributo nele também conta.
           expect(lugar(a), nome).toEqual(lugar(b));
@@ -407,7 +407,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         const novaSolta = geometriaAguaInterior(principal.relevo, solto);
         const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
         expect(novaSolta === null).toBe(antigaSolta === null);
-        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('corredeiraAgua').deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraOnda').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
+        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('corredeiraAgua').deleteAttribute('turvoAgua').deleteAttribute('tintaAgua').deleteAttribute('beiraViva').deleteAttribute('beiraOnda').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
       }
     }
     expect(comLamina).toBeGreaterThan(0);

@@ -22,8 +22,8 @@ import { compilar } from './apoio/shader';
 describe('estilo pintado — água e céu', () => {
   it('a água usa a paleta dos dados e a mesma em todos os materiais', () => {
     const s = compilar(materialAguaRasa());
-    expect(s.fragmentShader).toContain('mix(uAguaRasa, uAguaFunda, profCor)');
-    expect(s.fragmentShader).toContain('fresnelRef * uAguaReflexo');
+    expect(s.fragmentShader).toContain('mix(aguaAqui[0], aguaAqui[1], profCor)');
+    expect(s.fragmentShader).toContain('fresnelRef * aguaEspelha.x');
     expect(s.fragmentShader).not.toContain('uAguaEstilo');
     configurarEstiloAgua(ESTILO_PADRAO.agua);
     const u = s.uniforms;
@@ -59,7 +59,7 @@ describe('estilo pintado — água e céu', () => {
     const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR));
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
     // A6: no pântano a absorção mistura para a turva pela turbidez do vértice.
-    expect(s.fragmentShader).toContain('exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo)');
+    expect(s.fragmentShader).toContain('exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo)');
     expect(s.fragmentShader).toContain('texture2D(tAguaFundo');
     // O desvio só vale onde o alfa da cena marca leito (aqui e no ponto desviado):
     // o lobo e os troncos não são puxados para a água ao lado.

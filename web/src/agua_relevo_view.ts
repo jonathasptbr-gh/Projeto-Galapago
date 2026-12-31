@@ -24,7 +24,8 @@ import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type Ag
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { raioDoCanto } from './camera_vista';
 import { aguaPlanaLigada, COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, FRAGMENTO_COMPOR_PLANA, uniformsAguaPlana } from './agua_plana';
-import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
+import { ESTILO_PADRAO, type CoresDaAgua, type EstiloAgua } from './estilo';
+import { fundosEm, tintaNaTerra } from './sim/mapa/fundo_lago';
 import type { ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
 import {
@@ -110,6 +111,25 @@ const LONGE_DA_MARGEM = 0.75;
 const NOME_LAMINA = 'agua_contorno';
 export const NOME_NEVOA_DA_QUEDA = 'quedas-graos';
 
+/** As cores de uma água numa matriz: a rasa, a funda e a absorção, uma por coluna. */
+function coresNaMatriz(m: THREE.Matrix3, c: CoresDaAgua): void {
+  m.fromArray([...new THREE.Color(c.rasa).toArray(), ...new THREE.Color(c.funda).toArray(), ...c.absorcao]);
+}
+
+/**
+ * A cor da água do lugar: `tinta` é quanto ela tem de lodo e de folhas (`fundosEm`), e o resto é a clara. Devolve a
+ * rasa, a funda e a absorção, uma por coluna. O fundo vivo a usa também: ele se pinta já compensado pela água de cima.
+ */
+export const GLSL_CORES_DA_AGUA = `uniform vec3 uAguaRasa;
+uniform vec3 uAguaFunda;
+uniform vec3 uAguaAbsorcao;
+uniform mat3 uAguaLodo;
+uniform mat3 uAguaFolhas;
+mat3 aguaCores(vec2 tinta) {
+  return mat3(uAguaRasa, uAguaFunda, uAguaAbsorcao) * (1.0 - tinta.x - tinta.y) + uAguaLodo * tinta.x + uAguaFolhas * tinta.y;
+}
+`;
+
 /** O quanto da onda sobra no reflexo com a nitidez no máximo. */
 const CALMA_NITIDA = 0.35;
 
@@ -134,6 +154,11 @@ export const luzAgua = {
   uAguaRefracao: { value: 0 },
   uAguaRefracaoForca: { value: ESTILO_PADRAO.agua.refracao * FORCA_REFRACAO },
   uAguaAbsorcao: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcao) },
+  // As águas que não são a clara (`coresNaMatriz`): sobre o lodo, sobre as folhas e a da poça, com o reflexo e o brilho dela.
+  uAguaLodo: { value: new THREE.Matrix3() },
+  uAguaFolhas: { value: new THREE.Matrix3() },
+  uAguaPoca: { value: new THREE.Matrix3() },
+  uAguaPocaEspelha: { value: new THREE.Vector2() },
   uAguaCausticas: { value: ESTILO_PADRAO.agua.causticas },
   // A rede da cáustica (`agua_caustica`), posta na 1ª compilação da lâmina.
   tAguaCaustica: { value: null as THREE.Texture | null },
@@ -421,20 +446,32 @@ function temNevoaDeQueda(renderer: THREE.WebGLRenderer, cena: THREE.Scene): bool
   return renderer.renderLists.get(cena, 0).transparent.some(({ object }) => object.name === NOME_NEVOA_DA_QUEDA);
 }
 
-/** As cores do corpo da água, como nos dados. */
-const corpoDaAgua = { rasa: new THREE.Color(), funda: new THREE.Color() };
+/** As cores do corpo das águas, como nos dados (`coresNaMatriz`). */
+const corpoDaAgua = { clara: new THREE.Matrix3(), lodo: new THREE.Matrix3(), folhas: new THREE.Matrix3(), poca: new THREE.Matrix3() };
+/** Põe nos uniforms as cores do corpo com a luz da noite, que não muda a absorção. */
+function escreverCorpoDaAgua(luz: number): void {
+  luzAgua.uAguaRasa.value.fromArray(corpoDaAgua.clara.elements, 0).multiplyScalar(luz);
+  luzAgua.uAguaFunda.value.fromArray(corpoDaAgua.clara.elements, 3).multiplyScalar(luz);
+  escurecer(luzAgua.uAguaLodo.value.elements, corpoDaAgua.lodo.elements, luz);
+  escurecer(luzAgua.uAguaFolhas.value.elements, corpoDaAgua.folhas.elements, luz);
+  escurecer(luzAgua.uAguaPoca.value.elements, corpoDaAgua.poca.elements, luz);
+}
+function escurecer(para: number[], de: readonly number[], luz: number): void {
+  for (let i = 0; i < 9; i++) para[i] = de[i] * (i < 6 ? luz : 1);
+}
 /** Quanto o corpo da água perde na noite sem lua: azul sobre luz azul, ele acendia ao lado do capim. */
 const CORPO_SEM_LUA = 0.6;
 
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
 export function configurarEstiloAgua(e: EstiloAgua): void {
-  luzAgua.uAguaRasa.value.copy(corpoDaAgua.rasa.set(e.rasa));
-  luzAgua.uAguaFunda.value.copy(corpoDaAgua.funda.set(e.funda));
+  for (const [m, c] of [[corpoDaAgua.clara, e], [corpoDaAgua.lodo, e.lodo], [corpoDaAgua.folhas, e.folhas], [corpoDaAgua.poca, e.poca]] as const) coresNaMatriz(m, c);
+  luzAgua.uAguaAbsorcao.value.set(...e.absorcao);
+  escreverCorpoDaAgua(1);
+  luzAgua.uAguaPocaEspelha.value.set(e.poca.reflexo, e.poca.brilho);
   luzAgua.uAguaEspuma.value.set(e.espuma);
   luzAgua.uAguaEspumaForca.value = e.espumaForca;
   luzAgua.uAguaReflexo.value = e.reflexo;
   luzAgua.uAguaRefracaoForca.value = e.refracao * FORCA_REFRACAO;
-  luzAgua.uAguaAbsorcao.value.set(...e.absorcao);
   luzAgua.uAguaTurva.value.set(e.turva);
   luzAgua.uAguaAbsorcaoTurva.value.set(...e.absorcaoTurva);
   luzAgua.uAguaRefNitidez.value = e.reflexoNitidez;
@@ -500,8 +537,7 @@ export function atualizarLuzDaAgua(
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
   astros?: LuminaresAgua, corSol?: THREE.Color, semLua = 0,
 ): void {
-  luzAgua.uAguaRasa.value.copy(corpoDaAgua.rasa).multiplyScalar(1 - CORPO_SEM_LUA * semLua);
-  luzAgua.uAguaFunda.value.copy(corpoDaAgua.funda).multiplyScalar(1 - CORPO_SEM_LUA * semLua);
+  escreverCorpoDaAgua(1 - CORPO_SEM_LUA * semLua);
   luzAgua.uAguaTempo.value = tempo;
   atualizarBeiraViva(tempo);
   luzAgua.uAguaLuz.value.copy(luz);
@@ -599,6 +635,9 @@ attribute float margemAgua;
 attribute float profAgua;
 attribute vec4 fluxoAgua;
 attribute float turvoAgua;
+// Quanto de lodo e de folhas a água tem, e quanto ela é poça de chuva (0 na lâmina fixa, que não traz o terceiro).
+attribute vec3 tintaAgua;
+varying vec3 vTintaAgua;
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
@@ -655,6 +694,7 @@ ${VERTICE_CORREDEIRA}#endif
   vProfAgua = profAgua;
   vFluxoAgua = fluxoAgua;
   vTurvoAgua = turvoAgua;
+  vTintaAgua = tintaAgua;
 #ifdef AGUA_COMPOR
   vPedrasAgua = ivec2(0);
 #else
@@ -684,8 +724,14 @@ uniform vec3 uAguaLuz;
 uniform vec3 uAguaCeu;
 uniform vec3 uAguaRasaAntiga;
 uniform vec3 uAguaFundaAntiga;
-uniform vec3 uAguaRasa;
-uniform vec3 uAguaFunda;
+${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua;
+// A cor da água deste ponto (aguaCores), e o reflexo e o brilho dela.
+mat3 aguaAqui;
+vec2 aguaEspelha;
+#ifdef BEIRA_POCA
+uniform mat3 uAguaPoca;
+uniform vec2 uAguaPocaEspelha;
+#endif
 uniform vec3 uAguaEspuma;
 uniform float uAguaEspumaForca;
 uniform float uAguaReflexo;
@@ -693,7 +739,6 @@ uniform sampler2D tAguaFundo;
 uniform vec2 uAguaTela;
 uniform float uAguaRefracao;
 uniform float uAguaRefracaoForca;
-uniform vec3 uAguaAbsorcao;
 uniform float uAguaCausticas;
 uniform sampler2D tAguaCaustica;
 uniform vec3 uAguaTurva;
@@ -881,7 +926,13 @@ ${GLSL_ESPELHO}
     // escolhe entre a cor rasa e a funda da paleta.
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
-    diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
+    aguaAqui = aguaCores(vTintaAgua.xy);
+    aguaEspelha = vec2(uAguaReflexo, uAguaBrilho);
+#ifdef BEIRA_POCA
+    aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
+    aguaEspelha = mix(aguaEspelha, uAguaPocaEspelha, vTintaAgua.z);
+#endif
+    diffuseColor.rgb = mix(aguaAqui[0], aguaAqui[1], profCor);
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
     float recorte = 1.0;
@@ -1061,7 +1112,7 @@ ${LUZ_DA_CORREDEIRA}#endif
     // A6: a lama em suspensão do pântano absorve muito mais (e mais o azul):
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
-    vec3 transm = exp(-mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
+    vec3 transm = exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
     // Cáusticas: a rede clara no leito raso e só com luz; some no fundo.
     // Uma textura de células de 128² que repete a cada ~3,3 u, lida duas vezes
     // em escalas e derivas diferentes: o mínimo das duas dá linhas finas que se
@@ -1151,7 +1202,7 @@ ${LUZ_DA_CORREDEIRA}#endif
         refletido *= 1.0 + 0.12 * marolaLago;
       }
     }
-    float forcaRef = clamp(fresnelRef * uAguaReflexo * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
+    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
@@ -1173,7 +1224,7 @@ ${LUZ_DA_CORREDEIRA}#endif
     if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
       brilho += uAguaBrilhoLua * min(60.0 * aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua, gAgua, vistaAgua), 2.0);
   }
-  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
+  outgoingLight += brilho * aguaEspelha.y * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
 #endif`,
       )
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GRAVA_AGUA_MENOR}`);
@@ -1203,9 +1254,17 @@ interface VerticeFixo {
   fluxoFixo?: readonly [number, number, number, number];
   /** A turbidez do lugar (`turbidezDoRelevo`): a do pântano, também fora da água fixa. */
   turvo?: number;
+  /** Quanto de lodo e de folhas a água dali tem: sobre a água fixa e, na cheia, sobre a terra. */
+  tinta?: readonly [lodo: number, folhas: number];
+  tintaNaTerra?: readonly [lodo: number, folhas: number];
 }
 /** As bocas de rio que um ponto pode pedir (`bocasDaChave`, com a tabela do Worker). */
 export type BocasEm = (x: number, z: number) => readonly BocaPluma[];
+const SEM_TINTA = [0, 0] as const;
+function tintaNaAgua(x: number, z: number, agua: AguaFixa, semente: number): readonly [number, number] {
+  const { lodo, folhas } = fundosEm(x, z, agua, semente);
+  return [lodo, folhas];
+}
 const verticesFixos = new WeakMap<MapaGerado, { selos: number; relevo: unknown; tabela: Map<number, VerticeFixo> }>();
 
 function tabelaVertices(mapa: MapaGerado, selos: number): Map<number, VerticeFixo> {
@@ -1395,6 +1454,7 @@ export function* obraGeometriaPocas(
   const profs: number[] = [];
   const fluxos: number[] = [];
   const turvos: number[] = [];
+  const tintas: number[] = [];
   const profMargem: number[] = [];
   const empocada: number[] = [];
   const chaves: number[] = [];
@@ -1536,6 +1596,10 @@ export function* obraGeometriaPocas(
     profs.push(profVisual);
     fluxos.push(f[0], f[1], f[2], f[3]);
     turvos.push(est.turvo ??= turbidezDoRelevo(wx, wz, mapa.semente));
+    // A cor é a do rio ou do lago onde a água é a deles, também a que transborda na cheia; no resto, a da poça.
+    const doLago = Math.max(fixaPerto || amostraRio ? 1 : 0, naZona ? pesoCh : 0, influencia);
+    const [lodo, folhas] = !(doLago > 0) ? SEM_TINTA : fixa ? est.tinta ??= tintaNaAgua(wx, wz, fixa, mapa.semente) : est.tintaNaTerra ??= tintaNaTerra(wx, wz, mapa.semente);
+    tintas.push(lodo, folhas, 1 - doLago);
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
     // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
@@ -1601,6 +1665,7 @@ export function* obraGeometriaPocas(
   geo.setAttribute('profAgua', new THREE.Float32BufferAttribute(profs, 1));
   geo.setAttribute('fluxoAgua', new THREE.Float32BufferAttribute(fluxos, 4));
   geo.setAttribute('turvoAgua', new THREE.Float32BufferAttribute(turvos, 1));
+  geo.setAttribute('tintaAgua', new THREE.Float32BufferAttribute(tintas, 3));
   geo.setIndex(indices);
   yield;
   // Também vazia: sem normais ela pediria outro programa, e é por ela que se compila a água da primeira poça.
@@ -1618,7 +1683,7 @@ export function* obraGeometriaPocas(
  */
 function geometriaPocasVazia(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
-  const itens = { position: 3, color: 4, margemAgua: 1, profAgua: 1, fluxoAgua: 4, turvoAgua: 1, normal: 3 };
+  const itens = { position: 3, color: 4, margemAgua: 1, profAgua: 1, fluxoAgua: 4, turvoAgua: 1, tintaAgua: 3, normal: 3 };
   for (const [nome, n] of Object.entries(itens)) geo.setAttribute(nome, new THREE.Float32BufferAttribute([], n));
   return geo;
 }

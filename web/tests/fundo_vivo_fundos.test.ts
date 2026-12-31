@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOLDES_DO_FUNDO, pixelsDoFundo, DESENHO_DO_FUNDO } from '../src/sim/fundo_malha';
 import { FUNDOS, fundoDoLago, fundosEm } from '../src/sim/mapa/fundo_lago';
 import { MOLE, bordaComBarreiras, corposDasPedras, fundoVivoDoChunk } from '../src/sim/mapa/fundo_vivo';
-import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
+import { CANAIS_VIVA, CANAL_DO_FUNDO, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { aguaComBordaEm, baciasDoRelevo, bocasDoRelevo, lagoDoRelevo } from '../src/sim/mapa/relevo';
 const L = 16;
@@ -137,13 +137,13 @@ describe('os outros fundos', () => {
     let laje = 0, semLaje = 0, plantas = 0, areia = 0;
     const canais = (x: number, z: number, s: number): Float32Array => { const c = gerarChunkRelevo(Math.floor(x / L), Math.floor(z / L), s), m = margemETetoDoCampo(c)!; return vivaDoCampo(c, m.margem, m.conta)!; };
     for (const [v, s] of [[canais(372, 612, 7), 7], [canais(936, -559, 42), 42]] as const) for (let k = 0; k < v.length; k += CANAIS_VIVA) {
-      for (let q = 16; q < 20; q++) expect(v[k + q]).toBeLessThanOrEqual(1);
-      if (s === 42 && v[k + 17] > 0.99) plantas++;
-      if (s === 7 && v[k + 18] > 0.99) if (v[k + 8] > 0.6) laje++; else semLaje++;
+      for (let q = 0; q < 5; q++) expect(v[k + CANAL_DO_FUNDO + q]).toBeLessThanOrEqual(1);
+      if (s === 42 && v[k + CANAL_DO_FUNDO + 2] > 0.99) plantas++;
+      if (s === 7 && v[k + CANAL_DO_FUNDO + 3] > 0.99) if (v[k + 8] > 0.6) laje++; else semLaje++;
     }
     // A praia do rio de (108, -448).
     const praia = canais(108, -448, 42);
-    for (let k = 0; k < praia.length; k += CANAIS_VIVA) if (praia[k + 19] > 0.9) areia++;
+    for (let k = 0; k < praia.length; k += CANAIS_VIVA) if (praia[k + CANAL_DO_FUNDO + 4] > 0.9) areia++;
     expect([laje, semLaje, plantas, areia].every((n) => n > 20)).toBe(true);
   });
 

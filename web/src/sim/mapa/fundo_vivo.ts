@@ -31,6 +31,8 @@ export interface MalhaDoFundo {
   cores: Uint8Array;
   uvs: Float32Array;
   fundo: Float32Array;
+  /** A cor da água sobre o vértice (quanto de lodo e de folhas), de 0 a 255, de quatro em quatro; os outros dois, 0. */
+  tinta: Uint8Array;
   indices: Uint32Array;
   /** Quantos índices, do começo, são de tronco, galho e pedra: só eles fazem sombra. */
   solidos: number;
@@ -429,6 +431,7 @@ function fundir(pecas: readonly Peca[], x0: number, z0: number, semente: number)
   for (const [q, p] of pecas.entries()) {
     const { v, n, c, uv, i } = moldes[q], [ex, ey, ez] = p.eixos, boia = p.forma === 'lentilha', noChao = p.forma === 'folha' || p.forma === 'seixo', marca = boia ? BOIA : p.forma === 'planta' ? MOLE : 0;
     // A normal pede a escala inversa de cada eixo; os eixos já a trazem uma vez.
+    const { lodo, folhas } = fundosEm(p.x, p.z, p.agua, semente), tinta = [lodo, folhas].map((t) => Math.round(255 * t));
     const inverso = p.eixos.map((e) => 1 / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2));
     for (const a of i) f.indices[w++] = o + a;
     if (p.forma === 'tronco' || p.forma === 'galho' || p.forma === 'pedra') f.solidos = w;
@@ -441,12 +444,13 @@ function fundir(pecas: readonly Peca[], x0: number, z0: number, semente: number)
       f.cores.set([...[0, 1, 2].map((e) => Math.min(255, Math.round(255 * c[a + e] * p.cor[e]))), 255], 4 * o);
       f.uvs.set([uv[(a / 3) * 2], uv[(a / 3) * 2 + 1]], 2 * o);
       f.fundo.set([Math.max(0, y - chao), p.agua.nivel - y, Math.min(1, p.agua.turvo ?? 0) + marca], 3 * o);
+      f.tinta.set(tinta, 4 * o);
     }
   }
   return f;
 }
 const malhaVazia = (vertices: number, indices: number): MalhaDoFundo => ({
-  posicoes: new Float32Array(3 * vertices), normais: new Int8Array(4 * vertices), cores: new Uint8Array(4 * vertices), uvs: new Float32Array(2 * vertices), fundo: new Float32Array(3 * vertices), indices: new Uint32Array(indices), solidos: 0,
+  posicoes: new Float32Array(3 * vertices), normais: new Int8Array(4 * vertices), cores: new Uint8Array(4 * vertices), uvs: new Float32Array(2 * vertices), fundo: new Float32Array(3 * vertices), tinta: new Uint8Array(4 * vertices), indices: new Uint32Array(indices), solidos: 0,
 });
 
 /** Quanto (u) abaixo do nível a casca ainda se monta no Artístico: a lâmina, que ondula, não abre um vão no pé dela. */
@@ -465,7 +469,7 @@ function soOQueSai(f: MalhaDoFundo, troncos: readonly Peca[]): MalhaDoFundo | nu
   }
   if (!indices.length) return null;
   const m = malhaVazia(novo.size, 0);
-  for (const [de, para] of novo) for (const c of ['posicoes', 'normais', 'cores', 'uvs', 'fundo'] as const) {
+  for (const [de, para] of novo) for (const c of ['posicoes', 'normais', 'cores', 'uvs', 'fundo', 'tinta'] as const) {
     const n = m[c].length / novo.size;
     m[c].set(f[c].subarray(n * de, n * de + n), n * para);
   }

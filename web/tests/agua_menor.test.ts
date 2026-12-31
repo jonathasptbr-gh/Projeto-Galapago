@@ -91,7 +91,7 @@ describe('os materiais', () => {
     const depois = f.slice(f.indexOf('kFundo = transm'));
     expect(depois.match(/^\s*outgoingLight \+?= .*$/gm)!.map((l) => l.trim().slice(0, 48))).toEqual([
       'outgoingLight = corpoAgua * (1.0 - transm);', 'outgoingLight = fundo * transm + corpoAgua * (1.', 'outgoingLight = corpoAgua + irradAgua * caustica',
-      'outgoingLight = mix(outgoingLight, corEspuma, ag', 'outgoingLight = (refletido * forcaRef + outgoing', 'outgoingLight += brilho * uAguaBrilho * semEspum',
+      'outgoingLight = mix(outgoingLight, corEspuma, ag', 'outgoingLight = (refletido * forcaRef + outgoing', 'outgoingLight += brilho * aguaEspelha.y * semEsp',
     ]);
   });
 });

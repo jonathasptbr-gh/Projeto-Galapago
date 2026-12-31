@@ -64,6 +64,11 @@ describe('o avaliador de GLSL', () => {
     expect(() => new Glsl(fonte).funcao('alvo')()).toThrow(erro);
   });
 
+  it('matriz com número e soma de matrizes vão coluna a coluna', () => {
+    const g = new Glsl('mat2 mistura(mat2 a, mat2 b, float t) { return a * (1.0 - t) + b * t; }');
+    expect(g.funcao<number[][]>('mistura')([[1, 2], [3, 4]], [[5, 6], [7, 8]], 0.5)).toEqual([[3, 4], [5, 6]]);
+  });
+
   it('`#ifdef` segue os nomes dados', () => {
     const fonte = '#ifdef A\nfloat alvo() { return 1.0; }\n#else\nfloat alvo() { return 2.0; }\n#endif';
     expect([new Glsl(fonte, ['A']).funcao('alvo')(), new Glsl(fonte).funcao('alvo')()]).toEqual([1, 2]);

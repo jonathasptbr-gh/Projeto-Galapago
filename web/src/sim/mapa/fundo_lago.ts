@@ -67,6 +67,17 @@ export function votosDaVolta(b: Bacia, semente: number): Record<FundoDoLago, num
   return votos;
 }
 
+/** Até onde (u) da beira a água da cheia, que cobre a terra, ainda tem a cor do lago. */
+const TINTA_NA_TERRA: readonly [number, number] = [1, 4];
+
+/** Quanto (0..1) a água da cheia sobre a terra leva da cor do lodo e da das folhas: a do lago ao lado, que se perde com a distância. */
+export function tintaNaTerra(x: number, z: number, semente: number): [lodo: number, folhas: number] {
+  const lago = lagoDoRelevo(x, z, semente), perto = lago ? 1 - smoothstep(TINTA_NA_TERRA[0], TINTA_NA_TERRA[1], -lago.contorno) : 0;
+  if (!lago || !(perto > 0)) return [0, 0];
+  const f = fundoDoLago(lago.bacia, semente), forca = perto * semAreiaDaFoz(x, z, semente);
+  return [f === 'lodo' ? forca : 0, f === 'folhas' ? forca : 0];
+}
+
 const DO_LAGO = new WeakMap<Bacia, FundoDoLago>();
 
 /** O fundo do lago `b`. */
@@ -78,6 +89,13 @@ export function fundoDoLago(b: Bacia, semente: number): FundoDoLago {
     DO_LAGO.set(b, f);
   }
   return f;
+}
+
+/** Quanto (0..1) sobra do fundo do lago perto de uma foz, que a areia do rio cobre. */
+function semAreiaDaFoz(x: number, z: number, semente: number): number {
+  let resta = 1;
+  for (const b of bocasDoRelevo(x, z, x, z, semente)) resta *= smoothstep(AREIA_DA_FOZ[0], AREIA_DA_FOZ[1], Math.hypot(x - b.x, z - b.z));
+  return resta;
 }
 
 /** Quanto (0..1) de cada fundo há no ponto, que tem a água `agua` e a margem `viva`. A soma não passa de 1; tudo 0, o leito comum do rio. */
@@ -103,8 +121,7 @@ export function fundosEm(x: number, z: number, agua: Pick<AguaFixa, 'tipo' | 'co
     for (const f of FUNDOS) out[f] = f === 'pedra' ? Math.max(out.pedra, alto) : out[f] * (1 - alto);
   }
   // A areia: a foz, e no rio a praia da curva de dentro e o banco de cascalho.
-  let resta = 1;
-  for (const b of bocasDoRelevo(x, z, x, z, semente)) resta *= smoothstep(AREIA_DA_FOZ[0], AREIA_DA_FOZ[1], Math.hypot(x - b.x, z - b.z));
+  let resta = semAreiaDaFoz(x, z, semente);
   if (noRio) {
     const v = viva ?? margemVivaDoRelevo(x, z, semente);
     // Só na água mansa da beira: no meio do canal a margem de dentro vira a de fora, e a areia acabava num corte.

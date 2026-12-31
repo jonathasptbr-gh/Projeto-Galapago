@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { luzAgua } from './agua_relevo_view';
+import { GLSL_CORES_DA_AGUA, luzAgua } from './agua_relevo_view';
 import { BOIA_VIES } from './grama_view';
 import { limitarGeometria } from './limites_geometria';
 import { aplicarNeveNoObjeto } from './neve_objetos';
@@ -35,14 +35,12 @@ uniform float uAguaTempo;
 uniform float uAguaOlho;
 uniform vec3 uAguaCamPos;
 uniform vec3 uAguaCamDir;
-uniform vec3 uAguaAbsorcao;
-uniform vec3 uAguaAbsorcaoTurva;
-uniform vec3 uAguaRasa;
-uniform vec3 uAguaFunda;
+${GLSL_CORES_DA_AGUA}uniform vec3 uAguaAbsorcaoTurva;
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaLuz;
 varying vec3 vFundo;
 varying vec3 vFundoMundo;
+varying vec2 vFundoTinta;
 `;
 
 /** O corpo da água sobre a peça, na mesma conta da lâmina: a cor do vértice dela e a luz que ela espalha. */
@@ -62,13 +60,14 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
     fragmento: [['#include <color_fragment>', '#include <color_fragment>\n      if (fundoNaAgua) diffuseColor.rgb = fundoSemNeve;']],
   }));
   aplicarNeveNoObjeto(mat, chao);
-  const { uAguaCriatura, uAguaTempo, uAguaOlho, uAguaCamPos, uAguaCamDir, uAguaAbsorcao, uAguaAbsorcaoTurva, uAguaRasa, uAguaFunda, uAguaTurva, uAguaLuz } = luzAgua;
+  const { uAguaCriatura, uAguaTempo, uAguaOlho, uAguaCamPos, uAguaCamDir, uAguaAbsorcao, uAguaAbsorcaoTurva, uAguaRasa, uAguaFunda, uAguaLodo, uAguaFolhas, uAguaTurva, uAguaLuz } = luzAgua;
   encadearRemendo(mat, 'fundo-vivo', (shader) => remendar(shader, {
-    uniforms: { uBeiraCheia, uBeiraSecura, uAguaCriatura, uAguaTempo, uAguaOlho, uAguaCamPos, uAguaCamDir, uAguaAbsorcao, uAguaAbsorcaoTurva, uAguaRasa, uAguaFunda, uAguaTurva, uAguaLuz },
-    verticeDecl: `attribute vec3 fundo;\n${UNIFORMES}`,
+    uniforms: { uBeiraCheia, uBeiraSecura, uAguaCriatura, uAguaTempo, uAguaOlho, uAguaCamPos, uAguaCamDir, uAguaAbsorcao, uAguaAbsorcaoTurva, uAguaRasa, uAguaFunda, uAguaLodo, uAguaFolhas, uAguaTurva, uAguaLuz },
+    verticeDecl: `attribute vec3 fundo;\nattribute vec2 tinta;\n${UNIFORMES}`,
     vertice: [
       ['#include <begin_vertex>', `#include <begin_vertex>
       vFundo = fundo;
+      vFundoTinta = tinta;
       if (fundo.z > ${(MOLE - 0.5).toFixed(1)}) {
         // A planta do fundo balança devagar, mais na ponta.
         vFundo.z -= ${MOLE.toFixed(1)};
@@ -100,8 +99,9 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
       if (fundoNaAgua && !fundoBoia) {
         vec3 vistaFundo = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vFundoMundo) : -uAguaCamDir;
         float turvoFundo = clamp(vFundo.z, 0.0, 1.0);
-        vec3 razao = exp(mix(uAguaAbsorcao, uAguaAbsorcaoTurva, turvoFundo) * max(vFundo.x, 0.0) / max(0.35, vistaFundo.y));
-        vec3 corpoFundo = mix(mix(uAguaRasa, uAguaFunda, clamp((vFundo.x + vFundo.y) / ${PROF_DA_COR_FUNDA.toFixed(1)}, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
+        mat3 cores = aguaCores(vFundoTinta);
+        vec3 razao = exp(mix(cores[2], uAguaAbsorcaoTurva, turvoFundo) * max(vFundo.x, 0.0) / max(0.35, vistaFundo.y));
+        vec3 corpoFundo = mix(mix(cores[0], cores[1], clamp((vFundo.x + vFundo.y) / ${PROF_DA_COR_FUNDA.toFixed(1)}, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
         gl_FragColor.rgb = max(gl_FragColor.rgb * razao - corpoFundo * (razao - 1.0), 0.0);
       }
       // A marca do leito: a onda entorta a peça junto com ele.
@@ -118,6 +118,7 @@ function malhaDoFundo(f: MalhaDoFundo, mat: THREE.Material, cx: number, cz: numb
   g.setAttribute('color', new THREE.BufferAttribute(f.cores, 4, true));
   g.setAttribute('uv', new THREE.BufferAttribute(f.uvs, 2));
   g.setAttribute('fundo', new THREE.BufferAttribute(f.fundo, 3));
+  g.setAttribute('tinta', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(f.tinta, 4), 2, 0, true));
   g.setIndex(new THREE.BufferAttribute(f.indices, 1));
   limitarGeometria(g);
   const m = new THREE.Mesh(g, mat);
@@ -192,7 +193,7 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
     },
     aquecer() {
       const f: MalhaDoFundo = {
-        posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), uvs: new Float32Array(6), fundo: new Float32Array(9),
+        posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), uvs: new Float32Array(6), fundo: new Float32Array(9), tinta: new Uint8Array(12),
         indices: Uint32Array.of(0, 1, 2), solidos: 3,
       };
       const malha = malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), 0, 0);

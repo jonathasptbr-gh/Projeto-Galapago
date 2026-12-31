@@ -449,8 +449,8 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
     if (l?.corredeira) out.push(l.corredeira.buffer as ArrayBuffer);
-    for (const f of [m.fundo, m.fundo?.fora]) if (f) for (const a of [f.posicoes, f.normais, f.cores, f.uvs, f.fundo, f.indices]) out.push(a.buffer as ArrayBuffer);
-    if (m.fundo) out.push(m.fundo.barreiras.buffer as ArrayBuffer);
+    for (const f of [m.fundo, m.fundo?.fora]) if (f) for (const a of [f.posicoes, f.normais, f.cores, f.uvs, f.fundo, f.tinta, f.indices]) out.push(a.buffer as ArrayBuffer);
+    if (m.fundo?.barreiras.length) out.push(m.fundo.barreiras.buffer as ArrayBuffer);
     if (l?.tetoNaBorda) out.push(l.tetoNaBorda.buffer as ArrayBuffer);
     if (l?.corte) out.push(l.corte.entre.buffer as ArrayBuffer, l.corte.fracao.buffer as ArrayBuffer);
     for (const q of m.quedas ?? []) for (const a of [q.pos, q.normal, q.dado, q.tipo, q.indices, q.graos]) out.push(a.buffer as ArrayBuffer);
