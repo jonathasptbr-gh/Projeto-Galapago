@@ -46,7 +46,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | E6a2 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
-| R63 | VF1 | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; na imagem, com um fio de névoa e sem nenhuma (regras nos desafios) | clima, vento |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |
 | DS3 | OT | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho |

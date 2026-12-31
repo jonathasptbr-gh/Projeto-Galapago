@@ -2,9 +2,8 @@
  * O ANEL DO PULO (R22) — LÓGICA PURA: o vento do bote desenhado como o anel de
  * poeira de quem cai de uma altura, a cabeça de cogumelo de ponta-cabeça.
  *
- * - **Fitas de névoa:** poucas, curtas e ralas, nenhuma em traço (operador, R56); nascem num anel afastado do corpo, correm
- *   rentes ao chão, cada uma na sua direção, e se apagam antes da borda. Nenhuma
- *   desenha a subida nem a volta: quem faz a curva são as folhas (operador, B88).
+ * - **Névoa:** um anel só, claro e fino, que cresce em círculo com a frente da onda que deita a grama, rente ao
+ *   chão, aberto em falhas desiguais; alarga, esmaece e some (operador, R63).
  * - **Peças** (folha ou lâmina de grama): cada uma com o seu peso e o seu arrasto,
  *   em punhados e falhas. O sopro as arranca forte e elas vão perdendo o embalo.
  *   Umas ficam pelo meio do caminho; as outras o rolo levanta, cada uma na sua
@@ -24,15 +23,14 @@ import dados from '../../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const F = A.pecas;
-/** Pontos por fita, da cabeça (0) ao rabo. */
-export const PONTOS_VEU = 16;
+/** Pontos em volta do anel de névoa; o último repete o primeiro. */
+export const PONTOS_NEVOA = A.nevoa.pontos + 1;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
-export const FITAS_ANEL = A.fitas;
-/** As direções em que o chão é lido em volta; só algumas levam fita. */
+/** As direções em que o chão é lido em volta. */
 const DIRECOES = A.direcoes;
-/** Fitas vivas ao mesmo tempo: as do anel sucedido somem logo. */
-export const MAX_FITAS_ANEL = A.aneis_de_fitas * A.fitas;
+/** Anéis de névoa ao mesmo tempo: o do pulo sucedido some logo. */
+export const MAX_NEVOAS = A.nevoa.aneis;
 export const PECAS_ANEL = F.por_anel;
 
 /** Distâncias (m) em que o chão é lido ao longo de cada direção, até a peça que vai mais longe. */
@@ -199,11 +197,11 @@ interface Anel {
   /** O meio da linha do bote, a meia distância dela e o rumo do pulo. */
   x: number; z: number; meia: number; rumo: number;
   idade: number;
-  /** Quando outro pulo o sucedeu (idade dele); as fitas somem para não cruzar as novas. */
+  /** Quando outro pulo o sucedeu (idade dele); a névoa some para não cruzar a nova. */
   sucedido: number;
   angulos: number[];
-  /** Cada fita: a direção dela (em `angulos`), onde já sumiu (m), a meia largura, a força e quanto sai atrás das outras (s). */
-  fitas: { i: number; fim: number; larga: number; alfa: number; atraso: number; fase: number }[];
+  /** O sorteio da névoa: as duas fases das falhas (rad) e a do ruído. */
+  nevoa: { a: number; b: number; fase: number };
   /** O chão por direção e coluna; o do ar não mergulha no barranco. */
   chao: Float64Array; ar: Float64Array;
   lidas: number;
@@ -222,13 +220,13 @@ export interface QuadroAnel {
 export class AnelDoPulo {
   private readonly aneis: Anel[] = [];
   private readonly rng: Rng;
-  /** Sorteio só das fitas: mexer nelas não muda as peças. */
-  private readonly rngFitas: Rng;
+  /** Sorteio só da névoa: mexer nela não muda as peças. */
+  private readonly rngNevoa: Rng;
   private readonly antes = new Float32Array(8);
 
   constructor(semente = 31) {
     this.rng = new Rng(semente);
-    this.rngFitas = new Rng(semente + 1);
+    this.rngNevoa = new Rng(semente + 1);
   }
 
   get vivos(): number {
@@ -307,25 +305,14 @@ export class AnelDoPulo {
     const n = DIRECOES;
     const vira = r.next();
     const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
-    // Um jeito por direção, com fita ou sem.
-    const jeitos = angulos.map(() => ({ larga: r.range(0.7, 1.3), alfa: r.range(0.65, 1), atraso: r.range(0, A.atraso_s), fase: r.range(0, 100) }));
+    const nevoa = this.rngNevoa;
     this.aneis.push({
       sopro: Float32Array.from(s), x: s[0] + dx / 2, z: s[1] + dz / 2, meia: Math.hypot(dx, dz) / 2, rumo: Math.atan2(dz, dx),
       idade: Math.max(0, s[4]), sucedido: -1,
       angulos,
       chao: new Float64Array(n * COLUNAS), ar: new Float64Array(n * COLUNAS), lidas: 0, ate: new Float64Array(n).fill(Infinity),
       pecas: this.sortear(),
-      fitas: [],
-    });
-    // Vãos desiguais em volta: repartidas por igual, liam como raios desenhados.
-    const pula = this.rngFitas.next();
-    this.aneis[this.aneis.length - 1].fitas = Array.from({ length: FITAS_ANEL }, (_v, k) => {
-      const i = Math.floor(((k + pula) * n) / FITAS_ANEL);
-      const j = jeitos[i];
-      return {
-        i, fim: bordaDoAnel(angulos[i]) * this.rngFitas.range(A.some[0], A.some[1]), atraso: j.atraso, fase: j.fase,
-        larga: A.meia_largura * j.larga, alfa: A.alfa * j.alfa,
-      };
+      nevoa: { a: nevoa.range(0, 2 * Math.PI), b: nevoa.range(0, 2 * Math.PI), fase: nevoa.range(0, 100) },
     });
   }
 
@@ -399,43 +386,43 @@ export class AnelDoPulo {
     return { y: this.naColuna(solo, n, i, f) * (1 - t) + this.naColuna(solo, n, j, f) * t, ate };
   }
 
-  /** As fitas, `PONTOS_VEU` pontos cada: `pos` (relativa a `origem`), `outro` (o vizinho rumo à cabeça) e `fita` = [meia largura (m), alfa, metros ao longo dela, fase]. Devolve quantas. */
-  preencherFitas(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
+  /** Os anéis de névoa, `PONTOS_NEVOA` pontos cada: `pos` (relativa a `origem`), `outro` (o vizinho seguinte) e `fita` = [meia largura (m), alfa, metros ao longo dele, fase]. Devolve quantos. */
+  preencherNevoa(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
-    // Só os mais novos têm fitas: as do sucedido já somem.
-    for (const anel of this.aneis.slice(-A.aneis_de_fitas)) {
-      for (const { i, fim, larga, alfa, atraso, fase } of anel.fitas) {
-        const a = anel.angulos[i];
-        const nasce = chegadaDoSopro(A.nasce);
-        const t = anel.idade - atraso;
-        const some = anel.sucedido < 0 ? 1 : 1 - smoothstep(0, A.sucede_s, anel.idade - anel.sucedido);
-        const forca = smoothstep(nasce, nasce + 0.12, t) * some;
-        // Acaba quando a ponta de trás chega aonde ela já sumiu.
-        if (!(forca > 0) || t - A.rabo_s >= chegadaDoSopro(fim)) continue;
-        const passo = A.rabo_s / (PONTOS_VEU - 1);
-        const por = (tj: number, o: number, em: Float32Array): number => {
-          const fora = frenteDoSopro(Math.max(nasce, tj));
-          const p = this.ponto(anel, a, fora, 0);
-          em[o] = p.x - origem.x;
-          em[o + 1] = this.naColuna(anel.ar, anel, i, fora) + A.altura - origem.y;
-          em[o + 2] = p.z - origem.z;
-          return fora;
-        };
-        for (let j = 0; j < PONTOS_VEU; j++) {
-          const k = n * PONTOS_VEU + j;
-          const q = j / (PONTOS_VEU - 1);
-          const tj = t - j * passo;
-          const fora = por(tj, k * 3, pos);
-          // Na ponta de trás, ainda parada no anel, o rumo é o da própria linha.
-          por(Math.max(nasce, tj) + passo, k * 3, outro);
-          fita[k * 4] = larga * (0.35 + 0.65 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
-          fita[k * 4 + 1] = alfa * smoothstep(nasce, nasce + 0.08, tj) * (1 + A.frente * Math.cos(a)) * forca * Math.sin(Math.PI * clamp01(q * 0.92 + 0.08)) * clamp01((anel.ate[i] - fora) / 0.4) * (1 - smoothstep((A.nasce + fim) / 2, fim, fora));
-          fita[k * 4 + 2] = frenteDoSopro(tj);
-          // Negativa: a névoa macia (`GLSL_CORPO_DA_NEVOA`).
-          fita[k * 4 + 3] = -1 - fase;
-        }
-        n++;
+    const N = A.nevoa, nasce = chegadaDoSopro(A.nasce);
+    for (const anel of this.aneis.slice(-MAX_NEVOAS)) {
+      const t = anel.idade, frente = frenteDoSopro(t);
+      const some = anel.sucedido < 0 ? 1 : 1 - smoothstep(0, A.sucede_s, t - anel.sucedido);
+      const forca = N.alfa * smoothstep(nasce, nasce + N.surge_s, t) * (1 - smoothstep(N.some[0], N.some[1], frente)) * some;
+      if (!(forca > 0)) continue;
+      // Um círculo em volta do meio do pulo, com a frente da onda a passar dele nas pontas da linha e ele a passar dela dos lados.
+      const m = anel.meia, raio = frente + m / 2;
+      const larga = N.meia_largura[0] + (N.meia_largura[1] - N.meia_largura[0]) * smoothstep(A.nasce, N.some[1], frente);
+      const por = (a: number, o: number, em: Float32Array): number => {
+        // A distância à linha, na direção `a`, em que se está a `raio` do meio.
+        const c2 = Math.cos(a) ** 2, fora = -m * c2 + Math.sqrt(Math.max(0, m * m * c2 * (c2 - 1) + raio * raio));
+        const p = this.ponto(anel, a, fora, 0), solo = this.entreDirecoes(anel, anel.ar, a, fora);
+        em[o] = p.x - origem.x;
+        em[o + 1] = solo.y + A.altura - origem.y;
+        em[o + 2] = p.z - origem.z;
+        return clamp01((solo.ate - fora) / 0.4);
+      };
+      for (let j = 0; j < PONTOS_NEVOA; j++) {
+        const k = n * PONTOS_NEVOA + j, a = (j / (PONTOS_NEVOA - 1)) * 2 * Math.PI, passo = (2 * Math.PI) / (PONTOS_NEVOA - 1);
+        // O giro `a` do sorteio leva a emenda do ruído para dentro de uma falha.
+        const volta = a + anel.nevoa.a;
+        const livre = por(volta, k * 3, pos);
+        por(volta + passo, k * 3, outro);
+        const emenda = smoothstep(0, N.emenda, Math.min(a, 2 * Math.PI - a));
+        const falha = smoothstep(0, 0.6, N.cheio + 0.5 * Math.sin(3 * a + anel.nevoa.b) + 0.4 * Math.sin(5 * a - 2 * anel.nevoa.b));
+        fita[k * 4] = larga;
+        fita[k * 4 + 1] = forca * livre * emenda * falha;
+        // Preso ao ângulo, e não ao raio: o desenho cresce com o anel, sem correr em volta.
+        fita[k * 4 + 2] = a * N.ruido_m;
+        // Negativa: a névoa macia (`GLSL_CORPO_DA_NEVOA`).
+        fita[k * 4 + 3] = -1 - anel.nevoa.fase;
       }
+      n++;
     }
     return n;
   }

@@ -43,6 +43,7 @@ Do operador e das sessões; saem quando a correção publica.
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
 | B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
+| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado | vento | aberto |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
@@ -57,7 +58,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
-| VF1 | **Vento e fogo refeitos** (operador) | o vento como força local, com direção e desenho próprio, não só o balanço geral; o fogo com chama, fumaça, brasa e queimada no nível do resto do jogo; o vento do pulo em anel (R63). Conceito e imagem antes; a base das habilidades |
+| VF1 | **Vento e fogo refeitos** (operador) | o vento como força local; o fogo com chama, fumaça, brasa e queimada refeitos. Conceito e imagem antes; a base das habilidades |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
