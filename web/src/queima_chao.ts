@@ -66,15 +66,18 @@ vec3 queimadaRica(vec3 cor, vec2 p, out vec3 brasa) {
   float idade = smoothstep(0.1, 0.95, q.b + grande * 0.45 + meio * 0.2);
   float tem = smoothstep(0.12, 0.88, q.a) * 1.06 - 0.03;
   vec3 tostada = mix(vec3(0.045, 0.034, 0.019), vec3(0.1, 0.075, 0.036), s3 * 0.5 + grande + 0.25);
-  if (s1 > tem) return mix(cor, tostada, smoothstep(0.0, 0.3, q.a) * 0.85 * (1.0 - smoothstep(0.4, 0.9, q.b)));
+  // Pó mesclado: o sorteio do grão só entorta o limite, que é macio; de perto lê como pó, de longe como mancha.
+  float fica = smoothstep(-0.3, 0.3, tem - s1 * 0.6 - 0.2), velho = smoothstep(-0.28, 0.28, idade - s2 * 0.6 - 0.2);
+  vec3 fora = mix(cor, tostada, smoothstep(0.0, 0.3, q.a) * 0.85 * (1.0 - smoothstep(0.4, 0.9, q.b)));
   // Onde a fuligem já saiu aparece a terra tostada, que só depois volta à cor do lugar.
-  if (s2 < idade) return mix(cor, tostada, (1.0 - smoothstep(0.55, 1.0, q.b + grande * 0.3 + (s1 - 0.5) * 0.3)) * smoothstep(0.3, 0.7, q.a));
-  vec3 k = mix(vec3(0.0075, 0.0105, 0.0085), vec3(0.021, 0.025, 0.02), step(0.8, s3) * (0.5 + 0.5 * s2));
+  vec3 terra = mix(cor, tostada, (1.0 - smoothstep(0.55, 1.0, q.b + grande * 0.3 + (s1 - 0.5) * 0.3)) * smoothstep(0.3, 0.7, q.a));
+  vec3 k = mix(vec3(0.0085, 0.0105, 0.0085), vec3(0.018, 0.02, 0.0165), s3 * s3 * 0.7 + 0.3 * smoothstep(-0.2, 0.3, meio));
   float po = smoothstep(-0.02, 0.4, grande * 0.9 + meio * 0.55 + pente * 0.3 + (q.g - 0.5) * 0.7);
   po *= 1.0 - smoothstep(0.12, 0.5, q.b);
-  if (s3 < po * 0.8) k = mix(vec3(0.11, 0.115, 0.118), vec3(0.4, 0.405, 0.41), s2 * s2 * (0.35 + 0.65 * po));
-  brasa = vec3(1.0, 0.2, 0.02) * step(1.0 - 0.03 * q.r * smoothstep(-0.05, 0.35, meio), s2) * (0.5 + s3) * 0.9;
-  return k;
+  k = mix(k, mix(vec3(0.05, 0.051, 0.05), vec3(0.3, 0.297, 0.285), po * s2 * (0.4 + 0.6 * s2) + 0.12 * po), smoothstep(0.05, 0.95, po * (0.35 + 0.95 * s3)) * 0.9);
+  vec2 b = floor(p / (uVfGrao * 2.0)); // a brasa é o dobro do pó: não some de longe
+  brasa = vec3(1.0, 0.2, 0.02) * step(1.0 - 0.03 * q.r * smoothstep(-0.05, 0.35, meio), vfH(b.yx + 91.0)) * (0.5 + vfH(b + 233.0)) * 0.9 * fica * (1.0 - velho);
+  return mix(fora, mix(k, terra, velho), fica);
 }
 vec4 queimaDoChao(vec2 p, float ruido) {
   vec2 q = (p - uQueimaChaoCaixa.xy) * uQueimaChaoCaixa.zw;

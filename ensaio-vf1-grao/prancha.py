@@ -18,4 +18,4 @@ prancha('5-queimada', [('v:4-queimada-1', 'ANTES'), ('4-queimada-1', 'AGORA: fre
 prancha('5-queimada-ao-verde', [('4-queimada-1', '1: fresca'), ('4-queimada-2', '2: a cinza some'), ('4-queimada-3', '3: rareia, brotos'), ('4-queimada-4', '4: quase verde')])
 prancha('6-poeira', [('v:3-poeira-seco', 'ANTES'), ('5-poeira', 'AGORA'), ('5-poeira-perto', 'AGORA, de perto')])
 prancha('7-volume', [('7-cima', 'o cordão visto de cima'), ('7-lado', 'de lado, câmera baixa'), ('7-virada', 'câmera virada')])
-prancha('9-peso', [('1-dia-perto', 'cheia: 3,8 mil grumos'), ('1-dia-perto-leve', 'leve: 2 mil, menos da metade da pintura'), ('1-dia-perto-graudo', 'grumo graúdo: 1,6 mil')])
+prancha('9-peso', [('1-dia-perto', 'cheia: 4,8 mil grumos'), ('1-dia-perto-leve', 'leve: 2,7 mil, menos da metade da pintura'), ('1-dia-perto-graudo', 'grumo graúdo: 2,2 mil')])
