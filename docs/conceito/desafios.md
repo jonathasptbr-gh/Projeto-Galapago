@@ -37,7 +37,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **A chama** (operador, por fotos): volumétrica, não faixa, mesmo que pese; feita de grumos macios que se mesclam, no nosso estilo. Miolo branco, amarelo, borda laranja que se rasga e sobe; contínua entre focos, com brilho e luz no chão. No Artístico, por ora, a facetada. Imagem nova antes.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
-- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva: vira incêndio de verdade; no verde continua pequeno. **Fere todos,** menos quem está com o elemento fogo; no chão queimado, carvão e cinza em grão fino, como pó que se desfaz na borda, sem liso nem grade à vista (operador).
+- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva; a mata, a sombra e a baixada, mais verdes, o seguram. **Fere todos,** menos quem está com o elemento fogo; no chão queimado, carvão e cinza em grão fino, como pó que se desfaz na borda, sem liso nem grade à vista (operador).
 - **A fumaça avisa de longe, esconde quem está dentro e espanta os bichos,** sem ferir; o vento a leva embora (decidido pelo operador).
 - **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
 - **Etapas** (divisão do agente): **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva). O fogo passa a ler a onda do anel, e os empurrões parados saem.
@@ -59,7 +59,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **O recanto é a base** (decidido pelo operador): só ali se troca de animal e se monta a [build](combate.md#animal-e-recanto).
 - **O marco é um recanto** (decidido pelo operador): um lugar pequeno, bonito e seguro, planejado como um mini jardim, às vezes isolado, às vezes mais aberto. O jogo começa no primeiro.
   - Dois tipos aprovados em imagem ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6h-recanto/ensaio-recanto/LEIA.md)): vale com riacho; clareira com lagos e uma entrada só, com árvore alta só atrás da toca. Um a cada ~600 u (3 minutos a trote).
-  - **100% seguro e abastecido:** sempre planta da estação, e água com peixe ou bicho por perto para o carnívoro.
+  - **100% seguro e abastecido:** o fogo nunca entra; sempre planta da estação, e água com peixe ou bicho por perto para o carnívoro.
   - **A toca muda com o lugar:** barranco no vale, raízes na mata, laje no campo e na pedra. É um bom lugar para fazer um ninho, não o ninho de outro animal: sem palha, só terra limpa e umas folhas soltas. No vale ela precisa ler melhor de cima.
 - **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme ([código que serve](nucleo.md#tempo)).
 - **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e ele acorda na toca, estações depois, no animal que o jogador escolher.
