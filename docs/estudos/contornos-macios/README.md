@@ -20,6 +20,8 @@ O gramado lia como muitas lâminas recortadas, e o lobo e as plantas, como facet
 
 Do jogo, semente 42, primavera, 11 h, em 720p: [campo](1_campo.jpg), [de perto](2_perto.jpg), [margem](3_margem.jpg), [mata](4_mata.jpg) e [borda ampliada](5_borda_ampliada.jpg).
 
+Para aprovar, no jogo e com o contorno já fora: [de longe](6_imagem_longe.jpg), [de perto](7_imagem_perto.jpg) e [a beirada](8_imagem_beirada.jpg). O contorno, antes e depois: [plantas](9_contorno.jpg).
+
 ## O que se achou
 
 - **A nitidez cheia escurece a beira de tudo na tela**, e não só a da vegetação: sai com a grama nova. O contorno das texturas já saiu ([desenho](../../guias/render.md#folhagem-recortada)); na lâmina da grama resta a beira pintada, bem leve (`CARTAO_PINTADO_TOM_BORDA`).

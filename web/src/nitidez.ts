@@ -19,7 +19,7 @@
  */
 
 /** Força (0–1): 1, o RCAS cheio (operador, 2026-12-17). */
-export const FORCA_NITIDEZ = 1;
+export const FORCA_NITIDEZ = 0;
 
 /**
  * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou

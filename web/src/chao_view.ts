@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
+import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { LADO_RESTOS, RESTOS_U, TOM_TERRA, ladrilhoDosRestos } from './sim/chao_restos';
@@ -312,6 +313,9 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       #endif
       vChaoXZ = chaoMundo.xz;`;
 
+/** A que altura da lâmina o piso do gramado tira a cor. */
+const PISO_DO_GRAMADO = 0.3;
+
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform sampler2D tMascaraGrama;
@@ -334,7 +338,15 @@ uniform vec3 uTinta;
 uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
-${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}`;
+${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}
+uniform vec3 uGramaA;
+uniform vec3 uGramaB;
+uniform float uGramaVariacao;
+uniform float uGramaMatiz;
+uniform float uGramaBaseTom;
+uniform vec3 uGramaBaseCor;
+uniform float uGramaPontaTom;
+${GLSL_COR_MEDIA_GRAMA}`;
 
 /**
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
@@ -368,6 +380,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
       cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, uChaoGrao);
       cor *= estiloTinta(quenteChao);
+      // O piso do gramado tem a cor da grama de cima (uma conta só): o furo entre as lâminas não lê como terra.
+      // Na beira do barro a passagem é uma faixa larga, roída pelo grão.
+      float verdeChao = smoothstep(0.1, 0.9, gramaBruta + (texture2D(tDetalhe, vChaoXZ * 0.045).r - 0.5) * 0.5 + (grao - 0.5) * 0.3) * faceUp;
+      if (verdeChao > 0.0) cor = mix(cor, corMediaDaGrama(quenteChao, 0.5, ${PISO_DO_GRAMADO.toFixed(2)}) * estiloCampo(vChaoXZ), verdeChao);
       // LC10: a terra da clareira, com torrão, pedrinha, graveto, raiz e folha
       // seca (\`sim/chao_restos\`), úmida e escura junto da grama. A folha
       // cresce com a serapilheira da estação, e a pata a varre e bate a terra.
@@ -382,7 +398,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float folhaSolta = smoothstep(0.0, 0.12, resto.b - mix(0.7, 0.2, smoothstep(0.1, 0.5, sp.b))) * (1.0 - 0.85 * batida);
         float restoDuro = smoothstep(0.35, 0.65, resto.g) * (1.0 - 0.6 * batida);
         // A borda esfarela no torrão em vez de seguir uma linha.
-        terraRota = terraChao * max(smoothstep(0.0, 0.5, terraChao + (resto.r - ${TOM_TERRA.toFixed(2)}) * 1.6), smoothstep(0.3, 0.6, terraChao));
+        // Do verde do piso à terra em degradê, com o torrão furando antes.
+        vec2 terraFaixas = pesoTerra > 0.0 ? estiloTerraFaixas(vChaoXZ) * pesoTerra : vec2(0.0);
+        float terraCor = terraChao > terraFaixas.x + 0.001 ? max(terraFaixas.y, smoothstep(0.2, 1.0, terraChao)) : terraFaixas.y;
+        terraRota = 0.95 * smoothstep(0.0, 0.85, terraCor + (resto.r - ${TOM_TERRA.toFixed(2)}) * 0.7 * smoothstep(0.0, 0.3, terraCor));
         terraSolta = uChaoTerra * mix(0.74, 1.12, smoothstep(0.25, 0.8, terraChao)) * (1.0 - 0.22 * batida);
         terraSolta = mix(terraSolta, mix(vec3(0.33, 0.31, 0.27), vec3(0.22, 0.14, 0.08), resto.a), restoDuro);
         terraSolta = mix(terraSolta, uSerapilheiraCor, folhaSolta);

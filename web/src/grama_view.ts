@@ -943,6 +943,8 @@ uniform float uCartaoVento;
 uniform float uGramaAbre;
 uniform float uGramaEncurta;
 uniform float uGramaAltura;
+varying float vNaTerra;
+varying vec3 vCampo;
 varying float vUvY;
 varying vec2 vBase;
 varying float vNeve;
@@ -963,7 +965,9 @@ ${GLSL_COMUM}`;
  */
 const ESTILO_VERTICE = `
       vQuente = aEstilo.x;
+      vCampo = estiloCampo(vBase);
       float estiloTerraInst = aEstilo.y;
+      vNaTerra = smoothstep(0.0, 0.5, estiloTerraInst);
       transformed.y *= uGramaAltura * (1.0 - 0.5 * estiloTerraInst);`;
 
 /**
@@ -1045,7 +1049,9 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
-const CARTAO_FRAGMENTO_DECL = `uniform vec3 uGramaA;
+const cartaoFragmentoDecl = (): string => `varying float vNaTerra;
+varying vec3 vCampo;
+uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
 uniform float uGramaBaseTom;
@@ -1060,7 +1066,8 @@ varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
 ${HASH_GLSL}
-${GLSL_ESTILO_CHAO}`;
+${GLSL_ESTILO_CHAO}
+${GLSL_COR_MEDIA_GRAMA}`;
 
 /** LC5: a sombra do bosque (`sim/mapa/mata_zonas`) no tom da grama: abaixo de 0 ela escurece, sempre verde. */
 const CHAO_DO_BOSQUE = 'mix(vec3(1.0), vec3(0.42, 0.52, 0.4), clamp(-vQuente, 0.0, 1.0))';
@@ -1075,8 +1082,10 @@ const tingirGrama = (cor: string): string => `      ${cor} *= mix(vec3(1.0), est
  */
 const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix(uGramaA, uGramaB, 0.5 + (${hash} - 0.5) * uGramaVariacao);
 ${tingirGrama('corPintada')}
-      corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
-      corPintada *= mix(1.0, ${ao}, uGramaVariacao);`;
+      corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.25, 1.0, vUvY) * (0.35 + 0.65 * ${hash} * ${hash}));
+      corPintada *= mix(1.0, ${ao}, uGramaVariacao) * vCampo;
+      // Na beira da clareira o pé da lâmina leva a cor da terra: o barro sobe nela em degradê.
+      corPintada = mix(corPintada, uChaoTerra * 0.62, vNaTerra * 0.75 * (1.0 - smoothstep(0.05, 0.75, vUvY)));`;
 
 /**
  * Depois do `color_fragment`. A textura (o `map` do material) já multiplicou o
@@ -1090,6 +1099,8 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
       // escura seria sempre a da mesma paleta), 0,86–1,0.
       float cartaoAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
       ${COR_PINTADA('cartaoHash', 'cartaoAOInst')}
+      // A beira da lâmina se mistura à cor do gramado: massa, e não recorte.
+      corPintada = mix(corMediaDaGrama(vQuente, 0.5, 0.45) * vCampo * 1.08, corPintada, smoothstep(0.3, 0.95, diffuseColor.a));
       vec3 corCartao = corPintada;
       corCartao *= 1.0 - uGramaMolhado * vUmido;
       corCartao = mix(
@@ -1169,7 +1180,7 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
 const LAMINA_FUNDO_ALTURA = 0.3;
 const LAMINA_FUNDO_TOM = 0.85;
 const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
-      vec3 laminaFundo = corMediaDaGrama(vQuente, 0.5, ${LAMINA_FUNDO_ALTURA.toFixed(3)});
+      vec3 laminaFundo = corMediaDaGrama(vQuente, 0.5, ${LAMINA_FUNDO_ALTURA.toFixed(3)}) * vCampo;
       corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));
 #endif`;
 
@@ -1179,6 +1190,7 @@ const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
  * os uniforms da grama e `GLSL_ESTILO_CHAO` antes. Também pinta o que o vento do
  * pulo levanta (`ar_vento_view`).
  */
+export const UNIFORMES_COR_MEDIA = ['uGramaA', 'uGramaB', 'uGramaVariacao', 'uGramaMatiz', 'uGramaBaseTom', 'uGramaBaseCor', 'uGramaPontaTom'] as const;
 export const GLSL_COR_MEDIA_GRAMA = `vec3 corMediaDaGrama(float vQuente, float sorte, float altura) {
       vec3 cor = mix(uGramaA, uGramaB, 0.5 + (sorte - 0.5) * uGramaVariacao);
 ${tingirGrama('cor')}
@@ -1198,6 +1210,8 @@ uniform float uGramaAbre;
 uniform float uGramaEncurta;
 uniform float uGramaAltura;
 uniform float uGramaLargura;
+varying float vNaTerra;
+varying vec3 vCampo;
 varying float vUvY;
 varying vec2 vBase;
 varying float vNeve;
@@ -1302,6 +1316,8 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
 const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
 varying vec2 vLaminaLarg;
 #endif
+varying float vNaTerra;
+varying vec3 vCampo;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1817,6 +1833,8 @@ export function criarSistemaGrama(
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();
   for (const nome of NOMES_ESTILO_CHAO) uniforms[nome] = chao[nome] ?? estiloReserva[nome];
+  // E a cor da lâmina é a do piso dela: o chão lê os mesmos uniforms.
+  for (const nome of UNIFORMES_COR_MEDIA) (chao as Record<string, THREE.IUniform>)[nome] = uniforms[nome];
   let matizEstacao: readonly number[] = [1, 1, 1, 1];
   /** Chave da última mistura de estação escrita (AC10); NaN força reescrever. */
   let chaveEstacao = NaN;
@@ -1875,7 +1893,7 @@ export function criarSistemaGrama(
     matCartao,
     CARTAO_VERTICE_DECL,
     CARTAO_VERTICE_CODIGO,
-    CARTAO_FRAGMENTO_DECL,
+    cartaoFragmentoDecl(),
     CARTAO_FRAGMENTO_CODIGO,
     'grama-cartao'
   );

@@ -74,7 +74,7 @@ export interface TexturaCartao {
  * quem pinta a base mais escura que a ponta é o shader (`COR_PINTADA`
  * em `grama_view.ts`).
  */
-export const CARTAO_PINTADO_LAMINAS = 7;
+export const CARTAO_PINTADO_LAMINAS = 16;
 export const CARTAO_PINTADO_TOM_BASE = 0.88;
 export const CARTAO_PINTADO_TOM_BORDA = 0.9;
 export const SEMENTE_CARTAO_PINTADO = 20261210;
@@ -86,8 +86,8 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
     // Bases espalhadas por faixa (nada de duas pinceladas no mesmo ponto).
     const faixa = (CARTAO_LADO - 40) / CARTAO_PINTADO_LAMINAS;
     const x = 20 + faixa * (i + 0.15 + r() * 0.7);
-    const largura = 16 + r() * 14;
-    const altura = 58 + r() * (CARTAO_LADO - 6 - 58);
+    const largura = 9 + r() * 8;
+    const altura = 50 + r() * (CARTAO_LADO - 6 - 50);
     const tom = 0.93 + r() * 0.07;
     const limite = Math.max(4, Math.min(x - 10, CARTAO_LADO - 10 - x));
     const verga = (r() - 0.5) * 2 * limite * 0.8;
@@ -97,7 +97,28 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
 }
 
 export function texturaCartaoPintada(semente = SEMENTE_CARTAO_PINTADO): TexturaCartao {
-  return rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
+  const t = rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
+  alfaDaBeira(t.dados, t.lado);
+  return t;
+}
+
+/** O alfa na silhueta (o `alphaTest` do carpete) e a quantos texels para dentro ele chega a 1. */
+export const ALFA_NA_BEIRA = 0.3;
+export const BEIRA_MACIA_PX = 4;
+
+/** O alfa vira distância à silhueta: o corte segue no mesmo lugar, e o fragmento sabe quão perto da beira está. */
+function alfaDaBeira(dados: Uint8Array, lado: number): void {
+  const dentro = new Uint8Array(lado * lado), R = BEIRA_MACIA_PX + 1;
+  for (let i = 0; i < dentro.length; i++) dentro[i] = dados[i * 4 + 3] > 127 ? 1 : 0;
+  for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
+    const i = y * lado + x;
+    let m = R;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const X = x + dx, Y = y + dy, v = X < 0 || Y < 0 || X >= lado || Y >= lado ? 0 : dentro[Y * lado + X];
+      if (v !== dentro[i]) m = Math.min(m, Math.hypot(dx, dy) - 0.5);
+    }
+    dados[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, ALFA_NA_BEIRA + ((dentro[i] ? m : -m) * (1 - ALFA_NA_BEIRA)) / BEIRA_MACIA_PX)));
+  }
 }
 
 /**

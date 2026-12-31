@@ -45,14 +45,20 @@ float estiloQuente(vec2 xz) {
   float n = estiloRuido(p) * 0.65 + estiloRuido(p * 2.3 + 7.1) * 0.35;
   return smoothstep(0.3, 0.7, n);
 }
-// Clareira de terra (0–1).
-float estiloTerra(vec2 xz) {
+// Clareira de terra (0–1): x na faixa em que a grama rareia, y na da cor, mais larga (o degradê).
+vec2 estiloTerraFaixas(vec2 xz) {
   vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);
   float n = estiloRuido(p) * 0.7;
   // O segundo ruído soma no máximo 0,3: abaixo disto a clareira é zero sem ele.
-  if (n + 0.3 <= uChaoTerraLimiar) return 0.0;
+  if (n + 0.3 <= uChaoTerraLimiar) return vec2(0.0);
   n += estiloRuido(p * 2.7 + 3.3) * 0.3;
-  return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);
+  return vec2(smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n), smoothstep(uChaoTerraLimiar + 0.02, uChaoTerraLimiar + 0.2, n));
+}
+float estiloTerra(vec2 xz) { return estiloTerraFaixas(xz).x; }
+// O campo: a cor em manchas largas do mundo, o mesmo no chão e na lâmina.
+vec3 estiloCampo(vec2 xz) {
+  float n = estiloRuido(xz * vec2(0.55, 0.8) + 7.3) * 0.65 + estiloRuido(xz * vec2(1.7, 2.3) + 31.0) * 0.35;
+  return mix(vec3(0.72, 0.84, 1.05), vec3(1.12, 1.0, 0.95), smoothstep(0.25, 0.75, n));
 }
 // Tinta multiplicativa da mancha.
 vec3 estiloTinta(float quente) {
