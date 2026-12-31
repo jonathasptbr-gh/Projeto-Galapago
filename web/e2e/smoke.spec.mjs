@@ -74,17 +74,12 @@ test.beforeEach(async ({ page }) => {
   };
 });
 
-/** Abre o jogo com a autonomia parada e sem desenhar; o laço, a cena e o streaming seguem rodando. */
+/** Abre o jogo sem desenhar; o laço, a cena e o streaming seguem rodando. */
 async function abrir(page) {
   await semDesenho(page);
   await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
   await expect(page.locator('#loading')).toHaveClass(/off/);
-  await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.corpo._autoEspera = 180;
-    g.corpo.autonomia = 'parado';
-  });
 }
 
 /** Passa pela troca de janela real: o teste segue com a origem deslocada, como no jogo andado. */
@@ -122,10 +117,6 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
   await expect(page.locator('#version')).toHaveText(/^v0\.\d+\.\d+$/);
   const boot = await page.evaluate(() => {
     const g = window.__GALAPAGO__;
-    // Pausa só a autonomia enquanto o Worker prepara a janela. O laço,
-    // renderização e streaming continuam rodando sem chamadas diretas.
-    g.corpo._autoEspera = 180;
-    g.corpo.autonomia = 'parado';
     let wolfMeshes = 0;
     g.world.wolf.root.traverse((object) => { if (object.isMesh) wolfMeshes++; });
     const terrain = g.cenaJanela.grupoConteudo.getObjectByName('terreno_gerado');
@@ -327,8 +318,6 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
       if (!g.mundo.caminhoLivre(start, end, 'superficie')) continue;
       if (g.corpo.emRota() || g.corpo.emInercia()) throw new Error('O cenário exige corpo parado');
       g.corpo.pos = { ...start };
-      g.corpo.autonomia = 'parado';
-      g.corpo._autoEspera = 180;
       window.__e2eSuperficieAntes = g.superficie;
       return { start, end, row, height, origin: g.janela.origem, target: [g.origem.x + dx, g.origem.y + dz] };
     }
@@ -533,8 +522,6 @@ test('cratera (gancho de teste) desce o chão, refaz o chunk e vai para o save',
         if (!ok || !g.mundo.andavel({ x, y }, 'superficie')) continue;
         g.corpo.pos = g.mundo.centro({ x, y });
         g.corpo.olhar = { x: 1, y: 0 };
-        g.corpo.autonomia = 'parado';
-        g.corpo._autoEspera = 600;
         const sx = g.origem.x + g.corpo.pos.x / 32 + 3;
         const sz = g.origem.y + g.corpo.pos.y / 32;
         return { sx, sz, antes: g.cenaJanela.alturaChao(sx, sz), n: g.edicoesRelevo.length };

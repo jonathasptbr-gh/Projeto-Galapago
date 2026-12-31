@@ -2,7 +2,7 @@
  * O CORPO da criatura — LÓGICA PURA, avançado por `passo(dt, mundo, alvos)`.
  *
  * Porte fiel de `sim/corpo.gd` (v0.48.1). Nada de DOM, three.js ou
- * `Math.random`: o sorteio é o `Rng` (mesma semente = mesmo passeio) e o mundo,
+ * `Math.random`: o sorteio é o `Rng` (mesma semente = mesmo caminho) e o mundo,
  * a trajetória e os alvos são as classes já portadas em `sim/`.
  *
  * DUAS COISAS ANDAM JUNTAS (é o que este módulo garante):
@@ -22,9 +22,9 @@
  * 9/280/24, `tiroCargaMaxS()` = máximo 13,5/448/48). A direção é o DESTINO
  * FINAL capturado no começo; senão `olhar` — nunca o
  * toque. SEGURAR = CORRER (`_cmdSegurar`) com caminho, ou a HABILIDADE sem
- * caminho. RAMPA de aceleração (`rota.rampa_s`), MARCHA caminhada/trote pelo
- * tamanho do caminho (`mover.caminhada_max_px`), INÉRCIA depois do fim, pulo
- * automático e alongado no sprint, autonomia sorteada — tudo portado.
+ * caminho. RAMPA de aceleração (`rota.rampa_s`), INÉRCIA depois do fim, pulo
+ * automático e alongado no sprint. O caminho trota; o passo é da direção
+ * direta (`dirigir`). Sem comando, ela fica onde está.
  */
 
 import {
@@ -102,6 +102,8 @@ const MERGULHO_G = 14;
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
 const SAIDAS_BARRADAS_MAX = 4;
+/** Em quanto tempo (s) o passo chega a ~63 % da velocidade pedida: o dedo que se afasta não dá tranco. */
+const PASSO_AMACIA_S = 0.1;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
@@ -118,7 +120,6 @@ const orthogonalGodot = (a: Vec2): Vec2 => ({ x: a.y, y: -a.x });
 export interface MoverDef {
   velocidade?: number;
   velocidade_caminhada?: number;
-  caminhada_max_px?: number;
 }
 
 export interface RotaDef {
@@ -148,8 +149,6 @@ export interface RotaDef {
   freio_sprint_x?: number;
   parada_px?: number;
   rampa_s?: number;
-  /** Pausa mínima depois do fim da rota, antes da AUTONOMIA (s). */
-  auto_espera_s?: number;
 }
 
 export interface PularDef {
@@ -229,6 +228,9 @@ export interface HabilidadeDef {
   recarga?: number;
 }
 
+/** Como se anda na direção direta. */
+export type Marcha = 'passo' | 'trote';
+
 /** O JSON de `dados/acoes.json` (chaves em snake_case, como no Godot). */
 export interface Defs {
   mover?: MoverDef;
@@ -264,8 +266,6 @@ export interface Comando {
 export interface RegraTerreno {
   /** Multiplicador de velocidade (0..1; 1 = chão neutro). */
   fatorVelocidade(x: number, y: number): number;
-  /** O chão está em chamas ali? O passeio sozinho não entra. */
-  emChamas?(x: number, y: number): boolean;
 }
 
 export interface Marca {
@@ -328,13 +328,13 @@ export class Corpo {
   olhar: Vec2 = v2(1, 0);
   velocidade = 110;
   /**
-   * Marcha da ROTA (v0.45): caminho curto = CAMINHADA
-   * (`velocidadeCaminhada`), caminho maior que `caminhadaMaxPx` = TROTE
-   * (`velocidade`). O trote TRAVA até a rota acabar.
+   * A marcha: o caminho, as teclas e a corrida vão a TROTE (`velocidade`);
+   * a direção direta também pode ir a PASSO (`velocidadeCaminhada`).
    */
   trote = false;
   velocidadeCaminhada = 28;
-  caminhadaMaxPx = 45;
+  /** A velocidade (px/s) do último passo da física: quem troca de marcha ou de comando parte dela. */
+  _vel = 0;
   /**
    * Regra EXTERNA de terreno (neve funda/trilha, ver `RegraTerreno`), em
    * coordenadas da SIM (px). `null` = chão neutro. O jogo liga o adaptador de
@@ -537,18 +537,16 @@ export class Corpo {
   _inerciaDir: Vec2 = v2(0, 0);
   _inerciaV0 = 0;
   /**
-   * DIREÇÃO DIRETA (teclado do computador, 2026-12-15): sem rota nem traço, o
-   * corpo anda para `_direta` (unitária) com os MESMOS fatores da marcha da
-   * rota (rampa, sprint, embalo, terreno, encosta, pulo) e a MESMA colisão.
+   * DIREÇÃO DIRETA (as teclas e o começo do traço): sem rota nem traço, o
+   * corpo anda para `_direta` (unitária), a `_diretaQuanto` (0 a 1) da
+   * velocidade da marcha, com a MESMA colisão da rota. A trote valem os fatores
+   * dela (rampa, sprint, embalo, pulo); a passo, `_velPasso` segue o pedido.
    */
   _direta: Vec2 = v2(0, 0);
+  _diretaQuanto = 1;
   _diretaAtiva = false;
-
-  // autonomia
-  autonomia = 'parado'; // parado | vagar
-  _autoT = 0;
-  _autoDestino: Vec2 = v2(0, 0);
-  _autoEspera = 0;
+  /** A velocidade (px/s) do passo agora. */
+  _velPasso = 0;
   rng: Rng;
 
   // GOLPE DO INIMIGO (v0.14): empurrão externo + atordoamento curto.
@@ -564,7 +562,6 @@ export class Corpo {
     const mover = definicoes.mover ?? {};
     this.velocidade = mover.velocidade ?? 110;
     this.velocidadeCaminhada = Math.max(mover.velocidade_caminhada ?? 28, 0);
-    this.caminhadaMaxPx = Math.max(mover.caminhada_max_px ?? 45, 1);
     this.rotaCfg = definicoes.rota ?? {};
     this._combate = definicoes.combate ?? {};
     this.cargaTiroS = Math.max(this._combate.tiro_carga_s ?? 0.5, 0);
@@ -594,45 +591,50 @@ export class Corpo {
     return this._inerciaT > 0;
   }
 
-  /** Está andando pela DIREÇÃO DIRETA (teclado)? */
+  /** Está andando pela DIREÇÃO DIRETA? */
   dirigindo(): boolean {
     return this._diretaAtiva;
   }
 
   /**
-   * DIREÇÃO DIRETA (teclado): `dir` no plano do mundo (px); comprimento > 1 é
-   * normalizado, ~0 SOLTA. Começar a dirigir cancela a rota em curso (como um
-   * traço novo) e parte da RAMPA; soltar sai na INÉRCIA de fim de rota e
-   * devolve o descanso antes da autonomia. Sprint e pulo continuam sendo os
-   * comandos `segurar`/`soltar_segurar`/`pular`.
+   * DIREÇÃO DIRETA: `dir` no plano do mundo; o comprimento, até 1, é quanto da
+   * velocidade da marcha, e ~0 SOLTA. Começar a dirigir cancela a rota em curso
+   * (como um traço novo) e parte da velocidade em que ela está. A corrida e o
+   * pulo continuam sendo comandos à parte: correndo, a marcha é o trote.
    */
-  dirigir(dir: Vec2): void {
+  dirigir(dir: Vec2, marcha: Marcha = 'trote'): void {
     const l = length(dir);
     if (!Number.isFinite(l) || l < 0.01) {
       if (this._diretaAtiva) this._pararDireta();
       return;
     }
-    this._direta = l > 1 ? normalized(dir) : { ...dir };
-    if (this._diretaAtiva) return;
-    if (this.atordoado()) return;
+    if (!this._diretaAtiva && this.atordoado()) return;
+    this._direta = normalized(dir);
+    this._diretaQuanto = Math.min(l, 1);
+    const comecou = !this._diretaAtiva, trotava = this.trote;
+    if (comecou) this._comecarDireta();
+    this.trote = marcha === 'trote' || this._sprint;
+    // a passo não há embalo de corrida: ela não esbarra nem desliza ao parar
+    if (!this.trote) this._sprintCaudaT = 0;
+    // a passo, o que ela já trazia (do trote, até de um bote) cai aos poucos
+    if (!this.trote && (comecou || trotava)) this._velPasso = Math.min(this._vel, this.velocidade);
+    if (this.trote && !this._sprint && (comecou || !trotava)) this._rampaT = this._rampaDe(this._vel);
+  }
+
+  _comecarDireta(): void {
     const sprint = this._sprint;
-    const emMovimento = this.emRota() || this.emInercia();
     if (this.rota.length > 0 || this.traco.length > 0 || this._perseguindo) this.cancelarRota();
     this._inerciaT = 0;
     this._diretaAtiva = true;
     this._sprint = sprint;
-    this.trote = true; // corrida simples: a marcha do teclado é o trote
-    if (!emMovimento && !sprint) this._rampaT = 0;
     this._barrado = false;
     this._desvios = 0;
-    this.autonomia = '';
-    this._autoDestino = ZERO();
     if (length(this._dirSuave) < 0.01) this._dirSuave = length(this.olhar) > 0.01 ? this.olhar : this._direta;
     if (length(this._olharSuave) < 0.01) this._olharSuave = this._dirSuave;
     this.eventos.push('direta:on');
   }
 
-  /** Solta a direção direta: freia como no fim de uma rota e descansa. */
+  /** Solta a direção direta: a passo ela para na hora; do trote e da corrida, freia como no fim de uma rota. */
   _pararDireta(): void {
     const fator = this._fatorSprint();
     const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
@@ -641,21 +643,18 @@ export class Corpo {
     const dir = length(this._dirSuave) > 0.01 ? this._dirSuave : this.olhar;
     this._diretaAtiva = false;
     this._direta = ZERO();
+    this._velPasso = 0;
     this._barrado = false;
     if (this._sprint) this.eventos.push('sprint:off');
     this._sprint = false;
-    this._autoDestino = { ...this.pos };
-    this._autoT = 3.3;
-    this.autonomia = 'parado';
-    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     this.eventos.push('direta:off');
-    this._iniciarInercia(dir, v0, freio, fator > 1);
+    if (this.trote) this._iniciarInercia(dir, v0, freio, fator > 1);
   }
 
   /**
    * O corpo está se DESLOCANDO agora? Junta à rota as marchas que não são
-   * rota: a inércia de chegada, a perseguição final e o VAGAR da autonomia
-   * (que anda mesmo com `emRota()` falso). Ter rota não basta: segurada
+   * rota: a direção direta, a inércia de chegada e a perseguição final. Ter
+   * rota não basta: segurada
    * (`segurada`) ou barrada, ela está parada. A apresentação escolhe por aqui
    * entre andar e parar.
    */
@@ -663,8 +662,7 @@ export class Corpo {
     if (this.segurada()) return false;
     if (this._diretaAtiva || this.emRota()) return !this._barrado;
     if (this.emInercia()) return true;
-    if (this._perseguindo) return !this._barrado;
-    return this.autonomia === 'vagar';
+    return this._perseguindo && !this._barrado;
   }
 
   /** Parada sem ser pelo caminho, com ou sem rota: atordoada, carregando o tiro ou na pausa dele. */
@@ -780,7 +778,6 @@ export class Corpo {
     for (const e of this.efeitos) mexer(e.pos);
     for (const p of this.impactos) mexer(p);
     if (this._cargaPonto) mexer(this._cargaPonto);
-    mexer(this._autoDestino);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
     // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
     // a reta antiga (16 células de teletransporte, e a troca seguinte de novo).
@@ -840,7 +837,7 @@ export class Corpo {
     return this._sprint;
   }
 
-  /** Marcha da rota: true = TROTE, false = CAMINHADA. */
+  /** A marcha: true = TROTE, false = PASSO. */
   trotando(): boolean {
     return this.trote;
   }
@@ -1030,23 +1027,16 @@ export class Corpo {
    * o progresso é preservado (o traço ao vivo só CRESCE no fim).
    */
   _guardarRota(nova: Vec2[], reiniciar: boolean): void {
-    // MARCHA (v0.45): sair do repouso decide de novo; crescer o traço só PROMOVE.
     const partindo = this.rota.length === 0 && !this.emInercia();
     const andava = !partindo && !this._barrado && !this.segurada();
     this.rota = nova;
     this.totalRota = comprimento(this.rota);
-    if (partindo) this.trote = false;
-    if (this.totalRota > this.caminhadaMaxPx && !this.trote) {
-      this.trote = true;
-      this._rampaT = 0; // acelera da caminhada para o trote, sem salto
-    }
+    this.trote = true;
     this._arcosRota = arcosPontos(this.rota);
     this._inerciaT = 0; // caminho novo cancela a inércia do antigo
-    this._diretaAtiva = false; // e a direção direta do teclado
+    this._diretaAtiva = false; // e a direção direta
     this._direta = ZERO();
     this._barrado = false;
-    this.autonomia = '';
-    this._autoDestino = ZERO();
     // o traço mudou: o ponto depois do obstáculo é procurado de novo
     this._rodeiaS = this._quinaS = -1;
     if (reiniciar) {
@@ -1062,19 +1052,19 @@ export class Corpo {
       this._olharSuave = ZERO();
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
       if (!this._sprint) this._sprintCaudaT = 0;
-      // rota nova joga fora a CARGA e REARMA a rampa de aceleração
+      // rota nova joga fora a CARGA
       this._cargaAtiva = false;
       this._cargaT = 0;
       this._cargaPonto = null;
-      // rota nova em cima de um TROTE já em curso mantém a velocidade da corrida
-      if (!this._sprint && !this.trote) this._rampaT = 0;
+      // e parte da velocidade em que ela está: parada, do zero; a passo ou trotando, sem tranco
+      if (!this._sprint) this._rampaT = this._rampaDe(this._vel);
       this.marcas = [];
       this._disparadas = {};
       this.miraFinalId = '';
       this._perseguindo = false;
       this._embaloFinalFeito = false;
       this._turboT = 0;
-      // a "estrada" ganha fases próprias (mesma semente = mesmo passeio)
+      // a "estrada" ganha fases próprias (mesma semente = mesmo caminho)
       this._fase1 = this.rng.next() * TAU;
       this._fase2 = this.rng.next() * TAU;
       this.eventos.push('rota:nova');
@@ -1203,6 +1193,14 @@ export class Corpo {
     return 0.15 + 0.85 * smoothstep(0, 1, u);
   }
 
+  /** O ponto da rampa em que a marcha de agora, neste chão, anda a `vel` (px/s). */
+  _rampaDe(vel: number): number {
+    const cheia = this.velocidadeBase() * this._fatorTerreno() * this._encostaF;
+    const f = cheia > 0 ? clamp((vel / cheia - 0.15) / 0.85, 0, 1) : 0;
+    // o inverso de `smoothstep`
+    return this._rampaS() * (0.5 - Math.sin(Math.asin(1 - 2 * f) / 3));
+  }
+
   /**
    * Fator de velocidade do TERRENO externo no ponto atual (0..1).
    * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
@@ -1260,8 +1258,7 @@ export class Corpo {
   /**
    * TOQUE INTERROMPIDO (B2): o caminho que estava sendo desenhado é anulado.
    * Sem golpe final, sem inércia, sem marca e sem mira: o animal para onde
-   * está e descansa como depois de um caminho (a autonomia espera a pausa
-   * mínima). Não mexe no que veio de OUTRO toque (carga de tiro, pulo, golpe
+   * está. Não mexe no que veio de OUTRO toque (carga de tiro, pulo, golpe
    * do inimigo). Devolve se havia algo a anular.
    */
   cancelarRota(): boolean {
@@ -1285,10 +1282,6 @@ export class Corpo {
     this._embaloFinalFeito = false;
     this._sprint = false;
     this._sprintCaudaT = 0;
-    this.autonomia = 'parado';
-    this._autoDestino = { ...this.pos };
-    this._autoT = 0;
-    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     if (havia) this.eventos.push('rota:cancelada');
     return havia;
   }
@@ -1630,9 +1623,9 @@ export class Corpo {
     if (this.emRota() || this._diretaAtiva) {
       if (this._sprint) return 'ok: já em sprint';
       if (!this.trote) {
-        // corrida acelerada não existe em cima de uma caminhada
+        // corrida acelerada não existe a passo
         this.trote = true;
-        this._rampaT = 0;
+        this._rampaT = this._rampaDe(this._vel);
       }
       this._sprint = true;
       this.eventos.push('sprint:on');
@@ -1726,6 +1719,7 @@ export class Corpo {
     this._esbarraoT = Math.max(0, this._esbarraoT - d);
     this._passoCorpo(d, this._mundoDoPasso(mundo), alvos);
     this._sanear();
+    if (d > 0) this._vel = distance(this.pos, this._antes) / d;
   }
 
   // ------------------------------------------------------------ R7: contato
@@ -2442,7 +2436,7 @@ export class Corpo {
     else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
     else if (this.emInercia()) this._avancarInercia(dt, mundo);
     else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
-    else this._autonomia(dt, mundo);
+    else this._ficar();
     this._checarMarcas(alvos);
   }
 
@@ -3427,13 +3421,6 @@ export class Corpo {
     this._sprint = false;
     this.marcas = [];
     this._encerrarTraco();
-    this._autoDestino = fim;
-    this._autoT = 3.3; // decide JÁ quando a pausa abaixo terminar
-    // PAUSA MÍNIMA depois de um caminho (o operador pediu 5 s em 2026-11-29):
-    // o animal termina o trote/inércia, respira parado e só então a autonomia
-    // (vagar/parar, sorteada) pode agir. O relógio da pausa só corre na
-    // `_autonomia`, isto é, depois da inércia de chegada.
-    this._autoEspera = Math.max(0, this.rotaCfg.auto_espera_s ?? 5);
     this.eventos.push('rota:fim');
     if (mirado) this._iniciarFinal(alvos);
     else this._iniciarInercia(dir, v0, freio, fator > 1);
@@ -3497,9 +3484,9 @@ export class Corpo {
   }
 
   /**
-   * Um passo da DIREÇÃO DIRETA (teclado): a velocidade é a da marcha da rota
-   * (mesmos fatores, mesma ordem), a direção é filtrada pelo mesmo giro e o
-   * passo passa pela mesma colisão do mundo. Barrado de frente, ESCORREGA ao
+   * Um passo da DIREÇÃO DIRETA: a velocidade a trote é a da marcha da rota
+   * (mesmos fatores, mesma ordem) e a passo segue o pedido, a direção é
+   * filtrada pelo mesmo giro e o passo passa pela mesma colisão do mundo. Barrado de frente, ESCORREGA ao
    * longo da parede (o maior dos dois eixos que andar); no ar ignora o chão
    * como o pulo da rota. Não há contorno automático nem pulo automático: sem
    * rota não há "continuação" a procurar — o pulo é o Espaço.
@@ -3513,7 +3500,9 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    const passo = this.naEncostaPulando() ? this._puloAutoVel * dt : this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
+    const pedida = this.velocidadeBase() * this._diretaQuanto * fatorChao;
+    if (!this.trote) this._velPasso += (pedida - this._velPasso) * (1 - Math.exp(-dt / PASSO_AMACIA_S));
+    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this.trote ? pedida * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() : this._velPasso);
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
@@ -3538,7 +3527,7 @@ export class Corpo {
       }
       novo = melhor;
     }
-    if (distance(novo, base) < 0.001) {
+    if (distance(novo, base) < Math.min(0.001, passo * 0.01)) {
       this._barrado = true;
       return;
     }
@@ -3611,7 +3600,7 @@ export class Corpo {
     this.pos = novo;
   }
 
-  /** Vira o olhar para `dir` no ritmo do giro da rota (sem rota: o passeio e a perseguição). */
+  /** Vira o olhar para `dir` no ritmo do giro da rota (sem rota: a perseguição). */
   _virarPara(dir: Vec2, dt: number): void {
     this.olhar = this._suavizarDirecao(
       this.olhar, dir, dt,
@@ -3620,103 +3609,10 @@ export class Corpo {
     );
   }
 
-  _emChamas(p: Vec2): boolean {
-    return this.terreno?.emChamas?.(p.x, p.y) === true;
-  }
-
-  _autonomia(dt: number, mundo: Mundo): void {
-    // vaguear não é rota: a marcha volta à caminhada (a animação também).
+  /** Sem comando, ela fica onde está. */
+  _ficar(): void {
     this.trote = false;
-    this._autoT += dt;
-    // PT1: numa pedra no meio do rio ela não passeia: cairia na água
     if (this._naPonte?.passos && eMargem(this._naPonte, this._apoioPedra)) this._naPonte = null;
-    if (this._naPonte?.passos) {
-      this.autonomia = 'parado';
-      return;
-    }
-    let base = { ...this.pos };
-    if (this._autoEspera > 0) {
-      this._autoEspera -= dt;
-      this.autonomia = 'parado';
-      return;
-    }
-    // a cada ~3 s, ou ao chegar no destino, decide de novo
-    if (this._autoT >= 3.2 || distance(this._autoDestino, base) < 6) {
-      this._autoT = 0;
-      this._decidirAutonomia(mundo);
-      base = { ...this.pos };
-    }
-    if (this.autonomia === 'parado') return;
-    const v = sub(this._autoDestino, base);
-    if (length(v) < 3) {
-      this._autoEspera = 0.6;
-      return;
-    }
-    // vira para o destino antes de sair (o corpo inteiro girava num quadro)
-    this._virarPara(v, dt);
-    if (dot(this.olhar, normalized(v)) < 0.5) return;
-    // vaguear é DEVAGAR, e o chão vale como na rota
-    const vel = this.velocidade * 0.35 * this._fatorTerreno() * mundo.fatorInclinacao(base);
-    const passoV = mul(normalized(v), Math.min(vel * dt, length(v)));
-    const novo = mundo.limitarSegmento(base, add(base, passoV), SUPERFICIE);
-    if (this._emChamas(novo) && !this._emChamas(base)) {
-      // o fogo chegou ao caminho: escolhe outro rumo
-      this._autoDestino = base;
-      return;
-    }
-    if (distance(novo, base) < 0.01) {
-      this._autoEspera = 0.5;
-      return;
-    }
-    this.pos = novo;
-  }
-
-  _decidirAutonomia(mundo: Mundo): void {
-    const dado = this.rng.next();
-    // no meio das chamas ela não fica: o próximo passeio é para fora
-    const queimando = this._emChamas(this.pos);
-    if (dado < 0.45 && !queimando) {
-      this.autonomia = 'parado';
-      this._autoEspera = this.rng.range(0.8, 2.0);
-      return;
-    }
-    this.autonomia = 'vagar';
-    for (let i = 0; i < 8; i++) {
-      const ang = this.rng.range(0, TAU);
-      const p = add(this.pos, mul(fromAngle(ang), this.rng.range(30, 80)));
-      if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE) && !this._emChamas(p) && (queimando || !this._chamasNoCaminho(p))) {
-        this._autoDestino = p;
-        return;
-      }
-    }
-    // o fogo é maior que um passeio: vai para a beira mais perto
-    const saida = queimando ? this._saidaDasChamas(mundo) : null;
-    if (saida) {
-      this._autoDestino = saida;
-      return;
-    }
-    this.autonomia = 'parado';
-    this._autoEspera = 1.0;
-  }
-
-  /** O ponto sem chamas mais perto, em linha reta por chão livre, até 16 m. */
-  _saidaDasChamas(mundo: Mundo): Vec2 | null {
-    const giro = this.rng.range(0, TAU);
-    for (let d = 32; d <= 512; d += 16) {
-      for (let k = 0; k < 16; k++) {
-        const p = add(this.pos, mul(fromAngle(giro + (k * TAU) / 16), d));
-        if (mundo.andavel(mundo.celulaDe(p), SUPERFICIE) && !this._emChamas(p) && mundo.caminhoLivre(this.pos, p, SUPERFICIE)) return p;
-      }
-    }
-    return null;
-  }
-
-  /** Há chamas na reta até `p` (de meia em meia célula)? */
-  _chamasNoCaminho(p: Vec2): boolean {
-    if (!this.terreno?.emChamas) return false;
-    const n = Math.ceil(distance(this.pos, p) / 16);
-    for (let i = 1; i < n; i++) if (this._emChamas(lerp(this.pos, p, i / n))) return true;
-    return false;
   }
 
   _atualizarPulo(dt: number, mundo?: Mundo, alvos: readonly Alvo[] = []): void {

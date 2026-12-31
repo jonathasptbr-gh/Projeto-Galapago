@@ -29,7 +29,7 @@ function montar({ fogo = false, cena = true, neve = 0, alto = 0 } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
-  Object.assign(corpo, { rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), autonomia: 'parado', _autoEspera: 1e9 });
+  Object.assign(corpo, { rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
   const pedidos: string[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];
@@ -108,7 +108,7 @@ describe('um dedo', () => {
   it('desenha o caminho ao vivo, com o mundo devagar, e ela o segue até o fim', () => {
     const { pagina, tela, corpo, caminho, quadro, quadros, arrastar, lerPedidos, noMundo } = montar();
     expect(quadro()).toBe(1);
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 100, 400, 240, 0, 16);
     expect(tela.capturados).toEqual([1]);
     expect(caminho.desenhando() && caminho.vale()).toBe(true);
     expect(quadro()).toBe(gestosJson.planejamento.escala_tempo);
@@ -120,12 +120,11 @@ describe('um dedo', () => {
     // Com o dedo parado o mundo volta ao normal, e o gesto continua.
     quadros(Math.ceil((gestosJson.limiares.desenho_parado_ms / 1000) * 60) + 2);
     expect([quadro(), caminho.desenhando()]).toEqual([1, true]);
-    pagina.dedo(tela, 'up', 1, 320, 400);
+    pagina.dedo(tela, 'up', 1, 340, 400);
     expect(quadro()).toBe(1);
     expect(caminho.desenhando() || !caminho.vale()).toBe(false);
     const fim = corpo.traco.at(-1)!;
     expect(fim.x).toBeGreaterThan(41 * PX);
-    // Só até ela chegar: depois ela passeia.
     for (let k = 0; k < 600 && corpo.emRota(); k++) quadro();
     expect(Math.abs(corpo.pos.x - fim.x)).toBeLessThan(PX);
     expect(caminho.vale()).toBe(false);
@@ -135,9 +134,26 @@ describe('um dedo', () => {
 
   it('parado na tela depois de ela andar tudo, ainda é o do gesto, mas não há mais caminho', () => {
     const { caminho, arrastar, quadros } = montar();
-    arrastar(1, 200, 400, 60, 0);
+    arrastar(1, 200, 400, 120, 0);
     quadros(600);
     expect([caminho.desenhando(), caminho.vale(), caminho.rota.dots.count]).toEqual([true, false, 0]);
+  });
+
+  it('no começo do traço, ela anda para onde o dedo aponta no chão, com a vista em qualquer lado', () => {
+    for (const yaw of [0, 1, 2.5, -2]) for (const a of [0, 0.8, 1.6, 2.4, 3.9, 5.4]) {
+      const { camera, corpo, caminho, arrastar, quadro, quadros } = montar();
+      camera.olharPara(yaw);
+      quadro();
+      const r = { left: 0, top: 0, width: 400, height: 800 }, dx = Math.cos(a) * 50, dy = Math.sin(a) * 50;
+      const de = camera.rig.screenToGround(200, 400, r, 0)!, ate = camera.rig.screenToGround(200 + dx / 10, 400 + dy / 10, r, 0)!;
+      arrastar(1, 200, 400, dx, dy, 30);
+      quadros(60);
+      const { x, y } = corpo.pos;
+      quadros(30);
+      expect(caminho.desenhando()).toBe(false);
+      const v = { x: corpo.pos.x - x, y: corpo.pos.y - y }, g = { x: ate.x - de.x, y: ate.z - de.z };
+      expect((v.x * g.x + v.y * g.y) / Math.hypot(v.x, v.y) / Math.hypot(g.x, g.y), `vista ${yaw}, dedo ${a}`).toBeGreaterThan(0.99);
+    }
   });
 
   it('o caminho sobe com a neve, e a marca do golpe também', () => {
@@ -162,7 +178,7 @@ describe('um dedo', () => {
     const alcance = (escolha: number): number => {
       const { corpo, caminho, arrastar } = montar();
       caminho.mudarSensibilidade(escolha);
-      arrastar(1, 200, 400, 60, 0);
+      arrastar(1, 200, 400, 90, 0);
       return caminho.fim()!.x - corpo.pos.x;
     };
     const { caminho } = montar(), padrao = caminho.sensibilidade();
@@ -362,6 +378,28 @@ describe('dois dedos', () => {
     expect([caminho.fim(), caminho.desenhando(), camera.rig.yaw]).toEqual([fim, true, girada]);
   });
 
+  it('com o primeiro no joystick, o segundo só gira, e ela segue o dedo na vista nova', () => {
+    const { pagina, tela, camera, corpo, caminho, arrastar, quadro, quadros } = montar();
+    arrastar(1, 200, 400, 0, -50, 30);
+    expect([caminho.desenhando(), corpo.emDeslocamento()]).toEqual([false, true]);
+    const { yaw } = camera.rig;
+    pagina.dedo(tela, 'down', 2, 100, 600);
+    for (let k = 1; k <= 20; k++) { pagina.dedo(tela, 'move', 2, 100 + k * 10, 600); quadro(); }
+    expect(camera.rig.yaw).not.toBe(yaw);
+    quadros(60);
+    const { x, y } = corpo.pos;
+    quadros(30);
+    const f = { x: corpo.pos.x - x, y: corpo.pos.y - y }, d = Math.hypot(f.x, f.y);
+    expect(d).toBeGreaterThan(5);
+    expect((-Math.sin(camera.rig.yaw) * f.x - Math.cos(camera.rig.yaw) * f.y) / d).toBeGreaterThan(0.999);
+    // O segundo sai, e o primeiro continua no comando; ele sai, e ela para.
+    pagina.dedo(tela, 'up', 2, 300, 600);
+    quadro();
+    expect(corpo.emDeslocamento()).toBe(true);
+    pagina.dedo(tela, 'up', 1, 200, 350);
+    expect(corpo.emDeslocamento()).toBe(false);
+  });
+
   it('um dedo só não gira nem para a câmera automática até o traço: ela só espera', () => {
     const { camera, arrastar } = montar();
     const { yaw, height } = camera.rig, para = vi.spyOn(camera, 'esperarOTraco'), espera = vi.spyOn(camera, 'esperar'), novo = vi.spyOn(camera, 'tracoNovo');
@@ -484,9 +522,9 @@ describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
 
   it('o aparelho gira: o traço já feito fica onde foi desenhado, e o dedo segue sem salto', () => {
     const { pagina, tela, caminho, entrada, caber, quadro, arrastar, noMundo } = montar();
-    arrastar(1, 200, 400, 60, 0);
+    arrastar(1, 200, 400, 90, 0);
     // Este ponto só vira chão no próximo quadro: a tela gira antes dele.
-    pagina.dedo(tela, 'move', 1, 320, 400);
+    pagina.dedo(tela, 'move', 1, 350, 400);
     const antes = noMundo(caminho.fim()!);
     entradaGira();
     const fixado = noMundo(caminho.fim()!);

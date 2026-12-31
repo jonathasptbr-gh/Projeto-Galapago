@@ -23,7 +23,6 @@ function campo(largura: number, altura: number, arvores: Colisor[] = [], flora: 
 function criatura(semente: number, em: Vec2, porte = 1): Corpo {
   const c = new Corpo(acoesJson as unknown as Defs);
   c.rng = new Rng(semente);
-  c._autoEspera = 1e9;
   c.porte = porte;
   c.pos = { ...em };
   return c;
@@ -74,7 +73,6 @@ describe('o dedo continua na tela depois do fim do traço', () => {
     expect(c.tracoFeito()).toBe(true);
     // a inércia da chegada acaba
     for (let k = 0; k < 90; k++) { c.passo(DT, m, []); c.tracar(pts, m, false, []); }
-    c._autoEspera = 1e9; // o passeio sozinho, daqui a 5 s, não é o assunto
     const onde = { ...c.pos }, olhar = { ...c.olhar };
     for (let k = 0; k < 600; k++) {
       // o dedo parado treme uns px
@@ -193,37 +191,6 @@ describe('toda rota acaba', () => {
 });
 
 describe('o corpo não vira nem desliza de estalo', () => {
-  const MAIOR = 720 / 60 + 0.5; // giro_max_graus_s num passo
-
-  it.each([1, 3, 7, 42])('semente %i: o passeio vira no ritmo da rota', (s) => {
-    const m = campo(60, 60), c = criatura(s, metros(30, 30));
-    c._autoEspera = 0;
-    let maior = 0, antes = { ...c.olhar }, andou = 0;
-    for (let k = 0; k < 120 * 60; k++) {
-      const p = c.pos;
-      c.passo(DT, m, []);
-      andou += distance(p, c.pos);
-      maior = Math.max(maior, graus(antes, c.olhar));
-      antes = { ...c.olhar };
-    }
-    expect(andou).toBeGreaterThan(5 * PX);
-    expect(maior).toBeLessThan(MAIOR);
-  });
-
-  it('o passeio segue o chão', () => {
-    const rapida = (chao: number): number => {
-      const m = campo(60, 60), c = criatura(5, metros(30, 30));
-      c._autoEspera = 0;
-      c.terreno = { fatorVelocidade: () => chao };
-      let v = 0;
-      for (let k = 0; k < 1200; k++) { const p = c.pos; c.passo(DT, m, []); v = Math.max(v, distance(p, c.pos)); }
-      return v;
-    };
-    const base = rapida(1);
-    expect(base).toBeGreaterThan(0);
-    for (const chao of [0.7, 0.5]) expect(rapida(chao)).toBeCloseTo(base * chao, 3);
-  });
-
   it.each([1, 7, 42])('semente %i: trotando, o traço para trás não a faz deslizar de costas', (s) => {
     const m = campo(80, 40), c = criatura(s, metros(20, 20));
     c.tracar(desenho([c.pos, metros(55, 20)]), m, true, []);
@@ -240,36 +207,6 @@ describe('o corpo não vira nem desliza de estalo', () => {
     expect(costas).toBe(0);
   });
 
-  it('o passeio não entra em chamas, e sai de dentro delas', () => {
-    for (let s = 1; s <= 30; s++) {
-      const m = campo(60, 60), c = criatura(s, metros(30, 30));
-      c._autoEspera = 0;
-      const centro = s % 2 ? metros(32.2, 30) : { ...c.pos };
-      const emChamas = (x: number, y: number): boolean => distance(v2(x, y), centro) < 1.2 * PX;
-      c.terreno = { fatorVelocidade: () => 1, emChamas };
-      let entrou = 0, dentro = emChamas(c.pos.x, c.pos.y);
-      for (let k = 0; k < 30 * 60; k++) {
-        c.passo(DT, m, []);
-        const agora = emChamas(c.pos.x, c.pos.y);
-        if (agora && !dentro) entrou++;
-        dentro = agora;
-      }
-      expect({ s, entrou, dentro }).toEqual({ s, entrou: 0, dentro: false });
-    }
-  });
-
-  it('na ladeira o passeio é mais lento, como a rota', () => {
-    const andado = (fator: number): number => {
-      const m = campo(60, 60), c = criatura(4, metros(30, 30));
-      m.fatorInclinacao = () => fator;
-      c._autoEspera = 0;
-      let soma = 0;
-      for (let k = 0; k < 60 * 60; k++) { const p = { ...c.pos }; c.passo(DT, m, []); soma += distance(p, c.pos); }
-      return soma;
-    };
-    expect(andado(0.4)).toBeLessThan(andado(1) * 0.75);
-  });
-
   it('na perseguição do fim do traço ela olha para onde anda', () => {
     for (const lado of [-1, 1]) {
       const m = campo(60, 40), c = criatura(1, metros(20, 20)), pos = metros(24, 20 + lado * 4);
@@ -279,18 +216,6 @@ describe('o corpo não vira nem desliza de estalo', () => {
       c._perseguirT = 5;
       for (let k = 0; k < 40; k++) c.passo(DT, m, alvos);
       expect(graus(c.olhar, v2(pos.x - c.pos.x, pos.y - c.pos.y))).toBeLessThan(5);
-    }
-  });
-
-  it.each([2.4, 2.8, 3.5, 5, 8])('no meio de um fogo de %f m de raio, o passeio a leva para fora', (raio) => {
-    for (let s = 1; s <= 20; s++) {
-      const m = campo(60, 60), c = criatura(s, metros(30, 30)), centro = { ...c.pos };
-      c._autoEspera = 0;
-      const emChamas = (x: number, y: number): boolean => distance(v2(x, y), centro) < raio * PX;
-      c.terreno = { fatorVelocidade: () => 1, emChamas };
-      let t = 0;
-      for (; t < 60 && emChamas(c.pos.x, c.pos.y); t += DT) c.passo(DT, m, []);
-      expect({ s, saiu: t < 60 }).toEqual({ s, saiu: true });
     }
   });
 });
@@ -329,7 +254,7 @@ describe('contato e alvos', () => {
       c.miraFinalId = 'reativo:1';
       for (let k = 0; k < 30; k++) c.passo(DT, m, alvos);
       vivo = false;
-      for (let k = 0; k < 600; k++) { c._autoEspera = 1e9; c.passo(DT, m, alvos); }
+      for (let k = 0; k < 600; k++) c.passo(DT, m, alvos);
       expect(c.miraFinalId).toBe('');
       expect(c.pos.x).toBeLessThan(fim.x + PX);
     }

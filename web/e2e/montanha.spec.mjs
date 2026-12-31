@@ -83,8 +83,6 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
     const c = window.__GALAPAGO__.corpo, d = (p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y);
     const t = (c._religado?.col?.travessias ?? []).filter((k) => k.ponte).sort((p, q) => Math.min(d(p.a), d(p.b)) - Math.min(d(q.a), d(q.b)))[0];
     if (!t || Math.min(d(t.a), d(t.b)) > 8 * 32) return false;
-    c._autoEspera = 1e9;
-    c.autonomia = 'parado';
     const [a, b] = d(t.a) < d(t.b) ? [t.a, t.b] : [t.b, t.a], l = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
     const em = (q, e) => ({ x: a.x + ux * q - uy * e, y: a.y + uy * q + ux * e });
     // Lugar no mundo: a janela pode trocar no meio.

@@ -73,12 +73,10 @@ describe('nadando, vale a superfície', () => {
         const corpo = new Corpo(acoesJson as unknown as Defs);
         corpo.pos = { ...centro };
         corpo.olhar = { ...d };
-        corpo._autoEspera = 1e9;
         corpo.comandar({ acao: 'pular' }, mundo, []);
         let longe = 0, voou = false;
         for (let k = 0; k < 90; k++) {
           corpo.passo(1 / 60, mundo, []);
-          corpo._autoEspera = 1e9;
           voou ||= corpo.noAr();
           longe = Math.max(longe, Math.hypot(corpo.pos.x - centro.x, corpo.pos.y - centro.y));
           if (voou && !corpo.noAr()) break;

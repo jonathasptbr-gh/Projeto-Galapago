@@ -17,13 +17,15 @@ const toque = (g: Gestos, p: Vec2, t0: number, dur: number) => {
 };
 
 describe('reconhecedor de gestos', () => {
-  it('um dedo arrasta e já é caminho', () => {
+  it('um dedo que passa depressa do limite do joystick já é caminho, desde o ponto em que tocou', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
     expect(g.mover(0, v2(p.x + 8, p.y), 20)).toEqual([]);
-    expect(g.desenhando()).toBe(false);
-    g.mover(0, v2(p.x + 40, p.y), 60);
+    g.mover(0, v2(p.x + 60, p.y), 60);
+    g.tick(60);
+    expect([g.desenhando(), g.joystick()]).toEqual([false, null]);
+    g.mover(0, v2(p.x + 80, p.y), 80);
     expect(g.desenhando()).toBe(true);
     expect(g.inicio()).toEqual(p);
     const evs = g.soltar(0, v2(p.x + 140, p.y), 500);
@@ -66,7 +68,7 @@ describe('reconhecedor de gestos', () => {
       toque(g, v2(100, 400), 0, 80);
       g.iniciar(1, v2(x, 400), 150);
       expect(nomes(g.tick(160))).toEqual(sai ? ['toque'] : []);
-      g.mover(1, v2(x + 60, 400), 200);
+      g.mover(1, v2(x + 80, 400), 200);
       expect(nomes(g.tick(430))).toEqual(sai ? [] : ['toque']);
       expect(nomes(g.soltar(1, v2(x + 90, 400), 500))).toEqual(['trajetoria']);
     }
@@ -81,10 +83,10 @@ describe('reconhecedor de gestos', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 40, p.y), 60);
+    g.mover(0, v2(p.x + 80, p.y), 60);
     expect(g.desenhando()).toBe(true);
     expect(g.planejando()).toBe(false);
-    g.mover(0, v2(p.x + 80, p.y), 300);
+    g.mover(0, v2(p.x + 120, p.y), 300);
     expect(g.planejando()).toBe(true);
   });
 
@@ -109,9 +111,7 @@ describe('reconhecedor de gestos', () => {
     expect(nomes(g.tick(380))).toEqual(['segurar_inicio']);
     expect(g.segurando()).toBe(true);
     expect(g.desenhando()).toBe(false);
-    const p2 = v2(p.x + 90, p.y - 40);
-    g.mover(0, p2, 420);
-    expect(g.desenhando()).toBe(true);
+    const p2 = v2(p.x + 20, p.y - 10);
     g.recomecar(p2, 420);
     expect(g.segurando()).toBe(true);
     expect(g.desenhando()).toBe(true);
@@ -130,7 +130,7 @@ describe('reconhecedor de gestos', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 40, p.y), 100);
+    g.mover(0, v2(p.x + 80, p.y), 100);
     expect(g.desenhando()).toBe(true);
     g.iniciar(1, v2(500, 500), 120);
     expect(g.desenhando()).toBe(true);
@@ -158,7 +158,7 @@ describe('toque interrompido: nada do que a soltura faria acontece', () => {
     g.iniciar(0, p, 0);
     g.mover(0, v2(p.x + 80, p.y), 100);
     expect(g.desenhando()).toBe(true);
-    expect(g.cancelar(0, 150)).toEqual({ ativo: true, desenhando: true, segurando: false, tinhaPendente: false });
+    expect(g.cancelar(0, 150)).toEqual({ ativo: true, desenhando: true, dirigindo: false, segurando: false, tinhaPendente: false });
     expect(g.ativo()).toBe(false);
     expect(g.desenhando()).toBe(false);
     expect(g.planejando()).toBe(false);
@@ -196,7 +196,7 @@ describe('toque interrompido: nada do que a soltura faria acontece', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 40, p.y), 100);
+    g.mover(0, v2(p.x + 80, p.y), 100);
     g.iniciar(1, v2(500, 500), 120);
     expect(g.cancelar(1, 150)).toBeNull();
     expect(g.desenhando()).toBe(true);

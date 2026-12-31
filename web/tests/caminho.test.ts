@@ -171,11 +171,11 @@ describe('o traço no chão', () => {
       expect([fim.x - de.x, fim.y - de.y].map((n) => n.toFixed(6))).toEqual([dx * ganho * s, dy * ganho * s].map((n) => (n + 0).toFixed(6)));
     }
   });
-  it('já com o primeiro ponto do dedo há caminho, e o começo dele é ela', () => {
+  it('já com o primeiro ponto além do limite há caminho, e o começo dele é ela', () => {
     const m = new Mesa(), tracar = vi.spyOn(m.corpo, 'tracar'), de = { ...m.corpo.pos };
     m.descer(v2(37, 91));
-    m.arrastar(60, 0, 1);
-    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 120, de.y)]]);
+    m.arrastar(90, 0, 1);
+    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 180, de.y)]]);
   });
   it('o ponto que não projeta no chão é pulado e contado, e o traço segue sem salto', () => {
     const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } }), de = m.corpo.pos.x;
@@ -196,11 +196,11 @@ describe('o traço no chão', () => {
     let escala = 1;
     const m = new Mesa({ le: { chao: (p) => v2(p.x * escala, p.y * escala) } }), de = m.corpo.pos.x;
     m.descer();
-    for (const x of [230, 260]) m.caminho.mover(1, v2(x, 400), m.ms);
+    for (const x of [230, 290]) m.caminho.mover(1, v2(x, 400), m.ms);
     m.caminho.fixar();
     escala = 10;
     m.quadro();
-    expect(m.caminho.fim()!.x - de).toBeCloseTo(120, 6);
+    expect(m.caminho.fim()!.x - de).toBeCloseTo(180, 6);
   });
   it('sem desenho em curso, fixar não lê o dedo que só desceu', () => {
     const m = new Mesa();
@@ -240,7 +240,7 @@ describe('o traço no chão', () => {
     expect(m.corpo.dedoNoTraco).toBe(false);
     m.rodar(6);
     m.descer();
-    m.arrastar(60);
+    m.arrastar(100);
     for (let k = 0; k < 900 && !m.corpo.tracoFeito(); k++) m.quadro();
     expect(m.corpo.tracoFeito()).toBe(true);
     fecha.mockClear();
@@ -269,11 +269,11 @@ describe('o gesto interrompido não é soltar', () => {
     m.tracoComum(100);
     expect(m.corpo.emRota()).toBe(true);
   });
-  it.each(fins)('%s antes de o traço virar caminho: o caminho de antes fica', (_, fim) => {
+  it.each(fins)('%s antes de o traço chegar aos comandos: o caminho de antes fica', (_, fim) => {
     const m = new Mesa();
     m.tracoComum(500);
     m.descer();
-    m.caminho.mover(1, v2(260, 400), m.ms);
+    m.caminho.mover(1, v2(290, 400), m.ms);
     expect(m.caminho.desenhando()).toBe(true);
     fim(m);
     expect(m.corpo.emRota()).toBe(true);

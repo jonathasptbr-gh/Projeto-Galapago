@@ -73,11 +73,6 @@ export const GESTO_DA_HABILIDADE: Record<Habilidade, string> = {
 
 export type Seletor = Record<Habilidade, boolean>;
 
-/** R42: quem atira fogo não teme chama nenhuma: no passeio, entra nela. */
-export function imuneAoFogo(s: Pick<Seletor, 'fogo'>): boolean {
-  return s.fogo;
-}
-
 /** Chave de cada habilidade no `localStorage`. */
 export function chaveHabilidade(h: Habilidade): string {
   return `galapago-hab-${h}`;

@@ -18,6 +18,8 @@ export interface LeituraDoCaminho {
   chao(tela: Vec2): Vec2 | null;
   /** Ela, como o dedo a acerta agora. */
   animal(): Tocavel | null;
+  /** O rumo no chão (comprimento 1) de um arrasto na tela. */
+  rumo(arrasto: Vec2): Vec2;
   /** O multiplicador do jogador sobre o ganho do traço. */
   sensibilidade(): number;
   /** ms, o mesmo relógio dos gestos. */
@@ -47,12 +49,14 @@ export type Caminho = ReturnType<typeof criarCaminho>;
 
 export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string> }, le: LeituraDoCaminho) {
   const gestos = new Gestos(cfg.limiares);
-  /** O traço em curso no chão, quantos pontos da tela já entraram nele e onde ela estava quando o dedo desceu. */
+  /** O traço em curso no chão, quantos pontos da tela já entraram nele e onde ela estava quando ele começou. */
   let pontos: Vec2[] = [];
   let lidos = 0;
   let origem: Vec2 = { x: 0, y: 0 };
   /** O traço em curso já foi pedido ao corpo? */
   let pedido = false;
+  /** Foi o dedo que a pôs a andar direto. */
+  let dirigia = false;
   let toqueSolto: ToqueSolto | null = null;
   /** Pontos da tela que não viraram chão: o número do relatório. */
   let perdidos = 0;
@@ -102,6 +106,19 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     return pontos;
   }
 
+  /** O começo do traço: ela anda a passo para onde o dedo aponta, tanto mais depressa quanto mais longe ele está. */
+  function dirigir(): void {
+    const j = gestos.joystick();
+    if (!j) return;
+    if (j.quanto <= 0) return largar();
+    const { x, y } = le.rumo(j.desvio);
+    dirigia = comandos.dirigir({ x: x * j.quanto, y: y * j.quanto }, 'passo');
+  }
+  /** Só larga se foi o dedo que a pôs a andar. */
+  function largar(): void {
+    if (dirigia) dirigia = comandos.dirigir({ x: 0, y: 0 }, 'passo');
+  }
+
   /** O TOQUE: no meio de um traço, atira para o destino dele (sem FOGO, o comando recusa); nela e no vazio, nada. */
   function tocar(noChao: Vec2 | null): void {
     // o retrato do instante em que o dedo saiu, senão o de agora
@@ -116,6 +133,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       if (ev.gesto === 'trajetoria') {
         comandos.concluirTraco(lerTraco(), !pedido);
         pedido = false;
+        // o traço curto demais para ser caminho não a deixa andando
+        largar();
       } else if (ev.gesto === 'toque') {
         tocar(ev.pontos.map((p) => le.chao(p)).filter((p) => p !== null).at(-1) ?? null);
       } else {
@@ -125,10 +144,10 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     }
   }
 
-  /** O traço novo faz a câmera voltar a segui-lo, e o toque de antes dele já não atira para o caminho velho. */
+  /** O caminho nasce nela, onde ela está agora, e a câmera volta a segui-lo. */
   function comecouTraco(): void {
+    partirDela();
     le.tracoNovo();
-    if (toqueSolto) toqueSolto.destino = null;
   }
 
   /**
@@ -140,6 +159,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     if (!estado) return;
     if (estado.desenhando && pedido) comandos.desfazerCaminho();
     if (estado.segurando) comandos.interromper();
+    largar();
     pedido = false;
     zerarTraco();
   }
@@ -147,20 +167,21 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
   return {
     // ---------------------------------------------------------------- o dedo
     baixar(dedo: number, p: Vec2, t: number): void {
-      partirDela();
+      zerarTraco();
       gestos.iniciar(dedo, p, t);
     },
     mover(dedo: number, p: Vec2, t: number): void {
-      // Arrastar o dedo que segurava começa um traço ali, sem parar a corrida.
+      // Correndo não há joystick: o dedo que segura a corrida começa um traço onde está; outro, no ponto em que tocou.
       const de = gestos.inicio();
-      if (gestos.ativo() && !gestos.desenhando() && gestos.segurando() && Math.hypot(p.x - de.x, p.y - de.y) > cfg.limiares.desenho_min_px) {
-        partirDela();
+      if (gestos.ativo() && !gestos.desenhando() && !gestos.joystick() && comandos.corpo()?.correndo() && Math.hypot(p.x - de.x, p.y - de.y) > cfg.limiares.desenho_min_px) {
         comecouTraco();
-        gestos.recomecar(p, t);
+        gestos.recomecar(gestos.segurando() ? p : de, t);
         pedido = false;
       }
       const desenhava = gestos.desenhando();
       gestos.mover(dedo, p, t);
+      // Traço novo: o toque de antes já não atira para o caminho velho.
+      if (toqueSolto && gestos.saiu()) toqueSolto.destino = null;
       if (!desenhava && gestos.desenhando()) comecouTraco();
       // Aqui NÃO se refaz a rota: ela é refeita uma vez por quadro, em `desenhar`.
     },
@@ -172,6 +193,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
         toqueSolto = { ponto: le.chao(sob), animal: le.animal(), destino: comandos.corpo()?.destinoDoTraco() ?? null, t: le.agora() };
       }
       tratar(gestos.soltar(dedo, p, t));
+      largar();
     },
     /** O sistema tirou este dedo; se não é o do gesto, nada. */
     perder: (dedo: number): void => anular(gestos.cancelar(dedo, le.agora())),
@@ -179,8 +201,11 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     cancelar: (): void => anular(gestos.cancelarTudo(le.agora())),
 
     // --------------------------------------------------------------- o quadro
-    /** O que o tempo decide: o segurar, e o toque sem segundo toque. */
-    decidir: (t: number): void => tratar(gestos.tick(t)),
+    /** O que o tempo decide: o segurar, o toque sem segundo toque e o joystick, que segue a câmera. */
+    decidir(t: number): void {
+      tratar(gestos.tick(t));
+      dirigir();
+    },
     /** O traço ao vivo vira caminho, uma vez por quadro. */
     desenhar(): void {
       if (!gestos.desenhando()) return;
@@ -205,6 +230,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
 
     // ------------------------------------------------------------ as perguntas
     desenhando: (): boolean => gestos.desenhando(),
+    /** O dedo já manda nela: desenha o caminho ou é o joystick. */
+    conduzindo: (): boolean => gestos.desenhando() || gestos.joystick() !== null,
     planejando: (): boolean => gestos.planejando(),
     /** O último ponto do traço em curso no chão. */
     fim: (): Vec2 | null => pontos.at(-1) ?? null,

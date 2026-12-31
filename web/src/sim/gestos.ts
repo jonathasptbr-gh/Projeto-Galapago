@@ -1,4 +1,8 @@
+import { clamp01 } from './rng';
 import { type Vec2, distance, sub } from './vec';
+
+/** px de CSS por milímetro da tela: o navegador não diz o tamanho dela, e o aparelho de dedo põe perto de 160 px na polegada. */
+export const PX_POR_MM = 160 / 25.4;
 
 export interface Limiares {
   toque_max_px: number;
@@ -6,6 +10,13 @@ export interface Limiares {
   toque_duplo_janela_ms: number;
   toque_duplo_dist_px: number;
   segurar_min_ms: number;
+  /** Até esta distância (mm) do ponto em que tocou, o dedo é um joystick; além dela, desenha o caminho. */
+  joystick_limite_mm: number;
+  /** Quanto o dedo tem de ficar entre o toque e o limite para o joystick pegar: o traço rápido passa antes. */
+  joystick_espera_ms: number;
+  /** A fração do passo normal com o dedo na beira do toque; no limite, o passo inteiro. */
+  joystick_minimo: number;
+  /** Arrastar tanto o dedo que segura a corrida já é traço novo. */
   desenho_min_px: number;
   desenho_min_ms: number;
   /** Dedo sem mexer por mais que isto (ms), no meio do traço: não está desenhando, e a câmera lenta solta. */
@@ -27,6 +38,8 @@ export interface GestoCancelado {
   ativo: boolean;
   /** O traço ao vivo já valia como caminho. */
   desenhando: boolean;
+  /** O dedo era o joystick. */
+  dirigindo: boolean;
   /** O segurar já tinha disparado (sprint ou habilidade). */
   segurando: boolean;
   /** Havia um toque esperando a janela do duplo (descartado). */
@@ -39,10 +52,19 @@ const PADRAO: Limiares = {
   toque_duplo_janela_ms: 340,
   toque_duplo_dist_px: 70,
   segurar_min_ms: 380,
+  joystick_limite_mm: 11,
+  joystick_espera_ms: 100,
+  joystick_minimo: 0.25,
   desenho_min_px: 16,
   desenho_min_ms: 150,
   desenho_parado_ms: 200,
 };
+
+/** O dedo no joystick: quanto ele está longe do ponto em que tocou (px, na tela) e que fração do passo pede. */
+export interface Joystick {
+  desvio: Vec2;
+  quanto: number;
+}
 
 /** O dedo parado treme até isto (px, de ponta a ponta): menos não é mexer. */
 const TREMOR_PX = 3;
@@ -105,12 +127,18 @@ export class Gestos {
   private pendentePos: Vec2 = { x: 0, y: 0 };
   /** O dedo de agora desceu a tempo e perto do toque pendente: se for um toque, os dois são um duplo. */
   private segundoToque = false;
+  /** Quando o dedo saiu do lugar do toque; -1, ainda nele. */
+  private tSaiu = -1;
+  private joystickFlag = false;
+  /** O raio do joystick (px). */
+  private readonly limitePx: number;
 
   constructor(limiares: Partial<Limiares> = {}) {
     this.lim = { ...PADRAO };
     for (const [k, v] of Object.entries(limiares)) {
       if (k in this.lim && typeof v === 'number') this.lim[k as keyof Limiares] = v;
     }
+    this.limitePx = Math.max(this.lim.joystick_limite_mm * PX_POR_MM, this.lim.toque_max_px + 1);
   }
 
   ativo(): boolean {
@@ -125,6 +153,20 @@ export class Gestos {
 
   segurando(): boolean {
     return this.segurandoAgora;
+  }
+
+  /** O dedo saiu do lugar em que tocou: já é traço, joystick ou caminho. */
+  saiu(): boolean {
+    return this.tSaiu >= 0;
+  }
+
+  /** O começo do traço: o dedo dirige o animal. De volta ao ponto em que tocou, `quanto` é 0. */
+  joystick(): Joystick | null {
+    if (!this.joystickFlag) return null;
+    const desvio = sub(this.pontosAgora[this.pontosAgora.length - 1], this.inicioAgora);
+    const zona = this.lim.toque_max_px, d = Math.hypot(desvio.x, desvio.y);
+    const u = Math.min((d - zona) / (this.limitePx - zona), 1), minimo = this.lim.joystick_minimo;
+    return { desvio, quanto: u > 0 ? minimo + (1 - minimo) * u : 0 };
   }
 
   recomecar(pos: Vec2, tMs: number): void {
@@ -172,6 +214,7 @@ export class Gestos {
     this.caminho = -1;
     this.desenhoFlag = false;
     this.segurandoAgora = false;
+    this.joystickFlag = false;
     return evs;
   }
 
@@ -196,12 +239,14 @@ export class Gestos {
     const estado: GestoCancelado = {
       ativo: this.caminho !== -1,
       desenhando: this.desenhoFlag,
+      dirigindo: this.joystickFlag,
       segurando: this.segurandoAgora,
       tinhaPendente: this.pendenteT >= 0,
     };
     this.caminho = -1;
     this.desenhoFlag = false;
     this.segurandoAgora = false;
+    this.joystickFlag = false;
     this.pendenteT = -1;
     this.pendenteEv = null;
     return estado;
@@ -224,6 +269,7 @@ export class Gestos {
       this.pendenteT = -1;
     }
     if (this.caminho === -1 || this.desenhoFlag || this.segurandoAgora) return out;
+    if (!subindo && this.tSaiu >= 0 && tMs - this.tSaiu >= this.lim.joystick_espera_ms) this.joystickFlag = true;
     if (!subindo && tMs - this.t0 >= this.lim.segurar_min_ms && this.desvioMax() <= this.lim.toque_max_px) {
       this.segurandoAgora = true;
       out.push(this.evento('segurar_inicio', tMs));
@@ -241,6 +287,8 @@ export class Gestos {
     this.parado = false;
     this.tMexeu = tMs;
     this.segurandoAgora = false;
+    this.joystickFlag = false;
+    this.tSaiu = -1;
     this.segundoToque = this.pendenteT >= 0
       && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
       && distance(pos, this.pendentePos) <= this.lim.toque_duplo_dist_px;
@@ -248,6 +296,7 @@ export class Gestos {
   }
 
   private moverCaminho(pos: Vec2, tMs: number): void {
+    const antes = this.pontosAgora[this.pontosAgora.length - 1];
     if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) {
       this.pontosAgora.push(pos);
     }
@@ -260,10 +309,27 @@ export class Gestos {
       this.ondeMexeu = pos;
       this.parado = true;
     }
-    if (!this.desenhoFlag && distance(pos, this.inicioAgora) > this.lim.desenho_min_px) {
-      this.desenhoFlag = true;
-      this.tDesenho = tMs;
-    }
+    if (this.desenhoFlag) return;
+    const longe = distance(pos, this.inicioAgora);
+    if (longe > this.lim.toque_max_px) {
+      if (this.tSaiu < 0) this.tSaiu = tMs;
+      // o dedo que segurava saiu do lugar: não segura mais
+      this.segurandoAgora = false;
+    } else if (!this.joystickFlag) this.tSaiu = -1;
+    if (longe <= this.limitePx) return;
+    // Do joystick, o caminho começa limpo onde o dedo cruzou o limite; direto, o traço inteiro vale.
+    if (this.joystickFlag) this.pontosAgora = [this.noLimite(antes, pos), pos];
+    this.joystickFlag = false;
+    this.desenhoFlag = true;
+    this.tDesenho = tMs;
+  }
+
+  /** Onde a reta `de` (dentro) → `ate` (fora) cruza o limite do joystick: com o quadro atrasado, os dois ficam longe. */
+  private noLimite(de: Vec2, ate: Vec2): Vec2 {
+    const a = sub(de, this.inicioAgora), d = sub(ate, de);
+    const A = d.x * d.x + d.y * d.y, B = a.x * d.x + a.y * d.y, C = a.x * a.x + a.y * a.y - this.limitePx * this.limitePx;
+    const u = A > 0 ? clamp01((-B + Math.sqrt(Math.max(B * B - A * C, 0))) / A) : 1;
+    return { x: de.x + d.x * u, y: de.y + d.y * u };
   }
 
   private soltarCaminho(pos: Vec2, tMs: number): EventoGesto[] {
