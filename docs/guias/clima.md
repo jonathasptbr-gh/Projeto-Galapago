@@ -2,7 +2,7 @@
 
 O relógio manda na estação e na luz; o clima manda na chuva, na neve e na força do vento; o chão, as plantas e os bichos respondem. As regras moram em `web/src/sim/` e os números em `dados/`.
 
-A chuva que enche poças e rios está na [água](agua.md); quem sai e quem some em cada tempo, na [fauna](fauna.md#volta-e-abrigo-da-microfauna); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
+A chuva que enche poças e rios está nos [rios](rios.md#chuva-e-cheia); quem sai e quem some em cada tempo, na [fauna](fauna.md#volta-e-abrigo-da-microfauna); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
 
 ## Relógio e calendário
 
@@ -110,7 +110,7 @@ Arquivos: `sistemas/pegadas.ts`, `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_v
 - **Trava da pata:** do pouso até subir, a pata fica presa no ponto, e a perna dobra até ela. O ritmo do clipe está na [criatura](criatura.md#a-pata-não-desliza-no-apoio-l17b30).
 - **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
-- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, área e textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
+- **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, o lado da área e o da textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
 - **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada.
 
 **Conferir:** `tools/captura.sh --local --pegadas [--galope]` anda o modelo pela lama mais perto. `pegadas_toque.test.ts` monta o `Lobo.glb` no Node e confere uma marca por pata por ciclo.

@@ -2,7 +2,7 @@
 
 O mundo inteiro sai de uma semente, sem borda e sem mar: a mesma semente dá o mesmo lugar em qualquer ordem de visita. A cena mostra uma janela dele, que anda com a criatura.
 
-Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na [flora](flora.md).
+Rios e lagos estão nos [rios](rios.md), e a margem, na [beira](beira.md); árvores, plantas e grama, na [flora](flora.md).
 
 ## Medidas
 
@@ -83,14 +83,14 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Trilhas** (`tracarTrilhas`): uma trama gramada liga os cumes, os lagos do alto, platôs e as saídas do pé, com ramos e cruzamentos na mesma altura. De cada saída se vai ao cume a pé, sem pular, com escolhas; pedra não as fecha, e a água se cruza a vau, longe das quedas (`DA_QUEDA`).
   - Ao cume chega uma trilha sempre, a segunda quase sempre e a terceira às vezes (`MAIS_AO_CUME`). Sem saída, no máximo uma por montanha (`SEM_SAIDA`). Cada ligação é a busca do caminho mais fácil; andar por trilha existente custa menos, e isso as junta. Testes `trilhas_trama` e `trilhas_beira`.
   - **O chão em volta** (`chaoVivo`) vai sem degrau da altura da trilha à do terreno, ou à da trilha ao lado; no desnível maior, o talude se alarga. O quanto ela ergue ou cava cresce com a distância à lâmina (`mexeAte`): a margem segue a do rio. A rocha ao lado dela também se apaga junto da água.
-- **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
+- **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](rios.md#traçado-e-nível).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`beiraMaisBaixa`, cavando até `CAVA_LADO`) e desce mais onde o declive paga (`cavarVale`); o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, de 70 a 150 de 1 a 4,5 u, algumas até 6, e de 1 a 7 de 6 a 13 u (`MEDIA_ALTA`); entre duas há um trecho plano. Caem [a prumo](agua.md#cachoeira-a-prumo) num poço.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, de 70 a 160 de 0,8 a 4,5 u (em geral ~120), algumas até 6, e de 1 a 7 de 6 a 13 u (`MEDIA_ALTA`); entre duas há um trecho plano. Caem [a prumo](rios.md#cachoeira-a-prumo) num poço.
   - **Rocha da queda** (`blocosDaQueda`): blocos da família da encosta fazem a soleira, as laterais e, na média, os degraus (`degrausDaQueda`), dentro da parede. A laje da soleira acaba rente à borda (`LAJE_ATE`). Em volta, laje rachada. A travessia e a pedra solta ficam longe dela.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
-- **Pedras** (`pedrasDaMontanha`, em `pedras_montanha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
+- **Pedras** (`pedrasDaMontanha`, em `pedras_montanha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](beira.md#margem-na-montanha).
 - **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, todas as trilhas livres de ponta a ponta e 98% do chão andável ao alcance.
 - **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio após o boot e vai às outras threads (`receberFormas`); as travessias dos rios, 1 a 3 s depois. Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (fendas a prumo, placas claras) da rocha em camadas (estratos deitados). Pináculo, arco, pedra solta e cor da parede leem a mesma conta; a forma do bloco, não.
@@ -117,9 +117,9 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 - **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`).
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` que não se faça a pé, salvo em água funda (`aguaAmpara`), como o poço da [cachoeira](agua.md#cachoeira-a-prumo), e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para na borda (`alvoDoBote`).
+- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` que não se faça a pé, salvo em água funda (`aguaAmpara`), como o poço da [cachoeira](rios.md#cachoeira-a-prumo), e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para na borda (`alvoDoBote`).
 - **Pulo:** pousa até `pulo_sobe` acima do ponto de saída, ou aonde a reta se suba a pé (`sobeDemais`), e desce qualquer altura; nunca pousa na falésia.
-- **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](agua.md#água-simulada)). Fora da janela não se anda.
+- **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](rios.md#água-simulada)). Fora da janela não se anda.
 - **Conferir:** testes `relevo_regra`, `pulo_falesia`, `bote_no_paredao` e `cachoeira_mergulho`.
 
 ## Streaming dos chunks
@@ -127,7 +127,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 Arquivos: `mundo_chunks.ts`, `montagem_chunk.ts`, `cache_chunks.ts`, `chunks_refeitos.ts`, `passo_chunks.ts`, `fila_descarte.ts`, `sim/mapa/dados_chunk.ts`
 Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `subida_adiantada.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`, `sim/espera_bacias.ts`
 
-A janela de 5×5 chunks anda quando o corpo chega perto da borda (`margemDaVista`: `MARGEM_PROXIMA` células no Natural, `MARGEM_JANELA` no Artístico e mais na [tela larga](criatura.md#câmera)). 
+A janela de 5×5 chunks anda quando o corpo chega perto da borda (`margemDaVista`: `MARGEM_PROXIMA` células no Natural, `MARGEM_JANELA` no Artístico e mais na [tela larga](camera.md#câmera)). 
 A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez. O salto de uma janela ou mais cai com ela no meio.
 
 - **Quem faz o quê:** o Worker gera mapa, vegetação, grama, água, flora, pesos do relevo, copas, os campos estáticos e as pedras da montanha (`pedrasNaArea`). A cena só monta malhas: a janela em `mundo_chunks`, cada chunk em `montagem_chunk` (jobs e descarte); quem guarda e troca é o `cache_chunks`.
