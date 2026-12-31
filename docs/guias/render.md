@@ -144,7 +144,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`
   - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo pede revê-la. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda. A malha na borda sem nenhuma instância na vista sai da lista da tela (`trocarNoQuadro`).
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário. Estes cortes, o índice e o passe de sombra leem uma lista por chunk (`percurso_cena.ts`), refeita quando algo entra ou sai dele (`recorteFlora.percurso.conferir`).
-- **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
+- **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. A troca pela [folha de perto](flora.md#arbustos-plantas-de-chão-e-cogumelos) entra no mesmo ponto.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3), grama, pedras e folhas do chão.
 
 **Conferir:** testes `recorte_chunks`, `recorte_flora`, `recorte_grama`, `frutos_recorte`, `percurso_cena`: o corte desenha o mesmo que a força bruta; `atributos_compactos`: o erro e os bytes.

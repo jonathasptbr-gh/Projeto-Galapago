@@ -61,6 +61,8 @@ import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
 import { DEFINE_MASSA, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, massaDaCopa, texturaDoAtlasT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
+import { amaciarNormais } from './sim/normal_macia';
+import { criarFormaDePerto, usarDePerto } from './folha_perto';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
 import { PLANTAS_F2 } from './sim/tomba_planta';
@@ -321,7 +323,7 @@ export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> 
 // --- T3: folhagem E -----------------------------------------------------------
 
 let copaEmMassa = false;
-/** O modo ARTÍSTICO veste a copa T3 em massa (`copa_t3_view`): um atributo a mais nas copas e outro programa, só enquanto ligada. */
+/** O modo ARTÍSTICO veste a copa T3 em massa (`copa_t3_view`): um atributo a mais nas copas e outro programa, só enquanto ligada. A moita fica sem a forma de perto (`vestirDePerto`): ele tem teto de triângulos. */
 export function definirCopaEmMassa(ligada: boolean): void {
   if (copaEmMassa === ligada) return;
   copaEmMassa = ligada;
@@ -730,6 +732,9 @@ function criarSombraArbusto(): THREE.MeshDepthMaterial {
   return mat;
 }
 
+/** Até que dobra (graus) a casca é redonda: o fuste de cinco lados e o de quatro (a conífera) somem de prisma; o raminho de três e a forquilha seguem com quina. */
+const DOBRA_DA_CASCA = 95;
+
 /** Todos os materiais guardados em `v` (objetos, listas e mapas aninhados: `f2`, `copas`, `t3`), cada um uma vez. */
 function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE.Material> {
   if (v instanceof THREE.Material) achados.add(v);
@@ -767,6 +772,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   aplicarOclusao(materialFruto, opcoes.oclusao, 'fruto');
   const materialCogumelo = criarMaterialCogumelo();
   const geometrias = new Map<string, THREE.BufferGeometry>();
+  /** A forma de perto de cada moita (`folha_perto`). */
+  const formasDePerto = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+  const vestirDePerto = (): void => { for (const [geo, forma] of formasDePerto) usarDePerto(geo, copaEmMassa ? null : forma); };
   /** Nomes do plano sem malha no asset (não se tenta de novo). */
   const semMalha = new Set<string>();
 
@@ -780,6 +788,12 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     return medida ? recenteInteira(asset.meshes[tronco!], medida) : null;
   };
 
+  const dePerto = (geo: THREE.BufferGeometry): void => {
+    const forma = criarFormaDePerto(geo);
+    if (!forma) return;
+    formasDePerto.set(geo, compactarGeometria(forma));
+    vestirDePerto();
+  };
   const geometria = (nome: string): THREE.BufferGeometry | null => {
     const cache = geometrias.get(nome);
     if (cache) return cache;
@@ -826,6 +840,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     // R40: as nervuras da folha larga.
     const folhas = nome.startsWith('Sub_bosque_') ? uvDasFolhas(geo.getAttribute('position').count) : null;
     if (folhas) geo.setAttribute('uv', folhas);
+    // CM1: a casca em pé e a raiz do barranco vêm sem normal, e o `makeGeometry` deu a cada face a sua: o tronco leria como prisma.
+    if (!malha.n && /^(Troncos|Raizes)_/.test(nome)) amaciarNormais([{ posicao: data.v, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
+    // A folha da moita guarda a normal que tem (refeita, ela fica pálida): de perto, só a beira se curva.
+    if (nome.startsWith('Sub_bosque_') || especieDaMalhaF2(nome)) dePerto(geo);
     // AC9: atributos compactos (a esfera já saiu do Float32).
     compactarGeometria(geo);
     geometrias.set(nome, geo);
@@ -995,6 +1013,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       });
     }
     vestirMateriaisDaMassa();
+    vestirDePerto();
     for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
     // A esfera da geometria muda quando a copa chega: a da instância acompanha
     // (na montagem do chunk, quem a calcula é o `montarTipada`, com as matrizes prontas).
@@ -1326,7 +1345,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const descartarCena = (cena: CenaFlora): void => cena.descartar();
 
   const descartar = (): void => {
-    for (const geo of geometrias.values()) geo.dispose();
+    for (const geo of [...geometrias.values(), ...formasDePerto.values()]) geo.dispose();
     geometrias.clear();
     sistemasT3.delete(aplicarCopas);
     copasVivas.clear();
