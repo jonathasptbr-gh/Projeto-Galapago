@@ -9,9 +9,9 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Pela altura, não pela distância:** a beira comum é vegetada até a água. Só a mancha de lama, o cascalho, a laje e a parede do barranco abrem o chão.
 - **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`); a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco.
 - A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `orla_sem_dentes.test.ts`.
-- **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`).
+- **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`). Entre a grama, a casca tem a cor do piso molhada (`corDoPiso`): marrom só na beira, na clareira, na trilha e onde a pata bateu, e mais terrosa no alto da montanha.
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
-- **Sem verde pintado:** onde a beira é verde, é planta. Exceções: o musgo rente à nascente e o limo sob a água.
+- **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente e o limo sob a água.
 - **Laje:** placas e fendas, mais escura onde molha. O capim nasce só nas fendas.
 
 ### Grama na beira

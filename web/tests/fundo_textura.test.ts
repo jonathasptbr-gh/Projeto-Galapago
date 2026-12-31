@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { BRILHO_MEDIO } from '../src/copa_t3_view';
 import { lerFloraT3 } from '../src/flora_t3_bin';
 import { BEIRA_LADO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from '../src/grama_textura';
 import { pixelsCartaoFlor } from '../src/malhas_cena';
@@ -151,5 +152,30 @@ describe('preencherFundo', () => {
     preencherFundo(e, 6);
     expect([...e].filter((_, i) => i % 4 === 0)).toEqual([100, 100, 100, 0, 0, 0]);
     expect([...e].filter((_, i) => i % 4 === 3)).toEqual([255, 0, 0, 0, 0, 9]);
+  });
+});
+
+describe('plantas em massa: menos contraste, o mesmo tom', () => {
+  it('no junco a haste se destaca pouco da vizinha, de perto e de longe', () => {
+    for (const [d, w] of [[beira.dados, beira.largura], ...beira.juncoLonge.map((j) => [j, L] as const)] as const) {
+      let desvio = 0, linhas = 0;
+      for (let y = 4; y < 100; y++) {
+        const v: number[] = [];
+        for (let x = 0; x < L; x++) { const k = (y * w + x) * 4; if (d[k + 3] > 127) v.push((d[k] + d[k + 1] + d[k + 2]) / 3); }
+        if (v.length < 8) continue;
+        const m = v.reduce((a, b) => a + b) / v.length;
+        desvio += Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) / m;
+        linhas++;
+      }
+      expect(linhas).toBeGreaterThan(50);
+      expect(desvio / linhas).toBeLessThan(0.1);
+    }
+  });
+
+  it('na copa o brilho puxa para a média do atlas: o tom não muda', () => {
+    const { dados } = t3.atlas, passo = dados.length / (t3.atlas.largura * t3.atlas.altura);
+    let s = 0, n = 0;
+    for (let k = 0; k < dados.length; k += passo) if (dados[k + 1] > 127) { s += dados[k]; n++; }
+    expect(Math.abs(s / n / 255 - BRILHO_MEDIO)).toBeLessThan(0.03);
   });
 });

@@ -5,7 +5,7 @@ import { copasParaParticulas, gerarVegetacaoDaJanela, origemDoSelo } from '../sr
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { alturaVisivel, copasDaJanela, copasDeBuffer } from '../src/sim/mapa/estatico_janela';
 import { soltaFolha, type CopaDaFolha } from '../src/sim/folhas_queda';
-import { AMBIENTE_NEUTRO, type Fogo } from '../src/sim/fogo';
+import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 import { CopasDoFogo, fogoDaJanela } from '../src/sim/fogo_janela';
 import particulasJson from '../../dados/particulas.json';
 import fogoJson from '../../dados/fogo.json';
@@ -107,6 +107,7 @@ describe('a árvore queimada fica sem copa nas partículas', () => {
       const f = new CopasDoFogo<CopaDaFolha>();
       const c = { x: Math.floor(alvo.x) - fogo.origem[0], y: Math.floor(alvo.z) - fogo.origem[1] };
       if (!fogo.dentro(c) || !fogo.acender(c)) continue;
+      // A primeira lista sai na hora; as seguintes, espaçadas.
       let atual = f.definir(lista, fogo), atraso = 0, pior = 0;
       for (let t = 0; t < 30; t += 0.25) {
         fogo.passo(0.25, AMBIENTE_NEUTRO);
@@ -116,5 +117,22 @@ describe('a árvore queimada fica sem copa nas partículas', () => {
       }
       expect(pior).toBeLessThanOrEqual(0.5);
     }
+  });
+
+  it('no incêndio, em que toda hora cai uma copa, a lista nova sai no máximo a cada 2 s e a última não falta', () => {
+    const f = new Fogo(40, 1, [0, 0], 1), copas = new CopasDoFogo<{ x: number; z: number }>(), lista = Array.from({ length: 40 }, (_, k) => ({ x: k + 0.5, z: 0.5 }));
+    for (let x = 0; x < 40; x++) f.definirCelula({ x, y: 0 }, { capim: 0, arbusto: 0, arvore: 1, umidade: 0 });
+    copas.definir(lista, f);
+    const quando: number[] = [];
+    let atual: readonly unknown[] = lista;
+    for (let t = 0; t < 80; t += 0.25) {
+      if (t < 40 && t % 1 === 0) f.acender({ x: t, y: 0 });
+      f.passo(0.25);
+      const nova = copas.conferir(0.25, f);
+      if (nova) { quando.push(t); atual = nova; }
+    }
+    expect(quando.length).toBeGreaterThan(10);
+    for (let k = 1; k < quando.length; k++) expect(quando[k] - quando[k - 1]).toBeGreaterThanOrEqual(2);
+    expect(atual).toEqual([]);
   });
 });

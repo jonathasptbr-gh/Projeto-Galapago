@@ -8,8 +8,8 @@
  *   o pouso de um pulo, o pouso do bote, o fogo, a água, a cratera e o vento
  *   (a habilidade). No raio, o bicho do chão foge ou se esconde (a consulta
  *   de abrigo), o voador levanta voo e se dispersa, a nuvem de insetos se
- *   desfaz. O fogo também QUEIMA quem fica perto; o vento empurra como uma
- *   rajada forte; a água e a cratera só espantam.
+ *   desfaz. O vento empurra como uma rajada forte; os outros só espantam (quem
+ *   queima é a conta de `queimadura`), e a fumaça não chega a quem está na água.
  * - **Deriva:** o voador (nuvem de insetos, cigarra, borboleta, libélula,
  *   vagalume) é levado pelo vento acima de um limiar (a rajada e o sopro do
  *   pulo) e, sem vento, volta para casa em ~`junta_s` s; a nuvem se desfaz
@@ -18,8 +18,9 @@
 
 import microJson from '../../../dados/microfauna.json';
 import { LEVE, sobraDoVento } from './peso_vento';
+import type { CorpoNoFogo } from './queimadura';
 
-export type TipoAbalo = 'pouso' | 'bote' | 'fogo' | 'agua' | 'cratera' | 'vento';
+export type TipoAbalo = 'pouso' | 'bote' | 'fogo' | 'fumaca' | 'agua' | 'cratera' | 'vento';
 
 /** Um abalo neste quadro (m, mundo). */
 export interface Abalo {
@@ -33,9 +34,6 @@ export interface DefsReacao {
   raio: Record<TipoAbalo, number>;
   /** Até onde o bicho do chão procura abrigo, para o lado de fora do susto (m). */
   abrigo_busca_m: number;
-  /** O fogo: queima a até `queima_m` do impacto durante `queima_s` s, e em toda célula em chamas. */
-  queima_m: number;
-  queima_s: number;
   /** O ser do cenário queimado volta depois disto (s). */
   volta_queimado_s: number;
   /** O empurrão do abalo nos voadores: força (como o vento) e duração (s); o do vento é a rajada forte. */
@@ -157,35 +155,19 @@ export function empurrarDeriva(d: Deriva, a: { x: number; z: number }, x: number
   d.calma = 0;
 }
 
-/**
- * O fogo sobre os bichos (microfauna e cenário vivo): os impactos recentes, que
- * queimam por `queima_s` s, e as células em chamas, lidas a cada 0,25 s.
- */
+/** Os bichos conferem se o fogo os queima quatro vezes por segundo, todos juntos. */
 export class FogoPerto {
-  private readonly impactos: { x: number; z: number; s: number }[] = [];
-  private celulasS = 0;
-  private lerCelulas = false;
+  private s = 0;
 
-  marcar(x: number, z: number): void {
-    this.impactos.push({ x, z, s: DEFS_REACAO.queima_s });
-  }
-
-  /** Um quadro. `false`: nada a conferir agora. */
+  /** É a vez de conferir? */
   passo(dt: number, m: MundoComFogo): boolean {
-    const F = this.impactos;
-    for (let i = F.length - 1; i >= 0; i--) if ((F[i].s -= dt) <= 0) F.splice(i, 1);
-    this.lerCelulas = !!m.queimando && (this.celulasS -= dt) <= 0;
-    if (this.lerCelulas) this.celulasS = 0.25;
-    return F.length > 0 || this.lerCelulas;
-  }
-
-  /** O ponto queima neste quadro? */
-  queima(x: number, z: number, m: MundoComFogo): boolean {
-    for (const f of this.impactos) if (Math.hypot(x - f.x, z - f.z) < DEFS_REACAO.queima_m) return true;
-    return this.lerCelulas && m.queimando!(x, z);
+    if (!m.queimado || (this.s -= dt) > 0) return false;
+    this.s = 0.25;
+    return true;
   }
 }
-interface MundoComFogo { queimando?(x: number, z: number): boolean }
+/** Pergunta por `sistemas/fogo`. */
+export interface MundoComFogo { queimado?(corpo: CorpoNoFogo): boolean }
 
 /** O raio do abalo (m). */
 export function raioDoAbalo(a: Abalo, R: DefsReacao = DEFS_REACAO): number {

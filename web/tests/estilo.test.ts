@@ -199,11 +199,11 @@ describe('estilo visual', () => {
     expect(antes).toBeGreaterThan(0.99);
   });
 
-  it('a grama lê como massa: pouca diferença da base à ponta e de um tufo ao outro', () => {
+  it('a grama lê como massa: a ponta clareia pouco e um tufo quase não difere do outro', () => {
     const c = ESTILO_PADRAO.chao;
     expect(c.gramaPonta).toBeGreaterThan(c.gramaBase);
-    expect(c.gramaBase / c.gramaPonta).toBeGreaterThan(0.75);
-    expect(c.gramaVariacao).toBeLessThan(0.2);
+    expect(c.gramaBase / c.gramaPonta).toBeGreaterThan(0.6);
+    expect(c.gramaVariacao).toBeLessThan(0.1);
     expect(c.grao).toBeLessThan(0.2);
   });
 

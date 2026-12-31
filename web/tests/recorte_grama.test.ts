@@ -6,6 +6,7 @@ import { cortarFloraNaTela } from '../src/recorte_flora';
 import { cortarGramaNaTela, estadoRecorteGrama, MARGEM_RECORTE_GRAMA, registrarRecorteGrama } from '../src/recorte_grama';
 import { esquecerTrocas, restaurarTrocas } from '../src/recorte_instancias';
 import { esbeltezDaBeira, pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
+import { PASSO_ESTILO } from '../src/sim/grama_estilo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from '../src/sim/sopro';
 import { lerGrama } from '../src/sim/vegetacao';
@@ -183,7 +184,7 @@ describe('recorte da grama por instância na tela', () => {
       cortadas++;
       expect(m.geometry.getAttribute('position')).toBe(geo0.getAttribute('position'));
       const e0 = geo0.getAttribute('aEstilo').array, e = m.geometry.getAttribute('aEstilo').array;
-      desenhadas(m).forEach((i, j) => expect([e[j * 2], e[j * 2 + 1]]).toEqual([e0[i * 2], e0[i * 2 + 1]]));
+      desenhadas(m).forEach((i, j) => expect(e.slice(j * PASSO_ESTILO, (j + 1) * PASSO_ESTILO)).toEqual(e0.slice(i * PASSO_ESTILO, (i + 1) * PASSO_ESTILO)));
     }
     expect(cortadas).toBeGreaterThan(2);
     for (const m of camadas.beira) {

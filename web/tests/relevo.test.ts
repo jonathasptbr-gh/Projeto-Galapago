@@ -106,6 +106,10 @@ describe('relevo (camada de desenho)', () => {
     expect(sh.fragmentShader).toContain('uniform sampler2D tSplat');
     expect(sh.fragmentShader).toContain('vec4 relevoSp = texture2D(tSplat, relevoUv)');
     expect(sh.fragmentShader).toContain('relevoCobreT');
+    // Sob o gramado a lama tem a cor do piso; o ciclo de importações já deixou esta conta vazia no shader.
+    expect(sh.fragmentShader).toContain('vec3 corMediaDaGrama(');
+    expect(sh.fragmentShader).toContain('corDoPiso(relevoQuente, vRelevoXZ)');
+    expect(sh.vertexShader + sh.fragmentShader).not.toMatch(/undefined|NaN/);
     expect(sh.fragmentShader).toContain('uRelevoBordaRuido');
     expect(sh.fragmentShader).toContain('uRelevoCorTrilha');
     // A trilha afunda pela cor e pelo gradiente de A.

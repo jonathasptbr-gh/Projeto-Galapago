@@ -12,7 +12,7 @@ import superficieJson from '../../dados/superficie.json';
 import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flora_f2';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { estiloQuente } from '../src/sim/grama_estilo';
+import { PASSO_ESTILO, estiloQuente } from '../src/sim/grama_estilo';
 import { tomNaMata } from '../src/sim/mapa/mata_zonas';
 import { monteMaisPerto } from './apoio/lugares_mata';
 
@@ -139,7 +139,7 @@ describe('a grama alta', () => {
       // Na serra o capim dourado também esquenta o tom.
       if (douradoDaSerra(px, pz, 42) > 0) continue;
       // LC5: sem o verde de sombra da mata, que anda o monte e o campo por igual.
-      const quente = lote.estiloTufos![i * 2] - tomNaMata(px, pz, 42);
+      const quente = lote.estiloTufos![i * PASSO_ESTILO] - tomNaMata(px, pz, 42);
       if (t === 0) { expect(quente).toBeCloseTo(base, 5); continue; }
       if (quente < base - 1e-6) maisFrio++;
       if (t > 0.9) { noMonte += quente - base; n++; }

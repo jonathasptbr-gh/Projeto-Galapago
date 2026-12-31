@@ -20,9 +20,13 @@ import {
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
-import { coberturaDaSerra, urzeNaSerra } from './mapa/serra';
+import { coberturaDaSerra, umidoEm, urzeNaSerra } from './mapa/serra';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
-import type { Rng } from './rng';
+import estiloJson from '../../../dados/estilo.json';
+import fogoJson from '../../../dados/fogo.json';
+import { type ParamsEstiloGrama, estiloQuente, estiloTerra } from './grama_estilo';
+import { COPA_NO_AR } from './cobertura_copa';
+import { clamp01, type Rng } from './rng';
 
 /** A partir deste rebaixo/aterro (unidades) a célula é terra exposta. */
 export const TERRA_EXPOSTA = 0.12;
@@ -51,6 +55,61 @@ export function serraDoFogo({ origem, largura, altura, semente, biomas, celulas 
   return out;
 }
 
+/** As manchas quentes e frias do capim e as clareiras de terra que o chão pinta. */
+const CHAO: ParamsEstiloGrama = { manchaEscala: estiloJson.chao.mancha_escala, terraEscala: estiloJson.chao.terra_escala, terraLimiar: estiloJson.chao.terra_limiar };
+/** Raio (células) da mata em volta e o da baixada, e a fundura (níveis do mapa) em que ela vale inteira. */
+const RAIO_MATA = 4, RAIO_BAIXADA = 9, FUNDURA = 0.8;
+/** Até onde (células) a água, a margem e o banhado deixam o mato verde. */
+const RAIO_AGUA = 6;
+
+/** A média de `v` num quadrado de meio lado `raio` em volta de cada célula. Junto da borda o quadrado encolhe por igual, para o declive não virar baixada. */
+function mediaEmVolta(v: Float32Array, L: number, A: number, raio: number): Float32Array {
+  const soma = new Float64Array((L + 1) * (A + 1)), out = new Float32Array(L * A);
+  for (let z = 0; z < A; z++) for (let x = 0, linha = 0; x < L; x++) {
+    linha += v[z * L + x];
+    soma[(z + 1) * (L + 1) + x + 1] = soma[z * (L + 1) + x + 1] + linha;
+  }
+  for (let z = 0; z < A; z++) for (let x = 0; x < L; x++) {
+    const rx = Math.min(raio, x, L - 1 - x), rz = Math.min(raio, z, A - 1 - z), x0 = x - rx, x1 = x + rx + 1, z0 = (z - rz) * (L + 1), z1 = (z + rz + 1) * (L + 1);
+    out[z * L + x] = (soma[z1 + x1] - soma[z0 + x1] - soma[z1 + x0] + soma[z0 + x0]) / ((x1 - x0) * (2 * rz + 1));
+  }
+  return out;
+}
+
+/**
+ * O verdor de cada célula (0..1), do que o mundo já sabe: a sombra da copa, a mata fechada (quanto do chão em volta tem copa),
+ * a baixada (quanto o chão fica abaixo do que o cerca; na serra, a dobra úmida), a água por perto e a mancha fria do capim, que se vê na cor.
+ * Cada um segura até o seu valor em `seco`, e eles se juntam. A clareira de terra (1) segura tudo. O Worker o manda pronto: são ~12 ms no Node.
+ */
+export function verdorDaJanela({ origem: [ox, oz], largura: L, altura: A, semente, biomas, celulas, alturas }: MapaGerado, vegetacao: VegetacaoMapa | null): Float32Array {
+  const { seco } = fogoJson, sombra = new Float32Array(L * A), coberto = new Float32Array(L * A), chao = new Float32Array(L * A), terra = new Float32Array(L * A), molhado = new Float32Array(L * A);
+  for (const a of vegetacao?.arvores ?? []) {
+    const raio = a.raio * COPA_NO_AR * (a.largura ?? 1), cx = a.x - ox, cz = a.z - oz;
+    for (let z = Math.max(0, Math.floor(cz - raio)); z <= Math.min(A - 1, cz + raio); z++) for (let x = Math.max(0, Math.floor(cx - raio)); x <= Math.min(L - 1, cx + raio); x++) {
+      const i = z * L + x, d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz) / raio;
+      if (d >= 1) continue;
+      sombra[i] = Math.max(sombra[i], Math.min(1, 2 * (1 - d)));
+      coberto[i] = 1;
+    }
+  }
+  for (let z = 0; z < A; z++) for (let x = 0; x < L; x++) {
+    const i = z * L + x, bioma = biomas[z]?.[x];
+    // A água não tem nível de chão: não entra na média.
+    terra[i] = Number(celulas[z]?.[x] !== '~');
+    chao[i] = terra[i] * (alturas?.[z]?.[x] ?? 0);
+    molhado[i] = Number(celulas[z]?.[x] === '~' || bioma === 'margem' || bioma === 'pantano');
+  }
+  const mata = mediaEmVolta(coberto, L, A, RAIO_MATA), agua = mediaEmVolta(molhado, L, A, RAIO_AGUA);
+  const nivel = (raio: number): Float32Array => { const h = mediaEmVolta(chao, L, A, raio), ha = mediaEmVolta(terra, L, A, raio); return h.map((v, i) => (ha[i] > 0 ? v / ha[i] : 0)); };
+  const aqui = nivel(2), volta = nivel(RAIO_BAIXADA);
+  return sombra.map((s, i) => {
+    const x = i % L, z = Math.floor(i / L), wx = ox + x + 0.5, wz = oz + z + 0.5, naSerra = biomas[z]?.[x] === 'montanha';
+    if (!naSerra && estiloTerra(wx, wz, CHAO) > 0.5) return 1;
+    const baixada = Math.max(clamp01((volta[i] - aqui[i]) / FUNDURA), naSerra ? umidoEm(wx, wz, semente) : 0);
+    return 1 - (1 - seco.copa * s) * (1 - seco.mata * mata[i]) * (1 - seco.baixada * baixada) * (1 - seco.agua * clamp01(2 * agua[i])) * (1 - seco.capim_frio * (1 - estiloQuente(wx, wz, CHAO)));
+  });
+}
+
 /**
  * Grade de fogo da janela, com as fichas de combustível de cada célula. A
  * ficha só depende de (bioma, espécie, sub-bosque): umas poucas dezenas por
@@ -63,6 +122,7 @@ export function fogoDaJanela(
   edicoes: readonly EdicaoRelevo[] = [],
   cfg: unknown = {},
   serra: Uint8Array | undefined = serraDoFogo(mapa),
+  verdor: Float32Array = verdorDaJanela(mapa, vegetacao),
 ): Fogo {
   const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
   const L = mapa.largura;
@@ -110,6 +170,7 @@ export function fogoDaJanela(
       fogo.definirIndice(i, f);
     }
   }
+  fogo.verdor.set(verdor);
   for (const e of edicoes) aplicarSeloAoFogo(fogo, e, edicoes);
   return fogo;
 }
@@ -170,6 +231,8 @@ export function juncoDePe<P extends { x: number; z: number }>(pe: P | null, fogo
 
 /** De quanto em quanto tempo (s) as copas são relidas do fogo. */
 const RELE_COPAS_S = 0.5;
+/** Entregue uma lista, a seguinte espera isto: cada uma refaz a exposição do chão inteiro, e no incêndio da mata toda hora cai uma copa. */
+const ENTREGA_COPAS_S = 2;
 
 /**
  * As copas que o fogo deixou (B64): a queimada não solta folha nem abafa chuva
@@ -210,6 +273,7 @@ export class CopasDoFogo<C extends { x: number; z: number }> {
     const fora = this.queimadas(fogo);
     if (fora.length === this.fora.length && fora.every((v, k) => v === this.fora[k])) return null;
     this.fora = fora;
+    this.espera = ENTREGA_COPAS_S;
     // No quadro da troca o fogo e o chão já são os novos e a lista ainda é a velha.
     this.soltar(1);
     return this.inteiras();

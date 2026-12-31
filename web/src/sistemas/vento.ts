@@ -23,7 +23,7 @@ export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatu
   const batidas: Batida[] = [];
 
   const aqui = (): Vec2 => jogo.chao.local(jogo.criatura.corpo.pos);
-  const soltarAnel = (de: Vec2, ate: Vec2): void => campo.local.soltarAnel(jogo.chao.local(de), jogo.chao.local(ate), aqui());
+  const soltarAnel = (de: Vec2, ate: Vec2): void => campo.local.soltarAnel(jogo.chao.local(de), jogo.chao.local(ate));
 
   return {
     // Tudo em metros de mundo, e cada `passo` lê onde ela está.

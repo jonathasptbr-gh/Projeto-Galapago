@@ -29,19 +29,15 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clima.md#campo-de-vento).
 
-- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): fumaça densa e escura, desfiada nas pontas, sem bolas.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades. **Vento não se desenha com linha,** nem o das habilidades: mostra-se pelo ambiente e, se preciso, por vapor esparso, como fumaça.
-- **A chama** ([imagem aprovada](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), operador): grumos macios que se mesclam, com volume. Ajustes: línguas de alturas bem diferentes, falhas no meio, frente menos reta. No Artístico, por ora, a facetada.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
-- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva; a mata, a sombra e a baixada, mais verdes, o seguram. **Fere todos,** menos quem está com o elemento fogo; no chão queimado, carvão e cinza em pó, como na imagem da chama, com poucas brasas, macias (operador).
-- **A fumaça avisa de longe, esconde quem está dentro e espanta os bichos,** sem ferir; o vento a leva embora (decidido pelo operador).
-- **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
-- **Etapas** (divisão do agente): **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva). O fogo passa a ler a onda do anel, e os empurrões parados saem.
-  - Medido (média de 40 casos; células queimadas sem pulo, com os empurrões e com a onda), por tempo entre o fogo e o pulo: campo 0,5 s: 24,5, 16,7 e 22; floresta 0,5 s: 23,6, 16,3 e 20,9; floresta 2 s: 23,6, 17,4 e 22,5; nos outros (campo 2 s, os dois a 5 s), menos de 1 de diferença.
+- **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g. No chão queimado, carvão e cinza em pó, como na [imagem da chama](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), com poucas brasas, macias (operador).
+- **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
+- **Etapas** (divisão do agente):
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
-  - Depois: **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
+  - Depois: **VF1d**, o que falta do [desenho do fogo](../guias/render.md#chama-e-fumaça): a queimada em pó, o capim que some por sorteio e as flores e plantas miúdas que queimam junto; **VF1e**, corte e queda da árvore (até a E6e).
 
 ## Pontos de interesse
 

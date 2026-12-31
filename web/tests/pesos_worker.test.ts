@@ -57,9 +57,9 @@ describe('pesos do relevo vindos do Worker', () => {
       expect(m.pesos).toBeInstanceOf(Uint8Array);
       if (m.margem) comAgua++;
       const regiao = regiaoDoChunk(cx, cz, mapa, memo);
-      // Com os pesos do Worker e a hidrografia vazia: nenhuma bacia lida.
+      // Com o que o Worker manda (pesos, trilha e tom, como na cena) e a hidrografia vazia: nenhuma bacia lida.
       const salva = trocarMemoriaHidro();
-      const doWorker = relevoDoChunkComRegiao(cx, cz, mapa, regiao, edicoes, m.pesos);
+      const doWorker = relevoDoChunkComRegiao(cx, cz, mapa, regiao, edicoes, m.pesos, m.trilha, m.tom);
       expect(bacias(semente)).toBe(0);
       trocarMemoriaHidro(salva);
       const aqui = relevoDoChunkComRegiao(cx, cz, mapa, regiao, edicoes);

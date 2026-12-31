@@ -200,8 +200,8 @@ A **cratera** nasce do segundo toque, onde o [tiro](criatura.md#toque-tiro-e-bot
 - **O desenho vem nos quadros seguintes** (`processarRefeitos`): os chunks alcançados se montam de novo com dados do Worker, e os do mesmo selo trocam juntos. O chão velho fica à vista até lá. Se o Worker não responde em `ESPERA_REFEITO_MS`, a thread principal monta.
 - **APAGAR EDIÇÕES** (⚙ › MUNDO E SAVE) pede confirmação e recarrega.
 
-**O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos, em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fogo, fauna, hora e o lugar dela não entram: cada visita abre no início ou no canto do link, na hora do [jogo novo](clima.md#relógio-e-calendário).
-Sem edição, nada se grava. Falha do armazenamento só avisa no console.
+**O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos e a [queimada](clima.md#fogo), em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fauna, hora e o lugar dela não entram: cada visita abre no início ou no canto do link, na hora do [jogo novo](clima.md#relógio-e-calendário).
+Grava-se a cada selo e quando a aba sai da frente; sem selo nem queimada, nada. A queimada tem teto (`longe`, em `fogo.json`), e a mais antiga sai primeiro. Falha do armazenamento só avisa no console.
 **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima. **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
 
 **Armadilhas:**

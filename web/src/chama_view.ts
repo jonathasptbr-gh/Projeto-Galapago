@@ -1,0 +1,562 @@
+/**
+ * O DESENHO DA CHAMA E DA FUMAÇA no Natural (VF1d): uma nuvem de grumos macios, com lugar no mundo e volume.
+ *
+ * 1. **O quadro dos grumos** (1/3 do lado da tela), entre a cena e o passe final: uma chamada só. Cada instância é um pedaço de meia
+ *    célula que arde (um leito que ferve, uma língua que sobe, afina e se parte, e soltos) ou uma nuvem de fumaça. O movimento de cada
+ *    grumo é conta do vértice, sem memória: o processador só diz onde arde (`sim/chama`) e ordena os pedaços, de trás para a frente.
+ *    Dentro do pedaço a ordem já nasce certa: o leito vai pelo canto mais longe, e a língua, de baixo para cima.
+ * 2. **Por cima da tela** (`cenaPorCima`), depois do passe final, que amarelava o miolo claro: uma camada cola o quadro, apaga o que
+ *    está atrás da cena pela profundidade dela, soma o clarão e acende o chão em volta pela cor que a cena já tem.
+ */
+import * as THREE from 'three';
+import { glslHashSemSeno } from './glsl_comum';
+import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
+import { ruidoPeriodico } from './nuvens';
+import type { Pipeline } from './render';
+import { ALCANCE_DA_LUZ, CAMPOS, type CampoDaChama, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
+import { subirAte } from './subir_atributo';
+
+/** Pixels da tela por pixel do quadro dos grumos, em cada lado. */
+export const FATOR_DA_CHAMA = 3;
+/** Pedaços e nuvens num quadro. */
+export const MAX_PEDACOS = 1800;
+/** Bolas por nuvem de fumaça. */
+const BOLAS = 4;
+
+/**
+ * Quantos grumos por pedaço, e de que tamanho: [leito, língua, soltos, corpo]. De longe, ou com fogo demais na tela, menos e maiores: a
+ * área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
+ */
+export const NIVEIS = [[4, 13, 2, 0.96], [4, 9, 1, 1.18], [2, 6, 1, 1.85], [4, 18, 1, 1.95]] as const;
+/** O nível em que a lista traz um pedaço por célula, e não quatro. */
+export const INTEIRA = 3;
+/** Pixels por metro abaixo dos quais o nível seguinte basta. */
+const PX_POR_METRO = [50, 22, 11] as const;
+/** Células à vista acima das quais o nível seguinte entra. */
+const CELULAS = [105, 225, 400] as const;
+/** Quanto a medida tem de voltar para o nível voltar: na divisa ele não pisca. */
+const VOLTA = 0.85;
+
+/** O nível deste quadro, com o do anterior. */
+export function nivelDaChama(antes: number, pxPorMetro: number, celulas: number): number {
+  let n = 0;
+  for (let i = 0; i < CELULAS.length; i++) {
+    const k = antes > i ? VOLTA : 1;
+    if (pxPorMetro < PX_POR_METRO[i] / k || celulas > CELULAS[i] * k) n = i + 1;
+  }
+  return n;
+}
+
+const LADO_RUIDO = 128;
+/** Quatro ruídos que se repetem: duas nuvens, uma crista e uma nuvem fina. */
+function texturaDoRuido(): THREE.DataTexture {
+  const n = LADO_RUIDO * LADO_RUIDO, dados = new Uint8Array(n * 4);
+  const canais: readonly [number[], boolean][] = [[[8, 16, 32], false], [[10, 20, 40], false], [[8, 16, 32], true], [[20, 40], false]];
+  canais.forEach(([oitavas, crista], c) => {
+    const soma = new Float32Array(n);
+    let a = 1, menor = Infinity, maior = -Infinity;
+    for (const celulas of oitavas) {
+      const r = ruidoPeriodico(LADO_RUIDO, celulas, 4001 + c * 97 + celulas);
+      for (let i = 0; i < n; i++) soma[i] += a * (crista ? 1 - Math.abs(2 * r[i] - 1) : r[i]);
+      a *= 0.5;
+    }
+    for (const v of soma) { menor = Math.min(menor, v); maior = Math.max(maior, v); }
+    for (let i = 0; i < n; i++) dados[i * 4 + c] = ((soma[i] - menor) / (maior - menor)) * 255;
+  });
+  const t = new THREE.DataTexture(dados, LADO_RUIDO, LADO_RUIDO, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+/** Metros por volta do ruído que segura as falhas e a frente torta: o deslocamento da base entra nele sem emenda. */
+const VOLTA_RUIDO = 16;
+
+const VERTICE = `
+in vec4 iA, iB, iC;
+uniform sampler2D tR, tC;
+uniform vec4 uGrade;   // da base local ao texel do calor
+uniform vec2 uFase;    // da base local ao ruído do mundo
+uniform vec2 uVento;
+uniform vec3 uOlhar;   // do chão ao olho
+uniform vec4 uNivel;   // leito, língua, soltos, corpo
+uniform float uLinguas; // por pedaço
+uniform float uT;
+out vec4 vP;           // posição na bola, girada e reta
+out vec4 vD;           // calor (negativo: fumaça), sorteio, força, fundo
+out float vI;          // idade da fumaça
+${glslHashSemSeno('h1')}float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float calorCru(vec2 p) { return textureLod(tC, p * uGrade.xy + uGrade.zw, 0.0).r; }
+// O calor num ponto: a frente entra torta pelo ruído, e há falhas por dentro que abrem e fecham devagar.
+float calorEm(vec2 p) {
+  vec2 q = p / ${VOLTA_RUIDO.toFixed(1)} + uFase;
+  vec4 n = textureLod(tR, q, 0.0);
+  float falha = textureLod(tR, q * 2.0 + vec2(uT * 0.006, -uT * 0.004), 0.0).g;
+  return calorCru(p + (n.rg - 0.5) * 2.1) * mix(0.1, 1.0, sv(0.2, 0.34, falha));
+}
+// O claro se junta em trechos de um a dois metros, que passeiam: grumo branco sozinho lê como bola solta.
+float miolo(vec2 p) { return 0.78 + 0.5 * sv(0.42, 0.72, textureLod(tR, (p / 16.0 + uFase) * 1.0 + vec2(-uT * 0.008, uT * 0.005), 0.0).a); }
+void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(0.0); vI = 0.0; }
+
+void main() {
+  float k = position.z, forca = 1.0, calor, sorte, r;
+  vec2 lado = vec2(1.0), eixo = vec2(1.0, 0.0);
+  vec3 c;
+  vI = -1.0;
+  if (iB.w < -8.0) {
+    // Uma nuvem: bolas em volta do centro, que se esticam no rumo em que ela anda. iA: centro e raio; iB: idade, sorteio, força.
+    if (k >= ${BOLAS.toFixed(1)}) { some(); return; }
+    float u = iB.x, s = iB.y, a = 6.2832 * (s + k * 0.27) + u * (s - 0.5) * 3.0, e = 0.3 + 0.4 * h1(vec2(s * 91.0, k));
+    c = iA.xyz + iA.w * vec3(cos(a) * e, (h1(vec2(s * 57.0, k)) - 0.4) * 0.8, sin(a) * e);
+    r = iA.w * (0.62 + 0.34 * h1(vec2(s * 33.0, k)));
+    sorte = h1(vec2(s * 71.0, k));
+    vec2 rumo = (viewMatrix * vec4(iC.yzw, 0.0)).xy;
+    eixo = normalize(rumo + vec2(1e-4, 0.0));
+    lado = vec2(1.2 + 0.45 * u, 1.0);
+    // Onde ela taparia o fogo visto daqui, abre: escolha de desenho.
+    float desce = uOlhar.y > 0.3 ? max(0.0, c.y - iC.x - 0.5) / uOlhar.y : 0.0;
+    float tapa = uOlhar.y > 0.3 ? sv(0.1, 0.55, calorCru(c.xz - uOlhar.xz * desce)) : 0.0;
+    forca = iB.z * (1.0 - 0.93 * tapa);
+    if (forca < 0.07) { some(); return; }
+    calor = -(0.01 + 0.99 * (1.0 - sv(0.0, 0.3, u)) * min(1.0, iB.z));
+    vI = u;
+  } else {
+    // iA: centro e porte; iB: lados e inclinação do chão; iC: ânimo, sorteio.
+    float semente = iC.y * 977.0, porte = 0.62 + 1.13 * iA.w, animo = iC.x;
+    #define S(i, n) h1(vec2(semente + (i) * 1.37, (n) + 0.5))
+    float nL = uNivel.x, nK = uNivel.y;
+    if (k < nL) {
+      // O leito: baixo e largo, ferve no lugar. O canto mais longe do olho vai primeiro.
+      vec2 longe = step(0.0, -uOlhar.xz), q;
+      bool emX = abs(uOlhar.x) > abs(uOlhar.z);
+      if (nL > 3.5) {
+        vec2 meio = emX ? vec2(longe.x, 1.0 - longe.y) : vec2(1.0 - longe.x, longe.y);
+        q = k < 0.5 ? longe : k < 1.5 ? meio : k < 2.5 ? 1.0 - meio : 1.0 - longe;
+        q = q * 0.5 + 0.25;
+      } else {
+        float outro = step(0.5, S(9.0, 77.0)), a = emX ? longe.x : longe.y, b = k < 0.5 ? a : 1.0 - a;
+        q = (emX ? vec2(b, abs(b - outro)) : vec2(abs(b - outro), b)) * 0.5 + 0.25;
+      }
+      float id = floor(q.x * 4.0) + 5.0 * floor(q.y * 4.0), v = 0.6 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = floor(u), t = u - g, gm = mod(g, 512.0);
+      vec2 p = q + (vec2(S(id, gm + 3.0), S(id, gm + 31.0)) - 0.5) * (nL > 3.5 ? 0.62 : 0.8);
+      p = iA.xz + (p - 0.5) * iB.xy;
+      float qs = sv(0.15, 0.64, calorEm(p));
+      if (S(id, 8.0) > qs * 1.8) { some(); return; }
+      c = vec3(p.x, 0.06 + (0.12 + 0.42 * porte * animo * qs) * t * (0.5 + S(id, gm + 7.0)), p.y);
+      r = (0.17 + 0.09 * S(id, 5.0)) * sin(3.14 * sqrt(max(t, 0.0))) * (0.5 + 0.5 * qs);
+      calor = (0.2 + 0.58 * qs) * miolo(p) * (1.0 - 0.35 * t) * (0.8 + 0.26 * S(id, 6.0));
+      sorte = S(id, gm + 9.0);
+      forca = 0.85;
+      lado.y = 1.25;
+    } else if (k < nL + nK) {
+      // A língua: uma coluna redonda. O lugar na fila é a altura (o grumo de baixo é sempre o primeiro); o grumo sobe trocando de lugar.
+      k -= nL;
+      nK /= uLinguas;
+      float j = floor(k / nK);
+      k -= j * nK;
+      semente += j * 53.0;
+      vec2 p = vec2(S(41.0, 0.0), S(42.0, 0.0));
+      if (uLinguas > 1.5) {
+        // Duas no mesmo pedaço: primeiro a da metade mais longe do olho.
+        vec2 metade = abs(1.0 - j - step(0.0, uOlhar.xz));
+        p = abs(uOlhar.x) > abs(uOlhar.z) ? vec2(0.5 * (p.x + metade.x), p.y) : vec2(p.x, 0.5 * (p.y + metade.y));
+      }
+      p = iA.xz + (p - 0.5) * iB.xy;
+      float qs = sv(0.15, 0.64, calorEm(p)), hs = S(46.0, 0.0);
+      if (hs > qs * 1.25 + 0.05) { some(); return; }
+      // Alturas bem diferentes: quase todas baixas, algumas o dobro, uma ou outra bem acima, e cada uma respira no seu tempo.
+      float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
+      float alto = porte * animo * (0.32 + 0.7 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.25 + 0.8 * qs);
+      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs);
+      float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
+      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (1.05 - 0.8 * t), tn = uT - t * v;
+      vec2 d = vec2(cos(an), sin(an)) * ra * R, bal = 0.2 * t * vec2(sin(tn * 3.3 + S(44.0, 0.0) * 6.28), cos(tn * 2.7 + S(45.0, 0.0) * 6.28));
+      // Frio na volta da coluna vista daqui, e não na frente dela: o miolo aparece claro de qualquer lado.
+      float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
+      c = vec3(p.x + d.x + bal.x, 0.05 + alto * t * (0.85 + 0.3 * S(i, 4.0)), p.y + d.y + bal.y);
+      r = (0.125 + 0.055 * S(i, 6.0)) * pow(max(1.0 - t, 0.0), 0.6) * sv(-0.1, 0.12, t) * (1.0 - sv(0.45, 1.0, t) * 1.5 * S(i, 8.0)) * (0.7 + 0.3 * qs);
+      calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
+      sorte = S(i, 9.0);
+      // De cima, a ponta escura cairia bem no meio da base clara, como um olho: ali ela rareia.
+      forca = (0.8 - 0.1 * t) * (1.0 - 0.75 * max(uOlhar.y, 0.0) * sv(0.45, 0.95, t));
+      lado.y = 1.5 + 0.6 * t;
+    } else if (k < nL + uNivel.y + uNivel.z) {
+      // Os soltos: pedaços que se desprendem, sobem e somem.
+      float id = 300.0 + k, v = 0.7 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = mod(floor(u), 512.0), t = fract(u);
+      vec2 p = iA.xz + (vec2(S(id, g + 5.0), S(id, g + 6.0)) - 0.5) * iB.xy;
+      float qs = sv(0.1, 0.62, calorEm(p));
+      if (S(id, g + 3.0) > 0.1 + 0.5 * qs) { some(); return; }
+      c = vec3(p.x + 0.1 * sin(uT * 5.0 + id), 0.1 + porte * animo * (0.35 + 0.35 * S(id, g + 4.0)) * (0.6 + 1.7 * t), p.y);
+      r = (0.05 + 0.055 * S(id, g + 14.0)) * (1.0 - t);
+      calor = 0.58 - 0.24 * t;
+      sorte = S(id, g + 9.0);
+      forca = 0.95 * sv(0.05, 0.35, t);
+      lado.y = 1.2;
+    } else { some(); return; }
+    if (r < 0.034) { some(); return; }
+    r *= uNivel.w;
+    calor = min(calor, 0.84);
+    vec2 longe = c.xz - iA.xz;
+    c.xz += uVento * (c.y * 0.25 + c.y * c.y * 0.12);
+    c.y += iA.y + dot(longe, iB.zw);
+  }
+  vec4 m = viewMatrix * vec4(c, 1.0);
+  // Colado à câmera o grumo sozinho taparia a tela: ele some antes de chegar lá.
+  forca *= sv(1.4, 4.0, -m.z);
+  if (forca < 0.02) { some(); return; }
+  vec2 q = position.xy * lado;
+  vP = vec4(position.xy, eixo * q.x + vec2(-eixo.y, eixo.x) * q.y);
+  vD = vec4(calor, sorte, forca, -m.z);
+  m.xy += vP.zw * r;
+  gl_Position = projectionMatrix * m;
+}`;
+
+/** A cor do calor, de 0 a 1, em raiz (o fragmento eleva ao quadrado): brasa, vermelho, laranja, amarelo e quase branco. */
+function texturaDaBrasa(): THREE.DataTexture {
+  const n = 128, dados = new Uint8Array(n * 4), sv = THREE.MathUtils.smoothstep;
+  const paradas: readonly [readonly number[], number, number][] = [[[0.86, 0.085, 0.006], 0.02, 0.24], [[1, 0.27, 0.014], 0.2, 0.46], [[1, 0.62, 0.075], 0.46, 0.74], [[1, 0.92, 0.6], 0.7, 1]];
+  for (let i = 0; i < n; i++) {
+    const c = [0.3, 0.014, 0.002], h = (i + 0.5) / n;
+    for (const [cor, de, ate] of paradas) for (let k = 0; k < 3; k++) c[k] += (cor[k] - c[k]) * sv(h, de, ate);
+    c.forEach((v, k) => { dados[i * 4 + k] = Math.sqrt(v) * 255; });
+    dados[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(dados, n, 1);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+const FRAGMENTO = `
+uniform sampler2D tR, tB;
+uniform float uT, uNoite;
+uniform vec3 uSol, uLuz;
+in vec4 vP;
+in vec4 vD;
+in float vI;
+layout(location = 0) out vec4 oCor;
+layout(location = 1) out vec4 oFundo;
+void main() {
+  float longe = dot(vP.xy, vP.xy);
+  oCor = oFundo = vec4(0.0);
+  if (longe >= 1.0) return; // O canto do quadrado: nada a somar.
+  if (vI >= 0.0) {
+    // Fumaça: a bola entra torcida e comida pelo ruído, cada vez mais, até sobrar fiapo; clara do lado da luz.
+    vec2 w = texture(tR, vP.xy * 0.12 + vD.y * 5.0).rg - 0.5;
+    vec2 p = vP.xy + w * (0.9 + 0.9 * vI);
+    float d = 1.0 - dot(p, p), fio = texture(tR, p * vec2(0.14, 0.34) + vD.y * 3.0 - vec2(uT * 0.02, 0.0)).b - 0.5, m = texture(tR, vP.xy * 0.3 + w * 0.4 + vD.y - vec2(0.0, uT * 0.03)).a - 0.5;
+    float borda = (1.0 - smoothstep(0.3, 0.9, longe + fio * 1.1 + m * 0.5)) * min(1.0, 5.0 - 5.0 * longe);
+    float f = smoothstep(0.02, 0.85, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
+    vec3 N = normalize(vec3(vP.zw + w * 0.9, sqrt(max(d, 0.0)) + 0.05));
+    float l = clamp(dot(N, uSol) * 0.55 + 0.45 + m * 0.35, 0.0, 1.0), aceso = -vD.x - 0.01;
+    vec3 k = mix(vec3(0.011, 0.0092, 0.008), vec3(0.112, 0.101, 0.084), l * l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
+    k += vec3(0.012, 0.017, 0.034) * l * uNoite + vec3(1.0, 0.24, 0.03) * aceso * (0.16 + 0.2 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l));
+    oCor = vec4(k * f, f);
+    oFundo = vec4(vD.w * f, f, 0.0, f);
+    return;
+  }
+  // Cada grumo é uma bola macia de beira irregular: quente no meio e embaixo, mais fria na volta, o que deixa ver um por um.
+  float d = 1.0 - longe, n = texture(tR, vP.xy * 0.2 + vD.y * 7.0 + vec2(0.0, uT * 0.12)).g - 0.5;
+  float a = smoothstep(0.0, 0.95, d + n * 1.1 * (1.15 - d)) * vD.z;
+  vec3 c = texture(tB, vec2(vD.x * (0.64 + 0.44 * d) + n * 0.22 - 0.09 * vP.y, 0.5)).rgb;
+  oCor = vec4(c * c * a, a * 0.86);
+  oFundo = vec4(vD.w * a * 0.86, 0.0, 0.0, a * 0.86);
+}`;
+
+/**
+ * O clarão: a chama borrada (R) e a distância dela (G), num quadro de `FATOR_DO_CLARAO` vezes menos lado. É mancha larga e muda devagar:
+ * contada uma vez ali, sai de cada pixel da tela.
+ */
+const FATOR_DO_CLARAO = 4;
+const CLARAO = `
+uniform sampler2D tF, tD;
+uniform vec2 uPixel;
+varying highp vec2 vU;
+void main() {
+  float c = textureLod(tF, vU, 3.8).r * 0.42 + textureLod(tF, vU + uPixel * vec2(7.0, 4.0), 4.4).r * 0.34 + textureLod(tF, vU + uPixel * vec2(-5.0, -8.0), 5.1).r * 0.6;
+  gl_FragColor = vec4(max(0.0, c * c / (c + 0.09) - 0.035), textureLod(tD, vU, 4.4).r / max(textureLod(tF, vU, 4.4).a, 1e-3), 0.0, 1.0);
+}`;
+
+const COLA = `
+uniform highp sampler2D tProf;
+uniform sampler2D tF, tD, tCena, tC, tH;
+uniform highp vec4 uFundura;   // quanto o ponto do mundo (homogêneo, a partir da base) anda por unidade de profundidade
+uniform highp vec3 uOlho;
+uniform vec3 uFrente;
+uniform vec4 uGrade;
+uniform vec2 uVeu;
+uniform float uClarao, uAcende, uToma;
+uniform vec3 uArCor;   // a névoa da cena, com a exposição e o tom da tela
+uniform vec2 uAr;
+varying highp vec2 vU;
+varying highp vec4 vQ;
+vec3 emSrgb(vec3 c) { return 1.055 * pow(max(c, vec3(0.0)) + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
+void main() {
+  highp float z = texture2D(tProf, vU).r;
+  highp vec4 q = vQ + uFundura * z;
+  highp vec3 p = q.xyz / q.w;
+  highp float fundo = dot(p - uOlho, uFrente);
+  vec4 f = textureLod(tF, vU, 0.0);
+  highp vec2 dF = textureLod(tD, vU, 0.0).rg / max(f.a, 1e-3);
+  // A cena na frente da chama a tapa, com um palmo de passagem: o tronco no meio do fogo não a corta em fio. A fumaça (dF.y) entra pelo
+  // capim com mais folga: rente ao chão, a borda dele a cortaria em linha reta.
+  float a = smoothstep(0.02, 0.7, f.a) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
+  float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
+  // O clarão é do ar em volta do fogo: a copa bem na frente dele fica quase sem.
+  highp vec2 h = texture2D(tH, vU).rg;
+  float c = h.x * uClarao * (0.2 + 0.8 * smoothstep(-5.0, -1.0, fundo - h.y));
+  if (a < 0.004 && c < 0.002 && luz * uAcende < 0.03) { gl_FragColor = vec4(0.0); return; }
+  vec3 fogo = a < 0.004 ? vec3(0.0) : emSrgb(f.rgb / max(f.a, 1e-3));
+  // A névoa que já cobre a cena cobre a fumaça; a chama brilha através dela.
+  fogo = mix(fogo, uArCor, smoothstep(uAr.x, uAr.y, dF.x) * (0.35 + 0.65 * clamp(dF.y, 0.0, 1.0)));
+  if (a > 0.98) { gl_FragColor = vec4(fogo, 1.0) * veu; return; }
+  vec3 cena = texture2D(tCena, vU).rgb;
+  // De noite ela também toma o lugar do azul que o passe final pôs: só somada, o chão perto do fogo sairia cinza.
+  float toma = min(0.88, luz * uToma);
+  // A luz do fogo guarda a cor do que alcança (a copa segue verde) e um tanto da claridade, que a noite já azulou.
+  vec3 acesa = cena * mix(vec3(1.0), vec3(1.0, 0.7, 0.35), toma) + mix(cena, vec3(max(cena.r, max(cena.g, cena.b))), 0.35) * vec3(1.0, 0.4, 0.05) * luz * uAcende + vec3(1.0, 0.27, 0.03) * c;
+  gl_FragColor = vec4((fogo * a + (emSrgb(acesa) - emSrgb(cena) * (1.0 - toma)) * (1.0 - a)) * veu, (a + toma * (1.0 - a)) * veu);
+}`;
+
+export interface QuadroDaChama {
+  /** O que `listarChama` devolveu, a partir de `base`: a célula inteira ou em quatro, como o `nivel()` pede. */
+  readonly pedacos: Float32Array;
+  readonly nPedacos: number;
+  readonly nuvens: readonly Nuvem[];
+  readonly campo: CampoDaChama;
+  /** O ponto do mundo de onde tudo se mede: números pequenos na GPU, longe da origem. */
+  readonly base: readonly [number, number, number];
+  readonly tempo: number;
+  /** O vento na chama (m/s). */
+  readonly vento: { readonly x: number; readonly y: number };
+  readonly luz: THREE.Color;
+  /** Rumo do sol ou da lua. */
+  readonly sol: THREE.Vector3;
+  readonly nevoa: THREE.Scene['fog'];
+}
+
+export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCima' | 'uniforms' | 'antesDoFinal'>) {
+  const r = pipeline.renderer, nQuads = Math.max(...NIVEIS.map(([a, b, c]) => a + b + c));
+  const geo = new THREE.InstancedBufferGeometry(), cantos = new Float32Array(nQuads * 12), indices = new Uint16Array(nQuads * 6);
+  for (let k = 0; k < nQuads; k++) {
+    [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k].forEach((v, i) => { cantos[k * 12 + i] = v; });
+    [0, 1, 2, 0, 2, 3].forEach((v, i) => { indices[k * 6 + i] = k * 4 + v; });
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(cantos, 3));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  const inst = (nome: string): THREE.InstancedBufferAttribute => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PEDACOS * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute(nome, a);
+    return a;
+  };
+  const A = inst('iA'), B = inst('iB'), C = inst('iC');
+  const tCalor = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  tCalor.minFilter = tCalor.magFilter = THREE.LinearFilter;
+  const U = {
+    tR: { value: texturaDoRuido() }, tB: { value: texturaDaBrasa() }, tC: { value: tCalor }, uGrade: { value: new THREE.Vector4() }, uFase: { value: new THREE.Vector2() },
+    uVento: { value: new THREE.Vector2() }, uOlhar: { value: new THREE.Vector3(0, 1, 0) }, uNivel: { value: new THREE.Vector4(...NIVEIS[0]) }, uLinguas: { value: 1 }, uT: { value: 0 },
+    uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuz: { value: new THREE.Color(1, 1, 1) }, uNoite: LUZ_DOS_ELEMENTOS.uElNoite,
+  };
+  const mistura = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
+  const grumos = new THREE.Mesh(geo, new THREE.ShaderMaterial({ name: 'chama-grumos', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERTICE, fragmentShader: FRAGMENTO, ...mistura }));
+  grumos.frustumCulled = false;
+  const cenaF = new THREE.Scene(), camF = new THREE.Camera();
+  cenaF.add(grumos);
+  camF.matrixAutoUpdate = camF.matrixWorldAutoUpdate = false;
+
+  let alvo: THREE.WebGLRenderTarget | null = null;
+  const alvoH = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  const doPasse = pipeline.uniforms, UC = {
+    tProf: doPasse.tDepth, tCena: doPasse.tScene, uVeu: doPasse.uVeu,
+    tF: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tC: U.tC, uGrade: U.uGrade,
+    uVolta: { value: new THREE.Matrix4() }, uFundura: { value: new THREE.Vector4() }, uOlho: { value: new THREE.Vector3() }, uFrente: { value: new THREE.Vector3() }, uPixel: { value: new THREE.Vector2() },
+    uCaixa: { value: new THREE.Vector4(-1, -1, 1, 1) }, uClarao: { value: 0 }, uAcende: { value: 0 }, uToma: { value: 0 },
+    uArCor: { value: new THREE.Color() }, uAr: { value: new THREE.Vector2(1e4, 2e4) },
+  };
+  /** A névoa da cena, com a exposição e o tom do passe final, que não passa por cima da camada. */
+  const porAr = ({ color, near, far }: THREE.Fog): void => {
+    const c = UC.uArCor.value.copy(color).multiplyScalar(doPasse.uExposicao.value), b = doPasse.uBranco.value;
+    const l = Math.max(1e-5, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+    c.multiplyScalar((1 + l / (b * b)) / (1 + l)).convertLinearToSRGB();
+    UC.uAr.value.set(near, far);
+  };
+  const quad = new THREE.BufferGeometry();
+  quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+  quad.setIndex([0, 1, 2, 0, 2, 3]);
+  const cola = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    name: 'chama-cola', uniforms: UC, fragmentShader: COLA, ...mistura,
+    vertexShader: 'uniform vec4 uCaixa; uniform mat4 uVolta; varying highp vec2 vU; varying highp vec4 vQ; void main() { vec2 p = mix(uCaixa.xy, uCaixa.zw, position.xy); vU = p * 0.5 + 0.5; vQ = uVolta * vec4(p, -1.0, 1.0); gl_Position = vec4(p, 0.0, 1.0); }',
+  }));
+  const clarao = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    name: 'chama-clarao', uniforms: { tF: UC.tF, tD: UC.tD, uPixel: UC.uPixel }, fragmentShader: CLARAO, depthTest: false, depthWrite: false,
+    vertexShader: 'varying highp vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy * 2.0 - 1.0, 0.0, 1.0); }',
+  }));
+  clarao.frustumCulled = false;
+  const cenaH = new THREE.Scene();
+  cenaH.add(clarao);
+  cola.name = 'fogo:chama';
+  cola.frustumCulled = false;
+  cola.visible = false;
+  cola.renderOrder = -10; // Embaixo do pontilhado do caminho.
+  pipeline.cenaPorCima.add(cola);
+
+  const fundo = new Float32Array(MAX_PEDACOS), ordem = new Uint32Array(MAX_PEDACOS), nuvem = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
+  const PV = new THREE.Matrix4(), ponto = new THREE.Vector4(), corAntes = new THREE.Color(), olhar = new THREE.Vector3();
+  const caixa = [1, 1, -1, -1];
+  let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false;
+
+  /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
+  const abrir = (x: number, y: number, z: number, raio: number): void => {
+    ponto.set(x, y, z, 1).applyMatrix4(PV);
+    if (ponto.w <= -raio) return; // Inteiro atrás do olho.
+    if (ponto.w <= 0.05) { caixa[0] = caixa[1] = -1; caixa[2] = caixa[3] = 1; return; }
+    const e = camF.projectionMatrix.elements, rx = (raio * e[0]) / ponto.w, ry = (raio * e[5]) / ponto.w, nx = ponto.x / ponto.w, ny = ponto.y / ponto.w;
+    caixa[0] = Math.max(-1, Math.min(caixa[0], nx - rx));
+    caixa[1] = Math.max(-1, Math.min(caixa[1], ny - ry));
+    caixa[2] = Math.min(1, Math.max(caixa[2], nx + rx));
+    caixa[3] = Math.min(1, Math.max(caixa[3], ny + ry));
+  };
+
+  const alvoDe = (w: number, h: number): THREE.WebGLRenderTarget => {
+    const lw = Math.max(1, Math.round(w / FATOR_DA_CHAMA)), lh = Math.max(1, Math.round(h / FATOR_DA_CHAMA));
+    if (!alvo) alvo = new THREE.WebGLRenderTarget(lw, lh, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+    else if (alvo.width !== lw || alvo.height !== lh) alvo.setSize(lw, lh);
+    alvoH.setSize(Math.ceil(lw / FATOR_DO_CLARAO), Math.ceil(lh / FATOR_DO_CLARAO));
+    [UC.tF.value, UC.tD.value] = alvo.textures;
+    UC.tH.value = alvoH.texture;
+    UC.uPixel.value.set(1 / lw, 1 / lh);
+    return alvo;
+  };
+
+  /** Junta os pedaços e as nuvens numa lista só, ordenada, e abre a `caixa` para o que se vê deles. */
+  function encher(q: QuadroDaChama): void {
+    const { pedacos: P, base } = q, vista = camF.matrixWorldInverse.elements, a = A.array, b = B.array, c = C.array;
+    const nN = Math.min(q.nuvens.length, MAX_PEDACOS), nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
+    for (let i = 0; i < nP; i++) {
+      const p = i * CAMPOS;
+      fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
+      // A margem é a do clarão e a da luz no chão de dia.
+      abrir(P[p], P[p + 1] + 0.8, P[p + 2], 4.5);
+      // A língua rara da árvore passa muito das outras, e o vento a deita (a conta do vértice).
+      const y = 9 * P[p + 7], leva = y * 0.25 + y * y * 0.12;
+      if (P[p + 7] > 0.5) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
+    }
+    // De noite a luz no chão se vê até onde ela chega: cortada na margem do dia, faria uma linha reta.
+    if (!q.campo.vazio && U.uNoite.value > 0.02) {
+      const { caixa: [x0, z0, x1, z1], origem: [ox, oz] } = q.campo;
+      for (const x of [x0, x1]) for (const z of [z0, z1]) abrir(x + ox - base[0], 0, z + oz - base[2], ALCANCE_DA_LUZ);
+    }
+    for (let i = 0; i < nN; i++) {
+      nuvemEm(q.nuvens[i], q.tempo, nuvem);
+      fundo[nP + i] = vista[2] * (nuvem.x - base[0]) + vista[6] * (nuvem.y - base[1]) + vista[10] * (nuvem.z - base[2]);
+    }
+    ordenarPorFundo(fundo, n, ordem);
+    for (let k = 0; k < n; k++) {
+      const i = ordem[k], o = k * 4;
+      if (i < nP) {
+        const p = i * CAMPOS;
+        a[o] = P[p]; a[o + 1] = P[p + 1]; a[o + 2] = P[p + 2]; a[o + 3] = P[p + 7];
+        b[o] = P[p + 3]; b[o + 1] = P[p + 4]; b[o + 2] = P[p + 5]; b[o + 3] = P[p + 6];
+        c[o] = P[p + 8]; c[o + 1] = P[p + 9]; c[o + 2] = 0; c[o + 3] = 0;
+        continue;
+      }
+      const v = q.nuvens[i - nP];
+      nuvemEm(v, q.tempo, nuvem);
+      const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2], u = nuvem.idade, sv = THREE.MathUtils.smoothstep;
+      a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nuvem.r;
+      b[o] = u; b[o + 1] = v.semente; b[o + 3] = -9;
+      b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25);
+      c[o] = v.y - base[1] - 0.5; c[o + 1] = v.vx; c[o + 2] = v.vy; c[o + 3] = v.vz;
+      abrir(x, y, z, nuvem.r * 3);
+    }
+    subirAte(A, n);
+    subirAte(B, n);
+    subirAte(C, n);
+    geo.instanceCount = n;
+  }
+
+  function pintar(camera: THREE.Camera, w: number, h: number): void {
+    const q = agora;
+    if (!q && aquecido) return;
+    camF.projectionMatrix.copy(camera.projectionMatrix);
+    camF.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    caixa.fill(1, 0, 2).fill(-1, 2);
+    if (q) {
+      const { campo, base } = q, e = camera.matrixWorldInverse.elements, f = camF.matrixWorldInverse.copy(camera.matrixWorldInverse).elements;
+      for (let i = 0; i < 3; i++) f[12 + i] = e[i] * base[0] + e[4 + i] * base[1] + e[8 + i] * base[2] + e[12 + i];
+      camF.matrixWorld.copy(camF.matrixWorldInverse).invert();
+      PV.multiplyMatrices(camF.projectionMatrix, camF.matrixWorldInverse);
+      UC.uVolta.value.copy(PV).invert();
+      UC.uFundura.value.fromArray(UC.uVolta.value.elements, 8).multiplyScalar(2);
+      UC.uOlho.value.setFromMatrixPosition(camF.matrixWorld);
+      olhar.set(f[2], f[6], f[10]).normalize();
+      U.uOlhar.value.copy(olhar);
+      UC.uFrente.value.copy(olhar).negate();
+      U.uGrade.value.set(1 / campo.largura, 1 / campo.altura, (base[0] - campo.origem[0]) / campo.largura, (base[2] - campo.origem[1]) / campo.altura);
+      const fase = (v: number): number => ((v / VOLTA_RUIDO) % 1 + 1) % 1;
+      U.uFase.value.set(fase(base[0]), fase(base[2]));
+      U.uT.value = q.tempo % 2048;
+      U.uVento.value.set(q.vento.x, q.vento.y);
+      U.uLuz.value.copy(q.luz);
+      U.uSol.value.copy(q.sol).transformDirection(camera.matrixWorldInverse);
+      const noite = U.uNoite.value, treme = 0.94 + 0.06 * Math.sin(q.tempo * 7.3) * Math.sin(q.tempo * 4.1 + 1);
+      UC.uClarao.value = (0.18 + 0.2 * noite) * treme;
+      UC.uAcende.value = (0.4 + 21 * noite) * treme;
+      UC.uToma.value = 1.9 * noite;
+      if (q.nevoa instanceof THREE.Fog) porAr(q.nevoa);
+      const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
+      const [leito, lingua, soltos, corpo] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.nPedacos / (nivel === INTEIRA ? 1 : 4));
+      U.uNivel.value.set(leito, lingua, soltos, corpo);
+      U.uLinguas.value = nivel === INTEIRA ? 2 : 1;
+      geo.setDrawRange(0, Math.max(BOLAS, leito + lingua + soltos) * 6);
+      encher(q);
+      cola.visible = caixa[2] > caixa[0] && caixa[3] > caixa[1];
+      UC.uCaixa.value.fromArray(caixa);
+      // Vale do próximo quadro em diante: a lista deste veio no feitio do nível de agora.
+      nivel = proximo;
+      if (!cola.visible) return;
+    } else {
+      // No aquecimento: compila tudo e cria os alvos, sem fogo nenhum; a camada, fora da tela.
+      geo.instanceCount = 1;
+      UC.uCaixa.value.setScalar(3);
+      cola.visible = true;
+    }
+    const antes = r.getRenderTarget(), alfa = r.getClearAlpha(), limpa = r.autoClear;
+    r.getClearColor(corAntes);
+    r.setClearColor(0, 0);
+    r.autoClear = true;
+    r.setRenderTarget(alvoDe(w, h));
+    r.render(cenaF, camF);
+    r.setRenderTarget(alvoH);
+    r.render(cenaH, camF);
+    r.setRenderTarget(antes);
+    r.autoClear = limpa;
+    r.setClearColor(corAntes, alfa);
+    aquecido = true;
+  }
+  pipeline.antesDoFinal = pintar;
+
+  return {
+    /** O que o próximo desenho mostra; `null`: nada arde nem fumega. */
+    mostrar(q: QuadroDaChama | null): void {
+      agora = q;
+      if (!q) { cola.visible = false; return; }
+      cola.visible = true;
+      const { campo } = q;
+      if (tCalor.image.data !== campo.pixels) {
+        tCalor.dispose();
+        tCalor.image = { data: campo.pixels, width: campo.largura, height: campo.altura } as never;
+        tCalor.needsUpdate = true;
+      }
+    },
+    nivel: () => nivel,
+    /** O campo andou: a textura sobe no próximo desenho. */
+    calorMudou(): void {
+      tCalor.needsUpdate = true;
+    },
+    /** Para os testes e a bancada. */
+    conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1] + NIVEIS[nivel][2]) + agora.nuvens.length * BOLAS : 0, caixa: [...caixa] }),
+  };
+}

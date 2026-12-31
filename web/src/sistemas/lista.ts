@@ -6,6 +6,7 @@ import { E, F } from '../registro_desempenho';
 import type { Marcas, Nascimento } from '../nucleo';
 import { criarCaminho } from './caminho';
 import { criarCamera } from './camera';
+import { criarChama } from './chama';
 import { criarChao } from './chao';
 import { criarCriatura } from './criatura';
 import { criarEntrada } from './entrada';
@@ -29,9 +30,10 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const vento = criarVento(jogo);
   const fogo = criarFogo(jogo);
   const noAr = criarNoAr(jogo);
+  const chama = criarChama(jogo);
   const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, noAr };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, noAr];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, noAr, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -105,6 +107,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.pegadas);
     r.clima.particulas(q, hora);
     noAr.desenho();
+    chama.passo(q);
     fase(F.particulas);
     r.ceu.nuvens(q);
     r.agua.luz(q);

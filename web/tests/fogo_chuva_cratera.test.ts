@@ -238,7 +238,8 @@ describe('a grama queimada', () => {
       const f = mata(s, 'campo'), view = criarFogoView(new THREE.Group());
       const pintar = (): void => { for (let k = 0; k < 3; k++) view.atualizar(f, k, 0.3, { x: 0, z: 0 }, () => 0); };
       const lido = (i: number): number => (tQueima.value.image.data as Uint8Array)[i] / 255;
-      rodar(f, 60, SECO);
+      // No verde: a queimada é pequena, e o canto da grade fica de pé.
+      rodar(f, 60, { ...SECO, secura: 0.3 });
       pintar();
       expect(uQueimaCaixa.value.toArray()).toEqual([s % 50, 3, 1 / 13, 1 / 13]);
       const c = 6 * 13 + 6;

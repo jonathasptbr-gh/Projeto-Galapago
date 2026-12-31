@@ -72,6 +72,15 @@ export function proximoModo(m: NomeModo): NomeModo {
  */
 export const LADO_MENOR_MAX = 720;
 
+/**
+ * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
+ * mais por pixel CSS: o serrilhado nessa densidade some no celular. O jogo em
+ * 720p (1,75 no S24) tem FXAA.
+ */
+export function pedeFxaa(densidade: number): boolean {
+  return densidade < 2;
+}
+
 /** O `dpr` do perfil, com o lado menor do desenho travado em `LADO_MENOR_MAX`. */
 export function dprTravado(dprPerfil: number, cssW: number, cssH: number): number {
   const menor = Math.max(1, Math.min(cssW, cssH));

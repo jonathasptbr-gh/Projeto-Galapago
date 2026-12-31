@@ -67,6 +67,7 @@ O [traço curto, o caminho](../guias/criatura.md#gestos-e-traço), o ícone e co
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
+- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, em imagem; (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se, e a cratera sai do gesto.
 - **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`), e o porte, que o corpo já lê e é sempre 1. Para a E6c, no git:
   - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
   - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
@@ -147,7 +148,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 ## Cenário destrutível
 
 - Hoje a cratera altera o solo, remove a flora e deixa escombro. Falta a resistência da árvore, a queda na direção do impacto, o tronco que vira obstáculo, a rebrota do que a cratera e a derrubada tiraram. Simulação determinística antes da animação.
-- O fogo já queima, rebrota em dias e afeta a microfauna. Faltam fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
+- O fogo já queima, rebrota em dias e afeta a microfauna. Faltam reação da fauna grande e combustível próprio de cada espécie de árvore.
 
 ## Perguntas abertas
 

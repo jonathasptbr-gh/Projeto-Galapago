@@ -130,7 +130,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
 - Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa.
 - Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste.
-- **MOMENTOS** dispara um instante: pôr do sol (`HORAS_ANTES_DO_OCASO`, com céu limpo e o ACELERADOR em 1×), noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo e a lista dos sons, um a um ou em sequência.
+- **MOMENTOS** dispara um instante: pôr do sol (`HORAS_ANTES_DO_OCASO`, com céu limpo e o ACELERADOR em 1×), noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, [incêndio no mato seco](clima.md#fogo) e a lista dos sons, um a um ou em sequência.
 - **Conferir:** testes `teleporte_lugares`, em várias sementes, e `teleporte_ida`.
 
 ## Censo de visibilidade
@@ -160,7 +160,7 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 |---|---|---|
 | `encaixeTexel` e `cacheSombra` (etapa `sombra-p0`), `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada`, `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `blocosSombra`, `contornoSombra`, `sombraMisturada` | ligadas | sem etapa própria: o censo desliga as duas primeiras; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, o contorno e a `sombraIndexada`; os testes, a mistura |
-| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento`, `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
+| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento`, `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | sem etapa: a contagem de `tools/captura/id_triangulos.mjs` a desliga, para numerar os triângulos |
 | `copaVentoNoVertice`, `campoVentoArvores` | ligadas | só medição: a etapa as desliga |
 | `sombraJunco` | ligada no Natural | o Artístico a desliga (a mancha borraria a cor lisa); a etapa a mede |

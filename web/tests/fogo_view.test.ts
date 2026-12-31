@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { criarFogoView } from '../src/fogo_view';
+import { MAX_CHAMAS, criarFogoView } from '../src/fogo_view';
 import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 
@@ -92,6 +92,69 @@ describe('chamas na troca de janela', () => {
     novo.copiarSobreposicaoDe(velho, dx, dz);
     view.atualizar(novo, 1 / 60, 1 / 60, { x: 105, z: 205 }, () => 0);
     expect(acesas()).toEqual(esperado);
+  });
+});
+
+describe('o que o incêndio desenha', () => {
+  const campo = (lado: number): Fogo => {
+    const f = new Fogo(lado, lado, [100, 200], 5);
+    for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) f.definirCelula({ x, y }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
+    return f;
+  };
+  const vista = (): { chamas: THREE.InstancedMesh; facetada: (sim: boolean) => void; ver: (f: Fogo, foco?: { x: number; z: number }) => THREE.Vector3[] } => {
+    const cena = new THREE.Scene(), view = criarFogoView(cena), chamas = cena.getObjectByName('fogo:chamas') as THREE.InstancedMesh, m = new THREE.Matrix4();
+    return { chamas, facetada: view.facetada, ver: (f, foco = { x: 105, z: 205 }) => {
+      view.atualizar(f, 0, 1 / 60, foco, () => 3);
+      return Array.from({ length: chamas.count }, (_, i) => (chamas.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m)));
+    } };
+  };
+
+  it('nunca passa do teto de chamas, e fica com as mais perto do foco', () => {
+    const f = campo(20), { ver } = vista();
+    for (let k = 0; k < 400; k++) f.acender({ x: k % 20, y: Math.floor(k / 20) }, SECO);
+    // As brasas que o mato solta ficam mais altas que o pé das chamas.
+    const p = ver(f).filter((c) => c.y < 3);
+    expect(p).toHaveLength(MAX_CHAMAS);
+    for (const c of p) expect(Math.hypot(c.x - 105, c.z - 205)).toBeLessThan(7);
+  });
+
+  it('a brasa no ar aparece onde está, acima do chão, e some quando cai', () => {
+    const f = campo(12), { ver, chamas } = vista();
+    f.acender({ x: 5, y: 5 }, SECO);
+    const so = ver(f).length;
+    f.brasas.soltar(109, 208, 0.5);
+    f.brasas.passo(0.4, () => ({ x: 0, y: 0 }));
+    const p = ver(f), brasa = p.find((c) => c.x === 109 && c.z === 208)!;
+    expect(p).toHaveLength(so + 1);
+    expect(brasa.y).toBeGreaterThan(3.5);
+    f.brasas.passo(60, () => ({ x: 0, y: 0 }));
+    expect(ver(f)).toHaveLength(so);
+    expect(chamas.visible).toBe(true);
+  });
+
+  it('no Natural a chama facetada não se desenha, mas a brasa no ar sim; de volta ao Artístico, as duas', () => {
+    const f = campo(12), { ver, facetada, chamas } = vista();
+    f.acender({ x: 5, y: 5 }, SECO);
+    const so = ver(f).length;
+    expect(so).toBeGreaterThan(0);
+    facetada(false);
+    expect(ver(f)).toHaveLength(0);
+    expect(chamas.visible).toBe(false);
+    f.brasas.soltar(109, 208, 0.5);
+    f.brasas.passo(0.4, () => ({ x: 0, y: 0 }));
+    expect(ver(f).map((p) => [p.x, p.z])).toEqual([[109, 208]]);
+    facetada(true);
+    expect(ver(f)).toHaveLength(so + 1);
+  });
+
+  it('a esfera do recorte segue o fogo: contém todas as chamas e não chega longe delas', () => {
+    const f = campo(20), { ver, chamas } = vista();
+    for (const c of [{ x: 2, y: 2 }, { x: 16, y: 14 }]) {
+      f.acender(c, SECO);
+      const p = ver(f);
+      for (const ponto of p) expect(chamas.boundingSphere!.containsPoint(ponto)).toBe(true);
+      expect(chamas.boundingSphere!.containsPoint(new THREE.Vector3(160, 3, 260))).toBe(false);
+    }
   });
 });
 

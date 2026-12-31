@@ -179,7 +179,7 @@ export function recusados(renderer: THREE.WebGLRenderer): { programas_quebrados?
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'contornoSombra', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo', 'sombraMisturada', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'sombraMisturada', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'campoVentoArvores',
 ] as const;
 
@@ -791,7 +791,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       // A cena vai crua para a tela: o que o passe final inteiro custa além de copiar.
       id: 'passe-final',
-      rotulo: 'passe final (antisserrilhado, nitidez, névoa e cor)',
+      rotulo: 'passe final (antisserrilhado, névoa e cor)',
       aplicar: () => pipeline.passeFinalCru(),
     },
     {
@@ -801,12 +801,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         pipeline.setQualidade(true, true, false);
         return () => pipeline.setQualidade(true, true, true);
       },
-    },
-    {
-      // AC4: a nitidez (RCAS) do passe final; só uniform, o programa é o mesmo.
-      id: 'nitidez',
-      rotulo: 'nitidez do passe final (AC4, RCAS)',
-      aplicar: () => trocarOtim({ nitidezFinal: false }),
     },
     {
       id: 'particulas',

@@ -1112,7 +1112,8 @@ describe('vegetação — reserva e robustez', () => {
     expect(img.height).toBe(CARTAO_LADO);
     expect(img.data.length).toBe(CARTAO_LADO * CARTAO_LADO * 4);
     expect(mapa.flipY).toBe(false);
-    expect(mapa.generateMipmaps).toBe(true);
+    // Os mips vêm prontos (`mipsDoCartao`), com a cobertura de perto.
+    expect(mapa.generateMipmaps).toBe(false);
     expect(matCartao.alphaTest).toBeGreaterThan(0);
     expect(matCartao.transparent).toBe(false);
 

@@ -1,5 +1,5 @@
 {
-  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). VEGETAÇÃO VERDE (decisão do operador 2026-12-04): cada ignição é um foco e o fogo só alcança até 'foco.raio_verde' células dele (± 'jitter_raio', esticado a favor do vento por 'alcance_vento'); capim e árvore secos terão raio maior no futuro.",
+  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). VEGETAÇÃO VERDE (decisão do operador 2026-12-04): cada ignição é um foco e o fogo só alcança até 'foco.raio_verde' células dele (± 'jitter_raio', esticado a favor do vento por 'alcance_vento'). MATO SECO: a célula em que secura × (1 − umidade) × (1 − verdor) chega a 'seco.limiar' e que tem ao menos 'seco.carga_minima' do que queimar acende a qualquer distância do foco. O verdor (decisão do operador 2026-12-31: o verde quebra o incêndio) junta quanto seguram, cada um até o seu valor em 'seco', a sombra da 'copa', a 'mata' fechada, a 'baixada' (na serra, a dobra úmida), a 'agua' por perto e a mancha fria do capim ('capim_frio'); a clareira de terra segura tudo; 'chamusca' é a parte da borda verde que ainda queima. 'brasa': a chance de a célula seca soltar uma ao pegar fogo (pela camada mais alta que arde), quanto ela voa e o que o vento a leva (m/s por unidade acima de 'limiar_vento').",
   "campo": {
     "subpasso": 0.1,
     "limiar_ignicao": 1.0,
@@ -49,7 +49,12 @@
     "arvoreta": { "carga": 0.6 },
     "salgueiro": { "carga": 0.5 }
   },
+  "fumaca": { "passo_s": 0.2, "por_s": 0.2, "some_s": 9, "leva_ms": 4, "espalha": 0.4, "espanta": 0.25, "susto_s": 3 },
+  "fere": { "alto_m": 1, "impacto_m": 2, "impacto_s": 4 },
+  "longe": { "frente_ms": 1.35, "blocos": 1024, "pontas": 2048 },
   "foco": { "raio_verde": 2.5, "jitter_raio": 0.7, "alcance_vento": 0.8 },
+  "seco": { "limiar": 0.5, "carga_minima": 0.5, "chamusca": 0.45, "copa": 0.55, "mata": 0.34, "baixada": 0.5, "agua": 0.5, "capim_frio": 0.34 },
+  "brasa": { "chance_capim": 0.02, "chance_arbusto": 0.05, "chance_arvore": 0.35, "vida_min_s": 1.2, "vida_max_s": 3.2, "limiar_vento": 0.1, "leva_ms": 8, "teto": 24 },
   "sub_bosque_arbusto": 0.4,
   "secura_por_estacao": [0.3, 0.9, 0.6, 0.1],
   "secura_fim_do_outono": 0.85,

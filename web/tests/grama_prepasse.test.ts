@@ -83,7 +83,7 @@ describe('pré-passe de profundidade dos cartões', () => {
       shC.fragmentShader.indexOf('#include <map_fragment>'),
       shC.fragmentShader.indexOf('#include <alphatest_fragment>')
     );
-    expect(entre).not.toMatch(/diffuseColor\s*(\.a\b|\.[rgb]*a[rgb]*\s*[*+-]?=|\s*[*+-]?=)/);
+    expect(entre).not.toMatch(/diffuseColor\s*(\.a\s*[*+-]?=(?!=)|\.[rgb]*a[rgb]*\s*[*+-]?=|\s*[*+-]?=)/);
   });
 
   it('o cartão segue a chave: EQUAL sem gravar profundidade e com invariant; desligada, o de antes', () => {

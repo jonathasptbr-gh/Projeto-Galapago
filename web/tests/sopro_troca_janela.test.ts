@@ -31,7 +31,7 @@ const localDe = (origem: Vec2, q: Vec2): Vec2 => ({ x: origem.x + q.x / PX, y: o
 /** O anel que nasce no bote, já em mundo. */
 function soproDoBote(origem: Vec2, c: { _boteDe: Vec2; _boteAte: Vec2 }): SoproDoBote {
   const local = new VentoLocal(ventoJson.anel);
-  local.soltarAnel(localDe(origem, c._boteDe), localDe(origem, c._boteAte), localDe(origem, c._boteDe));
+  local.soltarAnel(localDe(origem, c._boteDe), localDe(origem, c._boteAte));
   return { ...local.anel! };
 }
 

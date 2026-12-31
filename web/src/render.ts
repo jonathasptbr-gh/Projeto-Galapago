@@ -13,7 +13,7 @@ import { alivioNevoa } from './nevoa_perto';
 import type { CameraVista } from './camera_vista';
 import { VEU } from './sim/camera_proxima';
 import { criarOrdemOpacos } from './ordem_opacos';
-import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from './nitidez';
+import { pedeFxaa } from './qualidade';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
 export interface QuadroEstilo extends EstadoDaCor {
@@ -264,7 +264,6 @@ export class Pipeline {
       uFar: { value: 200 },
       // ESTILO (E1, `dados/estilo.json` → `pos`).
       uFxaa: { value: 1 },
-      uNitidez: { value: 0 },
       uExposicao: { value: 1 },
       uBranco: { value: 2.6 },
       uContraste: { value: 1 },
@@ -432,7 +431,6 @@ export class Pipeline {
           float lB = lumaP(b);
           return (lB < lMin || lB > lMax) ? a : b;
         }
-${GLSL_NITIDEZ}
         // Além do véu, na beira do paredão: cristas de mata uma abaixo da outra,
         // a de trás mais clara, cada uma desfeita em névoa no pé. As alturas são
         // fixas, e o pixel só olha as três que podem cobri-lo: em qualquer pinça
@@ -464,7 +462,6 @@ ${GLSL_NITIDEZ}
           float dCru = depthAt(vUv);
           vazio = dCru >= 1.0 && uSerras > 0.0;
           vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
-          ${LINHA_NITIDEZ}
 
           // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
           // desfocada do passe em meia resolução; o alfa dele são os feixes.
@@ -868,6 +865,9 @@ ${GLSL_NITIDEZ}
    */
   readonly cenaPorCima = new THREE.Scene();
 
+  /** Um desenho à parte entre a cena e o passe final, com o tamanho do alvo da cena: o quadro da chama (`chama_view`). */
+  antesDoFinal: ((camera: THREE.Camera, w: number, h: number) => void) | null = null;
+
   /** Um desenho a mais antes da cena: o espelho de plantas (`ligarReflexoDaAgua`). */
   antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
@@ -904,9 +904,9 @@ ${GLSL_NITIDEZ}
       this.renderer.setRenderTarget(this.meioTarget);
       this.renderer.render(this.meioScene, this.quadCamera);
     }
+    this.antesDoFinal?.(camera, this.target.width, this.target.height);
     c?.trocar('final');
     this.atualizarFxaa();
-    u.uNitidez.value = OTIM.nitidezFinal ? FORCA_NITIDEZ : 0;
     this.renderer.setRenderTarget(null);
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     this.renderer.render(this.quadScene, this.quadCamera);

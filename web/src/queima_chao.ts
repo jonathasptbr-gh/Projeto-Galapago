@@ -15,6 +15,8 @@ const COR: Record<Exclude<EstadoQueima, 'viva'>, readonly [number, number, numbe
   cinza: [0.3, 0.29, 0.27],
   rebrota: [0.22, 0.2, 0.15],
 };
+/** Debaixo da chama de grumos (`chama_view`), que já traz a cor e a luz: carvão com um resto de brasa. */
+const QUEIMANDO_NOS_GRUMOS = [0.075, 0.036, 0.022] as const;
 /** Abaixo desta marca (`Fogo.queimado`) a mancha começa a se abrir, até sumir com a rebrota. */
 const MARCA_CHEIA = 0.6;
 
@@ -56,8 +58,8 @@ vec3 brasaDaQueima(vec4 queima) {
 /** As células com marca na textura. */
 let pintadas: number[] = [];
 
-/** Leva a marca do fogo à textura do chão. Só sobe quando um byte muda. */
-export function pintarQueimaChao(fogo: Fogo | null): void {
+/** Leva a marca do fogo à textura do chão. Só sobe quando um byte muda. `grumos`: a chama por cima é a do Natural. */
+export function pintarQueimaChao(fogo: Fogo | null, grumos = false): void {
   const caixa = UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value;
   const marcadas = fogo ? fogo.ativos().filter((i) => fogo.calor[i] > 0 || (fogo.queimado[i] > 0 && !fogo.exposta[i])) : [];
   if (!fogo || !marcadas.length) {
@@ -84,7 +86,7 @@ export function pintarQueimaChao(fogo: Fogo | null): void {
     const estado = fogo.estado({ x: i % L, y: Math.floor(i / L) });
     if (estado === 'viva') continue;
     const a = estado === 'queimando' ? 1 : Math.min(1, fogo.queimado[i] / MARCA_CHEIA);
-    const cor = COR[estado];
+    const cor = grumos && estado === 'queimando' ? QUEIMANDO_NOS_GRUMOS : COR[estado];
     for (let k = 0; k < 3; k++) por(i * 4 + k, Math.round(cor[k] * a * 255));
     por(i * 4 + 3, Math.round(a * 255));
   }

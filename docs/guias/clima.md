@@ -194,8 +194,7 @@ O vento do clima tem três partes, e a planta quase não se mexe fora delas:
 - **Clima:** o canal vento multiplica a base e, acima de `clima_forte.acima`, também soma. Só multiplicar deixava a tempestade abaixo da faixa do vento forte. Dia limpo e chuva comum nunca somam.
 - **No shader:** a força de fundo vai sem a rajada (`uVentoBase`); a rajada entra pelas faixas, em cada ponto. Com ela no fundo, o campo inteiro mexia junto.
 - **Rumo** muda com inércia: nada vira de lado num quadro.
-- **Vento local** ([`vento_local.ts`](../../web/src/sim/vento_local.ts)): nasce num lugar, dura e acaba, por cima do vento do clima e sem crescer com ele. Hoje só o `anel` do pulo, em duas contas: a onda, que a tela mostra e que leva quem voa ([sopro](#sopro-do-bote-e-do-pulo));
-  e os empurrões, parados em volta de quem pulou, que o fogo sente (e o rumo dos insetos, de leve). O fogo lendo a onda queimaria mais que hoje.
+- **Vento local** ([`vento_local.ts`](../../web/src/sim/vento_local.ts)): nasce num lugar, dura e acaba, por cima do vento do clima e sem crescer com ele. Hoje só o `anel` do pulo: uma onda, a mesma que a tela mostra, que leva quem voa e que o fogo sente ([sopro](#sopro-do-bote-e-do-pulo)). Ela passa depressa: um pulo ao lado do fogo pequeno quase não o segura.
 - **Peso** ([`peso_vento.ts`](../../web/src/sim/peso_vento.ts)): cada peso só se mexe com o vento acima do `limiar` dele. Por ora há o leve, o de inseto, borboleta e pássaro: a rajada e o anel o levam. A brisa e o vento forte do clima não, porque `noQueVoa` os deixa de fora.
 
 **Armadilhas:**
@@ -248,7 +247,7 @@ Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
 Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
-- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O anel de névoa, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
+- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O vapor, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
@@ -300,7 +299,7 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 Arquivos: `sistemas/no_ar.ts` (a ligação), `ar_vento_view.ts` (o desenho), `sim/vento_visivel.ts` (a força e quanto levanta), `sim/levantado.ts` (poeira, pedrinhas e respingos), `sim/ar_vento.ts` (folhas e capim), `sim/anel_pulo.ts` (o pulo)
 Dados: `vento_visivel.json`
-O vento não tem desenho próprio: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
+O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
 
 - **Uma conta só** (`quantoLevanta`, seção `levanta`), para a rajada, a ventania e o sopro do pulo: a força no ponto (`ventoNoPonto`) e a umidade do chão.
   A habilidade, mais focada e forte, levanta mais; a ventania tira pouca poeira do úmido e pouco respingo (decisão do operador).
@@ -310,41 +309,41 @@ O vento não tem desenho próprio: o lugar é que reage a ele (decisão do opera
   - **Sem ordem** (decisão do operador): só a direção é comum. Cada peça sente a rajada adiantada ou atrasada (`espalha`) e tem a sua parte do ar (`leva`), pressa (`arrasto`) e desvio (`abre`). Iguais, elas se juntam na frente da faixa, mais lenta que o ar, e vão em linha.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Capim:** só com rajada a até `espalha` m, onde há planta; lâminas e folhas menores, rente ao chão, na cor do lugar de onde saíram, mais claras com a luz por trás (`brilho`).
-- **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
-  - **Névoa** (`nevoa`): um anel só, claro e fino, que cresce em círculo com a frente da onda, em volta do meio do pulo, rente ao chão, com falhas desiguais; alarga, esmaece e some antes da onda (decisão do operador: nem raios nem traço).
+- **Sopro do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
+  - **Vapor** (`vapor`): poucos tufos macios, em punhados, com vãos grandes. Nascem rente ao chão com a onda, na linha do pulo, abrem-se, sobem um pouco, desfiam e somem. Na onda, poeira e respingo tentam `no_pulo` vezes mais.
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
-  - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
-  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, a névoa velha some logo.
+  - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio dali (`quenteEm`) e mais claras (`brilho`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
+  - Caem dos dois lados da borda, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão.
 - **Custo fixo:** duas chamadas, com teto de fios e de peças, escondidas quando nada vive. No Artístico sai metade do que vem do chão, sem pedrinhas.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.noAr()` (quanto há de cada coisa); os quatro chãos, no TELEPORTE. Testes `vento_visivel`, `levantado`, `vento_nevoa`, `sistema_no_ar`, `pulo_anel` e `folha_do_pulo`.
 
 ## Fogo
 
-Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
+Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/brasas.ts`, `sim/fumaca.ts`, `sim/queimadura.ts`, `sim/queimada.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
 
 Dados: `fogo.json`
 
 Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas/fogo.ts) muda. Cada célula tem três camadas de combustível: capim, arbusto e árvore, conforme bioma, espécie e sub-bosque.
 
-- **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
-- **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
+- **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só na tempestade com pouca chuva, no começo dela ou quando neva; com CLIMA: TEMPESTADE forçado ele não cai.
+- **No mato verde** espalha pelo calor às vizinhas até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento, e para. O **vento forte** apaga ali o foco pequeno sem árvore.
+- **No mato seco** (`Fogo.seca`) segue até água, chão úmido, terra nua ou chuva (operador). É seco onde secura × (1 − umidade) × (1 − verdor) chega a `seco.limiar` e há o que queimar: no verão e no fim do outono; no começo dele, só o aberto. Chuva recente desconta.
+  - **O verde o segura** (operador; `verdorDaJanela`): sombra da copa, mata fechada, baixada, água perto e mancha fria do capim; só a borda chamusca. No verão um tiro queima ~30 % da terra da janela: pouco na mata, até ~90 % no campo raso (`bench/incendio.test.ts`).
+  - **`Fogo.podeQueimar`**, a pergunta única de lugar: o recanto (E6h), onde o fogo nunca entra (operador), responde não ali.
+- **Brasa** ([`brasas.ts`](../../web/src/sim/brasas.ts)): o mato seco que pega fogo às vezes solta uma, a árvore mais. Ela voa com o vento do lugar, o do pulo também, e acende onde cai se ali for mato seco: pula o riacho.
 - **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
-- **Estação:** o verão e o fim do outono secam; chuva recente desconta.
-- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
+- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`).
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
-- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
-- **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.
+- **Quem ele fere** (`jogo.fogo.fere`, em [`queimadura.ts`](../../web/src/sim/queimadura.ts)): quem está na chama ou perto do impacto do tiro, menos no alto ou com o elemento fogo. Os bichos queimam por essa conta; a criatura ainda não perde nada.
+- **Fumaça** ([`fumaca.ts`](../../web/src/sim/fumaca.ts)): grade de 2 m que as chamas enchem, o vento leva (o do pulo também) e o tempo desfaz. Não fere; espanta os bichos para o ar limpo, menos os da água, e esconde a criatura parada nela (`jogo.fogo.fumaca`). A que se vê é [desenho](render.md#chama-e-fumaça), à parte.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): a [chama e a fumaça](render.md#chama-e-fumaça) (no Artístico, a facetada, até `MAX_CHAMAS`), a brasa em arco, a grama que encurta e afunda (`queima_grama.ts`) e a copa que some e volta com os frutos (`queimarFrutos`): sem ela, não cai folha nem se segura chuva e neve.
+- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe (sob a chama do Natural, carvão). Sem marca, nada se lê. A neve a cobre, a lama a escurece, e a brasa descoberta brilha no escuro.
 - **Moita queimada** não [esconde](arte.md#sombra-e-abrigo-das-plantas-baixas) nem faz sombra, e volta com a rebrota: a de cartões com o capim do lugar (`capimQueimadoEm`, a conta do desenho), as outras com o arbusto da célula. O junco queimado também não esconde, nem o peixe (`juncoDePe`).
+- **Na troca de janela** a parte comum passa com o fogo aceso, e o que sai fica guardado como estava ([`queimada.ts`](../../web/src/sim/queimada.ts)), com a rebrota em dia. Vai ao [save](mundo.md#edições-do-relevo-e-save).
+- **Longe dela** o fogo não se calcula ao vivo: quando o mato seco em volta entra na janela, uma conta sem sorteio diz até onde a frente foi e o que rebrotou. A chuva e o fim da seca a param; brasa não conta. Nenhuma célula queima antes da última vez que ela a viu (`Queimada.visto`).
 
-Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
+**Armadilha:** a malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
 
-**Armadilhas:**
-
-- A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
-- Um quadrado por célula deitado sobre o chão mostra a grade, e o relevo o fura.
-
-**Conferir:** testes `sistema_fogo`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** (meio do verão, céu limpo). Testes `sistema_fogo`, `fogo_seco`, `fumaca`, `queimada`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.

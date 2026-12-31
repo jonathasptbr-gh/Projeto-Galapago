@@ -291,7 +291,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
     const jobRelevo: Job = () => {
       if (!regiao) return;
       const t = performance.now();
-      relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, doWorker.pesos(selosDoRelevo), doWorker.trilha);
+      relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, doWorker.pesos(selosDoRelevo), doWorker.trilha, doWorker.tom);
       if (doWorker.blocos !== undefined) relevoChunk.blocos = doWorker.blocos;
       medicao.terrenoMs += performance.now() - t;
     };

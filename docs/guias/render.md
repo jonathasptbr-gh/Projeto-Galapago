@@ -13,9 +13,9 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem (no Natural, com reflexo de planta à vista, o [espelho](agua.md#reflexo) vem antes de tudo):
 
 1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
-2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
-3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, véu, luz do lado do sol, feixes, cor.
-4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
+2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda. Com fogo no Natural, vem em seguida o quadro da [chama](#chama-e-fumaça) (`antesDoFinal`).
+3. **Passe final** na tela, nesta ordem: FXAA, mistura do tilt-shift, bruma, névoa baixa, véu, luz do lado do sol, feixes, cor.
+4. **Cena por cima** (`cenaPorCima`): a chama, o pontilhado do caminho e o marcador do destino.
 
 O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos e só pinta onde nada foi desenhado. **Uniformes:** vetor, cor e matriz vão por `tirarLixoDosUniformes`: os valores do three, sem o lixo dele.
 
@@ -37,6 +37,19 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 - O passe de sombra só se envolve por `envolverPasseDeSombra`: direto no `shadowMap.render`, o invólucro some na volta.
 
 **Conferir:** testes `ordem_opacos`, `ordem_do_chao`, `lista_em_uso` e `contexto_gl` (a volta do contexto).
+
+## Chama e fumaça
+
+Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `chama_view.ts`
+
+Só no Natural: grumos macios que se mesclam, com volume, sem memória de um quadro ao outro. Só leem o [fogo](clima.md#fogo).
+
+- **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), onde nasceu cada nuvem e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo. O pedaço de célula tem leito, línguas de alturas sorteadas e soltos; um ruído abre as falhas e entorta a frente.
+- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, numa chamada só. A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.
+- **Teto:** quanto mais fogo à vista ou mais longe, menos grumos e maiores (`NIVEIS`), até um pedaço por célula. A fumaça abre onde taparia o fogo, e o grumo colado à câmera some.
+- **Armadilhas:** a cor entra na mistura já vezes o alfa, senão a borda escurece. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
+
+**Conferir:** testes `chama` e `sistema_chama`; o tempo de processador, no bench `chama_cpu`.
 
 ## Silhueta do lobo
 
@@ -77,18 +90,11 @@ A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719. Só a 
 
 **Conferir:** ⚙ › IMAGEM E DESEMPENHO › **MODO**; testes `qualidade` e `resolucao_720p` (a trava).
 
-## Nitidez e FXAA
+## FXAA
 
-Arquivos: `nitidez.ts`
+O antisserrilhado do passe final entra abaixo de `dpr` 2 (`qualidade.pedeFxaa`): o jogo em 720p o usa, nos dois MODOS. Sem nitidez por cima (operador).
 
-A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, com 4 leituras por pixel (`nitidezFinal`):
-
-- **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
-- Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
-- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez (escolha do operador): em 720p, a tela com mais de 360 px de CSS no lado menor usa os dois.
-- Vale nos dois MODOS.
-
-**Conferir:** teste `nitidez`.
+**Conferir:** teste `qualidade`.
 
 ## Precisão no fragmento
 
@@ -130,7 +136,8 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
   - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
 - **Sem contorno escuro** (`preencherFundo`): o filtro mistura o vazio da textura à beira do desenho, então o vazio leva a cor do desenho mais perto, na mesma célula do atlas. O alfa não muda, e com ele recorte, sombra e pré-passe.
   - Toda textura de recorte da vegetação passa por aí, menos a flor, que já sai da conta com o fundo na cor dela. A arte não pinta a beira da folha; só a lâmina da grama a tem, bem leve (`CARTAO_PINTADO_TOM_BORDA`). `fundo_textura.test.ts`.
-- **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
+- **Os mips do cartão guardam a cobertura** (`mipsDoCartao`, `COBERTURA_DO_CARTAO`): o alfa macio, só reduzido, ralearia o carpete de longe.
+- **Estilo por instância:** a mancha de cor, a do campo e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 
 **Conferir:** testes `grama_prepasse`, `copa_t3_prepasse`, `grama_lamina_minima`, `cartao_ajustado`, `fundo_textura` e `grama_subbaldes`.
@@ -198,7 +205,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
 - **Pixel e pintura por filtro** (esteve no Artístico e saiu): cena em 1/3 ampliada em pixels e pintada num passe. Sombra, vértices e chamadas não caem com o alvo menor, e o Kuwahara apaga a chuva; alpha-to-coverage estraga o fundo da água.
 - **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo.
-- **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
+- **Nitidez no passe final** (RCAS, FSR 1): escurecia a beira de tudo na tela; saiu por escolha do operador. Desenhar com o dobro de pixels em cada lado quase não muda a borda. **Ampliar com EASU** exigiria o passe final na resolução da tela.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.

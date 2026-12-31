@@ -58,8 +58,10 @@ describe('cena — montagem por chunk', () => {
     const bytes = (m: THREE.Mesh): number => {
       let n = 0;
       for (const a of [m.geometry.index, ...Object.values(m.geometry.attributes), matriz(m), (m as THREE.InstancedMesh).instanceColor] as Array<THREE.BufferAttribute | null | undefined>) {
-        if (!a || foram.has(a)) continue;
-        foram.add(a);
+        // Os atributos intercalados da margem dividem um buffer, que sobe uma vez.
+        const dono = (a as unknown as THREE.InterleavedBufferAttribute | null)?.data ?? a;
+        if (!a || !dono || foram.has(dono)) continue;
+        foram.add(dono);
         n += a.array.byteLength;
       }
       return n;

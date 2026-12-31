@@ -15,7 +15,7 @@ O jogo é o mesmo em todo controle: mesmas ações, habilidades e regras. O que 
 
 - **Dois modelos do joystick:** em pé, os controles ficam embaixo; deitado, um conjunto em cada lado da tela.
 - **Nada de misto:** caminho que começa como joystick foi testado e recusado (operador), por ser inconsistente. O caminho é só trilha.
-- **Escolhe-se em ⚙.** Primeiro o invisível; em seguida, o da tela. Entram antes das habilidades, para cada uma já nascer testada em todos. Os comandos são separados do gesto: todo jeito pede as mesmas ações.
+- **Escolhe-se em ⚙.** Primeiro o invisível, que basta por todo o esqueleto; o da tela, o teclado e o mouse vêm depois dele (operador). Os comandos são separados do gesto: todo jeito pede as mesmas ações.
 
 ## Joystick invisível (decidido pelo operador)
 

@@ -6,9 +6,10 @@
  * 1. **Chão queimado:** a cor da marca vai ao material do chão
  *    (`queima_chao`), sem malha própria. A grama em cima encurta
  *    (`queima_grama`).
- * 2. **Chamas:** poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
+ * 2. **Chamas**, só no Artístico (no Natural, `chama_view`): poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
  *    do foco da câmera; duas lâminas cruzadas aditivas que tremulam. A análise
- *    do P27 pede um teto fixo de chamas visíveis; o resto é cor no chão.
+ *    do P27 pede um teto fixo de chamas visíveis; o resto é cor no chão. A brasa no ar é a mesma malha, miúda e em arco. Fora
+ *    da vista, nada disso é desenhado.
  * 3. **Flora:** a árvore que queima perde a copa (encolhe até sumir, escurece
  *    enquanto arde, no lugar dela: em torno do meio, não do pé) e o tronco
  *    fica carbonizado; o sub-bosque encolhe com o arbusto. O fruto do galho
@@ -32,6 +33,10 @@ const SEM_CHAMAS: readonly number[] = [];
 
 export const MAX_CHAMAS = 48;
 const REFRESCO_CHAMAS_S = 1 / 6;
+/** Brasas desenhadas ao mesmo tempo, na mesma malha das chamas. */
+const MAX_BRASAS = 24;
+/** A altura (m) do arco da brasa: sai da chama, sobe e cai. */
+const ARCO_BRASA = 2.6;
 const REFRESCO_FLORA_S = 1 / 3;
 const REFRESCO_CHAO_S = 1 / 5;
 
@@ -42,6 +47,8 @@ export interface FogoView {
   atualizar(fogo: Fogo | null, tempo: number, dt: number, foco: { x: number; z: number }, alturaChao: AlturaChao): void;
   /** Um chunk entrou na cena com a flora inteira: a queima chega a ela no próximo `atualizar`, antes do desenho. */
   floraMudou(): void;
+  /** Desenha também a chama facetada (o ARTÍSTICO); no NATURAL a chama é a de grumos (`chama_view`). */
+  facetada(sim: boolean): void;
 }
 
 function hash01(x: number, z: number, s: number): number {
@@ -119,12 +126,13 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const chamas = new THREE.InstancedMesh(geometriaChama(), matChama, MAX_CHAMAS);
+  const chamas = new THREE.InstancedMesh(geometriaChama(), matChama, MAX_CHAMAS + MAX_BRASAS);
   chamas.name = 'fogo:chamas';
   chamas.setColorAt(0, new THREE.Color(1, 1, 1));
   chamas.count = 0;
   mostrarSeTem(chamas);
-  chamas.frustumCulled = false;
+  // A esfera segue as chamas de agora: o fogo fora da vista não custa desenho.
+  const caixa = new THREE.Box3(), esfera = (chamas.boundingSphere = new THREE.Sphere());
   chamas.renderOrder = 3;
   grupo.add(chamas);
 
@@ -135,6 +143,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const esc = new THREE.Vector3();
   const cor = new THREE.Color();
 
+  let comChama = true;
   let escolhidas: readonly number[] = [];
   let tChamas = 0;
   let tFlora = 0;
@@ -292,7 +301,13 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       mudancas.push({ chave, ids, a, antes });
       subir ||= a.tom !== antes.tom || a.s === 0 || a.s === 1 || Math.abs(a.s - antes.s) > tol;
     };
-    for (const [chave, e] of alvo) conferir(chave, e);
+    // Pelo lado menor: num incêndio, a malha tem bem menos células que a queimada.
+    if (idx.celulas.size < alvo.size) {
+      for (const chave of idx.celulas.keys()) {
+        const e = alvo.get(chave);
+        if (e) conferir(chave, e);
+      }
+    } else for (const [chave, e] of alvo) conferir(chave, e);
     // As que o fogo já deu como vivas voltam pela memória DESTA malha: fora de cena
     // na hora da rebrota (B73), ela se acerta quando volta.
     for (const chave of idx.aplicadas.keys()) if (!alvo.has(chave)) conferir(chave, VIVA);
@@ -312,15 +327,23 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     if (tinta && inst.instanceColor) inst.instanceColor.needsUpdate = true;
   };
 
+  /** As chaves `x,z` das células da grade de agora, feitas uma vez. */
+  let chaves: string[] = [];
+  let fogoDasChaves: Fogo | null = null;
+
   const atualizarFlora = (fogo: Fogo): void => {
     const [ox, oz] = fogo.origem;
+    if (fogo !== fogoDasChaves) {
+      fogoDasChaves = fogo;
+      chaves = [];
+    }
     const alvo = new Map<string, EstadoCelula>();
     for (const i of fogo.ativos()) {
       const x = i % fogo.largura, z = Math.floor(i / fogo.largura);
       const queimando = fogo.calor[i] > 0;
       if (!queimando && fogo.queimado[i] <= 0) continue;
       const ca = fogo.carga.arvore[i], cb = fogo.carga.arbusto[i];
-      alvo.set(`${ox + x},${oz + z}`, {
+      alvo.set((chaves[i] ??= `${ox + x},${oz + z}`), {
         copa: ca > 0 ? fogo.resta.arvore[i] / ca : 1,
         arbusto: cb > 0 ? fogo.resta.arbusto[i] / cb : 1,
         queimando,
@@ -338,17 +361,17 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   };
 
   const escolherChamas = (fogo: Fogo, foco: { x: number; z: number }): void => {
-    // L1.6: fogo apagado, nenhuma candidata (sem copiar a lista vazia).
-    if (fogo.nAtivos === 0) {
-      escolhidas = SEM_CHAMAS;
-      return;
-    }
     const [ox, oz] = fogo.origem;
     const cand: Array<[number, number]> = [];
-    for (const i of fogo.ativos()) {
+    for (const i of fogo.quentes()) {
       if (fogo.calor[i] <= 0) continue;
       const x = ox + (i % fogo.largura) + 0.5, z = oz + Math.floor(i / fogo.largura) + 0.5;
       cand.push([i, (x - foco.x) ** 2 + (z - foco.z) ** 2]);
+    }
+    // L1.6: fogo apagado, nenhuma candidata.
+    if (!cand.length) {
+      escolhidas = SEM_CHAMAS;
+      return;
     }
     cand.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     escolhidas = cand.slice(0, MAX_CHAMAS).map((c) => c[0]);
@@ -357,6 +380,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const desenharChamas = (fogo: Fogo, tempo: number, alturaChao: AlturaChao): void => {
     const [ox, oz] = fogo.origem;
     let n = 0;
+    caixa.makeEmpty();
     for (const i of escolhidas) {
       const calor = fogo.calor[i];
       if (calor <= 0) continue;
@@ -371,10 +395,22 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       esc.set(0.55 + 0.35 * calor, Math.max(0.05, alto), 0.55 + 0.35 * calor);
       m.compose(pos, q, esc);
       chamas.setMatrixAt(n, m);
+      caixa.expandByPoint(pos);
       cor.setRGB(1.0, 0.45 + 0.25 * treme * 0.5, 0.08);
       chamas.setColorAt(n, cor);
       n++;
     }
+    for (const b of fogo.brasas.voando.slice(0, MAX_BRASAS)) {
+      const t = b.idade / b.vida;
+      pos.set(b.x, alturaChao(b.x, b.z) + 0.6 * (1 - t) + 4 * ARCO_BRASA * t * (1 - t), b.z);
+      q.setFromAxisAngle(eixoY, tempo * 7 + b.vida * 9);
+      m.compose(pos, q, esc.set(0.13, 0.2, 0.13));
+      chamas.setMatrixAt(n, m);
+      caixa.expandByPoint(pos);
+      chamas.setColorAt(n++, cor.setRGB(1.0, 0.5, 0.12));
+    }
+    // A chama mais alta cabe na folga.
+    if (n) caixa.getBoundingSphere(esfera).radius += 3;
     chamas.count = n;
     mostrarSeTem(chamas);
     subirAte(chamas.instanceMatrix, n);
@@ -382,6 +418,12 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   };
 
   return {
+    facetada(sim) {
+      if (comChama !== sim) versaoChao = -1; // O chão em chamas tem outra cor em cada MODO.
+      comChama = sim;
+      tChamas = 0;
+      if (!sim) escolhidas = SEM_CHAMAS;
+    },
     floraMudou() {
       tFlora = 0;
       // A malha que volta pode trazer a marca de um fogo que já rebrotou (B73).
@@ -400,7 +442,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       tChao -= dt;
       if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
-        pintarQueimaChao(fogo);
+        pintarQueimaChao(fogo, !comChama);
         versaoChao = fogo.versao;
         fogoChao = fogo;
         tGrama = 0;
@@ -411,10 +453,11 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         pintarQueima(fogo);
       }
       tChamas -= dt;
-      if (trocou || tChamas <= 0) {
+      if (comChama && (trocou || tChamas <= 0)) {
         escolherChamas(fogo, foco);
         tChamas = REFRESCO_CHAMAS_S;
       }
+      // Sem a facetada, a malha leva só as brasas no ar: elas se veem nos dois MODOS.
       desenharChamas(fogo, tempo, alturaChao);
       tFlora -= dt;
       if (tFlora <= 0) {

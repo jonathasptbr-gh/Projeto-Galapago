@@ -216,13 +216,6 @@ export const OTIM = {
    * (as árvores param no lugar), e o negativo é o custo dele.
    */
   campoVentoArvores: true,
-  // --- Passe final ---
-  /**
-   * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
-   * tela ampliando os 720p (`nitidez.ts`). Só no modo
-   * Normal. Desligada: o passe final de antes (a mesma imagem, byte a byte).
-   */
-  nitidezFinal: true,
   // --- R5/B40: juncos da beira ---
   /**
    * B40 [medição]: a faixa escura da água ao longo da touceira de junco

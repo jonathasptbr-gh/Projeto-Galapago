@@ -358,7 +358,7 @@ export const tomNaMata = (x: number, z: number, semente: number): number => doCa
 export const florNaMata = (x: number, z: number, semente: number): number => doCapim(2, x, z, semente);
 
 /** A terra (0..1) a partir da qual o fio começa a sumir, e em que já não há nenhum. */
-const SEM_FIO: readonly [number, number] = [0.3, 0.62];
+export const SEM_FIO: readonly [number, number] = [0.3, 0.62];
 /** Quanto (0..1) do ponto é terra da trilha de bicho. */
 export const terraDaTrilha = (x: number, z: number, semente: number): number => doCapim(3, x, z, semente);
 /** Quanto (0..1) da grama fica: nenhuma no miolo pisado da trilha. */
