@@ -72,14 +72,23 @@ for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o proce
     expect((await ler()).fez).toBe(largou.fez);
   });
 
-  await test.step('do joystick, o dedo de volta ao ponto do toque come', async () => {
+  await test.step('o traço curto até a moita, com o dedo parado no fim dele, come sem levantar o dedo', async () => {
+    await page.evaluate(() => {
+      const g = window.__GALAPAGO__, i = g.comida(40).filter((f) => f.d > 2).sort((a, b) => a.d - b.d)[0];
+      g.corpo.pos = { x: i.x - 80, y: i.y + 6 };
+    });
+    await expect.poll(async () => (await ler()).icone).toBe(null);
     const { fez } = await ler();
+    // Desenha para a direita até o fim do traço ficar junto da fruta.
     await toque('touchStart', [60, 700]);
-    for (let k = 1; k <= 4; k++) await toque('touchMove', [60 + k * 5, 700]);
-    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.dirigindo())).toBe(true);
-    for (let k = 3; k >= 0; k--) await toque('touchMove', [60 + k * 5, 700]);
+    for (let k = 1; k <= 60; k++) {
+      await toque('touchMove', [60 + k * 5, 700]);
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
+      if (await page.evaluate(() => { const t = window.__GALAPAGO__.corpo.traco; return t.length > 1 && t.at(-1).x - t[0].x > 55; })) break;
+    }
     await expect.poll(async () => (await ler()).fez, { timeout: 60_000 }).toBeGreaterThan(fez);
     await toque('touchEnd');
+    await expect.poll(async () => (await ler()).faz).toBe(null);
   });
   expect(erros).toEqual([]);
 });

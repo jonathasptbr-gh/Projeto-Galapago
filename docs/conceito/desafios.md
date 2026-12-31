@@ -34,10 +34,12 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
+- **A chama nasce de uma base larga, grudada no chão e unida de uma à outra** (decidido pelo operador), com as pontas de cima mais finas: nada de chama que flutua. Ela não se abre para mostrar o animal nem o inimigo.
+- **A fumaça se vê até onde ela age** (decidido pelo operador), sobe mais e fica no ar por mais tempo depois do fogo. O jeito dela fica.
 - **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
 - **Etapas** (divisão do agente):
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
-  - Depois: **VF1e**, corte e queda da árvore (até a E6e).
+  - Depois: **VF1d**, o que falta do [desenho do fogo](../guias/render.md#chama-e-fumaça): a chama e a fumaça acima; **VF1e**, corte e queda da árvore (até a E6e).
 
 ## Pontos de interesse
 

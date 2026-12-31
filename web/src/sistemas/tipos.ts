@@ -36,7 +36,6 @@ import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
-import type { Seletor } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 
@@ -124,6 +123,8 @@ export interface FatosDoCorpo {
   readonly eventos: readonly string[];
   /** Onde os tiros bateram. */
   readonly impactos: readonly Ponto[];
+  /** Onde o segundo toque abriu cratera. */
+  readonly crateras: readonly Ponto[];
 }
 
 /** Onde um corpo aparece neste quadro, já entre os dois últimos passos dele. */
@@ -178,8 +179,6 @@ export interface FaceDoChao {
   ponte(x: number, z: number): number | null;
   /** O que sustenta acima da água: a ponte ou a pedra de travessia, ou `null`. */
   apoioAlto(x: number, z: number): number | null;
-  /** O topo da água da grade; `-Infinity` no seco. */
-  lamina(x: number, z: number): number;
   /** A fundura da água da grade: 0 em cima do que sustenta. */
   fundura(x: number, z: number): number;
   /** A mesma, com o fio d'água mais estreito que a célula. */
@@ -273,8 +272,6 @@ export interface FaceDaCriatura {
   osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
-  /** Com a habilidade ÁGUA, correndo, ela pisa na lâmina. */
-  correSobreAgua(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
 }
@@ -372,7 +369,6 @@ export interface DoCentral {
   /** O que o jogo fez ao mundo: vai ao save. */
   readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined };
   readonly alvos: readonly Alvo[];
-  readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
   readonly ceu: Ceu;
@@ -390,11 +386,11 @@ type ComEla = (q: Quadro, dela: VistaDela) => void;
 /** O que ainda não migrou, pelo dono que vai ter. Migrar troca `r.x.y` pela chamada do sistema e tira daqui. */
 export interface Restos {
   readonly streaming: { trocar: P; descartar: P; refazer: P; preparar: P; refazerDeNovo: P; descartarDeNovo: P };
-  readonly frutos: { passo(q: Quadro, batida: Ponto | null, soprou: { readonly de: Ponto; readonly ate: Ponto } | null): void };
+  readonly frutos: { passo(q: Quadro, batida: Ponto | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
   readonly relevo: { cratera: ComFatos };
   readonly copas: { queimadas(q: Quadro, comCopa: readonly CopaParticula[] | null): void };
-  readonly agua: { corrida: P; passo: P; pocas: P; luz: P; fluidez: ComFatos };
+  readonly agua: { passo: P; pocas: P; luz: P; fluidez: ComFatos };
   readonly tempo: { passo(q: Quadro): Readonly<EstadoTempo> };
   readonly clima: { passo: ComHora; particulas: ComHora };
   readonly ceu: { passo: ComHora; nuvens: P };

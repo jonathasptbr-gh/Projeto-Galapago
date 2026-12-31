@@ -7,10 +7,10 @@ import { Corpo, type Defs } from '../../src/sim/corpo';
 import { type ObjetoMapa, type Terrenos, Mundo } from '../../src/sim/mundo';
 import { Rng } from '../../src/sim/rng';
 import { ControleTeclado } from '../../src/sim/teclado';
-import { type Vec2, normalized, v2 } from '../../src/sim/vec';
+import { type Vec2, v2 } from '../../src/sim/vec';
 
 export const DT = 1 / 60;
-/** Nada por perto: segurar é correr ou a cratera. */
+/** Nada por perto: segurar é só correr. */
 export const SEM_ICONE: Segurar = { baixou: () => {}, segurar: () => false, soltar: () => {} };
 
 /** O corpo e as três entradas dele (dedo, tecla e pedido direto) na ordem do quadro do jogo, sem tela: 1 px de tela é 1 px de chão. */
@@ -32,13 +32,13 @@ export class Mesa {
   /** Passos do corpo por quadro: mais de um é o quadro atrasado do aparelho lento. */
   passosPorQuadro = 1;
 
-  constructor(opcoes: { objetos?: ObjetoMapa[]; le?: Partial<LeituraDoCaminho>; dt?: number; comFogo?: boolean } = {}) {
+  constructor(opcoes: { objetos?: ObjetoMapa[]; le?: Partial<LeituraDoCaminho>; dt?: number } = {}) {
     this.dt = opcoes.dt ?? DT;
     this.mundo = Mundo.criar({ celula_px: 32, celulas: Array.from({ length: 40 }, () => ','.repeat(60)), objetos: opcoes.objetos ?? [] }, terrenosJson as unknown as Terrenos);
     this.corpo.rng = new Rng(5);
     this.corpo.pos = v2(200, 640);
     this.corpo.olhar = v2(1, 0);
-    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], comFogo: opcoes.comFogo ?? false }));
+    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [] }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
         if (nome !== 'corpo') this.pedidos.push(nome);
@@ -46,7 +46,7 @@ export class Mesa {
       },
     });
     this.le = {
-      chao: (p) => ({ ...p }), rumo: (d) => normalized(d), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
+      chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
       tracoNovo: () => void this.tracosNovos++, mundo: SEM_ICONE, ...opcoes.le,
     };
     this.caminho = criarCaminho(this.comandos, gestosJson, this.le);

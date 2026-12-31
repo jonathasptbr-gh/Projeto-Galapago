@@ -25,6 +25,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
   'galapago-teste-pocas-por-mudanca-do1', 'galapago-teste-reflexo-enxuto-do1', 'galapago-debug', 'galapago-debug-gpu', 'galapago-perf', 'galapago-calib',
   'galapago-sobrevivencia', 'galapago-vida-v1', 'galapago-dieta', 'galapago-relogio-teste',
+  'galapago-hab-fogo', 'galapago-hab-cratera', 'galapago-hab-agua', 'galapago-hab-vento',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {

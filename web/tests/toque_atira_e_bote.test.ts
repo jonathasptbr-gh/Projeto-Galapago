@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Boneco } from './boneco';
 import { montar } from '../src/sim/alvos';
-import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
-import { type Tocavel, chaveHabilidade, destinoDoBote, seletorInicial, toqueAtira } from '../src/sim/toque';
+import { type Tocavel, destinoDoBote, toqueAtira } from '../src/sim/toque';
 import { distance, v2 } from '../src/sim/vec';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 
-// E2b — toque e habilidades por gesto (docs/guias/criatura.md#toque-e-habilidades-e2b).
+// E2b — toque, tiro e bote (docs/guias/criatura.md#toque-tiro-e-bote).
 const acoes = acoesJson as unknown as Defs;
 const terrenos = terrenosJson as unknown as Terrenos;
 const DT = 1 / 30;
@@ -41,14 +40,8 @@ describe('o toque não anda', () => {
     for (const ponto of [v2(600, 600), null]) for (const ela of [ELA, null]) expect(toqueAtira(ponto, ela, 26, v2(260, 192))).toBe(true);
   });
 
-  it('sem caminho, ou no caminho sem fogo, não faz nada', () => {
+  it('sem caminho, não faz nada', () => {
     for (const ponto of [v2(600, 600), null]) expect(toqueAtira(ponto, ELA, 26, null)).toBe(false);
-    for (const comFogo of [false, true]) {
-      const [mundo, corpo] = setup();
-      const r = criarComandos(() => ({ corpo, mundo, alvos: [], comFogo })).atirar(v2(260, 192));
-      expect(r).toBe(comFogo ? 'ok: carregando' : 'recusado: sem fogo');
-      expect(corpo.carregando()).toBe(comFogo);
-    }
   });
 
   it('o toque nela não atira; a folga do dedo conta', () => {
@@ -64,11 +57,6 @@ describe('o toque não anda', () => {
     }
   });
 
-  it('o seletor do jogo começa com as quatro DESLIGADAS e lê o que foi salvo', () => {
-    expect(seletorInicial(() => null, false)).toEqual({ fogo: false, cratera: false, agua: false, vento: false });
-    const salvo: Record<string, string> = { [chaveHabilidade('vento')]: '1', [chaveHabilidade('fogo')]: 'x' };
-    expect(seletorInicial((k) => salvo[k] ?? null, false)).toEqual({ fogo: false, cratera: false, agua: false, vento: true });
-  });
 });
 
 describe('tiro = fogo', () => {
@@ -183,6 +171,55 @@ describe('o tiro vai para o destino do caminho', () => {
   });
 });
 
+describe('o segundo toque abre a cratera no tiro', () => {
+  const RECARGA = (acoes.combate as Record<string, number>).tiro_recarga_s, FIM = v2(300, 192);
+  /** Atira na hora e anda `s` segundos. */
+  const solto = (s: number): [Mundo, Corpo] => {
+    const [m, c] = setup();
+    c.cargaTiroS = 0;
+    c.comandar({ acao: 'tiro', destino: FIM }, m, []);
+    rodar(c, m, s);
+    return [m, c];
+  };
+  const segundo = (c: Corpo, m: Mundo) => c.comandar({ acao: 'segundo_toque' }, m, []);
+
+  it('no ar, onde ele está, e ali ele acaba, sem fogo', () => {
+    const [m, c] = solto(0.2), onde = { ...c.efeitos[0].pos };
+    expect(onde.x).toBeGreaterThan(c.pos.x + 32);
+    expect(onde.x).toBeLessThan(FIM.x - 32);
+    expect([segundo(c, m), c.drenarCrateras(), c.efeitos]).toEqual(['ok: cratera', [onde], []]);
+    rodar(c, m, 1);
+    expect(c.drenarImpactos()).toEqual([]);
+  });
+
+  it('já caído, onde caiu; e uma por tiro', () => {
+    const [m, c] = solto(0.7);
+    expect(c.efeitos).toEqual([]);
+    expect([segundo(c, m), segundo(c, m)]).toEqual(['ok: cratera', 'recusado: sem tiro']);
+    const [onde, ...mais] = c.drenarCrateras();
+    expect(distance(onde, FIM)).toBeLessThan(1);
+    expect(mais).toEqual([]);
+  });
+
+  it('vale até o tiro recarregar, quando o toque volta a ser tiro', () => {
+    const [m, c] = solto(RECARGA - 0.1);
+    expect(c.tiroSolto()).toBe(true);
+    rodar(c, m, 0.2);
+    expect(c.tiroSolto()).toBe(false);
+    expect(new Corpo(acoes).tiroSolto()).toBe(false);
+  });
+
+  it('a troca de janela antes do segundo toque, ou antes de a cratera abrir, não a tira do lugar', () => {
+    for (const antes of [true, false]) {
+      const [m, c] = solto(0.7);
+      if (antes) c.rebasear(32, 64);
+      segundo(c, m);
+      if (!antes) c.rebasear(32, 64);
+      expect(distance(c.drenarCrateras()[0], v2(FIM.x - 32, FIM.y - 64))).toBeLessThan(1);
+    }
+  });
+});
+
 describe('o pulo é um bote', () => {
   it('parada, o bote vai para frente, mais longe que o pulo de hoje (que não andava)', () => {
     const [m, c] = setup();
@@ -223,14 +260,3 @@ describe('o pulo é um bote', () => {
   });
 
 });
-
-describe('segurar parado = cratera', () => {
-  it('segurar sem caminho pede cratera', () => {
-    const [m, c] = setup();
-    expect(c.comandar({ acao: 'segurar' } as never, m, [])).toBe('ok: cratera');
-    expect(c.drenarEventos()).toContain('cratera:pedido');
-    expect(c.habilidadeAtiva()).toBe(false);
-  });
-});
-
-

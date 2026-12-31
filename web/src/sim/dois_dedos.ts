@@ -165,8 +165,8 @@ export class DoisDedos {
   ) {}
 
   /**
-   * Um dedo desceu. `desenhando`: o dedo do gesto já manda nela
-   * (`Caminho.conduzindo()`); `altura`: a altura da câmera agora (base da pinça).
+   * Um dedo desceu. `desenhando`: o dedo do gesto já desenha o caminho
+   * (`Caminho.desenhando()`); `altura`: a altura da câmera agora (base da pinça).
    */
   baixar(id: number, p: PontoTela, desenhando: boolean, altura: number): DescidaDedo {
     this.dedos.set(id, { x: p.x, y: p.y });
