@@ -63,6 +63,8 @@ import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
 import { varianteEm } from './folhas_especie';
 import { mataEm } from './mapa/beira_plantas';
+import { comidaDoRecanto, naPlantaDaToca, recantoDe, recantoLimpa } from './mapa/recanto';
+import { malhaDaToca } from './toca_malha';
 import {
   ALTURA_EXTRA, BIOMAS_MATA, CHANCE_EXTRA_CELULA, CHAO_MATA, ESCALA_EXTRA, ESCALA_EXTRA_F2, MATA_MINIMA, MISTURA_EXTRA, camadasExtras,
 } from './chao_mata';
@@ -1570,6 +1572,27 @@ export function planejarFlora(
       usadas.add(malha);
       contagens.beira++;
       subBosque++;
+    }
+  }
+
+  // E6h, ensaio: a toca do recanto e o canteiro dela; o que o mundo punha em cima dela sai.
+  const rec = recantoDe(mapa.semente), dentroDoPlano = (x: number, z: number): boolean => x >= mapa.origem[0] + margem && x < mapa.origem[0] + mapa.largura - margem && z >= mapa.origem[1] + margem && z < mapa.origem[1] + mapa.altura - margem;
+  if (rec && densidadeSub > 0 && opcoes.alturaChao) {
+    for (let i = itens.length - 1; i >= 0; i--) {
+      const it = itens[i];
+      if (it.tipo === 'tronco' || it.tipo === 'copa') continue;
+      if (naPlantaDaToca(it.x, it.z, mapa.semente) || ((it.tipo === 'tronco_caido' || it.tipo === 'copa_caida' || it.tipo === 'cova') && recantoLimpa(it.x, it.z, mapa.semente))) itens.splice(i, 1);
+    }
+    for (const p of comidaDoRecanto(mapa.semente, (x, z, longe) => -aguaComBordaEm(x, z, mapa.semente).borda >= longe)) {
+      const especie = ESPECIES_F2.find((e) => e.chave === p.chave);
+      if (especie && dentroDoPlano(p.x, p.z)) porMoita({ especie, escala: p.escala }, p.x, p.z, p.giro, 0, 1);
+    }
+    const t = rec.toca, malha = malhaDaToca(t.forma);
+    if (dentroDoPlano(t.x, t.z)) {
+      opcoes.alturaChao(t.x, t.z);
+      itens.push({ tipo: 'raiz', malha, x: t.x, y: t.piso, z: t.z, giro: t.giro, escala: [1, 1, 1], cor: 1, sombra: true, margem: true });
+      usadas.add(malha);
+      contagens.raiz++;
     }
   }
 

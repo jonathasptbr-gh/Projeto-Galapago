@@ -3464,6 +3464,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    // Ensaio E6h: a data, a hora e o clima da imagem, e o `three` do jogo.
+    porMomento,
+    THREE,
     // MA4: quanto a silhueta do lobo está acesa (0..1).
     silhueta: jogo.silhueta.acesa,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).

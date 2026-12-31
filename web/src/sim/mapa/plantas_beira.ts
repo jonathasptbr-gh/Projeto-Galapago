@@ -10,6 +10,7 @@ import { SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
 import { beiraNoAlto } from './flora_montanha';
 import { aguaPodeTocar } from './hidrografia';
 import { trilhaLimpa } from './mata_zonas';
+import { recantoLimpa } from './recanto';
 import { baseJogo, guardarPorLadrilho } from './relevo';
 
 /**
@@ -33,7 +34,7 @@ export function plantasDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: n
   if (!aguaPodeTocar(x0, z0, x1 - x0, z1 - z0, semente, baseJogo)) return [];
   const L = TAMANHO_CHUNK;
   // LC5: a moita inteira (folha, abrigo e sombra) sai da trilha de bicho.
-  const fica = (p: PlantaBeira): boolean => p.tipo !== 'arbusto' || !trilhaLimpa(p.x, p.z, semente);
+  const fica = (p: PlantaBeira): boolean => p.tipo !== 'arbusto' || (!trilhaLimpa(p.x, p.z, semente) && !recantoLimpa(p.x, p.z, semente));
   const out: PlantaBeira[] = [];
   for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
     for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {

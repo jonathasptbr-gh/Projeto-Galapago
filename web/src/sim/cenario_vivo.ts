@@ -20,6 +20,7 @@
 
 import { VISTA_LARGA, tetoNaVista } from './vista_larga';
 import cenaJson from '../../../dados/cenario_vivo.json';
+import { tocaTira } from './mapa/recanto';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
@@ -378,7 +379,7 @@ export class CenarioVivo {
     for (let j = 0; j < n; j++) {
       const a = h(10 + j) * Math.PI * 2, r = raio * Math.sqrt(h(40 + j));
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (m.prof(x, z) > 0.03) continue;
+      if (m.prof(x, z) > 0.03 || tocaTira(x, z)) continue;
       const ehFlor = tipo.flores.length > 0 && h(70 + j) < fase.flor;
       if (ehFlor) {
         // Uma ou duas espécies: a segunda fica com ~1/3 das flores.
@@ -412,7 +413,7 @@ export class CenarioVivo {
     const out: Planta[] = [];
     for (let j = 0; j < n; j++) {
       const x = (i + h(10 + j)) * cel, z = (k + h(40 + j)) * cel;
-      if (m.prof(x, z) > 0.03) continue;
+      if (m.prof(x, z) > 0.03 || tocaTira(x, z)) continue;
       const ehFlor = !!tipo && tipo.flores.length > 0 && h(70 + j) < fase.flor;
       if (ehFlor && tipo) {
         const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];

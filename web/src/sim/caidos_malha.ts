@@ -112,7 +112,7 @@ interface Tubo {
 }
 
 /** Casca de um tubo; devolve os anéis (para tampar as pontas). */
-function tubo(o: Oficina, t: Tubo): V3[][] {
+export function tubo(o: Oficina, t: Tubo): V3[][] {
   const aneis: V3[][] = [];
   const normais: V3[][] = [];
   const m = t.centros.length;

@@ -33,6 +33,7 @@ import { pinheirosNaArea } from './bancadas_serra';
 import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
+import { arvoresDoRecanto, recantoDe, recantoLimpa } from './recanto';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { aguaComBordaEm, aguaFixaEm, alturaProcedural, rampaDoRelevo } from './relevo';
 import { pesosHabitat } from './habitat';
@@ -545,8 +546,17 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
     x0: area.x0 - folga + MARGEM, z0: area.z0 - folga + MARGEM,
     largura: area.largura + 2 * (folga - MARGEM), altura: area.altura + 2 * (folga - MARGEM),
   });
+  // E6h, ensaio: o recanto tira as árvores do miolo e do anel dele e planta as suas.
+  const rec = recantoDe(semente);
+  const doMundo = rec ? arvores.filter((a) => !recantoLimpa(a.x, a.z, semente, 0.6) && (rec.tipo === 'vale' || Math.hypot(a.x - rec.x, a.z - rec.z) > rec.raio + rec.anel)) : arvores;
+  for (const a of rec ? arvoresDoRecanto(semente, (x, z, longe) => -aguaComBordaEm(x, z, semente).borda >= longe && inclinacaoJogoEm(x, z, semente) <= ENCOSTA_MAX_ARVORE) : []) {
+    if (a.x < area.x0 - folga || a.x >= area.x0 + area.largura + folga || a.z < area.z0 - folga || a.z >= area.z0 + area.altura + folga) continue;
+    if (rec!.tipo === 'vale' && a.faixa < 4 && arvores.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 2.4)) continue;
+    const { nivel } = celulaDeMundo(mapa, Math.floor(a.x), Math.floor(a.z), semente, memo);
+    doMundo.push({ x: a.x, z: a.z, nivel, especie: a.especie, ...(a.especieF1 ? { especieF1: a.especieF1 } : {}), altura: 1.1, raio: 0.7, giro: a.sorte * TAU, tom: 0.9 + 0.2 * a.sorte, porte: a.porte, largura: a.largura ?? a.porte ** 1.15, faixaPorte: a.faixa });
+  }
   return {
-    arvores: removerDentroDePoi(arvores.filter((a) => !naTrilhaDaMontanha(a.x, a.z, semente)), pois.remocao),
+    arvores: removerDentroDePoi(doMundo.filter((a) => !naTrilhaDaMontanha(a.x, a.z, semente)), pois.remocao),
     pois: pois.saida,
   };
 }

@@ -17,6 +17,8 @@ import type { PlantaBeira } from './beira_plantas';
 import { TAMANHO_CHUNK } from './campo';
 import { fundoDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 import type { MapaGerado } from './janela';
+import { RECANTOS, gramaDaToca, tocaTira } from './recanto';
+import { alturaProcedural } from './relevo';
 import { sobreALaje, type Laje } from './lajes_montanha';
 import { arbustosDoChunk } from './mancha_contato';
 import { regiaoDaGrama, type MemoChunks } from './regiao';
@@ -39,7 +41,13 @@ export type Covas = ReturnType<typeof gramaDasRecentes>;
  */
 export function covasDaRegiao(regiao: MapaGerado, semente: number, campo: CampoNiveis, flora: FloraDaGrama): Covas | undefined {
   const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).selos ?? []);
-  return caidas.length ? gramaDasRecentes(caidas) : undefined;
+  // E6h, ensaio: a toca do recanto tira a grama do vão e leva a relva para cima dela.
+  const [x0, z0] = regiao.origem, x1 = x0 + regiao.largura, z1 = z0 + regiao.altura;
+  const toca = RECANTOS.find((r) => r.semente === semente && r.toca.x > x0 - 5 && r.toca.x < x1 + 5 && r.toca.z > z0 - 5 && r.toca.z < z1 + 5)?.toca;
+  if (!toca) return caidas.length ? gramaDasRecentes(caidas) : undefined;
+  alturaProcedural(toca.x, toca.z, semente);
+  const c = gramaDasRecentes(caidas), g = gramaDaToca(toca), dentro = (t: { x: number; z: number }): boolean => t.x >= x0 && t.x < x1 && t.z >= z0 && t.z < z1;
+  return { tira: (x, z, folga) => c.tira(x, z, folga) || tocaTira(x, z, folga), tufos: [...c.tufos, ...g.tufos.filter(dentro)], cartoes: [...c.cartoes, ...g.cartoes.filter(dentro)] };
 }
 
 /** A moita estava numa cova: saiu com a terra, e com ela os cartões, o abrigo, a sombra e o monte de folhas. */

@@ -48,6 +48,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
+import { malhasDeToca } from './sim/toca_malha';
 import { PREFIXO_BEIRA, malhasDaBeira } from './sim/beira_malha';
 import { malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
@@ -188,7 +189,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
   // MA3: a urze. LC2: o zimbro da serra (`sim/zimbro`) e os frutos dele, e a giesta.
-  return { ...asset, ancoras: { ...asset.ancoras, ...ancorasDoZimbro() }, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...malhasDeUrze(), ...malhaDoZimbro(), [MALHA_GIESTA]: malhaDaGiesta(), ...engrossarTroncosF1(asset.meshes) } };
+  return { ...asset, ancoras: { ...asset.ancoras, ...ancorasDoZimbro() }, meshes: { ...malhasDeRaiz(), ...malhasDeToca(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...malhasDeUrze(), ...malhaDoZimbro(), [MALHA_GIESTA]: malhaDaGiesta(), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */

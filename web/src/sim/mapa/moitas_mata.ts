@@ -12,6 +12,7 @@ import { clareirasPerto } from './clareiras';
 import { beiraNoAlto } from './flora_montanha';
 import { miolosDosMontes } from './grama_alta';
 import { MATA_ZONAS, moitasNaZona, semMoita } from './mata_zonas';
+import { moitasDoRecanto, recantoLimpa } from './recanto';
 import { aguaComBordaEm, guardarPorLadrilho } from './relevo';
 
 /**
@@ -23,9 +24,13 @@ const guardadas = (): ReturnType<typeof guardarPorLadrilho> => guardarPorLadrilh
   const L = TAMANHO_CHUNK;
   const x0 = tx * L, z0 = tz * L;
   const clareiras = clareirasPerto(x0, z0, x0 + L, z0 + L, semente), noMonte = miolosDosMontes(semente);
-  return beiraNoAlto(moitasDaMata(x0, z0, x0 + L, z0 + L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda, undefined,
+  // E6h, ensaio: o anel de moitas do recanto, no lugar das que cairiam no miolo dele.
+  const doRecanto: PlantaBeira[] = moitasDoRecanto(semente, (x, z, longe) => -aguaComBordaEm(x, z, semente).borda >= longe)
+    .filter((p) => p.x >= x0 && p.x < x0 + L && p.z >= z0 && p.z < z0 + L)
+    .map((p) => ({ tipo: 'arbusto', ...p, naAgua: false, nivel: Number.NaN, fl1: true, mata: true }));
+  return beiraNoAlto([...doRecanto, ...moitasDaMata(x0, z0, x0 + L, z0 + L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda, undefined,
     (x, z) => clareiras.some((c) => Math.hypot(x - c.x, z - c.z) < c.raio + 1) || noMonte(x, z) || semMoita(x, z, semente),
-    MATA_ZONAS.ligada ? (x, z) => moitasNaZona(x, z, semente) : undefined), semente);
+    MATA_ZONAS.ligada ? (x, z) => moitasNaZona(x, z, semente) : undefined).filter((p) => !recantoLimpa(p.x, p.z, semente))], semente);
 });
 /** LC5: uma memória para cada mata, a de sempre e a em zonas. */
 const DE_SEMPRE = guardadas(), EM_ZONAS = guardadas();
