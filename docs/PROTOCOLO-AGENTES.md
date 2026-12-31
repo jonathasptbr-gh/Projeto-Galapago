@@ -74,12 +74,12 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 ## Documentar
 
-No mesmo commit do código. O que nasce e morre em cada tipo de doc está no [contrato](../AGENTS.md#documentação).
+No mesmo commit do código. O que nasce e morre em cada tipo de doc está no [contrato](../AGENTS.md#documentação). Guia: um assunto; o que é, regras, arquivos, armadilhas, como conferir.
 
 - O guia do sistema que mudou descreve o presente, sem data, versão, "antes/era" nem medição de sessão. O porquê fica no commit; o "por que não" que vale guardar vira até 5 linhas em §Armadilhas da seção dona.
 - **Sobra vista** (código morto, cópia, defeito antigo) vira linha de uma frase no roadmap ou descarte com motivo no relatório, antes de fechar o lote. Defeito vai para §Bugs, e o resto, para o Estacionamento; a linha registra, não aprova.
 - Parte do item que faltou sempre vira linha nova, na seção do item, e segue aprovada.
-- Lista que o código mantém não se copia: o doc dá o nome da constante.
+- Lista que o código mantém não se copia: o doc dá o nome da constante. **Reler os guias contra o código:** `git log -1 --grep="Guias conferidos até"` diz o sha de cada um; relê-se só a seção cujo código mudou desde ele.
 
 ## Revisar
 

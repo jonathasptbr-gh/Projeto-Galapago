@@ -196,7 +196,7 @@ uniform float uVentoForca;
  * `uVentoDir` são os uniformes do vento das árvores (`GLSL_VENTO_TOPO`; o
  * `uVentoForca` tem a rajada dentro e não entra aqui).
  * Declarados aqui: `uVentoBase` (a força de fundo, sem rajada), `uRajadas`
- * (as bandas) e `uBrisas` (os sopros), que o `main` copia do `Vento` a cada
+ * (as bandas) e `uBrisas` (os sopros), que o `vento_view` copia do `Vento` a cada
  * quadro. B38: também o uniforme do sopro do bote (`uSopro`, `sim/sopro`:
  * as cortinas do salgueiro o leem). B50f: a ponta das plantas baixas
  * (`soproPonta`) lê os sopros somados (`uSoproBaixo`, `sim/sopro_baixo`:

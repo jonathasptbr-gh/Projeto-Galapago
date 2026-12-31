@@ -35,7 +35,7 @@ export function apagarChavesAposentadas(apagar: (chave: string) => void = apagar
  * AC12: RAJADA FORTE AGORA solta uma banda de rajada forte atrás do animal,
  * no rumo do vento, que passa por ele em ~2 s (sem esperar o clima). A força
  * vai ao `Vento.criarFrente` e, como as outras bandas, sai × o fator do clima
- * no `main` (no dia limpo ~1,2: acima do limiar do vento visível, 0,7–1,1).
+ * no sistema do vento (no dia limpo ~1,2: acima do limiar do vento visível, 0,7–1,1).
  */
 export const RAJADA_TESTE = { forca: 1.05, atras: 9, entrada: 3 } as const;
 

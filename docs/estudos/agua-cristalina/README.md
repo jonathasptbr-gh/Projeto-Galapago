@@ -14,7 +14,8 @@ Atrás de quem nada, duas dobras de água de borda clara e uma trilha de espuma 
 - **Entra logo depois do CM1**, em quatro etapas: cores; traço branco no lugar do espelho de plantas; rastro novo; fundo vivo.
 - **O lago comum não precisa afundar.** O fundo dele é que varia: no banhado, lama com troncos, galhos e algas; nos outros, outros fundos. Afundar os lagos saiu da lista.
 - **O rastro novo entra**, como na [folha 9](9_rastro.jpg).
-- **Os cinco fundos servem**, como na [folha 8](8_fundos.jpg): lodo, folhas, plantas, pedra e areia.
+- **Os cinco fundos servem**, como na [folha 8](8_fundos.jpg): lodo, folhas, plantas, pedra e areia. **O lodo está aprovado em imagem** (ramo `claude/cm2-fundo-lodo`), com poucos troncos e variados; publica com as cores (etapa 1).
+- **No tronco meio de fora se sobe:** apoio e ponte, sem barrar quem nada.
 
 ## Imagens
 
@@ -92,8 +93,7 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 | noite | funciona; as pedras do fundo ficam bem à vista, talvez claras demais |
 | Artístico | a água dele fica como é, de cor sólida (operador): o fundo vivo, que é enfeite, nem se monta ali, e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
 | bicho que se esconde no fundo | o peixe já trata o tronco como beira; falta a pedra dos outros fundos |
-| banhado sem a etapa 1 | o reflexo de hoje esconde boa parte do lodo: publicar as duas juntas, ou a etapa 1 antes |
-| tronco meio de fora | decidido: serve de apoio e ponte, como o tronco caído sobre a água, sem barrar quem nada |
+| tronco meio de fora | o rastro o contorna |
 
 ## Etapas
 

@@ -45,7 +45,7 @@ aceita('cerca de código não cria links nem títulos', a => a.set('README.md', 
 aceita('links Unicode, espaços, subpastas e headings repetidos', (a, c) => {
   const nome = 'docs/guias/referência teste.md';
   guia(a, 'docs/guias/refer%C3%AAncia%20teste.md');
-  a.set(nome, '# Ação — título\n\n## Igual\n## Igual\n[local](#igual-1)\n[volta](../conceito/README.md#conceito)\n');
+  a.set(nome, '# Ação — título\n\n## Igual\n**Conferir:** `a`\n## Igual\n**Conferir:** `b`\n[local](#igual-1)\n[volta](../conceito/README.md#conceito)\n');
   c.add(nome);
   a.set('README.md', '[ref](<docs/guias/refer%C3%AAncia%20teste.md#a%C3%A7%C3%A3o--t%C3%ADtulo>)');
 });
@@ -211,7 +211,7 @@ rejeita('código de lote no título de guia estrito reprova', 'TITULO', (a, c) =
   a.set('AGENTS.md', a.get('AGENTS.md') + '\n#### Guias\n\n- [x](docs/guias/x.md) (≤20)\n');
 });
 aceita('código de lote entre parênteses passa', (a, c) => {
-  a.set('docs/guias/x.md', '# X\n\n## Junco (R4)\n'); c.add('docs/guias/x.md');
+  a.set('docs/guias/x.md', '# X\n\n## Junco (R4)\n\n**Conferir:** teste `x`.\n'); c.add('docs/guias/x.md');
   a.set('AGENTS.md', a.get('AGENTS.md') + '\n#### Guias\n\n- [x](docs/guias/x.md) (≤20)\n');
 });
 
@@ -316,7 +316,7 @@ aceita('ferramenta citada no guia web passa, mesmo depois de um bloco de código
 rejeita('spec de e2e fora do guia web reprova', 'FERRAMENTAS', (a, c) => c.add('web/e2e/novo.spec.mjs'));
 aceita('spec em §e2e e CI passa', (a, c) => {
   c.add('web/e2e/novo.spec.mjs');
-  a.set('docs/guias/web.md', '# Web\n\n## Rodar\n\n### e2e e CI\n\n| `novo.spec.mjs` |\n'); c.add('docs/guias/web.md');
+  a.set('docs/guias/web.md', '# Web\n\n## Rodar\n\n### e2e e CI\n\n| `novo.spec.mjs` |\n\n**Conferir:** o CI.\n'); c.add('docs/guias/web.md');
   guia(a, 'docs/guias/web.md');
 });
 
@@ -339,11 +339,30 @@ test('DADOS reprova json de topo sem dono, também sem nenhum guia anotado', () 
   const { arquivos, caminhos, opcoes } = base();
   caminhos.add('dados/a.json'); caminhos.add('dados/b.json');
   assert.equal(verificar(arquivos, caminhos, opcoes).filter(x => x.regra === 'DADOS').length, 2);
-  arquivos.set('docs/guias/x.md', '# X\n\n## Um\n\nDados: `dados/a.json`\n'); caminhos.add('docs/guias/x.md');
+  arquivos.set('docs/guias/x.md', '# X\n\n## Um\n\nDados: `dados/a.json`\n\n**Conferir:** x.\n'); caminhos.add('docs/guias/x.md');
   guia(arquivos, 'docs/guias/x.md');
   const erros = verificar(arquivos, caminhos, opcoes);
   assert.deepEqual(erros.map(x => `${x.regra} ${x.arquivo}`), ['DADOS b.json']);
 });
+
+// CONFERIR
+const comGuia = (a, c, texto, caminho = 'docs/guias/x.md') => { a.set(caminho, texto); c.add(caminho); guia(a, caminho); };
+for (const [forma, linha] of [
+  ['linha própria', '**Conferir:** teste `x`.'], ['item de lista', '- **Conferir:** teste `x`.'],
+  ['com o lugar entre parênteses', '**Conferir** (⚙ › MEDIÇÃO E TESTES): **BOTÃO**.'], ['no meio do parágrafo', 'Não muda. **Conferir:** `x`.'],
+]) aceita(`seção de guia com \`Conferir\` passa: ${forma}`, (a, c) => comGuia(a, c, `# X\n\n## Um\n\n### Dentro\n\n${linha}\n`));
+test('a seção de guia sem `Conferir` reprova, só ela e na linha dela', () => {
+  const erros = resultados((a, c) => comGuia(a, c, '# X\n\n## Um\n\n**Conferir:** `x`.\n\n## Dois\n\nTexto.\n\n## Três\n\n**Conferir:** `y`.\n'));
+  assert.deepEqual(erros.map(e => [e.regra, e.linha]), [['CONFERIR', 7]]);
+});
+rejeita('`Conferir` sem nada depois não conta', 'CONFERIR', (a, c) => comGuia(a, c, '# X\n\n## Um\n\n**Conferir:**\n'));
+rejeita('`Conferir` dentro de código não conta', 'CONFERIR', (a, c) => comGuia(a, c, '# X\n\n## Um\n\n`**Conferir:** x`\n\n```\n**Conferir:** x\n```\n'));
+aceita('no guia de sistema, a seção única `## Conferir` vale pelas outras', (a, c) => comGuia(a, c, '# S\n\n## Um\n\nRegra.\n\n## Conferir\n\nO teste.\n', 'docs/guias/sistema.md'));
+rejeita('o guia de sistema sem a seção única reprova', 'CONFERIR', (a, c) => comGuia(a, c, '# S\n\n## Um\n\nRegra.\n', 'docs/guias/sistema.md'));
+rejeita('a seção única vazia não vale', 'CONFERIR', (a, c) => comGuia(a, c, '# S\n\n## Um\n\nRegra.\n\n## Conferir\n', 'docs/guias/sistema.md'));
+rejeita('`Conferir` só com pontuação não conta', 'CONFERIR', (a, c) => comGuia(a, c, '# X\n\n## Um\n\n**Conferir:** .\n'));
+rejeita('em outro guia a seção única não vale', 'CONFERIR', (a, c) => comGuia(a, c, '# X\n\n## Um\n\nRegra.\n\n## Conferir\n\nO teste.\n'));
+aceita('conceito não precisa de `Conferir`', a => a.set('docs/conceito/README.md', a.get('docs/conceito/README.md') + '\n## Um\n\nIdeia.\n'));
 
 // ROADMAP
 aceita('roadmap da fixture segue a lista fixa', () => {});

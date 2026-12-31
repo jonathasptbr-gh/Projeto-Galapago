@@ -39,7 +39,8 @@ import type { WindUniforms } from './world';
 
 /**
  * Os uniformes da passada (`sim/passagem`) e do vento por porte: os MESMOS
- * objetos da grama, que o `main` enche a cada quadro.
+ * objetos da grama, cheios a cada quadro (a passada, no `main`; o vento, no
+ * sistema dele).
  */
 export interface UniformesPassagem extends UniformesVentoPorte {
   uPassagem: { value: Float32Array };
@@ -49,14 +50,14 @@ export interface UniformesPassagem extends UniformesVentoPorte {
 }
 
 /**
- * B50f: os sopros das plantas baixas (`sim/sopro_baixo`): o `main` passa o
+ * B50f: os sopros das plantas baixas (`sim/sopro_baixo`): o sistema do vento passa o
  * `uSopro` a cada quadro (`SOPROS_BAIXOS_JOGO.passo`) e o uniforme
  * `uSoproBaixo` (o MESMO objeto) vai à grama, à beira, à flora e à rasteira.
  */
 export const SOPROS_BAIXOS_JOGO = new SoprosBaixos();
 export const UNIFORME_SOPRO_BAIXO = { value: SOPROS_BAIXOS_JOGO.dados };
 
-/** As ondas do vento forte em curso: o `main` anda com elas a cada quadro, e todo material com vento as lê. */
+/** As ondas do vento forte em curso: o sistema do vento anda com elas a cada quadro, e todo material com vento as lê. */
 export const ONDAS_FORTE_JOGO = new FasesDoForte();
 export const UNIFORMES_FORTE = {
   uForteRef: { value: ONDAS_FORTE_JOGO.ref },

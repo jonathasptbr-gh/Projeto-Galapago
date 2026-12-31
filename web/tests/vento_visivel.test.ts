@@ -151,7 +151,7 @@ describe('vento visível', () => {
   });
 
   it('os botões de teste: a RAJADA FORTE passa do limiar no dia limpo e o SOPRO DO PULO tem corrida', () => {
-    // No limpo (clima 0,5) a banda sai × 1,2 × (0,7 + 0,25) do `main`.
+    // No limpo (clima 0,5) a banda sai × 1,2 × (0,7 + 0,25) do sistema do vento.
     expect(RAJADA_TESTE.forca * 1.2 * (0.7 + 0.5 * 0.5)).toBeGreaterThan(RAJADA_CHEIA);
     expect(rotuloRajadaTeste(0)).toBe('RAJADA FORTE AGORA');
     expect(rotuloRajadaTeste(2)).toBe('RAJADA FORTE AGORA (2)');

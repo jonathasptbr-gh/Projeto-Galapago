@@ -10,7 +10,6 @@
  * a planta voltava de uma vez). Agora (`sim/sopro_baixo`) cada planta faz a
  * curva da onda e mola quando a onda chega, e os sopros seguidos somam.
  */
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -40,8 +39,8 @@ function saltos(v: number[]): { dx: number; dv: number } {
 }
 
 /**
- * Pulos na mesma linha em t = 0 e nos instantes `novos` (s), como o `main`:
- * o `soproBote` é TROCADO (idade 0) e o `SoprosBaixos` passa a cada quadro.
+ * Pulos na mesma linha em t = 0 e nos instantes `novos` (s), como no jogo:
+ * o sopro é TROCADO (idade 0) e o `SoprosBaixos` passa a cada quadro.
  * A série do deslocamento (m) da ponta de uma planta de `h` m a `r` m da
  * linha. `soHerdado` falso: o jeito de antes (só o sopro de agora).
  */
@@ -229,7 +228,5 @@ describe('o shader soma os sopros em todas as plantas baixas', () => {
     const rasteira = compilar((cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).material as THREE.Material);
     expect(rasteira.uniforms.uSoproBaixo).toBe(UNIFORME_SOPRO_BAIXO);
     expect(rasteira.vertexShader).toContain('uniform vec4 uSoproBaixo[');
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    expect(main).toContain('SOPROS_BAIXOS_JOGO.passo(dSopro, dt);');
   });
 });

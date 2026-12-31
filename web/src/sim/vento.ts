@@ -120,14 +120,14 @@ export class Vento {
 
   /**
    * V2 (2026-12-14): onde nasce a próxima rajada automática (coordenadas
-   * locais; o `main` põe o animal aqui a cada quadro). Antes as bandas
+   * locais; o sistema do vento põe o animal aqui a cada quadro). Antes as bandas
    * nasciam sempre em volta da origem do mundo: longe dela nenhuma rajada
    * chegava ao animal (nem às árvores nem à grama). As bandas já vivas não
    * mudam; só a próxima nasce `percurso/2` (até 22 u) atrás deste ponto.
    */
   centro: Vec2 = { x: 0, y: 0 };
 
-  /** V2b: semente das brisas espaçadas (`sim/brisas`); o `main` põe a do mundo. */
+  /** V2b: semente das brisas espaçadas (`sim/brisas`); o sistema do vento põe a do mundo. */
   semente = 0;
 
   private readonly cfg: Readonly<typeof PADRAO>;
@@ -256,7 +256,7 @@ export class Vento {
    * `referencia`, 4 números cada — `[s, forca, dx, dz]` com o rumo e a
    * posição divididos pela largura (o peso no ponto p é
    * `forca·exp(-(p·d - s)²)`, a mesma gaussiana de `banda`). `forca` já vem
-   * com o envelope e × `escala` (o `main` usa o mesmo fator da rajada das
+   * com o envelope e × `escala` (o sistema do vento usa o mesmo fator da rajada das
    * árvores). As bandas com força vêm juntas no começo e o resto de `saida`
    * é zerado (forca 0: banda vazia). B50b: `entradaMin` (u) estica a entrada
    * de toda banda (as vagas das árvores, `DOBRA_RAJADA_ENTRADA`).

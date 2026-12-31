@@ -146,8 +146,6 @@ describe('o central', () => {
     expect(corpoDe('bootJanela')).toContain('ligado.preparar({ mapa: mapaJanela, vegetacao, estatico: feito?.estatico });');
     expect(corpoDe('criarCoordenador')).toContain('ligado.preparar({ mapa, vegetacao, estatico });');
     expect(corpoDe('cicloModo')).toMatch(/ avisarTela\(\);[\s\S]*\n {2}if \(world\) ligado\.aquecer\(scene\);/);
-    // O vento já existe quando as copas avisam.
-    expect(corpoDe('iniciarSistemas')).toMatch(/ vento = new Vento\([\s\S]* definirCopasJunto\(copas\)/);
     expect(corpoDe('iniciarSistemas')).toMatch(/ avisarTela\(\);\n {2}ligado\.aquecer\(scene\);[\s\S]*definirCompiladorFaltantes\(\(raiz\) => \{\n {4}ligado\.aquecer\(raiz\);/);
   });
 

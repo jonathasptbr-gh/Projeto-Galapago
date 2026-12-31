@@ -27,23 +27,23 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 ### Vento e fogo (VF1)
 
-Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [guia](../guias/clima.md#campo-de-vento). O marcado como proposta espera por ele.
+Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clima.md#campo-de-vento).
 
-- **Imagens antes** (as seis, aprovadas pelo operador), numa beira de riacho com capim, árvores, terra e pedra: vento forte passando; pulo em anel, visto de cima; lâmina no capim e num galho; incêndio de dia, com dois estilos de chama; o mesmo à noite; queimada fresca e rebrotando.
+- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): vento sem névoa; pulo com o anel de névoa; poeira e fumaça espalhadas, não em bolas.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
 - **O vento não tem destaque; o lugar é que reage** (decidido pelo operador), e é assim que ele se vê: na água, respingos levados; na vegetação, folhas que sobem; na terra, poeira; na rocha, poeira e pedras menores.
-  - A névoa clara de hoje sai nas imagens dos dois jeitos, com um fio dela e sem nenhuma, e ele escolhe vendo.
+  - A ventania levanta pouca poeira e pouco respingo em lugar úmido (menos que no ensaio). O vento de habilidade é mais focado e forte, e levanta mais.
+- **A chama** (decidido pelo operador): fluida, ligada de um foco ao outro, transparente (mais que a B do ensaio) e variada em tamanho e forma. No Artístico, por ora, a facetada (A). Imagem da nova antes de construir.
+- **O chão queimado tem carvão, cinza e textura,** nunca liso (decidido pelo operador).
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
 - **No mato seco o fogo segue** (decidido pelo operador) até água, chão úmido, terra nua ou chuva: vira incêndio de verdade. No verde continua pequeno.
-- **O fogo fere todos,** menos quem está com o elemento fogo (decidido pelo operador).
-- **A brasa voa com o vento e acende onde cai,** só no mato seco (decidido pelo operador): o incêndio pode pular um riacho, e o vento das habilidades a leva mais longe.
+- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva: vira incêndio de verdade; no verde continua pequeno. **Fere todos,** menos quem está com o elemento fogo (decidido pelo operador).
 - **A fumaça avisa de longe, esconde quem está dentro e espanta os bichos,** sem ferir; o vento a leva embora (decidido pelo operador).
 - **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
-- **Etapas** (divisão do agente), sem esperar as imagens: **VF1a**, regra do vento local (faixa com direção, anel, sucção, coluna, ar parado; quem empurra o corpo é a E6b); depois **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva).
-  - Com as imagens: **VF1b**, o lugar reage e o anel (depois da a; respingo encosta no CM2), e **VF1d**, desenho do fogo (depois da c; hoje o teto é de 48 chamas, e o risco de FPS é a fumaça transparente).
-  - **VF1e**, corte e queda da árvore: depois do CM1 (mesma flora) e até a lâmina, na E6e.
+- **Etapas** (divisão do agente): **VF1a**, regra do vento local (faixa com direção, anel, sucção, coluna, ar parado; quem empurra o corpo é a E6b); depois **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva).
+  - Depois: **VF1b**, o lugar reage e o anel (após a VF1a; respingo encosta no CM2); **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
 
 ## Pontos de interesse
 
@@ -61,7 +61,7 @@ Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [
   - Dois tipos aprovados em imagem ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6h-recanto/ensaio-recanto/LEIA.md)): vale com riacho; clareira com lagos e uma entrada só, com árvore alta só atrás da toca. Um a cada ~600 u (3 minutos a trote).
   - **100% seguro e abastecido:** sempre planta da estação, e água com peixe ou bicho por perto para o carnívoro.
   - **A toca muda com o lugar:** barranco no vale, raízes na mata, laje no campo e na pedra. É um bom lugar para fazer um ninho, não o ninho de outro animal: sem palha, só terra limpa e umas folhas soltas. No vale ela precisa ler melhor de cima.
-- **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme.
+- **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme ([código que serve](nucleo.md#tempo)).
 - **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e ele acorda na toca, estações depois, no animal que o jogador escolher.
 - **Menu do jogo** (decidido pelo operador, para o futuro): o fundo é o próprio animal dormindo ali mesmo, onde a pessoa saiu, em recanto ou não. Iniciar não troca de tela: as opções se fecham, e ele acorda.
 - **O mapa é a memória dele** e continua depois da morte. Começa vazio e desenha só o que foi visto: rios, montanhas, marcos, onde vive cada animal e onde nasce cada planta de elemento. Do alto se vê mais longe.

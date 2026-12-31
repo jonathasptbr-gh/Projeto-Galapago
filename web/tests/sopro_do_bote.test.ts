@@ -20,7 +20,7 @@ import { compilar } from './apoio/shader';
 // bandas, as brisas e a força de fundo. Agora o bote solta um SOPRO local
 // (sim/sopro) que chega a todos esses materiais por um uniforme (`uSopro`).
 
-const FORCA = 2.2; // PULO_VENTO.forca no main
+const FORCA = 2.2; // a do pulo no jogo
 const A = { x: 10, y: 10 };
 const B = { x: 13, y: 10 }; // o bote: 3 m para leste
 

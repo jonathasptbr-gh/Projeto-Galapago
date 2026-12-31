@@ -47,7 +47,7 @@ function saltos(v: number[]): { dx: number[]; dv: number[] } {
 
 /**
  * Um pulo em t = 0 e outros nos instantes `novos` (s), na mesma linha (o
- * "pular de novo no mesmo lugar"), como o `main` faz: o `soproBote` é
+ * "pular de novo no mesmo lugar"), como no jogo: o sopro é
  * TROCADO (idade 0). A série do sopro no tronco e nas folhas da árvore.
  */
 function pulos(novos: number[], fim = 7): { tronco: number[]; folhas: number[]; campo: CampoVentoArvores } {
@@ -140,7 +140,7 @@ describe('as cortinas do salgueiro: a onda antiga não some', () => {
 });
 
 describe('a batida: bater de novo soma, a vaga tomada não corta', () => {
-  /** Batidas como o `main`: `baterArvore` nos instantes dados, `passoDasBatidas`, `dadosDaBatida`. */
+  /** Batidas como no jogo: `baterArvore` nos instantes dados, `passoDasBatidas`, `dadosDaBatida`. */
   function batidas(eventos: { t: number; x: number; z: number }[], olhar: { x: number; z: number }): number[] {
     const c = new CampoVentoArvores();
     const lista: Batida[] = [];

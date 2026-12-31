@@ -12,7 +12,7 @@ extraHeader
 briefing.md
 dados.json
 resetsAt
-# Peças da sobrevivência antiga que o plano da organização lista para o jogo novo, no git: saem com a pasta dele.
+# Peças da sobrevivência antiga que o conceito (núcleo) lista para o jogo novo, no git: cada uma sai com a linha dela.
 web/src/perigo_view.ts
 web/src/sim/cacadores.ts
 web/src/sim/perigo.ts
@@ -29,9 +29,8 @@ passoRastro
 geometriaBarra
 svgDoSimbolo
 web/src/sim/dieta.ts
-dieta.ts
 web/src/sim/necessidades.ts
-necessidades.ts
+web/src/sim/perigo.ts
 capturaDe
 alvoDoBote
 web/src/sim/frio_sono.ts
@@ -39,7 +38,6 @@ podeDormirPorToque
 decidirDormir
 ritmoDoSono
 web/src/sim/salvar_vida.ts
-salvar_vida.ts
 web/src/sim/chao_firme.ts
 superficieNaVolta
 neveDaCopaNaVolta

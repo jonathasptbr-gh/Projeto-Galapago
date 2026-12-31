@@ -64,7 +64,7 @@ describe('materiais da taboa, samambaia e sub-bosque', () => {
       expect(sh.vertexShader).toContain('passagemEm(plantaRepouso.xz)');
       expect(sh.vertexShader).toContain(`* ${forma.abre.toFixed(3)};`);
       expect(sh.vertexShader).toContain(`${forma.porte.flexivel.toFixed(3)} * plantaAltura`);
-      // Os uniformes são os MESMOS objetos: o `main` enche os da grama e a flora lê.
+      // Os uniformes são os MESMOS objetos: a flora lê os da grama.
       expect(sh.uniforms.uPassagem).toBe(passagem.uPassagem);
       expect(sh.uniforms.uPassagemCaixa).toBe(passagem.uPassagemCaixa);
       expect(sh.uniforms.uVentoForca).toBe(wind.force);

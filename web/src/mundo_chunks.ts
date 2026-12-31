@@ -921,7 +921,7 @@ export async function construirCenaJanela(
         oclusao,
         chao: chao.uniforms,
         // L13: a passada do animal abre a taboa, a samambaia e o sub-bosque
-        // com os MESMOS uniformes da grama (o `main` os enche a cada quadro).
+        // com os MESMOS uniformes da grama (cheios a cada quadro).
         passagem: {
           uPassagem: sistemaGrama.uniforms.uPassagem as { value: Float32Array },
           uPassagemCaixa: sistemaGrama.uniforms.uPassagemCaixa as { value: Float32Array },

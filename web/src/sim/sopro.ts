@@ -10,7 +10,7 @@
  * flora e das copas leem só as bandas, as brisas e a força de fundo
  * (`sim/vento_porte`). Por isso o bote "a 2,2" nunca mexeu nada na tela.
  *
- * O desenho lê DOIS `vec4` (`uSopro`), que o `main` enche a cada quadro:
+ * O desenho lê DOIS `vec4` (`uSopro`), que o sistema do vento enche a cada quadro:
  * `[0] = (ax, az, bx, bz)` — a linha do bote (m, coordenadas da cena) e
  * `[1] = (idade s, força, alcance m, 0)` — força 0: sem sopro. O empurrão
  * num ponto é RADIAL a partir da linha (para fora dela), na crista da onda

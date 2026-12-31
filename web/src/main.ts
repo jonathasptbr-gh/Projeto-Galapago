@@ -36,7 +36,7 @@ import { ligar, novoQuadro, criarMarcas, pronto } from './nucleo';
 import { nascer } from './sistemas/lista';
 import type { DoCentral, Quadro, Restos, VistaDela } from './sistemas/tipos';
 import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from './sim/ar_vento';
-import type { AmostraChao } from './sim/vento_visivel';
+import type { AmostraChao, VentoDoQuadro } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
@@ -86,9 +86,7 @@ import { v2, type Vec2 } from './sim/vec';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida, type EstadoTempo } from './sim/tempo';
-import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
-import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
 import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
@@ -208,7 +206,6 @@ import {
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
-import ventoJson from '../../dados/vento.json';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
 import calendarioJson from '../../dados/calendario.json';
@@ -222,18 +219,11 @@ import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
+  alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
 } from './testes_versao';
-import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
-import { passoCampoArvores } from './vento_arvores_view';
-import {
-  UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, passoDoSoproDoBote, soproDoBote, soproEm,
-  type Batida, type SoproDoBote,
-} from './sim/sopro';
-import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from './flora_vento';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
-import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
+import type { Abalo, TipoAbalo } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIL, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, perfilDoModo, modoInicial, proximoModo, type NomeModo } from './qualidade';
 import { OTIM } from './otim';
@@ -415,7 +405,6 @@ let coordenador: CoordenadorStreaming | null = null;
 let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let alvos: Alvo[] = [];
-let vento: Vento | null = null;
 /** V1/B16: a passada do animal na vegetação alta (abre e volta). */
 const passagem = new Passagem();
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
@@ -464,13 +453,6 @@ const rngRaio = new Rng(0x5eed1234);
  * O raio da tempestade seca continua: é do ambiente.
  */
 let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
-/**
- * Rajada do bote (habilidade VENTO): força, raio e duração das fontes. A força
- * é 2× a de um vendaval (E2b): o clima VENTANIA multiplica o campo por 2,0 e
- * a rajada do campo base tem força 0,55, então o vendaval é ≈ 1,1 e o bote
- * sopra a 2,2 (antes 1,1, "fraco demais").
- */
-const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
 let ultimoCarimbo: Vec2 | null = null;
 let last = performance.now();
 let time = 0;
@@ -1124,11 +1106,9 @@ function alturaDoAr(x: number, z: number): number | null {
 }
 
 /** AC12, R22: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
-function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
-  if (!world?.grama) return;
-  const g = world.grama.uniforms;
-  const ventoAqui = { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
-    dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array };
+function passoVentoVisivel({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>, ventoAqui: VentoDoQuadro): void {
+  if (!world?.grama || !corpo) return;
+  const aqui = jogo.chao.local(corpo.pos);
   ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui }, amostraChaoVento);
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr);
@@ -1334,25 +1314,6 @@ const abalosMicro: Abalo[] = [];
 function abalar(tipo: TipoAbalo, x: number, z: number): void {
   if (abalosMicro.length < 16) abalosMicro.push({ tipo, x, z });
 }
-/** R18: o sopro do pulo lido na CPU pelos voadores (o mesmo da grama). */
-const soproMicro = new Float32Array(8);
-let rumoVentoMicro = { x: 1, y: 0 };
-const pontoVentoMicro = { x: 0, y: 0 };
-const saidaVentoMicro = { x: 0, z: 0 };
-const SEM_SOPRO = { x: 0, z: 0 };
-/**
- * R18: o vento que leva os voadores — a rajada no ponto (no rumo do vento) mais o sopro do pulo.
- * Devolve sempre o mesmo objeto (vale até a próxima chamada).
- */
-const ventoMicro: VentoMicro = (x, z) => {
-  pontoVentoMicro.x = x;
-  pontoVentoMicro.y = z;
-  const r = vento ? vento.rajada(pontoVentoMicro) : 0;
-  const s = soproMicro[5] > 0 ? soproEm(soproMicro, x, z) : SEM_SOPRO;
-  saidaVentoMicro.x = rumoVentoMicro.x * r + s.x;
-  saidaVentoMicro.z = rumoVentoMicro.y * r + s.z;
-  return saidaVentoMicro;
-};
 /** E3d: estação, noite e dias de jogo (avança o relógio da microfauna: uma vez por quadro). */
 function contextoMicro(): ContextoMicro {
   const e = tempo?.estado();
@@ -1387,14 +1348,11 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   // R18: o pouso do bote (ou de um pulo) espanta no raio.
   if (eventos.includes('bote:pouso')) abalar('bote', l.x, l.y);
   else if (eventos.includes('pulo:off')) abalar('pouso', l.x, l.y);
-  if (soproBote) dadosDoSopro(soproMicro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
-  else soproMicro[5] = 0;
-  if (vento) rumoVentoMicro = vento.direcao(l);
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
     escondida: escondidaAgora,
   };
-  microfauna.quadro(dt, microJogador, microCtx, mundoMicro, { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
+  microfauna.quadro(dt, microJogador, microCtx, mundoMicro, { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0 });
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   if (!corpo || !microfauna) return;
@@ -1475,7 +1433,7 @@ function quadroDoCenario(dt: number): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
+    { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0 });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
@@ -1885,50 +1843,13 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
 }
 
 /**
- * B38: o SOPRO do bote que a grama, a flora e as copas veem (`sim/sopro`):
- * a linha do bote (m, coordenadas da cena), a idade (s) e a força. As fontes
- * do `Vento` (abaixo) só mexem o campo da CPU; sem isto nada se mexia na tela.
- */
-let soproBote: SoproDoBote | null = null;
-
-/**
- * B48: as BATIDAS na árvore (`sim/sopro`, `UNIFORME_BATIDA`): o esbarrão da corrida
- * balança só a árvore batida, pela mola do B41 — sem sopro, sem vento visível.
- */
-const batidas: Batida[] = [];
-
-/**
  * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
  * corrida soltam fruto. O balanço da árvore batida
- * (`baterArvore`) é do laço, com ou sem fruto.
+ * (`jogo.vento.bater`) sai com ou sem fruto.
  */
 const quedaFrutos = criarQuedaDeFrutos({
   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
 });
-
-/** Bote → vento (habilidade VENTO): o sopro na linha do bote e um anel de rajadas para fora do corpo. */
-function ventoDoBote(): void {
-  if (!vento || !corpo) return;
-  // E3c: a rajada derruba frutos.
-  const de = jogo.chao.local(corpo._boteDe), ate = jogo.chao.local(corpo._boteAte);
-  quedaFrutos.bote({ x: de.x, z: de.y }, { x: ate.x, z: ate.y });
-  // B38: o sopro visível, 1× (escolha do teste guiado do T1; fixo no T1b).
-  soproBote = soproDoBote(origemMundo, corpo._boteDe, corpo._boteAte, PX, PULO_VENTO.forca);
-  const c = jogo.chao.local(corpo.pos);
-  // R18: o vento da habilidade empurra a microfauna como uma rajada forte.
-  abalar('vento', c.x, c.y);
-  for (let k = 0; k < PULO_VENTO.fontes; k++) {
-    const a = (k / PULO_VENTO.fontes) * Math.PI * 2;
-    const dir = { x: Math.cos(a), y: Math.sin(a) };
-    vento.adicionarFonte(
-      { x: c.x + dir.x * PULO_VENTO.anel, y: c.y + dir.y * PULO_VENTO.anel },
-      dir,
-      PULO_VENTO.forca,
-      PULO_VENTO.raio,
-      PULO_VENTO.duracao
-    );
-  }
-}
 
 /** A chuva recente segue a de agora e seca com os dias de jogo do passo; devolve os dias de rebrota (0 com o tempo voltando). */
 function avancarChuvaRecente(dt: number): number {
@@ -1944,7 +1865,6 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
   const chuva = climaAgora?.chuva ?? 0;
   const estacao = et?.estacao ?? 1;
   const fracao = et && et.diasDaEstacao > 0 ? et.diaDaEstacao / et.diasDaEstacao : 0.5;
-  const v = vento;
   const f = fogo;
   const s = superficie;
   return {
@@ -1955,7 +1875,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
     secura: securaDoTempo(estacao, fracao, chuvaRecente, fogoJson),
     crescimento: crescimentoDaEstacao(estacao, fogoJson),
     dias,
-    ventoEm: v && f ? (x, z) => v.vetor({ x: f.origem[0] + x + 0.5, y: f.origem[1] + z + 0.5 }) : undefined,
+    ventoEm: f ? (x, z) => jogo.vento.em(f.origem[0] + x + 0.5, f.origem[1] + z + 0.5) : undefined,
   };
 }
 
@@ -2855,7 +2775,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
-    sopro: soproBote,
+    sopro: jogo.vento.sopro(),
     clarao: ceu?.relampago ?? 0,
     aguaEm: jogo.chao.fundura,
     aguaSom: aguaSomEm,
@@ -2923,7 +2843,6 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get habilidades() { return habilidades; },
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
-    get vento() { return pronto(vento, 'vento'); },
     get ceu() { return pronto(ceu, 'ceu'); },
     fogo: { queimando: queimandoEm, acender: acenderEm },
     fauna: { abalar },
@@ -2963,11 +2882,7 @@ function linhasDoCentral(): Restos {
       },
     },
     vento: {
-      // E2b: o bote solta o vento (se ligado no seletor).
-      bote(_q, { eventos }) {
-        if (eventos.includes('bote:on') && habilidades.vento) ventoDoBote();
-      },
-      passo: passoDoVento,
+      visivel: passoVentoVisivel,
       // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
       desenho() {
         const alvo = pipeline.getSize();
@@ -2983,7 +2898,7 @@ function linhasDoCentral(): Restos {
         const batidaArvore = eventos.includes('esbarrao:arvore') ? c.esbarraoEm : null;
         if (!batidaArvore) return null;
         const arvore = jogo.chao.cena(batidaArvore.arvore);
-        baterArvore(batidas, jogo.chao.cena(batidaArvore.de), arvore);
+        jogo.vento.bater(jogo.chao.cena(batidaArvore.de), arvore);
         jogo.camera.chacoalhar();
         // B71: o traço em curso acaba na batida; senão o `caminho.passo` deste
         // mesmo quadro refaria a rota. O dedo só volta a valer num toque novo.
@@ -3026,7 +2941,12 @@ function linhasDoCentral(): Restos {
       },
     },
     // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
-    frutos: { passo: ({ dt }, batida) => quedaFrutos.quadro(dt, batida) },
+    frutos: {
+      passo({ dt }, batida, soprou) {
+        if (soprou) quedaFrutos.bote(soprou.de, soprou.ate);
+        quedaFrutos.quadro(dt, batida);
+      },
+    },
     fauna: {
       // E3d: a microfauna (o pouso do bote e a corrida a espantam).
       micro({ dt }, { eventos }) {
@@ -3221,70 +3141,6 @@ function passoDaSuperficie({ dt, calendario }: Quadro, et: Readonly<EstadoTempo>
   }
   world?.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
 }
-function passoDoVento({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>): void {
-  if (!vento || !world || !corpo) return;
-  vento.avancar(dt);
-  // O clima escala a base do campo; as fontes de habilidade somam por cima.
-  vento.ambiente = climaAgora?.vento ?? 1;
-  const aqui = jogo.chao.local(corpo.pos);
-  // V2: a próxima rajada nasce atrás do animal (não da origem do mundo).
-  vento.centro = aqui;
-  vento.semente = gerente?.semente ?? 42;
-  const u = vento.uniformizar(aqui);
-  // A frente de rajada entra na força visual: é ela que faz a copa (e agora
-  // o tronco) dar aquele empurrão a cada tantos segundos.
-  const escalaRajada = 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
-  const rajada = u.frente_total * escalaRajada;
-  // V2: as mesmas bandas, com o mesmo fator, atravessam a grama e a flora
-  // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
-  if (world.grama) {
-    vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
-    // B50b: as árvores (e as cortinas) leem as mesmas bandas com a entrada esticada (sem degrau).
-    vento.bandasDeRajada(UNIFORME_RAJADAS_ARVORE.value, RAJADAS_MAX, aqui, escalaRajada, DOBRA_RAJADA_ENTRADA);
-    // V2b: fora das rajadas, só as brisas espaçadas mexem a vegetação; o
-    // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
-    vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
-    world.grama.uniforms.uVentoBase.value = u.forca;
-    // B38: o sopro do bote envelhece e chega aos materiais (força 0: nada).
-    const dSopro = world.grama.uniforms.uSopro.value as Float32Array;
-    soproBote = passoDoSoproDoBote(soproBote, dt, dSopro);
-    // B50f: as plantas baixas somam este sopro e os que perderam a vaga (onda e mola).
-    SOPROS_BAIXOS_JOGO.passo(dSopro, dt);
-    passoVentoVisivel(dt, aqui, posicaoEstacao);
-  }
-  // B48: as batidas na árvore envelhecem (a mola assenta e a vaga se solta).
-  if (batidas.length || UNIFORME_BATIDA.value[5] !== 0 || UNIFORME_BATIDA.value[13] !== 0) {
-    passoDasBatidas(batidas, dt);
-    dadosDaBatida(UNIFORME_BATIDA.value, batidas);
-  }
-  // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
-  // neve, folhas, tronco) não troca de lado num quadro.
-  const alvoX = u.direcao.x;
-  const alvoY = u.direcao.y;
-  const dir = world.wind.dir.value;
-  const k = 1 - Math.exp(-Math.max(0, dt) / 2.5);
-  dir.x += (alvoX - dir.x) * k;
-  dir.y += (alvoY - dir.y) * k;
-  if (dir.lengthSq() > 1e-6) dir.normalize();
-  world.wind.force.value = u.forca + rajada;
-  world.wind.time.value = u.tempo;
-  // As ondas do vento forte correm a partir do animal, a qualquer distância da origem.
-  ONDAS_FORTE_JOGO.passo(u.tempo, dir, aqui.x, aqui.y);
-  // B50c (AC14 nº 1): o vento por árvore, com o acúmulo, uma vez por célula na CPU.
-  if (world.grama && OTIM.campoVentoArvores) {
-    passoCampoArvores(dt, {
-      fundo: u.forca,
-      dir: { x: dir.x, z: dir.y },
-      tempo: u.tempo,
-      ondas: ONDAS_FORTE_JOGO,
-      rajadas: UNIFORME_RAJADAS_ARVORE.value,
-      brisas: world.grama.uniforms.uBrisas.value as Float32Array,
-      sopro: world.grama.uniforms.uSopro.value as Float32Array,
-      batida: UNIFORME_BATIDA.value,
-      centro: { x: aqui.x, z: aqui.y },
-    });
-  }
-}
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
@@ -3432,7 +3288,7 @@ function ligarTelaEAba(): void {
 }
 
 /**
- * Sistemas que NÃO dependem da cena: clima, céu, partículas, vento, HUD e o laço. O boot da janela procedural entrega `world`, `mundo`,
+ * Sistemas que NÃO dependem da cena: clima, céu, partículas, HUD e o laço. O boot da janela procedural entrega `world`, `mundo`,
  * `corpo`, `alvos` e `superficie`; daqui para frente é o jogo.
  */
 function iniciarSistemas(copas?: CopaParticula[]): void {
@@ -3446,7 +3302,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
   aplicarModo();
   particulas = new Particulas(scene, particulasJson as never);
-  vento = new Vento(ventoJson as never);
   if (copas) definirCopasJunto(copas);
   particulas.definirModo(MODO_PARTICULAS);
   aplicarResolucaoESombra();
@@ -3845,11 +3700,8 @@ async function boot(): Promise<void> {
   const rajadaBotao = document.getElementById('testeRajada');
   let rajadasTeste = 0;
   rajadaBotao?.addEventListener('click', () => {
-    if (!vento || !corpo) return;
-    const aqui = jogo.chao.local(corpo.pos);
-    const d = vento.uniformizar(aqui).direcao;
-    vento.criarFrente({ x: aqui.x - d.x * RAJADA_TESTE.atras, y: aqui.y - d.y * RAJADA_TESTE.atras },
-      RAJADA_TESTE.forca, RAJADA_TESTE.entrada);
+    if (!corpo) return;
+    jogo.vento.testes.rajada();
     rajadaBotao.textContent = rotuloRajadaTeste(++rajadasTeste);
   });
   // R13: SOPRO DO PULO AGORA — o sopro do bote para a frente do olhar, sem pular.
@@ -3857,8 +3709,7 @@ async function boot(): Promise<void> {
   let soprosTeste = 0;
   soproPuloBotao?.addEventListener('click', () => {
     if (!corpo) return;
-    const o = corpo.olhar, d = SOPRO_PULO_TESTE.avanco * PX_CELULA;
-    soproBote = soproDoBote(origemMundo, corpo.pos, { x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }, PX, PULO_VENTO.forca);
+    jogo.vento.testes.sopro();
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   ligarModoCaminho();

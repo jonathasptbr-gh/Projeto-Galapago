@@ -1,7 +1,7 @@
 # Cena no processador e copas na placa: há motivo para pesarem?
 
 Estado: aberto
-Destino: o operador escolhe o que fazer; o escolhido vira linha do [roadmap](../../ROADMAP.md), e o aprendido vai ao [desenho](../../guias/render.md), à [flora](../../guias/flora.md) e à [medição](../../guias/medicao.md).
+Destino: o operador escolhe o que fazer; o escolhido vira linha do [roadmap](../../ROADMAP.md), e o aprendido vai ao [desenho](../../guias/render.md), às [árvores](../../guias/arvores.md) e à [medição](../../guias/medicao.md).
 
 Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no processador (~5,8 dos ~8 ms, quase iguais em todo lugar) e as copas na placa de vídeo (24% no caso da sombra, 31% no "tudo junto").
 
@@ -79,7 +79,7 @@ Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../to
 
 | nº | corte | o que se sabe | imagem |
 |---|---|---|---|
-| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/flora.md#copa-de-ramos-e-billboards)); [rendeu no S24](#o-resultado-no-s24) | acima | igual |
+| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/arvores.md#copa-de-ramos-e-billboards)); [rendeu no S24](#o-resultado-no-s24) | acima | igual |
 | C2 | **Tirar da cor o recorte repetido**, que o primeiro passe já resolveu | pequeno: a cor roda só 0,45 por pixel | dezenas a ~350 pixels em 1 milhão |
 | C3 | **Podar os cartões que quase não aparecem**, em carvalho, castanheiro, frutíferas e salgueiro | 13 a 22% menos triângulos; em pixels, 8 a 16%, ou só 2 a 4% se o C1 funcionar | muda ~2% da copa: pede foto e o seu sim |
 | C4 | **Cartão no contorno, só na tela** | a recusa antiga mediu tela e sombra juntas; esperança baixa | a comparar por foto |
