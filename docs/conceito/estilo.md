@@ -82,8 +82,8 @@ Ele ainda custa quase o mesmo que o Natural. Campo e margem já cabem na meta; a
 **Etapas (operador, sobre o ensaio: ramo `claude/ae2-arte-plana`, `ensaio-ae2/LEIA.md`),** todas só no Artístico:
 
 1. **formas simples** (operador, 28/12; antes, a imagem para ele aprovar): grama, junco (mais grosso), samambaia, arbusto, pássaro e animal com menos detalhe miúdo, na forma básica, arredondada e suave, de limite nítido. Chão, plantas, copas e troncos planos, com sombra de borda nítida;
-2. rocha, montanha, fogo, chuva, neve e animais planos, e o contraste do lobo na neve;
-3. C3 e C4, menos arbusto de fruto e animal, e C7: metade dos tufos. C1 e C2 só com ganho no aparelho;
+2. rocha, montanha, fogo, chuva, neve e animais planos, e o contraste do lobo na neve. A água segue de cor sólida: o enfeite submerso não se desenha, e a revisão decide se o chão sob ela também sai (ela só deixa ver o fundo até 0,13 u);
+3. C3 e C4, menos arbusto de fruto e animal, e C7: metade dos tufos. C1 e C2 só com ganho no aparelho. Copas mais unificadas (operador): painéis maiores e mais desenhados, sem volume pesado de detalhe;
 4. imagem em 540 com contorno e a câmera presa à grade dela;
 5. juntar desenhos até menos de 150 chamadas.
 

@@ -13,6 +13,7 @@ O gramado lia como muitas lâminas recortadas, e o lobo e as plantas, como facet
 - **Barro e caminho chegam à grama em degradê**, só onde há grama na borda ([como](#o-chão-da-cor-da-grama)).
 - **O arredondamento é leve**, menos agressivo que o do ensaio, no lobo, nos arbustos e nos troncos: primeiro só a normal macia, que não soma triângulos; depois, no máximo uma divisão, só no que está perto e onde a quina aparece.
 - No ensaio, a não repetir: 16 triângulos no lugar de cada um, no lobo e na folha de arbusto, e até 4 no tronco.
+- **No Artístico**, a grama e a suavização podem entrar, sempre mais simples em triângulos, formas e contornos. Não precisa ser neste lote: o ajuste próprio dele vem na [revisão do modo](../../conceito/estilo.md#cortes-do-modo-artístico).
 - O desempenho se resolve à parte, conforme a necessidade.
 - **Quando:** depois da última sessão da organização e antes do esqueleto do jogo novo (item CM1 do [roadmap](../../ROADMAP.md#agora)).
 
