@@ -39,11 +39,12 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
 | suave | lago parado, rio plano com gramado e, de trecho em trecho, a margem de pedra | cascalho, por onde se chega à água |
 | comum | platô com lago, baixo e plano | terra, lama e areia, como no resto do mapa |
 
-- **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
+- **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma.
+  Na margem de pedra as pedras comuns da beira não nascem, fora o anel da nascente, e a moita rareia até sumir; na comum valem as da beira.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente; na corredeira (`CHANCE_NA_CORREDEIRA`) são menores, para a água passar dos dois lados, e escolhem o lugar antes das da margem. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
 - **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na pedra média e na miúda.
   Quatro proporções por tipo de [rocha](mundo.md#montanha); as faces de cada uma são [só dela](arte.md#pedras-soltas), e as das menores que `MIUDA_UNICA` saem de um conjunto fixo.
-  - Vizinhas do mesmo porte (grande ou média) não repetem a proporção: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
+  - Vizinhas do mesmo porte (grande ou média) quase nunca repetem a proporção: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
   - A cor da instância leva a rocha da malha e o nível da água (`tintaDaPedraDaAgua`): o shader da rocha escurece até um palmo acima dele e põe limo na linha, menos na corrente forte.
   - Todas as de um chunk são uma malha só, montada no Worker (`fundirPedras`): uma chamada de desenho, com a tinta por vértice.
   - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.
@@ -78,8 +79,8 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/be
 - Cada instância leva até dois planos (no molho de 3, a segunda leva um): `codificaPar` põe o segundo na cor, e o shader da grama repete a conta de `quadrosDoJunco`.
 - **Mata até a água:** quanto mais perto dela (até `INCLINA_ALCANCE`), maior a chance de a árvore se curvar para a água (`inclinacaoDaArvore`). Um tronco caído pode deitar da curva de fora para dentro do rio (`troncosNaCurva`).
 - **Mata ciliar:** `chanceCiliar`, em [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts), dá uma segunda chance de árvore junto da água: salgueiro até `SALGUEIRO_ATE`, arvoreta atrás.
+  Só essas duas: cada espécie nova é mais um grupo de chamadas. O sorteio é próprio e não muda as outras árvores.
 - **Dentro da [floresta longa](mundo.md#campo-bacias-e-biomas)** o chão molhado atrás da margem é mata, nas árvores e nos bichos (`biomaDaMata`): rio, córrego e lago ficam cercados de árvore. Abertos, só a trilha, a clareira e o pântano de água turva.
-- Só essas duas: cada espécie nova é mais um grupo de chamadas. O sorteio é próprio e não muda as outras árvores.
 - **Moita de esconder na mata e no campo** (`moitasDaMata`) usa os mesmos cartões, longe da água.
 - O desenho dos cartões e das espécies está na [flora](flora.md).
 
