@@ -132,7 +132,10 @@ describe('o central', () => {
 
   it('chama cada gancho no lugar dele: ninguém os ouve ainda, e a falta de um não aparece no jogo', () => {
     expect(corpoDe('porEm')).toContain('ligado.apareceu(de, { x, y: z });');
+    // Só ela anda com a janela por aqui: o corpo anda no `rebase` da criatura.
     expect(corpoDe('rebasearJanela')).toContain('ligado.rebase(dx, dz);');
+    expect(corpoDe('rebasearJanela')).not.toContain('corpo.rebasear');
+    expect(corpoDe('partesDoCentral')).toContain('medicao: desempenho,');
     expect(corpoDe('avisarTela')).toContain('ligado.tela(');
     // Antes dos alvos: o tamanho deles sai da escala da câmera.
     expect(corpoDe('resize')).toMatch(/ avisarTela\(\);\n {2}pipeline\.celularDeitado/);
@@ -160,6 +163,18 @@ describe('o central', () => {
     expect(corpoDe('quadroDoSalto')).toMatch(/ quadrosDoSalto = 0;\n {2}jogo\.criatura\.chegou\(\);/);
     expect(corpoDe('criarCoordenador')).toContain('corpoAnterior: () => jogo.criatura.antes,');
     expect(corpoDe('togglePuloAuto')).toMatch(/ jogo\.criatura\.ligarPuloAuto\(!corpo\.puloAuto\);\n {2}hud\.setPuloAuto\(corpo\.puloAuto\);/);
+  });
+
+  it('leva ao resto do jogo o que é da criatura', () => {
+    expect(corpoDe('atualizarFluidez')).toContain('tempo: tempoDoPasso(time, jogo.criatura.sobra()),');
+    expect(corpoDe('atualizarFluidez')).toContain('comprimento: jogo.criatura.comprimento() / PX,');
+    expect(corpoDe('atualizarFluidez')).toContain('jogo.criatura.osso(peitoLobo, pataMundo);');
+    expect(corpoDe('patasDoLobo')).toContain('jogo.criatura.osso(patasLobo[i], pataMundo);');
+    expect(corpoDe('rastroDeAgua')).toContain('|| !jogo.criatura.correSobreAgua() ||');
+    expect(corpoDe('linhasDoCentral')).toMatch(/ pedras\(\{ dt \}, \{ pousos \}\) \{[\s\S]* patas: pousos \}, chaoDasPedras\);/);
+    expect(corpoDe('partesDoCentral')).toContain('montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },');
+    expect(corpoDe('partesDoCentral')).toContain('fogo: { queimando: queimandoEm, acender: acenderEm },');
+    expect(main).toContain('jogo.pegadas.ensaiar(x0, z0, x1, z1, galope)');
   });
 
   it('decide o gesto antes de medir o ritmo do quadro, e o firma no chão antes de a câmera receber a tela nova', () => {

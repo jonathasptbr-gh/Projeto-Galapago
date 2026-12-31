@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 export const ORIGINAL = new URL('../arte/modelos/Lobo.glb', import.meta.url);
 export const SERVIDO = new URL('../web/public/models/Lobo.glb', import.meta.url);
-/** Os que `main.ts` escolhe. O original traz 24: 12 e as cópias deles, `AnimalArmature|*`. */
+/** Os que `corpo_view.ts` escolhe. O original traz 24: 12 e as cópias deles, `AnimalArmature|*`. */
 export const CLIPES_DO_JOGO = ['Attack', 'Gallop', 'Gallop_Jump', 'Walk', 'Idle'];
 
 const JSON_CHUNK = 0x4e4f534a, BIN_CHUNK = 0x004e4942;

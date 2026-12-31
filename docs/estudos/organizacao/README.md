@@ -55,7 +55,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
   Ela é cega a quase toda troca de linhas vizinhas (acusou 3 de 17): pede roteiros mais ricos e um teste que trave a ordem.
   Depois de uma cratera ela varia sozinha se a fita não esperar o Worker: 400 ms de silêncio (`sossegar`), não 80.
 - **7 — chão:** o que é de cada chunk já saiu da cena (`montagem_chunk`, `cache_chunks`, `chunks_refeitos`, `passo_chunks`, `fila_descarte`). Fica em `mundo_chunks.ts` só a janela: luz, materiais, troca e boot.
-- **Falta da 4:** a régua.
+- **Falta da 4:** a régua. No segundo corpo, `CorpoView` e `VistaDela` servem; ainda são de um corpo só o terreno (`criatura.nascer`), a água que o corpo sente (`profNado`, em `chao.ts`) e `pegadas.passo`, que marca, desbota e desenha de uma vez.
   Ela acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
 - **Ordem da 7:** som; clima e vento; chão; flora; fogo; fauna; água; tela e sombra; save; medição; por último, o coordenador e o boot.
 - **Rascunhos que servem**, no ramo `claude/organizacao-1-papel`, que não vai ao `main`, na pasta `prototipo/`: os scripts da prova e da régua e, em `papel_v2/`, os tipos, a lista com o laço inteiro e fogo, água e fauna no formato, compilados juntos. `AJUSTES.md` diz o que o papel ensinou.

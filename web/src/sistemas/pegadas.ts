@@ -21,8 +21,8 @@ export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | '
     marcas.marcar(pata, lamaNoPonto(jogo.janela.superficie, jogo.cena.conteudoAtual?.chunks, pata.x, pata.z));
 
   return {
-    // As marcas ficam em metros de mundo, e o desenho anda com quem as olha.
-    mudou: { janela: 'não o afeta', salto: 'relê a cada uso', relevo: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
+    // As marcas feitas ficam em metros de mundo e não mudam; a lama se lê a cada pouso, na janela e na malha de agora.
+    mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
     aquecer(): void {
       if (desenho) return;
       desenho = criarPegadasView();

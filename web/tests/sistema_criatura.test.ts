@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import terrenosJson from '../../dados/terrenos.json';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
 import { CorpoView, nadoDe } from '../src/corpo_view';
-import { criarLeitorPatas, ritmoDoLobo } from '../src/patas_lobo';
+import { criarLeitorPatas, ritmoDoLobo, toqueDoLeitor } from '../src/patas_lobo';
 import { fatorVau } from '../src/sim/agua';
 import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
 import type { Laje } from '../src/sim/mapa/lajes_montanha';
@@ -149,6 +149,25 @@ describe('o passo dela', () => {
     expect(criatura.correSobreAgua()).toBe(false);
     expect(criatura.nado()).toBe(nadoDe(1));
     expect(() => criatura.rebase(1, 1)).not.toThrow();
+  });
+
+  it('o passo e os comandos usam o mundo, os alvos e o rumo dela de agora', () => {
+    const { criatura, jogo, janela, lugar, nascer, quadros } = montar(), corpo = nascer(), passo = vi.spyOn(corpo, 'passo'), comandar = vi.spyOn(corpo, 'comandar');
+    quadros(2);
+    expect(passo.mock.lastCall!.slice(1)).toEqual([janela.mundo, jogo.alvos]);
+    const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos), alvos: never[] = [];
+    Object.assign(janela, { mundo });
+    Object.assign(jogo, { alvos });
+    quadros(2);
+    expect(passo.mock.lastCall![1]).toBe(mundo);
+    expect(passo.mock.lastCall![2]).toBe(alvos);
+    criatura.comandos.seguir(rota(4));
+    expect(comandar.mock.lastCall![1]).toBe(mundo);
+    expect(comandar.mock.lastCall![2]).toBe(alvos);
+    const fator = vi.fn(() => lugar.neve);
+    janela.superficie.fatorVelocidade = fator;
+    corpo.terreno!.fatorVelocidade(0, 0);
+    expect(fator).toHaveBeenCalledWith(janela.origem.x, janela.origem.y, corpo.olhar);
   });
 
   it('o tiro só sai com a habilidade FOGO ligada agora', () => {
@@ -376,6 +395,64 @@ describe('onde ela aparece', () => {
   });
 });
 
+describe('o que ela pergunta ao chão', () => {
+  /** Tudo o que o quadro perguntou, por pergunta. */
+  function ouvir(m: ReturnType<typeof montar>): Record<string, number[][]> {
+    const feitas: Record<string, number[][]> = {}, { chao } = m.jogo, alvo = { ...chao, ...chao.lajes } as unknown as Record<string, (...a: number[]) => unknown>;
+    for (const nome of ['doCorpo', 'doCorpoSemApoio', 'funduraSentida', 'lamina', 'apoioAlto', 'topo', 'sob']) {
+      const o = alvo[nome], dono = (nome === 'topo' || nome === 'sob' ? chao.lajes : chao) as unknown as Record<string, unknown>;
+      dono[nome] = (...a: number[]) => ((feitas[nome] ??= []).push(a), o(...a));
+    }
+    return feitas;
+  }
+
+  it('é no ponto em que ela aparece, e com a fundura em que o porte dela perde o pé', () => {
+    const m = montar(), corpo = m.nascer();
+    corpo.pos = v2(30 * PX, 50 * PX);
+    corpo.porte = 0.5;
+    m.jogo.habilidades.agua = true;
+    vi.spyOn(corpo, 'correndo').mockReturnValue(true);
+    Object.assign(m.lugar, { laje: {} as Laje, topo: 0 });
+    m.quadros(2);
+    const feitas = ouvir(m), { x, z } = m.quadro();
+    expect([x, z]).toEqual([190, -270]);
+    for (const nome of ['doCorpo', 'funduraSentida', 'lamina', 'apoioAlto', 'sob']) expect(feitas[nome][0].slice(0, 2), nome).toEqual([x, z]);
+    // O plano das patas: em volta dela, menos o meio.
+    for (const nome of ['topo', 'doCorpoSemApoio']) {
+      const perto = feitas[nome].map(([a, b]) => Math.hypot(a - x, b - z));
+      expect(Math.max(...perto), nome).toBeLessThan(0.6);
+      expect(new Set(feitas[nome].map(([a, b]) => `${a} ${b}`)).size, nome).toBeGreaterThanOrEqual(5);
+    }
+    for (const nome of ['doCorpo', 'doCorpoSemApoio']) for (const a of feitas[nome]) expect(a[2], nome).toBe(nadoDe(0.5));
+  });
+
+  it('a pata presa segue o chão da encosta, medido no porte dela e nivelado no alto do pulo', () => {
+    const recebeu = (porte: number, pulo: number): number[] => {
+      const m = montar(), corpo = m.nascer(), p = m.wolf.patas!, certa = new InclinacaoDoCorpo();
+      let veio: number[] = [];
+      m.wolf.patas = { ...p, fixar: (d, chao) => { veio = [chao!.x, chao!.z, chao!.acima, chao!.afasta]; p.fixar(d, chao); } };
+      corpo.porte = porte;
+      corpo.z = pulo * PX;
+      const crista = (x: number, z: number): number => -0.6 * Math.abs(z + 280) + 0.3 * x;
+      m.lugar.chao = crista;
+      vi.spyOn(corpo, 'vista').mockReturnValue({ x: 40 * PX, y: 40.1 * PX, z: pulo * PX });
+      for (let k = 0; k < 20; k++) {
+        m.criatura.vista({ real: QUADRO, dt: QUADRO, tempo: 0, calendario: 0, agora: 0 });
+        certa.quadro(QUADRO, crista, 200, -320 + 40.1, 0, -1, porte, pulo);
+      }
+      const { rotation } = m.wolf.root;
+      expect([rotation.x, rotation.z]).toEqual([expect.closeTo(-certa.frente, 9), expect.closeTo(-certa.lado, 9)]);
+      expect(rotation.order).toBe('YXZ');
+      [certa.chao.x, certa.chao.z, certa.chao.acima, certa.chao.afasta!].forEach((v, k) => expect(veio[k]).toBeCloseTo(v, 9));
+      return veio;
+    };
+    const inteira = recebeu(1, 0);
+    expect(Math.abs(inteira[0])).toBeGreaterThan(0.1);
+    expect(recebeu(0.5, 0)).not.toEqual(inteira);
+    expect(Math.abs(recebeu(1, 0.1)[0])).toBeLessThan(Math.abs(inteira[0]));
+  });
+});
+
 describe('o clipe e as patas dela', () => {
   it('o clipe é o do que ela faz: parada, no trote, ao passo, no pulo e no golpe', () => {
     const { criatura, clipes, nascer, quadros } = montar(), corpo = nascer();
@@ -415,6 +492,42 @@ describe('o clipe e as patas dela', () => {
     const presa = ritmo();
     expect(presa.medido).toBeCloseTo(presa.certo, 2);
     expect(presa.medido).toBeLessThan(0.7 * solta.medido);
+  });
+
+  it('a velocidade medida chega a 63 % em 0,12 s', () => {
+    const { criatura, marchas, nascer } = montar(), corpo = nascer(), q: Quadro = { real: 0.12, dt: 0.12, tempo: 0, calendario: 0, agora: 0 };
+    let y = 40 * PX;
+    vi.spyOn(corpo, 'vista').mockImplementation(() => ({ x: 40 * PX, y, z: 0 }));
+    vi.spyOn(corpo, 'emDeslocamento').mockReturnValue(true);
+    vi.spyOn(corpo, 'trotando').mockReturnValue(true);
+    criatura.vista({ ...q, dt: 0 });
+    y -= 3 * 0.12 * PX;
+    criatura.vista(q);
+    expect(marchas.at(-1)).toBeCloseTo(ritmoDoLobo('Gallop', 3 * (1 - Math.exp(-1))), 6);
+  });
+
+  it('até 5 m num quadro ela andou; mais que isso, apareceu', () => {
+    const { criatura, nascer, metros } = montar(), corpo = nascer(), q: Quadro = { real: 0, dt: 0, tempo: 0, calendario: 0, agora: 0 };
+    let x = 0;
+    vi.spyOn(corpo, 'vista').mockImplementation(() => ({ x: x * PX, y: 0, z: 0 }));
+    criatura.vista(q);
+    x += 4.9;
+    expect(criatura.vista(q).andou!.x).toBeCloseTo(4.9, 9);
+    x += 5.1;
+    expect(criatura.vista(q).andou).toBeNull();
+    expect(metros()).toBeCloseTo(4.9, 9);
+  });
+
+  it('a marca aponta para onde ela olha, com e sem esqueleto', () => {
+    for (const comPatas of [true, false]) {
+      const { criatura, wolf, nascer, quadros } = montar(), corpo = nascer();
+      if (!comPatas) wolf.patas = null;
+      criatura.comandos.seguir(rota(12));
+      quadros(40);
+      const pousos = quadros(120).flatMap((d) => d.pousos), rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
+      expect(pousos.length).toBeGreaterThan(4);
+      for (const p of pousos) expect(Math.abs(p.rumo - rumo)).toBeLessThan(0.6);
+    }
   });
 
   it('na encosta o clipe corre mais: o corpo anda também na altura', () => {
@@ -475,6 +588,27 @@ describe('o clipe e as patas dela', () => {
     expect(new Set(prendeu)).toEqual(new Set(['velho', 'novo']));
     expect(prendeu.filter((p) => p === 'velho')).toHaveLength(1);
     expect(new Set(pousos.map((p) => p.pata)).size).toBe(4);
+    // Com o apoio do leitor velho a pata pequena nunca sobe o bastante, e quase não pousa.
+    const usado = toqueDoLeitor(wolf.patas).cfg.apoio, amostrar = vi.spyOn(toqueDoLeitor(wolf.patas), 'amostrar');
+    quadros(3);
+    expect(usado).toEqual(wolf.patas.apoio);
+    expect(amostrar).toHaveBeenCalledTimes(3);
+  });
+
+  it('o pouso sai onde a pata ficou à vista, depois de presa', () => {
+    const { criatura, lugar, wolf, nascer, quadro } = montar();
+    nascer();
+    lugar.chao = (_x, z) => -0.5 * z;
+    criatura.comandos.seguir(rota(12));
+    let vistos = 0;
+    for (let k = 0; k < 120; k++) {
+      const { pousos } = quadro(), agora = wolf.patas!.ler();
+      for (const p of pousos) {
+        expect([p.x, p.z]).toEqual([agora[p.pata].x, agora[p.pata].z]);
+        vistos++;
+      }
+    }
+    expect(vistos).toBeGreaterThan(8);
   });
 
   it('sem esqueleto as patas são as da marcha, no trote e ao passo', () => {
@@ -496,10 +630,13 @@ describe('o clipe e as patas dela', () => {
   });
 
   it('no ar e na água funda nenhuma pata toca', () => {
-    const { criatura, lugar, nascer, quadros } = montar();
-    nascer();
+    const { criatura, lugar, nascer, quadros } = montar(), corpo = nascer();
     criatura.comandos.seguir(rota(30));
     quadros(30);
+    const noAr = vi.spyOn(corpo, 'noAr').mockReturnValue(true);
+    expect(quadros(60).flatMap((d) => d.pousos)).toEqual([]);
+    noAr.mockRestore();
+    quadros(20);
     lugar.fundura = 2;
     expect(quadros(120).flatMap((d) => d.pousos)).toEqual([]);
     lugar.fundura = 0;
@@ -591,6 +728,37 @@ describe('as pegadas', () => {
     expect([r, dt]).toEqual([renderer, QUADRO]);
     expect(x).toBeCloseTo(janela.origem.x + corpo.pos.x / PX, 10);
     expect(z).toBeCloseTo(janela.origem.y + corpo.pos.y / PX, 10);
+  });
+
+  it('a marca nova já perde força no quadro em que nasce', () => {
+    const { criatura, pegadas, lugar, nascer, quadros } = montar();
+    nascer();
+    pegadas.aquecer();
+    lugar.lama = 1;
+    criatura.comandos.seguir(rota(8));
+    let n = 0;
+    for (let k = 0; k < 90; k++) {
+      quadros(1);
+      for (const p of noChao().slice(n)) expect(p.forca).toBeLessThan(p.funda);
+      n = noChao().length;
+    }
+    expect(n).toBeGreaterThan(4);
+  });
+
+  it('a beira d\'água também é lama: a que a malha do chunk de agora diz', () => {
+    const { criatura, jogo, pegadas, nascer, quadros } = montar();
+    nascer();
+    pegadas.aquecer();
+    criatura.comandos.seguir(rota(20));
+    // Um chunk raso só de beira, com o corpo no meio.
+    const geometria = new THREE.PlaneGeometry(64, 64, 4, 4).rotateX(-Math.PI / 2).translate(200, 0, -280);
+    geometria.computeBoundingBox();
+    const cheio = (...v: number[]): THREE.BufferAttribute => new THREE.BufferAttribute(Float32Array.from({ length: 25 * v.length }, (_, k) => v[k % v.length]), v.length);
+    geometria.setAttribute('beiraAgua', cheio(0.99));
+    geometria.setAttribute('margemAgua', cheio(0, 1));
+    jogo.cena.conteudoAtual = { chunks: [{ relevo: { mesh: { geometry: geometria } } }] } as never;
+    quadros(120);
+    expect(noChao().length).toBeGreaterThan(4);
   });
 
   it('somem com o tempo do calendário, e mais depressa na chuva', () => {
