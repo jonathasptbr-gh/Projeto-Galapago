@@ -45,6 +45,13 @@ float sobraDaQueima(vec2 p) {
   if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
   return 1.0 - ${(1 - TOCO).toFixed(3)} * texture2D(tQueima, q).r;
 }
+// VF1d (uVfAfunda > 1,5): a lâmina lê a marca num ponto sorteado em volta dela e, pelo sorteio, fica inteira ou some.
+float vfSorteio(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vfFica(vec2 p) {
+  float a = 6.2832 * vfSorteio(p + 3.7), s = sobraDaQueima(p + vec2(cos(a), sin(a)) * 0.75 * vfSorteio(p.yx));
+  float v = (s - ${TOCO.toFixed(3)}) / (1.0 - ${TOCO.toFixed(3)}), h = vfSorteio(p);
+  vVfSobra = v; return h < v * 1.04 - 0.02 ? mix(0.45, 1.0, smoothstep(h, h + 0.35, v)) : 0.0;
+}
 float afundaNaQueima(float sobra) { vVfSobra = sobra; return uVfAfunda * ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
 `;
 

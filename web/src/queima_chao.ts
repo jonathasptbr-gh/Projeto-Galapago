@@ -32,6 +32,7 @@ export const UNIFORMES_QUEIMA_CHAO = {
   // VF1d (só no ramo do ensaio): o ruído de 4 canais e, em `uVfRica`, 1 para a textura guardar (calor, cinza, broto); xy: o sol no chão.
   tVfRuido: { value: textura(1, 1) },
   uVfRica: { value: new THREE.Vector3() },
+  uVfGrao: { value: 0.04 },
 };
 
 /**
@@ -44,20 +45,33 @@ export const GLSL_QUEIMA_CHAO = `uniform sampler2D tQueimaChao;
 uniform vec4 uQueimaChaoCaixa;
 uniform sampler2D tVfRuido;
 uniform vec3 uVfRica;
-// VF1d: carvão, cinza em manchas, terra tostada e relevo falso pela luz. q = (calor, cinza, broto, cobertura).
-vec3 queimadaRica(vec3 cor, vec4 q, vec2 p, out vec3 brasa) {
-  vec4 g = texture2D(tVfRuido, p * 0.045), m = texture2D(tVfRuido, p * 0.19 + g.xy * 0.12), f = texture2D(tVfRuido, p * 0.83 + 0.37);
-  vec4 fs = texture2D(tVfRuido, (p + uVfRica.xy * 0.045) * 0.83 + 0.37), ms = texture2D(tVfRuido, (p + uVfRica.xy * 0.16) * 0.19 + g.xy * 0.12);
-  float alto = f.r * 0.62 + f.b * 0.3 + f.a * 0.08, relevo = clamp(1.0 + (alto - fs.r * 0.62 - fs.b * 0.3 - fs.a * 0.08) * 3.2 + (m.r - ms.r) * 2.4, 0.35, 1.9);
-  vec3 carvao = mix(vec3(0.012, 0.011, 0.012), vec3(0.062, 0.054, 0.05), smoothstep(0.25, 0.8, alto));
-  vec3 terra = mix(vec3(0.055, 0.032, 0.02), vec3(0.15, 0.09, 0.05), f.g);
-  vec3 c = mix(carvao, terra, smoothstep(0.56, 0.74, m.g + (f.r - 0.5) * 0.3) * (0.55 + 0.45 * q.b));
-  float po = g.r * 0.5 + m.b * 0.32 + f.b * 0.2 + (q.g - 0.5) * 0.55, cinza = smoothstep(0.47, 0.66, po) * (0.62 + 0.38 * smoothstep(0.3, 0.6, f.r));
-  c = mix(c, mix(vec3(0.23, 0.232, 0.24), vec3(0.54, 0.545, 0.56), smoothstep(0.55, 0.85, po + (f.g - 0.5) * 0.3)), cinza * 0.9 * (1.0 - 0.75 * q.b));
-  c *= relevo;
-  c = mix(c, mix(terra * 1.15, vec3(0.13, 0.17, 0.04), smoothstep(0.35, 0.65, m.r + (q.b - 0.5) * 0.6)) * relevo, smoothstep(0.15, 0.95, q.b) * 0.85);
-  brasa = vec3(1.0, 0.24, 0.03) * smoothstep(0.7, 0.92, texture2D(tVfRuido, p * 1.3 + m.rg * 0.5).b * 0.5 + m.g * 0.55) * q.r * q.r * 0.8 * q.a;
-  return mix(cor, c, q.a);
+// VF1d: fuligem em pó. Tudo sai de sorteio por grão e de ruído de gradiente em oitavas giradas: nada se repete nem segue
+// os eixos (a grade do ensaio anterior era uma textura de 1,2 m repetida). uVfRica = (rumo do pente, 1), uVfGrao = lado do grão.
+uniform float uVfGrao;
+float vfH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vfQ(vec2 i, vec2 f) { float a = 6.2832 * vfH(i); return dot(vec2(cos(a), sin(a)), f); }
+float vfN(vec2 p) {
+  vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(vfQ(i, f), vfQ(i + vec2(1.0, 0.0), f - vec2(1.0, 0.0)), u.x), mix(vfQ(i + vec2(0.0, 1.0), f - vec2(0.0, 1.0)), vfQ(i + 1.0, f - 1.0), u.x), u.y);
+}
+vec4 vfMarca(vec2 p) { vec4 t = texture2D(tQueimaChao, (p - uQueimaChaoCaixa.xy) * uQueimaChaoCaixa.zw); return vec4(t.rgb / max(t.a, 0.004), t.a); }
+vec3 queimadaRica(vec3 cor, vec2 p, out vec3 brasa) {
+  brasa = vec3(0.0);
+  vec2 c = floor(p / uVfGrao), g = (c + 0.5) * uVfGrao, d = uVfRica.xy, l = vec2(-d.y, d.x);
+  float s1 = vfH(c + 17.0), s2 = vfH(c.yx + 91.0), s3 = vfH(c + 233.0);
+  float grande = vfN(mat2(0.79, 0.61, -0.61, 0.79) * g * 0.42), meio = vfN(mat2(0.33, 0.94, -0.94, 0.33) * g * 1.27 + 31.0);
+  float pente = vfN(vec2(dot(g, d) * 1.1, dot(g, l) * 6.5));
+  // A borda: a célula de 1 m entra torcida pelo ruído e penteada; o que resta dela vira pontinhos.
+  vec4 q = vfMarca(g + d * pente * 1.5 + vec2(grande, meio) * 0.9);
+  float idade = smoothstep(0.1, 0.95, q.b + grande * 0.45 + meio * 0.2);
+  float tem = smoothstep(0.12, 0.88, q.a) * 1.06 - 0.03;
+  if (s1 > tem || s2 < idade) return cor;
+  vec3 k = mix(vec3(0.0075, 0.0105, 0.0085), vec3(0.021, 0.025, 0.02), step(0.8, s3) * (0.5 + 0.5 * s2));
+  float po = smoothstep(-0.02, 0.4, grande * 0.9 + meio * 0.55 + pente * 0.3 + (q.g - 0.5) * 0.7);
+  po *= 1.0 - smoothstep(0.12, 0.5, q.b);
+  if (s3 < po * 0.8) k = mix(vec3(0.11, 0.115, 0.118), vec3(0.4, 0.405, 0.41), s2 * s2 * (0.35 + 0.65 * po));
+  brasa = vec3(1.0, 0.2, 0.02) * step(1.0 - 0.05 * q.r * smoothstep(-0.05, 0.35, meio), s2) * (0.5 + s3) * 0.9;
+  return k;
 }
 vec4 queimaDoChao(vec2 p, float ruido) {
   vec2 q = (p - uQueimaChaoCaixa.xy) * uQueimaChaoCaixa.zw;

@@ -998,10 +998,11 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // 15% da altura e 60% da largura e abria um corredor de terra). O
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
-      float cartaoQueima = sobraDaQueima(cartaoMundo.xz);
+      bool cartaoPo = uVfAfunda > 1.5;
+      float cartaoQueima = cartaoPo ? vfFica(cartaoMundo.xz) : sobraDaQueima(cartaoMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
-      transformed.y -= afundaNaQueima(cartaoQueima);
-      if (uVfAfunda > 1.5 && cartaoQueima < 0.16) transformed = vec3(0.0, -2.0, 0.0);
+      if (!cartaoPo) transformed.y -= afundaNaQueima(cartaoQueima);
+      else if (cartaoQueima <= 0.0) transformed = vec3(0.0, -2.0, 0.0);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1269,10 +1270,11 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
       // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
       // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
-      float gramaQueima = sobraDaQueima(gramaMundo.xz);
+      bool gramaPo = uVfAfunda > 1.5;
+      float gramaQueima = gramaPo ? vfFica(gramaMundo.xz) : sobraDaQueima(gramaMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
-      transformed.y -= afundaNaQueima(gramaQueima);
-      if (uVfAfunda > 1.5 && gramaQueima < 0.16) transformed = vec3(0.0, -2.0, 0.0);
+      if (!gramaPo) transformed.y -= afundaNaQueima(gramaQueima);
+      else if (gramaQueima <= 0.0) transformed = vec3(0.0, -2.0, 0.0);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
