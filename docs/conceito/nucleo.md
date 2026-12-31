@@ -34,6 +34,7 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 - **O ícone manda** (decidido pelo operador): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo. Segurar em cima de um item escolhe aquele.
 - **Destaque do que se usa** (decidido pelo operador): nada brilha o tempo todo; de longe, a cor e o lugar já o mostram, e o modo foco ajuda a procurar. Perto, acende só o alvo do ícone, um por vez.
 - **Quase parado também vale** (decidido pelo operador): o ícone aparece parado, no andar lento do traço curto e logo no começo ou no fim de um caminho, e o animal para sozinho para agir. No traço curto, trazer o dedo de volta ao ponto em que tocou conta como segurar.
+- **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro.
 - **Tempo de segurar** (decidido pelo operador; o ponto certo se acerta no aparelho): curto para comer, e continuar segurando dá outra bocada. Soltar antes desiste.
 - **No trote, na corrida ou em perigo** não há ícone. No jogo de hoje, segurar parado abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.

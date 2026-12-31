@@ -54,7 +54,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 |---|------|---------------|
 | E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
-| E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **Vento e fogo refeitos** (operador) | o vento como força local, com direção e desenho próprio, não só o balanço geral; o fogo com chama, fumaça, brasa e queimada no nível do resto do jogo; o vento do pulo em anel (R63). Conceito e imagem antes; a base das habilidades |
