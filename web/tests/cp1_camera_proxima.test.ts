@@ -7,7 +7,8 @@ import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, eixoDaLinha, faixaD
 import { ateOPlano, raioDoCanto } from '../src/camera_vista';
 import { LINHA_NITIDEZ } from '../src/nitidez';
 import { pxPorUnidade } from '../src/sombra_cache';
-import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
+import { SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
+import { pitchSemOclusao } from './apoio/pitch';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { pontoVisto } from '../src/sim/toque';
 import { Rng } from '../src/sim/rng';

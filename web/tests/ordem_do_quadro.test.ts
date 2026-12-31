@@ -14,7 +14,8 @@ fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
 relevo.cratera(fatos) fogo.impactos(fatos) =acoes
 agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua
 fogo.passo fogo.copas =fogo
-caminho.passo =caminho criatura.vista =camera
+caminho.passo =caminho criatura.vista =lobo
+camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
 tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
 superficie.passo(hora) =superficie
 flora.grama(hora) caminho.marcas vento.passo(hora) =vento
@@ -25,8 +26,8 @@ tela.estilo som.passo(fatos) =estilo
 `.trim().split(/\s+/);
 
 /** As chamadas do quadro, lidas da lista: a linha de um sistema migrado (`fogo.passo`) e a do central (`r.fogo.passo`) têm o mesmo nome. */
+const lista = readFileSync(new URL('../src/sistemas/lista.ts', import.meta.url), 'utf8');
 function quadroDaLista(): string[] {
-  const lista = readFileSync(new URL('../src/sistemas/lista.ts', import.meta.url), 'utf8');
   const corpo = lista.split('function quadro(q: Quadro): void {\n')[1].split('\n  }\n')[0].replace(/\/\/.*/g, '');
   return [...corpo.matchAll(/([\w.]+)\(([^()]*)\)/g)].map(([, nome, args]) => {
     if (nome === 'fase') return `=${args.replace('F.', '')}`;
@@ -35,6 +36,12 @@ function quadroDaLista(): string[] {
     return nome.replace(/^r\./, '') + (recebe.length ? `(${recebe.join()})` : '');
   });
 }
+
+it('todo sistema que nasce ouve os avisos', () => {
+  const nascem = [...lista.matchAll(/const (\w+) = criar\w+\(jogo\);/g)].map(([, nome]) => nome);
+  expect(nascem).toContain('camera');
+  expect(/const sistemas: readonly Sistema\[\] = \[(.*)\];/.exec(lista)![1].split(', ')).toEqual(nascem);
+});
 
 describe('a ordem do quadro', () => {
   it('é a que o jogo tem hoje, linha a linha', () => expect(quadroDaLista()).toEqual(ORDEM));

@@ -4,14 +4,18 @@
  */
 import { E, F } from '../registro_desempenho';
 import type { Marcas, Nascimento } from '../nucleo';
+import { criarCamera } from './camera';
 import { criarChao } from './chao';
+import { criarSilhueta } from './silhueta';
 import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 
 export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
   const chao = criarChao(jogo);
-  const faces: Nascidos = { chao };
+  const camera = criarCamera(jogo);
+  const silhueta = criarSilhueta(jogo);
+  const faces: Nascidos = { chao, camera, silhueta };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao];
+  const sistemas: readonly Sistema[] = [chao, camera, silhueta];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -56,7 +60,12 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.fogo);
     r.caminho.passo(q);
     fase(F.caminho);
-    r.criatura.vista(q);
+    const dela = r.criatura.vista(q);
+    fase(F.lobo);
+    camera.passo(q, dela);
+    r.flora.clareira(q, dela);
+    silhueta.passo(q, dela);
+    r.tela.sombra();
     fase(F.camera);
     const hora = r.tempo.passo(q);
     r.clima.passo(q, hora);

@@ -1,0 +1,272 @@
+/**
+ * A CÂMERA: segue a criatura, vira para o fim do caminho e fica mais íngreme quando um morro a tapa. Só aqui o `CameraRig`
+ * muda; os outros o leem e pedem.
+ */
+import * as THREE from 'three';
+import { lerPreferencia } from '../armazenamento';
+import { ateOPlano, raioDoCanto } from '../camera_vista';
+import { CameraRig, aproximacao, calmaDoGiro, vistaAMais, vistaDePerto } from '../controls';
+import type { Caixa } from '../coordenador_fila';
+import { naJanela } from '../sim/altura_da_rota';
+import {
+  ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao,
+} from '../sim/camera3d';
+import { eixoDaLinha, formaAMais, linhaDaVista, pitchComChao } from '../sim/camera_proxima';
+import { LARGURA_JANELA } from '../sim/mapa/campo';
+import { pontoEm } from '../sim/trajetoria';
+import type { Vec2 } from '../sim/vec';
+import { VISTA_LARGA } from '../sim/vista_larga';
+import { PX_CELULA as PX } from '../streaming_comum';
+import type { FaceDaCamera, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+
+/** A altura (m) do meio dela acima do chão, que a vista segue também mais à frente no caminho. */
+const MEIO_DELA = 0.55;
+/** O ritmo (1/s) com que a vista baixa para achar chão. */
+const DESCE_RITMO = 1.2;
+
+/** L4: folga (células) da pegada em volta do que se vê. */
+const MARGEM_PEGADA = 4;
+/**
+ * L4: altura (u) das copas que fazem sombra: a sombra de um chunk fora da tela
+ * entra nela até `ALTURA_SOMBRA_PEGADA / tan(elevação do sol)` células.
+ */
+const ALTURA_SOMBRA_PEGADA = 15;
+/** L4: teto desse alcance da sombra (sol rasante), em células. */
+const ALCANCE_SOMBRA_MAX = 32;
+/** L4: o chão vê-se entre o foco e este tanto (u) abaixo dele (vales, beira d'água). */
+const DESCIDA_PEGADA = 3;
+/**
+ * L7: o objeto mais alto (árvore de ~12,4 u e folga) visto
+ * a este tanto (u) acima do foco: na borda de baixo da tela (o lado da câmera)
+ * ele aparece até `ALTURA_OBJETOS_PEGADA / tan(pitch)` células além do chão
+ * (até 21 no zoom mais perto); sem este plano, o chunk dele podia montar já na
+ * tela e a árvore surgir na borda de baixo.
+ */
+const ALTURA_OBJETOS_PEGADA = 15;
+const PLANOS_PEGADA: readonly number[] = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
+const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+
+export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'caminho'>) {
+  const rig = new CameraRig();
+  const auto = new CameraAuto(lerPreferencia('galapago-camera-auto') !== '0');
+  /** R24: a velocidade medida da corrida e o foco à frente dela. */
+  const frente = new FrenteDaCorrida();
+  const livre = new PitchSemOclusaoMemo();
+  const ela = { x: 0, y: 0, z: 0 };
+  /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
+  const ndcAlvo = new THREE.Vector3();
+  /** CÂMERA PRÓXIMA: quanto (radianos, ≤ 0) a vista já baixou para achar chão. */
+  let desceNoVazio = 0;
+  /** A última tela (px de CSS). */
+  let largura = 0, altura = 0, toque = false;
+
+  /** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
+  let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_MONTANHA;
+  function semOclusaoDaqui(): OpcoesSemOclusao {
+    const distancia = rig.camera.olho;
+    if (distancia === Infinity) return SEM_OCLUSAO_MONTANHA;
+    if (semOclusao.distancia !== distancia) semOclusao = { ...SEM_OCLUSAO_MONTANHA, distancia };
+    return semOclusao;
+  }
+
+  function virar(passo: number): void {
+    if (passo === 0) return;
+    rig.yaw = Math.atan2(Math.sin(rig.yaw + passo), Math.cos(rig.yaw + passo));
+    rig.updatePosition();
+  }
+
+  /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
+  function seguirOCaminho(dt: number): void {
+    if (!auto.ligada) return;
+    const { corpo } = jogo.criatura, { caminho } = jogo;
+    const perto = vistaDePerto(rig.height);
+    const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
+    let alvo: Vec2 | null = null;
+    if (caminho.vale()) alvo = corpo.traco.length ? corpo.traco[corpo.traco.length - 1] : caminho.fim();
+    if (!alvo) {
+      virar(auto.assentar(dt, perto, calma));
+      return;
+    }
+    // B102: a altura é a do ponto, ou a da beira da janela mais perto dele: além dela não há chão desenhado, e a de lá leria a rocha a frio.
+    const alvoLocal = jogo.chao.local(alvo), naBeira = naJanela(jogo.janela.mapa, alvoLocal.x, alvoLocal.y);
+    // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
+    // quadro anterior (e a borda errada no primeiro quadro).
+    rig.camera.updateMatrixWorld();
+    ndcAlvo.set(alvoLocal.x, jogo.chao.visivel(naBeira.x, naBeira.z), alvoLocal.y).project(rig.camera);
+    virar(auto.giro(dt, {
+      dx: alvo.x - corpo.pos.x,
+      dz: alvo.y - corpo.pos.y,
+      ndcX: ndcAlvo.x,
+      desenhando: caminho.desenhando(),
+      altura: rig.height,
+      yaw: rig.yaw,
+      perto,
+      calma,
+    }));
+  }
+
+  function seguir(dela: VistaDela, dtReal: number): void {
+    const { corpo } = jogo.criatura, { x, z, meio, ponto } = dela;
+    // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
+    // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
+    // que arrancadas/recuos sacudam a vista.
+    let fx = x, fy = meio, fz = z;
+    let aFrente: CaminhoAFrente | null = null;
+    if (corpo.traco.length >= 2 && jogo.caminho.vale()) {
+      const total = corpo.totalTraco();
+      const restante = Math.max(0, total - corpo.tracoT);
+      const arco = Math.min(restante, FRENTE_TRECHO * rig.height * PX);
+      const adiante = pontoEm(corpo.traco, corpo.tracoT + arco) ?? ponto;
+      aFrente = { dx: (adiante.x - ponto.x) / PX, dz: (adiante.y - ponto.y) / PX, arco: arco / PX, total: total / PX };
+      if (restante > 8) {
+        const leadPx = Math.min(restante * 0.42, 10 * PX);
+        const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
+        if (ahead) {
+          const al = jogo.chao.local(ahead);
+          const ah = jogo.chao.visivel(al.x, al.y) + MEIO_DELA;
+          fx = x + (al.x - x) * ADIANTO_CAMINHO;
+          fz = z + (al.y - z) * ADIANTO_CAMINHO;
+          fy = fy + (ah - fy) * ADIANTO_CAMINHO;
+        }
+      }
+    }
+    // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
+    const perto = vistaDePerto(rig.height);
+    const vista = rig.vistaDaFrente();
+    const junto = frente.junto(dtReal, vista);
+    frente.rumo(aFrente, rig.height, dtReal);
+    if (perto > 0) {
+      const f = frente.foco(vista);
+      const falta = frente.falta;
+      rig.focus.x += junto.x * perto;
+      rig.focus.z += junto.z * perto;
+      fx = THREE.MathUtils.lerp(fx, x + f.x - falta.x, perto);
+      fz = THREE.MathUtils.lerp(fz, z + f.z - falta.z, perto);
+      fy = THREE.MathUtils.lerp(fy, meio, perto);
+    }
+    rig.ela.set(x, meio, z);
+    rig.elasticFollow(fx, fy, fz, dtReal, perto);
+  }
+
+  /**
+   * MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
+   * animal subir acima do eixo de visão, a câmera fica mais íngreme (sobe) só o
+   * necessário; sobe depressa e volta devagar, para não pulsar no relevo.
+   */
+  function passarPorCima(dela: VistaDela, dtReal: number): void {
+    const { mapa } = jogo.janela, { raio } = jogo.chao;
+    ela.x = dela.x;
+    ela.y = dela.meio;
+    ela.z = dela.z;
+    // CÂMERA PRÓXIMA: o que tapa é o chão na linha dela à câmera, que só no centro da tela é o eixo.
+    const proxima = rig.vistaProxima(rig.pitch);
+    const linha = proxima ? linhaDaVista(ela, rig.focus, proxima) : rig;
+    // D-L4: parada e sem girar, a câmera reaproveita a conta do quadro anterior.
+    const linhaLivre = livre.calcular(raio, ela, linha.yaw, linha.pitch, mapa, (mapa.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0, semOclusaoDaqui());
+    const pitchLivre = !proxima ? linhaLivre : linhaLivre < linha.pitch ? eixoDaLinha(linhaLivre, ela, rig.focus, proxima) : rig.pitch;
+    // Na descida a vista baixa um pouco, devagar, para o alto da tela achar chão.
+    const descer = proxima ? pitchComChao(raio.chao, rig.focus, proxima) - rig.pitch : 0;
+    desceNoVazio += (descer - desceNoVazio) * (1 - Math.exp(-DESCE_RITMO * Math.max(0, dtReal)));
+    const ajusteAlvo = Math.min(pitchLivre - rig.pitch, proxima ? desceNoVazio : 0);
+    const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
+    rig.ajustePitch += (ajusteAlvo - rig.ajustePitch) * kAjuste;
+  }
+
+  /** Nem o vazio aparece, nem ela sai da tela. */
+  function segurarNaTela({ x, z, meio }: VistaDela, dtReal: number): void {
+    const { origem } = jogo.janela;
+    rig.manterNaJanela(origem, LARGURA_JANELA);
+    // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
+    // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
+    const falta = frente.falta, perto = vistaDePerto(rig.height);
+    rig.manterNaVista(x - falta.x * perto, meio, z - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
+    rig.manterNaVista(x, meio, z, dtReal, perto);
+    rig.fecharNoVeu(origem, LARGURA_JANELA);
+    rig.lerChaoPerto(jogo.chao.raio.chao);
+  }
+
+  const caixa: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
+  /** DO1: a pegada sem a margem nem o sol: o que aparece na tela. */
+  const naTela: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
+  const canto = new THREE.Vector3(), rumo = new THREE.Vector3();
+  /**
+   * L4: a PEGADA DA CÂMERA — a caixa (células de MUNDO) que envolve os 4 cantos
+   * da vista intersectados com o chão em `focus.y` e `focus.y − 3` (L7: e com
+   * o plano dos objetos altos, `focus.y + 15`), ampliada por
+   * `MARGEM_PEGADA` e estendida PARA O SOL (as copas dos chunks de lá projetam
+   * sombra para dentro da vista). Sem alocação por quadro (o objeto é o mesmo).
+   */
+  function pegada(sol: THREE.Vector3): Caixa | null {
+    const { camera } = rig;
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(rumo);
+    if (Math.abs(rumo.y) < 0.05) return null;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [sx, sy] of CANTOS_PEGADA) {
+      canto.set(sx, sy, -1).unproject(camera);
+      raioDoCanto(camera, sx, sy, canto, rumo);
+      for (const plano of PLANOS_PEGADA) {
+        const y = rig.focus.y + plano;
+        const t = ateOPlano(camera, canto, rumo, y);
+        const x = canto.x + rumo.x * t;
+        const z = canto.z + rumo.z * t;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+    }
+    if (!Number.isFinite(x0) || !Number.isFinite(z0) || !Number.isFinite(x1) || !Number.isFinite(z1)) return null;
+    naTela.x0 = x0; naTela.z0 = z0; naTela.x1 = x1; naTela.z1 = z1;
+    x0 -= MARGEM_PEGADA; z0 -= MARGEM_PEGADA; x1 += MARGEM_PEGADA; z1 += MARGEM_PEGADA;
+    // Para o sol: `sol` aponta do chão para ele.
+    const horizontal = Math.hypot(sol.x, sol.z);
+    if (sol.y > 0 && horizontal > 1e-6) {
+      const alcance = Math.min(ALTURA_SOMBRA_PEGADA * horizontal / sol.y, ALCANCE_SOMBRA_MAX);
+      const ex = (sol.x / horizontal) * alcance;
+      const ez = (sol.z / horizontal) * alcance;
+      if (ex < 0) x0 += ex; else x1 += ex;
+      if (ez < 0) z0 += ez; else z1 += ez;
+    }
+    caixa.x0 = x0; caixa.z0 = z0; caixa.x1 = x1; caixa.z1 = z1;
+    return caixa;
+  }
+
+  return {
+    mudou: { janela: 'relê a cada uso', salto: 'não o afeta', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
+    tela(t): void {
+      if (t.largura === largura && t.altura === altura && t.toque === toque) return;
+      ({ largura, altura, toque } = t);
+      rig.setViewport(largura, altura, toque);
+      VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
+    },
+    passo({ real, dt }: Quadro, dela: VistaDela): void {
+      if (dela.andou) frente.medir(dela.andou.x, dela.andou.z, dt);
+      seguir(dela, real);
+      seguirOCaminho(real);
+      passarPorCima(dela, real);
+      rig.passoTremor(real);
+      rig.updatePosition();
+      segurarNaTela(dela, real);
+      VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
+    },
+    rig, naTela, pegada,
+    girar(px: number): void {
+      if (px === 0) return;
+      auto.girouNaMao(px);
+      rig.rotatePixels(px);
+    },
+    olharPara(yaw: number): void {
+      rig.yaw = yaw;
+    },
+    zoom: (h: number): void => rig.setHeight(h),
+    focar: (x: number, y: number, z: number): void => rig.focusOn(x, y, z),
+    chacoalhar: (): void => rig.chacoalhar(),
+    fecharNoVeu: (): void => rig.fecharNoVeu(jogo.janela.origem, LARGURA_JANELA),
+    automatica: () => auto.ligada,
+    ligarAutomatica: (on: boolean): void => auto.ligar(on),
+    esperarOTraco: (): void => auto.pausar(),
+    esperar: (): void => auto.esperar(),
+    tracoNovo: (): void => auto.tracoNovo(),
+  } satisfies Sistema & FaceDaCamera & Record<string, unknown>;
+}

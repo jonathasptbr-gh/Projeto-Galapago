@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já está nele o [chão](../../web/src/sistemas/chao.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [câmera](../../web/src/sistemas/camera.ts) e a [silhueta](../../web/src/sistemas/silhueta.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 
@@ -21,7 +21,7 @@ export function criarFlores(jogo: Pick<Jogo, 'janela' | 'chao'>) {
 ```
 
 - **`mudou` é obrigatório**, com uma resposta por aviso: `janela` (trocou), `salto` (ela apareceu em outro lugar), `relevo`, `queimada` (e rebrota), `copas`, `lajes`. A resposta é uma função ou um destes motivos: `'não o afeta'` (também para quem avisa) ou `'relê a cada uso'`.
-- **Só quem precisa:** `preparar(em)` (a parte dele na janela seguinte), `rebase` (quem guarda px locais), `tela` (tamanho e MODO, sempre antes de `aquecer`), `aquecer(raiz)` (compila o desenho: boot, chunk novo, troca de MODO).
+- **Só quem precisa:** `preparar(em)` (a parte dele na janela seguinte), `rebase` (quem guarda px locais), `tela` (tamanho e MODO, sempre antes de `aquecer` e de os alvos do `pipeline` mudarem de tamanho), `aquecer(raiz)` (compila o desenho: boot, chunk novo, troca de MODO).
   O `preparar` vem antes da troca ou, na feita às pressas, no quadro dela. O `save` chega com a sessão 7.
 - **O que os outros perguntam e pedem** é uma interface escrita à mão nos tipos, e `jogo` só mostra ela. `ReturnType` da fábrica fecha em círculo quando dois sistemas se leem. Botão de ⚙ é pedido também: sai junto, em `testes`.
 - **A fábrica nasce antes do mundo:** na hora, só usa o que é da casca (`palco`, `pipeline`, `medicao`); o resto lê de `jogo` dentro das funções. Não desestruturar `jogo` nem `jogo.janela` na fábrica, nem copiar com `{ ...jogo }`: a referência envelhece.

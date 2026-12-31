@@ -45,7 +45,7 @@ export function fatorRoda(deltaY: number, deltaMode: number): number {
 }
 
 /** `girar`: o arrasto em px, no mesmo caminho da barra do topo. */
-export function ligarMouse(canvas: HTMLElement, rig: CameraRig, girar: (px: number) => void): void {
+export function ligarMouse(canvas: HTMLElement, rig: Pick<CameraRig, 'height' | 'setHeight'>, girar: (px: number) => void): void {
   let girando = false;
   let x0 = 0;
   const parar = (): void => {

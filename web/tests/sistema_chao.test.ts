@@ -66,6 +66,28 @@ describe.each([42, 7])('o chão da janela (semente %i)', (semente) => {
   });
 });
 
+describe('o raio da câmera', () => {
+  it('lê o leito e a água fixa da janela, e fora dela nada tapa', () => {
+    const { j, chao } = montar(), { origem } = j.janela;
+    let comAgua = 0;
+    for (let a = 0; a <= 80; a += 4) for (let b = 0; b <= 80; b += 4) {
+      const x = origem.x + a, z = origem.y + b, nivel = chao.raio.nivel(x, z);
+      expect(chao.dentro(x, z)).toBe(true);
+      expect(chao.raio.chao(x, z)).toBe(chao.leito(x, z));
+      expect(Math.max(chao.leito(x, z), nivel ?? -Infinity)).toBe(chao.visivel(x, z));
+      if (nivel === null) continue;
+      comAgua++;
+      expect(chao.raio.teto(x, z)).toBeGreaterThanOrEqual(nivel);
+    }
+    expect(comAgua).toBeGreaterThan(0);
+    for (const [a, b] of [[-0.1, 40], [80.1, 40], [40, -0.1], [40, 80.1]]) {
+      const x = origem.x + a, z = origem.y + b;
+      expect(chao.dentro(x, z)).toBe(false);
+      expect(Math.max(chao.raio.chao(x, z), chao.raio.teto(x, z))).toBeLessThan(-1e5);
+    }
+  });
+});
+
 describe('o que sustenta o corpo', () => {
   it('a laje da montanha é chão para ele, e só o visível a ignora', () => {
     const { j, chao } = montar(), { origem } = j.janela, x = origem.x + 20, z = origem.y + 20, topo = chao.visivel(x, z) + 0.4;

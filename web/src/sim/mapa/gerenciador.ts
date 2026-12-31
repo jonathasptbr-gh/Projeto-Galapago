@@ -22,7 +22,7 @@ import { clamp } from '../rng';
  * A janela anda quando o corpo chega a esta distância (células) de uma borda.
  *
  * 16 → 24 (2026-12-03): a câmera alta mostra ~14,4 células à frente do foco
- * e o foco ainda se adianta até ~6,2 células na rota (`syncViews`): ~20,6
+ * e o foco ainda se adianta até ~6,2 células na rota (`sistemas/camera.ts`): ~20,6
  * células à frente do corpo. Com 16 o operador via a borda da janela (o vazio
  * sem chunk) no topo da tela andando em linha reta. A troca continua de 16 em
  * 16 células (um chunk); muda só onde ela acontece. As funções puras daqui

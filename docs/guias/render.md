@@ -35,7 +35,7 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 
 ## Silhueta do lobo
 
-Arquivos: `silhueta_lobo.ts`
+Arquivos: `silhueta_lobo.ts`, `sistemas/silhueta.ts`
 
 Quando o relevo ou uma pedra alta (matacão, pináculo, arco) entra na frente do lobo (`chaoTapa` e `pedraTapa`, três pontos do corpo), ele aparece por cima em cor clara, sem cortar o terreno.
 

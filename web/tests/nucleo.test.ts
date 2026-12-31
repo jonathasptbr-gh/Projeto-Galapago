@@ -134,16 +134,28 @@ describe('o central', () => {
     expect(corpoDe('porEm')).toContain('ligado.apareceu(de, { x, y: z });');
     expect(corpoDe('rebasearJanela')).toContain('ligado.rebase(dx, dz);');
     expect(corpoDe('avisarTela')).toContain('ligado.tela(');
-    expect(corpoDe('resize')).toContain('avisarTela();');
+    // Antes dos alvos: o tamanho deles sai da escala da câmera.
+    expect(corpoDe('resize')).toMatch(/ avisarTela\(\);\n {2}pipeline\.celularDeitado/);
+    expect(corpoDe('avisarTela')).toContain("toque: matchMedia('(any-pointer: coarse)').matches");
     expect(corpoDe('definirCopasJunto')).toContain('jogo.avisar.copas({ todas: lista, comCopa: inteiras, peloRelevo: cortou });');
     expect(corpoDe('editarRelevo')).toContain('jogo.avisar.relevo(');
     expect(corpoDe('linhasDoCentral')).toContain('jogo.avisar.queimada({ comCopa: copasAgora });');
     expect(corpoDe('bootJanela')).toContain('ligado.preparar({ mapa: mapaJanela, vegetacao, estatico: feito?.estatico });');
     expect(corpoDe('criarCoordenador')).toContain('ligado.preparar({ mapa, vegetacao, estatico });');
-    expect(corpoDe('cicloModo')).toMatch(/ avisarTela\(\);[\s\S]*ligado\.aquecer\(scene\);/);
+    expect(corpoDe('cicloModo')).toMatch(/ avisarTela\(\);[\s\S]*\n {2}if \(world\) ligado\.aquecer\(scene\);/);
     // O vento já existe quando as copas avisam.
     expect(corpoDe('iniciarSistemas')).toMatch(/ vento = new Vento\([\s\S]* definirCopasJunto\(copas\)/);
     expect(corpoDe('iniciarSistemas')).toMatch(/ avisarTela\(\);\n {2}ligado\.aquecer\(scene\);[\s\S]*definirCompiladorFaltantes\(\(raiz\) => \{\n {4}ligado\.aquecer\(raiz\);/);
+  });
+
+  it('leva a barra, a pinça, a roda, ⚙ e o teleporte à câmera', () => {
+    expect(corpoDe('onBarMove')).toContain('jogo.camera.girar(giroDaBarra.mover(');
+    expect(corpoDe('onMove')).toMatch(/if \(mov\.altura !== null\) jogo\.camera\.zoom\(mov\.altura\);\n {2}jogo\.camera\.girar\(mov\.girarPx\);/);
+    // A altura é a de agora: a roda soma a partir dela.
+    expect(corpoDe('ligarEntradas')).toContain('ligarMouse(canvas, { get height() { return rig.height; }, setHeight: jogo.camera.zoom }, jogo.camera.girar);');
+    expect(corpoDe('toggleCameraAuto')).toContain('jogo.camera.ligarAutomatica(liga);');
+    expect(corpoDe('iniciarEnsaio')).toContain('jogo.camera.ligarAutomatica(false);');
+    expect(corpoDe('quadroDoSalto')).toContain('jogo.camera.focar(la.x, y, la.y);');
   });
 
   it('avisa a troca com a janela nova inteira no lugar, o fogo também', () => {

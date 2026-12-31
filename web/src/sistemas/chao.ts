@@ -5,11 +5,13 @@
 import { VAU_RASO, alturaNaAgua, fundoDoFio } from '../sim/agua';
 import { ponteDeCaidas, type FormaCaida } from '../sim/caidas';
 import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, type ColisorMundo } from '../sim/contato';
+import type { AlturasSeparadas } from '../sim/camera3d';
 import { alturaChao } from '../sim/mapa/altura_jogo';
+import { ALTURA_JANELA, LARGURA_JANELA } from '../sim/mapa/campo';
 import { trechoSolto } from '../sim/mapa/edicao_relevo';
 import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
 import { alturaDaLajeEm, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
-import { aguaComBordaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
@@ -19,6 +21,8 @@ import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
 const LAMINA_SUSTENTA = 0.1;
 /** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
 const RELE_PONTES_S = 1;
+/** MA4: na montanha o raio da câmera passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
+const SEM_CHAO = -1e6;
 
 export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mudancas' | 'avisar'>) {
   /** O tempo do último quadro (s). */
@@ -54,6 +58,17 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     const { mapa } = jogo.janela;
     return alturaChao(mapa.relevo, x, z, mapa.semente);
   }
+
+  function dentro(x: number, z: number): boolean {
+    const [ox, oz] = jogo.janela.mapa.origem;
+    return !(x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA);
+  }
+  /** L1.1: o leito (grade) primeiro, a água analítica só onde o teto do nível ainda pode subir a câmera. */
+  const raio: AlturasSeparadas = {
+    chao: (x, z) => (dentro(x, z) ? leito(x, z) : SEM_CHAO),
+    nivel: (x, z) => aguaFixaEm(x, z, jogo.janela.mapa.semente)?.nivel ?? null,
+    teto: (x, z) => (dentro(x, z) ? tetoAguaFixaEm(x, z, jogo.janela.mapa.semente) : SEM_CHAO),
+  };
 
   function celulaDaAgua(x: number, z: number): number {
     const { agua, mapa } = jogo.janela;
@@ -158,6 +173,6 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       contato();
     },
     contato,
-    visivel, comLaje, leito, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+    visivel, comLaje, leito, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }
