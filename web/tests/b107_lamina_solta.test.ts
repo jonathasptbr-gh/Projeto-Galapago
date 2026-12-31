@@ -21,6 +21,13 @@ describe('B107: a beira da lâmina não fica no ar', () => {
     expect(parteAcima(b, 0.2)).toBeLessThan(0.002);
   });
 
+  it('entre duas lagoas que se encostam, o fundo é o da que dá a água, sem furo rente à margem', () => {
+    // O fundo da vizinha de baixo punha a beira da de cima 1 u no ar.
+    const b = beirasEmVolta(-226, -13, 8, 6);
+    expect(b.length).toBeGreaterThan(50);
+    expect(Math.max(...b.map((p) => p.alto))).toBeLessThan(0.3);
+  });
+
   it('no trecho do relato, a beira de fora da curva fica rente', () => {
     const b = beirasEmVolta(449, -160, 8, 262301052);
     expect(b.length).toBeGreaterThan(50);
