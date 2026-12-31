@@ -31,13 +31,12 @@ describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (seme
     expect(lista.length).toBeGreaterThan(12);
     let rasas = 0, lajes = 0, pontos = 0, naBorda = 0;
     for (const q of lista) {
-      const b = boca(q, semente), livres = b.filter((p) => pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).alto <= p.nivel);
+      const b = boca(q, semente).map((p) => ({ p, o: pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO) })), livres = b.filter(({ p, o }) => o.alto <= p.nivel);
       if (!b.length) continue;
       expect(livres.length / b.length, `queda em ${q.linha[0]}`).toBeGreaterThan(0.55);
       pontos += livres.length;
-      const ali = livres.map((p) => ({ p, o: pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO) }));
-      rasas += ali.filter(({ p, o }) => p.nivel - o.alto < 0.5).length;
-      const rente = ali.filter(({ p }) => p.ao > -LAJE_ATE);
+      rasas += livres.filter(({ p, o }) => p.nivel - o.alto < 0.5).length;
+      const rente = livres.filter(({ p }) => p.ao > -LAJE_ATE);
       naBorda += rente.length;
       lajes += rente.filter(({ o }) => o.bloco?.lugar === 'queda').length;
     }
