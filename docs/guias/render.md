@@ -23,6 +23,7 @@ O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoCle
 - Classe 1: grava com `discard` (troncos, rochas, galhos, frutos, flores da grama, beira, casca do relevo). O `discard` se lê no fragmento compilado, com os `#if` resolvidos.
 - Classe 2: não grava profundidade (a cor dos pré-passes). Não sai do lugar e fecha o trecho: num empate exato de profundidade a ordem decide o pixel.
 - `renderOrder` fixa o resto: −2 os pré-passes, depois a cena, o chão, a água e, no fim dos opacos, o céu. O chão (`ORDEM_CHAO`), de fragmento caro, vem depois do que o cobre (lajes, moitas, pedras e a casca); com `LessDepth`, no empate ganha quem já está no pixel.
+- **A lista do quadro é a do nível 0** (`renderLists.get(cena, 0)`): a água em 1/3, o reflexo do animal e a névoa da queda leem a mesma. Um erro no meio do desenho não desfaz a pilha do three; o gancho conta os níveis a partir dela, e o quadro seguinte sai inteiro (`lista_em_uso.test.ts`).
 
 **Remendar material:** `encadearRemendo` ([`remendo.ts`](../../web/src/remendo.ts)) roda o remendo anterior primeiro e soma um sufixo à chave do programa. Sem isso, dois materiais remendados em ordens diferentes disputariam o mesmo programa.
 
