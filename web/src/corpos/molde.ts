@@ -18,9 +18,11 @@ export interface Molde {
   readonly pos: number[];
   readonly tom: Tom[];
   readonly preso: Preso[];
+  /** A normal escolhida do vértice; `null` fica com a da face. */
+  readonly normal: (V3 | null)[];
 }
 
-export const novoMolde = (): Molde => ({ pos: [], tom: [], preso: [] });
+export const novoMolde = (): Molde => ({ pos: [], tom: [], preso: [], normal: [] });
 
 /** Um anel da casca: o centro, a meia-largura, quanto sobe e quanto desce dele, e a junta. */
 export interface Anel {
@@ -34,13 +36,14 @@ export interface Anel {
 /** O tom de um ponto da casca: `alto` vai de −1 (embaixo) a 1 (em cima); `k` é o anel. */
 export type TomDaCasca = Tom | ((alto: number, k: number) => Tom);
 
-interface Vertice { readonly p: V3; readonly j: Preso; readonly t: Tom }
+interface Vertice { readonly p: V3; readonly j: Preso; readonly t: Tom; readonly n?: V3 }
 
 function tri(m: Molde, a: Vertice, b: Vertice, c: Vertice, dentro: V3): void {
   for (const v of viradoParaFora(a.p, b.p, c.p, dentro) ? [a, b, c] : [a, c, b]) {
     m.pos.push(v.p[0], v.p[1], v.p[2]);
     m.tom.push(v.t);
     m.preso.push(v.j);
+    m.normal.push(v.n ?? null);
   }
 }
 
@@ -108,6 +111,16 @@ export function mecha(m: Molde, base: V3, ate: V3, larg: number, fora: V3, j: Pr
   tri(m, a, c, p, dentro);
   tri(m, b, c, p, dentro);
   tri(m, a, b, p, dentro);
+}
+
+/**
+ * Um tufo de pelo fino: lâmina de duas águas, deitada de `base` até `ate`. Recebe luz como a superfície sob ela
+ * (`fora`), e muitos deles leem como pelagem macia, e não como espinhos. `dentro` é o meio do corpo.
+ */
+export function tufo(m: Molde, base: V3, ate: V3, larg: number, fora: V3, dentro: V3, jBase: Preso, jAte: Preso, tom: Tom, ponta: Tom): void {
+  const lado = unit(cruz(sub(ate, base), fora)), de = (l: number, h: number): V3 => [0, 1, 2].map((e) => base[e] + lado[e] * l + fora[e] * h) as V3;
+  const luz = (l: number): V3 => unit([0, 1, 2].map((e) => fora[e] + lado[e] * l) as V3);
+  for (const s of [-1, 1]) tri(m, { p: de((s * larg) / 2, 0), j: jBase, t: tom, n: luz(s * 0.3) }, { p: de(0, larg * 0.16), j: jBase, t: tom, n: luz(s * 0.1) }, { p: ate, j: jAte, t: ponta, n: luz(s * 0.2) }, dentro);
 }
 
 /** Uma pena: lâmina de duas águas, vista por cima e por baixo, da raiz `de` à ponta `ate`, larga no meio. */

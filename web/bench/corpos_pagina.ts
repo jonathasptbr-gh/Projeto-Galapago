@@ -1,6 +1,6 @@
 /** O lado da página de `corpos.mjs`: os corpos numa bancada vazia, para acertar a forma sem abrir o mundo. */
 import * as THREE from 'three';
-import { CorpoAnimal, dadosDoCorpo, marchaDe, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
+import { CorpoAnimal, dadosDoCorpo, marchaDe, sobeNaNeve, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
 import type { NomePose } from '../src/corpos/pose';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, type EstiloCriatura } from '../src/estilo';
@@ -8,6 +8,8 @@ import { ritmoDoLobo } from '../src/patas_lobo';
 import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import type { WolfActor } from '../src/world';
 import { carregarLobo } from '../src/world_gen';
+import superficieJson from '../../dados/superficie.json';
+import { lerVolume } from '../src/sim/relevo';
 import { alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 
@@ -78,12 +80,12 @@ const postos: Posto[] = [];
 /** `hoje` é o lobo como está no jogo; as outras duas são proposta de cor, sem mexer nele. */
 const COR_DO_LOBO: Record<NomePele | 'hoje', EstiloCriatura> = {
   hoje: ESTILO_PADRAO.criatura,
-  albino: { escuro: '#e2a69c', claro: '#fffaf5', claroNeve: '#e3b3ab', realce: 1, mancha: 0.16, rugosidade: 1 },
+  albino: { escuro: '#a5807d', claro: '#ffffff', claroNeve: '#fdfdff', realce: 1, mancha: 0.16, rugosidade: 1 },
   selvagem: { escuro: '#4b4038', claro: '#b8ab98', claroNeve: '#b8ab98', realce: 1, mancha: 0.3, rugosidade: 1 },
 };
 
-/** Onde cada um pisa, ao longo do corpo (m). */
-const PISA: Record<NoJogo['codigo'], readonly number[]> = { bola: [-0.1, 0.2], cobra: [-0.9, -0.5, -0.1, 0.3, 0.7, 1], lobo: [-0.3, 0.3], garca: [0, 0.3], bisao: [-0.9, -0.5, 0, 0.5, 0.9, 1.2] };
+/** Onde o lobo pisa, ao longo do corpo (m); os outros dizem pelos `contatos`. */
+const PISA_DO_LOBO = [-0.3, 0.3], VOLUME = lerVolume(superficieJson.visual.volume);
 
 /** Tira os corpos da foto anterior e põe os desta em volta de (`cx`, `cz`), cada um no chão dele. */
 export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number): Promise<Record<string, number>> {
@@ -104,7 +106,7 @@ export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number): Promis
       c.posar(p.pose ?? 'parado', p.fase ?? 0);
       c.pelo(neve, 0);
       if (p.pontos) marcarPontos(c);
-      c.root.position.set(x, y, z);
+      c.root.position.set(x, y + sobeNaNeve(p.codigo, neve, VOLUME), z);
       G.scene.add(c.root);
       triangulos[p.codigo] = c.triangulos;
       root = c.root;
@@ -113,7 +115,8 @@ export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number): Promis
     root.rotation.y = p.rumo ?? 0;
     root.updateMatrixWorld(true);
     // A grama se abre como sob quem joga: a trilha do jogo, carimbada ao longo do corpo.
-    for (const u of PISA[p.codigo]) G.superficie.pisar(x + Math.sin(p.rumo ?? 0) * u, z + Math.cos(p.rumo ?? 0) * u);
+    if (corpo) for (const c of corpo.contatos(p.pose ?? 'parado')) G.superficie.pisar(c.x, c.z);
+    else for (const u of PISA_DO_LOBO) G.superficie.pisar(x + Math.sin(p.rumo ?? 0) * u, z + Math.cos(p.rumo ?? 0) * u);
     postos.push({ p, root, corpo, lobo });
   }
   return triangulos;

@@ -39,7 +39,7 @@ function molde(m: Molde): void {
   for (let i = 0; i < 4; i++) mecha(m, [0, 0.62 - 0.01 * i, 0.5 + i * 0.13], [0, 0.32 + 0.05 * i, 0.5 + i * 0.13], 0.26, [0, 0, 1], i > 2 ? 'cabeca' : 'peito', 'manta', 'mancha');
   // A cabeça desce do pescoço ao focinho.
   const cab = (c: V3, w: number, cima: number): Anel => ({ c, w, cima, j: 'cabeca' });
-  casca(m, [cab([0, 1.02, 0.86], 0.25, 0.25), cab([0, 1.0, 1.06], 0.25, 0.25), cab([0, 0.9, 1.2], 0.19, 0.19), cab([0, 0.79, 1.33], 0.14, 0.14), cab([0, 0.72, 1.42], 0.125, 0.115)], 8, (alto, k) => (k >= 4 ? 'focinho' : k === 3 ? 'pele' : alto > 0 ? 'mancha' : 'manta'));
+  casca(m, [cab([0, 1.02, 0.86], 0.25, 0.25), cab([0, 1.0, 1.06], 0.25, 0.25), cab([0, 0.9, 1.2], 0.19, 0.19), cab([0, 0.79, 1.32], 0.125, 0.13), cab([0, 0.725, 1.4], 0.094, 0.092)], 8, (alto, k) => (k >= 4 ? 'focinho' : k === 3 ? 'pele' : alto > 0 ? 'mancha' : 'manta'), { bico: [0, 0.7, 1.44] });
   // O topete entre os chifres e a barba.
   for (const x of [-0.13, 0, 0.13]) mecha(m, [x, 1.2, 1.02], [x * 1.1, 1.06, 1.3], 0.18, [0, 0.8, 0.6], 'cabeca', 'manta', 'mancha');
   for (const z of [1.02, 1.14]) mecha(m, [0, 0.76, z], [0, 0.48, z - 0.02], 0.2, [0, 0, 1], 'cabeca', 'manta', 'mancha');

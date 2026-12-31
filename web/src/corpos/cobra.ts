@@ -9,15 +9,15 @@ import { bola, casca, dosDoisLados, mecha, type Anel, type Molde } from './molde
 import { misturarPoses, onda, porChaves, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma, Osso } from './forma';
 
-const GOMOS = 14, COMPRIMENTO = 2.2, GOMO = COMPRIMENTO / GOMOS;
+const GOMOS = 16, COMPRIMENTO = 2.5, GOMO = COMPRIMENTO / GOMOS;
 /** O meio do corpo fica sobre o ponto do jogo: a cabeça vai à frente dele. */
-const FRENTE = 0.75;
+const FRENTE = 0.85;
 /** A cabeça maior que a de verdade: de cima, é ela que diz para onde a cobra olha. */
-const CABECA: V3 = [1.25, 1.2, 1.2];
+const CABECA: V3 = [1.02, 1.04, 1.08];
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.06 + 0.055 * smoothstep(0, 0.7, s) - 0.107 * smoothstep(1.1, COMPRIMENTO, s);
+const raio = (s: number): number => 0.047 + 0.04 * smoothstep(0, 0.8, s) - 0.08 * smoothstep(1.25, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];
@@ -93,9 +93,9 @@ const espreita = (alto: number, recuo: number, cabeca: Cabeca, respira = 0): Pos
 
 /** Enrolada: a cauda por fora, e o pescoço sobe por dentro com a cabeça no alto. */
 const rolo = (respira: number, lingua: number): Pose => naCurva((u) => {
-  const t = u / 2.1, a = 0.35 + t * TAU * 1.75, r = 0.09 + 0.25 * smoothstep(0, 0.62, t);
+  const t = u / 2.4, a = 0.35 + t * TAU * 1.95, r = 0.09 + 0.25 * smoothstep(0, 0.62, t);
   return [r * Math.sin(a), chao(u) + (0.2 + 0.008 * respira) * (1 - smoothstep(0.06, 0.5, t)), r * Math.cos(a) + 0.02];
-}, 2.3, { lingua });
+}, 2.65, { lingua });
 
 /** O bote esticado: a frente do corpo dispara reta, e a cauda fica. */
 const bote: Pose = naCurva((u) => [0.2 * smoothstep(0.75, 1.3, u) * Math.sin((u - 0.75) * 6), chao(u) + 0.2 * (1 - smoothstep(0.15, 0.85, u)), 1.12 - u], COMPRIMENTO * 1.2, { abre: 0.95, baixa: -0.35 });

@@ -186,15 +186,19 @@ Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esqu
 Arquivos: `corpos/molde.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/cobra.ts`, `corpos/bisao.ts`, `corpos/garca.ts`
 Dados: `corpos.json`
 
-Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada `CorpoAnimal` é uma malha só com juntas (uma chamada na tela e uma na sombra, menos de mil triângulos).
+Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada `CorpoAnimal` é uma malha só com juntas (uma chamada na tela e uma na sombra; menos de mil triângulos, e a bola, toda de pelo, menos de 1.500).
 
 - **Animal novo:** um arquivo com a `Forma` (juntas, molde e poses), a linha dele em `FORMAS` e o bloco em `corpos.json` (porte, peles, marchas, tempos e pontos).
 - **Pose:** `posar(nome, fase)`; `misturarPoses` faz a troca. A fase da marcha é a distância andada sobre a `passada_m` × `porte`: o pé no apoio, a bola assentada e os gomos da cobra não deslizam.
 - **Pernas:** a pose diz onde o pé pousa, e a coxa e a canela dobram até ele.
-- **Peles:** `albino` é o jogador, `selvagem` a cor natural. `pelo(neve, noite)` é o mesmo do lobo; com neve, o corpo escurece um pouco para o rosa.
+- **Peles:** `albino` é o jogador, `selvagem` a cor natural. O albino é branco de verdade: só olhos, focinho, orelha, bico, pernas da garça e casco têm cor. `pelo(neve, noite)` é o mesmo do lobo.
+- **Pelo:** `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia; `mecha` tem luz própria e lê como ponta.
+- **Contato com o chão:** `contatos(nome)` dá os discos em que o corpo toca o chão na pose de agora, para a [passagem na vegetação](clima.md#passagem-na-vegetação). Os dados (`chao`) prendem cada disco a uma junta.
+  A cobra toca ao longo do corpo, o bisão é largo, a garça só tem os pés, e a bola alarga quando se espalha. No salto e no voo, nenhum.
+- **Na neve:** `sobre_neve` diz quanto o corpo sobe com ela (`sobeNaNeve`): a cobra anda por cima, a bola afunda um pouco, bisão e garça pisam na terra.
 - **Pontos de adereço:** `testa`, `pescoco`, `dorso`, `flancoE`, `flancoD`, `cauda` e `boca`, os mesmos em todos, presos à junta e com o z para fora.
 - **Fotografar:** `node bench/corpos.mjs <cenas.json> <pasta>`, em `web/`, põe os corpos no chão do jogo, com a grama aberta sob eles.
 
-**Armadilhas:** perna que não alcança a passada tira o pé do chão sem que se note na foto (o teste conta os apoios). Asa fechada e aberta são duas peças, e a que não aparece encolhe.
+**Armadilhas:** perna que não alcança a passada tira o pé do chão sem que se note na foto (o teste conta os apoios). Asa fechada e aberta são duas peças, e a que não aparece encolhe. Pé erguido menos que o comprimento dos dedos raspa o chão.
 
 **Conferir:** teste `corpos_dos_animais`.

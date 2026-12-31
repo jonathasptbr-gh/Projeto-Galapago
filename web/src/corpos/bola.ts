@@ -1,48 +1,45 @@
 /**
  * A BOLA DE PELO: um slime peludo, sem pernas. O molde é uma bola inteira; quem a assenta no chão é a junta `base`, a
- * saia de gel que alarga na carga e no pouso e se recolhe no ar e na rolagem.
+ * barriga de pelo que se espalha na carga e no pouso e se recolhe no ar e na rolagem.
  */
 import { smoothstep } from '../sim/rng';
-import type { V3 } from '../sim/v3';
+import { mul, ponto, soma, sub, unit, type V3 } from '../sim/v3';
 import { TAU } from '../sim/vec';
-import { bola, casca, dosDoisLados, mecha, type Molde, type Preso } from './molde';
+import { bola, casca, dosDoisLados, tufo, type Molde, type Preso } from './molde';
 import { onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma } from './forma';
 
 const R = 0.36, C: V3 = [0, R, 0];
-/** Quantas mechas cobrem o alto, e quantas fazem a franja sobre o gel. */
-const MECHAS = 44, FRANJA = 15;
+/** Os tufos que a cobrem inteira, por igual, e quanto a ponta deles sai da bola (m). */
+const TUFOS = 400, PELO = 0.034;
+/** O raio com que ela rola: a bola e o pelo amassado. */
+const ROLA = R + 0.03;
+/** Para onde o rosto olha, onde ficam os olhos e o focinho: ali o pelo não nasce. */
+const ROSTO: V3 = unit([0, 0.05, 1]), OLHO: V3 = unit([0.155, 0.095, 0.305]), NARIZ: V3 = unit([0, -0.06, 0.38]);
 
 const presoDaBola = (u: V3): Preso => ['corpo', 'base', smoothstep(0.1, 0.85, -u[1])];
 
 function molde(m: Molde): void {
-  bola(m, C, [R * 1.04, R * 0.98, R], 12, 8, presoDaBola, (u) => (u[1] < -0.3 ? 'ventre' : u[1] > 0.45 ? 'dorso' : 'corpo'));
-  // As mechas em espiral, do alto para baixo, deitadas para trás e para baixo. O gel de baixo fica liso.
-  for (let i = 0; i < MECHAS; i++) {
-    const y = 0.96 - (i / (MECHAS - 1)) * 0.98, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996;
-    const u: V3 = [Math.sin(a) * r, y, Math.cos(a) * r];
-    if (u[2] > 0.62 && y < 0.62 && y > -0.3) continue;
-    const raiz: V3 = [u[0] * R * 1.0, C[1] + y * R * 0.95, u[2] * R * 0.96], alto = 0.12 + 0.05 * ((i * 7) % 5) / 4;
-    const ate: V3 = [raiz[0] + u[0] * alto * 0.3, Math.max(0.03, raiz[1] + (y * 0.5 - 0.75 + 0.75 * Math.max(0, y)) * alto), raiz[2] + u[2] * alto * 0.3 - alto * 0.8];
-    mecha(m, raiz, ate, 0.27, u, presoDaBola(u), y > 0.45 ? 'dorso' : 'corpo', i % 3 ? 'ponta' : 'manta');
-  }
-  for (let i = 0; i < FRANJA; i++) {
-    const a = ((i + 0.5) / FRANJA) * TAU, u: V3 = [Math.sin(a), 0, Math.cos(a)], desce = 0.15 + 0.045 * (i % 2);
-    mecha(m, [u[0] * R * 0.98, C[1] - 0.03, u[2] * R * 0.94], [u[0] * R * 1.1, C[1] - 0.03 - desce, u[2] * R * 1.06], 0.21, u, 'corpo', 'corpo', 'manta');
+  bola(m, C, [R * 1.04, R * 0.98, R], 10, 7, presoDaBola, 'corpo');
+  // Tufos por igual na bola toda (espiral), também embaixo: rolando, ela é a mesma de todo lado. No rosto, mais curtos e abertos em volta do focinho.
+  const naPele = (u: V3, sai: number): V3 => [u[0] * (R * 1.04 + sai), C[1] + u[1] * (R * 0.98 + sai), u[2] * (R + sai)];
+  for (let i = 0; i < TUFOS; i++) {
+    const y = 1 - (2 * (i + 0.5)) / TUFOS, r = Math.sqrt(1 - y * y), a = i * 2.39996, u: V3 = [Math.sin(a) * r, y, Math.cos(a) * r];
+    if (Math.min(ponto([Math.abs(u[0]), u[1], u[2]], OLHO) - 0.02, ponto(u, NARIZ)) > 0.965) continue;
+    const rosto = smoothstep(0.6, 0.92, ponto(u, ROSTO)), acaso = (i * 0.754877) % 1;
+    const rumo = soma(mul(unit([0, -0.6, -0.8]), 1 - rosto), mul(unit(sub(u, mul(ROSTO, ponto(u, ROSTO)))), rosto)), deita = unit(sub(rumo, mul(u, ponto(rumo, u))));
+    const longo = (0.15 - 0.06 * rosto) * (0.8 + 0.4 * acaso), fim = unit(soma(mul(u, R), mul(deita, longo)));
+    tufo(m, naPele(u, -0.008), naPele(fim, PELO * (1 - 0.6 * rosto) * (0.7 + 0.6 * acaso)), 0.092 - 0.022 * rosto, u, C, presoDaBola(u), presoDaBola(fim), i % 3 ? 'dorso' : 'corpo', i % 4 ? 'ponta' : 'manta');
   }
   dosDoisLados((s, l) => {
     const j = `orelha${l}`;
-    casca(m, [{ c: [s * 0.2, 0.6, 0.12], w: 0.1, cima: 0.05, j }, { c: [s * 0.235, 0.7, 0.12], w: 0.105, cima: 0.04, j }, { c: [s * 0.25, 0.765, 0.12], w: 0.045, cima: 0.025, j }], 6, 'corpo');
-    casca(m, [{ c: [s * 0.21, 0.62, 0.155], w: 0.05, cima: 0.02, j }, { c: [s * 0.235, 0.7, 0.155], w: 0.048, cima: 0.016, j }, { c: [s * 0.245, 0.735, 0.15], w: 0.02, cima: 0.01, j }], 5, 'pele');
+    casca(m, [{ c: [s * 0.21, 0.58, 0.1], w: 0.085, cima: 0.05, j }, { c: [s * 0.238, 0.655, 0.1], w: 0.1, cima: 0.046, j }, { c: [s * 0.255, 0.71, 0.1], w: 0.08, cima: 0.04, j }, { c: [s * 0.263, 0.745, 0.1], w: 0.042, cima: 0.03, j }], 8, 'dorso', { bico: [s * 0.266, 0.756, 0.1] });
+    casca(m, [{ c: [s * 0.225, 0.61, 0.138], w: 0.05, cima: 0.02, j }, { c: [s * 0.247, 0.67, 0.138], w: 0.052, cima: 0.018, j }, { c: [s * 0.257, 0.705, 0.13], w: 0.026, cima: 0.012, j }], 6, 'pele');
     bola(m, [s * 0.155, 0.455, 0.305], [0.062, 0.072, 0.045], 8, 5, 'corpo', 'olho');
     bola(m, [s * 0.155 + 0.018, 0.492, 0.338], [0.02, 0.022, 0.014], 5, 3, 'corpo', 'brilho');
-    bola(m, [s * 0.055, 0.31, 0.335], [0.07, 0.05, 0.05], 7, 4, 'corpo', 'dorso');
-    // A bochecha: o tufo que emoldura o rosto.
-    for (const k of [0, 1]) mecha(m, [s * 0.25, 0.4 - 0.09 * k, 0.24], [s * (0.39 - 0.03 * k), 0.3 - 0.09 * k, 0.24], 0.17, [s * 0.6, 0.1, 0.8], 'corpo', 'corpo', 'ponta');
+    bola(m, [s * 0.055, 0.31, 0.335], [0.058, 0.044, 0.046], 7, 4, 'corpo', 'dorso');
   });
   bola(m, [0, 0.345, 0.385], [0.036, 0.026, 0.024], 6, 4, 'corpo', 'focinho');
-  // O topete.
-  for (const x of [-0.07, 0, 0.07]) mecha(m, [x, 0.68, 0.1], [x * 1.7, 0.84 - Math.abs(x), 0.02], 0.11, [0, 0.3, 1], 'corpo', 'dorso', 'ponta');
 }
 
 /** O corpo assentado: a saia larga e baixa. `a` é quanto ele achata (negativo estica). */
@@ -74,7 +71,7 @@ function pulo(f: number, { passada, apoio, alto }: Marcha): Pose {
 /** A rolagem: a bola inteira, as orelhas coladas, e o chão andado é a volta dela. */
 const rola = (f: number, quique: number): Pose => ({
   juntas: {
-    raiz: { d: [0, quique * Math.abs(onda(f)), 0] },
+    raiz: { d: [0, ROLA - R + quique * Math.abs(onda(f)), 0] },
     corpo: { g: [f * TAU, 0, 0] },
     orelhaE: { g: [-0.5, 0, 0.75], e: [0.8, 0.7, 0.8] }, orelhaD: { g: [-0.5, 0, -0.75], e: [0.8, 0.7, 0.8] },
   },

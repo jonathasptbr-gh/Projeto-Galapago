@@ -1,8 +1,9 @@
 /** Os corpos em formas simples (`src/corpos/`): o que o olho não confere sozinho numa foto parada. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CorpoAnimal, dadosDoCorpo, FORMAS, marchaDe, poseDe, type CodigoCorpo } from '../src/corpos/corpo_animal';
+import { CorpoAnimal, dadosDoCorpo, FORMAS, marchaDe, poseDe, sobeNaNeve, type CodigoCorpo } from '../src/corpos/corpo_animal';
 import { misturarPoses, type NomePose } from '../src/corpos/pose';
+import { lerVolume } from '../src/sim/relevo';
 
 const CODIGOS = Object.keys(FORMAS) as CodigoCorpo[];
 const POSES: NomePose[] = ['parado', 'andar', 'correr', 'abaixado', 'golpe'];
@@ -27,11 +28,12 @@ function andado(c: CorpoAnimal, nome: NomePose, m: number): void {
 describe.each(CODIGOS)('o corpo de formas simples: %s', (codigo) => {
   const c = new CorpoAnimal(codigo);
 
-  it('é uma malha só, com menos de mil triângulos, e cada vértice preso a uma junta', () => {
+  it('é uma malha só, de poucos triângulos, e cada vértice preso a uma junta', () => {
     const malhas: THREE.Object3D[] = [];
     c.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) malhas.push(o); });
     expect(malhas).toHaveLength(1);
-    expect(c.triangulos).toBeLessThan(1000);
+    // A bola é toda de pelo: os tufos são quase a malha inteira.
+    expect(c.triangulos).toBeLessThan(codigo === 'bola' ? 1500 : 1000);
     const { skinIndex, skinWeight } = c.malha.geometry.attributes, n = c.malha.skeleton.bones.length;
     for (let v = 0; v < skinIndex.count; v++) {
       expect(skinIndex.getX(v)).toBeLessThan(n);
@@ -78,6 +80,69 @@ describe.each(CODIGOS)('o corpo de formas simples: %s', (codigo) => {
     c.aplicar(misturarPoses(a, b, 0.5));
     for (const p of pele(c)) expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
   });
+});
+
+describe.each(CODIGOS)('onde a grama se abre: %s', (codigo) => {
+  const c = new CorpoAnimal(codigo), porte = dadosDoCorpo(codigo).porte;
+
+  it('os contatos cobrem tudo o que encosta no chão, em toda pose, com o corpo virado e fora da origem', () => {
+    c.root.position.set(12, 3, -7);
+    c.root.rotation.y = 0.8;
+    for (const nome of POSES) for (const f of FASES) {
+      // Na bicada, o bico entra na grama sem a abrir: a garça abre só com os pés.
+      if (codigo === 'garca' && nome === 'golpe') continue;
+      c.posar(nome, f);
+      const toques = c.contatos(nome);
+      for (const p of pele(c)) {
+        if (p.y - 3 > 0.03) continue;
+        const sobra = Math.min(...toques.map((t) => Math.hypot(t.x - p.x, t.z - p.z) - t.raio));
+        expect(sobra, `${nome} ${f}`).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('e não abrem além do corpo: todo disco tem corpo em cima, até perto da beira', () => {
+    c.root.position.set(0, 0, 0);
+    c.root.rotation.y = 0;
+    for (const nome of POSES) for (const f of FASES) {
+      c.posar(nome, f);
+      const vertices = pele(c);
+      for (const t of c.contatos(nome)) for (let i = 0; i < 8; i++) {
+        const x = t.x + Math.cos((i * Math.PI) / 4) * t.raio, z = t.z + Math.sin((i * Math.PI) / 4) * t.raio;
+        expect(Math.min(...vertices.map((v) => Math.hypot(v.x - x, v.z - z))), `${nome} ${f}`).toBeLessThan(0.2 * porte);
+      }
+    }
+  });
+});
+
+it('no salto da bola e no voo da garça, a grama não se abre', () => {
+  const bola = new CorpoAnimal('bola'), garca = new CorpoAnimal('garca');
+  bola.posar('andar', 0.5);
+  expect(bola.contatos('andar')).toHaveLength(0);
+  bola.posar('andar', 0);
+  expect(bola.contatos('andar')).toHaveLength(1);
+  for (const nome of ['voar', 'correr'] as const) for (const f of FASES) {
+    garca.posar(nome, f);
+    expect(garca.contatos(nome)).toHaveLength(0);
+  }
+});
+
+it('a garça abre só sob os pés, e andando sob o que está no chão', () => {
+  const c = new CorpoAnimal('garca');
+  expect(c.contatos('parado')).toHaveLength(2);
+  c.posar('andar', 0.31);
+  expect(c.contatos('andar').length).toBeGreaterThan(0);
+  expect(new Set(FASES.map((f) => { c.posar('andar', f); return c.contatos('andar').length; }))).toEqual(new Set([1, 2]));
+});
+
+it('a bola tem metade do comprimento do lobo, e a neve levanta a cobra inteira', () => {
+  const c = new CorpoAnimal('bola'), z = pele(c).map((p) => p.z);
+  // O lobo do jogo mede 1,32 m.
+  expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(0.66, 1);
+  const v = lerVolume(undefined);
+  expect(sobeNaNeve('cobra', 1, v)).toBe(v.neve_altura);
+  expect(sobeNaNeve('cobra', 0, v)).toBe(0);
+  expect(sobeNaNeve('bisao', 1, v)).toBe(0);
 });
 
 describe('o que toca o chão não desliza', () => {

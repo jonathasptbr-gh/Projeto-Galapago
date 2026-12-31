@@ -7,6 +7,7 @@ import DADOS from '../../../dados/corpos.json';
 import { encadearRemendo } from '../remendo';
 import { LUZ_DOS_ELEMENTOS } from '../luz_dos_elementos';
 import { amaciarNormais } from '../sim/normal_macia';
+import { neveSobe, type Volume } from '../sim/relevo';
 import type { V3 } from '../sim/v3';
 import { BISAO } from './bisao';
 import { BOLA } from './bola';
@@ -31,8 +32,16 @@ interface DadosDoCorpo {
   readonly tempos: Partial<Record<NomePose, number>>;
   readonly pontos: Readonly<Record<NomePonto, { readonly junta: string; readonly em: readonly number[]; readonly para: readonly number[] }>>;
   readonly voo_m?: number;
+  readonly chao: { readonly ate_m: number; readonly sobre_neve: number; readonly pontos: readonly Toque[]; readonly por_pose?: Partial<Record<NomePose, readonly Toque[]>> };
 }
+/** Um disco do corpo contra o chão. Sem `em`, no lugar da junta. */
+interface Toque { readonly junta: string; readonly em?: readonly number[]; readonly raio_m: number }
+/** Onde o corpo abre a grama agora, no mundo (m). */
+export interface Contato { readonly x: number; readonly z: number; readonly raio: number }
 export const dadosDoCorpo = (codigo: CodigoCorpo): DadosDoCorpo => DADOS[codigo];
+
+/** Quanto o corpo sobe com a neve do lugar (m): a cobra anda por cima dela, o bisão pisa na terra. */
+export const sobeNaNeve = (codigo: CodigoCorpo, neve: number, v: Volume): number => neveSobe(neve, v) * dadosDoCorpo(codigo).chao.sobre_neve;
 
 /** Quanto a cor de uma face foge da vizinha: a faceta se percebe sem virar placa. */
 const FACETA = 0.035;
@@ -61,6 +70,7 @@ function geometria(codigo: CodigoCorpo, pele: Pele, nomes: readonly string[]): T
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(pesos, 4));
   geo.computeVertexNormals();
   amaciarNormais([{ posicao: geo.getAttribute('position').array, normal: geo.getAttribute('normal').array as Float32Array }], dadosDoCorpo(codigo).dobra_macia);
+  m.normal.forEach((v, i) => { if (v) geo.getAttribute('normal').setXYZ(i, v[0], v[1], v[2]); });
   return geo;
 }
 
@@ -128,6 +138,25 @@ export class CorpoAnimal {
   /** A pose de agora pelo nome e pela fase (0 a 1). */
   posar(nome: NomePose, fase: number): void {
     this.aplicar(poseDe(this.codigo, nome, fase));
+  }
+
+  /**
+   * Onde o corpo toca o chão na pose de agora, e com que largura, para a passagem na grama cair sob ele. `nome` é a pose
+   * que manda (a do `por_pose`). No ar, nenhum.
+   */
+  contatos(nome: NomePose): Contato[] {
+    const { chao, porte } = dadosDoCorpo(this.codigo), saida: Contato[] = [];
+    this.root.updateMatrixWorld(true);
+    for (const { junta, em, raio_m } of chao.por_pose?.[nome] ?? chao.pontos) {
+      const o = this.juntas[junta], de = this.forma.juntas[junta].em;
+      _a.set(0, 0, 0);
+      if (em) _a.set(em[0] - de[0], em[1] - de[1], em[2] - de[2]);
+      _a.applyMatrix4(o.matrixWorld);
+      if (_a.y - this.root.position.y > chao.ate_m * porte) continue;
+      // O corpo que se achata alarga o que toca.
+      saida.push({ x: _a.x, z: _a.z, raio: raio_m * _b.setFromMatrixScale(o.matrixWorld).x });
+    }
+    return saida;
   }
 
   /** Uma pose pronta (a mistura de duas, na troca). */

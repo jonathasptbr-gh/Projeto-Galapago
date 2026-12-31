@@ -138,6 +138,9 @@ export function aguaSobeNaLama(umidade: number, neve: number, v: Volume): number
   return lama + FOLGA_LAMA_AGUA * smoothstep(0, 0.01, lama);
 }
 
+/** Quanto a neve levanta o chão (u) onde ninguém pisou: espelho do vértice de `relevo_view`. */
+export const neveSobe = (neve: number, v: Volume): number => fracao(neve, 0) * v.neve_altura;
+
 /**
  * Quanto a lama cobre o chão (0..1). A neve cobre a lama: o fator
  * `(1 − cobertura da neve)` é o que impede as duas de levantarem no mesmo ponto.
