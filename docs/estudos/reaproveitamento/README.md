@@ -20,8 +20,6 @@ Os lotes já feitos saíram daqui. Seis leitores varreram o código por família
 | nº | o que é | ganho | risco | tamanho |
 |---|---|---|---|---|
 | 2 | **Guardar o pedaço de mundo pronto** em vez de pedir de novo | andando em curva, de 74 para 30 pedidos ao Worker em 35 s | médio | M |
-| 4 | **O fogo para de revistar a cena** depois que tudo rebrotou | 3 revistas da cena inteira por segundo a menos, para sempre | baixo | P |
-| 5 | **Pacote miúdo:** material nunca desenhado, quatro listas iguais, fruto e chão lidos em dobro | um programa a menos na abertura; ~45 linhas | baixo | P |
 | 6 | **Limpeza da geração:** recorte e normais refeitos à toa | código mais simples; tempo quase igual | baixo | P |
 | 8 | **Moradores por célula** guardados, em vez de recriados a cada segundo | some um pico periódico, se ele existir: medir antes | médio | M |
 | 9 | **Peças do desenho** (cortes, remendo, texturas, espelho) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
@@ -52,30 +50,13 @@ A proposta 1, uma regra só para o que ela pode fazer, saiu com a sobrevivência
 - **Como provar:** ir e voltar (A, B, C, A), com cratera no meio e com neve, e comparar a janela reusada com a refeita, byte a byte. **Ainda não foi feito.** O teste de `orfas` em `fila_por_chunk.test.ts` muda.
 - **Antes de aprovar o ganho:** contar, num registro do aparelho, quantas janelas são pedidas de novo em jogo livre.
 
-### 4. O fogo que nunca para de procurar
-
-- **Onde:** `fogo_view.ts` (`malhasQueQueimam`, `aplicarMalha`, `houveFogo`).
-- **O que acontece:** depois do primeiro incêndio, o jogo percorre a cena inteira 3 vezes por segundo e a cada chunk novo, e indexa toda planta, até fechar. *Lido.*
-- **De propósito:** a planta que estava fora de cena na rebrota se acerta ao voltar. Não basta desligar.
-- **Como ficaria:** malha sem marca não é indexada quando nada está queimado; a passada que não acha marca nenhuma desliga a procura, e chunk novo a religa.
-- **Limite:** árvore leva 28 dias de jogo para rebrotar; até lá, a revista continua.
-- **Como provar:** matrizes e cores iguais em queimar, rebrotar, tirar o chunk e devolver, com a sombra das moitas na conta.
-
-### 5. Pacote miúdo
-
-Quatro trocas sem relação entre si, cada uma num commit:
-
-- **Material nunca desenhado:** o `copaCaida` de `flora_detalhada.ts` é compilado na abertura e trocado antes do primeiro desenho. Um programa e ~15 linhas a menos. Prova: `renderer.info.programs` cai 1.
-- **Quatro listas iguais:** `mundo_chunks.ts` escreve quatro vezes a mesma memória (caídas, obstáculos da água, colisores, abrigos). Uma `listaDosChunks(campo)`; ~50 linhas viram ~18.
-- **Fruto copiado duas vezes:** em `frutos_view.ts`, no quadro em que ele muda. Só o recorte copia. Cuidado: com zero frutos, apagar a malha à mão.
-- **Vento que lê o chão duas vezes:** `sim/ar_vento.ts` e `sim/anel_pulo.ts` já têm a umidade e o `main.ts` a busca de novo. Até 48 leituras a menos por pulo.
-
 ### 6. Limpeza da geração
 
 Vale pela simplicidade: o tempo fica quase igual.
 
 - **Recorte por chunk:** `montagem_chunk.ts` (`regiaoDoChunk`) o monta sempre, e só a reserva sem Worker o lê. Fazer sob demanda; as duas guardas que dependem dele mudam junto, senão o chunk não nasce.
 - **Normais do chão:** o Worker as calcula (`relevo_chunk.ts`) e não as manda. No chunk sem blocos a página usa as dela, então ali o trabalho só muda de lugar. Cinco testes as leem.
+- **Chão no centro da célula:** `habitat.ts` (`chaoNoCentro`) guarda o ponto exato num `Map` só dele, sem mistura. Caberia numa `GradeMemo`; provar pelo mesmo hash do mundo.
 
 
 ### 8. Moradores por célula
@@ -125,14 +106,12 @@ Decidido pelo operador: os três ficam como estão.
 
 | lote | leva | pode correr junto de | espera por |
 |---|---|---|---|
-| **R3** | nº 4 e nº 5, um commit por troca | R4 | B120, só para o vento do nº 5 (`main.ts`) |
-| **R4** | nº 2 | R3 | a contagem no aparelho |
-| **R5** | resto do nº 6 | R4 | R3 (`mundo_chunks.ts`) |
+| **R4** | nº 2 | — | a contagem no aparelho |
+| **R5** | resto do nº 6 | R4 | nada |
 
-- **Recomendado:** R3; R4 depois da contagem. O nº 8 depende de medida, e o nº 9 não vira lote.
+- **Recomendado:** R4, depois da contagem. O nº 8 depende de medida, e o nº 9 não vira lote.
 - **Com o estudo da cena e das copas** (ramo `claude/practical-gauss-yy1awj`, `docs/estudos/cena-e-copas/README.md`): a lista da sombra, os atributos e o teste repetido da grama são de lá e não entram aqui.
-  - O bloco comum de valores (P3 dele) mexe em todos os materiais: fazer o material do nº 5 antes, e nenhum remendo do nº 9 ao mesmo tempo.
-  - A nova ordem dos cartões da copa e o material do nº 5 podem cair em `flora_detalhada.ts`: um depois do outro.
+  - O bloco comum de valores (P3 dele) mexe em todos os materiais: nenhum remendo do nº 9 ao mesmo tempo.
 
 ## O que não foi visto
 
