@@ -47,7 +47,7 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
 ### Testes que provam
 
 - **Todo teste confere algo:** o Vitest reprova o caso que termina sem nenhum `expect`. Laço que só confere dentro de um `if` conta quantas vezes conferiu.
-- **Regra e teste** (`tools/regras.mjs`): índice da suíte, dos e2e e dos guardiões, feito a cada uso pelo teste que a regra cita e pelo nome do código comum aos dois. Diz onde procurar, não que o caso reprova o erro. O gate recusa a citação, também só pelo nome, de teste que não existe.
+- **Regra e teste** (`tools/regras.mjs`): índice da suíte, dos e2e e dos guardiões, feito a cada uso pelo teste que a regra cita e pelo nome do código comum aos dois. Diz onde procurar, não que o caso reprova o erro. O gate recusa "Teste", "Conferir:" ou "e2e" seguido de nome que não existe.
 - **Campo novo no `Corpo`** entra numa tabela de `corpo_troca_janela.test.ts`: posição (anda na troca de janela), direção ou sem lugar.
 - **Quebra e vê** (`tools/quebra.mjs`): estraga as linhas que o diff mudou, uma por vez, numa cópia, e mostra o que nenhum teste percebeu. É pergunta, não defeito: há quebra que não muda nada. `--em web/src/x.ts:10-40` escolhe o trecho; o total diz quantas rodaram, de quantas.
 - **Correção de bug:** `--desfaz` devolve o código à base e exige teste vermelho. O erro sai na linha: confira se é o bug, e não um nome que a base não tem.

@@ -130,9 +130,14 @@ test('teste → seção: a que o cita e a que fala do que ele importa; a regra q
 });
 
 test('sem teste: o nome que nenhum caso usa; abertura, conferência, recusa e armadilha não são regra', () => {
-  const e = base(a => a.set('docs/guias/bicho.md', `${GUIA}\nO sapo (\`vozDoSapo\`):\n\n**Conferir:** \`vozDoSapo\`.\n\nVoa.\n\n## Recusados\n\n- \`vozDoSapo\` alta.\n`)), r = semTeste(indexar(e), e.codigo);
-  assert.deepEqual(r.lista.map(x => [x.regra.linha, x.nomes, x.parecido]), [[11, ['vozDoSapo'], false]]);
+  const e = base(a => a.set('docs/guias/bicho.md', `${GUIA}\nO sapo (\`vozDoSapo\`):\n\n**Conferir:** \`vozDoSapo\`.\n\nVoa.\n\n**Armadilhas:**\n\n- **Armadilhas:** o \`gritar\` some.\n\n## Armadilhas\n\n- \`vozDoSapo\` baixa.\n\n## Recusados\n\n- \`vozDoSapo\` alta.\n`)), r = semTeste(indexar(e), e.codigo.set('web/src/grito.ts', 'const gritar = 1;'));
+  assert.deepEqual(r.lista.map(x => [x.regra.linha, x.nomes, x.parecido]), [[11, ['vozDoSapo'], false], [31, ['gritar'], false]], 'a regra na linha do rótulo é regra');
   assert.equal(r.semNome, 1);
+});
+
+test('a ferramenta que o teste chama liga à regra que fala dela', () => {
+  const i = indexar(base((a, c) => { a.set('docs/guias/bicho.md', `${GUIA}\n- O corte (\`tools/corta.sh\`) some.\n`); c.set('tools/corta.test.mjs', "const F = 'tools/corta.sh';\ntest('nada em comum', () => {});"); }));
+  assert.deepEqual(casosDaRegra(i, ...regraDe(i, 'bicho#peixe', 'corte')).map(x => [x.teste.nome, x.comuns]), [['tools/corta', ['corta.sh']]]);
 });
 
 test('raízes: sem acento, plural nem fim de verbo, e sem as palavras vazias', () => {
@@ -156,10 +161,14 @@ test('a linha de comando: seção, filtro, teste, palavras, guia e teste de mesm
   assert.deepEqual(linhas('bicho', 'nasce na poça').filter(l => l.startsWith('==')), ['== bicho#cria'], 'com filtro é o guia, e só a seção que tem a regra');
   assert.match(linhas('bicho', 'dinossauro')[0], /nada com "dinossauro"/);
   assert.match(linhas('docs/guias/bicho.md')[0], /^== bicho#sapo/);
-  assert.deepEqual(linhas('bicho').slice(-3), ['1 casos em web/tests/bicho.test.ts:', '    1 vive', 'bicho também é guia: bicho.md']);
+  assert.deepEqual(linhas('bicho').slice(-3), ['1 casos em web/tests/bicho.test.ts:', '    1 vive', 'há também: o guia bicho.md']);
+  assert.deepEqual([diz('bicho#nada').falhou, linhas('bicho#nada')], [true, ['não há a seção bicho#nada; as do guia: bicho#bicho, bicho#sapo, bicho#cria, bicho#peixe']]);
+  assert.equal(linhas('sapo_pula', 'junco').at(-1), 'o filtro só vale para guia');
   for (const p of ['sapo_pula', 'web/tests/sapo_pula.test.ts', 'sapo_pula.test.ts']) assert.match(linhas(p)[0], /^bicho#sapo .* — citado no guia$/, p);
   assert.match(linhas('sapo_pula')[1], /bicho\.md:9 — citado aqui/);
   for (const p of ['e2e/pula', 'pula', 'web/e2e/pula.spec.mjs']) assert.deepEqual(linhas(p), ['nenhuma seção de guia achada', '1 casos em web/e2e/pula.spec.mjs:', '    1 abre'], p);
+  const muitos = base((a, c) => { a.set('docs/guias/bicho.md', '# Bicho\n\nAnda. Testes `t1`, `t2`, `t3`, `t4` e `t5`.\n'); for (let k = 1; k < 6; k++) c.set(`web/tests/t${k}.test.ts`, "it('x', () => {});"); });
+  assert.equal(responder(['bicho#bicho'], muitos).linhas.filter(l => l.endsWith('— citado no guia')).length, 5, 'nenhum citado some da tela');
   const busca = linhas('sapo que pula alto'), titulos = busca.slice(busca.indexOf('== títulos') + 1);
   assert.deepEqual([busca[0], busca[1].slice(0, 34), titulos], ['== regras', 'docs/guias/bicho.md:9 - **Pulo** (', ['web/tests/sapo_pula.test.ts:5 o sapo › pula alto']]);
   assert.match(diz().linhas[0], /^uso: /);
