@@ -1,0 +1,2 @@
+import { writeFileSync } from 'node:fs'; import { primeiraMontanha } from '@w/sim/mapa/montanha'; import { alturaProcedural } from '@w/sim/mapa/relevo';
+for (const s of [1,2,11,42,99,1005,1050,1140,1178,55]) { const m = primeiraMontanha(s), v: number[] = []; for (let r = 470; r <= 625; r += 3) for (let a = 0; a < 720; a++) { const t = a * Math.PI / 360; v.push(alturaProcedural(m.x + r * Math.cos(t), m.z + r * Math.sin(t), s)); } writeFileSync(process.argv[2] + '.' + s, new Uint8Array(new Float64Array(v).buffer)); }
