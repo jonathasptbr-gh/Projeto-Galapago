@@ -114,7 +114,7 @@ describe('altura dos pontinhos da rota', () => {
     expect(r.em(100, 5, janela(32, 0), 0, 0)).toBe(100_005);
   });
 
-  describe.each([[42, 0, 0], [20261130, -560, 352], [7, 304, -208]] as const)('no mundo de verdade, o que se guarda é o que se leria de novo (semente %i, janela em %i, %i)', (semente, ox, oz) => {
+  describe.each([[42, 0, 0], [20261130, -560, 352], [7, 304, -208]] as const)('no mundo de verdade, a altura é a do chão, e fora da janela a da beira (semente %i, janela em %i, %i)', (semente, ox, oz) => {
     // Cada janela nasce uma vez: a primeira traz o relevo da região, a parte cara.
     const feitas: ReturnType<typeof gerarJanela>[] = [];
     const nascida = (i: number): ReturnType<typeof gerarJanela> => (feitas[i] ??= i === 0 ? gerarJanela(ox, oz, semente) : gerarJanela(ox + 16 * i, i === 1 ? oz : oz + 16, semente));
@@ -132,6 +132,6 @@ describe('altura dos pontinhos da rota', () => {
     };
 
     it('na primeira janela', () => confere(1));
-    it('depois de duas trocas', () => confere(3));
+    it('depois de duas trocas, o que se guardou é o que se leria de novo', () => confere(3));
   });
 });

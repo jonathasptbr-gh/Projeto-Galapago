@@ -33,12 +33,12 @@ function corpo(pos: Vec2): Corpo {
   return c;
 }
 
-/** Corre (ou anda) em linha reta até `b`; devolve os eventos e quantos quadros andou depois do esbarrão. */
-function correr(m: Mundo, c: Corpo, b: Vec2, rapido = true): { eventos: string[]; depois: number; parouEm: Vec2 | null } {
+/** Corre em linha reta até `b`; devolve os eventos e quantos quadros andou depois do esbarrão. */
+function correr(m: Mundo, c: Corpo, b: Vec2): { eventos: string[]; depois: number; parouEm: Vec2 | null } {
   const pts: Vec2[] = [];
   for (let i = 1; i <= 30; i++) pts.push(v2(c.pos.x + ((b.x - c.pos.x) * i) / 30, c.pos.y + ((b.y - c.pos.y) * i) / 30));
   c.comandar({ acao: 'mover', pontos: pts }, m, []);
-  if (rapido) c.comandar({ acao: 'segurar' }, m, []);
+  c.comandar({ acao: 'segurar' }, m, []);
   const eventos: string[] = [];
   let parouEm: Vec2 | null = null;
   let depois = 0;
@@ -63,7 +63,7 @@ describe('o esbarrão na árvore para e desfaz o caminho', () => {
     const r = correr(m, c, v2(18 * PX, tronco.y));
     expect(r.eventos.filter((e) => e === 'esbarrao:arvore')).toHaveLength(1);
     expect(r.eventos).toContain('rota:cancelada');
-    // encostou no tronco (o corpo sem folga), a menos de um passo dele
+    // parou rente ao tronco, a menos de um passo dele
     const noEsbarrao = Math.hypot(r.parouEm!.x - tronco.x, r.parouEm!.y - tronco.y) / PX;
     expect(noEsbarrao).toBeGreaterThan(0);
     expect(noEsbarrao).toBeLessThan(CONTATO_DADOS.raio_arvore_m + CONTATO_DADOS.raio_corpo_m + 0.35);

@@ -62,7 +62,7 @@ describe.each(SEMENTES)('a cachoeira a prumo (semente %i)', (s) => {
   }));
 
   // Ler o fundo é caro: um caso por terço das quedas, e a regra, que soma todas, no último.
-  it.each(PARTES)('há poço com água debaixo da queda de mais de 2 u, parte %i', (parte) => {
+  it.each(PARTES)('alguma queda de mais de 2 u tem poço em que se nada, parte %i', (parte) => {
     expect(Math.max(...fundos(parte))).toBeGreaterThan(0.45);
   });
 
@@ -70,7 +70,7 @@ describe.each(SEMENTES)('a cachoeira a prumo (semente %i)', (s) => {
   it('a queda de mais de 2 u cai num poço em que se nada', () => {
     const todos = PARTES.flatMap(fundos);
     expect(todos.filter((f) => f > 0.45).length / todos.length).toBeGreaterThan(0.85);
-  }, 120_000);
+  }, 60_000);
 
   it('a média tem de 2 a 4 degraus, um de cada lado, que saem da parede e ficam entre a borda e o poço; a pequena e a coluna caem inteiras', () => {
     for (const q of quedasDaMontanha(s)) {
