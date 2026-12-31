@@ -35,8 +35,7 @@ describe('câmera lenta: só com o traço sendo desenhado', () => {
       return r;
     };
     g.iniciar(1, v2(x, y), t);
-    // o bastante para passar do limite do joystick, e mais o tempo do desenho
-    anda(lim.desenho_min_ms + 500);
+    anda(lim.desenho_min_ms + 200);
     expect(anda(500).every(Boolean)).toBe(true);
     // parado (o tremor de menos de 1 px não conta)
     const parou = t;

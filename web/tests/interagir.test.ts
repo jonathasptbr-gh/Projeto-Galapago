@@ -6,7 +6,7 @@ import { Comidos, INTERAGIR, aoAlcance, atenta, escolher, type Achado } from '..
 import { v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
-const PX = 32, TROTE = acoesJson.mover.velocidade, COMER = INTERAGIR.fazer.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000;
+const PX = 32, TROTE = acoesJson.mover.velocidade, COMER = INTERAGIR.fazer.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000, CURTO = acoesJson.rota.curto_px;
 const maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06, VERDE = (maca.verde + maca.maduro) / 2;
 const pomar = (semente: number): number[] => {
   const b: number[] = [];
@@ -100,33 +100,12 @@ describe('o que ela alcança', () => {
 
 describe('quando há ícone', () => {
   const vez = (m: Mesa): boolean => atenta(m.corpo, INTERAGIR, PX);
-  it('parada, e no andar lento do joystick; no passo inteiro, no trote e na corrida, não', () => {
+  it('parada, sim; com as teclas a levando, não', () => {
     const m = new Mesa();
     m.quadro(3);
     expect(vez(m)).toBe(true);
-    m.descer();
-    m.arrastar(22);
-    m.rodar(0.3);
-    expect(vez(m)).toBe(true);
-    m.arrastar(40);
-    m.rodar(0.3);
-    expect(vez(m)).toBe(false);
-    m.soltar();
-    m.quadro();
-    expect(vez(m)).toBe(true);
     m.teclado.pressionar('KeyD');
     for (let k = 0; k < 40; k++) { m.quadro(); expect(vez(m)).toBe(false); }
-  });
-
-  it('encostada no que a barra, também, por mais que o dedo peça', () => {
-    const m = new Mesa();
-    m.descer();
-    m.arrastar(110, 0, 20);
-    expect(vez(m)).toBe(false);
-    m.corpo.pos = v2(60 * 32 - 20, 640);
-    m.rodar(1.5);
-    expect(m.corpo._vel).toBe(0);
-    expect(vez(m)).toBe(true);
   });
 
   it.each([1, 0.75, 0.5])('no embalo da corrida, não, nem no caminho novo que ela já pega a trote; no ar e presa, também não (chão a %f)', (chao) => {
@@ -170,9 +149,9 @@ describe('quando há ícone', () => {
       const quase = visto.filter((x) => x.v === true);
       if (corre) { expect(quase).toEqual([]); continue; }
       expect(quase.some((x) => x.andou <= INTERAGIR.comeco_m * PX)).toBe(true);
-      expect(quase.some((x) => x.falta <= INTERAGIR.fim_m * PX)).toBe(true);
+      expect(quase.some((x) => x.falta <= CURTO)).toBe(true);
       expect(visto.filter((x) => x.v === false).length).toBeGreaterThan(20);
-      for (const x of quase) expect(Math.min(x.andou - INTERAGIR.comeco_m * PX, x.falta - INTERAGIR.fim_m * PX)).toBeLessThanOrEqual(0);
+      for (const x of quase) expect(Math.min(x.andou - INTERAGIR.comeco_m * PX, x.falta - CURTO)).toBeLessThanOrEqual(0);
     }
   });
 });
@@ -231,11 +210,11 @@ describe('o corpo faz', () => {
 
 describe('o gesto', () => {
   /** O ícone de brinquedo: guarda o que o dedo pediu. */
-  function comIcone(haIcone = true, passos = 1) {
+  function comIcone(haIcone: boolean | (() => boolean) = true, passos = 1) {
     const pediu: string[] = [], anota = (o: string): void => { if (pediu.at(-1) !== o) pediu.push(o); };
     let com = false;
     const m: Mesa = new Mesa({ le: { mundo: {
-      baixou: () => anota('baixou'), segurar: () => (anota('segurar'), com ||= haIcone && m.comandos.interagir('comer', null).startsWith('ok')),
+      baixou: () => anota('baixou'), segurar: () => (anota('segurar'), com ||= (typeof haIcone === 'function' ? haIcone() : haIcone) && m.comandos.interagir('comer', null).startsWith('ok')),
       soltar: () => { anota('soltar'); com = false; m.comandos.desistir(); },
     } } });
     m.passosPorQuadro = passos;
@@ -254,11 +233,10 @@ describe('o gesto', () => {
     expect(pediu).toEqual(['baixou', 'segurar', 'soltar']);
     expect(m.eventos.filter((e) => e === 'fez:comer')).toHaveLength(1);
     expect(m.pedidos).not.toContain('correr');
-    expect(m.pedidos).not.toContain('abaixar');
     expect(m.pedidos).not.toContain('pararDeCorrer');
   });
 
-  it('sem ícone, segurar com caminho corre, e sem caminho a abaixa', () => {
+  it('sem ícone, segurar com caminho corre, e sem caminho não faz nada', () => {
     const a = comIcone(false);
     a.m.comandos.seguir([v2(200, 640), v2(900, 640)]);
     a.m.segurar();
@@ -267,7 +245,8 @@ describe('o gesto', () => {
     expect(a.m.corpo.correndo()).toBe(false);
     const b = comIcone(false);
     b.m.segurar();
-    expect(b.m.pedidos).toContain('abaixar');
+    b.m.quadro();
+    expect([b.m.corpo.correndo(), b.m.corpo.fazendo(), b.m.eventos]).toEqual([false, null, []]);
   });
 
   it('um toque e dois toques, com ícone, seguem sendo habilidade', () => {
@@ -280,49 +259,105 @@ describe('o gesto', () => {
     expect(pediu).not.toContain('segurar');
   });
 
-  it.each([1, 4])('do joystick, o dedo de volta ao ponto do toque segura; sair de novo larga e volta a ser joystick (%i passos por quadro)', (passos) => {
-    const { m, pediu } = comIcone(true, passos);
-    m.descer();
-    m.arrastar(40);
-    m.rodar(0.3);
-    expect(m.corpo.dirigindo()).toBe(true);
-    m.arrastar(-38);
-    expect(pediu).not.toContain('segurar');
-    m.rodar(SEGURAR + 0.1);
-    expect(pediu).toContain('segurar');
-    m.arrastar(40);
-    m.rodar(0.3);
-    expect(pediu.at(-1)).toBe('soltar');
-    expect(m.corpo.fazendo()).toBeNull();
-    expect(m.corpo.dirigindo()).toBe(true);
-    // Além do limite, é caminho.
-    m.arrastar(140);
-    m.quadro(2);
-    expect(m.caminho.desenhando()).toBe(true);
-    m.soltar();
-    expect(m.corpo.emRota()).toBe(true);
-  });
+  describe('com pouco caminho pela frente, o dedo que para de desenhar é o de quem está parada', () => {
+    it.each([1, 4])('o traço curto, com o dedo parado no fim: faz o do ícone, e o próximo arrasto é traço novo (%i passos por quadro)', (passos) => {
+      const { m, pediu } = comIcone(true, passos);
+      m.descer();
+      m.arrastar(0, -30);
+      expect(m.corpo.emRota()).toBe(true);
+      expect(pediu).not.toContain('segurar');
+      m.rodar((SEGURAR + 0.1) / passos);
+      expect(m.corpo.fazendo()?.oque).toBe('comer');
+      expect([m.corpo.emRota(), m.caminho.desenhando()]).toEqual([false, false]);
+      m.rodar(BOCADA_S / passos);
+      expect(m.eventos).toContain('fez:comer');
+      const de = { ...m.corpo.pos };
+      m.arrastar(0, -60);
+      expect([pediu.at(-1), m.caminho.desenhando(), m.corpo.fazendo()]).toEqual(['soltar', true, null]);
+      expect(Math.hypot(m.corpo.traco[0].x - de.x, m.corpo.traco[0].y - de.y)).toBeLessThan(4);
+      m.soltar();
+      expect(m.corpo.emRota()).toBe(true);
+      expect(m.pedidos).not.toContain('correr');
+    });
 
-  it('sem ícone, o dedo de volta ao ponto do toque também a abaixa', () => {
-    const { m } = comIcone(false);
-    m.descer();
-    m.arrastar(40);
-    m.rodar(0.3);
-    m.arrastar(-38);
-    m.rodar(SEGURAR + 0.5);
-    expect(m.pedidos.filter((p) => p === 'abaixar')).toHaveLength(1);
-    expect(m.pedidos).not.toContain('correr');
-  });
+    it('sem ícone, nada a para: ela anda o traço todo e não corre', () => {
+      const { m } = comIcone(false);
+      m.descer();
+      m.arrastar(0, -40);
+      m.rodar(4);
+      expect([m.corpo.emRota(), m.eventos.includes('rota:fim')]).toEqual([false, true]);
+      m.soltar();
+      expect(m.pedidos).not.toContain('correr');
+    });
 
-  it('passar pelo ponto do toque sem parar nele não segura', () => {
-    const { m, pediu } = comIcone();
-    m.descer();
-    m.arrastar(40);
-    m.rodar(0.3);
-    m.arrastar(-80, 0, 16);
-    m.rodar(1);
-    expect(pediu).not.toContain('segurar');
-    expect(m.corpo.dirigindo()).toBe(true);
+    it('no caminho longo com o dedo ainda ali, só quando falta pouco, e ela não corre', () => {
+      const { m, pediu } = comIcone();
+      m.descer();
+      m.arrastar(200);
+      let falta = Infinity;
+      for (let k = 0; k < 600 && !m.corpo.fazendo(); k++) {
+        falta = m.corpo.doCaminho().falta;
+        m.quadro();
+        if (falta > CURTO + 4) expect(pediu).not.toContain('segurar');
+      }
+      expect(m.corpo.fazendo()?.oque).toBe('comer');
+      expect(falta).toBeGreaterThan(CURTO / 2);
+      expect(m.pedidos).not.toContain('correr');
+    });
+
+    it('já parada no fim do caminho, também', () => {
+      let m: Mesa | null = null;
+      const com = comIcone(() => !m!.corpo.emRota());
+      m = com.m;
+      m.descer();
+      m.arrastar(200);
+      for (let k = 0; k < 600 && !m.corpo.fazendo(); k++) m.quadro();
+      expect([m.corpo.fazendo()?.oque, m.eventos.includes('rota:fim'), m.caminho.desenhando()]).toEqual(['comer', true, false]);
+    });
+
+    it('o traço curto que o dedo volta a alongar segue o mesmo, da ponta em que estava, e não interage', () => {
+      // Antes do tempo de segurar, com o ícone na tela; e depois dele, sem nada a fazer.
+      for (const [icone, espera] of [[true, SEGURAR * 0.7], [false, SEGURAR * 1.5]] as const) {
+        const { m, pediu } = comIcone(icone), ativa = new Mesa({ le: { mundo: m.le.mundo } });
+        ativa.descer();
+        ativa.arrastar(0, -40);
+        const de = { ...ativa.corpo.traco[0] };
+        ativa.rodar(espera);
+        expect(ativa.caminho.desenhando()).toBe(true);
+        ativa.arrastar(0, -160);
+        ativa.quadro();
+        expect(ativa.corpo.traco[0]).toEqual(de);
+        expect(ativa.caminho.fim()!.y - de.y).toBeCloseTo(-200, 6);
+        ativa.rodar(0.2);
+        expect(ativa.corpo.emRota()).toBe(true);
+        expect(ativa.corpo.fazendo()).toBeNull();
+        expect(pediu.includes('segurar')).toBe(!icone);
+      }
+    });
+
+    it('correndo, nem no fim do caminho: a corrida travada vai até o fim', () => {
+      const { m, pediu } = comIcone();
+      m.comandos.seguir([v2(200, 640), v2(700, 640)]);
+      m.quadro();
+      m.comandos.correr();
+      m.descer();
+      m.arrastar(100);
+      expect([m.corpo.correndo(), m.caminho.desenhando()]).toEqual([true, true]);
+      while (m.corpo.emRota()) {
+        expect(m.corpo.correndo()).toBe(true);
+        expect(pediu).not.toContain('segurar');
+        m.quadro();
+      }
+    });
+
+    it('o dedo que desce de novo com pouco caminho pela frente não corre; com muito, corre', () => {
+      for (const longe of [CURTO - 5, 400]) {
+        const { m } = comIcone(false);
+        m.comandos.seguir([v2(200, 640), v2(200 + longe, 640)]);
+        m.segurar();
+        expect(m.corpo.correndo()).toBe(longe > CURTO);
+      }
+    });
   });
 
   it('interrompido pelo sistema, larga o que fazia', () => {
@@ -346,6 +381,5 @@ describe('a tecla', () => {
     m.teclado.soltar('KeyE');
     m.quadro(3);
     expect(pediu).toEqual(['tecla', 'tecla', 'tecla', 'soltou tecla']);
-    expect(m.pedidos).not.toContain('abaixar');
   });
 });

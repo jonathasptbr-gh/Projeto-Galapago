@@ -13,7 +13,7 @@
  *   ordem; a criatura pode se desviar para contornar OBJETOS. Água, rocha e
  *   altura são BARREIRAS: ela para e a rota continua guardada — um pulo
  *   durante a rota passa por cima e retoma o percurso;
- * - os **OVERLAYS** (pulo, golpes, tiros e habilidade) acontecem POR CIMA da
+ * - os **OVERLAYS** (pulo, golpes e tiros) acontecem POR CIMA da
  *   rota sem cancelá-la.
  *
  * v0.19 — TOQUE = TIRO CARREGADO com TEMPO CONFIGURÁVEL (`_cmdTiro`): o toque
@@ -21,10 +21,10 @@
  * completar `cargaTiroS`; o TAMANHO é proporcional a esse tempo (0 = base
  * 9/280/24, `tiroCargaMaxS()` = máximo 13,5/448/48). A direção é o DESTINO
  * FINAL capturado no começo; senão `olhar` — nunca o
- * toque. SEGURAR = CORRER (`_cmdSegurar`) com caminho, ou a HABILIDADE sem
- * caminho. RAMPA de aceleração (`rota.rampa_s`), INÉRCIA depois do fim, pulo
- * automático e alongado no sprint. O caminho trota; o passo é da direção
- * direta (`dirigir`). Sem comando, ela fica onde está.
+ * toque. O SEGUNDO TOQUE, com o tiro solto, é a cratera (`_cmdSegundoToque`).
+ * SEGURAR = CORRER (`_cmdSegurar`), com caminho. RAMPA de aceleração (`rota.rampa_s`), INÉRCIA depois do fim, pulo
+ * automático e alongado no sprint. O caminho curto (`rota.curto_px`) vai a
+ * passo, o longo trota. Sem comando, ela fica onde está.
  */
 
 import {
@@ -103,10 +103,6 @@ const MERGULHO_G = 14;
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
 const SAIDAS_BARRADAS_MAX = 4;
-/** A menos disto (px) do dedo que ainda desenha, ela o acompanha: a velocidade cai com o que falta, em vez de chegar, parar e arrancar. */
-const ACOMPANHA_PX = 45;
-/** Em quanto tempo (s), no mínimo, essa velocidade cai a ~37 %. */
-const ACOMPANHA_S = 0.25;
 /** Em quanto tempo (s) a marcha livre chega a ~63 % da velocidade pedida: o dedo que se afasta não dá tranco. */
 const LIVRE_AMACIA_S = 0.1;
 /** Na marcha livre, a quantos passos normais ela larga o passo pelo trote, e até quantos fica nele: na divisa, não troca sem parar. */
@@ -156,6 +152,8 @@ export interface RotaDef {
   freio_sprint_x?: number;
   parada_px?: number;
   rampa_s?: number;
+  /** Até isto o caminho é curto: ela o faz a passo, e quem segura com só isto pela frente a trata como parada. */
+  curto_px?: number;
 }
 
 export interface PularDef {
@@ -171,7 +169,7 @@ export interface PularDef {
   bote?: BoteDef;
 }
 
-/** E2b — o BOTE (docs/guias/criatura.md#toque-e-habilidades-e2b). */
+/** E2b — o BOTE (docs/guias/criatura.md#toque-tiro-e-bote). */
 export interface BoteDef {
   /** Comprimento do bote parado (px; 32 px = 1 m). */
   distancia_px?: number;
@@ -230,11 +228,6 @@ export interface AcaoDef {
   duracao?: number;
 }
 
-export interface HabilidadeDef {
-  nome?: string;
-  recarga?: number;
-}
-
 /** Como se anda na direção direta. */
 export type Marcha = 'livre' | 'trote';
 
@@ -247,7 +240,6 @@ export interface Defs {
   sprint?: SprintDef;
   reacao?: ReacaoDef;
   pular?: PularDef;
-  habilidade?: HabilidadeDef;
   ataque?: AcaoDef;
   batida?: AcaoDef;
   /** R7: contato fino e pulo automático (`sim/contato.ts`). */
@@ -335,8 +327,9 @@ export class Corpo {
   olhar: Vec2 = v2(1, 0);
   velocidade = 110;
   /**
-   * A marcha: o caminho, as teclas e a corrida vão a TROTE (`velocidade`);
-   * a direção direta também pode ir a PASSO (`velocidadeCaminhada`).
+   * A marcha: o caminho curto vai a PASSO (`velocidadeCaminhada`); o que passa
+   * de `rota.curto_px`, as teclas e a corrida, a TROTE (`velocidade`), que fica
+   * até a rota acabar.
    */
   trote = false;
   velocidadeCaminhada = 28;
@@ -406,8 +399,12 @@ export class Corpo {
   _recomeco: '' | 'traco' | 'pedaco' = '';
   marcas: Marca[] = []; // {tipo, ponto, chave, dir, ...} a acender (batidas)
   efeitos: EfeitoTiro[] = []; // tiros vivos (o jogo desenha)
-  /** Impactos dos tiros dirigidos; a apresentação abre cratera no mundo. */
+  /** Onde os tiros bateram. */
   impactos: Vec2[] = [];
+  /** Onde o último tiro está, ou caiu; `null` depois do segundo toque. */
+  _tiroEm: Vec2 | null = null;
+  /** As crateras do segundo toque. */
+  crateras: Vec2[] = [];
   miraFinalId = ''; // adversário marcado pelo fim do caminho
   /** E2b: o bote em curso (o pulo manual), de onde para onde. */
   _bote = false;
@@ -432,9 +429,6 @@ export class Corpo {
   _ultimaPosValida: Vec2 = v2(0, 0);
   _perseguindo = false;
   _perseguirT = 0;
-  habilidade = ''; // habilidade de si mesmo em curso ("" = nenhuma)
-  habilidadeT = 0;
-  habilidadeDur = 0;
   _combate: CombateDef = {};
   _embalo: EmbaloDef = {};
   _arcosRota: number[] = []; // arco acumulado em cada ponto da rota
@@ -546,7 +540,7 @@ export class Corpo {
   _inerciaDir: Vec2 = v2(0, 0);
   _inerciaV0 = 0;
   /**
-   * DIREÇÃO DIRETA (as teclas e o começo do traço): sem rota nem traço, o
+   * DIREÇÃO DIRETA (as teclas): sem rota nem traço, o
    * corpo anda para `_direta` (unitária), a `_diretaQuanto` (0 a 1) do
    * trote, com a MESMA colisão da rota. A trote valem os fatores dela (rampa,
    * sprint, embalo, pulo); na marcha livre, `_velLivre` segue o pedido.
@@ -594,11 +588,6 @@ export class Corpo {
     return f && { oque: f.oque, quanto: clamp(f.t / f.dura, 0, 1) };
   }
 
-  /** Quanto do passo normal ela anda agora, de verdade. */
-  quantoDoPasso(): number {
-    return this._vel / Math.max(this.velocidadeCaminhada, 1e-6);
-  }
-
   /** Quanto do trote dela neste chão ela anda agora (1, o trote inteiro). */
   quantoDoTrote(): number {
     return this._vel / Math.max(this.velocidade * this._fatorTerreno() * this._encostaF, 1e-6);
@@ -611,6 +600,15 @@ export class Corpo {
 
   emRota(): boolean {
     return this.rota.length >= 2;
+  }
+
+  /** Sem correr e no chão, falta pouco do caminho: para quem segura, é como estar parada. */
+  quaseNoFim(): boolean {
+    return this.emRota() && !this._sprint && !this.noAr() && this.totalRota - this.rotaT <= this._curtoPx();
+  }
+
+  _curtoPx(): number {
+    return Math.max(this.rotaCfg.curto_px ?? 45, 1);
   }
 
   /** R42: o fim do caminho que o jogador desenhou e ela segue agora; indo sozinha, ou parada, `null`. */
@@ -764,15 +762,17 @@ export class Corpo {
     this.pos = { ...p };
   }
 
-  /** Uma habilidade de si mesmo está em curso? */
-  habilidadeAtiva(): boolean {
-    return this.habilidade !== '';
-  }
-
   drenarEventos(): string[] {
     const e = this.eventos;
     this.eventos = [];
     return e;
+  }
+
+  /** As crateras pedidas desde a última drenagem (em px locais). */
+  drenarCrateras(): Vec2[] {
+    const crateras = this.crateras;
+    this.crateras = [];
+    return crateras;
   }
 
   /** Impactos de tiros desde a última drenagem (em px locais). */
@@ -813,7 +813,8 @@ export class Corpo {
     if (this._tracoFeito) mexer(this._tracoFeito.fim);
     for (const m of this.marcas) mexer(m.ponto);
     for (const e of this.efeitos) mexer(e.pos);
-    for (const p of this.impactos) mexer(p);
+    for (const p of [...this.impactos, ...this.crateras]) mexer(p);
+    if (this._tiroEm) mexer(this._tiroEm);
     if (this._cargaPonto) mexer(this._cargaPonto);
     if (this._fazendo?.alvo) mexer(this._fazendo.alvo);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
@@ -928,10 +929,10 @@ export class Corpo {
         return this._cmdAtaque();
       case 'pular':
         return this._cmdPular();
-      case 'habilidade':
-        return this._cmdHabilidade();
       case 'tiro':
         return this._cmdTiro(cmd);
+      case 'segundo_toque':
+        return this._cmdSegundoToque();
       case 'segurar':
         return this._cmdSegurar();
       case 'soltar_segurar':
@@ -961,7 +962,7 @@ export class Corpo {
    */
   tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: readonly Alvo[] = []): string {
     const r = this._adotarTraco(pontos, mundo, inicio, alvos);
-    // Na ida sozinha, o dedo que ficou no fim do traço já andado não a segura na margem; nem o do traço ainda curto, na rota de antes.
+    // Na ida sozinha, o dedo que ficou no fim do traço já andado não a segura na margem.
     if (r.startsWith('ok: rota')) this.dedoNoTraco = this._rotaDoTraco = true;
     return r;
   }
@@ -1064,11 +1065,16 @@ export class Corpo {
    * o progresso é preservado (o traço ao vivo só CRESCE no fim).
    */
   _guardarRota(nova: Vec2[], reiniciar: boolean): void {
+    // Sair do repouso decide a marcha de novo; o traço que cresce só passa do passo ao trote.
     const partindo = this.rota.length === 0 && !this.emInercia();
     const andava = !partindo && !this._barrado && !this.segurada();
     this.rota = nova;
     this.totalRota = comprimento(this.rota);
-    this.trote = true;
+    if (partindo) this.trote = false;
+    if (this.totalRota > this._curtoPx() && !this.trote) {
+      this.trote = true;
+      this._rampaT = this._rampaDe(this._vel);
+    }
     this._arcosRota = arcosPontos(this.rota);
     this._inerciaT = 0; // caminho novo cancela a inércia do antigo
     this._diretaAtiva = false; // e a direção direta
@@ -1219,14 +1225,6 @@ export class Corpo {
     return 1 + (cheio - 1) * u;
   }
 
-  /** Até que velocidade (px/s) ela vai atrás do dedo que ainda desenha (`ACOMPANHA_PX`); na corrida e no ar, sem teto. */
-  _tetoDoDedo(dt: number): number {
-    if (!this.dedoNoTraco || this._correndo() || this.noAr()) return Infinity;
-    const cheia = this.velocidadeBase() * this._fatorTerreno() * this._encostaF;
-    const falta = clamp((this.totalRota - this.rotaT) / ACOMPANHA_PX, 0.1, 1);
-    return falta < 1 ? Math.max(cheia * falta, this._vel * Math.exp(-dt / ACOMPANHA_S)) : Infinity;
-  }
-
   /** Duração da RAMPA de aceleração do começo da caminhada. */
   _rampaS(): number {
     return Math.max(this.rotaCfg.rampa_s ?? 0.3, 0.0001);
@@ -1268,6 +1266,7 @@ export class Corpo {
       const quanto = Math.min(e.velocidade * dt, Math.max(0, limite - e.andado));
       e.pos = add(e.pos, mul(e.dir, quanto));
       e.andado += quanto;
+      this._tiroEm = { ...e.pos };
       let bateu = '';
       for (const a of alvos) {
         if (!reage(a)) continue;
@@ -1332,9 +1331,7 @@ export class Corpo {
   }
 
   /**
-   * TOQUE INTERROMPIDO (B2) durante um SEGURAR: o sprint para sem cauda e a
-   * habilidade iniciada pelo segurar é abortada antes de terminar — não há
-   * recarga, porque nada se completou.
+   * TOQUE INTERROMPIDO (B2) durante um SEGURAR: o sprint para sem cauda.
    */
   cancelarSegurar(): boolean {
     let havia = false;
@@ -1343,12 +1340,6 @@ export class Corpo {
       this._sprint = false;
       this._sprintCaudaT = 0;
       this.eventos.push('sprint:off');
-    }
-    if (this.habilidade !== '') {
-      havia = true;
-      this.habilidade = '';
-      this.habilidadeT = 0;
-      this.eventos.push('habilidade:off');
     }
     return havia;
   }
@@ -1627,6 +1618,20 @@ export class Corpo {
     return 'ok: carregando';
   }
 
+  /** O tiro saiu há menos que a recarga dele e ainda não teve o segundo toque. */
+  tiroSolto(): boolean {
+    return this._tiroEm !== null && (this._recargas['tiro'] ?? 0) > 0;
+  }
+
+  /** SEGUNDO TOQUE: o tiro acaba onde está, no ar ou já caído, e ali abre a cratera. Um por tiro. */
+  _cmdSegundoToque(): string {
+    if (!this._tiroEm) return 'recusado: sem tiro';
+    this.crateras.push(this._tiroEm);
+    this._tiroEm = null;
+    this.efeitos = this.efeitos.filter((e) => e.tipo !== 'tiro');
+    return 'ok: cratera';
+  }
+
   /**
    * Cria o projétil. `carga` (0..1) escala `raio`, `alcance` e `empurrao`.
    * `distancia` (px) é a distância até o ponto marcado (>= 0 encurta o voo da
@@ -1649,6 +1654,7 @@ export class Corpo {
     // O destino marcado encurta o voo; sem alvo o impacto é no fim da rota.
     if (distancia >= 0) e.distanciaDestino = distancia;
     this.efeitos.push(e);
+    this._tiroEm = { ...e.pos };
   }
 
   /** Quanto uma grandeza do tiro cresce com a carga: `1 + (x - 1) * carga`. */
@@ -1659,27 +1665,21 @@ export class Corpo {
   }
 
   /**
-   * SEGURAR (v0.16) — **CORRER**; sem caminho, a HABILIDADE:
-   * zera a carga em curso; com caminho liga o SPRINT CONTÍNUO; sem
-   * caminho ativa a habilidade em si mesmo (a cratera).
+   * SEGURAR (v0.16) — **CORRER**: zera a carga em curso e liga o SPRINT
+   * CONTÍNUO. Sem caminho, ou quase no fim dele, recusa.
    */
   _cmdSegurar(): string {
+    if (!this._diretaAtiva && (!this.emRota() || this.quaseNoFim())) return 'recusado: parada';
     if (this._cargaAtiva) this._zerarCarga();
-    if (this.emRota() || this._diretaAtiva) {
-      if (this._sprint) return 'ok: já em sprint';
-      if (!this.trote) {
-        // corrida acelerada não existe a passo
-        this.trote = true;
-        this._rampaT = this._rampaDe(this._vel);
-      }
-      this._sprint = true;
-      this.eventos.push('sprint:on');
-      return 'ok: sprint';
+    if (this._sprint) return 'ok: já em sprint';
+    if (!this.trote) {
+      // corrida acelerada não existe a passo
+      this.trote = true;
+      this._rampaT = this._rampaDe(this._vel);
     }
-    this._sprint = false;
-    // segurar no fim do caminho é querer correr: ela ainda anda, e a cratera é de quem está parada
-    if (this.emInercia() || this._perseguindo) return 'recusado: andando';
-    return this._cmdHabilidade();
+    this._sprint = true;
+    this.eventos.push('sprint:on');
+    return 'ok: sprint';
   }
 
   /** Ela para onde está, vira para `alvo` e começa `oque`, que leva `dura` s. Outro comando, golpe ou salto interrompe. */
@@ -1759,30 +1759,6 @@ export class Corpo {
     this._pausaT = Math.max(this._pausaT, this._combate.tiro_pausa_s ?? 0.25);
     this.eventos.push('tiro:disparo');
     this._zerarCarga();
-  }
-
-  /**
-   * HABILIDADE EM SI MESMO (v0.9): dura um tempo e acontece sem sair do lugar.
-   * A do jogo é a `cratera`.
-   */
-  _cmdHabilidade(): string {
-    if (this.habilidadeAtiva()) return 'recusado: habilidade em curso';
-    if ((this._recargas['habilidade'] ?? 0) > 0) return 'recusado: recarga';
-    const nome = this.defs.habilidade?.nome ?? 'cratera';
-    // E2b: segurar parado = CRATERA; quem abre a cratera no relevo é a
-    // apresentação, no evento.
-    if (nome === 'cratera') {
-      this._recargas['habilidade'] = this.defs.habilidade?.recarga ?? 0.4;
-      this.eventos.push('cratera:pedido');
-      return 'ok: cratera';
-    }
-    if (!this._temDef(nome)) return `recusado: habilidade desconhecida (${nome})`;
-    const d = this.acaoDef(nome);
-    this.habilidade = nome;
-    this.habilidadeDur = Math.max(d.duracao ?? 1.0, 0.1);
-    this.habilidadeT = 0;
-    this.eventos.push('habilidade:on');
-    return `ok: ${nome}`;
   }
 
   // ---------------------------------------------------------------- avanço
@@ -2467,7 +2443,6 @@ export class Corpo {
     }
     this._atualizarPulo(dt, mundo, alvos);
     this._atualizarAtaque(dt);
-    this._atualizarHabilidade(dt);
     this._atualizarEfeitos(dt, alvos);
     this._avancarFazer(dt);
     this._turboT = Math.max(this._turboT - dt, 0);
@@ -2596,12 +2571,6 @@ export class Corpo {
       }
     }
     let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
-    const teto = this._tetoDoDedo(dt) * dt;
-    if (teto < passo) {
-      passo = teto;
-      // solto o dedo, ou ele longe de novo, ela acelera daqui pela rampa
-      this._rampaT = this._rampaDe(passo / Math.max(dt, 1e-6));
-    }
     // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a velocidade
     // que a leva ao tronco; depois de um golpe no ar, a que o pulo tinha.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
@@ -3499,8 +3468,8 @@ export class Corpo {
     if (length(dir) < 0.01) dir = this.olhar;
     const fator = this._fatorSprint();
     // a INÉRCIA sai com a velocidade de CHEGADA
-    const cheia = this.velocidadeBase() * this._fatorEmbalo() * fator, chega = Math.min(cheia * this._fatorRampa(), this._tetoDoDedo(0));
-    let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0) * Math.min(chega / Math.max(cheia, 1), 1);
+    const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
+    let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0);
     if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
     this.rota = [];
     this._arcosRota = [];
@@ -3513,7 +3482,7 @@ export class Corpo {
     this._encerrarTraco();
     this.eventos.push('rota:fim');
     if (mirado) this._iniciarFinal(alvos);
-    else this._iniciarInercia(dir, chega, freio, fator > 1);
+    else this._iniciarInercia(dir, v0, freio, fator > 1);
     return this.pos;
   }
 
@@ -3770,18 +3739,6 @@ export class Corpo {
       this.ataqueT = 0;
       this._recargas[nome] = this.acaoDef(nome).recarga ?? 0.15;
       this.eventos.push('golpe:fim');
-    }
-  }
-
-  /** Habilidade de si mesmo com duração (a cratera é instantânea: só o evento). */
-  _atualizarHabilidade(dt: number): void {
-    if (this.habilidade === '') return;
-    this.habilidadeT += dt;
-    if (this.habilidadeT >= this.habilidadeDur) {
-      const nome = this.habilidade;
-      this.habilidade = '';
-      this._recargas[nome] = this.acaoDef(nome).recarga ?? 0.4;
-      this.eventos.push('habilidade:off');
     }
   }
 

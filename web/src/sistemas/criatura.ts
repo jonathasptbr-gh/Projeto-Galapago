@@ -14,16 +14,16 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 const PASSO_S = 1 / 60;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'habilidades' | 'montanha'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'poderes' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** Os segundos de quadro que o passo fixo ainda não andou. */
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
   const antes: Vec2 = { x: 0, y: 0 };
-  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos, comFogo: jogo.habilidades.fogo } : null));
+  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos } : null));
 
-  const correSobreAgua = (): boolean => !!corpo && jogo.habilidades.agua && corpo.correndo();
+  const correSobreAgua = (): boolean => !!corpo && jogo.poderes.agua && corpo.correndo();
   function marcarAntes(): void {
     const { pos } = pronto(corpo, 'criatura');
     antes.x = pos.x;
@@ -67,7 +67,10 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     /** O que ela fez desde o último quadro; quem lê esvazia. */
     fatos(): FatosDoCorpo {
       const dela = pronto(corpo, 'criatura');
-      return { corpo: dela, eventos: dela.drenarEventos(), impactos: dela.drenarImpactos().map((p) => jogo.chao.cena(p)) };
+      return {
+        corpo: dela, eventos: dela.drenarEventos(),
+        impactos: dela.drenarImpactos().map((p) => jogo.chao.cena(p)), crateras: dela.drenarCrateras().map((p) => jogo.chao.cena(p)),
+      };
     },
     vista({ dt }: Quadro): VistaDela {
       const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: jogo.cena.wolf, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() });

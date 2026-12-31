@@ -132,17 +132,6 @@ function alvoAdv(a: Boneco, m: Mundo): Alvo {
  */
 const A_FRENTE = v2(240, 48);
 
-/**
- * Uma habilidade de si mesmo COM DURAÇÃO (a do jogo, a cratera, é só o
- * evento): segurar parado a liga e ela dura `duracao` s.
- */
-function comUivo(): Defs {
-  const cfg = cloneAcoes();
-  cfg.habilidade = { ...cfg.habilidade, nome: 'uivo' };
-  cfg.uivo = { duracao: 1.0, recarga: 0.4 };
-  return cfg;
-}
-
 /** E2b: o pulo sem bote (o arco antigo, que só anda com a rota). */
 function semBote(): Defs {
   const cfg = cloneAcoes();
@@ -203,26 +192,83 @@ describe('corpo', () => {
     checar(c._sprintCaudaT > 0, 'mantém cauda');
   });
 
-  // ---------------------------------------------------------------- marcha
+  // ---------------------------------------------------------------- marcha pelo caminho
 
-  it.each([30, 60, 190])('o caminho trota, mesmo o de %i px', (longe) => {
+  /** Caminho curto (até ~o comprimento do corpo) = CAMINHADA. */
+  it('caminho curto caminha', () => {
     const [m, c] = setup(MAPA);
-    checar(c.tracar([{ ...c.pos }, add(c.pos, v2(longe, 0))], m, true).startsWith('ok'), 'traço');
-    checar(c.trotando(), 'caminho = trote');
-    perto(c.velocidadeBase(), 110.0, 0.001, 'cruzeiro de trote');
+    checar(
+      c.comandar({ acao: 'mover', pontos: [v2(84, 48)] }, m, []).startsWith('ok'),
+      'rota curta'
+    );
+    checar(!c.trotando(), 'caminho curto = caminhada');
+    perto(c.velocidadeBase(), 28.0, 0.001, 'cruzeiro de caminhada');
+    rodar(c, m, 0.35); // vence a rampa de 0,3 s
+    const p0 = { ...c.pos };
+    for (let i = 0; i < 6; i++) c.passo(DT, m, []); // 0,2 s exatos
+    perto(distance(c.pos, p0) / 0.2, 28.0, 2.0, 'anda em velocidade de caminhada');
   });
 
-  it('o traço novo no meio do trote parte da mesma velocidade', () => {
+  /** Caminho maior que o corpo = TROTE na velocidade normal (sem acelerar). */
+  it('caminho longo trota', () => {
+    const [m, c] = setup(MAPA);
+    checar(
+      c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []).startsWith('ok'),
+      'rota longa'
+    );
+    checar(c.trotando(), 'caminho longo = trote');
+    perto(c.velocidadeBase(), 110.0, 0.001, 'cruzeiro de trote');
+    rodar(c, m, 0.35);
+    const p0 = { ...c.pos };
+    for (let i = 0; i < 6; i++) c.passo(DT, m, []);
+    perto(distance(c.pos, p0) / 0.2, 110.0, 3.0, 'anda em velocidade de trote');
+  });
+
+  /** O traço ao vivo só PROMOVE: nasce curto e sobe para o trote ao crescer. */
+  it('traço ao vivo promove caminhada para trote', () => {
+    const [m, c] = setup(MAPA);
+    const o = v2(48, 48);
+    checar(
+      c.tracar([o, add(o, v2(30, 0))], m, true).startsWith('ok'),
+      'primeiro traço'
+    );
+    checar(!c.trotando(), 'traço curto caminha');
+    checar(
+      c.tracar([o, add(o, v2(30, 0)), add(o, v2(120, 0))], m, false).startsWith('ok'),
+      'traço cresce'
+    );
+    checar(c.trotando(), 'passou do comprimento do corpo = trote');
+  });
+
+  /** Trote travado: traço novo e curto no meio da corrida não rebaixa a marcha. */
+  it('trote trava contra traço novo curto', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []);
     rodar(c, m, 0.5);
+    checar(c.trotando(), 'começou trotando');
     checar(
-      c.tracar([{ ...c.pos }, add(c.pos, v2(20, 0))], m, true).startsWith('ok'),
+      c.tracar([{ ...c.pos }, add(c.pos, v2(0, 20))], m, true).startsWith('ok'),
       'traço novo curto'
     );
-    const p1 = { ...c.pos }, antes = c._vel;
-    c.passo(DT, m, []);
-    checar(distance(c.pos, p1) / DT > antes * 0.85, 'mantém a velocidade ao adotar o traço novo');
+    checar(c.trotando(), 'traço curto no meio da corrida NÃO rebaixa');
+    perto(c.velocidadeBase(), 110.0, 0.001, 'segue em velocidade de trote');
+    // e SEM rearmar a rampa: continua correndo na mesma velocidade
+    const p1 = { ...c.pos };
+    for (let i = 0; i < 3; i++) c.passo(DT, m, []); // 0,1 s
+    checar(distance(c.pos, p1) / 0.1 > 90, 'mantém a velocidade ao adotar o traço novo');
+    // até acabar: parada, a marcha volta a ser decidida do zero
+    let t = 0;
+    while ((c.emRota() || c.emInercia()) && t < 6) {
+      c.passo(DT, m, []);
+      t += DT;
+    }
+    rodar(c, m, 0.1);
+    checar(!c.trotando(), 'parada volta à caminhada');
+    checar(
+      c.comandar({ acao: 'mover', pontos: [add(c.pos, v2(30, 0))] }, m, []).startsWith('ok'),
+      'rota curta parada'
+    );
+    checar(!c.trotando(), 'novo caminho curto parado = caminhada');
   });
 
   // ---------------------------------------------------------------- rota
@@ -379,15 +425,6 @@ describe('corpo', () => {
     checar(!c.emRota(), 'saiu do vai-e-volta na água');
     checar(!c.barrado(), 'não ficou presa no muro');
     checar(c.pos.x > 200, 'seguiu pela terra depois da água');
-  });
-
-  it('a habilidade com duração liga, dura e desliga', () => {
-    const [m, c] = setup(MAPA, [], 5, comUivo());
-    igual(c.comandar({ acao: 'habilidade' }, m, []), 'ok: uivo', 'liga');
-    checar(c.habilidadeAtiva(), 'em curso');
-    igual(c.comandar({ acao: 'habilidade' }, m, []), 'recusado: habilidade em curso', 'uma por vez');
-    rodar(c, m, 1.2);
-    checar(!c.habilidadeAtiva(), 'acabou');
   });
 
   // ---------------------------------------------------------------- v0.6: rota por waypoints
@@ -1100,15 +1137,6 @@ describe('corpo', () => {
     checar(!c.carregando(), 'continua sem carga');
   });
 
-  /** SEGURAR sem caminho nem alvo = HABILIDADE (a dos dados). */
-  it('segurar sem caminho liga a habilidade', () => {
-    const [m, c] = setup(MAPA, [], 5, comUivo());
-    igual(c.comandar({ acao: 'segurar' }, m, []), 'ok: uivo', 'segurar sem caminho liga a habilidade');
-    checar(c.habilidadeAtiva(), 'em curso já');
-    rodar(c, m, 1.2);
-    checar(!c.habilidadeAtiva(), 'acabou');
-  });
-
   /** v0.11.3: a LINHA apaga o trecho já andado (`tracoT`, nunca volta). */
   it('traço vai apagando o trecho andado', () => {
     const [m, c] = setup(MAPA);
@@ -1670,19 +1698,6 @@ describe('toque interrompido: o corpo anula o que o toque começou', () => {
     expect(c.correndo()).toBe(false);
     expect(c._sprintCaudaT).toBe(0);
     expect(c.emRota()).toBe(true); // a rota já confirmada é de outro toque
-  });
-
-  it('habilidade iniciada pelo segurar é abortada: não entra em recarga', () => {
-    const [m, c] = setup(MAPA, [], 5, comUivo());
-    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: uivo');
-    expect(c.habilidadeAtiva()).toBe(true);
-    rodar(c, m, 0.3);
-    c.drenarEventos();
-    expect(c.cancelarSegurar()).toBe(true);
-    expect(c.drenarEventos()).toEqual(['habilidade:off']);
-    expect(c.habilidadeAtiva()).toBe(false);
-    // Nada se completou: pode ligar de novo na hora.
-    expect(c.comandar({ acao: 'segurar' }, m)).toBe('ok: uivo');
   });
 
   it('não anula o que veio de outro toque: carga de tiro em curso continua', () => {

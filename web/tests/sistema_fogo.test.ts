@@ -44,7 +44,7 @@ function montar(semente = 7) {
     fogo.mudou.janela();
     return nova.mapa;
   };
-  const tiro = (x: number, z: number): void => fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x, z }] });
+  const tiro = (x: number, z: number): void => fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x, z }], crateras: [] });
   return { fogo, tiro, primeira, janela, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
 }
 const comecar = (semente?: number): ReturnType<typeof montar> => { const m = montar(semente); m.fogo.preparar({ ...m.primeira, estatico: undefined }); return m; };
@@ -120,7 +120,7 @@ describe('a grade do fogo', () => {
 describe('o quadro do fogo', () => {
   it('o tiro acende onde bate e abala os bichos dali', () => {
     const m = comecar();
-    m.fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x: 24.5, z: 24.5 }, { x: 8.2, z: 30.1 }] });
+    m.fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x: 24.5, z: 24.5 }, { x: 8.2, z: 30.1 }], crateras: [] });
     expect([m.fogo.queimando(24.5, 24.5), m.fogo.queimando(8.2, 30.1)]).toEqual([true, true]);
     expect(m.abalos).toEqual([['fogo', 24.5, 24.5], ['fogo', 8.2, 30.1]]);
   });

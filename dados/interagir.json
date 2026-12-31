@@ -1,14 +1,12 @@
 {
- "_leia": "Segurar é o mundo (docs/guias/criatura.md, em Segurar é o mundo). Em metros do jogo, segundos e milímetros de tela. `folga_m`: quanto além do alcance o alvo que o dedo escolheu ainda vale. `mira_m`: até onde o dedo escolhe um item, mesmo antes de ela chegar. `troca_m`: o ícone só muda de alvo por outro mais perto do que isto. `fazer`: cada coisa que segurar faz; `dura_s`, quanto leva, depois de `segurar_min_ms` (gestos.json); `repete`, se continuar segurando faz outra; `alcance_m`, `alto_m` e `baixo_m`, até onde ela chega, do meio dela e para cima e para baixo do chão. `lento`: andando até esta fração do passo, ela está quase parada. `comeco_m` e `fim_m`: o pedaço do caminho em que ainda há ícone; `embalo`: no começo, só até esta fração do trote. `dedo_mm`: até onde o dedo escolhe um item.",
+ "_leia": "Segurar é o mundo (docs/guias/criatura.md, em Segurar é o mundo). Em metros do jogo, segundos e milímetros de tela. `folga_m`: quanto além do alcance o alvo que o dedo escolheu ainda vale. `mira_m`: até onde o dedo escolhe um item, mesmo antes de ela chegar. `troca_m`: o ícone só muda de alvo por outro mais perto do que isto. `fazer`: cada coisa que segurar faz; `dura_s`, quanto leva, depois de `segurar_min_ms` (gestos.json); `repete`, se continuar segurando faz outra; `alcance_m`, `alto_m` e `baixo_m`, até onde ela chega, do meio dela e para cima e para baixo do chão. `comeco_m`: o começo do caminho em que ainda há ícone, até a fração `embalo` do trote; o fim é `rota.curto_px` (acoes.json). `dedo_mm`: até onde o dedo escolhe um item.",
  "folga_m": 0.4,
  "mira_m": 4,
  "troca_m": 0.2,
  "fazer": {
   "comer": { "dura_s": 0.4, "repete": true, "alcance_m": 1.3, "alto_m": 1.4, "baixo_m": 0.6 }
  },
- "lento": 0.55,
  "embalo": 0.8,
  "comeco_m": 1,
- "fim_m": 1.6,
  "dedo_mm": 7
 }

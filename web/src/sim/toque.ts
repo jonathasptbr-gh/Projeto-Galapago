@@ -2,12 +2,11 @@ import { clamp01 } from './rng';
 import { type Vec2, distance } from './vec';
 
 /**
- * TOQUE E HABILIDADES (E2b, 2026-12-17;
- * docs/guias/criatura.md#toque-e-habilidades-e2b). Regra pura: o que um
+ * TOQUE (docs/guias/criatura.md#toque-tiro-e-bote). Regra pura: o que um
  * toque simples faz.
  *
- * - Com FOGO, o toque atira para o destino do traço em curso (R42); sem fogo
- *   ou sem traço, nada acontece. Andar é só pelo traço.
+ * - O toque atira para o destino do traço em curso (R42); sem traço, nada
+ *   acontece. Andar é só pelo traço.
  * - O toque no próprio animal não atira.
  */
 
@@ -49,44 +48,18 @@ function distanciaVista(p: Vec2, t: Tocavel): number {
  * O toque atira? `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
  * dedo não projeta no chão; `animal`, o corpo dela, que o dedo acerta a até o
  * raio e a `folgaPx` (ela anda e o dedo é grosso); `destino`, o fim do caminho
- * que o jogador fez (`Corpo.destinoDoTraco`). Sem a habilidade FOGO, quem
- * recusa o tiro é o comando (`sim/comandos`).
+ * que o jogador fez (`Corpo.destinoDoTraco`).
  */
 export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null): destino is Vec2 {
   if (ponto && animal && distanciaVista(ponto, animal) - animal.raio <= folgaPx) return false;
   return destino !== null;
 }
 
-// ------------------------------------------------------------- seletor
+// ------------------------------------------------------------- poderes
 
-/** As quatro habilidades por gesto, cada uma no seletor de ⚙. */
-export type Habilidade = 'fogo' | 'cratera' | 'agua' | 'vento';
-export const HABILIDADES_GESTO: readonly Habilidade[] = ['fogo', 'cratera', 'agua', 'vento'];
-
-/** Gesto de cada habilidade (rótulo do seletor e do guia). */
-export const GESTO_DA_HABILIDADE: Record<Habilidade, string> = {
-  fogo: 'TIRO',
-  cratera: 'SEGURAR PARADO',
-  agua: 'CORRER',
-  vento: 'BOTE',
-};
-
-export type Seletor = Record<Habilidade, boolean>;
-
-/** Chave de cada habilidade no `localStorage`. */
-export function chaveHabilidade(h: Habilidade): string {
-  return `galapago-hab-${h}`;
-}
-
-/** Valor salvo → ligado; ausente ou estranho, o padrão (o jogo passa false: todas desligadas). */
-export function seletorInicial(ler: (chave: string) => string | null, padrao = true): Seletor {
-  const out = {} as Seletor;
-  for (const h of HABILIDADES_GESTO) {
-    const v = ler(chaveHabilidade(h));
-    out[h] = v === '1' ? true : v === '0' ? false : padrao;
-  }
-  return out;
-}
+/** O que a água faz na corrida e o vento no bote. Sem gatilho no jogo: esperam as habilidades de cada animal (E6e). */
+export type Poderes = Readonly<Record<'agua' | 'vento', boolean>>;
+export const PODERES: Poderes = { agua: false, vento: false };
 
 // ------------------------------------------------------------- bote
 

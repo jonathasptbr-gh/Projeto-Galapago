@@ -192,7 +192,7 @@ Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`
 
 Arquivos: `sim/mapa/edicao_relevo.ts`, `sim/mapa/save.ts`
 
-A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ › CONTROLE E CÂMERA ([habilidades](criatura.md#toque-e-habilidades-e2b)). O aterro é o mesmo selo ao contrário; só o código de teste o usa.
+A **cratera** nasce do segundo toque, onde o [tiro](criatura.md#toque-tiro-e-bote) está ou caiu. O aterro é o mesmo selo ao contrário; só o código de teste o usa.
 
 - **O selo** (`SELO_RELEVO`) abre a `DISTANCIA_SELO` células à frente. É recusado inteiro, com aviso em ⚙, se sai da janela, se já há `MAX_EDICOES_RELEVO` ou se a soma no centro passaria de `MAX_DELTA_RELEVO`.
 - **No quadro do pedido** mudam altura, colisão (a árvore do fundo já não bloqueia), fogo (terra exposta é aceiro) e água, e a fauna perto se espanta.

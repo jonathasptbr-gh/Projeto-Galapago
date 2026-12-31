@@ -35,7 +35,7 @@ import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
-import type { Seletor } from '../sim/toque';
+import type { Poderes } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 
@@ -123,6 +123,8 @@ export interface FatosDoCorpo {
   readonly eventos: readonly string[];
   /** Onde os tiros bateram. */
   readonly impactos: readonly Ponto[];
+  /** Onde o segundo toque abriu cratera. */
+  readonly crateras: readonly Ponto[];
 }
 
 /** Onde um corpo aparece neste quadro, já entre os dois últimos passos dele. */
@@ -362,7 +364,7 @@ export interface DoCentral {
   /** O que o jogo fez ao mundo: vai ao save. */
   readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[] };
   readonly alvos: readonly Alvo[];
-  readonly habilidades: Readonly<Seletor>;
+  readonly poderes: Poderes;
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
   readonly ceu: Ceu;

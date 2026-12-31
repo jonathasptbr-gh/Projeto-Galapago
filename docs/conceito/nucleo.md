@@ -30,7 +30,7 @@ O [traço curto, o caminho](../guias/criatura.md#gestos-e-traço), o ícone e co
 
 - **O jogo é um só** (decidido pelo operador): sem necessidades básicas nem opção em ⚙, e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.
-- **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje só abre a cratera, com ela ligada em ⚙.
+- **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje não faz nada.
 - **De longe,** a cor e o lugar já mostram o que se usa, e o modo foco ajuda a procurar (decidido pelo operador).
 - **Em perigo** não há ícone.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.

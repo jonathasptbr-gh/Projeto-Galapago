@@ -17,11 +17,11 @@ const PX = 32, DT = 1 / 60;
 /** O vento com ela parada no meio da janela, em (200, -280) m. */
 function montar(semente = 7) {
   const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0), _boteDe: v2(40 * PX, 40 * PX), _boteAte: v2(43 * PX, 40 * PX) };
-  const abalos: unknown[][] = [], habilidades = { vento: true }, clima = { agora: { vento: 1 } as { vento: number } | null };
+  const abalos: unknown[][] = [], poderes = { vento: true }, clima = { agora: { vento: 1 } as { vento: number } | null };
   const origem = { x: 160, y: -320 }, uniforms = criarUniformesPassagem(), wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(0, 1) }, force: { value: 0 } };
   const local = (p: Vec2): Vec2 => ({ x: origem.x + p.x / PX, y: origem.y + p.y / PX });
   const vento = criarVento({
-    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, habilidades, criatura: { corpo },
+    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, poderes, criatura: { corpo },
     chao: { local, cena: (p: Vec2) => ({ x: local(p).x, z: local(p).y }) },
     fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
   } as unknown as Jogo);
@@ -30,17 +30,17 @@ function montar(semente = 7) {
     for (let i = 1; i < n; i++) ar = vento.passo({ real: dt, dt, tempo: 0, calendario: 0, agora: 0 });
     return ar;
   };
-  const fatos = (...eventos: string[]): FatosDoCorpo => ({ corpo: corpo as never, eventos, impactos: [] });
-  return { vento, origem, corpo, abalos, habilidades, clima, uniforms, wind, passo, fatos };
+  const fatos = (...eventos: string[]): FatosDoCorpo => ({ corpo: corpo as never, eventos, impactos: [], crateras: [] });
+  return { vento, origem, corpo, abalos, poderes, clima, uniforms, wind, passo, fatos };
 }
 const AQUI = { x: 200, y: -280 };
 const em = (v: VentoMicro, x: number, z: number) => ({ ...v(x, z) });
 
 describe('o sopro do bote', () => {
-  it('só sai do bote e com a habilidade ligada', () => {
-    const { vento, habilidades, abalos, fatos } = montar();
+  it('só sai do bote e com o poder dele', () => {
+    const { vento, poderes, abalos, fatos } = montar();
     expect(vento.bote(fatos('bote:pouso', 'pulo:on'))).toBeNull();
-    habilidades.vento = false;
+    poderes.vento = false;
     expect(vento.bote(fatos('bote:on'))).toBeNull();
     expect(vento.sopro()).toBeNull();
     expect(abalos).toEqual([]);

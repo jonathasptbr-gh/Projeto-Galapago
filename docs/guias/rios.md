@@ -155,7 +155,7 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - A ordem do conjunto ativo muda a soma em ponto flutuante. Reordenar quebra a igualdade entre janelas.
 - O rio logo abaixo do trecho solto segue fixo: um aterro não o seca.
 
-**Conferir:** abrir uma cratera (segurar parada, com a habilidade CRATERA) ao lado de um rio, em ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `agua`, `rio_interativo`, `agua_cratera` e `corpo_na_agua`.
+**Conferir:** abrir uma cratera (um toque no meio do caminho e, com o tiro solto, outro) ao lado de um rio, em ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `agua`, `rio_interativo`, `agua_cratera` e `corpo_na_agua`.
 
 ## Chuva e cheia
 

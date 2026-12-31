@@ -307,16 +307,12 @@ describe('parada de propósito é parada', () => {
     expect(c.emDeslocamento()).toBe(false);
   });
 
-  it('segurar na inércia do fim do caminho não abre cratera', () => {
+  it('segurar na inércia do fim do caminho não corre', () => {
     const m = campo(60, 40), c = criatura(3, metros(20, 20));
     c.tracar(desenho([c.pos, metros(32, 20)]), m, true, []);
     expect(ateOFim(c, m)).toBe(true);
     expect(c.emInercia()).toBe(true);
-    c.drenarEventos();
-    const r = c.comandar({ acao: 'segurar', alvo: v2(0, 0), pontos: [] } as never, m, []);
-    expect(r).toBe('recusado: andando');
-    for (let k = 0; k < 60; k++) c.passo(DT, m, []);
-    expect(c.drenarEventos()).not.toContain('cratera:pedido');
-    expect(c.comandar({ acao: 'segurar', alvo: v2(0, 0), pontos: [] } as never, m, [])).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'segurar' }, m, [])).toBe('recusado: parada');
+    expect(c.correndo()).toBe(false);
   });
 });

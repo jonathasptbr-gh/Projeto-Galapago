@@ -154,7 +154,7 @@ describe('um desenhando, o outro girando', () => {
     let t = 0;
     for (let k = 1; k <= 5; k++) {
       t += 30;
-      const p = { x: 200, y: 900 - k * 27 };
+      const p = { x: 200, y: 900 - k * 15 };
       expect(d.mover(1, p).doGesto).toBe(true);
       g.mover(1, p, t);
     }
@@ -172,7 +172,7 @@ describe('um desenhando, o outro girando', () => {
       expect(r2.doGesto).toBe(false);
       expect(r2.altura).toBeNull();
       giro += r2.girarPx;
-      const p = { x: 200 + k * 12, y: 765 - k * 10 };
+      const p = { x: 200 + k * 12, y: 825 - k * 10 };
       const r1 = d.mover(1, p);
       expect(r1.doGesto).toBe(true);
       expect(r1.girarPx).toBe(0);
@@ -186,7 +186,7 @@ describe('um desenhando, o outro girando', () => {
     expect(d.soltar(2)).toBe(false);
     expect(d.modo).toBe('um');
     expect(d.soltar(1)).toBe(true);
-    const evs = g.soltar(1, { x: 272, y: 705 }, t + 40);
+    const evs = g.soltar(1, { x: 272, y: 765 }, t + 40);
     expect(nomes(evs)).toEqual(['trajetoria']);
     expect(evs[0].pontos.length).toBeGreaterThan(antes);
     expect(d.modo).toBe('livre');

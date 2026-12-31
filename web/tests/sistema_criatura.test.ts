@@ -61,7 +61,7 @@ function montar() {
   let metros = 0;
   const jogo = {
     pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, conteudoAtual: null }, alvos: [],
-    habilidades: { fogo: false, cratera: false, agua: false, vento: false }, montanha: { fatorPasso: () => lugar.passo },
+    poderes: { agua: false, vento: false }, montanha: { fatorPasso: () => lugar.passo },
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
       doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
@@ -123,8 +123,7 @@ describe('o passo dela', () => {
   });
 
   it('o que ela fez sai uma vez só, com os tiros em metros de mundo', () => {
-    const { criatura, jogo, janela, nascer, quadros } = montar(), corpo = nascer();
-    jogo.habilidades.fogo = true;
+    const { criatura, janela, nascer, quadros } = montar(), corpo = nascer();
     criatura.comandos.seguir(rota(12));
     quadros(20);
     expect(criatura.comandos.atirar(v2(43 * PX, 40 * PX))).toMatch(/^ok/);
@@ -140,6 +139,19 @@ describe('o passo dela', () => {
     expect(bateu).toHaveLength(1);
     expect(bateu[0].x).toBeCloseTo(janela.origem.x + 43, 0);
     expect(Math.abs(bateu[0].z - (janela.origem.y + 40))).toBeLessThan(3);
+  });
+
+  it('a cratera do segundo toque sai uma vez, em metros de mundo', () => {
+    const { criatura, janela, nascer, quadros } = montar(), corpo = nascer();
+    corpo.cargaTiroS = 0;
+    criatura.comandos.atirar(v2(43 * PX, 40 * PX));
+    quadros(60);
+    expect(criatura.fatos().crateras).toEqual([]);
+    criatura.comandos.segundoToque();
+    const [{ x, z }, ...mais] = criatura.fatos().crateras;
+    expect(mais).toEqual([]);
+    expect([x, z]).toEqual([expect.closeTo(janela.origem.x + 43, 0), expect.closeTo(janela.origem.y + 40, 0)]);
+    expect(criatura.fatos().crateras).toEqual([]);
   });
 
   it('antes de ela nascer, quem pede ouve que não há corpo, e quem a lê erra', () => {
@@ -170,15 +182,6 @@ describe('o passo dela', () => {
     expect(fator).toHaveBeenCalledWith(janela.origem.x, janela.origem.y, corpo.olhar);
   });
 
-  it('o tiro só sai com a habilidade FOGO ligada agora', () => {
-    const { criatura, jogo, nascer, quadros } = montar();
-    nascer();
-    criatura.comandos.seguir(rota(12));
-    quadros(10);
-    expect(criatura.comandos.atirar(v2(43 * PX, 40 * PX))).toMatch(/^recusado/);
-    jogo.habilidades.fogo = true;
-    expect(criatura.comandos.atirar(v2(43 * PX, 40 * PX))).toMatch(/^ok/);
-  });
 });
 
 describe('o que atrasa o passo dela', () => {
@@ -203,7 +206,7 @@ describe('o que atrasa o passo dela', () => {
     Object.assign(m.lugar, { fundura: 0.3, lamina: 0.7 });
     m.criatura.comandos.seguir(rota(20));
     m.quadros(10);
-    m.jogo.habilidades.agua = true;
+    m.jogo.poderes.agua = true;
     expect(m.criatura.correSobreAgua()).toBe(false);
     expect(fator(m)).toBeLessThan(1);
     expect(m.quadro().chao).toBe(0);
@@ -222,7 +225,7 @@ describe('o que atrasa o passo dela', () => {
     m.lugar.semApoio = (_x, z) => -0.4 * z;
     m.quadros(40);
     expect(Math.abs(m.wolf.root.rotation.x)).toBeLessThan(1e-3);
-    m.jogo.habilidades.agua = false;
+    m.jogo.poderes.agua = false;
     expect(m.criatura.correSobreAgua()).toBe(false);
     expect(fator(m)).toBeLessThan(1);
   });
@@ -413,7 +416,7 @@ describe('o que ela pergunta ao chão', () => {
     const m = montar(), corpo = m.nascer();
     corpo.pos = v2(30 * PX, 50 * PX);
     corpo.porte = 0.5;
-    m.jogo.habilidades.agua = true;
+    m.jogo.poderes.agua = true;
     vi.spyOn(corpo, 'correndo').mockReturnValue(true);
     Object.assign(m.lugar, { laje: {} as Laje, topo: 0 });
     m.quadros(2);

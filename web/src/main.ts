@@ -51,9 +51,7 @@ import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
-import {
-  type Habilidade, type Seletor, chaveHabilidade, seletorInicial,
-} from './sim/toque';
+import { PODERES } from './sim/toque';
 import type { Corpo } from './sim/corpo';
 import { colisoresDe, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
@@ -309,7 +307,6 @@ const hud = new Hud({
   onCameraAuto: () => toggleCameraAuto(),
   onVelocidade: (v: number) => mudarVelocidade(v),
   onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),
-  onHabilidade: (h) => trocarHabilidade(h),
   onClimaForcado: () => cicloClima(),
   onRecord: () => baixarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
@@ -418,13 +415,6 @@ let passoChuva = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
 let superficieReal = 0;
-/**
- * E2b — HABILIDADES POR GESTO (conceito "Toque, marca e habilidades",
- * 2026-12-17): tiro = fogo, segurar parado = cratera, correr = água, bote =
- * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas desligadas por padrão).
- * O raio da tempestade seca continua: é do ambiente.
- */
-let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
 let ultimoCarimbo: Vec2 | null = null;
 let last = performance.now();
 let time = 0;
@@ -1633,12 +1623,6 @@ for (const bioma of BIOMAS_DO_TELEPORTE) {
 
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
-/** E2b: liga ou desliga uma habilidade do seletor (e grava). */
-function trocarHabilidade(h: Habilidade): void {
-  habilidades = { ...habilidades, [h]: !habilidades[h] };
-  gravarPreferencia(chaveHabilidade(h), habilidades[h] ? '1' : '0');
-  hud.setHabilidades(habilidades);
-}
 
 /** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
@@ -1782,19 +1766,19 @@ function textoRelevo(extra = ''): string {
 }
 
 /**
- * Cratera/aterro no ponto de impacto do tiro dirigido; sem impacto explícito,
- * ferramenta da HUD de teste a `DISTANCIA_SELO` células à frente. O selo entra
+ * Cratera/aterro no ponto `em` (m, mundo); sem ele, a `DISTANCIA_SELO` células
+ * à frente dela (os testes). O selo entra
  * no campo da janela, na água de grade e na janela em preparo, refaz os chunks
  * afetados e vai para o save. O tiro não deposita água: somente um rio/lago
  * adjacente pode encher naturalmente a cratera pelo sistema de água interativo.
  */
-function editarRelevo(tipo: TipoEdicaoRelevo): void {
+function editarRelevo(tipo: TipoEdicaoRelevo, em?: { readonly x: number; readonly z: number }): void {
   if (!corpo || !mapaJanela || !cenaJanela || !agua) return;
   const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
   const arred = (v: number): number => Math.round(v * 100) / 100;
   const selo: EdicaoRelevo = {
-    x: arred(origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
-    z: arred(origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
+    x: arred(em?.x ?? origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
+    z: arred(em?.z ?? origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
     ...SELO_RELEVO[tipo],
   };
   const m = mapaJanela;
@@ -2646,7 +2630,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get cena() { return pronto(cenaJanela, 'cena'); },
     mudancas: { get edicoes() { return edicoesRelevo; } },
     get alvos() { return alvos; },
-    get habilidades() { return habilidades; },
+    poderes: PODERES,
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
@@ -2765,10 +2749,10 @@ function linhasDoCentral(): Restos {
         quadroDoCenario(dt);
       },
     },
-    // E2b: segurar parado = cratera, à frente da criatura.
+    // O segundo toque depois do tiro.
     relevo: {
-      cratera(_q, { eventos }) {
-        if (eventos.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera');
+      cratera(_q, { crateras }) {
+        for (const onde of crateras) editarRelevo('cratera', onde);
       },
     },
     agua: {
@@ -3097,7 +3081,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   hud.setCameraAuto(jogo.camera.automatica());
   hud.setVelocidade(velocidade);
   hud.setSensTraco(jogo.caminho.sensibilidade());
-  hud.setHabilidades(habilidades);
   hud.setClimaForcado(null);
   const inicial = tempo.estado();
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));

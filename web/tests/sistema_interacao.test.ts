@@ -31,7 +31,7 @@ function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
   atualizarFrutos(MADURO);
   const camera = new THREE.OrthographicCamera(-4, 4, 8, -8, 0.1, 100);
   const jogo = {
-    criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { desenhando: () => m.caminho.desenhando() }, camera: { rig: { camera } },
+    criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { gesto: () => m.caminho }, camera: { rig: { camera } },
     chao: {
       cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }), px: (x: number, z: number) => v2((x - origem.x) * PX, (z - origem.y) * PX),
       doCorpo: () => 0,
@@ -52,7 +52,7 @@ function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
       const antes = m.eventos.length;
       m.quadro();
       mirar();
-      interacao.passo({ real: DT, dt: DT, tempo: m.ms / 1000, calendario: 0, agora: m.ms }, { corpo: m.corpo, eventos: m.eventos.slice(antes), impactos: [] });
+      interacao.passo({ real: DT, dt: DT, tempo: m.ms / 1000, calendario: 0, agora: m.ms }, { corpo: m.corpo, eventos: m.eventos.slice(antes), impactos: [], crateras: [] });
     }
   }
   const rodar = (s: number): void => quadro(Math.ceil(s / DT));
@@ -91,7 +91,6 @@ describe('a interação', () => {
     j.m.soltar();
     j.rodar(2);
     expect(j.perto()).toHaveLength(havia - 2);
-    expect(j.m.pedidos).not.toContain('abaixar');
     j.soltar();
   });
 
@@ -169,17 +168,14 @@ describe('a interação', () => {
     j.soltar();
   });
 
-  it('E com o joystick ou as teclas a levando não dá tranco: espera ela parar', () => {
+  it('E com as teclas a levando não dá tranco: espera ela parar', () => {
     const j = montar();
-    j.m.descer(v2(200, 400));
-    j.m.arrastar(22);
-    j.rodar(0.3);
-    expect(j.interacao.oferta()).toBe('comer');
     j.m.teclado.pressionar('KeyE');
+    j.m.teclado.pressionar('KeyW');
     for (let k = 0; k < 6; k++) { j.quadro(); expect(j.m.corpo.fazendo()).toBeNull(); }
-    j.m.soltar();
-    j.rodar(0.2);
-    expect(j.m.corpo.fazendo()).not.toBeNull();
+    j.m.teclado.soltar('KeyW');
+    j.rodar(1.5);
+    expect(j.m.eventos).toContain('fez:comer');
     j.soltar();
   });
 
@@ -333,22 +329,33 @@ describe('a interação', () => {
     for (let k = 0; k < 4000 && j.perto().length; k++) j.quadro();
     expect(j.perto()).toEqual([]);
     j.rodar(3);
-    expect(j.m.pedidos).not.toContain('abaixar');
     expect(j.m.corpo.fazendo()).toBeNull();
     j.soltar();
   });
 
-  it('sem nada por perto não há ícone, e segurar parada é o pedido da cratera; com fruta, é dela', () => {
+  it('sem nada por perto não há ícone, e segurar parada não faz nada', () => {
     const c = montar({ fruta: false });
     c.rodar(3);
     expect(c.interacao.oferta()).toBeNull();
     c.m.segurar();
-    expect(c.m.pedidos).toContain('abaixar');
-    expect(c.m.corpo.fazendo()).toBeNull();
-    const comFruta = montar();
-    comFruta.m.segurar();
-    expect(comFruta.m.pedidos).not.toContain('abaixar');
-    comFruta.soltar();
+    c.quadro(30);
+    expect([c.m.corpo.fazendo(), c.m.corpo.correndo(), c.m.eventos]).toEqual([null, false, []]);
+    c.soltar();
+  });
+
+  it.each([[70, 35], [200, 100]])('desenhado o caminho de %i px até a fruta, com o dedo parado no fim: o ícone aparece e ela come, sem levantar o dedo', (longe, dedo) => {
+    const j = montar(), { x, y } = j.m.corpo.pos;
+    j.m.corpo.pos = v2(x - longe, y);
+    j.quadro(8);
+    expect(j.interacao.oferta()).toBeNull();
+    j.m.descer(v2(5, 5));
+    j.m.arrastar(dedo);
+    let viu = false;
+    for (let k = 0; k < 240 && !j.m.eventos.includes('fez:comer'); k++) { j.quadro(); viu ||= j.interacao.oferta() === 'comer'; }
+    expect([viu, j.m.eventos.includes('fez:comer')]).toEqual([true, true]);
+    j.m.soltar();
+    expect(j.m.pedidos).not.toContain('correr');
+    j.soltar();
   });
 
   it('na chegada de um caminho, segurar para e come, sem correr', () => {
