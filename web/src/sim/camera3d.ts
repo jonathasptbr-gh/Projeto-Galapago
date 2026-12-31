@@ -345,35 +345,6 @@ const ALCANCE_NA_MONTANHA = 56;
  */
 export const SEM_OCLUSAO_MONTANHA: OpcoesSemOclusao = { ...SEM_OCLUSAO_PADRAO, alcance: ALCANCE_NA_MONTANHA, limite: (-74 * Math.PI) / 180 };
 
-/**
- * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). Na câmera
- * ortográfica, o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
- * foco para trás (para o lado da câmera); na CÂMERA PRÓXIMA, na linha dela à
- * câmera (`linhaDaVista`). Com `pitch` negativo e `yaw`, o raio
- * sobe `tan(−pitch)` por unidade andada no plano na direção (sen yaw, cos yaw).
- * Devolve o pitch mais suave (≤ `pitch`) cujo raio passa `margem` acima de todo
- * o chão examinado, ou o `limite`. Chão abaixo do raio: devolve o próprio
- * `pitch` (a câmera não mexe). Puro: `chaoEm(x, z)` é a altura do chão.
- */
-export function pitchSemOclusao(
-  chaoEm: (x: number, z: number) => number,
-  foco: Vec3,
-  yaw: number,
-  pitch: number,
-  opcoes: OpcoesSemOclusao = SEM_OCLUSAO_PADRAO
-): number {
-  const sx = Math.sin(yaw);
-  const sz = Math.cos(yaw);
-  const longe = opcoes.distancia ?? Infinity;
-  let tanNecessaria = Math.tan(-pitch);
-  for (let s = opcoes.passo; s <= opcoes.alcance + 1e-9; s += opcoes.passo) {
-    const h = chaoEm(foco.x + sx * s, foco.z + sz * s);
-    const t = tanSobre(h + opcoes.margem - foco.y, s, longe);
-    if (t > tanNecessaria) tanNecessaria = t;
-  }
-  return Math.max(opcoes.limite, Math.min(pitch, -Math.atan(tanNecessaria)));
-}
-
 /** De quanto em quanto (u) o raio da silhueta olha o chão: fino perto do ponto, folgado além de `PERTO`. */
 const PASSO_PERTO = 0.5;
 const PASSO_LONGE = 1;
@@ -412,9 +383,17 @@ export interface AlturasSeparadas {
 let BUF_CHAO = new Float64Array(64);
 
 /**
- * L1.1 (2026-12-15): o MESMO número de `pitchSemOclusao` com
- * `chaoEm = max(chão, nível)`, sem pagar o nível da água onde ele não pode
- * mudar o máximo. Passo 1: o termo `(h + margem − foco.y) / s` só do chão.
+ * O PITCH que deixa o foco à vista (T4, D4: "a câmera sobe"). Na câmera
+ * ortográfica, o que pode tapar o foco é o chão AO LONGO do eixo de visão, do
+ * foco para trás (para o lado da câmera); na CÂMERA PRÓXIMA, na linha dela à
+ * câmera (`linhaDaVista`). Com `pitch` negativo e `yaw`, o raio
+ * sobe `tan(−pitch)` por unidade andada no plano na direção (sen yaw, cos yaw).
+ * Devolve o pitch mais suave (≤ `pitch`) cujo raio passa `margem` acima de todo
+ * o chão examinado, ou o `limite`. Chão abaixo do raio: devolve o próprio
+ * `pitch` (a câmera não mexe).
+ *
+ * L1.1 (2026-12-15): a altura é `max(chão, nível)`, sem pagar o nível da água
+ * onde ele não pode mudar o máximo. Passo 1: o termo `(h + margem − foco.y) / s` só do chão.
  * Passo 2: o mesmo termo com o nível, só nas amostras em que o TETO dele
  * passa do chão e do máximo corrente. O arredondamento é monotônico, então
  * `f(max(a, b)) = max(f(a), f(b))`, e o máximo não depende da ordem.
@@ -448,8 +427,7 @@ export function pitchSemOclusaoSeparado(
     // Comparações verdadeiras para pular: teto NaN cai na conta inteira.
     if (teto <= hc || (teto + opcoes.margem - foco.y) / s <= tanNecessaria) continue;
     const nivel = alturas.nivel(x, z);
-    // `max(chão, nível)` do original: o nível só conta acima do chão (e
-    // chão NaN anulava a amostra inteira).
+    // O nível só conta acima do chão, e chão NaN anula a amostra inteira.
     if (nivel === null || !(nivel > hc)) continue;
     const t = tanSobre(nivel + opcoes.margem - foco.y, s, longe);
     if (t > tanNecessaria) tanNecessaria = t;
@@ -458,8 +436,8 @@ export function pitchSemOclusaoSeparado(
 }
 
 /**
- * D-L4 (RV-D, 2026-12-14): `pitchSemOclusao` com memória do último quadro. As
- * 48 alturas do raio custam caro perto da água (cada uma desce até `aguaEm`);
+ * D-L4 (RV-D, 2026-12-14): `pitchSemOclusaoSeparado` com memória do último quadro. As
+ * alturas do raio custam caro perto da água (cada uma desce até `aguaEm`);
  * com a criatura parada e a câmera sem girar, as entradas são as MESMAS e o
  * resultado também — então só refaz quando algo muda. `fonte` é o dono das
  * alturas (a janela do mapa) e `versao` o contador de edições do relevo dela
@@ -478,9 +456,8 @@ export class PitchSemOclusaoMemo {
   /** Quantas vezes refez a conta (teste e medidor). */
   contas = 0;
 
-  /** `chaoEm` como função: a conta direta; como `AlturasSeparadas`: a do L1.1 (mesmo número). */
   calcular(
-    chaoEm: ((x: number, z: number) => number) | AlturasSeparadas,
+    alturas: AlturasSeparadas,
     foco: Vec3,
     yaw: number,
     pitch: number,
@@ -495,9 +472,7 @@ export class PitchSemOclusaoMemo {
     ) {
       return this.valor;
     }
-    this.valor = typeof chaoEm === 'function'
-      ? pitchSemOclusao(chaoEm, foco, yaw, pitch, opcoes)
-      : pitchSemOclusaoSeparado(chaoEm, foco, yaw, pitch, opcoes);
+    this.valor = pitchSemOclusaoSeparado(alturas, foco, yaw, pitch, opcoes);
     this.fonte = fonte;
     this.versao = versao;
     this.opcoes = opcoes;

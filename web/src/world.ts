@@ -73,7 +73,7 @@ export interface World {
   wind: WindUniforms;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
-  /** Direção de onde vem a luz (sol de dia, lua de noite); o `updateSun` usa. */
+  /** Direção de onde vem a luz (sol de dia, lua de noite); o céu a escreve. */
   sunDir: THREE.Vector3;
   /** Máscara de nuvem compartilhada com o céu (sombra de nuvem no chão). */
   nuvens: NuvensUniforms;
@@ -85,8 +85,6 @@ export interface World {
   folhagem: UniformesFolhagem;
   /** Oclusão: um cone no eixo da câmera, até ela em qualquer zoom (copa/casca). */
   oclusao: UniformesOclusao;
-
-  updateSun(focus: THREE.Vector3): void;
 }
 
 const COLOR_CACHE = new Map<string, [number, number, number]>();

@@ -30,7 +30,7 @@ Arquivos: `sim/caminho.ts`, `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetori
 
 Dados: `gestos.json`, `acoes.json`
 
-O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e o giro da câmera ficam no `main.ts`.
+O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e qual gira a câmera fica no `main.ts`.
 
 [`gestos.json`](../../dados/gestos.json) tem os limiares do toque e a ação do toque duplo e do segurar (`pular`, `segurar`, `soltar_segurar`; outra não faz nada); [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
 
@@ -78,14 +78,16 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 
 ## Câmera
 
-Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
+Arquivos: `sistemas/camera.ts`, `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
-[`controls.ts`](../../web/src/controls.ts) guarda a câmera (`CameraRig`): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, vira a perspectiva da [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
+O [sistema da câmera](../../web/src/sistemas/camera.ts) é o dono: a cada quadro segue a criatura, vira, sobe pelo morro e a segura na tela. Os outros leem `jogo.camera.rig` e pedem (`girar`, `zoom`, `focar`, `chacoalhar`).
+
+A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts)): mola, giro e zoom. Ela parte ortográfica e, ao aproximar, vira a perspectiva da [câmera próxima](render.md#câmera-próxima). A copa que some diante do animal é da [flora](flora.md#copa-transparente-diante-do-animal).
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
 - **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
-- **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). No jogo ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
+- **Morro na frente:** `pitchSemOclusaoSeparado` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). No jogo ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
@@ -103,7 +105,7 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 - **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
-**Conferir:** `rt2_camera.test.ts`, `camera3d.test.ts`, `r43_paisagem.test.ts` e o e2e `paisagem`.
+**Conferir:** `sistema_camera.test.ts`, `rt2_camera.test.ts`, `camera3d.test.ts`, `r43_paisagem.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 

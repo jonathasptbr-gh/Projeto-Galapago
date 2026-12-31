@@ -1503,15 +1503,11 @@ export async function construirCenaJanela(
   wolf.pelo = criarEstiloCriatura(wolf.root, estiloCena.criatura);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
-  const target = new THREE.Vector3(worldX, 0, worldZ);
-  const updateSun = (focus: THREE.Vector3): void => {
-    target.copy(focus);
-    sun.target.position.copy(target);
-    sun.position.copy(target).addScaledVector(sunDir, 70);
-    sun.target.updateMatrixWorld();
-    sun.shadow.camera.updateMatrixWorld();
-  };
-  updateSun(new THREE.Vector3(worldX, 0, worldZ));
+  // No quadro quem move o sol é o céu.
+  sun.target.position.set(worldX, 0, worldZ);
+  sun.position.copy(sun.target.position).addScaledVector(sunDir, 70);
+  sun.target.updateMatrixWorld();
+  sun.shadow.camera.updateMatrixWorld();
 
   const cena: CenaJanela = {
     group: grupo,
@@ -1529,7 +1525,6 @@ export async function construirCenaJanela(
     folhagem,
     oclusao,
 
-    updateSun,
     alturaChao(x: number, z: number): number {
       const mapaAtual = conteudoAtual?.mapa ?? mapa;
       return alturaDoPonto(mapaAtual, x, z);

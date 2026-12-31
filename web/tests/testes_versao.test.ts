@@ -83,7 +83,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
     // puladas no ensaio (save), ou não mudam o quadro (som).
     const permitidas = new Set([
-      'main.ts: lerPreferencia(CHAVE_MODO)', "main.ts: lerPreferencia('galapago-camera-auto')",
+      // O ensaio desliga a CÂMERA AUTO.
+      'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')",
       "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
       // A posse do save entre abas: o ensaio nem a toma.

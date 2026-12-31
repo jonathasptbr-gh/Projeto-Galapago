@@ -6,7 +6,8 @@ import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { alturaVisivel, alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { origemDoSelo } from '../src/mundo_chunks';
-import { PitchSemOclusaoMemo, pitchSemOclusao, pitchSemOclusaoSeparado } from '../src/sim/camera3d';
+import { PitchSemOclusaoMemo, pitchSemOclusaoSeparado } from '../src/sim/camera3d';
+import { pitchSemOclusao } from './apoio/pitch';
 import { Rng } from '../src/sim/rng';
 
 /**

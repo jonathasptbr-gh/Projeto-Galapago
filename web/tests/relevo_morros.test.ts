@@ -4,7 +4,8 @@ import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { criarChao } from '../src/chao_view';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
-import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
+import { PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
+import { pitchSemOclusao, soChao } from './apoio/pitch';
 import { alturaEm, inclinacaoEm } from '../src/sim/niveis';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -155,6 +156,10 @@ describe('T4 — câmera não deixa o morro tapar (D4)', () => {
     }
     // o mesmo morro NA FRENTE (para −z) não mexe na câmera
     expect(pitchSemOclusao((x, z) => morro(x, -z), foco, 0, pitch)).toBe(pitch);
+    // de lado, a câmera do lado do morro sobe o mesmo, e a do outro lado não
+    const aoLado = (x: number, z: number): number => morro(z, x);
+    expect(pitchSemOclusao(aoLado, foco, Math.PI / 2, pitch)).toBeCloseTo(p, 9);
+    expect(pitchSemOclusao(aoLado, foco, -Math.PI / 2, pitch)).toBeCloseTo(pitch, 12);
     // girando 180°, o morro fica na frente
     expect(pitchSemOclusao(morro, foco, Math.PI, pitch)).toBeCloseTo(pitch, 12);
   });
@@ -167,7 +172,7 @@ describe('T4 — câmera não deixa o morro tapar (D4)', () => {
   it('D-L4: a memória dá o mesmo pitch e só refaz quando foco, giro, pitch, janela ou edição mudam', () => {
     const morro = (x: number, z: number): number => 1 + 5 * Math.exp(-((z - 4) ** 2 + x * x) / 4);
     let consultas = 0;
-    const chao = (x: number, z: number): number => { consultas++; return morro(x, z); };
+    const chao = soChao((x, z) => { consultas++; return morro(x, z); });
     const memo = new PitchSemOclusaoMemo();
     const janelaA = {}, janelaB = {};
     const f = { ...foco };

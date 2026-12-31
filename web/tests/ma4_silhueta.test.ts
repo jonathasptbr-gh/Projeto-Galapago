@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { criarSilhueta } from '../src/silhueta_lobo';
-import { SEM_OCLUSAO_MONTANHA, chaoTapa, pedraTapa, pitchSemOclusao } from '../src/sim/camera3d';
+import { SEM_OCLUSAO_MONTANHA, chaoTapa, pedraTapa } from '../src/sim/camera3d';
+import { pitchSemOclusao } from './apoio/pitch';
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { formacoesDaMontanha, formasDaJanela, pedrasAltasDa } from '../src/sim/mapa/formacoes_montanha';
 import { gerarJanela } from '../src/sim/mapa/janela';

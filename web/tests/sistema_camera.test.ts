@@ -1,0 +1,313 @@
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import terrenosJson from '../../dados/terrenos.json';
+import { criarCamera } from '../src/sistemas/camera';
+import { criarSilhueta } from '../src/sistemas/silhueta';
+import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
+import { colisoresDe } from '../src/sim/contato';
+import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { type Vec2, v2 } from '../src/sim/vec';
+import { VISTA_LARGA } from '../src/sim/vista_larga';
+
+const PX = 32, LADO = 80, ORIGEM = { x: 160, y: -320 };
+const DT = 1 / 60;
+afterEach(() => { VISTA_LARGA.aMais = 0; });
+
+/** A câmera num chão raso de altura `chao`, com ela no meio da janela. */
+function montar(chaoEm: (x: number, z: number) => number = () => 0) {
+  const lidos: { x: number; z: number }[] = [], lidosNoRaio: typeof lidos = [], relevo = { edicoes: 0 };
+  const estado = { relevo: chaoEm, vale: false, desenhando: false };
+  const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), porte: 1, traco: [] as Vec2[], tracoT: 0, totalTraco: () => 0 };
+  const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
+  const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const jogo = {
+    janela: { origem: ORIGEM, mundo, mapa: { origem: [ORIGEM.x, ORIGEM.y], largura: LADO, altura: LADO, semente: 1, relevo, montanha: undefined as unknown } },
+    chao: {
+      local: (p: Vec2) => ({ x: ORIGEM.x + p.x / PX, y: ORIGEM.y + p.y / PX }),
+      visivel: (x: number, z: number) => { lidos.push({ x, z }); return estado.relevo(x, z); },
+      dentro: (x: number, z: number) => x >= ORIGEM.x && z >= ORIGEM.y && x <= ORIGEM.x + LADO && z <= ORIGEM.y + LADO,
+      raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
+    },
+    criatura: { corpo, raiz: () => raiz },
+    caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null },
+  };
+  const camera = criarCamera(jogo as unknown as Jogo);
+  const silhueta = criarSilhueta({ ...jogo, camera } as unknown as Jogo);
+  camera.tela({ modo: 'natural', largura: 400, altura: 800, toque: true } as never);
+  const dela = (andou: VistaDela['andou'] = { x: 0, z: 0 }): VistaDela => {
+    const l = jogo.chao.local(corpo.pos);
+    const chao = estado.relevo(l.x, l.y);
+    return { ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, meio: chao + 0.55, andou };
+  };
+  const q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
+  function quadros(n: number, andou?: VistaDela['andou']): void {
+    for (let k = 0; k < n; k++) {
+      const d = dela(andou);
+      camera.passo(q, d);
+      silhueta.passo(q, d);
+    }
+  }
+  /** Anda `m` metros por segundo para o lado, sem rota, como no teclado. */
+  function andar(n: number, m: number): void {
+    for (let k = 0; k < n; k++) {
+      corpo.pos = v2(corpo.pos.x + m * DT * PX, corpo.pos.y);
+      quadros(1, { x: m * DT, z: 0 });
+    }
+  }
+  /** A rota reta até `(x, y)` px. */
+  function rota(x: number, y: number): void {
+    corpo.traco = [{ ...corpo.pos }, v2(x, y)];
+    corpo.totalTraco = () => Math.hypot(x - corpo.pos.x, y - corpo.pos.y);
+    estado.vale = true;
+  }
+  /** Cava ou levanta o chão, como a cratera. */
+  function editar(f: typeof chaoEm): void {
+    estado.relevo = f;
+    relevo.edicoes++;
+  }
+  const l = dela();
+  camera.focar(l.x, 0.55, l.z);
+  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, editar, mundo, l };
+}
+
+describe('a câmera', () => {
+  it.each([18.75, 6])('parada, fica nela; ela aparece em outro lugar e a vista vai junto, sem contar como corrida (zoom %d)', (zoom) => {
+    const { camera, corpo, quadros, l } = montar();
+    camera.zoom(zoom);
+    quadros(60);
+    expect(camera.rig.focus.x).toBeCloseTo(l.x, 3);
+    expect(camera.rig.focus.z).toBeCloseTo(l.z, 3);
+    corpo.pos = v2(50 * PX, 44 * PX);
+    quadros(1, null);
+    let longe = 0;
+    for (let k = 0; k < 300; k++) {
+      quadros(1);
+      longe = Math.max(longe, camera.rig.focus.x);
+    }
+    // Contado como corrida, a vista passaria dela.
+    expect(longe).toBeLessThan(ORIGEM.x + 50.02);
+    expect(camera.rig.focus.x).toBeCloseTo(ORIGEM.x + 50, 2);
+    expect(camera.rig.focus.z).toBeCloseTo(ORIGEM.y + 44, 2);
+  });
+
+  it('com caminho, mostra o que falta dele e vira para o fim; quem gira na mão manda até o próximo traço', () => {
+    const { camera, quadros, rota, l } = montar();
+    rota(48 * PX, 40 * PX);
+    quadros(400);
+    expect(camera.rig.focus.x).toBeGreaterThan(l.x + 1);
+    const virou = camera.rig.yaw;
+    expect(virou).toBeLessThan(-0.5);
+    camera.girar(200);
+    const naMao = camera.rig.yaw;
+    expect(naMao).not.toBeCloseTo(virou, 1);
+    quadros(200);
+    expect(camera.rig.yaw).toBe(naMao);
+    camera.tracoNovo();
+    quadros(400);
+    expect(camera.rig.yaw).toBeCloseTo(virou, 1);
+  });
+
+  it('desligada em ⚙, ou com o segundo dedo na tela, não vira sozinha', () => {
+    for (const para of ['ligarAutomatica', 'esperarOTraco'] as const) {
+      const { camera, quadros, rota } = montar();
+      if (para === 'ligarAutomatica') camera.ligarAutomatica(false);
+      else camera.esperarOTraco();
+      rota(48 * PX, 40 * PX);
+      quadros(300);
+      expect(camera.rig.yaw, para).toBe(0);
+    }
+  });
+
+  it('com o caminho além da janela, lê a altura na beira dela: a de lá leria a rocha a frio', () => {
+    const { lidos, quadros, rota } = montar();
+    rota(200 * PX, -30 * PX);
+    quadros(120);
+    expect(lidos).toContainEqual({ x: ORIGEM.x + LADO, z: ORIGEM.y });
+    expect(lidos.filter((p) => p.x > ORIGEM.x + LADO || p.z < ORIGEM.y)).toEqual([]);
+  });
+
+  it('o morro entre as duas a deixa mais íngreme, depressa; sem ele, ela volta devagar', () => {
+    const { camera, editar, quadros, l } = montar();
+    quadros(5);
+    expect(camera.rig.ajustePitch).toBeCloseTo(0, 6);
+    // Nem ela nem a câmera se mexeram: é a edição do relevo que manda refazer a conta.
+    editar((_x, z) => (z > l.z + 1.5 ? 12 : 0));
+    quadros(30);
+    const subiu = camera.rig.ajustePitch;
+    expect(subiu).toBeLessThan(-0.1);
+    editar(() => 0);
+    quadros(30);
+    expect(camera.rig.ajustePitch).toBeGreaterThan(subiu);
+    expect(camera.rig.ajustePitch).toBeLessThan(subiu * 0.2);
+    quadros(300);
+    expect(camera.rig.ajustePitch).toBeCloseTo(0, 3);
+  });
+
+  it('a tela larga abre o que os bichos usam de vista, e a mesma tela de novo não mexe em nada', () => {
+    const { camera } = montar(), t = { modo: 'natural', largura: 1920, altura: 1080, toque: false } as never;
+    expect(camera.rig.aspect).toBe(0.5);
+    camera.tela(t);
+    expect(camera.rig.aspect).toBeCloseTo(16 / 9, 6);
+    expect(VISTA_LARGA.aMais).toBeGreaterThan(0);
+    VISTA_LARGA.aMais = -1;
+    camera.tela(t);
+    expect(VISTA_LARGA.aMais).toBe(-1);
+  });
+
+  it('de perto, a vista vai à frente da corrida, com ela na tela, e abre o lado do caminho', () => {
+    const { camera, corpo, quadros, andar } = montar();
+    camera.zoom(6);
+    quadros(30);
+    andar(120, 5);
+    const x = ORIGEM.x + corpo.pos.x / PX, z = ORIGEM.y + corpo.pos.y / PX;
+    expect(camera.rig.focus.x - x).toBeGreaterThan(0.2);
+    camera.rig.camera.updateMatrixWorld();
+    expect(Math.abs(new THREE.Vector3(x, 0.55, z).project(camera.rig.camera).x)).toBeLessThan(0.7);
+    expect(VISTA_LARGA.forma).toBeGreaterThan(0);
+    const outra = montar();
+    outra.camera.ligarAutomatica(false);
+    outra.camera.zoom(6);
+    outra.rota(44 * PX, 40 * PX);
+    outra.quadros(120);
+    expect(outra.camera.rig.focus.x - outra.l.x).toBeGreaterThan(0.4);
+  });
+
+  it('de perto, o véu fecha antes da borda, a descida baixa a vista e o chão perto dela é lido', () => {
+    const desce = montar((_x, z) => Math.min(0, (z - (ORIGEM.y + 40)) * 0.6));
+    desce.camera.zoom(6);
+    desce.quadros(200);
+    expect(Number.isFinite(desce.camera.rig.fimDoVeu)).toBe(true);
+    expect(desce.camera.rig.ajustePitch).toBeLessThan(-0.02);
+    const { camera, editar, quadros, l } = montar();
+    camera.zoom(6);
+    quadros(60);
+    expect(camera.rig.ajustePitch).toBeCloseTo(0, 6);
+    const plano = camera.rig.camera.chaoPerto;
+    editar((_x, z) => (z > l.z + 4 ? 1.5 : 0));
+    quadros(60);
+    expect(camera.rig.camera.chaoPerto).toBeLessThan(plano - 0.5);
+  });
+
+  it('na tela muito larga, com ela na beira da janela, o foco recua e o vazio não aparece', () => {
+    const { camera, corpo, quadros } = montar();
+    camera.tela({ modo: 'natural', largura: 2560, altura: 1080, toque: false });
+    corpo.pos = v2(5 * PX, 40 * PX);
+    quadros(1, null);
+    quadros(200);
+    expect(camera.rig.focus.x).toBeGreaterThan(ORIGEM.x + 15);
+  });
+
+  it('o celular deitado mostra ela do mesmo tamanho; a janela baixa do computador, a vista de sempre', () => {
+    const { camera } = montar();
+    camera.tela({ modo: 'natural', largura: 800, altura: 400, toque: true });
+    expect(camera.rig.escala).toBe(0.5);
+    camera.tela({ modo: 'natural', largura: 800, altura: 400, toque: false });
+    expect(camera.rig.escala).toBe(1);
+  });
+
+  it('faz o que lhe pedem: olhar para um lado, girar com a mão, tremer e voltar', () => {
+    const { camera, quadros } = montar();
+    camera.girar(100);
+    expect(camera.rig.yaw).toBeCloseTo((35 * Math.PI) / 180, 6);
+    camera.olharPara(1);
+    expect(camera.rig.yaw).toBe(1);
+    quadros(60);
+    const antes = camera.rig.camera.position.clone();
+    camera.chacoalhar();
+    quadros(2);
+    expect(camera.rig.camera.position.distanceTo(antes)).toBeGreaterThan(0.05);
+    quadros(60);
+    expect(camera.rig.camera.position.distanceTo(antes)).toBeLessThan(0.01);
+  });
+
+  it('o botão de ⚙ diz como ela está, e religar a devolve depois do segundo dedo', () => {
+    const { camera, quadros, rota } = montar();
+    expect(camera.automatica()).toBe(true);
+    camera.esperarOTraco();
+    camera.ligarAutomatica(false);
+    expect(camera.automatica()).toBe(false);
+    camera.ligarAutomatica(true);
+    rota(48 * PX, 40 * PX);
+    quadros(300);
+    expect(camera.rig.yaw).toBeLessThan(-0.5);
+  });
+
+  it('o dedo que desce adia o giro automático', () => {
+    const primeiroGiro = (toca: boolean): number => {
+      const { camera, quadros, rota } = montar();
+      rota(38 * PX, 32 * PX);
+      camera.tracoNovo();
+      let n = 0;
+      for (; camera.rig.yaw === 0 && n < 400; n++) {
+        quadros(1);
+        if (toca && n === 20) camera.esperar();
+      }
+      return n;
+    };
+    expect(primeiroGiro(true)).toBeGreaterThan(primeiroGiro(false) + 15);
+  });
+
+  it.each([18.75, 6])('a pegada contém o que a borda de baixo mostra, do vale ao alto da copa, e o sol a estica só para o lado dele (zoom %d)', (zoom) => {
+    const { camera, quadros } = montar(), tela = { left: 0, top: 0, width: 400, height: 800 };
+    camera.zoom(zoom);
+    camera.olharPara(0.7);
+    quadros(60);
+    const aPino = { ...camera.pegada(new THREE.Vector3(0, 1, 0))! }, { x0, x1, z0, z1 } = camera.naTela;
+    // De perto a câmera fica abaixo dos 15 u da copa.
+    for (const altura of zoom === 6 ? [0, -3] : [0, -3, 15]) for (const px of [0, 400]) {
+      const p = camera.rig.screenToGround(px, 800, tela, camera.rig.focus.y + altura)!;
+      expect(p.x > x0 - 1e-6 && p.x < x1 + 1e-6 && p.z > z0 - 1e-6 && p.z < z1 + 1e-6, `${px} ${altura}`).toBe(true);
+    }
+    const no = { ...camera.pegada(new THREE.Vector3(-3, 5, -4))! };
+    expect(no.x0).toBeCloseTo(aPino.x0 - 9, 6);
+    expect(no.z0).toBeCloseTo(aPino.z0 - 12, 6);
+    expect([no.x1, no.z1]).toEqual([aPino.x1, aPino.z1]);
+    // O sol rasante não pede chunk sem fim.
+    expect(camera.pegada(new THREE.Vector3(1, 0.01, 0))!.x1).toBeCloseTo(aPino.x1 + 32, 6);
+  });
+
+  it('a pegada cobre a tela com folga e se estica para o lado do sol', () => {
+    const { camera, l } = montar(), aPino = { ...camera.pegada(new THREE.Vector3(0, 1, 0))! }, tela = { ...camera.naTela };
+    expect(tela.x0).toBeLessThan(l.x);
+    expect(tela.x1).toBeGreaterThan(l.x);
+    expect(aPino).toEqual({ x0: tela.x0 - 4, z0: tela.z0 - 4, x1: tela.x1 + 4, z1: tela.z1 + 4 });
+    // A 45° a sombra da copa de 15 u alcança 15 células.
+    const deLado = camera.pegada(new THREE.Vector3(1, 1, 0))!;
+    expect(deLado.x1).toBeCloseTo(aPino.x1 + 15, 6);
+    expect([deLado.x0, deLado.z0, deLado.z1]).toEqual([aPino.x0, aPino.z0, aPino.z1]);
+  });
+});
+
+describe('a silhueta', () => {
+  it('acende com a pedra alta entre ela e a câmera, e com a baixa não', () => {
+    for (const [altura, acende] of [[3, true], [0.7, false]] as const) {
+      const { silhueta, corpo, quadros, mundo } = montar();
+      quadros(30);
+      expect(silhueta.acesa()).toBe(0);
+      const p = v2(corpo.pos.x, corpo.pos.y + 1.4 * PX);
+      colisoresDe(mundo).definir('flora', [{ tipo: 'pedra', a: p, b: p, raio: PX, altura }]);
+      quadros(30);
+      expect(silhueta.acesa() > 0.9, String(altura)).toBe(acende);
+    }
+  });
+
+  it('acende com o morro na frente', () => {
+    const { silhueta, editar, quadros, l } = montar();
+    quadros(10);
+    editar((_x, z) => (z > l.z + 1 ? 12 : 0));
+    quadros(20);
+    expect(silhueta.acesa()).toBe(1);
+  });
+
+  it('acende com a formação da montanha; a de fora da janela nem é lida, e a janela nova traz as dela', () => {
+    const { silhueta, mapa, lidosNoRaio, quadros, l } = montar();
+    const pinaculo = (x: number, z: number) => ({ formacoes: [{ tipo: 'pinaculo', x, z, escala: 1, alto: 1, giro: 0, afunda: 0, granito: true, pes: [{ x, z, raio: 1 }] }] });
+    mapa.montanha = pinaculo(5000, 5000);
+    quadros(20);
+    expect(lidosNoRaio.some((p) => p.x === 5000)).toBe(false);
+    expect(silhueta.acesa()).toBe(0);
+    mapa.montanha = pinaculo(l.x, l.z + 1.4);
+    quadros(20);
+    expect(silhueta.acesa()).toBe(1);
+  });
+});

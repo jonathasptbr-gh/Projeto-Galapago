@@ -194,7 +194,7 @@ export class Ceu {
   private readonly envolve: THREE.HemisphereLight;
   private readonly sol: THREE.DirectionalLight;
   private readonly hemi: THREE.HemisphereLight;
-  /** O `world.sunDir`: é ele que o `updateSun` e a sombra leem. */
+  /** O `world.sunDir`: é ele que a sombra lê. */
   private readonly dirAlvo: THREE.Vector3;
   private readonly domo: THREE.Mesh;
   private readonly domoMat: THREE.ShaderMaterial;
@@ -687,7 +687,7 @@ export class Ceu {
     // Opacidade 0 não pinta nada: de dia as estrelas saem da lista de desenho.
     this.estrelas.visible = this.estrelaMat.opacity > 0 || !this.estrelasCompiladas;
 
-    // Sombra acompanha o foco (o `main` também chama, é barato e idempotente).
+    // A sombra acompanha o foco: no quadro, só aqui o sol anda.
     this.aux.copy(focus);
     this.sol.target.position.copy(this.aux);
     this.sol.position.copy(this.aux).addScaledVector(this.dirLuminar, 70);

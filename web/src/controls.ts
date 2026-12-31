@@ -166,7 +166,7 @@ export class CameraRig {
   pitch = -60 * DEG;
   /**
    * Quanto a câmera está MAIS íngreme que o `pitch` do zoom para o morro não
-   * tapar a criatura (T4, D4). ≤ 0; o `main` o suaviza a cada quadro.
+   * tapar a criatura (T4, D4). ≤ 0; o sistema da câmera o suaviza a cada quadro.
    */
   ajustePitch = 0;
   /** A altura da pinça: o zoom, igual em pé e deitado. O que a tela mostra é `alturaNaTela`. */
