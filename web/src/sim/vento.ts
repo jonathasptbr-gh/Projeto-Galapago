@@ -11,9 +11,9 @@
  * vento SOPRA; a força é adimensional (0–2).
  *
  * O campo num ponto é a soma `dir_base(p) * força_base(p) + Σ frentes + Σ
- * fontes`, com `força_base = brisa + vento_forte + turbulência` (nunca
+ * locais`, com `força_base = brisa + vento_forte + turbulência` (nunca
  * negativa). As FRENTES são bandas de rajada que viajam com o vento ambiente;
- * as FONTES são empurrões de habilidade, com raio e tempo de vida.
+ * os LOCAIS (`sim/vento_local`) nascem num lugar, duram e acabam.
  *
  * Todo número de design mora em `dados/vento.json`; o `PADRAO` abaixo é
  * a reserva (os MESMOS valores) para quem não passa cfg, e o construtor aceita
@@ -24,11 +24,12 @@
  * `vetor(p)`/`direcao(p)`/`rajada(p)` para o vento em cada ponto do mapa.
  */
 
-import { TAU, type Vec2, add, distance, dot, fromAngle, length, mul, normalized, sub } from './vec';
+import { TAU, type Vec2, add, dot, fromAngle, length, mul, normalized, sub } from './vec';
 import { numero, numerosDe } from './cfg';
 import { smoothstep } from './rng';
 import { brisasPerto } from './brisas';
 import { juntarVagas, rajadaViva } from './vagas';
+import { VentoLocal } from './vento_local';
 
 /** Reserva do JSON (mesmos valores), usada com cfg ausente, parcial ou inválido. */
 const PADRAO = {
@@ -39,7 +40,7 @@ const PADRAO = {
   rajada: { forca: 0.55, periodo_s: 34.0, largura: 8.5, velocidade: 3.2, percurso: 90.0 },
   vento_forte: { forca: 0.38, periodo_s: 57.0, duracao_s: 6.0 },
   turbulencia: { forca: 0.09, escala: 2.2, velocidade: 1.7 },
-  fonte: { duracao_s: 1.6, raio: 4.0, teto: 8 },
+  anel: { forca: 2.2, empurroes: 6, distancia: 1.2, raio: 2.6, duracao_s: 1.6, teto: 8 },
   // Item 5 (operador, 2026-12-14: vento da tempestade e da ventania fraco
   // demais): acima de `acima`, o clima SOMA `ganho × (ambiente − acima)` à
   // força de fundo — a parte que entra no vento forte em ondas (V3).
@@ -61,7 +62,6 @@ export const TURBULENCIA_FREQ_2 = 3.1;
 /** Pisos de segurança: cfg absurdo (0, negativo, NaN) não vira divisão por zero. */
 export const LARGURA_MIN = 0.001;
 export const PERIODO_MIN = 0.05;
-export const RAIO_MIN = 0.001;
 /** Vetor abaixo disto é "sem vento": a direção cai na brisa. */
 export const MIN_VETOR = 0.0001;
 /** Teto de nascimentos de rajada num único `avancar` (dt absurdo não trava). */
@@ -75,17 +75,6 @@ export interface Frente {
   forca: number;
   percorrido: number;
   entrada: number;
-}
-
-/** Um empurrão de habilidade vivo (raio e tempo de vida). */
-export interface Fonte {
-  id: number;
-  pos: Vec2;
-  dir: Vec2;
-  forca: number;
-  raio: number;
-  duracaoS: number;
-  idade: number;
 }
 
 /** Campos de largo alcance que a apresentação consome. */
@@ -113,8 +102,8 @@ export class Vento {
 
   /**
    * Multiplicador do clima (1 = brisa de sempre; tempestade ≈ 2). Ele escala a
-   * BASE (brisa, vento forte, turbulência) e o `forca` de `uniformizar()`; as
-   * fontes de habilidade continuam somando por cima, sem serem escaladas.
+   * BASE (brisa, vento forte, turbulência) e o `forca` de `uniformizar()`; os
+   * ventos locais continuam somando por cima, sem serem escalados.
    */
   ambiente = 1.0;
 
@@ -130,22 +119,25 @@ export class Vento {
   /** V2b: semente das brisas espaçadas (`sim/brisas`); o sistema do vento põe a do mundo. */
   semente = 0;
 
+  /** Os ventos que nascem num lugar, duram e acabam. */
+  readonly local: VentoLocal;
+
   private readonly cfg: Readonly<typeof PADRAO>;
   private readonly _frentes: Frente[] = [];
-  private readonly _fontes: Fonte[] = [];
+  private readonly leva = { x: 0, z: 0 };
   private _frenteN = 0;
   private _proxFrenteS = 0.0;
-  private _proxId = 0;
 
   constructor(cfg: unknown = {}) {
     this.cfg = numerosDe(cfg, PADRAO);
+    this.local = new VentoLocal(this.cfg.anel);
     // A primeira rajada nasce em tempo == 0, no meio do percurso.
     this.criarFrenteAuto();
     this._proxFrenteS = Math.max(PERIODO_MIN, this.cfg.rajada.periodo_s);
   }
 
   /**
-   * Avança o relógio e o estado (frentes andam, fontes envelhecem). dt <= 0 é
+   * Avança o relógio e o estado (frentes andam, os locais envelhecem). dt <= 0 é
    * ignorado — chamada repetida com 0 s não muda nada.
    */
   avancar(dt: number): void {
@@ -161,7 +153,7 @@ export class Vento {
       nascimentos += 1;
     }
     if (this._proxFrenteS <= 0.0) this._proxFrenteS = periodo;
-    this.avancarFontes(dt);
+    this.local.avancar(dt);
   }
 
   /** Direção unitária do vento em `p` (o vetor total, ou a brisa se não há vento). */
@@ -171,7 +163,15 @@ export class Vento {
 
   /** Vetor do vento em `p`: direção × força. */
   vetor(p: Vec2): Vec2 {
-    return add(add(this.baseVetor(p), this.frentesVetor(p)), this.fontesVetor(p));
+    return add(add(this.baseVetor(p), this.frentesVetor(p)), this.local.empurraoEm(p));
+  }
+
+  /** O que leva quem voa em `p`: a rajada no rumo `rumo` e a onda dos locais, sem a brisa. O objeto é sempre o mesmo. */
+  noQueVoa(p: Vec2, rumo: Vec2): { x: number; z: number } {
+    const r = this.rajada(p), o = this.local.ondaEm(p);
+    this.leva.x = rumo.x * r + o.x;
+    this.leva.z = rumo.y * r + o.z;
+    return this.leva;
   }
 
   /** Soma das bandas de rajada em `p` (0..1) — adimensional, sem a brisa. */
@@ -193,36 +193,6 @@ export class Vento {
       numero(forca, 1.0),
       Math.max(0.0, numero(entrada, 0.0))
     );
-  }
-
-  /**
-   * Empurrão de habilidade (ar/P27): soma ao campo por `duracaoS` s, até um
-   * raio `raio` (0 = o padrão de `dados/vento.json`). Devolve um id crescente.
-   */
-  adicionarFonte(pos: Vec2, dir: Vec2, forca: number, raio: number, duracaoS: number): number {
-    const sec = this.cfg.fonte;
-    let r = numero(raio, 0.0);
-    if (r <= 0.0) r = sec.raio;
-    let dur = numero(duracaoS, 0.0);
-    if (dur <= 0.0) dur = sec.duracao_s;
-    this._proxId += 1;
-    this._fontes.push({
-      id: this._proxId,
-      pos: { x: pos.x, y: pos.y },
-      dir: length(dir) > MIN_VETOR ? this.unitario(dir, pos) : { x: 0, y: 0 },
-      forca: Math.max(0.0, numero(forca, 0.0)),
-      raio: Math.max(RAIO_MIN, r),
-      duracaoS: Math.max(RAIO_MIN, dur),
-      idade: 0.0,
-    });
-    const teto = Math.max(0, Math.trunc(sec.teto));
-    while (this._fontes.length > teto && this._fontes.length > 0) this._fontes.shift();
-    return this._proxId;
-  }
-
-  /** Apaga todas as fontes (o campo volta ao de antes das habilidades). */
-  limparFontes(): void {
-    this._fontes.length = 0;
   }
 
   /** Quantas bandas de rajada estão vivas (observação: diagnóstico e testes). */
@@ -408,27 +378,13 @@ export class Vento {
     return dentro * fora;
   }
 
-  /** Soma das fontes vivas em `p`: caem com a idade e com a distância (smoothstep). */
-  private fontesVetor(p: Vec2): Vec2 {
-    const v: Vec2 = { x: 0, y: 0 };
-    for (const f of this._fontes) {
-      const peso = 1.0 - f.idade / f.duracaoS;
-      if (peso <= 0.0) continue;
-      const perto = 1.0 - smoothstep(0.0, f.raio, distance(p, f.pos));
-      const d = mul(f.dir, f.forca * peso * perto);
-      v.x += d.x;
-      v.y += d.y;
-    }
-    return v;
-  }
-
   /** Normaliza `v`; se não há vento (vetor minúsculo), devolve a direção da brisa. */
   private unitario(v: Vec2, p: Vec2): Vec2 {
     if (length(v) < MIN_VETOR) return this.direcaoBase(p);
     return normalized(v);
   }
 
-  // --- frentes e fontes, estado ---------------------------------------------
+  // --- frentes, estado ---------------------------------------------
 
   /**
    * Nasce uma frente da série automática (k = 0, 1, 2...): no máximo 22
@@ -464,14 +420,6 @@ export class Vento {
       f.pos = add(f.pos, mul(f.dir, vel * dt));
       f.percorrido += vel * dt;
       if (f.percorrido >= percurso) this._frentes.splice(i, 1);
-    }
-  }
-
-  private avancarFontes(dt: number): void {
-    for (let i = this._fontes.length - 1; i >= 0; i--) {
-      const f = this._fontes[i];
-      f.idade += dt;
-      if (f.idade >= f.duracaoS) this._fontes.splice(i, 1);
     }
   }
 }

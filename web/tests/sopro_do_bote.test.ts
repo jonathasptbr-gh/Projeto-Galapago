@@ -15,7 +15,7 @@ import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
-// B38 — o vento do bote não movia nada: as fontes do bote só entravam no campo
+// B38 — o vento do bote não movia nada: os empurrões só entravam no campo
 // da CPU (Vento.vetor); os materiais da grama, da flora e das copas leem as
 // bandas, as brisas e a força de fundo. Agora o bote solta um SOPRO local
 // (sim/sopro) que chega a todos esses materiais por um uniforme (`uSopro`).

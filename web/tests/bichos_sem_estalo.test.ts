@@ -14,6 +14,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { DEFS_MICRO, Microfauna, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { DEFS_REACAO } from '../src/sim/abalo';
+import { LEVE } from '../src/sim/peso_vento';
 
 /** Os bichos à vista dela não somem, não trocam e não viram de estalo; o pássaro da copa não se pega do chão. */
 
@@ -58,7 +59,7 @@ describe('o vento não esvazia a mata', () => {
     let voou = false;
     for (let t = 0; t < 100; t += DT) {
       // (rajadas de 8 s sobre um vento que nunca para)
-      const f = DEFS_REACAO.limiar * (t % 16 < 8 ? 2.2 : 1.1);
+      const f = LEVE.limiar * (t % 16 < 8 ? 2.2 : 1.1);
       mf.passo(DT, parada(), ctx(), mata, { vento: () => ({ x: f, z: f * 0.3 }) });
       voou ||= passaros().some((b) => b.trajeto);
       expect(deCasa()).toBeLessThanOrEqual(DEFS_REACAO.deriva_max_m + 2);
@@ -111,7 +112,7 @@ describe('vento, chuva, sustos e a virada do dia juntos', () => {
         if (anda) x += 3 * DT;
         const abalos = Math.abs(t % 11) < DT ? [{ tipo: 'agua' as const, x: x + 3, z: 1 }] : [];
         mf.passo(DT, parada({ x, movendo: anda, escondida: !anda }), ctx({ noite: t % 80 > 45, clima }), m, {
-          abalos, vento: () => ({ x: temporal && t % 16 < 8 ? DEFS_REACAO.limiar * 2.2 : 0, z: 0 }),
+          abalos, vento: () => ({ x: temporal && t % 16 < 8 ? LEVE.limiar * 2.2 : 0, z: 0 }),
         });
         const agora = vistos(mf.bichos.values());
         if (antes && t > 3) {

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
+import ventoJson from '../../dados/vento.json';
 import { PX_CELULA } from '../src/streaming_comum';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { SOPRO_VIDA_ARVORE, passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';
+import { SOPRO_VIDA_ARVORE, passoDoSoproDoBote, type SoproDoBote } from '../src/sim/sopro';
 import { SoprosBaixos, soproBaixoEm } from '../src/sim/sopro_baixo';
 import { v2, type Vec2 } from '../src/sim/vec';
+import { VentoLocal } from '../src/sim/vento_local';
 
 /**
  * RV1 nº 4 (revisão do B50f, 2026-12-18): "o sopro do bote e os herdados
@@ -21,10 +23,17 @@ import { v2, type Vec2 } from '../src/sim/vec';
 const acoes = acoesJson as unknown as Defs;
 const PX = PX_CELULA;
 /** A força do sopro do pulo no jogo. */
-const FORCA = 2.2;
+const FORCA = ventoJson.anel.forca;
 
 /** O `jogo.chao.local`: px da janela → mundo. */
 const localDe = (origem: Vec2, q: Vec2): Vec2 => ({ x: origem.x + q.x / PX, y: origem.y + q.y / PX });
+
+/** O anel que nasce no bote, já em mundo. */
+function soproDoBote(origem: Vec2, c: { _boteDe: Vec2; _boteAte: Vec2 }): SoproDoBote {
+  const local = new VentoLocal(ventoJson.anel);
+  local.soltarAnel(localDe(origem, c._boteDe), localDe(origem, c._boteAte), localDe(origem, c._boteDe));
+  return { ...local.anel! };
+}
 
 /** A troca do main: `rebasearJanela` (o px anda −dx) e `trocarJanela` (a origem anda +dx). */
 function trocar(c: Corpo, origem: Vec2, dx: number, dz: number): Vec2 {
@@ -40,7 +49,7 @@ describe('o sopro do pulo na troca de janela', () => {
     c._boteAte = v2(62 * PX, 40 * PX);
     let origem = { x: 1600, y: -320 };
     // O pulo: o sopro nasce em mundo (o que o sistema do vento guarda).
-    const sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
+    const sopro = soproDoBote(origem, c);
     expect(sopro.a).toEqual({ x: 1658, y: -280 });
     expect(sopro.b).toEqual({ x: 1662, y: -280 });
     const corpoAntes = localDe(origem, c.pos);
@@ -53,7 +62,7 @@ describe('o sopro do pulo na troca de janela', () => {
 
   it('o sopro guardado envelhece quadro a quadro, acaba no fim da vida e zera o uniforme', () => {
     const saida = new Float32Array(8);
-    let sopro: SoproDoBote | null = soproDoBote({ x: 0, y: 0 }, v2(0, 0), v2(PX, 0), PX, FORCA);
+    let sopro: SoproDoBote | null = soproDoBote({ x: 0, y: 0 }, { _boteDe: v2(0, 0), _boteAte: v2(PX, 0) });
     for (let q = 1; q <= 5; q++) {
       sopro = passoDoSoproDoBote(sopro, 1, saida);
       expect(sopro).not.toBeNull();
@@ -77,7 +86,7 @@ describe('o sopro do pulo na troca de janela', () => {
       const pular = (): void => {
         c._boteDe = v2(c.pos.x, c.pos.y);
         c._boteAte = v2(c.pos.x + 4 * PX, c.pos.y);
-        sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
+        sopro = soproDoBote(origem, c);
       };
       const baixos = new SoprosBaixos();
       const atual = new Float32Array(8);

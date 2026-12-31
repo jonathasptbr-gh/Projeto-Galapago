@@ -11,7 +11,7 @@ import {
 import { MotorSom } from '../src/audio/motor_som';
 import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
 import { botoesDoTeste } from '../src/audio/som_ui';
-import { passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';
+import { passoDoSoproDoBote, type SoproDoBote } from '../src/sim/sopro';
 import { SOB_DEMANDA } from '../build/service_worker';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -385,8 +385,7 @@ describe('sons mais sutis', () => {
     expect(R.volume_contato).toBeLessThan(velho.passos.volume);
   });
 
-  const DIR = { x: 0, y: 0 };
-  const sopro = (forca: number, metros = DEFS_SOM.criatura.vento_pulo.metros_cheio): SoproDoBote => soproDoBote(DIR, DIR, { x: metros, y: 0 }, 1, forca);
+  const sopro = (forca: number, metros = DEFS_SOM.criatura.vento_pulo.metros_cheio): SoproDoBote => ({ a: { x: 0, y: 0 }, b: { x: metros, y: 0 }, idade: 0, forca });
 
   it('o vento do pulo soa uma vez por sopro, com a força dele, e o que ficou para trás não toca', () => {
     const { som, golpes } = jogo();

@@ -18,7 +18,7 @@
  *
  * A neve não é um estado: é a precipitação desenhada quando a temperatura cai.
  * O vento é um multiplicador do campo de vento (`Vento.ambiente`), nunca um
- * substituto dele — as fontes de habilidade continuam mandando.
+ * substituto dele — os ventos locais somam por cima.
  *
  * Números de design: `dados/clima.json`.
  */
