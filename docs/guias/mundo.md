@@ -52,6 +52,7 @@ Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/rai
 Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 
 - **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina e a uma ravina (`lugarDoRelevo`).
+- **O chão ao lado** sobe acima do nível da água perto dele; a planície seca conta como água, menos na coroa da montanha, onde o rio desce depressa (`AguaPerto.lamina`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
