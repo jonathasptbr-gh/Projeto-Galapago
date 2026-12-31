@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
+import { colisoresDe } from '../src/sim/contato';
 import { ESPECIES_FRUTO, FRUTOS_TESTE, PASSO_FRUTO, estadoAgora, fenologiaDe, novosBuffersFruto, pontosDoFruto, preencherFrutos, seCome } from '../src/sim/frutos';
 import { Comidos, INTERAGIR, aoAlcance, atenta, escolher, type Achado } from '../src/sim/interagir';
 import { v2 } from '../src/sim/vec';
@@ -183,6 +184,53 @@ describe('o corpo faz', () => {
     m.rodar(BOCADA_S + 0.3);
     expect(m.eventos).toContain('fez:comer');
     expect(m.corpo.olhar.y).toBeGreaterThan(0.8);
+  });
+
+  /** A fruta a `d` m à direita dela. */
+  const naFrente = (m: Mesa, d: number) => ({ ...v2(m.corpo.pos.x + d * 32, m.corpo.pos.y), alto: 0.4 });
+  const tronco = (m: Mesa, d: number, raio: number) => { const p = v2(m.corpo.pos.x + d * 32, m.corpo.pos.y); colisoresDe(m.mundo).definir('arvores', [{ tipo: 'arvore', a: p, b: p, raio: raio * 32, altura: 99 }]); return p; };
+  const ateFazer = (m: Mesa): number => { let s = 0; for (; s < 3 && !m.eventos.includes('fez:comer'); s += DT) m.quadro(); expect(m.eventos).toContain('fez:comer'); return s; };
+
+  it('longe, ela só anda já virada para a fruta, e o tempo só corre com a boca nela', () => {
+    const m = new Mesa(), de = { ...m.corpo.pos }, alvo = naFrente(m, 1.5);
+    m.corpo.olhar = v2(-1, 0);
+    m.comandos.interagir('comer', alvo);
+    m.quadro(3);
+    expect(m.corpo.pos).toEqual(de);
+    let andou = false;
+    while (!m.corpo.fazendo()!.quanto) { m.quadro(); if (m.corpo.pos.x !== de.x) { andou = true; expect(m.corpo.olhar.x).toBeGreaterThan(0.8); } }
+    expect(andou).toBe(true);
+    expect(Math.abs((alvo.x - m.corpo.pos.x) / 32 - COMER.boca_m)).toBeLessThanOrEqual(0.11);
+  });
+
+  it('com um tronco no meio ela para nele, não o atravessa, e come dali', () => {
+    const m = new Mesa(), p = tronco(m, 0.8, 0.25), y = m.corpo.pos.y;
+    m.comandos.interagir('comer', naFrente(m, 1.6));
+    expect(ateFazer(m)).toBeLessThan(1.5);
+    expect(m.corpo.pos.x).toBeLessThan(p.x - 0.25 * 32);
+    expect(m.corpo.pos.y).toBeCloseTo(y, 3);
+  });
+
+  it('a fruta ao pé do tronco: ela chega rente a ele, sem a folga do caminho', () => {
+    // O corpo encosta (0,45 m do meio do tronco), e a boca fica na fruta antes disso.
+    const m = new Mesa();
+    tronco(m, 1.5, 0.25);
+    const alvo = naFrente(m, 1.6);
+    m.comandos.interagir('comer', alvo);
+    ateFazer(m);
+    expect((alvo.x - m.corpo.pos.x) / 32 - COMER.boca_m).toBeLessThan(0.12);
+  });
+
+  it('interrompida enquanto chega, ela não come', () => {
+    for (const corta of [(m: Mesa) => m.comandos.desistir(), (m: Mesa) => void m.comandos.dirigir(v2(-1, 0), 'livre'), (m: Mesa) => void m.comandos.pular(), (m: Mesa) => void m.corpo.levarGolpe(v2(-1, 0), 20, 0.3)]) {
+      const m = new Mesa();
+      m.comandos.interagir('comer', naFrente(m, 1.6));
+      m.quadro(6);
+      expect([m.corpo.fazendo()!.quanto, m.corpo.emDeslocamento()]).toEqual([0, true]);
+      corta(m);
+      m.rodar(1.5);
+      expect([m.eventos.includes('fez:comer'), m.corpo.fazendo()]).toEqual([false, null]);
+    }
   });
 
   it('soltar antes desiste; andar, pular e levar golpe interrompem', () => {

@@ -65,6 +65,29 @@ describe('come de perto', () => {
     expect(Math.max(...longe)).toBeLessThan(LONGE_M);
   });
 
+  it('da fruta do chão para a do galho, o pescoço não salta', () => {
+    const m = new Mesa(), pose = new PoseDoCorpo(), { root } = wolf, frente = v2(m.corpo.pos.x + COMER.boca_m * PX, m.corpo.pos.y);
+    let antes: THREE.Vector3 | null = null, maior = 0;
+    for (const alto of [0.05, 0.9]) {
+      m.comandos.interagir('comer', { ...frente, alto });
+      for (let k = 0; k < 20; k += 1) {
+        pose.soltar(root, DT, m.corpo);
+        root.position.set(0, -wolf.foot, 0);
+        root.rotation.set(0, Math.PI, 0);
+        wolf.mixer.update(DT);
+        pose.aplicar(root);
+        root.updateMatrixWorld(true);
+        focinho[0].skeleton.update();
+        const agora = lugar(focinho).clone();
+        if (antes) maior = Math.max(maior, agora.distanceTo(antes));
+        antes = agora;
+        m.quadro();
+      }
+    }
+    expect(antes!.y).toBeGreaterThan(0.6);
+    expect(maior).toBeLessThan(0.2);
+  });
+
   it('com a fruta já na boca ela não sai do lugar', () => {
     expect(bocada(COMER.boca_m, 0, 0.5).andou).toBe(0);
   });
