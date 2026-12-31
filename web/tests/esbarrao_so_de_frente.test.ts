@@ -213,11 +213,11 @@ describe('só a árvore batida balança e solta fruto, em várias sementes', () 
 
 describe('a ligação no main (o toque de verdade está em e2e/dois_dedos)', () => {
   // Que a batida vem antes de o quadro refazer a rota, `ordem_do_quadro.test.ts` prova.
-  it('a batida balança a árvore e, com o dedo desenhando, encerra o gesto; o sopro do bote e ela derrubam fruto', () => {
+  it('a batida balança a árvore e, com o dedo desenhando, encerra o gesto; ela derruba fruto', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const batida = main.slice(main.indexOf('      batida({ corpo: c, eventos }) {'), main.indexOf('      folhagem({ dt, calendario }, et) {'));
     expect(batida).toContain('if (jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();');
     expect(batida).toContain('jogo.vento.bater(jogo.chao.cena(batidaArvore.de), arvore);');
-    expect(main).toMatch(/passo\(\{ dt \}, batida, soprou\) \{\s+if \(soprou\) quedaFrutos\.bote\(soprou\.de, soprou\.ate\);\s+quedaFrutos\.quadro\(dt, batida\);/);
+    expect(main).toMatch(/passo\(_q, batida\) \{\s+quedaFrutos\.quadro\(batida\);/);
   });
 });

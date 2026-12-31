@@ -156,7 +156,6 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **Mira do tiro:** o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); sem traço, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
 - **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. O traço novo a desfaz. Acende fogo onde cai, só em célula com combustível e seca.
 - **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro. Dois toques seguidos seguem sendo o bote.
-- **Sem gatilho** (`PODERES`, em `sim/toque.ts`): o rastro de água da corrida, correr na lâmina e o [sopro](clima.md#sopro-do-bote-e-do-pulo) do bote esperam as habilidades de cada animal.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
@@ -229,7 +228,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
-- **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote com VENTO, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
+- **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto a balança e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
 - **Queda:** o fruto cai do galho com um quique.
 - **No chão:** fica bom uns dias, depois podre, e some.
 - **Derrubados** ficam em `RegistroPorLugar`, só na sessão.

@@ -162,7 +162,6 @@ interface E3cJson {
   fracao_arvore: number;
   destaque: { saturacao: number; brilho: number; contorno: number };
   derruba: number[];
-  raio_sopro_m: number;
   bom_dias: number[];
   podre_dias: number;
   /** E3d: duração (s reais) da queda animada do derrubado e o quique (fração da altura). */

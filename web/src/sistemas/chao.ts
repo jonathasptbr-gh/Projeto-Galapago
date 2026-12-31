@@ -165,7 +165,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       const { x, y: z } = local(p);
       return fundura(x, z) >= LAMINA_SUSTENTA ? lamina(x, z) : null;
     },
-    profNado: () => (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),
+    profNado: () => jogo.criatura.nado(),
   };
   /** R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela viram colisores do corpo (px locais). */
   function contato(): void {
@@ -198,6 +198,6 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     },
     contato,
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
-    visivel, comLaje, leito, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+    visivel, comLaje, leito, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }
