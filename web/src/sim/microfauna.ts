@@ -137,8 +137,8 @@ export interface MundoMicro {
    * também a faixa da margem coberta pelo capim; sem esta consulta vale `prof`.
    */
   borda?(x: number, z: number): number;
-  /** Há aqui um tronco do fundo do lago, que barra quem nada? */
-  troncoNaAgua?(x: number, z: number): boolean;
+  /** Há aqui um tronco ou uma pedra do fundo do lago, que barra quem nada? */
+  barraNaAgua?(x: number, z: number): boolean;
   /** Rótulo do bioma (margem, montanha, floresta, planicie, pantano, oceano). */
   bioma(x: number, z: number): string;
   /** O pé de junco com água mais perto até `raio` m (a faixa do B40), ou `null`. */
@@ -967,7 +967,7 @@ export class Microfauna {
         }
         // R18c: indo ao abrigo pelo clima, sem pressa.
         const passo = d.fuga_ms * dt * (b.abrigo || b.saindo ? 0.5 : 1);
-        if (!b.fugaAberta) pararNoTronco(b, passo, m);
+        if (!b.fugaAberta) pararNaBarreira(b, passo, m);
         const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
         const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         if (l <= passo || l < 0.05) {
@@ -1799,13 +1799,13 @@ export function alturaNoVoo(v: VooAve, chao: number): number {
 /** A chave do mapa da fuga em volta do próprio peixe, longe do cardume. */
 const chaveAdiante = (b: Pick<Bicho, 'id'>): string => `adiante:${b.id}`;
 
-/** Quem foge em linha reta por dentro da água (o sapo que mergulha) esbarra no tronco do fundo e se esconde ali mesmo. */
-function pararNoTronco(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
-  if (!m.troncoNaAgua) return;
+/** Quem foge em linha reta por dentro da água (o sapo que mergulha) esbarra no tronco ou na pedra do fundo e se esconde ali mesmo. */
+function pararNaBarreira(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
+  if (!m.barraNaAgua) return;
   const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
-  if (l < 0.05 || m.troncoNaAgua(b.x, b.z)) return;
+  if (l < 0.05 || m.barraNaAgua(b.x, b.z)) return;
   const k = Math.min(1, passo / l);
-  if (!m.troncoNaAgua(b.x + ax * k, b.z + az * k)) return;
+  if (!m.barraNaAgua(b.x + ax * k, b.z + az * k)) return;
   b.refX = b.x;
   b.refZ = b.z;
   b.fugaX = b.fugaZ = null;

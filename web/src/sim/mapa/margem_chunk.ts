@@ -10,7 +10,8 @@
  */
 
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
-import { lodoEm } from './fundo_lago';
+import { fundosEm } from './fundo_lago';
+import { ruidoValor } from './ruido';
 import type { MargemViva } from './hidrografia';
 import { fluxoDaCorredeira, fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
@@ -86,8 +87,10 @@ export function relevoDoChunkComRegiao(
 
 /** A fundura (u) em que o corpo da água chega à cor funda da paleta. */
 export const PROF_DA_COR_FUNDA = 0.6;
-/** Quanto (u) da linha d'água para dentro o lodo leva para tomar o leito: de uma vez, a beira saía em dentes de triângulo. */
-const LODO_ENTRA = 0.5;
+/** Quanto (u) da linha d'água para dentro o fundo do lago leva para tomar o leito: de uma vez, a beira saía em dentes de triângulo. */
+const FUNDO_ENTRA = 0.5;
+/** No fundo de pedra o leito é laje rachada em manchas deste tamanho (u), onde o ruído passa disto. */
+const MANCHA_DE_LAJE = 4.5, LAJE_DE: readonly [number, number] = [0.42, 0.6], LAJE_SAL = 71077;
 
 /** O vértice está dentro da água ou a menos de `MARGEM_MAX` dela. */
 const naFaixa = (margem: number): boolean => margem > -MARGEM_MAX + 1e-3;
@@ -198,8 +201,9 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
     res[k + 3] = v.cascalho;
     if (v.barranco > 0.01) res[k + 4] = Math.max(0, v.topoParede - c.campo.base[indiceNivel(c.campo, x, z)]);
     // R3: a várzea / brejo (terra encharcada com musgo, fundo de lama); na água, também o lodo do banhado.
-    const agua = margem[i] > 0 && v.varzea < 1 ? aguaFixaEm((ox * r + x) / r, (oz * r + z) / r, c.semente) : null;
-    res[k + 5] = agua ? Math.max(v.varzea, smoothstep(0, LODO_ENTRA, margem[i]) * lodoEm((ox * r + x) / r, (oz * r + z) / r, agua, c.semente)) : v.varzea;
+    const xm = (ox * r + x) / r, zm = (oz * r + z) / r, agua = margem[i] > 0 ? aguaFixaEm(xm, zm, c.semente) : null;
+    const fundo = agua && fundosEm(xm, zm, agua, c.semente, v), entra = fundo ? smoothstep(0, FUNDO_ENTRA, margem[i]) : 0;
+    res[k + 5] = fundo ? Math.max(v.varzea, entra * fundo.lodo) : v.varzea;
     // N1: altura do chão acima da água mais perto (sob a água, negativa) e a
     // lama com causa: a beira se desenha pela altura, não pela distância.
     const chao = c.campo.base[indiceNivel(c.campo, x, z)];
@@ -207,6 +211,13 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
     res[k + 7] = v.lama;
     // R5: laje de pedra (margem e leito de rocha).
     res[k + 8] = v.laje;
+    if (fundo) {
+      if (fundo.pedra > 0) res[k + 8] = Math.max(v.laje, entra * fundo.pedra * smoothstep(LAJE_DE[0], LAJE_DE[1], ruidoValor(xm / MANCHA_DE_LAJE, zm / MANCHA_DE_LAJE, (LAJE_SAL + c.semente) | 0)));
+      res[k + 16] = entra * fundo.folhas;
+      res[k + 17] = entra * fundo.plantas;
+      res[k + 18] = entra * fundo.pedra;
+      res[k + 19] = entra * fundo.areia;
+    }
     // R7: a receita da beira viva (inclinação do chão, fator da ondulação,
     // amplitude e grão do micro-relevo) — a lâmina lê as mesmas (`beiraViva`).
     const wx = (ox * r + x) / r, wz = (oz * r + z) / r;
@@ -235,10 +246,11 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
  * ondulação da margem (R7c: cos/sen ao longo da corrente e o ritmo). Os 4
  * primeiros vão ao atributo `margemViva`; os dois seguintes, aos
  * `margemCorte` e `margemVarzea`; os dois depois, ao `margemAgua`; o 9º,
- * ao `margemLaje`; os 4 seguintes, ao `beiraViva`, e os 3 últimos, ao
- * `beiraOnda` (chão e lâmina).
+ * ao `margemLaje`; os 4 seguintes, ao `beiraViva`, e os 3 depois, ao
+ * `beiraOnda` (chão e lâmina). Os 4 últimos são o fundo do lago (`fundosEm`):
+ * folhas, plantas, pedra e areia; o lodo está na várzea.
  */
-export const CANAIS_VIVA = 16;
+export const CANAIS_VIVA = 20;
 
 /** N1: altura acima da água (u) dos vértices sem conta, longe da beira: "seco". */
 export const ALTURA_SECA = 2;

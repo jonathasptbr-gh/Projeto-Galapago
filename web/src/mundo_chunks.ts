@@ -634,8 +634,8 @@ export interface CenaJanela extends World, PassoDosChunks {
   readonly grupoConteudo: THREE.Group;
   /** Uma instância degenerada de cada material da flora na cena, até a função devolvida rodar: a troca do MODO compila com ela o que a janela não tem. */
   porFloraDeAquecer(): () => void;
-  /** O fundo vivo dos lagos nasce desligado: o MODO o liga no NATURAL. */
-  readonly fundoVivo: Pick<FundoVivoNaCena, 'ligar' | 'troncos'>;
+  /** O fundo vivo dos lagos nasce sem malha: o MODO diz se ele se monta inteiro ou só o que sai da água. */
+  readonly fundoVivo: Pick<FundoVivoNaCena, 'ligar' | 'barreiras'>;
   /** L3.2: o grupo cujos filhos são os chunks na cena (`recorte_chunks`). */
   readonly grupoChunks: THREE.Group;
   /**

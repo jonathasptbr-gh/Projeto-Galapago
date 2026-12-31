@@ -267,7 +267,7 @@ function ramo(mapa: MapaDeFuga, de: number, ate: number): number[] {
   return ida.concat(volta.reverse());
 }
 
-/** Só há onde nadar de `p` a `q` (sem contar o próprio `p`: nem margem, nem tronco), e nenhuma queda no meio? Com o `mapa` da fuga, a altura (cara) só é lida perto de queda e fora dele. */
+/** Só há onde nadar de `p` a `q` (sem contar o próprio `p`: nem margem, nem tronco, nem pedra do fundo), e nenhuma queda no meio? Com o `mapa` da fuga, a altura (cara) só é lida perto de queda e fora dele. */
 export function trechoMolhado(m: AguaDaFuga, p: Ponto, q: Ponto, mapa?: MapaDeFuga): boolean {
   const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.25);
   const nivelEm = (x: number, z: number): number => {

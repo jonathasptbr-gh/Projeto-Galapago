@@ -6,16 +6,17 @@ import { aplicarNeveNoObjeto } from './neve_objetos';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
 import { ALFA_LEITO } from './terreno_relevo_view';
-import { LADO_DO_DESENHO, pixelsDoFundo } from './sim/fundo_malha';
+import { DESENHO_DO_FUNDO, pixelsDoFundo } from './sim/fundo_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
-import { BOIA, type FundoVivo } from './sim/mapa/fundo_vivo';
+import { BOIA, MOLE, type FundoVivo, type MalhaDoFundo } from './sim/mapa/fundo_vivo';
 import type { FormaCaida } from './sim/caidas';
 import { colisorDaForma, type ColisorMundo } from './sim/contato';
 import { PROF_DA_COR_FUNDA } from './sim/mapa/margem_chunk';
 
 /**
  * O FUNDO VIVO NA TELA: uma malha por chunk, já pronta do Worker (`sim/mapa/fundo_vivo`), desenhada com os opacos,
- * antes da água. Só no NATURAL: no ARTÍSTICO a água é cor sólida e a malha nem existe.
+ * antes da água. No ARTÍSTICO a água é cor sólida: só se monta o que sai dela (`FundoVivo.fora`), e o que barra e
+ * sustenta é o mesmo nos dois modos.
  *
  * A água pinta o que está atrás dela pela profundidade do LEITO. O que está mais alto que ele sairia escuro demais,
  * então a parte de baixo d'água se pinta já compensada: `cor × razão − corpo × (razão − 1)`, com a razão da absorção
@@ -24,6 +25,8 @@ import { PROF_DA_COR_FUNDA } from './sim/mapa/margem_chunk';
 
 /** A lentilha se abre em volta do animal até esta distância (u) do centro dele. */
 const ABRE = 0.75;
+/** Quanto (u) a planta do fundo balança por unidade de altura. */
+const BALANCO = 0.22;
 
 const UNIFORMES = `uniform float uBeiraCheia;
 uniform float uBeiraSecura;
@@ -46,12 +49,12 @@ varying vec3 vFundoMundo;
 const LUZ_DO_CORPO = 0.8;
 
 function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUniforms, { uBeiraCheia, uBeiraSecura }: Record<string, THREE.IUniform>): THREE.MeshLambertMaterial {
-  const desenho = new THREE.DataTexture(pixelsDoFundo(), LADO_DO_DESENHO, LADO_DO_DESENHO, THREE.RGBAFormat);
+  const desenho = new THREE.DataTexture(pixelsDoFundo(), DESENHO_DO_FUNDO.largo, DESENHO_DO_FUNDO.alto, THREE.RGBAFormat);
   desenho.magFilter = THREE.LinearFilter;
   desenho.minFilter = THREE.LinearMipmapLinearFilter;
   desenho.generateMipmaps = true;
   desenho.needsUpdate = true;
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: desenho, alphaTest: 0.5 });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: desenho, alphaTest: 0.5, side: THREE.DoubleSide });
   mat.name = 'fundo-vivo';
   // De baixo para cima no texto do shader: guarda a cor, põe a neve, devolve a cor ao que está na água, põe a nuvem.
   comSombraDeNuvens(mat, nuvens);
@@ -66,7 +69,11 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
     vertice: [
       ['#include <begin_vertex>', `#include <begin_vertex>
       vFundo = fundo;
-      if (fundo.z > ${(BOIA - 0.5).toFixed(1)}) {
+      if (fundo.z > ${(MOLE - 0.5).toFixed(1)}) {
+        // A planta do fundo balança devagar, mais na ponta.
+        vFundo.z -= ${MOLE.toFixed(1)};
+        transformed.xz += ${BALANCO.toFixed(2)} * fundo.x * vec2(sin(uAguaTempo * 0.9 + position.x * 0.8 + position.z * 0.5), sin(uAguaTempo * 0.7 + position.z * 0.9 - position.x * 0.4));
+      } else if (fundo.z > ${(BOIA - 0.5).toFixed(1)}) {
         transformed.y += uBeiraCheia + 0.004 * sin(uAguaTempo * 0.8 + position.x * 0.9 + position.z * 0.6);
         // O tapete se afasta de quem passa, aos poucos conforme o corpo entra na água.
         vec2 dela = (modelMatrix * vec4(position, 1.0)).xz - uAguaCriatura.xy;
@@ -76,7 +83,7 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
       vFundoMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;`],
       // O que boia fica na frente da lâmina, que interpola o nível (o mesmo passo do nenúfar).
       ['#include <project_vertex>', `#include <project_vertex>
-      if (fundo.z > ${(BOIA - 0.5).toFixed(1)}) {
+      if (vFundo.z > ${(BOIA - 0.5).toFixed(1)}) {
         mvPosition.xyz *= max(0.0, 1.0 - ${BOIA_VIES.toFixed(3)} / max(length(mvPosition.xyz), 0.001));
         gl_Position = projectionMatrix * mvPosition;
       }`],
@@ -104,7 +111,7 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
   return mat;
 }
 
-function malhaDoFundo(f: FundoVivo, mat: THREE.Material, cx: number, cz: number): THREE.Mesh {
+function malhaDoFundo(f: MalhaDoFundo, mat: THREE.Material, cx: number, cz: number): THREE.Mesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(f.posicoes, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(f.normais, 4, true));
@@ -127,27 +134,27 @@ function malhaDoFundo(f: FundoVivo, mat: THREE.Material, cx: number, cz: number)
   return m;
 }
 
-/** O fundo vivo da cena: quem monta o chunk põe o dele no grupo, e o MODO os liga e desliga. */
+/** O fundo vivo da cena: quem monta o chunk põe o dele no grupo, e o MODO diz o que se desenha. */
 export interface FundoVivoNaCena {
   /** Põe o fundo do chunk `(cx, cz)` no `grupo`; devolve o que o solta. */
   por(grupo: THREE.Object3D, f: FundoVivo, cx: number, cz: number): () => void;
-  /** Desligado, nenhuma malha existe; religado, as dos chunks montados voltam. */
-  ligar(sim: boolean): void;
+  /** O que se desenha: o fundo inteiro (`true`) ou só o que sai da água (`false`). Até a primeira chamada, nada. */
+  ligar(inteiro: boolean): void;
   /** Uma malha mínima do material, para o desenho de aquecimento: o programa não compila no meio do jogo. */
   aquecer(): { malha: THREE.Mesh; soltar: () => void };
-  /** Os troncos dos chunks montados (`FundoVivo.troncos`), para quem nada; nenhum com ele desligado. */
-  troncos(): Iterable<Float32Array>;
-  /** O que sustenta quem sobe neles (`FundoVivo.apoios`): a forma e o colisor, em listas que só mudam com os chunks. */
+  /** O que barra quem nada nos chunks montados (`FundoVivo.barreiras`), igual em qualquer MODO. */
+  barreiras(): Iterable<Float32Array>;
+  /** O que sustenta quem sobe nos troncos (`FundoVivo.apoios`), igual em qualquer MODO: a forma e o colisor, em listas que só mudam com os chunks. */
   apoios(): { readonly formas: readonly FormaCaida[]; readonly colisores: readonly ColisorMundo[] };
 }
 
 export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUniforms, beira: Record<string, THREE.IUniform>): FundoVivoNaCena {
-  let mat: THREE.Material | null = null, ligado = false;
+  let mat: THREE.Material | null = null, inteiro: boolean | null = null;
   const chunks = new Set<{ montar: () => void; tirar: () => void; f: FundoVivo }>();
-  let troncos: Float32Array[] = [], apoios: ReturnType<FundoVivoNaCena['apoios']> = { formas: [], colisores: [] };
-  const relerTroncos = (): void => {
-    const fs = ligado ? Array.from(chunks, (c) => c.f).filter((f) => f.troncos.length > 0) : [];
-    troncos = fs.map((f) => f.troncos);
+  let barreiras: Float32Array[] = [], apoios: ReturnType<FundoVivoNaCena['apoios']> = { formas: [], colisores: [] };
+  const reler = (): void => {
+    const fs = Array.from(chunks, (c) => c.f).filter((f) => f.barreiras.length > 0);
+    barreiras = fs.map((f) => f.barreiras);
     const formas = fs.flatMap((f) => f.apoios);
     if (formas.length || apoios.formas.length) apoios = { formas, colisores: formas.map(colisorDaForma) };
   };
@@ -156,7 +163,10 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
       let malha: THREE.Mesh | null = null;
       const c = {
         f,
-        montar: (): void => void grupo.add(malha ??= malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), cx, cz)),
+        montar: (): void => {
+          const dados = inteiro === null ? null : inteiro ? f : f.fora;
+          if (dados) grupo.add(malha = malhaDoFundo(dados, mat ??= materialDoFundo(chao, nuvens, beira), cx, cz));
+        },
         tirar: (): void => {
           malha?.removeFromParent();
           malha?.geometry.dispose();
@@ -164,31 +174,33 @@ export function criarFundoVivo(chao: Record<string, THREE.IUniform>, nuvens: Nuv
         },
       };
       chunks.add(c);
-      if (ligado) c.montar();
-      relerTroncos();
+      c.montar();
+      reler();
       return () => {
         c.tirar();
         chunks.delete(c);
-        relerTroncos();
+        reler();
       };
     },
     ligar(sim) {
-      if (sim === ligado) return;
-      ligado = sim;
-      for (const c of chunks) if (sim) c.montar(); else c.tirar();
-      relerTroncos();
+      if (sim === inteiro) return;
+      inteiro = sim;
+      for (const c of chunks) {
+        c.tirar();
+        c.montar();
+      }
     },
     aquecer() {
-      const f: FundoVivo = {
+      const f: MalhaDoFundo = {
         posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), uvs: new Float32Array(6), fundo: new Float32Array(9),
-        indices: Uint32Array.of(0, 1, 2), solidos: 3, troncos: new Float32Array(0), apoios: [],
+        indices: Uint32Array.of(0, 1, 2), solidos: 3,
       };
       const malha = malhaDoFundo(f, mat ??= materialDoFundo(chao, nuvens, beira), 0, 0);
       // Desenha onde quer que a câmera esteja.
       malha.frustumCulled = false;
       return { malha, soltar: () => malha.geometry.dispose() };
     },
-    troncos: () => troncos,
+    barreiras: () => barreiras,
     apoios: () => apoios,
   };
 }

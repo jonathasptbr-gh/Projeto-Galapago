@@ -91,8 +91,8 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 | poças | ficam como são |
 | cachoeira e corredeira | mantêm a espuma própria; o traço não entra no branco |
 | noite | funciona; as pedras do fundo ficam bem à vista, talvez claras demais |
-| Artístico | a água dele fica como é, de cor sólida (operador): o fundo vivo, que é enfeite, nem se monta ali, e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
-| bicho que se esconde no fundo | o peixe já trata o tronco como beira; falta a pedra dos outros fundos |
+| Artístico | a água dele fica como é, de cor sólida (operador): do fundo vivo só se monta ali o tronco que sai da água, e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
+
 | tronco meio de fora | o rastro o contorna |
 
 ## Etapas

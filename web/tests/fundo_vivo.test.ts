@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
-import { BOIA, bordaComTroncos, comTroncos, eixoDoTronco, entreTroncos, fundoVivoDoChunk, troncosDoFundo, troncosDoLago, ENTRE_TRONCOS, type TipoDeTronco } from '../src/sim/mapa/fundo_vivo';
+import { fundoDoLago, fundosEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
+import { BOIA, MOLE, bordaComBarreiras, comBarreiras, eixoDoTronco, entreTroncos, fundoVivoDoChunk, troncosDoFundo, troncosDoLago, ENTRE_TRONCOS, type TipoDeTronco } from '../src/sim/mapa/fundo_vivo';
 import type { V3 } from '../src/sim/v3';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
 import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
@@ -51,7 +51,7 @@ describe('o fundo de cada lago', () => {
       const { agua } = aguaComBordaEm(b.lagoX, b.lagoZ, s);
       if (!agua || agua.tipo !== 'lago' || fundoDoLago(b, s) === 'lodo') continue;
       outros++;
-      expect(lodoEm(b.lagoX, b.lagoZ, agua, s)).toBe(0);
+      expect(fundosEm(b.lagoX, b.lagoZ, agua, s).lodo).toBe(0);
     }
     expect(outros).toBeGreaterThan(0);
   });
@@ -62,8 +62,10 @@ describe('o lodo do banhado', () => {
     const tipos: Record<TipoDeTronco, number> = { afundado: 0, encostado: 0, flutua: 0, toco: 0 }, quantos: number[] = [], longos: number[] = [], grossos: number[] = [];
     for (const b of lagos(s)) {
       const ts = troncosDoLago(b, s);
-      if (fundoDoLago(b, s) !== 'lodo') expect(ts).toHaveLength(0);
-      else quantos.push(ts.length);
+      const fundo = fundoDoLago(b, s);
+      if (fundo === 'lodo') quantos.push(ts.length);
+      // Na mata, um ou outro; nos outros fundos, nenhum.
+      else expect(ts.length).toBeLessThanOrEqual(fundo === 'folhas' ? 2 : 0);
       for (const [i, t] of ts.entries()) {
         for (const o of ts.slice(i + 1)) expect(entreTroncos(t, o)).toBeGreaterThanOrEqual(ENTRE_TRONCOS);
         tipos[t.tipo]++;
@@ -109,7 +111,7 @@ describe('o lodo do banhado', () => {
       expect(f.solidos % 3).toBe(0);
       for (let i = 0; i < n; i++) {
         expect(f.cores[4 * i + 3]).toBe(255);
-        const boia = f.fundo[3 * i + 2] >= BOIA;
+        const boia = f.fundo[3 * i + 2] >= BOIA && f.fundo[3 * i + 2] < MOLE;
         // O que boia está à flor d'água; o resto, no leito ou acima dele.
         if (boia) expect(Math.abs(f.fundo[3 * i + 1])).toBeLessThan(0.02);
         else expect(f.fundo[3 * i]).toBeGreaterThanOrEqual(0);
@@ -124,14 +126,14 @@ describe('o lodo do banhado', () => {
 
   it.each(SEMENTES)('semente %i: quem nada não atravessa o tronco, e longe dele a beira é a da água', (s) => {
     const b = lagos(s).find((l) => troncosDoFundo(l.lagoX - 5, l.lagoZ - 5, l.lagoX + 5, l.lagoZ + 5, s).length > 0)!;
-    const listas = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.troncos ?? []);
-    const livreEm = (x: number, z: number): number => bordaComTroncos(x, z, aguaComBordaEm(x, z, s).borda, listas);
+    const listas = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.barreiras ?? []);
+    const livreEm = (x: number, z: number): number => bordaComBarreiras(x, z, aguaComBordaEm(x, z, s).borda, listas);
     for (const t of troncosDoFundo(b.lagoX - 5, b.lagoZ - 5, b.lagoX + 5, b.lagoZ + 5, s)) for (const [x, , z] of eixoDoTronco(t)) {
       expect(livreEm(x, z)).toBeLessThan(0);
     }
     // A 0,3 u da casca já é água larga (0,6): o tronco não tira os peixes do lago.
-    expect(bordaComTroncos(0, 0.46, 3, [[-1, 0, 1, 0, 0.16]])).toBeGreaterThanOrEqual(0.6);
-    expect(bordaComTroncos(0, 0.2, 3, [[-1, 0, 1, 0, 0.16]])).toBeLessThan(0);
+    expect(bordaComBarreiras(0, 0.46, 3, [[-1, 0, 1, 0, 0.16]])).toBeGreaterThanOrEqual(0.6);
+    expect(bordaComBarreiras(0, 0.2, 3, [[-1, 0, 1, 0, 0.16]])).toBeLessThan(0);
     for (let i = 0; i < 200; i++) {
       const x = b.lagoX - 10 + (i % 20), z = b.lagoZ - 10 + Math.floor(i / 20) * 2, agua = aguaComBordaEm(x, z, s).borda, livre = livreEm(x, z);
       expect(livre).toBeLessThanOrEqual(agua);
@@ -143,7 +145,7 @@ describe('o lodo do banhado', () => {
     let fugas = 0;
     const D = DEFS_MICRO.peixe_rio as DefsFuga;
     for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo').slice(0, 5)) {
-      const troncos = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.troncos ?? []).filter((t) => t.length);
+      const troncos = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.barreiras ?? []).filter((t) => t.length);
       if (!troncos.length) continue;
       const memo = new Map<string, { borda: number; prof: number }>();
       const em = (x: number, z: number): { borda: number; prof: number } => {
@@ -151,7 +153,7 @@ describe('o lodo do banhado', () => {
         let v = memo.get(k);
         if (!v) {
           const { agua, borda } = aguaComBordaEm(x, z, s);
-          memo.set(k, v = { borda: bordaComTroncos(x, z, borda, troncos), prof: agua && borda > 0 ? agua.nivel - alturaProcedural(x, z, s) : 0 });
+          memo.set(k, v = { borda: bordaComBarreiras(x, z, borda, troncos), prof: agua && borda > 0 ? agua.nivel - alturaProcedural(x, z, s) : 0 });
         }
         return v;
       };
@@ -185,11 +187,11 @@ describe('o lodo do banhado', () => {
       return b.x - x;
     };
     const riacho = { ...agua, borda: (px: number) => x + 1 - px }, tronco = Float32Array.of(x + 0.6, b.z - 5, x + 0.6, b.z + 5, 0.16);
-    const parou = mergulhar(comTroncos(riacho, () => ({ troncos: () => [tronco] })));
+    const parou = mergulhar(comBarreiras(riacho, () => ({ barreiras: () => [tronco] })));
     expect(parou).toBeGreaterThan(0.1);
     expect(parou).toBeLessThan(0.6 - 0.16);
     // A margem (`borda` < 0 na água rasa da grade) não é tronco: sem um no caminho, chega ao refúgio.
-    expect(mergulhar(comTroncos(riacho, () => null))).toBeCloseTo(3, 5);
+    expect(mergulhar(comBarreiras(riacho, () => null))).toBeCloseTo(3, 5);
   });
 
   it('na boca do rio a areia tira o lodo', () => {
@@ -197,7 +199,7 @@ describe('o lodo do banhado', () => {
     for (const s of SEMENTES) for (const b of lagos(s).filter((l) => fundoDoLago(l, s) === 'lodo').slice(0, 6)) {
       for (const f of bocasDoRelevo(b.lagoX - 12, b.lagoZ - 12, b.lagoX + 12, b.lagoZ + 12, s)) {
         bocas++;
-        expect(lodoEm(f.x, f.z, { tipo: 'lago' }, s)).toBe(0);
+        expect(fundosEm(f.x, f.z, { tipo: 'lago' }, s)).toEqual({ lodo: 0, folhas: 0, plantas: 0, pedra: 0, areia: 1 });
       }
     }
     expect(bocas).toBeGreaterThan(0);

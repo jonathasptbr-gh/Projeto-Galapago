@@ -1,30 +1,32 @@
 /**
- * AS FORMAS DO FUNDO VIVO: o tronco e o galho encharcados, a moita de alga e o tapete de lentilha-d'água, em moldes
- * simples que a peça por chunk (`sim/mapa/fundo_vivo`) repete, gira e junta numa malha só. Puro.
+ * AS FORMAS DO FUNDO VIVO: o tronco e o galho encharcados, a moita de alga, a lentilha-d'água, as folhas caídas, as
+ * plantas de fita, a pedra e os seixos, em moldes simples que a peça por chunk (`sim/mapa/fundo_vivo`) repete, gira e
+ * junta numa malha só. Puro.
  *
  * O tronco e o galho deitam em +X com o eixo em y = 0 e o meio na origem. A alga é um leque de seis triângulos com o
- * meio erguido, e a lentilha, um cartão deitado: o recorte dos dois vem do desenho (`pixelsDoFundo`).
+ * meio erguido; a lentilha, as folhas e os seixos são cartões deitados: o recorte deles vem do desenho (`pixelsDoFundo`).
  */
 import { Oficina, galho, pontaQuebrada, tubo } from './caidos_malha';
 import { hexParaRgb01, misturarHex, paraLinear } from './cor';
-import { sorteio } from './rng';
+import { naFaixa, smoothstep, sorteio } from './rng';
 import { TAU } from './vec';
-import type { V3 } from './v3';
+import { cruz, unit, type V3 } from './v3';
 
-/** Um molde: a posição, a normal, a cor linear e o lugar no desenho de cada vértice, e os triângulos por índice. */
-export interface MoldeDoFundo { v: number[]; n: number[]; c: number[]; uv: number[]; i: number[] }
+/** Um molde: a posição, a normal, a cor linear e o lugar no desenho de cada vértice, e os triângulos por índice; no tronco, `casca` são os índices do começo que não são de galho. */
+export interface MoldeDoFundo { v: number[]; n: number[]; c: number[]; uv: number[]; i: number[]; casca?: number }
 
 /** O tronco na escala 1 (u): meio comprimento e o raio no pé e na ponta. */
 export const TRONCO_DO_FUNDO = { meio: 1.25, raio: 0.16, ponta: 0.1 } as const;
-export const VARIANTES_GALHO_DO_FUNDO = 2;
+
 
 const CASCA = '#4a3726', CASCA_CLARA = '#7b6547', LIMO = '#6f7f36';
 
-/** Lado (pontos) do desenho, em quatro quadros: a lentilha, a alga e, no resto, o cheio (o tronco e o galho). */
-export const LADO_DO_DESENHO = 128;
-const QUADRO = LADO_DO_DESENHO / 2;
-/** Onde o tronco e o galho leem o desenho: no meio do cheio. */
-const CHEIO: readonly [number, number] = [0.75, 0.75];
+/** O desenho (pontos): à esquerda, quatro quadros, a lentilha, a alga, os seixos e o cheio (tronco, galho, fita e pedra); à direita, duas faixas de folhas. */
+export const DESENHO_DO_FUNDO = { largo: 256, alto: 128 } as const;
+const QUADRO = DESENHO_DO_FUNDO.alto / 2;
+const noDesenho = (x: number, z: number): [number, number] => [x / DESENHO_DO_FUNDO.largo, z / DESENHO_DO_FUNDO.alto];
+/** Onde a forma sem recorte lê o desenho: no meio do cheio. */
+const CHEIO = noDesenho(1.5 * QUADRO, 1.5 * QUADRO);
 
 /** A malha solta da oficina, com cada vértice uma vez. */
 function moldar(o: Oficina): MoldeDoFundo {
@@ -83,6 +85,7 @@ function tronco(k: number): MoldeDoFundo {
   const aneis = tubo(o, { centros, raios, lados, cor, sulcos });
   if (!toco) pontaQuebrada(o, aneis[0], centros[0], [-1, 0, 0], r, 0.1, CASCA);
   pontaQuebrada(o, aneis[SEGMENTOS], centros[SEGMENTOS], [1, 0, 0], r, toco ? 0.35 : 0.2, CASCA);
+  const casca = o.c.length;
   for (const [g, [t, comprimento, grosso]] of galhos.entries()) {
     const s = Math.min(SEGMENTOS - 1, Math.floor(t * SEGMENTOS)), f = t * SEGMENTOS - s;
     const de = centros[s].map((v, e) => v + (centros[s + 1][e] - v) * f) as V3, a = (g % 2 ? 1 : -1) * (0.5 + 0.8 * r()), longo = comprimento > 0.45;
@@ -93,7 +96,7 @@ function tronco(k: number): MoldeDoFundo {
     const a = ((g + 0.5 * r()) / 5) * TAU;
     galho(o, [centros[0][0] + 0.35, 0.12 * Math.cos(a), 0.12 * Math.sin(a)], [-0.7, Math.cos(a), Math.sin(a)], 0.34 + 0.2 * r(), 0.07, 0.02, 4, CASCA, LIMO, 1);
   }
-  return moldar(o);
+  return { ...moldar(o), casca };
 }
 
 function galhoSolto(k: number): MoldeDoFundo {
@@ -106,38 +109,113 @@ function galhoSolto(k: number): MoldeDoFundo {
 
 /** A moita de alga: o meio erguido (y = 1) e a volta no chão, de raio 1. */
 function alga(): MoldeDoFundo {
-  const m: MoldeDoFundo = { v: [0, 1, 0], n: [0, 1, 0], c: [1, 1, 1], uv: [0.75, 0.25], i: [] };
+  const m: MoldeDoFundo = { v: [0, 1, 0], n: [0, 1, 0], c: [1, 1, 1], uv: noDesenho(1.5 * QUADRO, 0.5 * QUADRO), i: [] };
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU, x = Math.cos(a), z = Math.sin(a);
     m.v.push(x, 0, z);
     m.n.push(x * 0.5, 0.87, z * 0.5);
     m.c.push(0.55, 0.55, 0.55);
-    m.uv.push(0.75 + 0.245 * x, 0.25 + 0.245 * z);
+    m.uv.push(...noDesenho((1.5 + 0.49 * x) * QUADRO, (0.5 + 0.49 * z) * QUADRO));
     m.i.push(0, 1 + ((k + 1) % 6), 1 + k);
   }
   return m;
 }
 
-/** O tapete de lentilha: um cartão deitado de lado 2. */
-const LENTILHA: MoldeDoFundo = {
-  v: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], n: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], c: Array<number>(12).fill(1),
-  uv: [0.005, 0.005, 0.495, 0.005, 0.495, 0.495, 0.005, 0.495], i: [0, 2, 1, 0, 3, 2],
-};
+/** Um cartão deitado de 2 por `2 * meio`, com o pedaço do desenho que começa em `(x, z)`. */
+function cartao(x: number, z: number, largo: number, meio = 1): MoldeDoFundo {
+  const alto = largo * meio, folga = 0.01 * QUADRO;
+  const cantos = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  return {
+    v: cantos.flatMap(([a, b]) => [a, 0, b * meio]), n: cantos.flatMap(() => [0, 1, 0]), c: Array<number>(12).fill(1),
+    uv: cantos.flatMap(([a, b]) => noDesenho(a < 0 ? x + folga : x + largo - folga, b < 0 ? z + folga : z + alto - folga)), i: [0, 2, 1, 0, 3, 2],
+  };
+}
+
+/** As plantas de fundo: quantas folhas, a largura (de 1 a da moita), até onde e quanto cada uma se abre, e para que lado a moita toda cai. */
+const PLANTAS: readonly { folhas: number; largura: number; abre: readonly [number, number]; cai: number }[] = [
+  { folhas: 9, largura: 0.09, abre: [0.55, 1], cai: 0 },
+  { folhas: 6, largura: 0.22, abre: [0.65, 1], cai: 0 },
+  { folhas: 7, largura: 0.1, abre: [0.35, 0.7], cai: 0.55 },
+];
+/** A de folha larga; as outras duas são de fita. */
+export const PLANTA_LARGA = 1;
+
+/** A planta de fundo, de raio e altura 1: cada folha sobe, se dobra no meio e acaba em ponta. A cor dela vem de fora. */
+function planta(k: number): MoldeDoFundo {
+  const r = sorteio(0x4c100 + k), { folhas, largura, abre, cai } = PLANTAS[k], m: MoldeDoFundo = { v: [], n: [], c: [], uv: [], i: [] };
+  for (let f = 0; f < folhas; f++) {
+    const a = ((f + 0.7 * r()) / folhas) * TAU, dx = Math.cos(a), dz = Math.sin(a), longe = naFaixa(abre, r()), alto = 0.6 + 0.4 * r(), torce = 0.3 * (r() - 0.5);
+    const p = (d: number, y: number, largo: number, lado: number, tom: number): number => {
+      const l = lado * largo, t = torce * d;
+      m.v.push(dx * d - dz * (l + t) + cai * y * y, y, dz * d + dx * (l + t));
+      const n = unit([-0.45 * dx, 0.8, -0.45 * dz]);
+      m.n.push(...n);
+      m.c.push(tom, tom, tom);
+      m.uv.push(...CHEIO);
+      return m.v.length / 3 - 1;
+    };
+    const base = 0.05 + 0.08 * r(), [b0, b1] = [1, -1].map((l) => p(base, 0, 0.5 * largura, l, 0.4)), [c0, c1] = [1, -1].map((l) => p(base + 0.5 * longe, 0.72 * alto, largura, l, 0.75)), d = p(base + longe, alto, 0, 0, 1);
+    m.i.push(b1, b0, c0, b1, c0, c1, c1, c0, d);
+  }
+  return m;
+}
+
+const PEDRA_CLARA = '#b5ab8c', PEDRA_ESCURA = '#474f4e';
+/** As pedras do fundo, de raio e altura ~1: quantos lados, a largura contra o comprimento, e as peças (centro e raio) dela. A última é a laje partida. */
+const PEDRAS: readonly { lados: number; largo: number; ombro: number; pecas: readonly (readonly [number, number])[] }[] = [
+  { lados: 7, largo: 0.86, ombro: 0.6, pecas: [[0, 1]] },
+  { lados: 7, largo: 0.6, ombro: 0.5, pecas: [[0, 1]] },
+  { lados: 6, largo: 0.78, ombro: 0.75, pecas: [[0, 1]] },
+  { lados: 5, largo: 0.85, ombro: 0.9, pecas: [[-0.46, 0.55], [0.55, 0.47]] },
+];
+/** A largura de cada pedra contra o comprimento, que fica em X. */
+export const LARGURA_DA_PEDRA = PEDRAS.map((p) => p.largo);
+
+/** A pedra: faces largas e lisas, do pé enterrado ao topo inclinado, clara em cima e escura do lado. */
+function pedra(k: number): MoldeDoFundo {
+  const r = sorteio(0x4c120 + k), o = new Oficina(), { lados, largo, ombro, pecas } = PEDRAS[k];
+  for (const [cx, raio] of pecas) {
+    const treme = Array.from({ length: lados }, () => 0.66 + 0.34 * r()), tomba = [0.25 * (r() - 0.5), 0.25 * (r() - 0.5)], vira = r();
+    const anel = (y: number, abre: number): V3[] => treme.map((t, i) => {
+      const a = ((i + vira + 0.3 * (t - 0.9)) / lados) * TAU, x = Math.cos(a) * t * abre * raio, z = Math.sin(a) * t * abre * raio * (largo + 0.12 * (1 - raio));
+      return [cx + x, y * (1 + tomba[0] * x + tomba[1] * z), z];
+    });
+    const aneis = [anel(-0.2, 1), anel(ombro, 0.9), anel(0.95, 0.55 + 0.35 * (ombro > 0.8 ? 1 : 0))], topo: V3 = [cx, 1, 0];
+    const face = (a: V3, b: V3, c: V3): void => {
+      const n0 = unit(cruz(b.map((v, e) => v - a[e]) as V3, c.map((v, e) => v - a[e]) as V3)), fora: V3 = [a[0] + b[0] + c[0] - 3 * cx, a[1] + b[1] + c[1] - 0.6, a[2] + b[2] + c[2]];
+      const n = (n0[0] * fora[0] + n0[1] * fora[1] + n0[2] * fora[2] < 0 ? n0.map((v) => -v) : n0) as V3, cor = misturarHex(PEDRA_ESCURA, PEDRA_CLARA, smoothstep(0.1, 0.95, n[1]) * (0.85 + 0.15 * r()));
+      o.tri(a, b, c, [cor, cor, cor], [n, n, n], n);
+    };
+    for (let i = 0; i < lados; i++) {
+      const j = (i + 1) % lados;
+      for (let s = 0; s < 2; s++) { face(aneis[s][i], aneis[s][j], aneis[s + 1][j]); face(aneis[s][i], aneis[s + 1][j], aneis[s + 1][i]); }
+      face(aneis[2][i], aneis[2][j], topo);
+    }
+  }
+  return moldar(o);
+}
 
 export const MOLDES_DO_FUNDO = {
   tronco: FEITIOS.map((_, k) => tronco(k)),
-  galho: Array.from({ length: VARIANTES_GALHO_DO_FUNDO }, (_, k) => galhoSolto(k)),
+  galho: [0, 1].map(galhoSolto),
+  pedra: PEDRAS.map((_, k) => pedra(k)),
   alga: [alga()],
-  lentilha: [LENTILHA],
+  lentilha: [cartao(0, 0, QUADRO)],
+  folha: [0, 1].map((k) => cartao(2 * QUADRO, k * QUADRO, 2 * QUADRO, 0.5)),
+  planta: PLANTAS.map((_, k) => planta(k)),
+  seixo: [cartao(0, QUADRO, QUADRO)],
 };
 export type FormaDoFundo = keyof typeof MOLDES_DO_FUNDO;
 
-/** O desenho das folhas miúdas e da alga: o tom em cinza e o recorte no alfa. */
+/** As folhas caídas e os seixos, que trazem a própria cor. */
+const FOLHAS_CAIDAS = ['#7a5a30', '#93703a', '#6a4526', '#a5823f', '#5c4a2c', '#8a4f2a', '#b0903f'], SEIXOS = ['#a89c80', '#8b8878', '#b9ae90', '#756f62', '#9a8a6c'];
+
+/** O desenho das folhas miúdas, da alga, dos seixos e das folhas caídas: a cor (tom em cinza nas duas primeiras) e o recorte no alfa. */
 export function pixelsDoFundo(): Uint8Array<ArrayBuffer> {
-  const L = LADO_DO_DESENHO, px = new Uint8Array(L * L * 4).fill(255), r = sorteio(0x4c0f0);
-  const poe = (x: number, z: number, tom: number, alfa: number): void => {
+  const L = DESENHO_DO_FUNDO.largo, px = new Uint8Array(L * DESENHO_DO_FUNDO.alto * 4).fill(255), r = sorteio(0x4c0f0);
+  const poe = (x: number, z: number, tom: number, alfa: number, cor: readonly number[] = [1, 1, 1]): void => {
     const o = (z * L + x) * 4;
-    px[o] = px[o + 1] = px[o + 2] = Math.round(255 * Math.min(1, tom));
+    for (let e = 0; e < 3; e++) px[o + e] = Math.round(255 * Math.min(1, tom * cor[e]));
     px[o + 3] = alfa;
   };
   // As folhinhas, em seis grumos de contorno solto: cada uma cobre a de baixo.
@@ -156,6 +234,26 @@ export function pixelsDoFundo(): Uint8Array<ArrayBuffer> {
     const beira = 0.76 + 0.12 * Math.sin(a * 5 + 1) + 0.08 * Math.sin(a * 11 + 4), fio = 0.5 + 0.5 * Math.sin(a * 23 + 5 * Math.sin(d * 7));
     const bolha = 0.5 + 0.5 * Math.sin(u * 9 + 2 * Math.sin(v * 7)) * Math.sin(v * 9 + 2 * Math.sin(u * 6));
     poe(QUADRO + x, z, 0.5 + 0.3 * bolha + 0.2 * fio * d, d < beira ? 255 : 0);
+  }
+  /** Espalha `n` peças ovais de meio comprimento `longo` no pedaço `(x0, z0)` a `(x1, z1)`, sem amontoar; `pinta` dá o tom do ponto (u, v) dela, ou `null` fora. */
+  const espalhar = (x0: number, z0: number, x1: number, z1: number, n: number, longo: readonly [number, number], cores: readonly string[], pinta: (u: number, v: number, l: number) => number | null): void => {
+    const linear = cores.map((c) => hexParaRgb01(c).map(paraLinear)), postas: number[][] = [], q = sorteio(0x4c140 + x0 + z0);
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) poe(x, z, 1, 0, linear[0]);
+    for (let k = 0; k < 60 * n && postas.length < n; k++) {
+      const l = naFaixa(longo, q()), cx = x0 + l + 1 + (x1 - x0 - 2 * l - 2) * q(), cz = z0 + l + 1 + (z1 - z0 - 2 * l - 2) * q(), a = q() * TAU, cor = linear[Math.floor(q() * linear.length)], c = Math.cos(a), s = Math.sin(a);
+      if (postas.some(([px, pz, pl]) => Math.hypot(px - cx, pz - cz) < 0.72 * (pl + l))) continue;
+      postas.push([cx, cz, l]);
+      for (let z = Math.floor(cz - l); z <= cz + l; z++) for (let x = Math.floor(cx - l); x <= cx + l; x++) {
+        const u = ((x - cx) * c + (z - cz) * s) / l, v = ((z - cz) * c - (x - cx) * s) / l, tom = Math.abs(u) < 1 ? pinta(u, v, l) : null;
+        if (tom !== null) poe(x, z, tom, 255, cor);
+      }
+    }
+  };
+  // Os seixos: ovais, claros no meio.
+  espalhar(0, QUADRO, QUADRO, 2 * QUADRO, 15, [3.5, 9], SEIXOS, (u, v) => { const d = Math.hypot(u, v / 0.74); return d < 1 ? 1.15 - 0.6 * d * d : null; });
+  // As folhas: larga no meio, em ponta nos dois lados, com a nervura escura e uma metade na sombra.
+  for (const k of [0, 1]) {
+    espalhar(2 * QUADRO, k * QUADRO, L, (k + 1) * QUADRO, k ? 9 : 13, k ? [9, 13] : [6, 11], FOLHAS_CAIDAS, (u, v, l) => (Math.abs(v) > (k ? 0.46 : 0.36) * Math.cos((u * Math.PI) / 2) ** 0.8 ? null : Math.abs(v * l) < 0.6 ? 0.6 : v > 0 ? 1.15 : 0.85));
   }
   return px;
 }
