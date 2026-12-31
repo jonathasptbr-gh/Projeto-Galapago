@@ -3,16 +3,17 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { comOsDoCorte, laminaDoCampo, margemETetoDoCampo, type LaminaAgua } from '../src/sim/mapa/margem_chunk';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { bordaDaQueda } from '../src/sim/mapa/traco_queda';
+import { geometriaDaLamina } from '../src/terreno_relevo_view';
 import { naQueda, quedasDaMontanha } from './apoio/quedas';
 
 /** Na borda da cachoeira a lâmina, a soleira e a folha têm a mesma largura: senão a lâmina sobra em aba reta no ar. */
 describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s) => {
-  const feitos = new Map<string, { l: LaminaAgua; margem: Float32Array } | null>();
+  const feitos = new Map<string, { l: LaminaAgua; margem: Float32Array; desenho: ArrayLike<number> } | null>();
   const chunk = (cx: number, cz: number) => {
     const chave = `${cx},${cz}`;
     if (!feitos.has(chave)) {
       const c = gerarChunkRelevo(cx, cz, s), l = laminaDoCampo(c), m = l && margemETetoDoCampo(c)?.margem;
-      feitos.set(chave, l && m ? { l, margem: l.corte ? comOsDoCorte(m, 1, l.corte) : m } : null);
+      feitos.set(chave, l && m ? { l, margem: l.corte ? comOsDoCorte(m, 1, l.corte) : m, desenho: geometriaDaLamina(l, m).getAttribute('margemAgua').array } : null);
     }
     return feitos.get(chave)!;
   };
@@ -33,7 +34,7 @@ describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s)
         const teto = c.l.tetoNaBorda![i];
         if (fora > 0) {
           if (c.margem[i] > 0.05) sobrava++;
-          maiorFora = Math.max(maiorFora, teto);
+          maiorFora = Math.max(maiorFora, c.desenho[i]);
           expect(teto, `a ${fora.toFixed(2)} u da folha, queda em ${q.linha[0]}`).toBeLessThanOrEqual(0);
         } else if (fora < -0.25) {
           cheios++;

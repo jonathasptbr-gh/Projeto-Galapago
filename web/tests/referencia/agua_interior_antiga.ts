@@ -55,16 +55,22 @@ export function geometriaAguaInteriorAntiga(
     let fonte = (z + 1) * ladoH + x + 1;
     let nivel = nivelH[fonte];
     if (Number.isNaN(nivel)) {
-      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
-      // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
+      // Margem: a regra de hoje (B108), a média dos vizinhos molhados, os da diagonal com meio peso; na água
+      // parada, o nível exato. O fluxo vem do vizinho mais alto (lido do halo: os chunks da divisa concordam).
+      let soma = 0, pesos = 0, menor = Infinity;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
         const v = nivelH[kv];
-        if (!Number.isNaN(v) && !(v <= nivel)) {
+        if (Number.isNaN(v)) continue;
+        soma += v * (dx && dz ? 0.5 : 1);
+        pesos += dx && dz ? 0.5 : 1;
+        menor = Math.min(menor, v);
+        if (!(v <= nivel)) {
           nivel = v;
           fonte = kv;
         }
       }
+      if (menor < nivel) nivel = soma / pesos;
     } else {
       molhado[i] = 1;
     }

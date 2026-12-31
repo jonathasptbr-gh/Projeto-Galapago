@@ -21,6 +21,16 @@ describe('os rios da coroa da montanha (B84)', () => {
     expect(r.crista).toBe(0);
     expect(r.umLado / r.pontos).toBeLessThan(0.03);
   }, 60_000);
+
+  // Onde a última lâmina ao alcance da treliça some e fica só a planície seca, o chão dava um degrau reto de 0,08 a 0,16 u.
+  it.each([[55, -1258, 258], [25, 602.05, -522], [11, 2, -474]])('semente %i, em (%f, %f): o chão não tem degrau onde o rio sai de alcance', (s, x, z) => {
+    let pior = 0;
+    for (const [dx, dz] of [[0.01, 0], [0, 0.01]]) for (let q = -4; q <= 4; q++) for (let k = -30; k < 30; k++) {
+      const px = x + dx * k + dz * 25 * q, pz = z + dz * k + dx * 25 * q;
+      pior = Math.max(pior, Math.abs(alturaProcedural(px + dx, pz + dz, s) - alturaProcedural(px, pz, s)));
+    }
+    expect(pior).toBeLessThan(0.02);
+  });
 });
 
 describe('no Worker', () => {

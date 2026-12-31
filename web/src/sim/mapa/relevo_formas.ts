@@ -204,7 +204,7 @@ function no(i: number, j: number, semente: number, base: ChaoDeBase): number {
 const pesoDoNo = (a: number, f: number): number => (a === 0 ? 0.75 - f * f : 0.5 * (0.5 + a * f) ** 2);
 
 const perto: AguaPerto = { dist: 0, nivel: 0, lamina: 0 };
-/** A água perto do ponto, pela treliça: `perto.nivel` é `-Infinity` onde nenhum canto tem água por perto, e `perto.lamina` é ele onde só há planície seca. */
+/** A água perto do ponto, pela treliça: `perto.nivel` é `-Infinity` onde nenhum canto tem água por perto, e `perto.lamina` passa a ele, sem degrau, onde só há planície seca. */
 function medirAgua(x: number, z: number, semente: number, base: ChaoDeBase): void {
   // B-spline quadrática: os três nós mais perto em cada eixo.
   const u = x / TRELICA, w = z / TRELICA, i = Math.round(u), j = Math.round(w), fx = u - i, fz = w - j;
@@ -217,7 +217,8 @@ function medirAgua(x: number, z: number, semente: number, base: ChaoDeBase): voi
     if (!Number.isNaN(nos[v + 4])) { lamina += p * nos[v + 4]; pesosDaLamina += p; }
   }
   perto.nivel = pesos > 0 ? nivel / pesos : -Infinity;
-  perto.lamina = pesosDaLamina > 0 ? lamina / pesosDaLamina : perto.nivel;
+  // O nó sem lâmina vale o nível: dividir só pelos que a têm daria um degrau no chão onde o último deles sai de alcance.
+  perto.lamina = pesosDaLamina > 0 ? lamina + (1 - pesosDaLamina) * perto.nivel : perto.nivel;
 }
 
 /** A colina da célula `(i, j)`; `null` se a sorte, a água ou a montanha não deixam. */
