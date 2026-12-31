@@ -227,7 +227,6 @@ describe('TESTE GERAL: as contas', () => {
     let ox = Math.floor(c.x / 16) * 16 - 32, oz = Math.floor(c.z / 16) * 16 - 32, mundo = janela(ox, oz), trocas = 0, s = 0, falta = Infinity;
     const corpo = new Corpo(acoesJson as unknown as Defs), local = (x: number, z: number): Vec2 => v2((x - ox) * PX, (z - oz) * PX);
     corpo.rng = new Rng(1);
-    corpo._autoEspera = 1e9;
     corpo.porEm(local(c.x, c.z));
     const pontos = [[c.x, c.z] as [number, number], ...c.ate].flatMap(([x, z], i, l) => {
       const [ax, az] = l[Math.max(0, i - 1)], n = Math.ceil(Math.hypot(x - ax, z - az));

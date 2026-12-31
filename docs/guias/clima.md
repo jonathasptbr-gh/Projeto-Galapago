@@ -334,7 +334,7 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
-- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere; no passeio, não entra nas chamas, salvo com a habilidade FOGO ligada (`imuneAoFogo`).
+- **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere.
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
 - **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
 - **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.

@@ -23,11 +23,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
-  await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.corpo._autoEspera = 1e9;
-    g.corpo.autonomia = 'parado';
-  });
   // Até o relógio parar ninguém olha a imagem: desenhar esses ~300 quadros levava minutos no CI.
   await desenhar(page, false);
   // A janela termina de montar (sem shift nem preparo pendente) com o relógio andando.

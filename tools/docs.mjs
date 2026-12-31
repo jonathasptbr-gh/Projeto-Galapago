@@ -99,7 +99,7 @@ const MAX_GLOB = 15;
 const CODIGO_LOTE = /\b(?:[A-Z]{1,3}\d+[a-z]?|[A-Z]-L\d+)\b/;
 const DIARIO = [
   [/\b20\d\d-\d\d-\d\d\b/, 'data'],
-  [/\b0\.1\.\d+\b/, 'versão 0.1.x'],
+  [/\b0\.[12]\.\d+\b/, 'versão 0.S.P'],
   [/Pedido do operador|Relato do operador|Não verificado|Conferir no celular|Capturas por software|Custo medido/i, 'frase de diário'],
 ];
 /** Prefixos do corpus de código (CODIGO→DOC, IDENT, FERRAMENTAS). */

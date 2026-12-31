@@ -48,13 +48,11 @@ describe.each([1, 4, 42])('o corpo na cachoeira (semente %i)', (s) => {
       const { mundo, em, rumo } = cena(q, s), corpo = new Corpo(acoesJson as unknown as Defs);
       corpo.pos = em(-0.45);
       corpo.olhar = { ...rumo };
-      corpo._autoEspera = 1e9;
       const saida = mundo.apoioEm(corpo.pos);
       corpo.comandar({ acao: 'pular' }, mundo, []);
       let voou = 0;
       for (let k = 0; k < 240; k++) {
         corpo.passo(1 / 60, mundo, []);
-        corpo._autoEspera = 1e9;
         if (corpo.noAr()) voou += 1 / 60; else if (voou > 0) break;
       }
       altas++;

@@ -6,7 +6,6 @@ import { pronto } from '../nucleo';
 import { fatorVau } from '../sim/agua';
 import { criarComandos } from '../sim/comandos';
 import { Corpo, type Defs } from '../sim/corpo';
-import { imuneAoFogo } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } from './tipos';
@@ -15,7 +14,7 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 const PASSO_S = 1 / 60;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'habilidades' | 'montanha' | 'fogo'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'habilidades' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** Os segundos de quadro que o passo fixo ainda não andou. */
@@ -45,16 +44,12 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
       if (puloGuardado !== null) novo.puloAuto = puloGuardado === '1';
       novo.pos = { ...pos };
-      // A superfície e o fogo falam em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
+      // A superfície fala em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
       novo.terreno = {
         // Na água a marcha cai com a fundura; o deslizamento atrasa o passo por um instante.
         fatorVelocidade(px, py) {
           const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
           return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
-        },
-        emChamas(px, py) {
-          const { origem } = jogo.janela;
-          return !imuneAoFogo(jogo.habilidades) && jogo.fogo.queimando(origem.x + px / PX, origem.y + py / PX);
         },
       };
       corpo = novo;

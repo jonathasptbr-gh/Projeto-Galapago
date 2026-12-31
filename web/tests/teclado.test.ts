@@ -97,7 +97,7 @@ describe('teclado: corpo', () => {
     expect(c.pos.x - x0).toBeLessThan(40);
     expect(c.emInercia()).toBe(false);
     const x1 = c.pos.x;
-    rodar(c, m, k, 2); // descanso antes da autonomia: parado
+    rodar(c, m, k, 20);
     expect(c.pos.x).toBeCloseTo(x1, 6);
   });
 

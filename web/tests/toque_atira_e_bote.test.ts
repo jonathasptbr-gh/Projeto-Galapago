@@ -5,7 +5,7 @@ import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
-import { type Tocavel, chaveHabilidade, destinoDoBote, imuneAoFogo, seletorInicial, toqueAtira } from '../src/sim/toque';
+import { type Tocavel, chaveHabilidade, destinoDoBote, seletorInicial, toqueAtira } from '../src/sim/toque';
 import { distance, v2 } from '../src/sim/vec';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
@@ -55,10 +55,6 @@ describe('o toque não anda', () => {
     expect(toqueAtira(v2(3, 2), ELA, 26, v2(260, 192))).toBe(false);
     expect(toqueAtira(v2(37, 0), ELA, 26, v2(260, 192))).toBe(false);
     expect(toqueAtira(v2(39, 0), ELA, 26, v2(260, 192))).toBe(true);
-  });
-
-  it('só com a habilidade FOGO ela entra nas chamas', () => {
-    for (const fogo of [true, false]) expect(imuneAoFogo({ fogo })).toBe(fogo);
   });
 
   it('de lado para a câmera, vale do pé ao meio do corpo como se vê', () => {

@@ -349,6 +349,8 @@ function aplicarAgua(): void {
   // A mancha macia dos juncos borraria a cor lisa.
   OTIM.sombraJunco = !plana;
 }
+/** Nasce com o mundo; declarado aqui porque `aplicarModo` já o lê ao abrir. */
+let ceu: Ceu | null = null;
 /** O MODO (docs/guias/render.md#modo-artístico): a copa em massa, a sombra e a água plana; o resto do quadro é o mesmo nos dois. */
 function aplicarModo(): void {
   const a = ESTILO.artistico;
@@ -767,7 +769,7 @@ let vazao: MotorVazao | null = null;
 const ALTURA_ENSAIO = rig.height;
 /**
  * AC21: liga o roteiro no mundo de ensaio — relógio a 1×, sem
- * câmera automática; o animal parado, sem autonomia, nas estações.
+ * câmera automática; o animal parado nas estações.
  */
 function iniciarEnsaio(): void {
   tempo?.definirVelocidade(1);
@@ -800,8 +802,6 @@ function iniciarEnsaio(): void {
       if (!corpo || !mundo) return;
       porEm(x, z);
       jogo.criatura.comandos.pararDeCorrer();
-      corpo._autoEspera = 1e9;
-      corpo.autonomia = 'parado';
       corpo.olhar = v2(0, -1);
       jogo.camera.olharPara(yaw);
       jogo.camera.zoom(ALTURA_ENSAIO);
@@ -924,7 +924,6 @@ let climaAgora: EstadoClima | null = null;
 let nevoaPantano = 0;
 let climaForcado = 0;
 let opcoesClima: OpcaoForcar[] = [];
-let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
 const MODO_PARTICULAS: ModoParticulas = 'ligado';

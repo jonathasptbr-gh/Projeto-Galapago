@@ -67,7 +67,7 @@ export class CorpoView {
     const chaoY = this.alturaDoApoio(q, local.x, local.y);
     ator.root.position.set(local.x, chaoY + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
     ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacao.lado, 'YXZ');
-    // Andar não é só rota: a inércia de chegada, a perseguição e o passeio sozinho movem o corpo com `emRota()` falso.
+    // Andar não é só rota: a direção direta, a inércia de chegada e a perseguição movem o corpo com `emRota()` falso.
     const andando = corpo.emDeslocamento();
     const clipe = corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : andando ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle';
     ator.setClip(clipe);
