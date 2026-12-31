@@ -385,6 +385,8 @@ export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
     dado.push(q.lado + sal0, beira[j] / 1.25, w + 0.04 - Math.abs(q.lado), 0);
     tipo.push(SOLEIRA, t.aperta ? 1 : 0, 1);
   });
+  // A folha começa por baixo da soleira: sem profundidade escrita, quem vem depois na lista fica por cima.
+  const daSoleira = indices.splice(0);
   for (const f of t.fios) {
     const n = f.colunas.length, meia0 = f.colunas[0].pontos[0].meia, sal1 = 40 * acaso();
     grade(f.colunas[0].pontos.length, n, (j, i) => {
@@ -395,6 +397,7 @@ export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
       tipo.push(LENCOL, f.volume, p.toca);
     }, (j, i) => f.rasgo[i][j] || f.rasgo[i][j + 1]);
   }
+  indices.push(...daSoleira);
   for (const b of t.batidas) {
     const F = b.forca, alto = (b.noPoco ? 0.62 : 0.34) * F, meia = b.meia + (b.noPoco ? 0.7 : 0.15) * (0.4 + 0.6 * F), fora = (b.noPoco ? 1.9 : 0.7) * (0.4 + 0.6 * F), tras = 0.55 * (0.4 + 0.6 * F), sal2 = 40 * acaso();
     if (b.meia > 0.2) grade(ESPUMA_FORA, ESPUMA_LADO, (j, i) => {
