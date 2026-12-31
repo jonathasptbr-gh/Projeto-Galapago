@@ -7,6 +7,6 @@ Só neste ramo: não vai ao `main`. Em cada foto, a esquerda é o `main` 0.1.981
 | `lago`, `vagalumes` | somem as manchas de borda reta; o lago clareia |
 | `pantano` | some a borda irregular no meio da água; a lama fora dela é a mesma |
 | `beira` | beira rasa, de perto |
-| `cachoeira1`, `cachoeira2` | some o retângulo escuro acima da queda |
+| `cachoeira1` a `cachoeira5` (de 3 a 5, só no Natural) | some o retângulo escuro acima da queda |
 
-`medidas/`: o defeito da laje em 200 sementes, 1557 quedas: 1163 com a laje à mostra antes, 28 depois. As outras pedras e o caminho das quedas têm o mesmo hash. `duz.test.ts` roda em `web/tests/`; `prova.mjs` recebe a pasta do build.
+`medidas/`: em 200 sementes e 1557 quedas, a laje passava de 0,68 u rio acima da borda em 1163, e agora em 28. É o alcance da laje, não o que se vê: a prova do que se vê são as fotos. Os outros blocos das quedas e o caminho delas têm o mesmo hash. `duz.test.ts` roda em `web/tests/`; `prova.mjs` recebe a pasta do build.
