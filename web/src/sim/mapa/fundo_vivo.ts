@@ -5,7 +5,8 @@
  *
  * Os troncos são de cada lago (`troncosDoLago`): quantos, de que tipo e longe uns dos outros. O que sai da água
  * sustenta quem sobe nele (`apoios`), sem barrar quem nada, e é a única parte que existe também no Artístico (`fora`).
- * As outras formas têm a sua grade de mundo e nascem em manchas. Tudo nasce no chunk do centro dela, sem olhar o vizinho: a divisa não corta nada.
+ * As outras formas têm a sua grade de mundo e nascem em manchas. Tudo nasce no chunk do centro dela e sai igual do
+ * vizinho, que a planta e o seixo leem para não nascer por dentro de uma pedra: a divisa não corta nada.
  */
 import { TAMANHO_CHUNK } from './campo';
 import type { AguaFixa, Bacia } from './hidrografia';
@@ -58,6 +59,8 @@ interface Peca {
   chao?: number;
   /** Quanto (u por u, em x e z) o leito sobe em volta da pedra: na margem íngreme ela se pintaria com água de mais por cima. */
   sobe?: readonly [number, number];
+  /** A cápsula que cobre a pedra: as duas pontas (x, z) e o raio. */
+  corpo?: readonly [number, number, number, number, number];
   /** Só tronco e pedra: os trechos que barram (`FundoVivo.barreiras`), e o apoio do tronco. */
   barra?: readonly number[];
   apoio?: FormaCaida | null;
@@ -321,11 +324,11 @@ function pedras(x0: number, z0: number, x1: number, z1: number, semente: number)
     const partida = LAJE_PARTIDA.parte > q(1) && s > LAJE_PARTIDA.de, variante = partida ? LARGURA_DA_PEDRA.length - 1 : Math.floor(q(5) * (LARGURA_DA_PEDRA.length - 1));
     const giro = q(2) * TAU, alto = Math.min(s * (0.42 + 0.3 * q(3)) * (partida ? LAJE_PARTIDA.alto : 1), PEDRA.daFundura * prof);
     const sobe = [[s, 0], [0, s]].map(([a, b]) => (alturaProcedural(x + a, z + b, semente) - alturaProcedural(x - a, z - b, semente)) / (2 * s)) as [number, number];
-    // A cápsula que barra cobre a pedra: o meio comprimento menos a meia largura, para cada lado.
-    const largo = s * LARGURA_DA_PEDRA[variante], dx = Math.cos(giro) * (s - largo), dz = Math.sin(giro) * (s - largo);
+    // A cápsula cobre a pedra: o meio comprimento menos a meia largura, para cada lado.
+    const largo = s * LARGURA_DA_PEDRA[variante], dx = Math.cos(giro) * (s - largo), dz = Math.sin(giro) * (s - largo), corpo = [x - dx, z - dz, x + dx, z + dz, largo] as const;
     // Na encosta ela se enterra para não ficar de pé no ar do lado de baixo.
     const y = no.chao - Math.min(0.5 * alto, 0.6 * s * Math.hypot(...sobe));
-    out.push({ forma: 'pedra', variante, x, y, z, eixos: girado(giro, s, alto), cor: entre(PEDRA_COR, q(4)), agua: no.agua, chao: no.chao, sobe, barra: s < PEDRA_QUE_BARRA ? undefined : [x - dx, z - dz, x + dx, z + dz, largo] });
+    out.push({ forma: 'pedra', variante, x, y, z, eixos: girado(giro, s, alto), cor: entre(PEDRA_COR, q(4)), agua: no.agua, chao: no.chao, sobe, corpo, barra: s < PEDRA_QUE_BARRA ? undefined : corpo });
     return s;
   };
   for (const { x, z, r } of lugares('pedra', x0, z0, x1, z1, semente)) {
@@ -363,7 +366,7 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
   }
   // As do vizinho também contam: nada nasce por dentro de uma pedra.
   const perto = pedras(x0 - GRUPO, z0 - GRUPO, x1 + GRUPO, z1 + GRUPO, semente);
-  const naPedra = (x: number, z: number): boolean => perto.some(({ barra: b }) => b && distAoSegmento(x, z, b[0], b[1], b[2], b[3]) < b[4]);
+  const naPedra = (x: number, z: number): boolean => perto.some(({ corpo: b }) => b && distAoSegmento(x, z, b[0], b[1], b[2], b[3]) < b[4]);
   out.push(...perto.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1));
   for (const { x, z, r } of lugares('alga', x0, z0, x1, z1, semente)) {
     // Em manchas de poucos metros, com água aberta entre elas.

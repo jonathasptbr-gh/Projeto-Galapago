@@ -97,7 +97,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
   - **lodo:** lama escura, troncos, galhos, alga, e lentilha na beira;
   - **folhas:** folhas caídas em montes, galhos e um tronco ou outro;
   - **plantas:** fitas e folhas largas que balançam devagar, com fundo limpo entre elas;
-  - **pedra:** grupos de uma pedra maior e até três menores, sempre debaixo d'água, seixos, e laje rachada no leito, em manchas; nada nasce por dentro delas; no lago fundo as pedras crescem;
+  - **pedra:** grupos de uma pedra maior e até três menores, sempre debaixo d'água, seixos, e laje rachada no leito, em manchas; planta e seixo não nascem por dentro delas; no lago fundo as pedras crescem;
   - **areia:** poucos seixos, um galho ou uma planta.
 - **Folha e seixo são cartões** que seguem o chão canto a canto; planta e pedra, formas simples. Só tronco, galho e pedra fazem sombra.
 - **O que está na água se pinta compensado** pela água de cima (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.

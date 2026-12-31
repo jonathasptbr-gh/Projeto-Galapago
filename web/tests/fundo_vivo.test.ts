@@ -4,7 +4,7 @@ import { BOIA, MOLE, bordaComBarreiras, comBarreiras, eixoDoTronco, entreTroncos
 import type { V3 } from '../src/sim/v3';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
 import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
-import { escolherFuga, mapaDeFuga, mapearFuga, type AguaDaFuga, type DefsFuga } from '../src/sim/fuga_peixe';
+import { escolherFuga, mapaDeFuga, mapearFuga, trechoMolhado, type AguaDaFuga, type DefsFuga } from '../src/sim/fuga_peixe';
 import { DEFS_MICRO, Microfauna, type MundoMicro } from '../src/sim/microfauna';
 import { deUmaVez } from '../src/sim/aos_poucos';
 import { prepararJanela } from '../src/sim/mapa/preparo';
@@ -174,6 +174,18 @@ describe('o lodo do banhado', () => {
       }
     }
     expect(fugas).toBeGreaterThan(0);
+  });
+
+  it('o peixe que nasceu por dentro de uma pedra, antes de ela se montar, sai dela ao fugir', () => {
+    const D = DEFS_MICRO.peixe_rio as DefsFuga, pedra = [[-0.4, 0, 0.4, 0, 1.1]], de = { x: 0.2, z: 0.1 };
+    const m: AguaDaFuga = { prof: () => 0.6, borda: (x, z) => bordaComBarreiras(x, z, 5, pedra), junco: () => null }, mapa = mapaDeFuga(de.x, de.z, D);
+    deUmaVez(mapearFuga(mapa, m, D));
+    for (let a = 0; a < 12; a++) {
+      const { rota } = escolherFuga(mapa, m, de, { x: de.x + 2.5 * Math.cos(a * 0.52), z: de.z + 2.5 * Math.sin(a * 0.52) }, 0.4, D, 6), fim = rota[rota.length - 1];
+      expect(fim && m.borda!(fim.x, fim.z)).toBeGreaterThan(0);
+    }
+    // De fora, ela barra como sempre.
+    expect([trechoMolhado(m, { x: -3, z: 0 }, de), trechoMolhado(m, { x: -3, z: 0 }, { x: 3, z: 0 }), trechoMolhado(m, de, { x: 3, z: 0 })]).toEqual([false, false, true]);
   });
 
   it('o sapo que mergulha para trás de um tronco para nele e se esconde ali', () => {

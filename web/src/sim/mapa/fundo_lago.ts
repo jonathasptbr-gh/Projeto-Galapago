@@ -98,7 +98,8 @@ export function fundosEm(x: number, z: number, agua: Pick<AguaFixa, 'tipo' | 'co
   }
   // O lago do alto é um rio que para e se alarga: não é bacia, e o fundo dele é o da serra.
   if (fora > 0 && somaDaMontanha(x, z, semente) > 0) {
-    const alto = smoothstep(ALTO_PARADO[0], ALTO_PARADO[1], beiraDoAltoDoRelevo(x, z, 1, semente).parada);
+    // Encostado num lago, o fundo é o dele: a beira do alto acaba de uma vez ali, e a pedra sairia num corte.
+    const alto = smoothstep(ALTO_PARADO[0], ALTO_PARADO[1], beiraDoAltoDoRelevo(x, z, 1, semente).parada) * smoothstep(SAIDA, 2 * SAIDA, fora);
     for (const f of FUNDOS) out[f] = f === 'pedra' ? Math.max(out.pedra, alto) : out[f] * (1 - alto);
   }
   // A areia: a foz, e no rio a praia da curva de dentro e o banco de cascalho.
