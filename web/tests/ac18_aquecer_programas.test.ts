@@ -87,6 +87,10 @@ describe('AC18 — a flora de aquecimento (`SistemaFlora.montarAquecimento`)', (
       expect(Array.from(m.instanceMatrix.array).every((v) => v === 0)).toBe(true);
       expect(m.castShadow).toBe(true);
     }
+    // A copa caída só se desenha com a copa da espécie: nenhum outro programa se compila para ela.
+    const caidas = malhas.filter((m) => m.userData.tipo === 'copa_caida');
+    expect(caidas.length).toBeGreaterThan(2);
+    for (const m of caidas) expect(m.name).toContain('@Folhas_');
     // Toda combinação que a montagem de verdade dos chunks da janela usa está no aquecimento.
     const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], resumoDaFlora(ASSET), { semGrama: true });
     const cobertas = combinacoes(aquecer.grupo);

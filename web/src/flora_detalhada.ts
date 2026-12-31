@@ -35,7 +35,6 @@ import * as THREE from 'three';
 import type { MeshData } from './types';
 import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } from './world';
 import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type FormaPlanta, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
-import { PORTES } from './sim/vento_porte';
 import { aplicarFolhagem, folhasDaEspecie, type UniformesFolhagem } from './folhagem_view';
 import { FOLHAGENS, folhagemDaMalha } from './sim/folhas_especie';
 import { aplicarNeveNoObjeto } from './neve_objetos';
@@ -50,12 +49,12 @@ import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { PREFIXO_BEIRA, malhasDaBeira } from './sim/beira_malha';
-import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
+import { malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
-import { ABRE_COPA_CAIDA, aplicarCopaDeitada } from './copa_caida_view';
+import { aplicarCopaDeitada } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
@@ -191,13 +190,6 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // MA3: a urze. LC2: o zimbro da serra (`sim/zimbro`) e os frutos dele, e a giesta.
   return { ...asset, ancoras: { ...asset.ancoras, ...ancorasDoZimbro() }, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...malhasDeUrze(), ...malhaDoZimbro(), [MALHA_GIESTA]: malhaDaGiesta(), ...engrossarTroncosF1(asset.meshes) } };
 }
-
-/**
- * R6: a copa deitada balança com o vento do sub-bosque e abre na passagem do
- * animal (as folhas rentes ao chão, na beira da copa, são as que mais andam:
- * o peso do vértice é a distância ao centro, `flora_vento`).
- */
-export const FORMA_COPA_CAIDA: FormaPlanta = { porte: PORTES.sub_bosque, abre: ABRE_COPA_CAIDA, altura: COPA_CAIDA.altura, raio: 1.6 };
 
 /** Confere o formato mínimo; um asset corrompido cai no caminho simples. */
 export function validarFlora(json: unknown): FloraAsset {
@@ -500,8 +492,6 @@ export interface MateriaisFlora {
   /** F2 (item 3): um material por forma de moita (`FORMAS_F2`). */
   f2: Record<FormaF2, THREE.MeshLambertMaterial>;
   urze: THREE.MeshLambertMaterial;
-  /** R6: a copa deitada da caída recente (o desenho do R6, sem a copa da espécie). */
-  copaCaida: THREE.MeshLambertMaterial;
   /** T3: os uniformes do atlas e os pré-passes. */
   t3: {
     u: UniformesT3;
@@ -630,8 +620,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
     erva: makePlantaMaterial(opcoes.wind, passagem, 'f2-erva', FORMAS_F2.erva),
     perene: makePlantaMaterial(opcoes.wind, passagem, 'f2-perene', FORMAS_F2.perene),
   };
-  const copaCaida = makePlantaMaterial(opcoes.wind, passagem, 'copa-caida', FORMA_COPA_CAIDA);
-  for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva, copaCaida]) aplicarFolhagem(mat, opcoes.folhagem, false);
+  for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva]) aplicarFolhagem(mat, opcoes.folhagem, false);
   aplicarFolhagem(f2.perene, perene, false);
   const urze = materialDaUrze(opcoes.wind, passagem, perene);
   aplicarNervura(subBosque);
@@ -688,7 +677,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   });
   const semCopa = new THREE.MeshLambertMaterial({ visible: false });
   semCopa.name = 'sem-copa';
-  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, semCopa, subBosque, samambaia, taboa, f2, urze, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
+  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, semCopa, subBosque, samambaia, taboa, f2, urze, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -756,7 +745,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
   if (tipo === 'sub_bosque') return materiais.subBosque;
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
-  if (tipo === 'copa_caida') return materiais.copaCaida;
+  if (tipo === 'copa_caida') return copaDaCaida(materiais, nome);
   if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
   if (tipo === 'urze') return materiais.urze;
   if (tipo === 'rocha' && ehRochaPintada(nome)) return materiais.rochaMontanha;
@@ -1305,7 +1294,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const vistos = new Set<string>();
     const grupos: FloraTipada['grupos'] = [];
     for (const tipo of TIPOS_FLORA) {
-      for (const malha of tipo === 'copa_caida' ? [...deitadas, ...nomes] : tipo === 'tronco_caido' ? [...nomes, ...inteiras] : nomes) {
+      for (const malha of tipo === 'copa_caida' ? deitadas : tipo === 'tronco_caido' ? [...nomes, ...inteiras] : nomes) {
         // A copa (em pé) veste a geometria pelo nome: só as `Folhas_*`.
         if ((tipo === 'copa') !== malha.startsWith('Folhas_')) continue;
         const deitada = tipo === 'copa_caida' ? lerNomeDaCopaCaida(malha).copa : null;
