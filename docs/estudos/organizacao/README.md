@@ -25,7 +25,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. Opus, esforço alto, sem ultracode; começam sozinhas. Todas antes do esqueleto, nesta ordem: **6**; **5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. Opus, esforço alto, sem ultracode; começam sozinhas. Todas antes do esqueleto; podem correr ao lado do CM1 e do CM2 (operador).
 A 7 não abre como obra (operador, depois da [régua](#o-que-a-régua-mediu)): o sistema antigo passa ao formato quando um item do jogo o refizer (vento e fogo na VF1, por exemplo).
 
 | nº | sessão | o que entrega | pronto quando |
@@ -34,7 +34,7 @@ A 7 não abre como obra (operador, depois da [régua](#o-que-a-régua-mediu)): o
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 
 - **Rios e corpo:** `hidrografia.ts` não se divide: os bugs da água não têm causa comum, e nenhum pede isso; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
-- **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abrem o CM1 ([contornos macios](../contornos-macios/README.md)) e o CM2 ([água cristalina](../agua-cristalina/README.md)), e só depois a E6a.**
+- **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. Guia que o CM1 ou o CM2 mexem fica para o fim. A E6a só abre depois da 6 e da 5.
 
 ### O que cada uma precisa saber
 

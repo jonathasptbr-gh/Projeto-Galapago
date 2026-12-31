@@ -4,7 +4,7 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 
 ## Agora
 
-- **Ordem (operador):** a [organização](estudos/organizacao/README.md), sozinha; CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada mais corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
+- **Ordem (operador):** a [organização](estudos/organizacao/README.md); CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador, 31/12) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
 - **A divisão do arquivo central rende?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`.
 - **CM1, [contornos macios](estudos/contornos-macios/README.md)**, depois **CM2, [água cristalina](estudos/agua-cristalina/README.md)** (operador): aprovados; o lago comum não afunda.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
