@@ -19,7 +19,7 @@
  *   aquecimento passa o limiar dela, que sobe com a umidade e cai com a
  *   inflamabilidade (capim seco rápido, mata lenta, úmido quase nunca);
  * - o VENTO multiplica o aquecimento a favor e corta contra; vento forte
- *   apaga um foco pequeno (≤ 1 vizinha queimando, sem árvore);
+ *   apaga um foco pequeno (≤ 1 vizinha queimando, sem árvore) no mato verde;
  * - CHUVA e NEVE molham tudo: a tempestade apaga já, a chuva comum abafa e apaga
  *   devagar, a neve caindo só enfraquece e a do chão apaga a célula dela; a ÁGUA de grade apaga e molha a célula; sem
  *   combustível (rio, lago, rocha, chão de cratera ou aterro) não há fogo —
@@ -29,8 +29,9 @@
  *   FOCO, e o fogo só alcança células até `foco.raio_verde` (com desvio por
  *   célula e esticado a favor do vento) dele — queima uma pequena região de
  *   capim ou de mata e para, em vez de se espalhar sem fim. A árvore queima
- *   quando o foco ou o capim em volta a toca, dentro da mesma área. Capim e
- *   árvore SECOS (futuro) terão raio maior;
+ *   quando o foco ou o capim em volta a toca, dentro da mesma área;
+ * - MATO SECO (`seca`, decisão do operador): a célula seca acende a qualquer distância do foco. O fogo segue
+ *   até água, chão úmido, terra nua, mato verde ou chuva, e a brasa (`brasas.ts`) o leva por cima do que o para;
  * - depois do fogo a célula REBROTA em sucessão — capim, depois arbusto (com
  *   o capim pela metade), depois árvore (com o arbusto pela metade) — no ritmo
  *   da estação (`crescimento`: primavera rápida, inverno parado).
@@ -44,6 +45,7 @@
  */
 
 import type { Agua } from './agua';
+import { Brasas } from './brasas';
 import { type Registro, fracao, mesclar, numero, numerosDe, registro, secao } from './cfg';
 import { clamp, clamp01, sementeDaCelula } from './rng';
 import type { Vec2, Vec2i } from './vec';
@@ -137,6 +139,8 @@ export const PADRAO = {
     salgueiro: { carga: 0.5 },
   },
   foco: { raio_verde: 2.5, jitter_raio: 0.7, alcance_vento: 0.8 },
+  seco: { limiar: 0.5, carga_minima: 0.5, chamusca: 0.45, copa: 0.55, mata: 0.34, baixada: 0.5, agua: 0.5, capim_frio: 0.34 },
+  brasa: { chance_capim: 0.02, chance_arbusto: 0.05, chance_arvore: 0.35, vida_min_s: 1.2, vida_max_s: 3.2, limiar_vento: 0.1, leva_ms: 8, teto: 24 },
   sub_bosque_arbusto: 0.4,
   secura_por_estacao: [0.3, 0.9, 0.6, 0.1],
   secura_fim_do_outono: 0.85,
@@ -155,7 +159,12 @@ function hashCelula(x: number, z: number, semente: number): number {
 }
 
 /** As seções que o passo da grade lê, só de números. */
-const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, foco: PADRAO.foco };
+const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, foco: PADRAO.foco, seco: PADRAO.seco, brasa: PADRAO.brasa };
+/**
+ * A rebrota anda em rodízio: cada subpasso cuida de um lote das células, com os dias que ele esperou. Com o tempo correndo
+ * (mais que isto, em dias de crescimento, por subpasso), todos os lotes vão juntos.
+ */
+const LOTES_DA_REBROTA = 10, DIAS_DO_RODIZIO = 0.002;
 
 interface ParCamada {
   inflamavel: number;
@@ -243,9 +252,9 @@ export function crescimentoDaEstacao(estacao: number, cfg: unknown = {}): number
   return Math.max(0, daEstacao(c, 'crescimento_por_estacao', e));
 }
 
-const VIZ8: ReadonlyArray<readonly [number, number]> = [
-  [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1],
-];
+/** As 8 vizinhas: as 4 de lado e depois as 4 em diagonal. */
+const VX = [1, -1, 0, 0, 1, -1, 1, -1], VZ = [0, 0, 1, -1, 1, 1, -1, -1];
+const DE_LADO = 4;
 
 export class Fogo {
   readonly largura: number;
@@ -259,6 +268,8 @@ export class Fogo {
   readonly resta: Record<Camada, Float32Array>;
   /** Umidade de base (bioma). */
   readonly umidadeBase: Float32Array;
+  /** 0..1: quanto o lugar fica verde na seca (mata, sombra, baixada, água perto), e segura o incêndio. */
+  readonly verdor: Float32Array;
   /** Intensidade do fogo (0 = apagado). */
   readonly calor: Float32Array;
   /** Calor recebido das vizinhas, rumo ao limiar. */
@@ -280,6 +291,19 @@ export class Fogo {
   private readonly cfg: Readonly<typeof GRADE>;
   private readonly _par: Record<Camada, ParCamada>;
   private readonly _ativos = new Set<number>();
+  /** Das ativas, as que queimam ou aquecem: o incêndio anda por elas, e as queimadas que rebrotam não pesam nele. */
+  private readonly _quentes = new Set<number>();
+  /** Os dias de crescimento que cada lote da rebrota ainda não recebeu, e o lote da vez. */
+  private readonly _porCrescer = new Float64Array(LOTES_DA_REBROTA);
+  private _lote = 0;
+  /** Rascunho do subpasso, limpo no fim dele: a dose de cada vizinha, a maior de uma só (−1: nenhuma) e se é mato seco (0: por ver, 1: não, 2: sim). */
+  private readonly _dose: Float64Array;
+  private readonly _maiorDose: Float64Array;
+  private readonly _seca: Uint8Array;
+  private _tocadas: number[] = [];
+  private _vistas: number[] = [];
+  /** As brasas no ar, em metros de mundo. */
+  readonly brasas: Brasas;
   private _resto = 0;
   /** Focos vivos: centro em células de MUNDO, raio e células queimando dele. */
   private readonly _focos = new Map<number, { x: number; z: number; raio: number; refs: number }>();
@@ -298,12 +322,16 @@ export class Fogo {
     this.carga = nova();
     this.resta = nova();
     this.umidadeBase = new Float32Array(n);
+    this.verdor = new Float32Array(n);
     this.calor = new Float32Array(n);
     this.aquecimento = new Float32Array(n);
     this.queimado = new Float32Array(n);
     this.exposta = new Uint8Array(n);
     this.acesas = new Uint8Array(n);
     this.foco = new Int32Array(n).fill(-1);
+    this._dose = new Float64Array(n);
+    this._maiorDose = new Float64Array(n).fill(-1);
+    this._seca = new Uint8Array(n);
     const camadas = numerosDe(secao(cfg, 'camadas'), PADRAO.camadas);
     const par = (nome: Camada): ParCamada => {
       const d = camadas[nome];
@@ -315,6 +343,7 @@ export class Fogo {
       };
     };
     this._par = { capim: par('capim'), arbusto: par('arbusto'), arvore: par('arvore') };
+    this.brasas = new Brasas(this.cfg.brasa);
   }
 
   /** @copia indice: uma linha sobre a grade da própria classe, lida por célula no passo do fogo: dividi-la com a água só somaria uma chamada. */
@@ -385,11 +414,12 @@ export class Fogo {
     this.calor[i] = 0;
     this.acesas[i] = 0;
     this.foco[i] = -1;
+    this._quentes.delete(i);
     this._ativos.add(i);
     this.versao++;
   }
 
-  /** Raio de alcance de um foco novo (vegetação verde; a seca virá depois). */
+  /** Raio de alcance de um foco novo na vegetação verde. */
   private raioDoFoco(): number {
     return Math.max(0.5, this.cfg.foco.raio_verde);
   }
@@ -430,6 +460,31 @@ export class Fogo {
     return clamp01(u);
   }
 
+  /** Este lugar pode queimar? A pergunta única: quem o fogo nunca alcança (o recanto, na E6h) responde aqui. */
+  podeQueimar(i: number): boolean {
+    return this.combustivel(i) > 1e-4;
+  }
+
+  /** Mato SECO: a estação secou, a célula não é úmida nem verde e tem o que queimar (a terra nua não leva o fogo adiante). */
+  seca(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): boolean {
+    const { limiar, carga_minima } = this.cfg.seco, secura = clamp01(amb.secura);
+    if (secura < limiar || this.combustivel(i) < carga_minima) return false;
+    if (secura * (1 - this.verdor[i]) < limiar) return false;
+    return secura * (1 - this.verdor[i]) * (1 - this.umidade(i, amb, agua)) >= limiar;
+  }
+
+  /** No verde junto do mato seco que arde, esta célula é das que ainda queimam? (A clareira de terra e o que já queimou, não.) */
+  private chamusca(i: number): boolean {
+    const v = this.verdor[i], { chamusca, carga_minima } = this.cfg.seco;
+    return v > 0 && v < 1 && this.combustivel(i) >= carga_minima && hashCelula(this.origem[0] + (i % this.largura), this.origem[1] + Math.floor(i / this.largura), this.semente ^ 0x2f35) < chamusca;
+  }
+
+  /** `seca` para a célula que já queima: conta o mato que havia nela, com a umidade `u` já lida. */
+  private eraSeca(i: number, secura: number, u: number): boolean {
+    const { limiar, carga_minima } = this.cfg.seco, { capim, arbusto, arvore } = this.carga;
+    return clamp01(secura) * (1 - this.verdor[i]) * (1 - u) >= limiar && capim[i] + arbusto[i] + arvore[i] >= carga_minima;
+  }
+
   /** Inflamabilidade da célula: média das camadas pesada pelo combustível. */
   private inflamavel(i: number): number {
     let s = 0, p = 0;
@@ -458,7 +513,7 @@ export class Fogo {
     if (!this.dentro(c)) return false;
     const i = this.indice(c);
     if (this.calor[i] > 0) return true;
-    if (this.combustivel(i) <= 1e-4) return false;
+    if (!this.podeQueimar(i)) return false;
     if (this.umidade(i, amb, agua) >= this.cfg.campo.umidade_nao_queima) return false;
     const id = this._proxFoco++;
     this._focos.set(id, {
@@ -468,11 +523,15 @@ export class Fogo {
       refs: 0,
     });
     this.foco[i] = id;
-    this.inflamar(i);
-    return true;
+    this.inflamar(i, amb, agua);
+    if (this.calor[i] > 0) return true;
+    // Só restos, nenhuma camada pega.
+    this._focos.delete(id);
+    this.foco[i] = -1;
+    return false;
   }
 
-  private inflamar(i: number): void {
+  private inflamar(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): void {
     const foco = this._focos.get(this.foco[i]);
     if (!foco) return;
     let bits = 0;
@@ -484,19 +543,42 @@ export class Fogo {
       }
     });
     if (!bits) return;
+    if (this.seca(i, amb, agua)) this.soltarBrasa(i, bits);
     this.acesas[i] = bits;
     this.calor[i] = calor;
     foco.refs++;
     this.aquecimento[i] = 0;
     this.queimado[i] = Math.max(this.queimado[i], 0.01);
     this._ativos.add(i);
+    this._quentes.add(i);
     this.versao++;
+  }
+
+  /** O mato seco que pega fogo às vezes solta uma brasa: a sorte é da célula de mundo, e a árvore solta mais. */
+  private soltarBrasa(i: number, bits: number): void {
+    const { chance_capim, chance_arbusto, chance_arvore } = this.cfg.brasa;
+    const chance = bits & 4 ? chance_arvore : bits & 2 ? chance_arbusto : chance_capim;
+    const x = this.origem[0] + (i % this.largura), z = this.origem[1] + Math.floor(i / this.largura);
+    if (hashCelula(x, z, this.semente ^ 0xb7a5) < chance) this.brasas.soltar(x + 0.5, z + 0.5, hashCelula(x, z, this.semente ^ 0x71d3));
+  }
+
+  /** As brasas andam com o vento do lugar delas; a que cai em mato seco começa outro foco. */
+  private passoDasBrasas(dt: number, amb: Readonly<AmbienteFogo>, agua?: Agua): void {
+    const [ox, oz] = this.origem, naCelula = (x: number, z: number): Vec2i => ({ x: Math.floor(x) - ox, y: Math.floor(z) - oz });
+    const cairam = this.brasas.passo(dt, (x, z) => {
+      const c = naCelula(x, z);
+      return amb.ventoEm && this.dentro(c) ? amb.ventoEm(c.x, c.y) : amb.vento;
+    });
+    for (const b of cairam) {
+      const c = naCelula(b.x, b.z);
+      if (this.dentro(c) && this.seca(this.indice(c), amb, agua)) this.acender(c, amb, agua);
+    }
   }
 
   /** Células queimando agora. */
   queimando(): number {
     let n = 0;
-    for (const i of this._ativos) if (this.calor[i] > 0) n++;
+    for (const i of this._quentes) if (this.calor[i] > 0) n++;
     return n;
   }
 
@@ -508,6 +590,16 @@ export class Fogo {
   /** Células ativas (queimando, aquecendo ou rebrotando), em ordem de entrada. */
   ativos(): number[] {
     return [...this._ativos];
+  }
+
+  /** Alguma célula queima ou aquece? */
+  get temQuentes(): boolean {
+    return this._quentes.size > 0;
+  }
+
+  /** As células que queimam ou aquecem agora, em ordem de entrada. */
+  quentes(): Iterable<number> {
+    return this._quentes;
   }
 
   /** Quanto do capim da célula o fogo levou (0..1; volta com a rebrota). */
@@ -569,7 +661,8 @@ export class Fogo {
 
   private subpasso(dt: number, amb: Readonly<AmbienteFogo>, dias: number, agua?: Agua): void {
     // L1.6: sem célula ativa o subpasso não muda nada (nem lê o ambiente).
-    if (this._ativos.size === 0) return;
+    if (this._ativos.size === 0 && !this.brasas.voando.length) return;
+    this.passoDasBrasas(dt, amb, agua);
     const { campo: cp, vento: vt, clima: cl, foco: fc } = this.cfg;
     const naoQueima = cp.umidade_nao_queima;
     // Debaixo de chuva o calor chega menos à vizinha: o que arde se apaga sem passar adiante.
@@ -579,16 +672,14 @@ export class Fogo {
     const aFavor = vt.a_favor, contra = vt.contra;
     const forte = vt.forte;
     const w = this.largura, h = this.altura;
-    const lista = [...this._ativos];
+    const lista = [...this._quentes];
     let mudou = false;
 
     // 1) Quem queima consome, aquece as vizinhas e pode apagar. As doses somam
-    //    num mapa à parte e só aquecem depois do laço; o calor muda na hora:
+    //    num rascunho à parte e só aquecem depois do laço; o calor muda na hora:
     //    a célula apagada antes, na ordem da lista, já não conta como vizinha
     //    acesa e pode receber dose das que vêm depois.
-    const doses = new Map<number, number>();
-    /** Maior dose única de cada célula e o foco dela (quem a acende). */
-    const maiorDose = new Map<number, number>();
+    const tocadas = this._tocadas, vistas = this._vistas, doses = this._dose, maiorDose = this._maiorDose;
     const jitterRaio = fc.jitter_raio, alcanceVento = fc.alcance_vento;
     const [ox, oz] = this.origem;
     for (const i of lista) {
@@ -626,10 +717,11 @@ export class Fogo {
       const v = amb.ventoEm ? amb.ventoEm(x, z) : amb.vento;
       const forca = amb.ventoEm ? Math.hypot(v.x, v.y) : forcaGlobal;
       const dirX = forca > 1e-6 ? v.x / forca : 0, dirZ = forca > 1e-6 ? v.y / forca : 0;
-      if (forca >= forte && this.resta.arvore[i] <= 1e-4) {
+      // O vento forte apaga o foco pequeno no verde e na terra quase nua; no mato seco ele só o espalha.
+      if (forca >= forte && this.resta.arvore[i] <= 1e-4 && !this.eraSeca(i, amb.secura, u)) {
         let vizinhas = 0;
-        for (const [dx, dz] of VIZ8) {
-          const nx = x + dx, nz = z + dz;
+        for (let k = 0; k < 8; k++) {
+          const nx = x + VX[k], nz = z + VZ[k];
           if (nx >= 0 && nz >= 0 && nx < w && nz < h && this.calor[nz * w + nx] > 0) vizinhas++;
         }
         if (vizinhas <= 1) this.calor[i] = Math.max(0, this.calor[i] - vt.apaga_foco_pequeno * dt);
@@ -639,55 +731,93 @@ export class Fogo {
         mudou = true;
         continue;
       }
-      for (const [dx, dz] of VIZ8) {
-        const nx = x + dx, nz = z + dz;
+      // Alcance do foco (vegetação verde): a vizinha fora dele só aquece se for mato seco.
+      const foco = this._focos.get(this.foco[i]);
+      if (!foco) continue;
+      const f = Math.min(1, forca), aquece = this.calor[i] * taxa * dt;
+      for (let k = 0; k < 8; k++) {
+        const dx = VX[k], dz = VZ[k], nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
         const j = nz * w + nx;
-        if (this.calor[j] > 0 || this.combustivel(j) <= 1e-4) continue;
-        // Alcance do foco (vegetação verde): a vizinha fora dele não aquece.
-        const foco = this._focos.get(this.foco[i]);
-        if (!foco) continue;
+        if (this.calor[j] > 0 || !this.podeQueimar(j)) continue;
         const vx = ox + nx + 0.5 - foco.x, vz = oz + nz + 0.5 - foco.z;
-        const dist = Math.hypot(vx, vz);
-        const cosV = dist > 1e-6 ? Math.max(0, (vx * dirX + vz * dirZ) / dist) : 0;
-        const alcance = foco.raio * (1 + alcanceVento * Math.min(1, forca) * cosV) +
-          jitterRaio * (hashCelula(ox + nx, oz + nz, this.semente ^ 0x51ed) * 2 - 1);
-        if (dist > alcance) continue;
-        const l = Math.hypot(dx, dz);
-        const alinhado = (dx * dirX + dz * dirZ) / l;
-        const f = Math.min(1, forca);
+        const dist = Math.sqrt(vx * vx + vz * vz);
+        // Longe do foco o sorteio do alcance não muda nada: só o mato seco conta.
+        let longe = dist > foco.raio * (1 + alcanceVento) + jitterRaio;
+        if (!longe && dist > foco.raio - jitterRaio) {
+          const cosV = Math.max(0, (vx * dirX + vz * dirZ) / dist);
+          longe = dist > foco.raio * (1 + alcanceVento * f * cosV) + jitterRaio * (hashCelula(ox + nx, oz + nz, this.semente ^ 0x51ed) * 2 - 1);
+        }
+        if (longe) {
+          if (!this._seca[j]) {
+            this._seca[j] = this.seca(j, amb, agua) ? 2 : 1;
+            vistas.push(j);
+          }
+          // Só o mato seco que arde leva o fogo longe: a borda do verde chamusca aqui e ali, e dela não passa.
+          if ((this._seca[j] === 1 && !this.chamusca(j)) || !this.eraSeca(i, amb.secura, u)) continue;
+        }
+        const alinhado = (dx * dirX + dz * dirZ) * (k < DE_LADO ? 1 : Math.SQRT1_2);
         const fatorVento = alinhado >= 0 ? 1 + (aFavor - 1) * alinhado * f : 1 - (1 - contra) * -alinhado * f;
-        const dose = this.calor[i] * taxa * fatorVento * (dx !== 0 && dz !== 0 ? diagonal : 1) * dt;
-        doses.set(j, (doses.get(j) ?? 0) + dose);
-        if (dose > (maiorDose.get(j) ?? -1)) {
-          maiorDose.set(j, dose);
+        const dose = aquece * fatorVento * (k < DE_LADO ? 1 : diagonal);
+        if (maiorDose[j] < 0) tocadas.push(j);
+        doses[j] += dose;
+        // A maior dose diz de que foco é a célula que ela acender.
+        if (dose > maiorDose[j]) {
+          maiorDose[j] = dose;
           this.foco[j] = this.foco[i];
         }
       }
     }
-    for (const [j, d] of doses) {
-      this.aquecimento[j] += d;
+    for (const j of tocadas) {
+      this.aquecimento[j] += doses[j];
       this._ativos.add(j);
+      this._quentes.add(j);
     }
 
-    // 2) Ignição, esfriamento do aquecimento e rebrota.
+    // 2) Ignição e esfriamento do aquecimento.
     const esfria = cp.esfria_aquecimento;
-    for (const i of [...this._ativos]) {
+    for (const i of [...this._quentes]) {
       if (this.calor[i] > 0) continue;
       if (this.aquecimento[i] > 0) {
         const u = this.umidade(i, amb, agua);
-        if (u < naoQueima && this.combustivel(i) > 1e-4 && this.aquecimento[i] >= this.limiar(i, u) &&
+        if (u < naoQueima && this.podeQueimar(i) && this.aquecimento[i] >= this.limiar(i, u) &&
             this._focos.has(this.foco[i])) {
-          this.inflamar(i);
+          this.inflamar(i, amb, agua);
           mudou = true;
           continue;
         }
-        if (!doses.has(i)) this.aquecimento[i] = Math.max(0, this.aquecimento[i] - esfria * dt);
+        if (maiorDose[i] < 0) this.aquecimento[i] = Math.max(0, this.aquecimento[i] - esfria * dt);
       }
-      if (dias > 0 && amb.crescimento > 0) mudou = this.rebrotar(i, dias * amb.crescimento) || mudou;
-      if (this.aquecimento[i] <= 0 && !this.emRebrota(i)) this._ativos.delete(i);
+      if (this.aquecimento[i] > 0) continue;
+      this._quentes.delete(i);
+      if (!this.emRebrota(i)) this._ativos.delete(i);
     }
+    for (const j of tocadas) {
+      doses[j] = 0;
+      maiorDose[j] = -1;
+    }
+    for (const j of vistas) this._seca[j] = 0;
+    tocadas.length = vistas.length = 0;
+    if (this.crescer(dias * amb.crescimento)) mudou = true;
     if (mudou) this.versao++;
+  }
+
+  /** A rebrota do lote da vez, com os dias que ele esperou; a célula que voltou inteira sai das ativas. */
+  private crescer(dias: number): boolean {
+    if (dias > 0) for (let k = 0; k < LOTES_DA_REBROTA; k++) this._porCrescer[k] += dias;
+    const todos = dias > DIAS_DO_RODIZIO, lote = this._lote;
+    this._lote = (lote + 1) % LOTES_DA_REBROTA;
+    let mudou = false;
+    for (const i of this._ativos) {
+      const l = i % LOTES_DA_REBROTA;
+      if ((l !== lote && !todos) || this.calor[i] > 0) continue;
+      const espera = this._porCrescer[l];
+      if (espera > 0) mudou = this.rebrotar(i, espera) || mudou;
+      if (!this._quentes.has(i) && !this.emRebrota(i)) this._ativos.delete(i);
+    }
+    if (todos) this._porCrescer.fill(0);
+    else this._porCrescer[lote] = 0;
+    return mudou;
   }
 
   private apagar(i: number): void {
@@ -776,7 +906,9 @@ export class Fogo {
       const y = (iAnt - xa) / La - dz;
       if (x < 0 || y < 0 || x >= L || y >= this.altura) continue;
       this._ativos.add(y * L + x);
+      if (anterior._quentes.has(iAnt)) this._quentes.add(y * L + x);
     }
+    this.brasas.receber(anterior.brasas);
     if (n > 0) this.versao++;
     return n;
   }

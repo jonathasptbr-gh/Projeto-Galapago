@@ -79,7 +79,7 @@ describe('o junco que a cratera arrancou', () => {
 });
 
 describe('a copa queimada no aterro', () => {
-  const SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
+  const VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
   it.each(JANELAS_4_SEMENTES)('fica queimada, passa a troca de janela e volta aos poucos com a rebrota (%i, %i, %i)', (s, x, z) => {
     const mapa = gerarJanela(x, z, s), veg = gerarVegetacaoDaJanela(mapa), novo = (e: EdicaoRelevo[] = []): Fogo => fogoDaJanela(mapa, veg, e, fogoJson as never);
     const f = novo();
@@ -95,8 +95,8 @@ describe('a copa queimada no aterro', () => {
     let provadas = 0, selo: EdicaoRelevo | null = null, alvo = -1;
     for (let i = 0; i < sos.length && provadas < 5; i += 7) {
       const a = sos[i];
-      if (!f.acender(cel(a), SECO)) continue;
-      for (let t = 0; t < 60; t += 0.1) f.passo(0.1, SECO);
+      if (!f.acender(cel(a), VERDE)) continue;
+      for (let t = 0; t < 60; t += 0.1) f.passo(0.1, VERDE);
       ver(f);
       if (copa(i) > 0.05) continue;
       const e: EdicaoRelevo = { x: a.x + 1, z: a.z, raio: 3, altura: 0.8 };
@@ -105,7 +105,7 @@ describe('a copa queimada no aterro', () => {
       expect(copa(i)).toBeLessThan(0.05);
       // O chão novo é terra limpa: sem a marca da queimada e sem pegar fogo.
       expect(f.estado(cel(a))).toBe('viva');
-      expect(f.acender(cel(a), SECO)).toBe(false);
+      expect(f.acender(cel(a), VERDE)).toBe(false);
       if (!selo) { selo = e; alvo = i; }
       provadas++;
     }
@@ -116,7 +116,7 @@ describe('a copa queimada no aterro', () => {
     expect(copa(alvo)).toBeLessThan(0.05);
     const alturas = [copa(alvo)];
     for (let k = 0; k < 400 && alturas[alturas.length - 1] < 1; k++) {
-      g.passo(0.1, { ...SECO, crescimento: 1, dias: 0.1 });
+      g.passo(0.1, { ...VERDE, crescimento: 1, dias: 0.1 });
       ver(g);
       alturas.push(copa(alvo));
     }
@@ -126,10 +126,10 @@ describe('a copa queimada no aterro', () => {
 });
 
 it.each([42, 7, 5, 9001])('aterro em cima da queimada: a moita segue queimada e volta com a rebrota, e a mancha some (semente %i)', (s) => {
-  const f = new Fogo(13, 13, [s % 50, 3], s, fogoJson as never), SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
+  const f = new Fogo(13, 13, [s % 50, 3], s, fogoJson as never), VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('floresta', null, true, fogoJson as never));
-  f.acender({ x: 6, y: 6 }, SECO);
-  for (let t = 0; t < 60; t += 0.1) f.passo(0.1, SECO);
+  f.acender({ x: 6, y: 6 }, VERDE);
+  for (let t = 0; t < 60; t += 0.1) f.passo(0.1, VERDE);
   const view = criarFogoView(new THREE.Group()), ver = (): void => view.atualizar(f, 0, 1, { x: 0, z: 0 }, () => 0);
   const i = 6 * 13 + 6, marca = (): number => (UNIFORMES_QUEIMA_CHAO.tQueimaChao.value.image.data as Uint8Array)[i * 4 + 3];
   ver();
@@ -138,7 +138,7 @@ it.each([42, 7, 5, 9001])('aterro em cima da queimada: a moita segue queimada e 
   aplicarSeloAoFogo(f, e, [e]);
   ver();
   expect([f.arbustoQueimado(i), f.capimQueimado(i), marca()]).toEqual([1, 1, 0]);
-  for (let t = 0; t < 60; t += 0.1) f.passo(0.1, { ...SECO, crescimento: 1, dias: 0.2 });
+  for (let t = 0; t < 60; t += 0.1) f.passo(0.1, { ...VERDE, crescimento: 1, dias: 0.2 });
   expect([f.arbustoQueimado(i), f.capimQueimado(i), f.nAtivos]).toEqual([0, 0, 0]);
   // Na cratera a planta sai de vez.
   const c: EdicaoRelevo = { ...e, altura: -0.8 };
@@ -147,10 +147,10 @@ it.each([42, 7, 5, 9001])('aterro em cima da queimada: a moita segue queimada e 
 });
 
 it('a árvore na beira da cratera fica de pé e guarda a copa queimada', () => {
-  const f = new Fogo(13, 13, [0, 0], 42, fogoJson as never), SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
+  const f = new Fogo(13, 13, [0, 0], 42, fogoJson as never), VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('floresta', 'arvore', true, fogoJson as never));
-  f.acender({ x: 6, y: 6 }, SECO);
-  for (let t = 0; t < 90; t += 0.1) f.passo(0.1, SECO);
+  f.acender({ x: 6, y: 6 }, VERDE);
+  for (let t = 0; t < 90; t += 0.1) f.passo(0.1, VERDE);
   const e: EdicaoRelevo = { x: 6.5, z: 6.5, ...SELO_RELEVO.cratera }, crs = crateras([e]);
   aplicarSeloAoFogo(f, e, [e]);
   let beira = 0;

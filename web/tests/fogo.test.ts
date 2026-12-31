@@ -209,6 +209,8 @@ describe('ignição e espalhamento', () => {
 
 describe('vegetação verde: alcance limitado a partir do foco', () => {
   const VERDE = {};
+  /** A primavera: nada fica seco. */
+  const NO_VERDE: AmbienteFogo = { ...SECO, secura: 0.3 };
   const alcanceMax = 2.5 * (1 + 0.8) + 0.7 + 0.01; // raio, vento máximo e desvio
 
   function longeDoFoco(f: Fogo, fx: number, fz: number): number {
@@ -221,11 +223,11 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
     return maior;
   }
 
-  for (const [nome, bioma, arvore] of [['campo seco', 'campo', null], ['mata', 'floresta', 'mata']] as const) {
+  for (const [nome, bioma, arvore] of [['campo', 'campo', null], ['mata', 'floresta', 'mata']] as const) {
     it(`${nome}: queima uma pequena região em volta do foco e apaga`, () => {
       const f = grade(30, 30, bioma, arvore, VERDE);
       f.acender({ x: 15, y: 15 }, SECO);
-      rodar(f, 120, { ...SECO, secura: 1 });
+      rodar(f, 120, NO_VERDE);
       const n = queimadas(f);
       console.log(`[foco verde] ${nome}: ${n} células, mais longe ${longeDoFoco(f, 15, 15).toFixed(2)}`);
       expect(n).toBeGreaterThanOrEqual(5);
@@ -239,7 +241,7 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
   it('o vento estica o alcance a favor dele', () => {
     const f = grade(31, 15, 'campo', null, VERDE);
     f.acender({ x: 15, y: 7 }, SECO);
-    rodar(f, 60, { ...SECO, secura: 1, vento: { x: 0.6, y: 0 } });
+    rodar(f, 60, { ...NO_VERDE, vento: { x: 0.6, y: 0 } });
     let leste = 0, oeste = 0;
     for (let i = 0; i < f.calor.length; i++) {
       if (f.queimado[i] <= 0 && f.calor[i] <= 0) continue;
@@ -255,7 +257,7 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
     const f = grade(40, 15, 'campo', null, VERDE);
     for (let x = 5; x <= 30; x += 5) f.acender({ x, y: 7 }, SECO);
     expect(f.focosVivos()).toBe(6);
-    rodar(f, 90, { ...SECO, secura: 1 });
+    rodar(f, 90, NO_VERDE);
     for (let i = 0; i < f.calor.length; i++) {
       if (f.queimado[i] <= 0) continue;
       expect(Math.abs(Math.floor(i / f.largura) - 7)).toBeLessThanOrEqual(3);

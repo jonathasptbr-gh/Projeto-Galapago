@@ -100,7 +100,7 @@ describe('microfauna', () => {
     expect(mf.bichos.size).toBeGreaterThan(0);
     expect(mf.bichos.size).toBeLessThanOrEqual(DEFS_MICRO.populacao.max);
     const [id, b] = [...mf.bichos].find(([, x]) => x.esp === 'insetos') ?? [...mf.bichos][0];
-    mf.passo(0.01, jog({ x: 40, z: 40 }), ctx({ dias: 0.1 }), mundo, { abalos: [{ tipo: 'fogo', x: b.x, z: b.z }] });
+    mf.passo(0.01, jog({ x: 40, z: 40 }), ctx({ dias: 0.1 }), { ...mundo, queimado: (c) => c.x === b.x && c.z === b.z });
     expect(mf.bichos.has(id)).toBe(false);
     mf.refazer(0, 0, mundo, ctx({ dias: 0.9 }));
     expect(mf.bichos.has(id)).toBe(false);

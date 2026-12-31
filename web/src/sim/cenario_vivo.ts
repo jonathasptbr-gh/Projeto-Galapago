@@ -858,11 +858,9 @@ export class CenarioVivo {
   /**
    * R18: um abalo (m, mundo): no raio, o voador é empurrado para fora (o
    * vento da habilidade como rajada forte) e o esquilo corre para o tronco.
-   * O fogo marca o ponto que queima por `queima_s` s.
    */
   abalo(a: Abalo): void {
     const R = DEFS_REACAO;
-    if (a.tipo === 'fogo') this.fogo.marcar(a.x, a.z);
     const raio = raioDoAbalo(a, R);
     for (const s of this.seres.values()) {
       if (Math.hypot(s.x - a.x, s.z - a.z) > raio) continue;
@@ -873,16 +871,11 @@ export class CenarioVivo {
     }
   }
 
-  /**
-   * R18: o fogo queima o ser a até `queima_m` de um impacto recente ou numa
-   * célula em chamas (a cada 0,25 s); o esquilo no alto do tronco escapa. O
-   * queimado volta em `volta_queimado_s` s.
-   */
+  /** O que o fogo queima volta em `volta_queimado_s` s; o esquilo no alto do tronco escapa. */
   private passoDoFogo(dt: number, m: MundoCena): void {
     if (!this.fogo.passo(dt, m)) return;
     for (const [id, s] of this.seres) {
-      if (s.esp === 'esquilo' && s.sobe > 1) continue;
-      if (!this.fogo.queima(s.x, s.z, m)) continue;
+      if (!m.queimado!({ x: s.x, z: s.z, alto: s.esp === 'esquilo' ? s.sobe : 0 })) continue;
       this.seres.delete(id);
       if (!s.teste) this.fora.set(id, this.relogio + DEFS_REACAO.volta_queimado_s);
       this.queimados++;

@@ -31,6 +31,7 @@ import { MOLHADO, desenhoDaAgua } from './agua_editada';
 import { aguaVizinha, alcancada, cortaACaminho, disparar, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, temperamentoDoPeixe, trechoMolhado, type DefsFuga, type Esconderijo, type MapaDeFuga, type PedraNaAgua } from './fuga_peixe';
 import { ORCAMENTO } from './ritmo_quadros';
 import { LEVE, sobraDoVento } from './peso_vento';
+import type { CorpoNoFogo } from './queimadura';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -153,8 +154,8 @@ export interface MundoMicro {
   coberta?(x: number, z: number): boolean;
   /** LC5: na mata, o ponto é relva de clareira, com a vida do campo? */
   relva?(x: number, z: number): boolean;
-  /** R18: a célula do ponto está em chamas? */
-  queimando?(x: number, z: number): boolean;
+  /** O fogo queima este corpo (`queimadura`)? */
+  queimado?(corpo: CorpoNoFogo): boolean;
   /** R18: a copa mais perto até `raio` m: o centro e a altura (m, mundo) onde a copa começa; ou `null`. */
   copa?(x: number, z: number, raio: number): { x: number; z: number; raio: number; topo: number } | null;
   /**
@@ -1039,18 +1040,17 @@ export class Microfauna {
   /**
    * R18: um abalo (m, mundo). No raio: o voador é empurrado para fora (a nuvem se desfaz);
    * o pássaro levanta voo e pousa longe; o bicho do chão foge para o refúgio
-   * ou para o primeiro abrigo; o da água mergulha para longe. O fogo marca o
-   * ponto que queima por `queima_s` s.
+   * ou para o primeiro abrigo; o da água mergulha para longe, e a fumaça não o alcança.
    */
   abalo(a: Abalo, m: MundoMicro): void {
     const R = DEFS_REACAO;
     this.abalos[a.tipo] = (this.abalos[a.tipo] ?? 0) + 1;
-    if (a.tipo === 'fogo') this.fogo.marcar(a.x, a.z);
     const raio = raioDoAbalo(a, R);
     for (const b of this.bichos.values()) {
       const dist = Math.hypot(b.x - a.x, b.z - a.z);
       if (dist > raio) continue;
       const d = this.defs.especies[b.esp];
+      if (a.tipo === 'fumaca' && d.captura === 'agua') continue;
       if (b.der) {
         const vento = a.tipo === 'vento';
         empurrarDeriva(b.der, a, b.x, b.z, b.fase, vento ? R.vento_forca : R.empurrao, vento ? R.vento_s : R.empurrao_s);
@@ -1639,19 +1639,13 @@ export class Microfauna {
     b.fugaZ = null;
   }
 
-  /**
-   * R18: o fogo queima quem fica a até `queima_m` de um impacto recente e
-   * quem está numa célula em chamas (lida a cada 0,25 s). Escapam o
-   * escondido (na toca, no junco), o da água e o pássaro no alto.
-   * Devolve os ids queimados.
-   */
+  /** Os ids que o fogo queimou. Escapam o escondido (na toca, no junco), o da água e o pássaro no alto. */
   private passoDoFogo(dt: number, m: MundoMicro): readonly string[] {
     if (!this.fogo.passo(dt, m)) return NENHUM;
     const out: string[] = [];
     for (const b of this.bichos.values()) {
       if (b.estado === 'escondido' || this.defs.especies[b.esp].captura === 'agua') continue;
-      if (b.esp === 'passaro' && (b.voo > 1 || b.poleiroY !== null)) continue;
-      if (this.fogo.queima(b.x, b.z, m)) out.push(b.id);
+      if (m.queimado!({ x: b.x, z: b.z, alto: b.poleiroY !== null ? Infinity : b.voo })) out.push(b.id);
     }
     return out;
   }

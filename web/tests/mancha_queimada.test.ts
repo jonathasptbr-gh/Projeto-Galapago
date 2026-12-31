@@ -17,17 +17,17 @@ import { compilar } from './apoio/shader';
 
 /** B83 — depois do fogo: a mancha do chão sem a grade, e a moita queimada que não esconde. */
 
-const SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
+const VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
 const SEMENTES = [42, 7, 1234, 99];
 const rodar = (f: Fogo, s: number, amb: AmbienteFogo): void => { for (let t = 0; t < s; t += 0.1) f.passo(0.1, amb); };
-const rebrotar = (f: Fogo, dias: number): void => rodar(f, 10, { ...SECO, crescimento: 1, dias: dias / 100 });
+const rebrotar = (f: Fogo, dias: number): void => rodar(f, 10, { ...VERDE, crescimento: 1, dias: dias / 100 });
 
 /** Um campo de 13 × 13 que queimou inteiro em volta de (6, 6) e apagou. */
 function queimada(semente: number): Fogo {
   const f = new Fogo(13, 13, [semente % 50, 3], semente, fogoJson);
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('campo', null, false, fogoJson));
-  f.acender({ x: 6, y: 6 }, SECO);
-  rodar(f, 60, SECO);
+  f.acender({ x: 6, y: 6 }, VERDE);
+  rodar(f, 60, VERDE);
   return f;
 }
 
@@ -116,7 +116,7 @@ describe('a mancha queimada não mostra a grade', () => {
     expect(Math.max(...(brasa(cinza) as unknown as number[]))).toBe(0);
     const g = new Fogo(13, 13, f.origem as [number, number], 42, fogoJson);
     g.definirCelula({ x: 6, y: 6 }, fichaDaCelula('floresta', null, true, fogoJson));
-    g.acender({ x: 6, y: 6 }, SECO);
+    g.acender({ x: 6, y: 6 }, VERDE);
     mostrar(g);
     em = await mancha();
     expect((brasa(em(...meio)) as unknown as number[])[0]).toBeGreaterThan(0.2);
@@ -161,12 +161,12 @@ describe('a moita queimada não esconde', () => {
     const moitas = moitasDaBeira(cartoes);
     for (const m of moitas.filter((p) => p.x > x + 6 && p.x < x + 74 && p.z > z + 6 && p.z < z + 74).slice(0, 4)) {
       const f = fogoDaJanela(mapa, veg, [], fogoJson);
-      if (!f.acender({ x: Math.floor(m.x) - x, y: Math.floor(m.z) - z }, SECO)) continue;
+      if (!f.acender({ x: Math.floor(m.x) - x, y: Math.floor(m.z) - z }, VERDE)) continue;
       const cena = new THREE.Group(), view = criarFogoView(cena);
       const sombra = malhaSombraMoitas(sombraDasMoitas(cartoes.filter((p) => p.x === m.x && p.z === m.z), () => 0))!;
       cena.add(sombra);
       const pos = sombra.geometry.getAttribute('position') as THREE.BufferAttribute, inteira = [...pos.array], versao = pos.version;
-      rodar(f, 60, SECO);
+      rodar(f, 60, VERDE);
       const v = (): void => view.atualizar(f, 0, 1, { x: m.x, z: m.z }, () => 0);
       v();
       expect(f.capimQueimado((Math.floor(m.z) - z) * 80 + Math.floor(m.x) - x)).toBe(1);
@@ -215,8 +215,8 @@ describe('a moita queimada não esconde', () => {
       const plantas = [planta(2), planta(10)];
       const esconde = (p: PlantaChao): boolean => abrigoDePlantasDePe(plantas, f, p.x, p.z) >= 0.5;
       expect(plantas.map(esconde)).toEqual([true, true]);
-      f.acender({ x: 2, y: 6 }, SECO);
-      rodar(f, 30, SECO);
+      f.acender({ x: 2, y: 6 }, VERDE);
+      rodar(f, 30, VERDE);
       expect(plantas.map(esconde), especie).toEqual([false, true]);
       // O capim volta antes; o arbusto, só depois.
       rebrotar(f, 2);
@@ -247,8 +247,8 @@ describe('a moita queimada não esconde', () => {
     const { UNIFORMES_QUEIMA } = await import('../src/queima_grama');
     const f = new Fogo(13, 13, [s % 50, 3], s, fogoJson);
     for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('campo', null, false, fogoJson));
-    f.acender({ x: 6, y: 6 }, SECO);
-    rodar(f, 4, SECO);
+    f.acender({ x: 6, y: 6 }, VERDE);
+    rodar(f, 4, VERDE);
     mostrar(f);
     const { data } = UNIFORMES_QUEIMA.tQueima.value.image as { data: Uint8Array };
     const em = (x: number, z: number): number => data[Math.min(12, Math.max(0, z)) * 13 + Math.min(12, Math.max(0, x))] / 255;

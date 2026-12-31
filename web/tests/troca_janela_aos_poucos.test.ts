@@ -54,7 +54,8 @@ describe('o Worker manda prontas as ravinas e a serra do fogo', () => {
   it.each(SEMENTES)('semente %i: o fogo com a serra do Worker é o da conta direta', (semente) => {
     const [sx, sz] = lugarDeSerra(semente);
     const mapa = gerarJanela(sx, sz, semente), veg = gerarVegetacaoDaJanela(mapa);
-    const doWorker = estaticoDaJanela(mapa), serra = structuredClone(doWorker.serra);
+    const doWorker = estaticoDaJanela(mapa, {}, veg), { serra, verdor } = structuredClone({ serra: doWorker.serra, verdor: doWorker.verdor });
+    expect(buffersDoEstatico(doWorker)).toContain(doWorker.verdor!.buffer);
     expect(buffersDoEstatico(doWorker)).toContain(doWorker.serra!.buffer);
     expect(serra).toEqual(serraDoFogo(mapa));
     // A conta de cada célula, à parte, com a serra encostada na borda da janela.
@@ -65,8 +66,9 @@ describe('o Worker manda prontas as ravinas e a serra do fogo', () => {
     });
     expect([...serra!]).toEqual(aMao);
     expect(serra!.some((v) => v > 0)).toBe(true);
-    const pronto = fogoDaJanela(mapa, veg, [], fogoJson, serra), direto = fogoDaJanela(mapa, veg, [], fogoJson);
+    const pronto = fogoDaJanela(mapa, veg, [], fogoJson, serra, verdor), direto = fogoDaJanela(mapa, veg, [], fogoJson);
     expect(pronto).toEqual(direto);
+    expect(fogoDaJanela(mapa, veg, [], fogoJson, serra, new Float32Array(serra!.length)).verdor).not.toEqual(direto.verdor);
     // A serra que chega é a que vale: sem ela, a ficha é outra.
     expect(fogoDaJanela(mapa, veg, [], fogoJson, new Uint8Array(serra!.length)).carga).not.toEqual(direto.carga);
   });

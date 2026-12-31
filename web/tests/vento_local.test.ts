@@ -12,7 +12,7 @@ const A = ventoJson.anel, DT = 1 / 60;
 const PULOS = [[0, 0, 0], [200, -280, 0.7], [-1500, 930, 2.4], [48, 48, -1.9]].map(([x, y, r]) => ({ a: { x, y }, b: { x: x + 3 * Math.cos(r), y: y + 3 * Math.sin(r) }, r }));
 type Pulo = (typeof PULOS)[number];
 
-const solto = (p: Pulo): VentoLocal => { const l = new VentoLocal(A); l.soltarAnel(p.a, p.b, p.a); return l; };
+const solto = (p: Pulo): VentoLocal => { const l = new VentoLocal(A); l.soltarAnel(p.a, p.b); return l; };
 const andar = (l: { avancar(dt: number): void }, s: number): void => { for (let i = 0; i < Math.round(s / DT); i++) l.avancar(DT); };
 /** O ponto a `r` m ao lado do meio da linha do pulo, e o quanto `v` empurra para fora dali. */
 const aoLado = (p: Pulo, r: number): Vec2 => ({ x: (p.a.x + p.b.x) / 2 - r * Math.sin(p.r), y: (p.a.y + p.b.y) / 2 + r * Math.cos(p.r) });
@@ -47,70 +47,43 @@ describe('a onda do anel', () => {
   it('o anel novo toma o lugar do que corre, já no quadro em que nasce', () => {
     const l = solto(PULOS[0]);
     andar(l, 0.5);
-    l.soltarAnel(PULOS[1].a, PULOS[1].b, PULOS[1].a);
+    l.soltarAnel(PULOS[1].a, PULOS[1].b);
     expect(l.anel).toEqual({ a: PULOS[1].a, b: PULOS[1].b, idade: 0, forca: A.forca });
     expect([l.dados[0], l.dados[1], l.dados[4], l.dados[5]]).toEqual([200, -280, 0, Math.fround(A.forca)]);
   });
 });
 
-describe('os empurrões do anel', () => {
-  const em = (l: VentoLocal, r: number, ang: number, c: Vec2): number => { const v = l.empurraoEm({ x: c.x + r * Math.cos(ang), y: c.y + r * Math.sin(ang) }); return v.x * Math.cos(ang) + v.y * Math.sin(ang); };
-
-  it.each(PULOS)('saem de quem pulou, por igual em volta, e enfraquecem parados até acabar (pulo %#)', (p) => {
-    const l = solto(p), cheio = em(l, A.distancia, 0, p.a);
-    expect(cheio).toBeGreaterThan(A.forca);
-    for (let k = 1; k < A.empurroes; k++) expect(em(l, A.distancia, (k / A.empurroes) * 2 * Math.PI, p.a)).toBeCloseTo(cheio);
-    expect(em(l, A.distancia + A.raio + 0.01, 0, p.a)).toBeCloseTo(0);
-    andar(l, A.duracao_s / 2);
-    expect(em(l, A.distancia, 0, p.a)).toBeCloseTo(cheio / 2);
-    andar(l, A.duracao_s / 2 + DT);
-    expect(l.empurraoEm(p.a)).toEqual({ x: 0, y: 0 });
-    expect(em(l, A.distancia, 0, p.a)).toBe(0);
-  });
-
-  it('raio 0 nos dados não vira número inválido, nem em cima de um empurrão', () => {
-    const l = new VentoLocal({ ...A, raio: 0 });
-    l.soltarAnel({ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 0, y: 0 });
-    expect(l.empurraoEm({ x: A.distancia, y: 0 })).toEqual({ x: A.forca, y: 0 });
-  });
-
-  it('pulos seguidos: só os mais novos ficam, até o teto', () => {
-    const l = solto(PULOS[0]), so = solto(PULOS[1]);
-    l.soltarAnel(PULOS[1].a, PULOS[1].b, PULOS[1].a);
-    for (let k = 0; k < 6; k++) expect(em(l, 1.2, k, PULOS[1].a)).toBe(em(so, 1.2, k, PULOS[1].a));
-    // Dos 6 do primeiro sobram os 2 últimos: atrás dele há vento, na frente não.
-    expect(em(l, 3, (5 / 3) * Math.PI, PULOS[0].a)).toBeGreaterThan(0.1);
-    expect(em(l, 3, Math.PI / 2, PULOS[0].a)).toBeCloseTo(0);
-  });
-});
-
 describe('no campo', () => {
   const AQUI = { x: 201.2, y: -280 }, LESTE = { x: 1, y: 0 };
-  const par = (): [Vento, Vento] => { const v = new Vento(ventoJson), g = new Vento(ventoJson); v.avancar(8); g.avancar(8); v.local.soltarAnel(PULOS[1].a, PULOS[1].b, PULOS[1].a); return [v, g]; };
+  const par = (): [Vento, Vento] => { const v = new Vento(ventoJson), g = new Vento(ventoJson); v.avancar(8); g.avancar(8); v.local.soltarAnel(PULOS[1].a, PULOS[1].b); return [v, g]; };
 
-  it('os empurrões somam ao vento do clima, sem crescer com ele, e passam', () => {
+  it('a onda soma ao vento do clima, sem crescer com ele nem virar o rumo dele, e passa', () => {
     const [v, g] = par();
+    andar(v, 0.2);
+    andar(g, 0.2);
+    const p = aoLado(PULOS[1], frenteDoSopro(0.2));
     for (const clima of [1, 2.2]) {
       v.ambiente = g.ambiente = clima;
-      const e = v.local.empurraoEm(AQUI), a = v.vetor(AQUI), b = g.vetor(AQUI);
-      expect(e.x).toBeGreaterThan(2);
-      expect([a.x - b.x, a.y - b.y]).toEqual([expect.closeTo(e.x), expect.closeTo(e.y)]);
+      const o = v.local.ondaEm(p), a = v.vetor(p), b = g.vetor(p);
+      expect(forca(o)).toBeGreaterThan(1);
+      expect([a.x - b.x, a.y - b.y]).toEqual([expect.closeTo(o.x), expect.closeTo(o.z)]);
+      expect(v.direcao(p)).toEqual(g.direcao(p));
     }
-    andar(v, 2);
-    andar(g, 2);
-    expect(v.vetor(AQUI)).toEqual(g.vetor(AQUI));
+    andar(v, SOPRO_VIDA);
+    andar(g, SOPRO_VIDA);
+    expect(v.vetor(p)).toEqual(g.vetor(p));
   });
 
   it('a reserva sem dados é o mesmo anel', () => {
     const [v] = par(), r = new Vento();
     r.avancar(8);
-    for (const p of PULOS.slice(0, 2)) { v.local.soltarAnel(p.a, p.b, p.a); r.local.soltarAnel(p.a, p.b, p.a); }
+    for (const p of PULOS.slice(0, 2)) { v.local.soltarAnel(p.a, p.b); r.local.soltarAnel(p.a, p.b); }
     andar(v, 1);
     andar(r, 1);
     for (const p of [AQUI, { x: 200, y: -278.2 }, { x: 0.8, y: -1.4 }]) expect([r.vetor(p), r.local.ondaEm(p)]).toEqual([v.vetor(p), v.local.ondaEm(p)]);
   });
 
-  it('quem voa sente a onda e a rajada, não a brisa nem os empurrões', () => {
+  it('quem voa sente a onda e a rajada, não a brisa', () => {
     const [v, g] = par(), longe = { x: 260, y: -200 };
     expect(v.noQueVoa(longe, LESTE)).toEqual({ x: v.rajada(longe), z: 0 });
     andar(v, 0.2);
@@ -139,7 +112,7 @@ describe('quanto o que é leve cede ao vento', () => {
     v.criarFrente(p, ventoJson.rajada.forca);
     const naRajada = sobraDoVento(forca(v.noQueVoa(p, rumo)), LEVE);
     expect(naRajada).toBeGreaterThan(0.1);
-    v.local.soltarAnel({ x: -1.5, y: 0 }, { x: 1.5, y: 0 }, { x: 0, y: 0 });
+    v.local.soltarAnel({ x: -1.5, y: 0 }, { x: 1.5, y: 0 });
     andar(v, 0.2);
     expect(sobraDoVento(forca(v.noQueVoa(p, rumo)), LEVE)).toBeGreaterThan(3 * naRajada);
   });

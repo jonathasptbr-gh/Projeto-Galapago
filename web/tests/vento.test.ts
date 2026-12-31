@@ -52,7 +52,7 @@ describe('campo de vento', () => {
       rajada: ['forca', 'periodo_s', 'largura', 'velocidade', 'percurso'],
       vento_forte: ['forca', 'periodo_s', 'duracao_s'],
       turbulencia: ['forca', 'escala', 'velocidade'],
-      anel: ['forca', 'empurroes', 'distancia', 'raio', 'duracao_s', 'teto'],
+      anel: ['forca'],
     };
     for (const secao of Object.keys(esperado)) {
       expect(dados).toHaveProperty(secao);
@@ -203,7 +203,7 @@ describe('campo de vento', () => {
   it('uniformizar tem as chaves, tipos e direção do contrato', () => {
     const v = new Vento(dados);
     v.criarFrente({ x: 3.0, y: 4.0 }, 0.8);
-    v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 }, { x: 1.0, y: 1.0 });
+    v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 });
     v.avancar(0.5);
     const u = v.uniformizar();
     const esperadas = ['direcao', 'forca', 'frente_total', 'tempo'];
@@ -239,15 +239,14 @@ describe('campo de vento', () => {
       { rajada: { largura: 0.0, periodo_s: 0.0, velocidade: -5.0, percurso: 0.0 } },
       { brisa: { forca: NaN, giro_s: 0.0 } },
       { turbulencia: { forca: -50.0, escala: 0.0, velocidade: 0.0 } },
-      { anel: { raio: 0.0, duracao_s: 0.0 } },
-      { anel: { teto: 0, raio: -1.0, duracao_s: -1.0 } },
+      { anel: { forca: NaN } },
       { vento_forte: { forca: Infinity, periodo_s: 0.0, duracao_s: 0.0 } },
       { brisa: 'quebrado', rajada: 3, anel: [] },
     ];
     for (const cfgCaso of casos) {
       const v = new Vento(cfgCaso);
       v.criarFrente({ x: 1.0, y: 1.0 }, 2.0);
-      v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 }, { x: 1.0, y: 1.0 });
+      v.local.soltarAnel({ x: 1.0, y: 1.0 }, { x: 2.0, y: 1.0 });
       for (const t of [0.0, 1.3, 60.0]) {
         v.avancar(t);
         for (const q of pontos()) {

@@ -37,7 +37,8 @@ import { BASE_DAS_FORMAS, LONGE_DO_RELEVO, alturaProcedural, aguaComBordaEm, agu
 import type { Bacia } from './hidrografia';
 import { ravinasNaArea, type RavinaPronta } from './relevo_formas';
 import { pedrasNaArea, type PedrasProntas } from './montanha_pedra';
-import { serraDoFogo } from '../fogo_janela';
+import { COPA_NO_AR } from '../cobertura_copa';
+import { serraDoFogo, verdorDaJanela } from '../fogo_janela';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
 import superficieJson from '../../../../dados/superficie.json';
@@ -83,6 +84,8 @@ export interface EstaticoJanela {
   pedras?: PedrasProntas;
   /** DS20: a urze e o capim da serra por célula, para o fogo (`serraDoFogo`); ausente sem serra. */
   serra?: Uint8Array;
+  /** Quanto cada célula segura o incêndio (`verdorDaJanela`). */
+  verdor?: Float32Array;
   /** Quanto cada meia unidade da janela é grama na montanha (`relvaDaJanela`); ausente sem montanha nela. */
   relva?: Uint8Array;
 }
@@ -128,9 +131,8 @@ export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
   };
 }
 
-/** O raio da copa que abriga o chão da neve e o da que cobre a chuva no ar, sobre o raio da árvore. */
+/** O raio da copa que abriga o chão da neve, sobre o raio da árvore. */
 const COPA_NO_CHAO = 1.4;
-export const COPA_NO_AR = 2.2;
 
 /** Copas da exposição de neve e serapilheira da `Superficie` (mundo). */
 export function copasDaSuperficie(vegetacao: VegetacaoMapa): CopaCenario[] {
@@ -410,6 +412,7 @@ export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegeta
     ...(banhado ? { banhado } : {}),
     ...(vegetacao ? {
       copas: copasDaJanela(mapa, vegetacao),
+      verdor: verdorDaJanela(mapa, vegetacao),
       selos: selosDoCampo(mapa),
       superficie: superficieEstaticaDaJanela(mapa, vegetacao, banhado),
     } : {}),
@@ -423,6 +426,7 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
   if (e.relva) out.push(e.relva.buffer as ArrayBuffer);
   if (e.serra) out.push(e.serra.buffer as ArrayBuffer);
+  if (e.verdor) out.push(e.verdor.buffer as ArrayBuffer);
   if (e.pedras) out.push(e.pedras.telhas.buffer as ArrayBuffer, e.pedras.blocos.buffer as ArrayBuffer, e.pedras.miolo.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
   if (e.bocas) out.push(e.bocas.inicio.buffer as ArrayBuffer, e.bocas.dados.buffer as ArrayBuffer);

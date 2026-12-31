@@ -10,6 +10,9 @@
  * dele.
  */
 
+/** O raio da copa que cobre a chuva e dá sombra, sobre o raio da árvore. */
+export const COPA_NO_AR = 2.2;
+
 export interface CopaCobertura {
   x: number;
   z: number;
