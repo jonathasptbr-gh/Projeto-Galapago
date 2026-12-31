@@ -964,7 +964,7 @@ export class Microfauna {
         }
         // R18c: indo ao abrigo pelo clima, sem pressa.
         const passo = d.fuga_ms * dt * (b.abrigo || b.saindo ? 0.5 : 1);
-        if (b.esp === 'sapo' && !b.fugaAberta) pararNoTronco(b, passo, m);
+        if (!b.fugaAberta) pararNoTronco(b, passo, m);
         const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
         const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         if (l <= passo || l < 0.05) {
@@ -1796,7 +1796,7 @@ export function alturaNoVoo(v: VooAve, chao: number): number {
 /** A chave do mapa da fuga em volta do próprio peixe, longe do cardume. */
 const chaveAdiante = (b: Pick<Bicho, 'id'>): string => `adiante:${b.id}`;
 
-/** O sapo que mergulha em linha reta esbarra no tronco do fundo (beira no meio da água) e se esconde ali mesmo. */
+/** Quem foge em linha reta por dentro da água (o sapo que mergulha) esbarra no tronco do fundo e se esconde ali mesmo. */
 function pararNoTronco(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
   if (!m.borda) return;
   const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
