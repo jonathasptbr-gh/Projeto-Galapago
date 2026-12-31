@@ -23,7 +23,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 | [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) |
 | [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) |
 | [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) |
-| [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (802 KB) |
+| [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (824 KB) |
 
 - **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
 - **Uma copa só, a T3.** O boot a espera junto da flora (`carregarFloraT3`).
@@ -316,7 +316,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
 - **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
   A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `grama_encosta.test.ts`.
-- **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo. O fundo transparente leva a cor da lâmina mais perto: preto, o filtro o mistura à beira e contorna cada lâmina.
+- **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo. O fundo é o de toda [folhagem recortada](render.md#folhagem-recortada).
 - **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base um pouco mais escura que a ponta); a grama recebe sombra (menos a flor) e não projeta.
 - **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
 - **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).

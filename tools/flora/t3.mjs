@@ -15,6 +15,7 @@
 // `b`), então nenhuma chamada de desenho a mais. O jogo abre o quad depois da
 // curva e do vento (`web/src/copa_t3_view.ts`).
 import zlib from 'node:zlib';
+import { preencherFundo } from '../../web/src/sim/fundo_textura.ts';
 
 const V = (x = 0, y = 0, z = 0) => [x, y, z];
 const add = (a, b) => V(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
@@ -66,8 +67,8 @@ export const T3 = Object.freeze({
 /**
  * T3b (operador, 2026-12-14): o ramo do T3 lia sólido, "uma folha grande".
  * Agora cada célula desenha folhas SEPARADAS — pecíolo e raminho à vista,
- * vãos transparentes, borda recortada e contorno escuro (a folha de trás se
- * separa da da frente), nervura, tom por folha, meia folha na luz e meia na
+ * vãos transparentes, borda recortada, nervura, tom por folha (é ele que separa
+ * a folha da frente da de trás, sem contorno), meia folha na luz e meia na
  * sombra, e algumas viradas mostrando o verso mais claro. Várias variantes
  * por espécie (ramo e tufo) para a copa não repetir; o salgueiro ganha
  * células de cortina (raminho pendente com folhas em lança) para as camadas
@@ -141,8 +142,7 @@ const celulaXY = cel => [cel % ATLAS.colunas, Math.floor(cel / ATLAS.colunas)];
 /**
  * Uma folha (ou agulha, ou trecho de haste) na célula, raster com supersample
  * 4 × 4, por cima do que já está. `o` = { verso, luz (±: lado da nervura na
- * luz), contorno (escurece a borda), ay (a célula é ay × mais alta no mundo:
- * as cortinas) }.
+ * luz), ay (a célula é ay × mais alta no mundo: as cortinas) }.
  */
 function pintarFolha(img, cel, origem, dir, comp, larg, f, brilho, o = {}) {
   const { celula: C, largura: W } = ATLAS;
@@ -174,15 +174,15 @@ function pintarFolha(img, cel, origem, dir, comp, larg, f, brilho, o = {}) {
           l += (v > 0 ? 1 : -1) * (o.luz ?? 0.07);
           // Nervura: escura na frente, clara no verso.
           if (borda < 0.09 && u < 0.92) l += o.verso ? 0.1 : -0.16;
-          // Contorno escuro: a folha da frente se separa da de trás.
-          if (o.contorno !== false && (borda > 0.86 || u > 0.97)) l -= 0.2;
         }
         lum += l;
       }
       if (!dentro) continue;
       const a = dentro / 16, i = ((cy * C + py) * W + cx * C + px) * 2;
-      img[i] = img[i] * (1 - a) + (lum / dentro) * a;
-      img[i + 1] = img[i + 1] + (1 - img[i + 1]) * a;
+      // A cor pesa pelo que cada um cobre: o vazio não entra na beira da folha.
+      const antes = img[i + 1] * (1 - a);
+      img[i] = (img[i] * antes + (lum / dentro) * a) / (antes + a);
+      img[i + 1] = antes + a;
     }
   }
 }
@@ -270,7 +270,7 @@ function pintarRamo(img, k, especie, vr) {
       for (const lado of [-1, 1]) {
         const a2 = ang + lado * (0.75 + 0.35 * hash(s + lado));
         const c = f.comp * (0.75 + 0.4 * hash(s + 2 + lado)) * (0.6 + 0.4 * p[1]);
-        pintarFolha(img, cel, p, [Math.cos(a2), Math.sin(a2)], c, c * 0.14, f, 0.72 + 0.3 * hash(s * 3 + lado), { contorno: false });
+        pintarFolha(img, cel, p, [Math.cos(a2), Math.sin(a2)], c, c * 0.14, f, 0.72 + 0.3 * hash(s * 3 + lado));
       }
       return;
     }
@@ -296,8 +296,8 @@ function pintarRamo(img, k, especie, vr) {
 
 /**
  * Tufo do miolo (variante `vt`): folhas pequenas soltas num disco, as de trás
- * mais escuras e as da frente mais claras (volume), cada uma com contorno e
- * vão em volta — de perto, folhas; de longe, a massa da copa.
+ * mais escuras e as da frente mais claras (volume), cada uma com vão em
+ * volta — de perto, folhas; de longe, a massa da copa.
  */
 function pintarTufo(img, k, especie, vt) {
   const f = FOLHA_T3[especie], cel = CELULA.tufo(k, vt), s0 = 500 + k * 71 + vt * 29;
@@ -313,7 +313,7 @@ function pintarTufo(img, k, especie, vt) {
     const d = [Math.cos(a2), Math.sin(a2)];
     const c = f.comp * (agulha ? 0.75 : 0.62) * (0.75 + 0.5 * hash(s * 2.31));
     const b = [p[0] - d[0] * c * 0.4, p[1] - d[1] * c * 0.4];
-    if (agulha) { pintarFolha(img, cel, b, d, c, c * 0.14, f, 0.55 + 0.45 * t, { contorno: false }); continue; }
+    if (agulha) { pintarFolha(img, cel, b, d, c, c * 0.14, f, 0.55 + 0.45 * t); continue; }
     if (ocupado(img, cel, b, d, c, c * f.larg) > 0.55) continue;
     const { brilho, o } = tomFolha(s);
     pintarFolha(img, cel, b, d, c, c * f.larg, f, brilho * (0.68 + 0.4 * t), o);
@@ -350,7 +350,6 @@ function pintarCortina(img, vc) {
 export function gerarAtlas() {
   const { largura: W, altura: H, celula: C } = ATLAS;
   const img = new Float32Array(W * H * 2);
-  for (let i = 0; i < W * H; i++) img[i * 2] = 0.75; // cor de fundo sem halo claro nem escuro no mip
   ESPECIES_T3.forEach((e, k) => {
     for (let v = 0; v < ATLAS.variantesRamo; v++) pintarRamo(img, k, e, v);
     for (let v = 0; v < ATLAS.variantesTufo; v++) pintarTufo(img, k, e, v);
@@ -364,6 +363,7 @@ export function gerarAtlas() {
     rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = l;
     rgba[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, img[i * 2 + 1])) * 255);
   }
+  preencherFundo(rgba, W, C, C);
   return { largura: W, altura: H, rgba };
 }
 

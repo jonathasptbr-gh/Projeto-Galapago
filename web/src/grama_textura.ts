@@ -25,7 +25,8 @@
  *   **borda da silhueta** escurece até `CARTAO_PINTADO_TOM_BORDA` — o vão
  *   entre uma pincelada e a de trás. Quem pinta a base mais
  *   escura que a ponta é o shader (`COR_PINTADA` em `grama_view.ts`).
- * - **O fundo tem a cor da lâmina** (alfa 0): preto, ele vazaria para a beira.
+ * - **O fundo tem a cor da lâmina** (`preencherFundo`, alfa 0): preto, ele
+ *   vazaria para a beira. No atlas da beira também.
  * - **Cor quase neutra**: a lâmina é um cinza-esverdeado claro. O MATIZ vem da
  *   estação (`uGramaA`/`uGramaB` multiplicam esta textura no fragmento); pintar
  *   verde aqui escureceria tudo (verde × verde).
@@ -34,6 +35,7 @@
  * arte está em `tests/chao_estilo.test.ts`.
  */
 import { hexParaRgb as hex, misturarRgb } from './sim/cor';
+import { preencherFundo } from './sim/fundo_textura';
 import { sorteio } from './sim/rng';
 import { BEIRA_COLUNAS } from './sim/mapa/beira_plantas';
 
@@ -143,27 +145,9 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
 }
 
 /**
- * O fundo (alfa 0) leva a cor da lâmina mais perto. Preto, o filtro bilinear e
- * o mip o misturavam à beira da lâmina, e cada uma saía com um contorno escuro.
- */
-function preencherFundo(dados: Uint8Array, lado: number): void {
-  const fila: number[] = [], visto = new Uint8Array(lado * lado);
-  for (let i = 0; i < visto.length; i++) if (dados[i * 4 + 3] > 0) { visto[i] = 1; fila.push(i); }
-  for (let f = 0; f < fila.length; f++) {
-    const i = fila[f], x = i % lado;
-    for (const j of [x > 0 ? i - 1 : -1, x < lado - 1 ? i + 1 : -1, i - lado, i + lado]) {
-      if (j < 0 || j >= visto.length || visto[j]) continue;
-      visto[j] = 1;
-      for (let c = 0; c < 3; c++) dados[j * 4 + c] = dados[i * 4 + c];
-      fila.push(j);
-    }
-  }
-}
-
-/**
  * N3b — ATLAS DA BEIRA: a arte dos cartões do junco e da ciperácea, gerada em
  * código como o cartão da grama (LCG de semente fixa, alfa binário, linha 0 =
- * base). 512 × 128: a coluna 0 (x 0..127) é o junco, a 1 a ciperácea, a 2 e
+ * base). `BEIRA_COLUNAS` colunas de 128 × 128: a coluna 0 (x 0..127) é o junco, a 1 a ciperácea, a 2 e
  * a 3 o nenúfar visto de cima (sem e com flor; o cartão dele é deitado) — o
  * `instanceColor.r` da instância escolhe a coluna (`grama_view`).
  *
@@ -446,14 +430,11 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
           let da = Math.atan2(dy, dx) - corte;
           da = Math.atan2(Math.sin(da), Math.cos(da));
           if (Math.abs(da) < 0.3 && d > 1.5) continue;
-          // Borda um pouco mais escura e as nervuras do centro para fora.
-          const borda = d > raio - 1.6 ? 0.78 : 1;
+          // As nervuras do centro para fora.
           const ner = Math.abs(Math.sin((Math.atan2(dy, dx) - corte) * 4.5)) < 0.09 && d > 3 && d < raio - 3;
           const c = ner ? nervura : cor;
           const k = (y * largura + col * L + x) * 4;
-          dados[k] = Math.round(c[0] * borda);
-          dados[k + 1] = Math.round(c[1] * borda);
-          dados[k + 2] = Math.round(c[2] * borda);
+          for (let e = 0; e < 3; e++) dados[k + e] = Math.round(c[e]);
           dados[k + 3] = 255;
         }
       }
@@ -533,11 +514,8 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         const afila = u > 0 ? 1 - 0.55 * u : 1;
         if (u * u + (v / Math.max(0.05, afila)) * (v / Math.max(0.05, afila)) > 1) continue;
         const c = Math.abs(v) < 0.09 ? ner : cor;
-        const borda = u * u + v * v > 0.7 ? 0.82 : 1;
         const k = (y * largura + 5 * L + x) * 4;
-        dados[k] = Math.round(c[0] * borda);
-        dados[k + 1] = Math.round(c[1] * borda);
-        dados[k + 2] = Math.round(c[2] * borda);
+        for (let e = 0; e < 3; e++) dados[k + e] = Math.round(c[e]);
         dados[k + 3] = 255;
       }
     }
@@ -596,10 +574,12 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     tela = new Uint8Array(L * L * 4);
     telaLargura = L;
     pintarJunco(hastesDeLonge(nJ, hastes), grossura);
+    preencherFundo(tela, L);
     return tela;
   });
   tela = dados;
   telaLargura = largura;
+  preencherFundo(dados, largura, L);
   return { dados, largura, altura: L, folhas, hastesJunco: nJ, juncoLonge };
 }
 
