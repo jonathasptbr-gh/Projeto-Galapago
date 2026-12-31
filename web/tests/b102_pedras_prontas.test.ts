@@ -87,8 +87,8 @@ describe('B102 — o jogo', () => {
   it('o caminho e a câmera que vira para o fim dele leem a altura só na janela', () => {
     // Que `AlturaDaRota` só lê dentro da janela que recebe, `altura_da_rota.test.ts` prova.
     expect(main).toMatch(/return alturaDaRota\.em\(l\.x, l\.z, mapaJanela, /);
-    expect(main).toMatch(/ndcAlvo\.set\(alvoLocal\.x, alturaChaoEm\(pontoNaJanela\(/);
-    expect(main).toMatch(/return naJanela\(mapaJanela, l\.x, l\.z\);/);
+    expect(main).toContain('naBeira = naJanela(mapaJanela, alvoLocal.x, alvoLocal.y);');
+    expect(main).toContain('ndcAlvo.set(alvoLocal.x, jogo.chao.visivel(naBeira.x, naBeira.z), ');
     const j = { origem: [16, -32], largura: 80, altura: 80, semente: 1 } as const;
     expect(naJanela(j, 0, 100)).toEqual({ x: 16, z: 48 });
     expect(naJanela(j, 200, -40)).toEqual({ x: 96, z: -32 });

@@ -314,14 +314,12 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
 
   it('o jogo: o descarte espera os quadros da troca e das copas, e os vivos sabem dela antes de rodar', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    const laco = main.slice(main.indexOf('\nfunction loop('));
-    const [conta, janela, descarte] = ['  quadrosDaTroca++;', '  atualizarJanela();', '  const custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte) : Infinity;'].map((t) => laco.indexOf(t));
-    expect(conta).toBeGreaterThan(0);
-    expect(janela).toBeGreaterThan(conta);
-    expect(descarte).toBeGreaterThan(janela);
+    // Que o descarte vem depois da troca, `ordem_do_quadro.test.ts` prova.
+    expect(main).toMatch(/ {6}trocar\(\) \{\n\s+quadrosDaTroca\+\+;\n\s+atualizarJanela\(\);\n/);
+    expect(main).toContain('custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte) : Infinity;');
     expect(main.match(/adiar: quadrosDaTroca === 0 \}/g)).toHaveLength(2);
     // O cenário vivo sabe da troca ao rodar, já com as lajes que o quadro dela montou.
-    expect(main).toMatch(/ultimaTroca = \{ antes: origemAntes, agora: j\.mapa\.origem, [^}]+\};\n\s+trocasPorReler\.push\(ultimaTroca\);\n\s+quadrosDaTroca = 0;/);
+    expect(main).toMatch(/ultimaTroca = \{ antes: \[antes\.x, antes\.y\], agora: j\.mapa\.origem, [^}]+\};\n\s+trocasPorReler\.push\(ultimaTroca\);\n\s+quadrosDaTroca = 0;/);
     expect(main).toMatch(/for \(const t of trocasPorReler\.splice\(0\)\) cenarioVivo\.janelaMudou\(t, lajesMudadas\(\)\);/);
     expect(main).toMatch(/cenarioVivo\?\.troncosMudaram\(troca\);/);
     expect(main).toMatch(/definirCopasJunto\(pronto \? pronto\.copas : .*, false, ultimaTroca \?\? undefined\);/);

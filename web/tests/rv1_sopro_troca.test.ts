@@ -12,7 +12,7 @@ import { v2, type Vec2 } from '../src/sim/vec';
  * `rebasearJanela` muda só o referencial px da simulação (o corpo, o gesto) e
  * a troca muda a origem junto (`origemMundo`); o mundo é desenhado em
  * coordenada de MUNDO (a origem flutuante, GL1, mexe só na câmera). O sopro
- * nasce em mundo (`localDe` = origem + px / PX), os herdados são cópias dele,
+ * nasce em mundo (`jogo.chao.local` = origem + px / PX), os herdados são cópias dele,
  * e os shaders comparam com a posição de mundo da planta (`gramaMundo.xz`,
  * `plantaBaseMundo.xz`…); o campo das árvores indexa a célula de mundo. Este
  * teste trava o invariante: rebasear o sopro (somar dx) é que poria a onda no
@@ -23,7 +23,7 @@ const PX = PX_CELULA;
 /** A força do sopro do pulo (`PULO_VENTO.forca` do main). */
 const FORCA = 2.2;
 
-/** O `localDe` do main: px da janela → mundo. */
+/** O `jogo.chao.local`: px da janela → mundo. */
 const localDe = (origem: Vec2, q: Vec2): Vec2 => ({ x: origem.x + q.x / PX, y: origem.y + q.y / PX });
 
 /** A troca do main: `rebasearJanela` (o px anda −dx) e `trocarJanela` (a origem anda +dx). */

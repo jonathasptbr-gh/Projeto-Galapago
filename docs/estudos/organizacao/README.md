@@ -48,7 +48,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 - **5:** o esqueleto do guia é o que é, regras, arquivos, armadilhas, como conferir; um assunto por guia, com teto que caiba. Ela acrescenta ao guardião a seção de guia sem `Conferir`.
 - **4, 7 — jogo meio migrado:** `jogo` é um objeto só, de leitura viva, feito dentro de uma função do `main.ts` (no topo, cada campo contaria no CENTRAL).
   O que ainda é do central já entra na forma que o dono vai ter (`clima: { get chuva() { … } }`), e o migrado lê o que nasceu; migrar troca essa linha.
-  O que o central ainda guarda também responde a `mudou`: entra na lista como um sistema só, o primeiro, e encolhe a cada migração.
+  O que o central ainda guarda chega à lista por `linhasDoCentral` e a `jogo` por `partesDoCentral`, e não ouve avisos: quem migra passa a ouvir.
 - **4 — avisador, preparador e marcas de fase** ficam fora da pasta dos sistemas, que o guardião cobra inteira. Cada parte de `jogo` que ganha dono ganha linha em `DONO_DA_PARTE`; `janela.mundo` é do chão, e a água de hoje escreve em peças da grama.
 - **4, 7 — mover:** o bloco vira função no lugar onde está, e só depois muda de arquivo. O teste que lê o texto do trecho vira antes teste de comportamento, verde no código velho. Nome e ordem mudam em outro lote.
 - **4, 7 — atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera, fogo e água chega aos bichos no quadro seguinte.

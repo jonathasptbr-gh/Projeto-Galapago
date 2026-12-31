@@ -319,7 +319,7 @@ describe('quem fica fora da sombra', () => {
     expect(p.makeFundo(4, 4).colorSpace).toBe(THREE.SRGBColorSpace);
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/atualizarLuzDaAgua\([^;]*ceu\.semLuaAgora\);/);
-    expect(main).toMatch(/particulas\.atualizar\([^;]*ceu\.noiteAgora,?\s*\);/);
+    expect(main).toMatch(/particulas\?\.atualizar\([^;]*ceu!\.noiteAgora\);/);
   });
 });
 

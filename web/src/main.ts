@@ -37,6 +37,9 @@ import { QuedasView } from './quedas_view';
 import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
+import { ligar, novoQuadro, criarMarcas, pronto } from './nucleo';
+import { nascer } from './sistemas/lista';
+import type { DoCentral, Quadro, Restos } from './sistemas/tipos';
 import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from './sim/ar_vento';
 import type { AmostraChao } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
@@ -62,18 +65,18 @@ import {
   FOLGA_TOQUE_PX, type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, pontoVisto, seletorInicial,
 } from './sim/toque';
 import { Corpo, type Defs } from './sim/corpo';
-import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
+import { colisoresDe, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { type Caminho, criarCaminho } from './sim/caminho';
 import { criarComandos } from './sim/comandos';
 import { BarraGiro, DedosNoGiro, DoisDedos } from './sim/dois_dedos';
 import { sensibilidadeTraco } from './sim/gestos';
-import type { AguaDoCorpo, Mundo, Terrenos } from './sim/mundo';
+import type { Mundo, Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
-import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
+import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { InclinacaoDoCorpo } from './sim/inclina_corpo';
-import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from './sim/caidas';
+import { abrigoDeCaidas, troncoAntigoEm } from './sim/caidas';
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { encostaSemPlanta } from './sim/mapa/montanha';
 
@@ -95,7 +98,7 @@ import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
+import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida, type EstadoTempo } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -287,8 +290,7 @@ const CADENCIA_SUPERFICIE = 1 / 30;
 // tem raio 0,4 (JSON; A7b, era 0,26–0,3): os carimbos se sobrepõem e a trilha
 // fica contínua — na grama ela abre um corredor estreito (grama_view).
 const CARIMBO_PISADA = 0.3;
-// Altura de reserva do chão (y=0) enquanto a janela procedural ainda não existe;
-// com a janela, `alturaChaoEm` usa o nível de cada célula.
+// O chão que a câmera usa (y=0) enquanto não há janela; com ela, a altura é a de `jogo.chao`.
 const GROUND_Y = 0;
 const TERRENOS = terrenosJson as unknown as Terrenos;
 
@@ -323,23 +325,23 @@ const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores)
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
-  leito: (x: number, z: number): number => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  leito: (x: number, z: number): number => jogo.chao.leito(x, z),
   altura: (x: number, z: number): number => Math.max(chaoDasPedras.leito(x, z), alturaDaLajeEm(x, z)),
   solta: (x: number, z: number): number => (mapaJanela && alturaDaLajeEm(x, z) === -Infinity ? pedraSoltaEm(x, z, mapaJanela.semente, chaoDasPedras.leito) : 0),
 };
 /** R32: a folha pousa no chão e para na beira da água. */
 const chaoDasFolhas = {
   altura: chaoDasPedras.altura,
-  agua: (x: number, z: number): boolean => profundidadeAguaEm(x, z) > 0,
+  agua: (x: number, z: number): boolean => jogo.chao.fundura(x, z) > 0,
 };
 
 /** R32: o corpo, o sopro do pulo e a rajada levantam as folhas do chão. */
 function moverFolhas(dt: number): void {
   if (!world?.grama || !corpo) return;
   const g = world.grama.uniforms;
-  const c = paraCena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
+  const c = jogo.chao.cena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
   moverFolhasDoChao(dt, {
-    x: c.x, z: c.z, noChao: !corpo.noAr() && ponteEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0,
+    x: c.x, z: c.z, noChao: !corpo.noAr() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0,
     // Encharcada ou sob a neve, quase não se mexe.
     solta: (1 - 0.85 * (s?.umidade ?? 0)) * (1 - smoothstep(0.05, 0.3, s?.neve ?? 0)),
     vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number, dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
@@ -606,6 +608,10 @@ function usarRitmo(): void {
 }
 usarRitmo();
 const agoraMs = (): number => performance.now(), voltaDescarte = (): void => { cenaJanela?.processarDescarte(2); }, voltaRefeitos = (): void => { cenaJanela?.processarRefeitos(4); };
+/** Os sistemas e o `jogo` que eles leem (`docs/guias/sistema.md`). */
+const ligado = ligar(partesDoCentral(), (j) => nascer(j, linhasDoCentral(), criarMarcas(desempenho, agoraMs)));
+const jogo = ligado.jogo;
+const quadroAgora = novoQuadro();
 /** Envios à GPU, buffers/texturas criados e programas ligados (invólucros no contexto). */
 const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
 /** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
@@ -885,10 +891,10 @@ function iniciarEnsaio(): void {
     // A rota como um traço: um ponto por metro entre os pontos do trecho.
     if (!corpo) return [];
     const r: Vec2[] = [];
-    let [ax, az] = [paraCena(corpo.pos).x, paraCena(corpo.pos).z];
+    let [ax, az] = [jogo.chao.cena(corpo.pos).x, jogo.chao.cena(corpo.pos).z];
     for (const [x, z] of pontos) {
       const n = Math.max(1, Math.ceil(Math.hypot(x - ax, z - az)));
-      for (let k = 1; k <= n; k++) r.push(simDeMundo(ax + ((x - ax) * k) / n, az + ((z - az) * k) / n));
+      for (let k = 1; k <= n; k++) r.push(jogo.chao.px(ax + ((x - ax) * k) / n, az + ((z - az) * k) / n));
       [ax, az] = [x, z];
     }
     return r;
@@ -904,10 +910,10 @@ function iniciarEnsaio(): void {
       const b = cenaJanela?.blocosSombra.estado;
       return !b || b.pendentes + b.juntas.faltam === 0;
     },
-    posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
+    posicao: () => (corpo ? jogo.chao.cena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
-      corpo.porEm(simDeMundo(x, z));
+      porEm(x, z);
       comandos.pararDeCorrer();
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
@@ -918,22 +924,22 @@ function iniciarEnsaio(): void {
     momento: (c, chegando) => {
       porMomento(c, chegando);
       rig.setHeight(c.zoom ?? ALTURA_ENSAIO);
-      if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(localDe(corpo.pos).x, localDe(corpo.pos).y, mundoCena, true);
+      if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(jogo.chao.local(corpo.pos).x, jogo.chao.local(corpo.pos).y, mundoCena, true);
     },
     manter: (c, segurarHora) => {
-      if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(paraCena(corpo.pos));
+      if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(jogo.chao.cena(corpo.pos));
       const op = opcoesClima.find((o) => o.id === c.clima), data = op && dataDaCena(c, op);
       if (segurarHora && data && tempo && saiuDaHora(tempo.estado().hora, data.hora)) tempo.pularPara(data);
     },
     montagem,
     cenaAgora: () => {
-      const l = corpo ? localDe(corpo.pos) : null, s = l && superficie ? superficie.amostrar(l.x, l.y) : null, v2casas = (n: number): number => Number(n.toFixed(2));
+      const l = corpo ? jogo.chao.local(corpo.pos) : null, s = l && superficie ? superficie.amostrar(l.x, l.y) : null, v2casas = (n: number): number => Number(n.toFixed(2));
       return {
         clima: climaAgora?.tipo ?? '?', chuva: v2casas(climaAgora?.chuva ?? 0), estacao: tempo?.estado().nomeEstacao ?? '?', hora: v2casas(tempo?.estado().hora ?? 0),
         zoom: v2casas(rig.height), umidade: s ? v2casas(s.umidade) : null, neve: s ? v2casas(s.neve) : null, cheia_m: v2casas(agua?.sobeCheia ?? 0),
         ...montagem(),
         lua: v2casas(tempo?.estado().iluminacaoLua ?? 0),
-        poca: corpo ? pocaPerto(paraCena(corpo.pos)) : false, queimando: fogo?.queimando() ?? 0,
+        poca: corpo ? pocaPerto(jogo.chao.cena(corpo.pos)) : false, queimando: fogo?.queimando() ?? 0,
         vagalumes: cenarioVivo ? [...cenarioVivo.sim.seres.values()].filter((b) => b.esp === 'vagalume').length : 0,
       };
     },
@@ -984,7 +990,7 @@ const HORAS_DO_CHAO = 24;
 /** A poça que a cena pede tem ao menos esta profundidade (m). */
 const POCA_DA_CENA = 0.02;
 /** Há água de poça, de verdade, a até 3 m? */
-const pocaPerto = (l: { x: number; z: number }): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
+const pocaPerto = (l: { x: number; z: number }): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => jogo.chao.fundura(l.x + dx, l.z + dz) > POCA_DA_CENA));
 /** A data e a hora da cena do ensaio: as dela, ou as do clima que ela força. */
 const dataDaCena = (c: MomentoCena, op: (typeof opcoesClima)[number]): { estacao: number; diaDaEstacao: number; hora: number } =>
   ({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
@@ -998,7 +1004,7 @@ function porMomento(c: MomentoCena, chegando: boolean): void {
   const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
   if (world) world.folhagem.uNeveCopa.value = copa;
   agua.cheia = agua.encharque = c.cheia ? 1 : 0;
-  for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(paraCena(corpo.pos)); k++) choverAgora(1, 10);
+  for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(jogo.chao.cena(corpo.pos)); k++) choverAgora(1, 10);
   hud.setClimaForcado(op.rotulo);
   atualizarHudTempo();
 }
@@ -1068,34 +1074,6 @@ function quandoFoi(e: Event): number {
   return atraso >= 0 && atraso <= 2000 ? e.timeStamp : agora;
 }
 
-function localDe(q: Vec2): Vec2 {
-  return { x: origemMundo.x + q.x / PX, y: origemMundo.y + q.y / PX };
-}
-
-/** Ponto local (px da sim) no formato `{x, z}` das vistas de cena. */
-function paraCena(q: Vec2, em = { x: 0, z: 0 }): { x: number; z: number } {
-  em.x = origemMundo.x + q.x / PX;
-  em.z = origemMundo.y + q.y / PX;
-  return em;
-}
-
-/**
- * Altura VISÍVEL do chão num ponto de MUNDO (T2 do relevo contínuo): a mesma
- * malha triangular que o terreno desenha, ou a superfície do mar onde o chão
- * está submerso (antes da janela existir, `GROUND_Y`). O lobo, o adversário, o
- * caminho, os marcadores e a câmera leem daqui — nada mais de nível × 0,4.
- */
-function alturaChaoEm(l: { x: number; z: number }): number {
-  if (!mapaJanela) return GROUND_Y;
-  // L1.1: o teto do nível pula a água analítica onde ela fica sob o chão (mesmo número).
-  return alturaVisivelPeloTeto(mapaJanela, l.x, l.z);
-}
-
-/** B102: o ponto da rota, ou o da beira da janela mais perto dele: além dela não há chão desenhado, e a altura de lá leria a rocha a frio. */
-function pontoNaJanela(l: { x: number; z: number }): { x: number; z: number } {
-  return naJanela(mapaJanela, l.x, l.z);
-}
-
 /** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */
 const chaoDaCamera = (x: number, z: number): number => (mapaJanela ? alturaDoPonto(mapaJanela, x, z) : GROUND_Y);
 /**
@@ -1149,13 +1127,6 @@ function semOclusaoDaqui(): OpcoesSemOclusao {
 let desceNoVazio = 0;
 const DESCE_RITMO = 1.2;
 
-/** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
-function indiceAguaEm(x: number, z: number): number {
-  if (!agua || !mapaJanela) return -1;
-  const c = { x: Math.floor(x - mapaJanela.origem[0]), y: Math.floor(z - mapaJanela.origem[1]) };
-  return agua.dentro(c) ? agua.indice(c) : -1;
-}
-
 /**
  * Fluidez da água (A5), por quadro e só uniforms: anéis de chuva pela
  * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
@@ -1204,7 +1175,7 @@ function correnteVisualEm(x: number, z: number): [number, number] {
     const f = fluxoVisual(fixa, x, z, bocasPerto(x, z));
     return [f[0] * f[2], f[1] * f[2]];
   }
-  const i = indiceAguaEm(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
+  const i = jogo.chao.celulaDaAgua(x, z), f = i >= 0 ? agua?.fluxo[i] : null;
   if (!f || !agua) return [0, 0];
   // A7: a mesma correnteza que a lâmina da grade desenha (vazão ÷ profundidade).
   const g = fluxoVisualGrade(f.x, f.y, agua.agua[i]);
@@ -1226,7 +1197,7 @@ function superficieRespingo(c: ContatoRespingo): void {
   c.nivel = null;
   if (!mapaJanela || !agua) return;
   c.leito = alturaDoLeito(mapaJanela, c.x, c.z);
-  const i = indiceAguaEm(c.x, c.z);
+  const i = jogo.chao.celulaDaAgua(c.x, c.z);
   if (i < 0) return;
   const vivo = !agua.rios.has(i) && agua.agua[i] > 0.015;
   // L1.5: sem lâmina viva, o nível fixo só vale acima de `leito + 0,015`; se
@@ -1358,17 +1329,16 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoNoCorte[]
   return m.r;
 }
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
-let pulsoAgua = false;
 let atacavaNaAgua = false;
-function atualizarFluidez(dt: number): void {
+function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoNoCorte[] = [];
   let patas: number[] | undefined;
   if (corpo) {
-    const { x, z } = paraCena(corpo.pos);
+    const { x, z } = jogo.chao.cena(corpo.pos);
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaDela(x, z);
+    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : jogo.chao.funduraSentida(x, z);
     const [correnteX, correnteZ] = correnteVisualEm(x, z);
     historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, acc), profundidade, correnteX, correnteZ,
       dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
@@ -1394,7 +1364,6 @@ function atualizarFluidez(dt: number): void {
   const lobo = world?.wolf.root;
   informarAnimal(lobo && criatura
     ? { raiz: lobo, comprimento: comprimentoLoboPx() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
-  pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista; o corte no teto é de `rastroNaTela`, aos poucos.
@@ -1404,7 +1373,7 @@ function atualizarFluidez(dt: number): void {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, toques: u.uBoiaToques.value as Float32Array };
     ondasDaBoia(epicentros, time, boia);
     if (corpo) {
-      const { x, z } = paraCena(corpo.pos);
+      const { x, z } = jogo.chao.cena(corpo.pos);
       corpoNaBoia(boia, x, z, !corpo.noAr(), dt);
     }
   }
@@ -1416,8 +1385,13 @@ function atualizarFluidez(dt: number): void {
 }
 
 /** O chão está em chamas no ponto de mundo? */
-const queimandoEm = (x: number, z: number): boolean =>
-  !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
+function queimandoEm(x: number, z: number): boolean {
+  return !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
+}
+/** Acende o ponto de mundo, se ali há o que queime. */
+function acenderEm(x: number, z: number): void {
+  if (fogo) fogo.acender({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }, ambienteDoFogo(0), agua ?? undefined);
+}
 /** As chamas dali a ferem? Com a habilidade FOGO, não. */
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
@@ -1429,23 +1403,19 @@ let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
-/** A altura do chão ou do topo da laje sobre ele. */
-function alturaComLaje(x: number, z: number): number {
-  return Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z));
-}
 /** B63: a água, o junco e a margem dos bichos; no trecho de uma cratera ou aterro, os da água da grade. */
 const aguaMicro = consultasComSelos({
-  prof: (x, z) => profundidadeAguaEm(x, z),
+  prof: jogo.chao.fundura,
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
   junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
-  altura: alturaComLaje,
-  leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
+  altura: jogo.chao.comLaje,
+  leito: jogo.chao.leito,
   lamina: (x, z) => {
-    const i = indiceAguaEm(x, z);
+    const i = jogo.chao.celulaDaAgua(x, z);
     return i >= 0 && agua && agua.agua[i] > 0.015 ? agua.chao[i] + agua.agua[i] : null;
   },
   cheia: () => agua?.sobeCheia ?? 0,
@@ -1459,7 +1429,7 @@ const mundoMicro: MundoMicroView = {
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   rocha: (x, z) => esperaBacias.rocha(x, z, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
-  troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
+  troncoAntigo: (x, z) => troncoAntigoEm(jogo.chao.caidas(), x, z),
   // Serra: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
   coberta: (x, z) => serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
   // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
@@ -1490,9 +1460,9 @@ const mundoMicro: MundoMicroView = {
   // As pedras grandes na água: o peixe se esconde no vão entre duas.
   pedras: (x, z, raio) => {
     if (!mundo) return [];
-    const p = simDeMundo(x, z);
+    const p = jogo.chao.px(x, z);
     return colisoresDe(mundo).perto(p, p, raio * PX).filter((c) => c.tipo === 'pedra').map((c) => {
-      const l = localDe(c.a);
+      const l = jogo.chao.local(c.a);
       return { x: l.x, z: l.y, raio: c.raio / PX };
     });
   },
@@ -1557,7 +1527,7 @@ function contextoMicro(): ContextoMicro {
 function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   if (!corpo || !mapaJanela) return;
   microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
-  const l = localDe(corpo.pos);
+  const l = jogo.chao.local(corpo.pos);
   microCtx = contextoMicro();
   const parada = !corpo.emDeslocamento();
   // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
@@ -1579,7 +1549,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   if (!corpo || !microfauna) return;
-  const l = localDe(corpo.pos);
+  const l = jogo.chao.local(corpo.pos);
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
@@ -1592,7 +1562,7 @@ const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
-  altura: alturaComLaje,
+  altura: jogo.chao.comLaje,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
@@ -1603,12 +1573,12 @@ const mundoCena: MundoCenaView = {
     // A do Worker primeiro: a conta aqui lê a rocha a frio.
     const relva = mapaJanela && relvaDoMapa.get(mapaJanela), pronta = mapaJanela && relva ? relvaEm(relva, mapaJanela, x, z) : null;
     if (pronta !== null) return pronta;
-    const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
+    const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, jogo.chao.visivel) : null;
     return c && c.peso > 0 ? c.grama : 1;
   },
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; na parede da montanha e do barranco, e na laje.
   semPlanta: (x, z) => lajeSob(x, z) !== null || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
-    || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
+    || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, jogo.chao.visivel)),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
 };
@@ -1636,6 +1606,7 @@ function definirCopasJunto(lista: readonly CopaParticula[], cortou = false, troc
   particulas?.definirCopas(inteiras);
   // A neve cai cheia onde a copa queimou ou a árvore saiu com a cratera (a janela nova já nasce com todas).
   if (copasDoFogo.refazerChao) superficie?.definirCopas(copasDoChao(inteiras));
+  jogo.avisar.copas({ todas: lista, comCopa: inteiras, peloRelevo: cortou });
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -1646,7 +1617,7 @@ function garantirCenarioVivo(): void {
     : undefined);
 }
 /** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
-function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
+function quadroDoCenario(dt: number): void {
   if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
   garantirCenarioVivo();
   if (!cenarioVivo) return;
@@ -1658,7 +1629,6 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
     { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
-  etapa?.(E.vida_cenario);
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
   desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
 }
@@ -1666,7 +1636,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
 function ligarBotoesCenario(): void {
   const chamar = (noite: boolean): number => {
     if (!corpo || !cenarioVivo) return 0;
-    const l = localDe(corpo.pos);
+    const l = jogo.chao.local(corpo.pos);
     return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
   };
   document.getElementById('testePorDoSol')?.addEventListener('click', () => {
@@ -1718,25 +1688,8 @@ function correSobreAgua(): boolean {
 }
 
 /** A fundura (u) em que ela perde o pé, pelo porte do corpo. */
-const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
-
-/** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
-const LAMINA_SUSTENTA = 0.1;
-/** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
-const aguaDoCorpo: AguaDoCorpo = {
-  // O fio que escorre pela parede da cratera não leva o peso dela.
-  lamina: (p) => {
-    const x = origemMundo.x + p.x / PX, z = origemMundo.y + p.y / PX;
-    return profundidadeAguaEm(x, z) >= LAMINA_SUSTENTA ? laminaEm(x, z) : null;
-  },
-  profNado: () => (correSobreAgua() ? 0 : profNadoDela()),
-};
-
-/** A lâmina d'água (topo) no ponto de mundo; sem água, -∞. */
-function laminaEm(x: number, z: number): number {
-  const i = indiceAguaEm(x, z);
-  if (i < 0 || !agua || agua.agua[i] <= 0.01) return -Infinity;
-  return agua.chao[i] + agua.agua[i];
+function profNadoDela(): number {
+  return PROF_NADO * (corpo?.porte ?? 1);
 }
 
 /** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`). */
@@ -1750,64 +1703,12 @@ function rastroDeAgua(dt: number): void {
   rastroAguaT += dt;
   if (rastroAguaT < RASTRO_AGUA.passo_s) return;
   rastroAguaT = 0;
-  const l = localDe(corpo.pos);
+  const l = jogo.chao.local(corpo.pos);
   // R18: a água só espanta (no seco e correndo por cima da água).
   abalar('agua', l.x, l.y);
   // no seco deixa rastro; sobre a água só corre por cima
-  if (profundidadeAguaEm(l.x, l.y) > 0.05) return;
+  if (jogo.chao.fundura(l.x, l.y) > 0.05) return;
   agua.adicionarAgua(mundo.celulaDe(corpo.pos), RASTRO_AGUA.volume, RASTRO_AGUA.raio);
-}
-
-/** Profundidade da água (fixa ou viva) na célula do ponto de mundo. */
-function profundidadeAguaCrua(x: number, z: number): number {
-  const i = indiceAguaEm(x, z);
-  return i < 0 || !agua ? 0 : agua.agua[i];
-}
-
-/** R6: as árvores caídas da janela (`sim/caidas`: abrigo, ponte; o obstáculo é do R7). */
-function caidasDaJanela(): readonly FormaCaida[] {
-  return cenaJanela?.caidas() ?? [];
-}
-
-/** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
-function ponteEm(x: number, z: number): number | null {
-  const formas = caidasDaJanela();
-  if (!formas.length || !mapaJanela) return null;
-  const m = mapaJanela;
-  return ponteDeCaidas(formas, x, z, (px, pz) => alturaDoLeito(m, px, pz), profundidadeAguaCrua);
-}
-
-/** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
-function topoDaPedraEm(x: number, z: number): number | null {
-  for (const t of contatoSinc.travessias) for (const p of t.passos!) if (Math.hypot(p.x - x, p.z - z) <= t.raio) return p.topo;
-  return null;
-}
-
-/** O que a sustenta acima da água em (x, z), o tronco-ponte ou a pedra de travessia: a altura do topo, ou `null`. */
-function apoioAltoEm(x: number, z: number): number | null {
-  return ponteEm(x, z) ?? topoDaPedraEm(x, z);
-}
-
-/**
- * Profundidade da água onde ela pisa: 0 em cima da ponte (R6: o tronco sobre
- * o rio é chão — ela anda por cima, sem nadar nem vadear) e da pedra da travessia.
- */
-function profundidadeAguaEm(x: number, z: number): number {
-  const p = profundidadeAguaCrua(x, z);
-  return p > 0 && apoioAltoEm(x, z) !== null ? 0 : p;
-}
-
-/**
- * A profundidade que ELA sente: a da grade e, no fio d'água mais estreito que a
- * célula de 1 u (o centro é terra, e a grade o dá por seco), a do rio ali.
- */
-function profundidadeAguaDela(x: number, z: number): number {
-  const p = profundidadeAguaEm(x, z);
-  if (p > VAU_RASO || !mapaJanela || trechoSolto(edicoesRelevo, x, z)) return p;
-  const leito = alturaDoLeito(mapaJanela, x, z);
-  if (tetoAguaFixaEm(x, z, mapaJanela.semente) - leito <= VAU_RASO) return p;
-  const fio = fundoDoFio(aguaComBordaEm(x, z, mapaJanela.semente), leito);
-  return fio > p && apoioAltoEm(x, z) === null ? fio : p;
 }
 
 /**
@@ -1832,35 +1733,7 @@ const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).fil
  */
 function abrigoEm(x: number, z: number): number {
   const copa = particulas?.coberturaEm(x, z) ?? 0;
-  return copa >= 1 ? copa : Math.max(copa, abrigoDeCaidas(caidasDaJanela(), x, z, tempo ? fracaoDoAno(tempo.estado()) : 0.4));
-}
-
-/**
- * Altura do CORPO (lobo e adversário) no ponto de mundo: no vau, o pé no
- * leito, com a água pelas pernas; onde não dá pé (mais fundo que
- * `profNado`: `PROF_NADO`, a do porte adulto), nadando na superfície. Em
- * seco, o chão de sempre.
- */
-function alturaCorpoEm(l: { x: number; z: number }, profNado = PROF_NADO): number {
-  if (!mapaJanela) return GROUND_Y;
-  // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
-  const ponte = apoioAltoEm(l.x, l.z);
-  if (ponte !== null) return Math.max(ponte, alturaCorpoSemPonte(l, profNado));
-  // MA4d: em cima da laje da montanha, o topo dela.
-  return Math.max(alturaDaLajeEm(l.x, l.z), alturaCorpoSemPonte(l, profNado));
-}
-
-function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): number {
-  if (!mapaJanela) return GROUND_Y;
-  const leito = alturaDoLeito(mapaJanela, l.x, l.z);
-  const i = indiceAguaEm(l.x, l.z);
-  if (i < 0 || !agua || agua.agua[i] <= 0.01) {
-    // L1.5: `alturaChaoEm` é `max(leito, nível)`; se nem o teto do nível
-    // menos a do nado chega ao leito, o resultado é o próprio leito.
-    if (tetoAguaFixaEm(l.x, l.z, mapaJanela.semente) - profNado < leito) return leito;
-    return alturaNaAgua(leito, alturaChaoEm(l), profNado);
-  }
-  return alturaNaAgua(leito, agua.chao[i] + agua.agua[i], profNado);
+  return copa >= 1 ? copa : Math.max(copa, abrigoDeCaidas(jogo.chao.caidas(), x, z, tempo ? fracaoDoAno(tempo.estado()) : 0.4));
 }
 
 /**
@@ -1875,8 +1748,8 @@ function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): num
 function mundoDeTela(p: Vec2): Vec2 | null {
   // O canvas enche a tela; no giro, a que vale é a da câmera, e não a nova.
   const rect = { left: 0, top: 0, width: telaLarga, height: telaAlta };
-  const base = corpo ? localDe(corpo.pos) : null;
-  const altura = base ? alturaChaoEm({ x: base.x, z: base.y }) : 0;
+  const base = corpo ? jogo.chao.local(corpo.pos) : null;
+  const altura = base ? jogo.chao.visivel(base.x, base.y) : 0;
   const local = rig.screenToGround(p.x, p.y, rect, altura);
   if (!local) return null;
   return { x: (local.x - origemMundo.x) * PX, y: (local.z - origemMundo.y) * PX };
@@ -2015,9 +1888,9 @@ function animalTocavel(): Tocavel | null {
 const MEIO_CORPO_M = 0.45;
 /** O pé (px da sim), onde o meio do corpo aparece no plano em que `mundoDeTela` lê o dedo, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
 function vistoEm(pos: Vec2, raio: number): { pos: Vec2; visto: Vec2; raio: number } {
-  const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
-  const c = paraCena(pos);
-  const meio = alturaCorpoEm(c, profNadoDela()) + MEIO_CORPO_M;
+  const c = jogo.chao.cena(pos), dela = corpo ? jogo.chao.cena(corpo.pos) : null;
+  const chao = dela ? jogo.chao.visivel(dela.x, dela.z) : 0;
+  const meio = jogo.chao.doCorpo(c.x, c.z, profNadoDela()) + MEIO_CORPO_M;
   rig.rumoDoOlhar(c.x, meio, c.z, _vTela);
   const k = rig.folgaDoPonto(c.x, meio, c.z);
   return { pos, visto: pontoVisto(pos, meio - chao, _vTela, PX), raio: raioDoToque(raio, k) };
@@ -2028,16 +1901,18 @@ function raioDoToque(raio: number, k: number): number {
   return (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX;
 }
 
-/** Ponto de mundo (m) → px da sim (local da janela). */
-function simDeMundo(x: number, z: number): Vec2 {
-  return { x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX };
+/** Ela aparece no ponto de mundo (m), sem andar. */
+function porEm(x: number, z: number): void {
+  if (!corpo) return;
+  const de = jogo.chao.local(corpo.pos);
+  corpo.porEm(jogo.chao.px(x, z));
+  ligado.apareceu(de, { x, y: z });
 }
-
 /** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). O dedo que desenhava não a manda de volta: o traço dele acabou. */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
   caminho?.cancelar();
-  corpo.porEm(simDeMundo(x, z));
+  porEm(x, z);
 }
 
 /** Adianta `segundos` de chuva na água da janela, de uma vez. */
@@ -2078,7 +1953,7 @@ const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMP
 const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
 const NOME_DA_MATA: Readonly<Record<ParteDaMata, string>> = { betulal: 'DE BÉTULAS', salgueiral: 'DE SALGUEIROS', encosta: 'DE PINHEIROS', castanhal: 'DE CASTANHEIROS', carvalhal: 'DE CARVALHOS' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
-  onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
+  onde: () => (corpo ? jogo.chao.cena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
   candidato: async (bioma, de, vistos, vez) => {
     // O plano da montanha ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
@@ -2090,9 +1965,9 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   *ponto(l) {
     if (!mundo || !corpo || !mapaJanela) return null;
     // Os colisores de agora: a flora do último chunk entra no corpo só no quadro seguinte.
-    sincronizarContato();
+    jogo.chao.contato();
     const semente = mapaJanela.semente;
-    return yield* pontoLivre({ mundo, porte: corpo.porte, agua: profundidadeAguaEm, plantas: abrigosDePe() }, l, l.raio, (x, z) => ehDoBioma(l, x, z, semente));
+    return yield* pontoLivre({ mundo, porte: corpo.porte, agua: jogo.chao.fundura, plantas: abrigosDePe() }, l, l.raio, (x, z) => ehDoBioma(l, x, z, semente));
   },
   chegou: (l, p) => {
     if (corpo && l.mira) {
@@ -2144,11 +2019,11 @@ function alturaCaminho(l: { x: number; z: number }): number {
 
 /**
  * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
- * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
+ * (amostragem fixa desde o início do traço), e `jogo.chao.visivel` é pura em
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
  * um é guardada (`AlturaDaRota`) e só a neve (viva) é lida de novo.
  */
-const alturaDaRota = new AlturaDaRota((x, z) => alturaChaoEm({ x, z }), alturaDaLajeEm, lajesMudadasDesde);
+const alturaDaRota = new AlturaDaRota(jogo.chao.visivel, alturaDaLajeEm, lajesMudadasDesde);
 function alturaChaoGuardada(l: { x: number; z: number }): number {
   const edicoes = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
   return alturaDaRota.em(l.x, l.z, mapaJanela, edicoes, versaoDasLajes());
@@ -2177,7 +2052,7 @@ function livePath(): void {
     pathView?.update(
       corpo.traco,
       corpo.tracoT,
-      paraCena,
+      jogo.chao.cena,
       alturaCaminho,
       comprimentoLoboPx(),
       corpo.totalTraco()
@@ -2186,7 +2061,7 @@ function livePath(): void {
     pathView?.update(
       [],
       0,
-      paraCena,
+      jogo.chao.cena,
       alturaCaminho
     );
   }
@@ -2217,6 +2092,7 @@ function rebasearJanela(dx: number, dz: number): void {
     p.y -= dz * PX;
   }
   caminho?.rebasear(dx * PX, dz * PX);
+  ligado.rebase(dx, dz);
   ultimoCarimbo = null;
 }
 
@@ -2313,11 +2189,11 @@ const quedaFrutos = criarQuedaDeFrutos({
 function ventoDoBote(): void {
   if (!vento || !corpo) return;
   // E3c: a rajada derruba frutos.
-  const de = localDe(corpo._boteDe), ate = localDe(corpo._boteAte);
+  const de = jogo.chao.local(corpo._boteDe), ate = jogo.chao.local(corpo._boteAte);
   quedaFrutos.bote({ x: de.x, z: de.y }, { x: ate.x, z: ate.y });
   // B38: o sopro visível, 1× (escolha do teste guiado do T1; fixo no T1b).
   soproBote = soproDoBote(origemMundo, corpo._boteDe, corpo._boteAte, PX, PULO_VENTO.forca);
-  const c = localDe(corpo.pos);
+  const c = jogo.chao.local(corpo.pos);
   // R18: o vento da habilidade empurra a microfauna como uma rajada forte.
   abalar('vento', c.x, c.y);
   for (let k = 0; k < PULO_VENTO.fontes; k++) {
@@ -2379,18 +2255,17 @@ function atualizarFogo(dt: number): void {
       avancarChuvaRecente(dt);
       fogo.passo(dt, AMBIENTE_NEUTRO, agua ?? undefined);
     }
-    fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
+    fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, jogo.chao.visivel);
     return;
   }
   const amb = ambienteDoFogo(dt);
   const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
   if (raio) fogo.acender(raio, amb, agua ?? undefined);
   fogo.passo(dt, amb, agua ?? undefined);
-  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
+  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, jogo.chao.visivel);
 }
-const alturaChaoDoFogo = (x: number, z: number): number => alturaChaoEm({ x, z });
 /** A altura do chão com a neve por cima num ponto da sim (px), sem fecho novo por quadro. */
-const alturaCaminhoDeSim = (q: Vec2): number => alturaCaminho(paraCena(q));
+const alturaCaminhoDeSim = (q: Vec2): number => alturaCaminho(jogo.chao.cena(q));
 
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
@@ -2486,7 +2361,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
   contatoNuvem.x = selo.x; contatoNuvem.z = selo.z;
   superficieRespingo(contatoNuvem);
   const nivelNuvem = contatoNuvem.nivel;
-  const chaoNuvem = alturaChaoEm(selo);
+  const chaoNuvem = jogo.chao.visivel(selo.x, selo.z);
   edicoesRelevo.push(selo);
   // R18: a cratera só espanta (o aterro também sacode o chão).
   abalar('cratera', selo.x, selo.z);
@@ -2511,7 +2386,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
     }
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, edicoesRelevo);
   }
-  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, (x, z) => alturaChaoEm({ x, z })), true);
+  if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, jogo.chao.visivel), true);
   copasDoFogo.soltar(preparo.length);
   if (selo.altura < 0) superficie?.tirarNeve(selo.x, selo.z, selo.raio, (x, z) => fundoDeCratera(craterasAtuais(edicoesRelevo), x, z));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
@@ -2529,6 +2404,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
     x: selo.x, z: selo.z, raio: selo.raio, agua: nivelNuvem !== null,
     y: nivelNuvem ?? chaoNuvem, chunks: sujos,
   }, time);
+  jogo.avisar.relevo({ selo });
   salvarEdicoesRelevo();
   const ms = performance.now() - t0;
   hud.setRelevo(textoRelevo(`${tipo} · ${refeitos} chunk${refeitos === 1 ? '' : 's'} · ${ms.toFixed(0)} ms`));
@@ -2791,6 +2667,7 @@ function criarCoordenador(
           fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson, estatico?.serra),
         };
         extrasDoMapa.set(mapa, extras);
+        ligado.preparar({ mapa, vegetacao, estatico });
         return extras;
       },
     },
@@ -2819,7 +2696,7 @@ function criarCoordenador(
           desempenho.etapa(E.troca_heranca, performance.now() - tHeranca);
           ultimaHeranca = herdado;
         }
-        const origemAntes: [number, number] = [origemMundo.x, origemMundo.y];
+        const antes = origemMundo;
         origemMundo = j.origem;
         mundo = j.mundo;
         mapaJanela = j.mapa;
@@ -2827,7 +2704,7 @@ function criarCoordenador(
         agua = j.agua;
         // AC19: fora da janela antiga o chão das plantas era o da conta direta
         // (sem as crateras de lá): o que ela alcança é relido aos poucos.
-        ultimaTroca = { antes: origemAntes, agora: j.mapa.origem, largura: j.mapa.largura, altura: j.mapa.altura };
+        ultimaTroca = { antes: [antes.x, antes.y], agora: j.mapa.origem, largura: j.mapa.largura, altura: j.mapa.altura };
         trocasPorReler.push(ultimaTroca);
         quadrosDaTroca = 0;
         // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
@@ -2836,6 +2713,7 @@ function criarCoordenador(
         // mapa guardou a vegetação, e o `extras`, o fogo pronto.
         const vegetacao = vegetacaoDoMapa.get(j.mapa);
         if (vegetacao) trocarFogo(vegetacao, extrasValidos(extrasDoMapa.get(j.mapa))?.fogo);
+        ligado.trocou(antes, vegetacao && { mapa: j.mapa, vegetacao, estatico: undefined });
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
       // As copas das partículas são de MUNDO e só mudam a cobertura sob as
@@ -2844,7 +2722,7 @@ function criarCoordenador(
         // M-L8: preparados na fase `dados` com o mesmo mapa e os mesmos selos;
         // selo novo desde então: a conta de sempre, aqui.
         const pronto = extrasValidos(extras);
-        definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })), false, ultimaTroca ?? undefined);
+        definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, jogo.chao.visivel), false, ultimaTroca ?? undefined);
         // Sem a vegetação do mapa na troca (não deve acontecer): o fogo aqui.
         if (fogoDoMapa !== mapaJanela) trocarFogo(vegetacao, pronto?.fogo);
       },
@@ -2967,12 +2845,14 @@ function aplicarResolucaoESombra(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
+  avisarTela();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   // A água do modo novo e, na volta ao NATURAL, o espelho, que o ARTÍSTICO não usa, compilam aqui.
   aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
   // Os programas da copa compilam aqui, no toque, também os das espécies que a janela não tem.
   const tirar = cenaJanela?.porFloraDeAquecer();
   const desfazer = aquecerJanelaInteira(scene);
+  ligado.aquecer(scene);
   pipeline.render(scene, rig.camera);
   desfazer();
   tirar?.();
@@ -3072,30 +2952,6 @@ function togglePuloAuto(): void {
   hud.setPuloAuto(corpo.puloAuto);
 }
 
-/** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
-const contatoSinc = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
-/** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
-const RELE_PONTES_S = 1;
-
-/**
- * R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela
- * viram colisores do corpo (px locais); o pulo automático é o PULO AUTO de
- * CONTROLE E CÂMERA.
- */
-function sincronizarContato(): void {
-  if (!corpo || !mundo) return;
-  mundo.agua = aguaDoCorpo;
-  const lista = cenaJanela?.colisoresCorpo() ?? [];
-  const igual = lista === contatoSinc.lista && mundo === contatoSinc.mundo && origemMundo.x === contatoSinc.ox && origemMundo.y === contatoSinc.oz;
-  if (igual && Math.abs(time - contatoSinc.relidaS) < RELE_PONTES_S) return;
-  contatoSinc.relidaS = time;
-  // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele
-  const marcada = marcarPontes(lista, (x, z) => ponteEm(x, z) !== null);
-  if (igual && !pontesMudaram(contatoSinc.marcada, marcada)) return;
-  colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origemMundo, PX));
-  Object.assign(contatoSinc, { lista, mundo, ox: origemMundo.x, oz: origemMundo.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
-}
-
 /**
  * CAMINHO: PONTILHADO / SÓ DESTINO (⚙ › CONTROLE E CÂMERA, operador
  * 2026-12-17): opção do jogador, gravada como as outras preferências.
@@ -3193,11 +3049,12 @@ function atualizarCameraAuto(dt: number): void {
     virarVista(cameraAuto.assentar(dt, perto, calma));
     return;
   }
-  const alvoLocal = localDe(alvo);
+  // B102: a altura é a do ponto, ou a da beira da janela mais perto dele: além dela não há chão desenhado, e a de lá leria a rocha a frio.
+  const alvoLocal = jogo.chao.local(alvo), naBeira = naJanela(mapaJanela, alvoLocal.x, alvoLocal.y);
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
-  ndcAlvo.set(alvoLocal.x, alturaChaoEm(pontoNaJanela({ x: alvoLocal.x, z: alvoLocal.y })), alvoLocal.y).project(rig.camera);
+  ndcAlvo.set(alvoLocal.x, jogo.chao.visivel(naBeira.x, naBeira.z), alvoLocal.y).project(rig.camera);
   const passo = cameraAuto.giro(dt, {
     dx: alvo.x - corpo.pos.x,
     dz: alvo.y - corpo.pos.y,
@@ -3234,6 +3091,11 @@ function resize(): void {
   // Lote 12: a caixa da sombra segue o aspecto da tela (giro do aparelho, janela).
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   refazerOutraFaixa();
+  avisarTela();
+}
+/** Os sistemas sabem o tamanho e o MODO. */
+function avisarTela(): void {
+  ligado.tela({ modo, largura: window.innerWidth, altura: window.innerHeight });
 }
 
 /** O giro do aparelho avisa duas vezes (`resize` e `orientationchange`): os alvos só se refazem se o tamanho mudou. De deitado a deitado (180°), só o ângulo muda. */
@@ -3308,7 +3170,7 @@ function seguirFaixaSombra(): void {
 function patasQueTocaram(dt: number): PataNoChao[] {
   if (!corpo) return [];
   const noChao = patasNoChao(corpo.noAr(),
-    profundidadeAguaDela(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX), corpo.porte);
+    jogo.chao.funduraSentida(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX), corpo.porte);
   const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
   const leitor = world?.wolf.patas;
   if (leitor) {
@@ -3319,7 +3181,7 @@ function patasQueTocaram(dt: number): PataNoChao[] {
     ossosFrescos = true;
     return pousosAVista(leitor, pousos);
   }
-  const c = paraCena(corpo.pos);
+  const c = jogo.chao.cena(corpo.pos);
   const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
   return passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao);
 }
@@ -3327,7 +3189,7 @@ function patasQueTocaram(dt: number): PataNoChao[] {
 /** `dtJogo`: segundos de jogo do quadro. */
 function atualizarPegadas(dt: number, dtJogo: number): void {
   if (!corpo) return;
-  const c = paraCena(corpo.pos);
+  const c = jogo.chao.cena(corpo.pos);
   const chunks = cenaJanela?.conteudoAtual?.chunks;
   for (const pata of pousosLobo) {
     pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
@@ -3343,18 +3205,21 @@ const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo()
 function alturaDoApoio(dt: number, x: number, z: number): number {
   // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
   const salto = corpo?.saltoDePedra();
-  const em = (p: Vec2): number => alturaCorpoEm(paraCena(p), profNadoDela());
+  const em = (p: Vec2): number => {
+    const l = jogo.chao.local(p);
+    return jogo.chao.doCorpo(l.x, l.y, profNadoDela());
+  };
   // R48: caindo na cachoeira ela acelera da borda ao poço, por fora da pedra.
-  const cai = corpo?.mergulho(), ali = alturaCorpoEm({ x, z }, profNadoDela());
+  const cai = corpo?.mergulho(), ali = jogo.chao.doCorpo(x, z, profNadoDela());
   const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
-  const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
+  const lamina = correSobreAgua() ? jogo.chao.lamina(x, z) : -Infinity;
   const laje = lajeSob(x, z);
-  const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || jogo.chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
   const olhar = corpo!.olhar, prof = profNadoDela();
   // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
   const chao = apoio === 'ponte' || apoio === 'lamina' ? null
-    : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : alturaDaLajeEm(px, pz), alturaCorpoSemPonte({ x: px, z: pz }, prof));
+    : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : alturaDaLajeEm(px, pz), jogo.chao.doCorpoSemApoio(px, pz, prof));
   inclinacaoDela.quadro(dt, chao, x, z, olhar.x, olhar.y, corpo!.porte, corpo!.z / PX);
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
@@ -3364,7 +3229,7 @@ function syncViews(dt: number, dtReal: number): void {
   if (!world || !mundo || !corpo) return;
   // O quadro mostra o ponto entre os dois últimos passos: ela anda liso em qualquer taxa de quadros.
   const visto = corpo.vista(acc / FIXED);
-  const local = localDe(visto);
+  const local = jogo.chao.local(visto);
   const chaoY = alturaDoApoio(dt, local.x, local.y);
   const y = chaoY + inclinacaoDela.sobe + visto.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
@@ -3423,8 +3288,8 @@ function syncViews(dt: number, dtReal: number): void {
       const leadPx = Math.min(restante * 0.42, 10 * PX);
       const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
       if (ahead) {
-        const al = localDe(ahead);
-        const ah = alturaChaoEm({ x: al.x, z: al.y }) + 0.55;
+        const al = jogo.chao.local(ahead);
+        const ah = jogo.chao.visivel(al.x, al.y) + 0.55;
         fx = local.x + (al.x - local.x) * ADIANTO_CAMINHO;
         fz = local.y + (al.y - local.y) * ADIANTO_CAMINHO;
         fy = fy + (ah - fy) * ADIANTO_CAMINHO;
@@ -3564,7 +3429,7 @@ const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, u
 const memoSom = novoMemoAgua();
 /** R30: a água num ponto, para o som (`AguaEm`). */
 function aguaSomEm(x: number, z: number): AguaQueSoa | null | undefined {
-  if (!(profundidadeAguaEm(x, z) > 0)) return undefined;
+  if (!(jogo.chao.fundura(x, z) > 0)) return undefined;
   const a = aguaQueSoa(aguaFixaMemo(memoSom, x, z, gerente?.semente ?? 42));
   // O trecho que a cratera soltou cala: na água da grade, a rasa passa por água branca e oscila.
   return a && trechoSolto(edicoesRelevo, x, z) ? null : a;
@@ -3590,7 +3455,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
       const a = amostraChaoVento(r.x, r.z);
       if (!a) return null;
       const s = superficie?.amostrar(r.x, r.z);
-      somChao.profAgua = profundidadeAguaEm(r.x, r.z);
+      somChao.profAgua = jogo.chao.fundura(r.x, r.z);
       somChao.terra = a.terra; somChao.rocha = a.rocha; somChao.mata = a.mata; somChao.campo = a.campo;
       somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa; 
       somChao.grama = pisaGrama(r.x, r.z);
@@ -3606,17 +3471,15 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     neve: climaAgora?.neve ?? 0,
     sopro: soproBote,
     clarao: ceu?.relampago ?? 0,
-    aguaEm: profundidadeAguaEm,
+    aguaEm: jogo.chao.fundura,
     aguaSom: aguaSomEm,
     quedas: () => QuedasView.vozes(cenaJanela?.grupoChunks ?? null),
     bichos: () => microfauna?.sim.bichos.values() ?? [],
-    chaoEm: alturaComLaje,
+    chaoEm: jogo.chao.comLaje,
     fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
   });
 }
 
-/** B52: o início da etapa corrente da fase `agua` (sem closure por quadro). */
-let tEtapaAgua = 0;
 /** DO1: a tela de espera do salto está na frente, e a cena de lá já foi desenhada uma vez atrás dela. */
 let esperandoSalto = false;
 let quadrosDoSalto = 0;
@@ -3648,7 +3511,7 @@ function quadroDoSalto(): boolean {
   posAnterior.y = corpo.pos.y;
   // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
   // B102: a janela em preparo ainda pode ser a de antes do salto, e a altura fora dela leria a rocha a frio.
-  const la = localDe(corpo.pos), pref = coordenador.prefetch, campo = pref?.agua ? pref.mapa?.relevo : null;
+  const la = jogo.chao.local(corpo.pos), pref = coordenador.prefetch, campo = pref?.agua ? pref.mapa?.relevo : null;
   const y = pref?.mapa && campo && dentroDoCampo(campo, la.x, la.y) ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
   rig.focusOn(la.x, y, la.y);
   atualizarJanela();
@@ -3657,10 +3520,401 @@ function quadroDoSalto(): boolean {
   return true;
 }
 
-function etapaAgua(e: number): void {
-  const t = performance.now();
-  desempenho.etapa(e, t - tEtapaAgua);
-  tEtapaAgua = t;
+/** O que ainda mora aqui, na forma que o dono vai ter (`sistemas/tipos.ts`). Getters: vale sempre o de agora. */
+function partesDoCentral(): Omit<DoCentral, 'avisar'> {
+  return {
+    palco: scene, pipeline, medicao: desempenho,
+    janela: {
+      get origem() { return origemMundo; },
+      get mapa() { return pronto(mapaJanela, 'janela'); },
+      get mundo() { return pronto(mundo, 'janela'); },
+      get superficie() { return pronto(superficie, 'janela'); },
+      get agua() { return pronto(agua, 'janela'); },
+      get fogo() { return pronto(fogo, 'janela'); },
+    },
+    get cena() { return pronto(cenaJanela, 'cena'); },
+    mudancas: { get edicoes() { return edicoesRelevo; } },
+    criatura: { get corpo() { return pronto(corpo, 'criatura'); }, nado: profNadoDela, correSobreAgua, comprimento: comprimentoLoboPx },
+    get alvos() { return alvos; },
+    get habilidades() { return habilidades; },
+    get tempo() { return pronto(tempo, 'tempo'); },
+    clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
+    get vento() { return pronto(vento, 'vento'); },
+    get ceu() { return pronto(ceu, 'ceu'); },
+    fogo: { queimando: queimandoEm, acender: acenderEm },
+    fauna: { abalar },
+  };
+}
+
+/** As linhas do quadro que ainda moram aqui; a ordem delas é a da lista (`sistemas/lista.ts`). O laço só anda com o jogo aberto. */
+function linhasDoCentral(): Restos {
+  /** Quanto custou a volta de cada fila neste quadro (DS45). */
+  let custouDescarte = Infinity, custouRefeitos = 0;
+  return {
+    criatura: {
+      passo({ dt }) {
+        acc += dt;
+        while (acc >= FIXED) {
+          corpo!.passo(FIXED, mundo!, alvos);
+          acc -= FIXED;
+        }
+      },
+      fatos: () => ({ corpo: corpo!, eventos: corpo!.drenarEventos(), impactos: corpo!.drenarImpactos().map((p) => jogo.chao.cena(p)) }),
+      vista({ dt, real }) {
+        syncViews(dt, real);
+      },
+      pegadas({ dt, calendario }) {
+        atualizarPegadas(dt, calendario);
+      },
+    },
+    // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
+    // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
+    // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
+    // aproxima de uma borda.
+    streaming: {
+      trocar() {
+        quadrosDaTroca++;
+        atualizarJanela();
+      },
+      descartar() {
+        // DS20: no quadro da troca e no das copas, não: já têm o trabalho deles.
+        custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte) : Infinity;
+      },
+      refazer() {
+        // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
+        custouRefeitos = ORCAMENTO.volta(agoraMs, voltaRefeitos);
+      },
+      preparar: atualizarPrefetch,
+      // DS45: em 30, outra volta só depois da primeira de todos, e se couber.
+      refazerDeNovo() {
+        ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos);
+      },
+      descartarDeNovo() {
+        ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte);
+      },
+    },
+    vento: {
+      // E2b: o bote solta o vento (se ligado no seletor).
+      bote(_q, { eventos }) {
+        if (eventos.includes('bote:on') && habilidades.vento) ventoDoBote();
+      },
+      passo: passoDoVento,
+      // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
+      desenho() {
+        const alvo = pipeline.getSize();
+        ventoVisivel.atualizar(alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color);
+        arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color,
+          ceu && world!.grama ? { grama: world!.grama.uniforms, luz: ceu.luzNoChao } : undefined);
+      },
+    },
+    flora: {
+      // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
+      // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
+      batida({ corpo: c, eventos }) {
+        const batidaArvore = eventos.includes('esbarrao:arvore') ? c.esbarraoEm : null;
+        if (!batidaArvore) return null;
+        const arvore = jogo.chao.cena(batidaArvore.arvore);
+        baterArvore(batidas, jogo.chao.cena(batidaArvore.de), arvore);
+        rig.chacoalhar();
+        // B71: o traço em curso acaba na batida; senão o `livePath` deste mesmo
+        // quadro refaria a rota. O dedo só volta a valer num toque novo.
+        if (caminho?.desenhando()) caminho.cancelar();
+        return arvore;
+      },
+      folhagem({ dt, calendario }, et) {
+        const ano = fracaoDoAno(et);
+        // Folhagem: paleta da estação, neve nas copas (segundos de JOGO, como o
+        // chão) e folha molhada (segundos reais: a chuva molha na hora e não seca
+        // instantaneamente em 1000×). A direção do sol/lua é a viva do `sunDir`,
+        // escrita pelo `ceu_view`; a luz é a mesma cor que ilumina o resto.
+        atualizarFolhagem(world!.folhagem, et.estacao, climaAgora!, calendario, dt, world!.sunDir, ceu!.luzBrilho, ano, ceu!.semLuaAgora);
+        // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
+        atualizarFrutos(ano);
+        atualizarUrze(ano);
+        // R32: a folha seca que já caiu.
+        atualizarFolhasDoChao(ano);
+      },
+      // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
+      // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
+      // AC10: grama e chão leem a posição contínua (a virada da semana, como as copas).
+      grama(_q, et) {
+        world!.grama?.atualizar(et.posicaoEstacao, climaAgora!);
+      },
+      // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).
+      passagem({ tempo: agora }) {
+        if (!world?.grama) return;
+        const c = jogo.chao.cena(corpo!.pos);
+        passagem.atualizar(agora, c.x, c.z, !corpo!.noAr());
+        (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
+        (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
+        (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
+      },
+      folhasDoChao({ dt }) {
+        moverFolhas(dt);
+      },
+    },
+    // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
+    frutos: { passo: ({ dt }, batida) => quedaFrutos.quadro(dt, batida) },
+    fauna: {
+      // E3d: a microfauna (o pouso do bote e a corrida a espantam).
+      micro({ dt }, { eventos }) {
+        esperaBacias.quadro(dt);
+        quadroDaMicrofauna(dt, eventos);
+      },
+      // E3e: o cenário vivo (só visual).
+      cenario({ dt }) {
+        quadroDoCenario(dt);
+      },
+    },
+    // E2b: segurar parado = cratera, à frente da criatura.
+    relevo: {
+      cratera(_q, { eventos }) {
+        if (eventos.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera');
+      },
+    },
+    fogo: {
+      // E2b: tiro = fogo — o impacto acende fogo.
+      impactos(_q, { impactos }) {
+        for (const p of impactos) {
+          acenderEm(p.x, p.z);
+          // R18: o fogo espanta e queima a microfauna perto do impacto.
+          abalar('fogo', p.x, p.z);
+        }
+      },
+      passo({ dt }) {
+        atualizarFogo(dt);
+      },
+      copas({ dt }) {
+        const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
+        if (!copasAgora) return;
+        particulas?.definirCopas(copasAgora);
+        superficie?.definirCopas(copasDoChao(copasAgora));
+        jogo.avisar.queimada({ comCopa: copasAgora });
+      },
+    },
+    agua: {
+      corrida({ dt }) {
+        rastroDeAgua(dt);
+      },
+      passo: passoDaAgua,
+      pocas: quadroDasPocas,
+      luz: luzDaAgua,
+      fluidez({ dt }, { eventos }) {
+        // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
+        atualizarFluidez(dt, eventos.includes('pulo:on') || eventos.includes('pulo:off') || eventos.includes('pulo:auto'));
+      },
+    },
+    caminho: {
+      passo: livePath,
+      marcas({ tempo: agora }) {
+        pathView?.rotateMarker(agora);
+        overlays?.update(corpo!, corpo!.vista(acc / FIXED), alvos, agora, jogo.chao.cena, alturaCaminhoDeSim);
+      },
+    },
+    tempo: {
+      // L1.13c: o estado do relógio depois do avanço, uma vez (os outros o reusam).
+      passo({ dt }) {
+        tempo!.avancar(dt);
+        return tempo!.estado();
+      },
+    },
+    clima: {
+      passo(_q, et) {
+        climaAgora = clima!.atualizar(et);
+      },
+      particulas({ dt }, et) {
+        const { dir, force } = world!.wind;
+        particulas?.atualizar(dt, et, climaAgora!, rig.focus, { x: dir.value.x, y: dir.value.y, forca: force.value }, ceu!.luzCena, ceu!.noiteAgora);
+      },
+    },
+    ceu: { passo: passoDoCeu, nuvens: passoDasNuvens },
+    superficie: { passo: passoDaSuperficie },
+    montanha: {
+      // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
+      pedras({ dt }) {
+        if (!world?.grama) return;
+        pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
+        const c = jogo.chao.cena(corpo!.pos);
+        pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo!.noAr() && jogo.chao.apoioAlto(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
+      },
+    },
+    tela: { estilo: atualizarEstiloDoQuadro },
+    som: {
+      passo({ real }, { eventos }) {
+        quadroDoSom(real, eventos);
+      },
+    },
+  };
+}
+
+function passoDaAgua({ dt }: Quadro): void {
+  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
+  let passosAgua = 0;
+  while (aguaAcc >= 1 / 30 && passosAgua < 3) {
+    if (agua) {
+      // Chuva LÍQUIDA, em tempo real: a neve não despeja água e o acelerador
+      // do calendário não transforma uma tempestade em inundação instantânea.
+      // A7c: na janela inteira, não só em volta do animal.
+      chover(agua, climaAgora?.chuva ?? 0, 1 / 30, passoChuva++);
+      agua.passo(1 / 30);
+    }
+    aguaAcc -= 1 / 30;
+    passosAgua++;
+  }
+}
+/** A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera. */
+function quadroDasPocas({ dt }: Quadro): void {
+  if (agua && mapaJanela) {
+    pocas.atualizar(agua, mapaJanela, dt,
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
+    respingosChuva.atualizar(cenaJanela && {
+      chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, foco: rig.focus, chunks: cenaJanela.grupoChunks,
+      janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
+      grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
+      alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
+    });
+  }
+  // DS10: a poça desenhada chega à textura que a grama lê.
+  pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
+  // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
+  definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
+  // N3b: o nenúfar (cartão da beira) boia na água subida.
+  const uCheiaBeira = world?.grama?.uniforms.uBeiraCheia;
+  if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
+}
+function luzDaAgua(): void {
+  if (!ceu) return;
+  const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
+  // B2 reaproveita a hora dourada e suas tintas, sem outro relógio solar.
+  const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
+  corFeixeLua.copy(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha)
+    .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
+  atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
+    ceu.luminaresAgua, corFeixeLua, ceu.semLuaAgora);
+}
+function passoDoCeu({ dt, real }: Quadro, et: Readonly<EstadoTempo>): void {
+  if (!ceu || !climaAgora) return;
+  ceu.aproximacao = aproximacao(rig.height);
+  ceu.distanciaFoco = rig.distance;
+  const l = corpo ? jogo.chao.local(corpo.pos) : null;
+  if (superficie && l) {
+    const s = superficie;
+    ceu.neve = neveDaVista.passo((x, z) => s.neveEm(x, z), l.x, l.y, real);
+  }
+  ceu.atualizar(et, climaAgora, rig.focus, dt);
+  // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
+  atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
+  // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
+  // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
+  // sorteio do dia virando ao meio-dia), nunca de estalo.
+  const lama = superficie && l ? superficie.lamaEm(l.x, l.y) : 0;
+  const alvoPantano = nevoaDoPantano(lama, et, climaAgora);
+  nevoaPantano += (alvoPantano - nevoaPantano) * Math.min(1, dt / 3);
+}
+/** Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado. */
+function passoDasNuvens({ dt }: Quadro): void {
+  if (!world?.nuvens) return;
+  const nuvensAgora = climaAgora?.nuvens ?? 0;
+  world.nuvens.uNuvemForca.value = 0.35 + 0.3 * nuvensAgora;
+  // A sombra anda com o vento a ~0,35 unidade/s (a máscara cobre ~36).
+  const passo = dt * 0.01;
+  world.nuvens.uNuvemOff.value.x = (world.nuvens.uNuvemOff.value.x + world.wind.dir.value.x * passo) % 1000;
+  world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
+}
+function passoDaSuperficie({ dt, calendario }: Quadro, et: Readonly<EstadoTempo>): void {
+  if (!superficie || !corpo || !climaAgora) return;
+  // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
+  // entram aqui, como no relógio), num passo AGREGADO só, a cada 1/30 s
+  // real: o tempo todo entra (nada se perde em 1× nem em 1000×). Antes eram
+  // 3 passos de 0,1 s + o resto a cada quadro — 4 varreduras da grade
+  // inteira por quadro, o maior custo de CPU do laço; neve, umidade e
+  // serapilheira mudam em horas de jogo e a pisada é imediata (abaixo).
+  superficieAcc += calendario;
+  superficieReal += dt;
+  if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
+    superficie.passoEmPartes(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
+    superficieAcc = 0;
+    superficieReal = 0;
+    // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
+    for (const c of craterasAtuais(edicoesRelevo)) {
+      superficie.tirarNeve(c.x, c.z, c.raio, (x, z) => jogo.chao.fundura(x, z) > 0.02);
+    }
+  }
+  // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
+  // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
+  // fica contínuo; o que se evita é carimbar todo quadro parado).
+  const w = jogo.chao.local(corpo.pos);
+  const ult = ultimoCarimbo;
+  // No ar (bote, pulo) ela não pisa: a trilha recomeça no pouso.
+  if (!corpo.noAr() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
+    superficie.pisar(w.x, w.y);
+    ultimoCarimbo = { x: w.x, y: w.y };
+  }
+  world?.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
+}
+function passoDoVento({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>): void {
+  if (!vento || !world || !corpo) return;
+  vento.avancar(dt);
+  // O clima escala a base do campo; as fontes de habilidade somam por cima.
+  vento.ambiente = climaAgora?.vento ?? 1;
+  const aqui = jogo.chao.local(corpo.pos);
+  // V2: a próxima rajada nasce atrás do animal (não da origem do mundo).
+  vento.centro = aqui;
+  vento.semente = gerente?.semente ?? 42;
+  const u = vento.uniformizar(aqui);
+  // A frente de rajada entra na força visual: é ela que faz a copa (e agora
+  // o tronco) dar aquele empurrão a cada tantos segundos.
+  const escalaRajada = 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
+  const rajada = u.frente_total * escalaRajada;
+  // V2: as mesmas bandas, com o mesmo fator, atravessam a grama e a flora
+  // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
+  if (world.grama) {
+    vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
+    // B50b: as árvores (e as cortinas) leem as mesmas bandas com a entrada esticada (sem degrau).
+    vento.bandasDeRajada(UNIFORME_RAJADAS_ARVORE.value, RAJADAS_MAX, aqui, escalaRajada, DOBRA_RAJADA_ENTRADA);
+    // V2b: fora das rajadas, só as brisas espaçadas mexem a vegetação; o
+    // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
+    vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
+    world.grama.uniforms.uVentoBase.value = u.forca;
+    // B38: o sopro do bote envelhece e chega aos materiais (força 0: nada).
+    const dSopro = world.grama.uniforms.uSopro.value as Float32Array;
+    soproBote = passoDoSoproDoBote(soproBote, dt, dSopro);
+    // B50f: as plantas baixas somam este sopro e os que perderam a vaga (onda e mola).
+    SOPROS_BAIXOS_JOGO.passo(dSopro, dt);
+    passoVentoVisivel(dt, aqui, posicaoEstacao);
+  }
+  // B48: as batidas na árvore envelhecem (a mola assenta e a vaga se solta).
+  if (batidas.length || UNIFORME_BATIDA.value[5] !== 0 || UNIFORME_BATIDA.value[13] !== 0) {
+    passoDasBatidas(batidas, dt);
+    dadosDaBatida(UNIFORME_BATIDA.value, batidas);
+  }
+  // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
+  // neve, folhas, tronco) não troca de lado num quadro.
+  const alvoX = u.direcao.x;
+  const alvoY = u.direcao.y;
+  const dir = world.wind.dir.value;
+  const k = 1 - Math.exp(-Math.max(0, dt) / 2.5);
+  dir.x += (alvoX - dir.x) * k;
+  dir.y += (alvoY - dir.y) * k;
+  if (dir.lengthSq() > 1e-6) dir.normalize();
+  world.wind.force.value = u.forca + rajada;
+  world.wind.time.value = u.tempo;
+  // As ondas do vento forte correm a partir do animal, a qualquer distância da origem.
+  ONDAS_FORTE_JOGO.passo(u.tempo, dir, aqui.x, aqui.y);
+  // B50c (AC14 nº 1): o vento por árvore, com o acúmulo, uma vez por célula na CPU.
+  if (world.grama && OTIM.campoVentoArvores) {
+    passoCampoArvores(dt, {
+      fundo: u.forca,
+      dir: { x: dir.x, z: dir.y },
+      tempo: u.tempo,
+      ondas: ONDAS_FORTE_JOGO,
+      rajadas: UNIFORME_RAJADAS_ARVORE.value,
+      brisas: world.grama.uniforms.uBrisas.value as Float32Array,
+      sopro: world.grama.uniforms.uSopro.value as Float32Array,
+      batida: UNIFORME_BATIDA.value,
+      centro: { x: aqui.x, z: aqui.y },
+    });
+  }
 }
 
 function loop(now: number): void {
@@ -3726,334 +3980,15 @@ function quadroDoLoop(now: number): void {
   // anda devagar (ela, bichos, relógio, água, vento). Só a câmera e o som seguem no tempo real.
   const dt = dtReal * (caminho?.planejando() ? gestosJson.planejamento.escala_tempo : 1);
   time += dt;
+  quadroAgora.real = dtReal;
+  quadroAgora.dt = dt;
+  quadroAgora.tempo = time;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
-  const dtJogo = tempo ? tempo.segundosDeJogo(dt) : 0;
+  quadroAgora.calendario = tempo ? tempo.segundosDeJogo(dt) : 0;
+  quadroAgora.agora = now;
   desempenho.marca(F.entrada);
-  acc += dt;
-  sincronizarContato();
-  while (acc >= FIXED) {
-    corpo.passo(FIXED, mundo, alvos);
-    acc -= FIXED;
-  }
-  desempenho.marca(F.corpo);
-  // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
-  // desta fatia: depósitos, marcas e tiros nascem na janela nova.
-  quadrosDaTroca++;
-  atualizarJanela();
-  desempenho.marca(F.janela);
-  // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
-  // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
-  // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
-  // aproxima de uma borda.
-  // DS20: no quadro da troca e no das copas, não: já têm o trabalho deles.
-  const custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte) : Infinity;
-  desempenho.marca(F.descarte);
-  // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
-  const custouRefeitos = ORCAMENTO.volta(agoraMs, voltaRefeitos);
-  desempenho.marca(F.refeitos);
-  atualizarPrefetch();
-  desempenho.marca(F.preparo);
-  // DS45: em 30, outra volta só depois da primeira de todos, e se couber.
-  ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos);
-  desempenho.marca(F.refeitos);
-  ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte);
-  desempenho.marca(F.descarte);
-  // AC19: as fases `vida` (etapas `vida_eventos` … `vida_plantas`), `acoes` e
-  // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
-  tEtapaAgua = performance.now();
-  const eventosCorpo = corpo.drenarEventos();
-  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
-  pulsoAgua ||= eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
-  // E2b: o bote solta o vento (se ligado no seletor).
-  if (eventosCorpo.includes('bote:on') && habilidades.vento) ventoDoBote();
-  // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
-  // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
-  const batidaArvore = eventosCorpo.includes('esbarrao:arvore') ? corpo.esbarraoEm : null;
-  if (batidaArvore) {
-    baterArvore(batidas, paraCena(batidaArvore.de), paraCena(batidaArvore.arvore));
-    rig.chacoalhar();
-    // B71: o traço em curso acaba na batida; senão o `livePath` deste mesmo
-    // quadro refaria a rota. O dedo só volta a valer num toque novo.
-    if (caminho?.desenhando()) caminho.cancelar();
-  }
-  // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
-  quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
-  etapaAgua(E.vida_eventos);
-  // E3d: a microfauna (o pouso do bote e a corrida a espantam).
-  esperaBacias.quadro(dt);
-  quadroDaMicrofauna(dt, eventosCorpo);
-  etapaAgua(E.vida_micro);
-  // E3e: o cenário vivo (só visual).
-  quadroDoCenario(dt, etapaAgua);
-  desempenho.marca(F.vida);
-  // E2b: segurar parado = cratera, à frente da criatura.
-  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera');
-  // E2b: tiro = fogo — o impacto acende fogo. A posição vem rebaseada após o
-  // shift acima.
-  for (const p of corpo.drenarImpactos()) {
-    if (fogo) fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined);
-    // R18: o fogo espanta e queima a microfauna perto do impacto.
-    const li = localDe(p);
-    abalar('fogo', li.x, li.y);
-  }
-  desempenho.marca(F.acoes);
-  tEtapaAgua = performance.now();
-  rastroDeAgua(dt);
-  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
-  let passosAgua = 0;
-  while (aguaAcc >= 1 / 30 && passosAgua < 3) {
-    if (agua) {
-      // Chuva LÍQUIDA, em tempo real: a neve não despeja água e o acelerador
-      // do calendário não transforma uma tempestade em inundação instantânea.
-      // A7c: na janela inteira, não só em volta do animal.
-      chover(agua, climaAgora?.chuva ?? 0, 1 / 30, passoChuva++);
-      agua.passo(1 / 30);
-    }
-    aguaAcc -= 1 / 30;
-    passosAgua++;
-  }
-  etapaAgua(E.agua_passo);
-  // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
-  if (agua && mapaJanela) {
-    pocas.atualizar(agua, mapaJanela, dt,
-      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
-    respingosChuva.atualizar(cenaJanela && {
-      chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, foco: rig.focus, chunks: cenaJanela.grupoChunks,
-      janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
-      grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
-      alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
-    });
-  }
-  // DS10: a poça desenhada chega à textura que a grama lê.
-  pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
-  // A7e: na cheia a lâmina da grade toma o rio/lago; a fixa esmaece por baixo.
-  definirPesoCheia(agua ? pesoCheia(agua.sobeCheia) : 0);
-  // N3b: o nenúfar (cartão da beira) boia na água subida.
-  const uCheiaBeira = world?.grama?.uniforms.uBeiraCheia;
-  if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
-  etapaAgua(E.agua_pocas);
-  desempenho.marca(F.agua);
-  atualizarFogo(dt);
-  const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
-  if (copasAgora) {
-    particulas?.definirCopas(copasAgora);
-    superficie?.definirCopas(copasDoChao(copasAgora));
-  }
-  desempenho.marca(F.fogo);
-
-  livePath();
-  desempenho.marca(F.caminho);
-  syncViews(dt, dtReal);
-  desempenho.marca(F.camera);
-  // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
-  let etQuadro: ReturnType<Tempo['estado']> | null = null;
-  if (tempo && clima && ceu) {
-    tempo.avancar(dt);
-    const et = tempo.estado();
-    etQuadro = et;
-    climaAgora = clima.atualizar(et);
-    ceu.aproximacao = aproximacao(rig.height);
-    ceu.distanciaFoco = rig.distance;
-    if (superficie && corpo) {
-      const s = superficie, l = localDe(corpo.pos);
-      ceu.neve = neveDaVista.passo((x, z) => s.neveEm(x, z), l.x, l.y, dtReal);
-    }
-    ceu.atualizar(et, climaAgora, rig.focus, dt);
-    // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
-    atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
-    // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
-    // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
-    // sorteio do dia virando ao meio-dia), nunca de estalo.
-    const lama = superficie && corpo
-      ? superficie.lamaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) : 0;
-    const alvoPantano = nevoaDoPantano(lama, et, climaAgora);
-    nevoaPantano += (alvoPantano - nevoaPantano) * Math.min(1, dt / 3);
-    // Folhagem: paleta da estação, neve nas copas (segundos de JOGO, como o
-    // chão) e folha molhada (segundos reais: a chuva molha na hora e não seca
-    // instantaneamente em 1000×). A direção do sol/lua é a viva do `sunDir`,
-    // escrita pelo `ceu_view`; a luz é a mesma cor que ilumina o resto.
-    atualizarFolhagem(
-      world.folhagem,
-      et.estacao,
-      climaAgora,
-      dtJogo,
-      dt,
-      world.sunDir,
-      ceu.luzBrilho,
-      fracaoDoAno(et),
-      ceu.semLuaAgora
-    );
-    // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
-    atualizarFrutos(fracaoDoAno(et));
-    atualizarUrze(fracaoDoAno(et));
-    // R32: a folha seca que já caiu.
-    atualizarFolhasDoChao(fracaoDoAno(et));
-    desempenho.marca(F.ceu);
-    if (superficie) {
-      // A superfície anda em SEGUNDOS DE JOGO (o `fator` e o acelerador já
-      // entram aqui, como no relógio), num passo AGREGADO só, a cada 1/30 s
-      // real: o tempo todo entra (nada se perde em 1× nem em 1000×). Antes eram
-      // 3 passos de 0,1 s + o resto a cada quadro — 4 varreduras da grade
-      // inteira por quadro, o maior custo de CPU do laço; neve, umidade e
-      // serapilheira mudam em horas de jogo e a pisada é imediata (abaixo).
-      superficieAcc += dtJogo;
-      superficieReal += dt;
-      if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
-        superficie.passoEmPartes(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
-        superficieAcc = 0;
-        superficieReal = 0;
-        // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
-        for (const c of craterasAtuais(edicoesRelevo)) {
-          superficie.tirarNeve(c.x, c.z, c.raio, (x, z) => profundidadeAguaEm(x, z) > 0.02);
-        }
-      }
-      // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
-      // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
-      // fica contínuo; o que se evita é carimbar todo quadro parado).
-      const w = localDe(corpo.pos);
-      const ult = ultimoCarimbo;
-      // No ar (bote, pulo) ela não pisa: a trilha recomeça no pouso.
-      if (!corpo.noAr() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
-        superficie.pisar(w.x, w.y);
-        ultimoCarimbo = { x: w.x, y: w.y };
-      }
-      world.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
-    }
-    desempenho.marca(F.superficie);
-    // Grama volumétrica: a estação troca a paleta das cerdas e liga a flor na
-    // primavera; a neve e a umidade chegam pelo splat que o chão já subiu.
-    // AC10: grama e chão leem a posição contínua (a virada da semana, como as copas).
-    world.grama?.atualizar(et.posicaoEstacao, climaAgora);
-  }
-  pathView?.rotateMarker(time);
-  overlays?.update(corpo, corpo.vista(acc / FIXED), alvos, time, paraCena, alturaCaminhoDeSim);
-  vento?.avancar(dt);
-  if (vento && world) {
-    // O clima escala a base do campo; as fontes de habilidade somam por cima.
-    vento.ambiente = climaAgora?.vento ?? 1;
-    const aqui = localDe(corpo.pos);
-    // V2: a próxima rajada nasce atrás do animal (não da origem do mundo).
-    vento.centro = aqui;
-    vento.semente = gerente?.semente ?? 42;
-    const u = vento.uniformizar(aqui);
-    // A frente de rajada entra na força visual: é ela que faz a copa (e agora
-    // o tronco) dar aquele empurrão a cada tantos segundos.
-    const escalaRajada = 1.2 * (0.7 + 0.5 * (climaAgora?.vento ?? 1));
-    const rajada = u.frente_total * escalaRajada;
-    // V2: as mesmas bandas, com o mesmo fator, atravessam a grama e a flora
-    // baixa como ondas no rumo do vento (`sim/vento_porte`, `rajadaEm`).
-    if (world.grama) {
-      vento.bandasDeRajada(world.grama.uniforms.uRajadas.value as Float32Array, RAJADAS_MAX, aqui, escalaRajada);
-      // B50b: as árvores (e as cortinas) leem as mesmas bandas com a entrada esticada (sem degrau).
-      vento.bandasDeRajada(UNIFORME_RAJADAS_ARVORE.value, RAJADAS_MAX, aqui, escalaRajada, DOBRA_RAJADA_ENTRADA);
-      // V2b: fora das rajadas, só as brisas espaçadas mexem a vegetação; o
-      // fundo vai sem a rajada (ela já entra pelas bandas, no ponto).
-      vento.brisasPerto(world.grama.uniforms.uBrisas.value as Float32Array, BRISAS_MAX, aqui);
-      world.grama.uniforms.uVentoBase.value = u.forca;
-      // B38: o sopro do bote envelhece e chega aos materiais (força 0: nada).
-      const dSopro = world.grama.uniforms.uSopro.value as Float32Array;
-      soproBote = passoDoSoproDoBote(soproBote, dt, dSopro);
-      // B50f: as plantas baixas somam este sopro e os que perderam a vaga (onda e mola).
-      SOPROS_BAIXOS_JOGO.passo(dSopro, dt);
-      passoVentoVisivel(dt, aqui, etQuadro?.posicaoEstacao ?? 0);
-    }
-    // B48: as batidas na árvore envelhecem (a mola assenta e a vaga se solta).
-    if (batidas.length || UNIFORME_BATIDA.value[5] !== 0 || UNIFORME_BATIDA.value[13] !== 0) {
-      passoDasBatidas(batidas, dt);
-      dadosDaBatida(UNIFORME_BATIDA.value, batidas);
-    }
-    // Direção com inércia (2,5 s): o campo pode virar, mas o desenho (chuva,
-    // neve, folhas, tronco) não troca de lado num quadro.
-    const alvoX = u.direcao.x;
-    const alvoY = u.direcao.y;
-    const dir = world.wind.dir.value;
-    const k = 1 - Math.exp(-Math.max(0, dt) / 2.5);
-    dir.x += (alvoX - dir.x) * k;
-    dir.y += (alvoY - dir.y) * k;
-    if (dir.lengthSq() > 1e-6) dir.normalize();
-    world.wind.force.value = u.forca + rajada;
-    world.wind.time.value = u.tempo;
-    // As ondas do vento forte correm a partir do animal, a qualquer distância da origem.
-    ONDAS_FORTE_JOGO.passo(u.tempo, dir, aqui.x, aqui.y);
-    // B50c (AC14 nº 1): o vento por árvore, com o acúmulo, uma vez por célula na CPU.
-    if (world.grama && OTIM.campoVentoArvores) {
-      passoCampoArvores(dt, {
-        fundo: u.forca,
-        dir: { x: dir.x, z: dir.y },
-        tempo: u.tempo,
-        ondas: ONDAS_FORTE_JOGO,
-        rajadas: UNIFORME_RAJADAS_ARVORE.value,
-        brisas: world.grama.uniforms.uBrisas.value as Float32Array,
-        sopro: world.grama.uniforms.uSopro.value as Float32Array,
-        batida: UNIFORME_BATIDA.value,
-        centro: { x: aqui.x, z: aqui.y },
-      });
-    }
-  }
-  desempenho.marca(F.vento);
-  // V1/B16: a passada do animal abre a vegetação alta e ela volta (sem trilho).
-  if (world?.grama) {
-    const c = paraCena(corpo.pos);
-    passagem.atualizar(time, c.x, c.z, !corpo.noAr());
-    (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
-    (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
-    (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
-  }
-  // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
-  if (world?.grama) {
-    pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
-    const c = paraCena(corpo.pos);
-    pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo.noAr() && apoioAltoEm(c.x, c.z) === null && profundidadeAguaEm(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
-  }
-  moverFolhas(dt);
-  atualizarPegadas(dt, dtJogo);
-  desempenho.marca(F.pegadas);
-  if (particulas && tempo && climaAgora && ceu && world) {
-    particulas.atualizar(
-      dt,
-      etQuadro ?? tempo.estado(),
-      climaAgora,
-      rig.focus,
-      { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
-      ceu.luzCena,
-      ceu.noiteAgora,
-    );
-  }
-  // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
-  const alvo = pipeline.getSize();
-  ventoVisivel.atualizar(alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color);
-  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color,
-    ceu && world!.grama ? { grama: world!.grama.uniforms, luz: ceu.luzNoChao } : undefined);
-  desempenho.marca(F.particulas);
-  // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
-  if (world.nuvens) {
-    const nuvensAgora = climaAgora?.nuvens ?? 0;
-    world.nuvens.uNuvemForca.value = 0.35 + 0.3 * nuvensAgora;
-    // A sombra anda com o vento a ~0,35 unidade/s (a máscara cobre ~36).
-    const passo = dt * 0.01;
-    world.nuvens.uNuvemOff.value.x = (world.nuvens.uNuvemOff.value.x + world.wind.dir.value.x * passo) % 1000;
-    world.nuvens.uNuvemOff.value.y = (world.nuvens.uNuvemOff.value.y + world.wind.dir.value.y * passo) % 1000;
-  }
-  // B39: a fase em etapas (luz e fluidez), para o registro dizer onde pesou.
-  const tLuzAgua = performance.now();
-  if (ceu) {
-    const corCeu = scene.fog instanceof THREE.Fog ? scene.fog.color : ceu.luzCena;
-    // B2 reaproveita a hora dourada e suas tintas, sem outro relógio solar.
-    const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
-    corFeixeLua.copy(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha)
-      .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
-    atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
-      ceu.luminaresAgua, corFeixeLua, ceu.semLuaAgora);
-  }
-  const tFluidez = performance.now();
-  desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
-  atualizarFluidez(dt);
-  desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
-  desempenho.marca(F.luz_agua);
-  atualizarEstiloDoQuadro();
-  quadroDoSom(dtReal, eventosCorpo);
-  desempenho.marca(F.estilo);
+  ligado.quadro(quadroAgora);
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
   ORCAMENTO.fechar(performance.now() - inicioTrabalho);
@@ -4101,7 +4036,7 @@ function fecharQuadroDetalhado(preparando: boolean): void {
   a.chunks = cenaJanela?.chunksGuardados ?? 0;
   a.triangulos = triangles;
   a.chamadas = calls;
-  const l = corpo ? localDe(corpo.pos) : null;
+  const l = corpo ? jogo.chao.local(corpo.pos) : null;
   if (l && mapaJanela) {
     a.x = l.x;
     a.z = l.y;
@@ -4240,7 +4175,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     fatorVelocidade: (x, y) =>
       (pedrasSoltas?.sim.fatorPasso() ?? 1) *
       (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
-      (correSobreAgua() ? 1 : fatorVau(profundidadeAguaDela(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
+      (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
     emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
   };
 
@@ -4253,10 +4188,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
   aplicarModo();
   particulas = new Particulas(scene, particulasJson as never);
+  vento = new Vento(ventoJson as never);
   if (copas) definirCopasJunto(copas);
   particulas.definirModo(MODO_PARTICULAS);
   aplicarResolucaoESombra();
-  vento = new Vento(ventoJson as never);
 
   hud.setPuloAuto(corpo.puloAuto);
   hud.setCameraAuto(cameraAuto.ligada);
@@ -4267,8 +4202,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   const inicial = tempo.estado();
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));
 
-  const local = localDe(corpo.pos);
-  rig.focusOn(local.x, alturaChaoEm({ x: local.x, z: local.y }) + 0.55, local.y);
+  const local = jogo.chao.local(corpo.pos);
+  rig.focusOn(local.x, jogo.chao.visivel(local.x, local.y) + 0.55, local.y);
 
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
@@ -4409,13 +4344,13 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     frutos: () => quedaFrutos.estado(),
     /** E3c: as árvores de fruto (base, m, cena) até `raio` m da criatura. */
     arvoresFruto: (raio: number) => {
-      const p = corpo ? paraCena(corpo.pos) : null;
+      const p = corpo ? jogo.chao.cena(corpo.pos) : null;
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
     // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
     rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
-    profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
+    profundidadeAgua: jogo.chao.fundura,
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
     clima,
     /** PT1: uma parada da montanha (`NOMES_DA_MONTANHA`), para o e2e que precisa dela. */
@@ -4479,11 +4414,13 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {
-    const l = localDe(corpo.pos), e = tempo?.estado();
+    const l = jogo.chao.local(corpo.pos), e = tempo?.estado();
     cenarioVivo.antecipar(l.x, l.y, e?.posicaoEstacao ?? e?.estacao ?? 0, mundoCena);
   }
   pegadasView ??= criarPegadasView();
   pegadasView.aquecer(pipeline.renderer);
+  avisarTela();
+  ligado.aquecer(scene);
   const registrados = prepararAquecimentos(pipeline.renderer);
   // Também a planta que ainda não caiu em água nenhuma, e a água em menos pixels.
   aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
@@ -4506,6 +4443,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // AC18: daqui em diante, o chunk montado escondido compila o material novo
   // na hora (`mundo_chunks.aoTerminarChunk`), não no desenho da troca.
   definirCompiladorFaltantes((raiz) => {
+    ligado.aquecer(raiz);
     aquecerReflexoDaAgua(pipeline, raiz, scene, rig.camera);
     return pipeline.compilarFaltantes(raiz, scene, rig.camera);
   });
@@ -4613,6 +4551,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   });
   marcarBoot('aquecerTroca');
 
+  ligado.preparar({ mapa: mapaJanela, vegetacao, estatico: feito?.estatico });
   let pedidoBoot = preparoBoot;
   let tEspera = 0;
   world = await construirCenaJanela(scene, mapaJanela, mundo, {
@@ -4657,7 +4596,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // O chunk refeito ou novo entra com a flora inteira: a queima chega a ela no mesmo quadro.
   cenaJanela.grupoChunks.addEventListener('childadded', () => vistaDoFogo.floraMudou());
   atualizarUrl();
-  iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+  iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, jogo.chao.visivel));
 }
 
 async function boot(): Promise<void> {
@@ -4679,7 +4618,7 @@ async function boot(): Promise<void> {
   let rajadasTeste = 0;
   rajadaBotao?.addEventListener('click', () => {
     if (!vento || !corpo) return;
-    const aqui = localDe(corpo.pos);
+    const aqui = jogo.chao.local(corpo.pos);
     const d = vento.uniformizar(aqui).direcao;
     vento.criarFrente({ x: aqui.x - d.x * RAJADA_TESTE.atras, y: aqui.y - d.y * RAJADA_TESTE.atras },
       RAJADA_TESTE.forca, RAJADA_TESTE.entrada);

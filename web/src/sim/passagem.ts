@@ -15,7 +15,7 @@
  * em `PASSAGEM_VIDA` s. Depois disso nada sobra: a trilha penteada (o canal A
  * do splat) continua só na grama baixa.
  *
- * Coordenadas: as da cena (x, z), as mesmas de `paraCena` no `main.ts`.
+ * Coordenadas: as da cena (x, z), as mesmas de `jogo.chao.cena`.
  */
 
 import { smoothstep } from './rng';

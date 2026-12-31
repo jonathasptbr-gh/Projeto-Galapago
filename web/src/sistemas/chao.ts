@@ -1,0 +1,163 @@
+/**
+ * O CHÃO: a altura, a água e o que sustenta um corpo em cada ponto da janela de agora, com o que o jogo mudou nela
+ * (crateras, poças, pontes, lajes). Também põe na `Mundo` os colisores da flora e a água que o corpo sente.
+ */
+import { VAU_RASO, alturaNaAgua, fundoDoFio } from '../sim/agua';
+import { ponteDeCaidas, type FormaCaida } from '../sim/caidas';
+import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, type ColisorMundo } from '../sim/contato';
+import { alturaChao } from '../sim/mapa/altura_jogo';
+import { trechoSolto } from '../sim/mapa/edicao_relevo';
+import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
+import { alturaDaLajeEm, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
+import { aguaComBordaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
+import type { AguaDoCorpo } from '../sim/mundo';
+import type { Vec2 } from '../sim/vec';
+import { PX_CELULA as PX } from '../streaming_comum';
+import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
+
+/** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
+const LAMINA_SUSTENTA = 0.1;
+/** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
+const RELE_PONTES_S = 1;
+
+export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mudancas' | 'avisar'>) {
+  /** O tempo do último quadro (s). */
+  let tempo = 0;
+  /** A `versaoDasLajes` que os outros já sabem; `null` antes do primeiro quadro. */
+  let lajes: number | null = null;
+  /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
+  const posto = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
+
+  function local(p: Vec2): Vec2 {
+    const { origem } = jogo.janela;
+    return { x: origem.x + p.x / PX, y: origem.y + p.y / PX };
+  }
+  function cena(p: Vec2, em = { x: 0, z: 0 }): { x: number; z: number } {
+    const { origem } = jogo.janela;
+    em.x = origem.x + p.x / PX;
+    em.z = origem.y + p.y / PX;
+    return em;
+  }
+  function px(x: number, z: number): Vec2 {
+    const { origem } = jogo.janela;
+    return { x: (x - origem.x) * PX, y: (z - origem.y) * PX };
+  }
+
+  function visivel(x: number, z: number): number {
+    // L1.1: o teto do nível pula a água analítica onde ela fica sob o chão (mesmo número).
+    return alturaVisivelPeloTeto(jogo.janela.mapa, x, z);
+  }
+  function comLaje(x: number, z: number): number {
+    return Math.max(visivel(x, z), alturaDaLajeEm(x, z));
+  }
+  function leito(x: number, z: number): number {
+    const { mapa } = jogo.janela;
+    return alturaChao(mapa.relevo, x, z, mapa.semente);
+  }
+
+  function celulaDaAgua(x: number, z: number): number {
+    const { agua, mapa } = jogo.janela;
+    const c = { x: Math.floor(x - mapa.origem[0]), y: Math.floor(z - mapa.origem[1]) };
+    return agua.dentro(c) ? agua.indice(c) : -1;
+  }
+  function lamina(x: number, z: number): number {
+    const { agua } = jogo.janela, i = celulaDaAgua(x, z);
+    if (i < 0 || agua.agua[i] <= 0.01) return -Infinity;
+    return agua.chao[i] + agua.agua[i];
+  }
+  /** A da grade, mesmo debaixo da ponte. */
+  function funduraCrua(x: number, z: number): number {
+    const i = celulaDaAgua(x, z);
+    return i < 0 ? 0 : jogo.janela.agua.agua[i];
+  }
+
+  const caidas = (): readonly FormaCaida[] => jogo.cena.caidas();
+  /** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
+  function ponte(x: number, z: number): number | null {
+    const formas = caidas();
+    if (!formas.length) return null;
+    return ponteDeCaidas(formas, x, z, leito, funduraCrua);
+  }
+  /** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
+  function topoDaPedra(x: number, z: number): number | null {
+    for (const t of posto.travessias) for (const p of t.passos!) if (Math.hypot(p.x - x, p.z - z) <= t.raio) return p.topo;
+    return null;
+  }
+  function apoioAlto(x: number, z: number): number | null {
+    return ponte(x, z) ?? topoDaPedra(x, z);
+  }
+
+  /** 0 em cima da ponte (R6: o tronco sobre o rio é chão, sem nado nem vau) e da pedra da travessia. */
+  function fundura(x: number, z: number): number {
+    const p = funduraCrua(x, z);
+    return p > 0 && apoioAlto(x, z) !== null ? 0 : p;
+  }
+  /** No fio d'água mais estreito que a célula de 1 u (o centro é terra, e a grade o dá por seco), a do rio ali. */
+  function funduraSentida(x: number, z: number): number {
+    const p = fundura(x, z), { semente } = jogo.janela.mapa;
+    if (p > VAU_RASO || trechoSolto(jogo.mudancas.edicoes, x, z)) return p;
+    const chao = leito(x, z);
+    if (tetoAguaFixaEm(x, z, semente) - chao <= VAU_RASO) return p;
+    const fio = fundoDoFio(aguaComBordaEm(x, z, semente), chao);
+    return fio > p && apoioAlto(x, z) === null ? fio : p;
+  }
+
+  function doCorpoSemApoio(x: number, z: number, profNado: number): number {
+    const { agua, mapa } = jogo.janela, chao = leito(x, z), i = celulaDaAgua(x, z);
+    if (i < 0 || agua.agua[i] <= 0.01) {
+      // L1.5: `visivel` é `max(leito, nível)`; se nem o teto do nível
+      // menos a do nado chega ao leito, o resultado é o próprio leito.
+      if (tetoAguaFixaEm(x, z, mapa.semente) - profNado < chao) return chao;
+      return alturaNaAgua(chao, visivel(x, z), profNado);
+    }
+    return alturaNaAgua(chao, agua.chao[i] + agua.agua[i], profNado);
+  }
+  function doCorpo(x: number, z: number, profNado: number): number {
+    // R6: em cima da caída que é ponte, o topo do tronco (se for mais alto que o chão de sempre); PT1: ou o da pedra.
+    const apoio = apoioAlto(x, z);
+    // MA4d: em cima da laje da montanha, o topo dela.
+    return Math.max(apoio ?? alturaDaLajeEm(x, z), doCorpoSemApoio(x, z, profNado));
+  }
+
+  /** A água que o corpo sente ao andar e pular (`Mundo.agua`), em px da sim: nadando, vale a superfície, não o leito. */
+  const aguaDoCorpo: AguaDoCorpo = {
+    // O fio que escorre pela parede da cratera não leva o peso dela.
+    lamina: (p) => {
+      const { x, y: z } = local(p);
+      return fundura(x, z) >= LAMINA_SUSTENTA ? lamina(x, z) : null;
+    },
+    profNado: () => (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),
+  };
+  /** R7 (`sim/contato.ts`): as pedras e os troncos caídos dos chunks da janela viram colisores do corpo (px locais). */
+  function contato(): void {
+    const { mundo, origem } = jogo.janela;
+    mundo.agua = aguaDoCorpo;
+    const lista = jogo.cena.colisoresCorpo();
+    const igual = lista === posto.lista && mundo === posto.mundo && origem.x === posto.ox && origem.y === posto.oz;
+    if (igual && Math.abs(tempo - posto.relidaS) < RELE_PONTES_S) return;
+    posto.relidaS = tempo;
+    // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele
+    const marcada = marcarPontes(lista, (x, z) => ponte(x, z) !== null);
+    if (igual && !pontesMudaram(posto.marcada, marcada)) return;
+    colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origem, PX));
+    Object.assign(posto, { lista, mundo, ox: origem.x, oz: origem.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
+  }
+
+  return {
+    mudou: {
+      janela: 'relê a cada uso', salto: 'não o afeta', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso',
+    },
+    /** Antes do passo do corpo. Os chunks que o quadro anterior montou ou soltou mudaram as lajes: quem guarda altura fica sabendo. */
+    passo(q: Quadro): void {
+      tempo = q.tempo;
+      const agora = versaoDasLajes(), antes = lajes ?? agora;
+      lajes = agora;
+      // O chunk sem laje também conta uma versão: não muda lugar nenhum.
+      const onde = agora === antes ? [] : lajesMudadasDesde(antes);
+      if (!onde || onde.length) jogo.avisar.lajes({ onde });
+      contato();
+    },
+    contato,
+    visivel, comLaje, leito, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+  } satisfies Sistema & FaceDoChao & Record<string, unknown>;
+}
