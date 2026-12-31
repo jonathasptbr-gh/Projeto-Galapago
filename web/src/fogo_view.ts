@@ -39,7 +39,7 @@ const MAX_BRASAS = 24;
 const ARCO_BRASA = 2.6;
 const REFRESCO_FLORA_S = 1 / 3;
 const REFRESCO_CHAO_S = 1 / 5;
-const REFRESCO_BRASA_S = 5;
+const REFRESCO_BRASA_S = 1;
 
 type AlturaChao = (x: number, z: number) => number;
 
@@ -444,7 +444,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       const trocou = fogo !== fogoChao;
       tChao -= dt;
       tBrasa -= dt;
-      // A brasa do chão esfria sem mudar a versão do fogo.
+      // A brasa do chão esfria, e a célula apagada no meio vira, sem mudar a versão do fogo.
       if (trocou || ((fogo.versao !== versaoChao || tBrasa <= 0) && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
         tBrasa = REFRESCO_BRASA_S;

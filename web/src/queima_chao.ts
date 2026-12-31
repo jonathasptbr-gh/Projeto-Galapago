@@ -143,7 +143,7 @@ vec3 chaoQueimado(vec3 cor, vec2 p, vec2 dx, vec2 dy, float ruido, float grao, f
 /** Quanto a célula ainda guarda de brasa (0..1), em degraus: acesa, tudo; apagada, esfria em `BRASA_S`. */
 export function brasaDoChao(fogo: Fogo, i: number): number {
   if (fogo.calor[i] > 0) return 1;
-  // (0: sem hora de apagar; veio do save, já fria)
+  // (0: sem hora de apagar, a queima não é de agora)
   if (fogo.apagouEm[i] <= 0) return 0;
   return Math.ceil(clamp01(1 - (fogo.relogio - fogo.apagouEm[i]) / BRASA_S) * DEGRAUS_DA_BRASA) / DEGRAUS_DA_BRASA;
 }

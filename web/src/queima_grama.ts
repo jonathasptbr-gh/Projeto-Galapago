@@ -25,15 +25,17 @@ const MANCHA = 0.42, ADIANTA = 0.4, SAL_REBROTA = 0x3b17;
 const BROTA = [0.22, 1] as const;
 /** Até que ponto da rebrota a beira segue tostada. */
 const TOSTA = 0.35;
-/** Em quanto tempo (s de jogo) a célula que a água ou a neve apagou no meio passa de queimada ao que de fato sobrou nela. */
-export const VIRADA_S = 60;
+/** Em quanto tempo (s) a célula que a água ou a neve apagou no meio passa de queimada ao que de fato sobrou nela; com o tempo correndo, no que o capim leva para voltar esta fração. */
+export const VIRADA_S = 60, VIRADA_DO_CAPIM = 0.25;
 /** Até quantas células da marca a lâmina pode ler queima: `ESPALHA` mais o filtro da textura. */
 const ALCANCE = 2;
 
-/** Do fogo que acaba de passar (0) ao que a célula tem de fato (1). Sem hora de apagar, ela veio do save: 1. */
+/** Do fogo que acaba de passar (0) ao que a célula tem de fato (1), sempre antes de o capim dela se fechar. Sem hora de apagar, a queima não é de agora: 1. */
 export function viradaDaQueima(fogo: Fogo, i: number): number {
   if (fogo.calor[i] > 0) return 0;
-  return fogo.apagouEm[i] > 0 ? clamp01((fogo.relogio - fogo.apagouEm[i]) / VIRADA_S) : 1;
+  if (fogo.apagouEm[i] <= 0) return 1;
+  const faz = fogo.relogio - fogo.apagouEm[i], voltou = faz * fogo.ritmo;
+  return clamp01(Math.max(faz / VIRADA_S, voltou / VIRADA_DO_CAPIM, voltou > 0 ? voltou / (voltou + fogo.capimQueimado(i)) : 0));
 }
 
 /** Quanto a célula apagada já voltou ao verde no desenho (0 queimada, 1 inteira): o capim dela, com as manchas que vêm antes. */

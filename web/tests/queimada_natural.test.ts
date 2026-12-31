@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
@@ -5,7 +6,7 @@ import { criarFogoView } from '../src/fogo_view';
 import { BRASA_S, GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
 import { GLSL_QUEIMA, GLSL_QUEIMA_COR, UNIFORMES_QUEIMA, VIRADA_S, rebrotaVista } from '../src/queima_grama';
 import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
-import { Fogo, fichaDaCelula } from '../src/sim/fogo';
+import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { miudaDePe } from '../src/sim/fogo_janela';
 import superficieJson from '../../dados/superficie.json';
 import { criarSistemaGrama } from '../src/grama_view';
@@ -259,6 +260,39 @@ describe('a passagem de arder para apagada', () => {
     expect(antes[0][2] + 255 - antes[0][3]).toBeGreaterThan(20);
   });
 
+  /** O fogo de verdade anda e o desenho o acompanha, com o tempo `vezes` mais depressa: a cada pintura, o chão, e se o capim está inteiro. */
+  function assistir(sobrou: number, vezes: number, segundos: number): { chao: number[]; inteiro: boolean }[] {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), amb = { ...AMBIENTE_NEUTRO, crescimento: 1.5, dias: (0.1 * vezes) / 386 };
+    v.facetada(false);
+    f.relogio = 100;
+    for (let y = DE; y < ATE; y++) for (let x = DE; x < ATE; x++) f.restaurar(y * LADO + x, sobrou, sobrou, sobrou), (f.apagouEm[y * LADO + x] = 100);
+    const visto: { chao: number[]; inteiro: boolean }[] = [];
+    for (let t = 0; t < segundos; t += 0.1) {
+      v.atualizar(f, 0, 0.1, { x: 0, z: 0 }, () => 0);
+      visto.push({ chao: UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z > 0 ? noChao(i) : [0, 0, 0, 0], inteiro: f.capimQueimado(i) < 1e-3 });
+      f.passo(0.1, amb);
+    }
+    return visto;
+  }
+  it.each([[0, 50, 30], [0, 200, 8], [0.6, 50, 20], [0.97, 1, 40], [0.5, 0, 70]])('com %f do capim e o tempo %f vezes mais depressa, o carvão sai junto com a volta do capim, sem salto', (sobrou, vezes, segundos) => {
+    const visto = assistir(sobrou, vezes, segundos), salto = Math.max(...visto.slice(1).map(({ chao }, n) => Math.abs(chao[3] - visto[n].chao[3])));
+    expect(visto[0].chao[3]).toBe(255);
+    // A 200 vezes, o capim inteiro volta em 4 s, e cada pintura já é um pedaço dele; a 1, a rebrota anda em lotes.
+    expect(salto).toBeLessThan({ 1: 100, 200: 130 }[vezes] ?? 40);
+    for (const { chao, inteiro } of visto) if (inteiro) expect(chao[3]).toBeLessThan(60);
+    expect(visto.at(-1)!.inteiro).toBe(vezes > 0);
+    // No inverno nada rebrota, e o chão vira assim mesmo, sem degrau.
+    if (vezes === 0) expect(Math.max(...visto.slice(1).map(({ chao }, n) => chao[2] - visto[n].chao[2]))).toBeLessThan(6);
+  });
+
+  it('na troca de janela a virada segue no ritmo em que estava', () => {
+    const a = campo(7), b = campo(7);
+    a.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 1.5, dias: 0.02 });
+    expect(a.ritmo).toBeCloseTo((0.02 * 1.5) / 0.1 / 3, 6);
+    b.copiarSobreposicaoDe(a, 4, 0);
+    expect(b.ritmo).toBe(a.ritmo);
+  });
+
   it('o tostado é da fresca: some antes de os brotos fecharem', () => {
     const i = 12 * LADO + 12, v = natural(), tosta = (k: number): number => { v.mostrar(comIdade(campo(7), k)); const [, falta, b] = noCapim(i); return b / falta; };
     expect(tosta(0)).toBe(1);
@@ -289,6 +323,31 @@ describe('a borda não tem a forma da célula', () => {
     const em = lamina(), x = f.origem[0] + DE - 0.4, tons = Array.from({ length: 60 }, (_, k) => em(x, f.origem[1] + DE + 1 + k / 6).tom[0]);
     // Na leitura direta todas teriam o mesmo tom: a linha é paralela à borda.
     expect(Math.max(...tons) - Math.min(...tons)).toBeGreaterThan(0.4);
+  });
+
+  it.each(SEMENTES)('a fuligem passa da linha da célula, e não por igual (semente %i)', (s) => {
+    const f = comIdade(campo(s), 0), v = natural();
+    v.mostrar(f);
+    // Além do alcance do filtro da textura: na leitura direta, aqui não haveria fuligem.
+    const c = chao(), x = f.origem[0] + DE - 0.65, sujos = Array.from({ length: 200 }, (_, k) => luz(c(x, f.origem[1] + DE + 0.5 + k * 0.055).cor) < luz(VERDE) * 0.9).filter(Boolean).length;
+    expect(sujos).toBeGreaterThan(4);
+    expect(sujos).toBeLessThan(150);
+  });
+
+  it('o fogo que anda leva junto o alcance da lâmina: a célula nova também queima o capim', () => {
+    const f = campo(7), v = natural(), em = (x: number): number => lamina()(f.origem[0] + x + 0.5, f.origem[1] + 12.5).l[1];
+    f.restaurar(12 * LADO + 3, 0, 0, 0);
+    v.mostrar(f);
+    expect(em(18)).toBe(1);
+    for (let z = 10; z < 15; z++) for (let x = 16; x < 21; x++) f.restaurar(z * LADO + x, 0, 0, 0);
+    v.mostrar(f);
+    expect(em(18)).toBe(0);
+  });
+
+  it('o ruído do detalhe é do Artístico: o Natural não o lê, e ele não o perde', () => {
+    for (const arquivo of ['chao_view', 'relevo_view']) {
+      expect(readFileSync(new URL(`../src/${arquivo}.ts`, import.meta.url), 'utf8')).toMatch(/ancha\w+ = uQueimaChaoPo > 0\.5 \? 0\.0 : texture2D\(tDetalhe, /);
+    }
   });
 
   it('nenhum ruído do pó segue os eixos do mapa', () => {

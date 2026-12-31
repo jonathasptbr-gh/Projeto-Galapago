@@ -299,6 +299,8 @@ export class Fogo {
   readonly apagouEm: Float64Array;
   /** Segundos de fogo desde o começo do mundo: segue na troca de janela e no save. */
   relogio = 0;
+  /** Quanto do capim (fração) volta por segundo no ritmo de agora: a estação e a pressa do tempo. O desenho da queimada o acompanha. */
+  ritmo = 0;
   /** Incrementa quando algo visível muda. */
   versao = 0;
 
@@ -717,6 +719,7 @@ export class Fogo {
   /** Um passo de `dt` segundos reais (subpassos fixos; o resto acumula). */
   passo(dt: number, amb: Readonly<AmbienteFogo> = AMBIENTE_NEUTRO, agua?: Agua): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
+    this.ritmo = (amb.dias * amb.crescimento) / dt / this._par.capim.rebrota;
     const sub = clamp(this.cfg.campo.subpasso, 0.02, 0.5);
     this._resto += dt;
     let n = 0;
@@ -968,6 +971,7 @@ export class Fogo {
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
     this.relogio = anterior.relogio;
+    this.ritmo = anterior.ritmo;
     for (let i = 0; i < this.calor.length; i++) {
       if (this.calor[i] <= 0) continue;
       const f = this._focos.get(this.foco[i]);
