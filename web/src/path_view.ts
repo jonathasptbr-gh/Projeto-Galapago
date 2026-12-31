@@ -29,7 +29,7 @@ export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): 
 /**
  * Caminho pontilhado, apagando o trecho já andado, com marca no destino.
  *
- * O Y não é fixo: `update` recebe `alturaEm` (o `main` passa a neve do splat) e
+ * O Y não é fixo: `update` recebe `alturaEm` (`sistemas/caminho.ts` passa a neve do splat) e
  * soma esse acréscimo aos pontos e ao marcador. Sem isso o caminho fica ABAIXO
  * da casca de neve do chão (que levanta até 0,22) e some no branco.
  */

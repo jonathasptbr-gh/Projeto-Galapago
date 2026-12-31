@@ -3,11 +3,11 @@
 Rodar, testar, abrir, guardar preferências e publicar. O desenho do quadro está em [render](render.md); medir e comparar dentro do jogo, em [medição](medicao.md); a janela que anda e o Worker, em [mundo](mundo.md#streaming-dos-chunks).
 
 ## Estrutura
-Arquivos: `main.ts`, `types.ts`, `copiar_baixar.ts`, `overlays.ts`, `sim/rng.ts`, `sim/vec.ts`, `sim/vec3.ts`, `sim/v3.ts`, `sim/cfg.ts`, `sim/cor.ts`, `sim/estatistica.ts`
+Arquivos: `main.ts`, `types.ts`, `copiar_baixar.ts`, `sim/rng.ts`, `sim/vec.ts`, `sim/vec3.ts`, `sim/v3.ts`, `sim/cfg.ts`, `sim/cor.ts`, `sim/estatistica.ts`
 
 O jogo é a PWA em [`web/`](../../web/), TypeScript + three.js.
 
-- [`main.ts`](../../web/src/main.ts) liga tudo: boot, relógio, dedos, cena, som, HUD, save e troca de janela. A ordem do quadro é a da [lista dos sistemas](sistema.md#lista-e-quadro).
+- [`main.ts`](../../web/src/main.ts) liga tudo: boot, relógio, cena, som, HUD, save e troca de janela. A ordem do quadro é a da [lista dos sistemas](sistema.md#lista-e-quadro).
 - [`web/src/sim/`](../../web/src/sim/) é a camada pura: recebe tempo e semente como entrada, sem DOM, `three` nem `Math.random`. O sorteio é o de `sim/rng.ts`.
 - [`web/src/`](../../web/src/) desenha e lê o navegador. Arquivo `*_view.ts` é o desenho de um sistema; o guia do sistema aponta o seu.
 - Parâmetro de jogo mora só em [`dados/`](../../dados/): jogo, Worker, testes e ferramentas importam dali.

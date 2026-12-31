@@ -16,7 +16,7 @@ import { criarEntrada } from '../src/sistemas/entrada';
 import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
 import { abrirPagina } from './apoio/pagina';
 
-const PX = 32, LADO = 80, PASSO = 1 / 60, SEGURAR_MS = gestosJson.limiares.segurar_min_ms;
+const PX = 32, LADO = 80, CORPO_PX = 40, PASSO = 1 / 60, SEGURAR_MS = gestosJson.limiares.segurar_min_ms;
 /** Os métodos que o corpo ouve de quem manda nele. */
 const OUVE = ['comandar', 'dirigir', 'tracar', 'finalizarRota', 'cancelarRota', 'cancelarSegurar'] as const;
 afterEach(() => {
@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 /** O jogo sem desenho: a página, a câmera, o caminho, a entrada e o corpo de verdade num chão raso. */
-function montar({ fogo = false, cena = true, neve = 0 } = {}) {
+function montar({ fogo = false, cena = true, neve = 0, alto = 0 } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
@@ -33,7 +33,7 @@ function montar({ fogo = false, cena = true, neve = 0 } = {}) {
   const pedidos: string[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];
-  let naRota = false, tempo = 0, chao = 0;
+  let naRota = false, tempo = 0, chao = alto;
   for (const m of OUVE) {
     const o = (corpo[m] as (...a: never[]) => unknown).bind(corpo);
     let dentro = false;
@@ -52,13 +52,13 @@ function montar({ fogo = false, cena = true, neve = 0 } = {}) {
   const jogo = {
     palco: new THREE.Scene(), pipeline: { renderer: { domElement: tela }, cenaPorCima: new THREE.Scene() }, janela, alvos: [],
     chao: {
-      visivel: (x: number, z: number) => (naRota && lidos.push({ x, z }), chao), dentro: () => true, doCorpo: () => 0, cena: cenaDe,
+      visivel: (x: number, z: number) => (naRota && lidos.push({ x, z }), chao), dentro: () => true, doCorpo: () => chao, cena: cenaDe,
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       px: (x: number, z: number) => ({ x: (x - janela.origem.x) * PX, y: (z - janela.origem.y) * PX }),
-      lajes: { topo: () => -Infinity, sob: () => null, versao: () => 0, desde: () => [] },
+      lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], comFogo: fogo })), nado: () => 1, comprimento: () => 0 },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], comFogo: fogo })), nado: () => 1, comprimento: () => CORPO_PX },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
@@ -70,7 +70,7 @@ function montar({ fogo = false, cena = true, neve = 0 } = {}) {
   caber(400, 800);
   if (cena) caminho.aquecer();
   camera.ligarAutomatica(false);
-  camera.focar(cenaDe(corpo.pos).x, 0.55, cenaDe(corpo.pos).z);
+  camera.focar(cenaDe(corpo.pos).x, alto + 0.55, cenaDe(corpo.pos).z);
 
   /** `intervalo`: ms desde o quadro anterior. Devolve o ritmo do mundo. */
   function quadro(intervalo = 1000 / 60): number {
@@ -82,7 +82,7 @@ function montar({ fogo = false, cena = true, neve = 0 } = {}) {
     naRota = true;
     caminho.passo(q);
     naRota = false;
-    const dela: VistaDela = { ponto: corpo.pos, x, z, chao: 0, meio: 0.55, andou: null };
+    const dela: VistaDela = { ponto: corpo.pos, x, z, chao, meio: chao + 0.55, andou: null };
     camera.passo(q, dela);
     caminho.marcas(q, dela);
     return ritmo;
@@ -106,19 +106,27 @@ function montar({ fogo = false, cena = true, neve = 0 } = {}) {
 
 describe('um dedo', () => {
   it('desenha o caminho ao vivo, com o mundo devagar, e ela o segue até o fim', () => {
-    const { pagina, tela, corpo, caminho, quadro, quadros, arrastar, lerPedidos } = montar();
+    const { pagina, tela, corpo, caminho, quadro, quadros, arrastar, lerPedidos, noMundo } = montar();
     expect(quadro()).toBe(1);
     arrastar(1, 200, 400, 120, 0);
     expect(tela.capturados).toEqual([1]);
     expect(caminho.desenhando() && caminho.vale()).toBe(true);
     expect(quadro()).toBe(gestosJson.planejamento.escala_tempo);
     expect(caminho.rota.dots.count).toBeGreaterThan(0);
+    // O pontilhado começa à frente do corpo.
+    const m = new THREE.Matrix4();
+    caminho.rota.dots.getMatrixAt(0, m);
+    expect(m.elements[12] - noMundo(corpo.pos).x).toBeGreaterThan((0.9 * CORPO_PX) / PX);
+    // Com o dedo parado o mundo volta ao normal, e o gesto continua.
+    quadros(Math.ceil((gestosJson.limiares.desenho_parado_ms / 1000) * 60) + 2);
+    expect([quadro(), caminho.desenhando()]).toEqual([1, true]);
     pagina.dedo(tela, 'up', 1, 320, 400);
     expect(quadro()).toBe(1);
     expect(caminho.desenhando() || !caminho.vale()).toBe(false);
     const fim = corpo.traco.at(-1)!;
     expect(fim.x).toBeGreaterThan(41 * PX);
-    quadros(600);
+    // Só até ela chegar: depois ela passeia.
+    for (let k = 0; k < 600 && corpo.emRota(); k++) quadro();
     expect(Math.abs(corpo.pos.x - fim.x)).toBeLessThan(PX);
     expect(caminho.vale()).toBe(false);
     expect(caminho.rota.dots.count).toBe(0);
@@ -223,8 +231,8 @@ describe('um dedo', () => {
 
   it('o toque nela vale a folga do dedo em volta do pé, e mais para cima, onde o corpo se vê', () => {
     /** Até quantos m do pé, para cima (−1) ou para baixo (1) na tela, o toque ainda é nela. */
-    const alcance = (rumo: 1 | -1): number => {
-      const { pagina, tela, camera, corpo, quadro, arrastar, noMundo, lerPedidos } = montar({ fogo: true });
+    const alcance = (rumo: 1 | -1, alto: number): number => {
+      const { pagina, tela, camera, corpo, quadro, arrastar, noMundo, lerPedidos } = montar({ fogo: true, alto });
       arrastar(1, 200, 400, 0, -300);
       pagina.dedo(tela, 'up', 1, 200, 100);
       lerPedidos();
@@ -238,14 +246,17 @@ describe('um dedo', () => {
         pagina.relogio.ms += 1000;
         quadro();
         if (lerPedidos().includes('tiro')) return ate;
-        ate = Math.abs(camera.rig.screenToGround(200, y, { left: 0, top: 0, width: 400, height: 800 }, 0)!.z - noMundo(v2(0, 40 * PX)).y);
+        ate = Math.abs(camera.rig.screenToGround(200, y, { left: 0, top: 0, width: 400, height: 800 }, alto)!.z - noMundo(v2(0, 40 * PX)).y);
       }
       throw new Error('nunca atirou');
     };
-    const [cima, baixo] = [alcance(-1), alcance(1)], folga = (12 + FOLGA_TOQUE_PX) / PX;
-    expect(Math.abs(baixo - folga)).toBeLessThan(0.1);
-    expect(cima - folga).toBeGreaterThan(0.25);
-    expect(cima - folga).toBeLessThan(0.55);
+    const folga = (12 + FOLGA_TOQUE_PX) / PX;
+    for (const alto of [0, 6]) {
+      const cima = alcance(-1, alto), baixo = alcance(1, alto);
+      expect(Math.abs(baixo - folga), `a ${alto} m`).toBeLessThan(0.1);
+      expect(cima - folga, `a ${alto} m`).toBeGreaterThan(0.25);
+      expect(cima - folga, `a ${alto} m`).toBeLessThan(0.55);
+    }
   });
 
   it('na tela de carregar, sem a cena, não é gesto', () => {
@@ -272,6 +283,13 @@ describe('a hora do dedo', () => {
     pagina.dedo(tela, 'up', 1, 100, 600, { atraso: SEGURAR_MS + 100 });
     quadros(60);
     expect(lerPedidos()).toEqual([]);
+  });
+
+  it('o dedo que desceu enquanto a fila esperava já conta o tempo dele', () => {
+    const { pagina, tela, quadro, lerPedidos } = montar();
+    pagina.dedo(tela, 'down', 1, 100, 600, { atraso: SEGURAR_MS });
+    quadro();
+    expect(lerPedidos()).toEqual(['segurar']);
   });
 
   it('num quadro lento, o segurar só se decide depois da fila; num comum, na hora', () => {
@@ -316,6 +334,14 @@ describe('dois dedos', () => {
     expect(camera.rig.height).toBeLessThan(height);
     expect(camera.rig.yaw).toBe(girada);
     expect(corpo.emRota()).toBe(false);
+    // A pinça parte da altura de agora.
+    for (const id of [1, 2]) pagina.dedo(tela, 'up', id, 200, 400);
+    camera.zoom(12);
+    pagina.dedo(tela, 'down', 1, 150, 400);
+    pagina.dedo(tela, 'down', 2, 250, 400);
+    for (let k = 1; k <= 3; k++) for (const [id, x, d] of [[1, 150, -8], [2, 250, 8]]) pagina.dedo(tela, 'move', id, x + k * d, 400);
+    expect(camera.rig.height).toBeLessThan(12);
+    expect(camera.rig.height).toBeGreaterThan(7);
   });
 
   it('com o primeiro desenhando, o segundo só gira, e o caminho segue', () => {
@@ -328,6 +354,12 @@ describe('dois dedos', () => {
     expect(espera).toHaveBeenCalledOnce();
     expect(camera.rig.yaw).not.toBe(yaw);
     expect(caminho.desenhando()).toBe(true);
+    // Um terceiro não faz nada.
+    const fim = { ...caminho.fim()! }, girada = camera.rig.yaw;
+    pagina.dedo(tela, 'down', 3, 60, 200);
+    pagina.dedo(tela, 'move', 3, 160, 260);
+    quadro();
+    expect([caminho.fim(), caminho.desenhando(), camera.rig.yaw]).toEqual([fim, true, girada]);
   });
 
   it('um dedo só não gira nem para a câmera automática até o traço: ela só espera', () => {

@@ -129,7 +129,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 ## Caminho desenhado
 
-Arquivos: `sistemas/caminho.ts`, `path_view.ts`, `cor_caminho.ts`
+Arquivos: `sistemas/caminho.ts`, `path_view.ts`, `overlays.ts`, `cor_caminho.ts`
 
 O pontilhado e a marca do destino são desenhados numa cena própria **depois** do passe final (`Pipeline.cenaPorCima`), sem profundidade: nada os cobre, e névoa e tilt-shift não os borram.
 

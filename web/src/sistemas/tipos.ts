@@ -24,7 +24,7 @@ import type { Fogo } from '../sim/fogo';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
-import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
+import type { Circulo } from '../sim/mapa/lajes_montanha';
 import type { VegetacaoMapa } from '../sim/mapa/vegetacao';
 import type { Mundo } from '../sim/mundo';
 import type { Superficie } from '../sim/superficie';
@@ -145,7 +145,6 @@ export interface FaceDoChao {
   readonly lajes: {
     /** O topo da que cobre o ponto, ou `-Infinity`. */
     topo(x: number, z: number): number;
-    sob(x: number, z: number): Laje | null;
     /** Sobe a cada chunk de lajes que entra ou sai. */
     versao(): number;
     /** Onde mudaram depois daquela versão; `null`: em mais lugares do que se guarda, releia tudo. */

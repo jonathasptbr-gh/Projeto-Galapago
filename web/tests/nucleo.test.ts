@@ -160,6 +160,7 @@ describe('o central', () => {
     expect(corpoDe('telaMudou')).toMatch(/ jogo\.entrada\.girou\(\);\n {2}\}\n {2}if \(mudou\) resize\(\);/);
     expect(corpoDe('porNoPonto')).toMatch(/ jogo\.caminho\.gesto\(\)\?\.cancelar\(\);\n {2}porEm\(x, z\);/);
     expect(corpoDe('iniciarSistemas')).toContain('hud.setSensTraco(jogo.caminho.sensibilidade());');
+    expect(main).toContain('onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),');
   });
 
   it('avisa a troca com a janela nova inteira no lugar, o fogo também', () => {
