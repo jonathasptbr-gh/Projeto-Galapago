@@ -342,6 +342,9 @@ function pedras(x0: number, z0: number, x1: number, z1: number, semente: number)
   return out;
 }
 
+/** @soTeste As cápsulas que cobrem as pedras dos grupos com o lugar no retângulo, as miúdas também. */
+export const corposDasPedras = (x0: number, z0: number, x1: number, z1: number, semente: number): Array<NonNullable<Peca['corpo']>> => pedras(x0, z0, x1, z1, semente).flatMap((p) => (p.corpo ? [p.corpo] : []));
+
 /** Uma mancha de folhas ou de seixos no leito: um cartão que segue o chão. */
 const deitada = (forma: 'folha' | 'seixo', variante: number, x: number, z: number, largo: number, giro: number, sobe: number, cor: V3, no: { agua: AguaFixa; chao: number }): Peca =>
   ({ forma, variante, x, y: DEITADA + 0.012 * sobe, z, eixos: girado(giro, largo, 1), cor, agua: no.agua });

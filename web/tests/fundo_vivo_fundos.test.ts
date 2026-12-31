@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOLDES_DO_FUNDO, pixelsDoFundo, DESENHO_DO_FUNDO } from '../src/sim/fundo_malha';
 import { FUNDOS, fundoDoLago, fundosEm } from '../src/sim/mapa/fundo_lago';
-import { MOLE, bordaComBarreiras, fundoVivoDoChunk } from '../src/sim/mapa/fundo_vivo';
+import { MOLE, bordaComBarreiras, corposDasPedras, fundoVivoDoChunk } from '../src/sim/mapa/fundo_vivo';
 import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { aguaComBordaEm, baciasDoRelevo, bocasDoRelevo, lagoDoRelevo } from '../src/sim/mapa/relevo';
@@ -50,11 +50,12 @@ describe('os outros fundos', () => {
     expect(pedras).toBeGreaterThan(10);
   });
 
-  it('nenhuma planta nasce por dentro de uma pedra, nem na divisa do chunk', () => {
-    let pes = 0, naDivisa = 0;
+  it('nenhuma planta nasce por dentro de uma pedra, nem da miúda, nem na divisa do chunk', () => {
+    let pes = 0, naDivisa = 0, miudas = 0;
     for (const [s, x, z] of [[7, 405, 653], [7, 372, 612], [42, -685, 183]]) {
       const chunks = Array.from({ length: 25 }, (_, k) => ({ cx: Math.floor(x / L) - 2 + (k % 5), cz: Math.floor(z / L) - 2 + Math.floor(k / 5) })).map((c) => ({ ...c, f: fundoVivoDoChunk(c.cx, c.cz, s) }));
-      const pedras = chunks.flatMap(({ f }) => (f ? [f.barreiras] : []));
+      const pedras = corposDasPedras(x - 3 * L, z - 3 * L, x + 3 * L, z + 3 * L, s);
+      miudas += pedras.filter((p) => Math.hypot(p[2] - p[0], p[3] - p[1]) / 2 + p[4] < 0.3).length;
       for (const { cx, cz, f } of chunks) for (let v = 0; f && v < f.fundo.length / 3; v++) {
         if (f.fundo[3 * v + 2] < MOLE || f.fundo[3 * v] > 0.005) continue;
         const px = f.posicoes[3 * v], pz = f.posicoes[3 * v + 2];
@@ -66,7 +67,7 @@ describe('os outros fundos', () => {
       }
     }
     expect(pes).toBeGreaterThan(100);
-    expect(naDivisa).toBeGreaterThan(0);
+    expect(Math.min(naDivisa, miudas)).toBeGreaterThan(0);
   });
 
   it('com água editada, a pedra sai se qualquer ponta dela fica na água solta', () => {

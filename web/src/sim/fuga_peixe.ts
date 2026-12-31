@@ -117,9 +117,6 @@ const folgaDela = (d: number): number => Math.min(1, 0.8 * d);
 
 const nadavel = (m: AguaDaFuga, x: number, z: number): boolean => m.prof(x, z) > MOLHADO && (!m.borda || m.borda(x, z) >= 0);
 
-/** Na água, mas por dentro de um tronco ou de uma pedra: ele nasceu ali antes de o fundo do chunk se montar. Dali ele só sai. */
-const presoEm = (m: AguaDaFuga, x: number, z: number): boolean => m.prof(x, z) > MOLHADO && !nadavel(m, x, z);
-
 /** Entre dois pontos vizinhos, um degrau da água maior que isto (m) é queda: o peixe não passa por ela. */
 const QUEDA_M = 0.6;
 const ehQueda = (antes: number, agora: number): boolean => Math.abs(agora - antes) > QUEDA_M;
@@ -167,13 +164,11 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
   // (o centro da célula pode cair no barranco ou do outro lado da queda: aí vale o ponto dele)
   const meio = centro(mapa, inicio), de = nadavel(m, meio.x, meio.z) && trechoMolhado(m, mapa, meio) ? meio : mapa;
   nivel[inicio] = m.altura?.(de.x, de.z) ?? 0;
-  /** As células por dentro da pedra em que ele nasceu. */
-  const presas = new Set<number>(presoEm(m, de.x, de.z) ? [inicio] : []);
   for (let k = 0; k < ordem.length; k++) {
     const c = ordem[k];
     const { x, z } = centro(mapa, c);
     mapa.fundo[c] = m.prof(x, z);
-    if (mapa.fundo[c] >= FUNDO_QUE_ESCONDE && !presas.has(c) && m.lago?.(x, z)) mapa.some[c] = 1;
+    if (mapa.fundo[c] >= FUNDO_QUE_ESCONDE && m.lago?.(x, z)) mapa.some[c] = 1;
     const ladrilho = `${Math.floor(x / LADO_LADRILHO_BEIRA)},${Math.floor(z / LADO_LADRILHO_BEIRA)}`;
     let leu = 0;
     if (!ladrilhos.has(ladrilho)) {
@@ -209,11 +204,8 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
         const p = centro(mapa, v);
         leu += LE_AGUA;
         if (!nadavel(m, p.x, p.z)) {
-          if (!presas.has(c) || !presoEm(m, p.x, p.z)) {
-            visto[v] = 1;
-            continue;
-          }
-          presas.add(v);
+          visto[v] = 1;
+          continue;
         }
         const y = m.altura?.(p.x, p.z) ?? 0;
         if (podeSerQueda(nivel[c], y)) naQueda[c] = naQueda[v] = 1;
@@ -286,11 +278,10 @@ export function trechoMolhado(m: AguaDaFuga, p: Ponto, q: Ponto, mapa?: MapaDeFu
     }
     return m.altura(x, z);
   };
-  let antes = nivelEm(p.x, p.z), sai: boolean | undefined;
+  let antes = nivelEm(p.x, p.z);
   for (let k = 1; k <= n; k++) {
     const x = p.x + ((q.x - p.x) * k) / n, z = p.z + ((q.z - p.z) * k) / n;
-    if (nadavel(m, x, z)) sai = false;
-    else if (!(sai ??= presoEm(m, p.x, p.z)) || !presoEm(m, x, z)) return false;
+    if (!nadavel(m, x, z)) return false;
     const y = nivelEm(x, z);
     if (ehQueda(antes, y)) return false;
     antes = y;

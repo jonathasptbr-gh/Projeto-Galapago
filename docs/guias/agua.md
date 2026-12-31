@@ -103,7 +103,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 - **O que está na água se pinta compensado** pela água de cima (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
 - **Troncos por lago** (`troncosDoLago`): no lodo, nenhum a quatro, e na mata, até dois, pelo sorteio e pelo tamanho do lago, a `ENTRE_TRONCOS` uns dos outros e de tipos diferentes: encostado, à flor d'água, toco ou afundado (este não na água turva).
 - **O que sai da água sustenta** (`troncoQueSustenta`): é [ponte](criatura.md#contato-e-pulo-automático-r7) para quem segue o tronco ou cai do pulo nele; quem o cruza nadando passa reto, na altura da água. A cheia que o cobre desfaz a ponte; toco e afundado não são. Não abriga nem cria larva.
-- **Bicho que nada** trata o tronco e a pedra como beira a pique (`bordaComBarreiras`): o peixe em fuga dá a volta e o sapo se esconde neles.
+- **Bicho que nada** trata o tronco e a pedra como beira a pique (`bordaComBarreiras`): o peixe em fuga dá a volta e o sapo se esconde neles. O que nasceu onde depois se montou uma pedra passa para a água ao lado (`tirarDasPedras`).
 - **No Artístico** só se monta o que sai da água, a casca dos troncos e dos tocos, sem galho (`FundoVivo.fora`). O que sustenta e o que barra é igual nos dois modos.
 - Testes `fundo_vivo`, `fundo_vivo_fundos`, `fundo_vivo_sementes` (trinta sementes; com `CONTAGEM=1` diz o que há em cada lago), `fundo_vivo_view` e `tronco_do_lago`.
 

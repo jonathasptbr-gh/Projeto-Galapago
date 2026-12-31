@@ -867,6 +867,8 @@ export class Microfauna {
       // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
       // por quadro; faltando, o resto no quadro seguinte.
       const P = this.defs.populacao;
+      // (antes da rodada: quem ela manda embora já parte da água)
+      this.tirarDasPedras(m);
       const completo = this.refazer(j.x, j.z, m, ctx, (P.celulas_por_quadro ?? Infinity) * ORCAMENTO.vezes, this.leiturasQueSobram);
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
       this.anelLido = completo;
@@ -1139,6 +1141,21 @@ export class Microfauna {
     b.fugaX = rota[0].x;
     b.fugaZ = rota[0].z;
     b.fugaAberta = false;
+  }
+
+  /** O fundo do chunk longe da vista se monta depois de o peixe nascer: o que ficou por dentro de um tronco ou de uma pedra passa para a água ao lado. */
+  private tirarDasPedras(m: MundoMicro): void {
+    if (!m.barraNaAgua) return;
+    for (const b of this.bichos.values()) {
+      const agua = this.defs.especies[b.esp].habitat.includes('raso') && m.barraNaAgua(b.casaX, b.casaZ) ? aguaVizinha(m, b.casaX, b.casaZ) : null;
+      if (!agua) continue;
+      b.casaX = agua.x;
+      b.casaZ = agua.z;
+      if (b.estado !== 'livre' || !m.barraNaAgua(b.x, b.z)) continue;
+      b.x = agua.x;
+      b.z = agua.z;
+      b.rota = null;
+    }
   }
 
   /** O peixe de onde a água saiu corre para a vizinha e dali escolhe o esconderijo; sem nenhuma ao alcance, apaga-se ali. O já escondido surge em casa. */
