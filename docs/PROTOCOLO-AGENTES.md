@@ -39,6 +39,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
 | juntar lotes; publicado? | `node tools/juntar.mjs` (§Publicar); `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 | saúde do método (opcional) | `tools/reavaliar.sh` (`tools/reavaliar.mjs`, `tools/reavaliar_contas.mjs`) |
+| a divisão do código rende? | `tools/reavaliar.sh --registro` (`tools/registro.mjs`), com a base de antes refeita do git |
 | modelo do Sketchfab; clipes do lobo servido | `node tools/sketchfab.mjs`; `node tools/lobo.mjs` ([guia de arte](guias/arte.md)) |
 
 **Código primeiro** (regra do operador): o problema se acha e a correção se prova pela leitura do código e por contadores exatos (triângulos, chamadas, geometrias, hashes, tempo de CPU em Node).
@@ -68,6 +69,8 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 - O que é proibido está no [contrato](../AGENTS.md#regras-do-código). Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 - **Registro** (operador; diz se dividir o código rende): no corpo do commit, conserto de defeito leva `Causa:` (esquecimento, dois donos, pergunta repetida, conta errada ou outra) e conteúdo novo leva `Conteúdo:` (sistema, habilidade, corpo, bicho ou planta).
+  O detalhe vem depois da palavra: `Causa: esquecimento, da divisão` se o defeito nasceu de dividir o código; `Conteúdo: sistema, poeira do galope`, com o mesmo nome em todos os commits dele.
+  O gancho `tools/ganchos/commit-msg` recusa, antes de o commit existir, o título de conserto sem `Causa:`; se não era defeito, `Causa: não é defeito`. O que ele não reconhece só ganha aviso, e o relatório conta.
 
 ## Documentar
 

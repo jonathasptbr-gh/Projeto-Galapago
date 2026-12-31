@@ -6,6 +6,7 @@
 // escreve nada: só lê o histórico e imprime um veredito curto.
 //
 // Uso: tools/reavaliar.mjs [--dias N] [--json]     (padrão: 14 dias)
+//      tools/reavaliar.mjs --registro [--desde DATA] [--ate DATA] [--json]   (a divisão do código rende? registro.mjs)
 //
 // Sinais e limites (mexer aqui é decisão do operador, não do agente):
 const LIMITES = {
@@ -25,13 +26,20 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 let dias = 14;
 let json = false;
+let registro = false;
+const periodo = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--json') json = true;
   else if (a === '--dias') { dias = Number(args[++i]); if (!Number.isFinite(dias) || dias < 1) { console.error('reavaliar: --dias precisa de número ≥ 1'); process.exit(2); } }
-  else if (a === '-h' || a === '--help') { console.log('uso: tools/reavaliar.mjs [--dias N] [--json]'); process.exit(0); }
+  else if (a === '--registro') registro = true;
+  else if (a === '--desde' || a === '--ate') { const d = new Date(args[++i]); if (Number.isNaN(d.getTime())) { console.error(`reavaliar: ${a} precisa de uma data (2026-12-31)`); process.exit(2); } periodo[a.slice(2)] = d.toISOString(); }
+  else if (a === '-h' || a === '--help') { console.log('uso: tools/reavaliar.mjs [--dias N] [--json] | --registro [--desde DATA] [--ate DATA] [--json]'); process.exit(0); }
   else { console.error('reavaliar: opção desconhecida ' + a); process.exit(2); }
 }
+
+if (registro) process.exit((await import('./registro.mjs')).rodar({ ...periodo, json }));
+if (Object.keys(periodo).length) { console.error('reavaliar: --desde e --ate são do --registro'); process.exit(2); }
 
 const git = (cmd) => execSync(`git -c safe.directory='*' ${cmd}`, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitOk = (cmd) => { try { return git(cmd); } catch { return ''; } };

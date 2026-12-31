@@ -5,7 +5,7 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 ## Agora
 
 - **Ordem (operador):** a [organização](estudos/organizacao/README.md), sozinha; CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada mais corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
-- **A divisão do arquivo central rende?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.mjs`.
+- **A divisão do arquivo central rende?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`.
 - **CM1, [contornos macios](estudos/contornos-macios/README.md)**, depois **CM2, [água cristalina](estudos/agua-cristalina/README.md)** (operador): aprovados; o lago comum não afunda.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.

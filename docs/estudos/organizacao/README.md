@@ -25,14 +25,13 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. Opus, esforço alto, sem ultracode; começam sozinhas. Todas antes do esqueleto, nesta ordem: **registro**; **6**; **5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. Opus, esforço alto, sem ultracode; começam sozinhas. Todas antes do esqueleto, nesta ordem: **6**; **5**.
 A 7 não abre como obra (operador, depois da [régua](#o-que-a-régua-mediu)): o sistema antigo passa ao formato quando um item do jogo o refizer (vento e fogo na VF1, por exemplo).
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
-| — | **Registro** | cada conserto e cada conteúdo novo contados no git: causa, arquivos, linhas no central e tamanho do que foi preciso abrir | `tools/reavaliar.mjs` compara com a base de antes |
 
 - **Rios e corpo:** `hidrografia.ts` não se divide: os bugs da água não têm causa comum, e nenhum pede isso; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
 - **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abrem o CM1 ([contornos macios](../contornos-macios/README.md)) e o CM2 ([água cristalina](../agua-cristalina/README.md)), e só depois a E6a.**
@@ -94,6 +93,6 @@ O mesmo conteúdo fictício posto no código de antes do formato (`3f8905bbc`) e
 
 - **O total não diminuiu em nenhum caso:** igual em um, maior em seis. **Sistema editado** caiu de 1 a 0 em três, ficou em 1 em dois e subiu em dois (a 2 e a 3); antes, nunca passaria de 1, porque quase tudo morava no `main.ts` (20 a 64 linhas por conteúdo; hoje, nenhuma ou uma).
 - **Visto no navegador**, igual nos dois: poeira, botão, tremor, frutos e o segundo corpo no seco; o resto, só compilado. **Microfauna e animal do cenário** só mudam na 7, que os mede assim (antes, no histórico: 2 de código e 1 de dado; 2 e 1 ou 2), com o ramo `claude/organizacao-4e-rascunhos`.
-- **Decisão do operador** (31/12): o que está feito fica, e a 7 não abre como obra. Se a divisão rende, dirá o dia a dia: contas em 14 e 28/01, pelo registro.
+- **Decisão do operador** (31/12): o que está feito fica, e a 7 não abre como obra. Se a divisão rende, dirá o dia a dia: contas em 14 e 28/01, por `tools/reavaliar.sh --registro`.
 
 Nenhum padrão garante zero defeito. O que ele garante é que o defeito fique num lugar só e que o guardião barre o tipo que já aconteceu.
