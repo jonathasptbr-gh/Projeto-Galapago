@@ -10,6 +10,7 @@ import { cobertoDeFios, coberturaDosFios, estiloQuente, gradeDosFios, quenteNaGr
 import { ArVentoView } from '../src/ar_vento_view';
 import { GRAMADO } from './apoio/chao_do_vento';
 import * as THREE from 'three';
+import dados from '../../dados/vento_visivel.json';
 
 const ESTILO = ESTILO_PADRAO.chao;
 const lugar = (o: Partial<LugarDaPeca> = {}): LugarDaPeca => ({ quente: 0.3, umidade: 0, caiu: 0, ...o });
@@ -97,9 +98,16 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('a lâmina e a folha verde levam a mancha do lugar; o shader da grama as pinta', () => {
     const s = comCopa();
-    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, 0] });
+    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, expect.any(Number)] });
     // Na primavera e no verão nenhuma folha caiu: a da copa sai da cor da grama.
-    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, 0] });
+    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, expect.any(Number)] });
+    // Um pouco mais clara que o gramado, para se ver sobre ele.
+    const [de, ate] = dados.anel_pulo.pecas.brilho;
+    for (let k = 0; k < 40; k++) {
+      const b = s.pecaDoRolo(20, 0, k / 40, lugar({})).cor[2];
+      expect(b).toBeGreaterThanOrEqual(de);
+      expect(b).toBeLessThanOrEqual(ate);
+    }
   });
 
   it('com a folha da espécie já no chão, a folha é a seca dela, entre as duas cores', () => {

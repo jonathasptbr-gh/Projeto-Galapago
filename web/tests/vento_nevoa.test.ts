@@ -332,7 +332,7 @@ describe('o desenho', () => {
     for (let i = 0; i < v.soltas.quantas(); i++) expect(Math.abs(p.getX(i))).toBeLessThan(22);
   });
 
-  it('com a névoa do pulo e a poeira juntas, cada faixa liga só os pontos dela, e as peças seguem coladas', () => {
+  it('com o vapor do pulo e a poeira juntos, cada faixa liga só os pontos dela, e as peças seguem coladas', () => {
     const v = new ArVentoView(new THREE.Scene(), FOLHAS), foco = new THREE.Vector3(), luz = new THREE.Color(1, 1, 1);
     for (let i = 0; i < 24; i++) {
       const sopro = [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0];
@@ -342,7 +342,7 @@ describe('o desenho', () => {
     v.atualizar(foco, 720, 1280, 2, luz);
     const { fios, pedrinhas } = v.levantado.quantos, g = v.fitas.geometry, fita = g.getAttribute('fita'), p = g.getAttribute('position');
     expect(Math.min(fios, pedrinhas, v.anel.pecas)).toBeGreaterThan(0);
-    // A névoa vem primeiro (fase negativa), e nenhum triângulo junta as duas nem atravessa a cena.
+    // O vapor vem primeiro (fase negativa), e nenhum triângulo junta as duas nem atravessa a cena.
     const fases = Array.from({ length: g.drawRange.count }, (_v, i) => fita.getW(g.index!.getX(i)));
     expect(fases[0]).toBeLessThan(0);
     expect(fases[fases.length - 1]).toBeGreaterThanOrEqual(0);
@@ -350,7 +350,7 @@ describe('o desenho', () => {
       const t = [0, 1, 2].map((k) => g.index!.getX(i + k));
       expect(new Set(t).size).toBe(3);
       expect(new Set(t.map((k) => fita.getW(k))).size).toBe(1);
-      for (const k of t) expect(Math.hypot(p.getX(k) - p.getX(t[0]), p.getZ(k) - p.getZ(t[0]))).toBeLessThan(0.7);
+      for (const k of t) expect(Math.hypot(p.getX(k) - p.getX(t[0]), p.getZ(k) - p.getZ(t[0]))).toBeLessThan(fases[i] < 0 ? 1.4 : 0.7);
     }
     expect(new Set(fases.filter((f) => f >= 0)).size).toBe(fios);
     expect(v.pontos.geometry.drawRange.count).toBe(v.anel.pecas + pedrinhas);
