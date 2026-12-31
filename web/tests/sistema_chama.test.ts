@@ -31,7 +31,6 @@ describe('a chama e a fumaça no quadro', () => {
     expect(p.conta().instancias).toBeGreaterThan(4 * 12);
     expect(p.conta().nuvens).toBeGreaterThan(0);
     f.apagar();
-    p.regra.fumaca = 0;
     p.anda(8);
     expect(p.conta().nuvens, 'a do alto fica').toBeGreaterThan(0);
     p.anda(17);
@@ -47,6 +46,30 @@ describe('a chama e a fumaça no quadro', () => {
     const n = p.conta().instancias;
     expect(n).toBeGreaterThan(40);
     expect(p.pintou.ordem).toEqual([['chama-leito', n], ['chama-grumos', n]]);
+  });
+  it('a fumaça da regra se vê no lugar dela, mesmo longe do fogo e sem ele, e tão cheia quanto ela é', () => {
+    const forcas = (quanta: number): number[] => {
+      const p = palcoDaChama(fogoFalso());
+      p.regra.em = (x, z) => (Math.hypot(x - 44, z - 38) < 4 ? quanta : 0);
+      p.camera.position.set(44, 20, 50);
+      p.anda(3);
+      expect(p.cola.visible).toBe(false);
+      // Ela chega ao foco da câmera: dali em diante aparece.
+      p.regra.em = (x, z) => (Math.hypot(x - 42, z - 39) < 4 ? quanta : 0);
+      p.anda(3);
+      const nuvens = p.lista();
+      expect(nuvens.length).toBeGreaterThan(1);
+      for (const [x, y, z, , , , , bolas] of nuvens) {
+        expect(bolas, 'duas bolas a menos que a comum').toBe(-10);
+        expect(y).toBeLessThan(2);
+        expect(Math.hypot(x + 40 - 42, z + 40 - 39)).toBeLessThan(4 + 3);
+      }
+      return nuvens.map((n) => n[6]);
+    };
+    const cheia = Math.max(...forcas(1)), fina = Math.max(...forcas(0.25));
+    expect(cheia).toBeGreaterThan(0.5);
+    expect(fina).toBeLessThan(0.6 * cheia);
+    expect(fina, 'a que espanta já se vê').toBeGreaterThan(0.12);
   });
   it('no Artístico não aparece, nem com o fogo aceso, e volta com o Natural', () => {
     const p = palcoDaChama(cordao());
@@ -158,10 +181,10 @@ describe('a chama e a fumaça no quadro', () => {
     f.acender({ x: 24, y: 24 }, VERAO);
     corre(6);
     expect(p.conta().instancias).toBeGreaterThan(20);
-    // Longe, a fumaça que estava no ar acaba; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
+    // Longe, só a fumaça alta que estava no ar ainda dura; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
     ir(640);
     corre(8);
-    expect(p.cola.visible).toBe(false);
+    expect(p.conta().instancias, 'nenhuma chama').toBe(p.conta().nuvens);
     ir(0);
     expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
     p.anda(0, 1);

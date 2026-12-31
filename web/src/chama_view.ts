@@ -20,7 +20,7 @@ import { subirAte } from './subir_atributo';
 export const FATOR_DA_CHAMA = 3;
 /** Pedaços e nuvens num quadro. */
 export const MAX_PEDACOS = 1800;
-/** Bolas por nuvem de fumaça; a rasteira e a alta, maiores, têm uma a menos. */
+/** Bolas por nuvem de fumaça; a alta, maior, tem uma a menos, e a rasteira, que se junta à do lado, duas. */
 const BOLAS = 4;
 /** A inclinação do chão nunca chega aqui: abaixo disto a instância é uma nuvem, e o que falta é quantas bolas ela tem. */
 const NUVEM = -8;
@@ -513,7 +513,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       nuvemEm(v, q.tempo, nuvem);
       const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2], u = nuvem.idade, sv = THREE.MathUtils.smoothstep;
       a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nuvem.r;
-      b[o] = u; b[o + 1] = v.semente; b[o + 3] = NUVEM - (v.dura ? BOLAS - 1 : BOLAS);
+      b[o] = u; b[o + 1] = v.semente; b[o + 3] = NUVEM - (v.rasteira ? BOLAS - 2 : v.dura ? BOLAS - 1 : BOLAS);
       b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25) * v.densa;
       c[o] = v.y - base[1] - 0.5; c[o + 1] = v.vx; c[o + 2] = v.vy; c[o + 3] = v.vz;
       abrir(x, y, z, nuvem.r * 3);

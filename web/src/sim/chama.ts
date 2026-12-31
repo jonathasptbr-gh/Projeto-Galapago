@@ -253,39 +253,69 @@ export interface Nuvem {
   /** Quanto dela se vê (0..1). */
   densa: number;
 }
-/** O ar em que a fumaça anda: para onde ela vai (m/s) e quanta a da regra tem no ponto (0..1). */
+/** O ar em que a fumaça anda: em volta de que ponto se olha, para onde ela vai (m/s) e quanta a da regra tem no ponto (0..1). */
 export interface ArDaFumaca {
+  readonly foco: { readonly x: number; readonly z: number };
   leva(x: number, z: number): { readonly x: number; readonly y: number };
   regra(x: number, z: number): number;
 }
 /** A subida perde força com a altura (por segundo). */
 const CANSA = 0.16;
-export const MAX_NUVENS = 230;
+export const MAX_NUVENS = 300;
 /** O chão que uma nuvem que dura guarda só para si (raio, m). */
-const LUGAR = 2.4;
+const LUGAR = 2.3;
+/** A rasteira nasce onde não há outra a menos disto (m). */
+const VAO = 2.6;
+/** Em volta do foco, o chão que ela cobre: o lado do quadrado, em casas de 2 m, e quantas casas olha por passo (todas, a cada meio segundo). */
+const CASAS = 20, OLHA = 40;
+/** A partir desta parte da vida a que dura se desfaz e já não guarda o lugar. */
+const VELHA = 0.7;
 /** Da fumaça da regra, quanto a rasteira começa a mostrar e com quanto aparece inteira: antes de ela espantar, e onde esconde. */
 const REGRA_VISTA = [0.08, FUMACA_ESCONDE] as const;
 
 export class NuvensDeFumaca {
   readonly vivas: Nuvem[] = [];
   private sobra = 0;
+  private vez = 0;
   constructor(private readonly sorte: Rng) {}
 
-  /** Já há outra mais velha do mesmo feitio quase no lugar da `i`: a mais some, e o ar parado não empilha fumaça sobre fumaça. */
-  private sobraAli(i: number): boolean {
-    const { x, z, rasteira } = this.vivas[i];
-    for (let k = 0; k < i; k++) {
+  /** Entre as `ate` primeiras há uma do mesmo feitio, das que duram, a menos de `perto` m: o ar parado não empilha fumaça sobre fumaça. */
+  private haOutra(x: number, z: number, rasteira: boolean, perto: number, tempo: number, ate = this.vivas.length): boolean {
+    for (let k = 0; k < ate; k++) {
       const o = this.vivas[k];
-      if (o.dura && o.rasteira === rasteira && (o.x - x) ** 2 + (o.z - z) ** 2 < LUGAR * LUGAR) return true;
+      if (o.dura && o.rasteira === rasteira && (o.x - x) ** 2 + (o.z - z) ** 2 < perto * perto && tempo - o.em < VELHA * o.vida) return true;
     }
     return false;
+  }
+
+  /** Quanto a rasteira se vê no ponto: tanto quanto a da regra, e nada longe do foco, onde só ocuparia lugar. */
+  private rasteiraEm(x: number, z: number, { foco, regra }: ArDaFumaca): number {
+    return Math.max(Math.abs(x - foco.x), Math.abs(z - foco.z)) > CASAS + 3 ? 0 : smoothstep(...REGRA_VISTA, regra(x, z));
+  }
+
+  /** A rasteira nasce onde a fumaça da regra está e nenhuma cobre, longe do fogo ou depois dele: o que esconde e espanta sempre se vê. */
+  private cobrir(campo: CampoDaChama, chao: ChaoDaChama, ar: ArDaFumaca, tempo: number): void {
+    const { vivas, sorte } = this, { foco } = ar, { macio, largura: L, altura: A, origem } = campo;
+    for (let k = 0; k < OLHA; k++) {
+      // Aos saltos (173 não divide as casas), para não nascer em fila.
+      const casa = (this.vez * 173) % (CASAS * CASAS), x = 2 * (Math.floor(foco.x / 2) - CASAS / 2 + (casa % CASAS) + sorte.next()), z = 2 * (Math.floor(foco.z / 2) - CASAS / 2 + Math.floor(casa / CASAS) + sorte.next());
+      this.vez = (this.vez + 1) % (CASAS * CASAS);
+      const cx = Math.floor(x - origem[0]), cz = Math.floor(z - origem[1]);
+      if (vivas.length >= MAX_NUVENS || cx < 0 || cz < 0 || cx >= L || cz >= A || macio[cz * L + cx] > ACESO) continue;
+      if (this.rasteiraEm(x, z, ar) < 0.2 || this.haOutra(x, z, true, VAO, tempo)) continue;
+      const v = ar.leva(x, z), lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0, 0.15), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
+      vivas.push({
+        x, z, y: chao.canto(cx, cz) + sorte.range(0.4, 0.9), em: tempo, visto: tempo, vida: sorte.range(11, 17), vx: v.x + abreX, vz: v.y + abreZ, vy: sorte.range(0.08, 0.26), leva: 1, abreX, abreZ,
+        r0: sorte.range(0.6, 0.9), r1: sorte.range(1.9, 2.5), forca: sorte.range(0.6, 0.85), semente: sorte.next(), rasteira: true, dura: true, densa: 0,
+      });
+    }
   }
 
   /** Leva as nuvens por `dt` s, tira as que acabaram e solta as novas sobre o campo que arde. */
   passo(campo: CampoDaChama, chao: ChaoDaChama, ar: ArDaFumaca, tempo: number, dt: number): void {
     const { vivas, sorte } = this, segue = 1 - Math.exp(-dt * 1.5), mostra = 1 - Math.exp(-dt * 2.5);
     for (let i = vivas.length - 1; i >= 0; i--) {
-      const n = vivas[i], quanto = n.dura && this.sobraAli(i) ? 0 : n.rasteira ? smoothstep(...REGRA_VISTA, ar.regra(n.x, n.z)) : 1;
+      const n = vivas[i], quanto = n.dura && this.haOutra(n.x, n.z, n.rasteira, LUGAR, tempo, i) ? 0 : n.rasteira ? this.rasteiraEm(n.x, n.z, ar) : 1;
       if (tempo - n.em >= n.vida || (quanto === 0 && n.densa < 0.02)) { vivas.splice(i, 1); continue; }
       n.x += n.vx * (tempo - n.visto);
       n.z += n.vz * (tempo - n.visto);
@@ -295,11 +325,13 @@ export class NuvensDeFumaca {
       n.vz += (v.y * n.leva + n.abreZ - n.vz) * segue;
       n.densa += (quanto - n.densa) * mostra;
     }
+    this.cobrir(campo, chao, ar, tempo);
     if (campo.vazio || campo.total <= 0) { this.sobra = 0; return; }
     const { total, macio, porte, largura: L, caixa, origem } = campo;
-    // No vento ela se espalha por mais chão: sai mais, para não virar tufo solto.
+    // No vento a alta se espalha por mais céu: sai mais, para não virar tufo solto.
     const sopro = ar.leva(origem[0] + (caixa[0] + caixa[2]) / 2, origem[1] + (caixa[1] + caixa[3]) / 2), ralo = 1 + Math.min(1, Math.hypot(sopro.x, sopro.y) / 6);
-    this.sobra += dt * Math.min(17, 4 + total * 0.4) * Math.min(1, total * 0.8) * ralo;
+    const comuns = Math.min(21, 4 + total * 0.5), altas = Math.min(3.6, 1 + total * 0.1) * ralo;
+    this.sobra += dt * (comuns + altas) * Math.min(1, total * 0.8);
     for (; this.sobra >= 1; this.sobra--) {
       if (vivas.length >= MAX_NUVENS) continue;
       // A célula sai pelo peso do calor dela.
@@ -313,16 +345,16 @@ export class NuvensDeFumaca {
       // Aos golpes, e não uma cortina: há trechos do fogo que não fumegam.
       const golpe = ruidoValor(x * 0.4 + tempo * 0.35, z * 0.4, 29);
       if (golpe < 0.34) continue;
-      // Três sortes: a que some logo acima do fogo, a rasteira, que vai até onde a da regra esconde, e a alta, que fica no céu.
-      const sina = sorte.next(), rasteira = sina > 0.5 && sina < 0.76, alta = sina >= 0.76, lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0.1, 0.4);
-      // A que some logo se segura no calor; as que duram andam com a da regra.
-      const leva = rasteira || alta ? sorte.range(0.85, 1.15) : sorte.range(0.4, 0.6), nx = x + sorte.next(), nz = z + sorte.next(), v = ar.leva(nx, nz), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
+      // Do fogo saem duas: a que some logo acima dele e a alta, que fica no céu.
+      const alta = sorte.next() * (comuns + altas) < altas, lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0.1, 0.4);
+      // A que some logo se segura no calor; a alta anda com a da regra.
+      const leva = alta ? sorte.range(0.85, 1.15) : sorte.range(0.4, 0.6), nx = x + sorte.next(), nz = z + sorte.next(), v = ar.leva(nx, nz), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
       vivas.push({
-        x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, visto: tempo, vida: rasteira ? sorte.range(15, 21) : alta ? sorte.range(16, 24) : sorte.range(3.2, 5),
+        x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, visto: tempo, vida: alta ? sorte.range(16, 24) : sorte.range(3.2, 5),
         // Ela nasce devagar, no calor, e o vento a pega em seguida.
-        vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: rasteira ? sorte.range(0.1, 0.32) : alta ? sorte.range(1.5, 2.1) : sorte.range(1.25, 1.95), leva, abreX, abreZ,
-        r0: sorte.range(0.3, 0.45), r1: (rasteira ? sorte.range(1.7, 2.3) : alta ? sorte.range(2.2, 3) : sorte.range(1.2, 1.95)) * (0.85 + 0.4 * porte[em]),
-        forca: (0.55 + 0.5 * porte[em]) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira, dura: rasteira || alta, densa: 1,
+        vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: alta ? sorte.range(1.5, 2.1) : sorte.range(1.25, 1.95), leva, abreX, abreZ,
+        r0: sorte.range(0.3, 0.45), r1: (alta ? sorte.range(2, 2.7) : sorte.range(1.2, 1.95)) * (0.85 + 0.4 * porte[em]),
+        forca: (0.55 + 0.5 * porte[em]) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira: false, dura: alta, densa: 1,
       });
     }
   }

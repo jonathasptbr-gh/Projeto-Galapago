@@ -38,14 +38,14 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
         const malha = (cena.children as THREE.Mesh[]).find((m) => (m.material as THREE.Material).name === 'chama-grumos');
         if (!malha) return;
         pintou.vezes++;
-        pintou.ordem = [...cena.children as THREE.Mesh[]].sort((a, b) => a.renderOrder - b.renderOrder).map((m) => [(m.material as THREE.Material).name, (m.geometry as THREE.InstancedBufferGeometry).instanceCount]);
+        pintou.ordem = [...cena.children as THREE.Mesh[]].sort((a, b) => a.renderOrder - b.renderOrder || a.id - b.id).map((m) => [(m.material as THREE.Material).name, (m.geometry as THREE.InstancedBufferGeometry).instanceCount]);
         geo = malha.geometry as THREE.InstancedBufferGeometry;
       },
     },
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (): number => regra.fumaca }, regra = { fumaca: 1 };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z) }, regra = { em: (_x: number, _z: number): number => 0 };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
     palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
@@ -68,6 +68,8 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
       const a = geo!.getAttribute('iA'), b = geo!.getAttribute('iB');
       return Array.from({ length: geo!.instanceCount }, (_, i) => i).filter((i) => b.getW(i) > -8).map((i) => a.getY(i));
     },
+    /** A lista do último quadro: os três atributos de cada instância. */
+    lista: (): number[][] => Array.from({ length: geo!.instanceCount }, (_, i) => ['iA', 'iB', 'iC'].flatMap((n) => [...geo!.getAttribute(n).array.slice(i * 4, i * 4 + 4)])),
     /** `s` segundos a 60 quadros por segundo. */
     anda(s: number, quadros = Math.round(s * 60)): void {
       for (let i = 0; i < quadros; i++) {

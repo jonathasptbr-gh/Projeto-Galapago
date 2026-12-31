@@ -22,6 +22,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
   const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
   const ar: ArDaFumaca = {
+    get foco() { return jogo.camera.rig.focus; },
     leva: (x, z) => { const v = jogo.vento.em(x, z); return { x: v.x * fogoJson.fumaca.leva_ms, y: v.y * fogoJson.fumaca.leva_ms }; },
     regra: (x, z) => jogo.fogo.fumaca(x, z),
   };
@@ -56,12 +57,12 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     },
     /** Depois da câmera, do céu e do vento deste quadro. */
     passo({ dt, tempo }: Quadro): void {
-      const { grade } = jogo.fogo;
-      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length)) {
+      const { grade } = jogo.fogo, { rig } = jogo.camera, f = rig.focus;
+      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length && !ar.regra(f.x, f.z))) {
         vista.mostrar(null);
         return;
       }
-      const c = daqui(), { rig } = jogo.camera, f = rig.focus;
+      const c = daqui();
       sobra = Math.min(sobra + dt, 4 * PASSO_S);
       if (sobra >= PASSO_S) {
         const v = jogo.vento.em(f.x, f.z), k = 1 - Math.exp(-sobra * 2);
