@@ -284,12 +284,21 @@ test('a árvore antiga se mede com a lista dela somada à de agora', () => {
   assert.deepEqual(soma[relevo], [...CONTAS_DO_CHAO[relevo], 'aguaVelhaEm']);
   assert.deepEqual(soma['web/src/velho.ts'], ['chaoEm']);
   assert.deepEqual(contasDe('', abrir), CONTAS_DO_CHAO);
+  // A lista se lê do texto no lote seguinte: escrita de outro jeito (`Object.freeze`, `...outra`), ela quebraria lá.
+  const escrita = /^export const CONTAS_DO_CHAO = (\{[\s\S]*?^\});/m.exec(fs.readFileSync(new URL('./padrao.mjs', import.meta.url), 'utf8'))[1];
+  assert.match(escrita, /^\{\n(?:  '[\w./]+': \[(?:'\w+'(?:, )?)+\],\n)+\}$/);
+  assert.deepEqual(contasDe(`const CONTAS_DO_CHAO = ${escrita};`, abrir), CONTAS_DO_CHAO);
   const x = arquivo('x.ts', "import { aguaVelhaEm } from './sim/mapa/relevo';\nexport const f = () => aguaVelhaEm();\n"), n = contas => medirCom(mapa({ ...BASE, ...x }), abrir, undefined, contas).achados.length;
   assert.equal(n(soma) - n(undefined), 1);
 });
 test('TELA vigia cada nome da página, solto ou alcançado por um objeto', () => {
   for (const n of ['window', 'document', 'navigator', 'visualViewport', 'localStorage', 'sessionStorage', 'location', 'innerWidth', 'matchMedia', 'getComputedStyle', 'ResizeObserver', 'requestAnimationFrame', 'top']) assert.ok(DA_PAGINA.has(n), n);
   for (const n of ['domElement', 'ownerDocument', 'removeEventListener', 'clientHeight', 'offsetWidth', 'getBoundingClientRect', 'querySelector', 'closest']) assert.ok(MEMBRO_DA_PAGINA.has(n), n);
+});
+test('TELA deixa passar os cinco avisos do three.js, e só eles', () => {
+  const telas = evento => medir(mapa({ ...BASE, ...fogo(`jogo.palco.addEventListener('${evento}', () => { n = 1; }); ${DEVOLVE}`) })).erros.map(e => e.regra).join();
+  for (const e of ['added', 'removed', 'childadded', 'childremoved', 'dispose']) assert.equal(telas(e), '', e);
+  assert.equal(telas('pointerdown'), 'TELA');
 });
 test('cada regra sem dívida ensina o próprio conserto, uma vez por linha', () => {
   const { erros } = medir(mapa({ ...BASE, ...fogo(`n = innerWidth / innerHeight; ${DEVOLVE}`, "import { lajeSob } from '../sim/mapa/lajes_montanha';\n") }));

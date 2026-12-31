@@ -73,7 +73,7 @@ Roda em `node tools/codigo.mjs`. **A dívida herdada só desce:** ele conta cada
 
 - **Subir** é decisão do operador: `Divida-sobe: REGRA n motivo` numa linha do commit, com o motivo em três palavras ou mais. Para consertar defeito a sessão pode, e diz no relatório. O que um `git revert` devolve só avisa.
 - **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map`, num `new` ou num objeto `_x` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve ou guardado depois num `let`, tabela `{ peixe: true }`,
-  conta do chão embrulhada ou fora de `CONTAS_DO_CHAO`, novo uso da que o arquivo já importa, ouvinte da página num arquivo que o sistema importa, recado por evento ou `localStorage` fora da pasta, ordem errada dentro do quadro.
+  conta do chão embrulhada, fora de `CONTAS_DO_CHAO` ou tirada de lá, novo uso da que o arquivo já importa, ouvinte da página num arquivo que o sistema importa, recado por evento ou `localStorage` fora da pasta, ordem errada dentro do quadro.
 
 ## Conferir
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Lista única do que fazer, só com o vivo; é a tela do operador. O método está no [protocolo](PROTOCOLO-AGENTES.md) e as regras do produto no [contrato](../AGENTS.md#regras-do-produto). O que já existe está nos guias; o que saiu, no git.
+Lista única do que fazer; é a tela do operador. O método está no [protocolo](PROTOCOLO-AGENTES.md) e as regras do produto no [contrato](../AGENTS.md#regras-do-produto). O feito está nos guias.
 
 ## Agora
 
@@ -16,7 +16,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 1. **Cortes sem mudar a imagem: liberados todos** (operador), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Núcleo e narrativa:** o que falta fechar, sem pressa (trava só E6j e E6k): desequilíbrios, pressão e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-4. **Organização 7** abre? Só se os arquivos tocados diminuíssem, e não caíram ([régua](estudos/organizacao/README.md#o-que-a-régua-mediu)).
+4. **Organização 7** abre? Combinado: sem queda nos arquivos tocados, o formato estaria errado e não abriria. Não caíram ([régua](estudos/organizacao/README.md#o-que-a-régua-mediu)).
 
 ## Bugs
 

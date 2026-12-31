@@ -21,7 +21,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 - **O arquivo central é o ponto fraco:** 218 imports e 116 variáveis soltas. Nem todo conserto nasce ali, mas quase todo sistema novo obriga a mexer nele. É o que não escala.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), da abertura até hoje: CENTRAL 697 → 507, ESTADO 110 → 109, DONO 84 → 83, CICLO 56 → 53, LEQUE 6 → 5, ESPECIE 148 → 113, TESTE 1.024 → 966; MUNDO nasce com 11. O `main.ts`, de 4.100 linhas de código para 3.028.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), da abertura até hoje: CENTRAL 697 → 507, ESTADO 110 → 109, DONO 84 → 83, CICLO 56 → 53, LEQUE 6 → 5, ESPECIE 148 → 113, TESTE 1.024 → 966; MUNDO nasce com 14. O `main.ts`, de 4.100 linhas de código para 3.028.
 
 ## As sessões
 
@@ -94,7 +94,7 @@ O mesmo conteúdo fictício posto no código de antes do formato (`3f8905bbc`) e
 | sem copiar o terreno, com nado e pegada dele | 4 = 1+2+0+1 | 9 = 1+3+2+3 | `criatura.ts`, `chao.ts`, `pegadas.ts` |
 
 - **O total não diminuiu em nenhum caso:** igual em um, maior em seis. **Sistema editado** caiu de 1 a 0 em três, ficou em 1 em dois e subiu em dois (a 2 e a 3); antes, nunca passaria de 1, porque quase tudo morava no `main.ts` (20 a 64 linhas por conteúdo; hoje, nenhuma ou uma).
-- **Visto no navegador**, igual nos dois: poeira, botão, tremor, frutos e o segundo corpo no seco; o resto, só compilado. **Microfauna e animal do cenário** só mudam na 7, que os mede assim (antes, no histórico: 2 de código e 1 de dado; 2 e 1 ou 2).
+- **Visto no navegador**, igual nos dois: poeira, botão, tremor, frutos e o segundo corpo no seco; o resto, só compilado. **Microfauna e animal do cenário** só mudam na 7, que os mede assim (antes, no histórico: 2 de código e 1 de dado; 2 e 1 ou 2), com o ramo `claude/organizacao-4e-rascunhos`.
 - **Decisão do operador**, no [roadmap](../../ROADMAP.md#decisões-pendentes): o combinado era que, se os arquivos tocados não diminuíssem, o formato estaria errado e a 7 não abriria.
 
 Nenhum padrão garante zero defeito. O que ele garante é que o defeito fique num lugar só e que o guardião barre o tipo que já aconteceu.
