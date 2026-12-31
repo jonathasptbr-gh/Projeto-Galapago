@@ -160,7 +160,7 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 |---|---|---|
 | `encaixeTexel` e `cacheSombra` (etapa `sombra-p0`), `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada`, `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `blocosSombra`, `contornoSombra`, `sombraMisturada` | ligadas | sem etapa própria: o censo desliga as duas primeiras; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, o contorno e a `sombraIndexada`; os testes, a mistura |
-| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento`, `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
+| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento`, `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | sem etapa: a contagem de `tools/captura/id_triangulos.mjs` a desliga, para numerar os triângulos |
 | `copaVentoNoVertice`, `campoVentoArvores` | ligadas | só medição: a etapa as desliga |
 | `sombraJunco` | ligada no Natural | o Artístico a desliga (a mancha borraria a cor lisa); a etapa a mede |

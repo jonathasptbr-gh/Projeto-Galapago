@@ -14,7 +14,7 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 
 1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
 2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
-3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, véu, luz do lado do sol, feixes, cor.
+3. **Passe final** na tela, nesta ordem: FXAA, mistura do tilt-shift, bruma, névoa baixa, véu, luz do lado do sol, feixes, cor.
 4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
 
 O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos e só pinta onde nada foi desenhado. **Uniformes:** vetor, cor e matriz vão por `tirarLixoDosUniformes`: os valores do three, sem o lixo dele.
@@ -77,18 +77,11 @@ A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719. Só a 
 
 **Conferir:** ⚙ › IMAGEM E DESEMPENHO › **MODO**; testes `qualidade` e `resolucao_720p` (a trava).
 
-## Nitidez e FXAA
+## FXAA
 
-Arquivos: `nitidez.ts`
+O antisserrilhado do passe final entra abaixo de `dpr` 2 (`qualidade.pedeFxaa`): o jogo em 720p o usa, nos dois MODOS. Sem nitidez por cima (operador).
 
-A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, com 4 leituras por pixel (`nitidezFinal`):
-
-- **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
-- Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
-- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez (escolha do operador): em 720p, a tela com mais de 360 px de CSS no lado menor usa os dois.
-- Vale nos dois MODOS.
-
-**Conferir:** teste `nitidez`.
+**Conferir:** teste `qualidade`.
 
 ## Precisão no fragmento
 
@@ -198,7 +191,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
 - **Pixel e pintura por filtro** (esteve no Artístico e saiu): cena em 1/3 ampliada em pixels e pintada num passe. Sombra, vértices e chamadas não caem com o alvo menor, e o Kuwahara apaga a chuva; alpha-to-coverage estraga o fundo da água.
 - **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo.
-- **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
+- **Nitidez no passe final** (RCAS, FSR 1): escurecia a beira de tudo na tela; saiu por escolha do operador. **Ampliar com EASU** exigiria o passe final na resolução da tela.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.

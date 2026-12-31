@@ -4,7 +4,7 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 | assunto | guia |
 |---|---|
-| ordem dos passes, modo e resolução, nitidez, modo Artístico | [desenho](render.md) |
+| ordem dos passes, modo e resolução, FXAA, modo Artístico | [desenho](render.md) |
 | mapa de sombra | [sombra](sombra.md) |
 | sol, lua, noite, nuvens, neblina, neve no chão | [clima](clima.md#céu-e-luz) |
 | copas | [árvores](arvores.md#copa-de-ramos-e-billboards) |
