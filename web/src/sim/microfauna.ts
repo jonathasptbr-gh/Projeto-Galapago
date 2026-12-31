@@ -1143,7 +1143,7 @@ export class Microfauna {
     b.fugaAberta = false;
   }
 
-  /** O fundo do chunk longe da vista se monta depois de o peixe nascer: o que ficou por dentro de um tronco ou de uma pedra passa para a água ao lado. */
+  /** O fundo do chunk longe da vista se monta depois de o peixe nascer: o que ficou por dentro de um tronco ou de uma pedra passa para a água ao lado, também se já fugia. */
   private tirarDasPedras(m: MundoMicro): void {
     if (!m.barraNaAgua) return;
     for (const b of this.bichos.values()) {
@@ -1151,10 +1151,13 @@ export class Microfauna {
       if (!agua) continue;
       b.casaX = agua.x;
       b.casaZ = agua.z;
-      if (b.estado !== 'livre' || !m.barraNaAgua(b.x, b.z)) continue;
-      b.x = agua.x;
-      b.z = agua.z;
+      const sai = b.estado !== 'escondido' && m.barraNaAgua(b.x, b.z) ? aguaVizinha(m, b.x, b.z) : null;
+      if (!sai) continue;
+      b.x = sai.x;
+      b.z = sai.z;
       b.rota = null;
+      // (preso, ele escolheu fugir para o próprio lugar)
+      if (b.estado === 'fugindo') b.pensa = true;
     }
   }
 

@@ -176,7 +176,7 @@ describe('o lodo do banhado', () => {
     expect(fugas).toBeGreaterThan(0);
   });
 
-  it('a pedra que se monta sobre um peixe o deixa na água ao lado, de onde ele foge; os outros não mudam', () => {
+  it.each([[false], [true]])('a pedra que se monta sobre um peixe (já fugindo: %s) o deixa na água ao lado; os outros não mudam', (fugindo) => {
     const mf = new Microfauna(42), pedras: Float32Array[] = [], ctx = { estacao: 1 as const, noite: false, dias: 0 }, ela = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: true };
     const m = comBarreiras<MundoMicro & { borda(x: number, z: number): number }>({ prof: () => 0.4, borda: () => 5, bioma: () => 'planicie', junco: () => null }, () => ({ barreiras: () => pedras }));
     for (let k = 0; k < 60; k++) mf.passo(1 / 20, ela, ctx, m);
@@ -184,9 +184,14 @@ describe('o lodo do banhado', () => {
     expect(peixes.length).toBeGreaterThan(3);
     pedras.push(Float32Array.of(alvo.casaX - 0.4, alvo.casaZ, alvo.casaX + 0.4, alvo.casaZ, 1.1));
     const longe = peixes.map((b) => !m.barraNaAgua(b.casaX, b.casaZ));
+    if (fugindo) {
+      mf.passo(1 / 20, { ...ela, x: alvo.x + 1.2, z: alvo.z, movendo: true, escondida: false }, ctx, m);
+      expect([alvo.estado, m.barraNaAgua(alvo.x, alvo.z)]).toEqual(['fugindo', true]);
+    }
     for (let k = 0; k < 40; k++) mf.passo(1 / 20, ela, ctx, m);
     expect(peixes.filter((b) => m.barraNaAgua(b.casaX, b.casaZ) || m.barraNaAgua(b.x, b.z))).toHaveLength(0);
-    peixes.forEach((b, i) => { if (longe[i]) expect([b.casaX, b.casaZ, b.x, b.z]).toEqual(antes[i]); });
+    // (com ela ao lado, o cardume em volta também foge)
+    if (!fugindo) peixes.forEach((b, i) => { if (longe[i]) expect([b.casaX, b.casaZ, b.x, b.z]).toEqual(antes[i]); });
     const [x, z] = [alvo.x, alvo.z];
     for (let k = 0; k < 40; k++) {
       mf.passo(1 / 20, { ...ela, x: x + 1.2, z, movendo: true, escondida: false }, ctx, m);
