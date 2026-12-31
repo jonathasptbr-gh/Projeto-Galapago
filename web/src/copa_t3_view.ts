@@ -29,6 +29,9 @@ import { profundidadeSemCor } from './sombra_tela';
 
 /** Ganho do brilho gravado no atlas (= `ATLAS.ganho` de `tools/flora/t3.mjs`). */
 const GANHO = '1.6';
+/** O brilho da folha puxado para a média do atlas: a copa lê como massa, e o tom médio dela não muda. */
+export const BRILHO_MEDIO = 0.55;
+const BRILHO = `mix(t3Tex.r, ${BRILHO_MEDIO}, 0.4)`;
 
 export interface UniformesT3 {
   uAtlasT3: { value: THREE.Texture | null };
@@ -126,7 +129,7 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
     fragmentoDecl: `uniform float uTomT3;\n${emMassa(shader) ? 'uniform vec4 uMassaT3;\nvarying float vMassaT3;\n' : ''}${RECORTE_DECL}`,
     fragmento: [
       ['#include <alphamap_fragment>', `${recorte(emMassa(shader) ? CORTE_MASSA : CORTE_FOLHA)}
-      ${emMassa(shader) ? MASSA_COR : `diffuseColor.rgb *= t3Tex.r * ${GANHO} * uTomT3;`}
+      ${emMassa(shader) ? MASSA_COR : `diffuseColor.rgb *= ${BRILHO} * ${GANHO} * uTomT3;`}
       #include <alphamap_fragment>`],
       ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (vBillT3.z > 0.5) {

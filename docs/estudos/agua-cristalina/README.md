@@ -1,7 +1,7 @@
 # Água cristalina: quanto custa e como ficaria
 
 Estado: aberto
-Destino: etapas depois do [CM1](../contornos-macios/README.md). O feito vai à [água](../../guias/agua.md), e esta pasta sai com a última etapa.
+Destino: o feito vai à [água](../../guias/agua.md), e esta pasta sai com a última etapa.
 
 O operador quer uma água transparente como a de um jogo de referência. As imagens dele não entram aqui: são de outro jogo, e o repositório é público. Nada deste estudo está no jogo.
 
@@ -11,7 +11,7 @@ Atrás de quem nada, duas dobras de água de borda clara e uma trilha de espuma 
 
 ## Decidido pelo operador
 
-- **Entra logo depois do CM1**, em quatro etapas: cores; traço branco no lugar do espelho de plantas; rastro novo; fundo vivo.
+- **Entra em quatro etapas**: cores; traço branco no lugar do espelho de plantas; rastro novo; fundo vivo.
 - **O lago comum não precisa afundar.** O fundo dele é que varia: no banhado, lama com troncos, galhos e algas; nos outros, outros fundos. Afundar os lagos saiu da lista.
 - **O rastro novo entra**, como na [folha 9](9_rastro.jpg).
 - **Os cinco fundos servem**, como na [folha 8](8_fundos.jpg): lodo, folhas, plantas, pedra e areia. **O lodo está aprovado em imagem** (ramo `claude/cm2-fundo-lodo`), com poucos troncos e variados; publica com as cores (etapa 1).
@@ -97,7 +97,7 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 
 ## Etapas
 
-Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da beira:
+Cada uma num merge que se reverte sozinho:
 
 1. **Cores e transparência.**
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.

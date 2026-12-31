@@ -593,13 +593,31 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     tela = new Uint8Array(L * L * 4);
     telaLargura = L;
     pintarJunco(hastesDeLonge(nJ, hastes), grossura);
+    acalmarJunco(tela, L);
     preencherFundo(tela, L);
     return tela;
   });
   tela = dados;
   telaLargura = largura;
+  acalmarJunco(dados, largura);
   preencherFundo(dados, largura, L);
   return { dados, largura, altura: L, folhas, hastesJunco: nJ, juncoLonge };
+}
+
+/** Quanto a cor de cada ponto do junco puxa para a média da linha dele. */
+const CALMA_DO_JUNCO = 0.6;
+/**
+ * Junco em massa: na primeira coluna de `d`, uma haste se destaca menos da vizinha. A média de cada linha fica, então
+ * o degradê do pé à ponta e o tom do conjunto são os mesmos; o alfa não muda. A ciperácea fica como é: a flor dela apagaria.
+ */
+function acalmarJunco(d: Uint8Array, largura: number): void {
+  const L = BEIRA_LADO;
+  for (let y = 0; y < L; y++) {
+    const soma = [0, 0, 0], de = y * largura * 4, ate = de + L * 4;
+    let n = 0;
+    for (let k = de; k < ate; k += 4) if (d[k + 3] > 127) { n++; for (let e = 0; e < 3; e++) soma[e] += d[k + e]; }
+    if (n) for (let k = de; k < ate; k += 4) for (let e = 0; e < 3; e++) d[k + e] = Math.round(d[k + e] + (soma[e] / n - d[k + e]) * CALMA_DO_JUNCO);
+  }
 }
 
 /**
