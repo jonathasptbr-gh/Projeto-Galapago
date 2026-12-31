@@ -64,4 +64,4 @@ O capim todo queimado deita e desce só 8 cm; onde o chão dobra, ele volta a ap
 
 ## Repetir
 
-`cd web && pnpm build`; `node ensaio-vf1/sessao.mjs 7001 "semente=20261130&lugar=-142,186"`; com ela aberta, `curl --data-binary @ensaio-vf1/cenas/4.js http://127.0.0.1:7001/` grava as fotos em `ensaio-vf1/imagens/` (criar a pasta; ela não vai ao ramo) e devolve a contagem. No fim, `python3 ensaio-vf1/prancha.py`. O lugar saiu de `procurar.mjs`.
+`cd web && pnpm build`; `node ensaio-vf1/sessao.mjs 7001 "semente=20261130&lugar=-142,186"`; com ela aberta, `curl --data-binary @ensaio-vf1/cenas/4.js http://127.0.0.1:7001/` grava as fotos em `ensaio-vf1/imagens/` (as fotos soltas, uma por quadro) e devolve a contagem. No fim, `python3 ensaio-vf1/prancha.py`. O lugar saiu de `procurar.mjs`.
