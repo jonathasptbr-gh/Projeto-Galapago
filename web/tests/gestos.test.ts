@@ -92,6 +92,17 @@ describe('reconhecedor de gestos', () => {
     expect(g.planejando()).toBe(true);
   });
 
+  it('com o caminho já desenhado, parar de volta no ponto do toque não o apaga', () => {
+    const g = novo(), p = v2(200, 1000);
+    g.iniciar(0, p, 0);
+    for (let k = 1; k <= 10; k++) g.mover(0, v2(p.x + k * 20, p.y), k * 30);
+    for (let k = 9; k >= 0; k--) g.mover(0, v2(p.x + k * 20, p.y), 600 - k * 30);
+    expect(nomes(g.tick(2000))).toEqual([]);
+    g.mover(0, v2(p.x, p.y - 40), 2010);
+    expect(g.desenhando()).toBe(true);
+    expect(Math.max(...g.pontos().map((q) => q.x))).toBe(p.x + 200);
+  });
+
   it('segurar parado ativa no limiar de 380 ms', () => {
     const g = novo();
     const p = v2(120, 200);
