@@ -736,7 +736,7 @@ function baixadasEncaixadas(
   if (!aqui.length) return res;
   const { s } = res.ponto = pontoNoRio(r, x, z);
   const perto = Math.min(...aqui.map((q) => q.dist));
-  let alto = -Infinity;
+  let alto = -Infinity, cavaDaDona = Infinity;
   for (const { pa, dist } of aqui) {
     let teto = (saidaDaBaixada(r, pa) - s) * r.comprimento;
     for (const o of aqui) if (o.pa.nivel < pa.nivel - DESCIDA_LAGOA) teto = Math.min(teto, o.dist - dist);
@@ -747,8 +747,11 @@ function baixadasEncaixadas(
     if (ps.contorno > res.contorno) {
       res.contorno = ps.contorno;
       res.nivel = pa.nivel;
+      cavaDaDona = pa.aberta ? ps.chao : Infinity;
     }
   }
+  // Na água de uma lagoa o fundo é o dela: o da vizinha mais baixa abriria um furo de 1 u rente à margem.
+  if (res.contorno > 0) res.cava = cavaDaDona;
   // A rampa só desce: nunca abaixo do relevo, menos na lagoa cavada.
   res.chao = Math.max(alto, Math.min(original, res.cava));
   return res;
