@@ -7,23 +7,27 @@ import type { Marcas, Nascimento } from '../nucleo';
 import { criarCaminho } from './caminho';
 import { criarCamera } from './camera';
 import { criarChao } from './chao';
+import { criarCriatura } from './criatura';
 import { criarEntrada } from './entrada';
+import { criarPegadas } from './pegadas';
 import { criarSilhueta } from './silhueta';
 import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 
 export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
   const chao = criarChao(jogo);
+  const criatura = criarCriatura(jogo);
   const camera = criarCamera(jogo);
   const caminho = criarCaminho(jogo);
   const entrada = criarEntrada(jogo);
   const silhueta = criarSilhueta(jogo);
-  const faces: Nascidos = { chao, camera, caminho, entrada, silhueta };
+  const pegadas = criarPegadas(jogo);
+  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, camera, caminho, entrada, silhueta];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
-    r.criatura.passo(q);
+    criatura.passo(q);
     fase(F.corpo);
     // Depois do passo (o corpo já se moveu) e antes dos efeitos dele: depósitos, marcas e tiros nascem na janela nova.
     r.streaming.trocar(q);
@@ -38,7 +42,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.refeitos);
     r.streaming.descartarDeNovo(q);
     fase(F.descarte);
-    const fatos = r.criatura.fatos();
+    const fatos = criatura.fatos();
     r.vento.bote(q, fatos);
     const batida = r.flora.batida(fatos);
     r.frutos.passo(q, batida);
@@ -64,7 +68,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.fogo);
     caminho.passo(q);
     fase(F.caminho);
-    const dela = r.criatura.vista(q);
+    const dela = criatura.vista(q);
     fase(F.lobo);
     camera.passo(q, dela);
     r.flora.clareira(q, dela);
@@ -83,9 +87,9 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.vento.passo(q, hora);
     fase(F.vento);
     r.flora.passagem(q);
-    r.montanha.pedras(q);
+    r.montanha.pedras(q, dela);
     r.flora.folhasDoChao(q);
-    r.criatura.pegadas(q);
+    pegadas.passo(q, dela);
     fase(F.pegadas);
     r.clima.particulas(q, hora);
     r.vento.desenho(q);

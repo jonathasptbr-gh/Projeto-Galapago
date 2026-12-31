@@ -10,7 +10,7 @@ import { alturaChao } from '../sim/mapa/altura_jogo';
 import { ALTURA_JANELA, LARGURA_JANELA } from '../sim/mapa/campo';
 import { trechoSolto } from '../sim/mapa/edicao_relevo';
 import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
-import { alturaDaLajeEm, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, lajeSob, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
@@ -173,7 +173,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       contato();
     },
     contato,
-    lajes: { topo: alturaDaLajeEm, versao: versaoDasLajes, desde: lajesMudadasDesde },
+    lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
     visivel, comLaje, leito, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }

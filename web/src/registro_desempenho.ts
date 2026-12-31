@@ -799,6 +799,11 @@ export class RegistroDesempenho {
     this.cursor = t;
   }
 
+  /** Ela andou `m` metros. */
+  andou(m: number): void {
+    this.distanciaU += m;
+  }
+
   /** Soma `ms` a uma etapa (medida por quem a executou). */
   etapa(e: number, ms: number): void {
     if (this.emQuadro) this.atual[e] += ms;

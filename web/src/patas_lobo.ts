@@ -297,7 +297,7 @@ export function andarModelo(
   const todas: PataNoChao[] = [];
   for (const q of trajeto) {
     lobo.root.position.set(q.x, y, q.z);
-    // A mesma conta do `main.ts` (olhar = frente em (x, z)).
+    // A mesma conta de `corpo_view.ts` (olhar = frente em (x, z)).
     lobo.root.rotation.set(0, Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo)), 0);
     lobo.setClip(q.clipe);
     lobo.setMarcha(ritmoDoLobo(q.clipe, q.vel));

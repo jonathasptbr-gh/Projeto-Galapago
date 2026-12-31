@@ -155,6 +155,13 @@ describe('o central', () => {
     expect(corpoDe('quadroDoSalto')).toContain('jogo.camera.focar(la.x, y, la.y);');
   });
 
+  it('faz a criatura nascer na célula do começo, e a põe onde ela já está enquanto a janela de lá não chega', () => {
+    expect(corpoDe('bootJanela')).toMatch(/const celula = celulaInicial\(mapaJanela, mundo, semente\);\n {2}corpo = jogo\.criatura\.nascer\(mundo\.centro\(celula\)\);/);
+    expect(corpoDe('quadroDoSalto')).toMatch(/ quadrosDoSalto = 0;\n {2}jogo\.criatura\.chegou\(\);/);
+    expect(corpoDe('criarCoordenador')).toContain('corpoAnterior: () => jogo.criatura.antes,');
+    expect(corpoDe('togglePuloAuto')).toMatch(/ jogo\.criatura\.ligarPuloAuto\(!corpo\.puloAuto\);\n {2}hud\.setPuloAuto\(corpo\.puloAuto\);/);
+  });
+
   it('decide o gesto antes de medir o ritmo do quadro, e o firma no chão antes de a câmera receber a tela nova', () => {
     expect(corpoDe('quadroDoLoop')).toMatch(/\n {2}jogo\.entrada\.decidir\(now, intervalo\);\n[\s\S]*\n {2}const dt = dtReal \* jogo\.entrada\.ritmo\(\);\n {2}time \+= dt;/);
     expect(corpoDe('telaMudou')).toMatch(/ jogo\.entrada\.girou\(\);\n {2}\}\n {2}if \(mudou\) resize\(\);/);

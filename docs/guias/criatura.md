@@ -13,7 +13,9 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 
 ## Comandos
 
-Arquivos: `sim/comandos.ts`, `sim/corpo.ts`
+Arquivos: `sistemas/criatura.ts`, `sim/comandos.ts`, `sim/corpo.ts`
+
+O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo dela: faz nascer, dá o passo fixo (o mesmo em qualquer taxa de quadros), diz o que ela fez e onde aparece no quadro (`VistaDela`).
 
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
@@ -145,9 +147,9 @@ O pontilhado e a marca do destino são desenhados numa cena própria **depois** 
 
 ## A pata não desliza no apoio (L17/B30)
 
-Arquivos: `patas_lobo.ts`, `sim/inclina_corpo.ts`
+Arquivos: `corpo_view.ts`, `patas_lobo.ts`, `sim/inclina_corpo.ts`
 
-A pata que pousou fica parada no chão até subir. A cada quadro, `syncViews` ([`main.ts`](../../web/src/main.ts)) faz ritmo, `soltar`, `mixer.update`, trava e perna, nesta ordem:
+A pata que pousou fica parada no chão até subir. A cada quadro, `CorpoView` ([`corpo_view.ts`](../../web/src/corpo_view.ts)) faz ritmo, `soltar`, `mixer.update`, trava e perna, nesta ordem:
 
 - **Ritmo do clipe** (`ritmoDoLobo`): o clipe toca na velocidade real do corpo dividida pela natural dele (`natural` em `CLIPE_LOBO_PASSO` e `CLIPE_LOBO_GALOPE`), entre `RITMO_MIN` e `RITMO_MAX`. Vale na neve, na rampa, na inércia e na corrida.
 - **Trava** (`ToquePatas`, em [`pegadas.ts`](../../web/src/sim/pegadas.ts)): do pouso até a pata subir, `desvio` guarda quanto falta para ela ficar na marca. Ao subir volta a zero, já no ar; longe demais (`trava_max`: giro no lugar, tranco) também solta.
@@ -156,7 +158,7 @@ A pata que pousou fica parada no chão até subir. A cada quadro, `syncViews` ([
 - **Pernas na encosta:** `fixar` leva cada pata do plano do corpo ao do chão (`ChaoDasPatas`): a perna de cima dobra e a de baixo estica. O corpo agacha um pouco (`AGACHA`) para a de baixo alcançar; acima de `DESNIVEL_MAX`, as patas se juntam sob ele.
 - **Troca de marcha:** entre passo e galope o clipe novo entra na mesma altura da passada, casado pelo pouso da dianteira esquerda (`faseNaTroca`, chamada em `world_gen.ts`).
 
-A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama](clima.md#pegadas-na-lama). **Conferir:** `pegadas_toque.test.ts` e `inclina_corpo.test.ts`; ⚙ › TELEPORTE › LUGARES › **RAVINAS** e **MONTANHA**.
+A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama](clima.md#pegadas-na-lama). **Conferir:** `sistema_criatura.test.ts`, `pegadas_toque.test.ts` e `inclina_corpo.test.ts`; ⚙ › TELEPORTE › LUGARES › **RAVINAS** e **MONTANHA**.
 
 **Armadilhas:**
 

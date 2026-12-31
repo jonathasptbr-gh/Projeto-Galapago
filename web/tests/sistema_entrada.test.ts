@@ -82,7 +82,7 @@ function montar({ fogo = false, cena = true, neve = 0, alto = 0 } = {}) {
     naRota = true;
     caminho.passo(q);
     naRota = false;
-    const dela: VistaDela = { ponto: corpo.pos, x, z, chao, meio: chao + 0.55, andou: null };
+    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, meio: chao + 0.55, andou: null, pousos: [] };
     camera.passo(q, dela);
     caminho.marcas(q, dela);
     return ritmo;

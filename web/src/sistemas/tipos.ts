@@ -24,9 +24,10 @@ import type { Fogo } from '../sim/fogo';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
-import type { Circulo } from '../sim/mapa/lajes_montanha';
+import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
 import type { VegetacaoMapa } from '../sim/mapa/vegetacao';
 import type { Mundo } from '../sim/mundo';
+import type { PataNoChao } from '../sim/pegadas';
 import type { Superficie } from '../sim/superficie';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Seletor } from '../sim/toque';
@@ -120,8 +121,10 @@ export interface FatosDoCorpo {
   readonly impactos: readonly Ponto[];
 }
 
-/** Onde ela aparece neste quadro, já entre os dois últimos passos do corpo. */
+/** Onde um corpo aparece neste quadro, já entre os dois últimos passos dele. */
 export interface VistaDela {
+  /** De quem é. */
+  readonly corpo: Corpo;
   /** px da simulação. */
   readonly ponto: Vec2;
   /** Em metros, com a altura do chão onde ela pisa. */
@@ -132,6 +135,8 @@ export interface VistaDela {
   readonly meio: number;
   /** Quanto andou desde o quadro anterior (m); `null` se apareceu em outro lugar. */
   readonly andou: Ponto | null;
+  /** As patas que tocaram o chão neste quadro. */
+  readonly pousos: readonly PataNoChao[];
 }
 
 // ------------------------------------------------------------------ as faces
@@ -145,6 +150,8 @@ export interface FaceDoChao {
   readonly lajes: {
     /** O topo da que cobre o ponto, ou `-Infinity`. */
     topo(x: number, z: number): number;
+    /** A que cobre o ponto. */
+    sob(x: number, z: number): Laje | null;
     /** Sobe a cada chunk de lajes que entra ou sai. */
     versao(): number;
     /** Onde mudaram depois daquela versão; `null`: em mais lugares do que se guarda, releia tudo. */
@@ -236,16 +243,32 @@ export interface FaceDaEntrada {
 }
 export interface FaceDaCriatura {
   readonly corpo: Corpo;
+  /** Ela nasce em `pos` (px da simulação). */
+  nascer(pos: Vec2): Corpo;
+  /** Onde o corpo estava no quadro anterior (px). */
+  readonly antes: Readonly<Vec2>;
+  /** O jogo esperou a janela de lá com ela já no ponto: o quadro que vem não a vê andar. */
+  chegou(): void;
+  /** Os segundos de quadro que o passo fixo ainda não andou. */
+  sobra(): number;
   /** O que se pede a ela, venha do dedo, da tecla ou do ensaio. */
   readonly comandos: Comandos;
+  /** Pula sozinha o que a rota encontra. */
+  ligarPuloAuto(on: boolean): void;
   /** O nó da cena que a leva. */
   raiz(): THREE.Object3D;
+  /** Onde o osso dela está no mundo, em `alvo`. */
+  osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
   /** Com a habilidade ÁGUA, correndo, ela pisa na lâmina. */
   correSobreAgua(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
+}
+export interface FaceDasPegadas {
+  /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */
+  ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number;
 }
 export interface FaceDoClima {
   /** `null` antes do primeiro quadro. */
@@ -262,28 +285,34 @@ export interface FaceDaFauna {
   abalar(tipo: TipoAbalo, x: number, z: number): void;
 }
 
+export interface FaceDaMontanha {
+  /** Quanto o chão que escorre sob ela atrasa o passo (1: nada). */
+  fatorPasso(): number;
+}
+
 // -------------------------------------------------------------------- o jogo
 /** Quem nasce na lista e é lido pelos outros. O nome é o do sistema lá. */
 export interface Nascidos {
   readonly chao: FaceDoChao;
+  readonly criatura: FaceDaCriatura;
   readonly camera: FaceDaCamera;
   readonly caminho: FaceDoCaminho;
   readonly entrada: FaceDaEntrada;
   readonly silhueta: FaceDaSilhueta;
+  readonly pegadas: FaceDasPegadas;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {
   readonly palco: THREE.Scene;
   readonly pipeline: Pipeline;
   /** Um pedaço medido por dentro de um sistema. */
-  readonly medicao: { etapa(e: number, ms: number): void };
+  readonly medicao: { etapa(e: number, ms: number): void; /** Ela andou isto (m). */ andou(m: number): void };
   readonly avisar: Avisar;
   // Daqui para baixo, só se lê dentro das funções: antes do primeiro mundo, dá erro.
   readonly janela: Janela;
   readonly cena: CenaJanela;
   /** O que o jogo fez ao mundo: vai ao save. */
   readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[] };
-  readonly criatura: FaceDaCriatura;
   readonly alvos: readonly Alvo[];
   readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;
@@ -292,6 +321,7 @@ export interface DoCentral {
   readonly ceu: Ceu;
   readonly fogo: FaceDoFogo;
   readonly fauna: FaceDaFauna;
+  readonly montanha: FaceDaMontanha;
 }
 export type Jogo = DoCentral & Nascidos;
 
@@ -302,7 +332,6 @@ type ComHora = (q: Quadro, hora: Readonly<EstadoTempo>) => void;
 type ComEla = (q: Quadro, dela: VistaDela) => void;
 /** O que ainda não migrou, pelo dono que vai ter. Migrar troca `r.x.y` pela chamada do sistema e tira daqui. */
 export interface Restos {
-  readonly criatura: { passo: P; fatos(): FatosDoCorpo; vista(q: Quadro): VistaDela; pegadas: P };
   readonly streaming: { trocar: P; descartar: P; refazer: P; preparar: P; refazerDeNovo: P; descartarDeNovo: P };
   readonly frutos: { passo(q: Quadro, batida: Ponto | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
@@ -314,7 +343,7 @@ export interface Restos {
   readonly ceu: { passo: ComHora; nuvens: P };
   readonly superficie: { passo: ComHora };
   readonly flora: { batida(fatos: FatosDoCorpo): Ponto | null; folhagem: ComHora; grama: ComHora; passagem: P; folhasDoChao: P; clareira: ComEla };
-  readonly montanha: { pedras: P };
+  readonly montanha: { pedras: ComEla };
   readonly vento: { bote: ComFatos; passo: ComHora; desenho: P };
   readonly tela: { sombra(): void; estilo: P };
   readonly som: { passo: ComFatos };
