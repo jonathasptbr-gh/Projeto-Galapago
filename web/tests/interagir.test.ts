@@ -360,7 +360,7 @@ describe('o gesto', () => {
       m.soltar();
       m.comandos.pular();
       m.quadro();
-      expect([m.corpo.noAr(), m.corpo.emRota()]).toEqual([true, true]);
+      expect([m.corpo.noAr(), m.corpo.emRota(), atenta(m.corpo)]).toEqual([true, true, false]);
       m.comandos.correr();
       expect(m.corpo.correndo()).toBe(false);
     });
@@ -379,14 +379,6 @@ describe('o gesto', () => {
       m.quadro();
       expect(m.corpo.emRota()).toBe(true);
       expect(falta(m)).toBeGreaterThan(300);
-    });
-
-    it('o dedo que treme parado no fim do traço vale como o que treme parado nela', () => {
-      const { m } = comIcone();
-      m.descer();
-      m.arrastar(0, -30);
-      for (let k = 0; k < 40 && !m.corpo.fazendo(); k++) m.arrastar(k % 2 ? 5 : -5, 0, 1);
-      expect(m.corpo.fazendo()?.oque).toBe('comer');
     });
 
     it('o dedo que desce de novo com pouco caminho pela frente não corre; com muito, corre', () => {

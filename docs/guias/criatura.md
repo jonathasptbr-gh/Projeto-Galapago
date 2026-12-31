@@ -56,7 +56,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **O caminho é só trilha** (operador): passou de `desenho_min_px` do toque, o traço aparece e vale desde ali, saindo dela, onde ela está. Nenhum trecho do gesto a dirige direto.
 - **Rota:** o caminho curto anda, o longo trota (`rota.curto_px`). A saída tem rampa; no fim sobra um pouco de inércia.
 - **Com pouco caminho pela frente** (o mesmo `curto_px`, contado no que falta andar), o dedo que segura vale como o de quem está parada (operador): faz o do [ícone](#segurar-é-o-mundo) e não corre.
-  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`), com a folga de quem segura (`toque_max_px`). Sem ícone, o traço segue aberto: mexer o dedo o alonga.
+  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`). Sem ícone, o traço segue aberto: mexer o dedo o alonga.
   - A corrida já em curso não vira interação: vai até o fim.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
