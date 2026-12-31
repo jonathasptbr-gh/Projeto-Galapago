@@ -358,6 +358,8 @@ function aplicarAgua(): void {
   // A mancha macia dos juncos borraria a cor lisa.
   OTIM.sombraJunco = !plana;
 }
+/** Nasce com o mundo; declarado aqui porque `aplicarModo` já o lê ao abrir. */
+let ceu: Ceu | null = null;
 /** O MODO (docs/guias/render.md#modo-artístico): a copa em massa, a sombra e a água plana; o resto do quadro é o mesmo nos dois. */
 function aplicarModo(): void {
   const a = ESTILO.artistico;
@@ -931,7 +933,6 @@ let climaAgora: EstadoClima | null = null;
 let nevoaPantano = 0;
 let climaForcado = 0;
 let opcoesClima: OpcaoForcar[] = [];
-let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
 const MODO_PARTICULAS: ModoParticulas = 'ligado';
