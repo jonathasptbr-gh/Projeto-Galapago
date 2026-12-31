@@ -1,13 +1,13 @@
 # Água — a lâmina e o que mexe nela
 
-A lâmina desenha, com o mesmo material, a água fixa dos rios e lagos e a simulada das poças e da cheia. Por cima dela vão espuma, rastro e respingos.
+A lâmina desenha, com o mesmo material, a água fixa dos rios e lagos e a simulada das poças e da cheia. Espuma e rastro saem dela mesma; só os respingos são malha à parte.
 
 | assunto | guia |
 |---|---|
 | onde há água, nível, cachoeira, chuva e cheia | [rios](rios.md) |
 | chão, pedras e plantas da margem; a beira que ondula | [beira](beira.md) |
 | peixes e sapos | [fauna](fauna.md#peixe-e-sapo) |
-| vento, passagem na vegetação e pegadas | [clima](clima.md#superfície-do-chão) |
+| lama, neve e chão molhado | [clima](clima.md#superfície-do-chão) |
 
 ## Lâmina
 
@@ -84,7 +84,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
 - **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
-- **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `glsl_agua` e `agua_medicao` (a cáustica).
+- **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `agua_menor` (a refração e a cor que o fundo atravessa) e `agua_medicao` (a cáustica).
 
 ### Reflexo
 

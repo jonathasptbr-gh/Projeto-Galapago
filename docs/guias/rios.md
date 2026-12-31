@@ -7,7 +7,7 @@ Todo rio e lago nasce de uma regra pura do lugar e da semente. A chuva e as edi�
 | como a água aparece: lâmina, espuma, rastro, respingos | [água](agua.md) |
 | chão, pedras e plantas da margem; a beira que ondula | [beira](beira.md) |
 | a forma do terreno, a janela e as edições | [mundo](mundo.md) |
-| vau, nado e marcha | [mundo](mundo.md#andar-no-relevo) |
+| subir, descer e pular no relevo | [mundo](mundo.md#andar-no-relevo) |
 | umidade, lama e chão pisado | [clima](clima.md#superfície-do-chão) |
 
 ## Rios e lagos
@@ -47,7 +47,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 
 - **O nível:** na montanha, o que cai `CAI_A_PRUMO` ou mais (0,5 u, ao entrar num lago do alto) cai num segmento só do rio, já ao pé da nascente; a corredeira e a foz ficam em rampa.
-  O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
+  A que não passa de `MENOR_CACHOEIRA` é só uma rampa curta, sem cortina. Nas outras, o nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
 - **O declive** do rio não conta a queda vizinha.
 - **A parede** só é a prumo até `PAREDE_ATE` da água, para os lados; dali em diante vira encosta (`naEncosta`), sem muro de lado a lado do vale.
 - **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
@@ -78,7 +78,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 `chaoCortado` molda o chão em volta da água:
 
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
-- **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`, fora o poço da cachoeira e o lago do alto: sem cheia, só neles se chega a nadar.
+- **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`, fora o poço da cachoeira e o lago do alto: sem cheia, quase só neles se nada (a lagoa cortada por outro rio pode passar um pouco).
 - **Beira mansa:** nos primeiros `BEIRA_MANSA` u o leito desce devagar (`DESCE_NA_BEIRA`), senão a malha do chão não chega à linha d'água e a lâmina acaba no ar. Teste `lamina_solta.test.ts`.
 - **Vértice seco da lâmina:** leva a média dos vizinhos molhados (`laminaDoCampo`), para a beira descer com o rio.
 - **Rio estreito:** a beira mansa contém o fundo de fora, e o banco de dentro fica mais raso (`BANCO_ESTREITO`). O poço é o mesmo; a meia distância da beira a água é mais rasa.

@@ -30,7 +30,7 @@ A 7 não abre como obra (operador, depois da [régua](#o-que-a-régua-mediu)): o
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
-| 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
+| 5 | **Guias** | faltam flora, desenho e sistema, depois do CM1: conferidos contra o código, no mesmo esqueleto, com tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 
 - **Rios e corpo:** `hidrografia.ts` não se divide: os bugs da água não têm causa comum, e nenhum pede isso; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
