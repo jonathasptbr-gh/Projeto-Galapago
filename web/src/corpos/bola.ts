@@ -2,16 +2,18 @@
  * A BOLA DE PELO: um slime peludo, sem pernas. O molde é uma bola inteira; quem a assenta no chão é a junta `base`, a
  * saia de gel que alarga na carga e no pouso e se recolhe no ar e na rolagem.
  */
+import { smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
+import { TAU } from '../sim/vec';
 import { bola, casca, dosDoisLados, mecha, type Molde, type Preso } from './molde';
-import { onda, porChaves, sobe, TAU, type Marcha, type NomePose, type Pose } from './pose';
+import { onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma } from './forma';
 
 const R = 0.36, C: V3 = [0, R, 0];
 /** Quantas mechas cobrem o alto, e quantas fazem a franja sobre o gel. */
 const MECHAS = 44, FRANJA = 15;
 
-const presoDaBola = (u: V3): Preso => ['corpo', 'base', sobe(0.1, 0.85, -u[1])];
+const presoDaBola = (u: V3): Preso => ['corpo', 'base', smoothstep(0.1, 0.85, -u[1])];
 
 function molde(m: Molde): void {
   bola(m, C, [R * 1.04, R * 0.98, R], 12, 8, presoDaBola, (u) => (u[1] < -0.3 ? 'ventre' : u[1] > 0.45 ? 'dorso' : 'corpo'));

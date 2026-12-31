@@ -1,7 +1,8 @@
 /** O BISÃO: grande e pesado. A corcova, a manta de pelo da frente e a cabeça baixa fazem a silhueta; a garupa é magra. */
+import { smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
 import { bola, casca, dosDoisLados, mecha, type Anel, type Molde, type Preso } from './molde';
-import { onda, pisada, porChaves, sobe, type Junta, type Marcha, type NomePose, type Pe, type Pose } from './pose';
+import { onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type Pe, type Pose } from './pose';
 import type { Forma } from './forma';
 
 /** O tronco, da garupa ao pescoço: z, topo, ventre, meia-largura e a junta. */
@@ -78,24 +79,24 @@ const FIRME: Readonly<Record<string, Pe>> = { FE: { em: [0.31, 0.1, 0.56] }, FD:
 function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
   switch (nome) {
     case 'andar': return marchando(f, marcha!, FASES.andar, {
-      tronco: { d: [0.02 * onda(f), -0.03 + 0.014 * onda(2 * f), 0], g: [0, 0, 0.025 * onda(f)] }, peito: { g: [0.02 * onda(2 * f, 0.2), 0, 0] },
+      tronco: { d: [0.02 * onda(f), -0.09 + 0.012 * onda(2 * f), 0], g: [0, 0, 0.025 * onda(f)] }, peito: { g: [0.02 * onda(2 * f, 0.2), 0, 0] },
       cabeca: { g: [0.1 + 0.07 * onda(2 * f, 0.1), 0.03 * onda(f), 0] }, ...rabo(-0.1, 0.12 * onda(f)),
     });
     case 'correr': return marchando(f, marcha!, FASES.correr, {
-      tronco: { d: [0, 0.02 + 0.07 * onda(f, 0.42), 0], g: [0.11 * onda(f, 0.12), 0, 0] }, peito: { g: [0.07 * onda(f, 0.3), 0, 0] },
+      tronco: { d: [0, -0.13 + 0.035 * onda(f, 0.42), 0], g: [0.05 * onda(f, 0.12), 0, 0] }, peito: { g: [0.03 * onda(f, 0.3), 0, 0] },
       cabeca: { d: [0, -0.05, 0.02], g: [0.42 + 0.12 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
     });
     // Abaixado: o peito perto do chão, a cabeça rente a ele e as patas abertas.
     case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, -0.04, 0.03], g: [0.02, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
     // A cabeçada: recolhe o peso, enterra a cabeça, sobe com tudo e volta.
     case 'golpe': {
-      const pe: Pose = { juntas: { tronco: {}, peito: {}, cabeca: {}, ...rabo(0, 0) }, pes: ASSENTADOS };
+      const pe: Pose = { juntas: { tronco: { d: [0, -0.03, 0] }, peito: {}, cabeca: {}, ...rabo(0, 0) }, pes: ASSENTADOS };
       return porChaves([[0, pe],
         [0.36, { juntas: { tronco: { d: [0, -0.1, -0.2], g: [0.06, 0, 0] }, peito: { g: [0.12, 0, 0] }, cabeca: { d: [0, -0.1, -0.02], g: [0.75, 0, 0] }, ...rabo(0.5, 0) }, pes: FIRME }],
         [0.5, { juntas: { tronco: { d: [0, -0.02, 0.24], g: [-0.02, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.02, 0.1], g: [0.35, 0, 0] }, ...rabo(1.1, 0) }, pes: FIRME }],
         [0.62, { juntas: { tronco: { d: [0, 0.03, 0.26], g: [-0.12, 0, 0] }, peito: { g: [-0.1, 0, 0] }, cabeca: { d: [0, 0.06, 0.08], g: [-0.42, 0, 0] }, ...rabo(1.3, 0) }, pes: FIRME }], [1, pe]], f);
     }
-    default: return { juntas: { tronco: { d: [0, 0.006 * onda(f), 0] }, peito: { e: [1 + 0.008 * onda(f), 1, 1] }, cabeca: { g: [0.05 + 0.04 * onda(f, 0.3), 0.08 * onda(f), 0] }, ...rabo(-0.05, 0.3 * sobe(0.5, 0.6, f) * onda(3 * f)) }, pes: ASSENTADOS };
+    default: return { juntas: { tronco: { d: [0, -0.03 + 0.006 * onda(f), 0] }, peito: { e: [1 + 0.008 * onda(f), 1, 1] }, cabeca: { g: [0.05 + 0.04 * onda(f, 0.3), 0.08 * onda(f), 0] }, ...rabo(-0.05, 0.3 * smoothstep(0.5, 0.6, f) * onda(3 * f)) }, pes: ASSENTADOS };
   }
 }
 

@@ -14,7 +14,7 @@ mkdirSync(pasta, { recursive: true });
 let base = process.env.CORPOS_URL;
 if (!base) {
   const porta = 5200 + (process.pid % 700);
-  const servidor = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'], { cwd: web, stdio: 'ignore', detached: true });
+  const servidor = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1', '--port', String(porta), '--strictPort', '--bypass-lock'], { cwd: web, stdio: 'ignore', detached: true });
   process.on('exit', () => { try { process.kill(-servidor.pid, 'SIGTERM'); } catch { /* já saiu */ } });
   base = `http://127.0.0.1:${porta}/`;
   for (let i = 0; i < 40; i++) {
@@ -57,10 +57,26 @@ try {
     await p.waitForTimeout(c.espera ?? 9000);
     await p.evaluate(() => { window.__laco.agora = performance.now(); window.__laco.parado = true; });
     await p.waitForTimeout(700);
+    // Neva `neveHoras` pela regra da superfície, e o céu abre.
+    if (c.neveHoras) {
+      await p.evaluate((h) => {
+        const G = window.__GALAPAGO__;
+        G.clima.forcar('chuva', -5);
+        window.__laco.anda(1);
+        for (let i = 0; i < h; i++) G.superficie.passo(3600, { ...G.clima.estado, neve: 1, chuva: 0 }, 3, 3.25);
+        G.clima.forcar('limpo');
+        window.__laco.anda(2);
+        // Ela some e volta: num salto a luz da neve chega de uma vez (`NeveDaVista`).
+        G.corpo.pos.x += 320;
+        window.__laco.anda(1);
+        G.corpo.pos.x -= 320;
+        window.__laco.anda(4);
+      }, c.neveHoras);
+    }
     for (const f of c.fotos) {
-      const r = await p.evaluate(async ({ f, em, neve }) => {
+      const r = await p.evaluate(async ({ f, em }) => {
         const G = window.__GALAPAGO__, { porNoJogo } = await import('/bench/corpos_pagina.ts'), [fx, fz] = f.foco ?? [0, 0];
-        const triangulos = await porNoJogo(f.pecas, em[0], em[1], neve ?? 0);
+        const triangulos = await porNoJogo(f.pecas, em[0], em[1]);
         G.corpo.pos.x = (em[0] + fx - G.origem.x) * 32;
         G.corpo.pos.y = (em[1] + fz - G.origem.y) * 32;
         G.rig.zoomBy(f.altura / G.rig.height);
@@ -69,11 +85,38 @@ try {
         const r = G.world.wolf.root.position;
         G.rig.focusOn(r.x, r.y + G.world.wolf.foot + 0.5, r.z);
         G.world.wolf.root.visible = false;
+        // Mais perto que a pinça deixa, só para ver a forma.
+        if (f.altura < 6) { G.rig.height = f.altura; G.rig.updateProjection(); }
         G.testeGpu.desenharParado();
         return { url: document.querySelector('canvas').toDataURL('image/png'), triangulos, quadro: G.pipeline.getStats(), foco: [r.x, r.z] };
-      }, { f, em: c.em, neve: c.neve });
+      }, { f, em: c.em });
       grava(f.nome, r.url);
       console.log(f.nome, JSON.stringify({ triangulos: r.triangulos, quadro: { chamadas: r.quadro.calls, triangulos: r.quadro.triangles }, foco: r.foco }));
+    }
+    for (const f of c.filmes ?? []) {
+      // Cada quadro do filme é um do jogo: a sombra e a grama seguem o corpo.
+      await p.evaluate(async ({ f, em }) => {
+        const G = window.__GALAPAGO__, { porNoJogo } = await import('/bench/corpos_pagina.ts');
+        await porNoJogo(f.pecas, em[0], em[1]);
+        G.corpo.pos.x = (em[0] + (f.foco?.[0] ?? 0) - G.origem.x) * 32;
+        G.corpo.pos.y = (em[1] + (f.foco?.[1] ?? 0) - G.origem.y) * 32;
+        G.rig.zoomBy(f.altura / G.rig.height);
+        G.world.wolf.root.visible = false;
+        window.__laco.anda(3);
+      }, { f, em: c.em });
+      for (let i = 0; i < f.quadros; i++) {
+        const url = await p.evaluate(async ({ f, em, i }) => {
+          const G = window.__GALAPAGO__, { filmar } = await import('/bench/corpos_pagina.ts'), r = G.world.wolf.root;
+          filmar(em[0], em[1], i / f.fps, 1 / f.fps);
+          r.visible = false;
+          window.__laco.anda(1);
+          G.rig.focusOn(r.position.x, r.position.y + G.world.wolf.foot + 0.5, r.position.z);
+          G.testeGpu.desenharParado();
+          return document.querySelector('canvas').toDataURL('image/png');
+        }, { f, em: c.em, i });
+        grava(`${f.nome}_${String(i).padStart(2, '0')}`, url);
+      }
+      console.log(f.nome, f.quadros);
     }
     await p.close();
   }

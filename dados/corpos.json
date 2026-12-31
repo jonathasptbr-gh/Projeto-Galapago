@@ -2,9 +2,9 @@
   "_leia": "E6b, etapa 1: os corpos do jogador em formas simples, lidos por web/src/corpos/. `porte` multiplica o molde (que está em metros) e decide o tamanho entre os animais; `dobra_macia` é até que ângulo (graus) duas faces leem como uma superfície só. PELES: a cor de cada tom do molde; `albino` é o jogador, `selvagem` a cor natural (a bola de pelo só existe no jogador). `neve` multiplica o corpo com neve em volta, para ele se ler no branco. MARCHAS: `passada_m` é quanto o corpo anda num ciclo, `apoio` a parte do ciclo com o pé no chão, `alto_m` quanto o pé sobe; em metros do molde. A fase da marcha é a distância andada sobre a passada: o pé no apoio não desliza. TEMPOS: segundos de um ciclo das poses que não dependem do passo. PONTOS: onde um adereço se prende: a junta, o lugar no molde e para onde ele aponta; os nomes são os mesmos em todos.",
   "realce": 1,
   "bola": {
-    "porte": 0.76, "dobra_macia": 52,
+    "porte": 0.8, "dobra_macia": 52,
     "peles": {
-      "albino": { "corpo": "#fff1ea", "dorso": "#fffaf4", "ventre": "#f3c3b8", "manta": "#ffe6dc", "mancha": "#fbd9cd", "ponta": "#ffffff", "pele": "#ea9c94", "focinho": "#d9626a", "olho": "#4a0f1c", "brilho": "#ffffff", "casco": "#ea9c94", "boca": "#b8434f", "neve": "#e9b9b0" }
+      "albino": { "corpo": "#fff1ea", "dorso": "#fffaf4", "ventre": "#f3c3b8", "manta": "#ffe6dc", "mancha": "#fbd9cd", "ponta": "#ffffff", "pele": "#ea9c94", "focinho": "#d9626a", "olho": "#4a0f1c", "brilho": "#ffffff", "casco": "#ea9c94", "boca": "#b8434f", "neve": "#f8e2de" }
     },
     "marchas": { "andar": { "passada_m": 0.95, "apoio": 0.42, "alto_m": 0.42 }, "correr": { "passada_m": 2.26, "apoio": 1, "alto_m": 0.05 } },
     "tempos": { "parado": 2.4, "abaixado": 3.2, "golpe": 0.9 },
@@ -21,7 +21,7 @@
   "cobra": {
     "porte": 1.1, "dobra_macia": 60,
     "peles": {
-      "albino": { "corpo": "#fff0e8", "dorso": "#fff7f0", "ventre": "#f7cfc6", "manta": "#fff0e8", "mancha": "#f0a79a", "ponta": "#e98f8a", "pele": "#f0a79a", "focinho": "#df6c70", "olho": "#8c1024", "brilho": "#ffffff", "casco": "#fff8ee", "boca": "#c8323f", "neve": "#e6aea6" },
+      "albino": { "corpo": "#fff0e8", "dorso": "#fff7f0", "ventre": "#f7cfc6", "manta": "#fff0e8", "mancha": "#f0a79a", "ponta": "#e98f8a", "pele": "#f0a79a", "focinho": "#df6c70", "olho": "#8c1024", "brilho": "#ffffff", "casco": "#fff8ee", "boca": "#c8323f", "neve": "#f8e2de" },
       "selvagem": { "corpo": "#8a7a3a", "dorso": "#9c8a45", "ventre": "#d8c78c", "manta": "#8a7a3a", "mancha": "#3a2a14", "ponta": "#2c2010", "pele": "#5d4a22", "focinho": "#4a3a1c", "olho": "#120c06", "brilho": "#ffe9a0", "casco": "#fff6de", "boca": "#b03a3a", "neve": "#ffffff" }
     },
     "marchas": { "andar": { "passada_m": 0.95, "apoio": 1, "alto_m": 0 }, "correr": { "passada_m": 1.35, "apoio": 1, "alto_m": 0 } },
@@ -39,10 +39,10 @@
   "bisao": {
     "porte": 0.94, "dobra_macia": 46,
     "peles": {
-      "albino": { "corpo": "#fff3ec", "dorso": "#fffaf5", "ventre": "#f1cdc3", "manta": "#f7ddd2", "mancha": "#efc4b8", "ponta": "#e7ada2", "pele": "#eba69c", "focinho": "#d8757a", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#a8686a", "boca": "#d8757a", "neve": "#e3b3ab" },
+      "albino": { "corpo": "#fff3ec", "dorso": "#fffaf5", "ventre": "#f1cdc3", "manta": "#f7ddd2", "mancha": "#fae6de", "ponta": "#f4d3ca", "pele": "#f3c9c0", "focinho": "#dc8486", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#8a5058", "boca": "#d8757a", "neve": "#f8e2de" },
       "selvagem": { "corpo": "#8a5a34", "dorso": "#a06c3e", "ventre": "#5c3a22", "manta": "#4a2c1a", "mancha": "#38200f", "ponta": "#1f120b", "pele": "#3a2417", "focinho": "#17100d", "olho": "#0b0706", "brilho": "#ffffff", "casco": "#1a1311", "boca": "#17100d", "neve": "#ffffff" }
     },
-    "marchas": { "andar": { "passada_m": 1.05, "apoio": 0.62, "alto_m": 0.12 }, "correr": { "passada_m": 1.95, "apoio": 0.34, "alto_m": 0.24 } },
+    "marchas": { "andar": { "passada_m": 0.92, "apoio": 0.62, "alto_m": 0.12 }, "correr": { "passada_m": 1.8, "apoio": 0.3, "alto_m": 0.24 } },
     "tempos": { "parado": 3.6, "abaixado": 4.2, "golpe": 1.1 },
     "pontos": {
       "testa": { "junta": "cabeca", "em": [0, 1.24, 1.12], "para": [0, 0.8, 0.6] },
@@ -57,7 +57,7 @@
   "garca": {
     "porte": 0.92, "dobra_macia": 50,
     "peles": {
-      "albino": { "corpo": "#fff4ee", "dorso": "#fffaf6", "ventre": "#f6d8cf", "manta": "#fdeae2", "mancha": "#f2b9ae", "ponta": "#efaea4", "pele": "#e58b86", "focinho": "#df6266", "olho": "#8c1024", "brilho": "#ffffff", "casco": "#e27c7c", "boca": "#df6266", "neve": "#e6b0a8" },
+      "albino": { "corpo": "#fff4ee", "dorso": "#fffaf6", "ventre": "#f6d8cf", "manta": "#fdeae2", "mancha": "#f2b9ae", "ponta": "#efaea4", "pele": "#e58b86", "focinho": "#df6266", "olho": "#8c1024", "brilho": "#ffffff", "casco": "#e27c7c", "boca": "#df6266", "neve": "#f8e2de" },
       "selvagem": { "corpo": "#8fa3b6", "dorso": "#7c92a8", "ventre": "#dfe5ea", "manta": "#eef1f3", "mancha": "#1d2733", "ponta": "#26303d", "pele": "#8a7a4a", "focinho": "#e8a33a", "olho": "#14100a", "brilho": "#ffd75a", "casco": "#8f7c46", "boca": "#e8a33a", "neve": "#ffffff" }
     },
     "marchas": { "andar": { "passada_m": 0.7, "apoio": 0.62, "alto_m": 0.16 } },

@@ -2,9 +2,11 @@
  * A COBRA: um fio de gomos que segue uma curva. Deslizando, cada gomo passa por onde a cabeça passou: a curva é fixa no
  * chão e o corpo corre por ela, então nada escorrega de lado.
  */
+import { clamp01, smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
+import { TAU } from '../sim/vec';
 import { bola, casca, dosDoisLados, mecha, type Anel, type Molde } from './molde';
-import { misturarPoses, onda, porChaves, sobe, TAU, type Junta, type Marcha, type NomePose, type Pose } from './pose';
+import { misturarPoses, onda, porChaves, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma, Osso } from './forma';
 
 const GOMOS = 14, COMPRIMENTO = 2.2, GOMO = COMPRIMENTO / GOMOS;
@@ -15,13 +17,13 @@ const CABECA: V3 = [1.25, 1.2, 1.2];
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.06 + 0.055 * sobe(0, 0.7, s) - 0.107 * sobe(1.1, COMPRIMENTO, s);
+const raio = (s: number): number => 0.06 + 0.055 * smoothstep(0, 0.7, s) - 0.107 * smoothstep(1.1, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];
   for (let k = 0; k <= passos; k++) {
     const s = (k / passos) * COMPRIMENTO, r = raio(s), i = s / GOMO - 0.5, a = Math.max(0, Math.min(GOMOS - 1, Math.floor(i))), b = Math.min(GOMOS - 1, a + 1);
-    aneis.push({ c: [0, 0, -s], w: r * 1.08, cima: r, baixo: r * 0.8, j: [NOMES[a], NOMES[b], Math.max(0, Math.min(1, i - a))] });
+    aneis.push({ c: [0, 0, -s], w: r * 1.08, cima: r, baixo: r * 0.8, j: [NOMES[a], NOMES[b], clamp01(i - a)] });
   }
   // As selas escuras do dorso: dois anéis sim, dois não.
   casca(m, aneis, 7, (alto, k) => (alto < -0.5 ? 'ventre' : k > passos - 4 ? 'ponta' : alto > 0.35 && k % 4 < 2 ? 'mancha' : alto > 0.35 ? 'dorso' : 'corpo'));
@@ -79,24 +81,24 @@ const chao = (s: number): number => raio(Math.min(s, COMPRIMENTO)) * 0.8 + 0.025
 
 /** O deslizar: a onda parada no chão, percorrida pela fase. `ergue` é a altura da cabeça. */
 const desliza = (f: number, onde: number, larga: number, ergue: number, cabeca: Cabeca): Pose => naCurva((u) => {
-  const solta = 0.3 + 0.7 * sobe(0, 0.45, u);
-  return [larga * solta * Math.sin((f - u / onde) * TAU), chao(u) + ergue * (1 - sobe(0, 0.42, u)), FRENTE - u];
+  const solta = 0.3 + 0.7 * smoothstep(0, 0.45, u);
+  return [larga * solta * Math.sin((f - u / onde) * TAU), chao(u) + ergue * (1 - smoothstep(0, 0.42, u)), FRENTE - u];
 }, COMPRIMENTO * 1.05, cabeca);
 
 /** O S da espera: o corpo em ondas fundas, e o pescoço erguido `alto` e recolhido `recuo`. */
 const espreita = (alto: number, recuo: number, cabeca: Cabeca, respira = 0): Pose => naCurva((u) => {
-  const pescoco = 1 - sobe(0.05, 0.55, u), v = u + 0.12;
-  return [0.27 * sobe(0.1, 0.6, u) * Math.sin(v * 5.6 + 0.4), chao(u) * (1 + 0.03 * respira) + alto * pescoco, 0.42 - recuo * pescoco - u * 0.58 + 0.12 * Math.sin(v * 11.2) * sobe(0.3, 0.8, u)];
+  const pescoco = 1 - smoothstep(0.05, 0.55, u), v = u + 0.12;
+  return [0.27 * smoothstep(0.1, 0.6, u) * Math.sin(v * 5.6 + 0.4), chao(u) * (1 + 0.03 * respira) + alto * pescoco, 0.42 - recuo * pescoco - u * 0.58 + 0.12 * Math.sin(v * 11.2) * smoothstep(0.3, 0.8, u)];
 }, COMPRIMENTO * 1.6, cabeca);
 
 /** Enrolada: a cauda por fora, e o pescoço sobe por dentro com a cabeça no alto. */
 const rolo = (respira: number, lingua: number): Pose => naCurva((u) => {
-  const t = u / 2.1, a = 0.35 + t * TAU * 1.75, r = 0.09 + 0.25 * sobe(0, 0.62, t);
-  return [r * Math.sin(a), chao(u) + (0.2 + 0.008 * respira) * (1 - sobe(0.06, 0.5, t)), r * Math.cos(a) + 0.02];
+  const t = u / 2.1, a = 0.35 + t * TAU * 1.75, r = 0.09 + 0.25 * smoothstep(0, 0.62, t);
+  return [r * Math.sin(a), chao(u) + (0.2 + 0.008 * respira) * (1 - smoothstep(0.06, 0.5, t)), r * Math.cos(a) + 0.02];
 }, 2.3, { lingua });
 
 /** O bote esticado: a frente do corpo dispara reta, e a cauda fica. */
-const bote: Pose = naCurva((u) => [0.2 * sobe(0.75, 1.3, u) * Math.sin((u - 0.75) * 6), chao(u) + 0.2 * (1 - sobe(0.15, 0.85, u)), 1.12 - u], COMPRIMENTO * 1.2, { abre: 0.95, baixa: -0.35 });
+const bote: Pose = naCurva((u) => [0.2 * smoothstep(0.75, 1.3, u) * Math.sin((u - 0.75) * 6), chao(u) + 0.2 * (1 - smoothstep(0.15, 0.85, u)), 1.12 - u], COMPRIMENTO * 1.2, { abre: 0.95, baixa: -0.35 });
 
 const pisca = (f: number): number => (f > 0.6 && f < 0.85 ? Math.abs(onda((f - 0.6) * 6)) : 0);
 
@@ -113,10 +115,11 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
   }
 }
 
-const juntas: Record<string, Osso> = { raiz: { pai: null, em: [0, 0, 0] } };
-NOMES.forEach((n, k) => { juntas[n] = { pai: 'raiz', em: [0, 0, -(k + 0.5) * GOMO] }; });
-juntas.cabeca = { pai: 'raiz', em: [0, 0, 0] };
-juntas.queixo = { pai: 'cabeca', em: [0, -0.012, -0.02] };
-juntas.lingua = { pai: 'cabeca', em: [0, -0.012, 0.2] };
-
-export const COBRA: Forma = { juntas, molde, pose };
+export const COBRA: Forma = {
+  juntas: {
+    raiz: { pai: null, em: [0, 0, 0] },
+    ...Object.fromEntries(NOMES.map((n, k): [string, Osso] => [n, { pai: 'raiz', em: [0, 0, -(k + 0.5) * GOMO] }])),
+    cabeca: { pai: 'raiz', em: [0, 0, 0] }, queixo: { pai: 'cabeca', em: [0, -0.012, -0.02] }, lingua: { pai: 'cabeca', em: [0, -0.012, 0.2] },
+  },
+  molde, pose,
+};

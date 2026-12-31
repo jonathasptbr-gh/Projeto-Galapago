@@ -65,7 +65,7 @@ function geometria(codigo: CodigoCorpo, pele: Pele, nomes: readonly string[]): T
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _polo = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _pai = new THREE.Quaternion(), _e = new THREE.Euler();
+const _dobra = new THREE.Vector3(), _fim = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _pai = new THREE.Quaternion(), _e = new THREE.Euler();
 
 export class CorpoAnimal {
   readonly root = new THREE.Group();
@@ -160,19 +160,19 @@ export class CorpoAnimal {
     const cosseno = THREE.MathUtils.clamp((cima * cima + longe * longe - baixo * baixo) / (2 * cima * longe), -1, 1), seno = Math.sqrt(1 - cosseno * cosseno);
     // O joelho sai para a frente ou para trás do eixo da perna, sem abrir para o lado.
     _polo.set(0, 0, joelho).addScaledVector(eixo, -eixo.z * joelho).normalize();
-    const dobra = _x.copy(eixo).multiplyScalar(cosseno * cima).addScaledVector(_polo, seno * cima).clone();
-    const fim = _y.copy(eixo).multiplyScalar(longe).sub(dobra).normalize().clone();
-    _pai.setFromRotationMatrix(_z3(_m));
-    this.apontar(c, _pai, dobra.normalize(), joelho);
+    const dobra = _dobra.copy(eixo).multiplyScalar(cosseno * cima).addScaledVector(_polo, seno * cima);
+    const fim = _fim.copy(eixo).multiplyScalar(longe).sub(dobra).normalize();
+    _pai.setFromRotationMatrix(_m2.extractRotation(_m));
+    this.apontar(c, _pai, dobra.normalize());
     _pai.multiply(c.quaternion);
-    this.apontar(this.juntas[canela], _pai, fim, joelho);
+    this.apontar(this.juntas[canela], _pai, fim);
     _pai.multiply(this.juntas[canela].quaternion);
     // O pé fica no plano do chão, mais o giro da pose.
     this.juntas[pe].quaternion.copy(_pai.invert()).multiply(_q.setFromEuler(_e.set(giro, 0, 0)));
   }
 
   /** A junta aponta o −y dela para `dir` (espaço da malha), com o z o mais à frente que der. */
-  private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3, _joelho: number): void {
+  private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3): void {
     _y.copy(dir).negate();
     _z.set(0, 0, 1).addScaledVector(_y, -_y.z).normalize();
     _x.crossVectors(_y, _z);
@@ -180,10 +180,6 @@ export class CorpoAnimal {
     o.quaternion.copy(pai).invert().multiply(_q);
   }
 }
-
-const _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4();
-/** A rotação de `m`, sem a escala. */
-const _z3 = (m: THREE.Matrix4): THREE.Matrix4 => _m3.extractRotation(m);
 
 /** A pose de um animal, sem corpo: para misturar na troca. */
 export const poseDe = (codigo: CodigoCorpo, nome: NomePose, fase: number): Pose => {

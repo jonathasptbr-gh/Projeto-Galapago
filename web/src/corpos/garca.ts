@@ -46,9 +46,9 @@ function molde(m: Molde): void {
     casca(m, [b(OMBRO, ASA_Z - 0.03, 0.08, ombro), b(COTOVELO, ASA_Z + 0.02, 0.065, [ombro, meio, 0.5]), b(PUNHO, ASA_Z + 0.05, 0.045, [meio, mao, 0.5]), b(PONTA - 0.2, ASA_Z, 0.022, mao)], 6, (_, k) => (k > 1 ? 'mancha' : 'dorso'), { lado: [0, 0, 1] });
     for (let i = 0; i < 12; i++) {
       const u = i / 11, x = OMBRO + 0.03 + (PONTA - 0.24 - OMBRO) * u, abre = Math.max(0, u - 0.62) / 0.38;
-      const j = x < COTOVELO ? ombro : x < PUNHO ? meio : mao, raiz: V3 = [s * x, ASA_Y - 0.004 * i, ASA_Z - 0.02 + 0.05 * Math.sin(u * 2.6)];
-      const longo = 0.33 + 0.05 * Math.sin(u * Math.PI), ate: V3 = [s * (x + 0.05 + 0.3 * abre), raiz[1] - 0.012, raiz[2] - longo + 0.24 * abre * abre];
-      pena(m, raiz, ate, 0.13 - 0.035 * abre, [0, 1, 0], j, j, i < 5 ? 'corpo' : 'mancha', 'ponta');
+      const j = x < COTOVELO ? ombro : x < PUNHO ? meio : mao, raiz: V3 = [s * x, ASA_Y - 0.004 * i, ASA_Z + 0.02 + 0.05 * Math.sin(u * 2.6)];
+      const longo = 0.37 + 0.05 * Math.sin(u * Math.PI), ate: V3 = [s * (x + 0.05 + 0.3 * abre), raiz[1] - 0.012, raiz[2] - longo + 0.24 * abre * abre];
+      pena(m, raiz, ate, 0.155 - 0.05 * abre, [0, 1, 0], j, j, i < 5 ? 'corpo' : 'mancha', 'ponta');
     }
   });
 }
@@ -88,7 +88,7 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
       const pe = (x: number, desvio: number): Pe => { const p = pisada(f + desvio, marcha!); return { em: [x, PE_Y + p.y, 0.02 + p.z], giro: p.noChao ? 0 : 1.1 * (p.y / marcha!.alto) }; };
       // A cabeça espera e se adianta a cada passo.
       const vai = 9 * onda(2 * f);
-      return parada(S_ALTO.map((g, i) => g + (i < 4 ? vai * (i % 2 ? -0.6 : 1) : 0)), { tronco: { d: [0.012 * onda(f), 0.012 * onda(2 * f, 0.3) - 0.02, 0], g: [0.03 * onda(2 * f), 0, 0] } }, { E: pe(PERNA_X, 0), D: pe(-PERNA_X, 0.5) });
+      return parada(S_ALTO.map((g, i) => g + (i < 4 ? vai * (i % 2 ? -0.6 : 1) : 0)), { tronco: { d: [0.012 * onda(f), 0.01 * onda(2 * f, 0.3) - 0.065, 0], g: [0.03 * onda(2 * f), 0, 0] } }, { E: pe(PERNA_X, 0), D: pe(-PERNA_X, 0.5) });
     }
     case 'voar': return voo(f, 0.62, 0);
     case 'correr': return voo(f, 0.8, 0.16);
@@ -97,27 +97,30 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
     // O bico: arma o S, dispara para a frente e para baixo, e volta.
     case 'golpe': {
       const pe = parada(S_ALTO), arma = parada([58, -58, -34, 66, 28], { tronco: { d: [0, -0.02, -0.03], g: [0.04, 0, 0] } });
-      const fere = parada([104, 118, 126, 122, 58], { tronco: { d: [0, -0.1, 0.06], g: [0.34, 0, 0] }, bico: { g: [0.22, 0, 0] } });
+      const fere = parada([104, 118, 126, 122, 58], { tronco: { d: [0, -0.05, 0.05], g: [0.3, 0, 0] }, bico: { g: [0.22, 0, 0] } });
       return porChaves([[0, pe], [0.38, arma], [0.52, fere], [0.64, misturarPoses(fere, pe, 0.06)], [1, pe]], f);
     }
     default: return parada(S_ALTO.map((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4))), { cabeca: { g: [(-26 * Math.PI) / 180 + 0.05 * onda(f), 0.28 * onda(f, 0.1), 0] }, tronco: { d: [0, 0.003 * onda(f), 0] } });
   }
 }
 
-const juntas: Record<string, Osso> = { raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.72, 0] }, cauda: { pai: 'tronco', em: [0, 0.69, -0.28] } };
-PESCOCO.forEach((n, k) => { juntas[n] = { pai: k ? PESCOCO[k - 1] : 'tronco', em: [0, NUCA[1] + k * GOMO, NUCA[2]] }; });
-juntas.bico = { pai: 'cabeca', em: [0, NUCA[1] + 4 * GOMO - 0.01, 0.29] };
-dosDoisLados((s, l) => {
-  juntas[`fechada${l}`] = { pai: 'tronco', em: [s * 0.1, 0.8, 0.12] };
-  juntas[`ombro${l}`] = { pai: 'tronco', em: [s * OMBRO, ASA_Y, ASA_Z] };
-  juntas[`cotovelo${l}`] = { pai: `ombro${l}`, em: [s * COTOVELO, ASA_Y, ASA_Z] };
-  juntas[`punho${l}`] = { pai: `cotovelo${l}`, em: [s * PUNHO, ASA_Y, ASA_Z] };
-  juntas[`coxa${l}`] = { pai: 'tronco', em: [s * PERNA_X, QUADRIL_Y, 0] };
-  juntas[`canela${l}`] = { pai: `coxa${l}`, em: [s * PERNA_X, JOELHO_Y, 0] };
-  juntas[`pe${l}`] = { pai: `canela${l}`, em: [s * PERNA_X, PE_Y, 0] };
-});
+function esqueleto(): Record<string, Osso> {
+  const juntas: Record<string, Osso> = { raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.72, 0] }, cauda: { pai: 'tronco', em: [0, 0.69, -0.28] } };
+  PESCOCO.forEach((n, k) => { juntas[n] = { pai: k ? PESCOCO[k - 1] : 'tronco', em: [0, NUCA[1] + k * GOMO, NUCA[2]] }; });
+  juntas.bico = { pai: 'cabeca', em: [0, NUCA[1] + 4 * GOMO - 0.01, 0.29] };
+  dosDoisLados((s, l) => {
+    juntas[`fechada${l}`] = { pai: 'tronco', em: [s * 0.1, 0.8, 0.12] };
+    juntas[`ombro${l}`] = { pai: 'tronco', em: [s * OMBRO, ASA_Y, ASA_Z] };
+    juntas[`cotovelo${l}`] = { pai: `ombro${l}`, em: [s * COTOVELO, ASA_Y, ASA_Z] };
+    juntas[`punho${l}`] = { pai: `cotovelo${l}`, em: [s * PUNHO, ASA_Y, ASA_Z] };
+    juntas[`coxa${l}`] = { pai: 'tronco', em: [s * PERNA_X, QUADRIL_Y, 0] };
+    juntas[`canela${l}`] = { pai: `coxa${l}`, em: [s * PERNA_X, JOELHO_Y, 0] };
+    juntas[`pe${l}`] = { pai: `canela${l}`, em: [s * PERNA_X, PE_Y, 0] };
+  });
+  return juntas;
+}
 
 export const GARCA: Forma = {
-  juntas, molde, pose,
+  juntas: esqueleto(), molde, pose,
   pernas: { E: { coxa: 'coxaE', canela: 'canelaE', pe: 'peE', joelho: -1 }, D: { coxa: 'coxaD', canela: 'canelaD', pe: 'peD', joelho: -1 } },
 };

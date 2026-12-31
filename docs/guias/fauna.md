@@ -181,3 +181,20 @@ Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esqu
 - O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
 - Quem muda a lista de árvores avisa (`troncosMudaram`): sem isso o esquilo sobe na que a cratera tirou.
 
+## Corpos em formas simples
+
+Arquivos: `corpos/molde.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/cobra.ts`, `corpos/bisao.ts`, `corpos/garca.ts`
+Dados: `corpos.json`
+
+Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada `CorpoAnimal` é uma malha só com juntas (uma chamada na tela e uma na sombra, menos de mil triângulos).
+
+- **Animal novo:** um arquivo com a `Forma` (juntas, molde e poses), a linha dele em `FORMAS` e o bloco em `corpos.json` (porte, peles, marchas, tempos e pontos).
+- **Pose:** `posar(nome, fase)`; `misturarPoses` faz a troca. A fase da marcha é a distância andada sobre a `passada_m` × `porte`: o pé no apoio, a bola assentada e os gomos da cobra não deslizam.
+- **Pernas:** a pose diz onde o pé pousa, e a coxa e a canela dobram até ele.
+- **Peles:** `albino` é o jogador, `selvagem` a cor natural. `pelo(neve, noite)` é o mesmo do lobo; com neve, o corpo escurece um pouco para o rosa.
+- **Pontos de adereço:** `testa`, `pescoco`, `dorso`, `flancoE`, `flancoD`, `cauda` e `boca`, os mesmos em todos, presos à junta e com o z para fora.
+- **Fotografar:** `node bench/corpos.mjs <cenas.json> <pasta>`, em `web/`, põe os corpos no chão do jogo, com a grama aberta sob eles.
+
+**Armadilhas:** perna que não alcança a passada tira o pé do chão sem que se note na foto (o teste conta os apoios). Asa fechada e aberta são duas peças, e a que não aparece encolhe.
+
+**Conferir:** teste `corpos_dos_animais`.

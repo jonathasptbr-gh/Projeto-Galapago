@@ -1,9 +1,10 @@
 /** O lado da página de `corpos.mjs`: os corpos numa bancada vazia, para acertar a forma sem abrir o mundo. */
 import * as THREE from 'three';
-import { CorpoAnimal, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
+import { CorpoAnimal, dadosDoCorpo, marchaDe, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
 import type { NomePose } from '../src/corpos/pose';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
-import type { EstiloCriatura } from '../src/estilo';
+import { ESTILO_PADRAO, type EstiloCriatura } from '../src/estilo';
+import { ritmoDoLobo } from '../src/patas_lobo';
 import type { WolfActor } from '../src/world';
 import { carregarLobo } from '../src/world_gen';
 import { alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
@@ -57,33 +58,41 @@ export function bancada(v: Vista): { url: string; triangulos: Record<string, num
 }
 
 /** Um corpo posto no jogo aberto: `x` e `z` a partir do meio da cena; `lobo` é o do jogo, na cor de `pele`. */
-export interface NoJogo extends Omit<Peca, 'codigo'> { codigo: CodigoCorpo | 'lobo'; clipe?: string }
+export interface NoJogo extends Omit<Peca, 'codigo' | 'pele'> { codigo: CodigoCorpo | 'lobo'; pele?: NomePele | 'hoje'; clipe?: string; /** No filme, quanto anda (m/s). */ vel?: number }
 interface Jogo {
   scene: THREE.Scene; janela: MapaGerado; corpo: { pos: { x: number; y: number } };
   world: { wolf: WolfActor };
+  superficie: { pisar(x: number, z: number): void; amostrar(x: number, z: number): { neve: number } };
 }
 
-const postos: THREE.Object3D[] = [];
-const COR_DO_LOBO: Record<NomePele, EstiloCriatura> = {
+interface Posto { readonly p: NoJogo; readonly root: THREE.Object3D; readonly corpo: CorpoAnimal | null; readonly lobo: WolfActor | null }
+const postos: Posto[] = [];
+/** `hoje` é o lobo como está no jogo; as outras duas são proposta de cor, sem mexer nele. */
+const COR_DO_LOBO: Record<NomePele | 'hoje', EstiloCriatura> = {
+  hoje: ESTILO_PADRAO.criatura,
   albino: { escuro: '#e2a69c', claro: '#fffaf5', claroNeve: '#e3b3ab', realce: 1, mancha: 0.16, rugosidade: 1 },
-  selvagem: { escuro: '#2b2622', claro: '#8d8478', claroNeve: '#8d8478', realce: 1, mancha: 0.3, rugosidade: 1 },
+  selvagem: { escuro: '#4b4038', claro: '#b8ab98', claroNeve: '#b8ab98', realce: 1, mancha: 0.3, rugosidade: 1 },
 };
 
+/** Onde cada um pisa, ao longo do corpo (m). */
+const PISA: Record<NoJogo['codigo'], readonly number[]> = { bola: [-0.1, 0.2], cobra: [-0.9, -0.5, -0.1, 0.3, 0.7, 1], lobo: [-0.3, 0.3], garca: [0, 0.3], bisao: [-0.9, -0.5, 0, 0.5, 0.9, 1.2] };
+
 /** Tira os corpos da foto anterior e põe os desta em volta de (`cx`, `cz`), cada um no chão dele. */
-export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number, neve: number): Promise<Record<string, number>> {
+export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number): Promise<Record<string, number>> {
   const G = (window as unknown as { __GALAPAGO__: Jogo }).__GALAPAGO__, triangulos: Record<string, number> = {};
-  for (const o of postos.splice(0)) o.removeFromParent();
+  for (const o of postos.splice(0)) o.root.removeFromParent();
   for (const p of pecas) {
-    const x = cx + (p.x ?? 0), z = cz + (p.z ?? 0), y = alturaVisivelPeloTeto(G.janela, x, z);
-    let root: THREE.Object3D;
+    const x = cx + (p.x ?? 0), z = cz + (p.z ?? 0), y = alturaVisivelPeloTeto(G.janela, x, z), neve = G.superficie.amostrar(x, z).neve;
+    let root: THREE.Object3D, corpo: CorpoAnimal | null = null, lobo: WolfActor | null = null;
     if (p.codigo === 'lobo') {
       const { wolf } = await carregarLobo(G.scene, x, z, y);
-      criarEstiloCriatura(wolf.root, COR_DO_LOBO[p.pele ?? 'albino'])(neve, 0);
+      criarEstiloCriatura(wolf.root, COR_DO_LOBO[p.pele ?? 'hoje'])(neve, 0);
       wolf.setClip(p.clipe ?? 'Idle');
       wolf.mixer.update((p.fase ?? 0) * 1.2);
       root = wolf.root;
+      lobo = wolf;
     } else {
-      const c = new CorpoAnimal(p.codigo, p.pele);
+      const c = new CorpoAnimal(p.codigo, p.pele === 'hoje' ? 'albino' : p.pele);
       c.posar(p.pose ?? 'parado', p.fase ?? 0);
       c.pelo(neve, 0);
       if (p.pontos) marcarPontos(c);
@@ -91,10 +100,30 @@ export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number, neve: n
       G.scene.add(c.root);
       triangulos[p.codigo] = c.triangulos;
       root = c.root;
+      corpo = c;
     }
     root.rotation.y = p.rumo ?? 0;
     root.updateMatrixWorld(true);
-    postos.push(root);
+    // A grama se abre como sob quem joga: a trilha do jogo, carimbada ao longo do corpo.
+    for (const u of PISA[p.codigo]) G.superficie.pisar(x + Math.sin(p.rumo ?? 0) * u, z + Math.cos(p.rumo ?? 0) * u);
+    postos.push({ p, root, corpo, lobo });
   }
   return triangulos;
+}
+
+/** O instante `t` (s) do filme: cada um anda `vel` para onde olha, com a fase da marcha pela distância. `dt` move o clipe do lobo. */
+export function filmar(cx: number, cz: number, t: number, dt: number): void {
+  const G = (window as unknown as { __GALAPAGO__: Jogo }).__GALAPAGO__;
+  for (const { p, root, corpo, lobo } of postos) {
+    const anda = (p.vel ?? 0) * t, rumo = p.rumo ?? 0, x = cx + (p.x ?? 0) + Math.sin(rumo) * anda, z = cz + (p.z ?? 0) + Math.cos(rumo) * anda;
+    root.position.set(x, alturaVisivelPeloTeto(G.janela, x, z) - (lobo?.foot ?? 0), z);
+    if (corpo) {
+      const nome = p.pose ?? 'parado', m = marchaDe(corpo.codigo, nome), d = dadosDoCorpo(corpo.codigo);
+      corpo.posar(nome, (p.fase ?? 0) + (m ? anda / (m.passada * d.porte) : t / (d.tempos[nome] ?? 1)));
+    } else if (lobo) {
+      lobo.setMarcha(p.vel ? ritmoDoLobo(p.clipe ?? 'Walk', p.vel) : 1);
+      lobo.mixer.update(dt);
+    }
+    root.updateMatrixWorld(true);
+  }
 }

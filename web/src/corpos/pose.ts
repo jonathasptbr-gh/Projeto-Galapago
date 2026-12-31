@@ -2,7 +2,9 @@
  * A POSE de um corpo: quanto cada junta anda, gira e cresce a partir do descanso, e onde cada pé pousa. As poses são
  * contas da fase (0 a 1), e a fase da marcha é a distância andada: o pé no apoio recua tanto quanto o corpo avança.
  */
+import { smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
+import { TAU } from '../sim/vec';
 
 /** As poses que o jogo pede. Quem voa tem também `voar`; `golpe` é o gesto principal do animal. */
 export type NomePose = 'parado' | 'andar' | 'correr' | 'abaixado' | 'golpe' | 'voar';
@@ -28,15 +30,9 @@ export interface Pose {
   readonly pes?: Readonly<Record<string, Pe>>;
 }
 
-export const TAU = Math.PI * 2;
 const ZERO: V3 = [0, 0, 0], UM: V3 = [1, 1, 1];
 
 export const onda = (fase: number, desvio = 0): number => Math.sin((fase + desvio) * TAU);
-/** De 0 a 1 entre `a` e `b`, macio nas duas pontas. */
-export const sobe = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const mistura = (a: number, b: number, t: number): number => a + (b - a) * t;
 const misturaV = (a: V3, b: V3, t: number): V3 => [mistura(a[0], b[0], t), mistura(a[1], b[1], t), mistura(a[2], b[2], t)];
 
@@ -62,7 +58,7 @@ export function porChaves(chaves: readonly (readonly [number, Pose])[], fase: nu
   let i = 0;
   while (i + 2 < chaves.length && fase > chaves[i + 1][0]) i++;
   const [t0, a] = chaves[i], [t1, b] = chaves[i + 1];
-  return misturarPoses(a, b, sobe(t0, t1, fase));
+  return misturarPoses(a, b, smoothstep(t0, t1, fase));
 }
 
 /** Os giros de uma cadeia de juntas (de `nomes[0]` à ponta) a partir do ângulo (graus) de cada uma com o corpo. */
@@ -83,5 +79,5 @@ export function pisada(fase: number, { passada, apoio, alto }: Marcha): { z: num
   const f = fase - Math.floor(fase), alcance = passada * apoio;
   if (f < apoio) return { z: alcance / 2 - passada * f, y: 0, noChao: true };
   const u = (f - apoio) / (1 - apoio);
-  return { z: -alcance / 2 + alcance * sobe(0, 1, u), y: alto * Math.sin(Math.PI * u), noChao: false };
+  return { z: -alcance / 2 + alcance * smoothstep(0, 1, u), y: alto * Math.sin(Math.PI * u), noChao: false };
 }
