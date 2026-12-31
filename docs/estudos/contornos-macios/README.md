@@ -16,13 +16,13 @@ Do jogo, semente 42, primavera, 11 h, em 720p: [campo](1_campo.jpg), [de perto](
 
 ## O que se achou
 
-- **O contorno escuro é defeito:** o fundo transparente das texturas de recorte é preto, e o filtro o mistura à beira da folha. Preencher o fundo com a cor vizinha o tira. A nitidez cheia o reforçava.
+- **O contorno escuro é defeito:** o fundo transparente das texturas de recorte é preto, e o filtro o mistura à beira da folha. Preencher o fundo com a cor vizinha o tira. Na grama já está no jogo; faltam o atlas da beira e as copas. A nitidez cheia o reforçava.
 - **Antisserrilhado pesado não paga:** desenhar com o dobro de pixels em cada lado quase não mudou a borda depois do resto.
 - **Recalcular a normal do arbusto o deixa pálido:** ele guarda a normal que tem; só a beira da folha se curva.
 
 ## O ensaio
 
-[`ensaio.patch`](ensaio.patch) é o código, sobre o commit `3f8905bb`; [`captura.mjs`](captura.mjs) tira as fotos. É protótipo: liga por `?est=` no endereço, e a versão final entra fixa, sem isso.
+[`ensaio.patch`](ensaio.patch) é o código, sobre o commit `3f8905bb` (aplicar nele); [`captura.mjs`](captura.mjs) tira as fotos. É protótipo: liga por `?est=` no endereço, e a versão final entra fixa, sem isso.
 
 ```bash
 git apply docs/estudos/contornos-macios/ensaio.patch
@@ -48,4 +48,4 @@ node docs/estudos/contornos-macios/captura.mjs completo \
 - **Terra à vista:** com a lâmina fina, o chão aparece um pouco mais em alguns pontos de sombra. Fechar sem reduzir a densidade.
 - **Triângulos:** no campo, de 288 mil para 554 mil; de perto, de 355 mil para 823 mil. Quase tudo é `malha`, sem economia nenhuma. Sem medida no aparelho.
 - **Não conferido:** noite, chuva, neve, outros estados e estações, modo Artístico, vento, e se o `CARTAO_CONTORNO` cobre a textura nova. A suíte de testes não rodou com o ensaio aplicado.
-- **Ordem proposta**, cada uma num merge que se reverte sozinho: contorno; grama e lobo; troncos, arbustos, junco e copas.
+- **Ordem proposta**, cada uma num merge que se reverte sozinho: contorno da beira e das copas; grama e lobo; troncos, arbustos, junco e copas.
