@@ -11,7 +11,7 @@
  * |---|---|---|
  * | pesos do relevo, margem, lâmina, flora | ALCANÇA o chunk (`selosAlcancamChunk`) | o menor entre os selos do Worker e os do campo da janela |
  * | grama (o lote) | TOCA o chunk com o disco dele (`edicoesTocamChunk`) | os selos que o plantio viu |
- * | trilha, cachoeiras | sempre: não dependem dos selos, e sobrevivem a `soltarVelhos` | — |
+ * | trilha, tom, cachoeiras | sempre: não dependem dos selos, e sobrevivem a `soltarVelhos` | — |
  * | blocos | sempre, mas `soltarVelhos` os solta e a malha os refaz | — |
  *
  * Antes de o chunk existir, quem filtra os dados em voo e os guardados é o `coordenador_fila`, com a mesma `selosAlcancamChunk`:
@@ -56,6 +56,8 @@ export interface PacoteDoChunk {
   pesos(selos: readonly EdicaoRelevo[]): Uint8Array | undefined;
   /** LC5: a trilha (não depende dos selos: sobrevive a `soltarVelhos`). */
   readonly trilha: MargemChunk['trilha'];
+  /** O tom do lugar no chão (como a trilha). */
+  readonly tom: MargemChunk['tom'];
   readonly blocos: MargemChunk['blocos'];
   /** R48: as cachoeiras (como a trilha). */
   readonly quedas: MargemChunk['quedas'];
@@ -88,6 +90,7 @@ export function criarPacoteDoChunk(
   let flora = inicial.flora;
   let baseSelos = inicial.baseSelos;
   let trilhaGuardada: MargemChunk['trilha'];
+  let tomGuardado: MargemChunk['tom'];
   let quedasGuardadas: MargemChunk['quedas'];
   let aguaVale = false;
 
@@ -116,6 +119,7 @@ export function criarPacoteDoChunk(
       if (!temDados || !velho(edicoes())) return false;
       if (agua) {
         trilhaGuardada = agua.trilha;
+        tomGuardado = agua.tom;
         quedasGuardadas = agua.quedas;
       }
       lote = null;
@@ -128,6 +132,9 @@ export function criarPacoteDoChunk(
     pesos: (selos) => (agua?.pesos && !velho(selos) ? agua.pesos : undefined),
     get trilha(): MargemChunk['trilha'] {
       return agua ? agua.trilha : trilhaGuardada;
+    },
+    get tom(): MargemChunk['tom'] {
+      return agua ? agua.tom : tomGuardado;
     },
     get blocos(): MargemChunk['blocos'] {
       return agua?.blocos;

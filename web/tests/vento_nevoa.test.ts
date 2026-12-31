@@ -27,7 +27,7 @@ const plano = (): number => 0;
 /** Uma mata de `n` árvores iguais em volta de (x, z). */
 const mata = (n: number, x = 0, z = 0, o: Partial<CopaDaFolha> = {}): CopaDaFolha[] =>
   Array.from({ length: n }, (_v, i) => ({ x: x + Math.cos(i * 2.4) * Math.sqrt(i + 1), z: z + Math.sin(i * 2.4) * Math.sqrt(i + 1), raio: 2, topo: 5, chao: 0, ...o }));
-const quadro = (o: Partial<QuadroSoltas>): QuadroSoltas => ({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: CALMO, intensidade: 0.5, posicaoEstacao: 2, copas: [], lugar: () => ({ quente: 0, umidade: 0, caiu: 0 }), ...o });
+const quadro = (o: Partial<QuadroSoltas>): QuadroSoltas => ({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: CALMO, intensidade: 0.5, posicaoEstacao: 2, copas: [], lugar: () => ({ quente: 0, campo: 0, umidade: 0, caiu: 0 }), ...o });
 function rodar(s: SoltasNoVento, segundos: number, o: Partial<QuadroSoltas>, ver?: () => void, chao: LeChao = campo): SoltasNoVento {
   const q = quadro(o);
   for (let i = 0; i < segundos * 30; i++) {
@@ -40,7 +40,7 @@ const novas = (semente = 1): SoltasNoVento => new SoltasNoVento(FOLHAS, semente)
 
 describe('o anel do pulo leva a mesma folha e a mesma grama', () => {
   it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina', () => {
-    const grama = (copas: CopaDaFolha[]): boolean => rodar(novas(), 0.1, { copas }).pecaDoRolo(0, 0, 0.3, { quente: 0, umidade: 0, caiu: 0 }).modo === MODO_PECA.capim;
+    const grama = (copas: CopaDaFolha[]): boolean => rodar(novas(), 0.1, { copas }).pecaDoRolo(0, 0, 0.3, { quente: 0, campo: 0, umidade: 0, caiu: 0 }).modo === MODO_PECA.capim;
     const larga = { raio: 12 };
     expect(grama([])).toBe(true);
     expect(grama(mata(1, 0, 0, { ...larga, folhagem: CONIFERA }))).toBe(true);
@@ -169,21 +169,22 @@ describe('a grama e a folha na mesma mecânica', () => {
 
   it('a lâmina leva a mancha e a umidade do lugar de onde saiu, e vai ao desenho como lâmina ou folha, umas de cada', () => {
     for (let semente = 1; semente <= 4; semente++) {
-      const s = novas(semente), nasceu = new Map<object, [number, number]>();
+      const s = novas(semente), nasceu = new Map<object, [number, number, number]>();
       const mancha = (x: number, z: number): number => Math.sin(x) + 0.3 * z, umida = (x: number, z: number): number => 0.5 + 0.4 * Math.sin(x + 2 * z);
       // Uma amostra só, reescrita a cada leitura, como a do jogo.
       const amostra = { ...CAMPO }, chao: LeChao = (x, z) => Object.assign(amostra, { umidade: umida(x, z) });
       const pos = new Float32Array(MAX_SOLTAS * 3), cor = new Float32Array(MAX_SOLTAS * 4), forma = pos.slice();
       let conferidas = 0;
       const modos = new Set<number>();
-      rodar(s, 8, { vento: RAJADA, copas: mata(10), lugar: (x, z, umidade) => ({ quente: mancha(x, z), umidade, caiu: 0 }) }, () => {
+      rodar(s, 8, { vento: RAJADA, copas: mata(10), lugar: (x, z, umidade) => ({ quente: mancha(x, z), campo: umida(z, x), umidade, caiu: 0 }) }, () => {
         const n = s.preencher({ x: 0, y: 0, z: 0 }, pos, cor, forma);
         expect(n).toBe(s.todas.length);
         s.todas.forEach((p, i) => {
           if (p.tipo === FOLHA) return expect(forma[i * 3 + 2]).toBe(MODO_PECA.folhaNoAr);
-          if (p.idade === 0) nasceu.set(p, [mancha(p.x, p.z), umida(p.x, p.z)]);
+          if (p.idade === 0) nasceu.set(p, [mancha(p.x, p.z), umida(p.x, p.z), umida(p.z, p.x)]);
           // Voando, a cor e a umidade seguem as do lugar de onde saiu.
           expect(cor[i * 4]).toBeCloseTo(nasceu.get(p)![0], 5);
+          expect((cor[i * 4 + 2] % 1) / 0.99).toBeCloseTo(nasceu.get(p)![2], 4);
           expect(forma[i * 3 + 2]).toBeCloseTo(p.modo + 0.4 * nasceu.get(p)![1], 5);
           modos.add(p.modo);
           conferidas++;
@@ -332,7 +333,7 @@ describe('o desenho', () => {
     for (let i = 0; i < v.soltas.quantas(); i++) expect(Math.abs(p.getX(i))).toBeLessThan(22);
   });
 
-  it('com a névoa do pulo e a poeira juntas, cada faixa liga só os pontos dela, e as peças seguem coladas', () => {
+  it('com o vapor do pulo e a poeira juntos, cada faixa liga só os pontos dela, e as peças seguem coladas', () => {
     const v = new ArVentoView(new THREE.Scene(), FOLHAS), foco = new THREE.Vector3(), luz = new THREE.Color(1, 1, 1);
     for (let i = 0; i < 24; i++) {
       const sopro = [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0];
@@ -342,7 +343,7 @@ describe('o desenho', () => {
     v.atualizar(foco, 720, 1280, 2, luz);
     const { fios, pedrinhas } = v.levantado.quantos, g = v.fitas.geometry, fita = g.getAttribute('fita'), p = g.getAttribute('position');
     expect(Math.min(fios, pedrinhas, v.anel.pecas)).toBeGreaterThan(0);
-    // A névoa vem primeiro (fase negativa), e nenhum triângulo junta as duas nem atravessa a cena.
+    // O vapor vem primeiro (fase negativa), e nenhum triângulo junta as duas nem atravessa a cena.
     const fases = Array.from({ length: g.drawRange.count }, (_v, i) => fita.getW(g.index!.getX(i)));
     expect(fases[0]).toBeLessThan(0);
     expect(fases[fases.length - 1]).toBeGreaterThanOrEqual(0);
@@ -350,7 +351,7 @@ describe('o desenho', () => {
       const t = [0, 1, 2].map((k) => g.index!.getX(i + k));
       expect(new Set(t).size).toBe(3);
       expect(new Set(t.map((k) => fita.getW(k))).size).toBe(1);
-      for (const k of t) expect(Math.hypot(p.getX(k) - p.getX(t[0]), p.getZ(k) - p.getZ(t[0]))).toBeLessThan(0.7);
+      for (const k of t) expect(Math.hypot(p.getX(k) - p.getX(t[0]), p.getZ(k) - p.getZ(t[0]))).toBeLessThan(fases[i] < 0 ? 1.4 : 0.7);
     }
     expect(new Set(fases.filter((f) => f >= 0)).size).toBe(fios);
     expect(v.pontos.geometry.drawRange.count).toBe(v.anel.pecas + pedrinhas);

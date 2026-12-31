@@ -9,8 +9,7 @@
  *
  * - **todos os mips que o cartão usa na tela** (`CONTORNO_NIVEIS`: 0..4; do 5
  *   em diante a textura inteira cabe em ≤ 4 texels e o cartão inteiro em
- *   poucos pixels): a cadeia em caixa 2×2 (a do `generateMipmap`) e, em cada
- *   nível, o filtro bilinear de verdade (centro do texel, `ClampToEdge`),
+ *   poucos pixels): a cadeia do jogo (`mipsDoCartao`) e, em cada nível, o filtro bilinear de verdade (centro do texel, `ClampToEdge`),
  *   numa grade de `CONTORNO_GRADE` pontos por lado. O trilinear mistura dois
  *   níveis: passa do corte só se um deles passa, então a união basta;
  * - **margem** (`CONTORNO_MARGEM`, em texels do nível 0) em volta do casco,
@@ -20,51 +19,13 @@
  *   das vizinhas soma menos área, sem sair do quadrado (fora dele o
  *   `ClampToEdge` repetiria a base da lâmina), até `CONTORNO_VERTICES`.
  */
+import { alfaNoNivel, mipsDoCartao } from '../../src/grama_textura';
+
 export const CONTORNO_CORTE = 0.3;
 export const CONTORNO_NIVEIS = 4;
 export const CONTORNO_GRADE = 256;
 export const CONTORNO_MARGEM = 1.5;
 export const CONTORNO_VERTICES = 4;
-
-/** Um nível da cadeia de mips do ALFA (0..1), lado × lado. */
-export interface NivelAlfa {
-  lado: number;
-  alfa: Float32Array;
-}
-
-/** A cadeia do alfa em caixa 2×2, do nível 0 até `ate` (inclusive). */
-export function mipsDoAlfa(t: { dados: Uint8Array; lado: number }, ate = CONTORNO_NIVEIS): NivelAlfa[] {
-  const alfa = new Float32Array(t.lado * t.lado);
-  for (let i = 0; i < alfa.length; i++) alfa[i] = t.dados[i * 4 + 3] / 255;
-  const niveis: NivelAlfa[] = [{ lado: t.lado, alfa }];
-  while (niveis.length <= ate && niveis[niveis.length - 1].lado > 1) {
-    const { lado, alfa: a } = niveis[niveis.length - 1];
-    const m = lado >> 1;
-    const b = new Float32Array(m * m);
-    for (let y = 0; y < m; y++) {
-      for (let x = 0; x < m; x++) {
-        const k = 2 * y * lado + 2 * x;
-        b[y * m + x] = (a[k] + a[k + 1] + a[k + lado] + a[k + lado + 1]) / 4;
-      }
-    }
-    niveis.push({ lado: m, alfa: b });
-  }
-  return niveis;
-}
-
-/** O alfa bilinear do nível em (u, v) ∈ [0, 1]² (centro do texel, `ClampToEdge`). */
-export function alfaBilinear(n: NivelAlfa, u: number, v: number): number {
-  const L = n.lado;
-  const x = u * L - 0.5;
-  const y = v * L - 0.5;
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const fx = x - x0;
-  const fy = y - y0;
-  const at = (i: number, j: number): number =>
-    n.alfa[Math.min(L - 1, Math.max(0, j)) * L + Math.min(L - 1, Math.max(0, i))];
-  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
-}
 
 type Ponto = [number, number];
 
@@ -161,14 +122,14 @@ export function contornoDoCartao(
   t: { dados: Uint8Array; lado: number },
   opcoes: { niveis?: number; grade?: number; margem?: number; vertices?: number; corte?: number } = {}
 ): Ponto[] {
-  const niveis = mipsDoAlfa(t, opcoes.niveis ?? CONTORNO_NIVEIS);
+  const niveis = mipsDoCartao(t).slice(0, (opcoes.niveis ?? CONTORNO_NIVEIS) + 1);
   const G = opcoes.grade ?? CONTORNO_GRADE;
   const corte = (opcoes.corte ?? CONTORNO_CORTE) - 0.5 / 255;
   const pontos: Ponto[] = [];
   for (const n of niveis) {
     for (let j = 0; j <= G; j++) {
       for (let i = 0; i <= G; i++) {
-        if (alfaBilinear(n, i / G, j / G) >= corte) pontos.push([i / G, j / G]);
+        if (alfaNoNivel(n, i / G, j / G) >= corte) pontos.push([i / G, j / G]);
       }
     }
   }

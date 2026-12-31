@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ESTILO_PADRAO } from '../src/estilo';
-import { PERFIL, perfilDoModo, ROTULO_MODO, ladoDoMapaDeSombra, modoInicial, proximoModo } from '../src/qualidade';
+import { PERFIL, pedeFxaa, perfilDoModo, ROTULO_MODO, ladoDoMapaDeSombra, modoInicial, proximoModo } from '../src/qualidade';
 
 describe('os dois modos', () => {
   it('o perfil é um só, o visual cheio', () => {
@@ -32,5 +32,9 @@ describe('os dois modos', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toContain('<button id="modo">MODO: NATURAL</button>');
     expect(html).not.toMatch(/id="(qualidade|imagem)"/);
+  });
+
+  it('o desenho em 720p (1,75) tem FXAA; com 2 pixels por pixel CSS, não', () => {
+    expect([1, 1.75, 2, 3].map(pedeFxaa)).toEqual([true, true, false, false]);
   });
 });

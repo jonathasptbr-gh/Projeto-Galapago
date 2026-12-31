@@ -199,14 +199,14 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 Arquivos: `grama_view.ts`, `grama_textura.ts`, `sim/vegetacao.ts`, `sim/grama_lote.ts`, `sim/grama_caixas.ts`, `sim/grama_estilo.ts`, `sim/mapa/grama_chunk.ts`
 Arquivos: `sim/mapa/regra_grama.ts`, `sim/mapa/margem_grama.ts`, `sim/mapa/praia.ts`, `sim/mapa/tiradas_grama.ts`, `sim/mapa/repartir_grama.ts`, `sim/mapa/estilo_no_lugar.ts`
 
-O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se reduz (regra do operador).
+O gramado é cheio e lê como massa: o furo que sobra tem a [cor da grama](arte.md#o-visual-do-jogo). A densidade não se reduz (regra do operador).
 
 - **Números:** densidade, altura, largura, cores por estação e vento são `visual.grama` e `visual.flores` de `superficie.json`, que é do [clima](clima.md#superfície-do-chão).
 - Por cima, `chao` de `dados/estilo.json` multiplica altura e largura da lâmina e dá o tom da base, da ponta e do matiz.
 
 | camada | o que é | por instância |
 |---|---|---|
-| cartões | o carpete que fecha o piso: dois quadros cruzados com pinceladas curvas | 4 triângulos |
+| cartões | o carpete que fecha o piso: dois quadros cruzados com lâminas finas, de beira macia | 4 triângulos |
 | cerdas | lâminas de geometria em leque, a leitura 3D de perto | 12 triângulos (9 sem a lâmina mínima) |
 | flores | só na primavera; fora dela o material sai do desenho | 6 triângulos |
 | beira | junco, ciperácea, moita e o que boia ([abaixo](#cartões-da-beira)) | 4 triângulos |
@@ -216,9 +216,9 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
 - **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
   A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `grama_encosta.test.ts`.
-- **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo. O fundo é o de toda [folhagem recortada](render.md#folhagem-recortada).
+- **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): de semente fixa e quase cinza, porque a cor vem da estação. No cartão o alfa é a distância à silhueta (`alfaDaBeira`), e a beira se mistura ao gramado. O fundo é o de toda [folhagem recortada](render.md#folhagem-recortada).
 - **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base um pouco mais escura que a ponta); a grama recebe sombra (menos a flor) e não projeta.
-- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
+- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão. Na borda da terra o chão vai ao verde em degradê e o pé do fio leva a cor dela (`vNaTerra`).
 - **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).
 
 **O que o quadro desenha:** cada chunk em trechos, cada um com a **caixa real** das plantas em repouso (`sim/grama_caixas.ts`) mais o que o shader mexe (`FOLGA_DINAMICA`). Pré-passe, contorno do cartão, lâmina mínima e trechos estão no [desenho](render.md#folhagem-recortada).

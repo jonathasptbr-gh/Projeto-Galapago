@@ -14,7 +14,7 @@ describe('dados do chunk', () => {
   /** Só ALCANÇA (margem, lâmina, flora): o disco dele, de que a grama depende, não encosta no chunk. */
   const quina = selo(CX * T - raioDeAlcance(dentro), CZ * T + 8);
   const lote = {} as LoteGrama, flora = {} as FloraChunk;
-  const agua = { pesos: new Uint8Array(1), trilha: new Uint8Array(2), blocos: new Float32Array(3), quedas: [] } as unknown as MargemChunk;
+  const agua = { pesos: new Uint8Array(1), trilha: new Uint8Array(2), tom: new Int8Array(2), blocos: new Float32Array(3), quedas: [] } as unknown as MargemChunk;
   const doWorker = (baseSelos: number): DadosDoChunk => ({ lote, agua, flora, baseSelos });
   /** O campo da janela já com `noCampo` selos. */
   const pacote = (selos: EdicaoRelevo[], noCampo: number, dados?: DadosDoChunk) =>
@@ -76,6 +76,7 @@ describe('dados do chunk', () => {
     expect(p.soltarVelhos()).toBe(true);
     expect([p.temDados, p.lote, p.blocos, p.decidirAgua(selos), p.flora(selos), p.pesos(selos)]).toEqual([false, null, undefined, undefined, null, undefined]);
     expect(p.trilha).toBe(agua.trilha);
+    expect(p.tom).toBe(agua.tom);
     expect(p.quedas).toBe(agua.quedas);
     expect(p.soltarVelhos()).toBe(false);
     p.receber({ lote: null, agua: { ...agua, trilha: null }, baseSelos: 1 });

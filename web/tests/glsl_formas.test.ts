@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
+import { criarChao } from '../src/chao_view';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
 import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
 import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
@@ -8,14 +9,14 @@ import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, l
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
 import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
-import { estiloQuente, estiloTerra } from '../src/sim/grama_estilo';
+import { estiloCampo, estiloQuente, estiloRala, estiloTerra } from '../src/sim/grama_estilo';
 import { aguaCobre } from '../src/sim/mapa/abrigo_junco';
 import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
 import { lamaDaBeira, lamaEntra } from '../src/sim/pegadas';
 import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
 import { materiaisDaGrama } from './apoio/grama';
 import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
-import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { SOMA_NA_MONTANHA, gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { compilar } from './apoio/shader';
 import { Glsl, conferir, grade, trecho } from './apoio/glsl';
 
@@ -249,7 +250,35 @@ describe('o estilo da grama na base', () => {
     g.por({ uChaoManchaEscala: p.manchaEscala, uChaoTerraEscala: p.terraEscala, uChaoTerraLimiar: p.terraLimiar });
     const eixo = [-3071.25, -511.7, -40, -1, 0, 3.3, 57, 260.4, 2890.6].map(Math.fround);
     conferir(grade(eixo, eixo), (x, z) => g.funcao('estiloQuente')([x, z]), (x, z) => estiloQuente(x, z, p), 0);
-    conferir(grade(eixo, eixo), (x, z) => g.funcao('estiloTerra')([x, z]), (x, z) => estiloTerra(x, z, p), 0);
+    conferir(grade(eixo, eixo), (x, z) => g.funcao<number[]>('estiloTerraFaixas')([x, z])[0], (x, z) => estiloTerra(x, z, p), 0);
+    // A cor da terra acaba onde a grama acaba: a mesma faixa que a rareia.
+    conferir(grade(eixo, eixo), (x, z) => g.funcao<number[]>('estiloTerraFaixas')([x, z])[1], (x, z) => estiloRala(x, z, p), 0);
+    conferir(grade(eixo, eixo), (x, z) => g.funcao('estiloCampo')([x, z]), estiloCampo, 0);
+  });
+
+  it('no miolo da clareira o chão é só terra, em qualquer torrão; na borda o torrão fura o verde', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    criarChao(mat, superficieJson);
+    const conta = trecho(compilar(mat).fragmentShader, 'terraRota = max(uChaoTerraForca', 'terraSolta = uChaoTerra');
+    const g = new Glsl(`uniform float uChaoTerraForca, terraChao, terraCor; uniform vec4 resto; float alvo() { float terraRota; ${conta} return terraRota; }`);
+    const peso = (terraCor: number, torrao: number): number => g.por({ uChaoTerraForca: 0.85, terraChao: 0.85, terraCor, resto: [torrao, 0, 0, 0] }).funcao('alvo')() / 0.85;
+    for (const torrao of [0, 0.3, 0.6, 1]) {
+      // 0,85: o teto da clareira (`uChaoTerraForca`); 1: o da trilha de bicho.
+      for (const cheia of [0.85, 1]) expect(peso(cheia, torrao)).toBeCloseTo(1, 6);
+      expect(peso(0, torrao)).toBe(0);
+    }
+    expect(peso(0.4, 0.8)).toBeGreaterThan(peso(0.4, 0.4) + 0.2);
+  });
+
+  it('na montanha a lama leva menos verde, como o piso, e na serra ela não abre clareira', () => {
+    const v = compilar(criarMaterialRelevo({} as never, superficieJson)).vertexShader;
+    const g = new Glsl(`uniform float trilhaChao; uniform vec4 relevoMundo; uniform vec2 tomChao; uniform vec4 pesosBioma; vec4 alvo() { vec4 vRelevoPiso; ${trecho(v, 'vRelevoPiso = vec4(', '// N1: altura')} return vRelevoPiso; }`);
+    const piso = (y: number, ...pesosBioma: number[]): number[] => g.por({ trilhaChao: 0, relevoMundo: [0, y, 0, 1], tomChao: [0, 0], pesosBioma: pesosBioma.map((x) => x / 255) }).funcao<number[]>('alvo')();
+    expect(piso(0, 0, 0, 255, 0).slice(2)).toEqual([1, 1]);
+    expect(piso(0, 0, 0, SOMA_NA_MONTANHA, 0)[2]).toBeCloseTo(0.7, 5);
+    expect(piso(100, 0, 0, SOMA_NA_MONTANHA, 0)[2]).toBeCloseTo(0.4, 5);
+    expect(piso(0, 0, 20, 235, 0)[3]).toBe(0);
+    expect(compilar(criarMaterialRelevo({} as never, superficieJson)).fragmentShader).toContain('estiloTerraFaixas(vRelevoXZ).y * vRelevoPiso.w;');
   });
 });
 

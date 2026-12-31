@@ -5,7 +5,6 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, aproximacao, limitesDa
 import climaJson from '../../dados/clima.json';
 import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, eixoDaLinha, faixaDoSumico, forcaDasSerras, formaAMais, linhaDaVista, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
 import { ateOPlano, raioDoCanto } from '../src/camera_vista';
-import { LINHA_NITIDEZ } from '../src/nitidez';
 import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO } from '../src/sim/camera3d';
 import { pitchSemOclusao } from './apoio/pitch';
@@ -270,13 +269,12 @@ describe('ligada, a câmera é de perspectiva', () => {
     }
   });
 
-  it('o pixel vazio lê menos texturas que antes: as das cristas não passam das do FXAA e da nitidez, que ele pula', () => {
+  it('o pixel vazio lê menos texturas que antes: as das cristas não passam das do FXAA, que ele pula', () => {
     const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
     const corpo = fonte.slice(fonte.indexOf('vec3 alemDoVeu('), fonte.indexOf('return mix(uVeuCor, cor, uSerras)'));
     const camadas = Number(/i < (\d+)/.exec(corpo)![1]);
     expect(camadas * corpo.split('texture2D(').length - camadas).toBeLessThanOrEqual(5 + 4);
     expect(fonte).toMatch(/vec3 fxaa\(vec2 uv\) \{\n\s*if \(vazio\) return uVeuCor;/);
-    expect(LINHA_NITIDEZ).toContain('!vazio');
     // só o pixel sem nada desenhado, e só com as serras ligadas
     expect(fonte).toContain('vazio = dCru >= 1.0 && uSerras > 0.0;');
   });

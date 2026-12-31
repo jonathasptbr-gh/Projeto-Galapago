@@ -41,7 +41,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **Etapas** (divisão do agente): **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva). O fogo passa a ler a onda do anel, e os empurrões parados saem.
   - Medido (média de 40 casos; células queimadas sem pulo, com os empurrões e com a onda), por tempo entre o fogo e o pulo: campo 0,5 s: 24,5, 16,7 e 22; floresta 0,5 s: 23,6, 16,3 e 20,9; floresta 2 s: 23,6, 17,4 e 22,5; nos outros (campo 2 s, os dois a 5 s), menos de 1 de diferença.
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
-  - Depois: **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
+  - Depois: **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (até a E6e).
 
 ## Pontos de interesse
 

@@ -4,6 +4,11 @@ import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import type { ChaoUniforms } from './chao_view';
+import { GLSL_COR_DO_PISO, UNIFORMES_COR_MEDIA } from './cor_grama';
+import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
+import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
+import { SEM_FIO } from './sim/mapa/mata_zonas';
+import { SOMA_NA_MONTANHA } from './sim/mapa/relevo_chunk';
 import { encadearRemendo, remendar } from './remendo';
 import { secao } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
@@ -314,11 +319,24 @@ vec2 relevoBeiraViva(vec4 viva, vec2 xz, float beira, float altura) {
  */
 export const NO_QUADRADO = '#define NO_QUADRADO(x) ((x) + abs(dFdx(x)) + abs(dFdy(x)))\n';
 
+/** Quanto da trilha já tem cor de terra: a faixa em que o fio some (`SEM_FIO`), para o degradê ficar à vista e não sob a grama. */
+export const COR_DA_TRILHA = (trilha: string): string => `smoothstep(${(SEM_FIO[0] - 0.04).toFixed(2)}, ${SEM_FIO[1].toFixed(2)}, ${trilha})`;
+/** Quanto o vértice é de montanha: a soma dos pesos cai com ela (`SOMA_NA_MONTANHA`). */
+export const NO_MONTE = (pesos: string): string => `clamp((1.0 - dot(${pesos}, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0)`;
+/** A marca da serra no vértice: ali não há clareira de terra. */
+export const NA_SERRA = (pesos: string): string => `smoothstep(0.02, 0.07, ${pesos}.y)`;
+/** Quanto a lama sob a grama é mais escura que o piso seco. */
+const PISO_MOLHADO = 0.82;
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 attribute float beiraAgua;
 attribute vec2 margemAgua;
 attribute vec4 beiraViva;
+attribute float trilhaChao;
+attribute vec2 tomChao;
+attribute vec4 pesosBioma;
+varying vec4 vRelevoPiso;
 varying vec4 vRelevoViva;
 ${CASCA_VIVA_GLSL}
 varying float vRelevoBeira;
@@ -363,6 +381,10 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vec2 relevoUv = (relevoMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       vRelevoBeira = beiraAgua;
+      // Do gramado: o tom do lugar (tomDoChunk), quanto do bioma é verde, sem a trilha de bicho nem a
+      // terra que o fio curto da montanha deixa ver (mais no alto, como no chão), e onde pode haver clareira.
+      vRelevoPiso = vec4(tomChao, (pesosBioma.z + pesosBioma.w) / max(dot(pesosBioma, vec4(1.0)), 1e-4) * (1.0 - ${COR_DA_TRILHA('trilhaChao')})
+        * (1.0 - ${NO_MONTE('pesosBioma')} * (0.3 + 0.3 * smoothstep(30.0, 90.0, relevoMundo.y))), 1.0 - ${NA_SERRA('pesosBioma')});
       // N1: altura acima da água e lama com causa (gramado e cascalho já
       // vêm com a causa rara ou nula).
       vRelevoAltura = margemAgua.x;
@@ -400,6 +422,8 @@ const VERTICE_CODIGO = `#include <begin_vertex>
 
 const FRAGMENTO_DECL = `${NO_QUADRADO}uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
+uniform sampler2D tMascaraGrama;
+varying vec4 vRelevoPiso;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform vec2 uRelevoBordaN;
@@ -423,7 +447,8 @@ varying vec4 vRelevoViva;
 ${LAMA_BEIRA_GLSL}
 ${CASCA_VIVA_GLSL}
 ${PEGADAS_GLSL}
-${GLSL_QUEIMA_CHAO}`;
+${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}
+${GLSL_COR_DO_PISO}`;
 
 /**
  * No `clipping_planes_fragment` (cedo no `main`, antes de qualquer luz): o
@@ -509,6 +534,15 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta),
       // só no miolo (CB2: na borda o escurecido lia como contorno).
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
+      // Sob o gramado a lama tem a cor do piso, molhada: entre as lâminas ela não lê como terra exposta. Fica marrom na
+      // beira, na clareira, na trilha e onde a pata bateu, e chega ao verde em degradê.
+      float relevoGramado = vRelevoPiso.z * smoothstep(0.15, 0.8, texture2D(tMascaraGrama, relevoUv).r + (relevoGrao - 0.5) * 0.3)
+        * (1.0 - smoothstep(0.0, 0.25, relevoBeiraL)) * (1.0 - 0.7 * smoothstep(0.1, 0.55, relevoSp.a));
+      if (relevoGramado > 0.0 && relevoCobreL > 0.0) {
+        relevoGramado *= 1.0 - estiloTerraFaixas(vRelevoXZ).y * vRelevoPiso.w;
+        float relevoQuente = estiloQuente(vRelevoXZ) * (1.0 + vRelevoPiso.x) + vRelevoPiso.y * ${TOM_MAXIMO.toFixed(1)};
+        relevoCorLama = mix(relevoCorLama, corDoPiso(relevoQuente, vRelevoXZ) * ${PISO_MOLHADO.toFixed(2)}, 0.9 * relevoGramado);
+      }
       // A lama da queimada é cinza molhada: a mancha do chão (chao_view)
       // segue por cima dela, mais escura.
       if (uQueimaChaoCaixa.z > 0.0) {
@@ -569,7 +603,12 @@ export function criarMaterialRelevo(
     uPegadasOrigem: UNIFORMS_PEGADAS.uPegadasOrigem,
     uPegadasTam: UNIFORMS_PEGADAS.uPegadasTam,
     ...UNIFORMES_QUEIMA_CHAO,
+    // Do gramado, por referência: a máscara, as manchas e a cor da lâmina (`grama_view` as põe no chão).
+    tMascaraGrama: chao.tMascaraGrama ?? { value: null },
   };
+  const estiloReserva = uniformsEstiloChao(), doChao = chao as Record<string, THREE.IUniform | undefined>;
+  for (const nome of NOMES_ESTILO_CHAO) uniforms[nome] = doChao[nome] ?? estiloReserva[nome];
+  for (const nome of UNIFORMES_COR_MEDIA) if (doChao[nome]) uniforms[nome] = doChao[nome];
 
   // Material PRÓPRIO: branco (a cor vem do patch), sem cor por vértice e sem
   // cor de instância (a casca pinta neve/lama, não herda a grama por baixo).

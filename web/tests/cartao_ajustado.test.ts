@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CARTAO_CONTORNO, texturaCartaoPintada } from '../src/grama_textura';
+import { CARTAO_CONTORNO, COBERTURA_DO_CARTAO, alfaNoNivel, mipsDoCartao, texturaCartaoPintada } from '../src/grama_textura';
 import {
   CONTORNO_CORTE,
   CONTORNO_NIVEIS,
-  alfaBilinear,
   areaPoligono,
   contornoDoCartao,
-  mipsDoAlfa,
 } from './ferramentas/contorno_cartao';
 import { INDICES_CARTAO, comCartaoAjustado, geometriaCartao } from '../src/grama_view';
 import { OTIM } from '../src/otim';
@@ -25,12 +23,12 @@ function dentro(p: readonly (readonly [number, number])[], u: number, v: number)
 /** Pontos de alfa ≥ corte (grade fina, todos os mips de uso) fora do polígono. */
 function cortados(t: { dados: Uint8Array; lado: number }, p: readonly (readonly [number, number])[], grade = 1024): number {
   let fora = 0;
-  for (const n of mipsDoAlfa(t, CONTORNO_NIVEIS)) {
+  for (const n of mipsDoCartao(t).slice(0, CONTORNO_NIVEIS + 1)) {
     for (let j = 0; j <= grade; j++) {
       for (let i = 0; i <= grade; i++) {
         const u = i / grade;
         const v = j / grade;
-        if (alfaBilinear(n, u, v) >= CONTORNO_CORTE - 0.5 / 255 && !dentro(p, u, v)) fora++;
+        if (alfaNoNivel(n, u, v) >= CONTORNO_CORTE - 0.5 / 255 && !dentro(p, u, v)) fora++;
       }
     }
   }
@@ -43,16 +41,24 @@ describe('cartão ajustado ao contorno', () => {
     OTIM.cartaoAjustado = chave;
   });
 
-  it('mede o vazio: mais da metade do quadrado é alfa 0', () => {
+  it('mede o vazio: mais da metade do quadrado fica abaixo do corte', () => {
     const t = texturaCartaoPintada();
     let cheio = 0;
-    for (let i = 3; i < t.dados.length; i += 4) if (t.dados[i] > 0) cheio++;
+    for (let i = 3; i < t.dados.length; i += 4) if (t.dados[i] >= CONTORNO_CORTE * 255) cheio++;
     expect(1 - cheio / (t.lado * t.lado)).toBeGreaterThan(0.5);
+  });
+
+  it('de longe o cartão cobre o mesmo que as pinceladas largas: o carpete não raleia', () => {
+    mipsDoCartao(texturaCartaoPintada()).slice(0, COBERTURA_DO_CARTAO.length).forEach((n, k) => {
+      let passa = 0;
+      for (let i = 0; i < 128 * 128; i++) if (alfaNoNivel(n, ((i % 128) + 0.5) / 128, (Math.floor(i / 128) + 0.5) / 128) >= CONTORNO_CORTE) passa++;
+      expect(Math.abs(passa / 128 / 128 - COBERTURA_DO_CARTAO[k]), `nível ${k}`).toBeLessThan(0.012);
+    });
   });
 
   it('o contorno gravado contém todo alfa acima do corte do cartão do jogo (mips 0..4, grade 4× mais fina)', () => {
     expect(cortados(texturaCartaoPintada(), CARTAO_CONTORNO)).toBe(0);
-    // Convexo, anti-horário, dentro do quadrado, base em v = 0, e 26 % menor.
+    // Convexo, anti-horário, dentro do quadrado, base em v = 0, e 25 % menor.
     expect(areaPoligono(CARTAO_CONTORNO)).toBeGreaterThan(0);
     for (const [u, v] of CARTAO_CONTORNO) {
       expect(u).toBeGreaterThanOrEqual(0);
@@ -60,7 +66,7 @@ describe('cartão ajustado ao contorno', () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(1);
     }
-    expect(areaPoligono(CARTAO_CONTORNO)).toBeLessThan(0.75);
+    expect(areaPoligono(CARTAO_CONTORNO)).toBeLessThan(0.755);
   });
 
   it('o gravado é o gerado (arredondado para fora): mesma forma, contém o de agora', () => {

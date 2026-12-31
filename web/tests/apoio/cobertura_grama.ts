@@ -1,10 +1,9 @@
 import { CARTAO_INCLINA, pontosCerdas, LAMINAS_CERDA } from '../../src/sim/grama_caixas';
-import { CARTAO_CONTORNO, texturaCartaoPintada } from '../../src/grama_textura';
+import { CARTAO_CONTORNO, alfaNoNivel, mipsDoCartao, texturaCartaoPintada, type NivelMip } from '../../src/grama_textura';
 import type { LoteGrama } from '../../src/sim/grama_lote';
 import superficie from '../../../dados/superficie.json';
 import estilo from '../../../dados/estilo.json';
 import { lerGrama } from '../../src/sim/vegetacao';
-import { alfaBilinear, mipsDoAlfa, type NivelAlfa } from '../ferramentas/contorno_cartao';
 
 /**
  * O CHÃO À VISTA, medido sem GPU: rasteriza com profundidade o chão, os cartões
@@ -19,7 +18,7 @@ export interface Cobertura {
   maiorVao: number;
 }
 
-let alfa: NivelAlfa | null = null;
+let alfa: NivelMip | null = null;
 /** O mip do cartão no zoom de partida: 1 u são ~50 px, o cartão tem 128. */
 const NIVEL = 1;
 const CORTE = 0.3;
@@ -33,7 +32,7 @@ export function coberturaDaGrama(
   meio = 2,
   px = 0.03,
 ): Cobertura {
-  alfa ??= mipsDoAlfa(texturaCartaoPintada(), NIVEL)[NIVEL];
+  alfa ??= mipsDoCartao(texturaCartaoPintada())[NIVEL];
   const nivel = alfa;
   const n = Math.round((2 * meio) / px);
   const prof = new Float32Array(n * n).fill(Infinity);
@@ -61,7 +60,7 @@ export function coberturaDaGrama(
       if (wa < 0 || wb < 0 || wc < 0) continue;
       const k = j * n + i, z = wa * a[2] + wb * b[2] + wc * c[2];
       if (z >= prof[k]) continue;
-      if (uv && alfaBilinear(nivel, wa * uv[0][0] + wb * uv[1][0] + wc * uv[2][0], wa * uv[0][1] + wb * uv[1][1] + wc * uv[2][1]) < CORTE) continue;
+      if (uv && alfaNoNivel(nivel, wa * uv[0][0] + wb * uv[1][0] + wc * uv[2][0], wa * uv[0][1] + wb * uv[1][1] + wc * uv[2][1]) < CORTE) continue;
       prof[k] = z;
       quem[k] = id;
     }

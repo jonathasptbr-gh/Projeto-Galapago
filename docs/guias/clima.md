@@ -248,7 +248,7 @@ Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
 Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
-- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O anel de névoa, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
+- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O vapor, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
@@ -300,7 +300,7 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 Arquivos: `sistemas/no_ar.ts` (a ligação), `ar_vento_view.ts` (o desenho), `sim/vento_visivel.ts` (a força e quanto levanta), `sim/levantado.ts` (poeira, pedrinhas e respingos), `sim/ar_vento.ts` (folhas e capim), `sim/anel_pulo.ts` (o pulo)
 Dados: `vento_visivel.json`
-O vento não tem desenho próprio: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
+O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
 
 - **Uma conta só** (`quantoLevanta`, seção `levanta`), para a rajada, a ventania e o sopro do pulo: a força no ponto (`ventoNoPonto`) e a umidade do chão.
   A habilidade, mais focada e forte, levanta mais; a ventania tira pouca poeira do úmido e pouco respingo (decisão do operador).
@@ -310,11 +310,11 @@ O vento não tem desenho próprio: o lugar é que reage a ele (decisão do opera
   - **Sem ordem** (decisão do operador): só a direção é comum. Cada peça sente a rajada adiantada ou atrasada (`espalha`) e tem a sua parte do ar (`leva`), pressa (`arrasto`) e desvio (`abre`). Iguais, elas se juntam na frente da faixa, mais lenta que o ar, e vão em linha.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Capim:** só com rajada a até `espalha` m, onde há planta; lâminas e folhas menores, rente ao chão, na cor do lugar de onde saíram, mais claras com a luz por trás (`brilho`).
-- **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
-  - **Névoa** (`nevoa`): um anel só, claro e fino, que cresce em círculo com a frente da onda, em volta do meio do pulo, rente ao chão, com falhas desiguais; alarga, esmaece e some antes da onda (decisão do operador: nem raios nem traço).
+- **Sopro do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
+  - **Vapor** (`vapor`): poucos tufos macios, em punhados, com vãos grandes. Nascem rente ao chão com a onda, na linha do pulo, abrem-se, sobem um pouco, desfiam e somem. Na onda, poeira e respingo tentam `no_pulo` vezes mais.
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
-  - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
-  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, a névoa velha some logo.
+  - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio dali (`quenteEm`) e mais claras (`brilho`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
+  - Caem dos dois lados da borda, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão.
 - **Custo fixo:** duas chamadas, com teto de fios e de peças, escondidas quando nada vive. No Artístico sai metade do que vem do chão, sem pedrinhas.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.noAr()` (quanto há de cada coisa); os quatro chãos, no TELEPORTE. Testes `vento_visivel`, `levantado`, `vento_nevoa`, `sistema_no_ar`, `pulo_anel` e `folha_do_pulo`.

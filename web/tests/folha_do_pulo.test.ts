@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AnelDoPulo } from '../src/sim/anel_pulo';
-import { MODO_PECA, SoltasNoVento, lugarDaPeca, type LugarDaPeca } from '../src/sim/ar_vento';
+import { MODO_PECA, SoltasNoVento, lugarDaPeca, tintaDaPeca, type LugarDaPeca } from '../src/sim/ar_vento';
 import { folhagemDaMalha } from '../src/sim/folhas_especie';
 import { quandoCai } from '../src/sim/mapa/folhas_chao';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { atlasDasFolhas, MEDIA_DO_ATLAS } from '../src/sim/folha_cartao';
 import { ESTILO_PADRAO } from '../src/estilo';
-import { cobertoDeFios, coberturaDosFios, estiloQuente, gradeDosFios, quenteNaGrade } from '../src/sim/grama_estilo';
+import { PASSO_ESTILO, cobertoDeFios, coberturaDosFios, estiloCampo, estiloQuente, gradeDosFios, quenteNaGrade } from '../src/sim/grama_estilo';
 import { ArVentoView } from '../src/ar_vento_view';
 import { GRAMADO } from './apoio/chao_do_vento';
 import * as THREE from 'three';
+import dados from '../../dados/vento_visivel.json';
 
 const ESTILO = ESTILO_PADRAO.chao;
-const lugar = (o: Partial<LugarDaPeca> = {}): LugarDaPeca => ({ quente: 0.3, umidade: 0, caiu: 0, ...o });
+const lugar = (o: Partial<LugarDaPeca> = {}): LugarDaPeca => ({ quente: 0.3, campo: 0.6, umidade: 0, caiu: 0, ...o });
 const CARVALHO = folhagemDaMalha('Folhas_Carvalho_0');
 const copa = { x: 0, z: 0, raio: 3, topo: 6, chao: 0, porte: 1.2, folhagem: CARVALHO.indice };
 /** As soltas com uma copa lida em volta da origem. */
@@ -34,8 +35,8 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
         const x = m[i * 16 + 12], z = m[i * 16 + 14], x0 = Math.floor(x / 16) * 16, z0 = Math.floor(z / 16) * 16;
         const q = lugarDaPeca(x, z, ESTILO, 0, 0, quenteNaGrade(gradeDosFios(l, x0, z0, 16), x0, z0, 16, x, z)).quente;
         // O fio é o da célula de 1 u: a mancha muda pouco dentro dela.
-        expect(Math.abs(q - e[i * 2])).toBeLessThan(0.6);
-        erros.push(Math.abs(q - e[i * 2]));
+        expect(Math.abs(q - e[i * PASSO_ESTILO])).toBeLessThan(0.6);
+        erros.push(Math.abs(q - e[i * PASSO_ESTILO]));
         vistas.push(q);
       }
     }
@@ -45,6 +46,13 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('sem fio por perto vale a mancha do campo, sem consultar o mundo', () => {
     expect(lugarDaPeca(31, -12, ESTILO, 0, 0).quente).toBe(estiloQuente(31, -12, ESTILO));
+    expect(lugarDaPeca(31, -12, ESTILO, 0, 0, 0.2).campo).toBe(estiloCampo(31, -12));
+    // A tinta leva os dois sem um mexer no outro, como o shader os separa.
+    for (const campo of [0, 0.4, 1]) for (const brilho of [0, 0.3, 1.1]) {
+      const b = Math.fround(tintaDaPeca(campo, brilho));
+      expect(Math.floor(b) / 100).toBeCloseTo(brilho, 5);
+      expect((b % 1) / 0.99).toBeCloseTo(campo, 4);
+    }
     const grade = gradeDosFios(gramaDosChunks([[0, 0]], 42, undefined, undefined, ESTILO)[0].lote, 0, 0, 16);
     expect(quenteNaGrade(grade, 0, 0, 16, 5000, 5000)).toBeUndefined();
   });
@@ -97,9 +105,19 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('a lâmina e a folha verde levam a mancha do lugar; o shader da grama as pinta', () => {
     const s = comCopa();
-    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, 0] });
+    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, expect.any(Number)] });
     // Na primavera e no verão nenhuma folha caiu: a da copa sai da cor da grama.
-    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, 0] });
+    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, expect.any(Number)] });
+    // Na tinta, a mancha do campo dali e um brilho sorteado: um pouco mais clara que o gramado, para se ver sobre ele.
+    const [de, ate] = dados.anel_pulo.pecas.brilho, brilhos: number[] = [];
+    for (let k = 0; k < 40; k++) {
+      const campo = (k % 5) / 4, tinta = s.pecaDoRolo(20, 0, k / 40, lugar({ campo })).cor[2];
+      expect(tinta - Math.floor(tinta)).toBeCloseTo(0.99 * campo, 6);
+      brilhos.push(Math.floor(tinta) / 100);
+    }
+    expect(Math.min(...brilhos)).toBeGreaterThanOrEqual(de - 0.005);
+    expect(Math.max(...brilhos)).toBeLessThanOrEqual(ate + 0.005);
+    expect(Math.max(...brilhos) - Math.min(...brilhos)).toBeGreaterThan(0.6 * (ate - de));
   });
 
   it('com a folha da espécie já no chão, a folha é a seca dela, entre as duas cores', () => {
@@ -157,7 +175,7 @@ describe('o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('o desenho pinta pela conta da grama e pela da folha do chão, na luz do chão', () => {
     const m = new ArVentoView(new THREE.Scene(), []).pontos.material;
-    for (const conta of ['corMediaDaGrama(cor.r', 'corFolhaNoChao(cor.rgb', 'uLuzChao']) expect(m.vertexShader).toContain(conta);
+    for (const conta of ['corMediaDaGrama(cor.r', 'corDoCampo(fract(cor.b) / 0.99)', '(1.0 + floor(cor.b) * 0.01)', 'corFolhaNoChao(cor.rgb', 'uLuzChao']) expect(m.vertexShader).toContain(conta);
   });
 
   it('as médias do atlas são as dele', () => {

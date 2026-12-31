@@ -62,6 +62,8 @@ export function relevoDoChunkComRegiao(
   pesos?: Uint8Array,
   /** LC5: a trilha de bicho já pronta (idem). */
   trilha?: Uint8Array | null,
+  /** O tom do lugar já pronto (idem). */
+  tom?: Int8Array | null,
 ): ChunkRelevo {
   const x0 = cx * TAMANHO_CHUNK;
   const z0 = cz * TAMANHO_CHUNK;
@@ -79,6 +81,7 @@ export function relevoDoChunkComRegiao(
     edicoes: cobre ? undefined : edicoes,
     ...(pesos ? { pesos } : {}),
     trilha,
+    tom,
   });
   return relevo;
 }

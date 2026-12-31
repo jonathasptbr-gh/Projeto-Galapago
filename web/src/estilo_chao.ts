@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { glslRuido } from './glsl_comum';
+import { CAMPO, FAIXA_RALA } from './sim/grama_estilo';
 
 /**
  * CHÃO E GRAMA PINTADOS (E5 da adaptação, `docs/guias/arte.md#o-visual-do-jogo`).
@@ -11,9 +12,15 @@ import { glslRuido } from './glsl_comum';
  * lâmina por cima concordam.
  *
  * Custo: na grama o ruído é lido na BASE da instância (vértice), não por
- * fragmento — o carpete tem muita sobreposição de alfa. No chão são duas
- * leituras de ruído por pixel.
+ * fragmento, e vem pronto do preparo do lote (`sim/grama_estilo`): o carpete
+ * tem muita sobreposição de alfa. No chão as manchas são contas por pixel.
  */
+
+/** `estiloCampo`, com os números de `sim/grama_estilo`: a lâmina traz a mancha pronta por fio, e o piso a lê no pixel. */
+function ruidoDoCampo(): string {
+  const ler = ([x, z, soma, peso]: readonly number[]): string => `estiloRuido(xz * vec2(${x}, ${z}) + ${soma.toFixed(1)}) * ${peso}`;
+  return `float estiloCampo(vec2 xz) { return smoothstep(${CAMPO.rampa.join(', ')}, ${ler(CAMPO.largo)} + ${ler(CAMPO.miudo)}); }`;
+}
 
 /** Uniforms do estilo do chão (os nomes que os dois shaders declaram). */
 export const NOMES_ESTILO_CHAO = [
@@ -45,15 +52,18 @@ float estiloQuente(vec2 xz) {
   float n = estiloRuido(p) * 0.65 + estiloRuido(p * 2.3 + 7.1) * 0.35;
   return smoothstep(0.3, 0.7, n);
 }
-// Clareira de terra (0–1).
-float estiloTerra(vec2 xz) {
+// Clareira de terra (0–1): x na faixa em que o chão bate, y na da cor, que chega à terra onde a grama acaba.
+vec2 estiloTerraFaixas(vec2 xz) {
   vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);
   float n = estiloRuido(p) * 0.7;
   // O segundo ruído soma no máximo 0,3: abaixo disto a clareira é zero sem ele.
-  if (n + 0.3 <= uChaoTerraLimiar) return 0.0;
+  if (n + 0.3 <= uChaoTerraLimiar) return vec2(0.0);
   n += estiloRuido(p * 2.7 + 3.3) * 0.3;
-  return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);
+  return vec2(smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n), smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + ${FAIXA_RALA}, n));
 }
+// O campo: a cor em manchas largas do mundo, o mesmo no chão e na lâmina.
+${ruidoDoCampo()}
+vec3 corDoCampo(float campo) { return mix(vec3(0.72, 0.84, 1.05), vec3(1.12, 1.0, 0.95), campo); }
 // Tinta multiplicativa da mancha.
 vec3 estiloTinta(float quente) {
   return mix(vec3(1.0), mix(uChaoFrio, uChaoQuente, quente), uChaoMancha);

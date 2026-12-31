@@ -2,8 +2,8 @@
  * O QUE ANDA NO AR, NO DESENHO (R22) — a conta mora em `sim/ar_vento`, `sim/levantado` e `sim/anel_pulo`.
  *
  * Duas chamadas, buffers fixos, sem passe de tela, escondidas quando vazias:
- * - **fitas**: viradas para a câmera, com a largura em METROS e o corpo num ruído procedural (sem textura): a névoa do
- *   pulo e os fios de poeira;
+ * - **fitas**: viradas para a câmera, com a largura em METROS e o corpo num ruído procedural (sem textura): os
+ *   tufos de vapor do pulo e os fios de poeira;
  * - **soltas**: `Points` do tamanho da peça em metros; o fragmento recorta a
  *   folha (amêndoa) ou a lâmina de grama, que gira e mostra a face e o fio, a gota e a pedrinha.
  *   A lâmina e o que o pulo levanta têm a cor do lugar: as contas e a luz da
@@ -16,15 +16,15 @@ import { GLSL_ESTILO_CHAO } from './estilo_chao';
 import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
 import { glslRuido } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
-import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
+import { GLSL_COR_MEDIA_GRAMA } from './cor_grama';
 import { MAX_SOLTAS, MODO_PECA, SoltasNoVento, type CoresPorEstacao } from './sim/ar_vento';
 import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
-import { AnelDoPulo, MAX_ANEIS, MAX_NEVOAS, PECAS_ANEL, PONTOS_NEVOA } from './sim/anel_pulo';
+import { AnelDoPulo, MAX_ANEIS, MAX_TUFOS, PECAS_ANEL, PONTOS_TUFO } from './sim/anel_pulo';
 import { Levantado, MAX_FIOS, MAX_GRAOS, PONTOS_FIO } from './sim/levantado';
 import { subirAte } from './subir_atributo';
 
-/** Os buffers levam a névoa do pulo e a poeira, as folhas do ar, as do pulo e os grãos: as mesmas duas chamadas. */
-const MAX_PONTOS = MAX_NEVOAS * PONTOS_NEVOA + MAX_FIOS * PONTOS_FIO;
+/** Os buffers levam o vapor do pulo e a poeira, as folhas do ar, as do pulo e os grãos: as mesmas duas chamadas. */
+const MAX_PONTOS = MAX_TUFOS * PONTOS_TUFO + MAX_FIOS * PONTOS_FIO;
 const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL + MAX_GRAOS;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
@@ -48,18 +48,20 @@ export function paletaLinear(cores: readonly (readonly string[])[]): CoresPorEst
 }
 
 /**
- * O corpo (0..1) em `lado` (−1..1 da largura) da `fita`. A névoa do pulo (fase negativa) é macia, porque fiapos nela
- * liam como riscos paralelos; a poeira (fase positiva) é grão miúdo, em falhas ao longo do fio.
+ * O corpo (0..1) em `lado` (−1..1 da largura) da `fita`. O tufo de vapor (fase negativa) é macio, de contorno
+ * irregular, e se desfaz em fiapos com a idade; a poeira (fase positiva) é grão miúdo, em falhas ao longo do fio.
  */
-export const GLSL_CORPO_DA_NEVOA = `${glslRuido('nevoa', 'nevoaHash')}
-float corpoDaNevoa(vec4 fita, float lado) {
+export const GLSL_CORPO_DO_AR = `${glslRuido('nevoa', 'nevoaHash')}
+float corpoDoAr(vec4 fita, float lado) {
   float p = 1.0 - lado * lado;
   if (fita.w < 0.0) {
-    // Um miolo só, mais estreito que a fita (cheia, ela lia como bola), que serpenteia.
-    float f = fita.w * 7.0;
-    float c = (lado + 1.1 * (nevoa(vec2(fita.z * 1.6, f)) - 0.5)) / 0.68;
-    float m = max(0.0, 1.0 - c * c);
-    return p * m * m * (0.25 + 0.6 * smoothstep(0.15, 0.85, nevoa(vec2(fita.z * 1.1 + lado * 0.5, lado * 0.5 - f))));
+    float semente = floor(-fita.w), velho = fract(-fita.w);
+    vec2 q = vec2(fita.z, lado);
+    float grosso = nevoa(q * 1.5 + vec2(semente * 7.3, semente * 3.1));
+    float fino = nevoa(q * 3.6 + vec2(semente * 2.7, semente * 5.9 + velho * 1.2));
+    float r = length(q);
+    float m = 1.0 - smoothstep(0.0, 1.0, r + 1.1 * (grosso - 0.5) + 0.6 * (fino - 0.5));
+    return m * max(0.0, 1.0 - r * r) * mix(1.0, smoothstep(0.32, 0.72, 0.4 * grosso + 0.6 * fino), 0.35 + 0.65 * velho);
   }
   float grao = nevoa(vec2(fita.z * 26.0, lado * 3.0 + fita.w * 7.0));
   float falha = nevoa(vec2(fita.z * 2.2, lado * 0.6 + fita.w * 3.0));
@@ -130,9 +132,9 @@ export class ArVentoView {
         varying vec3 vCor;
         varying vec4 vFita;
         varying float vLado;
-        ${GLSL_CORPO_DA_NEVOA}
+        ${GLSL_CORPO_DO_AR}
         void main() {
-          float a = vFita.y * corpoDaNevoa(vFita, vLado);
+          float a = vFita.y * corpoDoAr(vFita, vLado);
           if (a < 0.004) discard;
           // Branco do ar: só a força da luz, não a cor dela. O piso é do dia: de noite ela apaga com o chão.
           float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3 * (1.0 - uElNoite), 1.0);
@@ -179,7 +181,10 @@ export class ArVentoView {
           float umido = clamp((forma.z - modo) * 2.5, 0.0, 1.0);
           vForma = vec3(forma.y, modo == ${MODO_PECA.capim.toFixed(1)} ? 1.0 : modo >= ${MODO_PECA.gota.toFixed(1)} ? modo - ${(MODO_PECA.gota - 2).toFixed(1)} : 0.0, gl_PointSize);
           vec3 rgb = cor.rgb * uLuz;
-          if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * (1.0 + cor.b) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) {
+            // cor.b: o brilho e a mancha do campo (tintaDaPeca).
+            rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * corDoCampo(fract(cor.b) / 0.99) * (1.0 + floor(cor.b) * 0.01) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          }
           else if (modo == ${MODO_PECA.folhaSeca.toFixed(1)}) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
           else if (modo == ${MODO_PECA.pedrinha.toFixed(1)}) rgb = cor.rgb * uLuzChao;
           vCor = vec4(rgb, cor.a);
@@ -223,7 +228,7 @@ export class ArVentoView {
 
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena (px, e px do alvo por px de CSS). */
   atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color, lugar?: CorDoLugar): void {
-    const nAnel = this.anel.preencherNevoa(origem, this.pos, this.outro, this.fita), p0 = nAnel * PONTOS_NEVOA;
+    const p0 = this.anel.preencherVapor(origem, this.pos, this.outro, this.fita) * PONTOS_TUFO;
     const nFios = this.levantado.preencherFios(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4), this.cor.subarray(p0 * 3));
     const n = p0 + nFios * PONTOS_FIO;
     this.fitas.visible = n > 0;
@@ -240,8 +245,8 @@ export class ArVentoView {
       let i = 0;
       for (let p = 0; p < n - 1; p++) {
         // A última de cada fita não se liga à primeira da seguinte.
-        if (p < p0 ? p % PONTOS_NEVOA === PONTOS_NEVOA - 1 : (p - p0) % PONTOS_FIO === PONTOS_FIO - 1) continue;
-        // Nem o que está todo apagado dos dois lados: nas falhas do anel não se pinta nada.
+        if (p < p0 ? p % PONTOS_TUFO === PONTOS_TUFO - 1 : (p - p0) % PONTOS_FIO === PONTOS_FIO - 1) continue;
+        // Nem o que está todo apagado dos dois lados: ali não se pinta nada.
         if (!(this.fita[p * 4 + 1] + this.fita[p * 4 + 5] > 0)) continue;
         const a = p * 2;
         for (const q of [a, a + 1, a + 2, a + 1, a + 3, a + 2]) this.indices[i++] = q;

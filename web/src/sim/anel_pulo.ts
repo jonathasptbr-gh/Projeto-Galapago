@@ -1,9 +1,9 @@
 /**
- * O ANEL DO PULO (R22) — LÓGICA PURA: o vento do bote desenhado como o anel de
- * poeira de quem cai de uma altura, a cabeça de cogumelo de ponta-cabeça.
+ * O SOPRO DO PULO (R22) — LÓGICA PURA: o que o vento do bote levanta em volta, como
+ * a poeira de quem cai de uma altura, a cabeça de cogumelo de ponta-cabeça.
  *
- * - **Névoa:** um anel só, claro e fino, que cresce em círculo com a frente da onda que deita a grama, rente ao
- *   chão, aberto em falhas desiguais; alarga, esmaece e some (operador, R63).
+ * - **Vapor:** tufos macios e soltos, de tamanhos e alturas diferentes, com vãos grandes: nascem rente ao chão quando a
+ *   onda passa, abrem-se para fora, sobem um pouco, desfiam e somem. Nunca linha nem aro (operador).
  * - **Peças** (folha ou lâmina de grama): cada uma com o seu peso e o seu arrasto,
  *   em punhados e falhas. O sopro as arranca forte e elas vão perdendo o embalo.
  *   Umas ficam pelo meio do caminho; as outras o rolo levanta, cada uma na sua
@@ -23,14 +23,15 @@ import dados from '../../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const F = A.pecas;
-/** Pontos em volta do anel de névoa; o último repete o primeiro. */
-export const PONTOS_NEVOA = A.nevoa.pontos + 1;
+/** Pontos de cada tufo de vapor no desenho: as duas pontas de um retalho. */
+export const PONTOS_TUFO = 2;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
 /** As direções em que o chão é lido em volta. */
 const DIRECOES = A.direcoes;
-/** Anéis de névoa ao mesmo tempo: o do pulo sucedido some logo. */
-export const MAX_NEVOAS = A.nevoa.aneis;
+/** Tufos de vapor de um pulo, e quantos ao mesmo tempo: os do pulo sucedido somem logo. */
+export const TUFOS = A.vapor.tufos;
+export const MAX_TUFOS = A.vapor.pulos * TUFOS;
 export const PECAS_ANEL = F.por_anel;
 
 /** Distâncias (m) em que o chão é lido ao longo de cada direção, até a peça que vai mais longe. */
@@ -192,16 +193,28 @@ export function caminhoDaPeca(p: PecaDoAnel, t: number): PontoDaPeca {
   };
 }
 
+/** O sorteio de um tufo de vapor. */
+interface Tufo {
+  /** Direção (rad) e a distância (m) da linha do bote onde ele nasce, quando a onda passa ali. */
+  a: number; de: number;
+  /** Quanto (m) o ar o leva para fora e o ergue, e quanto (s) dura. */
+  leva: number; sobe: number; vida: number;
+  /** Meia largura (m) ao nascer e ao sumir, quanto é mais comprido que largo e para onde se deita (rad). */
+  nasce: number; abre: number; estica: number; giro: number;
+  alfa: number;
+  /** A semente do desenho, um inteiro só dele. */
+  fase: number;
+}
+
 interface Anel {
   sopro: Float32Array;
   /** O meio da linha do bote, a meia distância dela e o rumo do pulo. */
   x: number; z: number; meia: number; rumo: number;
   idade: number;
-  /** Quando outro pulo o sucedeu (idade dele); a névoa some para não cruzar a nova. */
+  /** Quando outro pulo o sucedeu (idade dele); o vapor some para não cruzar o novo. */
   sucedido: number;
   angulos: number[];
-  /** O sorteio da névoa: as duas fases das falhas (rad) e a do ruído. */
-  nevoa: { a: number; b: number; fase: number };
+  vapor: Tufo[];
   /** O chão por direção e coluna; o do ar não mergulha no barranco. */
   chao: Float64Array; ar: Float64Array;
   lidas: number;
@@ -220,13 +233,13 @@ export interface QuadroAnel {
 export class AnelDoPulo {
   private readonly aneis: Anel[] = [];
   private readonly rng: Rng;
-  /** Sorteio só da névoa: mexer nela não muda as peças. */
-  private readonly rngNevoa: Rng;
+  /** Sorteio só do vapor: mexer nele não muda as peças. */
+  private readonly rngVapor: Rng;
   private readonly antes = new Float32Array(8);
 
   constructor(semente = 31) {
     this.rng = new Rng(semente);
-    this.rngNevoa = new Rng(semente + 1);
+    this.rngVapor = new Rng(semente + 1);
   }
 
   get vivos(): number {
@@ -305,15 +318,26 @@ export class AnelDoPulo {
     const n = DIRECOES;
     const vira = r.next();
     const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
-    const nevoa = this.rngNevoa;
     this.aneis.push({
       sopro: Float32Array.from(s), x: s[0] + dx / 2, z: s[1] + dz / 2, meia: Math.hypot(dx, dz) / 2, rumo: Math.atan2(dz, dx),
       idade: Math.max(0, s[4]), sucedido: -1,
       angulos,
       chao: new Float64Array(n * COLUNAS), ar: new Float64Array(n * COLUNAS), lidas: 0, ate: new Float64Array(n).fill(Infinity),
       pecas: this.sortear(),
-      nevoa: { a: nevoa.range(0, 2 * Math.PI), b: nevoa.range(0, 2 * Math.PI), fase: nevoa.range(0, 100) },
+      vapor: this.sortearVapor(),
     });
+  }
+
+  /** Os tufos de um pulo: em poucos punhados desiguais, cada um à sua distância, para não formarem aro. */
+  private sortearVapor(): Tufo[] {
+    const r = this.rngVapor, V = A.vapor, faixa = (f: readonly number[]): number => r.range(f[0], f[1]), vira = r.next(), fase = Math.floor(r.range(0, 99));
+    const punhados = Array.from({ length: V.punhados }, (_v, k) => ((k + vira + r.range(-0.3, 0.3)) / V.punhados) * 2 * Math.PI);
+    return Array.from({ length: TUFOS }, (_v, k) => ({
+      a: punhados[k % V.punhados] + r.range(-V.punhado_rad, V.punhado_rad), de: faixa(V.de),
+      leva: faixa(V.leva), sobe: faixa(V.sobe), vida: faixa(V.vida),
+      nasce: faixa(V.nasce), abre: faixa(V.abre), estica: faixa(V.estica), giro: r.range(0, Math.PI),
+      alfa: faixa(V.alfa), fase: 1 + ((fase + k * 10) % 99),
+    }));
   }
 
   /** As peças de um anel: a maior parte em punhados desiguais, o resto solto em volta. */
@@ -386,43 +410,41 @@ export class AnelDoPulo {
     return { y: this.naColuna(solo, n, i, f) * (1 - t) + this.naColuna(solo, n, j, f) * t, ate };
   }
 
-  /** Os anéis de névoa, `PONTOS_NEVOA` pontos cada: `pos` (relativa a `origem`), `outro` (o vizinho seguinte) e `fita` = [meia largura (m), alfa, metros ao longo dele, fase]. Devolve quantos. */
-  preencherNevoa(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
+  /** Os tufos de vapor à vista, `PONTOS_TUFO` pontos cada: `pos` (relativa a `origem`), `outro` (um ponto adiante, no comprimento dele) e `fita` = [meia largura (m), alfa, −1 a 1 no comprimento, −(semente + quanto já viveu)]. Devolve quantos. */
+  preencherVapor(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
-    const N = A.nevoa, nasce = chegadaDoSopro(A.nasce);
-    for (const anel of this.aneis.slice(-MAX_NEVOAS)) {
-      const t = anel.idade, frente = frenteDoSopro(t);
-      const some = anel.sucedido < 0 ? 1 : 1 - smoothstep(0, A.sucede_s, t - anel.sucedido);
-      const forca = N.alfa * smoothstep(nasce, nasce + N.surge_s, t) * (1 - smoothstep(N.some[0], N.some[1], frente)) * some;
-      if (!(forca > 0)) continue;
-      // Um círculo em volta do meio do pulo, com a frente da onda a passar dele nas pontas da linha e ele a passar dela dos lados.
-      const m = anel.meia, raio = frente + m / 2;
-      const larga = N.meia_largura[0] + (N.meia_largura[1] - N.meia_largura[0]) * smoothstep(A.nasce, N.some[1], frente);
-      const por = (a: number, o: number, em: Float32Array): number => {
-        // A distância à linha, na direção `a`, em que se está a `raio` do meio.
-        const c2 = Math.cos(a) ** 2, fora = -m * c2 + Math.sqrt(Math.max(0, m * m * c2 * (c2 - 1) + raio * raio));
-        const p = this.ponto(anel, a, fora, 0), solo = this.entreDirecoes(anel, anel.ar, a, fora);
-        em[o] = p.x - origem.x;
-        em[o + 1] = solo.y + A.altura - origem.y;
-        em[o + 2] = p.z - origem.z;
-        return clamp01((solo.ate - fora) / 0.4);
-      };
-      for (let j = 0; j < PONTOS_NEVOA; j++) {
-        const k = n * PONTOS_NEVOA + j, a = (j / (PONTOS_NEVOA - 1)) * 2 * Math.PI, passo = (2 * Math.PI) / (PONTOS_NEVOA - 1);
-        // O giro `a` do sorteio leva a emenda do ruído para dentro de uma falha.
-        const volta = a + anel.nevoa.a;
-        const livre = por(volta, k * 3, pos);
-        por(volta + passo, k * 3, outro);
-        const emenda = smoothstep(0, N.emenda, Math.min(a, 2 * Math.PI - a));
-        const falha = smoothstep(0, 0.6, N.cheio + 0.5 * Math.sin(3 * a + anel.nevoa.b) + 0.4 * Math.sin(5 * a - 2 * anel.nevoa.b));
-        fita[k * 4] = larga;
-        fita[k * 4 + 1] = forca * livre * emenda * falha;
-        // Preso ao ângulo, e não ao raio: o desenho cresce com o anel, sem correr em volta.
-        fita[k * 4 + 2] = a * N.ruido_m;
-        // Negativa: a névoa macia (`GLSL_CORPO_DA_NEVOA`).
-        fita[k * 4 + 3] = -1 - anel.nevoa.fase;
+    const V = A.vapor;
+    for (const anel of this.aneis.slice(-V.pulos)) {
+      const some = anel.sucedido < 0 ? 1 : 1 - smoothstep(0, A.sucede_s, anel.idade - anel.sucedido);
+      if (!(some > 0)) continue;
+      for (const v of anel.vapor) {
+        const t = anel.idade - chegadaDoSopro(v.de), u = t / v.vida;
+        if (!(u > 0 && u < 1)) continue;
+        // O ar o leva depressa e o larga: daí ele só se abre, sobe e desfia.
+        const vai = 1 - Math.exp(-t / V.freia_s), fora = v.de + v.leva * vai;
+        const solo = this.entreDirecoes(anel, anel.ar, v.a, fora);
+        const alfa = v.alfa * some * smoothstep(0, V.surge_s, t) * (1 - u) * (1 - u) * clamp01((solo.ate - fora) / 0.4);
+        if (!(alfa > 0)) continue;
+        const p = this.ponto(anel, v.a, fora, 0), meia = v.nasce + (v.abre - v.nasce) * Math.sqrt(u);
+        const cx = Math.cos(v.giro) * meia * v.estica, cz = Math.sin(v.giro) * meia * v.estica;
+        // Cada ponta no chão dela: na ladeira o tufo se deita, em vez de entrar no morro.
+        const ca = Math.cos(v.a + anel.rumo), sa = Math.sin(v.a + anel.rumo), lado = (cz * ca - cx * sa) / (fora + meia), longe = cx * ca + cz * sa;
+        const [tras, frente] = [-1, 1].map((l) => this.entreDirecoes(anel, anel.ar, v.a + l * lado, Math.max(0, fora + l * longe)).y);
+        for (let j = 0; j < PONTOS_TUFO; j++) {
+          const k = n * PONTOS_TUFO + j, l = j ? 1 : -1;
+          pos[k * 3] = p.x + l * cx - origem.x;
+          pos[k * 3 + 1] = (j ? frente : tras) + meia * V.assenta + v.sobe * u - origem.y;
+          pos[k * 3 + 2] = p.z + l * cz - origem.z;
+          outro[k * 3] = pos[k * 3] + cx;
+          outro[k * 3 + 1] = pos[k * 3 + 1] + (frente - tras) / 2;
+          outro[k * 3 + 2] = pos[k * 3 + 2] + cz;
+          fita[k * 4] = meia;
+          fita[k * 4 + 1] = alfa;
+          fita[k * 4 + 2] = l;
+          fita[k * 4 + 3] = -v.fase - clamp(u, 0.01, 0.99);
+        }
+        n++;
       }
-      n++;
     }
     return n;
   }

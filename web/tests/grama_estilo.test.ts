@@ -6,6 +6,7 @@ import { lerEstilo } from '../src/estilo';
 import { GLSL_ESTILO_CHAO } from '../src/estilo_chao';
 import {
   PASSO_ESTILO,
+  estiloCampo,
   estiloQuente,
   estiloSome,
   estiloRala,
@@ -13,10 +14,17 @@ import {
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
 import { estilizarCamada } from './apoio/de_uma_vez';
-import { quenteNoLugar } from '../src/sim/mapa/estilo_no_lugar';
+import { TOM_MAXIMO, quenteNoLugar, tomDoChunk } from '../src/sim/mapa/estilo_no_lugar';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { RESOLUCAO_RELEVO } from '../src/sim/mapa/relevo';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { comBiomasRelevo, geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
+import { criarChao } from '../src/chao_view';
 import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
+import { terraDaTrilha } from '../src/sim/mapa/mata_zonas';
+import { lugarDaMata } from './apoio/lugares_mata_zonas';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
@@ -131,9 +139,11 @@ describe('estilo da grama por instância', () => {
       'vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);',
       // A segunda parcela só falta onde nem o máximo dela (0,3) chega ao limiar: a conta é a mesma.
       'float n = estiloRuido(p) * 0.7;',
-      'if (n + 0.3 <= uChaoTerraLimiar) return 0.0;',
+      'if (n + 0.3 <= uChaoTerraLimiar) return vec2(0.0);',
       'n += estiloRuido(p * 2.7 + 3.3) * 0.3;',
-      'return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);',
+      'return vec2(smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n), smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.155, n));',
+      // A mancha do campo: o chão a faz no pixel, com os números do preparo do fio.
+      'float estiloCampo(vec2 xz) { return smoothstep(0.25, 0.75, estiloRuido(xz * vec2(0.55, 0.8) + 7.3) * 0.65 + estiloRuido(xz * vec2(1.7, 2.3) + 31.0) * 0.35); }',
     ]) {
       expect(GLSL_ESTILO_CHAO).toContain(linha);
     }
@@ -253,7 +263,10 @@ describe('estilo da grama por instância', () => {
             saiu++;
             continue;
           }
-          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * 2], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * 2 + 1], t);
+          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * PASSO_ESTILO], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * PASSO_ESTILO + 2], Math.fround(estiloCampo(x, z)));
+          // Na beira da trilha a terra vai negativa: o pé leva a cor dela, e o fio não encurta.
+          const terra = eb[j * PASSO_ESTILO + 1];
+          certa &&= terra < 0 ? -terra > t && terraDaTrilha(x, z, 42) > 0.1 : Object.is(terra, t);
           for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
           if (!certa) {
             erradas++;
@@ -328,8 +341,8 @@ describe('estilo da grama por instância', () => {
     expect(m.camadas.flores[0]?.geometry.getAttribute('aEstilo')).toBeUndefined();
     // O shader lê o estilo do atributo (sem os hashes por vértice).
     const sh = compilar(malha.material as THREE.Material);
-    expect(sh.vertexShader).toContain('attribute vec2 aEstilo;');
-    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+float estiloTerraInst = aEstilo\.y;/);
+    expect(sh.vertexShader).toContain('attribute vec3 aEstilo;');
+    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+vCampo = corDoCampo\(aEstilo\.z\);\s+\/\/.*\s+float estiloTerraInst = max\(aEstilo\.y, 0\.0\);\s+vNaTerra = smoothstep\(0\.0, 0\.5, abs\(aEstilo\.y\)\);/);
     expect(sh.vertexShader).not.toContain('estiloQuente(gramaMundo.xz)');
     // Dispose: a malha solta o aEstilo dela e deixa a forma compartilhada.
     const pos = malha.geometry.getAttribute('position');
@@ -367,5 +380,80 @@ describe('estilo da grama por instância', () => {
       });
       expect(noMonte, `semente ${semente}`).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('o tom do lugar no piso', () => {
+  /** O tom que o piso do chunk desenha no vértice, como o shader o refaz. */
+  const doPiso = (t: Int8Array | null, i: number, quente: number): number =>
+    (t ? quente * (1 + t[i * 2] / 127) + (t[i * 2 + 1] / 127) * TOM_MAXIMO : quente);
+  const n = TAMANHO_CHUNK * RESOLUCAO_RELEVO + 1;
+
+  it('é o da grama de cima, na mata, na serra e no campo, em várias sementes', () => {
+    let mudam = 0, longe = 0, conta = 0;
+    for (const s of [42, 7, 2026]) {
+      const tom = quenteNoLugar(s);
+      for (const [cx, cz] of [[-9, -3], [-8, -3], [1, 2], [9, -4], [-14, 13], [3, 3], [-42, -2]]) {
+        const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, t = tomDoChunk(x0, z0, TAMANHO_CHUNK, RESOLUCAO_RELEVO, s);
+        if (t) mudam++;
+        for (let k = 0; k < n; k += 3) for (let i = 0; i < n; i += 3) for (const q of [0, 1]) {
+          const certo = tom(q, x0 + i / RESOLUCAO_RELEVO, z0 + k / RESOLUCAO_RELEVO);
+          conta++;
+          if (Math.abs(doPiso(t, k * n + i, q) - certo) > 0.3) longe++;
+        }
+      }
+    }
+    expect(mudam).toBeGreaterThan(5);
+    expect(longe / conta).toBeLessThan(0.01);
+  });
+
+  it('não tem emenda: os vizinhos concordam no vértice que dividem', () => {
+    const chunk = (cx: number, cz: number): Int8Array | null => tomDoChunk(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, RESOLUCAO_RELEVO, 42);
+    let vistos = 0;
+    for (let cx = -12; cx < -4; cx++) {
+      const a = chunk(cx, -3), b = chunk(cx + 1, -3), c = chunk(cx, -2);
+      for (let k = 0; k < n; k++) for (const q of [0, 1]) {
+        expect(doPiso(a, k * n + n - 1, q)).toBeCloseTo(doPiso(b, k * n, q), 1);
+        expect(doPiso(a, (n - 1) * n + k, q)).toBeCloseTo(doPiso(c, k, q), 1);
+        if (a && b) vistos++;
+      }
+    }
+    expect(vistos).toBeGreaterThan(100);
+  });
+
+  it('o pé do fio leva a cor da terra na beira da trilha, sem encurtar, e só ali', () => {
+    let naBeira = 0, longe = 0;
+    for (const s of [42, 7]) {
+      const p = lugarDaMata('trilha', s, { x: 0, z: 0 })!;
+      const [{ lote: l }] = gramaDosChunks([[Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK)]], s, undefined, undefined, PARAMS);
+      for (const [m, e] of [[l.matrizesCartoes, l.estiloCartoes!], [l.matrizesTufos, l.estiloTufos!]]) for (let i = 0; i * PASSO_ESTILO < e.length; i++) {
+        const terra = terraDaTrilha(m[16 * i + 12], m[16 * i + 14], s), pe = e[i * PASSO_ESTILO + 1];
+        if (terra < 0.1) { longe++; expect(pe).toBeGreaterThanOrEqual(0); }
+        else if (terra > 0.3 && pe < -0.2) naBeira++;
+      }
+    }
+    expect(naBeira).toBeGreaterThan(20);
+    expect(longe).toBeGreaterThan(1000);
+  });
+
+  it('chega ao chão desenhado: o vértice e o material', () => {
+    const geo = geometriaTerrenoRelevo(gerarChunkRelevo(-9, -3, 42)), atr = geo.getAttribute('tomChao');
+    expect(atr.count).toBe(geo.getAttribute('position').count);
+    let maior = 0;
+    for (let i = 0; i < atr.count; i++) maior = Math.max(maior, Math.abs(atr.getY(i)));
+    expect(maior).toBeGreaterThan(0.2);
+    const mat = new THREE.MeshLambertMaterial();
+    criarChao(mat, superficieJson);
+    comBiomasRelevo(mat);
+    const { vertexShader: v, fragmentShader: f } = compilar(mat);
+    expect(v).toContain('vTomChao = tomChao;');
+    expect(f).toContain('float quenteGrama = quenteChao * (1.0 + vTomChao.x) + vTomChao.y * 2.0;');
+    // Declarado uma vez, antes do bioma que o desconta e do piso que o lê.
+    expect(f.split('float pisoVerde').length - 1).toBe(1);
+    for (const w of ['btOnde', 'laje * naLaje', 'dentroAgua', 'ondePraia', 'ondeBarranco']) expect(f).toContain(`pisoVerde *= 1.0 - ${w};`);
+    expect(f).toContain('pisoVerde *= (1.0 - bvRecem) * (1.0 - musgo * naBeira);');
+    // O piso nasce antes de qualquer desconto: o da montanha entra cedo, no lugar da linha da luz.
+    expect(f.indexOf('pisoVerde = pesoFino.z + pesoFino.w;')).toBeLessThan(f.indexOf('pisoVerde *='));
+    expect(f).toContain('pisoVerde *= 1.0 - noMonte * max(max(mtRocha, mtQueda), 0.3 + 0.3 * mtNoAlto);');
   });
 });
