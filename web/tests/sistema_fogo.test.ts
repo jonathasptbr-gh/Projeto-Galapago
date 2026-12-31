@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
+import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, securaDoTempo } from '../src/sim/fogo';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -56,6 +57,19 @@ describe('a grade do fogo', () => {
     m.fogo.preparar({ ...m.primeira, estatico: undefined });
     expect(m.fogo.testes.grade().carga).toEqual(fogoDaJanela(m.primeira.mapa, m.primeira.vegetacao, [], fogoJson).carga);
     expect(m.fogo.testes.grade().nAtivos).toBe(0);
+  });
+
+  it.each([['natural', false], ['artistico', true]] as const)('no %s, a chama facetada aparece: %s', (modo, sim) => {
+    const m = comecar();
+    m.fogo.tela({ modo, largura: 1, altura: 1, toque: true });
+    m.tiro(20.5, 20.5);
+    m.passo(2);
+    expect(m.fogo.testes.grade().queimando()).toBeGreaterThan(0);
+    const chamas = m.palco.getObjectByName('fogo:chamas') as THREE.InstancedMesh;
+    expect([chamas.count > 0, chamas.visible]).toEqual([sim, sim]);
+    // Debaixo dos grumos o chão em chamas é carvão, não o vermelho da facetada.
+    const chao = UNIFORMES_QUEIMA_CHAO.tQueimaChao.value.image.data as Uint8Array;
+    expect(Math.max(...chao.filter((_, k) => k % 4 === 0)) > 60).toBe(sim);
   });
 
   it('a janela em preparo não toma o lugar da de agora', () => {

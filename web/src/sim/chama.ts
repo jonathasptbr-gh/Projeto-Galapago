@@ -17,7 +17,7 @@ const ACESO = 0.05;
 /** Raio, em células, de cada uma das passadas que espalham a luz. */
 const RAIO_LUZ = 3;
 
-type Fonte = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'ativos' | 'nAtivos'>;
+type Fonte = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'quentes'>;
 
 /** O que ainda arde da camada (1 inteira, 0 consumida). */
 const resta = (f: Fonte, camada: 'capim' | 'arbusto' | 'arvore', i: number): number => (f.carga[camada][i] > 0 ? f.resta[camada][i] / f.carga[camada][i] : 0);
@@ -64,8 +64,8 @@ export class CampoDaChama {
   /** A janela andou: o calor que já ardia continua no mesmo lugar do mundo. */
   herdar(antes: CampoDaChama): void {
     const dx = this.origem[0] - antes.origem[0], dz = this.origem[1] - antes.origem[1], [x0, z0, x1, z1] = antes.caixa, c = this.caixa;
-    c[0] = clamp(x0 - dx, 0, this.largura); c[2] = clamp(x1 - dx, 0, this.largura);
-    c[1] = clamp(z0 - dz, 0, this.altura); c[3] = clamp(z1 - dz, 0, this.altura);
+    c[0] = clamp(x0 - dx, 1, this.largura - 1); c[2] = clamp(x1 - dx, 1, this.largura - 1);
+    c[1] = clamp(z0 - dz, 1, this.altura - 1); c[3] = clamp(z1 - dz, 1, this.altura - 1);
     for (let z = c[1]; z < c[3]; z++) for (let x = c[0]; x < c[2]; x++) this.calor[z * this.largura + x] = antes.calor[(z + dz) * antes.largura + x + dx];
   }
 
@@ -74,9 +74,12 @@ export class CampoDaChama {
     const { largura: L, altura: A, calor, macio, porte, aux: alvo, caixa } = this;
     let [x0, z0, x1, z1] = caixa;
     if (x1 <= x0) { x0 = L; z0 = A; x1 = 0; z1 = 0; }
-    const acesas = fogo.nAtivos ? fogo.ativos().filter((i) => fogo.calor[i] > 0) : [];
-    for (const i of acesas) {
+    const acesas: number[] = [];
+    for (const i of fogo.quentes()) {
       const x = i % L, z = (i - x) / L;
+      // Na borda da grade não há vizinha para ler: ali não se mostra chama, nem fica calor preso fora da caixa.
+      if (!(fogo.calor[i] > 0) || x < 1 || z < 1 || x > L - 2 || z > A - 2) continue;
+      acesas.push(i);
       if (x < x0) x0 = x;
       if (x >= x1) x1 = x + 1;
       if (z < z0) z0 = z;
@@ -99,7 +102,7 @@ export class CampoDaChama {
       if (z >= b1) b1 = z + 1;
     }
     if (a1 <= a0) { caixa.fill(0); return; }
-    // A volta que o macio alcança, sem a borda da grade: ali não há vizinha para ler.
+    // A volta que o macio alcança, sem a borda da grade.
     caixa[0] = Math.max(1, a0 - 1); caixa[1] = Math.max(1, b0 - 1); caixa[2] = Math.min(L - 1, a1 + 1); caixa[3] = Math.min(A - 1, b1 + 1);
     for (let z = caixa[1]; z < caixa[3]; z++) for (let x = caixa[0]; x < caixa[2]; x++) {
       const o = z * L + x;

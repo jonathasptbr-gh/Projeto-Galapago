@@ -135,12 +135,12 @@ void main() {
         vec2 meio = emX ? vec2(longe.x, 1.0 - longe.y) : vec2(1.0 - longe.x, longe.y);
         q = k < 0.5 ? longe : k < 1.5 ? meio : k < 2.5 ? 1.0 - meio : 1.0 - longe;
         q = q * 0.5 + 0.25;
-      } else if (nL > 1.5) {
+      } else {
         float outro = step(0.5, S(9.0, 77.0)), a = emX ? longe.x : longe.y, b = k < 0.5 ? a : 1.0 - a;
         q = (emX ? vec2(b, abs(b - outro)) : vec2(abs(b - outro), b)) * 0.5 + 0.25;
-      } else q = vec2(0.5);
+      }
       float id = floor(q.x * 4.0) + 5.0 * floor(q.y * 4.0), v = 0.6 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = floor(u), t = u - g, gm = mod(g, 512.0);
-      vec2 p = q + (vec2(S(id, gm + 3.0), S(id, gm + 31.0)) - 0.5) * (nL > 3.5 ? 0.62 : nL > 1.5 ? 0.8 : 1.1);
+      vec2 p = q + (vec2(S(id, gm + 3.0), S(id, gm + 31.0)) - 0.5) * (nL > 3.5 ? 0.62 : 0.8);
       p = iA.xz + (p - 0.5) * iB.xy;
       float qs = sv(0.15, 0.64, calorEm(p));
       if (S(id, 8.0) > qs * 1.8) { some(); return; }
@@ -288,6 +288,8 @@ uniform vec3 uFrente;
 uniform vec4 uGrade;
 uniform vec2 uVeu;
 uniform float uClarao, uAcende, uToma;
+uniform vec3 uArCor;   // a névoa da cena, já como a tela a mostra
+uniform vec2 uAr;
 varying highp vec2 vU;
 varying highp vec4 vQ;
 vec3 emSrgb(vec3 c) { return 1.055 * pow(max(c, vec3(0.0)) + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
@@ -307,6 +309,8 @@ void main() {
   float c = h.x * uClarao * (0.2 + 0.8 * smoothstep(-5.0, -1.0, fundo - h.y));
   if (a < 0.004 && c < 0.002 && luz * uAcende < 0.03) { gl_FragColor = vec4(0.0); return; }
   vec3 fogo = a < 0.004 ? vec3(0.0) : emSrgb(f.rgb / max(f.a, 1e-3));
+  // A névoa que já cobre a cena cobre a fumaça; a chama brilha através dela.
+  fogo = mix(fogo, uArCor, smoothstep(uAr.x, uAr.y, dF.x) * (0.35 + 0.65 * clamp(dF.y, 0.0, 1.0)));
   if (a > 0.98) { gl_FragColor = vec4(fogo, 1.0) * veu; return; }
   vec3 cena = texture2D(tCena, vU).rgb;
   // De noite ela também toma o lugar do azul que o passe final pôs: só somada, o chão perto do fogo sairia cinza.
@@ -330,6 +334,7 @@ export interface QuadroDaChama {
   readonly luz: THREE.Color;
   /** Rumo do sol ou da lua. */
   readonly sol: THREE.Vector3;
+  readonly nevoa: THREE.Scene['fog'];
 }
 
 export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCima' | 'uniforms' | 'antesDoFinal'>) {
@@ -363,11 +368,19 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
 
   let alvo: THREE.WebGLRenderTarget | null = null;
   const alvoH = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-  const UC = {
-    tProf: pipeline.uniforms.tDepth, tCena: pipeline.uniforms.tScene, uVeu: pipeline.uniforms.uVeu,
+  const doPasse = pipeline.uniforms, UC = {
+    tProf: doPasse.tDepth, tCena: doPasse.tScene, uVeu: doPasse.uVeu,
     tF: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tC: U.tC, uGrade: U.uGrade,
     uVolta: { value: new THREE.Matrix4() }, uFundura: { value: new THREE.Vector4() }, uOlho: { value: new THREE.Vector3() }, uFrente: { value: new THREE.Vector3() }, uPixel: { value: new THREE.Vector2() },
     uCaixa: { value: new THREE.Vector4(-1, -1, 1, 1) }, uClarao: { value: 0 }, uAcende: { value: 0 }, uToma: { value: 0 },
+    uArCor: { value: new THREE.Color() }, uAr: { value: new THREE.Vector2(1e4, 2e4) },
+  };
+  /** A névoa da cena, com a exposição e o tom do passe final, que não passa por cima da camada. */
+  const porAr = ({ color, near, far }: THREE.Fog): void => {
+    const c = UC.uArCor.value.copy(color).multiplyScalar(doPasse.uExposicao.value), b = doPasse.uBranco.value;
+    const l = Math.max(1e-5, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+    c.multiplyScalar((1 + l / (b * b)) / (1 + l)).convertLinearToSRGB();
+    UC.uAr.value.set(near, far);
   };
   const quad = new THREE.BufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
@@ -397,6 +410,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
     ponto.set(x, y, z, 1).applyMatrix4(PV);
+    if (ponto.w <= -raio) return; // Inteiro atrás do olho.
     if (ponto.w <= 0.05) { caixa[0] = caixa[1] = -1; caixa[2] = caixa[3] = 1; return; }
     const e = camF.projectionMatrix.elements, rx = (raio * e[0]) / ponto.w, ry = (raio * e[5]) / ponto.w, nx = ponto.x / ponto.w, ny = ponto.y / ponto.w;
     caixa[0] = Math.max(-1, Math.min(caixa[0], nx - rx));
@@ -425,6 +439,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
       // A margem é a do clarão e da luz no chão.
       abrir(P[p], P[p + 1] + 0.8, P[p + 2], 4.5);
+      // A língua rara da árvore passa muito das outras.
+      if (P[p + 7] > 0.5) abrir(P[p], P[p + 1] + 9 * P[p + 7], P[p + 2], 2);
     }
     for (let i = 0; i < nN; i++) {
       nuvemEm(q.nuvens[i], q.tempo, nuvem);
@@ -484,6 +500,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       UC.uClarao.value = (0.18 + 0.2 * noite) * treme;
       UC.uAcende.value = (0.4 + 21 * noite) * treme;
       UC.uToma.value = 1.9 * noite;
+      if (q.nevoa instanceof THREE.Fog) porAr(q.nevoa);
       const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
       const [leito, lingua, soltos, corpo] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.nPedacos / (nivel === INTEIRA ? 1 : 4));
       U.uNivel.value.set(leito, lingua, soltos, corpo);
@@ -532,10 +549,6 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     /** O campo andou: a textura sobe no próximo desenho. */
     calorMudou(): void {
       tCalor.needsUpdate = true;
-    },
-    /** Compila no próximo desenho, mesmo sem fogo. */
-    aquecer(): void {
-      if (!agora) aquecido = false;
     },
     /** Para os testes e a bancada. */
     conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1] + NIVEIS[nivel][2]) + agora.nuvens.length * BOLAS : 0, caixa: [...caixa] }),

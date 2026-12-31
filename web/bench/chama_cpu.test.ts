@@ -6,8 +6,8 @@ import { fogoFalso, palcoDaChama } from '../tests/apoio/chama_palco';
 function mancha(n: number): ReturnType<typeof fogoFalso> {
   const f = fogoFalso(), r = Math.sqrt(n / Math.PI);
   for (let z = 0; z < 80; z++) for (let x = 0; x < 80; x++) if (Math.hypot(x - 40, z - 40) < r) f.acender(x, z);
-  const ativas = f.ativos();
-  Object.defineProperties(f, { nAtivos: { value: ativas.length }, ativos: { value: () => ativas } });
+  const quentes = f.quentes();
+  Object.defineProperties(f, { temQuentes: { value: true }, quentes: { value: () => quentes } });
   return f;
 }
 

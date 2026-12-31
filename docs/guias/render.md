@@ -45,7 +45,7 @@ Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `chama_view.ts`
 Só no Natural: grumos macios que se mesclam, com volume, sem memória de um quadro ao outro. Só leem o [fogo](clima.md#fogo).
 
 - **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), onde nasceu cada nuvem e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo. O pedaço de célula tem leito, línguas de alturas sorteadas e soltos; um ruído abre as falhas e entorta a frente.
-- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, numa chamada só. A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena e soma o clarão e a luz no chão.
+- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, numa chamada só. A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.
 - **Teto:** quanto mais fogo à vista ou mais longe, menos grumos e maiores (`NIVEIS`), até um pedaço por célula. A fumaça abre onde taparia o fogo, e o grumo colado à câmera some.
 - **Armadilhas:** a cor entra na mistura já vezes o alfa, senão a borda escurece. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
 

@@ -79,12 +79,20 @@ describe('o calor macio', () => {
     expect(novo.calor[36 * 40 + 4]).toBeGreaterThan(0.9);
     expect([...novo.calor].filter((v) => v > 0)).toHaveLength(1);
   });
-  it('fogo encostado na borda da janela não lê fora dela', () => {
+  it('fogo encostado na borda da janela não lê fora dela, e apagado não deixa calor preso ali', () => {
     const f = fogoFalso(12, 12);
-    for (const [x, z] of [[0, 0], [11, 11], [0, 11], [11, 0]]) f.acender(x, z);
+    for (let k = 0; k < 12; k++) for (const [x, z] of [[0, k], [11, k], [k, 0], [k, 11], [1, k]]) f.acender(x, z);
     const c = campoDe(f);
     expect(c.macio.every((v) => v >= 0 && v <= 1)).toBe(true);
-    expect(c.vazio).toBe(false);
+    expect(c.macio[6 * 12 + 1]).toBeGreaterThan(0.4);
+    const novo = new CampoDaChama(12, 12, [1, 0]);
+    novo.herdar(c);
+    f.apagar();
+    for (const campo of [c, novo]) {
+      for (let k = 0; k < 80; k++) campo.passo(f, 1 / 20);
+      expect(campo.vazio).toBe(true);
+      expect(campo.calor.every((v) => v === 0)).toBe(true);
+    }
   });
 });
 

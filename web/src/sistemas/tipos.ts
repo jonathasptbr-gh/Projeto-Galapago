@@ -312,7 +312,7 @@ export interface FaceDoClima {
 /** Pontos em metros de mundo. */
 export interface FaceDoFogo {
   /** A grade da janela, para quem a desenha: só para ler. */
-  readonly grade: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'ativos' | 'nAtivos'>;
+  readonly grade: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'quentes' | 'temQuentes'>;
   /** O fogo queima este corpo agora? A mesma conta para todos, com a exceção de quem carrega o elemento fogo. */
   fere(corpo: CorpoNoFogo): boolean;
   /** Quanta fumaça há ali (0 a 1). Os bichos ela já espanta por conta própria. */

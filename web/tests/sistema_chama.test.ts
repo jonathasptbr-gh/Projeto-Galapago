@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_PEDACOS } from '../src/chama_view';
 import { fogoFalso, palcoDaChama } from './apoio/chama_palco';
@@ -11,7 +12,6 @@ const cordao = (n = 12): ReturnType<typeof fogoFalso> => {
 describe('a chama e a fumaça no quadro', () => {
   it('sem fogo não desenha nada, fora o primeiro quadro, que compila atrás da tela de carga', () => {
     const p = palcoDaChama(fogoFalso());
-    p.chama.aquecer();
     p.anda(0, 1);
     expect(p.pintou.vezes).toBe(1);
     expect(p.cola.visible, 'a camada também compila ali').toBe(true);
@@ -47,6 +47,39 @@ describe('a chama e a fumaça no quadro', () => {
     p.anda(0.2);
     expect(p.cola.visible).toBe(true);
   });
+  it('o que apagou enquanto o Artístico estava na tela não volta com o Natural', () => {
+    const f = cordao(), p = palcoDaChama(f);
+    p.anda(2);
+    p.chama.tela({ modo: 'artistico', largura: 1, altura: 1, toque: true });
+    p.anda(1);
+    f.apagar();
+    p.chama.tela({ modo: 'natural', largura: 1, altura: 1, toque: true });
+    const antes = p.pintou.vezes;
+    p.anda(0.5);
+    expect(p.pintou.vezes).toBe(antes);
+    expect(p.cola.visible).toBe(false);
+  });
+  it('devolve ao renderizador o alvo, a limpeza e a cor que ele tinha', () => {
+    const p = palcoDaChama(cordao()), antes = { ...p.estado, cor: p.estado.cor.getHex() };
+    p.anda(0.5);
+    expect(p.pintou.vezes).toBeGreaterThan(20);
+    expect({ ...p.estado, cor: p.estado.cor.getHex() }).toEqual(antes);
+  });
+  it('longe da origem, a textura do calor é lida na célula que arde, e sobe a cada passo do fogo', () => {
+    const f = fogoFalso(80, 80, [1000, -500]);
+    f.acender(52, 30);
+    const p = palcoDaChama(f, { foco: [1050.3, 0, -468.2] });
+    p.anda(0.5);
+    const g = p.u.uGrade.value as THREE.Vector4, t = p.u.tC.value as THREE.DataTexture, base = [1050, -468];
+    const i = Math.floor(((1052.5 - base[0]) * g.x + g.z) * 80) + 80 * Math.floor(((-469.5 - base[1]) * g.y + g.w) * 80);
+    expect(i).toBe(30 * 80 + 52);
+    const d = t.image.data as Uint8Array;
+    expect(d[i * 4]).toBeGreaterThan(60);
+    expect(d[i * 4]).toBe(Math.max(...d.filter((_, k) => k % 4 === 0)));
+    const v = t.version;
+    p.anda(1);
+    expect(t.version - v).toBeGreaterThan(15);
+  });
   it('fogo fora da vista não custa pedaço, e a camada só cobre o pedaço da tela onde ele está', () => {
     const f = fogoFalso();
     f.acender(4, 4);
@@ -57,6 +90,11 @@ describe('a chama e a fumaça no quadro', () => {
     perto.anda(0.5);
     const [x0, y0, x1, y1] = perto.conta().caixa;
     expect((x1 - x0) * (y1 - y0)).toBeLessThan(4);
+    // Cabem a língua alta e o clarão em volta das duas células.
+    for (const [x, y, z] of [[37.2, 0, 40.5], [42.8, 0, 40.5], [40, 3, 40.5], [40, 0, 44]]) {
+      const q = new THREE.Vector3(x, y, z).project(perto.camera);
+      expect(q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1, `${x},${y},${z}`).toBe(true);
+    }
   });
   it('incêndio na janela inteira: cabe na lista e em nenhum quadro passa do teto', () => {
     const f = fogoFalso(), p = palcoDaChama(f, { altura: 45, pitch: -1.5 });
@@ -77,9 +115,11 @@ describe('a chama e a fumaça no quadro', () => {
     p.janela.mapa.origem = [16, 0];
     f.apagar();
     for (let x = 34; x < 46; x++) f.acender(x - 16, 40);
+    const calor = (): number => Math.max(...(p.u.tC.value as THREE.DataTexture).image.data!.filter((_, k) => k % 4 === 0)), antes = calor();
     p.chama.mudou.janela();
     p.anda(0, 1);
     expect(p.conta().instancias).toBeGreaterThan(0.7 * cheia);
+    expect(calor(), 'o calor passa inteiro, não reacende').toBeGreaterThan(0.95 * antes);
     expect(new Set(p.alturas())).toEqual(new Set([0]));
     fundo = -3;
     p.anda(0, 1);

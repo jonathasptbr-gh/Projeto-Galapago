@@ -9,8 +9,8 @@ export function fogoFalso(largura = 80, altura = 80, origem: [number, number] = 
   const f = {
     largura, altura, origem, calor: de(0), queimado: de(0),
     carga: { capim: de(1), arbusto: de(0), arvore: de(0) }, resta: { capim: de(1), arbusto: de(0), arvore: de(0) },
-    get nAtivos(): number { return f.ativos().length; },
-    ativos: (): number[] => [...f.calor.keys()].filter((i) => f.calor[i] > 0),
+    get temQuentes(): boolean { return f.quentes().length > 0; },
+    quentes: (): number[] => [...f.calor.keys()].filter((i) => f.calor[i] > 0),
     acender: (x: number, z: number, resta = 1): void => { f.calor[z * largura + x] = 1; f.resta.capim[z * largura + x] = resta; },
     apagar: (): void => { f.calor.fill(0); },
   };
@@ -26,9 +26,14 @@ export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19,
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   const u = (value: unknown): { value: unknown } => ({ value });
+  const palco = new THREE.Scene();
+  palco.fog = new THREE.Fog(0x808080, 30, 90);
+  const estado = { autoClear: false, alvo: 'a tela' as unknown, alfa: 0.7, cor: new THREE.Color(0x123456) };
   const pipeline = {
     renderer: {
-      autoClear: true, getRenderTarget: () => null, setRenderTarget: () => {}, getClearAlpha: () => 1, getClearColor: (c: THREE.Color) => c, setClearColor: () => {},
+      get autoClear(): boolean { return estado.autoClear; }, set autoClear(v: boolean) { estado.autoClear = v; },
+      getRenderTarget: () => estado.alvo, setRenderTarget: (a: unknown) => { estado.alvo = a; },
+      getClearAlpha: () => estado.alfa, getClearColor: (c: THREE.Color) => c.copy(estado.cor), setClearColor: (c: THREE.ColorRepresentation, a: number) => { estado.cor.set(c); estado.alfa = a; },
       render: (cena: THREE.Scene) => {
         const [malha] = cena.children as THREE.Mesh[];
         if ((malha.material as THREE.Material).name !== 'chama-grumos') return;
@@ -36,19 +41,21 @@ export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19,
         geo = malha.geometry as THREE.InstancedBufferGeometry;
       },
     },
-    cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)) },
+    cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
   const grade = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
-    pipeline, janela: grade, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: { grade: fogo },
+    palco, pipeline, janela: grade, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: { grade: fogo },
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
   } as unknown as Jogo, vista);
   chama.tela({ modo: 'natural', largura: 720, altura: 1560, toque: true });
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, camera, cola, pintou, janela: grade,
+    chama, conta: vista.conta, camera, cola, pintou, janela: grade, estado,
+    /** Os uniformes da camada. */
+    u: ((cola as THREE.Mesh).material as THREE.ShaderMaterial).uniforms,
     /** A altura do pé de cada pedaço do último quadro, a partir do foco; sem as nuvens. */
     alturas: (): number[] => {
       const a = geo!.getAttribute('iA'), b = geo!.getAttribute('iB');

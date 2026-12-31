@@ -17,7 +17,7 @@ const MARGEM = 4;
 /** A fumaça e a língua cedem a esta parte do vento do lugar (m/s por unidade de força). */
 const VENTO_MS = 1.6;
 
-export function criarChama(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
+export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
   const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
   let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
@@ -43,16 +43,16 @@ export function criarChama(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'chao' | 'ca
     },
     tela({ modo }: Tela): void {
       ligada = modo === 'natural';
-      if (!ligada) vista.mostrar(null);
-    },
-    aquecer(): void {
-      if (ligada) vista.aquecer();
+      if (ligada) return;
+      // O que ardia agora pode estar apagado na volta: nada fica guardado.
+      campo = chao = null;
+      nuvens.vivas.length = 0;
+      vista.mostrar(null);
     },
     /** Depois da câmera, do céu e do vento deste quadro. */
     passo({ dt, tempo }: Quadro): void {
-      if (!ligada) return;
       const { grade } = jogo.fogo;
-      if (!grade.nAtivos && (!campo || campo.vazio) && !nuvens.vivas.length) {
+      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length)) {
         vista.mostrar(null);
         return;
       }
@@ -77,7 +77,7 @@ export function criarChama(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'chao' | 'ca
         v4.set(x + base[0], y + base[1], z + base[2], 1).applyMatrix4(PV);
         return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
       }, pedacos, vista.nivel() === INTEIRA);
-      vista.mostrar({ pedacos, nPedacos: n, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol });
+      vista.mostrar({ pedacos, nPedacos: n, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
     },
   } satisfies Sistema & Record<string, unknown>;
 }
