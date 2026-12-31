@@ -13,6 +13,7 @@ import { type AmbienteFogo, Fogo, crescimentoDaEstacao, fichaDaCelula, securaDoT
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { Fumaca } from '../src/sim/fumaca';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
+import { Queimada } from '../src/sim/queimada';
 import { Vento } from '../src/sim/vento';
 
 const LIGADO = !!process.env.GALAPAGO_INCENDIO, DT = 1 / 30, TETO_S = Number(process.env.GALAPAGO_INCENDIO_S ?? 420);
@@ -105,6 +106,40 @@ describe.runIf(LIGADO)('o pulo ao lado do fogo', () => {
       console.info(`[pulo] ${bioma}: sem pulo ${media(null)} células; pulo a 0,5 s ${media(0.5)}, a 2 s ${media(2)}, a 5 s ${media(5)}`);
     }
     expect(comPulo('campo', null, 0)).toBeGreaterThan(5);
+  });
+});
+
+describe.runIf(LIGADO)('a queimada que fica', () => {
+  it('quanto pesa no save e quanto custa a troca de janela com o incêndio', { timeout: 120_000 }, () => {
+    for (const lugar of LUGARES.slice(0, 4)) {
+      const [semente, ox, oz] = lugar, { mapa, veg } = preparar(lugar), fogo = fogoDaJanela(mapa, veg, [], fogoJson), q = new Queimada(fogoJson), amb: AmbienteFogo = { vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: 0.9, crescimento: 1, dias: DT / 386 };
+      for (let r = 0; r < 30 && !fogo.queimando(); r++) fogo.acender({ x: 40 + r, y: 40 }, amb);
+      for (let t = 0; t < 60; t += DT) { fogo.passo(DT, amb); q.passo(fogo, amb); }
+      const texto = q.texto(fogo), nova = (dx: number): Fogo => { const j = preparar([semente, ox + dx, oz]); return fogoDaJanela(j.mapa, j.veg, [], fogoJson); }, trocas: string[] = [];
+      let antes = fogo;
+      for (const dx of [16, 32, 480, 0]) {
+        const g = nova(dx), t = performance.now();
+        g.copiarSobreposicaoDe(antes, g.origem[0] - antes.origem[0], 0);
+        q.sair(antes, g);
+        q.entrar(g, antes);
+        trocas.push((performance.now() - t).toFixed(1));
+        antes = g;
+      }
+      console.info(`[queimada] ${lugar.join(',')}: ${fogo.queimado.reduce((n, v) => n + Number(v > 0), 0)} células, ${texto.length} letras no save, trocas de ${trocas.join(', ')} ms`);
+      expect(texto.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe.runIf(LIGADO)('a queimada no teto', () => {
+  it('quanto pesa e quanto custa com todos os blocos guardados e queimados', { timeout: 120_000 }, () => {
+    const L = 80, q = new Queimada(fogoJson), nova = (x: number): Fogo => { const f = new Fogo(L, L, [x, 0], 1, fogoJson); for (let i = 0; i < L * L; i++) f.definirCelula({ x: i % L, y: Math.floor(i / L) }, fichaDaCelula('floresta', 'mata', true, fogoJson)); return f; };
+    const queimar = (f: Fogo): Fogo => { for (let i = 0; i < L * L; i++) f.restaurar(i, ((i * 7919) % 97) / 99, ((i * 104729) % 89) / 91, ((i * 1299709) % 83) / 85); return f; };
+    for (let w = 0; w * 25 < fogoJson.longe.blocos + 25; w++) q.sair(queimar(nova(w * L)), null);
+    const aqui = queimar(nova(-L)), ali = nova(-L + 16), ms = (f: () => unknown): string => { const t = performance.now(); f(); return (performance.now() - t).toFixed(1); };
+    const primeiro = ms(() => q.texto(aqui)), outro = ms(() => q.texto(aqui)), troca = ms(() => { q.passo(aqui, { secura: 0.3, chuva: 0, neve: 0, crescimento: 1, dias: 0.1 }); q.sair(aqui, ali); q.entrar(ali, aqui); });
+    console.info(`[queimada] no teto: ${q.texto(ali).length} letras; texto de ${primeiro} ms na primeira vez e ${outro} ms depois; troca de ${troca} ms`);
+    expect(q.guarda).toBe(true);
   });
 });
 

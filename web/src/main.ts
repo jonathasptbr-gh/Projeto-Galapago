@@ -1752,8 +1752,8 @@ function chaveSave(semente: number): string {
   return `galapago-save-${semente}`;
 }
 
-/** B18: o save guardado é de um build mais novo; este build não grava por cima. */
-let saveProtegido = false;
+/** O save que não se grava: o de um build mais novo (B18), e o do jogador durante o ensaio, que abre o mundo sem ele. */
+let saveProtegido = !!ENSAIO;
 
 /**
  * Selos guardados desta semente; save ausente, inválido, de outra semente ou de
@@ -1768,12 +1768,14 @@ function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   return leitura.relevo;
 }
 
-/** Grava os selos; sem edição ou com o save protegido (B18), não grava. */
+/** Grava os selos e a queimada; sem nada a guardar nem a apagar ou com o save protegido (B18), não grava. */
 function salvarEdicoesRelevo(): void {
-  if (!gerente || !corpo || saveProtegido || !edicoesRelevo.length || donoDoSave.perdeu()) return;
+  if (!gerente || !corpo || saveProtegido || donoDoSave.perdeu()) return;
+  const queimada = jogo.fogo.guardar();
+  if (!edicoesRelevo.length && !queimada && !lerPreferencia(chaveSave(gerente.semente))) return;
   const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
   try {
-    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo);
+    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo, queimada);
     if (!gravarPreferencia(chaveSave(gerente.semente), serializarSave(save))) {
       console.warn('GALAPAGO_SAVE_ERRO', 'armazenamento recusou a gravação');
     }
@@ -1887,12 +1889,14 @@ function trocarSemente(): void {
 /** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
 function apagarEdicoesRelevo(): void {
   if (!gerente) return;
-  if (!edicoesRelevo.length) {
+  if (!edicoesRelevo.length && !jogo.fogo.guardar()) {
     hud.setRelevo(textoRelevo());
     return;
   }
-  if (!confirm('Apagar as crateras e os aterros desta semente? O jogo vai recarregar.')) return;
+  if (!confirm('Apagar as crateras, os aterros e as queimadas desta semente? O jogo vai recarregar.')) return;
   apagarPreferencia(chaveSave(gerente.semente));
+  // A página que sai não regrava o que acabou de apagar.
+  saveProtegido = true;
   location.reload();
 }
 
@@ -2655,7 +2659,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
       get agua() { return pronto(agua, 'janela'); },
     },
     get cena() { return pronto(cenaJanela, 'cena'); },
-    mudancas: { get edicoes() { return edicoesRelevo; } },
+    mudancas: { get edicoes() { return edicoesRelevo; }, queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada) },
     get alvos() { return alvos; },
     get habilidades() { return habilidades; },
     get tempo() { return pronto(tempo, 'tempo'); },
@@ -3077,6 +3081,8 @@ function ligarTelaEAba(): void {
   // como um "engasgo". Esse quadro não entra, e na volta a métrica recomeça.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') metrica.reiniciar();
+    // No celular, a aba oculta pode não voltar mais.
+    else salvarEdicoesRelevo();
     metrica.ignorarProximo();
     medidorStreaming.ignorarProximo();
     desempenho.ignorarProximo();

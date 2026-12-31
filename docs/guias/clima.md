@@ -320,7 +320,7 @@ O vento não tem desenho próprio: o lugar é que reage a ele (decisão do opera
 
 ## Fogo
 
-Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/brasas.ts`, `sim/fumaca.ts`, `sim/queimadura.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
+Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/brasas.ts`, `sim/fumaca.ts`, `sim/queimadura.ts`, `sim/queimada.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
 
 Dados: `fogo.json`
 
@@ -341,10 +341,9 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco e a brasa em arco, na mesma malha; grama que encurta e afunda no chão (`queima_grama.ts`), copa que some e volta com a rebrota, com os frutos (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
 - **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada. A neve a cobre, a lama a escurece, e a brasa descoberta brilha no escuro.
 - **Moita queimada** não [esconde](arte.md#sombra-e-abrigo-das-plantas-baixas) nem faz sombra, e volta com a rebrota: a de cartões com o capim do lugar (`capimQueimadoEm`, a conta do desenho), as outras com o arbusto da célula. O junco queimado também não esconde, nem o peixe (`juncoDePe`).
-- **Na troca de janela** a parte comum passa com o fogo aceso. Nada vai para o save. A queimada durável está no [conceito](../conceito/nucleo.md#cenário-destrutível).
+- **Na troca de janela** a parte comum passa com o fogo aceso, e o que sai fica guardado como estava ([`queimada.ts`](../../web/src/sim/queimada.ts)), com a rebrota em dia. Vai ao [save](mundo.md#edições-do-relevo-e-save).
+- **Longe dela** o fogo não se calcula ao vivo: quando o mato seco em volta entra na janela, uma conta sem sorteio diz até onde a frente foi e o que rebrotou. A chuva e o fim da seca a param; brasa não conta. Nenhuma célula queima antes da última vez que ela a viu (`Queimada.visto`).
 
-**Armadilhas:**
+**Armadilha:** a malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
 
-- A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
-
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** (meio do verão, céu limpo). Testes `sistema_fogo`, `fogo_seco`, `fumaca`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** (meio do verão, céu limpo). Testes `sistema_fogo`, `fogo_seco`, `fumaca`, `queimada`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.

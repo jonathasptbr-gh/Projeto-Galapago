@@ -311,6 +311,8 @@ export interface FaceDoClima {
 }
 /** Pontos em metros de mundo. */
 export interface FaceDoFogo {
+  /** Tudo o que queimou, para o save (vazio: nada). Volta por `jogo.mudancas.queimadaDoSave`. */
+  guardar(): string;
   /** O fogo queima este corpo agora? A mesma conta para todos, com a exceção de quem carrega o elemento fogo. */
   fere(corpo: CorpoNoFogo): boolean;
   /** Quanta fumaça há ali (0 a 1). Os bichos ela já espanta por conta própria. */
@@ -364,7 +366,7 @@ export interface DoCentral {
   readonly janela: Janela;
   readonly cena: CenaJanela;
   /** O que o jogo fez ao mundo: vai ao save. */
-  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[] };
+  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined };
   readonly alvos: readonly Alvo[];
   readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;

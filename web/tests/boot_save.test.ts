@@ -64,6 +64,8 @@ describe('save de build mais novo', () => {
 
   it('save atual, antigo, corrompido ou ausente não fica protegido', () => {
     expect(lerSaveDaSemente(atual, 7)).toEqual({ relevo: [], protegido: false });
+    expect(lerSaveDaSemente(serializarSave(criarSave(7, [1, 2], {}, VERSAO_GERADOR, [], 'cinza')), 7)).toEqual({ relevo: [], queimada: 'cinza', protegido: false });
+    expect(lerSaveDaSemente(comCampo('queimada', 5), 7).relevo).toEqual([]);
     expect(lerSaveDaSemente(null, 7).protegido).toBe(false);
     expect(lerSaveDaSemente('{', 7).protegido).toBe(false);
     if (VERSAO_GERADOR > 1) {

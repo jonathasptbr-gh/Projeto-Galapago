@@ -22,13 +22,13 @@ function janelaEm(x0: number, z0: number, semente: number): { mapa: MapaGerado; 
 
 function montar(semente = 7) {
   const palco = new THREE.Scene(), grupoChunks = new THREE.Group(), edicoes: EdicaoRelevo[] = [], abalos: unknown[][] = [], queimadas: number[] = [], lidos: [number, number][] = [];
-  const primeira = janelaEm(0, 0, semente);
+  const primeira = janelaEm(0, 0, semente), mudancas = { edicoes, queimadaDoSave: (_semente: number): string | undefined => undefined };
   const janela = { origem: { x: 0, y: 0 }, mapa: primeira.mapa, superficie: { neveEm: (_x: number, _z: number) => 0 }, agua: undefined };
   const clima = { agora: { tipo: 'limpo', chuva: 0, neve: 0 }, get chuva() { return clima.agora.chuva; } };
   const tempo = { velocidade: 1, estacao: 0, estado: () => ({ estacao: tempo.estacao, diaDaEstacao: 14, diasDaEstacao: 28 }) };
   const corpo = { pos: { x: 20 * PX, y: 20 * PX } };
   const fogo = criarFogo({
-    palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas: { edicoes }, clima, tempo, criatura: { corpo },
+    palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas, clima, tempo, criatura: { corpo },
     vento: { em: (x: number, z: number) => (lidos.push([x, z]), { x: 0, y: 0 }) },
     camera: { rig: { focus: { x: 20, z: 20 } } }, fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
     chao: { visivel: () => 0, cena: (p: { x: number; y: number }) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }) },
@@ -45,7 +45,7 @@ function montar(semente = 7) {
     return nova.mapa;
   };
   const tiro = (x: number, z: number): void => fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x, z }] });
-  return { fogo, tiro, primeira, janela, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
+  return { fogo, tiro, primeira, janela, mudancas, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
 }
 const comecar = (semente?: number): ReturnType<typeof montar> => { const m = montar(semente); m.fogo.preparar({ ...m.primeira, estatico: undefined }); return m; };
 
@@ -238,6 +238,77 @@ it('INCÊNDIO NO MATO SECO começa onde há seco em volta, e não na ilha seca m
   m.passo(0.1);
   expect(m.fogo.testes.incendio()).toBe(true);
   expect(m.fogo.maisPerto(20, 20, 60)!.d).toBeGreaterThan(11);
+});
+
+describe('a queimada que fica', () => {
+  const foto = (m: ReturnType<typeof montar>, em: (n: number) => number): string[] => {
+    const g = m.fogo.testes.grade(), [ox, oz] = g.origem, out: string[] = [];
+    g.queimado.forEach((q, i) => { if (q > 0) out.push(`${ox + (i % LADO)},${oz + Math.floor(i / LADO)}:${em(g.resta.capim[i]).toFixed(1)}`); });
+    return out.sort();
+  };
+
+  it('o que saiu da janela volta igual, mesmo passando por uma janela já preparada antes', () => {
+    const m = comecar();
+    m.tiro(24.5, 24.5);
+    m.passo(60);
+    const antes = foto(m, (n) => n);
+    expect(antes.length).toBeGreaterThan(10);
+    const longe = m.trocar(480, 0);
+    expect(foto(m, (n) => n)).toEqual([]);
+    m.trocar(0, 0);
+    expect(foto(m, (n) => n)).toEqual(antes);
+    // Volta à mesma janela de longe, sem prepará-la de novo: o que queimou nela já rebrotou, e a grade velha não vale.
+    const deLonge = (): void => { Object.assign(m.janela, { origem: { x: 480, y: 0 }, mapa: longe }); m.fogo.mudou.janela(); };
+    deLonge();
+    m.tiro(500.5, 10.5);
+    m.passo(60);
+    expect(foto(m, (n) => n).length).toBeGreaterThan(10);
+    m.trocar(0, 0);
+    m.passo(1, 86400);
+    deLonge();
+    expect(foto(m, (n) => n)).toEqual([]);
+  });
+
+  it('o fogo de fora não entra no que a água de agora molha, na troca e ao abrir', () => {
+    const alem = (m: ReturnType<typeof montar>, x: number): number => foto(m, (n) => n).filter((k) => Number(k.split(',')[0]) >= x).length;
+    const molhada = { largura: LADO, altura: LADO, umidade: new Float32Array(LADO * LADO).fill(1), agua: new Float32Array(LADO * LADO) };
+    const naBorda = (): ReturnType<typeof montar> => { const m = comecar(); m.tempo.estacao = 1; m.trocar(-16, 0); m.tiro(27.5, 24.5); m.passo(25); return m; };
+    const abrir = (texto: string, agua: unknown): number => { const n = montar(); n.tempo.estacao = 1; Object.assign(n.janela, { agua }); n.mudancas.queimadaDoSave = () => texto; n.fogo.preparar({ ...n.primeira, estatico: undefined }); return alem(n, 32); };
+    const [seco, molhado] = [naBorda(), naBorda()], texto = seco.fogo.guardar();
+    expect(abrir(texto, undefined)).toBeGreaterThan(20);
+    expect(abrir(texto, molhada)).toBe(0);
+    seco.trocar(0, 0);
+    Object.assign(molhado.janela, { agua: molhada });
+    molhado.trocar(0, 0);
+    expect(alem(seco, 32)).toBeGreaterThan(20);
+    expect(alem(molhado, 32)).toBe(0);
+  });
+
+  it('longe dela a queimada rebrota no ritmo da estação', () => {
+    const m = comecar();
+    m.tiro(24.5, 24.5);
+    m.passo(60);
+    m.trocar(480, 0);
+    // 30 dias de primavera.
+    m.passo(1, 86400);
+    m.trocar(0, 0);
+    expect(foto(m, (n) => n)).toEqual([]);
+  });
+
+  it('vai ao save e volta dele no começo, com a janela e o que está longe', () => {
+    const m = comecar();
+    expect([montar().fogo.guardar(), m.fogo.guardar()]).toEqual(['', '']);
+    m.tiro(24.5, 24.5);
+    m.passo(60);
+    const antes = foto(m, Math.round), texto = m.fogo.guardar();
+    const n = montar();
+    n.mudancas.queimadaDoSave = (s) => (s === 7 ? texto : undefined);
+    n.fogo.preparar({ ...n.primeira, estatico: undefined });
+    expect(foto(n, Math.round)).toEqual(antes);
+    // Só o começo lê o save: a janela seguinte não o soma de novo.
+    n.trocar(480, 0);
+    expect(foto(n, Math.round)).toEqual([]);
+  });
 });
 
 describe('ferir e fumaça', () => {

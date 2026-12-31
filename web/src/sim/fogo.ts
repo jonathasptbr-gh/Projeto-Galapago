@@ -37,8 +37,7 @@
  *   da estação (`crescimento`: primavera rápida, inverno parado).
  *
  * A grade vive na janela; a continuidade na troca de janela é
- * `copiarSobreposicaoDe`, como na água. A memória permanente da queimada
- * (fauna, população) é da G4.
+ * `copiarSobreposicaoDe`, como na água; o que sai dela fica em `queimada.ts`.
  *
  * Números de design em `dados/fogo.json`; o `PADRAO` repete os mesmos
  * valores (cfg ausente, parcial ou inválido não quebra).
@@ -252,6 +251,16 @@ export function crescimentoDaEstacao(estacao: number, cfg: unknown = {}): number
   return Math.max(0, daEstacao(c, 'crescimento_por_estacao', e));
 }
 
+/**
+ * As frações das três camadas depois de `dias` de crescimento, de uma vez: a mesma sucessão do passo (o arbusto espera meio
+ * capim; a árvore, meio arbusto), em conta fechada.
+ */
+export function rebrotaPorAlto([capim, arbusto, arvore]: readonly [number, number, number], dias: number, [rc, ra, rv]: readonly [number, number, number]): [number, number, number] {
+  const meioCapim = Math.max(0, (0.5 - capim) * rc), meioArbusto = meioCapim + Math.max(0, (0.5 - arbusto) * ra);
+  const mais = (f: number, d: number, r: number): number => Math.min(1, f + Math.max(0, d) / r);
+  return [mais(capim, dias, rc), mais(arbusto, dias - meioCapim, ra), mais(arvore, dias - meioArbusto, rv)];
+}
+
 /** As 8 vizinhas: as 4 de lado e depois as 4 em diagonal. */
 const VX = [1, -1, 0, 0, 1, -1, 1, -1], VZ = [0, 0, 1, -1, 1, 1, -1, -1];
 const DE_LADO = 4;
@@ -285,6 +294,11 @@ export class Fogo {
    * aquecendo (pendente); −1 = nenhum.
    */
   readonly foco: Int32Array;
+  /** O relógio (`relogio`) em que a célula pegou fogo sendo mato seco (−1: não foi), e aquele em que ela apagou. */
+  readonly acesaEm: Float64Array;
+  readonly apagouEm: Float64Array;
+  /** Segundos de fogo desde o começo do mundo: segue na troca de janela e no save. */
+  relogio = 0;
   /** Incrementa quando algo visível muda. */
   versao = 0;
 
@@ -329,6 +343,8 @@ export class Fogo {
     this.exposta = new Uint8Array(n);
     this.acesas = new Uint8Array(n);
     this.foco = new Int32Array(n).fill(-1);
+    this.acesaEm = new Float64Array(n).fill(-1);
+    this.apagouEm = new Float64Array(n);
     this._dose = new Float64Array(n);
     this._maiorDose = new Float64Array(n).fill(-1);
     this._seca = new Uint8Array(n);
@@ -410,7 +426,10 @@ export class Fogo {
       if (permanente) this.queimado[i] = 0;
     }
     this.aquecimento[i] = 0;
-    if (this.calor[i] > 0) this.soltarFoco(i);
+    if (this.calor[i] > 0) {
+      this.soltarFoco(i);
+      this.apagouEm[i] = this.relogio;
+    }
     this.calor[i] = 0;
     this.acesas[i] = 0;
     this.foco[i] = -1;
@@ -474,9 +493,57 @@ export class Fogo {
   }
 
   /** No verde junto do mato seco que arde, esta célula é das que ainda queimam? (A clareira de terra e o que já queimou, não.) */
-  private chamusca(i: number): boolean {
+  chamusca(i: number): boolean {
     const v = this.verdor[i], { chamusca, carga_minima } = this.cfg.seco;
     return v > 0 && v < 1 && this.combustivel(i) >= carga_minima && hashCelula(this.origem[0] + (i % this.largura), this.origem[1] + Math.floor(i / this.largura), this.semente ^ 0x2f35) < chamusca;
+  }
+
+  /** O tempo de agora deixa o mato mais seco que há levar o fogo adiante? */
+  arSeco({ secura, chuva, neve }: Readonly<Pick<AmbienteFogo, 'secura' | 'chuva' | 'neve'>>): boolean {
+    const { chuva_umidade, neve_umidade } = this.cfg.clima;
+    return clamp01(secura) * (1 - clamp01(chuva_umidade * clamp01(chuva) + neve_umidade * clamp01(neve))) >= this.cfg.seco.limiar;
+  }
+
+  /** Quanto dura (s) o fogo na célula cheia. */
+  duracao(i: number): number {
+    return CAMADAS.reduce((s, k) => (this.carga[k][i] > 0 ? Math.max(s, this._par[k].queima) : s), 0);
+  }
+
+  /** A célula que já queimou, com a fração que resta de cada camada (1: inteira). */
+  restaurar(i: number, capim: number, arbusto: number, arvore: number): void {
+    const fr = [capim, arbusto, arvore];
+    let falta = 0, total = 0;
+    CAMADAS.forEach((k, c) => {
+      const carga = this.carga[k][i];
+      this.resta[k][i] = Math.min(carga, carga * fr[c]);
+      falta += carga - this.resta[k][i];
+      total += carga;
+    });
+    this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    if (this.queimado[i] > 0) this._ativos.add(i);
+    this.versao++;
+  }
+
+  /** A célula ardeu no mato seco, de um relógio a outro, fora de vista. */
+  ardeu(i: number, de: number, ate: number): void {
+    this.acesaEm[i] = de;
+    this.apagouEm[i] = ate;
+  }
+
+  /** Quanto resta de cada camada da célula (1: inteira) depois de `s` segundos de fogo, se ela não tinha menos. */
+  sobraDepois(i: number, s: number): [number, number, number] {
+    return CAMADAS.map((k) => (this.carga[k][i] > 0 ? Math.min(this.resta[k][i] / this.carga[k][i], Math.max(0, 1 - s / this._par[k].queima)) : 1)) as [number, number, number];
+  }
+
+  /** A célula que pegou fogo no relógio `em`, fora de vista, e ainda arde. `seca`: era mato seco. */
+  reacender(i: number, em: number, seca: boolean): void {
+    this.sobraDepois(i, Math.max(0, this.relogio - em)).forEach((f, c) => { this.resta[CAMADAS[c]][i] = f * this.carga[CAMADAS[c]][i]; });
+    // A umidade já foi conferida por quem fez a conta.
+    const pegou = this.acender({ x: i % this.largura, y: Math.floor(i / this.largura) }, { ...AMBIENTE_NEUTRO, secura: 1 });
+    // A que só tinha restos não pega: já apagou, e é cinza.
+    if (!pegou) this.restaurar(i, ...this.sobraDepois(i, 0));
+    this.ardeu(i, seca ? em : -1, this.relogio);
+    this._ativos.add(i);
   }
 
   /** `seca` para a célula que já queima: conta o mato que havia nela, com a umidade `u` já lida. */
@@ -543,7 +610,9 @@ export class Fogo {
       }
     });
     if (!bits) return;
-    if (this.seca(i, amb, agua)) this.soltarBrasa(i, bits);
+    const seca = this.seca(i, amb, agua);
+    if (seca) this.soltarBrasa(i, bits);
+    this.acesaEm[i] = seca ? this.relogio : -1;
     this.acesas[i] = bits;
     this.calor[i] = calor;
     foco.refs++;
@@ -653,6 +722,7 @@ export class Fogo {
     let n = 0;
     while (this._resto >= sub && n < 50) {
       this._resto -= sub;
+      this.relogio += sub;
       // A rebrota anda em dias de jogo; reparte pelo número de subpassos.
       this.subpasso(sub, amb, (amb.dias * sub) / dt, agua);
       n++;
@@ -826,6 +896,7 @@ export class Fogo {
     this.calor[i] = 0;
     this.acesas[i] = 0;
     this.aquecimento[i] = 0;
+    this.apagouEm[i] = this.relogio;
     this.queimado[i] = 1;
   }
 
@@ -862,7 +933,7 @@ export class Fogo {
    * célula `(x, y)` daqui é a `(x + dx, y + dz)` da anterior (`dx`/`dz` =
    * origem nova − origem antiga). Combustível, fogo, aquecimento e marca
    * passam; a CARGA e a umidade de base são desta janela (as fichas já
-   * definidas). O que sai da janela se perde (memória da queimada é da G4).
+   * definidas). O que sai da janela é de `queimada.ts`.
    *
    * L4: por linha da sobreposição (cópia de trecho nos arrays e o mínimo com
    * a carga camada a camada); focos e conjunto ativo na ordem da anterior.
@@ -887,6 +958,8 @@ export class Fogo {
         this.aquecimento.set(anterior.aquecimento.subarray(a0, a0 + w), i0);
         this.queimado.set(anterior.queimado.subarray(a0, a0 + w), i0);
         this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
+        this.acesaEm.set(anterior.acesaEm.subarray(a0, a0 + w), i0);
+        this.apagouEm.set(anterior.apagouEm.subarray(a0, a0 + w), i0);
       }
       n = w * (y1 - y0);
     }
@@ -894,6 +967,7 @@ export class Fogo {
     // recontadas pelas células que continuam queimando nesta grade.
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
+    this.relogio = anterior.relogio;
     for (let i = 0; i < this.calor.length; i++) {
       if (this.calor[i] <= 0) continue;
       const f = this._focos.get(this.foco[i]);
