@@ -1,12 +1,13 @@
 {
- "_leia": "Um dedo faz tudo; dois só mexem na câmera. `limiares`: até `toque_max_px` do ponto em que tocou, o dedo é toque ou segurar (`toque_max_ms`, `segurar_min_ms`); dali até `joystick_limite_mm` (mm de tela), é o joystick, que pega depois de `joystick_espera_ms` e vai de `joystick_minimo` ao passo inteiro; além dele, ou passando depressa, desenha o caminho. `toque_duplo_*`: a janela e a distância do segundo toque. `desenho_min_px`: quanto arrastar o dedo que segura a corrida para ser traço novo. `desenho_min_ms` e `desenho_parado_ms`: quando a câmera lenta do desenho entra e solta (`planejamento.escala_tempo`). `mapa`: a ação do toque duplo e do segurar; o toque, o joystick e o caminho o jogo trata direto. O resto está em docs/guias/criatura.md, em Gestos e traço.",
+ "_leia": "Um dedo faz tudo; dois só mexem na câmera. `limiares`: até `toque_max_px` do ponto em que tocou, o dedo é toque ou segurar (`toque_max_ms`, `segurar_min_ms`); dali até `joystick_limite_mm` (mm de tela), é o joystick, que pega depois de `joystick_espera_ms` e vai de `joystick_minimo` ao passo inteiro; além dele, o traço inteiro, desde o toque, vira caminho. O traço rápido, que passa de `traco_rapido_mm` antes dessa espera, vira ali mesmo. `toque_duplo_*`: a janela e a distância do segundo toque. `desenho_min_px`: quanto arrastar o dedo que segura a corrida para ser traço novo. `desenho_min_ms` e `desenho_parado_ms`: quando a câmera lenta do desenho entra e solta (`planejamento.escala_tempo`). `mapa`: a ação do toque duplo e do segurar; o toque, o joystick e o caminho o jogo trata direto. O resto está em docs/guias/criatura.md, em Gestos e traço.",
  "limiares": {
   "toque_max_px": 16,
   "toque_max_ms": 260,
   "toque_duplo_janela_ms": 280,
   "toque_duplo_dist_px": 70,
   "segurar_min_ms": 380,
-  "joystick_limite_mm": 11,
+  "joystick_limite_mm": 20,
+  "traco_rapido_mm": 11,
   "joystick_espera_ms": 100,
   "joystick_minimo": 0.25,
   "desenho_min_px": 16,

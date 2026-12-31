@@ -180,7 +180,7 @@ describe('um dedo', () => {
     const alcance = (escolha: number): number => {
       const { corpo, caminho, arrastar } = montar();
       caminho.mudarSensibilidade(escolha);
-      arrastar(1, 200, 400, 90, 0);
+      arrastar(1, 200, 400, 140, 0);
       return caminho.fim()!.x - corpo.pos.x;
     };
     const { caminho } = montar(), padrao = caminho.sensibilidade();
@@ -534,7 +534,7 @@ describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
 
   it('o aparelho gira: o traço já feito fica onde foi desenhado, e o dedo segue sem salto', () => {
     const { pagina, tela, caminho, entrada, caber, quadro, arrastar, noMundo } = montar();
-    arrastar(1, 200, 400, 90, 0);
+    arrastar(1, 100, 400, 190, 0);
     // Este ponto só vira chão no próximo quadro: a tela gira antes dele.
     pagina.dedo(tela, 'move', 1, 350, 400);
     const antes = noMundo(caminho.fim()!);

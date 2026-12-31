@@ -82,8 +82,8 @@ test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nad
     ok({ fim: f ? { x: g.origem.x + f.x / 32, y: g.origem.y + f.y / 32 } : null, altura: g.rig.height, naTela: g.rig.alturaNaTela, inclina: g.rig.pitch, desfoque: g.pipeline.uniforms.uTilt.value, perdido: g.pipeline.renderer.getContext().isContextLost(), mesma: window.__mesma === true });
   }))));
   const andou = (a, b) => Math.hypot(b.fim.x - a.fim.x, b.fim.y - a.fim.y);
-  await toque('touchStart', 90, 580);
-  for (let k = 1; k <= 6; k++) await toque('touchMove', 90 + k * 17, 580 - k * 13);
+  await toque('touchStart', 72, 592);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', 72 + k * 20, 592 - k * 15);
   await expect.poll(async () => (await ler()).fim !== null).toBe(true);
   const emPe = await ler();
   await page.setViewportSize({ width: 780, height: 360 });

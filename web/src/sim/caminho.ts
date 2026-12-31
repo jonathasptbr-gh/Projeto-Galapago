@@ -137,8 +137,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
   }
 
   /**
-   * Do joystick ao caminho ela segue na direção de antes, e o traço ainda curto anda com ela: pedido antes de ter de onde
-   * puxá-la, ele nasceria já andado, e ela pararia. Devolve se já dá um caminho.
+   * O traço nasce nela e anda com ela até dar um caminho (na corrida, ou com o dedo no céu, ele começa curto): pedido antes de
+   * ter de onde puxá-la, nasceria já andado, e ela pararia. Devolve se já dá um caminho.
    */
   function brotou(traco: Vec2[]): boolean {
     const corpo = comandos.corpo(), [de, ate] = [traco[0], traco[traco.length - 1]];
@@ -265,7 +265,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       if (!gestos.desenhando()) return;
       const traco = lerTraco();
       if (pedido || brotou(traco)) pedido = comandos.tracar(traco, !pedido).startsWith('ok') || pedido;
-      // O dedo no céu, ou parado logo além do limite, não faz caminho: ela para.
+      // O dedo que saiu do raio pelo céu não faz caminho: ela para.
       if (!pedido && (!gestos.mexendo() || le.agora() - cresceuEm > cfg.limiares.desenho_parado_ms)) largar();
     },
     /** O que o dedo já desenhou vira chão com a câmera de agora (ela vai mudar). */

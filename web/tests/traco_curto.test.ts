@@ -3,10 +3,11 @@ import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { Rng } from '../src/sim/rng';
+import { comprimento } from '../src/sim/trajetoria';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
-/** O traço curto (docs/guias/criatura.md#gestos-e-traço): o começo é um joystick; do limite em diante, o caminho. */
+/** O traço curto (docs/guias/criatura.md#gestos-e-traço): perto do toque, o dedo é um joystick; além do raio, vale o traço inteiro. */
 
 const LIM = gestosJson.limiares, PASSO = acoesJson.mover.velocidade_caminhada, TROTE = acoesJson.mover.velocidade;
 const LIMITE = LIM.joystick_limite_mm * PX_POR_MM, ZONA = LIM.toque_max_px;
@@ -110,16 +111,19 @@ describe.each(RITMOS)('o joystick, com %i passo(s) por quadro', (ritmo) => {
 });
 
 describe.each(RITMOS)('do joystick ao caminho, com %i passo(s) por quadro', (ritmo) => {
-  it('passando do limite, o caminho começa nela e só leva o que o dedo andou dali em diante', () => {
+  it('passando do limite, o caminho sai dela com o traço inteiro, desde o toque', () => {
     const m = mesa(ritmo);
+    let nasceu: { traco: Vec2[]; pos: Vec2; andou: number } | null = null;
     m.descer();
-    levar(m, v2(200 + LIMITE + 40, 400), 900);
-    expect(m.caminho.desenhando()).toBe(true);
-    // 40 px além do limite, em dobro para o lado; ela já andou um pouco dele.
-    const falta = m.caminho.fim()!.x - m.corpo.pos.x;
-    expect(falta).toBeLessThanOrEqual(80);
-    expect(falta).toBeGreaterThan(80 - TROTE * 0.35);
-    // Reto, a menos do balanço da estrada.
+    levar(m, v2(200 + LIMITE + 40, 400), 900, () => {
+      if (m.corpo.emRota()) nasceu ??= { traco: m.corpo.traco.map((p) => ({ ...p })), pos: { ...m.corpo.pos }, andou: m.corpo.pos.x - 200 };
+      // Dentro do raio, nada na tela.
+      else expect([m.caminho.desenhando(), m.caminho.fim()]).toEqual([false, null]);
+    });
+    expect(nasceu!.andou).toBeGreaterThan(5);
+    expect(distance(nasceu!.traco[0], nasceu!.pos)).toBeLessThan(1);
+    // Em dobro para o lado, com o que o dedo andou dentro do raio.
+    expect(m.corpo.traco.at(-1)!.x - m.corpo.traco[0].x).toBeCloseTo(2 * (LIMITE + 40), 6);
     expect(Math.abs(m.corpo.pos.y - 640)).toBeLessThan(6);
   });
 
@@ -154,21 +158,23 @@ describe.each(RITMOS)('do joystick ao caminho, com %i passo(s) por quadro', (rit
 });
 
 describe('o dedo devagar além do limite', () => {
-  it.each([15, 20, 30, 40, 60])('a %i px/s, ela o acompanha no mesmo ritmo, sem parar nem arrancar, e chega a ele', (px) => {
+  const SOBRA = 420, ALCANCA_S = 6;
+  it.each([15, 20, 30, 40, 60])('a %i px/s, ela trota até perto dele, segue no mesmo ritmo, sem parar nem arrancar, e chega a ele', (px) => {
     for (const ritmo of RITMOS) {
       const m = mesa(ritmo), v: number[] = [];
       let de = { ...m.corpo.pos };
       m.descer();
-      levar(m, v2(200 + LIMITE + 150, 400), ((LIMITE + 150) / px) * 1000, () => {
+      levar(m, v2(200 + LIMITE + SOBRA, 400), ((LIMITE + SOBRA) / px) * 1000, () => {
         v.push(distance(de, m.corpo.pos) / (DT * ritmo));
         de = { ...m.corpo.pos };
       });
-      // Já no caminho, passados os dois primeiros segundos dele: o dobro do dedo, até o trote.
-      const pega = v.slice(Math.ceil(((LIMITE / px + Math.min(2, 60 / px)) * 60) / ritmo)), segue = Math.min(2 * px, TROTE);
+      for (let k = 1; k < v.length; k++) expect(v[k] - v[k - 1], `${px} px/s, quadro ${k}`).toBeLessThan(TROTE * 0.12 * ritmo);
+      // Andado o que ele já tinha desenhado (e mais dois segundos), o dobro do dedo, até o trote.
+      const pega = v.slice(Math.ceil(((LIMITE / px + ALCANCA_S) * 60) / ritmo)), segue = Math.min(2 * px, TROTE);
       expect(pega.length).toBeGreaterThan(10);
       expect(Math.min(...pega), `${px} px/s, ritmo ${ritmo}`).toBeGreaterThan(segue * 0.6);
       expect(Math.max(...pega), `${px} px/s, ritmo ${ritmo}`).toBeLessThan(Math.min(segue * 1.5, TROTE * 1.001));
-      m.rodar(3 / ritmo);
+      m.rodar(5 / ritmo);
       expect(distance(m.corpo.pos, m.caminho.fim()!)).toBeLessThan(16);
       m.soltar();
       const em = { ...m.corpo.pos };
@@ -220,18 +226,16 @@ describe('solto o dedo devagar', () => {
     expect(distance(m.corpo.pos, fim)).toBeLessThan(acoesJson.rota.freio_extra_px);
   });
 
-  it('o traço curto demais para ser caminho a para, com o dedo ainda na tela', () => {
+  it('mal passou do limite, já vale o traço inteiro, e o dedo que segue o continua', () => {
     const m = mesa();
     apontar(m, LIMITE - 2);
     m.rodar(0.5);
     levar(m, v2(200 + LIMITE + 1.5, 400), 100);
-    m.rodar(0.5);
-    const em = { ...m.corpo.pos };
-    m.rodar(3);
-    expect(distance(em, m.corpo.pos)).toBeLessThan(1);
-    // O dedo segue, e o caminho nasce.
+    m.rodar(0.1);
+    const comprido = (): number => m.corpo.traco.at(-1)!.x - m.corpo.traco[0].x;
+    expect(comprido()).toBeCloseTo(2 * (LIMITE + 1.5), 6);
     levar(m, v2(200 + LIMITE + 80, 400), 300);
-    expect(m.corpo.emRota()).toBe(true);
+    expect(comprido()).toBeCloseTo(2 * (LIMITE + 80), 6);
   });
 
   it('correndo, o dedo que desenha logo à frente não a freia', () => {
@@ -247,6 +251,111 @@ describe('solto o dedo devagar', () => {
       expect(m.corpo._vel).toBeGreaterThan(TROTE * 1.5);
     });
     expect(perto).toBeLessThan(44);
+  });
+});
+
+describe('devagar ou depressa, a mesma forma dá o mesmo caminho', () => {
+  /** Pontos do traço, em raios do joystick, a partir do toque. */
+  const FORMAS: Record<string, [number, number][]> = {
+    reta: [[0, -2]],
+    canto: [[0, -0.7], [1.6, -0.7]],
+    curva: [[0.2, -0.4], [0.5, -0.7], [0.9, -0.85], [1.5, -0.9]],
+    S: [[0.5, -0.2], [0.5, -0.5], [-0.3, -0.7], [-0.2, -1.6]],
+    U: [[0, -0.8], [0.4, -0.8], [0.4, 0.2], [0.4, 1.4]],
+  };
+  /** Desenha a forma a `px` px/s; `pausa`: o dedo hesita tanto (s) em cada canto. */
+  function desenhar(forma: string, px: number, ritmo: number, pausa = 0): Mesa {
+    const m = mesa(ritmo);
+    m.descer();
+    for (const [x, y] of FORMAS[forma]) {
+      const ate = v2(200 + x * LIMITE, 400 + y * LIMITE);
+      levar(m, ate, (distance(m.dedo, ate) / px) * 1000);
+      if (pausa) m.rodar(pausa / ritmo);
+    }
+    return m;
+  }
+  /** O ponto do traço a `u` (0 a 1) do comprimento dele, a partir do começo. */
+  function em(traco: Vec2[], u: number): Vec2 {
+    let falta = u * comprimento(traco);
+    for (let k = 1; k < traco.length; k++) {
+      const l = distance(traco[k - 1], traco[k]);
+      if (falta <= l && l > 0) return v2(traco[k - 1].x - traco[0].x + ((traco[k].x - traco[k - 1].x) * falta) / l, traco[k - 1].y - traco[0].y + ((traco[k].y - traco[k - 1].y) * falta) / l);
+      falta -= l;
+    }
+    return v2(traco.at(-1)!.x - traco[0].x, traco.at(-1)!.y - traco[0].y);
+  }
+
+  it.each(Object.keys(FORMAS))('%s', (forma) => {
+    const rapido = desenhar(forma, 3000, 1);
+    expect(rapido.pedidos).not.toContain('dirigir');
+    for (const ritmo of RITMOS) for (const [px, pausa] of [[600, 0], [250, 0], [120, 0], [60, 0], [250, 0.4]]) {
+      const m = desenhar(forma, px, ritmo, pausa), qual = `${px} px/s, ritmo ${ritmo}, pausa ${pausa}`;
+      if (px <= 250) expect(m.pedidos, qual).toContain('dirigir');
+      expect(m.caminho.desenhando(), qual).toBe(true);
+      if (m.corpo.tracoFeito()) continue;
+      for (const u of [0.1, 0.25, 0.5, 0.75, 1]) expect(distance(em(m.corpo.traco, u), em(rapido.corpo.traco, u)), `${qual}, a ${u}`).toBeLessThan(6);
+    }
+  });
+});
+
+describe('o joystick usado por muito tempo', () => {
+  /** O traço com que o caminho nasce, dela para a frente. */
+  function sair(m: Mesa, ate: Vec2, ms = 400): Vec2[] {
+    let nasceu: Vec2[] = [], pos = m.corpo.pos;
+    levar(m, ate, ms, () => {
+      if (!nasceu.length && m.corpo.emRota()) [nasceu, pos] = [m.corpo.traco.map((p) => ({ ...p })), { ...m.corpo.pos }];
+    });
+    expect(distance(nasceu[0], pos)).toBeLessThan(1);
+    return nasceu;
+  }
+  /** Uma reta dela até onde o dedo saiu do raio (o resto do quadro ainda pode virar), com o comprimento do toque até ele. */
+  function ehReta(traco: Vec2[], m: Mesa, saiu: Vec2): void {
+    const [de, cruzou] = [traco[0], traco[1]], d = v2(cruzou.x - de.x, cruzou.y - de.y), l = Math.hypot(d.x, d.y);
+    const r = v2(saiu.x - 200, saiu.y - 400), dedo = Math.hypot(r.x, r.y);
+    expect((d.x * r.x + d.y * r.y) / (l * dedo)).toBeGreaterThan(0.95);
+    expect(l).toBeGreaterThan(LIMITE * 0.99);
+    // O que o dedo andou no mesmo quadro, e nada além.
+    expect(comprimento(traco) - l).toBeLessThan(40 * m.passosPorQuadro);
+  }
+
+  it.each(SEMENTES)('semente %i: o dedo que segurou rumos sai com uma reta, dela para onde ele aponta', (s) => {
+    const rng = new Rng(s), m = mesa(s % 2 ? 1 : 4);
+    m.descer();
+    for (let k = rng.int(2, 6); k > 0; k--) {
+      const a = rng.range(0, Math.PI * 2), r = rng.range(ZONA + 10, LIMITE - 5);
+      levar(m, v2(200 + Math.cos(a) * r, 400 + Math.sin(a) * r), rng.range(150, 600));
+      m.rodar(rng.range(1.2, 4) / m.passosPorQuadro);
+    }
+    expect(m.caminho.desenhando()).toBe(false);
+    expect(distance(m.corpo.pos, v2(200, 640))).toBeGreaterThan(5);
+    // Segue para fora no último rumo, um pouco para o lado.
+    const a = Math.atan2(m.dedo.y - 400, m.dedo.x - 200) + rng.range(-0.5, 0.5);
+    const fora = v2(200 + Math.cos(a) * LIMITE * 1.2, 400 + Math.sin(a) * LIMITE * 1.2);
+    ehReta(sair(m, fora), m, fora);
+  });
+
+  it('dando voltas sem parar, também', () => {
+    const m = mesa();
+    m.descer();
+    for (let k = 0; k <= 24; k++) levar(m, v2(200 + Math.cos(k / 2) * 70, 400 + Math.sin(k / 2) * 70), 250);
+    expect(m.caminho.desenhando()).toBe(false);
+    const fora = v2(200 + (m.dedo.x - 200) * 2.2, 400 + (m.dedo.y - 400) * 2.2);
+    ehReta(sair(m, fora), m, fora);
+  });
+
+  it('parado de novo no lugar do toque, o que vem depois é um traço novo, com a forma dele', () => {
+    const m = mesa();
+    m.descer();
+    levar(m, v2(280, 400), 300);
+    m.rodar(2);
+    levar(m, v2(200, 400), 300);
+    m.rodar(1.2);
+    levar(m, v2(200, 330), 300);
+    const traco = sair(m, v2(200 + LIMITE * 1.2, 330));
+    // Sobe 70 px e vira: nada do rumo de antes.
+    expect(Math.min(...traco.map((p) => p.y)) - traco[0].y).toBeCloseTo(-70, 0);
+    expect(comprimento(traco)).toBeLessThan(70 + 2 * LIMITE * 1.2 + 2);
+    expect(traco.filter((p) => p.y - traco[0].y > -60).every((p) => Math.abs(p.x - traco[0].x) < 1)).toBe(true);
   });
 });
 
@@ -379,11 +488,11 @@ describe('o joystick e o resto', () => {
   });
 
   it('o dedo que passa do limite onde a tela não é chão a para, em vez de deixá-la andando', () => {
-    const m = new Mesa({ le: { chao: (p) => (p.y < 350 ? null : { ...p }) } });
+    const m = new Mesa({ le: { chao: (p) => (p.y < 395 ? null : { ...p }) } });
     m.descer();
-    levar(m, v2(200, 340), 500);
+    levar(m, v2(200, 400 - LIMITE + 5), 500);
     expect(m.corpo.dirigindo()).toBe(true);
-    levar(m, v2(200, 300), 300);
+    levar(m, v2(200, 400 - LIMITE - 40), 300);
     const em = { ...m.corpo.pos };
     m.rodar(2);
     expect(m.corpo.dirigindo()).toBe(false);

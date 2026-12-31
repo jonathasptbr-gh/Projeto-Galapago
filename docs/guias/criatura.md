@@ -44,7 +44,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | gesto | o que faz |
 |---|---|
 | arrastar um dedo, devagar e perto | joystick: ela anda para onde ele aponta, até o passo normal |
-| arrastar além do limite, ou depressa | desenha a rota no chão, ao vivo |
+| arrastar além do raio, ou depressa | desenha a rota no chão, ao vivo, com o traço inteiro desde o toque |
 | um toque, no meio de um traço | com FOGO, [tiro](#toque-e-habilidades-e2b) no destino; senão, nada |
 | dois toques | bote |
 | segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
@@ -53,14 +53,14 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | segurar parada, sem ícone | com CRATERA, abre uma (no embalo do fim da rota, nada) |
 | dois dedos | giro ou zoom |
 
-- **Joystick, o começo do traço:** da beira do toque (`toque_max_px`) até `joystick_limite_mm`, a velocidade vai de `joystick_minimo` ao passo inteiro, pela distância do dedo ao ponto em que tocou. O tempo corre normal.
-  - Dedo parado mantém a velocidade. Ao soltar, ou de volta ao ponto do toque, ela para na hora; o dedo que fica nesse ponto passa a segurar.
-  - Só pega com o dedo `joystick_espera_ms` ali dentro: o traço rápido passa antes, e vale inteiro desde o toque. Conta a hora dos eventos, não a do quadro.
-  - De pé numa pedra da travessia, ele só a vira: quem segue pelas pedras é o caminho.
-  - O limite é em milímetros de tela (`PX_POR_MM`, uma conta média: o navegador não diz o tamanho dela).
-- **Passou do limite, é caminho:** nasce nela, só com o que o dedo andou dali em diante, e com o mesmo dedo não volta a ser joystick.
+- **Joystick, o começo do traço:** da beira do toque (`toque_max_px`) até o raio (`joystick_limite_mm`, em mm de tela por `PX_POR_MM`, uma conta média), a velocidade vai de `joystick_minimo` ao passo inteiro, pela distância do dedo ao ponto em que tocou. O tempo corre normal.
+  - Dedo parado mantém a velocidade. Ao soltar, ou de volta ao ponto do toque, ela para na hora; o dedo que fica nesse ponto passa a segurar. De pé numa pedra da travessia, ele só a vira: quem segue pelas pedras é o caminho.
+  - Só pega com o dedo `joystick_espera_ms` ali dentro. O traço rápido, que passa de `traco_rapido_mm` antes disso, já é caminho ali. Conta a hora dos eventos, não a do quadro.
+- **O traço é guardado desde o toque** (operador), sem aparecer dentro do raio. Passou do raio, aparece e vale **inteiro**, com a forma que o dedo fez, a mesma do traço rápido (`desdeOToque`). Não volta a ser joystick com o mesmo dedo.
+  - Sai dela, onde ela está: o que ela andou a passo não come o começo do traço nem a faz voltar.
+  - **Quem dirigia não rabisca o chão:** se o dedo ficou parado num rumo (`FIRME_MS`) ou deu voltas (`VOLTAS_RAIOS`) dentro do raio, vale a reta do toque até ele. Voltar ao ponto do toque e ficar ali (o segurar) recomeça o traço.
 - **Rota:** trota sempre. A saída tem rampa; no fim sobra um pouco de inércia.
-- **Atrás do dedo que ainda desenha** (`ACOMPANHA_PX`): perto do fim do traço a velocidade cai com o que falta, e ela vai no ritmo dele. O traço ainda curto anda com ela, até dar um caminho (`brotou`). Solto o dedo, ela acelera pela rampa; correndo, o teto não vale.
+- **Atrás do dedo que ainda desenha** (`ACOMPANHA_PX`): perto do fim do traço a velocidade cai com o que falta, e ela vai no ritmo dele. O traço ainda curto (na corrida) anda com ela, até dar um caminho (`brotou`). Solto o dedo, ela acelera pela rampa; correndo, o teto não vale.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.

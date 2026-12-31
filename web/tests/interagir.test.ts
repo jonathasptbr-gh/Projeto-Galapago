@@ -284,8 +284,8 @@ describe('o gesto', () => {
     expect(pediu.at(-1)).toBe('soltar');
     expect(m.corpo.fazendo()).toBeNull();
     expect(m.corpo.dirigindo()).toBe(true);
-    // Além do limite, o caminho é só o pedaço novo.
-    m.arrastar(80);
+    // Além do limite, é caminho.
+    m.arrastar(140);
     m.quadro(2);
     expect(m.caminho.desenhando()).toBe(true);
     m.soltar();

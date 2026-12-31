@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
-// E6a — o traço curto com toques reais do Chromium num celular: devagar, o dedo é um joystick; além do limite, o caminho
-// começa nela; rápido, é caminho desde o toque. A regra, em números: tests/traco_curto.test.ts.
+// E6a — o traço curto com toques reais do Chromium num celular: devagar, o dedo é um joystick; além do raio, vale o
+// traço inteiro, desde o toque, o mesmo do traço rápido. A regra, em números: tests/traco_curto.test.ts.
 test.describe.configure({ mode: 'parallel' });
 test.use({ viewport: { width: 384, height: 832 }, hasTouch: true, isMobile: true });
 
@@ -52,7 +52,7 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     await zerar();
     await viver(1);
     const perto = await ler();
-    for (let k = 1; k <= 8; k++) await toque('touchMove', [217 + k * 5, 560]);
+    for (let k = 1; k <= 8; k++) await toque('touchMove', [217 + k * 11, 560]);
     await viver(0.6);
     await zerar();
     await viver(1);
@@ -70,14 +70,18 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     expect([depois.x, depois.y]).toEqual([parou.x, parou.y]);
   });
 
-  let depoisDoJoystick = 0;
-  await test.step('do joystick ao caminho: ele começa nela, só com o que passou do limite, e não volta atrás', async () => {
-    await toque('touchStart', [120, 560]);
-    for (let k = 1; k <= 8; k++) await toque('touchMove', [120 + k * 5, 560]);
+  let devagar = 0;
+  await test.step('do joystick ao caminho: escondido até o limite, sai dela com o traço inteiro, e o dedo de volta não o desfaz', async () => {
+    await toque('touchStart', [100, 560]);
+    for (let k = 1; k <= 8; k++) await toque('touchMove', [100 + k * 13, 560]);
     await expect.poll(async () => (await ler()).anda).toBe(true);
-    for (let k = 1; k <= 10; k++) await toque('touchMove', [160 + k * 10, 560]);
-    await expect.poll(async () => (await ler()).emRota).toBe(true);
-    const longo = await ler();
+    await viver(0.5);
+    expect(await ler()).toMatchObject({ emRota: false, comprido: 0 });
+    for (let k = 1; k <= 8; k++) await toque('touchMove', [204 + k * 7, 560]);
+    await expect.poll(async () => { devagar = (await ler()).comprido; return (await ler()).emRota && devagar; }).toBeGreaterThan(0);
+    // O quadro que lê o último ponto pode ainda vir.
+    await viver(0.1);
+    devagar = (await ler()).comprido;
     for (let k = 1; k <= 7; k++) await toque('touchMove', [260 - k * 18, 560]);
     await viver(0.3);
     await zerar();
@@ -85,7 +89,6 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     const volta = await ler();
     expect(volta.dirigiu).toBe(0);
     await toque('touchEnd');
-    depoisDoJoystick = longo.comprido;
     await page.evaluate(() => window.__GALAPAGO__.corpo.cancelarRota());
     await viver(0.5);
   });
@@ -101,9 +104,8 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     await expect.poll(async () => (await ler()).emRota).toBe(true);
     const r = await ler();
     expect(r.dirigiu).toBe(0);
-    // Do arrasto de 140 px, só os ~70 além do limite viraram caminho; destes 180, todos.
-    expect(depoisDoJoystick).toBeGreaterThan(0);
-    expect(depoisDoJoystick).toBeLessThan((r.comprido / 180) * 100);
+    // Os 160 px do arrasto devagar viraram caminho como estes 180: inteiros.
+    expect(devagar / 160 / (r.comprido / 180)).toBeCloseTo(1, 1);
     await toque('touchEnd');
     await expect.poll(async () => (await ler()).maior, { message: 'o caminho trota' }).toBeGreaterThan(PASSO * 1.5);
   });
