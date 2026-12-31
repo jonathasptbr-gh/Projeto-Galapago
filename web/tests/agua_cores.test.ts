@@ -187,6 +187,8 @@ describe('a água da grade', () => {
     expect(lidas).toBe(1);
     expect(campo.em(2.5, 1.5)).toEqual({ tinta: [1, 0], peso: 1 });
     expect(campo.em(2.5, 5.5)).toEqual({ tinta: [0, 1], peso: 1 });
+    // A 2 u de uma e a 3 u da outra, a segunda já entra um pouco.
+    expect(campo.em(2.5, 2.5).tinta[0]).toBeCloseTo(0.9, 6);
     // No meio do caminho, metade de cada; e nenhum salto entre as duas.
     expect(campo.em(2.5, 3).tinta.map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
     for (let z = 0.5; z < 5.5; z += 0.1) expect(Math.abs(campo.em(2.5, z).tinta[0] - campo.em(2.5, z + 0.1).tinta[0])).toBeLessThan(0.11);

@@ -177,7 +177,7 @@ export function zonaDaCheia(
 /** Até onde (u) da beira a água que saiu do rio ou do lago ainda tem a cor deles; dali em diante, a da poça. */
 export const COR_DO_RIO_NA_TERRA: readonly [number, number] = [1, 4];
 
-/** Quanto (u) além da célula de rio mais perto as outras ainda entram na cor da terra: só com a mais perto, a cor pulava de uma à outra. */
+/** Quanto (u) além da célula de rio mais perto as outras ainda entram na cor da terra: só com a mais perto, ela trocava de cor inteira de uma célula à vizinha. */
 const JUNTA_CORES = 1.5;
 
 /** A cor (lodo, folhas) da água num ponto da grade e quanto (0..1) ela vale contra a da poça. */
