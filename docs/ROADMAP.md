@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador):** a [organização](estudos/organizacao/README.md) do código e dos documentos, sozinha. Depois, o **esqueleto do jogo novo, de ponta a ponta** e cru.
-- **Ordem (operador):** organização, esqueleto e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada das outras seções corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
+- **Ordem (operador):** a [organização](estudos/organizacao/README.md), sozinha; o CM1; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. Nada mais corre ao lado do esqueleto, salvo defeito que atrapalhe o jogo.
+- **CM1, [contornos macios](estudos/contornos-macios/README.md):** o visual COMPLETO já aprovado: beira e copas sem contorno escuro, grama em massa, lobo e plantas arredondados.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -45,7 +45,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
-Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples. **Vem logo depois da organização, antes de tudo o que está abaixo** (operador): o mapa de hoje basta para a experiência.
+Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples. O mapa de hoje basta para a experiência (operador).
 
 Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, nesta ordem; E6c, E6h e E6i, em paralelo.
 
