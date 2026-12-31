@@ -43,7 +43,7 @@ Dados: `clima.json`
 - **Neve** é precipitação com frio (`neve.limiar_c`), não um estado.
 - O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
 - **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia.
-- **Conferir:** testes `clima` e `clima_luz_vento`.
+- **Conferir:** teste `clima`.
 
 ## Céu e luz
 
@@ -126,7 +126,7 @@ Arquivos: `sim/folhagem.ts`, `sim/folhas_especie.ts`, `folhagem_view.ts`
 
 Dados: `folhagem.json`
 
-- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores: as da espécie, na estação em que ela tem cor própria, ou as gerais.
+- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores: as da espécie, na estação em que ela tem cor própria, ou as gerais; a perene sem cor própria fica com a da malha.
 - **Queda:** as folhas brotam no começo da primavera e caem ao longo do outono, aos poucos (`desfolhaGradual`); o salgueiro é o último.
 - **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
 - **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.
@@ -149,7 +149,7 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Também a levantam** o sopro do pulo e a rajada. Molhada, podre ou sob a neve, quase não se mexe. No chão, o vento só treme a ponta dela; a neve cobre e o fogo queima.
 - **No ar** ela sai do lote (tamanho zero) e é desenhada numa malha só (`folhas-chao:no-ar`, até `MAX_VOANDO`); ao pousar volta. O buffer do lote só é escrito nessas duas horas.
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
-- **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% dos triângulos da tela; o resto da janela fica fora do recorte da câmera.
+- **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700); o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
 - **Conferir:** `__GALAPAGO__.folhasNoAr()`; a etapa da GPU `grama` as soma. Testes `folhas_chao` e `folhas_soltas`.
 
@@ -286,7 +286,7 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 - O vaivém nunca para: curto e lento na calma, largo na rajada e no sopro. Mecha longa é mais lenta e cada uma tem a sua fase.
 - O vento da cortina sobe com a rajada e volta devagar (`ACUMULO_CORTINA`): o ar segura a mecha.
-- O sopro do bote a empurra para fora da linha do pulo.
+- O sopro do bote a empurra para fora da linha do pulo, com atraso por mecha.
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem. Testes `arvore_vento_acumula` e `arvore_sopros_somam`.
 
