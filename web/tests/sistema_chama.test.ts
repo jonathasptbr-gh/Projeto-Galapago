@@ -156,6 +156,8 @@ describe('a chama e a fumaça no quadro', () => {
     ir(0);
     expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
     p.anda(0, 1);
+    expect(f.temQuentes).toBe(true);
+    expect(p.conta().instancias).toBeGreaterThan(p.conta().nuvens + 20);
     soOndeArde();
     // Apagado longe, pela chuva: volta só a marca. O mesmo pelo save, numa partida nova.
     ir(640);
