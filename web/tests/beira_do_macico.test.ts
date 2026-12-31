@@ -47,11 +47,4 @@ describe('as manchas da beira do maciço no jogo', () => {
     expect(main).toMatch(/const acabar = \(\): void => \{\n\s+w\.terminate\(\);\n\s+planoNoWorker = null;/);
     expect(main).toMatch(/w\.onerror = acabar;\n\s+w\.postMessage\(\{ formasDe: semente \}/);
   });
-  it('o fogo usa a serra que o Worker mandou, no boot e na troca com os extras vencidos por uma cratera: refazê-la leria a rocha a frio', () => {
-    expect(main).toMatch(/if \(estatico\?\.serra\) serraDoMapa\.set\(mapa, estatico\.serra\);/);
-    expect(main).toMatch(/pronto \?\? fogoDaJanela\(mapaJanela, .*, serraDoMapa\.get\(mapaJanela\)\)/);
-    const doBoot = main.slice(main.indexOf("marcarBoot('mapa')"), main.indexOf("marcarBoot('aquecerTroca')")).match(/fogoDaJanela\(.*\)/g)!;
-    expect(doBoot.length).toBe(2);
-    for (const f of doBoot) expect(f).toContain('feito?.estatico?.serra');
-  });
 });

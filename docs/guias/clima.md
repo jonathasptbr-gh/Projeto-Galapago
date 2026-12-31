@@ -321,11 +321,11 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 
 ## Fogo
 
-Arquivos: `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
+Arquivos: `sistemas/fogo.ts`, `sim/fogo.ts`, `sim/fogo_janela.ts`, `fogo_view.ts`, `queima_grama.ts`, `queima_chao.ts`
 
 Dados: `fogo.json`
 
-Uma grade de fogo por janela. Cada célula tem três camadas de combustível: capim, arbusto e árvore, conforme bioma, espécie e sub-bosque.
+Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas/fogo.ts) muda. Cada célula tem três camadas de combustível: capim, arbusto e árvore, conforme bioma, espécie e sub-bosque.
 
 - **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só no estado tempestade com pouca chuva, no começo dela ou quando neva. Com CLIMA: TEMPESTADE forçado ele não cai. Correr não deixa fogo: é a habilidade da água.
 - **Espalha** pelo calor às vizinhas, até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento. Queima um trecho e para: decisão do operador, a vegetação é verde.
@@ -347,4 +347,4 @@ Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. 
 - A malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada.
 - Um quadrado por célula deitado sobre o chão mostra a grade, e o relevo o fura.
 
-**Conferir:** testes `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.
+**Conferir:** testes `sistema_fogo`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`.

@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` ([como passam](#migrar-um-sistema-antigo)); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts), as [pegadas](../../web/src/sistemas/pegadas.ts) e o [vento](../../web/src/sistemas/vento.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` ([como passam](#migrar-um-sistema-antigo)); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts), as [pegadas](../../web/src/sistemas/pegadas.ts), o [vento](../../web/src/sistemas/vento.ts) e o [fogo](../../web/src/sistemas/fogo.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 
@@ -37,16 +37,16 @@ O `main.ts` só liga esse botão e o pedido a dono ainda no central; guarda rel�
 - **Nascer:** todos quando a página carrega, e logo a primeira `tela`, ainda sem mundo; com o mapa pronto, `preparar`, a cena, o aviso `copas`, `tela` de novo, `aquecer`. A ordem da lista é a de `preparar` e a de ouvir os avisos.
 - **O quadro:** uma chamada por linha, com `fase(F.x)` e `etapa(E.y)` entre elas, sem condição, conta nem estado. O que só vale no quadro vai por argumento (`const fatos = criatura.fatos()`): fora de ordem, não compila.
   A ordem inteira está também em `tests/ordem_do_quadro.test.ts`, que cobra linha por linha: a nova entra nos dois.
-- **O que ainda é do central** chega à lista em `r`, pelo dono que vai ter (`r.fogo.passo(q)`; `linhasDoCentral`), e ao `jogo` já na forma dele (`partesDoCentral`). Migrar troca essas linhas; quem lê não muda.
+- **O que ainda é do central** chega à lista em `r`, pelo dono que vai ter (`r.agua.passo(q)`; `linhasDoCentral`), e ao `jogo` já na forma dele (`partesDoCentral`). Migrar troca essas linhas; quem lê não muda.
 - **`q`** é um objeto só, reescrito, que ninguém guarda: `real` (s), `dt` (com a câmera lenta), `tempo` (soma de `dt`), `calendario` (segundos dele no quadro, nunca negativos) e `agora` (relógio do navegador).
 
 ## Dono único
 
-- Só o sistema muda o próprio estado. Os outros **perguntam** (`fogo.queimando(x, z)`) ou **pedem** (`fogo.acender(x, z)`), em metros de mundo: célula e px envelhecem na troca de janela. Pedido cuja resposta decide a linha seguinte se faz na hora (o golpe que atordoa).
+- Só o sistema muda o próprio estado. Os outros **perguntam** (`fogo.queimando(x, z)`) ou **pedem** (`fauna.abalar(tipo, x, z)`), em metros de mundo: célula e px envelhecem na troca de janela. Pedido cuja resposta decide a linha seguinte se faz na hora (o golpe que atordoa).
 - **O pedido fica na fila do dono.** Se outros a leem (o abalo), ele a esvazia depois do último leitor; se só ele a lê, no começo do passo dele. Nunca no fim do quadro.
 - **Quem muda o mundo avisa** por `jogo.avisar.<tipo>(dado)`. Todos ouvem; aviso feito dentro de aviso espera o atual acabar. **A resposta** copia os números e não guarda o aviso, que prenderia a janela velha na memória.
 - **Na troca de janela:** `rebase` de todos, a janela nova no lugar, `janela` de todos e só então `salto`. As copas vêm depois, quase sempre num quadro seguinte.
-- **`jogo.janela`** é o que troca junto (origem, mapa, mundo, superfície, água, fogo); refaz-se da semente e nunca vai ao save. **`jogo.mudancas`** é o que o jogo fez ao mundo (hoje, só os selos do relevo), em metros, e vai ao save.
+- **`jogo.janela`** é o que troca junto (origem, mapa, mundo, superfície, água); refaz-se da semente e nunca vai ao save. A grade do fogo é só dele: ele a troca ao ouvir `janela`. **`jogo.mudancas`** é o que o jogo fez ao mundo (hoje, só os selos do relevo), em metros, e vai ao save.
 - **`jogo.chao`:** cada pergunta tem nome e uma resposta só (o que se vê, o leito, a lâmina, onde o corpo se sustenta). O mesmo assunto com outro número é outra pergunta: juntar as duas é mudar o jogo.
 - **Corpos:** não escrever nada novo que suponha um corpo só; o fato e a vista dizem de quem são, e o que se guarda de um corpo de um quadro ao outro fica junto num objeto, um por corpo (`CorpoView`, em [`corpo_view.ts`](../../web/src/corpo_view.ts)).
   Ainda são de um corpo só: o terreno, posto só em `criatura.nascer`; a água que o corpo sente (`profNado`, em `chao.ts`); e `pegadas.passo`, que marca, desbota e desenha de uma vez.
