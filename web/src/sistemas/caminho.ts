@@ -1,5 +1,5 @@
 /**
- * O CAMINHO: o gesto do dedo que desenha, toca e segura (`sim/caminho`), e o desenho da rota no chão, com as marcas do que o
+ * O CAMINHO: o gesto do dedo que desenha, toca e segura (`sim/caminho`), ou o do joystick invisível (`sim/joystick`), e o desenho da rota no chão, com as marcas do que o
  * corpo faz. Quem diz qual dedo é o do gesto é a `entrada`.
  */
 import * as THREE from 'three';
@@ -8,14 +8,17 @@ import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import { Overlays } from '../overlays';
 import { PathView } from '../path_view';
 import { AlturaDaRota } from '../sim/altura_da_rota';
-import { criarCaminho as criarGesto, type Caminho } from '../sim/caminho';
+import { criarCaminho as criarGesto, type Gesto, type LeituraDoCaminho } from '../sim/caminho';
 import { sensibilidadeTraco } from '../sim/gestos';
+import { criarJoystick } from '../sim/joystick';
 import { FOLGA_TOQUE_PX, pontoVisto, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
 const CHAVE_SENSIBILIDADE = 'galapago-sens-traco';
+/** Com que os dedos a levam: `joystick` ou, sem nada guardado, o caminho. */
+const CHAVE_CONTROLE = 'galapago-controle';
 /** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
 const MEIO_CORPO_M = 0.45;
 /** O raio (px da sim) do toque nela. */
@@ -23,7 +26,8 @@ const RAIO_DELA = 12;
 
 export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'criatura' | 'interacao' | 'alvos'>) {
   /** Nasce com a cena: o dedo na tela de carregar não é gesto. */
-  let gesto: Caminho | null = null;
+  let gesto: Gesto | null = null;
+  let joystick = lerPreferencia(CHAVE_CONTROLE) === 'joystick';
   let sensibilidade = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE));
   /** A tela da câmera (px de CSS): no giro do aparelho, a nova só vale quando a câmera a recebe. */
   const tela = { left: 0, top: 0, width: 0, height: 0 };
@@ -58,15 +62,17 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     const k = rig.folgaDoPonto(x, meio, z);
     return { pos, visto: pontoVisto(pos, meio - chao, rumo, PX), raio: (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX };
   }
-  const nascido = (): Caminho => (gesto ??= criarGesto(jogo.criatura.comandos, gestosJson, {
+  const le: LeituraDoCaminho & { yaw(): number } = {
     chao: mundoDeTela,
     // O toque nela não atira, mesmo com caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
     sensibilidade: () => sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),
+    yaw: () => jogo.camera.rig.yaw,
     mundo: { baixou: (dedo) => jogo.interacao.baixou(dedo), segurar: (quem) => jogo.interacao.segurar(quem), soltar: (quem) => jogo.interacao.soltar(quem) },
-  }));
+  };
+  const nascido = (): Gesto => (gesto ??= (joystick ? criarJoystick : criarGesto)(jogo.criatura.comandos, gestosJson, le));
 
   /** Já andado até o fim, não. */
   function vale(): boolean {
@@ -111,6 +117,15 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     desenhando: () => !!gesto?.desenhando(),
     fim: () => gesto?.fim() ?? null,
     gesto: () => gesto,
+    noJoystick: () => joystick,
+    trocarControle(): void {
+      joystick = !joystick;
+      gravarPreferencia(CHAVE_CONTROLE, joystick ? 'joystick' : 'caminho');
+      if (!gesto) return;
+      gesto.cancelar();
+      jogo.criatura.comandos.desfazerCaminho();
+      gesto = null;
+    },
     sensibilidade: () => sensibilidade,
     mudarSensibilidade(valor: number): void {
       sensibilidade = sensibilidadeTraco(valor);

@@ -126,6 +126,17 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 - `ler` vem depois do `mixer.update`, e `fixar` depois do `ler`. O `mixer` só reescreve o osso que mudou no clipe: sem `soltar` antes, a pose parada soma o `fixar` a cada quadro.
 - `natural` e `pouso` são medidos no `Lobo.glb`. Clipe novo pede medir de novo, e modelo sem esses ossos não tem trava.
 
+## Joystick invisível
+
+Arquivos: `sim/joystick.ts`
+
+O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam. **Conferir:** `joystick.test.ts` e o e2e `joystick`.
+
+- **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
+- **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar gira a câmera. O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
+- **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
+- **Tiro:** sai para a frente dela, também com ela parada. Andar logo depois de tocar não o desfaz. A CÂMERA AUTO não vira a vista: segue o fim do caminho, e aqui não há um.
+
 ## Segurar é o mundo
 
 Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pose_corpo.ts`

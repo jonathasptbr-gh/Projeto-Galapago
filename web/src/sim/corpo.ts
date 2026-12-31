@@ -656,7 +656,7 @@ export class Corpo {
 
   _comecarDireta(): void {
     const sprint = this._sprint;
-    if (this._cargaAtiva) this._zerarCarga(); // como o traço novo, desfaz o tiro que ia para o caminho velho
+    if (this._cargaAtiva && this.rota.length > 0) this._zerarCarga(); // como o traço novo, desfaz o tiro que ia para o caminho velho
     if (this.rota.length > 0 || this.traco.length > 0 || this._perseguindo) this.cancelarRota();
     this._inerciaT = 0;
     this._diretaAtiva = true;

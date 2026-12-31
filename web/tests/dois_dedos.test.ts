@@ -197,11 +197,12 @@ describe('um desenhando, o outro girando', () => {
     d.baixar(1, { x: 200, y: 900 }, false, H);
     expect(d.baixar(2, { x: 600, y: 400 }, true, H)).toBe('giro_traco');
     expect(d.soltar(1)).toBe(true); // vai ao gesto: a trajetória sai normal
-    expect(d.mover(2, { x: 630, y: 400 }).girarPx).toBe(30);
+    expect(d.mover(2, { x: 630, y: 400 })).toEqual({ altura: null, girarPx: 30, doGesto: false, doSegundo: true });
+    expect([d.segundo(2), d.segundo(1), d.segundo(-1)]).toEqual([true, false, false]);
     // três traços seguidos com o dedo da câmera na tela
     for (const id of [3, 4, 5]) {
       expect(d.baixar(id, { x: 100, y: 100 }, false, H)).toBe('um_dedo');
-      expect(d.mover(id, { x: 140, y: 100 })).toEqual({ altura: null, girarPx: 0, doGesto: true });
+      expect(d.mover(id, { x: 140, y: 100 })).toEqual({ altura: null, girarPx: 0, doGesto: true, doSegundo: false });
       expect(d.mover(2, { x: 630 + id * 10, y: 400 }).girarPx).toBe(id === 3 ? 30 : 10);
       expect(d.soltar(id)).toBe(true);
     }
@@ -214,7 +215,8 @@ describe('um desenhando, o outro girando', () => {
     d.baixar(1, { x: 200, y: 900 }, false, H);
     d.baixar(2, { x: 600, y: 400 }, true, H);
     expect(d.baixar(3, { x: 50, y: 50 }, true, H)).toBe('ignorar');
-    expect(d.mover(3, { x: 150, y: 50 })).toEqual({ girarPx: 0, altura: null, doGesto: false });
+    expect(d.mover(3, { x: 150, y: 50 })).toEqual({ girarPx: 0, altura: null, doGesto: false, doSegundo: false });
+    expect(d.segundo(3)).toBe(false);
   });
 });
 

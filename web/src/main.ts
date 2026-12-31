@@ -305,6 +305,7 @@ ligarRecorteFloraNaTela(pipeline.renderer, scene, () => rig.camera);
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
+  onControle: () => { jogo.caminho.trocarControle(); hud.setControle(jogo.caminho.noJoystick()); },
   onVelocidade: (v: number) => mudarVelocidade(v),
   onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),
   onClimaForcado: () => cicloClima(),
@@ -3071,6 +3072,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
 
   hud.setPuloAuto(corpo.puloAuto);
   hud.setCameraAuto(jogo.camera.automatica());
+  hud.setControle(jogo.caminho.noJoystick());
   hud.setVelocidade(velocidade);
   hud.setSensTraco(jogo.caminho.sensibilidade());
   hud.setClimaForcado(null);
