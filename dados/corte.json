@@ -5,7 +5,7 @@
     "raio_por_golpe": 0.11
   },
   "queda": {
-    "_doc": "desvio_max_graus: até quanto a árvore vira do rumo do golpe para não cair em cima de outro tronco. inclina_max_graus: a rampa que ela evita (parede acima, barranco abaixo). comeca_graus: a inclinação com que a queda começa; quanto menor, mais ela hesita.",
+    "_doc": "desvio_max_graus: até quanto a árvore vira do rumo do golpe para fugir de tronco de pé, de rampa forte ou do que lhe erga o pé. inclina_max_graus: a rampa que ela evita (parede acima, barranco abaixo). comeca_graus: a inclinação com que a queda começa; quanto menor, mais ela hesita.",
     "desvio_max_graus": 60,
     "inclina_max_graus": 35,
     "comeca_graus": 2

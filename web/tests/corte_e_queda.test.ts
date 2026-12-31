@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEITADA, eixoDeitadoEm } from '../src/sim/arvore_deitada';
+import { DEITADA, eixoDeitadoEm, formaDaCaida, vetorNoMundo } from '../src/sim/arvore_deitada';
 import { RAIO_CAIDO, formasDeCaidas, ponteDeCaidas } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO, RECENTE } from '../src/sim/caidos_malha';
 import { colisoresDaFlora, type ColisorMundo } from '../src/sim/contato';
@@ -81,6 +81,7 @@ describe('o golpe', () => {
   it('o golpe sem força, sem rumo ou estragado não corta nem marca; o mais fraco que corta derruba na conta que promete', () => {
     const c = new Cortes(), a = arvore(), g = golpeEm(a, 1);
     for (const ruim of [{ ...g, forca: 0 }, { ...g, forca: -1 }, { ...g, forca: NaN }, { ...g, x1: g.x0, z1: g.z0 }, { ...g, x1: NaN }]) expect(c.golpear(a, ruim, VAZIO)).toBeNull();
+    for (const torta of [{ ...a, altura: 0 }, { ...a, altura: Infinity }, { ...a, raio: 0 }, { ...a, raio: NaN }]) expect(c.golpear(torta, g, VAZIO)).toBeNull();
     expect([c.texto(), c.versao]).toEqual(['', 0]);
     for (const [raio, forca] of [[0.4465, 1.35], [0.2, 0.001], [0.31, 0.37], [0.12, 5]]) {
       const alvo = arvore(raio * 1000, 3.5, raio);
@@ -243,13 +244,51 @@ describe('a queda', () => {
         const em = cruza(q, b);
         if (!em) continue;
         const de = eixo(q, em[0]), para = eixo(b, em[1]);
-        fundo.push((de.r + para.r - Math.abs(de.y - para.y)) / (de.r + para.r));
+        fundo.push((de.r + para.r - (de.y - para.y)) / (de.r + para.r));
       }
       quedas.push(q);
     });
     expect(fundo.length).toBeGreaterThan(5);
     // A casca é redonda e o apoio se lê de palmo em palmo: sobra um roçar.
     expect(Math.max(...fundo)).toBeLessThan(0.2);
+  });
+
+  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: a que cai sobre uma caída do mapa pousa no tronco que se vê, também o assentado na encosta', (s, x, z) => {
+    const { emVolta, itens } = mata(s, x, z);
+    let n = 0;
+    for (const c of itens.itens) {
+      if (c.tipo !== 'tronco_caido') continue;
+      const recente = c.caida === 'recente', L = recente ? RECENTE.comprimento : COMPRIMENTO_CAIDO[formaDaCaida(c.malha)], r = recente ? RECENTE.raio : RAIO_CAIDO[formaDaCaida(c.malha)];
+      // O meio do tronco desenhado, e uma árvore ao lado que cai atravessada nele.
+      const meio = vetorNoMundo([L / 2, recente ? eixoDeitadoEm(L / 2) : r, 0], c.giro, c.escala[0], c.inclina ?? c.assenta), dx = Math.cos(c.giro), dz = -Math.sin(c.giro);
+      const a = arvore(c.x + meio[0] - 1.5 * dz, c.z + meio[2] + 1.5 * dx, 0.1, 6), rumo = Math.atan2(-dx, dz), q = cair(a, rumo, { ...VAZIO, chao: emVolta.chao, caidas: [c] });
+      if (desvio(q.rumo, rumo) > 1) continue;
+      const em = eixo(q, 1.5 / (RECENTE.comprimento * q.escala * Math.cos(q.desce))), folga = em.y - (c.y + meio[1]);
+      expect(folga, `${c.malha} em ${c.x},${c.z}`).toBeGreaterThan(0.8 * (em.r + (recente ? 0.75 : 1) * r * c.escala[0]));
+      n++;
+    }
+    expect(n).toBeGreaterThan(0);
+  });
+
+  it('encostada num tronco caído, ou no fundo da vala sob a ponte, cai para longe com o pé no toco', () => {
+    for (const altura of [3, 6, 12]) for (const ao of [0.15, 0.3, 0.6]) {
+      const c = new Cortes(), tora = arvore(0.5, 0.5, 0.2, 12), a = arvore(3.5, 0.5 + ao, 0.1, altura);
+      c.golpear(tora, golpeEm(tora, 0, 9), VAZIO);
+      const q = c.golpear(a, golpeEm(a, Math.PI / 2, 9), VAZIO)!;
+      expect([desvio(q.rumo, Math.PI / 2) < 0.1, Math.abs(q.y), Math.abs(q.desce) < 1e-6]).toEqual([true, 0, true]);
+      // Para o lado dela, vira ou sobe nela, e o pé quase não sai do toco.
+      const d = new Cortes(), chao = (_: number, pz: number): number => (pz > 0.9 || pz < -9 ? 0 : -3), b = arvore(3.5, -2, 0.1, altura);
+      d.golpear(tora, golpeEm(tora, 0, 9), VAZIO);
+      expect(d.golpear(b, golpeEm(b, -Math.PI / 2, 9), { ...VAZIO, chao })!.y).toBeLessThan(-2.5);
+    }
+  });
+
+  it('na beira do paredão, com o peso para fora, não fica deitada no ar: vira para onde há chão', () => {
+    for (const fundo of [4, 6, 10]) for (const beira of [1.2, 1.5, 1.8]) {
+      expect(Math.abs(pousar(5, (s) => (s > beira ? -fundo : 0)).desce), `${fundo} a ${beira}`).toBeGreaterThan(0.6);
+      const q = cair(arvore(), 0, { ...VAZIO, chao: (x) => (x > 0.5 + beira ? -fundo : 0) });
+      expect(desvio(q.rumo, 0), `${fundo} a ${beira}`).toBeGreaterThan(30);
+    }
   });
 
   it('pousa no tronco que faz ponte sobre a vala, na altura dele, e não no fundo', () => {
@@ -424,10 +463,13 @@ describe('o que o save guarda', () => {
     }
     // O item ruim no meio não leva os outros, e ler troca o que havia.
     const boa = '[0.5,0.5,0.2,0.9,1,0,0]';
-    d.ler(`{"arvores":[${boa},[1.5,0.5,7],[2.5,0.5,-1,0.9,1,0,0],[3.5,0.5,0.2,1e9,1,0,0],[4.5,0.5,0.2,0,1,0,0],[5.5,0.5,[[1,0.11],7]]]}`);
-    expect([0, 1, 2, 3, 4, 5].map((i) => d.caiu(i + 0.5, 0.5))).toEqual([true, false, false, false, false, false]);
+    d.ler(`{"arvores":[${boa},[1.5,0.5,7],[2.5,0.5,-1,0.9,1,0,0],[3.5,0.5,0.2,1e9,1,0,0],[4.5,0.5,0.2,0,1,0,0],[5.5,0.5,[[1,0.11],7,[1,-99],[1,1e9]]],[6.5,0.5,0.2,0.9,1e300,0,0],[7.5,0.5,0.2,0.9,1,3,0],[8.5,0.5,0.2,0.9,1,0,1e9]]}`);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => d.caiu(i + 0.5, 0.5))).toEqual([true, false, false, false, false, false, false, false, false]);
     expect(d.entalhes(5.5, 0.5)).toEqual([[1, 0.11]]);
     d.ler('{"mato":"3,4"}');
     expect([d.caiu(0.5, 0.5), d.matoCortado(3.5, 4.5)]).toEqual([false, true]);
+    const v = d.versao;
+    d.ler(null);
+    expect([d.matoCortado(3.5, 4.5), d.versao > v]).toEqual([false, true]);
   });
 });
