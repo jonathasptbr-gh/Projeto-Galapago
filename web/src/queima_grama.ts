@@ -27,6 +27,8 @@ export const UNIFORMES_QUEIMA = {
   uVfAfunda: { value: 1 },
   // VF1: o anel do pulo (x, z, raio, força) no tom do capim deitado.
   uVfAnel: { value: new THREE.Vector4() },
+  // VF1d: 1 enquanto o capim volta (tinge de broto, não de tostado).
+  uVfBroto: { value: 0 },
 };
 
 /**
@@ -36,13 +38,14 @@ export const UNIFORMES_QUEIMA = {
 export const GLSL_QUEIMA = `uniform sampler2D tQueima;
 uniform vec4 uQueimaCaixa;
 uniform float uVfAfunda;
+varying float vVfSobra;
 float sobraDaQueima(vec2 p) {
   if (uQueimaCaixa.z <= 0.0) return 1.0;
   vec2 q = (p - uQueimaCaixa.xy) * uQueimaCaixa.zw;
   if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
   return 1.0 - ${(1 - TOCO).toFixed(3)} * texture2D(tQueima, q).r;
 }
-float afundaNaQueima(float sobra) { return uVfAfunda * ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
+float afundaNaQueima(float sobra) { vVfSobra = sobra; return uVfAfunda * ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
 `;
 
 /** As células com valor na textura. */

@@ -1001,6 +1001,7 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       float cartaoQueima = sobraDaQueima(cartaoMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
       transformed.y -= afundaNaQueima(cartaoQueima);
+      if (uVfAfunda > 1.5 && cartaoQueima < 0.16) transformed = vec3(0.0, -2.0, 0.0);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1046,6 +1047,8 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
 const CARTAO_FRAGMENTO_DECL = `uniform vec4 uVfAnel;
+uniform float uVfBroto;
+varying float vVfSobra;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1099,6 +1102,7 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
         smoothstep(0.35, 0.9, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
       diffuseColor.rgb *= corCartao;
+      if (vVfSobra < 0.985) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.034, 0.02), vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), uVfBroto), smoothstep(0.03, 0.6, 1.0 - vVfSobra) * mix(0.92, 0.75, uVfBroto));
       if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da cerda --------------------------------------------------------
@@ -1268,6 +1272,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       float gramaQueima = sobraDaQueima(gramaMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
       transformed.y -= afundaNaQueima(gramaQueima);
+      if (uVfAfunda > 1.5 && gramaQueima < 0.16) transformed = vec3(0.0, -2.0, 0.0);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
@@ -1305,6 +1310,8 @@ const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
 varying vec2 vLaminaLarg;
 #endif
 uniform vec4 uVfAnel;
+uniform float uVfBroto;
+varying float vVfSobra;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1343,6 +1350,7 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
         smoothstep(0.45, 0.95, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
       diffuseColor.rgb *= corGrama;
+      if (vVfSobra < 0.985) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.034, 0.02), vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), uVfBroto), smoothstep(0.03, 0.6, 1.0 - vVfSobra) * mix(0.92, 0.75, uVfBroto));
       if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da flor ---------------------------------------------------------

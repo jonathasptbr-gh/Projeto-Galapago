@@ -407,8 +407,11 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       if (uQueimaChaoCaixa.z > 0.0) {
         float manchaQueima = texture2D(tDetalhe, vChaoXZ * 0.11).r;
         vec4 queima = queimaDoChao(vChaoXZ, manchaQueima);
-        cor = comQueima(cor, queima, manchaQueima, grao);
-        brasaChao = brasaDaQueima(queima);
+        if (uVfRica.z > 0.0) cor = queimadaRica(cor, queima, vChaoXZ, brasaChao);
+        else {
+          cor = comQueima(cor, queima, manchaQueima, grao);
+          brasaChao = brasaDaQueima(queima);
+        }
       }
 
       // 4) Neve: cobre o chão; parede vertical (normal.y baixo) não recebe.
