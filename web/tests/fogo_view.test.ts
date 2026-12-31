@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { criarFogoView } from '../src/fogo_view';
 import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
@@ -54,7 +54,15 @@ function cenario() {
       gpu.enviar();
     }
   };
-  return { cena, malhas, gpu, fogo, andar };
+  return { cena, malhas, gpu, fogo, view, andar };
+}
+
+/** A sombra de uma moita de cartões na célula que queima. */
+function sombraDeMoita(): { sombra: THREE.Mesh; lida: () => number[] } {
+  const sombra = new THREE.Mesh(new THREE.BufferGeometry());
+  sombra.name = 'sombra-moita-beira';
+  sombra.geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from([4, 0, 4, 5, 0, 4, 5, 0, 5, 4, 0, 5]), 3));
+  return { sombra, lida: () => [...sombra.geometry.getAttribute('position').array] };
 }
 
 describe('chamas na troca de janela', () => {
@@ -146,7 +154,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
   });
 
   it('B73: a árvore fora de cena na rebrota volta inteira, não queimada', () => {
-    const { cena, malhas, fogo, andar } = cenario();
+    const { cena, malhas, fogo, view, andar } = cenario();
     const originais = buffers(malhas);
     fogo.acender({ x: 4, y: 4 }, SECO);
     andar(120);
@@ -155,7 +163,8 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     andar(3900, { ...SECO, crescimento: 1, dias: 0.1 });
     expect(fogo.nAtivos).toBe(0);
     for (const m of malhas) cena.add(m);
-    andar(2);
+    view.floraMudou();
+    andar(1, SECO, 1 / 60);
     expect(buffers(malhas)).toEqual(originais);
   });
 
@@ -169,5 +178,48 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     expect(buffers(novas)).not.toEqual(queimada);
     andar(2);
     expect(buffers(novas)).toEqual(queimada);
+  });
+
+  it('a cena só é percorrida enquanto há marca: nunca sem fogo, uma vez por chunk que entra depois da rebrota, e de novo no fogo seguinte', () => {
+    const { cena, malhas, fogo, view, andar } = cenario();
+    const passadas = vi.spyOn(cena, 'traverse'), contar = (f: () => void): number => { const n = passadas.mock.calls.length; f(); return passadas.mock.calls.length - n; };
+    const crescendo = { ...SECO, crescimento: 1, dias: 0.1 };
+    expect(contar(() => { andar(9); view.floraMudou(); andar(9); })).toBe(0);
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    expect(contar(() => andar(120))).toBe(120);
+    // Carbonizada e fria, a marca segue lá.
+    expect(contar(() => andar(30))).toBe(30);
+    while (fogo.nAtivos) andar(1, crescendo);
+    andar(3, crescendo);
+    expect(contar(() => andar(60))).toBe(0);
+    // O chunk que entra é olhado uma vez, e o que nunca queimou nem ganha índice.
+    cena.add(sombraDeMoita().sombra);
+    const nova = plantar(cena), indexou = nova.map((m) => vi.spyOn(m, 'getMatrixAt'));
+    expect(contar(() => { view.floraMudou(); andar(60); })).toBe(1);
+    for (const f of indexou) expect(f).not.toHaveBeenCalled();
+    fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 1, umidade: 0 });
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    andar(120);
+    expect(buffers(nova)).toEqual(buffers(malhas));
+    expect(contar(() => andar(30))).toBe(30);
+  });
+
+  it('a sombra da moita recolhida fora de cena volta com o chunk, numa passada só', () => {
+    const { cena, fogo, view, andar } = cenario();
+    const { sombra, lida } = sombraDeMoita(), inteira = lida();
+    cena.add(sombra);
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    andar(120);
+    expect(lida()).not.toEqual(inteira);
+    sombra.removeFromParent();
+    while (fogo.nAtivos) andar(1, { ...SECO, crescimento: 1, dias: 0.1 });
+    andar(3);
+    cena.add(sombra);
+    const passadas = vi.spyOn(cena, 'traverse');
+    view.floraMudou();
+    andar(1, SECO, 1 / 60);
+    expect(lida()).toEqual(inteira);
+    andar(30);
+    expect(passadas).toHaveBeenCalledTimes(1);
   });
 });

@@ -311,7 +311,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
-- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. **Vento forte** apaga foco pequeno sem árvore.
+- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere; no passeio, ela só não entra nas chamas.
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.

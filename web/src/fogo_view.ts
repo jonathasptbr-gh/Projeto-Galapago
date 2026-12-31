@@ -147,6 +147,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const indices = new WeakMap<THREE.InstancedMesh, IndiceMalha>();
   /** Já houve fogo nesta sessão (sem nenhum até aqui, a flora nem é percorrida). */
   let houveFogo = false;
+  /** Pode haver marca do fogo em malha da cena: a passada sem nada queimado a tira e para a procura, e o chunk que entra a retoma. */
+  let procurar = false;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
@@ -274,6 +276,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
    * cache da sombra e o recorte da flora.
    */
   const aplicarMalha = (inst: THREE.InstancedMesh, alvo: Map<string, EstadoCelula>): void => {
+    // Nada queimado: só a malha com marca tem o que devolver, e as outras nem ganham índice.
+    if (!alvo.size && !indices.get(inst)?.aplicadas.size) return;
     const idx = indiceDe(inst);
     const tol = idx.tipo === 'copa' ? TOLERANCIA_COPA : TOLERANCIA_BAIXA;
     const mudancas: { chave: string; ids: number[]; a: Aparencia; antes: Aparencia }[] = [];
@@ -324,8 +328,10 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       });
     }
     queimarFrutos(alvo);
-    if (!alvo.size && !houveFogo) return;
-    houveFogo = true;
+    if (alvo.size) houveFogo = procurar = true;
+    if (!procurar) return;
+    // Sem nada queimado, uma passada devolve tudo o que está em cena.
+    procurar = alvo.size > 0;
     const { flora, sombras } = malhasQueQueimam();
     for (const inst of flora) aplicarMalha(inst, alvo);
     for (const s of sombras) aplicarSombraMoitas(s, fogo, alvo.size > 0);
@@ -378,6 +384,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   return {
     floraMudou() {
       tFlora = 0;
+      // A malha que volta pode trazer a marca de um fogo que já rebrotou (B73).
+      procurar ||= houveFogo;
     },
     atualizar(fogo, tempo, dt, foco, alturaChao) {
       if (!fogo) {
