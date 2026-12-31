@@ -10,7 +10,7 @@ import { DT, Mesa } from './apoio/mesa';
 
 type Jeito = 'dedo' | 'tecla' | 'direto';
 const JEITOS: Jeito[] = ['dedo', 'tecla', 'direto'];
-const ACOES = ['correr', 'pararDeCorrer', 'cavar', 'pular', 'atirar', 'interromper'];
+const ACOES = ['correr', 'pararDeCorrer', 'abaixar', 'pular', 'atirar', 'interromper'];
 
 /** Quantos quadros o dedo parado leva até o segurar valer. */
 const SEGURA = Math.ceil(gestosJson.limiares.segurar_min_ms / 1000 / DT);
@@ -106,11 +106,11 @@ describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
       return filmar(m, 200, (k) => {
         if (comDedo && k === 5) m.descer();
         if (comDedo && k === 60) m.soltar();
-        if (!comDedo && k === 4 + SEGURA) m.comandos.cavar();
+        if (!comDedo && k === 4 + SEGURA) m.comandos.abaixar();
         if (!comDedo && k === 60) m.comandos.pararDeCorrer();
       });
     });
-    expect(dedo.acoes).toEqual(['cavar', 'pararDeCorrer']);
+    expect(dedo.acoes).toEqual(['abaixar', 'pararDeCorrer']);
     expect(direto).toEqual(dedo);
     expect(JSON.stringify(dedo.filme)).toContain('cratera:pedido');
   });
@@ -132,16 +132,16 @@ describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
 });
 
 describe('o que cada pedido recusa', () => {
-  it('correr parada não cava, e cavar andando não corre', () => {
+  it('correr parada não a abaixa, e abaixar andando não corre', () => {
     const m = new Mesa();
     expect(m.comandos.correr()).toBe('recusado: parada');
     m.quadro();
     expect(m.eventos).toEqual([]);
-    expect(m.comandos.cavar()).toBe('ok: cratera');
+    expect(m.comandos.abaixar()).toBe('ok: cratera');
     m.quadro();
     expect(m.eventos).toEqual(['cratera:pedido']);
     m.tracoComum(300);
-    expect(m.comandos.cavar()).toBe('recusado: andando');
+    expect(m.comandos.abaixar()).toBe('recusado: andando');
     expect(m.corpo.correndo()).toBe(false);
     expect(m.comandos.correr()).toBe('ok: sprint');
   });
@@ -151,7 +151,7 @@ describe('o que cada pedido recusa', () => {
     for (let k = 0; k < 600 && !m.corpo.emInercia(); k++) m.quadro();
     expect(m.corpo.emInercia()).toBe(true);
     m.eventos.length = 0;
-    expect([m.comandos.correr(), m.comandos.cavar()]).toEqual(['recusado: parada', 'recusado: andando']);
+    expect([m.comandos.correr(), m.comandos.abaixar()]).toEqual(['recusado: parada', 'recusado: andando']);
     m.quadro();
     expect(m.eventos).not.toContain('cratera:pedido');
   });
@@ -170,7 +170,7 @@ describe('o que cada pedido recusa', () => {
     const c = criarComandos(() => null);
     expect(c.corpo()).toBeNull();
     expect(c.dirigir(v2(1, 0), 'trote')).toBe(false);
-    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.cavar(), c.pular(), c.atirar(v2(1, 1))]) expect(r).toBe('recusado: sem corpo');
+    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.abaixar(), c.pular(), c.atirar(v2(1, 1))]) expect(r).toBe('recusado: sem corpo');
     c.concluirTraco([v2(0, 0), v2(9, 9)], true);
     c.desfazerCaminho();
     c.interromper();

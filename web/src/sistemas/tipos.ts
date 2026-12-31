@@ -16,11 +16,12 @@ import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
-import type { Caminho } from '../sim/caminho';
+import type { Caminho, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Fogo } from '../sim/fogo';
+import type { Fazer } from '../sim/interagir';
 import type { PontoPerto } from '../sim/som';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
@@ -238,6 +239,11 @@ export interface FaceDoCaminho {
   sensibilidade(): number;
   mudarSensibilidade(valor: number): void;
 }
+/** Segurar é o mundo: o dedo e a tecla pedem aqui. */
+export interface FaceDaInteracao extends Segurar {
+  /** O que o ícone mostra agora. */
+  oferta(): Fazer | null;
+}
 export interface FaceDaEntrada {
   /** Antes do quadro: decide o gesto que o tempo decide e aplica as teclas. `intervalo`: ms desde o quadro anterior. */
   decidir(agora: number, intervalo: number): void;
@@ -336,6 +342,7 @@ export interface Nascidos {
   readonly camera: FaceDaCamera;
   readonly caminho: FaceDoCaminho;
   readonly entrada: FaceDaEntrada;
+  readonly interacao: FaceDaInteracao;
   readonly silhueta: FaceDaSilhueta;
   readonly pegadas: FaceDasPegadas;
   readonly vento: FaceDoVento;

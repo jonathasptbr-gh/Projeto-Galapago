@@ -127,6 +127,9 @@ export class Gestos {
   private segundoToque = false;
   /** Quando o dedo saiu do lugar do toque; -1, ainda nele. */
   private tSaiu = -1;
+  /** Desde quando ele está no lugar do toque: o segurar conta daqui, também para quem voltou a ele. */
+  private tNoLugar = 0;
+  private noLugar = false;
   private joystickFlag = false;
   /** A hora do último evento do dedo, e se ele mandou algum desde o último quadro. */
   private tEvento = 0;
@@ -275,9 +278,14 @@ export class Gestos {
     this.chegou = false;
     if (this.caminho === -1 || this.desenhoFlag || this.segurandoAgora) return out;
     // Quem prova a demora é a hora dos eventos: com o quadro atrasado eles chegam velhos, e o resto do traço ainda está na fila.
-    if (!subindo && this.demorou(chegou ? this.tEvento : tMs)) this.joystickFlag = true;
-    if (!subindo && tMs - this.t0 >= this.lim.segurar_min_ms && this.desvioMax() <= this.lim.toque_max_px) {
+    const visto = chegou ? this.tEvento : tMs;
+    if (!subindo && this.demorou(visto)) this.joystickFlag = true;
+    if (!subindo && this.noLugar && visto - this.tNoLugar >= this.lim.segurar_min_ms) {
       this.segurandoAgora = true;
+      // O joystick de antes acabou: arrastar daqui é traço novo.
+      this.joystickFlag = false;
+      this.tSaiu = -1;
+      this.pontosAgora = this.pontosAgora.slice(-1);
       out.push(this.evento('segurar_inicio', tMs));
     }
     return out;
@@ -301,6 +309,8 @@ export class Gestos {
     this.joystickFlag = false;
     this.tSaiu = -1;
     this.chegou = false;
+    this.tNoLugar = tMs;
+    this.noLugar = true;
     this.segundoToque = this.pendenteT >= 0
       && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
       && distance(pos, this.pendentePos) <= this.lim.toque_duplo_dist_px;
@@ -325,7 +335,10 @@ export class Gestos {
     }
     if (this.desenhoFlag) return;
     const longe = distance(pos, this.inicioAgora);
-    if (longe > this.lim.toque_max_px) {
+    const estava = this.noLugar;
+    this.noLugar = longe <= this.lim.toque_max_px;
+    if (this.noLugar && !estava) this.tNoLugar = tMs;
+    if (!this.noLugar) {
       if (this.tSaiu < 0) this.tSaiu = tMs;
       // o dedo que segurava saiu do lugar: não segura mais
       this.segurandoAgora = false;

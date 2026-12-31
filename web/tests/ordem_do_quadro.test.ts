@@ -9,13 +9,13 @@ const ORDEM = `
 chao.passo criatura.passo =corpo
 streaming.trocar =janela streaming.descartar =descarte streaming.refazer =refeitos streaming.preparar =preparo
 streaming.refazerDeNovo =refeitos streaming.descartarDeNovo =descarte
-criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou) +vida_eventos
+criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou) interacao.passo(fatos) +vida_eventos
 fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
 relevo.cratera(fatos) fogo.impactos(fatos) =acoes
 agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua
 fogo.passo fogo.copas copas.queimadas(comCopa) =fogo
 caminho.passo =caminho criatura.vista =lobo
-camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
+camera.passo(dela) interacao.icone flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
 tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
 superficie.passo(hora) =superficie
 flora.grama(hora) caminho.marcas(dela) vento.passo noAr.passo(hora,ar) =vento

@@ -53,7 +53,6 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
 | E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |

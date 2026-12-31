@@ -1,5 +1,6 @@
 import type { Alvo } from './alvos';
 import { TRACO_JA_ANDADO, type Corpo, type Marcha } from './corpo';
+import { INTERAGIR, type Fazer } from './interagir';
 import type { Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
@@ -47,8 +48,12 @@ export interface Comandos {
   pararDeCorrer(): string;
   /** A corrida e a habilidade em curso acabam na hora, sem embalo nem efeito. */
   interromper(): void;
-  /** A habilidade de quem está parada (a cratera); andando, recusa. */
-  cavar(): string;
+  /** Segurar parada, sem nada ao alcance. Hoje só abre a cratera, com ela ligada; andando, recusa. */
+  abaixar(): string;
+  /** Ela para, vira para o `alvo` (px) e começa. Diz que acabou no evento `fez:<o quê>`. */
+  interagir(oque: Fazer, alvo: Vec2 | null): string;
+  /** Larga no meio o que começou. */
+  desistir(): void;
   /** O bote. */
   pular(): string;
   /** O tiro, no ponto; sem a habilidade FOGO, recusa. */
@@ -68,7 +73,7 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     const q = quem();
     return q ? q.corpo.comandar({ acao, ...mais }, q.mundo, q.alvos) : SEM_CORPO;
   };
-  /** No corpo, correr e cavar são um comando só (`segurar`), que ele resolve pelo rumo. */
+  /** No corpo, correr e abaixar são um comando só (`segurar`), que ele resolve pelo rumo. */
   const segurar = (comRumo: boolean, recusa: string): string => {
     const q = quem();
     if (!q) return SEM_CORPO;
@@ -100,7 +105,9 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     correr: () => segurar(true, 'recusado: parada'),
     pararDeCorrer: () => pedir('soltar_segurar'),
     interromper: () => void quem()?.corpo.cancelarSegurar(),
-    cavar: () => segurar(false, 'recusado: andando'),
+    abaixar: () => segurar(false, 'recusado: andando'),
+    interagir: (oque, alvo) => quem()?.corpo.interagir(oque, alvo, INTERAGIR.fazer[oque].dura_s) ?? SEM_CORPO,
+    desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),
     atirar(destino) {
       const q = quem();
