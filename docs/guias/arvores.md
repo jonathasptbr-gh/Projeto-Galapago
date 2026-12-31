@@ -118,8 +118,8 @@ Arquivos: `sim/corte.ts`
 
 Dados: `corte.json`
 
-A regra está pronta e testada; nada no jogo a chama ainda ([o que falta](../conceito/desafios.md#vento-e-fogo-vf1)).
 - **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco (`golpesQueAguenta`), com um entalhe por golpe. A pedra não entra.
-- **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` se ali há tronco de pé, rampa forte demais, ou algo que lhe erga o pé do chão. O tronco apoia o pé no toco e pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, outra caída (pelo topo desenhado, também a que faz ponte) ou as margens do rio. A água não o segura.
-- **O que fica:** o toco (`tocoCortado`) e uma [caída](flora.md#árvores-caídas) recente sem raízes (`troncoCortado`). O plano da flora recebe a **lista inteira** e a opção `cortada` (`Cortes.caiu`), que tira tronco, copa, fruto e sombra: pela lista ele decide o que nasce em volta, e sem a árvore nasceria outra coisa no lugar. Só o fogo lê a lista sem ela (`Cortes.dePe`). `Cortes` guarda tudo em metros do mundo, com texto para o save.
-- **Conferir:** teste `corte_e_queda`. **Armadilha:** a forma cortada só tem medida nas tabelas das caídas depois das duas linhas que o teste acrescenta.
+- **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
+- **O que fica:** o toco (`tocoCortado`) e uma [caída](flora.md#árvores-caídas) recente sem raízes (`troncoCortado`). `Cortes` guarda tudo em metros do mundo, com texto para o save.
+- **Tirar a árvore:** o plano da flora lê a lista inteira e a opção `cortada` (`Cortes.caiu`); fora da lista, nasceria outra coisa no lugar. Só o fogo lê a lista sem ela (`Cortes.dePe`).
+- Nada no jogo chama a regra ([o que falta](../conceito/desafios.md#vento-e-fogo-vf1)). **Conferir:** `corte_e_queda`. **Armadilha:** a forma cortada só tem medida nas tabelas das caídas com as duas linhas que o teste acrescenta.
