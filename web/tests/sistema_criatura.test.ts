@@ -8,8 +8,10 @@ import { ligarVoltaDoContexto } from '../src/contexto_gl';
 import { CorpoView, nadoDe } from '../src/corpo_view';
 import { criarLeitorPatas, ritmoDoLobo } from '../src/patas_lobo';
 import { fatorVau } from '../src/sim/agua';
+import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
 import type { Laje } from '../src/sim/mapa/lajes_montanha';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, type Pegada } from '../src/sim/pegadas';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { criarCriatura } from '../src/sistemas/criatura';
@@ -91,7 +93,7 @@ function montar() {
 /** A rota reta para o norte, de `m` metros. */
 const rota = (m: number): Vec2[] => Array.from({ length: m * 2 + 1 }, (_, k) => v2(40 * PX, 40 * PX - k * PX / 2));
 /** As marcas que estão no chão. */
-const noChao = (): readonly unknown[] => desenhos[0].atualizar.mock.lastCall![1];
+const noChao = (): readonly Pegada[] => desenhos[0].atualizar.mock.lastCall![1];
 
 describe('o passo dela', () => {
   it('o corpo anda igual em qualquer taxa de quadros, e o que sobra do quadro fica para o seguinte', () => {
@@ -191,6 +193,10 @@ describe('o que atrasa o passo dela', () => {
     expect(m.criatura.correSobreAgua()).toBe(true);
     expect(fator(m)).toBe(1);
     expect(m.quadro().chao).toBeCloseTo(0.7, 3);
+    // Na lâmina ela fica a prumo, mesmo com o fundo íngreme.
+    m.lugar.semApoio = (_x, z) => -0.4 * z;
+    m.quadros(40);
+    expect(Math.abs(m.wolf.root.rotation.x)).toBeLessThan(1e-3);
     m.jogo.habilidades.agua = false;
     expect(m.criatura.correSobreAgua()).toBe(false);
     expect(fator(m)).toBeLessThan(1);
@@ -290,8 +296,39 @@ describe('onde ela aparece', () => {
     Object.assign(lugar, { laje: {} as Laje, topo: 200, chao: () => 200, semApoio: subida });
     expect(tombo()).toBeLessThan(1e-3);
     // Laje que cobre o ponto, mas não é nela que ela pisa.
-    Object.assign(lugar, { chao: subida, topo: 100 });
+    Object.assign(lugar, { chao: subida, topo: 300 });
     expect(tombo()).toBeGreaterThan(0.2);
+  });
+
+  it('no pulo o corpo sobe do chão, e na encosta fica à altura do plano das patas', () => {
+    const { lugar, wolf, nascer, quadro } = montar(), corpo = nascer(), sobre = (d: VistaDela): number => wolf.root.position.y + wolf.foot - d.chao;
+    vi.spyOn(corpo, 'vista').mockReturnValue({ x: 40 * PX, y: 40 * PX, z: 2 * PX });
+    expect(sobre(quadro())).toBeCloseTo(2, 10);
+    vi.spyOn(corpo, 'vista').mockReturnValue({ x: 40 * PX, y: 40 * PX, z: 0 });
+    // Uma crista sob o corpo: as patas ficam abaixo do meio dele.
+    lugar.chao = (_x, z) => -0.6 * Math.abs(z + 280);
+    corpo.pos = v2(40 * PX, 41 * PX);
+    const certa = new InclinacaoDoCorpo();
+    let d = quadro();
+    certa.quadro(QUADRO, () => 0, 200, -280, 0, -1, 1, 0);
+    certa.quadro(QUADRO, lugar.chao as never, 200, -280, 0, -1, 1, 0);
+    for (let k = 0; k < 40; k++) {
+      d = quadro();
+      certa.quadro(QUADRO, lugar.chao as never, 200, -280, 0, -1, 1, 0);
+    }
+    expect(certa.sobe).toBeLessThan(-0.02);
+    expect(sobre(d)).toBeCloseTo(certa.sobe, 10);
+  });
+
+  it('passar por baixo de uma laje não é trocar de apoio: o chão manda, na hora', () => {
+    const { lugar, nascer, quadro, quadros } = montar();
+    nascer();
+    quadros(3);
+    Object.assign(lugar, { laje: {} as Laje, topo: 9, chao: () => 0.3 });
+    expect(quadro().chao).toBeCloseTo(0.3, 10);
+    // Subir nela é.
+    Object.assign(lugar, { chao: () => 9 });
+    expect(quadro().chao).toBeLessThan(3);
   });
 
   it('trocar de apoio não dá salto na altura; no mesmo apoio, o degrau é na hora', () => {
@@ -307,20 +344,35 @@ describe('onde ela aparece', () => {
   });
 
   it('no salto entre pedras a altura vai de um apoio ao outro, e na queda d\'água acelera da borda ao poço', () => {
-    const { criatura, lugar, nascer, quadro } = montar(), corpo = nascer();
+    const { lugar, nascer, quadro } = montar(), corpo = nascer();
     // O chão desce para o norte: 1 m de altura a cada metro andado.
-    lugar.chao = (_x, z) => z + 280;
+    lugar.chao = (_x, z) => z + 285;
     const voo = { de: v2(40 * PX, 40 * PX), ate: v2(40 * PX, 36 * PX), u: 0.5 };
     const alto = (): number => { vi.spyOn(corpo, 'vista').mockReturnValue({ x: 40 * PX, y: 30 * PX, z: 0 }); return quadro(0).chao; };
     corpo.saltoDePedra = () => voo;
-    expect(alto()).toBeCloseTo(-2, 6);
+    expect(alto()).toBeCloseTo(3, 6);
     corpo.saltoDePedra = () => null;
     corpo.mergulho = () => voo;
-    expect(alto()).toBeCloseTo(-1, 6);
+    expect(alto()).toBeCloseTo(4, 6);
     // Nunca por dentro da pedra de baixo.
-    lugar.chao = (_x, z) => (z === -290 ? -0.2 : z + 280);
-    expect(alto()).toBeCloseTo(-0.2, 6);
-    expect(criatura.corpo).toBe(corpo);
+    lugar.chao = (_x, z) => (z === -290 ? 4.8 : z + 285);
+    expect(alto()).toBeCloseTo(4.8, 6);
+  });
+
+  it('no salto entre pedras e na queda d\'água ela fica a prumo, por mais íngreme que seja embaixo', () => {
+    const { lugar, wolf, nascer, quadros } = montar(), corpo = nascer();
+    lugar.chao = (_x, z) => -0.4 * z;
+    quadros(60);
+    expect(Math.abs(wolf.root.rotation.x)).toBeGreaterThan(0.2);
+    const voo = { de: v2(40 * PX, 40 * PX), ate: v2(40 * PX, 36 * PX), u: 0.5 };
+    corpo.saltoDePedra = () => voo;
+    quadros(60);
+    expect(Math.abs(wolf.root.rotation.x)).toBeLessThan(1e-3);
+    corpo.saltoDePedra = () => null;
+    quadros(60);
+    corpo.mergulho = () => voo;
+    quadros(60);
+    expect(Math.abs(wolf.root.rotation.x)).toBeLessThan(1e-3);
   });
 });
 
@@ -357,9 +409,33 @@ describe('o clipe e as patas dela', () => {
     const solta = ritmo();
     expect(solta.medido).toBeCloseTo(solta.certo, 2);
     lugar.passo = 0.5;
+    // A freada não dá salto no ritmo.
+    quadros(2);
+    expect(marchas.at(-1)).toBeGreaterThan(0.75 * solta.medido);
     const presa = ritmo();
     expect(presa.medido).toBeCloseTo(presa.certo, 2);
     expect(presa.medido).toBeLessThan(0.7 * solta.medido);
+  });
+
+  it('na encosta o clipe corre mais: o corpo anda também na altura', () => {
+    const ritmo = (rampa: number): number => {
+      const { criatura, lugar, marchas, nascer, quadros } = montar();
+      nascer();
+      lugar.chao = (_x, z) => -rampa * z;
+      criatura.comandos.seguir(rota(30));
+      quadros(120);
+      return marchas.at(-1)!;
+    };
+    expect(ritmo(0.5) / ritmo(0)).toBeCloseTo(Math.hypot(1, 0.5), 2);
+  });
+
+  it('um quadro sem tempo não estraga o ritmo dos seguintes', () => {
+    const { criatura, marchas, nascer, quadro, quadros } = montar();
+    nascer();
+    quadro(0);
+    criatura.comandos.seguir(rota(12));
+    quadros(60);
+    expect(marchas.at(-1)).toBeGreaterThan(0.5);
   });
 
   it('cada pata que pousa sai na vista daquele quadro, e só nele', () => {
@@ -371,6 +447,16 @@ describe('o clipe e as patas dela', () => {
     expect(Math.min(...n)).toBeGreaterThan(2);
     expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1);
     expect(por.filter((p) => p.length > 0).length).toBeLessThan(120);
+  });
+
+  it('as patas se soltam antes do clipe andar, e só depois dele se leem e se prendem', () => {
+    const { wolf, nascer, quadro } = montar(), ordem: string[] = [];
+    nascer();
+    const p = wolf.patas!, anda = wolf.mixer.update.bind(wolf.mixer);
+    wolf.patas = { ...p, soltar: () => (ordem.push('soltar'), p.soltar()), ler: (a) => (ordem.push('ler'), p.ler(a)), fixar: (...a) => (ordem.push('fixar'), p.fixar(...a)) };
+    wolf.mixer.update = (dt) => (ordem.push('clipe'), anda(dt));
+    quadro();
+    expect(ordem.slice(0, 4)).toEqual(['soltar', 'clipe', 'ler', 'fixar']);
   });
 
   it('na troca de porte o toque é o do leitor novo, e é nele que a pata fica presa', () => {
@@ -391,16 +477,22 @@ describe('o clipe e as patas dela', () => {
     expect(new Set(pousos.map((p) => p.pata)).size).toBe(4);
   });
 
-  it('sem esqueleto as patas são as da marcha, no passo e correndo', () => {
-    const { criatura, wolf, nascer, quadros } = montar();
-    nascer();
+  it('sem esqueleto as patas são as da marcha, no trote e ao passo', () => {
+    const { criatura, wolf, nascer, quadros } = montar(), corpo = nascer();
     wolf.patas = null;
     criatura.comandos.seguir(rota(30));
-    const passo = quadros(120).flatMap((d) => d.pousos);
-    criatura.comandos.correr();
-    const corrida = quadros(60).flatMap((d) => d.pousos);
-    expect(new Set(passo.map((p) => p.pata)).size).toBe(4);
-    expect(new Set(corrida.map((p) => p.pata)).size).toBe(4);
+    quadros(60);
+    /** Pousos por metro. */
+    const porMetro = (): number => {
+      const vistas = quadros(120), pousos = vistas.flatMap((d) => d.pousos);
+      expect(new Set(pousos.map((p) => p.pata)).size).toBe(4);
+      return pousos.length / vistas.reduce((s, d) => s + Math.hypot(d.andou!.x, d.andou!.z), 0);
+    };
+    const trote = porMetro();
+    vi.spyOn(corpo, 'trotando').mockReturnValue(false);
+    // A passada do passo é curta: quatro patas a cada uma.
+    expect(trote).toBeCloseTo(4 / MARCHA_LOBO_GALOPE.passada, 0);
+    expect(porMetro()).toBeCloseTo(4 / MARCHA_LOBO_PASSO.passada, 0);
   });
 
   it('no ar e na água funda nenhuma pata toca', () => {
@@ -420,8 +512,10 @@ describe('o clipe e as patas dela', () => {
     criatura.comandos.seguir(rota(12));
     quadros(20);
     const peito = wolf.root.getObjectByName('Torso3')!, certo = new THREE.Vector3(), lido = new THREE.Vector3();
-    // Sem `updateWorldMatrix` por fora: a leitura vem primeiro.
+    // As matrizes já estão em dia: ler não refaz a cadeia de cima.
+    const refaz = vi.spyOn(peito, 'getWorldPosition');
     criatura.osso(peito, lido);
+    expect(refaz).not.toHaveBeenCalled();
     expect(lido.distanceTo(peito.getWorldPosition(certo))).toBeLessThan(1e-9);
     wolf.patas = null;
     quadro();
@@ -520,20 +614,39 @@ describe('as pegadas', () => {
   });
 
   it('o trecho ensaiado marca a lama sem o corpo sair do lugar, com e sem esqueleto', () => {
-    const { pegadas, lugar, wolf, nascer, quadro } = montar(), corpo = nascer();
+    const { clipes, pegadas, lugar, wolf, nascer, quadro } = montar(), corpo = nascer();
     pegadas.aquecer();
     expect(pegadas.ensaiar(200, -280, 206, -280, false)).toBe(0);
     lugar.lama = 1;
-    const passo = pegadas.ensaiar(200, -280, 206, -280, false), galope = pegadas.ensaiar(200, -270, 206, -270, true);
-    expect(passo).toBeGreaterThan(20);
-    expect(galope).toBeGreaterThan(8);
-    expect(galope).toBeLessThan(passo);
+    /** Anda 6 m na diagonal a partir de (200, z) e devolve as marcas novas, que têm de estar todas no trecho. */
+    let ja = 0;
+    function trecho(z: number, galope: boolean): number {
+      const marcou = pegadas.ensaiar(200, z, 203.6, z - 4.8, galope);
+      quadro();
+      const novas = noChao().slice(ja);
+      ja = noChao().length;
+      expect(novas).toHaveLength(marcou);
+      const ao = novas.map((p) => (p.x - 200) * 0.6 - (p.z - z) * 0.8), fora = novas.map((p) => Math.abs((p.x - 200) * 0.8 + (p.z - z) * 0.6));
+      expect(Math.max(...fora)).toBeLessThan(0.2);
+      expect(Math.min(...ao)).toBeGreaterThan(-0.6);
+      expect(Math.min(...ao)).toBeLessThan(0.7);
+      expect(Math.max(...ao)).toBeGreaterThan(5.3);
+      expect(Math.max(...ao)).toBeLessThan(6.6);
+      return marcou;
+    }
+    const passo = trecho(-280, false);
+    expect(clipes).toContain('Walk');
+    expect(clipes).not.toContain('Gallop');
+    const galope = trecho(-270, true);
+    expect(clipes).toContain('Gallop');
+    expect(passo / galope).toBeCloseTo(MARCHA_LOBO_GALOPE.passada / MARCHA_LOBO_PASSO.passada, 0);
     wolf.patas = null;
-    expect(pegadas.ensaiar(200, -260, 206, -260, false)).toBeGreaterThan(20);
-    expect(pegadas.ensaiar(200, -250, 206, -250, true)).toBeGreaterThan(8);
+    // Sem esqueleto, quase as mesmas.
+    expect(Math.abs(trecho(-260, false) - passo)).toBeLessThan(0.25 * passo);
+    expect(Math.abs(trecho(-250, true) - galope)).toBeLessThan(0.35 * galope);
+    // De um ponto a ele mesmo também se ensaia.
+    expect(() => pegadas.ensaiar(200, -240, 200, -240, false)).not.toThrow();
     expect(corpo.pos).toEqual({ x: 40 * PX, y: 40 * PX });
-    quadro();
-    expect(noChao().length).toBeGreaterThan(passo + galope);
   });
 
   it('o desenho nasce no aquecimento, compila uma vez só e se refaz quando o contexto da GPU volta', () => {
