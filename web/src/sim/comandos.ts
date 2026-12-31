@@ -46,7 +46,7 @@ export interface Comandos {
   pararDeCorrer(): string;
   /** A corrida acaba na hora, sem embalo. */
   interromper(): void;
-  /** Ela para, vira para o `alvo` (px) e começa. Diz que acabou no evento `fez:<o quê>`. */
+  /** Ela larga o que fazia, vira para o `alvo` (px), chega a ele e começa. Diz que acabou no evento `fez:<o quê>`. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null): string;
   /** Larga no meio o que começou. */
   desistir(): void;

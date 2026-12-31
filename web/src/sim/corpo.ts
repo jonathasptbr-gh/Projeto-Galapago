@@ -1681,7 +1681,7 @@ export class Corpo {
     return 'ok: sprint';
   }
 
-  /** Ela para onde está, vira para `alvo` e começa `oque`, que leva `dura` s. Outro comando, golpe ou salto interrompe. */
+  /** Ela larga o caminho, vira para `alvo`, chega a ele e faz `oque`, no tempo e à distância de `ela`. Outro comando, golpe ou salto interrompe. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null, ela: DefsFazer): string {
     if (this.noAr() || this.segurada()) return 'recusado: ocupada';
     this.trote = false;
@@ -1696,13 +1696,16 @@ export class Corpo {
     this._fazendo = null;
   }
 
-  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada, faz dali. */
+  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada, ou na pedra da travessia, faz dali. */
   _chegar(alvo: Vec2, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
     const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = length(ate) - ela.boca_m * this.porte * px;
     if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
-    if (Math.abs(falta) <= NA_BOCA_M * px) return false;
+    if (Math.abs(falta) <= NA_BOCA_M * px || this._naPonte) return false;
     const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
+    // Rente ao tronco: a folga dele a deixaria longe do que caiu ao pé.
+    this._semFolga = true;
     const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, Math.sign(falta) * passo)), SUPERFICIE);
+    this._semFolga = false;
     const andou = distance(novo, this.pos);
     this.pos = novo;
     return andou > passo / 2;

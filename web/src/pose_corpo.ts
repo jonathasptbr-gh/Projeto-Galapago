@@ -20,6 +20,8 @@ export class PoseDoCorpo {
   private porte = 1;
   /** Quanto o pescoço gira: 1 é a pose de `PESCOCO`. */
   private pose = 1;
+  /** Quanto a pose anda neste quadro até a da fruta de agora; 1, começa nela. */
+  private vai = 1;
   private t = 0;
   private de: THREE.Object3D | null = null;
   private ossos: { o: THREE.Object3D; q: THREE.Quaternion; giro: number }[] = [];
@@ -38,9 +40,13 @@ export class PoseDoCorpo {
     const faz = corpo.fazendo(), ate = faz?.oque === 'comer' ? 1 : 0;
     if (ate) this.alto = faz!.alto;
     this.porte = corpo.porte;
-    this.come += (ate - this.come) * (1 - Math.exp(-Math.max(dt, 0) / COME_S));
+    const k = 1 - Math.exp(-Math.max(dt, 0) / COME_S);
+    this.vai = this.come > 0 ? k : 1;
+    this.come += (ate - this.come) * k;
     if (Math.abs(ate - this.come) < 1e-3) this.come = ate;
-    this.t = this.come > 0 ? this.t + dt : 0;
+    // Só mastiga com a fruta na boca.
+    if (faz?.quanto) this.t += dt;
+    else if (this.come <= 0) this.t = 0;
   }
 
   /** Depois do `mixer.update`, antes de ler as patas. */
@@ -54,7 +60,8 @@ export class PoseDoCorpo {
       // Na encosta o corpo se inclina, e a boca sobe ou desce com ele.
       const m = root.matrixWorld.elements, sobe = m[9] / Math.hypot(m[8], m[9], m[10]);
       const boca = (this.alto - m[13]) / this.porte - sobe * BOCA_FRENTE;
-      this.pose = THREE.MathUtils.clamp((BOCA_ALTA - boca) / BOCA_DESCE, ERGUE, ABAIXA);
+      // De uma fruta a outra o pescoço vai aos poucos.
+      this.pose += (THREE.MathUtils.clamp((BOCA_ALTA - boca) / BOCA_DESCE, ERGUE, ABAIXA) - this.pose) * this.vai;
     } else this.pose = 1;
     const mastiga = MASTIGA * Math.sin(this.t * MASTIGA_HZ * Math.PI * 2);
     for (const { o, q, giro } of this.ossos) {
