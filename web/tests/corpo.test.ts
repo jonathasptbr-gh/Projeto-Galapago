@@ -1798,7 +1798,7 @@ describe('fim de rota: trote e pausa', () => {
       t += DT;
     }
     // Acabou a rota e AINDA desliza: é a inércia que a animação deve continuar
-    // como Gallop/Walk (main.ts), senão o lobo trava em Idle escorregando.
+    // como Gallop/Walk (corpo_view.ts), senão o lobo trava em Idle escorregando.
     checar(!c.emRota(), 'rota acabou');
     checar(c.emInercia(), 'está na inércia de chegada');
     checar(c.trotando(), 'ainda em trote');

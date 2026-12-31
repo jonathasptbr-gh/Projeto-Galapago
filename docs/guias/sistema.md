@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts) e a [silhueta](../../web/src/sistemas/silhueta.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts) e as [pegadas](../../web/src/sistemas/pegadas.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 
@@ -49,7 +49,7 @@ A lista só cria e chama; cada sistema fica no nome da fábrica (`const flores =
 - **Na troca de janela:** `rebase` de todos, a janela nova no lugar, `janela` de todos e só então `salto`. As copas vêm num quadro seguinte.
 - **`jogo.janela`** é o que troca junto (origem, mapa, mundo, superfície, água, fogo); refaz-se da semente e nunca vai ao save. **`jogo.mudancas`** é o que o jogo fez ao mundo, em metros, e vai ao save.
 - **`jogo.chao`:** cada pergunta tem nome e uma resposta só (o que se vê, o leito, a lâmina, onde o corpo se sustenta). O mesmo assunto com outro número é outra pergunta: juntar as duas é mudar o jogo.
-- **Corpos:** não escrever nada novo que suponha um corpo só; o fato diz quem e onde, e o que o sistema guarda sobre a criatura fica junto num objeto.
+- **Corpos:** não escrever nada novo que suponha um corpo só; o fato e a vista dizem de quem são, e o que se guarda de um corpo de um quadro ao outro fica junto num objeto, um por corpo (`CorpoView`, em [`corpo_view.ts`](../../web/src/corpo_view.ts)).
 
 ## Conteúdo é dado
 

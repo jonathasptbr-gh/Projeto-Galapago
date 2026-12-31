@@ -8,7 +8,7 @@ import { PROF_NADO, VAU_RASO, fundoDoFio } from '../src/sim/agua';
 import type { FormaCaida } from '../src/sim/caidas';
 import { type ColisorMundo, colisoresDe } from '../src/sim/contato';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { entregarLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
+import { entregarLajes, lajeSob, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 
 const PX = 32;
@@ -191,6 +191,7 @@ describe('o corpo no chão', () => {
     const { j, avisos, chao } = montar(), { origem } = j.janela;
     const laje = { x: origem.x + 8, z: origem.y + 8, raio: 1, barra: false } as unknown as Laje;
     const tirar = [entregarLajes(1000, 1000, [laje])];
+    expect(chao.lajes.sob).toBe(lajeSob);
     chao.passo(quadro(0));
     expect(avisos).toEqual([]);
     tirar.push(entregarLajes(1001, 1000, [{ ...laje, x: laje.x + 1 }]));

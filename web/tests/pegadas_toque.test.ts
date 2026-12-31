@@ -199,7 +199,7 @@ describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
     w.mixer.update(0);
     w.patas = { ...criarLeitorPatas(w.root, w.foot)!, apoio: base.apoio.map((h) => h * k) as [number, number, number, number] };
   }
-  /** Anda como o `main` (`syncViews`), com o toque dado por `toqueDe`; quantas vezes cada pata pousou. */
+  /** Anda como o jogo (`corpo_view.ts`), com o toque dado por `toqueDe`; quantas vezes cada pata pousou. */
   function andarCom(w: Lobo, clipe: string, vel: number, ate: number, toqueDe: (l: NonNullable<Lobo['patas']>) => ToquePatas): number[] {
     const n = [0, 0, 0, 0];
     for (const q of trajetoReto(0, 0, ate, 0, clipe, vel, DT, 0)) {
@@ -238,13 +238,6 @@ describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
   it('o mesmo leitor guarda o mesmo toque (a trava segue de um quadro ao outro)', async () => {
     const w = await lobo();
     expect(toqueDoLeitor(w.patas!)).toBe(toqueDoLeitor(w.patas!));
-  });
-
-  it('o `main` pega o toque do leitor de agora', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    const f = main.split('function patasQueTocaram(')[1].split('\n}\n')[0];
-    expect(f).toContain('toqueDoLeitor(leitor)');
-    expect(main).not.toContain('new ToquePatas(');
   });
 });
 

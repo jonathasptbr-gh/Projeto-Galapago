@@ -388,7 +388,8 @@ describe('registro detalhado — sessão, GPU e série', () => {
     const c = relogio();
     const r = new RegistroDesempenho(c.agora);
     quadro(r, c, 16, 1, 1);
-    r.distanciaU = 123.4;
+    r.andou(100);
+    r.andou(23.4);
     r.troca({}, 1000);
     r.troca({}, 2000);
     r.visibilidade(false, 10_000);

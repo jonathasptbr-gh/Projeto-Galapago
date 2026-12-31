@@ -23,7 +23,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
 - **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
-  Sem a sobrevivência: CENTRAL 650, DONO 83, ESPECIE 113, TESTE 965; o `main.ts` com 3.741. Sem os comandos: CENTRAL 637; o `main.ts` com 3.597. Sem o laço, a câmera e a entrada: CENTRAL 536; 3.209.
+  Sem a sobrevivência: CENTRAL 650, DONO 83, ESPECIE 113, TESTE 965; o `main.ts` com 3.741. Sem os comandos: CENTRAL 637; o `main.ts` com 3.597. Sem o laço, a câmera e a entrada: CENTRAL 536; 3.209. Sem a criatura: CENTRAL 507; 3.028.
 
 ## As sessões
 
@@ -33,7 +33,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
-| 4 | **Central, parte 1** | já no formato novo: laço, chão, câmera e entrada; faltam a criatura e a régua | sistema novo entra sem editar o laço |
+| 4 | **Central, parte 1** | já no formato novo: laço, chão, câmera, entrada e criatura; falta a régua | sistema novo entra sem editar o laço |
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 | 7 | **Central, parte 2** | água, clima, flora, fauna e medição no formato novo | o central só monta e percorre a lista |
@@ -55,8 +55,8 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
   Ela é cega a quase toda troca de linhas vizinhas (acusou 3 de 17): pede roteiros mais ricos e um teste que trave a ordem.
   Depois de uma cratera ela varia sozinha se a fita não esperar o Worker: 400 ms de silêncio (`sossegar`), não 80.
 - **7 — chão:** o que é de cada chunk já saiu da cena (`montagem_chunk`, `cache_chunks`, `chunks_refeitos`, `passo_chunks`, `fila_descarte`). Fica em `mundo_chunks.ts` só a janela: luz, materiais, troca e boot.
-- **Falta da 4, nesta ordem:** a criatura (`syncViews`, que devolve onde ela aparece) e a régua.
-  A régua acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
+- **Falta da 4:** a régua. No segundo corpo, `CorpoView` e `VistaDela` servem; ainda são de um corpo só o terreno (`criatura.nascer`), a água que o corpo sente (`profNado`, em `chao.ts`) e `pegadas.passo`, que marca, desbota e desenha de uma vez.
+  Ela acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
 - **Ordem da 7:** som; clima e vento; chão; flora; fogo; fauna; água; tela e sombra; save; medição; por último, o coordenador e o boot.
 - **Rascunhos que servem**, no ramo `claude/organizacao-1-papel`, que não vai ao `main`, na pasta `prototipo/`: os scripts da prova e da régua e, em `papel_v2/`, os tipos, a lista com o laço inteiro e fogo, água e fauna no formato, compilados juntos. `AJUSTES.md` diz o que o papel ensinou.
 

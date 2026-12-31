@@ -800,8 +800,8 @@ const LE_EM_VOLTA = 32;
 const FATIA_BOOT_MS = 24;
 
 /**
- * Monta a cena da janela. O lobo nasce no `inicio`; o `main` o move por quadro
- * com `syncViews`, então a posição aqui é só o ponto de partida (e o `foot`).
+ * Monta a cena da janela. O lobo nasce no `inicio`; a criatura (`sistemas/criatura.ts`) o move por
+ * quadro, então a posição aqui é só o ponto de partida (e o `foot`).
  */
 export async function construirCenaJanela(
   scene: THREE.Scene,

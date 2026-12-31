@@ -37,7 +37,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0) {
   const dela = (andou: VistaDela['andou'] = { x: 0, z: 0 }): VistaDela => {
     const l = jogo.chao.local(corpo.pos);
     const chao = estado.relevo(l.x, l.y);
-    return { ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, meio: chao + 0.55, andou };
+    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, meio: chao + 0.55, andou, pousos: [] };
   };
   const q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
   function quadros(n: number, andou?: VistaDela['andou']): void {

@@ -57,17 +57,14 @@ import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import {
-  type Habilidade, type Seletor, chaveHabilidade, imuneAoFogo, seletorInicial,
+  type Habilidade, type Seletor, chaveHabilidade, seletorInicial,
 } from './sim/toque';
-import { Corpo, type Defs } from './sim/corpo';
+import type { Corpo } from './sim/corpo';
 import { colisoresDe, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
-import { criarComandos } from './sim/comandos';
 import type { Mundo, Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
-import { PROF_NADO, fatorVau, type Agua } from './sim/agua';
-import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
-import { InclinacaoDoCorpo } from './sim/inclina_corpo';
+import type { Agua } from './sim/agua';
 import { abrigoDeCaidas, troncoAntigoEm } from './sim/caidas';
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { encostaSemPlanta } from './sim/mapa/montanha';
@@ -92,17 +89,6 @@ import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, s
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
-import {
-  MARCHA_LOBO_GALOPE,
-  MARCHA_LOBO_PASSO,
-  Passada,
-  Pegadas,
-  patasNoChao,
-  type AmostraPata,
-  type PataNoChao,
-} from './sim/pegadas';
-import { criarPegadasView, type PegadasView } from './pegadas_view';
-import { andarModelo, pousosAVista, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
 import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
@@ -199,7 +185,6 @@ import {
 } from './registro_desempenho';
 import { ContadorGl } from './contador_gl';
 import { FalhaAoBaixar, adiantarAte } from './arquivos';
-import { aoVoltarContexto } from './contexto_gl';
 import { CronometroGpu } from './cronometro_gpu';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
@@ -223,7 +208,6 @@ import {
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
-import acoesJson from '../../dados/acoes.json';
 import ventoJson from '../../dados/vento.json';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
@@ -267,7 +251,6 @@ import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
 import { ABRIGO_DE_PEDRA, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
-const FIXED = 1 / 60;
 const PX = PX_CELULA;
 // Cadência da superfície do chão em segundos REAIS: um passo agregado por vez.
 const CADENCIA_SUPERFICIE = 1 / 30;
@@ -431,16 +414,9 @@ let coordenador: CoordenadorStreaming | null = null;
 let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let alvos: Alvo[] = [];
-/** O que se pede a ela, venha do dedo, da tecla ou do ensaio (`sim/comandos`). */
-const comandos = criarComandos(() => (corpo && mundo ? { corpo, mundo, alvos, comFogo: habilidades.fogo } : null));
 let vento: Vento | null = null;
 /** V1/B16: a passada do animal na vegetação alta (abre e volta). */
 const passagem = new Passagem();
-/** P1: pegadas na lama (regra em `sim/pegadas`), a passada do lobo e o desenho. */
-const pegadas = new Pegadas();
-/** L14: a reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
-const passadaLobo = new Passada();
-const amostrasPatas: AmostraPata[] = [];
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
 const gramaCaptura = new Map<string, CrescerDaGrama>();
 /** A margem da grama da área de 32 u do ponto. */
@@ -459,10 +435,6 @@ function margemDaGramaEm(x: number, z: number): CrescerDaGrama {
 }
 /** L17: o fator de crescer da grama no ponto (o capim da beira e a grama alta; abaixo de 0,45 não nasce). */
 const crescerDaGramaEm = (x: number, z: number): number => margemDaGramaEm(x, z).crescer(x, z);
-/** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
-let pousosLobo: PataNoChao[] = [];
-let pegadasView: PegadasView | null = null;
-aoVoltarContexto(pipeline.renderer, () => pegadasView?.repintar());
 let agua: Agua | null = null;
 let aguaAcc = 0;
 let passoChuva = 0;
@@ -499,14 +471,7 @@ let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
  */
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
 let ultimoCarimbo: Vec2 | null = null;
-/** Posição da criatura no quadro anterior: o rumo que o streaming prevê. */
-const posAnterior: Vec2 = { x: 0, y: 0 };
-/** Onde ela foi desenhada no quadro anterior (`Corpo.vista`): a velocidade da marcha que se vê. */
-const vistaAnterior: Vec2 = { x: 0, y: 0 };
-/** Velocidade da marcha suavizada (px/s). */
-let velMarcha = 0;
 let last = performance.now();
-let acc = 0;
 let time = 0;
 /**
  * FPS REAL (2026-12-02) do HUD e do relatório: vem da
@@ -880,7 +845,7 @@ function iniciarEnsaio(): void {
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
       porEm(x, z);
-      comandos.pararDeCorrer();
+      jogo.criatura.comandos.pararDeCorrer();
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
       corpo.olhar = v2(0, -1);
@@ -927,10 +892,10 @@ function iniciarEnsaio(): void {
     correr: (pontos) => {
       const pts = pontosSim(pontos);
       if (!pts.length) return;
-      comandos.seguir(pts);
-      comandos.correr();
+      jogo.criatura.comandos.seguir(pts);
+      jogo.criatura.comandos.correr();
     },
-    pular: () => void comandos.pular(),
+    pular: () => void jogo.criatura.comandos.pular(),
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
     ritmo: ritmoEmUso,
     telaHz: () => ritmoDeQuadros.telaHz,
@@ -1171,23 +1136,13 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
-/**
- * L1.13b: os ossos do lobo já têm a matriz de mundo do quadro quando o leitor
- * das patas leu o modelo depois do mixer (`root.updateMatrixWorld(true)`) e a
- * trava refez as pernas que mexeu; nada mais mexe no lobo até a fluidez.
- */
-let ossosFrescos = false;
-function posicaoDoOsso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3 {
-  // `getWorldPosition` refaria a cadeia de ancestrais com as mesmas matrizes.
-  return ossosFrescos ? alvo.setFromMatrixPosition(o.matrixWorld) : o.getWorldPosition(alvo);
-}
 /** Pés do lobo após o mixer, em mundo; os mesmos x/z continuam no rastro A5b. */
 function patasDoLobo(): number[] | undefined {
   if (!world) return undefined;
   patasLobo ??= OSSOS_PATAS.map((n) => world!.wolf.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
   if (patasLobo.length !== 4) return undefined;
   for (let i = 0; i < 4; i++) {
-    posicaoDoOsso(patasLobo[i], pataMundo);
+    jogo.criatura.osso(patasLobo[i], pataMundo);
     patasXZ[i * 2] = pataMundo.x; patasXZ[i * 2 + 1] = pataMundo.z;
     const c = contatosPatas[i];
     c.x = pataMundo.x; c.y = pataMundo.y; c.z = pataMundo.z;
@@ -1235,7 +1190,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
     const profundidade = corpo.noAr() && !pulsoAgua ? 0 : jogo.chao.funduraSentida(x, z);
     const [correnteX, correnteZ] = correnteVisualEm(x, z);
-    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, acc), profundidade, correnteX, correnteZ,
+    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, jogo.criatura.sobra()), profundidade, correnteX, correnteZ,
       dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
     atacavaNaAgua = !!corpo.ataque;
     const r = historicoAgua.contato;
@@ -1244,7 +1199,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     if (r.aneis > 0) patas = pes;
     peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
     if (peitoLobo) {
-      posicaoDoOsso(peitoLobo, pataMundo);
+      jogo.criatura.osso(peitoLobo, pataMundo);
       contatoCorpo.x = pataMundo.x; contatoCorpo.z = pataMundo.z;
       // Torso3 é o eixo do peito (~0,42 u); a parte inferior fica 0,14 u abaixo.
       contatoCorpo.y = pataMundo.y - 0.14;
@@ -1258,7 +1213,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
   }
   const lobo = world?.wolf.root;
   informarAnimal(lobo && criatura
-    ? { raiz: lobo, comprimento: comprimentoLoboPx() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
+    ? { raiz: lobo, comprimento: jogo.criatura.comprimento() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista; o corte no teto é de `rastroNaTela`, aos poucos.
@@ -1287,8 +1242,6 @@ function queimandoEm(x: number, z: number): boolean {
 function acenderEm(x: number, z: number): void {
   if (fogo) fogo.acender({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }, ambienteDoFogo(0), agua ?? undefined);
 }
-/** As chamas dali a ferem? Com a habilidade FOGO, não. */
-const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
 let microfauna: MicrofaunaView | null = null;
 /** E3d: dias de jogo contínuos (o bicho queimado volta em ~1 dia) e o contexto do último quadro. */
@@ -1573,25 +1526,11 @@ function ligarBotoesCenario(): void {
   });
 }
 
-/**
- * E2b — correr = ÁGUA: correndo (sprint ou cauda) na superfície, com a ÁGUA
- * ligada no seletor, ela corre por cima da água
- * (sem vau, sem nado) e, no seco, deixa rastro de água.
- */
-function correSobreAgua(): boolean {
-  return !!corpo && habilidades.agua && corpo.correndo();
-}
-
-/** A fundura (u) em que ela perde o pé, pelo porte do corpo. */
-function profNadoDela(): number {
-  return PROF_NADO * (corpo?.porte ?? 1);
-}
-
 /** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`). */
 const RASTRO_AGUA = { passo_s: 0.25, volume: 0.12, raio: 0.7 };
 let rastroAguaT = 0;
 function rastroDeAgua(dt: number): void {
-  if (!corpo || !mundo || !agua || !correSobreAgua() || corpo.noAr()) {
+  if (!corpo || !mundo || !agua || !jogo.criatura.correSobreAgua() || corpo.noAr()) {
     rastroAguaT = 0;
     return;
   }
@@ -1854,16 +1793,6 @@ function trocarHabilidade(h: Habilidade): void {
   hud.setHabilidades(habilidades);
 }
 
-/**
- * O comprimento ATUAL do corpo do lobo em px da sim: o da nascença na escala
- * de agora.
- */
-function comprimentoLoboPx(): number {
-  const w = world?.wolf;
-  if (!w || !w.comprimento || !w.escalaNascenca) return 0;
-  return w.comprimento * (w.root.scale.x / w.escalaNascenca) * PX;
-}
-
 /** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
   if (!gerente) return;
@@ -1881,13 +1810,8 @@ function atualizarUrl(): void {
  */
 function rebasearJanela(dx: number, dz: number): void {
   if (!corpo) return;
-  corpo.rebasear(dx * PX, dz * PX);
   // DS20: a sombra guardada é do mundo, que não anda: refaz só o chunk que entrou ou saiu dela (o aviso da cena).
   cenaJanela?.marcarChaoDaSombra();
-  for (const p of [posAnterior, vistaAnterior]) {
-    p.x -= dx * PX;
-    p.y -= dz * PX;
-  }
   ligado.rebase(dx, dz);
   ultimoCarimbo = null;
 }
@@ -2467,7 +2391,7 @@ function criarCoordenador(
     },
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
-    corpoAnterior: () => posAnterior,
+    corpoAnterior: () => jogo.criatura.antes,
     margem: () => margemDaVista(rig.aspect, rig.escala),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
@@ -2664,11 +2588,9 @@ function atualizarEstiloDoQuadro(): void {
   pipeline.atualizarEstilo(q);
 }
 
-const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 function togglePuloAuto(): void {
   if (!corpo) return;
-  corpo.puloAuto = !corpo.puloAuto;
-  gravarPreferencia(CHAVE_PULO_AUTO, corpo.puloAuto ? '1' : '0');
+  jogo.criatura.ligarPuloAuto(!corpo.puloAuto);
   hud.setPuloAuto(corpo.puloAuto);
 }
 
@@ -2827,119 +2749,6 @@ function seguirFaixaSombra(): void {
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
 }
 
-/**
- * P1: a passada do lobo marca a lama. A pata que toca o chão pergunta a lama
- * do ponto (`pegadas_lama`) e a regra decide se marca; as marcas desbotam no
- * tempo de JOGO e mais depressa na chuva. O desenho repinta só quando muda.
- * L14/B27: com esqueleto, a pata que marca é a do MODELO — os ossos dos pés
- * lidos depois do mixer (`patas_lobo`), o pouso decidido pelo `ToquePatas`;
- * a marcha sintética (`Passada`) é só a reserva de animal sem esqueleto.
- */
-function patasQueTocaram(dt: number): PataNoChao[] {
-  if (!corpo) return [];
-  const noChao = patasNoChao(corpo.noAr(),
-    jogo.chao.funduraSentida(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX), corpo.porte);
-  const rumo = Math.atan2(corpo.olhar.y, corpo.olhar.x);
-  const leitor = world?.wolf.patas;
-  if (leitor) {
-    const toque = toqueDoLeitor(leitor);
-    const pousos = toque.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
-    // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela), e B101: no chão da encosta.
-    leitor.fixar(toque.desvio, inclinacaoDela.chao);
-    ossosFrescos = true;
-    return pousosAVista(leitor, pousos);
-  }
-  const c = jogo.chao.cena(corpo.pos);
-  const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
-  return passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao);
-}
-
-/** `dtJogo`: segundos de jogo do quadro. */
-function atualizarPegadas(dt: number, dtJogo: number): void {
-  if (!corpo) return;
-  const c = jogo.chao.cena(corpo.pos);
-  const chunks = cenaJanela?.conteudoAtual?.chunks;
-  for (const pata of pousosLobo) {
-    pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z));
-  }
-  pousosLobo = [];
-  pegadas.passo(dtJogo, climaAgora?.chuva ?? 0);
-  pegadasView ??= criarPegadasView();
-  pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
-}
-
-const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo();
-/** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
-function alturaDoApoio(dt: number, x: number, z: number): number {
-  // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
-  const salto = corpo?.saltoDePedra();
-  const em = (p: Vec2): number => {
-    const l = jogo.chao.local(p);
-    return jogo.chao.doCorpo(l.x, l.y, profNadoDela());
-  };
-  // R48: caindo na cachoeira ela acelera da borda ao poço, por fora da pedra.
-  const cai = corpo?.mergulho(), ali = jogo.chao.doCorpo(x, z, profNadoDela());
-  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
-  // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
-  const lamina = correSobreAgua() ? jogo.chao.lamina(x, z) : -Infinity;
-  const laje = lajeSob(x, z);
-  const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || jogo.chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
-  const olhar = corpo!.olhar, prof = profNadoDela();
-  // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
-  const chao = apoio === 'ponte' || apoio === 'lamina' ? null
-    : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : alturaDaLajeEm(px, pz), jogo.chao.doCorpoSemApoio(px, pz, prof));
-  inclinacaoDela.quadro(dt, chao, x, z, olhar.x, olhar.y, corpo!.porte, corpo!.z / PX);
-  return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
-}
-
-function syncViews(dt: number): VistaDela {
-  ossosFrescos = false;
-  const { corpo } = jogo.criatura, { wolf } = world!;
-  // O quadro mostra o ponto entre os dois últimos passos: ela anda liso em qualquer taxa de quadros.
-  const visto = corpo.vista(acc / FIXED);
-  const local = jogo.chao.local(visto);
-  const chaoY = alturaDoApoio(dt, local.x, local.y);
-  const y = chaoY + inclinacaoDela.sobe + visto.z / PX;
-  wolf.root.position.set(local.x, y - wolf.foot, local.y);
-  wolf.root.rotation.set(-inclinacaoDela.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacaoDela.lado, 'YXZ');
-  // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
-  // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
-  // em Idle e o lobo "travava duro" escorregando pelo chão.
-  const andando = corpo.emDeslocamento();
-  const clipe = corpo.ataque
-    ? 'Attack'
-    : corpo.noAr()
-      ? 'Gallop_Jump'
-      : andando
-        ? (corpo.trotando() ? 'Gallop' : 'Walk')
-        : 'Idle';
-  wolf.setClip(clipe);
-  // L17/B30: o ritmo do clipe é a velocidade REAL do corpo ÷ a velocidade
-  // natural do clipe (`ritmoDoLobo`): a pata no apoio recua tão depressa
-  // quanto o corpo avança e fica parada no chão. Na neve, na rampa, na
-  // inércia e no sprint o corpo anda em outra velocidade; ela sai do próprio
-  // deslocamento do quadro, então vale para qualquer causa.
-  const passoPx = Math.hypot(visto.x - vistaAnterior.x, visto.y - vistaAnterior.y);
-  const velPx = dt > 0 ? passoPx / dt : 0;
-  // Distância andada na sessão (registro; o rebase move `vistaAnterior` junto).
-  if (passoPx < 5 * PX) desempenho.distanciaU += passoPx / PX;
-  // O teleporte não é velocidade.
-  const andou = passoPx < 5 * PX ? { x: (visto.x - vistaAnterior.x) / PX, z: (visto.y - vistaAnterior.y) / PX } : null;
-  posAnterior.x = corpo.pos.x;
-  posAnterior.y = corpo.pos.y;
-  vistaAnterior.x = visto.x;
-  vistaAnterior.y = visto.y;
-  // Suaviza a medida: a arrancada e o tranco não dão salto no ritmo do clipe.
-  velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
-  wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX / inclinacaoDela.noPlano) : 1);
-  wolf.patas?.soltar();
-  wolf.mixer.update(dt);
-  // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
-  // para o render e para quem ler os pés depois neste quadro).
-  pousosLobo = patasQueTocaram(dt);
-  return { ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + 0.55, andou };
-}
-
 /** Os uniforms da clareira que se abre na mata em volta dela. */
 function abrirAClareira({ x, z, chao }: VistaDela): void {
   const { oclusao } = world!;
@@ -3082,8 +2891,7 @@ function quadroDoSalto(): boolean {
     }
   }
   quadrosDoSalto = 0;
-  posAnterior.x = corpo.pos.x;
-  posAnterior.y = corpo.pos.y;
+  jogo.criatura.chegou();
   // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
   // B102: a janela em preparo ainda pode ser a de antes do salto, e a altura fora dela leria a rocha a frio.
   const la = jogo.chao.local(corpo.pos), pref = coordenador.prefetch, campo = pref?.agua ? pref.mapa?.relevo : null;
@@ -3109,7 +2917,6 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     },
     get cena() { return pronto(cenaJanela, 'cena'); },
     mudancas: { get edicoes() { return edicoesRelevo; } },
-    criatura: { get corpo() { return pronto(corpo, 'criatura'); }, comandos, raiz: () => pronto(world, 'criatura.raiz').wolf.root, nado: profNadoDela, correSobreAgua, comprimento: comprimentoLoboPx },
     get alvos() { return alvos; },
     get habilidades() { return habilidades; },
     get tempo() { return pronto(tempo, 'tempo'); },
@@ -3118,6 +2925,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get ceu() { return pronto(ceu, 'ceu'); },
     fogo: { queimando: queimandoEm, acender: acenderEm },
     fauna: { abalar },
+    montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },
   };
 }
 
@@ -3126,20 +2934,6 @@ function linhasDoCentral(): Restos {
   /** Quanto custou a volta de cada fila neste quadro (DS45). */
   let custouDescarte = Infinity, custouRefeitos = 0;
   return {
-    criatura: {
-      passo({ dt }) {
-        acc += dt;
-        while (acc >= FIXED) {
-          corpo!.passo(FIXED, mundo!, alvos);
-          acc -= FIXED;
-        }
-      },
-      fatos: () => ({ corpo: corpo!, eventos: corpo!.drenarEventos(), impactos: corpo!.drenarImpactos().map((p) => jogo.chao.cena(p)) }),
-      vista: ({ dt }) => syncViews(dt),
-      pegadas({ dt, calendario }) {
-        atualizarPegadas(dt, calendario);
-      },
-    },
     // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
     // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
     // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
@@ -3300,11 +3094,11 @@ function linhasDoCentral(): Restos {
     superficie: { passo: passoDaSuperficie },
     montanha: {
       // MA3b: o cascalho que a pata joga e a encosta solta que escorre sob o passo.
-      pedras({ dt }) {
+      pedras({ dt }, { pousos }) {
         if (!world?.grama) return;
         pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
         const c = jogo.chao.cena(corpo!.pos);
-        pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo!.noAr() && jogo.chao.apoioAlto(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0, patas: pousosLobo }, chaoDasPedras);
+        pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo!.noAr() && jogo.chao.apoioAlto(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0, patas: pousos }, chaoDasPedras);
       },
     },
     tela: {
@@ -3641,19 +3435,6 @@ function ligarTelaEAba(): void {
  */
 function iniciarSistemas(copas?: CopaParticula[]): void {
   if (!world || !mundo || !corpo) return;
-  // TERRENO (regra da C4 LIGADA): a superfície fala em unidades de MUNDO e o
-  // corpo, em px da SIM. O adaptador lê `superficie` e `origemMundo` VIVOS, então
-  // o streaming troca a janela sem recriar o corpo nem religar a regra.
-  corpo.terreno = {
-    // Vau (2026-12-04): na água a marcha cai com a profundidade.
-    // MA3b: o deslizamento atrasa o passo por um instante.
-    fatorVelocidade: (x, y) =>
-      (pedrasSoltas?.sim.fatorPasso() ?? 1) *
-      (superficie ? superficie.fatorVelocidade(origemMundo.x + x / PX, origemMundo.y + y / PX, corpo?.olhar) : 1) *
-      (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(origemMundo.x + x / PX, origemMundo.y + y / PX), corpo?.porte)),
-    emChamas: (x, y) => chamasAFerem(origemMundo.x + x / PX, origemMundo.y + y / PX),
-  };
-
   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.
   tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
   tempo.definirVelocidade(velocidade);
@@ -3787,33 +3568,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
     // pegadas procura lama descoberta por ele.
     gramaEm: crescerDaGramaEm,
-    // P1: um trecho andado pela passada do lobo, marcando as pegadas (captura:
-    // o render por software é lento demais para andar).
-    andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => {
-      const chunksModelo = cenaJanela?.conteudoAtual?.chunks;
-      // L14: o MODELO anda o trecho (clipe, ossos, toque) — o mesmo caminho do jogo.
-      if (world?.wolf.patas && corpo) {
-        const vel = (galope ? corpo.velocidade : corpo.velocidadeCaminhada) / PX;
-        const dt = 1 / 60;
-        let n = 0;
-        andarModelo(world.wolf, trajetoReto(x0, z0, x1, z1, galope ? 'Gallop' : 'Walk', vel, dt), dt, undefined, (pata) => {
-          if (pegadas.marcar(pata, lamaNoPonto(superficie, chunksModelo, pata.x, pata.z))) n++;
-        });
-        return n;
-      }
-      const p = new Passada();
-      const rumo = Math.atan2(z1 - z0, x1 - x0);
-      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.05));
-      let marcou = 0;
-      const chunks = cenaJanela?.conteudoAtual?.chunks;
-      for (let i = 0; i <= n; i++) {
-        const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n;
-        for (const pata of p.avancar(x, z, rumo, galope ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO)) {
-          if (pegadas.marcar(pata, lamaNoPonto(superficie, chunks, pata.x, pata.z))) marcou++;
-        }
-      }
-      return marcou;
-    },
+    // P1: um trecho andado de uma vez, marcando as pegadas (captura: o render por software é lento demais para andar).
+    andarPegadas: (x0: number, z0: number, x1: number, z1: number, galope = false) => jogo.pegadas.ensaiar(x0, z0, x1, z1, galope),
     tempo,
     // E3c: balanços e frutos derrubados (rajada e corrida).
     frutos: () => quedaFrutos.estado(),
@@ -3891,8 +3647,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     const l = jogo.chao.local(corpo.pos), e = tempo?.estado();
     cenarioVivo.antecipar(l.x, l.y, e?.posicaoEstacao ?? e?.estacao ?? 0, mundoCena);
   }
-  pegadasView ??= criarPegadasView();
-  pegadasView.aquecer(pipeline.renderer);
   avisarTela();
   ligado.aquecer(scene);
   const registrados = prepararAquecimentos(pipeline.renderer);
@@ -3998,12 +3752,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao, feito?.estatico);
   superficieDoJogoNovo(superficie, calendarioJson as never);
-  corpo = new Corpo(acoesJson as unknown as Defs);
-  const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
-  if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
   if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   const celula = celulaInicial(mapaJanela, mundo, semente);
-  corpo.pos = { ...mundo.centro(celula) };
+  corpo = jogo.criatura.nascer(mundo.centro(celula));
 
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),

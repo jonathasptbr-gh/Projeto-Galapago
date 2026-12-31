@@ -16,7 +16,7 @@ import type { Vec2 } from './vec';
 export interface Comandado {
   corpo: Corpo;
   mundo: Mundo;
-  alvos: Alvo[];
+  alvos: readonly Alvo[];
   /** A habilidade FOGO ligada: sem ela, não há tiro. */
   comFogo: boolean;
 }

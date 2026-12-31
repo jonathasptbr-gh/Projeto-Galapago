@@ -13,7 +13,7 @@ const FASES = 'web/src/registro_desempenho.ts';
 /** Quantos arquivos do jogo um arquivo importa antes de virar um centro. */
 const LEQUE = 30;
 /** O teto do main.ts em linhas de código e a folga abaixo dele. Escrito à mão porque a régua que anda, com folga, o deixaria crescer um pouco por lote. */
-export const CENTRAL_LINHAS = 3260;
+export const CENTRAL_LINHAS = 3080;
 const FOLGA = 150;
 /** O que o avisador chama em todos os sistemas: a lista não os cita pelo nome. */
 const AVISOS = new Set(['mudou', 'preparar', 'rebase', 'aquecer', 'tela', 'save']);

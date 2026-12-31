@@ -96,7 +96,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 
 ## Pegadas na lama
 
-Arquivos: `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
+Arquivos: `sistemas/pegadas.ts`, `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
 
 É a marca da pata, à parte da pisada do splat. Na neve não muda nada.
 

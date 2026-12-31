@@ -76,11 +76,11 @@ export function porId(out: readonly Alvo[], id: string): Alvo | null {
   return ix.ids.get(id) ?? null;
 }
 
-export function posDe(out: Alvo[], id: string): Vec2 {
+export function posDe(out: readonly Alvo[], id: string): Vec2 {
   return porId(out, id)?.pos ?? { x: 0, y: 0 };
 }
 
-export function empurrar(out: Alvo[], id: string, dir: Vec2, forca: number): boolean {
+export function empurrar(out: readonly Alvo[], id: string, dir: Vec2, forca: number): boolean {
   const a = porId(out, id);
   if (!a || !reage(a)) return false;
   const dados = a.dados as AlvoReativo;

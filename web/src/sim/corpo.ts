@@ -883,7 +883,7 @@ export class Corpo {
    * Recebe um comando (`sim/comandos`). Devolve "ok", "ok: <detalhe>" ou
    * "recusado: <motivo>" — quem mostra é a HUD.
    */
-  comandar(cmd: Comando, mundo: Mundo, alvos: Alvo[] = []): string {
+  comandar(cmd: Comando, mundo: Mundo, alvos: readonly Alvo[] = []): string {
     if (this.atordoado()) return 'recusado: atordoado';
     const a = cmd.acao ?? '';
     switch (a) {
@@ -906,7 +906,7 @@ export class Corpo {
     return 'recusado: nada a fazer';
   }
 
-  _cmdMover(cmd: Comando, mundo: Mundo, alvos: Alvo[]): string {
+  _cmdMover(cmd: Comando, mundo: Mundo, alvos: readonly Alvo[]): string {
     const pts = [{ ...this.pos }, ...(cmd.pontos ?? [])];
     if (pts.length < 2) return 'recusado: caminho vazio';
     // O dedo parado no fim do traço já andado não recomeça o traço no meio da ida.
@@ -924,7 +924,7 @@ export class Corpo {
    * agora; a criatura já caminha por ela. `pontos[0]` é a ORIGEM congelada, e a
    * lista só cresce até o próximo `inicio`.
    */
-  tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: Alvo[] = []): string {
+  tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: readonly Alvo[] = []): string {
     const r = this._adotarTraco(pontos, mundo, inicio, alvos);
     // Na ida sozinha, o dedo que ficou no fim do traço já andado não a segura na margem.
     if (r !== TRACO_JA_ANDADO) this.dedoNoTraco = true;
@@ -933,7 +933,7 @@ export class Corpo {
   }
 
   /** Guarda o traço cru, monta a rota e as marcas (travessias). */
-  _adotarTraco(pontos: Vec2[], mundo: Mundo, inicio: boolean, alvos: Alvo[]): string {
+  _adotarTraco(pontos: Vec2[], mundo: Mundo, inicio: boolean, alvos: readonly Alvo[]): string {
     if (pontos.length < 2) return 'recusado: caminho vazio';
     if (inicio) {
       this._tracoCorte = null;
@@ -1084,7 +1084,7 @@ export class Corpo {
   // ---------------------------------------------------------------- marcas (travessias)
 
   /** Monta as marcas pendentes: as TRAVESSIAS de alvo na rota. */
-  _montarMarcas(alvos: Alvo[]): void {
+  _montarMarcas(alvos: readonly Alvo[]): void {
     // travessias: refeitas a cada atualização (a rota cresce)
     this.marcas = this.marcas.filter((m) => m.tipo !== 'batida');
     this._marcasDeTravessia(alvos);
@@ -1103,7 +1103,7 @@ export class Corpo {
   /**
    * Alvos que a ROTA atravessa: marca de BATIDA no ponto mais perto da rota.
    */
-  _marcasDeTravessia(alvos: Alvo[]): void {
+  _marcasDeTravessia(alvos: readonly Alvo[]): void {
     if (this.rota.length < 2 || alvos.length === 0) return;
     const cruza = this._combate.batida_cruza_px ?? 8;
     for (const a of alvos) {
@@ -1144,7 +1144,7 @@ export class Corpo {
   }
 
   /** O gatilho: a criatura passou pelo ponto da marca (até `batida_gatilho_px`). */
-  _checarMarcas(alvos: Alvo[]): void {
+  _checarMarcas(alvos: readonly Alvo[]): void {
     if (this.marcas.length === 0) return;
     const raio = this._combate.batida_gatilho_px ?? 24;
     for (const m of [...this.marcas]) {
@@ -1152,7 +1152,7 @@ export class Corpo {
     }
   }
 
-  _disparar(m: Marca, alvos: Alvo[]): void {
+  _disparar(m: Marca, alvos: readonly Alvo[]): void {
     this.marcas = this.marcas.filter((x) => x !== m);
     this._disparadas[m.chave] = true;
     if (m.tipo === 'batida') {
@@ -1218,7 +1218,7 @@ export class Corpo {
   // ---------------------------------------------------------------- efeitos
 
   /** Tiros: andam na direção do disparo e param no primeiro alvo. */
-  _atualizarEfeitos(dt: number, alvos: Alvo[]): void {
+  _atualizarEfeitos(dt: number, alvos: readonly Alvo[]): void {
     for (const e of [...this.efeitos]) {
       if (e.tipo !== 'tiro') continue;
       const limite = Math.min(e.alcance, e.distanciaDestino ?? e.alcance);
@@ -1250,7 +1250,7 @@ export class Corpo {
    * O FIM do traço: se ele terminou EM CIMA de um adversário, ele fica marcado
    * como alvo do golpe final. Devolve o texto para a HUD.
    */
-  finalizarRota(alvos: Alvo[] = []): string {
+  finalizarRota(alvos: readonly Alvo[] = []): string {
     this._montarMarcas(alvos);
     this._checarMarcas(alvos);
     if (this.rota.length === 0) return '';
@@ -1319,7 +1319,7 @@ export class Corpo {
    * A MARCA do alvo (v0.10): o FIM do caminho alcançou um adversário? A marca
    * ANDA com ele e vale para o TIRO e para o GOLPE FINAL.
    */
-  _marcarAlvoNoFim(alvos: Alvo[], fim: Vec2): string {
+  _marcarAlvoNoFim(alvos: readonly Alvo[], fim: Vec2): string {
     let melhor: Alvo | null = null;
     let melhorD = this._combate.mira_final_raio ?? 34;
     for (const a of alvos) {
@@ -1342,7 +1342,7 @@ export class Corpo {
    * v0.11.4 — a MARCA acompanha a PONTA: se o caminho passou por cima e
    * continuou, terminando LONGE dele, a marca SAI.
    */
-  _soltarMarcaLongeDaPonta(alvos: Alvo[], ponta: Vec2): void {
+  _soltarMarcaLongeDaPonta(alvos: readonly Alvo[], ponta: Vec2): void {
     if (this.miraFinalId === '') return;
     const a = porId(alvos, this.miraFinalId);
     if (!a) {
@@ -1362,7 +1362,7 @@ export class Corpo {
    * O golpe físico que FECHA o caminho: perto do alvo marcado, bate e empurra,
    * e a MARCA SAI (ela está ligada ao caminho).
    */
-  _golpeFinal(alvos: Alvo[]): void {
+  _golpeFinal(alvos: readonly Alvo[]): void {
     const id = this.miraFinalId;
     this.miraFinalId = '';
     this._perseguindo = false;
@@ -1523,7 +1523,7 @@ export class Corpo {
    * ponto em que cabe; depois, o ESBARRÃO concentrado em
    * quem estiver no raio do pouso (o empurrão do bote é maior que o da batida).
    */
-  _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
+  _pousarBote(mundo: Mundo, alvos: readonly Alvo[]): void {
     this._bote = this._mergulha = false;
     if (this._saltoPedra !== null) {
       this._pousarNaPedra(mundo.celulaPx);
@@ -1717,7 +1717,7 @@ export class Corpo {
 
   // ---------------------------------------------------------------- avanço
 
-  passo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+  passo(dt: number, mundo: Mundo, alvos: readonly Alvo[] = []): void {
     this._antes.x = this.pos.x;
     this._antes.y = this.pos.y;
     this._antesZ = this.z;
@@ -2126,7 +2126,7 @@ export class Corpo {
    * beira). O traço que acaba no rio a deixa de pé na pedra mais perto; o que
    * sai para o lado a leva para a água.
    */
-  _avancarTravessia(dt: number, mundo: Mundo, alvos: Alvo[]): Vec2 {
+  _avancarTravessia(dt: number, mundo: Mundo, alvos: readonly Alvo[]): Vec2 {
     const t = this._naPonte!, k = this._apoioPedra, px = mundo.celulaPx, base = { ...this.pos };
     if (this.noAr()) return base;
     this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
@@ -2388,7 +2388,7 @@ export class Corpo {
     }
   }
 
-  _passoCorpo(dt: number, mundo: Mundo, alvos: Alvo[] = []): void {
+  _passoCorpo(dt: number, mundo: Mundo, alvos: readonly Alvo[] = []): void {
     this._invencivelT = Math.max(this._invencivelT - dt, 0);
     this.atordoadoT = Math.max(this.atordoadoT - dt, 0);
     for (const k of Object.keys(this._recargas)) {
@@ -2447,7 +2447,7 @@ export class Corpo {
   }
 
   /** O alvo `id` ainda existe? O bicho que some segue na lista, com a última posição. */
-  _vivo(alvos: Alvo[], id: string): boolean {
+  _vivo(alvos: readonly Alvo[], id: string): boolean {
     const a = porId(alvos, id);
     return !!a && reage(a);
   }
@@ -2468,7 +2468,7 @@ export class Corpo {
    * de uma FAIXA, mira o ponto mais LONGE que a VISÃO alcança andando e vai até
    * o FIM na velocidade normal. Se um passo for barrado, a rota NÃO é apagada.
    */
-  _avancarRota(dt: number, mundo: Mundo, alvos: Alvo[]): Vec2 {
+  _avancarRota(dt: number, mundo: Mundo, alvos: readonly Alvo[]): Vec2 {
     if (this.rota.length === 0 || this.totalRota <= 0.001) return this._terminarRota(alvos);
     if (this._naPonte?.passos || this._entrarTravessia(mundo)) return this._avancarTravessia(dt, mundo, alvos);
     const base = { ...this.pos };
@@ -3404,7 +3404,7 @@ export class Corpo {
    * INÉRCIA (v0.11.1), com o sentido e a velocidade do FIM calculados ANTES de
    * limpar a rota.
    */
-  _terminarRota(alvos: Alvo[]): Vec2 {
+  _terminarRota(alvos: readonly Alvo[]): Vec2 {
     const fim = this.rota.length
       ? { ...this.rota[this.rota.length - 1] }
       : { ...this.pos };
@@ -3563,7 +3563,7 @@ export class Corpo {
   }
 
   /** O caminho acabou com alvo marcado: bate se já alcança; senão persegue. */
-  _iniciarFinal(alvos: Alvo[]): void {
+  _iniciarFinal(alvos: readonly Alvo[]): void {
     const a = porId(alvos, this.miraFinalId);
     if (!a) {
       this.miraFinalId = '';
@@ -3580,7 +3580,7 @@ export class Corpo {
   }
 
   /** PERSEGUIÇÃO FINAL (v0.10): vai ATRÁS do alvo marcado a pé. */
-  _perseguir(dt: number, mundo: Mundo, alvos: Alvo[]): void {
+  _perseguir(dt: number, mundo: Mundo, alvos: readonly Alvo[]): void {
     this._perseguirT -= dt;
     const a = porId(alvos, this.miraFinalId);
     if (!a || this._perseguirT <= 0) {
@@ -3719,7 +3719,7 @@ export class Corpo {
     return false;
   }
 
-  _atualizarPulo(dt: number, mundo?: Mundo, alvos: Alvo[] = []): void {
+  _atualizarPulo(dt: number, mundo?: Mundo, alvos: readonly Alvo[] = []): void {
     this._puloFilaT = Math.max(this._puloFilaT - dt, 0);
     if (this._puloT <= 0) {
       this.z = 0;
