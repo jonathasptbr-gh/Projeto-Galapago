@@ -10,7 +10,7 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
+- A gerência mantém **até 6 sessões de trabalho** ao mesmo tempo, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
 ## Decisões pendentes
 
