@@ -17,7 +17,7 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
-- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra do meio da pinça; longe, vale o meio-termo com o destino.
+- **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra aos poucos da altura máxima ao meio da pinça (`vistaDePerto`), e dali para perto vale inteira; longe, vale o meio-termo com o destino.
 - **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`): caminho para a esquerda, ela fica à direita; para cima, abaixo do centro, com quase três quartos da tela à frente dela. Na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
   - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
 - **De perto a vista é elástica** (`FrenteDaCorrida.junto`): segue o passo dela por uma mola sem balanço, mais dura quando ela se afasta (`PASSO_FOLGA`). Arrancada, freada, pulo e golpe chegam macios. A outra mola só leva o adianto. O traço soma o deslocamento do dedo: a vista anda sem o entortar.
@@ -28,14 +28,15 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 - **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
   - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
 - **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
-- **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
+- **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor e bicho miúdo.
+  Distância nova desse tipo soma também. As pegadas não somam: com ele acima de 0, a área e a textura delas dobram.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
-**Conferir:** `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera3d.test.ts`, `tela_deitada.test.ts` e o e2e `paisagem`.
+**Conferir:** `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera.test.ts` (zoom e centro), `camera_proxima.test.ts`, `camera3d.test.ts` (o caminho mais curto que a CÂMERA AUTO segue), `tela_deitada.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 
-- A inclinação e o deslocamento já foram de repente, só no meio da pinça, e a passagem incomodava. As duas são retas da ponta à ponta.
+- A inclinação e o deslocamento já foram de repente, só no meio da pinça, e a passagem incomodava. A inclinação é uma reta da ponta à ponta, e a câmera na frente, uma reta até o meio.
 - `CameraRig.elasticFollow` ignora alvo inválido e salta direto ao alvo a mais de `FOCO_SALTO_M`; sem isso a câmera atravessa o mapa depois de um teleporte.
 
 ## Caminho desenhado
