@@ -9,7 +9,7 @@ import { MONTANHA } from '../src/sim/mapa/montanha';
 import { pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { LENCOL, SOLEIRA, malhaDaQueda, tracoDaQueda } from '../src/sim/mapa/traco_queda';
+import { ESPUMA, LENCOL, SOLEIRA, malhaDaQueda, tracoDaQueda } from '../src/sim/mapa/traco_queda';
 import { naQueda, pontoDaQueda, quedasDaMontanha } from './apoio/quedas';
 
 /** R48: a cachoeira a prumo é regra do mundo; medida em várias sementes, nunca num ponto. */
@@ -107,6 +107,14 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     expect(noPoco / fios).toBeGreaterThan(0.85);
     // As do ensaio tinham 24 mil.
     expect(piorQueda).toBeLessThan(3500);
+  });
+
+  it('a soleira é pintada depois da folha, que começa por baixo dela, e antes da espuma', () => {
+    for (const q of quedasDaMontanha(s).slice(0, 8)) {
+      const m = malhaDaQueda(tracoDaQueda(q, s)!, s), tipos = Array.from({ length: m.indices.length / 3 }, (_, i) => m.tipo[m.indices[i * 3] * 3]);
+      expect(tipos.indexOf(SOLEIRA)).toBeGreaterThan(tipos.lastIndexOf(LENCOL));
+      expect(tipos.lastIndexOf(SOLEIRA)).toBeLessThan(tipos.indexOf(ESPUMA));
+    }
   });
 
   it('a folha contorna a pedra: não passa por dentro dela, larga da quina da laje e bate em cima do degrau', () => {
