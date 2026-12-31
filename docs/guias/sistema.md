@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [câmera](../../web/src/sistemas/camera.ts) e a [silhueta](../../web/src/sistemas/silhueta.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts) e a [silhueta](../../web/src/sistemas/silhueta.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 
@@ -31,7 +31,7 @@ export function criarFlores(jogo: Pick<Jogo, 'janela' | 'chao'>) {
 
 A lista só cria e chama; cada sistema fica no nome da fábrica (`const flores = criarFlores(jogo)`).
 
-**Sistema novo:** o arquivo dele, a linha em que nasce, a do quadro e, se outro o pergunta, a face em `Nascidos`. O `main.ts` não muda: ele guarda relógio, entrada (o gesto decide a câmera lenta), saídas antecipadas, render e o fim da medição.
+**Sistema novo:** o arquivo dele, a linha em que nasce, a do quadro e, se outro o pergunta, a face em `Nascidos`. O `main.ts` não muda: ele guarda relógio, a decisão do gesto antes do quadro (é ela que dá a câmera lenta), saídas antecipadas, render e o fim da medição.
 
 - **Nascer:** todos quando a página carrega, e logo a primeira `tela`, ainda sem mundo; com o mapa pronto, `preparar`, a cena, o aviso `copas`, `tela` de novo, `aquecer`. A ordem da lista é a de `preparar` e a de ouvir os avisos.
 - **O quadro:** uma chamada por linha, com `fase(F.x)` e `etapa(E.y)` entre elas, sem condição, conta nem estado. O que só vale no quadro vai por argumento (`const fatos = corpo.fatos()`): fora de ordem, não compila.

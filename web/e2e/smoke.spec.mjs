@@ -430,7 +430,7 @@ test('gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula 
       await expect.poll(() => page.evaluate((before) => {
         const g = window.__GALAPAGO__;
         return g.corpo.traco.length >= 2 && JSON.stringify(g.corpo.traco) !== before && g.pathView.dots.count > 0;
-      }, before), { message: 'pointerdown/move → main.livePath → traço + pontos desenhados' }).toBe(true);
+      }, before), { message: 'pointerdown/move → caminho.passo → traço + pontos desenhados' }).toBe(true);
     } finally {
       await dedo('touchEnd');
     }

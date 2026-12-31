@@ -148,11 +148,8 @@ describe('o central', () => {
     expect(corpoDe('iniciarSistemas')).toMatch(/ avisarTela\(\);\n {2}ligado\.aquecer\(scene\);[\s\S]*definirCompiladorFaltantes\(\(raiz\) => \{\n {4}ligado\.aquecer\(raiz\);/);
   });
 
-  it('leva a barra, a pinça, a roda, ⚙ e o teleporte à câmera', () => {
-    expect(corpoDe('onBarMove')).toContain('jogo.camera.girar(giroDaBarra.mover(');
-    expect(corpoDe('onMove')).toMatch(/if \(mov\.altura !== null\) jogo\.camera\.zoom\(mov\.altura\);\n {2}jogo\.camera\.girar\(mov\.girarPx\);/);
-    // A altura é a de agora: a roda soma a partir dela.
-    expect(corpoDe('ligarEntradas')).toContain('ligarMouse(canvas, { get height() { return rig.height; }, setHeight: jogo.camera.zoom }, jogo.camera.girar);');
+  // A barra, a pinça e a roda: `sistema_entrada.test.ts`.
+  it('leva ⚙ e o teleporte à câmera', () => {
     expect(corpoDe('toggleCameraAuto')).toContain('jogo.camera.ligarAutomatica(liga);');
     expect(corpoDe('iniciarEnsaio')).toContain('jogo.camera.ligarAutomatica(false);');
     expect(corpoDe('quadroDoSalto')).toContain('jogo.camera.focar(la.x, y, la.y);');

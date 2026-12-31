@@ -18,7 +18,7 @@ caminho.passo =caminho criatura.vista =lobo
 camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
 tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
 superficie.passo(hora) =superficie
-flora.grama(hora) caminho.marcas vento.passo(hora) =vento
+flora.grama(hora) caminho.marcas(dela) vento.passo(hora) =vento
 flora.passagem montanha.pedras flora.folhasDoChao criatura.pegadas =pegadas
 clima.particulas(hora) vento.desenho =particulas
 ceu.nuvens agua.luz +agua_luz agua.fluidez(fatos) +agua_fluidez =luz_agua

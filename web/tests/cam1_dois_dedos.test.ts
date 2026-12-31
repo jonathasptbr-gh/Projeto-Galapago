@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DoisDedos, LIMIAR_DOIS_DEDOS_PX } from '../src/sim/dois_dedos';
 import { Gestos, type EventoGesto } from '../src/sim/gestos';
@@ -239,11 +238,7 @@ describe('CRIA-01: a pinça no meio do segurar solta o sprint', () => {
     j.soltar();
     expect(j.pedidos).toEqual([]);
   });
-
-  it('o `main` cancela o caminho no segundo dedo', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    expect(main.split("if (descida === 'dois_dedos') {")[1].split('return;')[0]).toContain('caminho.cancelar();');
-  });
+  // Que o jogo cancela o gesto no segundo dedo: `sistema_entrada.test.ts`.
 });
 
 describe('CAM1: um dedo só não gira', () => {

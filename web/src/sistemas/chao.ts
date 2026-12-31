@@ -10,7 +10,7 @@ import { alturaChao } from '../sim/mapa/altura_jogo';
 import { ALTURA_JANELA, LARGURA_JANELA } from '../sim/mapa/campo';
 import { trechoSolto } from '../sim/mapa/edicao_relevo';
 import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
-import { alturaDaLajeEm, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, lajeSob, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
@@ -28,7 +28,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
   /** O tempo do último quadro (s). */
   let tempo = 0;
   /** A `versaoDasLajes` que os outros já sabem; `null` antes do primeiro quadro. */
-  let lajes: number | null = null;
+  let lajesVistas: number | null = null;
   /** R7: o que a `Mundo` do corpo já tem dos colisores da flora (lista, mundo, origem). */
   const posto = { lista: null as unknown, mundo: null as unknown, ox: NaN, oz: NaN, marcada: [] as readonly ColisorMundo[], travessias: [] as readonly ColisorMundo[], relidaS: 0 };
 
@@ -165,14 +165,15 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     /** Antes do passo do corpo. Os chunks que o quadro anterior montou ou soltou mudaram as lajes: quem guarda altura fica sabendo. */
     passo(q: Quadro): void {
       tempo = q.tempo;
-      const agora = versaoDasLajes(), antes = lajes ?? agora;
-      lajes = agora;
+      const agora = versaoDasLajes(), antes = lajesVistas ?? agora;
+      lajesVistas = agora;
       // O chunk sem laje também conta uma versão: não muda lugar nenhum.
       const onde = agora === antes ? [] : lajesMudadasDesde(antes);
       if (!onde || onde.length) jogo.avisar.lajes({ onde });
       contato();
     },
     contato,
+    lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
     visivel, comLaje, leito, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }

@@ -216,6 +216,6 @@ describe('B71 — a ligação no main (o toque de verdade está em e2e/dois_dedo
   it('a batida com o dedo desenhando encerra o gesto', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const batida = main.slice(main.indexOf('      batida({ corpo: c, eventos }) {'), main.indexOf('      folhagem({ dt, calendario }, et) {'));
-    expect(batida).toContain('if (caminho?.desenhando()) caminho.cancelar();');
+    expect(batida).toContain('if (jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();');
   });
 });

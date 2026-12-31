@@ -1,0 +1,383 @@
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import acoesJson from '../../dados/acoes.json';
+import gestosJson from '../../dados/gestos.json';
+import terrenosJson from '../../dados/terrenos.json';
+import { criarComandos } from '../src/sim/comandos';
+import { Corpo, type Defs } from '../src/sim/corpo';
+import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { Rng } from '../src/sim/rng';
+import { type Vec2, v2 } from '../src/sim/vec';
+import { criarCamera } from '../src/sistemas/camera';
+import { criarCaminho } from '../src/sistemas/caminho';
+import { criarEntrada } from '../src/sistemas/entrada';
+import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
+import { abrirPagina } from './apoio/pagina';
+
+const PX = 32, LADO = 80, PASSO = 1 / 60, SEGURAR_MS = gestosJson.limiares.segurar_min_ms;
+/** Os métodos que o corpo ouve de quem manda nele. */
+const OUVE = ['comandar', 'dirigir', 'tracar', 'finalizarRota', 'cancelarRota', 'cancelarSegurar'] as const;
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** O jogo sem desenho: a página, a câmera, o caminho, a entrada e o corpo de verdade num chão raso. */
+function montar({ fogo = false, cena = true } = {}) {
+  const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
+  const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
+  const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
+  Object.assign(corpo, { rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), autonomia: 'parado', _autoEspera: 1e9 });
+  const pedidos: string[] = [];
+  /** Onde a rota leu o chão. */
+  const lidos: { x: number; z: number }[] = [];
+  let naRota = false;
+  for (const m of OUVE) {
+    const o = (corpo[m] as (...a: never[]) => unknown).bind(corpo);
+    let dentro = false;
+    (corpo as unknown as Record<string, unknown>)[m] = (...a: never[]) => {
+      if (!dentro) pedidos.push(m === 'comandar' ? (a[0] as { acao: string }).acao : m);
+      const fora = dentro;
+      dentro = true;
+      try { return o(...a); } finally { dentro = fora; }
+    };
+  }
+  const janela = {
+    origem: { x: 160, y: -320 }, mundo, superficie: { neveEm: () => 0 },
+    mapa: { origem: [160, -320] as [number, number], largura: LADO, altura: LADO, semente: 1, relevo: { edicoes: 0 } },
+  };
+  const cenaDe = (p: Vec2, em = { x: 0, z: 0 }): { x: number; z: number } => Object.assign(em, { x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX });
+  const jogo = {
+    palco: new THREE.Scene(), pipeline: { renderer: { domElement: tela }, cenaPorCima: new THREE.Scene() }, janela, alvos: [],
+    chao: {
+      visivel: (x: number, z: number) => (naRota && lidos.push({ x, z }), 0), dentro: () => true, doCorpo: () => 0, cena: cenaDe,
+      local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
+      px: (x: number, z: number) => ({ x: (x - janela.origem.x) * PX, y: (z - janela.origem.y) * PX }),
+      lajes: { topo: () => -Infinity, sob: () => null, versao: () => 0, desde: () => [] },
+      raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
+    },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], comFogo: fogo })), nado: () => 1, comprimento: () => 0 },
+  } as unknown as Record<string, unknown>;
+  const camera = criarCamera(jogo as unknown as Jogo);
+  // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
+  Object.assign(jogo, { camera });
+  const caminho = criarCaminho(jogo as unknown as Jogo);
+  Object.assign(jogo, { caminho });
+  const entrada = criarEntrada(jogo as unknown as Jogo);
+  const caber = (largura: number, altura: number): void => { for (const s of [camera, caminho]) s.tela({ modo: 'natural', largura, altura, toque: true } as never); };
+  caber(400, 800);
+  if (cena) caminho.aquecer();
+  camera.ligarAutomatica(false);
+  camera.focar(cenaDe(corpo.pos).x, 0.55, cenaDe(corpo.pos).z);
+
+  /** `intervalo`: ms desde o quadro anterior. Devolve o ritmo do mundo. */
+  function quadro(intervalo = 1000 / 60): number {
+    pagina.relogio.ms += intervalo;
+    entrada.decidir(pagina.relogio.ms, intervalo);
+    const ritmo = entrada.ritmo(), { x, z } = cenaDe(corpo.pos), q: Quadro = { real: PASSO, dt: PASSO, tempo: 0, calendario: 0, agora: pagina.relogio.ms };
+    corpo.passo(PASSO, mundo, []);
+    naRota = true;
+    caminho.passo(q);
+    naRota = false;
+    const dela: VistaDela = { ponto: corpo.pos, x, z, chao: 0, meio: 0.55, andou: null };
+    camera.passo(q, dela);
+    caminho.marcas(q, dela);
+    return ritmo;
+  }
+  const quadros = (n: number): void => { for (let k = 0; k < n; k++) quadro(); };
+  /** Desce o dedo e o arrasta, um quadro por passo; ele fica na tela. */
+  function arrastar(id: number, x: number, y: number, dx: number, dy: number, passos = 10): void {
+    pagina.dedo(tela, 'down', id, x, y);
+    for (let k = 1; k <= passos; k++) {
+      pagina.dedo(tela, 'move', id, x + (dx * k) / passos, y + (dy * k) / passos);
+      quadro();
+    }
+  }
+  /** Os pedidos desde a última leitura, sem repetir os seguidos. */
+  const lerPedidos = (): string[] => pedidos.splice(0).filter((p, i, l) => p !== l[i - 1]);
+  const noMundo = (p: Vec2): Vec2 => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX });
+  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, lidos };
+}
+
+describe('um dedo', () => {
+  it('desenha o caminho ao vivo, com o mundo devagar, e ela o segue até o fim', () => {
+    const { pagina, tela, corpo, caminho, quadro, quadros, arrastar, lerPedidos } = montar();
+    expect(quadro()).toBe(1);
+    arrastar(1, 200, 400, 120, 0);
+    expect(tela.capturados).toEqual([1]);
+    expect(caminho.desenhando() && caminho.vale()).toBe(true);
+    expect(quadro()).toBe(gestosJson.planejamento.escala_tempo);
+    expect(caminho.rota.dots.count).toBeGreaterThan(0);
+    pagina.dedo(tela, 'up', 1, 320, 400);
+    expect(quadro()).toBe(1);
+    const fim = corpo.traco.at(-1)!;
+    expect(fim.x).toBeGreaterThan(41 * PX);
+    quadros(600);
+    expect(Math.abs(corpo.pos.x - fim.x)).toBeLessThan(PX);
+    expect(caminho.vale()).toBe(false);
+    expect(caminho.rota.dots.count).toBe(0);
+    expect(lerPedidos()).toEqual(['tracar', 'finalizarRota']);
+  });
+
+  it('interrompido pelo sistema, não é soltar: o caminho se desfaz', () => {
+    const { pagina, tela, corpo, quadro, arrastar, lerPedidos } = montar();
+    arrastar(1, 200, 400, 120, 0);
+    pagina.dedo(tela, 'cancel', 1, 320, 400);
+    quadro();
+    expect(corpo.emRota()).toBe(false);
+    expect(lerPedidos()).toEqual(['tracar', 'cancelarRota']);
+    // O dedo saiu da conta: o seguinte volta a ser o do gesto.
+    arrastar(1, 200, 400, 0, -120);
+    expect(corpo.emRota()).toBe(true);
+  });
+
+  it('com a aba escondida, também; e o dedo que ficou não vale na volta', () => {
+    const { pagina, tela, corpo, camera, quadro, arrastar, lerPedidos } = montar();
+    arrastar(1, 200, 400, 120, 0);
+    pagina.aba('hidden');
+    pagina.aba('visible');
+    pagina.dedo(tela, 'move', 1, 340, 420);
+    pagina.dedo(tela, 'up', 1, 340, 420);
+    quadro();
+    expect(corpo.emRota()).toBe(false);
+    expect(lerPedidos()).toEqual(['tracar', 'cancelarRota']);
+    // Sobrasse o dedo velho, este seria o segundo, e giraria.
+    const { yaw } = camera.rig;
+    arrastar(2, 200, 400, 120, 0);
+    expect([camera.rig.yaw, corpo.emRota()]).toEqual([yaw, true]);
+  });
+
+  it('segurar corre com caminho e cava sem ele; soltar para', () => {
+    const { pagina, tela, corpo, quadros, arrastar, lerPedidos } = montar();
+    arrastar(1, 200, 400, 0, -200);
+    pagina.dedo(tela, 'up', 1, 200, 200);
+    lerPedidos();
+    pagina.dedo(tela, 'down', 1, 100, 600);
+    quadros(Math.ceil((SEGURAR_MS / 1000) * 60) + 2);
+    expect(corpo.correndo()).toBe(true);
+    pagina.dedo(tela, 'up', 1, 100, 600);
+    expect(lerPedidos()).toEqual(['segurar', 'soltar_segurar']);
+  });
+
+  it('no meio do caminho, um toque atira para o fim dele, mas não se for nela', () => {
+    for (const nela of [false, true]) {
+      const { pagina, tela, quadros, arrastar, lerPedidos } = montar({ fogo: true });
+      arrastar(1, 200, 400, 0, -200);
+      pagina.dedo(tela, 'up', 1, 200, 200);
+      lerPedidos();
+      const [x, y] = nela ? [200, 400] : [60, 600];
+      pagina.dedo(tela, 'down', 1, x, y);
+      quadros(2);
+      pagina.dedo(tela, 'up', 1, x, y);
+      quadros(40);
+      expect(lerPedidos(), nela ? 'nela' : 'no chão').toEqual(nela ? [] : ['tiro']);
+    }
+  });
+
+  it('na tela de carregar, sem a cena, não é gesto', () => {
+    const { pagina, tela, corpo, camera, caminho, quadro, arrastar, lerPedidos } = montar({ cena: false });
+    pagina.dedo(tela, 'down', 1, 200, 400);
+    pagina.dedo(tela, 'move', 1, 300, 400);
+    expect(tela.capturados).toEqual([]);
+    caminho.aquecer();
+    pagina.dedo(tela, 'move', 1, 320, 400);
+    pagina.dedo(tela, 'up', 1, 320, 400);
+    quadro();
+    expect(lerPedidos()).toEqual([]);
+    const { yaw } = camera.rig;
+    arrastar(2, 200, 400, 120, 0);
+    expect([camera.rig.yaw, corpo.emRota()]).toEqual([yaw, true]);
+  });
+});
+
+describe('a hora do dedo', () => {
+  it('o toque curto que a fila atrasou continua toque', () => {
+    const { pagina, tela, quadros, lerPedidos } = montar();
+    pagina.dedo(tela, 'down', 1, 100, 600);
+    pagina.relogio.ms += SEGURAR_MS + 200;
+    pagina.dedo(tela, 'up', 1, 100, 600, { atraso: SEGURAR_MS + 100 });
+    quadros(60);
+    expect(lerPedidos()).toEqual([]);
+  });
+
+  it('num quadro lento, o segurar só se decide depois da fila; num comum, na hora', () => {
+    for (const intervalo of [SEGURAR_MS + 50, 90]) {
+      const lento = intervalo > 100;
+      const { pagina, tela, quadro, lerPedidos } = montar();
+      pagina.dedo(tela, 'down', 1, 100, 600);
+      if (!lento) pagina.relogio.ms += SEGURAR_MS;
+      quadro(intervalo);
+      expect(lerPedidos()).toEqual(lento ? [] : ['segurar']);
+      if (!lento) continue;
+      // O dedo que já tinha saído chega antes da decisão.
+      pagina.dedo(tela, 'up', 1, 100, 600, { atraso: SEGURAR_MS });
+      pagina.esvaziarFila();
+      expect(lerPedidos()).toEqual([]);
+      pagina.dedo(tela, 'down', 1, 100, 600);
+      quadro(intervalo);
+      pagina.esvaziarFila();
+      expect(lerPedidos()).toEqual(['segurar']);
+    }
+  });
+});
+
+describe('dois dedos', () => {
+  it('juntos, anulam o gesto do primeiro e giram a vista, ou dão zoom', () => {
+    const { pagina, tela, camera, corpo, quadros, lerPedidos } = montar();
+    pagina.dedo(tela, 'down', 1, 100, 400);
+    quadros(Math.ceil((SEGURAR_MS / 1000) * 60) + 2);
+    expect(lerPedidos()).toEqual(['segurar']);
+    const espera = vi.spyOn(camera, 'esperarOTraco'), { yaw, height } = camera.rig;
+    pagina.dedo(tela, 'down', 2, 250, 400);
+    expect(espera).toHaveBeenCalledOnce();
+    expect(lerPedidos()).toEqual(['cancelarSegurar']);
+    for (let k = 1; k <= 10; k++) for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'move', id, x + k * 6, 400);
+    expect(camera.rig.yaw).not.toBe(yaw);
+    expect(camera.rig.height).toBe(height);
+    for (const id of [1, 2]) pagina.dedo(tela, 'up', id, 200, 400);
+    const girada = camera.rig.yaw;
+    pagina.dedo(tela, 'down', 1, 150, 400);
+    pagina.dedo(tela, 'down', 2, 250, 400);
+    for (let k = 1; k <= 10; k++) for (const [id, x, d] of [[1, 150, -8], [2, 250, 8]]) pagina.dedo(tela, 'move', id, x + k * d, 400);
+    expect(camera.rig.height).toBeLessThan(height);
+    expect(camera.rig.yaw).toBe(girada);
+    expect(corpo.emRota()).toBe(false);
+  });
+
+  it('com o primeiro desenhando, o segundo só gira, e o caminho segue', () => {
+    const { pagina, tela, camera, caminho, arrastar, quadro } = montar();
+    arrastar(1, 200, 400, 120, 0);
+    const { yaw } = camera.rig, espera = vi.spyOn(camera, 'esperarOTraco');
+    pagina.dedo(tela, 'down', 2, 100, 600);
+    pagina.dedo(tela, 'move', 2, 160, 600);
+    quadro();
+    expect(espera).toHaveBeenCalledOnce();
+    expect(camera.rig.yaw).not.toBe(yaw);
+    expect(caminho.desenhando()).toBe(true);
+  });
+
+  it('um dedo só não gira nem para a câmera automática até o traço: ela só espera', () => {
+    const { camera, arrastar } = montar();
+    const { yaw, height } = camera.rig, para = vi.spyOn(camera, 'esperarOTraco'), espera = vi.spyOn(camera, 'esperar'), novo = vi.spyOn(camera, 'tracoNovo');
+    arrastar(1, 200, 400, 120, -60);
+    expect([camera.rig.yaw, camera.rig.height]).toEqual([yaw, height]);
+    expect([para, espera, novo].map((f) => f.mock.calls.length)).toEqual([0, 1, 1]);
+  });
+});
+
+describe('a barra, o mouse e as teclas', () => {
+  it('o dedo na barra gira e não desenha; ao sair, ou se o sistema o tira, para', () => {
+    for (const fim of ['up', 'cancel'] as const) {
+      const { pagina, barra, camera, corpo, quadro } = montar();
+      const { yaw } = camera.rig;
+      pagina.dedo(barra, 'down', 7, 100, 20);
+      expect(barra.capturados).toEqual([7]);
+      pagina.dedo(barra, 'move', 7, 160, 20);
+      quadro();
+      const girada = camera.rig.yaw;
+      expect(girada).not.toBe(yaw);
+      expect(corpo.emRota()).toBe(false);
+      pagina.dedo(barra, fim, 7, 160, 20);
+      pagina.dedo(barra, 'move', 7, 260, 20);
+      expect(camera.rig.yaw).toBe(girada);
+    }
+  });
+
+  it('o mouse não desenha: o direito gira, e a roda dá zoom a partir da altura de agora', () => {
+    const { pagina, tela, camera, corpo, quadro } = montar();
+    const mouse = (tipo: 'down' | 'move' | 'up', x: number, botao: number): void => pagina.dedo(tela, tipo, 9, x, 400, { pointerType: 'mouse', button: botao, buttons: botao === 2 ? 2 : 1 });
+    const { yaw } = camera.rig;
+    mouse('down', 100, 0); mouse('move', 200, 0); mouse('up', 200, 0);
+    quadro();
+    expect([corpo.emRota(), camera.rig.yaw]).toEqual([false, yaw]);
+    mouse('down', 100, 2); mouse('move', 160, 2);
+    expect(camera.rig.yaw).not.toBe(yaw);
+    camera.zoom(12);
+    pagina.mandar(tela, 'wheel', { deltaY: -100, deltaMode: 0 });
+    expect(camera.rig.height).toBeCloseTo(12 * Math.exp(-0.15), 6);
+  });
+
+  it('as teclas andam no rumo da câmera, e não com a abertura na frente', () => {
+    const { pagina, corpo, camera, quadros } = montar();
+    pagina.elemento('abertura').hidden = false;
+    pagina.tecla('down', 'KeyW');
+    quadros(20);
+    expect(corpo.pos).toEqual(v2(40 * PX, 40 * PX));
+    pagina.elemento('abertura').hidden = true;
+    camera.olharPara(Math.PI / 2);
+    pagina.tecla('down', 'KeyW');
+    // Primeiro ela faz a curva; depois o rumo é o da câmera.
+    quadros(60);
+    const { x, y } = corpo.pos;
+    quadros(30);
+    pagina.tecla('up', 'KeyW');
+    expect(Math.abs(corpo.pos.x - x)).toBeGreaterThan(PX);
+    expect(Math.abs(corpo.pos.y - y)).toBeLessThan(0.5);
+  });
+});
+
+describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
+  it('a janela anda: o caminho fica no mesmo lugar do mundo', () => {
+    const { pagina, tela, corpo, janela, camera, caminho, quadro, arrastar, noMundo } = montar();
+    arrastar(1, 200, 400, 120, 0);
+    const antes = noMundo(caminho.fim()!), nela = noMundo(corpo.pos), { x, z } = camera.rig.focus;
+    corpo.rebasear(16 * PX, -8 * PX);
+    caminho.rebase(16, -8);
+    janela.origem = { x: janela.origem.x + 16, y: janela.origem.y - 8 };
+    janela.mapa = { ...janela.mapa, origem: [janela.origem.x, janela.origem.y] };
+    expect(noMundo(corpo.pos)).toEqual(nela);
+    expect(noMundo(caminho.fim()!)).toEqual(antes);
+    expect([camera.rig.focus.x, camera.rig.focus.z]).toEqual([x, z]);
+    pagina.dedo(tela, 'move', 1, 326, 400);
+    quadro();
+    const depois = noMundo(corpo.traco.at(-1)!);
+    expect(Math.hypot(depois.x - antes.x, depois.y - antes.y)).toBeLessThan(1);
+    expect(depois.x).toBeGreaterThan(antes.x);
+  });
+
+  it('o caminho que sai da janela não pergunta o chão de fora dela, nem depois de ela andar', () => {
+    const { corpo, janela, caminho, arrastar, quadro, lidos } = montar();
+    corpo.pos = v2(76 * PX, 40 * PX);
+    arrastar(1, 200, 400, 190, 0);
+    expect(caminho.fim()!.x).toBeGreaterThan(LADO * PX);
+    const naBorda = (): number => {
+      const { x, y } = janela.origem;
+      expect(lidos.filter((p) => p.x < x || p.x > x + LADO || p.z < y || p.z > y + LADO)).toEqual([]);
+      return lidos.splice(0).filter((p) => p.x === x + LADO).length;
+    };
+    expect(naBorda()).toBeGreaterThan(0);
+    corpo.rebasear(-2 * PX, 0);
+    caminho.rebase(-2, 0);
+    janela.origem = { ...janela.origem, x: 162 };
+    janela.mapa = { ...janela.mapa, origem: [162, -320] };
+    quadro();
+    expect(naBorda()).toBeGreaterThan(0);
+  });
+
+  it('o aparelho gira: o traço já feito fica onde foi desenhado, e o dedo segue sem salto', () => {
+    const { pagina, tela, barra, camera, caminho, entrada, caber, quadro, arrastar, noMundo } = montar();
+    arrastar(1, 200, 400, 60, 0);
+    // Este ponto só vira chão no próximo quadro: a tela gira antes dele.
+    pagina.dedo(tela, 'move', 1, 320, 400);
+    const antes = noMundo(caminho.fim()!);
+    entradaGira();
+    const fixado = noMundo(caminho.fim()!);
+    expect(fixado.x).toBeGreaterThan(antes.x + 1);
+    // O mesmo dedo, parado, tem outras coordenadas na tela nova.
+    pagina.dedo(tela, 'move', 1, 400, 80);
+    quadro();
+    const parado = noMundo(caminho.fim()!);
+    expect(Math.hypot(parado.x - fixado.x, parado.y - fixado.y)).toBeLessThan(0.05);
+    // E o da barra não gira a vista com o salto.
+    const { yaw } = camera.rig;
+    pagina.dedo(barra, 'down', 7, 100, 20);
+    entradaGira();
+    pagina.dedo(barra, 'move', 7, 500, 20);
+    expect(camera.rig.yaw).toBe(yaw);
+
+    function entradaGira(): void {
+      entrada.girou();
+      caber(800, 400);
+    }
+  });
+});
