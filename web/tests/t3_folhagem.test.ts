@@ -8,7 +8,7 @@ import { COPAS_CLASSICAS } from './copas_classicas';
 
 const t3 = lerT3();
 
-describe('T3 — folhagem E', () => {
+describe('a folhagem T3: cartões de ramo e tufos', () => {
   it('desfolha gradual: brota no começo da primavera, cheia no verão, cai aos poucos no outono, nua no inverno', () => {
     // Operador (2026-12-14): a brotação volta a 0–0,08; o jogo novo nasce depois dela.
     expect(desfolhaGradual(0)).toBe(1);

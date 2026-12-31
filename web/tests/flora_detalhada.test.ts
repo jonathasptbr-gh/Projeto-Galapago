@@ -550,7 +550,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
   });
 });
 
-describe('flora por chunk (etapa 2)', () => {
+describe('flora por chunk', () => {
   it('o plano de cada chunk, somado, é o plano da janela (fora da margem de 1 célula dela)', () => {
     const ox = -64;
     const oz = -48;

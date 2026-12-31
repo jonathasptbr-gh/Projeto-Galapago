@@ -13,7 +13,7 @@ function pontos(): Float32Array {
   return Float32Array.from(saida);
 }
 
-describe('recorte dos frutos pela vista (lote 6)', () => {
+describe('recorte dos frutos pela vista', () => {
   it('a malha fica só com os frutos da vista, na ordem do calendário', () => {
     const p = pontos();
     // Uma época com fruto à vista na árvore.

@@ -7,7 +7,7 @@ import { lerT3 } from './apoio/flora';
  * B49b (teste guiado do B49, operador, 2026-12-17): "as folhas não são a mesma
  * folhagem da mata, devem ser o mesmo estilo". A copa deitada da caída
  * recente é a copa em pé da espécie (atlas, cor, billboard), só deitada e
- * assentada acima do capim. O plano dela nas janelas está em `caidas_recente_antiga.test.ts`.
+ * assentada acima do capim. O plano dela nas janelas está em `caidas_proporcao.test.ts`.
  */
 const T3 = lerT3().meshes;
 

@@ -3,7 +3,7 @@ import { SOPRO_VIDA, SOPRO_VIDA_ARVORE, dadosDoSopro, soproEm } from '../src/sim
 
 // B41: o uniforme do sopro fica vivo até a árvore voltar (SOPRO_VIDA_ARVORE);
 // a árvore em si responde pelo campo de vento das árvores (B50c,
-// `sim/vento_arvores`, testado em b50c/b50d).
+// `sim/vento_arvores`, testado em `arvore_vento_acumula` e `arvore_sopro_sem_parada`).
 
 const FORCA = 2.2;
 const A = { x: 10, y: 10 };

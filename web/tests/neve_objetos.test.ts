@@ -23,7 +23,7 @@ function chaoDeProva(): ReturnType<typeof criarChao> {
   return criarChao(new THREE.MeshLambertMaterial(), superficieJson);
 }
 
-describe('neve nos objetos (2026-11-30)', () => {
+describe('neve nos objetos', () => {
   it('injeta `vNeveXZ`/`tSplat` no Lambert e encadeia o patch de vento', () => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // Finge o patch de vento da casca (`world.makeBarkMaterial`) (mesma âncora).

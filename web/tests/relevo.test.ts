@@ -57,7 +57,7 @@ describe('cobertura de lama', () => {
   });
 });
 
-describe('trilha: cor e vala (2026-11-30)', () => {
+describe('trilha: cor e vala', () => {
   it('a trilha é mais ESCURA que a neve e a vala não cava abaixo do chão', () => {
     const neve = VOLUME.cor_neve;
     const trilha = VOLUME.cor_trilha;

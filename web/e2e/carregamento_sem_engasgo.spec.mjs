@@ -7,7 +7,7 @@ import { semDesenho } from './sem_desenho.mjs';
 // no fim do desenho de aquecimento do boot são TODOS os que o jogo usa num
 // percurso que cruza a janela (com o esmaecer da sombra), na tempestade e à
 // noite (vagalumes); e a troca sai pela pré-carga, sem o caminho síncrono.
-test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono', async ({ page }) => {
+test('nenhum programa novo depois do aquecimento e a troca sem o síncrono', async ({ page }) => {
   const erros = [];
   const janelas = [];
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));

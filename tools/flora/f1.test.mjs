@@ -13,7 +13,7 @@ const nomes = Object.keys(registro.especies);
 const generated = generateF1(registro);
 const unificar = (a, b) => ({ v: [...a.v, ...b.v], c: [...a.c, ...b.c] });
 
-test('F1: seis espécies, duas variantes pareadas, sementes repetíveis e sob o orçamento', () => {
+test('seis espécies, duas variantes pareadas, sementes repetíveis e sob o orçamento', () => {
   assert.equal(nomes.length, 6);
   assert.deepEqual(Object.keys(generated.anchors).length, 12);
   assert.deepEqual(generateF1(registro), generated);
@@ -34,7 +34,7 @@ test('F1: seis espécies, duas variantes pareadas, sementes repetíveis e sob o 
   }
 });
 
-test('F1: silhuetas e nichos não são cópias da flora anterior', () => {
+test('silhuetas e nichos não são cópias da flora anterior', () => {
   const carvalho = generated.meshes.Troncos_Carvalho_0;
   const pereira = generated.meshes.Folhas_Pereira_0;
   const conifera = generated.meshes.Folhas_Conifera_0;
@@ -49,7 +49,7 @@ test('F1: silhuetas e nichos não são cópias da flora anterior', () => {
   assert.equal(registro.folhagens.conifera[0].folha, 'perene');
 });
 
-test('F1: pranchas trazem âncora F0 rotulada como referência, não como substituição', () => {
+test('pranchas trazem âncora F0 rotulada como referência, não como substituição', () => {
   const tree = unificar(generated.meshes.Troncos_Carvalho_0, generated.meshes.Folhas_Carvalho_0);
   const old = unificar(frozen.meshes.Troncos_Mata_0, frozen.meshes.Folhas_Mata_0);
   const svg = preview('Carvalho', tree, old, 'Referência Mata F0');
@@ -59,7 +59,7 @@ test('F1: pranchas trazem âncora F0 rotulada como referência, não como substi
   assert.equal(svg, preview('Carvalho', tree, old, 'Referência Mata F0'));
 });
 
-test('F1: valida entradas para não criar malhas invisíveis/fora do teto', () => {
+test('valida entradas para não criar malhas invisíveis/fora do teto', () => {
   assert.throws(() => generateF1(registro, 1, 'inexistente'), /inválida/);
   const alterado = structuredClone(registro);
   alterado.especies.carvalho.forma.limite_triangulos = 1;

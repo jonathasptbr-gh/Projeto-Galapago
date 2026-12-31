@@ -87,7 +87,7 @@ describe('a moita da beira é a principal da camada nova da mata', () => {
     expect(conta.moita / camada).toBeGreaterThan(0.35);
   });
 
-  it('samambaia e folha larga com cerca de um sexto do que a camada nova somou (pesos e contagem)', () => {
+  it('samambaia e folha larga com cerca de um sexto do que somava antes (pesos e contagem)', () => {
     const peso = Object.fromEntries(MISTURA_EXTRA) as Record<string, number>;
     expect(peso.samambaia).toBeLessThan(MISTURA_FL1_ANTES.samambaia / 4);
     expect(peso.sub_bosque).toBeLessThan(MISTURA_FL1_ANTES.sub_bosque / 4);

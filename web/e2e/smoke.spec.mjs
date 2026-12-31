@@ -438,7 +438,7 @@ test('gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula 
     await desenhar(page, false);
   });
 
-  await test.step('toque interrompido (pointercancel) anula o caminho desenhado (B2)', async () => {
+  await test.step('toque interrompido (pointercancel) anula o caminho desenhado', async () => {
     // Começa de um corpo parado e CONTA as chamadas que o main faz (o laço
     // drena os eventos do corpo a cada quadro, então eles não servem de prova).
     // Cada chamada é registrada com o momento (antes/depois da interrupção):

@@ -47,7 +47,7 @@ function estalos(antes: Map<string, Visto>, agora: Map<string, Visto>, x: number
   return out;
 }
 
-describe('r2_fauna-1 — o vento não esvazia a mata', () => {
+describe('o vento não esvazia a mata', () => {
   it.each(SEMENTES)('semente %i: numa ventania de 100 s os pássaros ficam perto de casa e voltam', (semente) => {
     const mf = new Microfauna(semente);
     const passaros = (): Bicho[] => [...mf.bichos.values()].filter((b) => b.esp === 'passaro');
@@ -70,7 +70,7 @@ describe('r2_fauna-1 — o vento não esvazia a mata', () => {
   });
 });
 
-describe('r2_fauna-2 — a virada do dia não troca os bichos à vista', () => {
+describe('a virada do dia não troca os bichos à vista', () => {
   it.each(SEMENTES)('semente %i: ninguém some nem surge de estalo, e no fim são os da hora nova', (semente) => {
     for (const noite of [true, false]) {
       const mf = new Microfauna(semente), cv = new CenarioVivo(semente);
@@ -134,7 +134,7 @@ describe('vento, chuva, sustos e a virada do dia juntos', () => {
   });
 });
 
-describe('r3_codigo_novo-1 — a poça da chuva perto de cratera', () => {
+describe('a poça da chuva perto de cratera', () => {
   it.each(SEMENTES)('semente %i: não faz sumir quem não é bicho da água', (semente) => {
     const [ox, oz] = origemDoSelo(semente), mapa = gerarJanela(ox, oz, semente), agua = campoAguaDaJanela(mapa, aguaJson);
     const selos: EdicaoRelevo[] = [];
@@ -199,7 +199,7 @@ describe('r3_codigo_novo-1 — a poça da chuva perto de cratera', () => {
   });
 });
 
-describe('r2_fauna-7 — o pássaro não pousa na água', () => {
+describe('o pássaro não pousa na água', () => {
   it.each(SEMENTES)('semente %i: assustado de qualquer lado na beira, pousa no seco ou numa copa', (semente) => {
     // Um rio de 8 m ao longo de z; sem copa por perto.
     const m: MundoMicro = { ...mata, copa: undefined, bioma: () => 'planicie', prof: (x) => (Math.abs(x) < 4 ? 0.4 : 0) };
@@ -230,7 +230,7 @@ const giros = (malha: THREE.InstancedMesh): number[] => Array.from({ length: mal
   return Math.atan2(-a[i * 16 + 2], a[i * 16]);
 });
 
-describe('r2_fauna-8 — o rato que volta para casa', () => {
+describe('o rato que volta para casa', () => {
   it.each(SEMENTES)('semente %i: vira aos poucos a cada passinho', (semente) => {
     const cena = new THREE.Scene(), v = criarMicrofaunaView(cena, semente);
     // Um lugar sem bicho nenhum, com um rato só, para saber de quem é a instância.
@@ -257,7 +257,7 @@ describe('r2_fauna-8 — o rato que volta para casa', () => {
   });
 });
 
-describe('r3_enchente-2 — o sapo na cheia', () => {
+describe('o sapo na cheia', () => {
   it('fora de cratera, o que se vê na cheia é a lâmina; sem cheia, o nível do mapa', () => {
     let cheia = 0;
     const m = consultasComSelos({

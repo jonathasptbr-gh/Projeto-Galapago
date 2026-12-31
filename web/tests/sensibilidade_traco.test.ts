@@ -7,7 +7,7 @@ import {
   SENSIBILIDADE_TRACO_PADRAO,
 } from '../src/sim/gestos';
 
-describe('sensibilidade do traço (slider, 2026-12-15)', () => {
+describe('sensibilidade do traço (slider)', () => {
   it('padrão 1×, faixa 0,5× a 3×, passo 0,1', () => {
     expect(SENSIBILIDADE_TRACO_PADRAO).toBe(1);
     expect(sensibilidadeTraco(null)).toBe(1);

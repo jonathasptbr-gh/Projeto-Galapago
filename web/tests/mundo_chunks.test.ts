@@ -279,7 +279,7 @@ describe('mundo em chunks — rebase do streaming', () => {
     expect(corpo.pos.x + 320).toBe(100);
   });
 
-  it('ponto compartilhado entre traço e rota anda UMA vez (2026-12-03)', () => {
+  it('ponto compartilhado entre traço e rota anda UMA vez', () => {
     // A rota sai do traço por simplificação e reaproveita os mesmos objetos:
     // antes o rebase movia esse ponto duas vezes e o caminho saltava 16 células.
     const corpo = new Corpo();

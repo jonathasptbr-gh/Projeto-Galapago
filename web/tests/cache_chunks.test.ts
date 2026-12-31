@@ -50,7 +50,7 @@ afterAll(async () => {
   (await boot)?.soltar();
 });
 
-describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
+describe('cache de chunks da cena', () => {
   // L16: montar a cena do boot (~8 s) e trocar de janela num caso só passava
   // de 10 s; a montagem e o que ela já prova ficam neste caso.
   it('o boot guarda os 25 chunks da janela e não falta nenhum', async () => {

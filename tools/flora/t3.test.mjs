@@ -45,7 +45,7 @@ test('T3: o pacote e o atlas do jogo saem da oficina', () => {
   assert.ok(PACK_CRU.equals(binarioT3(PACOTE, ATLAS_JOGO)), 'flora_t3.bin difere: rode node tools/flora/cli-estilo.mjs');
 });
 
-test('DS5: o que o jogo lê do binário é o que a oficina fez, número por número', () => {
+test('o que o jogo lê do binário é o que a oficina fez, número por número', () => {
   const lido = lerFloraT3(PACK_CRU);
   assert.deepEqual([...lido.nomes], Object.keys(PACOTE.meshes));
   assert.deepEqual(lido.contornos, JSON.parse(JSON.stringify(PACOTE.contornos)));
@@ -58,7 +58,7 @@ test('DS5: o que o jogo lê do binário é o que a oficina fez, número por núm
   assert.equal(fora, 0);
 });
 
-test('DS5: binário cortado, de outro formato ou com número que não cabe é recusado', () => {
+test('binário cortado, de outro formato ou com número que não cabe é recusado', () => {
   assert.throws(() => lerFloraT3(PACK_CRU.subarray(0, PACK_CRU.length - 1)), /tamanho errado/);
   assert.throws(() => lerFloraT3(Buffer.from('<!doctype html>')), /formato desconhecido/);
   const com = (x) => ({ contornos: {}, meshes: { Folhas_X_0: { v: [x, 0, 0], c: ['#000000'], n: [0, 0, 1], uv: [0, 0], b: [0, 0, 0, 0] } } });
@@ -67,7 +67,7 @@ test('DS5: binário cortado, de outro formato ou com número que não cabe é re
   assert.throws(() => binarioT3(com(40), nada), /não cabe/);
 });
 
-test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
+test('todas as espécies têm copa e atlas; o ramo tem folhas soltas, com vãos, em variantes', () => {
   for (const e of ESPECIES_T3) assert.ok(lerFloraT3(PACK_CRU).nomes.some(n => especieDaCopa(n) === e), e);
   const atlas = ATLAS_JOGO;
   const celula = cel => { const C = ATLAS.celula, cx = cel % ATLAS.colunas, cy = Math.floor(cel / ATLAS.colunas), out = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) out.push(atlas.rgba[((cy * C + y) * ATLAS.largura + cx * C + x) * 4 + 3]); return out.join(); };
@@ -91,7 +91,7 @@ test('T3b: todas as espécies têm copa e atlas; o ramo tem folhas soltas, com v
   }
 });
 
-test('T3b: 2–3 cartões menores por folha de fora, ~2× billboards no miolo, camadas no salgueiro', () => {
+test('2–3 cartões menores por folha de fora, ~2× billboards no miolo, camadas no salgueiro', () => {
   let antes = 0, depois = 0;
   for (const lista of TODAS) for (const { nome, t3, e3 } of lista) {
     const v = t3.volume, esp = especieDaCopa(nome);

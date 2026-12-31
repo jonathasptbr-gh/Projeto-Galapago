@@ -20,7 +20,7 @@ function xs(v: PathView): number[] {
   return out;
 }
 
-describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
+describe('caminho: o pontilhado começa à frente do corpo', () => {
   it('um corpo inteiro a partir do centro: meio até o focinho + meio de folga', () => {
     expect(FOLGA_CORPO).toBe(1);
     expect(inicioDoPontilhado(40, 30)).toBe(70);
@@ -100,7 +100,7 @@ describe('caminho: cor menos saturada; creme fixo, sem contorno', () => {
   });
 });
 
-describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador, 2026-12-17)', () => {
+describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador)', () => {
   const antes = { so: ESTILO_CAMINHO.soDestino };
   afterEach(() => {
     ESTILO_CAMINHO.soDestino = antes.so;

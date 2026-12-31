@@ -474,7 +474,7 @@ describe('registro detalhado — sessão, GPU e série', () => {
   });
 });
 
-describe('registro detalhado — lote 8: piores da sessão, pico de job e abertura', () => {
+describe('registro detalhado: piores da sessão, pico de job e abertura', () => {
   it('Piores: guarda os N maiores em vagas fixas; o menor sai quando entra um maior', () => {
     const p = new Piores<{ t: number; v: number }>(3, () => ({ t: 0, v: 0 }));
     const vagas = [...p.vagas];
@@ -587,7 +587,7 @@ describe('registro detalhado — lote 8: piores da sessão, pico de job e abertu
   });
 });
 
-describe('capacidades e ritmo do rAF (lote 12)', () => {
+describe('capacidades e ritmo do rAF', () => {
   it('ritmo: média e percentis só da janela curta', () => {
     const c = relogio();
     const r = new RegistroDesempenho(c.agora);

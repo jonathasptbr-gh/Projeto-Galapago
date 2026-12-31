@@ -31,7 +31,7 @@ function aleatorio(semente: number): () => number {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
-describe('recorte da flora por instância na tela (lote 9b)', () => {
+describe('recorte da flora por instância na tela', () => {
   it('a seleção pelos baldes é a da força bruta, em ordem crescente, e só muda quando a vista muda', () => {
     const r = aleatorio(11);
     for (const n of [5, 40, 300]) {

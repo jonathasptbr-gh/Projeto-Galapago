@@ -75,7 +75,7 @@ test('lote JSON no stdin aplica várias edições', () => {
 });
 
 // RV-B B4: lote atômico — uma edição que falha não deixa as anteriores gravadas.
-test('lote com uma edição falha não grava nenhuma (B4)', () => {
+test('lote com uma edição falha não grava nenhuma', () => {
   const rel = `tools/.teste-patch-${process.pid}.md`;
   fs.writeFileSync(path.join(raiz, rel), 'um dois\n');
   try {
@@ -87,7 +87,7 @@ test('lote com uma edição falha não grava nenhuma (B4)', () => {
 });
 
 // RV-B B4: o --check encadeia as edições como a execução real.
-test('--check encadeia o lote como a execução real (B4)', () => {
+test('--check encadeia o lote como a execução real', () => {
   const rel = `tools/.teste-patch-${process.pid}.md`;
   fs.writeFileSync(path.join(raiz, rel), 'aa\n');
   try {
@@ -105,7 +105,7 @@ test('--check encadeia o lote como a execução real (B4)', () => {
 });
 
 // RV-B B22: ocorrências sobrepostas contam como ambíguas.
-test('ocorrências sobrepostas são recusadas sem `all` (B22)', () => {
+test('ocorrências sobrepostas são recusadas sem `all`', () => {
   const rel = `tools/.teste-patch-${process.pid}.md`;
   fs.writeFileSync(path.join(raiz, rel), 'x\n}\n}\n}');
   try {
