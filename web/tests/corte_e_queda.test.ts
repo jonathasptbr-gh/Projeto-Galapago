@@ -286,6 +286,13 @@ describe('a queda', () => {
     }
   });
 
+  it('com o pé no eixo de um tronco caído não há lado de saída: ela sobe nele em qualquer rumo', () => {
+    for (const giro of [0, 0.65, 2.3]) {
+      const tora = cair(arvore(0.5, 0.5, 0.2, 12), giro, VAZIO), a = arvore(0.5 + 4 * Math.cos(giro), 0.5 + 4 * Math.sin(giro), 0.1, 6);
+      for (let k = 0; k < 36; k++) expect(cair(a, k * 10 * GRAU, { ...VAZIO, caidas: [troncoCortado(tora, '')] }).y, `tora ${giro}, golpe ${k * 10}`).toBeGreaterThan(0.05);
+    }
+  });
+
   it('quase em cima do eixo de um tronco caído, em rumo nenhum o atravessa nem deita dentro dele', () => {
     const tora = cair(arvore(0.5, 0.5, 0.2, 12), 0, VAZIO), caidas = [troncoCortado(tora, '')];
     for (const altura of [3, 6, 12]) for (const ao of [0.05, 0.1, 0.2, 0.3]) for (let k = 0; k < 36; k++) {

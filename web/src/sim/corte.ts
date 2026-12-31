@@ -114,7 +114,7 @@ const PE_SOBE = 0.4;
 
 /**
  * Como uma vara de comprimento `L`, de pé em 0, pousa no perfil `alto(s, t)` (a distância no chão e a parte da vara): tomba sobre o
- * pé até encostar em algo; se encostou antes do peso dela, tomba de novo sobre esse apoio, até que o peso fique entre dois. Vale
+ * pé até encostar em algo; se encostou antes do peso dela, tomba de novo sobre esse apoio, até achar um além do peso. Vale
  * igual para a encosta, a pedra embaixo, a vala que ela atravessa, a parede em que encosta e a borda em que vira.
  */
 export function pousar(L: number, alto: (s: number, t: number) => number): { y: number; desce: number } {
