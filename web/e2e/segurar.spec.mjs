@@ -29,8 +29,9 @@ for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o proce
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: lento });
   const toque = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 1 }] : [] });
   const ler = () => page.evaluate(() => {
-    const g = window.__GALAPAGO__, c = g.corpo;
-    return { ...window.__e6a, icone: g.icone(), faz: c.fazendo()?.oque ?? null, ha: g.comida(1.3).length, x: c.pos.x, y: c.pos.y, noAr: c.noAr() };
+    const g = window.__GALAPAGO__, c = g.corpo, { origem } = g.janela;
+    // No mundo: a janela pode trocar de lugar com ela parada, e a posição local salta.
+    return { ...window.__e6a, icone: g.icone(), faz: c.fazendo()?.oque ?? null, ha: g.comida(1.3).length, x: c.pos.x + origem[0] * 32, y: c.pos.y + origem[1] * 32, noAr: c.noAr() };
   });
   const viver = async (s) => {
     const { t } = await ler();
