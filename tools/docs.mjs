@@ -60,7 +60,7 @@ function referenciasSoltas(texto) {
   return soltas;
 }
 
-function ancora(titulo) {
+export function ancora(titulo) {
   return titulo.toLowerCase().replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, '').replace(/\s/g, '-');
 }
 
@@ -112,7 +112,7 @@ const secao = (texto, titulo) => {
   const m = semBlocos(texto).match(new RegExp(String.raw`^## ${titulo}[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))`, 'm'));
   return m ? m[1] : null;
 };
-const globRegex = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*')
+export const globRegex = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*')
   .replace(/\?/g, '[^/]').replace(/\0/g, '(?:.*/)?') + '$');
 
 /**

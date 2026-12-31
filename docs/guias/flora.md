@@ -27,7 +27,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 
 - **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
 - **Uma copa só, a T3.** O boot a espera junto da flora (`carregarFloraT3`).
-- As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano não depende dela.
+- As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano não depende dela. Teste `flora_asset`.
 - **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa T3, quando é pedida.
 - **Normal da copa é de esfera**, não do cartão (`aplicarCopaEsferica`): no verso ela não se inverte. Senão, metade das folhas ficaria preta.
 - **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.

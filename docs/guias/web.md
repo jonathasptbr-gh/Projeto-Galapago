@@ -47,6 +47,7 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
 ### Testes que provam
 
 - **Todo teste confere algo:** o Vitest reprova o caso que termina sem nenhum `expect`. Laço que só confere dentro de um `if` conta quantas vezes conferiu.
+- **Regra e teste** (`tools/regras.mjs`): índice feito a cada uso, pelo nome do código comum à regra e ao caso e pelo teste que o guia cita. Diz onde procurar, não que o caso reprova o erro. O gate recusa citação de teste que não existe e teste sem seção.
 - **Campo novo no `Corpo`** entra numa tabela de `corpo_troca_janela.test.ts`: posição (anda na troca de janela), direção ou sem lugar.
 - **Quebra e vê** (`tools/quebra.mjs`): estraga as linhas que o diff mudou, uma por vez, numa cópia, e mostra o que nenhum teste percebeu. É pergunta, não defeito: há quebra que não muda nada. `--em web/src/x.ts:10-40` escolhe o trecho; o total diz quantas rodaram, de quantas.
 - **Correção de bug:** `--desfaz` devolve o código à base e exige teste vermelho. O erro sai na linha: confira se é o bug, e não um nome que a base não tem.
@@ -57,11 +58,11 @@ O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s
 
 - Um caso por janela ou por grupo de sementes (`it.each`), quando cada iteração prova sozinha a regra; o que soma entre iterações fica num caso final.
 - Janela, cena ou preparo gerado uma vez por arquivo, em memória preguiçosa, quando os casos só leem. Quem transfere ou muta clona antes. Quem compara com o mundo feito do zero gera sem a `MemoriaJanela` (`semMemoria` em `gerenciador.test.ts`).
-- Montagem que vários arquivos usam vem de `web/tests/apoio/`: a cena de verdade em Node (`cena_node.ts`), o asset da flora (`flora.ts`), a água de grade (`agua.ts`), os materiais da grama (`grama.ts`), o avaliador que confere a conta do shader repetida em TypeScript (`glsl.ts`).
+- Montagem que vários arquivos usam vem de `web/tests/apoio/`: a cena de verdade em Node (`cena_node.ts`), o asset da flora (`flora.ts`), a água de grade (`agua.ts`), os materiais da grama (`grama.ts`), o avaliador que confere a conta do shader em TypeScript (`glsl.ts`; teste `glsl_avaliador`).
 - Gerar só o necessário: `prepararJanela` com os chunks que o caso olha, e `semGrama` quando ele lê só flora ou margem (a grama é a maior parte do preparo).
 - Caso que precisa da janela inteira com grama: um por metade da janela, e a regra da janela num caso que lê as metades da memória.
 - Laço de milhares de pontos: contar os desvios e afirmar uma vez, com o primeiro desvio na mensagem. Buffer se compara byte a byte.
-- A suíte lista no fim, e o CI avisa na página do run, os casos acima de 60% do limite (`casos_lentos.ts`). Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>`.
+- A suíte lista no fim, e o CI avisa na página do run, os casos acima de 60% do limite (`casos_lentos.ts`; teste `casos_lentos`). Medir: `pnpm vitest run --reporter=json --outputFile=<arquivo>`.
 
 ### Tempo é no bench
 
