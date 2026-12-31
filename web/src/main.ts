@@ -51,6 +51,7 @@ import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
+import { PODERES } from './sim/toque';
 import type { Corpo } from './sim/corpo';
 import { colisoresDe, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
@@ -1373,6 +1374,25 @@ function ligarBotoesCenario(): void {
   });
 }
 
+/** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`). */
+const RASTRO_AGUA = { passo_s: 0.25, volume: 0.12, raio: 0.7 };
+let rastroAguaT = 0;
+function rastroDeAgua(dt: number): void {
+  if (!corpo || !mundo || !agua || !jogo.criatura.correSobreAgua() || corpo.noAr()) {
+    rastroAguaT = 0;
+    return;
+  }
+  rastroAguaT += dt;
+  if (rastroAguaT < RASTRO_AGUA.passo_s) return;
+  rastroAguaT = 0;
+  const l = jogo.chao.local(corpo.pos);
+  // R18: a água só espanta (no seco e correndo por cima da água).
+  abalar('agua', l.x, l.y);
+  // no seco deixa rastro; sobre a água só corre por cima
+  if (jogo.chao.fundura(l.x, l.y) > 0.05) return;
+  agua.adicionarAgua(mundo.celulaDe(corpo.pos), RASTRO_AGUA.volume, RASTRO_AGUA.raio);
+}
+
 /**
  * A consulta única de abrigo para esconder-se (E3d: a microfauna não se
  * assusta): a copa ou a caída (`abrigoEm`),
@@ -2625,6 +2645,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get cena() { return pronto(cenaJanela, 'cena'); },
     mudancas: { get edicoes() { return edicoesRelevo; }, queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada) },
     get alvos() { return alvos; },
+    poderes: PODERES,
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
@@ -2725,10 +2746,11 @@ function linhasDoCentral(): Restos {
         superficie?.definirCopas(copasDoChao(comCopa));
       },
     },
-    // E3c: o esbarrão da corrida derruba frutos (só os da árvore batida).
+    // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
     frutos: {
-      passo(_q, batida) {
-        quedaFrutos.quadro(batida);
+      passo({ dt }, batida, soprou) {
+        if (soprou) quedaFrutos.bote(soprou.de, soprou.ate);
+        quedaFrutos.quadro(dt, batida);
       },
     },
     fauna: {
@@ -2749,6 +2771,9 @@ function linhasDoCentral(): Restos {
       },
     },
     agua: {
+      corrida({ dt }) {
+        rastroDeAgua(dt);
+      },
       passo: passoDaAgua,
       pocas: quadroDasPocas,
       luz: luzDaAgua,

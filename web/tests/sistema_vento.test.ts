@@ -9,45 +9,54 @@ import { type Vec2, v2 } from '../src/sim/vec';
 import { Vento } from '../src/sim/vento';
 import { CAMPO_LADO, TEXELS } from '../src/sim/vento_arvores';
 import { criarVento } from '../src/sistemas/vento';
-import type { Jogo } from '../src/sistemas/tipos';
-import { SOPRO_PULO_TESTE } from '../src/testes_versao';
+import type { FatosDoCorpo, Jogo } from '../src/sistemas/tipos';
 import { CAMPO_ARVORES } from '../src/vento_arvores_view';
 
 const PX = 32, DT = 1 / 60;
 
 /** O vento com ela parada no meio da janela, em (200, -280) m. */
 function montar(semente = 7) {
-  const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0) };
-  const clima = { agora: { vento: 1 } as { vento: number } | null };
+  const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0), _boteDe: v2(40 * PX, 40 * PX), _boteAte: v2(43 * PX, 40 * PX) };
+  const abalos: unknown[][] = [], poderes = { vento: true }, clima = { agora: { vento: 1 } as { vento: number } | null };
   const origem = { x: 160, y: -320 }, uniforms = criarUniformesPassagem(), wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(0, 1) }, force: { value: 0 } };
   const local = (p: Vec2): Vec2 => ({ x: origem.x + p.x / PX, y: origem.y + p.y / PX });
   const vento = criarVento({
-    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, criatura: { corpo },
+    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, poderes, criatura: { corpo },
     chao: { local, cena: (p: Vec2) => ({ x: local(p).x, z: local(p).y }) },
+    fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
   } as unknown as Jogo);
   const passo = (n = 1, dt = DT): ReturnType<typeof vento.passo> => {
     let ar = vento.passo({ real: dt, dt, tempo: 0, calendario: 0, agora: 0 });
     for (let i = 1; i < n; i++) ar = vento.passo({ real: dt, dt, tempo: 0, calendario: 0, agora: 0 });
     return ar;
   };
-  return { vento, origem, corpo, clima, uniforms, wind, passo };
+  const fatos = (...eventos: string[]): FatosDoCorpo => ({ corpo: corpo as never, eventos, impactos: [], crateras: [] });
+  return { vento, origem, corpo, abalos, poderes, clima, uniforms, wind, passo, fatos };
 }
 const AQUI = { x: 200, y: -280 };
 const em = (v: VentoMicro, x: number, z: number) => ({ ...v(x, z) });
 
-describe('o sopro', () => {
-
-  it('nasce na linha dela para onde ela olha, em metros de mundo', () => {
-    const { vento, corpo } = montar();
+describe('o sopro do bote', () => {
+  it('só sai do bote e com o poder dele', () => {
+    const { vento, poderes, abalos, fatos } = montar();
+    expect(vento.bote(fatos('bote:pouso', 'pulo:on'))).toBeNull();
+    poderes.vento = false;
+    expect(vento.bote(fatos('bote:on'))).toBeNull();
     expect(vento.sopro()).toBeNull();
+    expect(abalos).toEqual([]);
+  });
+
+  it('nasce na linha do bote, em metros de mundo, e assusta os bichos de onde ela está', () => {
+    const { vento, corpo, abalos, fatos } = montar();
     corpo.pos = v2(41 * PX, 40 * PX);
-    vento.testes.sopro();
-    expect(vento.sopro()).toMatchObject({ a: { x: 201, y: -280 }, b: { x: 201 + SOPRO_PULO_TESTE.avanco, y: -280 }, idade: 0 });
+    expect(vento.bote(fatos('bote:on'))).toEqual({ de: { x: 200, z: -280 }, ate: { x: 203, z: -280 } });
+    expect(vento.sopro()).toMatchObject({ a: { x: 200, y: -280 }, b: { x: 203, y: -280 }, idade: 0, forca: 2.2 });
+    expect(abalos).toEqual([['vento', 201, -280]]);
   });
 
   it('empurra o fogo para longe da linha do pulo, com a onda que corre, e passa', () => {
-    const { vento, passo } = montar(), antes = montar();
-    vento.testes.sopro();
+    const { vento, passo, fatos } = montar(), antes = montar();
+    vento.bote(fatos('bote:on'));
     /** O empurrão para fora, a `r` m de um lado e do outro do meio da linha. */
     const fora = (r: number): number => vento.em(201.5, -280 + r).y - antes.vento.em(201.5, -280 + r).y;
     passo(12);
@@ -62,8 +71,8 @@ describe('o sopro', () => {
   });
 
   it('fica no mesmo lugar do mundo quando a janela troca', () => {
-    const { vento, origem, corpo, uniforms, passo } = montar();
-    vento.testes.sopro();
+    const { vento, origem, corpo, uniforms, passo, fatos } = montar();
+    vento.bote(fatos('bote:on'));
     passo(3);
     const antes = [...uniforms.uSopro!.value.slice(0, 4)], fogo = vento.em(201.2, -280);
     origem.x += 16;
@@ -74,16 +83,16 @@ describe('o sopro', () => {
   });
 
   it('chega à grama, às plantas baixas e às árvores, e acaba', () => {
-    const { vento, uniforms, passo } = montar();
+    const { vento, uniforms, passo, fatos } = montar();
     // As plantas e as árvores são as do jogo todo: que assentem do teste anterior.
     passo(60 * 10);
     const sopro = uniforms.uSopro!.value;
     /** O terceiro texel de cada célula do campo das árvores é o do sopro. */
     const nasArvores = (): number => Math.max(...CAMPO_ARVORES.dados.filter((_v, i) => i < CAMPO_LADO * CAMPO_LADO * TEXELS * 4 && Math.floor(i / 4) % TEXELS === 2).map(Math.abs));
     expect(nasArvores()).toBe(0);
-    vento.testes.sopro();
+    vento.bote(fatos('bote:on'));
     passo(40);
-    expect([...sopro.slice(0, 4)]).toEqual([200, -280, 200 + SOPRO_PULO_TESTE.avanco, -280]);
+    expect([...sopro.slice(0, 4)]).toEqual([200, -280, 203, -280]);
     expect(sopro[4]).toBeCloseTo(40 * DT);
     expect(SOPROS_BAIXOS_JOGO.dados[5]).toBeCloseTo(2.2);
     passo(20);
@@ -177,8 +186,8 @@ describe('o vento do clima no desenho', () => {
   });
 
   it('o ar do quadro é o mesmo que a grama leu', () => {
-    const { uniforms, passo, vento } = montar();
-    vento.testes.sopro();
+    const { uniforms, passo, vento, fatos } = montar();
+    vento.bote(fatos('bote:on'));
     const ar = passo(3);
     expect(ar.bandas).toBe(uniforms.uRajadas.value);
     expect(ar.sopro).toBe(uniforms.uSopro!.value);
@@ -200,14 +209,14 @@ describe('quem voa', () => {
   });
 
   it('é levado para fora pelo sopro, na frente dele, e não depois', () => {
-    const { vento, passo } = montar(), calmo = montar();
-    vento.testes.sopro();
+    const { vento, passo, fatos } = montar(), calmo = montar();
+    vento.bote(fatos('bote:on'));
     passo(15);
     calmo.passo(15);
     const a = em(vento.quemVoa(), 201, -278.4), b = em(calmo.vento.quemVoa(), 201, -278.4);
     expect(a.z - b.z).toBeGreaterThan(1);
-    // Adiante do pouso, em (202,5, -280), sai na diagonal.
-    const c = em(vento.quemVoa(), 203.6, -278.9), d = em(calmo.vento.quemVoa(), 203.6, -278.9);
+    // Adiante do pouso, em (203, -280), sai na diagonal.
+    const c = em(vento.quemVoa(), 204.1, -278.9), d = em(calmo.vento.quemVoa(), 204.1, -278.9);
     expect(c.x - d.x).toBeGreaterThan(0.7);
     expect(c.z - d.z).toBeCloseTo(c.x - d.x);
     passo(Math.ceil(SOPRO_VIDA_ARVORE / DT));
@@ -216,8 +225,8 @@ describe('quem voa', () => {
   });
 });
 
-it('SOPRO DO PULO AGORA solta o anel do pulo para a frente do olhar, que o fogo sente', () => {
-  const { vento, corpo, passo } = montar(), calmo = montar();
+it('SOPRO DO PULO AGORA solta o anel do pulo para a frente do olhar, que o fogo sente, e sem assustar ninguém', () => {
+  const { vento, corpo, abalos, passo } = montar(), calmo = montar();
   corpo.olhar = v2(0.6, -0.8);
   vento.testes.sopro();
   expect(vento.sopro()).toMatchObject({ a: { x: 200, y: -280 }, b: { x: 201.5, y: -282 }, forca: 2.2 });
@@ -225,4 +234,5 @@ it('SOPRO DO PULO AGORA solta o anel do pulo para a frente do olhar, que o fogo 
   calmo.passo(12);
   const r = frenteDoSopro(12 * DT), em = (v: typeof vento): number => v.em(200.75 + 0.8 * r, -281 + 0.6 * r).x;
   expect(em(vento) - em(calmo.vento)).toBeGreaterThan(0.8);
+  expect(abalos).toEqual([]);
 });

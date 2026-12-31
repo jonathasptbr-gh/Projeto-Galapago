@@ -1,7 +1,7 @@
 /**
  * SOPRO DO BOTE (B38, operador 2026-12-17) — LÓGICA PURA.
  *
- * O bote de quem tem vento (hoje, só o teste de ⚙) solta uma rajada LOCAL visível: uma onda que
+ * Com a habilidade VENTO, o bote solta uma rajada LOCAL visível: uma onda que
  * sai da linha do bote (da decolagem ao pouso) e corre para fora, dobrando a
  * grama e balançando arbustos e copas por perto, cada vez mais devagar, até sumir.
  *

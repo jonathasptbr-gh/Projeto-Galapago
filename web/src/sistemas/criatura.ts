@@ -14,7 +14,7 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 const PASSO_S = 1 / 60;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'poderes' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** Os segundos de quadro que o passo fixo ainda não andou. */
@@ -23,6 +23,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
   const antes: Vec2 = { x: 0, y: 0 };
   const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos } : null));
 
+  const correSobreAgua = (): boolean => !!corpo && jogo.poderes.agua && corpo.correndo();
   function marcarAntes(): void {
     const { pos } = pronto(corpo, 'criatura');
     antes.x = pos.x;
@@ -48,7 +49,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
         // Na água a marcha cai com a fundura; o deslizamento atrasa o passo por um instante.
         fatorVelocidade(px, py) {
           const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
-          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * fatorVau(jogo.chao.funduraSentida(x, z), novo.porte);
+          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
         },
       };
       corpo = novo;
@@ -72,7 +73,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: jogo.cena.wolf, chao: jogo.chao, fracao: sobra / PASSO_S });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: jogo.cena.wolf, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() });
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
       return vista;
@@ -90,6 +91,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     raiz: () => jogo.cena.wolf.root,
     osso: (o, alvo) => desenho.osso(o, alvo),
     nado: () => nadoDe(corpo?.porte ?? 1),
+    correSobreAgua,
     /** O da nascença, na escala de agora. */
     comprimento() {
       const { comprimento, escalaNascenca, root } = jogo.cena.wolf;

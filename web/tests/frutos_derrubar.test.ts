@@ -3,7 +3,7 @@ import {
   DIAS_POR_ANO, E3C, FRUTOS_TESTE, contagemVazia, diasBons, estadoAgora, estadoDoFruto, estadoNoChao,
   fenologiaDe, novosBuffersFruto, PASSO_FRUTO, pontosDoFruto, preencherFrutos, sorteiosDoFruto, type ArvoreComFruto,
 } from '../src/sim/frutos';
-import { Quedas, escolherQueda, quantosCaem } from '../src/sim/derrubar';
+import { Quedas, arvoresNaRajada, escolherQueda, quantosCaem } from '../src/sim/derrubar';
 
 /**
  * E3c — frutos em destaque e derrubar (guia em
@@ -92,6 +92,15 @@ describe('derrubar', () => {
     expect(n).toBeGreaterThan(E3C.derruba[1] * 2);
   });
 
+  it('a rajada balança cada árvore uma vez, quando a crista chega a ela', () => {
+    const arv = [{ chave: 'perto', x: 1, z: 1 }, { chave: 'longe', x: 0, z: E3C.raio_sopro_m + 1 }, { chave: 'meio', x: 2, z: 2.5 }];
+    const ja = new Set<string>();
+    const a = { x: 0, z: 0 }, b = { x: 3, z: 0 };
+    expect(arvoresNaRajada(a, b, 0.5, arv, ja)).toEqual([]);
+    expect(arvoresNaRajada(a, b, 1.2, arv, ja).map((x) => x.chave)).toEqual(['perto']);
+    expect(arvoresNaRajada(a, b, 3, arv, ja).map((x) => x.chave)).toEqual(['meio']);
+    expect(arvoresNaRajada(a, b, 9, arv, ja)).toEqual([]);
+  });
 });
 
 describe('no chão, bom e podre', () => {

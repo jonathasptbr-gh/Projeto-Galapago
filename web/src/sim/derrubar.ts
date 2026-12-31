@@ -14,6 +14,7 @@
 import { hash2 } from './mapa/ruido';
 import { E3C, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
+import { clamp01 } from './rng';
 import { MESMA_ARVORE_M } from './sopro';
 
 /** Uma árvore de fruto (m, coordenadas da cena): a base e uma chave estável. */
@@ -63,4 +64,31 @@ export const QUEDAS = new Quedas();
  */
 export function arvoreBatida<T extends ArvoreFruto>(tronco: { x: number; z: number }, arvores: readonly T[]): T | null {
   return arvores.find((a) => Math.hypot(a.x - tronco.x, a.z - tronco.z) < MESMA_ARVORE_M) ?? null;
+}
+
+/**
+ * A RAJADA do bote (a mesma linha e a mesma crista do `sim/sopro`): devolve as
+ * árvores que a crista acabou de alcançar (até `raio_sopro_m` da linha de `a`
+ * a `b`, com a crista a `alcance` m dela) e que ainda não estão em `ja` (que
+ * ganha as novas). Cada rajada balança cada árvore uma vez.
+ */
+export function arvoresNaRajada(
+  a: { x: number; z: number },
+  b: { x: number; z: number },
+  alcance: number,
+  arvores: readonly ArvoreFruto[],
+  ja: Set<string>,
+): ArvoreFruto[] {
+  const abx = b.x - a.x, abz = b.z - a.z;
+  const l2 = Math.max(abx * abx + abz * abz, 1e-4);
+  const novas: ArvoreFruto[] = [];
+  for (const arv of arvores) {
+    if (ja.has(arv.chave)) continue;
+    const t = clamp01(((arv.x - a.x) * abx + (arv.z - a.z) * abz) / l2);
+    const r = Math.hypot(arv.x - (a.x + abx * t), arv.z - (a.z + abz * t));
+    if (r > E3C.raio_sopro_m || r > alcance) continue;
+    ja.add(arv.chave);
+    novas.push(arv);
+  }
+  return novas;
 }

@@ -55,6 +55,12 @@ export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: 
   return destino !== null;
 }
 
+// ------------------------------------------------------------- poderes
+
+/** O que a água faz na corrida e o vento no bote. Sem gatilho no jogo: esperam as habilidades de cada animal (E6e). */
+export type Poderes = Readonly<Record<'agua' | 'vento', boolean>>;
+export const PODERES: Poderes = { agua: false, vento: false };
+
 // ------------------------------------------------------------- bote
 
 /**

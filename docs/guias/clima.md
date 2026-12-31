@@ -245,7 +245,7 @@ A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memó
 
 Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
-Uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. O bote ainda não a solta: ela espera as [habilidades](../conceito/habilidades.md), e só o teste de ⚙ a mostra.
+Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
 - **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O vapor, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
@@ -326,7 +326,7 @@ Dados: `fogo.json`
 
 Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas/fogo.ts) muda. Cada célula tem três camadas de combustível: capim, arbusto e árvore, conforme bioma, espécie e sub-bosque.
 
-- **Quem acende:** o [**tiro**](criatura.md#toque-tiro-e-bote) e o raio (`raioDaTempestade`), raro: só na tempestade com pouca chuva, no começo dela ou quando neva; com CLIMA: TEMPESTADE forçado ele não cai.
+- **Quem acende:** o **tiro**, com a habilidade FOGO ligada, e o raio (`raioDaTempestade`), raro: só na tempestade com pouca chuva, no começo dela ou quando neva; com CLIMA: TEMPESTADE forçado ele não cai.
 - **No mato verde** espalha pelo calor às vizinhas até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento, e para. O **vento forte** apaga ali o foco pequeno sem árvore.
 - **No mato seco** (`Fogo.seca`) segue até água, chão úmido, terra nua ou chuva (operador). É seco onde secura × (1 − umidade) × (1 − verdor) chega a `seco.limiar` e há o que queimar: no verão e no fim do outono; no começo dele, só o aberto. Chuva recente desconta.
   - **O verde o segura** (operador; `verdorDaJanela`): sombra da copa, mata fechada, baixada, água perto e mancha fria do capim; só a borda chamusca. No verão um tiro queima ~30 % da terra da janela: pouco na mata, até ~90 % no campo raso (`bench/incendio.test.ts`).
