@@ -121,7 +121,7 @@ test('o líquen da rocha é a mesma rocha, com crosta pálida e alaranjada', () 
   assert.deepEqual(JSON.parse(JSON.stringify(rochaEstilo(5))), JSON.parse(JSON.stringify(rochaEstilo(5, {}))));
 });
 
-test('os dados de clima de cada espécie fria estão no registro', () => {
+test('cada espécie fria tem faixas, nicho, estações, vento, passagem e porte no registro', () => {
   const frias = registro.frias;
   assert.deepEqual(Object.keys(frias).sort(), ['abeto', 'betula_ana', 'liquen', 'musgo', 'pinheiro', 'salgueiro_anao']);
   for (const [k, e] of Object.entries(frias)) {

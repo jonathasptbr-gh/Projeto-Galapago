@@ -37,7 +37,7 @@ describe('hastes espaçadas no cartão do junco', () => {
     expect(menor).toBeGreaterThanOrEqual(JUNCO_VAO);
   });
 
-  it('o cartão tem ar: menos de 30% opaco (já teve 41%), com hastes de 6,5–8 px no pé', () => {
+  it('o cartão tem ar: menos de 30% opaco (já teve 41%), com hastes de 6,5–8 px (±1) no pé', () => {
     let cheio = 0;
     for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) if (opaco(x, y)) cheio++;
     const fracao = cheio / (L * L);
