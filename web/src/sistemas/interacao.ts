@@ -46,7 +46,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
   let emCurso: Item | null = null;
   /** O que o dedo escolheu ao descer, até ele sair: vale assim que ela o alcança. */
   let escolhido: Item | null = null;
-  /** Ele desceu em cima do escolhido: no caminho até lá, ela não para por outro. */
+  /** Ele desceu em cima do escolhido, e o caminho dela leva até lá: ela não para por outro. */
   let mirou = false;
   const seguram = new Set<QuemSegura>();
   /** Quem segurava quando ela fez o que não se repete: só soltando e segurando de novo. */
@@ -67,6 +67,11 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
       const ela = INTERAGIR.fazer[oque];
       return FONTES[oque].perto(x, y, z, { ...ela, alcance_m: ate ?? ela.alcance_m }).map((coisa) => ({ oque, coisa, d: coisa.d }));
     });
+  }
+  /** O caminho em curso acaba ao alcance dele? */
+  function levaAte({ oque, coisa: { onde } }: Item): boolean {
+    const fim = jogo.criatura.corpo.rota.at(-1), em = fim && jogo.chao.cena(fim);
+    return !!em && Math.hypot(onde.x - em.x, onde.z - em.z) <= INTERAGIR.fazer[oque].alcance_m + INTERAGIR.folga_m;
   }
   function procurar(): void {
     espera = PROCURA_S;
@@ -127,7 +132,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
         if (d > perto || naTela.z > 1) continue;
         perto = d;
         escolhido = i;
-        mirou = true;
+        mirou = levaAte(i);
       }
       if (!emCurso) procurar();
     },

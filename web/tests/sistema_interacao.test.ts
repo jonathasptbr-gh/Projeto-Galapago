@@ -16,12 +16,13 @@ afterEach(() => {
 });
 
 /** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
-function montar({ fruta = true, cogumelo = false } = {}) {
+function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
   abrirPagina();
   const m = new Mesa(), origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
   const pontos: number[] = [];
   const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);
   pontosDoFruto({ especie: 'macieira', ancoras, x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  if (longe) pontosDoFruto({ especie: 'macieira', ancoras, x: 6, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   if (cogumelo) pontosDoFruto({ especie: COGUMELO, ancoras: ancoras.map(([x, , z]) => [x, 0.1, z]), x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   chunk.position.set(origem.x + base + 0.9 - 4, 0, origem.y + m.corpo.pos.y / PX - 6);
   const camadas = fruta ? criarCamadasFruto(new Float32Array(pontos), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()) : [];
@@ -149,6 +150,22 @@ describe('a interação', () => {
     j.m.soltar();
     j.m.corpo.porEm(v2(x, y));
     expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    j.soltar();
+  });
+
+  it('o dedo em cima de um item a que o caminho não leva não apaga o ícone', () => {
+    const j = montar({ longe: true }), { x, y } = j.m.corpo.pos, fim = v2(x, y);
+    const la = comidaAoAlcance(160 + x / PX, 0, -320 + y / PX, { ...INTERAGIR.fazer.comer, alcance_m: 4 }).sort((a, b) => b.d - a.d)[0];
+    expect(la.d).toBeGreaterThan(INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m);
+    j.m.corpo.pos = v2(x, y - 300);
+    j.quadro(8);
+    j.m.comandos.seguir([v2(x, y - 300), fim]);
+    while (j.interacao.oferta() !== 'comer') j.quadro();
+    expect(j.m.corpo.emRota()).toBe(true);
+    j.interacao.baixou(j.naTela(la));
+    expect(j.interacao.oferta()).toBe('comer');
+    expect(j.interacao.segurar('dedo')).toBe(true);
+    j.interacao.soltar('dedo');
     j.soltar();
   });
 
