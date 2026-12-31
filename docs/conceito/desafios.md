@@ -31,7 +31,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 
 - **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): fumaça densa e escura, desfiada nas pontas, sem bolas.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
-- **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
+- **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades. **Vento não se desenha com linha,** nem o das habilidades: mostra-se pelo ambiente e, se preciso, por vapor esparso, como fumaça.
 - **A chama** ([imagem aprovada](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), operador): grumos macios que se mesclam, com volume. Ajustes: línguas de alturas bem diferentes, falhas no meio, frente menos reta. No Artístico, por ora, a facetada.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
