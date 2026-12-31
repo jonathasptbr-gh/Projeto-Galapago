@@ -195,7 +195,8 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         for (let dz = -QUEIMADA_DE_TESTE; dz <= QUEIMADA_DE_TESTE; dz++) for (let dx = -QUEIMADA_DE_TESTE; dx <= QUEIMADA_DE_TESTE; dx++) {
           const c = celula(p.x + dx, p.z + dz), i = fogo.indice(c), a = Math.atan2(dz, dx);
           if (Math.hypot(dx, dz) > QUEIMADA_DE_TESTE * (0.85 + 0.1 * Math.sin(3 * a) + 0.05 * Math.sin(7 * a)) || !fogo.dentro(c)) continue;
-          if (fogo.exposta[i] || fogo.calor[i] > 0 || fogo.carga.capim[i] <= 0) continue;
+          // Só onde o fogo de verdade passaria: a margem e o banhado não queimam.
+          if (fogo.exposta[i] || fogo.calor[i] > 0 || fogo.carga.capim[i] <= 0 || fogo.umidade(i, AMBIENTE_NEUTRO, jogo.janela.agua) >= fogoJson.campo.umidade_nao_queima) continue;
           // A mesma idade em dias, camada por camada.
           fogo.restaurar(i, capim, (capim * dias.rebrota_dias) / arbusto.rebrota_dias, (capim * dias.rebrota_dias) / arvore.rebrota_dias);
           fogo.apagouEm[i] = capim > 0 ? 0 : Math.max(1e-3, fogo.relogio);
