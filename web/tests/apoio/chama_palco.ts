@@ -20,7 +20,7 @@ export type FogoFalso = ReturnType<typeof fogoFalso>;
 
 /** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
 export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
-  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0 };
+  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0, ordem: [] as [string, number][] };
   let geo: THREE.InstancedBufferGeometry | null = null;
   camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
   camera.lookAt(focus);
@@ -38,6 +38,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
         const malha = (cena.children as THREE.Mesh[]).find((m) => (m.material as THREE.Material).name === 'chama-grumos');
         if (!malha) return;
         pintou.vezes++;
+        pintou.ordem = [...cena.children as THREE.Mesh[]].sort((a, b) => a.renderOrder - b.renderOrder).map((m) => [(m.material as THREE.Material).name, (m.geometry as THREE.InstancedBufferGeometry).instanceCount]);
         geo = malha.geometry as THREE.InstancedBufferGeometry;
       },
     },

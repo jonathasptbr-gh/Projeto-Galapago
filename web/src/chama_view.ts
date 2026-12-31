@@ -29,7 +29,7 @@ const NUVEM = -8;
  * Quantos grumos na língua do pedaço, quantos soltos e de que tamanho: [língua, soltos, corpo]. De longe, ou com fogo demais na tela,
  * menos e maiores: a área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
  */
-export const NIVEIS = [[10, 1, 1], [9, 0, 1.12], [8, 0, 1.3], [16, 0, 1.45]] as const;
+export const NIVEIS = [[9, 1, 1], [7, 0, 1.12], [6, 0, 1.25], [12, 0, 1.4]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -159,21 +159,21 @@ void main() {
       float sobe = porte * animo * (0.4 + 0.75 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
       float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs);
       float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
-      // O pé se abre até o da língua ao lado, e o corpo fecha depressa até a ponta.
-      float fecha = pow(max(1.0 - t, 0.0), 1.4), pe = 1.0 - sv(0.0, 0.3, t);
-      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (0.06 + 0.9 * fecha + 0.35 * pe), tn = uT - t * v;
+      // O pé se abre até o da língua ao lado, o corpo segue cheio até passar do meio e só então fecha até a ponta.
+      float corpo = pow(max(1.0 - t, 0.0), 0.85) * (1.0 + 0.45 * sin(3.14 * min(t * 1.5, 1.0))), pe = 1.0 - sv(0.0, 0.3, t);
+      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (0.06 + 0.95 * corpo + 0.35 * pe), tn = uT - t * v;
       vec2 d = vec2(cos(an), sin(an)) * ra * R, bal = 0.2 * t * vec2(sin(tn * 3.3 + S(44.0, 0.0) * 6.28), cos(tn * 2.7 + S(45.0, 0.0) * 6.28));
       // Frio na volta da coluna vista daqui, e não na frente dela: o miolo aparece claro de qualquer lado.
       float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
       alto = 0.05 + sobe * t * (0.92 + 0.16 * S(i, 4.0));
       c = vec3(p.x + d.x + bal.x, alto, p.y + d.y + bal.y);
-      r = (0.035 + (0.1 + 0.05 * S(i, 6.0)) * fecha + 0.05 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs);
+      r = (0.03 + (0.15 + 0.06 * S(i, 6.0)) * corpo + 0.02 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs);
       calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
       sorte = S(i, 9.0);
       // De cima, a ponta escura cairia no meio da base clara, como um olho: ali ela rareia.
       forca = (0.85 - 0.1 * t) * (1.0 - 0.75 * sv(0.75, 1.0, uOlhar.y) * sv(0.45, 0.95, t));
       // Cada grumo se estica até o de cima: a ponta é uma linha só, e não gotas em fila.
-      lado = vec2(1.0 + 0.8 * pe, clamp(sobe / nK * 1.6 * length(uOlhar.xz) / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 7.0));
+      lado = vec2(1.0 + 0.6 * pe + 0.15 * corpo, clamp(sobe / nK * 1.6 * length(uOlhar.xz) / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 7.0));
     } else if (k < nK + uNivel.y) {
       // O solto: um fiapo que se desprende da ponta, sobe e some.
       float id = 300.0 + k, v = 0.7 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = mod(floor(u), 512.0), t = fract(u);

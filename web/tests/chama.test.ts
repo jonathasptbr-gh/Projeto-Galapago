@@ -190,6 +190,21 @@ describe('a fumaça', () => {
     nuvens.passo(campoDe(f), chaoDe(f), ar(1), 30, 1 / 20);
     expect(nuvens.vivas).toHaveLength(0);
   });
+  it('no ar parado as que duram não se empilham no mesmo lugar, e o vento faz sair mais', () => {
+    const f = fogoFalso(), correr = (vento: number): NuvensDeFumaca => {
+      const n = new NuvensDeFumaca(new Rng(5)), c = campoDe(f), chao = chaoDe(f);
+      for (let i = 0; i < 14 * 20; i++) n.passo(c, chao, ar(vento), i / 20, 1 / 20);
+      return n;
+    };
+    for (let x = 36; x < 44; x++) for (let z = 36; z < 44; z++) f.acender(x, z);
+    const parado = correr(0), vento = correr(8), firmes = parado.vivas.filter((n) => n.rasteira && n.densa > 0.5);
+    expect(firmes.length).toBeGreaterThan(3);
+    for (const [i, a] of firmes.entries()) for (const b of firmes.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.5);
+    expect(vento.vivas.length).toBeGreaterThan(1.4 * parado.vivas.length);
+    const comuns = parado.vivas.filter((n) => !n.dura);
+    expect(comuns.length).toBeGreaterThan(10);
+    for (const n of comuns) expect(n.vida, 'a comum some logo').toBeLessThanOrEqual(5);
+  });
   it('entre um passo e outro ela anda sem salto, e vira com o vento', () => {
     const f = fogoFalso();
     f.acender(40, 40);

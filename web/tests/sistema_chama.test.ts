@@ -41,6 +41,13 @@ describe('a chama e a fumaça no quadro', () => {
     p.anda(1);
     expect(p.pintou.vezes).toBe(parou);
   });
+  it('o leito vai antes dos grumos, com um ladrilho para cada pedaço da lista', () => {
+    const p = palcoDaChama(cordao());
+    p.anda(2);
+    const n = p.conta().instancias;
+    expect(n).toBeGreaterThan(40);
+    expect(p.pintou.ordem).toEqual([['chama-leito', n], ['chama-grumos', n]]);
+  });
   it('no Artístico não aparece, nem com o fogo aceso, e volta com o Natural', () => {
     const p = palcoDaChama(cordao());
     p.anda(1);
