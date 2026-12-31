@@ -107,8 +107,8 @@ const SAIDAS_BARRADAS_MAX = 4;
 const LIVRE_AMACIA_S = 0.1;
 /** Na marcha livre, a quantos passos normais ela larga o passo pelo trote, e até quantos fica nele: na divisa, não troca sem parar. */
 const DEPRESSA_X = 1.5, DEPRESSA_FICA = 1.25;
-/** Só anda até o que vai fazer já virada para ele (cosseno do ângulo). */
-const DE_FRENTE = 0.9;
+/** Só anda até o que vai fazer já virada para ele (cosseno do ângulo): de lado, ela escorregaria. */
+const DE_FRENTE = 0.98;
 /** A esta distância da boca (m), o alvo já está nela. */
 const NA_BOCA_M = 0.1;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */

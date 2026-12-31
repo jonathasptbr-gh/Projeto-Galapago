@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PoseDoCorpo } from '../src/pose_corpo';
+import { colisoresDe } from '../src/sim/contato';
 import { INTERAGIR } from '../src/sim/interagir';
-import { v2 } from '../src/sim/vec';
+import { distance, type Vec2, v2 } from '../src/sim/vec';
 import { montarLobo } from '../src/world_gen';
 import { DT, Mesa } from './apoio/mesa';
 
@@ -67,5 +68,31 @@ describe('come de perto', () => {
 
   it('com a fruta já na boca ela não sai do lugar', () => {
     expect(bocada(COMER.boca_m, 0, 0.5).andou).toBe(0);
+  });
+
+  /** Os passos dela até a fruta a `d` m, no rumo `rumo`, com `arvore` em pé a tantos m no mesmo rumo. */
+  function passos(d: number, rumo: number, arvore?: number) {
+    const m = new Mesa(), de = { ...m.corpo.pos }, ir = (r: number): Vec2 => v2(de.x + Math.cos(rumo) * r * PX, de.y + Math.sin(rumo) * r * PX);
+    if (arvore !== undefined) colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: ir(arvore), b: ir(arvore), raio: 0.25 * PX, altura: 5 }]);
+    m.comandos.interagir('comer', { ...ir(d), alto: 0.3 });
+    let deLado = 0, perto = Infinity;
+    for (let k = 0; k < 240 && !m.eventos.includes('fez:comer'); k += 1) {
+      const { pos, olhar } = m.corpo, x = pos.x, y = pos.y;
+      m.quadro();
+      const dx = m.corpo.pos.x - x, dy = m.corpo.pos.y - y, l = Math.hypot(dx, dy);
+      if (l > 1e-6) deLado = Math.max(deLado, Math.abs(dx * olhar.y - dy * olhar.x) / l);
+      if (arvore !== undefined) perto = Math.min(perto, distance(m.corpo.pos, ir(arvore)) / PX);
+    }
+    expect(m.eventos).toContain('fez:comer');
+    return { deLado, perto };
+  }
+
+  it('ela só anda de frente ou de costas para a fruta, de qualquer rumo', () => {
+    for (let k = 0; k < 8; k++) for (const d of [0.15, 0.4, 1.2]) expect(passos(d, (k * Math.PI) / 4).deLado, `${k} ${d}`).toBeLessThan(0.3);
+  });
+
+  it('a árvore no meio, ou atrás quando ela recua, a segura: não a atravessa, e come dali', () => {
+    expect(passos(1.6, 0.7, 0.9).perto).toBeGreaterThan(0.4);
+    expect(passos(0.1, 0, -0.55).perto).toBeGreaterThan(0.4);
   });
 });
