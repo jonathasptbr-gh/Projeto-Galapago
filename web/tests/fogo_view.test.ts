@@ -153,7 +153,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     expect(gpu.dados()).toEqual(originais);
   });
 
-  it('B73: a árvore fora de cena na rebrota volta inteira, não queimada', () => {
+  it('a árvore fora de cena na rebrota volta inteira, não queimada', () => {
     const { cena, malhas, fogo, view, andar } = cenario();
     const originais = buffers(malhas);
     fogo.acender({ x: 4, y: 4 }, SECO);

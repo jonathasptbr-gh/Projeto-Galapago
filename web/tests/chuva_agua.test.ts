@@ -7,12 +7,12 @@ import type { MapaGerado } from '../src/sim/mapa/janela';
 import { atualizarLuzDaAgua, criarPocas, geometriaPocas, materialAguaRasa } from '../src/agua_relevo_view';
 import { compilar } from './apoio/shader';
 
-/** A7d: a gota SEM o solo (a absorção, as poças rasas e o teto estão em agua_a7d.test.ts). */
+/** A7d: a gota SEM o solo (a absorção, as poças rasas e o teto estão em agua_solo_absorve.test.ts). */
 function chover(g: Agua, intensidade: number, dt: number, passo: number): number {
   return g.chuvaEmFaixa(((passo % CICLO_CHUVA) + CICLO_CHUVA) % CICLO_CHUVA, CICLO_CHUVA, pulsoChuva(intensidade, dt));
 }
 
-describe('T5 — chuva, encosta e poça visível', () => {
+describe('chuva, encosta e poça visível', () => {
   it('cobre a janela inteira uma vez por ciclo, sem sorteio, conservando a chuva sem evaporação', () => {
     const g = new Agua(48, 48, { campo: { evaporacao: 0 } });
     let deposito = 0;

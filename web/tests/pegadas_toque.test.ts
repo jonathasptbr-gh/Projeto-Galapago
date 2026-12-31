@@ -68,7 +68,7 @@ function intervalos(marcas: { x: number; pata: number; cx: number }[], de: numbe
   });
 }
 
-describe('B101 — de lado na encosta as pernas compensam', () => {
+describe('de lado na encosta as pernas compensam', () => {
   const osso = (w: Awaited<ReturnType<typeof lobo>>, n: string) => new THREE.Vector3().setFromMatrixPosition(w.root.getObjectByName(n)!.matrixWorld);
   /** De quadril a tornozelo (u): dianteiras e traseiras, esquerda e direita. */
   const pernas = (w: Awaited<ReturnType<typeof lobo>>) => ['FrontUpperLegL IKFrontLegL', 'FrontUpperLegR IKFrontLegR', 'BackUpperLegL IKBackLegL', 'BackUpperLegR IKBackLegR']
@@ -170,7 +170,7 @@ describe('B101 — de lado na encosta as pernas compensam', () => {
   });
 });
 
-describe('BG2 — na encosta as patas seguem o plano do corpo', () => {
+describe('na encosta as patas seguem o plano do corpo', () => {
   it('inclinada, cada pata tem a altura de no plano, e a trava a leva ao longo do chão', async () => {
     const w = await lobo(), leitor = w.patas!;
     w.setClip('Walk');
@@ -190,7 +190,7 @@ describe('BG2 — na encosta as patas seguem o plano do corpo', () => {
   });
 });
 
-describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
+describe('o lobo cresce: as patas seguem pousando', () => {
   type Lobo = Awaited<ReturnType<typeof lobo>>;
   /** A troca de porte: escala, pé e um leitor novo com o apoio na escala. */
   function crescer(w: Lobo, k: number, base: { escala: number; foot: number; apoio: number[] }): void {
@@ -241,7 +241,7 @@ describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
   });
 });
 
-describe('L14 — ToquePatas: a marca nasce no pouso', () => {
+describe('ToquePatas: a marca nasce no pouso', () => {
   const apoio: [number, number, number, number] = [0.01, 0.01, 0.01, 0.01];
   /** Só a pata 0 anda e sobe; as outras ficam paradas no chão. */
   const quadro = (h: number, x: number, todas = false): AmostraPata[] =>
@@ -295,7 +295,7 @@ describe('L14 — ToquePatas: a marca nasce no pouso', () => {
   });
 });
 
-describe('L14 — o Lobo.glb andando: as marcas debaixo das patas, no ritmo do clipe', () => {
+describe('o Lobo.glb andando: as marcas debaixo das patas, no ritmo do clipe', () => {
   for (const [nome, clipe, vel, ciclo, reserva] of [
     ['passo', 'Walk', PASSO, CLIPE_LOBO_PASSO, MARCHA_LOBO_PASSO],
     ['galope', 'Gallop', GALOPE, CLIPE_LOBO_GALOPE, MARCHA_LOBO_GALOPE],
@@ -386,7 +386,7 @@ describe('L14 — o Lobo.glb andando: as marcas debaixo das patas, no ritmo do c
   });
 });
 
-describe('L17/B30 — ritmo do clipe e trava da pata: regra pura', () => {
+describe('ritmo do clipe e trava da pata: regra pura', () => {
   const apoio: [number, number, number, number] = [0.01, 0.01, 0.01, 0.01];
   const quadro = (h: number, x: number): AmostraPata[] => [0, 1, 2, 3].map((i) => ({ x: i === 0 ? x : i * 10, z: 0, h: i === 0 ? h : 0.01 }));
 
@@ -570,7 +570,7 @@ function* trocas(dt: number): Generator<QuadroTrajeto> {
 /** Limite do deslize de um passo (o pedido do B30: abaixo de ~3 cm). */
 const DESLIZE_MAX = 0.03;
 
-describe('L17/B30 — o Lobo.glb andando: a pata não desliza no apoio e a marca fica debaixo dela', () => {
+describe('o Lobo.glb andando: a pata não desliza no apoio e a marca fica debaixo dela', () => {
   it('antes (clipe a 1×, sem trava) a pata andava 20–35 cm depois do pouso — a medida enxerga o bug', async () => {
     expect((await deslizeAntes('Walk', PASSO, 6)).max).toBeGreaterThan(0.2);
     expect((await deslizeAntes('Gallop', GALOPE, 12)).max).toBeGreaterThan(0.15);

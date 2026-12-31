@@ -322,7 +322,7 @@ describe('respingos da chuva: na cena', () => {
     }
   });
 
-  it('DS45: em 30 quadros a cópia da água leva metade deles', () => {
+  it('em 30 quadros a cópia da água leva metade deles', () => {
     const quadros = (vezes: number): number => {
       const cena = new THREE.Scene(), view = new RespingosChuvaView(cena), p = respingos(cena), j = lagoCheio(0);
       ORCAMENTO.vezes = vezes;

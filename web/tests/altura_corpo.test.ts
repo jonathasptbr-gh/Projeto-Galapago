@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 
-describe('CB5 — a altura ao trocar de apoio', () => {
+describe('a altura ao trocar de apoio', () => {
   it('sobe e desce sem salto, chega ao apoio novo, e no mesmo apoio não atrasa', () => {
     for (const degrau of [0.4, -0.33]) {
       const a = new AlturaDoCorpo();

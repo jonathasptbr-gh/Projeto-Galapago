@@ -19,7 +19,7 @@ import { compilar } from './apoio/shader';
  * não são provados aqui.
  */
 
-describe('estilo E6 — água e céu', () => {
+describe('estilo pintado — água e céu', () => {
   it('a água usa a paleta dos dados e a mesma em todos os materiais', () => {
     const s = compilar(materialAguaRasa());
     expect(s.fragmentShader).toContain('mix(uAguaRasa, uAguaFunda, profCor)');
@@ -55,7 +55,7 @@ describe('estilo E6 — água e céu', () => {
     }
   });
 
-  it('A2: lago com leito, absorção por canal, refração e cáusticas por perfil', () => {
+  it('lago com leito, absorção por canal, refração e cáusticas por perfil', () => {
     const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR));
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
     // A6: no pântano a absorção mistura para a turva pela turbidez do vértice.
@@ -100,7 +100,7 @@ describe('estilo E6 — água e céu', () => {
     configurarQualidadeAgua(true, true);
   });
 
-  it('A3: a câmera do shader e a cópia da cena por perfil', () => {
+  it('a câmera do shader e a cópia da cena por perfil', () => {
     const lago = materialAguaRasa(PALETA_AGUA_INTERIOR);
     const s = compilar(lago);
     expect(s.fragmentShader).toContain('reflect(-vistaAgua, normalRef)');

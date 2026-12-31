@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from '../src/nitidez';
 
-describe('AC4: nitidez no passe final', () => {
+describe('nitidez no passe final', () => {
   it('a força é a do operador: o RCAS cheio', () => {
     expect(FORCA_NITIDEZ).toBe(1);
   });

@@ -19,7 +19,7 @@ describe('o rastro na água, fixo', () => {
     for (const fora of ['uAguaR8', 'uAguaCriaV', 'uAguaCriaV2', 'uAguaCriaFlu']) expect(u).not.toHaveProperty(fora);
   });
 
-  it('a cobertura da espuma: branca, sem a curva nem o brilho do B45b', () => {
+  it('a cobertura da espuma: branca, sem a curva nem o brilho de antes', () => {
     const { f } = fragmento();
     expect(f).toContain('aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));');
     expect(f).not.toContain('pow(1.0 - clamp(espumaFluxo');

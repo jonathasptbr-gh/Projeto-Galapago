@@ -11,7 +11,7 @@ function parada(chao: ((x: number, z: number) => number) | null, fx: number, fz:
   return i;
 }
 
-describe('BG2: o corpo se deita na encosta', () => {
+describe('o corpo se deita na encosta', () => {
   const rampa = (g: number) => (x: number): number => Math.tan((g * Math.PI) / 180) * x;
 
   it('sobe com a frente erguida, desce com ela baixa e de lado fica quase a prumo, com as patas no chão', () => {

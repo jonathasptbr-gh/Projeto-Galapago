@@ -9,7 +9,7 @@ import fonte from '../../dados/estilo.json';
 import { compilar } from './apoio/shader';
 
 /** Asset real, sem GPU: preservação de modelo/skin/materiais; imagem é conferida à parte. */
-describe('E7 — material pintado da criatura', () => {
+describe('material pintado da criatura', () => {
   it('dados iguais ao padrão, fallback e limites da paleta', () => {
     expect(lerEstilo(fonte).criatura).toEqual(ESTILO_PADRAO.criatura);
     expect(Object.keys(fonte.criatura)).toHaveLength(Object.keys(ESTILO_PADRAO.criatura).length);

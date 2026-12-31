@@ -99,7 +99,7 @@ async function cenaComCratera(
 
 let referencia: ReturnType<typeof cenaComCratera> | null = null;
 
-describe('M-L6 — chunks refeitos pela cratera preparados no Worker', () => {
+describe('chunks refeitos pela cratera preparados no Worker', () => {
   it('sem Worker (referência): monta tudo na thread principal', async () => {
     referencia = cenaComCratera('nao');
     const r = await referencia;

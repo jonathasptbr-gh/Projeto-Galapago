@@ -35,7 +35,7 @@ afterEach(() => {
   }
 });
 
-describe('service worker carimbado pelo build (C-L4: cache por conteúdo)', () => {
+describe('service worker carimbado pelo build (cache por conteúdo)', () => {
   it('mesmos bytes produzem a mesma versão, sem depender do caminho ou Git', () => {
     expect(carimbarServiceWorker(fixture())).toBe(carimbarServiceWorker(fixture()));
   });

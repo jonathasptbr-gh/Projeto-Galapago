@@ -31,7 +31,7 @@ function cascaVarrendoTudo(
   return soma >= 0.02 - 1e-3;
 }
 
-describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
+describe('os obstáculos mais perto sem ordenar a lista inteira', () => {
   it('mesma lista, na mesma ordem, com empates e qualquer máximo', () => {
     const rng = new Rng(17);
     let erradas = 0, primeira = '';
@@ -61,7 +61,7 @@ describe('N1 — os obstáculos mais perto sem ordenar a lista inteira', () => {
   });
 });
 
-describe('L1.13f — cobertura de copa por grade', () => {
+describe('cobertura de copa por grade', () => {
   it('mesmo número da varredura de todas as copas', () => {
     const rng = new Rng(5);
     const copas: CopaCobertura[] = [];
@@ -95,7 +95,7 @@ describe('L1.13f — cobertura de copa por grade', () => {
   });
 });
 
-describe('L1.13a — a casca sai cedo da varredura do splat', () => {
+describe('a casca sai cedo da varredura do splat', () => {
   it('mesma resposta da varredura inteira', () => {
     const rng = new Rng(23);
     const bordas: Array<[[number, number], [number, number], number]> = [
@@ -117,7 +117,7 @@ describe('L1.13a — a casca sai cedo da varredura do splat', () => {
   });
 });
 
-describe('L1.6 — fogo apagado', () => {
+describe('fogo apagado', () => {
   const grade = (): Fogo => {
     const f = new Fogo(12, 10, [0, 0], 7, { foco: { raio_verde: 500 } });
     for (let z = 0; z < 10; z++) for (let x = 0; x < 12; x++) f.definirCelula({ x, y: z }, fichaDaCelula('campo', 'mata'));

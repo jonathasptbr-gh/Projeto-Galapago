@@ -241,7 +241,7 @@ afterEach(() => {
   definirSombraSoDaTela(true);
 });
 
-describe('blocos de sombra da flora (L3.3)', () => {
+describe('blocos de sombra da flora', () => {
   it('regra da troca e chave do bloco', () => {
     expect(usarBloco(1, 0)).toBe(false);
     expect(usarBloco(2, 0)).toBe(true);
@@ -299,7 +299,7 @@ describe('blocos de sombra da flora (L3.3)', () => {
     expect(j.gerente.estado.trisAMais).toBe(0);
   });
 
-  it('com o corte por instância (DS19), o bloco não custa triângulo a mais, e a esfera dele cobre a de cada original', () => {
+  it('com o corte por instância, o bloco não custa triângulo a mais, e a esfera dele cobre a de cada original', () => {
     const j = janela({ trisPorChamada: 0 }), cam = camera(20, 20, 9);
     j.passe(cam);
     j.passe(cam);
@@ -426,7 +426,7 @@ describe('blocos de sombra da flora (L3.3)', () => {
     expect(segundo.on.instancias.length).toBe(15 * 5 - 1 + 15);
   });
 
-  it('esmaecer (AC13): o bloco com um chunk entrando é montado uma vez, espera a transição e volta ao passe', () => {
+  it('esmaecer: o bloco com um chunk entrando é montado uma vez, espera a transição e volta ao passe', () => {
     const j = janela();
     definirSombraSoDaTela(false);
     const cam = camera(32, 32, 10);

@@ -39,7 +39,7 @@ it('os sais da hidrografia não ganham colisão nova', () => {
   ]);
 });
 
-describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
+describe('bacias fechadas, rio e lago no mesmo mundo', () => {
   it('coloca início seco na margem do lago; jogo, malha e água de grade concordam', () => {
     const [sx, sz] = inicioDoMundo();
     const b = baciaInicial();
@@ -225,13 +225,13 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     expect(naPedra).toBeLessThan(1000);
   });
 
-  it('A5 — foz: chega serpenteando, entra uma vez, sem joelho, e a boca abre sem trecho de largura constante', () => {
+  it('foz: chega serpenteando, entra uma vez, sem joelho, e a boca abre sem trecho de largura constante', () => {
     let rios = 0, curvos = 0;
     for (const seed of [S, 42]) for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
       const b = descreverBacia(gx, gz, seed, baseJogo);
       const principal = b.rios[0];
       for (const r of b.rios) {
-        // O rio da montanha tem perfil e largura próprios (`ma2_rios`).
+        // O rio da montanha tem perfil e largura próprios (`montanha_rios`).
         if (naMontanha(r.pontos, seed)) continue;
         rios++;
         const P = r.pontos, n = r.niveis.length - 1;
@@ -282,7 +282,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
   // Censo da A5 (S e 42, 7×7 bacias, ±5 células da junção): antes 18 de 94
   // confluências passavam de 0,35 (máx. 0,77, poço sob o principal íngreme);
   // depois, máx. 0,350 e mediana 0,265 (leito de projeto: até 0,30).
-  it('A5 — confluência sem poço: em volta da junção a água não passa de 0,36 de fundo', () => {
+  it('confluência sem poço: em volta da junção a água não passa de 0,36 de fundo', () => {
     let juncoes = 0;
     for (const seed of [S, 42]) for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
       for (const r of descreverBacia(gx, gz, seed, baseJogo).rios) {

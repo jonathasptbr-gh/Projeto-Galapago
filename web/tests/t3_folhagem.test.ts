@@ -32,7 +32,7 @@ describe('T3 — folhagem E', () => {
     expect(desfolhaGradual(Number.NaN)).toBe(0);
   });
 
-  it('o asset vale e cobre todas as copas da oficina, dentro do orçamento de triângulos (T3b)', () => {
+  it('o asset vale e cobre todas as copas da oficina, dentro do orçamento de triângulos', () => {
     const copas = t3.meshes, nomes = Object.keys(COPAS_CLASSICAS).sort();
     expect(Object.keys(copas).sort()).toEqual(nomes);
     let total = 0;

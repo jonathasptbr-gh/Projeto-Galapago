@@ -148,7 +148,7 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     expect(geo.getAttribute('position')).toBeDefined();
   });
 
-  it('DS52: a malha que toca a vista sem nenhuma instância nela sai da lista da tela, e volta inteira para a sombra e no fim do desenho', () => {
+  it('a malha que toca a vista sem nenhuma instância nela sai da lista da tela, e volta inteira para a sombra e no fim do desenho', () => {
     const cena = new THREE.Scene(), malha = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
     malha.userData = { tipo: 'rocha' };
     // Duas pedras longe uma da outra: a esfera da malha cobre o meio, onde não há nenhuma.
@@ -181,7 +181,7 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     malha.dispose();
   });
 
-  it('DS33: a árvore curvada se corta pela esfera dela, e nenhuma que toca a vista sai', () => {
+  it('a árvore curvada se corta pela esfera dela, e nenhuma que toca a vista sai', () => {
     const cena = new THREE.Scene(), n = 64, geo = new THREE.SphereGeometry(1, 6, 6), curvas = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) curvas.set([1, 0, (i % 3) * 0.1, i % 2 === 0 ? 3 : -3], i * 4);
     geo.setAttribute('aCurva', new THREE.InstancedBufferAttribute(curvas, 4));

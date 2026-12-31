@@ -41,7 +41,7 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
     expect(Math.min(...p)).toBeLessThan(tracoT + corpo + 9);
   });
 
-  it('segue o tamanho do corpo (fases do E5): lobo maior, folga maior', () => {
+  it('segue o tamanho do corpo (as fases da vida): lobo maior, folga maior', () => {
     const v = new PathView(new THREE.Scene());
     v.update(traco, 50, local, undefined, 20);
     const pequeno = Math.min(...xs(v));
@@ -58,7 +58,7 @@ describe('caminho: o pontilhado começa à frente do corpo (0.1.77)', () => {
   });
 });
 
-describe('caminho: cor menos saturada (0.1.77); creme A fixo, sem contorno (T1b)', () => {
+describe('caminho: cor menos saturada; creme fixo, sem contorno', () => {
   /** O ouro saturado de antes do 0.1.77. */
   const ANTIGA = 0xffe066;
   /** Croma (máx − mín dos canais, 0..1). */
@@ -87,7 +87,7 @@ describe('caminho: cor menos saturada (0.1.77); creme A fixo, sem contorno (T1b)
     expect(cores).toEqual([COR_CAMINHO, COR_CAMINHO, COR_CAMINHO]);
   });
 
-  it('T1b: saíram os botões COR DO CAMINHO e CONTORNO DO CAMINHO', () => {
+  it('saíram os botões COR DO CAMINHO e CONTORNO DO CAMINHO', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).not.toContain('id="testeCorCaminho"');
     expect(html).not.toContain('id="testeCaminhoContorno"');

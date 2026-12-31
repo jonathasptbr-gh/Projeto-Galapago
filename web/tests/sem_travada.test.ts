@@ -99,7 +99,7 @@ describe('o cenário vivo lê aos poucos', () => {
   });
 });
 
-describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)', (semente, ox, oz) => {
+describe.each(LUGARES)('sem bacia no quadro (semente %i, janela %i, %i)', (semente, ox, oz) => {
   const jog: JogadorMicro = { x: ox + 40, z: oz + 40, movendo: true, correndo: true, noAr: false, escondida: false };
   const espera = new EsperaBacias();
   let leituras = 0;
@@ -147,7 +147,7 @@ describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)'
   });
 });
 
-it('DO1: sem as bacias a espera acaba em ESPERA_BACIAS_S, uma vez só até elas chegarem', () => {
+it('sem as bacias a espera acaba em ESPERA_BACIAS_S, uma vez só até elas chegarem', () => {
   const e = new EsperaBacias();
   const quadros = (s: number): boolean => {
     let ok = false;

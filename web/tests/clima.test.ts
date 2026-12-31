@@ -19,7 +19,7 @@ function amostra(clima: Clima, dia: number, hora: number): EstadoClima {
 }
 
 describe('plano do dia', () => {
-  it('item 5: cobre 24 h em 1 ou 2 segmentos de 10 a 24 h (~2,7 a 6,4 min reais cada)', () => {
+  it('cobre 24 h em 1 ou 2 segmentos de 10 a 24 h (~2,7 a 6,4 min reais cada)', () => {
     const clima = new Clima(cfg);
     let soma = 0;
     for (let dia = 0; dia < 200; dia++) {
@@ -265,7 +265,7 @@ describe('vento do clima no campo', () => {
     expect(tempestade.forteDoClima()).toBeCloseTo(1.15 * (2 - 1.15), 6);
   });
 
-  it('item 5: tempestade e ventania entram no vento forte; limpo, nublado e chuva não mudam', () => {
+  it('tempestade e ventania entram no vento forte; limpo, nublado e chuva não mudam', () => {
     const v = new Vento();
     for (let i = 0; i < 120; i++) v.avancar(1 / 60);
     const fundo = (amb: number): number => {

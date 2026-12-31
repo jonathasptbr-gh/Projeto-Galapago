@@ -46,7 +46,7 @@ describe('reconhecedor de gestos', () => {
     expect(nomes(g2.tick(900))).toEqual([]);
   });
 
-  it.each([60, 120, 200, 330, 400])('B120: dois toques em lugares diferentes, com %i ms entre eles, são dois toques, cada um no seu ponto', (vao) => {
+  it.each([60, 120, 200, 330, 400])('dois toques em lugares diferentes, com %i ms entre eles, são dois toques, cada um no seu ponto', (vao) => {
     const g = novo(), a = v2(100, 400), b = v2(300, 400), saiu: string[] = [];
     const ver = (evs: EventoGesto[]): void => { saiu.push(...evs.map((e) => `${e.gesto}@${e.fim.x}`)); };
     ver(toque(g, a, 0, 80));
@@ -60,7 +60,7 @@ describe('reconhecedor de gestos', () => {
     expect(saiu).toEqual(['toque@100', 'toque@300']);
   });
 
-  it('B120: o traço longe, logo depois do toque, não o come nem o atrasa; perto, o toque espera a janela do duplo', () => {
+  it('o traço longe, logo depois do toque, não o come nem o atrasa; perto, o toque espera a janela do duplo', () => {
     for (const [x, sai] of [[300, true], [130, false]] as const) {
       const g = novo();
       toque(g, v2(100, 400), 0, 80);
@@ -151,7 +151,7 @@ describe('reconhecedor de gestos', () => {
   });
 });
 
-describe('toque interrompido (B2): nada do que a soltura faria acontece', () => {
+describe('toque interrompido: nada do que a soltura faria acontece', () => {
   it('desenho cancelado não vira trajetória, nem depois', () => {
     const g = novo();
     const p = v2(200, 1000);

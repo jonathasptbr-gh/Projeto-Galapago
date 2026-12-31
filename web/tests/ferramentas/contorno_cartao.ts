@@ -3,7 +3,7 @@
  * convexo (no espaço do `uv`, 0..1) que cobre tudo o que o `alphaTest` do
  * cartão pode deixar passar. O jogo só lê o resultado gravado
  * (`grama_textura.CARTAO_CONTORNO`); daqui sai a conta que o gerou, e o teste
- * (`tests/ac7_cartao_ajustado.test.ts`) a refaz.
+ * (`tests/cartao_ajustado.test.ts`) a refaz.
  *
  * Conservador, para nada da lâmina ser cortado:
  *

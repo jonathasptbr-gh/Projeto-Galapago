@@ -13,7 +13,7 @@ function passo(p: RespingosAgua, t = 0, x = 0) {
   p.atualizar(quadro(t + 0.2, x + 0.16, 0.04));
 }
 
-describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
+describe('nível no contato e máscara da lâmina desenhada', () => {
   it('aceita água analítica na borda mesmo quando o centro da célula é seco', () => {
     // Pela regra (o ponto fixo mudou a cada etapa da água: A8, N6): procura
     // na beira dos rios um ponto com água analítica funda e o centro da
@@ -63,7 +63,7 @@ describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
   });
 });
 
-describe('A5d — gotas de caminhada, não ondas de superfície', () => {
+describe('gotas de caminhada, não ondas de superfície', () => {
   it('nasce na pata e no nível local, uma rajada na descida, não por quadro', () => {
     const p = new RespingosAgua();
     passo(p);

@@ -38,7 +38,7 @@ function alemDaCrista(x: number, z: number, s: number): number {
   return longe - Math.max(0, ondaAltaEm(x, z, s, baseJogo));
 }
 
-describe('R7 etapa 3 — flora pela crista da ondulação da margem', () => {
+describe('flora pela crista da ondulação da margem', () => {
   for (const s of SEMENTES) {
     const [px, pz] = trecho(s);
     it(`semente ${s}: nenhum fio nem cartão de grama sob a crista`, () => {

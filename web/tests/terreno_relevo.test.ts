@@ -50,7 +50,7 @@ const SEMENTE = 20261130;
 // Janela com lago e rios próximos da origem.
 const ORIGEM: [number, number] = [32, -144];
 
-describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
+describe('perfil `jogo` alinhado à regra', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 
   it('o centro de cada célula usa o mesmo relevo que a regra; água fixa casa com a grade', () => {
@@ -154,7 +154,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
     expect(mares).toBeGreaterThan(0);
   });
 
-  it('G1: chão médio em toda a grade, cada lago e rio com nível próprio', () => {
+  it('chão médio em toda a grade, cada lago e rio com nível próprio', () => {
     const agua = campoAguaDaJanela(mapa);
     for (let i = 0; i < 200; i++) {
       const x = Math.floor(hash2(i, 3, 9) * 80);
@@ -182,7 +182,7 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
   });
 });
 
-describe('G1 — malha, material e água interior (sem WebGL)', () => {
+describe('malha, material e água interior (sem WebGL)', () => {
   const mapa = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
   const chunk = gerarChunkRelevo(ORIGEM[0] / 16 + 1, ORIGEM[1] / 16 + 1, SEMENTE, { fonte: mapa.relevo });
 
@@ -266,7 +266,7 @@ describe('G1 — malha, material e água interior (sem WebGL)', () => {
   });
 });
 
-describe('água A1 — distância à margem nos chunks (semente 42, lago do início)', () => {
+describe('água — distância à margem nos chunks (semente 42, lago do início)', () => {
   // Chunks (9,-5) e (9,-6): o lago e o rio que chega nele (x 144..160).
   const a = gerarChunkRelevo(9, -5, 42);
   const b = gerarChunkRelevo(9, -6, 42);
@@ -296,7 +296,7 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     expect(geometriaAguaInterior(a)!.getAttribute('profAgua').count).toBe(lado * lado);
   });
 
-  it('DO1: o chão seco e longe da montanha não paga a beira, a rocha nem a parede de terra: quatro leituras de textura e uma mancha', () => {
+  it('o chão seco e longe da montanha não paga a beira, a rocha nem a parede de terra: quatro leituras de textura e uma mancha', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     comBiomasRelevo(mat);

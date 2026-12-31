@@ -106,7 +106,7 @@ function comparar(a: Lado, b: Lado, eixo: 'x' | 'z'): Difs {
 
 const PARES = SEMENTES.flatMap(acharPares);
 
-describe('costura da beira na divisa de chunk (B6, B14)', () => {
+describe('costura da beira na divisa de chunk', () => {
   it('acha pares com a linha d\u2019água na divisa em todas as sementes', () => {
     for (const s of SEMENTES) expect(PARES.filter((p) => p.s === s).length).toBe(PARES_POR_SEMENTE);
   });

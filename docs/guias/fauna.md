@@ -28,7 +28,7 @@ Cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `microfauna.test.ts` e `bichos_sem_estalo.test.ts`.
 
 **Armadilhas:**
 
@@ -48,7 +48,7 @@ Arquivos: `sim/clima_fauna.ts`
 - O bicho do chão vai à toca sem pressa; o pássaro voa para dentro de uma copa ou para longe; o voador desce e some na vegetação. Quem nasce no anel com clima ruim já nasce abrigado. Sapo e peixe não ligam para o clima.
 - O cenário vivo usa a mesma tabela. O vagalume não voa com chuva nenhuma: o fator negativo esconde todos antes da chuva cheia.
 
-**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `r18c_microfauna_refinada.test.ts`.
+**Conferir:** ⚙ › TEMPO E CLIMA › CLIMA. Teste `microfauna_refinada.test.ts`.
 
 **Armadilhas:**
 
@@ -64,7 +64,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado volta: a microfauna em `volta_dias`, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
 - **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele uma vez por rajada, e só até `deriva_max_m` de casa.
 
-**Conferir:** teste `r18_microfauna_reage.test.ts`.
+**Conferir:** teste `microfauna_reage.test.ts`.
 
 **Armadilhas:**
 
@@ -80,7 +80,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa encurta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `r28_asa.test.ts`, `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
+**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `passaro_asa.test.ts`, `passaro_bicada_tamanho.test.ts` e `relevo_editado.test.ts`.
 
 ## Peixe e sapo
 
@@ -108,7 +108,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**, com os peixes no raso e os sapos na lama da margem. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos`, `b63_agua_mudou` e `b120_bichos`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**, com os peixes no raso e os sapos na lama da margem. Testes `bichos_na_agua`, `peixes_sapos`, `peixes_rio`, `peixe_fuga`, `peixe_esconde`, `esquilo_peixe_acuados`, `agua_mudou_bichos` e `peixe_na_queda`.
 
 **Armadilhas:**
 
@@ -126,7 +126,7 @@ Quatro chamadas no máximo: pontos, formas, buracos e água.
 - **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua. No ARTÍSTICO é uma silhueta lisa na [cor da água](agua.md#água-plana).
 - **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos (de noite, clara sobre o capim) e, de longe, a cigarra.
 
-**Conferir:** etapa `microfauna` das [etapas da GPU](medicao.md#etapas-da-gpu). Testes `b51b_r18b_bichos.test.ts` e `r18e_esquilo_rato.test.ts`.
+**Conferir:** etapa `microfauna` das [etapas da GPU](medicao.md#etapas-da-gpu). Testes `bichos_tamanho.test.ts` e `esquilo_rato.test.ts`.
 
 **Armadilhas:**
 
@@ -169,7 +169,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES**, as [três luas](clima.md#céu-e-luz) e **PRIMAVERA FLORIDA**; etapa da GPU `cenario-vivo`. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES**, as [três luas](clima.md#céu-e-luz) e **PRIMAVERA FLORIDA**; etapa da GPU `cenario-vivo`. Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esquilo_casca` e `esquilo_peixe_acuados`.
 
 **Armadilhas:**
 

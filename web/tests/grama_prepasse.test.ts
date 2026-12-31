@@ -40,7 +40,7 @@ afterEach(() => {
   OTIM.prepasseCartoes = true;
 });
 
-describe('L2.2 — pré-passe de profundidade dos cartões', () => {
+describe('pré-passe de profundidade dos cartões', () => {
   it('o material do pré-passe: clone do cartão, mesmo vértice com invariant, fragmento só de alfa', () => {
     const { cartao, gemeas } = montar();
     const matCartao = cartao.material as THREE.MeshLambertMaterial;

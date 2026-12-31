@@ -44,7 +44,7 @@ function planoDe(x: number, z: number, s: number, ligada: boolean) {
   return { mapa, veg, plano: planejarFlora(mapa, veg, RES, { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: (a, b) => alturaJogoEm(a, b, s) }) };
 }
 
-describe('LC5: as zonas no que o jogo desenha', () => {
+describe('as zonas no que o jogo desenha', () => {
   afterEach(() => { MATA_ZONAS.ligada = true; });
 
   it.each(SEMENTES)('cada planta está na sua zona, o marco nasce e a moita não fecha a trilha (semente %i)', (s) => {
@@ -82,7 +82,7 @@ describe('LC5: as zonas no que o jogo desenha', () => {
       expect(zonas[1]).toBeGreaterThan(0.95 * hoje[1]);
       [0, 1].forEach((k) => { total.hoje[k] += hoje[k]; total.zonas[k] += zonas[k]; });
     }
-    // São três janelas: fora da longa a fruteira vem em manchas (medido: de 0,86 a 1,03), e nela o que há depende das matas (`fv1_matas` conta por mata).
+    // São três janelas: fora da longa a fruteira vem em manchas (medido: de 0,86 a 1,03), e nela o que há depende das matas (`floresta_longa_matas` conta por mata).
     expect(total.zonas[0]).toBeGreaterThan((longa ? 0.9 : 0.8) * total.hoje[0]);
     expect(total.zonas[1]).toBeGreaterThan(total.hoje[1]);
     conjunto[longa].hoje += total.hoje[0];

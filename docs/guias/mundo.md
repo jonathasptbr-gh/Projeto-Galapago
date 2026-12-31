@@ -53,7 +53,7 @@ Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/rai
 - Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo. **O chão ao lado** da água sobe acima do nível dela; a planície seca conta como água, menos na coroa da montanha, onde o rio desce depressa (`AguaPerto.lamina`).
 - **Depois da água** (`chaoComFormas`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
-- **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
+- **Passagem:** sempre há caminho a pé e nada prende (`relevo_novo_rios.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
 ## Serra
 
@@ -74,7 +74,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
 - **Trilhas** (`tracarTrilhas`): uma trama gramada liga os cumes, os lagos do alto, platôs e as saídas do pé, com ramos e cruzamentos na mesma altura. De cada saída se vai ao cume a pé, sem pular, com escolhas; pedra não as fecha, e a água se cruza a vau, longe das quedas (`DA_QUEDA`).
-  - Ao cume chega uma trilha sempre, a segunda quase sempre e a terceira às vezes (`MAIS_AO_CUME`). Sem saída, no máximo uma por montanha (`SEM_SAIDA`). Cada ligação é a busca do caminho mais fácil; andar por trilha que já existe custa menos, e é isso que as junta. Testes `r49_trama` e `r49_beira`.
+  - Ao cume chega uma trilha sempre, a segunda quase sempre e a terceira às vezes (`MAIS_AO_CUME`). Sem saída, no máximo uma por montanha (`SEM_SAIDA`). Cada ligação é a busca do caminho mais fácil; andar por trilha existente custa menos, e isso as junta. Testes `trilhas_trama` e `trilhas_beira`.
   - **O chão em volta** (`chaoVivo`) vai sem degrau da altura da trilha à do terreno, ou à da trilha ao lado; no desnível maior, o talude se alarga. O quanto ela ergue ou cava cresce com a distância à lâmina (`mexeAte`): a margem segue a do rio. A rocha ao lado dela também se apaga junto da água.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.

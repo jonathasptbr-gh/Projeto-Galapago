@@ -23,7 +23,7 @@ afterEach(() => {
   reiniciarFolhagemT3ParaTeste();
 });
 
-describe('E4 — chão da mata no estilo novo', () => {
+describe('chão da mata no estilo novo', () => {
   it('o asset traz samambaias, rochas e o tronco caído, com normais, e nenhuma copa', () => {
     const malhas = validarFloraEstilo(estiloJson);
     // Fim das copas de reserva: a copa é a T3, noutro arquivo.

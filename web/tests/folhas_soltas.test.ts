@@ -35,7 +35,7 @@ function atravessa(v: number, extra: Partial<PassoDasFolhas> = {}, espera = 5, m
 }
 const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
-describe('R32: a folha que o corpo levanta', () => {
+describe('a folha que o corpo levanta', () => {
   it('vai para fora do corpo e um pouco para trás, sem voar alto, e fica onde pousou', () => {
     const { l, s, andou, alto } = atravessa(5.5);
     expect(andou.length).toBeGreaterThan(150);
@@ -186,7 +186,7 @@ describe('R32: a folha que o corpo levanta', () => {
   });
 });
 
-describe('R32: o vento levanta a folha', () => {
+describe('o vento levanta a folha', () => {
   const vento = (extra: Partial<VentoDoQuadro>): VentoDoQuadro => ({ bandas: new Float32Array(64), base: 0.3, dirX: 1, dirZ: 0, sopro: new Float32Array(8), ...extra });
   const parada = (v: (t: number) => VentoDoQuadro, solta = 1) => {
     const l = lote(), antes = l.matrizes.slice(), s = new FolhasSoltas();

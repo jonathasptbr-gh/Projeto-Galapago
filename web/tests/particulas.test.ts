@@ -96,7 +96,7 @@ describe('cobertura de copa', () => {
   });
 });
 
-describe('autoqualidade das partículas — FPS real (B3)', () => {
+describe('autoqualidade das partículas — FPS real', () => {
   const novo = () => AutoqualidadeParticulas.deConfig(particulasJson as unknown as ParticulasConfig);
   // Intervalos derivados dos limiares do JSON real, sem repetir os números.
   const lim = novo().limiares;
@@ -211,7 +211,7 @@ describe('máscara de nuvem', () => {
   });
 });
 
-describe('A7e — chuva mais densa e visível', () => {
+describe('chuva mais densa e visível', () => {
   const cfg = particulasJson.chuva;
   it('tempestade tem bem mais pingos que a chuva comum, e a garoa fica rala', () => {
     const i = (c: number) => intensidadesDe(clima({ chuva: c }), 0).chuva;

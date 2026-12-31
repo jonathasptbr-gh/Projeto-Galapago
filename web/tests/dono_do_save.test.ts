@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 
-describe('D10: o jogo em duas abas', () => {
+describe('o jogo em duas abas', () => {
   it('a posse é da última aba em que se jogou; voltar à velha (que recarrega) a devolve', () => {
     const a = criarDonoDoSave('a'), b = criarDonoDoSave('b');
     a.assumir();

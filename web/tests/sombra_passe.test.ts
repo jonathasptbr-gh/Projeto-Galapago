@@ -59,7 +59,7 @@ function camera(): THREE.OrthographicCamera {
   return c;
 }
 
-describe('passe de sombra dispensável (L1.9)', () => {
+describe('passe de sombra dispensável', () => {
   it('só com o mapa já criado, sem leitor de fora e com luz ou sombra em zero exato', () => {
     expect(sombraDispensavel(0, 1, true, false)).toBe(true);
     expect(sombraDispensavel(1, 0, true, false)).toBe(true);
@@ -90,7 +90,7 @@ describe('envoltório do passe de sombra', () => {
     expect(passes).toHaveLength(2);
   });
 
-  it('descarta a cor só ao sair do alvo da sombra e religa a máscara de cor (C13)', () => {
+  it('descarta a cor só ao sair do alvo da sombra e religa a máscara de cor', () => {
     const { r, gl, setMask } = rendererFalso();
     ligarSombraSoDaTela(r, { leitorDoMapa: () => false });
     const sol = solComSombra();
@@ -128,7 +128,7 @@ describe('envoltório do passe de sombra', () => {
   });
 });
 
-describe('material de profundidade por variante (L1.3a)', () => {
+describe('material de profundidade por variante', () => {
   const geo = new THREE.BoxGeometry(1, 1, 1);
 
   it('recusa o que o three trataria com uma cópia própria', () => {

@@ -84,13 +84,13 @@ Dados: `flora_especies.json`
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só na mata e na margem, sem sombra; cratera ganha escombros de rocha.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas`, `fv1_floresta_longa` e `fv1_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas`, `floresta_longa` e `floresta_longa_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 
 **Armadilhas:**
 
 - Cada atributo tem o seu sal fixo de sorteio. Reaproveitar um sal correlaciona posição com espécie; trocar um muda todo o mundo.
 - O sorteio olha só a própria célula. Regra que dependa do vizinho já plantado quebra a divisa dos chunks.
-- As medidas de vento e passagem de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em `flora_vento_l13.test.ts`: malha com outra altura pede mudar as duas.
+- As medidas de vento e passagem de cada forma (`FORMAS_FLORA`) são conferidas contra as malhas em `flora_vento_porte.test.ts`: malha com outra altura pede mudar as duas.
 
 ## Porte, tronco e curva
 
@@ -148,7 +148,7 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 | mata | 1 758 | 1 685 |
 | salgueiro | 819 | 4 958 |
 
-**Conferir:** `t3_folhagem.test.ts` (o jogo), `b31_copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
+**Conferir:** `t3_folhagem.test.ts` (o jogo), `copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 
 ### Armadilhas da copa
 
@@ -227,7 +227,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~20 moitas de oito cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
 
-**Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
+**Conferir:** TELEPORTE › LUGARES › **MATA**. `chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `moita_mata.test.ts`, as touceiras.
 
 **Samambaia, folha larga, taboa e moita de vara em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 
@@ -267,7 +267,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **Na [serra](mundo.md#serra):** urzal fechado (`urzeNaSerra`), em malha sem tronco nem pé de haste, que não se veem; sob ele nasce o cartão, sem a cerda (`SOB_A_COPA`). No abrigo, moitas (`moitaDoAbrigo`), como o **zimbro**, que esconde. Bosquetes nas dobras e junto da mata (`arvoreNaSerra`).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 
-**Conferir:** `f2_arbustos.test.ts`, `lc8_lugar_planta.test.ts`, `b120_plantio.test.ts`.
+**Conferir:** `f2_arbustos.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
 
 ## Frutos e flores das árvores
 
@@ -315,7 +315,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 - **Uma casa por pergunta:** se nasce e com que altura, `regra_grama` (a mesma conta no semeio e no som do passo); o que a água muda, `margem_grama`; o fim da praia, `praia`; o que cova, cratera e laje tiram de cada camada, `tiradas_grama`; o tom, `estilo_no_lugar`.
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
 - **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
-  A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `bg2_grama_encosta.test.ts`.
+  A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `grama_encosta.test.ts`.
 - **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo. O fundo transparente leva a cor da lâmina mais perto: preto, o filtro o mistura à beira e contorna cada lâmina.
 - **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base um pouco mais escura que a ponta); a grama recebe sombra (menos a flor) e não projeta.
 - **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
@@ -371,7 +371,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** `juncos_r4r5.test.ts`, `beira_viva.test.ts`, `r62_moita_tufos.test.ts`.
+**Conferir:** `juncos_faixa.test.ts`, `beira_viva.test.ts`, `moita_tufos.test.ts`.
 
 **Armadilhas:**
 

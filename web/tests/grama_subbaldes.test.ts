@@ -91,7 +91,7 @@ function loteDaRegiao(): LoteGrama {
   return lote;
 }
 
-describe('L2.1 — trechos do chunk na ordem de antes', () => {
+describe('trechos do chunk na ordem de antes', () => {
   it('os trechos, em sequência, são a ordem do lote filtrada pelo chunk (a de antes); y e retângulo por trecho', () => {
     const fonte = loteDaRegiao();
     const [g] = repartir(fonte, [[1, -1]]);
@@ -154,7 +154,7 @@ describe('L2.1 — trechos do chunk na ordem de antes', () => {
   });
 });
 
-describe('L2.1/C7 — formas e caixa real', () => {
+describe('formas e caixa real', () => {
   const vertices = (g: THREE.BufferGeometry): string[] => {
     const p = g.getAttribute('position');
     const out = new Set<string>();
@@ -268,7 +268,7 @@ describe('L2.1/C7 — formas e caixa real', () => {
   });
 });
 
-describe('L2.1 — a vista', () => {
+describe('a vista', () => {
   it('a caixa do recorte só é refeita quando a altura ou a largura do estilo muda, ou o sopro começa ou acaba', () => {
     const sis = criarSistemaGrama({}, superficieJson);
     const [{ cx, cz, lote }] = gramaDosChunks([[-2, -2]], 20261130);

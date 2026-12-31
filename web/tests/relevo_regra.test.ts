@@ -41,8 +41,8 @@ function rodar(c: Corpo, m: Mundo, s: number): string[] {
   return evs;
 }
 
-describe('T3 — regra por inclinação (mapa com relevo)', () => {
-  it('a regra lê os números do JSON (D2/D3) e o nível vale 0,4 u', () => {
+describe('regra por inclinação (mapa com relevo)', () => {
+  it('a regra lê os números do JSON e o nível vale 0,4 u', () => {
     expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 70, lentoDeGraus: 35, fatorLento: 0.4, puloSobe: 0.8 });
     expect(ALTURA_NIVEL).toBe(0.4);
   });
@@ -93,7 +93,7 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(ingreme.passoIngreme(v2(40, 48), v2(80, 48), SUBSOLO)).toBe(false);
   });
 
-  it('encosta de 35–70° deixa a marcha mais lenta (D2), medida ao longo do chão', () => {
+  it('encosta de 35–70° deixa a marcha mais lenta, medida ao longo do chão', () => {
     expect(mundoCom(rampa(20)).fatorInclinacao(v2(100, 48))).toBe(1);
     expect(mundoCom(rampa(35)).fatorInclinacao(v2(100, 48))).toBeCloseTo(1, 3);
     // No plano, a encosta de g graus mostra cos(g) do que ela anda.
@@ -114,14 +114,14 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(ingreme).toBeGreaterThan(plano * 0.45);
   });
 
-  it('pouso do pulo (D3, 0,8 u desde a T4): até 0,8 u acima, ou aonde se sobe a pé; descer, qualquer altura', () => {
+  it('pouso do pulo: até 0,8 u acima, ou aonde se sobe a pé; descer, qualquer altura', () => {
     const m = mundoCom((x) => (x < 5 ? 0.4 : x < 9 ? 1.1 : 1.4), GRAMA, 4);
     expect(m.pousoValido(v2(48, 48), v2(200, 48), SUPERFICIE)).toBe(true); // +0,7
     expect(m.pousoValido(v2(48, 48), v2(330, 48), SUPERFICIE)).toBe(false); // +1,0
     expect(m.pousoValido(v2(330, 48), v2(48, 48), SUPERFICIE)).toBe(true); // desce
   });
 
-  it('pulo automático DESCE a falésia que não dá para andar (R7: até 0,9 m × porte), e segue', () => {
+  it('pulo automático DESCE a falésia que não dá para andar (até 0,9 m × porte), e segue', () => {
     // Planalto em 1,2 até x = 5, queda de 0,8 u num quarto de célula (73°), chão em 0,4.
     const m = mundoCom((x) => (x <= 5 ? 1.2 : 0.4), GRAMA, 4);
     const c = corpoEm(100);
@@ -132,7 +132,7 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(c.pos.x).toBeGreaterThan(200);
   });
 
-  it('pulo automático SOBE o ressalto de 0,4 u que não dá para andar (R7: até 0,45 m × porte)', () => {
+  it('pulo automático SOBE o ressalto de 0,4 u que não dá para andar (até 0,45 m × porte)', () => {
     // Uma aresta de 0,75 u num quarto de célula (72°) e, atrás dela, o chão 0,4 u acima: baixo para o pulo automático.
     const m = mundoCom((x) => (x <= 5 ? 0.4 : x < 5.4 ? 1.15 : 0.8), GRAMA, 4);
     expect(m.caminhoLivre(v2(100, 48), v2(300, 48), SUPERFICIE)).toBe(false);

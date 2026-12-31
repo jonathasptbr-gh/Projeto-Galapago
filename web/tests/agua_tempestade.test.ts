@@ -10,7 +10,7 @@ import { janela, planicieDaJanela } from './apoio/agua';
  * A7d e B1 em janelas reais: 150 s de tempestade e a troca de janela na chuva.
  * Cada tempestade (e cada troca) é simulada uma vez, com as medidas por passo
  * do B1 na mesma passada; os casos só leem o resultado, e cada um roda sozinho.
- * As regras do solo, das poças e das bacias estão em `agua_a7d` e `agua_b1`.
+ * As regras do solo, das poças e das bacias estão em `agua_solo_absorve` e `agua_depressao_enche`.
  */
 
 const [OX, OZ] = origemDoSelo(42);
@@ -145,7 +145,7 @@ const JANELAS = [[0, 0], [48, 16], [-48, 0], [0, -48]] as const;
 /** As janelas de onde se anda 16 u na chuva. */
 const COM_TROCA = [[0, 0], [-48, 0], [0, -48]] as const;
 
-describe('B1 — janela real em tempestade: a poça cresce aos poucos', () => {
+describe('janela real em tempestade: a poça cresce aos poucos', () => {
   // Antes: 8,8–13 cm numa célula num passo e montes de 5–6 cm.
   // N6: a planície aluvial alaga na cheia por regra — a cheia que transborda
   // nela num passo não é chuva nascendo: o volume por passo conta a terra
@@ -168,7 +168,7 @@ describe('B1 — janela real em tempestade: a poça cresce aos poucos', () => {
   });
 });
 
-describe('A7d — janela real: alagamento limitado e faixa nova já alagada', () => {
+describe('janela real: alagamento limitado e faixa nova já alagada', () => {
   // Fora da planície aluvial (que alaga por regra, N6) a chuva não afoga o
   // mapa; dentro dela, parte fica funda.
   it.each(COM_TROCA)('150 s de tempestade na janela %i,%i: poças e alagamento, sem cobrir o mapa (antes: 29% fundo, 0,9 u)', (dx, dz) => {

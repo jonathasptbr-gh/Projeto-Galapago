@@ -1448,7 +1448,7 @@ describe('corpo', () => {
 
   // ---------------------------------------------------------------- v0.13: pulo automático e pulo no sprint
 
-  it('pulo auto vem ligado por padrão (R7, 2026-12-17)', () => {
+  it('pulo auto vem ligado por padrão', () => {
     const [, c] = setup(DEGRAU);
     checar(c.puloAuto, 'padrão ligado (R7: o automático volta a ser o padrão nos baixos)');
     const cfg = cloneAcoes();
@@ -1717,7 +1717,7 @@ describe('Corpo.levarGolpe — reação direta', () => {
   });
 });
 
-describe('toque interrompido (B2): o corpo anula o que o toque começou', () => {
+describe('toque interrompido: o corpo anula o que o toque começou', () => {
   it('rota ao vivo cancelada para onde está: sem fim de rota, inércia, marca ou golpe final', () => {
     const [m, c] = setup(MAPA);
     expect(c.tracar([v2(48, 48), v2(300, 48)], m, true)).toMatch(/^ok/);

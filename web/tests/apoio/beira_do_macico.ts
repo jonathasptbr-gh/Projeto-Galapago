@@ -1,4 +1,4 @@
-/** DS23: a beira do maciço numa semente. As de `ds23_beira_do_macico*.test.ts` se repartem: só o preparo de cada uma leva ~5 s. */
+/** DS23: a beira do maciço numa semente. As de `beira_do_macico*.test.ts` se repartem: só o preparo de cada uma leva ~5 s. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MARGEM_JANELA } from '../../src/sim/mapa/gerenciador';
 import { alturaVisivelPeloTeto, estaticoDaJanela, type EstaticoJanela } from '../../src/sim/mapa/estatico_janela';
@@ -54,7 +54,7 @@ async function principal(semente: number, mapa: MapaGerado, estatico: EstaticoJa
   };
 }
 
-export const beiraDoMacico = (semente: number) => describe(`DS23 — a beira do maciço (semente ${semente})`, () => {
+export const beiraDoMacico = (semente: number) => describe(`a beira do maciço (semente ${semente})`, () => {
   let mapa: MapaGerado, estatico: EstaticoJanela, formas: FormasDaMontanha;
   beforeAll(() => {
     const m = primeiraMontanha(semente);

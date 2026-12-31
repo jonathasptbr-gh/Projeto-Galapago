@@ -309,7 +309,7 @@ describe('janela 5×5', () => {
   });
 });
 
-describe('mundo sem mar e sem borda (G1)', () => {
+describe('mundo sem mar e sem borda', () => {
   it('a elevação é positiva e finita em qualquer coordenada, inclusive longe da antiga borda', () => {
     const pontos: [number, number][] = [
       [1024, 0],
@@ -454,7 +454,7 @@ describe('cotas globais do mundo', () => {
     expect(c.oceano).toBe(0);
   });
 
-  it('2048² passo 24: biomas da G2 nas faixas, sem mar, e um cume de 6+ níveis', () => {
+  it('2048² passo 24: cada bioma na sua faixa, sem mar, e um cume de 6+ níveis', () => {
     expect(amostras).toBe(86 * 86);
     const fracao = (bioma: keyof typeof c): number => c[bioma] / amostras;
     console.log(

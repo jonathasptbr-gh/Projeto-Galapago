@@ -205,7 +205,7 @@ test('a batida na árvore encerra o traço em curso; um traço novo a leva', asy
   await toque('touchEnd', []);
 });
 
-// CF2: com a CÂMERA AUTO, o giro da mão vale até o próximo traço (regras: tests/rt2_camera.test.ts).
+// CF2: com a CÂMERA AUTO, o giro da mão vale até o próximo traço (regras: tests/camera_vista.test.ts).
 test('CÂMERA AUTO: vira para o fim do caminho; o giro do segundo dedo fica; o traço novo a religa', async ({ page }) => {
   await page.evaluate(() => {
     document.getElementById('cameraAuto').click();

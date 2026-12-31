@@ -47,7 +47,7 @@ function maiorNaLuz(
   return { x: mx, y: my };
 }
 
-describe('a caixa anda até caber o que a vista lê (DS42)', () => {
+describe('a caixa anda até caber o que a vista lê', () => {
   it('parada quando cabe com folga; senão anda o que falta, e nunca corta de um lado o que cabia', () => {
     expect(passoDaCaixa(400, 3800, 4224, 300)).toBe(0);
     expect(passoDaCaixa(-84, 2917, 4224, 300)).toBe(-384);
@@ -211,7 +211,7 @@ describe('caixa da sombra pela tela (lote 12)', () => {
   });
 });
 
-describe('RECO-01 — o mapa da outra faixa volta depois do giro, da janela e da partida', () => {
+describe('o mapa da outra faixa volta depois do giro, da janela e da partida', () => {
   type Faixa = 'perto' | 'longe';
   const outra = (f: Faixa): Faixa => (f === 'perto' ? 'longe' : 'perto');
   const RETRATO = 720 / 1470;

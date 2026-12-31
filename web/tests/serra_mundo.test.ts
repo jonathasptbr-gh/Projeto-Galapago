@@ -43,7 +43,7 @@ function pontosDeSerra(s: number, passo = 11, ate = 330): Array<[number, number]
   return out;
 }
 
-describe('LC2: a cobertura', () => {
+describe('a cobertura', () => {
   it.each(SEMENTES)('semente %i: o chão é todo vestido, com o capim curto na relva e debaixo da urze', (s) => {
     const c = serraVazia(), chao = chaoDe(s), lista = pontosDeSerra(s);
     let cheio = 0;
@@ -131,7 +131,7 @@ describe('LC2: a cobertura', () => {
   });
 });
 
-describe('LC2: a pedra que aflora', () => {
+describe('a pedra que aflora', () => {
   it.each(SEMENTES)('semente %i: a pedra nunca prende: de qualquer ponto livre se sai andando', (s) => {
     const chao = chaoDe(s), centro = castelosNaArea(-350, -350, 350, 350, s)[0], lado = 72, n = lado * 4;
     const x0 = centro.x - lado / 2, z0 = centro.z - lado / 2, corpo = 0.3, livre = new Uint8Array(n * n).fill(1);
@@ -154,7 +154,7 @@ describe('LC2: a pedra que aflora', () => {
   });
 });
 
-describe('LC2: a flora do plano', () => {
+describe('a flora do plano', () => {
   const asset = floraDoJogo();
   const plano = (s: number, x: number, z: number) => {
     const ox = Math.round((x - 32) / 16) * 16, oz = Math.round((z - 32) / 16) * 16, mapa = gerarJanela(ox, oz, s), veg = gerarVegetacao(mapa, s, { densidade: 0.18 });
@@ -224,7 +224,7 @@ describe('LC2: a flora do plano', () => {
   });
 });
 
-describe('LC2: no lote que a cena desenha', () => {
+describe('no lote que a cena desenha', () => {
   it.each([42, 7] as const)('semente %i: debaixo da urze há tapete e não há cerda, o capim ali é curto, e os blocos vão no lote das pedras', (s) => {
     const c = castelosNaArea(-350, -350, 350, 350, s)[0], cx = Math.floor(c.x / TAMANHO_CHUNK), cz = Math.floor(c.z / TAMANHO_CHUNK);
     const chunks = [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [cx + a, cz + b] as const));
@@ -258,7 +258,7 @@ describe('LC2: no lote que a cena desenha', () => {
   });
 });
 
-describe('LC2: as paradas da serra', () => {
+describe('as paradas da serra', () => {
   it.each(SEMENTES)('semente %i: as quatro paradas existem, no seco, com e sem o RELEVO NOVO', (s) => {
     for (const novo of [false, true]) {
       RELEVO_NOVO.ligada = novo;

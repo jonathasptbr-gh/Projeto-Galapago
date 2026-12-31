@@ -47,7 +47,7 @@ const mediana = (v: number[]): number => {
   return o[Math.floor(o.length / 2)];
 };
 
-describe('R7 — regra pura da beira viva', () => {
+describe('regra pura da beira viva', () => {
   it('o hash e o ruído são os da água: inteiros exatos, em [0, 1), determinísticos', () => {
     // Valores fixos: a conta do shader (aguaHash) tem de dar o mesmo.
     expect(beiraHash(0, 0)).toBeCloseTo(beiraHash(0, 0), 12);
@@ -118,7 +118,7 @@ describe('R7 — regra pura da beira viva', () => {
     if (porTipo.lago.length) expect(mediana(porTipo.lago)).toBeLessThanOrEqual(FATOR_LAGO + 1e-9);
   });
 
-  describe('ondulação da margem (R7c: pela corrente, várias ondas correndo rio abaixo)', () => {
+  describe('ondulação da margem (pela corrente, várias ondas correndo rio abaixo)', () => {
     /** Onda de um ponto da margem reta ao longo de x (a corrente desce para x maior). */
     const onda = (aoLongo: number, corrente: number): OndaBeira =>
       ondaDaBeira({ aoLongo, corrente, lago: 0, varzea: 0, banhado: 0 });

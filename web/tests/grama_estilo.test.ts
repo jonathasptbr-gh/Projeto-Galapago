@@ -116,7 +116,7 @@ function amostra(n: number, raio: number, semente = 9001): Float32Array {
   return out;
 }
 
-describe('L2.3 — estilo da grama por instância', () => {
+describe('estilo da grama por instância', () => {
   it('o GLSL transcrito ainda é o do estilo_chao (as linhas que este teste imita)', () => {
     for (const linha of [
       'vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
@@ -199,7 +199,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     }
   });
 
-  it('o lote real perde só as instâncias apagadas, na mesma ordem, com y, extensão e cortes coerentes (C7)', () => {
+  it('o lote real perde só as instâncias apagadas, na mesma ordem, com y, extensão e cortes coerentes', () => {
     const lista: Array<[number, number]> = [];
     for (let cx = 7; cx < 10; cx++) for (let cz = 10; cz < 13; cz++) lista.push([cx, cz]);
     const crus = gramaDosChunks(lista, 42);
@@ -297,7 +297,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(r.sumiram + r.n).toBe(5);
   });
 
-  it('LC5: a sombra do bosque só escurece a grama, sempre mais verde que vermelha e que azul', () => {
+  it('a sombra do bosque só escurece a grama, sempre mais verde que vermelha e que azul', () => {
     const { cartoes, tufos } = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
     for (const m of [cartoes, tufos]) {
       const [, r, g, b] = compilar(m).fragmentShader.match(/mix\(vec3\(1\.0\), vec3\(([\d.]+), ([\d.]+), ([\d.]+)\), clamp\(-vQuente, 0\.0, 1\.0\)\)/)!.map(Number);
@@ -352,7 +352,7 @@ describe('L2.3 — estilo da grama por instância', () => {
     expect(lote.cartoes + lote.tufos + lote.estiloSumiram!).toBe(n0);
   });
 
-  it('B87: a vista estiliza igual ao preparo, com o tom do monte alto', () => {
+  it('a vista estiliza igual ao preparo, com o tom do monte alto', () => {
     const sis = criarSistemaGrama({}, superficieJson), u = sis.uniforms;
     const p = { manchaEscala: u.uChaoManchaEscala.value as number, terraEscala: u.uChaoTerraEscala.value as number, terraLimiar: u.uChaoTerraLimiar.value as number };
     for (const semente of [42, 7, 1234]) {

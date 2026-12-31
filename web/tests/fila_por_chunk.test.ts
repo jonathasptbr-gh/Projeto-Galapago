@@ -551,7 +551,7 @@ describe('fila por chunk — Worker', () => {
     expect(chavesDe(p1).every((c) => m.cena.chunks.get(c)?.temDados)).toBe(true);
   });
 
-  it('vigia de 15 s: avisa, não envia outro até o Worker responder (B21), e a resposta atrasada serve', () => {
+  it('vigia de 15 s: avisa, não envia outro até o Worker responder, e a resposta atrasada serve', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0);
     const p1 = m.porta().pedidos[0];
@@ -645,7 +645,7 @@ describe('fila por chunk — troca', () => {
     expect(m.coord.adiamentos).toBe(1);
   });
 
-  it('DO1: chunk da pegada sem dados espera o Worker; com eles, monta no orçamento; nada é calculado no quadro', () => {
+  it('chunk da pegada sem dados espera o Worker; com eles, monta no orçamento; nada é calculado no quadro', () => {
     const m = prepararLeste(6);
     m.cena.custoJob = 2;
     m.quadro(6 * PX_CELULA, 0);
@@ -662,7 +662,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.montadosJa).toEqual([]);
   });
 
-  it.each([['com o Worker calado', false], ['sem Worker', true]])('B115: %s, o chunk da pegada se planta aqui em pedaços, no orçamento, e nenhum é montado de uma vez', (_, semWorker) => {
+  it.each([['com o Worker calado', false], ['sem Worker', true]])('%s, o chunk da pegada se planta aqui em pedaços, no orçamento, e nenhum é montado de uma vez', (_, semWorker) => {
     const m = prepararLeste(6);
     m.quadro(6 * PX_CELULA, 0);
     expect(m.gerente.origem).toEqual([16, 0]);
@@ -686,7 +686,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.montadosJa).toEqual([]);
   });
 
-  it('DO1: o chunk refeito por uma cratera, sem dados na pegada, espera o refeito até ESPERA_CHUNK_MS e só então é montado no quadro', () => {
+  it('o chunk refeito por uma cratera, sem dados na pegada, espera o refeito até ESPERA_CHUNK_MS e só então é montado no quadro', () => {
     const m = montar({ pos: [40, 40], pegada: 20 });
     m.quadro(0, 0);
     m.cena.chunks.delete('3,2');
@@ -701,7 +701,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.plantando.size).toBe(0);
   });
 
-  it('B115: os dados do Worker que chegam com o plantio no meio são usados', () => {
+  it('os dados do Worker que chegam com o plantio no meio são usados', () => {
     const m = prepararLeste(6);
     m.quadro(6 * PX_CELULA, 0);
     m.estado.pegada = 40;
@@ -715,7 +715,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.montadosJa).toEqual([]);
   });
 
-  it('B115: com o pedido há mais de WORKER_ATRASADO_MS no Worker, o que a câmera alcança logo se planta com a sobra do quadro; antes disso, não', () => {
+  it('com o pedido há mais de WORKER_ATRASADO_MS no Worker, o que a câmera alcança logo se planta com a sobra do quadro; antes disso, não', () => {
     // A pegada acaba 4 células antes da coluna de leste, dentro da margem; andando, alcança (4,2) e (4,3), e (4,1) não.
     const m = montar({ pos: [50, 40], pegada: 26 });
     for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
@@ -753,7 +753,7 @@ describe('fila por chunk — troca', () => {
     return { orcamentos, falta };
   }
 
-  it('B115: um plantio longo não segura o chunk com os dados, e nunca roda sem tempo', () => {
+  it('um plantio longo não segura o chunk com os dados, e nunca roda sem tempo', () => {
     const m = prepararLeste(6);
     m.quadro(6 * PX_CELULA, 0);
     expect(m.gerente.origem).toEqual([16, 0]);
@@ -780,7 +780,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.montadosJa).toEqual([]);
   });
 
-  it('B115: o plantio adiantado leva a sobra do quadro longe da pegada e o orçamento do salto a MARGEM_NECESSARIA dela; e deixa o refeito de lado', () => {
+  it('o plantio adiantado leva a sobra do quadro longe da pegada e o orçamento do salto a MARGEM_NECESSARIA dela; e deixa o refeito de lado', () => {
     const m = montar({ pos: [50, 40], pegada: 26 });
     m.cena.chunks.delete('4,2');
     m.cena.chunks.delete('4,3');
@@ -801,7 +801,7 @@ describe('fila por chunk — troca', () => {
     expect([...falta.keys()]).toEqual(['4,3']);
   });
 
-  it('B115: o Worker que atrasou continua atrasado no pedido seguinte, até responder a um no prazo', () => {
+  it('o Worker que atrasou continua atrasado no pedido seguinte, até responder a um no prazo', () => {
     const m = montar({ pos: [50, 40], pegada: 26 });
     for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
     m.estado.caixa = { x0: 30, z0: 20, x1: 60, z1: 60 };
@@ -826,7 +826,7 @@ describe('fila por chunk — troca', () => {
     expect(orcamentos.length).toBe(n);
   });
 
-  it('B115: com a troca pendente, os chunks da janela nova se plantam sem olhar o relógio, e o quadro da troca não para o plantio', () => {
+  it('com a troca pendente, os chunks da janela nova se plantam sem olhar o relógio, e o quadro da troca não para o plantio', () => {
     const m = prepararLeste(40);
     const { orcamentos, falta } = plantioDeVerdade(m, 1e6);
     m.quadro(6 * PX_CELULA, 0);
@@ -845,7 +845,7 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([16, 0]);
   });
 
-  it.each([['com o Worker atrasado', false], ['sem Worker', true]])('B115: %s, o chunk plantado cedo se monta mesmo com um job maior que o orçamento, e a coluna inteira fica pronta antes da pegada', (_, semWorker) => {
+  it.each([['com o Worker atrasado', false], ['sem Worker', true]])('%s, o chunk plantado cedo se monta mesmo com um job maior que o orçamento, e a coluna inteira fica pronta antes da pegada', (_, semWorker) => {
     const m = montar({ pos: [50, 40], pegada: 26 });
     for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
     m.estado.caixa = { x0: 30, z0: 20, x1: 50, z1: 60 };
@@ -859,7 +859,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.montadosJa).toEqual([]);
   });
 
-  it('B115: o quadro em que o plantio adiantado acaba não leva também um job inteiro; ele vai no seguinte', () => {
+  it('o quadro em que o plantio adiantado acaba não leva também um job inteiro; ele vai no seguinte', () => {
     const m = montar({ pos: [50, 40], pegada: 26 });
     m.cena.chunks.delete('4,2');
     m.estado.caixa = { x0: 30, z0: 20, x1: 50, z1: 60 };
@@ -873,7 +873,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.chunkMontado(4, 2)).toBe(true);
   });
 
-  it('B115: no quadro da troca, o plantio de quem está longe da pegada espera o seguinte, e nada se monta', () => {
+  it('no quadro da troca, o plantio de quem está longe da pegada espera o seguinte, e nada se monta', () => {
     const m = prepararLeste(6), passos: number[] = [], passo = m.cena.passoChunks.bind(m.cena);
     m.cena.passoChunks = (ms, ordem, ob) => { passos.push(ms); return passo(ms, ordem, ob); };
     const { orcamentos } = plantioDeVerdade(m, 1e6);
@@ -888,7 +888,7 @@ describe('fila por chunk — troca', () => {
     expect(orcamentos.length).toBeGreaterThan(0);
   });
 
-  it('B115: o chunk que espera o Worker da montanha não segura os outros, nem na margem nem na pegada; na tela, não espera', () => {
+  it('o chunk que espera o Worker da montanha não segura os outros, nem na margem nem na pegada; na tela, não espera', () => {
     for (const x1 of [50, 70]) {
       const m = montar({ pos: [50, 40], pegada: 26 });
       for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
@@ -906,7 +906,7 @@ describe('fila por chunk — troca', () => {
     }
   });
 
-  it('B115: sem Worker, o plantio perto da pegada ganha o orçamento do salto; só com a troca pendente, leva a sobra; e o fim dele também se mede', () => {
+  it('sem Worker, o plantio perto da pegada ganha o orçamento do salto; só com a troca pendente, leva a sobra; e o fim dele também se mede', () => {
     const m = montar({ pos: [50, 40], pegada: 26 });
     m.cena.chunks.delete('4,2');
     m.estado.caixa = { x0: 30, z0: 20, x1: 60, z1: 60 };
@@ -939,7 +939,7 @@ describe('fila por chunk — troca', () => {
     expect(daPendente.orcamentos.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(PREFETCH_ORCAMENTO_MS);
   });
 
-  it('B115: na espera da borda, a montagem ganha o orçamento do salto', () => {
+  it('na espera da borda, a montagem ganha o orçamento do salto', () => {
     const m = montar({ pos: [40, 40], pegada: 20 });
     const orcamentos: number[] = [], passo = m.cena.passoChunks.bind(m.cena);
     m.cena.passoChunks = (ms, ordem) => { orcamentos.push(ms); return passo(ms, ordem); };
@@ -955,7 +955,7 @@ describe('fila por chunk — troca', () => {
     expect(Math.max(...orcamentos)).toBeGreaterThan(PREFETCH_ORCAMENTO_MS);
   });
 
-  it('DO1: o que já aparece na tela não espera: monta no quadro, com ou sem dados, antes de um da folga mais perto dela', () => {
+  it('o que já aparece na tela não espera: monta no quadro, com ou sem dados, antes de um da folga mais perto dela', () => {
     const m = montar({ pos: [40, 40], pegada: 6 });
     m.quadro(0, 0);
     // Faltam três: (1,2) perto dela e só na folga; (4,1) e (4,2) na tela, um com os dados e o outro sem.
@@ -970,7 +970,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.chunkMontado(1, 2)).toBe(false);
   });
 
-  it('DO1: o prazo de um salto começa nele: nem uma espera velha na borda nem outro salto o gastam', () => {
+  it('o prazo de um salto começa nele: nem uma espera velha na borda nem outro salto o gastam', () => {
     const m = montar({ pos: [40, 40], pegada: 20 });
     m.quadro(0, 0);
     m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0); // espera na borda
@@ -1003,7 +1003,7 @@ describe('fila por chunk — troca', () => {
     expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, forcada: true });
   });
 
-  it('AC18: borda da Mundo com o pedido da janela em voo: espera ali (sem síncrono) até ESPERA_BORDA_MS', () => {
+  it('borda da Mundo com o pedido da janela em voo: espera ali (sem síncrono) até ESPERA_BORDA_MS', () => {
     const m = montar({ pos: [58, 40] });
     m.quadro(2, 0); // o pedido da janela sai e não volta
     m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
@@ -1028,7 +1028,7 @@ describe('fila por chunk — troca', () => {
     expect(s.espera as number).toBeLessThanOrEqual(ESPERA_BORDA_MS * 1.5 + 1);
   });
 
-  it('DO1: no salto (o corpo posto fora da Mundo) a troca espera a janela e os chunks que a câmera vê, sem nada síncrono', () => {
+  it('no salto (o corpo posto fora da Mundo) a troca espera a janela e os chunks que a câmera vê, sem nada síncrono', () => {
     const m = montar({ pos: [40, 40], pegada: 20 });
     m.quadro(0, 0);
     expect(m.coord.salto).toBe(false);
@@ -1057,7 +1057,7 @@ describe('fila por chunk — troca', () => {
     expect(m.shifts.at(-1)).not.toHaveProperty('forcada');
   });
 
-  it('DO1: o salto sem Worker, ou passado ESPERA_SALTO_MS, não prende o jogo: sai pelo caminho da borda', () => {
+  it('o salto sem Worker, ou passado ESPERA_SALTO_MS, não prende o jogo: sai pelo caminho da borda', () => {
     const m = montar({ pos: [40, 40], pegada: 20 });
     m.pos.x += 200 * PX_CELULA;
     m.quadro(0, 0);
@@ -1074,13 +1074,13 @@ describe('fila por chunk — troca', () => {
     expect(n.cena.sincronos).toHaveLength(1);
   });
 
-  it('RV1: o teto da espera na borda cabe no socorro frio (~0,6–0,7 s no Node, ~2–3× no celular) e não passa de 2 s', () => {
+  it('o teto da espera na borda cabe no socorro frio (~0,6–0,7 s no Node, ~2–3× no celular) e não passa de 2 s', () => {
     // Teto + o síncrono (~1,8 s) é o pior caso: com 4 s eram ~5,8 s parado.
     expect(ESPERA_BORDA_MS).toBeGreaterThanOrEqual(1500);
     expect(ESPERA_BORDA_MS).toBeLessThanOrEqual(2000);
   });
 
-  it('RV1: a troca sem espera na borda (Worker caído) não marca espera nem síncrono depois dela', () => {
+  it('a troca sem espera na borda (Worker caído) não marca espera nem síncrono depois dela', () => {
     const m = montar({ pos: [58, 40] });
     m.quadro(2, 0);
     m.porta().ouvinte.erro('quebrou');
@@ -1093,7 +1093,7 @@ describe('fila por chunk — troca', () => {
     expect(m.shifts.at(-1)).not.toHaveProperty('sincAposEspera');
   });
 
-  it('AC18: troca pendente com a fila ocupada em chunks: o socorro pede os dados da janela e a troca sai sem síncrono', () => {
+  it('troca pendente com a fila ocupada em chunks: o socorro pede os dados da janela e a troca sai sem síncrono', () => {
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0); // andando para leste: W1 = (16, 0)
     m.responderUltimo(); // dados de W1 + chunks
@@ -1118,7 +1118,7 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([0, 16]);
   });
 
-  it('RV1: a pendente vira outra janela com o socorro em voo: ele larga o pedido e pede a nova; a resposta tardia não se perde', () => {
+  it('a pendente vira outra janela com o socorro em voo: ele larga o pedido e pede a nova; a resposta tardia não se perde', () => {
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0); // andando para leste: W1 = (16, 0)
     m.responderUltimo(); // dados de W1 + chunks; o pedido seguinte (dados de W2) fica em voo
@@ -1155,7 +1155,7 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([-16, 0]);
   });
 
-  it('RV1: o aquecimento do socorro no boot é descartado sem efeito no estado (mesmo chegando com um pedido real em voo)', () => {
+  it('o aquecimento do socorro no boot é descartado sem efeito no estado (mesmo chegando com um pedido real em voo)', () => {
     const m = montar({ pos: [40, 40], semAquecer: true });
     const s = m.socorro()!;
     // No boot: um pedido só, da janela atual, marcado `aquecer` (o Worker responde só o tempo).
@@ -1198,7 +1198,7 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([0, 16]);
   });
 
-  it('RV1: a pendente volta à janela largada ainda em voo: o socorro retoma o pedido, sem repetir', () => {
+  it('a pendente volta à janela largada ainda em voo: o socorro retoma o pedido, sem repetir', () => {
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0);
     m.responderUltimo();
@@ -1226,7 +1226,7 @@ describe('fila por chunk — troca', () => {
     expect(m.gerente.origem).toEqual([0, 16]);
   });
 
-  it('RV1: o socorro cai com um pedido largado em voo: a janela dele volta a poder ser pedida', () => {
+  it('o socorro cai com um pedido largado em voo: a janela dele volta a poder ser pedida', () => {
     const m = montar({ pos: [40, 40] });
     m.quadro(8, 0);
     m.responderUltimo();
@@ -1262,7 +1262,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.sincronos).toHaveLength(0);
   });
 
-  it('AC18: dados de janela que chegam com ela fora dos alvos ficam guardados e voltam sem pedido novo', () => {
+  it('dados de janela que chegam com ela fora dos alvos ficam guardados e voltam sem pedido novo', () => {
     const m = montar({ pos: [50, 40] });
     m.quadro(8, 0); // W1 = (16, 0): o pedido dos dados sai
     const p1 = m.porta().pedidos[0];
@@ -1299,7 +1299,7 @@ describe('fila por chunk — troca', () => {
     expect(m.coord.fatiasPendentes).toBe(0);
   });
 
-  it.each([60, 30])('DS20: no quadro da troca nenhuma obra da janela seguinte; ela recomeça no próximo (em %i quadros)', (limite) => {
+  it.each([60, 30])('no quadro da troca nenhuma obra da janela seguinte; ela recomeça no próximo (em %i quadros)', (limite) => {
     ORCAMENTO.vezes = 60 / limite;
     const m = prepararLeste(6);
     m.responderUltimo();
@@ -1313,7 +1313,7 @@ describe('fila por chunk — troca', () => {
     ORCAMENTO.vezes = 1;
   });
 
-  it('DS20: o chunk urgente (na folga da pegada, com os dados) sobe mesmo no quadro da troca', () => {
+  it('o chunk urgente (na folga da pegada, com os dados) sobe mesmo no quadro da troca', () => {
     const m = prepararLeste();
     m.cena.chunks.set('3,2', { temDados: true, feitos: 0 });
     m.estado.caixa = { x0: 50, z0: 34, x1: 60, z1: 44 };
@@ -1329,7 +1329,7 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.chunkMontado(3, 2)).toBe(true);
   });
 
-  it('DS20: a segunda troca antes de as copas da primeira saírem: as da primeira rodam antes de a janela andar', () => {
+  it('a segunda troca antes de as copas da primeira saírem: as da primeira rodam antes de a janela andar', () => {
     const m = prepararLeste(6);
     m.quadro(6 * PX_CELULA, 0);
     expect(m.coord.fatiasPendentes).toBe(3);
@@ -1360,20 +1360,20 @@ describe('fila por chunk — troca', () => {
     return quadros;
   }
 
-  it('DS37: x e z que cruzam a margem quase juntos: a segunda troca espera a primeira assentar', () => {
+  it('x e z que cruzam a margem quase juntos: a segunda troca espera a primeira assentar', () => {
     const [a, b, ...mais] = trocasNaDiagonal(11);
     expect(mais).toEqual([]);
     expect(b - a).toBe(QUADROS_ENTRE_TROCAS);
   });
 
-  it('DS37: com a tela na beira da janela, ou sem saber dela, a segunda troca não espera', () => {
+  it('com a tela na beira da janela, ou sem saber dela, a segunda troca não espera', () => {
     for (const quadros of [trocasNaDiagonal(16), trocasNaDiagonal(null)]) {
       expect(quadros).toHaveLength(2);
       expect(quadros[1] - quadros[0]).toBeLessThan(QUADROS_ENTRE_TROCAS);
     }
   });
 
-  it('DS37: a folga da tela vale nos quatro lados da janela', () => {
+  it('a folga da tela vale nos quatro lados da janela', () => {
     const f = FOLGA_ENTRE_TROCAS, intervalo = (l: number, n: number, o: number, s: number): number => {
       const [a, b] = trocasNaDiagonal((ox, oz) => ({ x0: ox + f - l, z0: oz + f - n, x1: ox + 80 - f + o, z1: oz + 80 - f + s }));
       return b - a;
@@ -1382,7 +1382,7 @@ describe('fila por chunk — troca', () => {
     for (const mais of [intervalo(1, 0, 0, 0), intervalo(0, 1, 0, 0), intervalo(0, 0, 1, 0), intervalo(0, 0, 0, 1)]) expect(mais).toBeLessThan(QUADROS_ENTRE_TROCAS);
   });
 
-  it.each([[-0.3, 0.3], [-0.3, 0.05], [0.3, -0.02], [0.3, 0.3]])('DS37: se ela muda de rumo na espera (%f, %f), a janela pronta fica e a troca sai na hora marcada', (vx, vz) => {
+  it.each([[-0.3, 0.3], [-0.3, 0.05], [0.3, -0.02], [0.3, 0.3]])('se ela muda de rumo na espera (%f, %f), a janela pronta fica e a troca sai na hora marcada', (vx, vz) => {
     const m = montar({ pos: [50, 49.9], pegada: 6 }), quadros: number[] = [], pedidas = new Set<string>();
     const chegou = new Map<PedidoPreparo, number>();
     for (let q = 0; q < 100 && quadros.length < 2; q++) {
@@ -1433,7 +1433,7 @@ describe('fila por chunk — troca', () => {
     if (primeiroW2 >= 0 && ultimoW1 >= 0) expect(ultimoW1).toBeLessThan(primeiroW2);
   });
 
-  it('DS45: em 30 quadros a janela seguinte não monta mais tarde que em 60', () => {
+  it('em 30 quadros a janela seguinte não monta mais tarde que em 60', () => {
     /** Quanto (ms) a coluna do leste leva para montar, com `base` ms de resto do jogo em cada quadro. */
     const montagem = (limite: 60 | 30, base: number, custoJob: number): { ms: number; perdidos: number } => {
       const m = montar({ pos: [50, 40] }), tela = 1000 / 60;

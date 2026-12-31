@@ -101,7 +101,7 @@ function medirTremor(foco: THREE.Vector3, partida: boolean, fma: boolean): { mun
   return { mundo: Math.max(...erros.map(salto)), lobo: salto(errosLobo), deriva };
 }
 
-describe('GL1 — origem flutuante do desenho', () => {
+describe('origem flutuante do desenho', () => {
   it('a partição preserva a matriz: P·V = P′·V′', () => {
     const rig = new CameraRig();
     rig.setViewport(1080, 2340);

@@ -20,7 +20,7 @@ const chao = (c: Partial<ChaoSom>): ChaoSom => ({
   profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0, grama: false, arbusto: false, ...c,
 });
 
-describe('AU1 — passo por terreno', () => {
+describe('passo por terreno', () => {
   it('grama, terra, pedra, folhas, neve, água rasa e lama', () => {
     expect(escolherPasso(chao({ campo: 0.8 }), L)).toBe('grama');
     // SM2: a grama desenhada vence o bioma, a estação e a lama; a água e a neve a cobrem.
@@ -57,7 +57,7 @@ describe('AU1 — passo por terreno', () => {
   });
 });
 
-describe('AU1 — volume pela distância', () => {
+describe('volume pela distância', () => {
   const D = DEFS_SOM.distancia;
   it('cheio perto, cai com a distância e cala no máximo', () => {
     expect(ganhoPorDistancia(0, D)).toBe(1);
@@ -90,7 +90,7 @@ describe('AU1 — volume pela distância', () => {
   });
 });
 
-describe('AU1 — dia e noite', () => {
+describe('dia e noite', () => {
   const A = DEFS_SOM.ambiente;
   const base = { vento: 0.5, chuva: 0, neve: 0 };
   it('de dia pássaros; à noite insetos e sapos', () => {
@@ -119,7 +119,7 @@ describe('AU1 — dia e noite', () => {
   });
 });
 
-describe('AU1 — criatura', () => {
+describe('criatura', () => {
   it('ganido quando leva golpe, com pausa', () => {
     const d = new Dor(1.5);
     expect(d.quadro(0.016, false)).toBe(false);
@@ -129,7 +129,7 @@ describe('AU1 — criatura', () => {
   });
 });
 
-describe('AU1 — preferências e autoplay', () => {
+describe('preferências e autoplay', () => {
   const memoria = (): { ler: (k: string) => string | null; gravar: (k: string, v: string) => void; m: Map<string, string> } => {
     const m = new Map<string, string>();
     return { m, ler: (k) => m.get(k) ?? null, gravar: (k, v) => void m.set(k, v) };
@@ -189,7 +189,7 @@ describe('AU1 — preferências e autoplay', () => {
   });
 });
 
-describe('AU1 — arquivos e créditos', () => {
+describe('arquivos e créditos', () => {
   const pasta = path.join(RAIZ, 'public/audio');
   const creditos = fs.readFileSync(path.join(pasta, 'CREDITOS.md'), 'utf8');
 
@@ -235,7 +235,7 @@ describe('AU1 — arquivos e créditos', () => {
   });
 });
 
-describe('AU1b — sons mais sutis', () => {
+describe('sons mais sutis', () => {
   const B = DEFS_SOM.passos.batidas;
   const R = DEFS_SOM.passos.rocar;
   /** Um SomJogo audível que conta os golpes (sem Web Audio). */
@@ -314,7 +314,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(c.som.rocares).toBe(1);
   });
 
-  it('SM2: cada corte do passo e do roçar tem o seu ganho e entra suave', () => {
+  it('cada corte do passo e do roçar tem o seu ganho e entra suave', () => {
     for (const [nome, d] of [...Object.entries(DEFS_SOM.passos.tipos), ['rocar', R] as const]) {
       expect(d.ganhos.length, nome).toBe(d.cortes.length);
       expect(d.ataque_s, nome).toBeGreaterThanOrEqual(0.015);
@@ -324,7 +324,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(DEFS_SOM.passos.tipos.grama.corte_hz).toBeLessThanOrEqual(1400);
   });
 
-  it('SM2: o motor sobe o golpe do zero no ataque pedido; sem ele, entra cheio', () => {
+  it('o motor sobe o golpe do zero no ataque pedido; sem ele, entra cheio', () => {
     const rampas = (ataqueS?: number): [string, number, number][] => {
       const feito: [string, number, number][] = [];
       const no = { connect: () => {}, disconnect: () => {}, start: () => {}, stop: () => {}, playbackRate: { value: 1 }, frequency: { value: 0 }, gain: {
@@ -341,7 +341,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(rampas()[0]).toEqual(['fixo', 0.5, 10]);
   });
 
-  it('SM2: no TESTAR SONS o passo sai nos volumes do jogo, andando e depois correndo', () => {
+  it('no TESTAR SONS o passo sai nos volumes do jogo, andando e depois correndo', () => {
     let ms = 0;
     const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
     const P = DEFS_SOM.passos;
@@ -358,7 +358,7 @@ describe('AU1b — sons mais sutis', () => {
     relogio.mockRestore();
   });
 
-  it('SM2: o passo fica bem abaixo do de antes (0,1 e 0,14), e o roçar só um pouco acima dele', () => {
+  it('o passo fica bem abaixo do de antes (0,1 e 0,14), e o roçar só um pouco acima dele', () => {
     const P = DEFS_SOM.passos;
     expect(P.volume).toBeLessThanOrEqual(0.05);
     expect(P.volume_correndo).toBeLessThanOrEqual(0.07);
@@ -368,7 +368,7 @@ describe('AU1b — sons mais sutis', () => {
     }
   });
 
-  it('os volumes do AU1b ficam abaixo dos da 0.1.119', () => {
+  it('os volumes do passo, da criatura e do ambiente ficam abaixo dos de antes', () => {
     const { passos, criatura, ambiente } = DEFS_SOM;
     // Os volumes da 0.1.119 (AU1), antes do AU1b.
     const velho = {
@@ -388,7 +388,7 @@ describe('AU1b — sons mais sutis', () => {
   const DIR = { x: 0, y: 0 };
   const sopro = (forca: number, metros = DEFS_SOM.criatura.vento_pulo.metros_cheio): SoproDoBote => soproDoBote(DIR, DIR, { x: metros, y: 0 }, 1, forca);
 
-  it('SM1: o vento do pulo soa uma vez por sopro, com a força dele, e o que ficou para trás não toca', () => {
+  it('o vento do pulo soa uma vez por sopro, com a força dele, e o que ficou para trás não toca', () => {
     const { som, golpes } = jogo();
     const V = DEFS_SOM.criatura.vento_pulo;
     const uniforme = new Float32Array(8);
@@ -420,7 +420,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(parada).toBeGreaterThan(filhote + 0.1);
   });
 
-  it('SM1: o pulo que acaba em água funda respinga uma vez; no raso e no seco, não', () => {
+  it('o pulo que acaba em água funda respinga uma vez; no raso e no seco, não', () => {
     const M = DEFS_SOM.criatura.mergulho;
     expect(caiuNaAgua(['pulo:off'], () => M.prof, M.prof)).toBe(true);
     expect(caiuNaAgua(['pulo:off'], () => M.prof / 2, M.prof)).toBe(false);
@@ -430,7 +430,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(golpes.map((g) => g.arquivo)).toEqual([M.arquivo]);
   });
 
-  it('SM1: o trovão vem depois do clarão, um por raio, e o mais longe é mais baixo', () => {
+  it('o trovão vem depois do clarão, um por raio, e o mais longe é mais baixo', () => {
     const T = DEFS_SOM.ambiente.trovao;
     const ouvir = (k: number): { s: number; v: number }[] => {
       const t = new Trovao(T.atraso_s, T.volume_longe), saiu: { s: number; v: number }[] = [];
@@ -493,7 +493,7 @@ describe('AU1b — sons mais sutis', () => {
     expect(pedidos.map((u) => u.replace(/^.*audio\/|\.ogg.*$/g, ''))).toEqual(['vento', 'rio', 'fogo']);
   });
 
-  it('SM1: cada botão toca o arquivo dele', () => {
+  it('cada botão toca o arquivo dele', () => {
     let ms = 0;
     const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
     for (const b of botoesDoTeste()) {
@@ -549,7 +549,7 @@ describe('AU1b — sons mais sutis', () => {
     relogio.mockRestore();
   });
 
-  it('T1b: o AU1b aprovado fica fixo — sem o botão SOM: AU1b / AU1 nem os volumes antigos', () => {
+  it('o som aprovado fica fixo — sem o botão SOM nem os volumes antigos', () => {
     expect('au1' in DEFS_SOM).toBe(false);
     const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
     expect(html).not.toContain('id="testeSomMistura"');

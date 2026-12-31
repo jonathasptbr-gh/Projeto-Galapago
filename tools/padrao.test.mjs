@@ -201,8 +201,9 @@ const CASOS = {
       'código entre colchetes': teste("it('[E6a] o sapo pula', () => {});\n"), 'código sem dois-pontos': teste("it('bug B48 o sapo pula', () => {});\n"),
       'código com hífen': teste("it('E6a - o sapo pula', () => {});\n"), 'lote no nome do arquivo': teste("it('o sapo pula', () => {});\n", 'sapo_lote48.test.ts'), 'código e hífen no arquivo': teste("it('o sapo pula', () => {});\n", 'b48-sapo.test.ts'),
       'código no `describe`': teste("describe('DS32/L4 — sombra', () => {});\n"), 'código no arquivo': teste("it('o sapo pula', () => {});\n", 'b48_sapo.test.ts'),
+      'código no fim': teste("it('o sapo pula (B48)', () => {});\n"), 'código no meio': teste("it('o sapo pula como no R18c, sem susto', () => {});\n"),
     },
-    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'item e lote que são do jogo': teste("it('item colhido: some do chão', () => {});\nit('lote vazio: não desenha', () => {});\nit('RGBA8: a cor', () => {});\n", 'vec3.test.ts'), 'aparelho e percentil': teste("it('S24: 60 quadros', () => {});\nit('P95: o tempo', () => {});\n", 's24_quadros.test.ts'), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\n", 'copa_t3.test.ts') },
+    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'item e lote que são do jogo': teste("it('item colhido: some do chão', () => {});\nit('lote vazio: não desenha', () => {});\nit('RGBA8: a cor', () => {});\n", 'vec3.test.ts'), 'aparelho e percentil': teste("it('S24: 60 quadros', () => {});\nit('P95: o tempo', () => {});\n", 's24_quadros.test.ts'), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\nit('a árvore F1 e o som CC0 na janela W2 do S24', () => {});\n", 'copa_t3.test.ts') },
   },
   SISTEMA: {
     errado: {

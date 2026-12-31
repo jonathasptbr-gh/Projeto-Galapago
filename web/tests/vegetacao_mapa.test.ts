@@ -104,7 +104,7 @@ function compararSobreposicao(
   return { arvores: arvoresA.size };
 }
 
-describe('vegetação e POIs por janela (F3)', () => {
+describe('vegetação e POIs por janela', () => {
   it('é determinística: duas janelas iguais dão o mesmo JSON, na mesma ordem', () => {
     const a = gerarVegetacao(gerarJanela(0, 0));
     const b = gerarVegetacao(gerarJanela(0, 0));

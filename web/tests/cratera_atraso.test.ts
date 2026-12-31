@@ -25,8 +25,8 @@ const falso = (id: string, jobs: number): Falso => ({
   },
 });
 
-describe('M-L9 — fila dos chunks refeitos (executarRefeitos)', () => {
-  it('DS23: o que espera a GPU não roda a subida neste quadro, e o seguinte da fila anda', () => {
+describe('fila dos chunks refeitos (executarRefeitos)', () => {
+  it('o que espera a GPU não roda a subida neste quadro, e o seguinte da fila anda', () => {
     const feitos: string[] = [];
     let cheia = true;
     const de = (nome: string, espera: () => boolean) => ({ passoJob: () => { feitos.push(nome); return true; }, esperaQuadro: espera });
@@ -63,7 +63,7 @@ describe('M-L9 — fila dos chunks refeitos (executarRefeitos)', () => {
     expect(soltos).toEqual([]);
   });
 
-  it('B32: o 2º tiro num chunk do 1º segura os outros dele: a 1ª cratera nunca aparece cortada na divisa', () => {
+  it('o 2º tiro num chunk do 1º segura os outros dele: a 1ª cratera nunca aparece cortada na divisa', () => {
     const cache = new Map<string, Falso>(['a', 'b', 'c', 'longe'].map((k) => [k, falso(`${k}-velho`, 1)]));
     const entra = (chave: string, id: string, lote: number, jobs: number): ChunkRefeito<Falso> => ({ chave, velho: cache.get(chave)!, novo: falso(id, jobs), lote });
     // O 1º tiro pegou a divisa de a e b; outro, longe, segue por conta própria.
@@ -158,7 +158,7 @@ const visiveis = (forma: Float32Array): number => {
   return v;
 };
 
-describe('M-L9 — nuvem da cratera (pura)', () => {
+describe('nuvem da cratera (pura)', () => {
   it('é determinística: o mesmo selo no mesmo tempo dá os mesmos buffers', () => {
     const a = new NuvemCratera();
     const b = new NuvemCratera();

@@ -399,7 +399,7 @@ describe('registro detalhado — sessão, GPU e série', () => {
     expect(s).toMatchObject({ esperas_borda: 0, espera_max_ms: 0, sinc_apos_espera: 0 });
   });
 
-  it('RV1: a espera na borda e o síncrono depois dela entram na sessão', () => {
+  it('a espera na borda e o síncrono depois dela entram na sessão', () => {
     const c = relogio();
     const r = new RegistroDesempenho(c.agora);
     r.troca({ prefetch: true, espera: 640, forcada: true }, 1000);
@@ -646,7 +646,7 @@ describe('capacidades e ritmo do rAF (lote 12)', () => {
   });
 });
 
-describe('o lugar na série (B109)', () => {
+describe('o lugar na série', () => {
   it('lê o ponto do mundo na janela, contado do canto dela, e a montanha pelo ponto', () => {
     const origem = [16, -32] as const, fila = Array<string>(80).fill('planicie');
     const janela = { origem, semente: 42, biomas: Array.from({ length: 80 }, () => [...fila]) };

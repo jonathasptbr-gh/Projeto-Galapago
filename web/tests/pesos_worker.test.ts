@@ -39,7 +39,7 @@ const CASOS: Array<[string, number, [number, number], Array<[number, number]>, E
     [{ x: 40.5, z: 47.5, ...SELO_RELEVO.cratera }, { x: 20, z: 21, ...SELO_RELEVO.aterro }]],
 ];
 
-describe('lote 11 — pesos do relevo vindos do Worker', () => {
+describe('pesos do relevo vindos do Worker', () => {
   it.each(CASOS)('%s: mesmo relevo, sem ler a hidrografia', (_n, semente, [ox, oz], chunks, edicoes) => {
     // "Worker": a memória da hidrografia dele.
     const principal = trocarMemoriaHidro();

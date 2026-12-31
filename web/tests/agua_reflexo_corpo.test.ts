@@ -66,7 +66,7 @@ function montar(olho: number, longe: number) {
   return { pe, nivel, comprimento, cam, agua, caixa, noAlvo, leitura, ler };
 }
 
-describe('DS7: o reflexo do animal do jogador', () => {
+describe('o reflexo do animal do jogador', () => {
   it.each(CENAS)('%s: a água lê, em cada ponto, o pedaço do corpo que o raio dela acha', (_n, olho, longe) => {
     const { pe, nivel, agua, noAlvo, leitura } = montar(olho, longe);
     let n = 0;
@@ -177,7 +177,7 @@ describe('DS7: o reflexo do animal do jogador', () => {
   });
 });
 
-describe('DS7: o passe do reflexo do animal no quadro', () => {
+describe('o passe do reflexo do animal no quadro', () => {
   /** Um quadro com o corpo, uma moita e uma lâmina (`qual`), por um renderer que anota. */
   function quadro(qual: 'poca' | 'fixa', x = 0) {
     const w = 720, h = 1280, prof = new THREE.DepthTexture(w, h);

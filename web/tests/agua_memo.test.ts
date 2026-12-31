@@ -35,7 +35,7 @@ function diferenca(a: unknown, b: unknown, caminho: string): string | null {
 const S = 42;
 const [OX, OZ] = origemDoSelo(S);
 
-describe('M-L5 — janela igual com e sem a memória de aguaEm', () => {
+describe('janela igual com e sem a memória de aguaEm', () => {
   esquecerBacias();
   describe.each([
     ['do selo', 0],

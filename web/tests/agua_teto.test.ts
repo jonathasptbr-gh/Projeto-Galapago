@@ -50,7 +50,7 @@ function pontosDaAgua(s: number, gx0: number, gz0: number, rng: Rng): [number, n
   return out;
 }
 
-describe('L1.1 — teto do nível da água fixa', () => {
+describe('teto do nível da água fixa', () => {
   esquecerBacias();
   it.each([42, 7, 1234])('nunca abaixo do nível (semente %i)', (s) => {
     const [ox, oz] = origemDoSelo(s);
@@ -73,7 +73,7 @@ describe('L1.1 — teto do nível da água fixa', () => {
   });
 });
 
-describe('L1.1 — mesmo número com o teto', () => {
+describe('mesmo número com o teto', () => {
   it.each([42, 7])('câmera e altura visível iguais bit a bit (semente %i)', (s) => {
     const [ox, oz] = origemDoSelo(s);
     const mapa = gerarJanela(ox, oz, s);

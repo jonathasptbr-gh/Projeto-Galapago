@@ -43,7 +43,7 @@ Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro d
 - `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
 - Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas` e `copas-tela`, que os deixam para o resto da flora seguir como na referência.
 - O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
-- As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
+- As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `etapas_chao_refracao` reprova o corte que sumiu dele), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
 
 ## Os dois testes
 Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `vazao_motor.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`, `sim/estresse.ts`
@@ -120,7 +120,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
   - A **MONTANHA** alterna pé, encosta, trilha e cume, e repete o mais antigo da parte que acabou; a **MATA**, bétulas, salgueiros, pinheiros, castanheiros e carvalhos.
 - **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela. O rótulo diz PROCURANDO.
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
-- Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. Teste `tl1_teleporte.test.ts`, em várias sementes.
+- Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. Teste `teleporte_lugares.test.ts`, em várias sementes.
 - Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste.
 - **MOMENTOS** dispara um instante: pôr do sol (`HORAS_ANTES_DO_OCASO`, com céu limpo e o ACELERADOR em 1×), noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 

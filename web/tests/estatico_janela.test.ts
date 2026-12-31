@@ -50,7 +50,7 @@ function janela(semente: number, dx: number, edicoes: EdicaoRelevo[] = []) {
   return mapa;
 }
 
-describe('M-L6 — estático da janela (banhado e água fixa) fora da thread principal', () => {
+describe('estático da janela (banhado e água fixa) fora da thread principal', () => {
   it.each([42, 7, 1234])('semente %i: água e superfície iguais, também depois da cópia do Worker', (semente) => {
     for (const dx of [0, 16]) {
       const mapa = janela(semente, dx);
@@ -78,7 +78,7 @@ describe('M-L6 — estático da janela (banhado e água fixa) fora da thread pri
     expect(hash(refeita)).not.toBe(hash(campoAguaDaJanela(janela(42, 0, antes), aguaJson)));
   });
 
-  it('M-L8: as copas das partículas do Worker são as da thread principal (com selo no pedido)', () => {
+  it('as copas das partículas do Worker são as da thread principal (com selo no pedido)', () => {
     for (const semente of [42, 7, 1234]) {
       const [ox, oz] = origemDoSelo(semente);
       const selo: EdicaoRelevo = { x: ox + 40.5, z: oz + 40.5, ...SELO_RELEVO.cratera };

@@ -158,7 +158,7 @@ Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima:
 - **Toque:** longe da câmera ela aparece menor, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
 - **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela.
 
-**Conferir:** `cp1_camera_proxima.test.ts` e o e2e `sombra_teto`.
+**Conferir:** `camera_proxima.test.ts` e o e2e `sombra_teto`.
 
 ## Folhagem recortada
 

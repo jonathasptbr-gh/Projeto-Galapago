@@ -17,7 +17,7 @@ function lajeEm(x: number, z: number): Laje {
   return { x, z, raio: 1.5, borda: quadrado, fundo: quadrado, livre: 1, a: 0, b: 0, c: 500, tom: 0, musgo: 0 } as unknown as Laje;
 }
 
-describe('altura dos pontinhos da rota (DS37)', () => {
+describe('altura dos pontinhos da rota', () => {
   function rota() {
     const lidos = { chao: 0, laje: 0 };
     const r = new AlturaDaRota((x, z) => (lidos.chao++, x + z), (x, z) => (lidos.laje++, alturaDaLajeEm(x, z)), lajesMudadasDesde);

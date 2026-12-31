@@ -5,7 +5,7 @@ import fonte from '../../dados/estilo.json';
 import { Pipeline, TintasDaSombra, type QuadroEstilo } from '../src/render';
 import { ESTILO_PADRAO, NeveDaVista, corDaTela, feixesDoHorario, lerEstilo, neveNaVista, type CorDaTela, type EstadoDaCor } from '../src/estilo';
 
-describe('estilo visual (E1–E2)', () => {
+describe('estilo visual', () => {
   it('dados/estilo.json lê sem cair no padrão', () => {
     const cfg = lerEstilo(fonte);
     expect(cfg).toEqual(ESTILO_PADRAO);
@@ -19,7 +19,7 @@ describe('estilo visual (E1–E2)', () => {
     expect(Object.keys(raiz.artistico).length).toBe(Object.keys(ESTILO_PADRAO.artistico).length);
   });
 
-  it('céu e água (E6): cor inválida cai no padrão e número é grampeado', () => {
+  it('céu e água: cor inválida cai no padrão e número é grampeado', () => {
     const cfg = lerEstilo({ ceu: { horizonte_dia: 'azul', nuvem_sombra: '#ABCDEF' }, agua: { espuma_forca: 3, reflexo: -1 } });
     expect(cfg.ceu.horizonteDia).toBe(ESTILO_PADRAO.ceu.horizonteDia);
     expect(cfg.ceu.nuvemSombra).toBe('#abcdef');
@@ -32,14 +32,14 @@ describe('estilo visual (E1–E2)', () => {
     expect(lerEstilo({ atmosfera: { nevoa_clima: 7 } }).atmosfera.nevoaClima).toBe(1);
   });
 
-  it('chão (E5): número fora da faixa é grampeado e cor inválida cai no padrão', () => {
+  it('chão: número fora da faixa é grampeado e cor inválida cai no padrão', () => {
     const c = lerEstilo({ chao: { grama_altura: 9, quente: 'x', terra_limiar: -1 } }).chao;
     expect(c.gramaAltura).toBe(1.5);
     expect(c.quente).toBe(ESTILO_PADRAO.chao.quente);
     expect(c.terraLimiar).toBe(0);
   });
 
-  it('estados (E8): matiz por estação tem 4 números 0–1; lista inválida cai no padrão', () => {
+  it('estados: matiz por estação tem 4 números 0–1; lista inválida cai no padrão', () => {
     const c = lerEstilo({ chao: { grama_matiz_estacao: [1, 2, -1, 0.5] } }).chao;
     expect(c.gramaMatizEstacao).toEqual([1, 1, 0, 0.5]);
     expect(lerEstilo({ chao: { grama_matiz_estacao: [1, 1] } }).chao.gramaMatizEstacao).toEqual(ESTILO_PADRAO.chao.gramaMatizEstacao);

@@ -47,7 +47,7 @@ import { INTERVALO_MISTURA_MS, MISTURA_DA_SOMBRA } from '../src/sombra_mistura';
 /** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
 
 describe('regras puras do cache', () => {
-  it('C3: só redesenha se a mudança do uniforme pode cruzar um limiar da faixa', () => {
+  it('só redesenha se a mudança do uniforme pode cruzar um limiar da faixa', () => {
     expect(limiarCruzado(0.3, 0.3, [0, 1])).toBe(false);
     expect(limiarCruzado(0.3, 0.30001, [0, 1])).toBe(true);
     // Fora da faixa dos limiares (verão 0 → 0, inverno 1 → 1,2): nada muda na sombra.
@@ -238,7 +238,7 @@ describe('regras puras do cache', () => {
     }
   });
 
-  it('DO1: a caixa do esqueleto é justa: cada osso com o seu raio, e uma malha a mais do mesmo corpo não a estica', () => {
+  it('a caixa do esqueleto é justa: cada osso com o seu raio, e uma malha a mais do mesmo corpo não a estica', () => {
     // Dois ossos a 4 u um do outro: o de baixo move um vértice a 0,1 u dele, e o de cima um a 1 u.
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0.1, 0, 0, 1, 4, 0], 3));
@@ -466,7 +466,7 @@ function umMapaSo(): void {
   });
 }
 
-describe('cache do mapa de sombra no passe (L3.5)', () => {
+describe('cache do mapa de sombra no passe', () => {
   // A chave nasce ligada (decisão do operador, 2026-12-15); aqui o caminho novo é o testado.
   const cachePadrao = OTIM.cacheSombra;
   const mundoPadrao = OTIM.sombraPresaAoMundo;
@@ -553,7 +553,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(quadro(f, m).ultimo).toBe('remendo');
   });
 
-  it('DS37: o quadro do redesenho não corta a malha que chegou; a conferência do quadro seguinte mede', () => {
+  it('o quadro do redesenho não corta a malha que chegou; a conferência do quadro seguinte mede', () => {
     umMapaSo();
     OTIM.sombraPresaAoMundo = true;
     const f = rendererFalso();
@@ -582,7 +582,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(cortes).toBeGreaterThan(0);
   });
 
-  it('AC6b: sem teto, o remendo segue enquanto nada muda', () => {
+  it('sem teto, o remendo segue enquanto nada muda', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -784,7 +784,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     expect(estadoCacheSombra.ultimoMotivo).toBe('sol');
   });
 
-  it('C1: o redesenho corta pela região do cache (folga), o caminho de antes pela tela', () => {
+  it('o redesenho corta pela região do cache (folga), o caminho de antes pela tela', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -802,7 +802,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
   });
 });
 
-describe('tesoura do passe de sombra (L5)', () => {
+describe('tesoura do passe de sombra', () => {
   const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, mundo: OTIM.sombraPresaAoMundo };
   beforeEach(() => {
     definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
@@ -818,7 +818,7 @@ describe('tesoura do passe de sombra (L5)', () => {
     OTIM.sombraD16 = true;
   });
 
-  it('lote 12: o mapa em 16 bits, sem cor, nasce antes do three (já com tesoura); desligada, o do three volta', () => {
+  it('o mapa em 16 bits, sem cor, nasce antes do three (já com tesoura); desligada, o do three volta', () => {
     OTIM.cacheSombra = false;
     OTIM.sombraD16 = true;
     const f = rendererFalso();
@@ -939,7 +939,7 @@ describe('tesoura do passe de sombra (L5)', () => {
   });
 });
 
-describe('corte pelo retângulo da tesoura (L5b)', () => {
+describe('corte pelo retângulo da tesoura', () => {
   const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, corte: OTIM.corteNaTesoura, contorno: OTIM.contornoSombra };
   beforeEach(() => {
     // Só o retângulo: o contorno (DS19), que corta mais, tem a prova dele.
@@ -1001,7 +1001,7 @@ describe('corte pelo retângulo da tesoura (L5b)', () => {
   });
 });
 
-describe('contorno da vista no mapa guardado (DS19)', () => {
+describe('contorno da vista no mapa guardado', () => {
   const padrao = { cache: OTIM.cacheSombra, mundo: OTIM.sombraPresaAoMundo, contorno: OTIM.contornoSombra };
   beforeEach(() => {
     definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
@@ -1067,7 +1067,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(conta(0, true)).toBe(conta(0, false));
   });
 
-  it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
+  it('o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
     umMapaSo();
     const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
     // Fora da origem: com o foco nela, a posição da luz não pesa no uniforme.
@@ -1103,7 +1103,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(montar(0).noVertice).toEqual(TUDO_DENTRO);
   });
 
-  it('DS33: o passe leva a moita só no trecho do contorno e a copa sem a folha caída; a nua não vai', () => {
+  it('o passe leva a moita só no trecho do contorno e a copa sem a folha caída; a nua não vai', () => {
     const { f, m, quadro } = montar(GIRO), g = new Rng(3), Q = 600;
     const pos = new Float32Array(Q * 12), indice = new Uint16Array(Q * 6);
     for (let q = 0; q < Q; q++) {
@@ -1153,7 +1153,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(nua.desenhados).toContain(moita);
   });
 
-  it('DS33: o redesenho que o sol pede não confere a cena antes; a sonda e o remendo, sim', () => {
+  it('o redesenho que o sol pede não confere a cena antes; a sonda e o remendo, sim', () => {
     umMapaSo();
     const { m, quadro } = montar(GIRO), conferidas = vi.spyOn(Assinatura.prototype, 'malha');
     const conta = (g?: number): [string, number] => {
@@ -1313,7 +1313,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 });
 
-describe('sombra presa ao mundo (AC2): regras puras', () => {
+describe('sombra presa ao mundo: regras puras', () => {
   it('faixasNovas cobre o retângulo que junta as duas regiões, sem sobrepor a desenhada nem as faixas entre si', () => {
     const casos: [Ret, Ret][] = [
       [[10, 10, 50, 40], [20, 15, 70, 45]],
@@ -1367,7 +1367,7 @@ describe('sombra presa ao mundo (AC2): regras puras', () => {
   });
 });
 
-describe('sombra presa ao mundo (AC2) no passe', () => {
+describe('sombra presa ao mundo no passe', () => {
   const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, mundo: OTIM.sombraPresaAoMundo, corte: OTIM.corteNaTesoura };
   beforeEach(() => {
     OTIM.cacheSombra = true;
@@ -1420,7 +1420,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
   });
 
-  it('DS19: o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
+  it('o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
     umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
@@ -1460,7 +1460,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(cai.passes[0].desenhados).not.toContain(outro);
   });
 
-  it('DS19: o sol que cruza o declive do chão com o mapa guardado não o redesenha por isso', () => {
+  it('o sol que cruza o declive do chão com o mapa guardado não o redesenha por isso', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1562,7 +1562,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect([fim.ultimo, fim.motivo]).toEqual(['redesenho', 'borda']);
   });
 
-  describe('DS42: com uma árvore alta a vista não cabe no mapa centrado no foco', () => {
+  describe('com uma árvore alta a vista não cabe no mapa centrado no foco', () => {
     /** A vista lê ~10 u além da borda do mapa num eixo dele (o do rumo do sol), do lado da câmera, e sobra mapa do outro. */
     const naMata = (eixo: 'u' | 'v' = 'u') => {
       const f = rendererFalso();
@@ -1688,7 +1688,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     });
   });
 
-  it('DO1: o passe vai em ordem de material de profundidade, cada malha uma vez, com o ramo dentro da raiz', () => {
+  it('o passe vai em ordem de material de profundidade, cada malha uma vez, com o ramo dentro da raiz', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1715,7 +1715,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(ids).toEqual([...ids].sort((x, y) => x - y));
   });
 
-  it('DO1: a vista maior que o mapa, parada, não acusa a borda quando só o sol gira', () => {
+  it('a vista maior que o mapa, parada, não acusa a borda quando só o sol gira', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1932,7 +1932,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     expect(medir(160, GIRO)).toEqual({ mapas: 20, fora: 5 });
   });
 
-  it('DS52: o quadro que só remenda não olha quem projeta; o que desenha ou confere, sim', () => {
+  it('o quadro que só remenda não olha quem projeta; o que desenha ou confere, sim', () => {
     const { m, quadro } = montar();
     let leituras = 0;
     // A pedra longe só se lê para saber se ela projeta: o passe nunca a desenha.
@@ -1956,7 +1956,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     expect(medir(160, GIRO)).toEqual({ olhou: 25, precisou: 25 });
   });
 
-  it('DS52: quem entra, sai, some, volta a projetar ou troca de forma ou de chunk chega ao mapa em até 16 quadros, sem ninguém avisar', () => {
+  it('quem entra, sai, some, volta a projetar ou troca de forma ou de chunk chega ao mapa em até 16 quadros, sem ninguém avisar', () => {
     const { m, quadro } = montar();
     const janela = new THREE.Group(), chunk = (): THREE.Group => { const g = new THREE.Group(); janela.add(g); return g; };
     dividirEmRamos(janela);
@@ -1989,7 +1989,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     }
   });
 
-  it('DS52: o que se mexe entra e sai do remendo no quadro seguinte, também dentro de um grupo', () => {
+  it('o que se mexe entra e sai do remendo no quadro seguinte, também dentro de um grupo', () => {
     const { m, quadro } = montar();
     for (let i = 0; i < 41; i++) quadro();
     const noRemendo = (): THREE.Object3D[] => {

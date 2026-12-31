@@ -74,7 +74,7 @@ describe('aquecer as geometrias da flora (lote 8)', () => {
     expect(contar(sistema())).toBeGreaterThan(5);
   });
 
-  it('DO1: prepararMalha faz uma geometria por chamada, e a montagem depois é a mesma sem fazer nenhuma', () => {
+  it('prepararMalha faz uma geometria por chamada, e a montagem depois é a mesma sem fazer nenhuma', () => {
     // As malhas que nascem da conta cara (as árvores caídas de cada espécie) com as dos chunks.
     const caidas = dados.floras!.filter((f) => f.flora.grupos.some((g) => troncoDaCaida(g.malha) || troncoDaRecente(g.malha)));
     expect(caidas.length).toBeGreaterThan(0);

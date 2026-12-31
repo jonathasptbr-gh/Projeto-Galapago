@@ -72,7 +72,7 @@ describe('beira viva: a margem que anda', () => {
   });
 });
 
-describe('DS30: o que a lâmina deixa de calcular', () => {
+describe('o que a lâmina deixa de calcular', () => {
   it('a sombra do sol, que nenhuma lâmina recebe', () => {
     const cena = new THREE.Scene();
     criarPocas(cena);

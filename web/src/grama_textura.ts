@@ -718,7 +718,7 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
  * triângulos por quadrado do cartão de antes, com 74 % da área (medido: 56 %
  * do quadrado é alfa 0 no nível 0; o casco dos níveis 0..4 é 69 %; o
  * octógono, 72 %, não paga os vértices a mais). O teste
- * (`tests/ac7_cartao_ajustado.test.ts`) refaz a conta e confere que ele
+ * (`tests/cartao_ajustado.test.ts`) refaz a conta e confere que ele
  * contém o da textura de agora.
  */
 export const CARTAO_CONTORNO: readonly (readonly [number, number])[] = [

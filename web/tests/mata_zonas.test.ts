@@ -31,7 +31,7 @@ function semZonasECom(s: number, longa: number): { arvores: number; frutos: numb
   });
 }
 
-describe('LC5: a mata em zonas', () => {
+describe('a mata em zonas', () => {
   afterEach(() => { MATA_ZONAS.ligada = true; });
 
   it.each(SEMENTES)('a trilha é terra estreita, sem fio no miolo, some no capim e reaparece (semente %i)', (s) => {

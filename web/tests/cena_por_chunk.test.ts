@@ -39,7 +39,7 @@ const leste = (() => {
 const naTela = (cena: CenaJanela, cx: number, cz: number): boolean =>
   cena.grupoChunks.children.some((g) => g.name === `chunk:${cx},${cz}`);
 
-describe('cena — montagem por chunk (L4)', () => {
+describe('cena — montagem por chunk', () => {
   it('chunk sem dados do Worker espera; com dados monta pela lista; o último recurso monta inteiro', async () => {
     const { cena } = await cenaDoBoot();
     const viz = leste();
@@ -141,7 +141,7 @@ describe('cena — montagem por chunk (L4)', () => {
     cena.processarDescarte(Infinity);
   });
 
-  it('DS23: chunk largado com a grama pela metade solta as malhas que já tinham nascido', async () => {
+  it('chunk largado com a grama pela metade solta as malhas que já tinham nascido', async () => {
     const { cena } = await cenaDoBoot();
     const longe = janelaDeTeste(160, 0, SEMENTE), viz = leste(), d = prepararJanela(160, 0, SEMENTE, [[12, 1]]);
     cena.garantirChunk(12, 1, { mapa: longe.mapa, vegetacao: longe.vegetacao }, { lote: d.gramaChunks[0].lote, agua: d.margens?.[0], baseSelos: 0 });
@@ -165,7 +165,7 @@ describe('cena — montagem por chunk (L4)', () => {
   });
 });
 
-describe('cena — dados do Worker e selos (revisão do L4)', () => {
+describe('cena — dados do Worker e selos', () => {
   it('selo que não alcança o chunk: a água e a flora do Worker continuam valendo; o que alcança solta os dados', async () => {
     const { cena } = await cenaDoBoot();
     const viz = janelaDeTeste(32, 0, SEMENTE);

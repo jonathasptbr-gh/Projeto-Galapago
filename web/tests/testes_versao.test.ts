@@ -16,7 +16,7 @@ function leiturasDePreferencia(fonte: string): string[] {
 }
 
 describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
-  it('R19: TELEPORTE é uma seção própria (LUGARES e MOMENTOS) e as entregas aprovadas saíram', () => {
+  it('TELEPORTE é uma seção própria (LUGARES e MOMENTOS) e as entregas aprovadas saíram', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const corte = (de: string, ate: string): string => html.slice(html.indexOf(de), html.indexOf(ate));
     const teleporte = corte('<details class="grupo" id="grupoTeleporte">', '<details class="grupo" id="grupoMedicao">');
@@ -78,7 +78,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(leiturasDePreferencia('const ler =\n  lerPreferencia;')).toEqual(['= lerPreferencia;']);
   });
 
-  it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
+  it('nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
     // Toda leitura direta de preferência em web/src foi pensada para o ensaio: as escolhas
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
     // puladas no ensaio (save), ou não mudam o quadro (som).

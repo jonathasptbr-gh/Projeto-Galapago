@@ -69,7 +69,7 @@ interface Instancias extends Objeto { instanceColor?: object | null }
 const deInstancia = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(n * 2), n);
 
 describe('o remendo do three', () => {
-  it('DS52: desenhar de novo o que não mudou não olha nenhum atributo; trocar um, sim', () => {
+  it('desenhar de novo o que não mudou não olha nenhum atributo; trocar um, sim', () => {
     const lidos = [jogo(), original()].map(({ estados, chamadas }) => {
       const g = deVerdade(), p = programaCheio(1, ['position', 'uv', 'instanceMatrix']), o = instancias(1);
       let n = 0;
@@ -91,7 +91,7 @@ describe('o remendo do three', () => {
     expect(lidos[1], 'o three deixou de conferir atributo por atributo: tire o remendo').toBeGreaterThan(0);
   });
 
-  it.each([1, 2, 3, 4])('DS52: em qualquer ordem de trocas, os buffers ligados são os do original (sorteio %i)', (semente) => {
+  it.each([1, 2, 3, 4])('em qualquer ordem de trocas, os buffers ligados são os do original (sorteio %i)', (semente) => {
     const rng = sorteio(semente), um = (n: number) => Math.floor(rng() * n);
     const comuns: Instancias[] = [malha(1), malha(2)], lotes: Instancias[] = [3, 4, 5].map((id) => ({ ...instancias(id), instanceMatrix: deInstancia(16), instanceColor: null }));
     const objetos = [...comuns, ...lotes], geos = Array.from({ length: 4 }, deVerdade);
@@ -138,7 +138,7 @@ describe('o remendo do three', () => {
     for (const n of nomes) if (n === 'conteudo') expect(ligou[n]).toBe(0); else expect(ligou[n], n).toBeGreaterThan(5);
   });
 
-  it('DS52: o jogo só troca atributo por `setAttribute` e `deleteAttribute`, que o número da versão conta', () => {
+  it('o jogo só troca atributo por `setAttribute` e `deleteAttribute`, que o número da versão conta', () => {
     const pasta = new URL('../src/', import.meta.url), porFora: string[] = [];
     const arquivos = (readdirSync(pasta, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => new URL(f, pasta));
     expect(arquivos.length).toBeGreaterThan(100);

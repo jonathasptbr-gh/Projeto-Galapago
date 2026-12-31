@@ -63,7 +63,7 @@ function buscarSeloEmTerra(origem: [number, number], tipo: 'cratera' | 'aterro',
   throw new Error('sem terra seca no miolo');
 }
 
-describe('T6 — selos do relevo (puro)', () => {
+describe('selos do relevo (puro)', () => {
   it('cratera desce e aterro sobe no centro; nada muda fora do raio', () => {
     const c: EdicaoRelevo = { x: 10, z: 20, raio: 3, altura: -0.8 };
     expect(contribuicao(c, 10, 20)).toBeCloseTo(-0.8, 10);
@@ -190,7 +190,7 @@ describe('T6 — selos do relevo (puro)', () => {
   });
 });
 
-describe('T6 — água, troca de janela e save', () => {
+describe('água, troca de janela e save', () => {
   it('a água de grade escorre para dentro da cratera e fica lá', () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     const mapa = gerarJanela(ox, oz, SEMENTE);
@@ -277,7 +277,7 @@ describe('T6 — água, troca de janela e save', () => {
   });
 });
 
-describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à troca', () => {
+describe('cena: só o chunk sujo é refeito, e a cratera sobrevive à troca', () => {
   const cenaEm = ([ox, oz]: [number, number], edicoes: () => readonly EdicaoRelevo[]): Promise<CenaNode> =>
     montarCenaNode(janelaDeTeste(ox, oz, SEMENTE, edicoes()), { edicoes });
 
@@ -345,7 +345,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(depois).not.toEqual(antes);
   });
 
-  it('M-L9: o quadro do tiro não monta chunk; a troca vem nos quadros seguintes', async () => {
+  it('o quadro do tiro não monta chunk; a troca vem nos quadros seguintes', async () => {
     const { cena, sujos, antesObjs, antes, noTiro, pendentesNoTiro, objsNoTiro, trocadosNoPrimeiro } =
       await cenaEditada();
     // No tiro: todos os sujos na fila, a cena com os mesmos objetos e o chão de antes.
@@ -357,7 +357,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(cena.refeitosPendentes).toBe(0);
   });
 
-  it('B32: o segundo tiro num dos chunks segura os outros do primeiro, e todos trocam no mesmo quadro', async () => {
+  it('o segundo tiro num dos chunks segura os outros do primeiro, e todos trocam no mesmo quadro', async () => {
     const { cena, sujos } = await cenaEditada();
     expect(sujos.length).toBeGreaterThan(1);
     cena.refazerChunks(sujos);
@@ -378,7 +378,7 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     cena.processarDescarte(Infinity);
   });
 
-  it('B13: o chunk fora da janela atual que a janela em preparo usa é refeito com o campo dela', async () => {
+  it('o chunk fora da janela atual que a janela em preparo usa é refeito com o campo dela', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     const { cena, edicoes } = await cenaEditada();
     // A janela em preparo 16 células a leste da atual: a coluna nova de chunks

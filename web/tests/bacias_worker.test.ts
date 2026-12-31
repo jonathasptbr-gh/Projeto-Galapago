@@ -42,7 +42,7 @@ function pontos(): Array<[number, number]> {
   return out;
 }
 
-describe('bacias do Worker (B52)', () => {
+describe('bacias do Worker', () => {
   it('instaladas, as consultas da janela não descrevem bacia nova e devolvem os objetos copiados', () => {
     const fria = trocarMemoriaHidro();
     expect(instalarBacias(SEMENTE, doWorker)).toBe(doWorker.length);
