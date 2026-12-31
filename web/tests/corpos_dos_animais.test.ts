@@ -9,7 +9,7 @@ const CODIGOS = Object.keys(FORMAS) as CodigoCorpo[];
 const POSES: NomePose[] = ['parado', 'andar', 'correr', 'abaixado', 'golpe'];
 const FASES = Array.from({ length: 24 }, (_, i) => i / 24);
 
-const noMundo = (c: CorpoAnimal, junta: string): THREE.Vector3 => c.juntas[junta].getWorldPosition(new THREE.Vector3());
+const noMundo = (c: CorpoAnimal, junta: string): THREE.Vector3 => (c.juntas[junta] ?? c.root.getObjectByName(junta)!).getWorldPosition(new THREE.Vector3());
 
 /** Os vértices na pose de agora, no mundo. */
 function pele(c: CorpoAnimal): THREE.Vector3[] {
@@ -32,8 +32,8 @@ describe.each(CODIGOS)('o corpo de formas simples: %s', (codigo) => {
     const malhas: THREE.Object3D[] = [];
     c.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) malhas.push(o); });
     expect(malhas).toHaveLength(1);
-    // A bola é toda de pelo: os tufos são quase a malha inteira.
-    expect(c.triangulos).toBeLessThan(codigo === 'bola' ? 1500 : 1000);
+    // Nenhum passa do lobo do jogo (3.924); o pelo e as penas são quase a malha inteira de quem os tem.
+    expect(c.triangulos).toBeLessThan({ bola: 1500, cobra: 1000, bisao: 3800, garca: 2300 }[codigo]);
     const { skinIndex, skinWeight } = c.malha.geometry.attributes, n = c.malha.skeleton.bones.length;
     for (let v = 0; v < skinIndex.count; v++) {
       expect(skinIndex.getX(v)).toBeLessThan(n);
@@ -135,10 +135,10 @@ it('a garça abre só sob os pés, e andando sob o que está no chão', () => {
   expect(new Set(FASES.map((f) => { c.posar('andar', f); return c.contatos('andar').length; }))).toEqual(new Set([1, 2]));
 });
 
-it('a bola tem metade do comprimento do lobo, e a neve levanta a cobra inteira', () => {
+it('a bola tem um terço do comprimento do lobo, e a neve levanta a cobra inteira', () => {
   const c = new CorpoAnimal('bola'), z = pele(c).map((p) => p.z);
   // O lobo do jogo mede 1,32 m.
-  expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(0.66, 1);
+  expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(0.44, 1);
   const v = lerVolume(undefined);
   expect(sobeNaNeve('cobra', 1, v)).toBe(v.neve_altura);
   expect(sobeNaNeve('cobra', 0, v)).toBe(0);
@@ -191,4 +191,101 @@ describe('o que toca o chão não desliza', () => {
       expect(longe, gomo).toBeLessThan(0.02);
     }
   });
+});
+
+describe('a cobra e a cabeça dela', () => {
+  it('vista de cima, a cabeça é um triângulo: larga na mandíbula, estreita no focinho, e o pescoço marcado', () => {
+    const c = new CorpoAnimal('cobra');
+    c.aplicar({ juntas: {} });
+    const p = pele(c), largura = (de: number, ate: number): number => Math.max(...p.filter((v) => v.z >= de && v.z <= ate).map((v) => Math.abs(v.x)));
+    const mandibula = largura(-0.06, 0.02);
+    expect(largura(0.21, 0.31)).toBeLessThan(mandibula * 0.45);
+    expect(largura(-0.2, -0.09)).toBeLessThan(mandibula * 0.45);
+  });
+});
+
+describe('a asa da garça', () => {
+  const c = new CorpoAnimal('garca'), porte = dadosDoCorpo('garca').porte;
+  const ate = Array.from({ length: 200 }, (_, i) => i / 200);
+  const alturas = (junta: string, sobre: string): number[] => ate.map((f) => { c.posar('voar', f); return noMundo(c, junta).y - noMundo(c, sobre).y; });
+  const doMaior = (v: number[]): number => ate[v.indexOf(Math.max(...v))], doMenor = (v: number[]): number => ate[v.indexOf(Math.min(...v))];
+
+  it('aberta, é cheia: nenhum vão do ombro à ponta das penas, visto de cima', () => {
+    c.root.position.set(0, 0, 0);
+    c.posar('voar', 0.21);
+    const p = pele(c), osso = (n: string): THREE.Vector3 => noMundo(c, n);
+    const coberto = (x: number, z: number): boolean => {
+      for (let i = 0; i < p.length; i += 3) {
+        const [a, b, d] = [p[i], p[i + 1], p[i + 2]], lado = (u: THREE.Vector3, v: THREE.Vector3): number => (v.x - u.x) * (z - u.z) - (v.z - u.z) * (x - u.x), s = [lado(a, b), lado(b, d), lado(d, a)];
+        if (s.every((k) => k >= 0) || s.every((k) => k <= 0)) return true;
+      }
+      return false;
+    };
+    // Do braço para trás, até onde a pena mais curta chega; na mão, até o meio dela: as pontas abrem em dedos.
+    const nos = [osso('asaE'), osso('cotoveloE'), osso('punhoE'), osso('pena18E')];
+    let olhados = 0;
+    for (let k = 0; k < 3; k++) for (let u = 0; u <= 1; u += 0.05) for (let d = 0; d <= (k < 2 ? 0.3 : 0.2) * porte; d += 0.02) {
+      expect(coberto(nos[k].x + (nos[k + 1].x - nos[k].x) * u, nos[k].z + (nos[k + 1].z - nos[k].z) * u - d), `${k} ${u.toFixed(2)} ${d.toFixed(2)}`).toBe(true);
+      olhados++;
+    }
+    expect(olhados).toBeGreaterThan(600);
+  });
+
+  it('desce mais rápido do que sobe, e a onda corre do ombro à ponta', () => {
+    const braco = alturas('cotoveloE', 'asaE'), mao = alturas('pena18E', 'punhoE');
+    expect(doMenor(braco)).toBeLessThan(0.46);
+    expect(doMaior(mao)).toBeGreaterThan(doMaior(braco) + 0.05);
+    expect(doMenor(mao)).toBeGreaterThan(doMenor(braco) + 0.03);
+  });
+
+  it('desce esticada e sobe dobrada no punho, com o leque fechado', () => {
+    const longe = (a: string, b: string, f: number): number => { c.posar('voar', f); return noMundo(c, a).distanceTo(noMundo(c, b)); };
+    const doOmbroAMao = (f: number): number => longe('asaE', 'pena18E', f);
+    expect(doOmbroAMao(0.75)).toBeLessThan(0.85 * doOmbroAMao(0.21));
+    const leque = (f: number): number => { c.posar('voar', f); const q = new THREE.Quaternion(), r = new THREE.Quaternion(); return c.juntas.pena11E.getWorldQuaternion(q).angleTo(c.juntas.pena18E.getWorldQuaternion(r)); };
+    // No molde o leque já está aberto: girar uma pena contra a outra é fechá-lo.
+    expect(leque(0.77)).toBeGreaterThan(leque(0.21) + 0.4);
+  });
+
+  it('o corpo sobe com a descida da asa', () => {
+    const y = ate.map((f) => { c.posar('voar', f); return noMundo(c, 'tronco').y; });
+    expect(doMaior(y)).toBeGreaterThan(0.4);
+    expect(doMaior(y)).toBeLessThan(0.6);
+    expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(0.03);
+  });
+
+  it('pousada, a asa se guarda junto ao corpo, sem pena abaixo da barriga nem além do rabo', () => {
+    c.root.position.set(0, 0, 0);
+    c.posar('parado', 0);
+    const { skinIndex } = c.malha.geometry.attributes, nomes = c.malha.skeleton.bones.map((b) => b.name), p = pele(c);
+    const daAsa = p.filter((_, i) => /^(asa|ombro|cotovelo|punho|pena\d+)[ED]$/.test(nomes[skinIndex.getX(i)])), daCauda = p.filter((_, i) => nomes[skinIndex.getX(i)] === 'cauda');
+    expect(Math.max(...daAsa.map((v) => Math.abs(v.x)))).toBeLessThan(0.2 * porte);
+    expect(Math.min(...daAsa.map((v) => v.y))).toBeGreaterThan(0.58 * porte);
+    expect(Math.min(...daAsa.map((v) => v.z))).toBeGreaterThan(Math.min(...daCauda.map((v) => v.z)));
+  });
+});
+
+it('o bisão parado tem as pernas da frente retas e a prumo', () => {
+  const c = new CorpoAnimal('bisao');
+  for (const f of FASES) for (const l of ['FE', 'FD']) {
+    c.root.position.set(0, 0, 0);
+    c.posar('parado', f);
+    const [ombro, joelho, pe] = ['coxa', 'canela', 'pe'].map((n) => noMundo(c, n + l));
+    for (const p of [joelho, pe]) expect(Math.hypot(p.x - ombro.x, p.z - ombro.z), `${l} ${f}`).toBeLessThan(0.02);
+  }
+});
+
+it('as proporções do bisão: a corcova sobre as patas da frente, a cabeça baixa e larga, e a canela de trás quase a prumo', () => {
+  const c = new CorpoAnimal('bisao'), porte = dadosDoCorpo('bisao').porte;
+  c.root.position.set(0, 0, 0);
+  c.posar('parado', 0);
+  const p = pele(c), topo = (de: number, ate: number): number => Math.max(...p.filter((v) => v.z >= de * porte && v.z <= ate * porte).map((v) => v.y)) / porte;
+  const pico = p.reduce((a, b) => (b.y > a.y ? b : a));
+  expect(Math.abs(pico.z - noMundo(c, 'peFE').z)).toBeLessThan(0.15);
+  // Antes do meio do corpo ela já caiu quase toda.
+  expect(topo(-0.2, -0.1)).toBeLessThan(topo(0.3, 0.6) - 0.3);
+  expect(noMundo(c, 'ponto-boca').y).toBeLessThan(0.65 * porte);
+  const focinho = p.filter((v) => v.z > 1.22 * porte && v.y < 0.75 * porte);
+  expect(Math.max(...focinho.map((v) => Math.abs(v.x)))).toBeGreaterThan(0.14 * porte);
+  for (const l of ['TE', 'TD']) expect(Math.abs(noMundo(c, `canela${l}`).z - noMundo(c, `pe${l}`).z)).toBeLessThan(0.05);
 });

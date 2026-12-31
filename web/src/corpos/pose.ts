@@ -33,7 +33,7 @@ export interface Pose {
 const ZERO: V3 = [0, 0, 0], UM: V3 = [1, 1, 1];
 
 export const onda = (fase: number, desvio = 0): number => Math.sin((fase + desvio) * TAU);
-const mistura = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const mistura = (a: number, b: number, t: number): number => a + (b - a) * t;
 const misturaV = (a: V3, b: V3, t: number): V3 => [mistura(a[0], b[0], t), mistura(a[1], b[1], t), mistura(a[2], b[2], t)];
 
 /** Da pose `a` à `b`. A junta ou o pé que só uma tem vem do descanso, ou de onde está. */

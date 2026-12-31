@@ -5,7 +5,8 @@
 import { smoothstep } from '../sim/rng';
 import { mul, ponto, soma, sub, unit, type V3 } from '../sim/v3';
 import { TAU } from '../sim/vec';
-import { bola, casca, dosDoisLados, tufo, type Molde, type Preso } from './molde';
+import { bola, casca, dosDoisLados, type Molde, type Preso } from './molde';
+import { acaso, pelagem, type Couro, type Fio } from './pelo';
 import { onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma } from './forma';
 
@@ -19,18 +20,29 @@ const ROSTO: V3 = unit([0, 0.05, 1]), OLHO: V3 = unit([0.155, 0.095, 0.305]), NA
 
 const presoDaBola = (u: V3): Preso => ['corpo', 'base', smoothstep(0.1, 0.85, -u[1])];
 
-function molde(m: Molde): void {
-  bola(m, C, [R * 1.04, R * 0.98, R], 10, 7, presoDaBola, 'corpo');
-  // Tufos por igual na bola toda (espiral), também embaixo: rolando, ela é a mesma de todo lado. No rosto, mais curtos e abertos em volta do focinho.
-  const naPele = (u: V3, sai: number): V3 => [u[0] * (R * 1.04 + sai), C[1] + u[1] * (R * 0.98 + sai), u[2] * (R + sai)];
+/** A pele dela, por direção a partir do meio. */
+const COURO: Couro<V3> = {
+  pele: (u, sai) => [u[0] * (R * 1.04 + sai), C[1] + u[1] * (R * 0.98 + sai), u[2] * (R + sai)],
+  fora: (u) => u,
+  meio: () => C,
+  preso: presoDaBola,
+};
+
+/** Tufos por igual na bola toda (espiral), também embaixo: rolando, ela é a mesma de todo lado. No rosto, mais curtos e abertos em volta do focinho. */
+function* tufos(): Generator<Fio<V3>> {
   for (let i = 0; i < TUFOS; i++) {
     const y = 1 - (2 * (i + 0.5)) / TUFOS, r = Math.sqrt(1 - y * y), a = i * 2.39996, u: V3 = [Math.sin(a) * r, y, Math.cos(a) * r];
     if (Math.min(ponto([Math.abs(u[0]), u[1], u[2]], OLHO) - 0.02, ponto(u, NARIZ)) > 0.965) continue;
-    const rosto = smoothstep(0.6, 0.92, ponto(u, ROSTO)), acaso = (i * 0.754877) % 1;
+    const rosto = smoothstep(0.6, 0.92, ponto(u, ROSTO)), sorte = acaso(i);
     const rumo = soma(mul(unit([0, -0.6, -0.8]), 1 - rosto), mul(unit(sub(u, mul(ROSTO, ponto(u, ROSTO)))), rosto)), deita = unit(sub(rumo, mul(u, ponto(rumo, u))));
-    const longo = (0.15 - 0.06 * rosto) * (0.8 + 0.4 * acaso), fim = unit(soma(mul(u, R), mul(deita, longo)));
-    tufo(m, naPele(u, -0.008), naPele(fim, PELO * (1 - 0.6 * rosto) * (0.7 + 0.6 * acaso)), 0.092 - 0.022 * rosto, u, C, presoDaBola(u), presoDaBola(fim), i % 3 ? 'dorso' : 'corpo', i % 4 ? 'ponta' : 'manta');
+    const longo = (0.15 - 0.06 * rosto) * (0.8 + 0.4 * sorte), fim = unit(soma(mul(u, R), mul(deita, longo)));
+    yield { de: u, ate: fim, larg: 0.092 - 0.022 * rosto, sai: PELO * (1 - 0.6 * rosto) * (0.7 + 0.6 * sorte), tom: i % 3 ? 'dorso' : 'corpo', ponta: i % 4 ? 'ponta' : 'manta' };
   }
+}
+
+function molde(m: Molde): void {
+  bola(m, C, [R * 1.04, R * 0.98, R], 10, 7, presoDaBola, 'corpo');
+  pelagem(m, COURO, tufos());
   dosDoisLados((s, l) => {
     const j = `orelha${l}`;
     casca(m, [{ c: [s * 0.21, 0.58, 0.1], w: 0.085, cima: 0.05, j }, { c: [s * 0.238, 0.655, 0.1], w: 0.1, cima: 0.046, j }, { c: [s * 0.255, 0.71, 0.1], w: 0.08, cima: 0.04, j }, { c: [s * 0.263, 0.745, 0.1], w: 0.042, cima: 0.03, j }], 8, 'dorso', { bico: [s * 0.266, 0.756, 0.1] });

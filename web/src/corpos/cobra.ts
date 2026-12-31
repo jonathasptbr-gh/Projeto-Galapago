@@ -12,12 +12,12 @@ import type { Forma, Osso } from './forma';
 const GOMOS = 16, COMPRIMENTO = 2.5, GOMO = COMPRIMENTO / GOMOS;
 /** O meio do corpo fica sobre o ponto do jogo: a cabeça vai à frente dele. */
 const FRENTE = 0.85;
-/** A cabeça maior que a de verdade: de cima, é ela que diz para onde a cobra olha. */
+/** A cabeça maior que a de verdade: de cima, é ela que diz para onde a cobra olha. No molde, uma ponta de seta: larga na mandíbula, atrás, e estreita no focinho. */
 const CABECA: V3 = [1.02, 1.04, 1.08];
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.047 + 0.04 * smoothstep(0, 0.8, s) - 0.08 * smoothstep(1.25, COMPRIMENTO, s);
+const raio = (s: number): number => 0.037 + 0.039 * smoothstep(0.05, 0.8, s) - 0.07 * smoothstep(1.25, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];
@@ -28,14 +28,14 @@ function molde(m: Molde): void {
   // As selas escuras do dorso: dois anéis sim, dois não.
   casca(m, aneis, 7, (alto, k) => (alto < -0.5 ? 'ventre' : k > passos - 4 ? 'ponta' : alto > 0.35 && k % 4 < 2 ? 'mancha' : alto > 0.35 ? 'dorso' : 'corpo'));
   const cab = (z: number, y: number, w: number, cima: number, baixo: number): Anel => ({ c: [0, y, z], w, cima, baixo, j: 'cabeca' });
-  casca(m, [cab(-0.06, 0, 0.05, 0.05, 0.03), cab(0.03, 0.005, 0.1, 0.058, 0.02), cab(0.1, 0.005, 0.108, 0.062, 0.018), cab(0.19, 0, 0.072, 0.048, 0.014), cab(0.26, -0.004, 0.042, 0.03, 0.012)], 8,
-    (alto, k) => (k === 4 ? 'focinho' : alto < 0 ? 'boca' : alto > 0.6 && k < 3 ? 'mancha' : 'dorso'));
+  casca(m, [cab(-0.075, 0, 0.036, 0.036, 0.026), cab(-0.052, 0.002, 0.108, 0.042, 0.022), cab(-0.015, 0.005, 0.138, 0.052, 0.02), cab(0.1, 0.005, 0.084, 0.056, 0.018), cab(0.2, 0, 0.048, 0.04, 0.014), cab(0.27, -0.004, 0.028, 0.026, 0.012)], 8,
+    (alto, k) => (k === 5 ? 'focinho' : alto < 0 ? 'boca' : alto > 0.6 && k > 0 && k < 4 ? 'mancha' : 'dorso'));
   const que = (z: number, w: number, baixo: number): Anel => ({ c: [0, -0.016, z], w, cima: 0.01, baixo, j: 'queixo' });
-  casca(m, [que(-0.03, 0.05, 0.02), que(0.05, 0.088, 0.032), que(0.14, 0.076, 0.028), que(0.24, 0.036, 0.016)], 6, (alto) => (alto > 0 ? 'boca' : 'ventre'));
+  casca(m, [que(-0.05, 0.085, 0.022), que(-0.015, 0.118, 0.03), que(0.1, 0.072, 0.027), que(0.25, 0.026, 0.015)], 6, (alto) => (alto > 0 ? 'boca' : 'ventre'));
   dosDoisLados((s) => {
-    bola(m, [s * 0.082, 0.035, 0.12], [0.022, 0.026, 0.03], 6, 4, 'cabeca', 'olho');
-    bola(m, [s * 0.096, 0.047, 0.13], [0.008, 0.009, 0.01], 4, 3, 'cabeca', 'brilho');
-    mecha(m, [s * 0.04, -0.005, 0.21], [s * 0.038, -0.075, 0.19], 0.018, [0, 0, 1], 'cabeca', 'casco');
+    bola(m, [s * 0.058, 0.042, 0.112], [0.019, 0.022, 0.028], 6, 4, 'cabeca', 'olho');
+    bola(m, [s * 0.068, 0.054, 0.122], [0.008, 0.009, 0.01], 4, 3, 'cabeca', 'brilho');
+    mecha(m, [s * 0.03, -0.005, 0.215], [s * 0.029, -0.072, 0.195], 0.018, [0, 0, 1], 'cabeca', 'casco');
     mecha(m, [0, -0.012, 0.36], [s * 0.03, -0.01, 0.43], 0.014, [0, 1, 0], 'lingua', 'boca');
   });
   mecha(m, [0, -0.014, 0.2], [0, -0.012, 0.4], 0.022, [0, 1, 0], 'lingua', 'boca');

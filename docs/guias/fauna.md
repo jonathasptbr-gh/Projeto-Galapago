@@ -183,22 +183,28 @@ Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esqu
 
 ## Corpos em formas simples
 
-Arquivos: `corpos/molde.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/cobra.ts`, `corpos/bisao.ts`, `corpos/garca.ts`
+Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/asa.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/cobra.ts`, `corpos/bisao.ts`, `corpos/garca.ts`
 Dados: `corpos.json`
 
-Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada `CorpoAnimal` é uma malha só com juntas (uma chamada na tela e uma na sombra; menos de mil triângulos, e a bola, toda de pelo, menos de 1.500).
+Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada `CorpoAnimal` é uma malha só com juntas (uma chamada na tela e uma na sombra). Nenhum passa dos triângulos do lobo; o pelo e as penas são quase a malha inteira de quem os tem.
 
 - **Animal novo:** um arquivo com a `Forma` (juntas, molde e poses), a linha dele em `FORMAS` e o bloco em `corpos.json` (porte, peles, marchas, tempos e pontos).
 - **Pose:** `posar(nome, fase)`; `misturarPoses` faz a troca. A fase da marcha é a distância andada sobre a `passada_m` × `porte`: o pé no apoio, a bola assentada e os gomos da cobra não deslizam.
-- **Pernas:** a pose diz onde o pé pousa, e a coxa e a canela dobram até ele.
+- **Tamanho:** a bola tem um terço do comprimento do lobo; bisão e garça vêm do molde e do `porte`.
+- **Pernas:** a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Parado, o tronco do bisão não desce, e as pernas da frente ficam retas.
+- **Bisão:** o pico da corcova fica em cima das patas da frente e cai antes do meio das costas; a cabeça é larga, baixa e encostada no peito, com o olho quase coberto; a canela de trás desce quase a prumo.
+- **Asa** (`asa.ts`): braço, antebraço e mão, com uma junta por pena, e as coberteiras na mesma junta da pena que cobrem. A mesma asa voa e pousa: `asas` recebe quanto cada segmento se ergue e dobra, e `batida` dá o ciclo.
+  Ela desce esticada e mais rápido do que sobe; na subida o punho dobra, a mão atrasa e o leque fecha. Pousada, dobra em Z e se deita no flanco. O corpo sobe com a descida da asa.
 - **Peles:** `albino` é o jogador, `selvagem` a cor natural. O albino é branco de verdade: só olhos, focinho, orelha, bico, pernas da garça e casco têm cor. `pelo(neve, noite)` é o mesmo do lobo.
-- **Pelo:** `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia; `mecha` tem luz própria e lê como ponta.
+- **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos; `fiosDoTrecho` os semeia numa casca, com comprimento, largura e caimento por ponto. A bola e o bisão usam a mesma peça.
+  O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia; `mecha` tem luz própria e lê como ponta.
 - **Contato com o chão:** `contatos(nome)` dá os discos em que o corpo toca o chão na pose de agora, para a [passagem na vegetação](clima.md#passagem-na-vegetação). Os dados (`chao`) prendem cada disco a uma junta.
   A cobra toca ao longo do corpo, o bisão é largo, a garça só tem os pés, e a bola alarga quando se espalha. No salto e no voo, nenhum.
 - **Na neve:** `sobre_neve` diz quanto o corpo sobe com ela (`sobeNaNeve`): a cobra anda por cima, a bola afunda um pouco, bisão e garça pisam na terra.
 - **Pontos de adereço:** `testa`, `pescoco`, `dorso`, `flancoE`, `flancoD`, `cauda` e `boca`, os mesmos em todos, presos à junta e com o z para fora.
 - **Fotografar:** `node bench/corpos.mjs <cenas.json> <pasta>`, em `web/`, põe os corpos no chão do jogo, com a grama aberta sob eles.
 
-**Armadilhas:** perna que não alcança a passada tira o pé do chão sem que se note na foto (o teste conta os apoios). Asa fechada e aberta são duas peças, e a que não aparece encolhe. Pé erguido menos que o comprimento dos dedos raspa o chão.
+**Armadilhas:** perna que não alcança a passada tira o pé do chão sem que se note na foto (o teste conta os apoios). As juntas da asa dobram dentro do plano dela, e só `asa` o vira: girar o ombro no espaço do corpo desfaz o Z. Pena sem avesso só serve com outra por baixo.
+Pé erguido menos que o comprimento dos dedos raspa o chão.
 
 **Conferir:** teste `corpos_dos_animais`.

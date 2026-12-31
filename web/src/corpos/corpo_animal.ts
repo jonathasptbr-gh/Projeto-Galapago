@@ -192,21 +192,22 @@ export class CorpoAnimal {
     const dobra = _dobra.copy(eixo).multiplyScalar(cosseno * cima).addScaledVector(_polo, seno * cima);
     const fim = _fim.copy(eixo).multiplyScalar(longe).sub(dobra).normalize();
     _pai.setFromRotationMatrix(_m2.extractRotation(_m));
-    this.apontar(c, _pai, dobra.normalize());
+    this.apontar(c, _pai, dobra.normalize(), this.juntas[canela].position);
     _pai.multiply(c.quaternion);
-    this.apontar(this.juntas[canela], _pai, fim);
+    this.apontar(this.juntas[canela], _pai, fim, this.juntas[pe].position);
     _pai.multiply(this.juntas[canela].quaternion);
     // O pé fica no plano do chão, mais o giro da pose.
     this.juntas[pe].quaternion.copy(_pai.invert()).multiply(_q.setFromEuler(_e.set(giro, 0, 0)));
   }
 
-  /** A junta aponta o −y dela para `dir` (espaço da malha), com o z o mais à frente que der. */
-  private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3): void {
+  /** A junta leva a seguinte, que no descanso está em `filha`, para o rumo `dir` (espaço da malha), com o z o mais à frente que der. */
+  private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3, filha: THREE.Vector3): void {
     _y.copy(dir).negate();
     _z.set(0, 0, 1).addScaledVector(_y, -_y.z).normalize();
     _x.crossVectors(_y, _z);
     _q.setFromRotationMatrix(_m2.makeBasis(_x, _y, _z));
-    o.quaternion.copy(pai).invert().multiply(_q);
+    // Num molde já dobrado (o jarrete), a filha não está a prumo da junta.
+    o.quaternion.copy(pai).invert().multiply(_q).multiply(_q.setFromUnitVectors(_x.copy(filha).normalize(), _y.set(0, -1, 0)));
   }
 }
 
@@ -217,5 +218,7 @@ export const poseDe = (codigo: CodigoCorpo, nome: NomePose, fase: number): Pose 
   const voa = d.voo_m !== undefined && (nome === 'voar' || nome === 'correr') ? d.voo_m : 0;
   if (!voa) return p;
   const r = p.juntas.raiz?.d ?? [0, 0, 0];
-  return { ...p, juntas: { ...p.juntas, raiz: { ...p.juntas.raiz, d: [r[0], r[1] + voa, r[2]] } } };
+  // As pernas vão com ele: o pé da pose é dito como se o corpo estivesse no chão.
+  const pes = p.pes && Object.fromEntries(Object.entries(p.pes).map(([n, pe]) => [n, { ...pe, em: [pe.em[0], pe.em[1] + r[1] + voa, pe.em[2]] as V3 }]));
+  return { juntas: { ...p.juntas, raiz: { ...p.juntas.raiz, d: [r[0], r[1] + voa, r[2]] } }, ...(pes && { pes }) };
 };

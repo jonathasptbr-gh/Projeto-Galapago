@@ -2,14 +2,14 @@
   "_leia": "E6b, etapa 1: os corpos do jogador em formas simples, lidos por web/src/corpos/. `porte` multiplica o molde (que está em metros) e decide o tamanho entre os animais; `dobra_macia` é até que ângulo (graus) duas faces leem como uma superfície só. PELES: a cor de cada tom do molde; `albino` é o jogador, `selvagem` a cor natural (a bola de pelo só existe no jogador). `neve` multiplica o corpo com neve em volta, para ele se ler no branco. MARCHAS: `passada_m` é quanto o corpo anda num ciclo, `apoio` a parte do ciclo com o pé no chão, `alto_m` quanto o pé sobe; em metros do molde. A fase da marcha é a distância andada sobre a passada: o pé no apoio não desliza. TEMPOS: segundos de um ciclo das poses que não dependem do passo. PONTOS: onde um adereço se prende: a junta, o lugar no molde e para onde ele aponta; os nomes são os mesmos em todos. CHAO: onde o corpo abre a grama: cada ponto é um disco (`raio_m`) preso a uma junta, em metros do molde, e conta enquanto está a até `ate_m` do chão (no salto e no voo, nenhum); `por_pose` troca a lista numa pose. `sobre_neve` é quanto da altura da neve o corpo sobe: 1 pousa em cima, 0 afunda até a terra.",
   "realce": 1,
   "bola": {
-    "chao": { "ate_m": 0.13, "sobre_neve": 0.6, "pontos": [
+    "chao": { "ate_m": 0.17, "sobre_neve": 0.75, "pontos": [
         { "junta": "base", "raio_m": 0.29 }
       ], "por_pose": { "correr": [{ "junta": "raiz", "raio_m": 0.24 }] } },
-    "porte": 0.775, "dobra_macia": 52,
+    "porte": 0.517, "dobra_macia": 52,
     "peles": {
       "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "ventre": "#f1ebe7", "manta": "#ede7e4", "mancha": "#efe8e4", "ponta": "#ffffff", "pele": "#d98f8c", "focinho": "#b9545c", "olho": "#3a0c18", "brilho": "#ffffff", "casco": "#c98a86", "boca": "#a83f4a", "neve": "#fdfdff" }
     },
-    "marchas": { "andar": { "passada_m": 0.95, "apoio": 0.42, "alto_m": 0.42 }, "correr": { "passada_m": 2.45, "apoio": 1, "alto_m": 0.05 } },
+    "marchas": { "andar": { "passada_m": 1.25, "apoio": 0.4, "alto_m": 0.46 }, "correr": { "passada_m": 2.45, "apoio": 1, "alto_m": 0.05 } },
     "tempos": { "parado": 2.4, "abaixado": 3.2, "golpe": 0.9 },
     "pontos": {
       "testa": { "junta": "corpo", "em": [0, 0.64, 0.2], "para": [0, 1, 0.5] },
@@ -23,10 +23,10 @@
   },
   "cobra": {
     "chao": { "ate_m": 0.17, "sobre_neve": 1, "pontos": [
-        { "junta": "cabeca", "em": [0, 0, 0.1], "raio_m": 0.11 }, { "junta": "c0", "raio_m": 0.052 }, { "junta": "c1", "raio_m": 0.06 }, { "junta": "c2", "raio_m": 0.072 }, { "junta": "c3", "raio_m": 0.084 },
-        { "junta": "c4", "raio_m": 0.092 }, { "junta": "c5", "raio_m": 0.094 }, { "junta": "c6", "raio_m": 0.094 }, { "junta": "c7", "raio_m": 0.094 }, { "junta": "c8", "raio_m": 0.093 },
-        { "junta": "c9", "raio_m": 0.086 }, { "junta": "c10", "raio_m": 0.074 }, { "junta": "c11", "raio_m": 0.059 }, { "junta": "c12", "raio_m": 0.043 }, { "junta": "c13", "raio_m": 0.028 },
-        { "junta": "c14", "raio_m": 0.016 }, { "junta": "c15", "raio_m": 0.009 }
+        { "junta": "cabeca", "em": [0, 0, 0.08], "raio_m": 0.12 }, { "junta": "c0", "raio_m": 0.04 }, { "junta": "c1", "raio_m": 0.045 }, { "junta": "c2", "raio_m": 0.058 }, { "junta": "c3", "raio_m": 0.072 },
+        { "junta": "c4", "raio_m": 0.08 }, { "junta": "c5", "raio_m": 0.082 }, { "junta": "c6", "raio_m": 0.082 }, { "junta": "c7", "raio_m": 0.082 }, { "junta": "c8", "raio_m": 0.081 },
+        { "junta": "c9", "raio_m": 0.076 }, { "junta": "c10", "raio_m": 0.065 }, { "junta": "c11", "raio_m": 0.051 }, { "junta": "c12", "raio_m": 0.037 }, { "junta": "c13", "raio_m": 0.024 },
+        { "junta": "c14", "raio_m": 0.014 }, { "junta": "c15", "raio_m": 0.009 }
       ] },
     "porte": 1.1, "dobra_macia": 60,
     "peles": {
@@ -37,34 +37,34 @@
     "tempos": { "parado": 3.2, "abaixado": 4, "golpe": 0.8 },
     "pontos": {
       "testa": { "junta": "cabeca", "em": [0, 0.075, 0.1], "para": [0, 1, 0] },
-      "pescoco": { "junta": "c1", "em": [0, 0.07, -0.18], "para": [0, 1, 0] },
-      "dorso": { "junta": "c6", "em": [0, 0.085, -1.02], "para": [0, 1, 0] },
-      "flancoE": { "junta": "c6", "em": [0.09, 0.02, -1.02], "para": [1, 0, 0] },
-      "flancoD": { "junta": "c6", "em": [-0.09, 0.02, -1.02], "para": [-1, 0, 0] },
+      "pescoco": { "junta": "c1", "em": [0, 0.05, -0.18], "para": [0, 1, 0] },
+      "dorso": { "junta": "c6", "em": [0, 0.075, -1.02], "para": [0, 1, 0] },
+      "flancoE": { "junta": "c6", "em": [0.08, 0.02, -1.02], "para": [1, 0, 0] },
+      "flancoD": { "junta": "c6", "em": [-0.08, 0.02, -1.02], "para": [-1, 0, 0] },
       "cauda": { "junta": "c15", "em": [0, 0.02, -2.44], "para": [0, 0, -1] },
       "boca": { "junta": "cabeca", "em": [0, -0.01, 0.27], "para": [0, 0, 1] }
     }
   },
   "bisao": {
     "chao": { "ate_m": 0.72, "sobre_neve": 0, "pontos": [
-        { "junta": "tronco", "em": [0, 0.62, -0.9], "raio_m": 0.32 }, { "junta": "tronco", "em": [0, 0.54, -0.45], "raio_m": 0.36 }, { "junta": "tronco", "em": [0, 0.5, 0], "raio_m": 0.4 },
-        { "junta": "peito", "em": [0, 0.48, 0.42], "raio_m": 0.44 }, { "junta": "peito", "em": [0, 0.6, 0.8], "raio_m": 0.32 }, { "junta": "cabeca", "em": [0, 0.66, 1.3], "raio_m": 0.18 }
+        { "junta": "tronco", "em": [0, 0.62, -0.92], "raio_m": 0.33 }, { "junta": "tronco", "em": [0, 0.54, -0.45], "raio_m": 0.36 }, { "junta": "tronco", "em": [0, 0.5, 0], "raio_m": 0.4 },
+        { "junta": "peito", "em": [0, 0.48, 0.42], "raio_m": 0.44 }, { "junta": "peito", "em": [0, 0.6, 0.8], "raio_m": 0.32 }, { "junta": "cabeca", "em": [0, 0.6, 1.12], "raio_m": 0.24 }
       ] },
     "porte": 0.94, "dobra_macia": 46,
     "peles": {
       "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "ventre": "#ebe4e0", "manta": "#f1ece8", "mancha": "#f7f3f0", "ponta": "#e2d8d3", "pele": "#e6dcd7", "focinho": "#6e4248", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#6d4a4e", "boca": "#8a4a50", "neve": "#fdfdff" },
       "selvagem": { "corpo": "#8a5a34", "dorso": "#a06c3e", "ventre": "#5c3a22", "manta": "#4a2c1a", "mancha": "#38200f", "ponta": "#1f120b", "pele": "#3a2417", "focinho": "#17100d", "olho": "#0b0706", "brilho": "#ffffff", "casco": "#1a1311", "boca": "#17100d", "neve": "#ffffff" }
     },
-    "marchas": { "andar": { "passada_m": 0.92, "apoio": 0.62, "alto_m": 0.12 }, "correr": { "passada_m": 1.8, "apoio": 0.3, "alto_m": 0.24 } },
+    "marchas": { "andar": { "passada_m": 0.84, "apoio": 0.62, "alto_m": 0.12 }, "correr": { "passada_m": 1.8, "apoio": 0.3, "alto_m": 0.24 } },
     "tempos": { "parado": 3.6, "abaixado": 4.2, "golpe": 1.1 },
     "pontos": {
-      "testa": { "junta": "cabeca", "em": [0, 1.24, 1.12], "para": [0, 0.8, 0.6] },
-      "pescoco": { "junta": "peito", "em": [0, 0.56, 0.86], "para": [0, -0.6, 0.8] },
-      "dorso": { "junta": "peito", "em": [0, 1.6, 0.36], "para": [0, 1, 0] },
+      "testa": { "junta": "cabeca", "em": [0, 1.2, 1.12], "para": [0, 0.7, 0.7] },
+      "pescoco": { "junta": "peito", "em": [0, 0.6, 0.9], "para": [0, -0.6, 0.8] },
+      "dorso": { "junta": "peito", "em": [0, 1.71, 0.44], "para": [0, 1, 0] },
       "flancoE": { "junta": "tronco", "em": [0.38, 0.95, -0.35], "para": [1, 0, 0] },
       "flancoD": { "junta": "tronco", "em": [-0.38, 0.95, -0.35], "para": [-1, 0, 0] },
       "cauda": { "junta": "rabo2", "em": [0, 0.56, -1.2], "para": [0, -1, -0.2] },
-      "boca": { "junta": "cabeca", "em": [0, 0.7, 1.43], "para": [0, -0.2, 1] }
+      "boca": { "junta": "cabeca", "em": [0, 0.58, 1.33], "para": [0, -0.5, 1] }
     }
   },
   "garca": {
@@ -83,8 +83,8 @@
       "testa": { "junta": "cabeca", "em": [0, 1.43, 0.24], "para": [0, 1, 0] },
       "pescoco": { "junta": "p1", "em": [0, 0.86, 0.26], "para": [0, 0, 1] },
       "dorso": { "junta": "tronco", "em": [0, 0.88, -0.04], "para": [0, 1, -0.2] },
-      "flancoE": { "junta": "tronco", "em": [0.14, 0.72, -0.02], "para": [1, 0, 0] },
-      "flancoD": { "junta": "tronco", "em": [-0.14, 0.72, -0.02], "para": [-1, 0, 0] },
+      "flancoE": { "junta": "tronco", "em": [0.17, 0.74, -0.02], "para": [1, 0, 0] },
+      "flancoD": { "junta": "tronco", "em": [-0.17, 0.74, -0.02], "para": [-1, 0, 0] },
       "cauda": { "junta": "cauda", "em": [0, 0.62, -0.5], "para": [0, -0.2, -1] },
       "boca": { "junta": "cabeca", "em": [0, 1.36, 0.6], "para": [0, 0, 1] }
     }

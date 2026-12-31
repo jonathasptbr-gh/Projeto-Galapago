@@ -1,64 +1,98 @@
-/** O BISÃO: grande e pesado. A corcova, a manta de pelo da frente e a cabeça baixa fazem a silhueta; a garupa é magra. */
+/** O BISÃO: grande e pesado. A corcova em cima das patas da frente, a cabeça enorme, larga e baixa, encostada no peito, e a manta de pelo da frente fazem a silhueta. */
 import { smoothstep } from '../sim/rng';
-import type { V3 } from '../sim/v3';
-import { bola, casca, dosDoisLados, mecha, type Anel, type Molde, type Preso } from './molde';
+import { soma, type V3 } from '../sim/v3';
+import { bola, casca, dosDoisLados, type Anel, type Molde, type Preso } from './molde';
+import { couroDosAneis, deCima, fiosDoTrecho, pelagem, type Trecho } from './pelo';
 import { onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type Pe, type Pose } from './pose';
 import type { Forma } from './forma';
 
 /** O tronco, da garupa ao pescoço: z, topo, ventre, meia-largura e a junta. */
 const TRONCO: readonly (readonly [number, number, number, number, Preso])[] = [
-  [-1.08, 1.0, 0.84, 0.1, 'tronco'], [-1.0, 1.14, 0.68, 0.24, 'tronco'], [-0.78, 1.22, 0.6, 0.32, 'tronco'], [-0.42, 1.21, 0.54, 0.35, 'tronco'],
-  [-0.06, 1.34, 0.5, 0.39, ['tronco', 'peito', 0.4]], [0.2, 1.56, 0.47, 0.42, ['tronco', 'peito', 0.85]], [0.44, 1.64, 0.48, 0.41, 'peito'],
-  [0.68, 1.52, 0.54, 0.35, ['peito', 'cabeca', 0.15]], [0.9, 1.32, 0.64, 0.27, ['peito', 'cabeca', 0.6]], [1.02, 1.2, 0.74, 0.2, 'cabeca'],
+  [-1.1, 1.0, 0.82, 0.12, 'tronco'], [-1.02, 1.13, 0.66, 0.27, 'tronco'], [-0.8, 1.2, 0.57, 0.36, 'tronco'], [-0.42, 1.21, 0.54, 0.38, 'tronco'],
+  [-0.12, 1.28, 0.53, 0.41, ['tronco', 'peito', 0.3]], [0.1, 1.44, 0.52, 0.43, ['tronco', 'peito', 0.7]], [0.28, 1.61, 0.51, 0.44, 'peito'], [0.45, 1.69, 0.5, 0.44, 'peito'],
+  [0.63, 1.6, 0.5, 0.41, 'peito'], [0.79, 1.41, 0.48, 0.38, ['peito', 'cabeca', 0.25]], [0.94, 1.2, 0.5, 0.29, ['peito', 'cabeca', 0.6]],
 ];
-/** Onde a manta de pelo começa. */
-const MANTA_Z = 0.1;
+const ANEIS = TRONCO.map(([z, topo, ventre, w, j]): Anel => { const y = ventre + (topo - ventre) * 0.52; return { c: [0, y, z], w, cima: topo - y, baixo: y - ventre, j }; });
+/** Quanto o jarrete da perna de trás fica atrás do casco (m). */
+const JARRETE = 0.03;
+/** Em que anel a manta de pelo da frente começa, e onde ficam a corcova e o fim do pescoço. */
+const MANTA = 4.7, CORCOVA = 7, NUCA = 9.8;
 
-function perna(m: Molde, x: number, z: number, topo: number, joelho: V3, l: string, grossa: number, tomAlto: 'corpo' | 'manta'): void {
-  const pe: V3 = [x, 0.1, z];
-  casca(m, [
-    { c: [x * 0.92, topo + 0.12, z], w: grossa * 0.75, cima: grossa * 1.15, j: `coxa${l}` }, { c: [x, topo - 0.06, z], w: grossa, cima: grossa * 1.3, j: `coxa${l}` },
-    { c: joelho, w: grossa * 0.66, cima: grossa * 0.74, j: [`coxa${l}`, `canela${l}`, 0.5] }, { c: [x, 0.24, z], w: grossa * 0.46, cima: grossa * 0.5, j: `canela${l}` },
-    { c: pe, w: grossa * 0.52, cima: grossa * 0.56, j: [`canela${l}`, `pe${l}`, 0.6] },
-  ], 6, (_, k) => (k < 2 ? tomAlto : k === 2 ? 'mancha' : 'ponta'));
-  casca(m, [{ c: [x, 0.11, z + 0.01], w: grossa * 0.54, cima: grossa * 0.6, j: `pe${l}` }, { c: [x, 0, z + 0.03], w: grossa * 0.68, cima: grossa * 0.8, j: `pe${l}` }], 6, 'casco');
+/** A casca com o pelo dela: a forma e os trechos de tufos. */
+function peludo(m: Molde, aneis: readonly Anel[], trechos: readonly Trecho[]): void {
+  const couro = couroDosAneis(aneis);
+  for (const t of trechos) pelagem(m, couro, fiosDoTrecho(aneis, t), 0.022);
+}
+
+/** O perfil de uma perna, de cima para baixo: altura, meia-largura, meia-profundidade, quanto sai para a frente (m) e a junta (0 a coxa, 1 a canela, 2 o pé, com fração entre elas). */
+type Perfil = readonly (readonly [number, number, number, number, number])[];
+/** A dianteira sustenta a corcova, a prumo: antebraço de músculo cheio, o joelho marcado, a canela enxuta e o boleto antes do casco. */
+const DIANTEIRA: Perfil = [[0.9, 0.12, 0.17, -0.02, 0], [0.74, 0.17, 0.2, -0.01, 0], [0.61, 0.158, 0.178, 0.01, 0], [0.5, 0.112, 0.128, 0.008, 0], [0.425, 0.108, 0.122, 0.018, 0.5], [0.35, 0.078, 0.086, 0.004, 1], [0.22, 0.072, 0.08, -0.004, 1], [0.12, 0.09, 0.1, 0.004, 1.6]];
+/** A traseira: coxa e quadril cheios, que se fundem na garupa, e a canela quase a prumo do jarrete ao casco. */
+const TRASEIRA: Perfil = [[1.0, 0.14, 0.22, 0.08, 0], [0.82, 0.19, 0.26, 0.09, 0], [0.66, 0.17, 0.215, 0.06, 0], [0.53, 0.118, 0.142, 0.005, 0], [0.43, 0.09, 0.108, -JARRETE, 0.5], [0.34, 0.074, 0.082, -0.02, 1], [0.21, 0.07, 0.078, -0.006, 1], [0.11, 0.088, 0.096, 0, 1.6]];
+
+function perna(m: Molde, x: number, z: number, l: string, perfil: Perfil, manta: boolean): void {
+  const ossos = [`coxa${l}`, `canela${l}`, `pe${l}`], casco = perfil[perfil.length - 1][1];
+  const aneis = perfil.map(([y, w, cima, dz, j]): Anel => ({ c: [x, y, z + dz], w, cima, j: j % 1 ? [ossos[Math.floor(j)], ossos[Math.floor(j) + 1], j % 1] : ossos[j] }));
+  // A calça: o pelo comprido da perna da frente, até o joelho; na de trás, curto.
+  peludo(m, aneis, [{ de: 0.4, ate: manta ? 2.5 : 2.2, passo: manta ? 0.09 : 0.12, fio: () => ({ longo: manta ? 0.15 : 0.13, larg: 0.085, sai: manta ? 0.022 : 0.006, corre: 1, tom: manta ? 'manta' : 'corpo', ponta: manta ? 'mancha' : 'corpo' }) }]);
+  const joelho = aneis.findIndex((a) => typeof a.j !== 'string');
+  casca(m, aneis, 8, (_, k) => (k < joelho ? (manta ? 'manta' : 'corpo') : k === joelho ? 'mancha' : 'ponta'));
+  casca(m, [{ c: [x, 0.13, z + 0.01], w: casco * 1.1, cima: casco * 1.22, j: ossos[2] }, { c: [x, 0, z + 0.03], w: casco * 1.22, cima: casco * 1.42, j: ossos[2] }], 7, 'casco');
 }
 
 function molde(m: Molde): void {
-  const aneis = TRONCO.map(([z, topo, ventre, w, j]): Anel => { const y = ventre + (topo - ventre) * 0.52; return { c: [0, y, z], w, cima: topo - y, baixo: y - ventre, j }; });
-  casca(m, aneis, 10, (alto, k) => (k >= 5 ? (alto > 0.75 && k < 8 ? 'corpo' : 'manta') : alto > 0.6 ? 'dorso' : alto < -0.55 ? 'ventre' : 'corpo'));
-  // A borda da manta: mechas que caem para trás sobre a garupa magra.
-  dosDoisLados((s) => {
-    for (let i = 0; i < 7; i++) {
-      const a = 0.12 + (i / 6) * 2.3, x = Math.sin(a) * 0.41, y = 1.05 + Math.cos(a) * (Math.cos(a) > 0 ? 0.47 : 0.5), z = MANTA_Z + 0.06 * (i % 2);
-      mecha(m, [s * x, y, z + 0.08], [s * x * 1.06, y - 0.1, z - 0.24], 0.27, [s * Math.sin(a), Math.cos(a), 0.2], ['tronco', 'peito', 0.6], i < 2 ? 'corpo' : 'manta', 'mancha');
-    }
-    // A barra da manta, embaixo do peito e sobre a perna da frente.
-    for (let i = 0; i < 5; i++) mecha(m, [s * 0.32, 0.66, 0.22 + i * 0.14], [s * 0.34, 0.36 + 0.04 * (i % 2), 0.2 + i * 0.14], 0.2, [s, 0, 0.1], 'peito', 'manta', 'mancha');
-  });
-  for (let i = 0; i < 4; i++) mecha(m, [0, 0.62 - 0.01 * i, 0.5 + i * 0.13], [0, 0.32 + 0.05 * i, 0.5 + i * 0.13], 0.26, [0, 0, 1], i > 2 ? 'cabeca' : 'peito', 'manta', 'mancha');
-  // A cabeça desce do pescoço ao focinho.
-  const cab = (c: V3, w: number, cima: number): Anel => ({ c, w, cima, j: 'cabeca' });
-  casca(m, [cab([0, 1.02, 0.86], 0.25, 0.25), cab([0, 1.0, 1.06], 0.25, 0.25), cab([0, 0.9, 1.2], 0.19, 0.19), cab([0, 0.79, 1.32], 0.125, 0.13), cab([0, 0.725, 1.4], 0.094, 0.092)], 8, (alto, k) => (k >= 4 ? 'focinho' : k === 3 ? 'pele' : alto > 0 ? 'mancha' : 'manta'), { bico: [0, 0.7, 1.44] });
-  // O topete entre os chifres e a barba.
-  for (const x of [-0.13, 0, 0.13]) mecha(m, [x, 1.2, 1.02], [x * 1.1, 1.06, 1.3], 0.18, [0, 0.8, 0.6], 'cabeca', 'manta', 'mancha');
-  for (const z of [1.02, 1.14]) mecha(m, [0, 0.76, z], [0, 0.48, z - 0.02], 0.2, [0, 0, 1], 'cabeca', 'manta', 'mancha');
+  casca(m, ANEIS, 14, (alto, k) => (k > MANTA ? (alto > 0.75 && k <= CORCOVA ? 'corpo' : 'manta') : alto > 0.6 ? 'dorso' : alto < -0.55 ? 'ventre' : 'corpo'));
+  peludo(m, ANEIS, [
+    // A traseira: pelo curto e rente, que cresce aos poucos até a manta.
+    { de: 0.5, ate: MANTA, passo: 0.125, fio: (u) => {
+      const cresce = smoothstep(2.4, MANTA, u.k), tom = deCima(u) < 0.32 ? 'dorso' : deCima(u) > 0.7 ? 'ventre' : 'corpo';
+      return { longo: 0.13 + 0.07 * cresce, larg: 0.095, sai: 0.008 + 0.02 * cresce, corre: -0.9 + 0.1 * cresce, tom, ponta: deCima(u) < 0.32 ? 'dorso' : 'corpo' };
+    } },
+    // A manta: mais longa e cheia, caindo para trás e para baixo. A borda tem a ponta da cor da garupa, e uma passa na outra.
+    { de: MANTA, ate: NUCA, passo: 0.088, fio: (u) => {
+      // A corcova é clara em cima e escurece por igual para os lados e para a frente.
+      const borda = 1 - smoothstep(MANTA, MANTA + 0.8, u.k), escuro = deCima(u) + 0.4 * smoothstep(CORCOVA - 0.5, CORCOVA + 1.5, u.k), sai = 0.034 - 0.012 * smoothstep(CORCOVA, CORCOVA + 2, u.k);
+      return { longo: 0.17 + 0.03 * borda, larg: 0.095, sai, corre: -0.68, tom: escuro < 0.24 ? 'corpo' : 'manta', ponta: escuro < 0.17 || borda > 0.7 || (deCima(u) < 0.2 && u.k < CORCOVA + 1.3) ? 'corpo' : escuro < 0.3 || borda > 0.2 ? 'manta' : 'mancha' };
+    } },
+    // A saia: o pelo que pende do peito, curto para a perna aparecer.
+    { de: MANTA + 0.3, ate: NUCA, passo: 0.075, volta: [Math.PI * 0.68, Math.PI], fio: (u) => ({ longo: 0.07, larg: 0.085, sai: 0.01, corre: -0.3, pende: [0, -0.07 - 0.05 * smoothstep(CORCOVA, NUCA, u.k), 0], tom: 'manta', ponta: 'mancha' }) },
+  ]);
+  // A cabeça desce quase a prumo do pescoço ao focinho: larga e quadrada, com a testa e as bochechas cheias de pelo e só o focinho nu.
+  const cab = (y: number, z: number, w: number, cima: number): Anel => ({ c: [0, y, z], w, cima, j: 'cabeca' });
+  const cabeca = [cab(1.12, 0.8, 0.26, 0.25), cab(1.03, 0.94, 0.29, 0.26), cab(0.91, 1.05, 0.27, 0.225), cab(0.79, 1.135, 0.215, 0.175), cab(0.68, 1.2, 0.178, 0.142), cab(0.6, 1.245, 0.168, 0.128), cab(0.575, 1.262, 0.13, 0.098)], rosto = couroDosAneis(cabeca);
+  casca(m, cabeca, 12, (_, k) => (k >= 5 ? 'focinho' : k === 4 ? 'pele' : k > 1 ? 'mancha' : 'manta'));
+  const OLHO = { k: 2.15, a: 1.42 };
+  peludo(m, cabeca, [
+    // O gorro: cheio entre os chifres, cai para a frente por cima da testa.
+    { de: 0.3, ate: 2.3, passo: 0.062, volta: [0, Math.PI * 0.4], fio: (u) => ({ longo: 0.15, larg: 0.08, sai: 0.075 - 0.02 * u.k, corre: 0.92, tom: 'manta', ponta: 'mancha' }) },
+    // As bochechas: pelo que cai em volta do olho e quase o cobre.
+    { de: 0.2, ate: 3.1, passo: 0.07, volta: [Math.PI * 0.38, Math.PI], fio: (u) => (Math.hypot((u.k - OLHO.k) * 0.6, Math.abs(u.a) - OLHO.a) < 0.17 ? null : { longo: 0.14, larg: 0.08, sai: 0.045 - 0.008 * u.k, corre: 0.75, pende: [0, -0.02, 0], tom: 'manta', ponta: 'mancha' }) },
+    { de: 2.3, ate: 3.6, passo: 0.065, volta: [0, Math.PI * 0.45], fio: () => ({ longo: 0.09, larg: 0.065, sai: 0.012, corre: 0.9, tom: 'mancha', ponta: 'mancha' }) },
+  ]);
+  // A barba: larga e cheia, do queixo para baixo, colada ao pelo do peito.
+  const barba = ([[0.74, 0.96, 0.15], [0.6, 0.99, 0.135], [0.47, 1.0, 0.095], [0.38, 1.01, 0.04]] as const).map(([y, z, w]): Anel => ({ c: [0, y, z], w, cima: w * 1.15, j: 'cabeca' }));
+  casca(m, barba, 8, 'manta');
+  peludo(m, barba, [{ de: 0.2, ate: 2.9, passo: 0.075, fio: () => ({ longo: 0.13, larg: 0.075, sai: 0.024, corre: 1, pende: [0, -0.02, 0], tom: 'manta', ponta: 'mancha' }) }]);
   dosDoisLados((s, l) => {
-    const chifre = (c: V3, r: number): Anel => ({ c, w: r, cima: r, j: 'cabeca' });
-    casca(m, [chifre([s * 0.2, 1.13, 1.0], 0.062), chifre([s * 0.33, 1.15, 1.0], 0.055), chifre([s * 0.42, 1.25, 1.01], 0.04), chifre([s * 0.43, 1.36, 1.03], 0.018)], 6, (_, k) => (k > 1 ? 'casco' : 'pele'), { lado: [0, 0, 1], bico: [s * 0.41, 1.42, 1.04] });
-    mecha(m, [s * 0.22, 1.05, 0.95], [s * 0.42, 1.0, 0.9], 0.13, [0, 0.3, 1], 'cabeca', 'pele', 'manta');
-    bola(m, [s * 0.185, 0.97, 1.17], [0.028, 0.034, 0.032], 6, 4, 'cabeca', 'olho');
-    bola(m, [s * 0.202, 0.985, 1.186], [0.01, 0.01, 0.01], 4, 3, 'cabeca', 'brilho');
-    perna(m, s * 0.24, 0.46, 0.72, [s * 0.24, 0.4, 0.49], `F${l}`, 0.135, 'manta');
-    perna(m, s * 0.22, -0.74, 0.76, [s * 0.22, 0.42, -0.8], `T${l}`, 0.15, 'corpo');
+    const daCabeca = (c: V3, r: number): Anel => ({ c, w: r, cima: r, j: 'cabeca' });
+    // O chifre sai do lado da testa, curto e grosso, e vira para cima. A orelha fica embaixo dele, no meio do pelo.
+    casca(m, [daCabeca([s * 0.22, 1.1, 0.93], 0.07), daCabeca([s * 0.36, 1.1, 0.95], 0.062), daCabeca([s * 0.445, 1.17, 0.97], 0.046), daCabeca([s * 0.46, 1.27, 0.98], 0.022)], 7, (_, k) => (k > 0 ? 'casco' : 'pele'), { lado: [0, 0, 1], bico: [s * 0.44, 1.33, 0.98] });
+    casca(m, [daCabeca([s * 0.25, 1.0, 0.87], 0.03), daCabeca([s * 0.34, 0.97, 0.84], 0.05), daCabeca([s * 0.4, 0.93, 0.83], 0.028)], 6, 'manta', { lado: [0, 1, 0], bico: [s * 0.425, 0.915, 0.825] });
+    bola(m, rosto.pele({ k: OLHO.k, a: s * OLHO.a }, -0.004), [0.024, 0.03, 0.028], 6, 4, 'cabeca', 'olho');
+    bola(m, soma(rosto.pele({ k: OLHO.k, a: s * OLHO.a }, 0.014), [0, 0.012, 0.012]), [0.009, 0.009, 0.009], 4, 3, 'cabeca', 'brilho');
+    perna(m, s * 0.24, 0.46, `F${l}`, DIANTEIRA, true);
+    perna(m, s * 0.22, -0.8, `T${l}`, TRASEIRA, false);
   });
   const cauda = (c: V3, r: number, j: Preso): Anel => ({ c, w: r, cima: r, j });
   casca(m, [cauda([0, 1.06, -1.06], 0.04, 'rabo1'), cauda([0, 0.88, -1.16], 0.032, ['rabo1', 'rabo2', 0.5]), cauda([0, 0.72, -1.18], 0.028, 'rabo2')], 5, 'corpo');
-  for (const x of [-0.03, 0.03]) mecha(m, [x, 0.74, -1.18], [x * 1.5, 0.5, -1.2], 0.1, [x, 0, -1], 'rabo2', 'mancha', 'ponta');
+  const pincel = [cauda([0, 0.76, -1.18], 0.03, 'rabo2'), cauda([0, 0.66, -1.185], 0.045, 'rabo2'), cauda([0, 0.54, -1.19], 0.015, 'rabo2')];
+  casca(m, pincel, 5, 'mancha');
+  peludo(m, pincel, [{ de: 0.1, ate: 1.7, passo: 0.05, fio: () => ({ longo: 0.11, larg: 0.05, sai: 0.012, corre: 1, tom: 'mancha', ponta: 'ponta' }) }]);
 }
 
 /** Os quatro pés em descanso. */
-const PES: Readonly<Record<string, V3>> = { FE: [0.24, 0.1, 0.46], FD: [-0.24, 0.1, 0.46], TE: [0.22, 0.1, -0.74], TD: [-0.22, 0.1, -0.74] };
+const PES: Readonly<Record<string, V3>> = { FE: [0.24, 0.1, 0.46], FD: [-0.24, 0.1, 0.46], TE: [0.22, 0.1, -0.8], TD: [-0.22, 0.1, -0.8] };
 const ASSENTADOS: Readonly<Record<string, Pe>> = Object.fromEntries(Object.entries(PES).map(([n, em]) => [n, { em }]));
 /** Em que ponto do ciclo cada pé pousa: o passo de quatro tempos e o galope pesado, em que as da frente e as de trás batem quase juntas. */
 const FASES = { andar: { TE: 0, FE: 0.25, TD: 0.5, FD: 0.75 }, correr: { TE: 0, TD: 0.1, FE: 0.48, FD: 0.58 } } as const;
@@ -79,37 +113,38 @@ const FIRME: Readonly<Record<string, Pe>> = { FE: { em: [0.31, 0.1, 0.56] }, FD:
 function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
   switch (nome) {
     case 'andar': return marchando(f, marcha!, FASES.andar, {
-      tronco: { d: [0.02 * onda(f), -0.09 + 0.012 * onda(2 * f), 0], g: [0, 0, 0.025 * onda(f)] }, peito: { g: [0.02 * onda(2 * f, 0.2), 0, 0] },
-      cabeca: { g: [0.1 + 0.07 * onda(2 * f, 0.1), 0.03 * onda(f), 0] }, ...rabo(-0.1, 0.12 * onda(f)),
+      tronco: { d: [0.02 * onda(f), -0.062 + 0.008 * onda(2 * f), 0], g: [0, 0, 0.025 * onda(f)] }, peito: { g: [0.02 * onda(2 * f, 0.2), 0, 0] },
+      cabeca: { g: [0.02 + 0.07 * onda(2 * f, 0.1), 0.03 * onda(f), 0] }, ...rabo(-0.1, 0.12 * onda(f)),
     });
     case 'correr': return marchando(f, marcha!, FASES.correr, {
       tronco: { d: [0, -0.13 + 0.035 * onda(f, 0.42), 0], g: [0.05 * onda(f, 0.12), 0, 0] }, peito: { g: [0.03 * onda(f, 0.3), 0, 0] },
-      cabeca: { d: [0, -0.05, 0.02], g: [0.42 + 0.12 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
+      cabeca: { d: [0, -0.02, 0.02], g: [0.16 + 0.12 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
     });
     // Abaixado: o peito perto do chão, a cabeça rente a ele e as patas abertas.
-    case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, -0.04, 0.03], g: [0.02, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
+    case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, 0.05, 0.04], g: [-0.3, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
     // A cabeçada: recolhe o peso, enterra a cabeça, sobe com tudo e volta.
     case 'golpe': {
-      const pe: Pose = { juntas: { tronco: { d: [0, -0.03, 0] }, peito: {}, cabeca: {}, ...rabo(0, 0) }, pes: ASSENTADOS };
+      const pe: Pose = { juntas: { tronco: {}, peito: {}, cabeca: {}, ...rabo(0, 0) }, pes: ASSENTADOS };
       return porChaves([[0, pe],
-        [0.36, { juntas: { tronco: { d: [0, -0.1, -0.2], g: [0.06, 0, 0] }, peito: { g: [0.12, 0, 0] }, cabeca: { d: [0, -0.1, -0.02], g: [0.75, 0, 0] }, ...rabo(0.5, 0) }, pes: FIRME }],
+        [0.36, { juntas: { tronco: { d: [0, -0.1, -0.2], g: [0.06, 0, 0] }, peito: { g: [0.12, 0, 0] }, cabeca: { d: [0, -0.06, 0.02], g: [0.45, 0, 0] }, ...rabo(0.5, 0) }, pes: FIRME }],
         [0.5, { juntas: { tronco: { d: [0, -0.02, 0.24], g: [-0.02, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.02, 0.1], g: [0.35, 0, 0] }, ...rabo(1.1, 0) }, pes: FIRME }],
-        [0.62, { juntas: { tronco: { d: [0, 0.03, 0.26], g: [-0.12, 0, 0] }, peito: { g: [-0.1, 0, 0] }, cabeca: { d: [0, 0.06, 0.08], g: [-0.42, 0, 0] }, ...rabo(1.3, 0) }, pes: FIRME }], [1, pe]], f);
+        [0.62, { juntas: { tronco: { d: [0, -0.05, 0.22], g: [-0.06, 0, 0] }, peito: { g: [-0.08, 0, 0] }, cabeca: { d: [0, 0.06, 0.08], g: [-0.42, 0, 0] }, ...rabo(1.3, 0) }, pes: FIRME }], [1, pe]], f);
     }
-    default: return { juntas: { tronco: { d: [0, -0.03 + 0.006 * onda(f), 0] }, peito: { e: [1 + 0.008 * onda(f), 1, 1] }, cabeca: { g: [0.05 + 0.04 * onda(f, 0.3), 0.08 * onda(f), 0] }, ...rabo(-0.05, 0.3 * smoothstep(0.5, 0.6, f) * onda(3 * f)) }, pes: ASSENTADOS };
+    // Parado, o tronco não desce: a perna da frente fica reta, a prumo, e a de trás com o jarrete do molde. Ele respira para os lados.
+    default: return { juntas: { tronco: { e: [1 + 0.006 * onda(f), 1, 1] }, cabeca: { g: [0.02 + 0.03 * onda(f, 0.3), 0.08 * onda(f), 0] }, ...rabo(-0.05, 0.3 * smoothstep(0.5, 0.6, f) * onda(3 * f)) }, pes: ASSENTADOS };
   }
 }
 
-const daPerna = (l: string, x: number, z: number, topo: number, joelhoY: number): Record<string, Forma['juntas'][string]> => ({
-  [`coxa${l}`]: { pai: l[0] === 'F' ? 'peito' : 'tronco', em: [x, topo, z] }, [`canela${l}`]: { pai: `coxa${l}`, em: [x, joelhoY, z] }, [`pe${l}`]: { pai: `canela${l}`, em: [x, 0.1, z] },
+const daPerna = (l: string, x: number, z: number, topo: number, joelhoY: number, quadril = 0, recua = 0): Record<string, Forma['juntas'][string]> => ({
+  [`coxa${l}`]: { pai: l[0] === 'F' ? 'peito' : 'tronco', em: [x, topo, z + quadril] }, [`canela${l}`]: { pai: `coxa${l}`, em: [x, joelhoY, z - recua] }, [`pe${l}`]: { pai: `canela${l}`, em: [x, 0.1, z] },
 });
 const noPe = (l: string, joelho: 1 | -1): NonNullable<Forma['pernas']>[string] => ({ coxa: `coxa${l}`, canela: `canela${l}`, pe: `pe${l}`, joelho });
 
 export const BISAO: Forma = {
   juntas: {
-    raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.95, -0.4] }, peito: { pai: 'tronco', em: [0, 1.0, 0.1] }, cabeca: { pai: 'peito', em: [0, 1.12, 0.82] },
+    raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.95, -0.4] }, peito: { pai: 'tronco', em: [0, 1.0, 0.1] }, cabeca: { pai: 'peito', em: [0, 1.12, 0.74] },
     rabo1: { pai: 'tronco', em: [0, 1.06, -1.05] }, rabo2: { pai: 'rabo1', em: [0, 0.86, -1.16] },
-    ...daPerna('FE', 0.24, 0.46, 0.76, 0.42), ...daPerna('FD', -0.24, 0.46, 0.76, 0.42), ...daPerna('TE', 0.22, -0.74, 0.8, 0.44), ...daPerna('TD', -0.22, -0.74, 0.8, 0.44),
+    ...daPerna('FE', 0.24, 0.46, 0.76, 0.42), ...daPerna('FD', -0.24, 0.46, 0.76, 0.42), ...daPerna('TE', 0.22, -0.8, 0.84, 0.43, 0.08, JARRETE), ...daPerna('TD', -0.22, -0.8, 0.84, 0.43, 0.08, JARRETE),
   },
   pernas: { FE: noPe('FE', 1), FD: noPe('FD', 1), TE: noPe('TE', -1), TD: noPe('TD', -1) },
   molde, pose,

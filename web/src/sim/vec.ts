@@ -47,6 +47,8 @@ export const chaveInteira = (x: number, z: number): number => (x + 0x8000) * 0x1
 
 /** Uma volta (rad). */
 export const TAU = Math.PI * 2;
+/** Um grau em radianos. */
+export const GRAU = Math.PI / 180;
 
 export const angle = (a: Vec2): number => Math.atan2(a.y, a.x);
 export const fromAngle = (rad: number): Vec2 => ({ x: Math.cos(rad), y: Math.sin(rad) });

@@ -1,7 +1,7 @@
 /** O lado da página de `corpos.mjs`: os corpos numa bancada vazia, para acertar a forma sem abrir o mundo. */
 import * as THREE from 'three';
-import { CorpoAnimal, dadosDoCorpo, marchaDe, sobeNaNeve, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
-import type { NomePose } from '../src/corpos/pose';
+import { CorpoAnimal, dadosDoCorpo, marchaDe, poseDe, sobeNaNeve, type CodigoCorpo, type NomePele } from '../src/corpos/corpo_animal';
+import { misturarPoses, type NomePose } from '../src/corpos/pose';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, type EstiloCriatura } from '../src/estilo';
 import { ritmoDoLobo } from '../src/patas_lobo';
@@ -13,7 +13,7 @@ import { lerVolume } from '../src/sim/relevo';
 import { alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 
-export interface Peca { codigo: CodigoCorpo; pele?: NomePele; pose?: NomePose; fase?: number; x?: number; z?: number; rumo?: number; pontos?: boolean }
+export interface Peca { codigo: CodigoCorpo; pele?: NomePele; pose?: NomePose; fase?: number; x?: number; z?: number; rumo?: number; pontos?: boolean; /** A mistura com outra pose: `quanto` de `para`, na fase `faseDe`. */ para?: NomePose; quanto?: number; faseDe?: number; /** Quanto o tamanho muda, só na foto. */ escala?: number }
 export interface Vista { pecas: Peca[]; w: number; h: number; altura: number; pitch: number; yaw?: number; foco?: [number, number, number]; fundo?: string; chao?: string; /** Risca o chão de meio em meio metro: no filme, mostra se o pé desliza. */ grade?: boolean }
 
 const MARCADOR = new THREE.SphereGeometry(0.045, 8, 6), PINO = new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5).rotateX(Math.PI / 2).translate(0, 0, 0.11);
@@ -24,6 +24,14 @@ export function marcarPontos(corpo: CorpoAnimal): void {
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 7, 0.9, 0.45), depthTest: false, transparent: true });
     for (const g of [MARCADOR, PINO]) { const m = new THREE.Mesh(g, mat); m.renderOrder = 999; o.add(m); }
   });
+}
+
+/** A pose e o tamanho que a peça pede. */
+function arrumar(c: CorpoAnimal, p: Omit<Peca, 'codigo' | 'pele'>): void {
+  const de = p.pose ?? 'parado', fase = p.fase ?? 0;
+  c.root.scale.multiplyScalar(p.escala ?? 1);
+  if (p.para) c.aplicar(misturarPoses(poseDe(c.codigo, de, fase), poseDe(c.codigo, p.para, p.faseDe ?? 0), p.quanto ?? 0));
+  else c.posar(de, fase);
 }
 
 let desenho: THREE.WebGLRenderer | null = null;
@@ -38,6 +46,7 @@ export function bancada(v: Vista): { url: string; triangulos: Record<string, num
   sol.position.set(-4, 7, 3);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.normalBias = 0.02;
   Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   cena.add(sol, new THREE.HemisphereLight('#cfe2ff', '#6b6a4a', 1.15));
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: v.chao ?? v.fundo ?? '#7f9a5a', roughness: 1 }));
@@ -55,7 +64,7 @@ export function bancada(v: Vista): { url: string; triangulos: Record<string, num
     const c = new CorpoAnimal(p.codigo, p.pele);
     c.root.position.set(p.x ?? 0, 0, p.z ?? 0);
     c.root.rotation.y = p.rumo ?? 0;
-    c.posar(p.pose ?? 'parado', p.fase ?? 0);
+    arrumar(c, p);
     if (p.pontos) marcarPontos(c);
     cena.add(c.root);
     triangulos[p.codigo] = c.triangulos;
@@ -103,7 +112,7 @@ export async function porNoJogo(pecas: NoJogo[], cx: number, cz: number): Promis
       lobo = wolf;
     } else {
       const c = new CorpoAnimal(p.codigo, p.pele === 'hoje' ? 'albino' : p.pele);
-      c.posar(p.pose ?? 'parado', p.fase ?? 0);
+      arrumar(c, p);
       c.pelo(neve, 0);
       if (p.pontos) marcarPontos(c);
       c.root.position.set(x, y + sobeNaNeve(p.codigo, neve, VOLUME), z);
