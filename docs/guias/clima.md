@@ -2,7 +2,7 @@
 
 O relógio manda na estação e na luz; o clima manda na chuva, na neve e na força do vento; o chão, as plantas e os bichos respondem. As regras moram em `web/src/sim/` e os números em `dados/`.
 
-A chuva que enche poças e rios está na [água](agua.md); quem sai e quem some em cada tempo, na [fauna](fauna.md#volta-e-abrigo-da-microfauna); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
+A chuva que enche poças e rios está nos [rios](rios.md#chuva-e-cheia); quem sai e quem some em cada tempo, na [fauna](fauna.md#volta-e-abrigo-da-microfauna); a paleta do céu e o estilo, na [arte](arte.md#o-visual-do-jogo).
 
 ## Relógio e calendário
 

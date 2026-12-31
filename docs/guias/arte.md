@@ -80,7 +80,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Moita da beira e da mata:** projeta os próprios tufos, deitados na altura de cada um, com o recorte de folha do atlas: os do pé, os do meio e o mais alto, que já cobrem a mancha de todos. `sombraDasMoitas` os monta no Worker, numa malha que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
   - A moita lê o mapa `FOLGA_SOMBRA_ARBUSTO` mais perto do sol, para o tufo não se cortar na própria sombra.
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
-- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
+- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#microfauna-e3d), como a copa, a árvore caída e o [junco](beira.md#faixa-de-abrigo-do-junco). A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); testes `mancha_contato` e `mancha_queimada` (a moita queimada não esconde).
 
@@ -98,7 +98,7 @@ A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só de
 
 - **Composição** (`COMPOSICOES`): um bloco, dois encostados, um partido por uma fenda, um baixo e comprido, três portes ou, só na rocha em camadas e mais rara, bancos na mesma rocha. Os blocos são das famílias da montanha de pedra (`criarForma`).
 - **Lugar** (`LUGARES_DA_PEDRA`): na encosta a quina é viva; no campo, gasta e quente; na mata, arredondada, escura e com limo no pé. A cor é a do paredão ([montanha](mundo.md#montanha)).
-- **Custo:** as de um chunk vão com as [da água](agua.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA`, menor que a pata, a pedra sai de um conjunto fixo (`sementeDaForma`), sem quina gasta: são muitas, e montar cada uma atrasaria o chão.
+- **Custo:** as de um chunk vão com as [da água](beira.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA`, menor que a pata, a pedra sai de um conjunto fixo (`sementeDaForma`), sem quina gasta: são muitas, e montar cada uma atrasaria o chão.
 - **O que barra** (`Unica.pegada`): uma cápsula no rumo mais comprido da pedra vista, com a altura do topo dela. A medida fica num `Float64Array`, não em campos: no V8 do Node 24.22 dois objetos às vezes dividiam os números dos campos, e a pedra barraria com a medida de outra.
 - **Conferir:** testes `pedras_forma` e `pedras_do_rio_malha`.
 
@@ -177,7 +177,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
     - Ela borbulha: o volume vai e vem (`borbulho`), num desenho que só volta depois de um minuto.
   - **Cachoeira:** cada queda da montanha tem a voz dela (`vozDaQueda`), do lugar onde a água bate no poço: a força sai da batida e da altura, e o som vai mais longe que o do rio (`area.queda.distancia`).
-    - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
+    - É a gravação do rio mais lenta; a da [coluna](rios.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
 - **Bichos** ([`sim/som_bichos.ts`](../../web/src/sim/som_bichos.ts), `area.bichos`): cada som sai de um pássaro, sapo, cigarra ou nuvem de insetos da [microfauna](fauna.md#microfauna-e3d), do lugar e da altura dele, e o acompanha enquanto soa. Rato e peixe não têm som.
   - **Regra do operador:** o número e a distância mandam. Cada um canta uma frase e faz a sua pausa (`pausa_s`), sempre com o mesmo timbre e tom; vários se ouvem como vários, até `vozes_max` ao mesmo tempo, e juntos não passam de `soma_max`. O volume some antes de o bicho sair da lista da microfauna.

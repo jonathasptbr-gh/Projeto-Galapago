@@ -28,7 +28,7 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 - **Relevo:** bacias de 256 u ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)); `elevacao` de 0 a 1, do fundo ao divisor, com serras de crista numa faixa de ruído ([`campo.ts`](../../web/src/sim/mapa/campo.ts)). O perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva 0,5 a 5 u e 1,0 a 12 u.
 - **Bioma:** o peso `montanha` do código é a **serra** de hoje, pela elevação (0,48–0,64). Aqui ela se chama **serra baixa**, e o bioma novo, **montanha**; no código, o campo novo seria *macico* e o peso, outro índice.
 - **Andar e pular** (`regra` de `relevo.json`): acima de 70° não se entra; de 35° a 70° a marcha cai até 40% e, correndo, ela sobe aos saltos; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca.
-- **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
+- **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([rios](../guias/rios.md)).
 - **Temperatura:** o jogo ainda não tem temperatura por lugar. A conta decidida é por nível (1 + 7·h, saturado em 8), com o topo da serra amena a −9 °C ([GL2 e GL3](biomas.md#a-conta-da-temperatura-gl2)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).
 - **Câmera** ([`controls.ts`](../../web/src/controls.ts)): ortográfica de longe e em perspectiva de perto, 6 a 18,75 u na vertical da tela, inclinada −51° na partida (a mais longe) e −23° no zoom mais perto.
@@ -159,7 +159,7 @@ Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, a
 - **Nascentes:** fonte de cada afluente; vazão sazonal quando o GL2 existir (cheia de degelo na primavera, fio no fim do verão).
 - **Lagos de circo:** raio 6–15 u, fundo de 1–2 u, nível = a soleira do circo; transbordam por ela numa queda. Água parada e escura, beira de pedra e cascalho, sem junco acima da linha de árvore.
 - **Lago de altitude:** o terminal de uma bacia dentro do núcleo. É o lago de hoje com beira de montanha: menos pântano, mais cascalho e laje.
-- **Cachoeiras:** a queda a prumo em degraus, com poço, espuma e névoa, [já existe](../guias/agua.md#cachoeira-a-prumo). Faltam a **grande de 15–25 u**, rara, na borda de um vale suspenso ou de um paredão; a parede molhada e escura atrás; e uma **trilha lateral** que sobe ao lado, em ziguezague.
+- **Cachoeiras:** a queda a prumo em degraus, com poço, espuma e névoa, [já existe](../guias/rios.md#cachoeira-a-prumo). Faltam a **grande de 15–25 u**, rara, na borda de um vale suspenso ou de um paredão; a parede molhada e escura atrás; e uma **trilha lateral** que sobe ao lado, em ziguezague.
 - **Corredeiras:** a água branca de hoje, mais longas e largas na montanha.
 - **Desfiladeiro e cânion:** quando o vale não consegue contornar um espigão dentro da bacia, o rio **corta**: **10–25 u de fundo**, 4–10 u de chão, 60–300 u de comprimento, no máximo um por maciço.
   - Saídas laterais a cada 30–60 u, alternando os lados, e uma trilha de borda lá em cima. O fundo é laje com corredeira; o lobo anda pelo rio raso ou pela margem de pedra.
