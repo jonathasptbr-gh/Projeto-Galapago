@@ -371,8 +371,10 @@ class Camada implements CamadaFruto {
   private aplicarContagem(n: number): void {
     this.visiveis = n;
     this.sujo = true;
-    // Sem recorte (ou antes do primeiro): a malha desenha todos os visíveis.
-    this.copiarTodos();
+    // Antes do primeiro recorte (a malha nova sobe à placa inteira, `subida_adiantada`), todos os visíveis.
+    // Depois dele quem copia é o recorte, que vem antes de todo desenho; sem fruto ele nem roda, e a malha se apaga aqui.
+    if (this.geracao < 0) this.copiarTodos();
+    else if (n === 0) this.subir((this.naVista = 0));
   }
 
   /** A malha com todos os visíveis do calendário, na ordem dele (o caminho de antes). */
