@@ -1,0 +1,735 @@
+diff --git a/web/src/agua_correnteza.ts b/web/src/agua_correnteza.ts
+index eacd7723..c9c8c6a2 100644
+--- a/web/src/agua_correnteza.ts
++++ b/web/src/agua_correnteza.ts
+@@ -128,6 +128,11 @@ export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsul
+         float longeC = smoothstep(0.05, 0.6, d0);
+         float quebraC = mix(1.0, smoothstep(0.26 + 0.2 * longeC, 0.6 + 0.16 * longeC, aguaQuebra(dirF, vel)), naCorrente * smoothstep(0.02, 0.12, d0));
+         float aneis = aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - naCorrente);
++#ifdef CRISTAL
++        if (marca > 0.4) tracoMenor = min(tracoMenor, d0);
++        contato *= naCorrente;
++        aneis *= 0.4;
++#endif
+         float esp = max(contato * 0.8 * quebraC, aneis) * abrigo * marca;
+         // Rio acima fica só a água que se levanta contra a pedra, sem espuma.
+         float bate = exp(-(d0 / 0.14) * (d0 / 0.14)) * smoothstep(0.1, 0.8, -face) * corre * marca;
+@@ -202,11 +207,24 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
+             float amp = vida * vida * -i.x / (1.0 + raio * 0.6);
+             aguaRastroInclinacao += rel / max(d, 1e-3) * (2.0 * faixa * g / largura) * amp * 0.028;
+             aguaRastroPresenca = max(aguaRastroPresenca, g * amp);
++#ifdef RASTRO_NITIDO
++            if (abs(d - raio) < abs(vincoN)) { vincoN = d - raio; vincoForca = min(1.0, amp * 1.6); }
++            continue;
++#endif
+             espumaFluxo = max(espumaFluxo, g * amp * 0.55 * smoothstep(0.65 - 0.35 * vida, 0.89 - 0.25 * vida, aguaQuebra(dirF, vel)));
+             continue;
+           }
+           if (!naCaixa) break;
+           if (i.x > 0.0 && k > 0 && dadosAntes.x >= 0.0) {
++#ifdef RASTRO_NITIDO
++            {
++              // O meio dos dois braços é o caminho dela.
++              vec2 a = (antes.xy + antes.zw) * 0.5, seg = (e.xy + e.zw) * 0.5 - a, rel = vAguaXZ - a;
++              float t = clamp(dot(rel, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
++              float idade = mix(dadosAntes.y, i.y, t);
++              trilhaMenor = max(trilhaMenor, max(0.0, 1.0 - idade / 3.2) * max(0.0, 1.0 - length(rel - seg * t) / (0.24 + 0.1 * idade)) * smoothstep(0.0, 0.3, i.x));
++            }
++#endif
+             bool ultimo = float(k + 1) >= uAguaEpicentrosN || uAguaEpicentrosDir[min(k + 1, ${MAX_EPICENTROS_AGUA - 1})].x <= 0.0;
+             for (int lado = 0; lado < 2; lado++) {
+               vec2 a = lado == 0 ? antes.xy : antes.zw;
+@@ -241,6 +259,10 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
+           float amp = smoothstep(0.0, 0.7, vida) * smoothstep(0.0, 0.3, dados.x) * (0.35 + 0.65 * dados.x) * exp(-c.y / (w * w));
+           aguaRastroInclinacao -= (lado == 0 ? foraE : foraD) * crista.y * w * amp * 0.16;
+           aguaRastroPresenca = max(aguaRastroPresenca, crista.x * amp);
++#ifdef RASTRO_NITIDO
++          if (abs(c.x) < abs(vincoN)) { vincoN = c.x; vincoForca = amp; }
++          continue;
++#endif
+           float quebraV = smoothstep(0.55 - 0.25 * vida, 0.85 - 0.25 * vida, aguaQuebra(dirF, vel));
+           espumaFluxo = max(espumaFluxo, crista.x * amp * (0.18 + 0.6 * quebraV));
+         }
+diff --git a/web/src/agua_menor.ts b/web/src/agua_menor.ts
+index fcaa450c..23ac3882 100644
+--- a/web/src/agua_menor.ts
++++ b/web/src/agua_menor.ts
+@@ -9,6 +9,7 @@
+  */
+ import * as THREE from 'three';
+ import { GRAVA_AGUA_PLANA } from './agua_plana';
++import { temPeca } from './sim/ensaio_agua';
+ 
+ /** Pixels da tela por pixel da água, em cada lado. */
+ export const FATOR_DA_AGUA = 3;
+@@ -26,11 +27,14 @@ const DESVIO_MAX = 0.8;
+ /** K passa de 1 na cáustica. */
+ const K_MAX = 1.7;
+ 
+-export const uniformsAguaMenor = { tAguaA: { value: null as THREE.Texture | null }, tAguaK: { value: null as THREE.Texture | null }, tAguaD: { value: null as THREE.Texture | null } };
++export const uniformsAguaMenor = { tAguaA: { value: null as THREE.Texture | null }, tAguaK: { value: null as THREE.Texture | null }, tAguaD: { value: null as THREE.Texture | null }, tAguaT: { value: null as THREE.Texture | null } };
+ 
+ export const DECLARA_AGUA_MENOR = `#ifdef AGUA_MENOR
+ layout(location = 1) out highp vec4 saiK;
+ layout(location = 2) out highp vec4 saiD;
++#ifdef CRISTAL
++layout(location = 3) out highp vec4 saiT;
++#endif
+ vec3 kFundo = vec3(0.0);
+ vec2 desvioMenor = vec2(0.0);
+ float margemMenor = 1.0;
+@@ -45,8 +49,14 @@ export const GRAVA_AGUA_MENOR = `#ifdef AGUA_MENOR
+   kFundo *= 1.0 - fogFactor;
+ #endif
+   saiK = vec4(kFundo / ${K_MAX}, gl_FragColor.a);
++#ifdef CRISTAL
++  saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, margemMenor + 0.1, gl_FragColor.a);
++  // r: até 0,5 a distância ao objeto; daí para cima, a trilha de espuma. g e b: a crista do rastro.
++  saiT = vec4(trilhaMenor > 0.0 ? 0.5 + 0.5 * trilhaMenor : 0.5 * clamp(tracoMenor / 0.5, 0.0, 1.0), clamp(vincoN / 1.5 + 0.5, 0.0, 1.0), vincoForca, gl_FragColor.a);
++#else
+   saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) * 2.0, gl_FragColor.a);
+ #endif
++#endif
+ #endif`;
+ 
+ /** O fragmento da lâmina que compõe. Sem `discard`: a placa rejeita pela profundidade antes de rodar. */
+@@ -59,17 +69,71 @@ uniform float uAguaRefracaoForca;
+ uniform sampler2D tAguaA;
+ uniform sampler2D tAguaK;
+ uniform sampler2D tAguaD;
++#ifdef CRISTAL
++uniform sampler2D tAguaT;
++uniform sampler2D tAguaCaustica;
++uniform vec3 uAguaLuz;
++uniform float uAguaTempo;
++varying vec2 vAguaXZ;
++// Um traço fino, a onde u da borda, quebrado por q (0..1).
++float tracoFino(float d, float onde, float meia, float q, float falha) {
++  float px = fwidth(d) * 0.7;
++  float m = meia * smoothstep(falha, falha + 0.25, q);
++  return (1.0 - smoothstep(m - px, m + px, abs(d - onde))) * step(0.004, m);
++}
++#endif
+ void main() {
+   vec2 uv = gl_FragCoord.xy / uAguaTela;
+   vec4 d = texture2D(tAguaD, uv);
+   float inv = 1.0 / max(d.a, 0.004);
+   vec2 desvio = (d.rg * inv - 0.5) * ${2 * DESVIO_MAX} * uAguaRefracaoForca;
++#ifdef CRISTAL
++  vec3 riscoT = texture2D(tAguaT, uv).rgb * inv;
++  float nV = (riscoT.g - 0.5) * 1.5;
++  vec2 paraFora = vec2(dFdx(nV), dFdy(nV));
++  float pxV = length(paraFora);
++  // A dobra: um tubo d'água de meia largura LV, que entorta o fundo e tem um fio claro em cada borda.
++  const float LV = 0.11;
++  float naDobra = riscoT.b * (1.0 - smoothstep(LV - pxV, LV + pxV, abs(nV)));
++  desvio += paraFora / max(pxV, 1e-5) * sin(clamp(nV / LV, -1.0, 1.0) * 3.1416) * naDobra * 0.012;
++#endif
+   vec4 fundoAqui = texture2D(tAguaFundo, uv);
+   vec4 fundoDesv = texture2D(tAguaFundo, uv + desvio);
+   // Só o leito desvia (o alfa da cena o marca), como na água cheia.
+   vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+-  float recorte = smoothstep(-0.02, 0.05, d.b * inv * 0.5 - 0.1) * step(0.004, d.a);
+-  gl_FragColor = vec4((texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv, vColor.a * opacity * recorte);
++#ifdef CRISTAL
++  float margem = d.b * inv - 0.1;
++#else
++  float margem = d.b * inv * 0.5 - 0.1;
++#endif
++  float recorte = smoothstep(-0.02, 0.05, margem) * step(0.004, d.a);
++  vec3 cor = (texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv;
++#ifdef CRISTAL
++  float objeto = min(riscoT.r, 0.5), trilha = max(0.0, riscoT.r * 2.0 - 1.0);
++  // A quebra anda devagar ao longo da borda; três senos bastam.
++  vec2 pq = vAguaXZ;
++  float q = 0.5 + 0.5 * sin(pq.x * 2.3 + pq.y * 1.1 + 1.7 * sin(pq.y * 1.9 - pq.x * 0.7 + uAguaTempo * 0.25));
++  float q2 = 0.5 + 0.5 * sin(pq.x * -1.7 + pq.y * 2.7 + 1.5 * sin(pq.x * 2.1 + uAguaTempo * 0.2) + 2.0);
++  float balanca = 0.03 * sin(pq.x * 1.3 + pq.y * 1.7 + uAguaTempo * 0.6);
++  float branco = max(tracoFino(margem, 0.15 + balanca, 0.022, q, 0.42), 0.7 * tracoFino(margem, 0.4 + 2.0 * balanca, 0.014, q2, 0.66));
++  branco = max(branco, tracoFino(objeto, 0.06 + 0.3 * balanca, 0.02, q, 0.05));
++  // O lado de dentro da dobra escurece; o fio de fora é mais vivo que o de dentro, e uma segunda dobra fraca vem atrás.
++  cor *= 1.0 - naDobra * (0.16 + 0.2 * smoothstep(0.02, -0.06, nV));
++  float fio = 1.0 - smoothstep(0.012, 0.012 + 1.6 * pxV, abs(nV - LV));
++  float fioD = 1.0 - smoothstep(0.004, 0.004 + 1.6 * pxV, abs(nV + LV));
++  float fio2 = 1.0 - smoothstep(0.004, 0.004 + 1.8 * pxV, abs(nV + 0.3));
++  branco = max(branco, riscoT.b * max(fio * (0.35 + 0.65 * q), max(0.45 * fioD * q2, 0.3 * fio2 * q)));
++  if (trilha > 0.01) {
++    // A espuma da trilha em cacos: perto dela quase cheia, depois só os fios da rede.
++    float rede = texture2D(tAguaCaustica, pq * 0.42 + 0.02 * vec2(sin(pq.y * 9.0), sin(pq.x * 8.0))).r;
++    float mancha = 0.5 + 0.5 * sin(pq.x * 5.1 + 2.0 * sin(pq.y * 4.3)) * sin(pq.y * 5.7 + 2.0 * sin(pq.x * 3.7));
++    float caco = rede * (0.15 + 0.95 * mancha) + mancha * 0.3 + trilha * 1.25;
++    float m = 0.06 + fwidth(caco);
++    branco = max(branco, smoothstep(1.12 - m, 1.12 + m, caco) * smoothstep(0.0, 0.12, trilha));
++  }
++  cor = mix(cor, mix(uAguaLuz, vec3(dot(uAguaLuz, vec3(0.2126, 0.7152, 0.0722))), 0.75) * vec3(0.98, 1.05, 1.06), 0.92 * branco);
++#endif
++  gl_FragColor = vec4(cor, vColor.a * opacity * recorte);
+ }`;
+ 
+ /** Lâmina → gêmea. */
+@@ -107,8 +171,8 @@ const lado = (tela: number, fator: number): number => Math.max(1, Math.round(tel
+ function alvoDe(w: number, h: number, fator: number): THREE.WebGLRenderTarget {
+   let alvo = alvos.get(fator);
+   if (!alvo) {
+-    alvo = new THREE.WebGLRenderTarget(lado(w, fator), lado(h, fator), { count: 3, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+-    alvo.textures[2].colorSpace = THREE.NoColorSpace;
++    alvo = new THREE.WebGLRenderTarget(lado(w, fator), lado(h, fator), { count: temPeca('traco') ? 4 : 3, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
++    for (const t of alvo.textures.slice(2)) t.colorSpace = THREE.NoColorSpace;
+     alvos.set(fator, alvo);
+   }
+   return alvo;
+@@ -167,7 +231,7 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
+   const alvo = alvoDe(alvoCena.width, alvoCena.height, fator), quad = passeDaProfundidade(), alfa = r.getClearAlpha();
+   quad.material.uniforms.tProf.value = alvoCena.depthTexture;
+   (quad.material.uniforms.uFator.value as THREE.Vector2).set(alvoCena.width / alvo.width, alvoCena.height / alvo.height);
+-  [uniformsAguaMenor.tAguaA.value, uniformsAguaMenor.tAguaK.value, uniformsAguaMenor.tAguaD.value] = alvo.textures;
++  [uniformsAguaMenor.tAguaA.value, uniformsAguaMenor.tAguaK.value, uniformsAguaMenor.tAguaD.value, uniformsAguaMenor.tAguaT.value = null] = alvo.textures;
+   r.setRenderTarget(alvo);
+   r.getClearColor(corDeAntes);
+   r.setClearColor(0, 0);
+diff --git a/web/src/agua_relevo_view.ts b/web/src/agua_relevo_view.ts
+index d0b6cbd7..0c68e4f5 100644
+--- a/web/src/agua_relevo_view.ts
++++ b/web/src/agua_relevo_view.ts
+@@ -20,6 +20,7 @@ import * as THREE from 'three';
+ import type { Agua } from './sim/agua';
+ import { alturaChao } from './sim/mapa/altura_jogo';
+ import type { MapaGerado } from './sim/mapa/janela';
++import { ENSAIO_AGUA, FUNDO, temPeca } from './sim/ensaio_agua';
+ import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type AguaFixa } from './sim/mapa/relevo';
+ import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
+ import { raioDoCanto } from './camera_vista';
+@@ -428,6 +429,11 @@ const CORPO_SEM_LUA = 0.6;
+ 
+ /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
+ export function configurarEstiloAgua(e: EstiloAgua): void {
++  // ENSAIO: as cores e a absorção da água cristalina.
++  if (ENSAIO_AGUA === 1) e = { ...e, rasa: '#4fbccb', funda: '#0f4a6a', reflexo: 0.16, absorcao: [3.0, 0.9, 0.5], brilho: 0.3 };
++  if (ENSAIO_AGUA === 2) e = { ...e, rasa: '#43aaa6', funda: '#0a3750', reflexo: 0.1, absorcao: [2.2, 0.75, 0.55], brilho: 0.3 };
++  if (FUNDO === 'lodo') e = { ...e, rasa: '#6d7a3a', funda: '#2b3418', absorcao: [1.5, 1.3, 3.2] };
++  if (FUNDO === 'folhas') e = { ...e, rasa: '#7f8a4c', funda: '#33401f', absorcao: [1.5, 1.0, 2.4] };
+   luzAgua.uAguaRasa.value.copy(corpoDaAgua.rasa.set(e.rasa));
+   luzAgua.uAguaFunda.value.copy(corpoDaAgua.funda.set(e.funda));
+   luzAgua.uAguaEspuma.value.set(e.espuma);
+@@ -577,7 +583,7 @@ export function materialAguaRasa(
+   // R7: a beira viva — micro-relevo e ondulação da margem na lâmina fixa (lagos e
+   // rios); a poça e a cheia (água de grade) ficam sem ondulação, só com o
+   // micro-contorno recuando a borda.
+-  material.defines = opcoes.fixa ? { BEIRA_VIVA: '' } : { BEIRA_POCA: '' };
++  material.defines = { ...(opcoes.fixa ? { BEIRA_VIVA: '' } : { BEIRA_POCA: '' }), ...(temPeca('traco') ? { CRISTAL: '' } : {}), ...(temPeca('traco') && temPeca('rastro') ? { RASTRO_NITIDO: '' } : {}) };
+   if (opcoes.fixa) {
+     materiaisFixos.add(material);
+     material.addEventListener('dispose', () => materiaisFixos.delete(material));
+@@ -714,6 +720,13 @@ uniform float uAguaBrilho;
+ uniform float uAguaRaioSol;
+ uniform float uAguaRaioLua;
+ float aguaEspumaLinha = 0.0;
++#ifdef CRISTAL
++float tracoMenor = 1.0;
++// O rastro que a composição desenha: distância à crista mais perto (u, > 0 por fora), a força dela e a trilha de espuma.
++float vincoN = 0.75;
++float vincoForca = 0.0;
++float trilhaMenor = 0.0;
++#endif
+ // B45d: a parte da espuma que é o risco da correnteza (a cor dele é suavizada).
+ float aguaRiscosLinha = 0.0;
+ varying float vMargemAgua;
+@@ -881,6 +894,7 @@ ${GLSL_ESPELHO}
+     // escolhe entre a cor rasa e a funda da paleta.
+     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
+     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
++    ${ENSAIO_AGUA ? 'profCor = smoothstep(0.1, 1.2, vProfAgua);' : ''}
+     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
+     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
+     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
+@@ -937,7 +951,10 @@ ${GLSL_ESPELHO}
+       float frisoVivo = smoothstep(0.55, 1.15, vFluxoAgua.z);
+       if (frisoVivo > 0.0) frisoVivo *= 0.35 + 0.65 * smoothstep(0.35, 0.7, aguaRuido(vAguaXZ * 0.21 + vec2(5.3, 1.7)));
+       frisoVivo = clamp(frisoVivo + vFluxoAgua.w, 0.0, 1.0);
+-      float friso = mix(0.1, 1.0, frisoVivo);
++      float friso = mix(${ENSAIO_AGUA === 1 ? '0.75 * smoothstep(0.42, 0.58, aguaRuido(vAguaXZ * 1.3))' : '0.1'}, 1.0, frisoVivo);
++#ifdef CRISTAL
++      friso = 0.0; // O traço da beira sai na composição, no pixel cheio.
++#endif
+       aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * friso * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+     }
+     // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
+@@ -972,7 +989,7 @@ ${GLSL_ESPELHO}
+         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
+         // com a água, mais vivas quanto mais rápida.
+         float corr = vFluxoAgua.w;
+-#ifdef AGUA_PLANA
++#if defined(AGUA_PLANA) || defined(CRISTAL)
+         // Os riscos dela são outros (COR_DA_AGUA_PLANA); daqui, só a água branca.
+         float r1 = corr > 0.01 ? aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0) : 0.5;
+         const float riscos = 0.0;
+@@ -1011,6 +1028,9 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
+                           min(length(vAguaXZ - uAguaPatas[1].xy), length(vAguaXZ - uAguaPatas[1].zw))) - 0.06;
+         float curto = max(aguaAneisContato(borda, uAguaTempo, 1.0, 0.16), aguaAneisContato(patas, uAguaTempo, 1.2, 0.14));
+         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
++#ifdef CRISTAL
++        tracoMenor = min(tracoMenor, borda);
++#endif
+         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
+         espumaFluxo = max(espumaFluxo, contato);
+       }
+@@ -1069,7 +1089,7 @@ ${LUZ_DA_CORREDEIRA}#endif
+     vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
+     float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
+     float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
+-    float causticaRede = min(1.0, min(k1, k2) * 1.5);
++    float causticaRede = min(1.0, min(k1, k2) * 1.5)${ENSAIO_AGUA ? ' * (1.0 - smoothstep(0.35, 1.0, profAgua))' : ''};
+     float caustica = causticaRede *
+                      smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
+                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
+diff --git a/web/src/fundo_vivo_view.ts b/web/src/fundo_vivo_view.ts
+new file mode 100644
+index 00000000..063c185f
+--- /dev/null
++++ b/web/src/fundo_vivo_view.ts
+@@ -0,0 +1,283 @@
++/**
++ * ENSAIO da água cristalina: pedras, lajes, tufos e peixes no fundo de rios e lagos, sorteados pela regra do lugar.
++ * A lâmina absorve pela fundura do CHÃO. O objeto fica acima dele, então já se pinta com a diferença: sem ler profundidade na água.
++ */
++import * as THREE from 'three';
++import { luzAgua } from './agua_relevo_view';
++import { baseJogo } from './sim/mapa/relevo';
++import { aguaEm } from './sim/mapa/hidrografia';
++import { ALFA_LEITO } from './terreno_relevo_view';
++import { FUNDO } from './sim/ensaio_agua';
++
++const sorteio = (x: number, z: number, k: number): number => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
++const macio = (x: number, z: number, k: number): number => {
++  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
++  const l = (p: number, q: number, t: number): number => p + (q - p) * t;
++  return l(l(sorteio(i, j, k), sorteio(i + 1, j, k), a), l(sorteio(i, j + 1, k), sorteio(i + 1, j + 1, k), a), b);
++};
++
++function malha(tris: number[][][], cor: (n: THREE.Vector3, y: number) => THREE.Color): THREE.BufferGeometry {
++  const pos: number[] = [], cores: number[] = [], nor: number[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
++  for (const t of tris) {
++    a.fromArray(t[0]); b.fromArray(t[1]); c.fromArray(t[2]);
++    n.crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
++    for (const p of [a, b, c]) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); const k = cor(n, p.y); cores.push(k.r, k.g, k.b); }
++  }
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
++  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
++  g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
++  return g;
++}
++/** Pedra grande de faces largas: o casco de uma bola amassada, cortada por planos sorteados. Cada `k` é uma forma. */
++function pedra(k: number): THREE.BufferGeometry {
++  const g = new THREE.IcosahedronGeometry(1, 2), p = g.getAttribute('position'), v = new THREE.Vector3();
++  const planos = Array.from({ length: 11 }, (_, i) => {
++    const a = (i * 2.4) + 1.3 * sorteio(i, k, 1), y = i < 2 ? 0.93 : i < 6 ? 0.25 + 0.45 * sorteio(i, k, 2) : -0.1 + 0.25 * sorteio(i, k, 2), r = Math.sqrt(1 - y * y);
++    return { n: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), d: 0.6 + 0.24 * sorteio(i, k, 3) };
++  });
++  const tris: number[][][] = [];
++  for (let i = 0; i < p.count; i++) {
++    v.fromBufferAttribute(p, i);
++    for (let volta = 0; volta < 3; volta++) for (const { n, d } of planos) { const passa = v.dot(n) - d; if (passa > 0) v.addScaledVector(n, -passa); }
++    if (i % 3 === 0) tris.push([]);
++    tris[tris.length - 1].push([v.x * 1.25, v.y * 1.35, v.z * 1.25]);
++  }
++  const claro = new THREE.Color('#d2c7a4'), escuro = new THREE.Color('#4b5557');
++  return malha(tris.filter((t) => t.some((q) => q[1] > -0.35)), (n) => escuro.clone().lerp(claro, THREE.MathUtils.smoothstep(n.y, 0.1, 0.85)));
++}
++function tufo(): THREE.BufferGeometry {
++  const t: number[][][] = [];
++  for (let i = 0; i < 11; i++) {
++    const a = i * 2.4, r = 0.12 + 0.3 * sorteio(i, 3, 1), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.6 + 0.4 * sorteio(i, 3, 2), w = 0.07;
++    const px = -Math.sin(a) * w, pz = Math.cos(a) * w, q = [x * 2.3, h, z * 2.3];
++    t.push([[x - px, 0, z - pz], [x + px, 0, z + pz], q], [[x + px, 0, z + pz], [x - px, 0, z - pz], q]);
++  }
++  const pe = new THREE.Color('#4d6b3a'), ponta = new THREE.Color('#cfd58a');
++  const g = malha(t, (_, y) => pe.clone().lerp(ponta, y));
++  (g.getAttribute('normal').array as Float32Array).forEach((_, i, v) => { v[i] = i % 3 === 1 ? 1 : 0; });
++  return g;
++}
++function peixe(): THREE.BufferGeometry {
++  const c = [[1, 0], [0.45, 0.2], [-0.35, 0.15], [-0.75, 0.03], [-1.05, 0.24], [-0.95, 0], [-1.05, -0.24], [-0.75, -0.03], [-0.35, -0.15], [0.45, -0.2]].map(([x, z]) => [x, 0, z]);
++  const t = [[0, 9, 1], [1, 9, 8], [1, 8, 2], [2, 8, 7], [2, 7, 3], [3, 5, 4], [3, 7, 5], [7, 6, 5]].map((f) => f.map((i) => c[i]));
++  const g = malha(t, () => new THREE.Color('#1c2358'));
++  (g.getAttribute('normal').array as Float32Array).forEach((_, i, v) => { v[i] = i % 3 === 1 ? 1 : 0; });
++  return g;
++}
++
++/** O peixe grande, visto de cima: corpo largo, cauda em leque e duas nadadeiras. */
++function peixao(): THREE.BufferGeometry {
++  const fora = [[1, 0], [0.8, 0.13], [0.45, 0.21], [0, 0.18], [-0.45, 0.09], [-0.75, 0.03], [-1.35, 0.3], [-1.15, 0.02], [-1.3, -0.22], [-0.75, -0.03], [-0.45, -0.09], [0, -0.18], [0.45, -0.21], [0.8, -0.13]].map(([x, z]) => [x, 0, z]);
++  const t: number[][][] = [];
++  for (let i = 0; i < fora.length; i++) if (i < 5 || i > 8) t.push([[0.1, 0.1, 0], fora[(i + 1) % fora.length], fora[i]]);
++  t.push([[0.1, 0.1, 0], fora[9], fora[5]], [fora[5], fora[7], fora[6]], [fora[5], fora[9], fora[7]], [fora[9], fora[8], fora[7]]);
++  for (const s of [1, -1]) t.push([[0.45, 0, 0.18 * s], [-0.15, -0.03, 0.62 * s], [0.05, 0, 0.15 * s]], [[-0.3, 0, 0.1 * s], [-0.7, -0.02, 0.34 * s], [-0.5, 0, 0.07 * s]]);
++  const g = malha(t, (_, y) => new THREE.Color(y > 0.05 ? '#3a4a8c' : '#222a60'));
++  (g.getAttribute('normal').array as Float32Array).forEach((_, i, v) => { v[i] = i % 3 === 1 ? 1 : 0; });
++  return g;
++}
++
++const achatar = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
++  (g.getAttribute('normal').array as Float32Array).forEach((_, i, v) => { v[i] = i % 3 === 1 ? 1 : 0; });
++  return g;
++};
++const COR = (c: string): THREE.Color => new THREE.Color(c);
++/** Um cano torto que afina: a peça do tronco e do galho. */
++function cano(t: number[][][], de: THREE.Vector3, ate: THREE.Vector3, r0: number, r1: number, lados: number): void {
++  const eixo = ate.clone().sub(de).normalize(), u = new THREE.Vector3(0, 1, 0).cross(eixo);
++  if (u.lengthSq() < 1e-4) u.set(1, 0, 0);
++  u.normalize();
++  const w = eixo.clone().cross(u), p = (c: THREE.Vector3, r: number, i: number): number[] => c.clone().addScaledVector(u, r * Math.cos((i / lados) * 6.2832)).addScaledVector(w, r * Math.sin((i / lados) * 6.2832)).toArray();
++  for (let i = 0; i < lados; i++) {
++    const a = p(de, r0, i), b = p(de, r0, i + 1), c = p(ate, r1, i), d = p(ate, r1, i + 1);
++    t.push([a, b, c], [b, d, c], [c, d, ate.toArray()], [b, a, de.toArray()]);
++  }
++}
++const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
++/** Tronco afundado, de comprimento 2 no eixo x, meio enterrado, com tocos de galho e limo por cima. */
++function tronco(): THREE.BufferGeometry {
++  const t: number[][][] = [];
++  const p = [v3(-1, 0.02, 0), v3(-0.35, 0.06, 0.06), v3(0.35, 0.05, -0.03), v3(1, 0, 0.05)], r = [0.15, 0.13, 0.11, 0.07];
++  for (let i = 0; i < 3; i++) cano(t, p[i], p[i + 1], r[i], r[i + 1], 7);
++  cano(t, v3(-0.3, 0.08, 0.05), v3(-0.02, 0.2, 0.5), 0.055, 0.02, 5);
++  cano(t, v3(0.3, 0.06, 0), v3(0.62, 0.16, -0.42), 0.045, 0.015, 5);
++  cano(t, v3(-0.7, 0.05, 0), v3(-0.62, 0.12, -0.26), 0.05, 0.03, 5);
++  return malha(t, (n) => COR('#2a2018').lerp(COR('#7d6a48'), THREE.MathUtils.smoothstep(n.y, -0.1, 0.9)));
++}
++/** Galho fino caído, com forquilhas. */
++function galho(): THREE.BufferGeometry {
++  const t: number[][][] = [];
++  cano(t, v3(-1, 0, 0), v3(0, 0.05, 0.08), 0.035, 0.026, 4); cano(t, v3(0, 0.05, 0.08), v3(1, 0.02, -0.06), 0.026, 0.008, 4);
++  cano(t, v3(-0.35, 0.03, 0.05), v3(0.15, 0.08, 0.55), 0.02, 0.006, 4); cano(t, v3(0.15, 0.05, 0.06), v3(0.6, 0.06, -0.45), 0.018, 0.005, 4);
++  cano(t, v3(-0.05, 0.06, 0.35), v3(-0.05, 0.08, 0.68), 0.01, 0.004, 3); cano(t, v3(0.5, 0.04, 0), v3(0.85, 0.06, 0.3), 0.012, 0.004, 3);
++  return malha(t, (n) => COR('#33271c').lerp(COR('#8a7550'), THREE.MathUtils.smoothstep(n.y, 0, 0.9)));
++}
++/** Folha caída, deitada: larga ou comprida. */
++function folha(): THREE.BufferGeometry {
++  const f = [[-1, 0], [-0.55, 0.36], [0.05, 0.46], [0.6, 0.27], [1, 0], [0.6, -0.27], [0.05, -0.46], [-0.55, -0.36]], t: number[][][] = [];
++  for (let i = 0; i < 8; i++) { const a = f[i], b = f[(i + 1) % 8]; t.push([[0, 0.05, 0], [a[0], 0, a[1]], [b[0], 0, b[1]]]); }
++  return achatar(malha(t, (_, y) => COR(y > 0.03 ? '#ffffff' : '#d8d8d8')));
++}
++/** Planta de fita: lâminas largas e onduladas que se curvam com a água. */
++function fita(): THREE.BufferGeometry {
++  const t: number[][][] = [];
++  for (let i = 0; i < 7; i++) {
++    const a = i * 2.4 + sorteio(i, 9, 1), alto = 0.65 + 0.35 * sorteio(i, 9, 2), dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
++    let antes: number[][] | null = null;
++    for (let k = 0; k <= 4; k++) {
++      const u = k / 4, s = 0.12 + 0.95 * u * u + 0.15 * u, m = 0.11 * Math.sin(Math.min(1, u * 1.15 + 0.12) * 3.0) * (1 - 0.3 * u), o = 0.09 * Math.sin(u * 6 + i);
++      const c = [dx * s + px * o, alto * Math.sin(u * 1.75), dz * s + pz * o], e = [c[0] - px * m, c[1], c[2] - pz * m], d = [c[0] + px * m, c[1], c[2] + pz * m];
++      if (antes) t.push([antes[0], antes[1], e], [antes[1], d, e]);
++      antes = [e, d];
++    }
++  }
++  return achatar(malha(t, (_, y) => COR('#2f6a34').lerp(COR('#a9d765'), THREE.MathUtils.clamp(y, 0, 1))));
++}
++/** Moita de alga: bolhas moles e baixas, coladas umas nas outras. */
++function alga(): THREE.BufferGeometry {
++  const t: number[][][] = [], v = new THREE.Vector3();
++  for (let i = 0; i < 6; i++) {
++    const a = i * 1.05 + sorteio(i, 5, 1), d = i ? 0.45 + 0.3 * sorteio(i, 5, 2) : 0, s = i ? 0.28 + 0.24 * sorteio(i, 5, 3) : 0.5, g = new THREE.IcosahedronGeometry(1, 1), p = g.getAttribute('position');
++    for (let k = 0; k < p.count; k++) {
++      v.fromBufferAttribute(p, k);
++      if (k % 3 === 0) t.push([]);
++      t[t.length - 1].push([Math.cos(a) * d + v.x * s, v.y * s * 0.9, Math.sin(a) * d + v.z * s]);
++    }
++  }
++  return malha(t.filter((f) => f.some((q) => q[1] > 0)), (n, y) => COR('#2c4a22').lerp(COR('#9db84e'), THREE.MathUtils.clamp(0.25 + 0.75 * y + 0.25 * n.y, 0, 1)));
++}
++/** Tapete de lentilha-d'água: discos que se encostam, na superfície. */
++function lentilha(): THREE.BufferGeometry {
++  const t: number[][][] = [];
++  for (let i = 0; i < 26; i++) {
++    const a = i * 2.4, d = 0.2 * Math.sqrt(i), r = (i < 14 ? 0.24 : 0.11) * (0.7 + 0.6 * sorteio(i, 6, 1)), x = Math.cos(a) * d * (i < 14 ? 0.9 : 1.15), z = Math.sin(a) * d * (i < 14 ? 0.9 : 1.15), y = 0.002 * (i % 5);
++    for (let k = 0; k < 7; k++) { const p = (k / 7) * 6.2832, q = ((k + 1) / 7) * 6.2832; t.push([[x, y, z], [x + Math.cos(q) * r, y, z + Math.sin(q) * r], [x + Math.cos(p) * r, y, z + Math.sin(p) * r]]); }
++  }
++  let k = 0;
++  return achatar(malha(t, () => COR('#6f9a2e').lerp(COR('#9cbf45'), sorteio(Math.floor(k++ / 21), 6, 2))));
++}
++
++/** A fundura da água a cada 0,5 u da janela: o mesmo dado do vértice da lâmina. */
++function mapaDaFundura(x0: number, z0: number, lado: number, semente: number): THREE.DataTexture {
++  const n = lado * 2, v = new Uint16Array(n * n);
++  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
++    const a = aguaEm(x0 + (i + 0.5) / 2, z0 + (j + 0.5) / 2, semente, baseJogo);
++    v[j * n + i] = THREE.DataUtils.toHalfFloat(a.agua ? Math.max(0, a.agua.nivel - a.chao) : 0);
++  }
++  const t = new THREE.DataTexture(v, n, n, THREE.RedFormat, THREE.HalfFloatType);
++  t.minFilter = t.magFilter = THREE.LinearFilter;
++  t.needsUpdate = true;
++  return t;
++}
++function material(fundura: THREE.DataTexture, canto: THREE.Vector3): THREE.MeshLambertMaterial {
++  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
++  m.name = 'fundo_vivo';
++  m.onBeforeCompile = (s) => {
++    Object.assign(s.uniforms, { uAguaAbsorcao: luzAgua.uAguaAbsorcao, uAguaRasa: luzAgua.uAguaRasa, uAguaFunda: luzAgua.uAguaFunda, uAguaLuz: luzAgua.uAguaLuz, uAguaCamDir: luzAgua.uAguaCamDir, tFundura: { value: fundura }, uCanto: { value: canto } });
++    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFundo;\nvarying vec2 vFundo;\nvarying vec2 vNaAgua;\nuniform vec3 uAguaCamDir;')
++      .replace('#include <begin_vertex>', `#include <begin_vertex>
++  vec3 noMundo = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
++  vFundo = vec2(aFundo.x - noMundo.y, aFundo.y);
++  // O ponto da superfície por onde se vê este ponto: é a fundura dali que a lâmina vai usar.
++  vNaAgua = noMundo.xz - uAguaCamDir.xz * (vFundo.x / max(0.2, -uAguaCamDir.y));`);
++    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFundo;\nvarying vec2 vNaAgua;\nuniform sampler2D tFundura;\nuniform vec3 uCanto;\nuniform vec3 uAguaAbsorcao;\nuniform vec3 uAguaRasa;\nuniform vec3 uAguaFunda;\nuniform vec3 uAguaLuz;')
++      .replace('#include <opaque_fragment>', `if (vFundo.x > 0.0) {
++    float fundura = texture2D(tFundura, (vNaAgua - uCanto.xy) / uCanto.z).r;
++    vec3 daqui = exp(-uAguaAbsorcao * max(vFundo.x, 0.0) / 0.87), doChao = exp(-uAguaAbsorcao * fundura / 0.87);
++    vec3 corpo = mix(uAguaRasa, uAguaFunda, smoothstep(0.1, 1.2, fundura)) * uAguaLuz * 0.8;
++    outgoingLight = (daqui * outgoingLight - corpo * (daqui - doChao)) / doChao;
++  }
++  #include <opaque_fragment>
++  if (vFundo.x > 0.0) gl_FragColor.a = ${ALFA_LEITO};`);
++  };
++  return m;
++}
++
++type Peca = { x: number; y: number; z: number; e: [number, number, number]; g: number; nivel: number; prof: number; cor?: string };
++/** A receita de cada fundo de lago raso: o que nasce em cada célula de 0,35 u, em manchas. */
++function receita(base: Omit<Peca, 'e'>, borda: number, r: (k: number) => number, por: (forma: number, p: Partial<Peca> & { e: [number, number, number] }) => void): void {
++  const { x, z, prof, nivel } = base, m1 = macio(x * 0.35, z * 0.35, 71), m2 = macio(x * 0.55, z * 0.55, 72), p = r(4);
++  const raro = (k: number, passo: number, chance: number): boolean => {
++    const gx = Math.floor(x / passo), gz = Math.floor(z / passo);
++    return Math.floor(x / 0.35) === Math.floor((gx + 0.15 + 0.7 * sorteio(gx, gz, k)) * passo / 0.35) && Math.floor(z / 0.35) === Math.floor((gz + 0.15 + 0.7 * sorteio(gx, gz, k + 1)) * passo / 0.35) && sorteio(gx, gz, k + 2) < chance;
++  };
++  const seco = ['#7a5a30', '#93703a', '#6a4526', '#a5823f', '#5c4a2c', '#8a4f2a'];
++  if (FUNDO === 'lodo') {
++    if (raro(80, 2.7, 0.8) && borda > 0.5) { const s = 1 + 0.7 * r(5); por(6, { e: [s, 1.3 + 0.4 * r(6), s * 1.2], y: base.y + 0.02 }); }
++    if (raro(90, 1.7, 0.7)) { const s = 0.5 + 0.5 * r(5); por(7, { e: [s, s * 0.9, s] }); }
++    if (m1 > 0.58 && p < 0.22) { const s = 0.16 + 0.26 * r(6); por(10, { e: [s, Math.min(s * 0.8, prof * 0.75), s] }); }
++    if (p > 0.9) { const s = 0.06 + 0.04 * r(6); por(8, { e: [s, s, s], y: base.y + 0.01, cor: seco[Math.floor(r(7) * 6)] }); }
++    if (borda < 1.9 && m2 > 0.5 && r(12) < 0.4) { const s = 0.3 + 0.3 * r(6); por(11, { e: [s, 1, s], y: nivel + 0.012 + 0.006 * r(13) }); }
++  } else if (FUNDO === 'folhas') {
++    for (let k = 0; k < 3; k++) if (r(20 + k) < 0.35 + 0.65 * m1) { const s = 0.07 + 0.06 * r(30 + k); por(8, { x: x + 0.34 * r(40 + k), z: z + 0.34 * r(50 + k), e: [s, s, s * (0.6 + 0.5 * r(35 + k))], y: base.y + 0.01 + 0.02 * r(60 + k), g: r(65 + k) * 6.28, cor: seco[Math.floor(r(70 + k) * 6)] }); }
++    if (raro(90, 1.5, 0.8)) { const s = 0.45 + 0.6 * r(5); por(7, { e: [s, s * 0.9, s] }); }
++    if (raro(80, 5.5, 0.6) && borda > 0.8) { const s = 0.8 + 0.6 * r(5); por(6, { e: [s, s, s], y: base.y - 0.05 }); }
++  } else if (FUNDO === 'prado') {
++    if (m1 > 0.45 && p < 0.55 * THREE.MathUtils.smoothstep(m1, 0.42, 0.62)) { const s = 0.24 + 0.22 * r(5); por(9, { e: [s, Math.min(s * 0.9, prof * 0.85), s] }); }
++    else if (m2 > 0.6 && p < 0.7) { const s = 0.08 + 0.08 * r(5); por(10, { e: [s, Math.min(s * 1.3, prof * 0.6), s] }); }
++    else if (p > 0.95) { const s = 0.05 + 0.08 * r(5); por(Math.floor(r(7) * 3), { e: [s, s * 0.6, s] }); }
++  } else if (FUNDO === 'pedra') {
++    if (raro(80, 2.1, 0.75)) { const s = Math.min(0.45 + 0.65 * r(5) ** 1.5, borda * 0.6); if (s > 0.25) por(Math.floor(r(7) * 3), { e: [s, Math.min(s * 0.5, prof * 0.62), s * (0.7 + 0.5 * r(8))], y: base.y - 0.03 }); }
++    if (m2 > 0.42 && p < 0.55) { const s = 0.05 + 0.16 * r(5) ** 2; por(Math.floor(r(7) * 3), { e: [s, s * 0.6, s * (0.7 + 0.4 * r(8))], y: base.y - 0.01 }); }
++    if (p > 0.93) { const s = 0.16 + 0.1 * r(5); por(9, { e: [s, Math.min(s, prof * 0.7), s] }); }
++  } else {
++    if (m2 > 0.62 && p < 0.6) { const s = 0.035 + 0.06 * r(5) ** 2; por(Math.floor(r(7) * 3), { e: [s, s * 0.6, s * (0.7 + 0.4 * r(8))] }); }
++    if (raro(90, 4.5, 0.6)) { const s = 0.5 + 0.5 * r(5); por(7, { e: [s, s * 0.9, s] }); }
++    if (raro(85, 3.2, 0.5)) { const s = 0.2 + 0.12 * r(5); por(9, { e: [s, Math.min(s, prof * 0.8), s] }); }
++  }
++}
++
++/** O fundo da janela de canto `(x0, z0)`: um desenho por forma. */
++export function fundoVivo(x0: number, z0: number, lado: number, semente: number): THREE.Group {
++  const grupo = new THREE.Group(), mat = material(mapaDaFundura(x0, z0, lado, semente), new THREE.Vector3(x0, z0, lado));
++  const formas = [pedra(1), pedra(2), pedra(3), tufo(), peixe(), peixao(), ...(FUNDO ? [tronco(), galho(), folha(), fita(), alga(), lentilha()] : [])], pecas: Peca[][] = formas.map(() => []);
++  const passo = FUNDO ? 0.35 : 0.7;
++  for (let i = 0; i < lado / passo; i++) for (let j = 0; j < lado / passo; j++) {
++    const cx = Math.floor(x0 / passo) + i, cz = Math.floor(z0 / passo) + j, r = (k: number): number => sorteio(cx, cz, k);
++    const x = (cx + r(1)) * passo, z = (cz + r(2)) * passo;
++    const a = aguaEm(x, z, semente, baseJogo), agua = a.agua;
++    if (!agua || (agua.turvo ?? 0) > 0.15 || !(a.borda > (FUNDO ? 0.12 : 0.35))) continue;
++    const prof = agua.nivel - a.chao;
++    if (prof < (FUNDO ? 0.05 : 0.12)) continue;
++    const base = { x, z, y: a.chao, g: r(3) * 6.28, nivel: agua.nivel, prof };
++    if (FUNDO) { receita(base, a.borda, r, (f, q) => pecas[f].push({ ...base, ...q })); continue; }
++    const cheio = macio(x * 0.16, z * 0.16, 9), p = r(4);
++    // Pedras em grupos: as grandes só onde cabem, com o topo sempre debaixo d'água.
++    // As enormes, do lugar e não da célula miúda: uma a cada poucos metros, encostadas na beira ou no fundo.
++    const gx = Math.floor(x / 3.4), gz = Math.floor(z / 3.4), dona = Math.floor(sorteio(gx, gz, 51) * 16) === (((cx % 4) + 4) % 4) * 4 + (((cz % 4) + 4) % 4);
++    if (dona && prof > 0.6 && sorteio(gx, gz, 52) < 0.62) {
++      const s = Math.min(0.9 + 1.1 * sorteio(gx, gz, 53), a.borda * 0.62);
++      if (s > 0.55) pecas[Math.floor(r(7) * 3)].push({ ...base, y: a.chao - 0.05, e: [s, Math.min(s * 0.95, prof * 0.88), s * (0.7 + 0.5 * r(8))] });
++    } else if (cheio > 0.55 && p < 0.12) {
++      const s = Math.min(0.12 + 0.4 * r(5) ** 2 * Math.min(1, prof / 0.6), a.borda * 0.33);
++      const alto = Math.min(s * (0.55 + 0.5 * r(6)), prof * 0.82);
++      pecas[Math.floor(r(7) * 3)].push({ ...base, y: a.chao - 0.02, e: [s, alto, s * (0.7 + 0.4 * r(8))] });
++    } else if (p > 0.34 && p < 0.34 + 0.35 * Math.max(0, macio(x * 0.22, z * 0.22, 21) - 0.35)) {
++      const s = 0.2 + 0.32 * r(5) * Math.min(1, prof / 0.5);
++      pecas[3].push({ ...base, e: [s, Math.min(s * 1.2, prof * 0.7), s] });
++    }
++    // Um cardume por lugar, todos no mesmo rumo, e um peixe grande de vez em quando.
++    if (prof > 0.7) {
++      const c = macio(x * 0.11, z * 0.11, 33);
++      if (c > 0.7) for (let k = 0; k < 4; k++) if (r(20 + k) < (c - 0.66) * 7) pecas[4].push({ ...base, x: x + 0.6 * r(30 + k) - 0.3, z: z + 0.6 * r(40 + k) - 0.3, y: agua.nivel - 0.18 - 0.12 * r(50 + k), g: 0.7 + 0.4 * r(60 + k), e: [0.17, 1, 0.19] });
++      if (r(11) > 0.9945) pecas[5].push({ ...base, y: agua.nivel - 0.35, e: [0.8, 0.8, 0.8] });
++    }
++  }
++  const o = new THREE.Object3D();
++  formas.forEach((g, f) => {
++    const l = pecas[f];
++    if (!l.length) return;
++    const fundo = new Float32Array(l.length * 2), m = new THREE.InstancedMesh(g, mat, l.length);
++    l.forEach((q, i) => {
++      o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.g, 0); o.scale.set(...q.e); o.updateMatrix();
++      m.setMatrixAt(i, o.matrix);
++      if (q.cor) m.setColorAt(i, COR(q.cor)); fundo.set([q.nivel, q.prof], i * 2);
++    });
++    g.setAttribute('aFundo', new THREE.InstancedBufferAttribute(fundo, 2));
++    m.castShadow = f !== 3 && f !== 8 && f !== 11; m.receiveShadow = true; m.frustumCulled = false; m.name = 'fundo_vivo';
++    grupo.add(m);
++  });
++  console.log('FUNDO_VIVO', pecas.map((q) => q.length).join(' '));
++  return grupo;
++}
+diff --git a/web/src/main.ts b/web/src/main.ts
+index 145d25be..f265553e 100644
+--- a/web/src/main.ts
++++ b/web/src/main.ts
+@@ -276,6 +276,8 @@ import { biomaNaJanela } from './sim/flora_f2';
+ import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
+ import { ABRIGO_DE_PEDRA, type PlantaChao } from './sim/mapa/mancha_contato';
+ import { atualizarSolDaMancha } from './mancha_contato_view';
++import { NOME_DO_WORKER, temPeca } from './sim/ensaio_agua';
++import { fundoVivo } from './fundo_vivo_view';
+ 
+ const FIXED = 1 / 60;
+ const PX = PX_CELULA;
+@@ -396,9 +398,18 @@ ligarReflexoDaAgua(pipeline);
+ pipeline.aquecer();
+ // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
+ let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
++/** ENSAIO: as pedras, tufos e peixes do fundo da janela de agora. */
++let fundoDoEnsaio: ReturnType<typeof fundoVivo> | null = null;
++function refazerFundo(): void {
++  if (!temPeca('objetos') || !mapaJanela) return;
++  if (fundoDoEnsaio) scene.remove(fundoDoEnsaio);
++  const [ox, oz] = mapaJanela.origem;
++  scene.add((fundoDoEnsaio = fundoVivo(ox, oz, mapaJanela.largura, mapaJanela.semente)));
++}
+ function aplicarAgua(): void {
+   const p = perfilDoModo(modo), plana = modo === 'artistico';
+-  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
++  // ENSAIO: o COMPLETO não reflete plantas nem o animal.
++  configurarQualidadeAgua(p.refracaoAgua, p.causticas, temPeca('espelho') ? 'ceu' : p.reflexoAgua);
+   definirAguaPlana(plana);
+   // A mancha macia dos juncos borraria a cor lisa.
+   OTIM.sombraJunco = !plana;
+@@ -2377,7 +2388,7 @@ function apagarEdicoesRelevo(): void {
+ 
+ /** Um Worker do preparo (o `new URL` fica aqui para o Vite empacotá-lo). */
+ function novoWorkerPreparo(): Worker {
+-  return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
++  return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module', name: NOME_DO_WORKER });
+ }
+ 
+ /**
+@@ -3937,6 +3948,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
+   coordenador?.iniciarPrefetch();
+   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
+     pipeline,
++    refazerFundo,
+     // MA4: quanto a silhueta do lobo está acesa (0..1).
+     silhueta: jogo.silhueta.acesa,
+     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
+@@ -4304,6 +4316,8 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null):
+   etapasBoot.esperaWorker = Math.round(tEspera);
+   console.log('GALAPAGO_BOOT', etapasBoot);
+   cenaJanela = world as CenaJanela;
++  // ENSAIO: o fundo da janela em que se abre, uma vez só; andando ele não acompanha.
++  refazerFundo();
+   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
+   const cenaChao = cenaJanela;
+   definirChaoDaSombra(() => cenaChao.chaoDaSombra());
+diff --git a/web/src/sim/ensaio_agua.ts b/web/src/sim/ensaio_agua.ts
+new file mode 100644
+index 00000000..e9dc6c5a
+--- /dev/null
++++ b/web/src/sim/ensaio_agua.ts
+@@ -0,0 +1,11 @@
++/** ENSAIO da água cristalina (`docs/estudos/agua-cristalina/`): 0 hoje, 1 leve, 2 completo. A página lê `?agua=`; o Worker, o próprio nome. */
++const g = globalThis as { location?: { search?: string }; name?: string };
++const pedido = /agua=(leve|completo)/.exec(`${g.location?.search ?? ''} ${typeof g.name === 'string' ? g.name : ''}`)?.[1];
++export const ENSAIO_AGUA = pedido === 'completo' ? 2 : pedido === 'leve' ? 1 : 0;
++/** `&fundo=lodo|folhas|prado|pedra|areia`: o fundo do lago comum, na fundura de hoje. */
++export const FUNDO = /fundo=(lodo|folhas|prado|pedra|areia)/.exec(`${g.location?.search ?? ''} ${typeof g.name === 'string' ? g.name : ''}`)?.[1] ?? '';
++export const LAGO_FUNDO = pedido === 'completo' && !FUNDO;
++export const NOME_DO_WORKER = pedido ? `agua=${pedido}&fundo=${FUNDO}` : 'preparo';
++/** Peças do COMPLETO que `?sem=fundo,objetos,traco` tira, para ver e contar cada uma. */
++const sem = new Set((/[?&]sem=([^&]*)/.exec(g.location?.search ?? '')?.[1] ?? '').split(','));
++export const temPeca = (p: string): boolean => ENSAIO_AGUA === 2 && !sem.has(p);
+diff --git a/web/src/sim/mapa/hidrografia.ts b/web/src/sim/mapa/hidrografia.ts
+index d300f5f4..6203cf89 100644
+--- a/web/src/sim/mapa/hidrografia.ts
++++ b/web/src/sim/mapa/hidrografia.ts
+@@ -26,6 +26,7 @@ import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
+ import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
+ import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
+ import { CORREDEIRA_INICIO } from '../agua_fluidez';
++import { LAGO_FUNDO } from '../ensaio_agua';
+ import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
+ 
+ /**
+@@ -181,7 +182,8 @@ export interface Bacia {
+ const NIVEL_MIN_LAGO = 0.46;
+ /** Fundo mínimo de lago e leito: sempre acima de y = 0,28 (o antigo mar). */
+ const LEITO_MIN = 0.34;
+-const PROF_LAGO = 0.32;
++/** ENSAIO: o lago do COMPLETO é fundo de verdade. */
++const PROF_LAGO = LAGO_FUNDO ? 1.8 : 0.32;
+ const RAIO_PANTANO = 18;
+ /** R4: alcance do banhado (u do centro) em volta do terminal-pântano: anel inteiro. */
+ const BANHADO_PANTANO = 22;
+@@ -4384,7 +4386,7 @@ const TALUDE_LAGO = 0.5;
+  * no lado íngreme a `RASO_LAGO[1]` no lado manso, pelo declive do chão logo
+  * além da beira (`DECLIVE_LAGO`, u por u).
+  */
+-const RASO_LAGO: readonly [number, number] = [0.8, 3];
++const RASO_LAGO: readonly [number, number] = LAGO_FUNDO ? [3, 7] : [0.8, 3];
+ const DECLIVE_LAGO: readonly [number, number] = [0.04, 0.2];
+ /** N4: a terra fora do lago nunca fica abaixo do nível + isto (u): sem cova seca rente à água. */
+ const SOLEIRA_LAGO = 0.03;
+diff --git a/web/src/terreno_relevo_view.ts b/web/src/terreno_relevo_view.ts
+index a6009d11..20a2b3d4 100644
+--- a/web/src/terreno_relevo_view.ts
++++ b/web/src/terreno_relevo_view.ts
+@@ -38,6 +38,7 @@ import { blocosAosPoucos } from './sim/mapa/relevo';
+ import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
+ import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+ import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
++import { ENSAIO_AGUA, FUNDO, temPeca } from './sim/ensaio_agua';
+ import { coresDe } from './world_gen';
+ import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NO_QUADRADO } from './relevo_view';
+ import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
+@@ -337,6 +338,17 @@ varying float vChaoY;
+  * começa por \`cor = diffuseColor.rgb\`): escreve a cor de base, de onde partem
+  * detalhe, umidade, neve, pegada, tinta e nuvem.
+  */
++/** ENSAIO: a cor do leito de cada fundo; `rb1`, `rb2` e `seixo` são os ruídos que o chão já leu. */
++const LEITO_DO_FUNDO: Record<string, string> = {
++  lodo: `corLeito = mix(vec3(0.045, 0.035, 0.02), vec3(0.15, 0.115, 0.06), smoothstep(0.3, 0.7, rb1 * 0.7 + rb2 * 0.3)) * (0.85 + 0.25 * seixo) * luzBioma;`,
++  folhas: `corLeito = mix(vec3(0.09, 0.06, 0.03), vec3(0.24, 0.17, 0.08), smoothstep(0.3, 0.7, rb1)) * (0.75 + 0.5 * seixo) * luzBioma;`,
++  prado: `corLeito = mix(vec3(0.42, 0.37, 0.22), vec3(0.16, 0.2, 0.08), smoothstep(0.42, 0.62, rb1)) * (0.85 + 0.25 * seixo) * luzBioma;`,
++  pedra: `{ vec4 placa = texture2D(tLaje, vChaoXZ / ${(COBRE_LAJE * 1.6).toFixed(1)});
++          corLeito = mix(vec3(0.17, 0.19, 0.18), vec3(0.46, 0.46, 0.38), placa.b) * mix(0.35, 1.0, placa.a) * luzBioma; }`,
++  areia: `{ float dunas = sin(vChaoXZ.x * 9.0 + vChaoXZ.y * 14.0 + 5.0 * rb1 + 3.0 * rb2);
++          corLeito = vec3(0.62, 0.53, 0.34) * (0.9 + 0.1 * smoothstep(-0.4, 0.6, dunas) + 0.12 * (rb1 - 0.5)) * luzBioma; }`,
++};
++
+ const FRAGMENTO_CODIGO = `#include <map_fragment>
+       float leitoMarca = 1.0;
+       // Uma conta só de cada: o chao_view, mais adiante, usa as quatro (JA_LIDOS).
+@@ -557,7 +569,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
+         limo = max(limo, nascente * 0.8);
+         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
+           (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
+-        corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
++${FUNDO ? LEITO_DO_FUNDO[FUNDO] : temPeca('fundo') ? `        {
++          // ENSAIO: lajes claras com fenda escura, em manchas largas sobre a areia.
++          vec4 placa = texture2D(tLaje, vChaoXZ / ${(COBRE_LAJE * 1.6).toFixed(1)});
++          float ondeLaje = smoothstep(0.5, 0.58, rb1 * 0.45 + texture2D(tDetalhe, vChaoXZ * 0.045 + vec2(0.3, 0.6)).r * 0.55);
++          vec3 corPlaca = mix(vec3(0.17, 0.21, 0.18), vec3(0.52, 0.53, 0.4), placa.b) * mix(0.35, 1.0, placa.a);
++          corLeito = mix(corLeito, corPlaca * luzBioma, ondeLaje * 0.85);
++        }
++` : ''}        corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
+         // R3: sob os dedos e as poças da várzea o fundo é lama escura com limo.
+         corLeito = mix(corLeito, mix(uTerraMolhada * (0.5 + 0.3 * seixo), uLeitoLimo * 0.7, limo * 0.6) * luzBioma, varzea * 0.75);
+         // R5: leito de laje — rocha escura lavada, fendas e limo nas placas.
+@@ -778,7 +797,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
+     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
+     uTerraMolhada: { value: new THREE.Color(COR_TERRA_MOLHADA) },
+     // Leito sob a água (A2): cascalho claro e limo.
+-    uLeito: { value: new THREE.Color('#9d9c8e') },
++    uLeito: { value: new THREE.Color(ENSAIO_AGUA === 1 ? '#c2bcae' : ENSAIO_AGUA ? '#cdc2a4' : '#9d9c8e') },
+     uLeitoLimo: { value: new THREE.Color('#77784f') },
+     // Margem viva (A8b): praia de cascalho, barranco de terra exposta, musgo.
+     uPraia: { value: new THREE.Color('#b3a07a') },

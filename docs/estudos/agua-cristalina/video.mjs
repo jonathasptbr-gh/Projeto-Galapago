@@ -1,0 +1,27 @@
+// Quadros do ensaio da água andando: node video.mjs <pasta> <versão> '<cena JSON>' [dist]. Um JPG a cada 0,1 s de jogo.
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { abrirChromium, abrirPreview } from '../../../tools/navegador.mjs';
+import { desenhar } from '../../../web/e2e/sem_desenho.mjs';
+const [,, pasta, v, cenaJ, dist] = process.argv, c = JSON.parse(cenaJ);
+const base = await abrirPreview(dist), b = await abrirChromium();
+const CHAVE = { HOJE: '', COMPLETO: '&agua=completo' };
+const p = await b.newPage({ viewport: { width: c.larg ?? 412, height: c.alt ?? 412 }, deviceScaleFactor: 1.75 });
+p.on('pageerror', (e) => console.log('erro', e.message));
+p.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 500)); });
+await p.addInitScript(() => { window.__q = 0; window.__fotos = []; window.__grava = 0; let g; Object.defineProperty(window, '__GALAPAGO__', { configurable: true, get() { return g; }, set(x) { g = x; const o = x.pipeline.render.bind(x.pipeline); x.pipeline.render = (...a) => { const r = o(...a); window.__q++; if (window.__grava > 0) { window.__grava--; const e = x.pipeline.renderer.domElement, k = document.createElement('canvas'); k.width = e.width; k.height = e.height; k.getContext('2d').drawImage(e, 0, 0); window.__fotos.push(k.toDataURL('image/jpeg', 0.92)); } return r; }; } }); });
+const [ox, oz] = [c.x, c.z].map((n) => Math.round((n - 40) / 16) * 16), t0 = Date.now();
+await p.goto(`${base}?semente=42&x=${ox}&z=${oz}${CHAVE[v] ?? `&agua=completo&fundo=${v.toLowerCase()}`}`, { waitUntil: 'domcontentloaded' });
+await p.waitForFunction(() => window.__q >= 3, null, { timeout: 80000 });
+await desenhar(p, false);
+await p.evaluate((c) => { const G = window.__GALAPAGO__, [jx, jz] = G.janela?.origem ?? [0, 0]; G.tempo.pularPara({ estacao: 0, diaDaEstacao: 14, hora: 11 }); G.corpo.pos.x = (c.rota[0][0] - jx) * 32; G.corpo.pos.y = (c.rota[0][1] - jz) * 32; G.corpo.rota = []; if (c.zoom) G.rig.zoomBy(c.zoom); }, c);
+await p.waitForTimeout(2000);
+await desenhar(p, true);
+const q0 = await p.evaluate(() => window.__q);
+await p.waitForFunction((k) => window.__q >= k, q0 + 3, { timeout: 60000 });
+console.log('rota', await p.evaluate((c) => { const G = window.__GALAPAGO__, [jx, jz] = G.janela?.origem ?? [0, 0]; const r = G.corpo.tracar(c.rota.map(([x, z]) => ({ x: (x - jx) * 32, y: (z - jz) * 32 })), G.janela.mundo ?? G.mundo, true); window.__grava = c.quadros; return r; }, c));
+await p.waitForFunction(() => window.__grava <= 0, null, { timeout: 200000 });
+const fotos = await p.evaluate(() => window.__fotos);
+mkdirSync(`${pasta}/${v}`, { recursive: true });
+fotos.forEach((f, i) => writeFileSync(`${pasta}/${v}/${String(i).padStart(3, '0')}.jpg`, Buffer.from(f.split(',')[1], 'base64')));
+console.log(v, fotos.length, ((Date.now() - t0) / 1000).toFixed(0) + 's', JSON.stringify(await p.evaluate(() => { const G = window.__GALAPAGO__, r = G.world.wolf.root.position, h = G.rastroAgua(); return [r.x, r.z, h.epicentros.length]; })));
+await b.close(); process.exit(0);

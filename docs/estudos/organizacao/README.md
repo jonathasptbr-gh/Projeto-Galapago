@@ -39,7 +39,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 | 7 | **Central, parte 2** | água, clima, flora, fauna e medição no formato novo | o central só monta e percorre a lista |
 
 - **Rios e corpo:** `hidrografia.ts` não se divide: os bugs da água não têm causa comum, e nenhum pede isso; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
-- **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abre o CM1 ([contornos macios](../contornos-macios/README.md)), e só depois a E6a.**
+- **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abrem o CM1 ([contornos macios](../contornos-macios/README.md)) e o CM2 ([água cristalina](../agua-cristalina/README.md)), e só depois a E6a.**
 
 ### O que cada uma precisa saber
 
