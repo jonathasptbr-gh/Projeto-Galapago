@@ -868,6 +868,9 @@ ${GLSL_NITIDEZ}
    */
   readonly cenaPorCima = new THREE.Scene();
 
+  /** Um desenho à parte entre a cena e o passe final, com o tamanho do alvo da cena: o quadro da chama (`chama_view`). */
+  antesDoFinal: ((camera: THREE.Camera, w: number, h: number) => void) | null = null;
+
   /** Um desenho a mais antes da cena: o espelho de plantas (`ligarReflexoDaAgua`). */
   antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
@@ -904,6 +907,7 @@ ${GLSL_NITIDEZ}
       this.renderer.setRenderTarget(this.meioTarget);
       this.renderer.render(this.meioScene, this.quadCamera);
     }
+    this.antesDoFinal?.(camera, this.target.width, this.target.height);
     c?.trocar('final');
     this.atualizarFxaa();
     u.uNitidez.value = OTIM.nitidezFinal ? FORCA_NITIDEZ : 0;

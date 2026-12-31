@@ -11,7 +11,7 @@ import type { CopaParticula } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import { Rng } from '../sim/rng';
 import { fogoMaisPerto } from '../sim/som';
-import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema } from './tipos';
+import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema, Tela } from './tipos';
 
 /** O ensaio reacende o fogo em volta dela quando sobram menos células queimando que isto. */
 const FOGO_DO_ENSAIO = 24;
@@ -86,6 +86,9 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       // A primeira, atrás da tela de carga: a herança roda sobre cópias, e a primeira troca do jogo não paga o código frio.
       for (const [dx, dz] of DESLOCAMENTOS) montar({ ...mapa, origem: [mapa.origem[0] + dx, mapa.origem[1] + dz] }, de, false).copiarSobreposicaoDe(fogo, dx, dz);
     },
+    tela({ modo }: Tela): void {
+      vista.facetada(modo === 'artistico');
+    },
     aquecer(): void {
       if (ouvindo) return;
       ouvindo = true;
@@ -121,6 +124,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       return comCopa;
     },
 
+    get grade() { return daqui(); },
     queimando: (x: number, z: number) => daqui().estado(celula(x, z)) === 'queimando',
     maisPerto(x: number, z: number, raio: number) {
       const f = daqui();

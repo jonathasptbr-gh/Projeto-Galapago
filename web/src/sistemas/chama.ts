@@ -1,0 +1,83 @@
+/**
+ * A CHAMA E A FUMAÇA do Natural (VF1d): onde o fogo arde, o calor que o desenho mostra e as nuvens que ele solta (`sim/chama`), e o
+ * quadro que os pinta (`chama_view`). Só lê o fogo; no Artístico, quem desenha é a chama facetada (`fogo_view`).
+ */
+import * as THREE from 'three';
+import { INTEIRA, criarChamaView } from '../chama_view';
+import { CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
+import { Rng } from '../sim/rng';
+import type { Jogo, Quadro, Sistema, Tela } from './tipos';
+
+/** O calor anda a 20 por segundo; o movimento dos grumos, a cada quadro, na GPU. */
+const PASSO_S = 1 / 20;
+/** Pedaços que cabem na lista (o desenho corta pelo teto dele). */
+const LISTA = 1800;
+/** O que passa da borda da tela e ainda entra: a língua alta, o clarão e a luz no chão (m). */
+const MARGEM = 4;
+/** A fumaça e a língua cedem a esta parte do vento do lugar (m/s por unidade de força). */
+const VENTO_MS = 1.6;
+
+export function criarChama(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
+  const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
+  const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
+  let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
+
+  /** O campo da janela de agora, com o calor que a anterior tinha. */
+  function daqui(): CampoDaChama {
+    const { mapa } = jogo.janela;
+    if (!campo || !chao || campo.origem[0] !== mapa.origem[0] || campo.origem[1] !== mapa.origem[1]) {
+      const novo = new CampoDaChama(mapa.largura, mapa.altura, mapa.origem);
+      if (campo) novo.herdar(campo);
+      campo = novo;
+      sobra = PASSO_S; // Conta já neste quadro: sem isso a chama piscaria na troca.
+      chao = new ChaoDaChama(mapa.largura, mapa.altura, mapa.origem, jogo.chao.visivel);
+    }
+    return campo;
+  }
+
+  return {
+    mudou: {
+      janela: () => { chao = null; }, relevo: () => chao?.esquecer(),
+      // As nuvens ficam em metros de mundo; o campo se refaz da grade do fogo.
+      salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
+    },
+    tela({ modo }: Tela): void {
+      ligada = modo === 'natural';
+      if (!ligada) vista.mostrar(null);
+    },
+    aquecer(): void {
+      if (ligada) vista.aquecer();
+    },
+    /** Depois da câmera, do céu e do vento deste quadro. */
+    passo({ dt, tempo }: Quadro): void {
+      if (!ligada) return;
+      const { grade } = jogo.fogo;
+      if (!grade.nAtivos && (!campo || campo.vazio) && !nuvens.vivas.length) {
+        vista.mostrar(null);
+        return;
+      }
+      const c = daqui(), { rig } = jogo.camera, f = rig.focus;
+      sobra = Math.min(sobra + dt, 4 * PASSO_S);
+      if (sobra >= PASSO_S) {
+        const v = jogo.vento.em(f.x, f.z), k = 1 - Math.exp(-sobra * 2);
+        vento.x += (v.x * VENTO_MS - vento.x) * k;
+        vento.y += (v.y * VENTO_MS - vento.y) * k;
+        c.passo(grade, sobra);
+        nuvens.passo(c, chao!, vento, tempo, sobra);
+        vista.calorMudou();
+        sobra = 0;
+      }
+      if (c.vazio && !nuvens.vivas.length) {
+        vista.mostrar(null);
+        return;
+      }
+      const base = [Math.round(f.x), Math.round(f.y), Math.round(f.z)] as const, e = PV.multiplyMatrices(rig.camera.projectionMatrix, rig.camera.matrixWorldInverse).elements;
+      const folga = Math.max(Math.hypot(e[0], e[4], e[8]), Math.hypot(e[1], e[5], e[9])) * MARGEM;
+      const n = listarChama(c, chao!, tempo, base, (x, y, z) => {
+        v4.set(x + base[0], y + base[1], z + base[2], 1).applyMatrix4(PV);
+        return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
+      }, pedacos, vista.nivel() === INTEIRA);
+      vista.mostrar({ pedacos, nPedacos: n, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol });
+    },
+  } satisfies Sistema & Record<string, unknown>;
+}

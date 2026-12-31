@@ -8,17 +8,20 @@ export const glslHash = (nome: string): string => `float ${nome}(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }`;
 
+/** Hash 0..1 de um ponto 2D, sem seno: não perde precisão longe da origem. */
+export const glslHashSemSeno = (nome: string): string => `float ${nome}(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+`;
+
 /**
  * Ruído de valor 2D (`nome`) sobre um hash sem seno (`hash`), com período de
  * 289 células: longe da origem o seno e as coordenadas grandes perderiam
  * precisão. `sim/grama_estilo` faz a mesma conta em float32.
  */
-export const glslRuido = (nome: string, hash: string): string => `float ${hash}(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-float ${nome}(vec2 p) {
+export const glslRuido = (nome: string, hash: string): string => `${glslHashSemSeno(hash)}float ${nome}(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);

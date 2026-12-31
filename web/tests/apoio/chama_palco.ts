@@ -1,0 +1,66 @@
+/** O palco da chama sem navegador: um fogo de mentira numa janela, a câmera do jogo e um renderizador que só conta. */
+import * as THREE from 'three';
+import { criarChamaView } from '../../src/chama_view';
+import { criarChama } from '../../src/sistemas/chama';
+import type { Jogo, Quadro } from '../../src/sistemas/tipos';
+
+export function fogoFalso(largura = 80, altura = 80, origem: [number, number] = [0, 0]) {
+  const n = largura * altura, de = (v: number): Float32Array => new Float32Array(n).fill(v);
+  const f = {
+    largura, altura, origem, calor: de(0), queimado: de(0),
+    carga: { capim: de(1), arbusto: de(0), arvore: de(0) }, resta: { capim: de(1), arbusto: de(0), arvore: de(0) },
+    get nAtivos(): number { return f.ativos().length; },
+    ativos: (): number[] => [...f.calor.keys()].filter((i) => f.calor[i] > 0),
+    acender: (x: number, z: number, resta = 1): void => { f.calor[z * largura + x] = 1; f.resta.capim[z * largura + x] = resta; },
+    apagar: (): void => { f.calor.fill(0); },
+  };
+  return f;
+}
+export type FogoFalso = ReturnType<typeof fogoFalso>;
+
+/** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
+export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
+  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0 };
+  let geo: THREE.InstancedBufferGeometry | null = null;
+  camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
+  camera.lookAt(focus);
+  camera.updateMatrixWorld();
+  const u = (value: unknown): { value: unknown } => ({ value });
+  const pipeline = {
+    renderer: {
+      autoClear: true, getRenderTarget: () => null, setRenderTarget: () => {}, getClearAlpha: () => 1, getClearColor: (c: THREE.Color) => c, setClearColor: () => {},
+      render: (cena: THREE.Scene) => {
+        const [malha] = cena.children as THREE.Mesh[];
+        if ((malha.material as THREE.Material).name !== 'chama-grumos') return;
+        pintou.vezes++;
+        geo = malha.geometry as THREE.InstancedBufferGeometry;
+      },
+    },
+    cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)) },
+    antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
+  };
+  const grade = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } };
+  const vista = criarChamaView(pipeline as never), chama = criarChama({
+    pipeline, janela: grade, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: { grade: fogo },
+    ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
+  } as unknown as Jogo, vista);
+  chama.tela({ modo: 'natural', largura: 720, altura: 1560, toque: true });
+  let tempo = 0;
+  const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
+  return {
+    chama, conta: vista.conta, camera, cola, pintou, janela: grade,
+    /** A altura do pé de cada pedaço do último quadro, a partir do foco; sem as nuvens. */
+    alturas: (): number[] => {
+      const a = geo!.getAttribute('iA'), b = geo!.getAttribute('iB');
+      return Array.from({ length: geo!.instanceCount }, (_, i) => i).filter((i) => b.getW(i) > -8).map((i) => a.getY(i));
+    },
+    /** `s` segundos a 60 quadros por segundo. */
+    anda(s: number, quadros = Math.round(s * 60)): void {
+      for (let i = 0; i < quadros; i++) {
+        tempo += 1 / 60;
+        chama.passo({ real: 1 / 60, dt: 1 / 60, tempo, calendario: 0, agora: tempo * 1000 } as Quadro);
+        pipeline.antesDoFinal?.(camera, 720, 1560);
+      }
+    },
+  };
+}

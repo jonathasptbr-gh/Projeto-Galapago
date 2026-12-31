@@ -335,12 +335,12 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 - **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. Com tudo rebrotado a cena não é mais percorrida, até outro fogo ou chunk que entre (`floraMudou`). **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** a microfauna queima na célula em chamas e foge do impacto do tiro. A criatura não se fere.
-- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.
-- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe. Sem marca na janela, o fragmento não lê nada.
+- **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): a [chama e a fumaça](render.md#chama-e-fumaça) (no Artístico, a facetada, até `MAX_CHAMAS`); grama que encurta e afunda (`queima_grama.ts`); copa que some e volta com os frutos (`queimarFrutos`): sem ela, a árvore não solta folha nem segura chuva e neve.
+- **Mancha no chão** (`queima_chao.ts`): a cor da marca, um texel por célula, entra no material do chão com filtro linear e recorte pelo ruído do detalhe; sob a chama do Natural, carvão. Sem marca na janela, o fragmento não lê nada.
 - **Sobre a mancha:** a neve a cobre, a lama da chuva a escurece (`relevo_view`), e a brasa sem nada por cima brilha no escuro.
 - **Moita queimada** não [esconde](arte.md#sombra-e-abrigo-das-plantas-baixas) nem faz sombra, e volta com a rebrota: a de cartões com o capim do lugar (`capimQueimadoEm`, a conta do desenho), as outras com o arbusto da célula. O junco queimado também não esconde, nem o peixe (`juncoDePe`).
 
-Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. Fumaça e queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
+Na troca de janela, a parte comum passa com o fogo aceso. Nada vai para o save. A fumaça nas regras e a queimada durável estão no [conceito](../conceito/nucleo.md#cenário-destrutível).
 
 **Armadilhas:**
 

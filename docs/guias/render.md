@@ -13,9 +13,9 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem (no Natural, com reflexo de planta à vista, o [espelho](agua.md#reflexo) vem antes de tudo):
 
 1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
-2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
+2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda. Com fogo no Natural, vem em seguida o quadro da [chama](#chama-e-fumaça) (`antesDoFinal`).
 3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, véu, luz do lado do sol, feixes, cor.
-4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
+4. **Cena por cima** (`cenaPorCima`): a chama, o pontilhado do caminho e o marcador do destino.
 
 O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos e só pinta onde nada foi desenhado. **Uniformes:** vetor, cor e matriz vão por `tirarLixoDosUniformes`: os valores do three, sem o lixo dele.
 
@@ -37,6 +37,19 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 - O passe de sombra só se envolve por `envolverPasseDeSombra`: direto no `shadowMap.render`, o invólucro some na volta.
 
 **Conferir:** testes `ordem_opacos`, `ordem_do_chao`, `lista_em_uso` e `contexto_gl` (a volta do contexto).
+
+## Chama e fumaça
+
+Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `chama_view.ts`
+
+Só no Natural: grumos macios que se mesclam, com volume, sem memória de um quadro ao outro. Só leem o [fogo](clima.md#fogo).
+
+- **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), onde nasceu cada nuvem e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo. O pedaço de célula tem leito, línguas de alturas sorteadas e soltos; um ruído abre as falhas e entorta a frente.
+- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, numa chamada só. A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena e soma o clarão e a luz no chão.
+- **Teto:** quanto mais fogo à vista ou mais longe, menos grumos e maiores (`NIVEIS`), até um pedaço por célula. A fumaça abre onde taparia o fogo, e o grumo colado à câmera some.
+- **Armadilhas:** a cor entra na mistura já vezes o alfa, senão a borda escurece. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
+
+**Conferir:** testes `chama` e `sistema_chama`; o tempo de processador, no bench `chama_cpu`.
 
 ## Silhueta do lobo
 

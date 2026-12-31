@@ -310,6 +310,8 @@ export interface FaceDoClima {
 }
 /** Pontos em metros de mundo. */
 export interface FaceDoFogo {
+  /** A grade da janela, para quem a desenha: só para ler. */
+  readonly grade: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'ativos' | 'nAtivos'>;
   queimando(x: number, z: number): boolean;
   /** A chama mais perto e quantas há até `raio` (m). */
   maisPerto(x: number, z: number, raio: number): (PontoPerto & { n: number }) | null;

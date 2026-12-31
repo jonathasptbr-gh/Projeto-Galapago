@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { nivelDaChama } from '../src/chama_view';
+import { CAMPOS, CampoDaChama, ChaoDaChama, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
+import { Rng } from '../src/sim/rng';
+import { type FogoFalso, fogoFalso } from './apoio/chama_palco';
+
+const campoDe = (f: FogoFalso, segundos = 2): CampoDaChama => {
+  const c = new CampoDaChama(f.largura, f.altura, f.origem);
+  for (let i = 0; i < segundos * 20; i++) c.passo(f, 1 / 20);
+  return c;
+};
+const chaoDe = (f: FogoFalso, altura: (x: number, z: number) => number = () => 0): ChaoDaChama => new ChaoDaChama(f.largura, f.altura, f.origem, altura);
+const listar = (f: FogoFalso, { altura, base = [0, 0, 0], inteira = false, cabem = 200 }: { altura?: (x: number, z: number) => number; base?: [number, number, number]; inteira?: boolean; cabem?: number } = {}): number[][] => {
+  const para = new Float32Array(cabem * CAMPOS), n = listarChama(campoDe(f), chaoDe(f, altura), 0, base, () => true, para, inteira);
+  return Array.from({ length: n }, (_, i) => [...para.subarray(i * CAMPOS, (i + 1) * CAMPOS)]);
+};
+
+describe('quanto de chama a célula mostra', () => {
+  const forca = (resta: number): number => { const f = fogoFalso(4, 4); f.acender(1, 1, resta); return forcaDaChama(f, 5); };
+  it('fria, nada; acesa, cheia; quase consumida, um resto baixo que acaba com o combustível', () => {
+    expect(forcaDaChama(fogoFalso(4, 4), 5)).toBe(0);
+    expect(forca(1)).toBe(1);
+    expect(forca(0.4)).toBeGreaterThan(0.1);
+    expect(forca(0.4)).toBeLessThan(0.4);
+    expect(forca(0)).toBe(0);
+  });
+});
+
+describe('o calor macio', () => {
+  it('o foco de uma célula arde, e a chama passa da borda dela', () => {
+    const f = fogoFalso(20, 20);
+    f.acender(10, 10);
+    const c = campoDe(f), em = (x: number, z: number): number => c.macio[z * 20 + x];
+    expect(em(10, 10)).toBeGreaterThan(0.4);
+    expect(em(11, 10)).toBeGreaterThan(0.05);
+    expect(em(11, 10)).toBeLessThan(em(10, 10));
+    expect(em(13, 10)).toBe(0);
+  });
+  it('a luz no chão vai metros além da chama e enfraquece com a distância', () => {
+    const f = fogoFalso(40, 40);
+    for (let x = 17; x < 23; x++) for (let z = 17; z < 23; z++) f.acender(x, z);
+    const c = campoDe(f), luz = (x: number): number => c.pixels[(20 * 40 + x) * 4 + 2];
+    expect(luz(20)).toBeGreaterThan(luz(24));
+    expect(luz(24)).toBeGreaterThan(luz(28));
+    expect(luz(28)).toBeGreaterThan(0);
+  });
+  it('acende e apaga aos poucos, e apagado não sobra nada nem na textura', () => {
+    const f = fogoFalso(20, 20);
+    f.acender(10, 10);
+    const c = campoDe(f, 0.05), cedo = c.macio[210];
+    for (let i = 0; i < 40; i++) c.passo(f, 1 / 20);
+    expect(cedo).toBeLessThan(0.6 * c.macio[210]);
+    f.apagar();
+    c.passo(f, 1 / 20);
+    expect(c.vazio).toBe(false);
+    for (let i = 0; i < 60; i++) c.passo(f, 1 / 20);
+    expect(c.vazio).toBe(true);
+    expect(c.total).toBe(0);
+    expect(c.pixels.every((v) => v === 0)).toBe(true);
+  });
+  it('a janela que anda leva o calor no mesmo lugar do mundo', () => {
+    const f = fogoFalso(40, 40);
+    f.acender(20, 20);
+    const novo = new CampoDaChama(40, 40, [16, -16]);
+    novo.herdar(campoDe(f));
+    expect(novo.calor[36 * 40 + 4]).toBeGreaterThan(0.9);
+    expect([...novo.calor].filter((v) => v > 0)).toHaveLength(1);
+  });
+  it('fogo encostado na borda da janela não lê fora dela', () => {
+    const f = fogoFalso(12, 12);
+    for (const [x, z] of [[0, 0], [11, 11], [0, 11], [11, 0]]) f.acender(x, z);
+    const c = campoDe(f);
+    expect(c.macio.every((v) => v >= 0 && v <= 1)).toBe(true);
+    expect(c.vazio).toBe(false);
+  });
+});
+
+describe('os pedaços que ardem', () => {
+  it('quatro por célula ou um, dentro da célula e na altura do chão', () => {
+    const f = fogoFalso(20, 20, [100, 200]), rampa = (x: number, z: number): number => 3 + (x - 100) * 0.5 - (z - 200) * 0.25;
+    for (let x = 6; x < 14; x++) for (let z = 6; z < 14; z++) f.acender(x, z);
+    for (const inteira of [false, true]) {
+      const l = listar(f, { altura: rampa, base: [110, 5, 210], inteira, cabem: 1000 });
+      expect(l.length % (inteira ? 1 : 4)).toBe(0);
+      for (const [x, y, z, , , gx, gz] of l) {
+        expect(y).toBeCloseTo(rampa(x + 110, z + 210) - 5, 3);
+        expect(gx).toBeCloseTo(0.5, 3);
+        expect(gz).toBeCloseTo(-0.25, 3);
+      }
+    }
+    expect(listar(f, { cabem: 1000 })).toHaveLength(4 * listar(f, { inteira: true, cabem: 1000 }).length);
+  });
+  it('o foco sozinho junta as raízes no meio; na massa cheia elas se espalham', () => {
+    expect(juntaDaRaiz(0, 1, 0).aperta).toBeCloseTo(0.6);
+    expect(juntaDaRaiz(1, 1, 1)).toEqual({ aperta: 0, desloca: 0 });
+    expect(juntaDaRaiz(0.2, 0.5, 0.8).desloca).toBeGreaterThan(0);
+    const f = fogoFalso(20, 20);
+    f.acender(10, 10);
+    const longe = Math.max(...listar(f).map(([x, , z]) => Math.hypot(x - 10.5, z - 10.5)));
+    expect(longe, 'espalhada, passaria de 1,7').toBeLessThan(1.5);
+  });
+  it('não passa do que cabe, e só entra o que está à vista', () => {
+    const f = fogoFalso(20, 20);
+    for (let x = 5; x < 15; x++) f.acender(x, 10);
+    expect(listar(f, { cabem: 7 })).toHaveLength(7);
+    const para = new Float32Array(400 * CAMPOS), n = listarChama(campoDe(f), chaoDe(f), 0, [0, 0, 0], (x) => x > 10, para);
+    expect(n).toBeGreaterThan(0);
+    for (let i = 0; i < n; i++) expect(para[i * CAMPOS]).toBeGreaterThan(9.5);
+  });
+});
+
+describe('a fumaça', () => {
+  const soltar = (f: FogoFalso, s: number): NuvensDeFumaca => {
+    const n = new NuvensDeFumaca(new Rng(5)), c = campoDe(f), chao = chaoDe(f, () => 7);
+    for (let i = 0; i < s * 20; i++) n.passo(c, chao, { x: 1, y: 0 }, i / 20, 1 / 20);
+    return n;
+  };
+  it('incêndio grande solta mais que o foco, e nunca passa do teto', () => {
+    const um = fogoFalso(), muitos = fogoFalso();
+    um.acender(40, 40);
+    for (let x = 10; x < 70; x++) for (let z = 10; z < 70; z++) muitos.acender(x, z);
+    const pouco = soltar(um, 12).vivas.length, muito = soltar(muitos, 12).vivas.length;
+    expect(pouco).toBeGreaterThan(0);
+    expect(muito).toBeGreaterThan(3 * pouco);
+    expect(muito).toBeLessThanOrEqual(MAX_NUVENS);
+  });
+  it('sobe do chão, cresce e anda com o vento; sem fogo as que há acabam', () => {
+    const f = fogoFalso();
+    for (let x = 30; x < 50; x++) f.acender(x, 40);
+    const nuvens = soltar(f, 6), n = nuvens.vivas[0], a = { x: 0, y: 0, z: 0, r: 0, idade: 0 }, b = { ...a };
+    nuvemEm(n, n.em, a);
+    nuvemEm(n, n.em + 3, b);
+    expect(a.y).toBeGreaterThan(7);
+    expect(b.y).toBeGreaterThan(a.y + 2);
+    expect(b.r).toBeGreaterThan(a.r);
+    expect(b.x).toBeGreaterThan(a.x + 1);
+    f.apagar();
+    nuvens.passo(campoDe(f), chaoDe(f), { x: 1, y: 0 }, 20, 1 / 20);
+    expect(nuvens.vivas).toHaveLength(0);
+  });
+});
+
+it('a ordem vai do mais longe ao mais perto, sem perder nem repetir ninguém', () => {
+  const rng = new Rng(3), n = 900, fundo = Float32Array.from({ length: n }, () => rng.range(-40, -3)), ordem = new Uint32Array(n);
+  ordenarPorFundo(fundo, n, ordem);
+  expect([...ordem].sort((a, b) => a - b)).toEqual([...Array(n).keys()]);
+  for (let i = 1; i < n; i++) expect(fundo[ordem[i]]).toBeGreaterThan(fundo[ordem[i - 1]] - 0.08);
+  ordenarPorFundo(new Float32Array(4).fill(2), 4, ordem);
+  expect([...ordem.subarray(0, 4)]).toEqual([0, 1, 2, 3]);
+});
+
+describe('quantos grumos por pedaço', () => {
+  it('de perto e com pouco fogo, todos; de longe ou com fogo demais, menos', () => {
+    expect(nivelDaChama(0, 90, 20)).toBe(0);
+    expect(nivelDaChama(0, 30, 20)).toBe(1);
+    expect(nivelDaChama(0, 90, 300)).toBe(2);
+    expect(nivelDaChama(0, 90, 900)).toBe(3);
+  });
+  it('na divisa não pisca: volta só com folga', () => {
+    const sobe = [...Array(400).keys()].find((n) => nivelDaChama(0, 90, n) === 1)!, desce = [...Array(400).keys()].reverse().find((n) => nivelDaChama(1, 90, n) === 0)!;
+    expect(desce).toBeLessThan(0.9 * sobe);
+  });
+});

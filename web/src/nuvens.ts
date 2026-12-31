@@ -30,7 +30,8 @@ export interface NuvensUniforms {
 
 const LADO = 128;
 
-function ruidoPeriodico(lado: number, celulas: number, semente: number): Float32Array {
+/** Ruído de valor 0..1 que se repete sem emenda, com `celulas` por volta. */
+export function ruidoPeriodico(lado: number, celulas: number, semente: number): Float32Array {
   const grade = new Float32Array(celulas * celulas);
   const rnd = sorteio(semente);
   for (let i = 0; i < grade.length; i++) grade[i] = rnd();
