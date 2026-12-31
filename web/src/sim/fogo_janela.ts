@@ -26,7 +26,7 @@ import estiloJson from '../../../dados/estilo.json';
 import fogoJson from '../../../dados/fogo.json';
 import { type ParamsEstiloGrama, estiloQuente, estiloTerra } from './grama_estilo';
 import { COPA_NO_AR } from './cobertura_copa';
-import { clamp01, type Rng } from './rng';
+import { clamp01, smoothstep, sorteDoLugar, type Rng } from './rng';
 
 /** A partir deste rebaixo/aterro (unidades) a célula é terra exposta. */
 export const TERRA_EXPOSTA = 0.12;
@@ -204,6 +204,18 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly E
  */
 export function moitaQueimada(fogo: Fogo, x: number, z: number): boolean {
   return fogo.capimQueimadoEm(x, z) > 0.5;
+}
+
+/**
+ * Quanto (0..1) da planta miúda em `(x, z)` — a flor e a folhagem da rasteira —
+ * o fogo deixou. Ela queima com o capim do lugar e volta com a rebrota dele,
+ * cada uma no seu ponto. A flor da grama faz a mesma conta no shader (`queima_grama`).
+ */
+export function miudaDePe(fogo: Fogo, x: number, z: number): number {
+  const q = fogo.nAtivos ? fogo.capimQueimadoEm(x, z) : 0;
+  if (q <= 0) return 1;
+  const sorte = 0.6 * sorteDoLugar(x, z);
+  return smoothstep(sorte + 0.1, sorte + 0.4, 1 - q);
 }
 
 /** O fogo levou a planta de abrigo? A moita de cartões vai com o capim; as outras, com o arbusto da célula. */

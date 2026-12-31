@@ -3,13 +3,14 @@ import type { WindUniforms } from './world';
 import { criarUniformesPassagem, ligarVentoPorte, type UniformesPassagem } from './flora_vento';
 import { instancias, pixelsCartaoFlor, texturaDeDados } from './malhas_cena';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { DEFS_CENA, maxPlantasCena, type CenarioVivo } from './sim/cenario_vivo';
+import { DEFS_CENA, maxPlantasCena, type CenarioVivo, type Planta } from './sim/cenario_vivo';
 import type { ChaoLembrado, LeituraDoChao } from './sim/chao_lembrado';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GRAMA_SOME } from './sim/grama_lote';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_PASSAGEM } from './sim/passagem';
 import { ORCAMENTO } from './sim/ritmo_quadros';
+import { sorteDoLugar } from './sim/rng';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { pertoNaVista } from './sim/vista_larga';
 import { subirAte } from './subir_atributo';
@@ -17,7 +18,7 @@ import { subirAte } from './subir_atributo';
 /**
  * A RASTEIRA do cenário vivo: a flor e a folhagem baixa, numa malha de instâncias (roseta + cartão + caule, `geometriaRasteira`).
  * De perto, a flor (R17: cartão deitado com pétalas e miolo) e a roseta da folhagem; de longe, a flor vira um ponto, que sai por
- * `porPonto`. Ela se refaz só quando a lista ou o lado perto/longe muda, e quem muda o chão pede por `refazer`, dizendo a pressa.
+ * `porPonto`. Ela se refaz só quando a lista, o lado perto/longe ou o que o fogo deixou muda, e quem muda o chão pede por `refazer`, dizendo a pressa.
  * R10: o topo fica DENTRO da grama local (`flores_na_grama`), meio escondido às vezes; o ponto de longe acompanha.
  * Mora aqui tudo o que põe o pé e o topo da planta: a conta, a malha e o shader.
  */
@@ -96,6 +97,9 @@ export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
   g.setAttribute('aParte', new THREE.Float32BufferAttribute(partes.flatMap((p, i) => new Array<number>(p.getAttribute('position').count).fill(i)), 1));
   return g;
 }
+
+/** Em quantos passos a planta miúda some e volta com a queimada, e de quantos em quantos quadros isso se confere. */
+const DEGRAUS = 8, CONFERE_QUEIMA = 12;
 
 /** R17: o miolo de uma flor sem espécie conhecida (amarelo-ouro). */
 const MIOLO_PADRAO = 0xf2c21a;
@@ -202,7 +206,7 @@ export interface Rasteira {
 }
 
 export function criarRasteira(
-  sim: Pick<CenarioVivo, 'plantas' | 'versaoPlantas'>, chao: Pick<ChaoLembrado, 'vale' | 'daPlanta'>, vento: VentoDaRasteira | undefined, opcoes: OpcoesCenarioView,
+  sim: Pick<CenarioVivo, 'plantas' | 'versaoPlantas' | 'miuda'>, chao: Pick<ChaoLembrado, 'vale' | 'daPlanta'>, vento: VentoDaRasteira | undefined, opcoes: OpcoesCenarioView,
 ): Rasteira {
   const relogio = opcoes.relogio ?? ((): number => performance.now());
   // FL1: o teto cresce com o fator do chão da mata (lido ao criar, depois do `main` fixá-lo).
@@ -266,23 +270,33 @@ export function criarRasteira(
     return pronta;
   };
 
-  /** A rasteira de perto e as flores de longe (pontos): só quando a lista muda ou ela anda 1,5 m. */
+  /** O que o fogo deixou de cada planta da lista no último desenho, em `DEGRAUS`: a malha se refaz quando um muda. */
+  const dePe = new Uint8Array(MAX_PLANTAS).fill(DEGRAUS);
+  let ateConferir = 0;
+  const oQueSobra = (p: Planta): number => Math.round(sim.miuda(p.x, p.z) * DEGRAUS);
+  const queimou = (): boolean => {
+    if (sim.versaoPlantas !== versaoDesenhada || --ateConferir > 0) return false;
+    ateConferir = CONFERE_QUEIMA;
+    return sim.plantas.some((p, n) => dePe[n] !== oQueSobra(p));
+  };
+
+  /** A rasteira de perto e as flores de longe (pontos): só quando a lista muda, ela anda 1,5 m ou o fogo leva ou devolve uma planta. */
   const refazerPlantas = (j: JogadorMicro, m: LeituraDoChao, orcamentoMs: number, porPonto: PorPonto): void => {
-    if (sim.versaoPlantas === versaoDesenhada && Math.hypot(j.x - refX, j.z - refZ) < 1.5) return;
+    if (sim.versaoPlantas === versaoDesenhada && Math.hypot(j.x - refX, j.z - refZ) < 1.5 && !queimou()) return;
     // AC19: lista nova — o desenho anterior fica até o chão de todas estar lido.
     if (sim.versaoPlantas !== versaoDesenhada && !prepararPlantas(j, m, orcamentoMs)) return;
     versaoDesenhada = sim.versaoPlantas;
     refX = j.x;
     refZ = j.z;
     let nr = 0, np = 0;
-    for (const p of sim.plantas) {
+    for (const [n, p] of sim.plantas.entries()) {
+      const de = (dePe[n] = oQueSobra(p)) / DEGRAUS;
       const longe = Math.hypot(p.x - j.x, p.z - j.z) > pertoNaVista(D.flor_perto_m);
-      if (longe && !p.flor) continue;
+      if (longe ? !p.flor || de < 0.5 : de <= 0) continue;
       const { chao: pe, crescer, fora } = chao.daPlanta(p, m);
       if (fora) continue;
       // Fração fixa por planta (o lugar dela): umas mais escondidas que outras.
-      const h = (Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453)) % 1;
-      const topo = topoDaPlanta(crescer, h);
+      const topo = topoDaPlanta(crescer, sorteDoLugar(p.x, p.z)) * de;
       c.setHex(p.cor);
       if (longe) {
         porPonto(np++, p.x, pe + topo, p.z, c);
@@ -290,13 +304,14 @@ export function criarRasteira(
       }
       // A flor: o cartão deitado com o miolo (R17) no topo; a folhagem: uma
       // roseta do chão ao topo (o crescer não diz se há capim: na serra nua ela ficaria no ar).
+      const tam = p.tam * de;
       if (p.flor) {
         o.position.set(p.x, pe + topo, p.z);
-        o.scale.set(p.tam, p.tam * 0.5, p.tam);
+        o.scale.set(tam, tam * 0.5, tam);
       } else {
-        const meia = Math.max(p.tam * 0.36, topo * 0.5);
+        const meia = Math.max(tam * 0.36, topo * 0.5);
         o.position.set(p.x, pe + meia, p.z);
-        o.scale.set(p.tam, meia, p.tam * 0.8);
+        o.scale.set(tam, meia, tam * 0.8);
       }
       o.rotation.set(0, (p.x * 7.3 + p.z * 3.1) % 6.28, 0);
       o.updateMatrix();

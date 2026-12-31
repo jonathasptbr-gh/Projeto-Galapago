@@ -90,7 +90,7 @@ export const MEDIUMP_GRAMA: PrecisaoFragmento = {
     'uGramaVariacao', 'uGramaMatiz', 'uFlorA', 'uFlorB', 'uFlorC', 'uBeiraSecura',
     'uNuvemTinta',
   ],
-  varyings: ['vUvY', 'vNeve', 'vUmido', 'vQuente', 'vCampo', 'vNaTerra', 'vNormalCima', 'vHaste', 'vBeiraTom', 'vBeiraJunco'],
+  varyings: ['vUvY', 'vQueima', 'vNeve', 'vUmido', 'vQuente', 'vCampo', 'vNaTerra', 'vNormalCima', 'vHaste', 'vBeiraTom', 'vBeiraJunco'],
   locais: [
     'gramaHash', 'gramaAOInst', 'cartaoHash', 'cartaoAOInst', 'corPintada', 'laminaFundo', 'corGrama',
     'corCartao', 'florHash', 'corFlor', 'corHaste', 'beiraCor', 'beiraLuz', 'beiraPalha',

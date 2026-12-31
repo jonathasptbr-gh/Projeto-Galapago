@@ -230,14 +230,14 @@ describe('a grama queimada', () => {
     /** O que o shader devolve no ponto, com a textura lida no texel. */
     const sobra = (x: number, z: number): number => {
       const { data, width: L, height: A } = tQueima.value.image;
-      const textura: Textura = { em: (u, v) => { lidas++; return [(data as Uint8Array)[Math.floor(v * A) * L + Math.floor(u * L)] / 255, 0, 0, 1]; } };
+      const textura: Textura = { em: (u, v) => { lidas++; return [(data as Uint8Array)[(Math.floor(v * A) * L + Math.floor(u * L)) * 4] / 255, 0, 0, 1]; } };
       return new Glsl(GLSL_QUEIMA).por({ tQueima: textura, uQueimaCaixa: uQueimaCaixa.value.toArray() }).funcao('sobraDaQueima')([x, z]);
     };
     let lidas = 0;
     for (const s of SEMENTES) {
       const f = mata(s, 'campo'), view = criarFogoView(new THREE.Group());
       const pintar = (): void => { for (let k = 0; k < 3; k++) view.atualizar(f, k, 0.3, { x: 0, z: 0 }, () => 0); };
-      const lido = (i: number): number => (tQueima.value.image.data as Uint8Array)[i] / 255;
+      const lido = (i: number): number => (tQueima.value.image.data as Uint8Array)[i * 4] / 255;
       // No verde: a queimada é pequena, e o canto da grade fica de pé.
       rodar(f, 60, { ...SECO, secura: 0.3 });
       pintar();
@@ -270,7 +270,7 @@ describe('a grama queimada', () => {
       for (let k = 0; k < 300; k++) {
         f.passo(1 / 30, amb);
         view.atualizar(f, k / 30, 1 / 30, { x: 0, z: 0 }, () => 0);
-        if (k > 10) expect(Math.abs((tQueima.value.image.data as Uint8Array)[6 * 13 + 6] / 255 - f.capimQueimado(6 * 13 + 6))).toBeLessThan(0.15);
+        if (k > 10) expect(Math.abs((tQueima.value.image.data as Uint8Array)[(6 * 13 + 6) * 4] / 255 - f.capimQueimado(6 * 13 + 6))).toBeLessThan(0.15);
       }
       rodar(f, 60, SECO);
       for (let k = 0; k < 20; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);
@@ -280,12 +280,12 @@ describe('a grama queimada', () => {
     }
   });
 
-  it('a cerda, o cartão, a moita e a flor perdem a altura pela mesma conta', () => {
+  it('a cerda, o cartão, a moita e a flor leem a mesma queima', () => {
     const m = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
-    for (const mat of [m.tufos, m.cartoes, m.flores, m.beira]) {
+    for (const [mat, conta] of [[m.tufos, 'laminaNaQueima(gramaMundo.xz, vQueima);'], [m.cartoes, 'laminaNaQueima(cartaoMundo.xz, vQueima);'], [m.flores, 'florNaQueima(florMundo);'], [m.beira, 'sobraDaQueima(beiraBaseMundo.xz) : 1.0;']] as const) {
       const vs = compilar(mat).vertexShader;
-      expect(vs.split('float sobraDaQueima(').length - 1).toBe(1);
-      expect(vs).toMatch(/sobraDaQueima\((grama|cartao|flor|beiraBase)Mundo(\.xz)?\)( : 1\.0)?;/);
+      expect(vs.split('vec3 queimaEm(').length - 1).toBe(1);
+      expect(vs).toContain(conta);
     }
   });
 });

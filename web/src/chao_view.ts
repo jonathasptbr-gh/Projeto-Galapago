@@ -416,15 +416,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       float folhaChao = sp.b * uSerapilheiraForca * (0.55 + 0.45 * grao);
       cor = mix(cor, uSerapilheiraCor * (0.82 + 0.40 * grao) * mix(1.0, luzResto, terraRota), folhaChao * (1.0 - 0.45 * terraRota));
 
-      // 3b) Queimada (queima_chao.ts): a borda e o miolo levam o ruído do
-      //     detalhe, então a célula não aparece. A brasa também acende
-      //     (brasaChao, no emissivo). Sem marca na janela, nada é lido.
+      // 3b) Queimada (queima_chao.ts): o ruído entorta a borda e o miolo, e
+      //     a célula não aparece. A brasa também acende (brasaChao, no
+      //     emissivo). Sem marca na janela, nada é lido.
       vec3 brasaChao = vec3(0.0);
+      vec2 queimaDx = dFdx(vChaoXZ), queimaDy = dFdy(vChaoXZ);
       if (uQueimaChaoCaixa.z > 0.0) {
         float manchaQueima = texture2D(tDetalhe, vChaoXZ * 0.11).r;
-        vec4 queima = queimaDoChao(vChaoXZ, manchaQueima);
-        cor = comQueima(cor, queima, manchaQueima, grao);
-        brasaChao = brasaDaQueima(queima);
+        cor = chaoQueimado(cor, vChaoXZ, queimaDx, queimaDy, manchaQueima, grao, 1.0, brasaChao);
       }
 
       // 4) Neve: cobre o chão; parede vertical (normal.y baixo) não recebe.

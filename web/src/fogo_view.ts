@@ -1,11 +1,11 @@
 /**
- * Desenho do FOGO de grade (P27, 2026-12-04) — visual SIMPLES de teste.
+ * Desenho do FOGO de grade: a queimada, a flora que ele leva e as chamas do Artístico.
  *
  * Só lê a simulação (`sim/fogo.ts`); nenhuma regra mora aqui.
  *
  * 1. **Chão queimado:** a cor da marca vai ao material do chão
- *    (`queima_chao`), sem malha própria. A grama em cima encurta
- *    (`queima_grama`).
+ *    (`queima_chao`), sem malha própria. O capim em cima some por sorteio no
+ *    Natural e encurta no Artístico (`queima_grama`).
  * 2. **Chamas**, só no Artístico (no Natural, `chama_view`): poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
  *    do foco da câmera; duas lâminas cruzadas aditivas que tremulam. A análise
  *    do P27 pede um teto fixo de chamas visíveis; o resto é cor no chão. A brasa no ar é a mesma malha, miúda e em arco. Fora
@@ -22,8 +22,8 @@
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
 import { queimarFrutos } from './frutos_view';
-import { UNIFORMES_QUEIMA, pintarQueima } from './queima_grama';
-import { pintarQueimaChao } from './queima_chao';
+import { UNIFORMES_QUEIMA, criarPinturaDoCapim } from './queima_grama';
+import { criarPinturaDoChao } from './queima_chao';
 import { moitaQueimada } from './sim/fogo_janela';
 import { mostrarSeTem } from './malhas_vazias';
 import { subirAte } from './subir_atributo';
@@ -39,6 +39,7 @@ const MAX_BRASAS = 24;
 const ARCO_BRASA = 2.6;
 const REFRESCO_FLORA_S = 1 / 3;
 const REFRESCO_CHAO_S = 1 / 5;
+const REFRESCO_BRASA_S = 5;
 
 type AlturaChao = (x: number, z: number) => number;
 
@@ -147,7 +148,9 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   let escolhidas: readonly number[] = [];
   let tChamas = 0;
   let tFlora = 0;
+  const pintarQueima = criarPinturaDoCapim(), pintarQueimaChao = criarPinturaDoChao();
   let tChao = 0;
+  let tBrasa = 0;
   let tGrama = 0;
   let versaoChao = -1;
   let fogoChao: Fogo | null = null;
@@ -419,9 +422,9 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
 
   return {
     facetada(sim) {
-      if (comChama !== sim) versaoChao = -1; // O chão em chamas tem outra cor em cada MODO.
+      if (comChama !== sim) versaoChao = -1; // O chão queimado e o capim têm outro desenho em cada MODO.
       comChama = sim;
-      tChamas = 0;
+      tChao = tGrama = tChamas = 0;
       if (!sim) escolhidas = SEM_CHAMAS;
     },
     floraMudou() {
@@ -440,8 +443,11 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       // Janela nova: os índices de célula são outros; o chão e as chamas são refeitos já.
       const trocou = fogo !== fogoChao;
       tChao -= dt;
-      if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
+      tBrasa -= dt;
+      // A brasa do chão esfria sem mudar a versão do fogo.
+      if (trocou || ((fogo.versao !== versaoChao || tBrasa <= 0) && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
+        tBrasa = REFRESCO_BRASA_S;
         pintarQueimaChao(fogo, !comChama);
         versaoChao = fogo.versao;
         fogoChao = fogo;
@@ -450,7 +456,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       // O capim que arde encurta sem mudar a versão do fogo: com célula ativa, a grama relê.
       if ((tGrama -= dt) <= 0) {
         tGrama = REFRESCO_CHAO_S;
-        pintarQueima(fogo);
+        pintarQueima(fogo, !comChama);
       }
       tChamas -= dt;
       if (comChama && (trocou || tChamas <= 0)) {

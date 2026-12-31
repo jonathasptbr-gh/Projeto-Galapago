@@ -45,6 +45,8 @@ export interface ExtraCena {
   vento?: VentoMicro;
   /** DS20: o quadro já leva uma troca de janela: a leitura do entorno fica para o seguinte. */
   adiar?: boolean;
+  /** Quanto (0–1) da planta miúda do ponto o fogo deixou; sem ela, tudo. */
+  miuda?: (x: number, z: number) => number;
 }
 
 export type EspecieCena = 'vagalume' | 'borboleta' | 'libelula' | 'esquilo';
@@ -305,6 +307,8 @@ export class CenarioVivo {
   readonly seres = new Map<string, Ser>();
   /** As plantas das manchas em volta (no máximo `max_plantas`, as mais perto primeiro). */
   plantas: Planta[] = [];
+  /** O que o fogo deixou da planta miúda do ponto (`ExtraCena`): a flor que ele levou não chama borboleta. */
+  miuda: (x: number, z: number) => number = () => 1;
   /** As manchas com flor (o centro e as flores), para o campo florido das borboletas. */
   private floridos: { x: number; z: number; flores: Planta[] }[] = [];
   /** Sobe a cada troca da lista de plantas (o desenho refaz só então). */
@@ -487,13 +491,18 @@ export class CenarioVivo {
     return this.maisFlorida(x, z, raio) !== null;
   }
 
-  /** R25: as flores da mancha mais florida a até `raio` m (entre iguais, a mais perto), ou `null`. */
+  private florDePe(p: Planta): boolean {
+    return this.miuda(p.x, p.z) >= 0.5;
+  }
+
+  /** R25: as flores da mancha mais florida a até `raio` m (entre iguais, a mais perto), ou `null`. A que o fogo levou inteira não conta. */
   private maisFlorida(x: number, z: number, raio = 6): Planta[] | null {
     let melhor: Planta[] | null = null, dMin = raio;
     for (const f of this.floridos) {
       if (Math.abs(f.x - x) >= raio || Math.abs(f.z - z) >= raio) continue;
       const d = Math.hypot(f.x - x, f.z - z);
       if (d >= raio || (melhor && (f.flores.length < melhor.length || (f.flores.length === melhor.length && d >= dMin)))) continue;
+      if (!f.flores.some((p) => this.florDePe(p))) continue;
       melhor = f.flores;
       dMin = d;
     }
@@ -542,6 +551,7 @@ export class CenarioVivo {
       if (flores) {
         // R25: cada uma tem a flor dela na mancha.
         const f = flores[Math.floor(h(7) * flores.length)];
+        if (!this.florDePe(f)) continue;
         x = f.x + 0.3 * (h(5) - 0.5);
         z = f.z + 0.3 * (h(6) - 0.5);
       }
@@ -655,6 +665,7 @@ export class CenarioVivo {
    */
   passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = [], extra: ExtraCena = {}): void {
     this.relogio += Math.max(0, dt);
+    if (extra.miuda) this.miuda = extra.miuda;
     this.horas.avancar(dt);
     if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
       // Uma célula na rocha da montanha custa ms: o anel novo inteiro, num quadro só, travava a chegada.

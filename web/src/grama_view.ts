@@ -15,7 +15,7 @@ import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_j
 import { GLSL_PASSAGEM, PASSAGEM_RAIO } from './sim/passagem';
 import { HASTE_MACIO } from './sim/fronde';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
-import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
+import { GLSL_QUEIMA, GLSL_QUEIMA_COR, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFUNDA, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
@@ -946,6 +946,7 @@ uniform float uCartaoVento;
 uniform float uGramaAbre;
 uniform float uGramaEncurta;
 uniform float uGramaAltura;
+varying vec2 vQueima;
 varying vec3 vCampo;
 varying float vNaTerra;
 varying float vUvY;
@@ -1006,9 +1007,10 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // 15% da altura e 60% da largura e abria um corredor de terra). O
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
-      float cartaoQueima = sobraDaQueima(cartaoMundo.xz);
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
-      transformed.y -= afundaNaQueima(cartaoQueima);
+      vec4 cartaoQueima = laminaNaQueima(cartaoMundo.xz, vQueima);
+      transformed.xz *= cartaoQueima.x;
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima.y;
+      transformed.y -= cartaoQueima.z;
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1048,12 +1050,13 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
         // quadrado já desenhava entre a base e o topo.
         transformed.y *= 1.0 - (0.3 * cartaoAlta * length(cartaoPassa) + 1.0 - sqrt(1.0 - cartaoDB * cartaoDB));
       }
-      transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * uv.y;
+      transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra * cartaoQueima.w) * uv.y;
       vec3 cartaoForaW = vec3(cartaoBaixo.x, 0.0, cartaoBaixo.y) / max(length(cartaoBaixo), 1e-4);
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
-const CARTAO_FRAGMENTO_DECL = `varying vec3 vCampo;
+const CARTAO_FRAGMENTO_DECL = `varying vec2 vQueima;
+varying vec3 vCampo;
 varying float vNaTerra;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
@@ -1069,7 +1072,7 @@ varying float vNeve;
 varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
-${HASH_GLSL}
+${GLSL_QUEIMA_COR}${HASH_GLSL}
 ${GLSL_ESTILO_CHAO}
 ${GLSL_COR_MEDIA_GRAMA}`;
 
@@ -1100,7 +1103,7 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
       ${COR_PINTADA('cartaoHash', 'cartaoAOInst')}
       // A beira da lâmina se mistura à cor do gramado: massa, e não recorte.
       corPintada = mix(corMediaDaGrama(vQuente, 0.5, 0.45) * vCampo * 1.08, corPintada, smoothstep(0.3, 0.95, diffuseColor.a));
-      vec3 corCartao = corPintada;
+      vec3 corCartao = capimNaQueima(corPintada, vQueima, vUvY);
       corCartao *= 1.0 - uGramaMolhado * vUmido;
       corCartao = mix(
         corCartao,
@@ -1151,7 +1154,7 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
       float laminaLado = uv.x * 2.0 - 1.0;
       if (laminaLado != 0.0) {
         mat3 laminaMV = mat3(modelViewMatrix);
-        vec3 laminaLadoV = laminaMV * (gramaRot * (${ATRIBUTO_LADO} * uGramaLargura));
+        vec3 laminaLadoV = laminaMV * (gramaRot * (${ATRIBUTO_LADO} * uGramaLargura * gramaQueima.x));
         vec3 laminaEixoV = laminaMV * gramaRot[1];
         // Pixels por unidade de vista neste vértice (ortográfica: w = 1).
         vec2 laminaEsc = 0.5 * uTelaPx * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) / gl_Position.w;
@@ -1192,6 +1195,7 @@ uniform float uGramaAbre;
 uniform float uGramaEncurta;
 uniform float uGramaAltura;
 uniform float uGramaLargura;
+varying vec2 vQueima;
 varying vec3 vCampo;
 varying float vNaTerra;
 varying float vUvY;
@@ -1259,9 +1263,10 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
       // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
       // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
-      float gramaQueima = sobraDaQueima(gramaMundo.xz);
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
-      transformed.y -= afundaNaQueima(gramaQueima);
+      vec4 gramaQueima = laminaNaQueima(gramaMundo.xz, vQueima);
+      transformed.xz *= gramaQueima.x;
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima.y;
+      transformed.y -= gramaQueima.z;
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
@@ -1290,7 +1295,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       }
       float gramaSK = min(0.95, length(gramaSopro) / max(gramaH, 1e-3));
       transformed.y *= 1.0 - (1.0 - sqrt(max(1.0 - gramaSK * gramaSK, 0.0))) * uv.y;
-      transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra) * pow(uv.y, 1.5);
+      transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra * gramaQueima.w) * pow(uv.y, 1.5);
       ${NORMAL_CIMA_VERTICE}
       vec3 gramaForaW = vec3(gramaBaixo.x, 0.0, gramaBaixo.y) / max(length(gramaBaixo), 1e-4);
       ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}`;
@@ -1298,6 +1303,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
 const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
 varying vec2 vLaminaLarg;
 #endif
+varying vec2 vQueima;
 varying vec3 vCampo;
 varying float vNaTerra;
 uniform vec3 uGramaA;
@@ -1314,7 +1320,7 @@ varying float vNeve;
 varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
-${HASH_GLSL}
+${GLSL_QUEIMA_COR}${HASH_GLSL}
 ${GLSL_ESTILO_CHAO}
 ${GLSL_COR_MEDIA_GRAMA}`;
 
@@ -1330,7 +1336,7 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
       float gramaAOInst = 0.86 + 0.14 * hashGrama(vBase * 0.73 + vec2(11.3, 5.7));
       ${COR_PINTADA('gramaHash', 'gramaAOInst')}
       ${LAMINA_MINIMA_FRAGMENTO}
-      vec3 corGrama = corPintada;
+      vec3 corGrama = capimNaQueima(corPintada, vQueima, vUvY);
       corGrama *= 1.0 - uGramaMolhado * vUmido;
       corGrama = mix(
         corGrama,
@@ -1367,7 +1373,7 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       vFlorBase = florMundo;
       // Fora da primavera uFlor é 0 e a flor inteira colapsa na base: os
       // triângulos ficam degenerados e não chegam a rasterizar.
-      transformed *= uFlor * sobraNaPoca(florMundo) * sobraDaQueima(florMundo);
+      transformed *= uFlor * sobraNaPoca(florMundo) * florNaQueima(florMundo);
       vec3 ventoMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
       vec3 ventoLocal = vec3(dot(florRot[0], ventoMundo), dot(florRot[1], ventoMundo), dot(florRot[2], ventoMundo));
       vec2 dirVento = length(ventoLocal.xz) > 1e-4 ? normalize(ventoLocal.xz) : vec2(0.0);
@@ -1804,7 +1810,7 @@ export function criarSistemaGrama(
     // MESMO objeto da flora e da rasteira; o sistema do vento o enche a cada quadro.
     uSoproBaixo: UNIFORME_SOPRO_BAIXO,
     ...UNIFORMES_FORTE,
-    // O capim queimado encurta (`queima_grama`): o `fogo_view` pinta a textura.
+    // O capim queimado some (`queima_grama`): o `fogo_view` pinta a textura.
     ...UNIFORMES_QUEIMA,
     // DS10: a grama encurta na poça de chuva (`poca_grama`).
     ...UNIFORMES_POCA_GRAMA,

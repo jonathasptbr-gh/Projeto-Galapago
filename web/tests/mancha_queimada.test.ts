@@ -92,7 +92,7 @@ describe('a mancha queimada não mostra a grade', () => {
     const sh = compilar(mat);
     expect(sh.uniforms.tQueimaChao).toBe(UNIFORMES_QUEIMA_CHAO.tQueimaChao);
     expect(sh.uniforms.uQueimaChaoCaixa).toBe(UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa);
-    expect(sh.fragmentShader).toMatch(/if \(uQueimaChaoCaixa\.z > 0\.0\) \{[^}]*queimaDoChao\(/);
+    expect(sh.fragmentShader).toMatch(/if \(uQueimaChaoCaixa\.z > 0\.0\) \{[^}]*chaoQueimado\(cor, vChaoXZ, queimaDx, queimaDy,/);
     expect(sh.fragmentShader).toContain('totalEmissiveRadiance += brasaChao;');
     expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z).toBeGreaterThan(0);
     rebrotar(f, 60);
@@ -121,10 +121,10 @@ describe('a mancha queimada não mostra a grade', () => {
     em = await mancha();
     expect((brasa(em(...meio)) as unknown as number[])[0]).toBeGreaterThan(0.2);
     const mat = new THREE.MeshLambertMaterial(), { uniforms } = criarChao(mat, superficieJson);
-    expect(compilar(mat).fragmentShader).toContain('cor = comQueima(cor, queima, manchaQueima, grao);');
+    expect(compilar(mat).fragmentShader).toContain('cor = chaoQueimado(cor, vChaoXZ, queimaDx, queimaDy, manchaQueima, grao, 1.0, brasaChao);');
     const casca = compilar(criarMaterialRelevo(uniforms, superficieJson));
     expect(casca.uniforms.tQueimaChao).toBe(UNIFORMES_QUEIMA_CHAO.tQueimaChao);
-    expect(casca.fragmentShader).toMatch(/if \(uQueimaChaoCaixa\.z > 0\.0\) \{[^}]*relevoCorLama = comQueima\(relevoCorLama, queimaDoChao\(vRelevoXZ,/);
+    expect(casca.fragmentShader).toMatch(/if \(uQueimaChaoCaixa\.z > 0\.0\) \{[^}]*relevoCorLama = chaoQueimado\(relevoCorLama, vRelevoXZ,[^;]*, 0\.6, relevoBrasa\);/);
   });
 
   it('o capim todo queimado desce mais que o toco que sobra dele', async () => {
@@ -251,7 +251,7 @@ describe('a moita queimada não esconde', () => {
     rodar(f, 4, VERDE);
     mostrar(f);
     const { data } = UNIFORMES_QUEIMA.tQueima.value.image as { data: Uint8Array };
-    const em = (x: number, z: number): number => data[Math.min(12, Math.max(0, z)) * 13 + Math.min(12, Math.max(0, x))] / 255;
+    const em = (x: number, z: number): number => data[(Math.min(12, Math.max(0, z)) * 13 + Math.min(12, Math.max(0, x))) * 4] / 255;
     for (let k = 0; k < 400; k++) {
       const x = (k * 0.618 * 13) % 13, z = (k * 0.414 * 13) % 13;
       const px = x - 0.5, pz = z - 0.5, i = Math.floor(px), j = Math.floor(pz), a = px - i, b = pz - j;

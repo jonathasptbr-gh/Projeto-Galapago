@@ -1,74 +1,153 @@
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
+import { ruidoValor } from './sim/mapa/ruido';
+import { smoothstep } from './sim/rng';
 
 /**
- * A grama lê a queima (`sim/fogo`): uma textura com quanto do capim de cada
- * célula o fogo levou, que encurta a lâmina, o cartão e a flor até a mancha do
- * chão queimado aparecer, e a deixa crescer com a rebrota. Sem fogo na janela,
- * o vértice não lê a textura. A densidade da grama não muda.
+ * A grama lê a queima (`sim/fogo`): uma textura de um texel por célula que diz
+ * quanto do capim o fogo levou. Sem fogo na janela, o vértice não a lê. A
+ * densidade da grama não muda.
+ *
+ * - **Natural:** a lâmina e o cartão somem e voltam por sorteio, cada um no seu
+ *   ponto da queima; o que fica na beira está tostado, e o que volta é broto.
+ * - **Artístico:** encurtam todos juntos e afundam.
  */
 
 /** O que sobra de altura no capim queimado. */
 const TOCO = 0.06;
-/** Quanto a raiz do capim todo queimado desce (altura local): o toco some no chão, e o carpete não pinta de verde a mancha (`queima_chao`). */
+/** Quanto a raiz do capim todo queimado desce (altura local), no Artístico: o toco some no chão, e o carpete não pinta de verde a mancha (`queima_chao`). */
 const AFUNDA = 0.08;
+/** A que distância (m) da raiz a lâmina lê a marca: a beira da queimada não tem a forma da célula. */
+const ESPALHA = 0.75;
+/** A rebrota não anda por igual: manchas largas (por metro) vêm antes, até este tanto. */
+const MANCHA = 0.42, ADIANTA = 0.4, SAL_REBROTA = 0x3b17;
+/** De que ponto a que ponto da rebrota os brotos aparecem: no começo o chão ainda é carvão. */
+const BROTA = [0.22, 1] as const;
+/** Até que ponto da rebrota a beira segue tostada. */
+const TOSTA = 0.35;
+
+/** Quanto a célula apagada já voltou ao verde no desenho (0 queimada, 1 inteira): o capim dela, com as manchas que vêm antes. */
+export function rebrotaVista(fogo: Fogo, i: number): number {
+  const c = 1 - fogo.capimQueimado(i);
+  if (c <= 0 || c >= 1) return c;
+  const x = fogo.origem[0] + (i % fogo.largura), z = fogo.origem[1] + Math.floor(i / fogo.largura);
+  // O peso zera nas pontas, e a soma nunca anda para trás.
+  return c + (ruidoValor(x * MANCHA, z * MANCHA, SAL_REBROTA) - 0.5) * ADIANTA * 4 * c * (1 - c);
+}
 
 const vazia = (): THREE.DataTexture => {
-  const t = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.needsUpdate = true;
   return t;
 };
 
-/** Os uniformes de `GLSL_QUEIMA`; em `uQueimaCaixa`, a origem (xz) e 1/tamanho da janela (0: sem fogo). */
+/**
+ * Os uniformes de `GLSL_QUEIMA`; em `uQueimaCaixa`, a origem (xz) e 1/tamanho
+ * da janela (0: sem fogo). O texel: R, quanto do capim o fogo levou
+ * (`Fogo.capimQueimado`); G, quanto falta às lâminas do Natural; B, o tostado.
+ */
 export const UNIFORMES_QUEIMA = {
   tQueima: { value: vazia() },
   uQueimaCaixa: { value: new THREE.Vector4() },
+  /** 1: o capim some por sorteio (Natural); 0: encurta e afunda (Artístico). */
+  uQueimaSorteia: { value: 0 },
 };
 
 /**
  * `sobraDaQueima(p)`: a fração da altura que a planta de base `p` (xz de mundo)
  * tem; `afundaNaQueima(sobra)`: quanto a lâmina e o cartão descem com ela.
+ * `laminaNaQueima(p, tom)`: o que a queima faz da lâmina de base `p` — largura,
+ * altura, quanto desce e quanto ainda balança — e, em `tom`, quanto dela é
+ * marca (x) e desta quanto é tostado, e não broto (y).
  */
 export const GLSL_QUEIMA = `uniform sampler2D tQueima;
 uniform vec4 uQueimaCaixa;
-float sobraDaQueima(vec2 p) {
-  if (uQueimaCaixa.z <= 0.0) return 1.0;
+uniform float uQueimaSorteia;
+vec3 queimaEm(vec2 p) {
+  if (uQueimaCaixa.z <= 0.0) return vec3(0.0);
   vec2 q = (p - uQueimaCaixa.xy) * uQueimaCaixa.zw;
-  if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
-  return 1.0 - ${(1 - TOCO).toFixed(3)} * texture2D(tQueima, q).r;
+  if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return vec3(0.0);
+  return texture2D(tQueima, q).rgb;
 }
+float sobraDaQueima(vec2 p) { return 1.0 - ${(1 - TOCO).toFixed(3)} * queimaEm(p).r; }
 float afundaNaQueima(float sobra) { return ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
+float queimaSorte(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float florNaQueima(vec2 p) {
+  float q = queimaEm(p).r, sorte = 0.6 * queimaSorte(p);
+  return q <= 0.0 ? 1.0 : smoothstep(sorte + 0.1, sorte + 0.4, 1.0 - q);
+}
+vec4 laminaNaQueima(vec2 p, out vec2 tom) {
+  tom = vec2(0.0);
+  if (uQueimaCaixa.z <= 0.0) return vec4(1.0, 1.0, 0.0, 1.0);
+  if (uQueimaSorteia < 0.5) {
+    float sobra = sobraDaQueima(p);
+    return vec4(1.0, sobra, afundaNaQueima(sobra), 1.0);
+  }
+  float a = 6.2832 * queimaSorte(p + 3.7), sorte = queimaSorte(p);
+  vec3 q = queimaEm(p + vec2(cos(a), sin(a)) * ${ESPALHA.toFixed(2)} * queimaSorte(p.yx));
+  if (q.g <= 0.0) return vec4(1.0, 1.0, 0.0, 1.0);
+  float viva = 1.0 - q.g;
+  tom = vec2(q.g, q.b / q.g);
+  if (sorte >= viva * 1.04 - 0.02) return vec4(0.0);
+  // A que acaba de brotar é miúda, e a de beira tostada, mais baixa.
+  float porte = mix(0.2, 1.0, smoothstep(sorte, sorte + 0.6, viva)) * mix(0.55, 1.0, smoothstep(0.55, 0.95, viva));
+  porte = viva >= 0.98 ? 1.0 : porte;
+  return vec4(porte * mix(0.5, 1.0, porte), porte, 0.0, porte);
+}
 `;
 
-/** As células com valor na textura. */
-let pintadas: number[] = [];
+/** `capimNaQueima(cor, tom, alto)`: a cor da lâmina com a queima, na altura `alto` (0 pé, 1 ponta) dela. */
+export const GLSL_QUEIMA_COR = `vec3 capimNaQueima(vec3 cor, vec2 tom, float alto) {
+  if (tom.x <= 0.015) return cor;
+  vec3 broto = mix(cor, vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * alto), 0.75 * smoothstep(0.1, 0.8, tom.x));
+  vec3 tostado = cor * mix(vec3(1.0), vec3(0.62, 0.5, 0.36), smoothstep(0.0, 0.7, tom.x));
+  tostado = mix(tostado, vec3(0.012, 0.015, 0.011), smoothstep(0.55, 1.15, 1.25 * tom.x + 0.35 * alto));
+  return mix(broto, tostado, clamp(tom.y, 0.0, 1.0));
+}
+`;
 
-/** Leva o estado do fogo à textura. */
-export function pintarQueima(fogo: Fogo | null): void {
-  const caixa = UNIFORMES_QUEIMA.uQueimaCaixa.value;
-  const marcadas = fogo ? fogo.ativos().filter((i) => fogo.capimQueimado(i) > 0) : [];
-  if (!fogo || !marcadas.length) {
-    caixa.set(0, 0, 0, 0);
-    return;
-  }
-  const { largura: L, altura: A } = fogo;
-  let mudou = false;
-  let t = UNIFORMES_QUEIMA.tQueima.value;
-  if (t.image.width !== L || t.image.height !== A) {
-    t.dispose();
-    t = new THREE.DataTexture(new Uint8Array(L * A), L, A, THREE.RedFormat, THREE.UnsignedByteType);
-    t.minFilter = t.magFilter = THREE.LinearFilter;
-    t.unpackAlignment = 1;
-    UNIFORMES_QUEIMA.tQueima.value = t;
-    pintadas = [];
-    mudou = true;
-  }
-  const dados = t.image.data as Uint8Array;
-  // Só sobe quando um byte muda: a queimada fria passa dias parada.
-  const agora = new Map(marcadas.map((i) => [i, Math.round(fogo.capimQueimado(i) * 255)]));
-  for (const i of pintadas) if (!agora.has(i)) { dados[i] = 0; mudou = true; }
-  for (const [i, v] of agora) if (dados[i] !== v) { dados[i] = v; mudou = true; }
-  pintadas = marcadas;
-  if (mudou) t.needsUpdate = true;
-  caixa.set(fogo.origem[0], fogo.origem[1], 1 / L, 1 / A);
+/** Quem leva o estado do fogo à textura do capim. Só sobe quando um byte muda: a queimada fria passa dias parada. `sorteia`: o capim é o do Natural. */
+export function criarPinturaDoCapim(): (fogo: Fogo | null, sorteia?: boolean) => void {
+  /** Os bytes da pintura de agora, antes de ir à textura. */
+  let rascunho = new Uint8Array(4);
+  return (fogo, sorteia = false) => {
+    const caixa = UNIFORMES_QUEIMA.uQueimaCaixa.value;
+    UNIFORMES_QUEIMA.uQueimaSorteia.value = Number(sorteia);
+    let marcas = 0;
+    if (fogo?.nAtivos) {
+      const n = fogo.largura * fogo.altura;
+      if (rascunho.length !== n * 4) rascunho = new Uint8Array(n * 4);
+      rascunho.fill(0);
+      for (let i = 0; i < n; i++) {
+        const q = fogo.capimQueimado(i);
+        if (q <= 0) continue;
+        marcas++;
+        const o = i * 4, arde = fogo.calor[i] > 0, r = arde ? 1 - q : rebrotaVista(fogo, i);
+        const falta = arde ? q : 1 - smoothstep(BROTA[0], BROTA[1], r);
+        rascunho[o] = Math.round(q * 255);
+        rascunho[o + 1] = Math.round(falta * 255);
+        rascunho[o + 2] = Math.round(falta * (arde ? 1 : 1 - smoothstep(0, TOSTA, r)) * 255);
+      }
+    }
+    if (!fogo || !marcas) {
+      caixa.set(0, 0, 0, 0);
+      return;
+    }
+    const { largura: L, altura: A } = fogo;
+    let t = UNIFORMES_QUEIMA.tQueima.value;
+    if (t.image.width !== L || t.image.height !== A) {
+      t.dispose();
+      t = new THREE.DataTexture(new Uint8Array(L * A * 4), L, A, THREE.RGBAFormat, THREE.UnsignedByteType);
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      UNIFORMES_QUEIMA.tQueima.value = t;
+    }
+    const dados = t.image.data as Uint8Array;
+    let mudou = false;
+    for (let i = 0; i < dados.length && !mudou; i++) mudou = dados[i] !== rascunho[i];
+    if (mudou) {
+      dados.set(rascunho);
+      t.needsUpdate = true;
+    }
+    caixa.set(fogo.origem[0], fogo.origem[1], 1 / L, 1 / A);
+  };
 }

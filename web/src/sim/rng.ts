@@ -57,6 +57,11 @@ export function sementeDaCelula(x: number, y: number, sal: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/** Um número fixo (0..1) para o lugar `(x, z)`: a sorte da planta que mora ali. */
+export function sorteDoLugar(x: number, z: number): number {
+  return Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+}
+
 export function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
