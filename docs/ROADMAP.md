@@ -39,7 +39,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`pt1_travessia.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
 | B117 | o TELEPORTE › CORREDEIRA, citado no guia da água, não existe | menu | aberto |
-| B124 | no completo #305, uma pedra miúda saiu com a forma 3, não a 12 (`worker_carrega`, semente 20261130, em (571,65, -554,72)); se voltar, sessão própria | mundo | a observar |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
