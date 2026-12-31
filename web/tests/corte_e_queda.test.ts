@@ -242,8 +242,11 @@ describe('a queda', () => {
       const q = cortes.golpear(a, golpeEm(a, i * 2.4, 9), emVolta)!;
       for (const b of quedas) {
         const em = cruza(q, b);
-        if (!em) continue;
-        const de = eixo(q, em[0]), para = eixo(b, em[1]);
+        // Junto do toco ela já estava encostada, ou debaixo de um tronco no alto.
+        if (!em || em[0] * RECENTE.comprimento * q.escala < 0.6) continue;
+        const de = eixo(q, em[0]), para = eixo(b, em[1]), L = RECENTE.comprimento * q.escala;
+        // Alto e longe demais para ela alcançar tombando: passa por baixo.
+        if (Math.hypot(em[0] * L * Math.cos(q.desce), para.y - q.y) > L) continue;
         fundo.push((de.r + para.r - (de.y - para.y)) / (de.r + para.r));
       }
       quedas.push(q);
@@ -276,10 +279,32 @@ describe('a queda', () => {
       c.golpear(tora, golpeEm(tora, 0, 9), VAZIO);
       const q = c.golpear(a, golpeEm(a, Math.PI / 2, 9), VAZIO)!;
       expect([desvio(q.rumo, Math.PI / 2) < 0.1, Math.abs(q.y), Math.abs(q.desce) < 1e-6]).toEqual([true, 0, true]);
-      // Para o lado dela, vira ou sobe nela, e o pé quase não sai do toco.
-      const d = new Cortes(), chao = (_: number, pz: number): number => (pz > 0.9 || pz < -9 ? 0 : -3), b = arvore(3.5, -2, 0.1, altura);
-      d.golpear(tora, golpeEm(tora, 0, 9), VAZIO);
-      expect(d.golpear(b, golpeEm(b, -Math.PI / 2, 9), { ...VAZIO, chao })!.y).toBeLessThan(-2.5);
+      // No fundo da vala, a tora é a ponte lá em cima.
+      const d = new Cortes(), chao = (px: number): number => (px > 1.5 && px < 5.5 ? -3 : 0), plana = { ...VAZIO, chao };
+      expect(Math.abs(d.golpear(tora, golpeEm(tora, 0, 9), plana)!.desce)).toBeLessThan(1e-6);
+      expect(d.golpear(a, golpeEm(a, Math.PI / 2, 9), { ...VAZIO, chao: (_, pz) => (pz < 9 ? -3 : 0) })!.y).toBe(-3);
+    }
+  });
+
+  it('quase em cima do eixo de um tronco caído, em rumo nenhum o atravessa nem deita dentro dele', () => {
+    const tora = cair(arvore(0.5, 0.5, 0.2, 12), 0, VAZIO), caidas = [troncoCortado(tora, '')];
+    for (const altura of [3, 6, 12]) for (const ao of [0.05, 0.1, 0.2, 0.3]) for (let k = 0; k < 36; k++) {
+      const a = arvore(3.5, 0.5 + ao, 0.1, altura), q = cair(a, k * 10 * GRAU, { ...VAZIO, caidas }), L = RECENTE.comprimento * q.escala;
+      // Junto do toco a árvore de pé já estava encostada; dali em diante, ou passa ao lado ou por cima.
+      for (let d = 0.6; d < L; d += 0.1) {
+        const x = q.x + Math.cos(q.rumo) * d, z = q.z + Math.sin(q.rumo) * d, t = (x - tora.x) / (RECENTE.comprimento * tora.escala);
+        if (t < 0 || t > 1) continue;
+        const em = eixo(q, d / L), para = eixo(tora, t);
+        expect(Math.hypot(z - tora.z, em.y - para.y) / (em.r + para.r), `altura ${altura}, a ${ao} do eixo, golpe ${k * 10}, ${d.toFixed(1)} u do pé`).toBeGreaterThan(0.75);
+      }
+    }
+  });
+
+  it('na subida em que a conta vai e volta, continua no chão dali', () => {
+    for (const s of [0.5, 1, 1.5, 2, 2.5]) for (const h of [1, 2, 3, 4]) {
+      const { y, desce } = pousar(5, (d) => 100 + (d > s ? h : 0.4 * d));
+      expect(y, `degrau de ${h} a ${s}`).toBeGreaterThan(98);
+      expect(desce).toBeLessThanOrEqual(0);
     }
   });
 

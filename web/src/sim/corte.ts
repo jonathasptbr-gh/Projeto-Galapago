@@ -129,10 +129,10 @@ export function pousar(L: number, alto: (s: number, t: number) => number): { y: 
       desce = -Math.atan(sobe / passo);
     }
     mudou = Math.abs(desce - antes);
-    if (Math.abs(desce) > Math.abs(pior.desce)) pior = { y, desce };
+    if (desce > pior.desce) pior = { y, desce };
   }
   // Na beira do paredão a conta vai e volta entre deitada no ar e despencada: ela despenca.
-  return mudou > 0.05 ? pior : { y, desce };
+  return mudou > 0.05 && pior.desce > Math.max(0, desce) ? pior : { y, desce };
 }
 
 /** Um tronco caído como apoio: o raio visto de cima e a altura do topo dele no mundo, onde quer que ele passe. */
@@ -144,23 +144,28 @@ function apoioDaCaida(c: CaidaDoPlano): { x: number; z: number; x1: number; z1: 
   return { x: c.x + px, z: c.z + pz, x1: c.x + qx, z1: c.z + qz, raio: e.raio, topo: (t) => c.y + em(t, recente ? topoEm(t) : (2 * e.raio) / s)[1] };
 }
 
+/** A parte (0..1) do tronco caído mais perto de `(x, z)`. */
+const parteEm = (c: { x: number; z: number; x1: number; z1: number }, x: number, z: number): number => {
+  const ex = c.x1 - c.x, ez = c.z1 - c.z;
+  return clamp01(((x - c.x) * ex + (z - c.z) * ez) / (ex * ex + ez * ez || 1));
+};
+
 /** Para onde e como cai a árvore cortada por um golpe que ia no rumo `golpe` (rad). */
 export function cair(a: ArvoreDePe, golpe: number, { chao, arvores, noChao, caidas }: EmVolta): Queda {
   const escala = escalaDaDeitada(a.altura), L = comprimentoDe(escala), { desvio_max_graus, inclina_max_graus } = CORTE.queda;
   const pedras = noChao.filter((c) => (c.tipo === 'pedra' || c.tipo === 'raizes') && distAoSegmento(a.x, a.z, c.ax, c.az, c.bx, c.bz) < L + c.raio);
-  const troncos = caidas.map(apoioDaCaida).map((c) => ({ ...c, doPe: distAoSegmento(a.x, a.z, c.x, c.z, c.x1, c.z1) })).filter((c) => c.doPe < L + c.raio + RECENTE.raio * escala);
+  const troncos = caidas.map(apoioDaCaida).filter((c) => distAoSegmento(a.x, a.z, c.x, c.z, c.x1, c.z1) < L + c.raio + RECENTE.raio * escala);
+  /** O pé fica no toco: o tronco encostado nele não conta se ela cai para longe dele, a menos de 45° da saída mais curta. */
+  const larga = (c: typeof troncos[number], dx: number, dz: number): boolean => {
+    const t = parteEm(c, a.x, a.z), fx = a.x - c.x - (c.x1 - c.x) * t, fz = a.z - c.z - (c.z1 - c.z) * t, d = Math.hypot(fx, fz);
+    return d < c.raio + RECENTE.raio * escala && fx * dx + fz * dz > 0.7 * d;
+  };
   /** O mais alto que segura o tronco em `(x, z)`, na parte `t` dele. */
-  const alto = (x: number, z: number, t: number): number => {
+  const alto = (x: number, z: number, t: number, embaixo: typeof troncos): number => {
     const piso = chao(x, z), vao = vaoEm(t) * escala, meu = raioEm(t) * escala;
     let h = piso;
     for (const c of pedras) if (distAoSegmento(x, z, c.ax, c.az, c.bx, c.bz) < c.raio) h = Math.max(h, piso + c.altura - vao);
-    for (const c of troncos) {
-      const d = distAoSegmento(x, z, c.x, c.z, c.x1, c.z1);
-      // O pé fica no toco: o tronco encostado nele só conta se ela cai na direção dele.
-      if (d >= c.raio + meu || (d >= c.doPe && t < PESO)) continue;
-      const ex = c.x1 - c.x, ez = c.z1 - c.z;
-      h = Math.max(h, c.topo(clamp01(((x - c.x) * ex + (z - c.z) * ez) / (ex * ex + ez * ez || 1))) - vao);
-    }
+    for (const c of embaixo) if (distAoSegmento(x, z, c.x, c.z, c.x1, c.z1) < c.raio + meu) h = Math.max(h, c.topo(parteEm(c, x, z)) - vao);
     return h;
   };
   // Dos dois lados do golpe, a começar pelo que o lugar sorteia.
@@ -168,7 +173,8 @@ export function cair(a: ArvoreDePe, golpe: number, { chao, arvores, noChao, caid
   let melhor: Queda | null = null, menos = Infinity;
   for (let k = 0; k * 5 <= desvio_max_graus; k++) for (const s of k ? [lado, -lado] : [1]) {
     const rumo = golpe + s * k * 5 * POR_GRAU, dx = Math.cos(rumo), dz = Math.sin(rumo);
-    const { y, desce } = pousar(L, (d, t) => alto(a.x + dx * d, a.z + dz * d, t)), horiz = L * Math.cos(desce);
+    const embaixo = troncos.filter((c) => !larga(c, dx, dz));
+    const { y, desce } = pousar(L, (d, t) => alto(a.x + dx * d, a.z + dz * d, t, embaixo)), horiz = L * Math.cos(desce);
     // Quanto ela entra no tronco dos outros, passa da rampa que se aceita ou fica no ar: sem lugar bom, vale o menos ruim.
     let ruim = Math.max(0, Math.abs(desce) / POR_GRAU - inclina_max_graus) + 100 * Math.max(0, y - chao(a.x, a.z) - PE_SOBE);
     for (const o of arvores) {
