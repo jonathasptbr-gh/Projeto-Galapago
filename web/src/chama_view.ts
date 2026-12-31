@@ -27,7 +27,7 @@ const BOLAS = 4;
  * Quantos grumos por pedaço, e de que tamanho: [leito, língua, soltos, corpo]. De longe, ou com fogo demais na tela, menos e maiores: a
  * área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
  */
-export const NIVEIS = [[4, 13, 2, 0.96], [4, 9, 1, 1.18], [1, 5, 1, 1.65], [4, 18, 1, 1.5]] as const;
+export const NIVEIS = [[4, 13, 2, 0.96], [4, 9, 1, 1.18], [2, 6, 1, 1.85], [4, 18, 1, 1.95]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -145,7 +145,7 @@ void main() {
       float qs = sv(0.15, 0.64, calorEm(p));
       if (S(id, 8.0) > qs * 1.8) { some(); return; }
       c = vec3(p.x, 0.06 + (0.12 + 0.42 * porte * animo * qs) * t * (0.5 + S(id, gm + 7.0)), p.y);
-      r = (0.17 + 0.09 * S(id, 5.0)) * sin(3.14 * sqrt(t)) * (0.5 + 0.5 * qs);
+      r = (0.17 + 0.09 * S(id, 5.0)) * sin(3.14 * sqrt(max(t, 0.0))) * (0.5 + 0.5 * qs);
       calor = (0.2 + 0.58 * qs) * miolo(p) * (1.0 - 0.35 * t) * (0.8 + 0.26 * S(id, 6.0));
       sorte = S(id, gm + 9.0);
       forca = 0.85;
@@ -168,10 +168,10 @@ void main() {
       if (hs > qs * 1.25 + 0.05) { some(); return; }
       // Alturas bem diferentes: quase todas baixas, algumas o dobro, uma ou outra bem acima, e cada uma respira no seu tempo.
       float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
-      float alto = porte * animo * (0.32 + 0.7 * sa + 2.6 * pow(sa, 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.25 + 0.8 * qs);
-      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(sa, 7.0)) * (0.6 + 0.4 * qs);
+      float alto = porte * animo * (0.32 + 0.7 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.25 + 0.8 * qs);
+      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs);
       float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
-      float an = 6.283 * S(i, 3.0), ra = sqrt(S(i, 5.0)), R = R0 * (1.05 - 0.8 * t), tn = uT - t * v;
+      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (1.05 - 0.8 * t), tn = uT - t * v;
       vec2 d = vec2(cos(an), sin(an)) * ra * R, bal = 0.2 * t * vec2(sin(tn * 3.3 + S(44.0, 0.0) * 6.28), cos(tn * 2.7 + S(45.0, 0.0) * 6.28));
       // Frio na volta da coluna vista daqui, e não na frente dela: o miolo aparece claro de qualquer lado.
       float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
@@ -290,7 +290,7 @@ uniform vec2 uVeu;
 uniform float uClarao, uAcende, uToma;
 varying highp vec2 vU;
 varying highp vec4 vQ;
-vec3 emSrgb(vec3 c) { return 1.055 * pow(c + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
+vec3 emSrgb(vec3 c) { return 1.055 * pow(max(c, vec3(0.0)) + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
 void main() {
   highp float z = texture2D(tProf, vU).r;
   highp vec4 q = vQ + uFundura * z;
@@ -309,10 +309,10 @@ void main() {
   vec3 fogo = a < 0.004 ? vec3(0.0) : emSrgb(f.rgb / max(f.a, 1e-3));
   if (a > 0.98) { gl_FragColor = vec4(fogo, 1.0) * veu; return; }
   vec3 cena = texture2D(tCena, vU).rgb;
-  // A luz do fogo tinge pela claridade do que ela alcança, e não pela cor que a noite já azulou.
-  vec3 acesa = cena + mix(cena, vec3(max(cena.r, max(cena.g, cena.b))), 0.75) * vec3(1.0, 0.34, 0.05) * luz * uAcende + vec3(1.0, 0.27, 0.03) * c;
   // De noite ela também toma o lugar do azul que o passe final pôs: só somada, o chão perto do fogo sairia cinza.
-  float toma = min(0.7, luz * uToma);
+  float toma = min(0.88, luz * uToma);
+  // A luz do fogo guarda a cor do que alcança (a copa segue verde) e um tanto da claridade, que a noite já azulou.
+  vec3 acesa = cena * mix(vec3(1.0), vec3(1.0, 0.7, 0.35), toma) + mix(cena, vec3(max(cena.r, max(cena.g, cena.b))), 0.35) * vec3(1.0, 0.4, 0.05) * luz * uAcende + vec3(1.0, 0.27, 0.03) * c;
   gl_FragColor = vec4((fogo * a + (emSrgb(acesa) - emSrgb(cena) * (1.0 - toma)) * (1.0 - a)) * veu, (a + toma * (1.0 - a)) * veu);
 }`;
 
@@ -482,8 +482,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       U.uSol.value.copy(q.sol).transformDirection(camera.matrixWorldInverse);
       const noite = U.uNoite.value, treme = 0.94 + 0.06 * Math.sin(q.tempo * 7.3) * Math.sin(q.tempo * 4.1 + 1);
       UC.uClarao.value = (0.18 + 0.2 * noite) * treme;
-      UC.uAcende.value = (0.4 + 9.5 * noite) * treme;
-      UC.uToma.value = 1.3 * noite;
+      UC.uAcende.value = (0.4 + 21 * noite) * treme;
+      UC.uToma.value = 1.9 * noite;
       const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
       const [leito, lingua, soltos, corpo] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.nPedacos / (nivel === INTEIRA ? 1 : 4));
       U.uNivel.value.set(leito, lingua, soltos, corpo);

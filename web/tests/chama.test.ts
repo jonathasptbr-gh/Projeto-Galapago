@@ -35,6 +35,19 @@ describe('o calor macio', () => {
     expect(em(11, 10)).toBeGreaterThan(0.05);
     expect(em(11, 10)).toBeLessThan(em(10, 10));
     expect(em(13, 10)).toBe(0);
+    expect(c.pixels[(10 * 20 + 10) * 4], 'a placa de vídeo lê o mesmo calor').toBe(Math.floor(em(10, 10) * 255));
+  });
+  it('o canto que se apagou esfria até o fim, mesmo com outro ainda ardendo', () => {
+    const f = fogoFalso(30, 30);
+    f.acender(4, 4);
+    f.acender(24, 24);
+    const c = campoDe(f), i = 24 * 30 + 24;
+    f.calor[i] = 0;
+    c.passo(f, 1 / 20);
+    expect(c.macio[i], 'aos poucos, sem sumir de uma vez').toBeGreaterThan(0.3);
+    for (let k = 0; k < 60; k++) c.passo(f, 1 / 20);
+    expect(c.calor[i]).toBe(0);
+    expect(c.macio[4 * 30 + 4]).toBeGreaterThan(0.4);
   });
   it('a luz no chão vai metros além da chama e enfraquece com a distância', () => {
     const f = fogoFalso(40, 40);
@@ -106,6 +119,9 @@ describe('os pedaços que ardem', () => {
     const para = new Float32Array(400 * CAMPOS), n = listarChama(campoDe(f), chaoDe(f), 0, [0, 0, 0], (x) => x > 10, para);
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) expect(para[i * CAMPOS]).toBeGreaterThan(9.5);
+    const vistas: string[] = [];
+    listarChama(campoDe(f), chaoDe(f, () => 3), 0, [2, 1, 4], (x, y, z) => { vistas.push(`${x},${y},${z}`); return true; }, para);
+    expect(vistas, 'pergunta pelo meio da célula, a partir da base').toContain('8.5,2,6.5');
   });
 });
 
@@ -134,6 +150,8 @@ describe('a fumaça', () => {
     expect(b.y).toBeGreaterThan(a.y + 2);
     expect(b.r).toBeGreaterThan(a.r);
     expect(b.x).toBeGreaterThan(a.x + 1);
+    nuvemEm({ ...n, vz: 2 }, n.em + 3, b);
+    expect(b.z, 'e o vento de z também a leva').toBeCloseTo(a.z + 6);
     f.apagar();
     nuvens.passo(campoDe(f), chaoDe(f), { x: 1, y: 0 }, 20, 1 / 20);
     expect(nuvens.vivas).toHaveLength(0);
