@@ -13,7 +13,7 @@ criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou)
 fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
 relevo.cratera(fatos) fogo.impactos(fatos) =acoes
 agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua
-fogo.passo fogo.copas =fogo
+fogo.passo fogo.copas copas.queimadas(comCopa) =fogo
 caminho.passo =caminho criatura.vista =lobo
 camera.passo(dela) flora.clareira(dela) silhueta.passo(dela) tela.sombra =camera
 tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu

@@ -57,7 +57,7 @@ export const FASES = [
   'acoes',
   /** O rastro, a chuva e o passo da água viva, e as poças. */
   'agua',
-  /** `atualizarFogo`. */
+  /** O sistema do fogo: a regra e o desenho. */
   'fogo',
   /** `caminho.passo`: a rota desenhada. */
   'caminho',

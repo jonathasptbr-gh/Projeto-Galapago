@@ -89,15 +89,12 @@ import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, s
 import { Passagem } from './sim/passagem';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
 import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
-import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { superficieDepoisDe, superficieDoJogoNovo } from './sim/superficie_volta';
-import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
-import { Rng, smoothstep } from './sim/rng';
-import { criarFogoView, type FogoView } from './fogo_view';
+import { smoothstep } from './sim/rng';
 import { SomJogo } from './audio/som_jogo';
 import { aguaQueSoa, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
-import { fogoMaisPerto, type ChaoSom } from './sim/som';
+import type { ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -207,7 +204,6 @@ import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './s
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
 import aguaJson from '../../dados/agua.json';
-import fogoJson from '../../dados/fogo.json';
 import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import climaJson from '../../dados/clima.json';
@@ -431,21 +427,6 @@ let passoChuva = 0;
 let superficie: Superficie | null = null;
 let superficieAcc = 0;
 let superficieReal = 0;
-/**
- * FOGO de grade (P27, 2026-12-04): a grade da janela, o desenho de teste e o
- * estado das habilidades de TESTE (corrida → rastro de fogo, pulo → vento).
- */
-let fogo: Fogo | null = null;
-/**
- * L4: o mapa da janela de que o `fogo` é. O fogo troca NO quadro da troca
- * (`trocarJanela`): o quadro lê a grade pelo índice local junto com a `Agua`
- * e a `Mundo` novas, então não pode esperar as copas (`definirCopas`, que o
- * coordenador pode chamar um quadro depois).
- */
-let fogoDoMapa: MapaGerado | null = null;
-let fogoView: FogoView | null = null;
-let chuvaRecente = 0;
-const rngRaio = new Rng(0x5eed1234);
 /**
  * E2b — HABILIDADES POR GESTO (conceito "Toque, marca e habilidades",
  * 2026-12-17): tiro = fogo, segurar parado = cratera, correr = água, bote =
@@ -841,7 +822,7 @@ function iniciarEnsaio(): void {
       if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(jogo.chao.local(corpo.pos).x, jogo.chao.local(corpo.pos).y, mundoCena, true);
     },
     manter: (c, segurarHora) => {
-      if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(jogo.chao.cena(corpo.pos));
+      if (c.fogo && corpo) jogo.fogo.testes.manterAceso();
       const op = opcoesClima.find((o) => o.id === c.clima), data = op && dataDaCena(c, op);
       if (segurarHora && data && tempo && saiuDaHora(tempo.estado().hora, data.hora)) tempo.pularPara(data);
     },
@@ -853,7 +834,7 @@ function iniciarEnsaio(): void {
         zoom: v2casas(rig.height), umidade: s ? v2casas(s.umidade) : null, neve: s ? v2casas(s.neve) : null, cheia_m: v2casas(agua?.sobeCheia ?? 0),
         ...montagem(),
         lua: v2casas(tempo?.estado().iluminacaoLua ?? 0),
-        poca: corpo ? pocaPerto(jogo.chao.cena(corpo.pos)) : false, queimando: fogo?.queimando() ?? 0,
+        poca: corpo ? pocaPerto(jogo.chao.cena(corpo.pos)) : false, queimando: mapaJanela ? jogo.fogo.testes.grade().queimando() : 0,
         vagalumes: cenarioVivo ? [...cenarioVivo.sim.seres.values()].filter((b) => b.esp === 'vagalume').length : 0,
       };
     },
@@ -921,17 +902,6 @@ function porMomento(c: MomentoCena, chegando: boolean): void {
   for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(jogo.chao.cena(corpo.pos)); k++) choverAgora(1, 10);
   hud.setClimaForcado(op.rotulo);
   atualizarHudTempo();
-}
-/** O fogo do ensaio volta a ser aceso, em volta dela, quando sobram menos células queimando que isto. */
-const FOGO_DO_ENSAIO = 24;
-function atearEmVolta(l: { x: number; z: number }): void {
-  if (!fogo || !mapaJanela) return;
-  const amb = ambienteDoFogo(0), [ox, oz] = mapaJanela.origem;
-  for (let k = 0; k < 24; k++) {
-    // Em espiral, de 2 a 9 m: na tela em pé e deitada, sem queimar o chão dela.
-    const a = k * 2.4, r = 2 + (7 * k) / 23;
-    fogo.acender({ x: Math.floor(l.x + Math.cos(a) * r - ox), y: Math.floor(l.z + Math.sin(a) * r - oz) }, amb, agua ?? undefined);
-  }
 }
 /**
  * No jogo normal, os botões do TESTE GERAL e do TESTE DE LIMITES e, na volta do ensaio, a tela do último
@@ -1215,14 +1185,6 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
-/** O chão está em chamas no ponto de mundo? */
-function queimandoEm(x: number, z: number): boolean {
-  return !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
-}
-/** Acende o ponto de mundo, se ali há o que queime. */
-function acenderEm(x: number, z: number): void {
-  if (fogo) fogo.acender({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }, ambienteDoFogo(0), agua ?? undefined);
-}
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
 let microfauna: MicrofaunaView | null = null;
 /** E3d: dias de jogo contínuos (o bicho queimado volta em ~1 dia) e o contexto do último quadro. */
@@ -1237,7 +1199,7 @@ const aguaMicro = consultasComSelos({
   prof: jogo.chao.fundura,
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => jogo.fogo.juncoDePe(p) && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -1266,10 +1228,7 @@ const mundoMicro: MundoMicroView = {
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   // R18: o fogo queima quem está numa célula em chamas.
-  queimando: (x, z) => {
-    if (!fogo || !mapaJanela || !fogo.nAtivos) return false;
-    return fogo.estado({ x: Math.floor(x - mapaJanela.origem[0]), y: Math.floor(z - mapaJanela.origem[1]) }) === 'queimando';
-  },
+  queimando: (x, z) => jogo.fogo.queimando(x, z),
   // R18: o pássaro pousa no alto de uma copa perto (a altura onde a copa começa).
   copa: (x, z, raio) => {
     let melhor: { x: number; z: number; raio: number; topo: number } | null = null;
@@ -1402,18 +1361,16 @@ function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
   if (!a) return t;
   return { ...t, galho: galhoDaArvore(asset, a) ?? undefined, casca: cascaDaArvore(asset, a, mapaJanela.semente, mundoCena.altura) };
 }
-/** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
-const copasDoFogo = new CopasDoFogo<CopaParticula>();
 function definirCopasJunto(lista: readonly CopaParticula[], cortou = false, troca?: TrocaDeJanela): void {
   copasCenario = lista;
   cenarioVivo?.troncosMudaram(troca);
   microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
-  const inteiras = copasDoFogo.definir(lista, fogo, cortou);
-  particulas?.definirCopas(inteiras);
+  const { comCopa, refazerChao } = jogo.fogo.copasDePe(lista, cortou);
+  particulas?.definirCopas(comCopa);
   // A neve cai cheia onde a copa queimou ou a árvore saiu com a cratera (a janela nova já nasce com todas).
-  if (copasDoFogo.refazerChao) superficie?.definirCopas(copasDoChao(inteiras));
-  jogo.avisar.copas({ todas: lista, comCopa: inteiras, peloRelevo: cortou });
+  if (refazerChao) superficie?.definirCopas(copasDoChao(comCopa));
+  jogo.avisar.copas({ todas: lista, comCopa, peloRelevo: cortou });
 }
 /** O desenho do cenário vivo (nasce no primeiro quadro, ou no aquecimento do boot: AC18). */
 function garantirCenarioVivo(): void {
@@ -1513,12 +1470,12 @@ function rastroDeAgua(dt: number): void {
  */
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
-  if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
+  if (jogo.fogo.abrigo(cenaJanela?.abrigosPlantas() ?? [], x, z) >= 0.5) return true;
   return !!mundoMicro.junco(x, z, 1.2);
 }
 
 /** As plantas de abrigo que o fogo não levou. */
-const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => !fogo || !plantaQueimada(fogo, p));
+const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => jogo.fogo.dePe(p));
 
 /**
  * Abrigo no ponto (0–1): a copa das árvores (E3b/E3d) ou, no R6, a árvore
@@ -1781,7 +1738,6 @@ interface ExtrasJanela {
   /** Quantos selos havia: com um selo novo depois, a troca refaz. */
   selos: number;
   copas: CopaParticula[];
-  fogo: Fogo;
 }
 
 /** DS20: a última troca de janela, para quem relê só o que ela alcança. */
@@ -1798,12 +1754,9 @@ const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
 /** A grama da montanha na janela, idem (`relvaDaJanela`). */
 const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
-/** DS23: a serra do fogo, idem (`serraDoFogo`): refazê-la aqui lê a rocha a frio. */
-const serraDoMapa = new WeakMap<MapaGerado, Uint8Array>();
 function guardarTabelas(mapa: MapaGerado, estatico: EstaticoJanela | undefined): void {
   if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
   if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
-  if (estatico?.serra) serraDoMapa.set(mapa, estatico.serra);
 }
 /** As copas das partículas que o Worker mandou, se ele viu os selos de agora. */
 const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null => (e?.copas && e.selos === edicoesRelevo.length ? copasDeBuffer(e.copas) : null);
@@ -1828,21 +1781,6 @@ function extrasValidos(extras: unknown): ExtrasJanela | undefined {
 }
 
 /**
- * Fogo da janela nova: fichas do mapa/vegetação/selos e, onde as janelas se
- * sobrepõem, o fogo e a queimada da anterior (como a água na B1).
- */
-function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
-  if (!mapaJanela) return;
-  const anterior = fogo;
-  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, serraDoMapa.get(mapaJanela));
-  if (anterior) {
-    novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1]);
-  }
-  fogo = novo;
-  fogoDoMapa = mapaJanela;
-}
-
-/**
  * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
  * corrida soltam fruto. O balanço da árvore batida
  * (`jogo.vento.bater`) sai com ou sem fruto.
@@ -1850,61 +1788,6 @@ function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
 const quedaFrutos = criarQuedaDeFrutos({
   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
 });
-
-/** A chuva recente segue a de agora e seca com os dias de jogo do passo; devolve os dias de rebrota (0 com o tempo voltando). */
-function avancarChuvaRecente(dt: number): number {
-  const dias = tempo ? tempo.segundosDeJogo(dt) / 86400 : 0;
-  chuvaRecente = Math.max(climaAgora?.chuva ?? 0, chuvaRecente * Math.exp(-dias));
-  return tempo && tempo.velocidade < 0 ? 0 : dias;
-}
-
-/** Ambiente do fogo neste quadro: clima, estação, vento por célula e rebrota. */
-function ambienteDoFogo(dt: number): AmbienteFogo {
-  const et = tempo?.estado();
-  const dias = avancarChuvaRecente(dt);
-  const chuva = climaAgora?.chuva ?? 0;
-  const estacao = et?.estacao ?? 1;
-  const fracao = et && et.diasDaEstacao > 0 ? et.diaDaEstacao / et.diasDaEstacao : 0.5;
-  const f = fogo;
-  const s = superficie;
-  return {
-    vento: { x: 0, y: 0 },
-    chuva,
-    neve: climaAgora?.neve ?? 0,
-    neveEm: s && f ? (x, z) => s.neveEm(f.origem[0] + x + 0.5, f.origem[1] + z + 0.5) : undefined,
-    secura: securaDoTempo(estacao, fracao, chuvaRecente, fogoJson),
-    crescimento: crescimentoDaEstacao(estacao, fogoJson),
-    dias,
-    ventoEm: f ? (x, z) => jogo.vento.em(f.origem[0] + x + 0.5, f.origem[1] + z + 0.5) : undefined,
-  };
-}
-
-/**
- * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho.
- */
-function atualizarFogo(dt: number): void {
-  if (!fogo || !mundo || !corpo) return;
-  if (fogo.nAtivos === 0) {
-    // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
-    // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
-    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
-    if (raio) {
-      const amb = ambienteDoFogo(dt);
-      fogo.acender(raio, amb, agua ?? undefined);
-      fogo.passo(dt, amb, agua ?? undefined);
-    } else {
-      avancarChuvaRecente(dt);
-      fogo.passo(dt, AMBIENTE_NEUTRO, agua ?? undefined);
-    }
-    fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, jogo.chao.visivel);
-    return;
-  }
-  const amb = ambienteDoFogo(dt);
-  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
-  if (raio) fogo.acender(raio, amb, agua ?? undefined);
-  fogo.passo(dt, amb, agua ?? undefined);
-  fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, jogo.chao.visivel);
-}
 
 /** Alvos da janela nova; a mira que saiu da janela é limpa. */
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
@@ -2005,7 +1888,6 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
   // R18: a cratera só espanta (o aterro também sacode o chão).
   abalar('cratera', selo.x, selo.z);
   sincronizarCampo(m);
-  if (fogo) aplicarSeloAoFogo(fogo, selo, edicoesRelevo);
   aguaSobreSelo(agua, m, selo);
   // As janelas em preparo têm campo e água próprios: recebem o selo também
   // (L4: todas, W1 e W2 na fila por chunk).
@@ -2026,7 +1908,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo): void {
     for (const pre of preparo) limparCrateraDaJanela(pre.mapa, pre.vegetacao, pre.mundo, edicoesRelevo);
   }
   if (copasVelhas) definirCopasJunto(copasParaParticulas(veg, jogo.chao.visivel), true);
-  copasDoFogo.soltar(preparo.length);
+  jogo.fogo.copasPerdidas(preparo.length);
   if (selo.altura < 0) superficie?.tirarNeve(selo.x, selo.z, selo.raio, (x, z) => fundoDeCratera(craterasAtuais(edicoesRelevo), x, z));
   // Com rio/lago no trecho solto, os chunks dele também trocam a malha fixa.
   const solto = { ...selo, raio: raioSoltura(selo) + FAIXA_AGUA };
@@ -2293,7 +2175,7 @@ function criarCoordenador(
         instalarBaciasDoEstatico(mapa, estatico);
         return campoAguaDaJanela(mapa, aguaJson, estatico);
       },
-      // M-L8: copas das partículas e fogo da janela nova, fora do quadro da troca.
+      // M-L8: copas das partículas da janela nova, fora do quadro da troca.
       // As copas vêm do Worker (o chão visível lê a água fixa, cara com a
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
@@ -2303,7 +2185,6 @@ function criarCoordenador(
           mapa,
           selos: edicoesRelevo.length,
           copas: copasDoEstatico(estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
-          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson, estatico?.serra),
         };
         extrasDoMapa.set(mapa, extras);
         ligado.preparar({ mapa, vegetacao, estatico });
@@ -2348,10 +2229,8 @@ function criarCoordenador(
         quadrosDaTroca = 0;
         // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
         if (edicoesRelevo.length) microfauna?.chaoMudou();
-        // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
-        // mapa guardou a vegetação, e o `extras`, o fogo pronto.
+        // O `construir.mundo` deste mapa guardou a vegetação.
         const vegetacao = vegetacaoDoMapa.get(j.mapa);
-        if (vegetacao) trocarFogo(vegetacao, extrasValidos(extrasDoMapa.get(j.mapa))?.fogo);
         ligado.trocou(antes, vegetacao && { mapa: j.mapa, vegetacao, estatico: undefined });
       },
       refazerAlvos: (nova, vegetacao) => refazerAlvos(nova, vegetacao),
@@ -2362,8 +2241,6 @@ function criarCoordenador(
         // selo novo desde então: a conta de sempre, aqui.
         const pronto = extrasValidos(extras);
         definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, jogo.chao.visivel), false, ultimaTroca ?? undefined);
-        // Sem a vegetação do mapa na troca (não deve acontecer): o fogo aqui.
-        if (fogoDoMapa !== mapaJanela) trocarFogo(vegetacao, pronto?.fogo);
       },
       atualizarUrl: () => atualizarUrl(),
       registrarShift: (dados) => registrarShift(dados),
@@ -2730,7 +2607,7 @@ function pisaGrama(x: number, z: number): boolean {
 }
 /** SM2: o arbusto ou a moita que ela atravessa (o vão de pedra que abriga não roça). */
 const atravessaArbusto = (x: number, z: number): boolean =>
-  abrigoDePlantasDePe((cenaJanela?.abrigosPlantas() ?? []).filter((p) => p.especie !== ABRIGO_DE_PEDRA && Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 2), fogo, x, z) >= 0.5;
+  jogo.fogo.abrigo((cenaJanela?.abrigosPlantas() ?? []).filter((p) => p.especie !== ABRIGO_DE_PEDRA && Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 2), x, z) >= 0.5;
 const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0, grama: false, arbusto: false };
 const memoSom = novoMemoAgua();
 /** R30: a água num ponto, para o som (`AguaEm`). */
@@ -2782,7 +2659,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     quedas: () => QuedasView.vozes(cenaJanela?.grupoChunks ?? null),
     bichos: () => microfauna?.sim.bichos.values() ?? [],
     chaoEm: jogo.chao.comLaje,
-    fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
+    fogoPerto: jogo.fogo.maisPerto,
   });
 }
 
@@ -2835,7 +2712,6 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
       get mundo() { return pronto(mundo, 'janela'); },
       get superficie() { return pronto(superficie, 'janela'); },
       get agua() { return pronto(agua, 'janela'); },
-      get fogo() { return pronto(fogo, 'janela'); },
     },
     get cena() { return pronto(cenaJanela, 'cena'); },
     mudancas: { get edicoes() { return edicoesRelevo; } },
@@ -2844,7 +2720,6 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
-    fogo: { queimando: queimandoEm, acender: acenderEm },
     fauna: { abalar },
     montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },
   };
@@ -2940,6 +2815,14 @@ function linhasDoCentral(): Restos {
         abrirAClareira(dela);
       },
     },
+    copas: {
+      // B64: as que o fogo queimou saem das partículas e param de cobrir o chão, e voltam com a rebrota.
+      queimadas(_q, comCopa) {
+        if (!comCopa) return;
+        particulas?.definirCopas(comCopa);
+        superficie?.definirCopas(copasDoChao(comCopa));
+      },
+    },
     // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
     frutos: {
       passo({ dt }, batida, soprou) {
@@ -2962,26 +2845,6 @@ function linhasDoCentral(): Restos {
     relevo: {
       cratera(_q, { eventos }) {
         if (eventos.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera');
-      },
-    },
-    fogo: {
-      // E2b: tiro = fogo — o impacto acende fogo.
-      impactos(_q, { impactos }) {
-        for (const p of impactos) {
-          acenderEm(p.x, p.z);
-          // R18: o fogo espanta e queima a microfauna perto do impacto.
-          abalar('fogo', p.x, p.z);
-        }
-      },
-      passo({ dt }) {
-        atualizarFogo(dt);
-      },
-      copas({ dt }) {
-        const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
-        if (!copasAgora) return;
-        particulas?.definirCopas(copasAgora);
-        superficie?.definirCopas(copasDoChao(copasAgora));
-        jogo.avisar.queimada({ comCopa: copasAgora });
       },
     },
     agua: {
@@ -3472,7 +3335,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     },
     // E8: as capturas acendem fogo sem correr com as habilidades de teste.
     get fogo() {
-      return fogo;
+      return jogo.fogo.testes.grade();
     },
     get origem() {
       return { x: origemMundo.x, y: origemMundo.y };
@@ -3576,7 +3439,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // T6: crateras e aterros guardados desta semente entram antes de tudo.
   edicoesRelevo = carregarEdicoesRelevo(semente);
   // DS21: o Worker faz o mapa e, com ele entregue, os 25 chunks, enquanto a
-  // thread principal faz a `Mundo`, a superfície, a água e o fogo. Sem Worker,
+  // thread principal faz a `Mundo`, a superfície e a água. Sem Worker,
   // `null` e tudo é feito aqui.
   const etapasBoot: Record<string, number> = {};
   let tEtapa = performance.now();
@@ -3620,16 +3483,13 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson, feito?.estatico);
-  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, feito?.estatico?.serra);
-  fogoDoMapa = mapaJanela;
   marcarBoot('sim');
   // L7 (`aquecer_troca`): a herança da troca roda uma vez aqui, sobre cópias,
   // para a primeira troca do jogo não pagar o código frio.
-  aquecerTroca({ origem: origemMundo, mundo, superficie, agua }, fogo, mapaJanela, vegetacao, {
+  aquecerTroca({ origem: origemMundo, mundo, superficie, agua }, mapaJanela, vegetacao, {
     mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
     superficie: (m, v) => superficieDaJanela(m, v, estaticoNoCanto(feito?.estatico, m.origem)),
     agua: (m) => campoAguaDaJanela(m, aguaJson, feito?.estatico),
-    fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson, feito?.estatico?.serra),
   });
   marcarBoot('aquecerTroca');
 
@@ -3674,10 +3534,6 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
-  const vistaDoFogo = criarFogoView(scene);
-  fogoView = vistaDoFogo;
-  // O chunk refeito ou novo entra com a flora inteira: a queima chega a ela no mesmo quadro.
-  cenaJanela.grupoChunks.addEventListener('childadded', () => vistaDoFogo.floraMudou());
   atualizarUrl();
   iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, jogo.chao.visivel));
 }

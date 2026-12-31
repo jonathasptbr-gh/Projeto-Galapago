@@ -21,10 +21,12 @@ import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Fogo } from '../sim/fogo';
+import type { PontoPerto } from '../sim/som';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
+import type { PlantaChao } from '../sim/mapa/mancha_contato';
 import type { VegetacaoMapa } from '../sim/mapa/vegetacao';
 import type { Mundo } from '../sim/mundo';
 import type { PataNoChao } from '../sim/pegadas';
@@ -59,7 +61,6 @@ export interface Janela {
   readonly mundo: Mundo;
   readonly superficie: Superficie;
   readonly agua: Agua;
-  readonly fogo: Fogo;
 }
 /** A janela seguinte, com o mapa e a vegetação prontos: cada sistema faz a sua parte fora do quadro da troca. */
 export interface Preparo {
@@ -290,9 +291,21 @@ export interface FaceDoClima {
   /** 0 a 1. */
   readonly chuva: number;
 }
+/** Pontos em metros de mundo. */
 export interface FaceDoFogo {
   queimando(x: number, z: number): boolean;
-  acender(x: number, z: number): void;
+  /** A chama mais perto e quantas há até `raio` (m). */
+  maisPerto(x: number, z: number, raio: number): (PontoPerto & { n: number }) | null;
+  /** O fogo não levou a planta. */
+  dePe(planta: PlantaChao): boolean;
+  /** Quanto (0 a 1) as `plantas` que o fogo não levou escondem quem está no ponto. */
+  abrigo(plantas: readonly PlantaChao[], x: number, z: number): number;
+  juncoDePe(pe: Ponto): boolean;
+  /** A lista nova de copas da janela sem as queimadas; `refazerChao`: a cobertura do chão não é a delas. `cortou`: um selo tirou árvore. */
+  copasDePe(todas: readonly CopaParticula[], cortou: boolean): { readonly comCopa: readonly CopaParticula[]; readonly refazerChao: boolean };
+  /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
+  copasPerdidas(janelas: number): void;
+  readonly testes: { /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
@@ -315,6 +328,7 @@ export interface Nascidos {
   readonly silhueta: FaceDaSilhueta;
   readonly pegadas: FaceDasPegadas;
   readonly vento: FaceDoVento;
+  readonly fogo: FaceDoFogo;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {
@@ -333,7 +347,6 @@ export interface DoCentral {
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
   readonly ceu: Ceu;
-  readonly fogo: FaceDoFogo;
   readonly fauna: FaceDaFauna;
   readonly montanha: FaceDaMontanha;
 }
@@ -350,7 +363,7 @@ export interface Restos {
   readonly frutos: { passo(q: Quadro, batida: Ponto | null, soprou: { readonly de: Ponto; readonly ate: Ponto } | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
   readonly relevo: { cratera: ComFatos };
-  readonly fogo: { impactos: ComFatos; passo: P; copas: P };
+  readonly copas: { queimadas(q: Quadro, comCopa: readonly CopaParticula[] | null): void };
   readonly agua: { corrida: P; passo: P; pocas: P; luz: P; fluidez: ComFatos };
   readonly tempo: { passo(q: Quadro): Readonly<EstadoTempo> };
   readonly clima: { passo: ComHora; particulas: ComHora };

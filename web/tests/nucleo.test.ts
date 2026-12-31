@@ -140,9 +140,8 @@ describe('o central', () => {
     // Antes dos alvos: o tamanho deles sai da escala da câmera.
     expect(corpoDe('resize')).toMatch(/ avisarTela\(\);\n {2}pipeline\.celularDeitado/);
     expect(corpoDe('avisarTela')).toContain("toque: matchMedia('(any-pointer: coarse)').matches");
-    expect(corpoDe('definirCopasJunto')).toContain('jogo.avisar.copas({ todas: lista, comCopa: inteiras, peloRelevo: cortou });');
+    expect(corpoDe('definirCopasJunto')).toContain('jogo.avisar.copas({ todas: lista, comCopa, peloRelevo: cortou });');
     expect(corpoDe('editarRelevo')).toContain('jogo.avisar.relevo(');
-    expect(corpoDe('linhasDoCentral')).toContain('jogo.avisar.queimada({ comCopa: copasAgora });');
     expect(corpoDe('bootJanela')).toContain('ligado.preparar({ mapa: mapaJanela, vegetacao, estatico: feito?.estatico });');
     expect(corpoDe('criarCoordenador')).toContain('ligado.preparar({ mapa, vegetacao, estatico });');
     expect(corpoDe('cicloModo')).toMatch(/ avisarTela\(\);[\s\S]*\n {2}if \(world\) ligado\.aquecer\(scene\);/);
@@ -171,7 +170,6 @@ describe('o central', () => {
     expect(corpoDe('rastroDeAgua')).toContain('|| !jogo.criatura.correSobreAgua() ||');
     expect(corpoDe('linhasDoCentral')).toMatch(/ pedras\(\{ dt \}, \{ pousos \}\) \{[\s\S]* patas: pousos \}, chaoDasPedras\);/);
     expect(corpoDe('partesDoCentral')).toContain('montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },');
-    expect(corpoDe('partesDoCentral')).toContain('fogo: { queimando: queimandoEm, acender: acenderEm },');
     expect(main).toContain('jogo.pegadas.ensaiar(x0, z0, x1, z1, galope)');
     // O ensaio mede a corrida e o pulo, e cada parada começa sem o embalo da anterior.
     expect(corpoDe('iniciarEnsaio')).toContain('jogo.criatura.comandos.pararDeCorrer();');
@@ -187,11 +185,10 @@ describe('o central', () => {
     expect(main).toContain('onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),');
   });
 
-  it('avisa a troca com a janela nova inteira no lugar, o fogo também', () => {
+  it('avisa a troca com a janela nova inteira no lugar', () => {
     const troca = main.split('      trocarJanela: (j) => {\n')[1].split('\n      },\n')[0];
-    const [ultimaParte, fogo, aviso] = ['agua = j.agua;', 'trocarFogo(vegetacao', 'ligado.trocou(antes, vegetacao && { mapa: j.mapa, vegetacao, estatico: undefined });'].map((t) => troca.indexOf(t));
+    const [ultimaParte, aviso] = ['agua = j.agua;', 'ligado.trocou(antes, vegetacao && { mapa: j.mapa, vegetacao, estatico: undefined });'].map((t) => troca.indexOf(t));
     expect(ultimaParte).toBeGreaterThan(0);
-    expect(fogo).toBeGreaterThan(ultimaParte);
-    expect(aviso).toBeGreaterThan(fogo);
+    expect(aviso).toBeGreaterThan(ultimaParte);
   });
 });

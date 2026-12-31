@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import terrenosJson from '../../dados/terrenos.json';
 import aguaJson from '../../dados/agua.json';
-import fogoJson from '../../dados/fogo.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import type { Terrenos } from '../src/sim/mundo';
-import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { campoAguaDaJanela, gerarVegetacaoDaJanela, mundoDaJanela, superficieDaJanela } from '../src/mundo_chunks';
 import { aquecerTroca } from '../src/aquecer_troca';
 
@@ -20,7 +18,7 @@ function assinatura(arrays: ArrayLike<number>[]): number[] {
 }
 
 describe('aquecimento da troca', () => {
-  it('roda as heranças sem mudar a janela atual nem o fogo', () => {
+  it('roda as heranças sem mudar a janela atual', () => {
     const g = new GerenciadorJanela(0, 0, 42);
     const mapa = g.mapa;
     const veg = gerarVegetacaoDaJanela(mapa);
@@ -30,26 +28,22 @@ describe('aquecimento da troca', () => {
       superficie: superficieDaJanela(mapa, veg),
       agua: campoAguaDaJanela(mapa, aguaJson),
     };
-    const fogo = fogoDaJanela(mapa, veg, [], fogoJson);
     const ler = (): number[] => assinatura([
       atual.superficie.textura, (atual.superficie as unknown as { umidade: Float32Array }).umidade, atual.agua.agua, atual.agua.umidade,
-      fogo.carga.capim, fogo.resta.arvore, fogo.umidadeBase,
     ] as ArrayLike<number>[]);
     const antes = ler();
     const t1 = performance.now();
-    const ms = aquecerTroca(atual, fogo, mapa, veg, {
+    const ms = aquecerTroca(atual, mapa, veg, {
       mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
       superficie: (m, v) => superficieDaJanela(m, v),
       agua: (m) => campoAguaDaJanela(m, aguaJson),
-      fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
     });
     expect(ms).toBeGreaterThan(0);
     // Informativo: a 2ª rodada (código quente) contra a 1ª.
-    const ms2 = aquecerTroca(atual, fogo, mapa, veg, {
+    const ms2 = aquecerTroca(atual, mapa, veg, {
       mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
       superficie: (m, v) => superficieDaJanela(m, v),
       agua: (m) => campoAguaDaJanela(m, aguaJson),
-      fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
     });
     console.info(`[aquecer_troca] 1ª ${ms.toFixed(1)} ms · 2ª ${ms2.toFixed(1)} ms (${(performance.now() - t1).toFixed(0)} ms no total)`);
     expect(ler()).toEqual(antes);

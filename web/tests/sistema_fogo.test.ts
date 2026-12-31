@@ -1,0 +1,229 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import fogoJson from '../../dados/fogo.json';
+import { AMBIENTE_NEUTRO, securaDoTempo } from '../src/sim/fogo';
+import { fogoDaJanela } from '../src/sim/fogo_janela';
+import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
+import type { EstaticoJanela } from '../src/sim/mapa/estatico_janela';
+import type { MapaGerado } from '../src/sim/mapa/janela';
+import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
+import { criarFogo } from '../src/sistemas/fogo';
+import type { Jogo, Quadro } from '../src/sistemas/tipos';
+
+const LADO = 48, PX = 32, DT = 1 / 30;
+
+/** Uma janela só de campo, com uma fila de árvores na coluna 20 do mundo. */
+function janelaEm(x0: number, z0: number, semente: number): { mapa: MapaGerado; vegetacao: VegetacaoMapa } {
+  const linha = <T,>(v: T): T[] => Array.from({ length: LADO }, () => v);
+  const mapa = { origem: [x0, z0], largura: LADO, altura: LADO, semente, biomas: linha(linha('planicie')), celulas: linha(linha('.')) } as unknown as MapaGerado;
+  const vegetacao = { arvores: Array.from({ length: LADO }, (_, k) => ({ x: 20.5, z: z0 + k + 0.5, especie: 'mata' })) } as unknown as VegetacaoMapa;
+  return { mapa, vegetacao };
+}
+
+function montar(semente = 7) {
+  const palco = new THREE.Scene(), grupoChunks = new THREE.Group(), edicoes: EdicaoRelevo[] = [], abalos: unknown[][] = [], queimadas: number[] = [], lidos: [number, number][] = [];
+  const primeira = janelaEm(0, 0, semente);
+  const janela = { origem: { x: 0, y: 0 }, mapa: primeira.mapa, superficie: { neveEm: (_x: number, _z: number) => 0 }, agua: undefined };
+  const clima = { agora: { tipo: 'limpo', chuva: 0, neve: 0 }, get chuva() { return clima.agora.chuva; } };
+  const tempo = { velocidade: 1, estado: () => ({ estacao: 1, diaDaEstacao: 14, diasDaEstacao: 28 }) };
+  const corpo = { pos: { x: 20 * PX, y: 20 * PX } };
+  const fogo = criarFogo({
+    palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas: { edicoes }, clima, tempo, criatura: { corpo },
+    vento: { em: (x: number, z: number) => (lidos.push([x, z]), { x: 0, y: 0 }) },
+    camera: { rig: { focus: { x: 20, z: 20 } } }, fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
+    chao: { visivel: () => 0, cena: (p: { x: number; y: number }) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }) },
+    avisar: { queimada: ({ comCopa }: { comCopa: readonly unknown[] }) => void queimadas.push(comCopa.length) },
+  } as unknown as Jogo);
+  const q = (calendario = 0): Quadro => ({ real: DT, dt: DT, tempo: 0, calendario, agora: 0 });
+  const passo = (segundos: number, calendario = 0): void => { for (let t = 0; t < segundos; t += DT) fogo.passo(q(calendario)); };
+  const trocar = (x0: number, z0: number, antesDaTroca = (): void => {}, serra?: Uint8Array): MapaGerado => {
+    const nova = janelaEm(x0, z0, semente);
+    fogo.preparar({ ...nova, estatico: serra && ({ serra } as unknown as EstaticoJanela) });
+    antesDaTroca();
+    Object.assign(janela, { origem: { x: x0, y: z0 }, mapa: nova.mapa });
+    fogo.mudou.janela();
+    return nova.mapa;
+  };
+  const tiro = (x: number, z: number): void => fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x, z }] });
+  return { fogo, tiro, primeira, janela, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
+}
+const comecar = (semente?: number): ReturnType<typeof montar> => { const m = montar(semente); m.fogo.preparar({ ...m.primeira, estatico: undefined }); return m; };
+
+describe('a grade do fogo', () => {
+  it('não se lê antes de haver janela, e a primeira preparada já vale', () => {
+    const m = montar();
+    expect(() => m.fogo.queimando(1, 1)).toThrow('antes de haver janela');
+    m.fogo.preparar({ ...m.primeira, estatico: undefined });
+    expect(m.fogo.testes.grade().carga).toEqual(fogoDaJanela(m.primeira.mapa, m.primeira.vegetacao, [], fogoJson).carga);
+    expect(m.fogo.testes.grade().nAtivos).toBe(0);
+  });
+
+  it('a janela em preparo não toma o lugar da de agora', () => {
+    const m = comecar(), agora = m.fogo.testes.grade();
+    m.fogo.preparar({ ...janelaEm(16, 0, 7), estatico: undefined });
+    expect(m.fogo.testes.grade()).toBe(agora);
+  });
+
+  it.each([1, 7, 42])('na troca, o fogo aceso e a queimada seguem no mesmo lugar do mundo (semente %i)', (s) => {
+    const m = comecar(s);
+    m.tiro(24.5, 24.5);
+    m.passo(3);
+    const chamas = (): string[] => { const out: string[] = []; for (let x = 16; x < 40; x++) for (let z = 8; z < 40; z++) if (m.fogo.queimando(x + 0.5, z + 0.5)) out.push(`${x},${z}`); return out; };
+    const antes = chamas();
+    expect(antes.length).toBeGreaterThan(3);
+    m.trocar(16, 8);
+    expect(chamas()).toEqual(antes);
+    // A queimada fria também passa.
+    m.passo(40);
+    const grade = m.fogo.testes.grade(), marca = grade.queimado[(24 - 8) * LADO + 24 - 16];
+    expect([chamas(), marca]).toEqual([[], 1]);
+    m.trocar(8, 16);
+    expect(m.fogo.testes.grade().queimado[(24 - 16) * LADO + 24 - 8]).toBe(marca);
+  });
+
+  it('o selo que chega com a janela já preparada vale nela também', () => {
+    // Fora da parte comum: a grade da janela anterior não a traz.
+    const m = comecar(), selo = { x: 56, z: 30, raio: 3, altura: -1.2 } as EdicaoRelevo;
+    m.trocar(16, 0, () => { m.edicoes.push(selo); m.fogo.mudou.relevo({ selo }); });
+    m.tiro(56, 30);
+    expect(m.fogo.queimando(56, 30)).toBe(false);
+    m.tiro(40, 30);
+    expect(m.fogo.queimando(40, 30)).toBe(true);
+  });
+
+  it('usa a serra que o Worker mandou, no boot e na troca com os extras vencidos por uma cratera', () => {
+    const URZAL = 2, m = montar(), serra = new Uint8Array(LADO * LADO).fill(URZAL), urze = (): number => m.fogo.testes.grade().carga.arbusto[5 * LADO + 5];
+    m.fogo.preparar({ ...m.primeira, estatico: { serra } as unknown as EstaticoJanela });
+    expect(urze()).toBeCloseTo(fogoJson.biomas.urzal.arbusto);
+    m.trocar(16, 0, () => m.edicoes.push({ x: 40, z: 20, raio: 3, altura: -1.2 } as EdicaoRelevo), serra);
+    expect(urze()).toBeCloseTo(fogoJson.biomas.urzal.arbusto);
+  });
+
+  it('a cratera que veio do save já é terra exposta na primeira grade', () => {
+    const m = montar();
+    m.edicoes.push({ x: 30, z: 30, raio: 3, altura: -1.2 } as EdicaoRelevo);
+    m.fogo.preparar({ ...m.primeira, estatico: undefined });
+    m.tiro(30, 30);
+    m.tiro(40, 30);
+    expect([m.fogo.queimando(30, 30), m.fogo.queimando(40, 30)]).toEqual([false, true]);
+  });
+
+  it('a cratera apaga o que queimava nela', () => {
+    const m = comecar(), selo = { x: 30, z: 30, raio: 3, altura: -1.2 } as EdicaoRelevo;
+    m.tiro(30, 30);
+    m.edicoes.push(selo);
+    m.fogo.mudou.relevo({ selo });
+    expect(m.fogo.queimando(30, 30)).toBe(false);
+  });
+});
+
+describe('o quadro do fogo', () => {
+  it('o tiro acende onde bate e abala os bichos dali', () => {
+    const m = comecar();
+    m.fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x: 24.5, z: 24.5 }, { x: 8.2, z: 30.1 }] });
+    expect([m.fogo.queimando(24.5, 24.5), m.fogo.queimando(8.2, 30.1)]).toEqual([true, true]);
+    expect(m.abalos).toEqual([['fogo', 24.5, 24.5], ['fogo', 8.2, 30.1]]);
+  });
+
+  it('apagado, não lê o vento; aceso, lê o do lugar da chama no mundo', () => {
+    const m = comecar();
+    m.trocar(16, 8);
+    m.passo(1);
+    expect(m.lidos).toEqual([]);
+    m.tiro(24.5, 24.5);
+    m.passo(0.2);
+    expect(m.lidos[0]).toEqual([24.5, 24.5]);
+  });
+
+  it('o raio da tempestade seca acende sozinho; com o céu limpo, nada acende', () => {
+    const acendeu = (tipo: string): boolean => {
+      const m = comecar();
+      Object.assign(m.clima.agora, { tipo, chuva: 0.1 });
+      for (let s = 0; s < 3000 && !m.fogo.testes.grade().nAtivos; s++) m.fogo.passo({ ...m.q(), dt: 1 });
+      return m.fogo.testes.grade().nAtivos > 0;
+    };
+    expect([acendeu('tempestade'), acendeu('limpo')]).toEqual([true, false]);
+  });
+
+  it('a neve funda não deixa acender no lugar dela', () => {
+    const m = comecar();
+    m.trocar(16, 8);
+    m.janela.superficie.neveEm = (x: number, z: number) => (x === 24.5 && z === 26.5 ? 1 : 0);
+    m.tiro(24.5, 26.5);
+    m.tiro(34.5, 30.5);
+    expect([m.fogo.queimando(24.5, 26.5), m.fogo.queimando(34.5, 30.5)]).toEqual([false, true]);
+  });
+
+  it('a chuva que passou ainda umedece, e seca com os dias de jogo', () => {
+    const secura = (diasDepois: number): number => {
+      const m = comecar(), lidas: number[] = [];
+      m.clima.agora.chuva = 0.8;
+      m.passo(0.1);
+      m.clima.agora.chuva = 0;
+      m.fogo.passo(m.q(diasDepois * 86400));
+      const grade = m.fogo.testes.grade(), acender = grade.acender.bind(grade);
+      grade.acender = (c, amb, agua) => (lidas.push(amb!.secura), acender(c, amb, agua));
+      m.tiro(24.5, 24.5);
+      return lidas[0];
+    };
+    expect(secura(0)).toBeCloseTo(securaDoTempo(1, 0.5, 0.8, fogoJson));
+    expect(secura(2)).toBeCloseTo(securaDoTempo(1, 0.5, 0.8 * Math.exp(-2), fogoJson));
+  });
+
+  it('com o tempo voltando, a queimada não rebrota', () => {
+    const resta = (velocidade: number): number => {
+      const m = comecar();
+      m.tiro(24.5, 24.5);
+      m.passo(12);
+      m.tempo.velocidade = velocidade;
+      m.passo(4, 1800);
+      const g = m.fogo.testes.grade();
+      return g.resta.capim[24 * LADO + 24];
+    };
+    expect(resta(-1)).toBeLessThan(0.05);
+    expect(resta(1)).toBeGreaterThan(0.5);
+  });
+
+  it('avisa as copas que o fogo levou e as entrega a quem ainda não ouve, uma vez', () => {
+    const m = comecar(), todas = Array.from({ length: LADO }, (_, k) => ({ x: 20.5, z: k + 0.5, raio: 1 })) as never[];
+    expect(m.fogo.copasDePe(todas, false)).toEqual({ comCopa: todas, refazerChao: false });
+    m.tiro(20.5, 24.5);
+    m.passo(20);
+    const comCopa = m.fogo.copas({ ...m.q(), dt: 1 });
+    expect(comCopa!.length).toBeLessThan(LADO);
+    expect(m.queimadas).toEqual([comCopa!.length]);
+    expect(m.fogo.copas({ ...m.q(), dt: 1 })).toBeNull();
+    // A lista da janela que troca já sai sem elas, e o chão que nasceu com todas se refaz.
+    expect(m.fogo.copasDePe(todas, false)).toEqual({ comCopa, refazerChao: true });
+  });
+
+  it('o chunk que entra na cena recebe a queima no mesmo quadro', () => {
+    const m = comecar();
+    m.fogo.aquecer();
+    m.fogo.aquecer();
+    m.tiro(20.5, 24.5);
+    m.passo(20);
+    const copa = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+    copa.name = 'flora:copa';
+    copa.userData.tipo = 'copa';
+    copa.setMatrixAt(0, new THREE.Matrix4().makeTranslation(20.5, 0, 24.5));
+    m.palco.add(m.grupoChunks);
+    m.grupoChunks.add(copa);
+    m.fogo.passo(m.q());
+    const e = new THREE.Matrix4();
+    copa.getMatrixAt(0, e);
+    expect(new THREE.Vector3().setFromMatrixScale(e).y).toBeLessThan(0.5);
+  });
+});
+
+it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
+  const m = comecar();
+  m.fogo.testes.manterAceso();
+  const n = m.fogo.testes.grade().queimando();
+  expect(n).toBeGreaterThan(15);
+  for (let x = 0; x < LADO; x++) for (let z = 0; z < LADO; z++) if (m.fogo.queimando(x + 0.5, z + 0.5)) expect(Math.hypot(x + 0.5 - 20, z + 0.5 - 20)).toBeGreaterThan(1);
+  for (let k = 0; k < LADO; k++) m.fogo.testes.grade().acender({ x: k, y: 40 }, AMBIENTE_NEUTRO);
+  const cheio = m.fogo.testes.grade().queimando();
+  m.fogo.testes.manterAceso();
+  expect(m.fogo.testes.grade().queimando()).toBe(cheio);
+});
