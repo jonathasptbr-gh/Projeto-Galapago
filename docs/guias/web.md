@@ -10,8 +10,9 @@ O jogo é a PWA em [`web/`](../../web/), TypeScript + three.js.
 - [`main.ts`](../../web/src/main.ts) liga tudo: boot, relógio, cena, som, HUD, save e troca de janela. A ordem do quadro é a da [lista dos sistemas](sistema.md#lista-e-quadro).
 - [`web/src/sim/`](../../web/src/sim/) é a camada pura: recebe tempo e semente como entrada, sem DOM, `three` nem `Math.random`. O sorteio é o de `sim/rng.ts`.
 - [`web/src/`](../../web/src/) desenha e lê o navegador. Arquivo `*_view.ts` é o desenho de um sistema; o guia do sistema aponta o seu.
-- Parâmetro de jogo mora só em [`dados/`](../../dados/): jogo, Worker, testes e ferramentas importam dali.
+- Parâmetro de design mora em [`dados/`](../../dados/): jogo, Worker, testes e ferramentas importam dali. Constante de física ou de desenho fica no próprio módulo.
 - `copiarTexto` cai num `textarea` quando a área de transferência recusa; `baixarTexto` baixa um arquivo. `window.__GALAPAGO__`, montado no fim do boot, expõe o estado para captura, e2e e console.
+- **Conferir:** testes `rng` e `ordem_do_quadro`; a pureza da simulação, em `node tools/codigo.mjs`.
 
 ## Rodar e testar
 
@@ -39,7 +40,8 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
   - `@copia smoothstep: motivo`: juntar mudaria número, imagem ou custo por quadro.
 - O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
 - **Padrão de sistema** (`tools/padrao.mjs`, `tools/divida.mjs`): as regras e a dívida que só desce, no [guia dele](sistema.md#guardião).
-- **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo. `--utilitarios` lista as contas que já existem.
+- **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo.
+  `node tools/codigo.mjs --utilitarios` lista as contas que já existem.
 - **Chave de otimização à espera do operador** leva `[decisão: <título>]` ([chaves](medicao.md#chaves-de-desempenho)).
 - **Não vê** (é do revisor): método morto em classe, função morta que outra morta chama ou com nome de variável do arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__`, conta igual escrita de outro jeito, cópia em teste ou em `tools/`, motivo inventado.
 - **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido e dividir `corpo.ts` ou `hidrografia.ts` (erram menos por linha que a média).
@@ -106,6 +108,8 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 - Seguem perto de 10 s os casos que são uma chamada só: montar a cena da janela (`construirCenaJanela`) e preparar a janela inteira (`prepararJanela`). Baixar mais pede baratear a montagem.
 - O runner do CI pode levar segundos por quadro: o e2e não depende da ordem em que trabalhos assíncronos terminam. No SwiftShader os tempos não valem para o aparelho, e `mediump` é calculado em 32 bits.
 
+**Conferir:** os testes das ferramentas, `node --test tools/*.test.mjs`, e o da suíte, `casos_lentos`.
+
 ## Boot
 Arquivos: `preparo_boot.ts`, `ceder.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
@@ -120,14 +124,14 @@ Arquivos: `preparo_boot.ts`, `ceder.ts`, `janela_guardada.ts`, `aquecer_boot.ts`
 - `aquecerJanelaInteira` desliga os recortes pela vista e mostra malhas, pontos e linhas escondidos, também na cena desenhada por cima. A malha vazia traz os atributos da cheia (a chave do programa sai deles), e a vista criada sob demanda nasce antes.
 - `Pipeline.prepararLuzes` monta as luzes antes do primeiro passe de sombra: o three desenha a sombra antes delas, e os programas de profundidade compilariam duas vezes.
 - O segundo desenho refaz a sombra: nele entram as gêmeas indexadas, com outra chave de programa.
-- O módulo cujo material só nasce depois registra um preparo em `registrarAquecimento`. A flora já monta uma instância de cada material e sombra, também na versão que esmaece: material novo da flora entra sozinho.
+- O desenho que só nasce depois se adianta no `aquecer` do [sistema](sistema.md#formato) ou, na flora, num preparo de `registrarAquecimento`. A flora já monta uma instância de cada material e sombra, também na versão que esmaece: material novo da flora entra sozinho.
 - `aquecerTroca` roda a herança da troca de janela sobre cópias descartáveis, para a primeira troca não pagar código frio.
 - Depois do boot, o chunk montado escondido compila na hora o material que ainda não tem programa (`Pipeline.compilarFaltantes`).
 
-Conferir: o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
+**Conferir:** o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
 
 **Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`). Se um arquivo da flora não baixa, a mesma tela oferece tentar de novo ou ENTRAR ASSIM MESMO.
-Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`).
+Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`). Testes `tela_carga` e `rede_abertura`.
 
 ### Armadilhas do boot
 
@@ -139,9 +143,10 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 - Todo acesso a `localStorage` passa por [`armazenamento.ts`](../../web/src/armazenamento.ts): o navegador pode recusar já na leitura do objeto. Sem armazenamento, o jogo abre e a escolha vale só na visita.
 - No mundo de ensaio (`?ensaio=1`) nenhuma preferência nem save é gravado ou apagado, e ele abre já na janela da primeira estação. Escolha visual do jogador se lê por `lerEscolhaDoJogador`, que lá devolve o padrão.
-- O que é save: [edições do relevo](mundo.md#edições-do-relevo-e-save) e [vida da criatura](criatura.md). O resto é preferência, com prefixo `galapago-`.
+- O que é save: só as [edições do relevo](mundo.md#edições-do-relevo-e-save). O resto é preferência. Toda chave tem o prefixo `galapago-`.
 - **Duas abas:** só grava o save a última que entrou no mundo à vista ([`dono_do_save.ts`](../../web/src/dono_do_save.ts)); a outra para de gravar e recarrega ao voltar à frente ou ao ser tocada. A aberta em segundo plano espera ser vista para entrar.
 - Dado e modelo de `public/` se pedem por `urlDoArquivo`, que põe o `?v=<hash>` da versão.
+- **Conferir:** testes `boot_save` (armazenamento que recusa), `dono_do_save` e `testes_versao` (a escolha guardada não entra no ensaio); e2e `vida_e_volta`.
 
 ## Painel de opções
 Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`, `limite_quadros.ts`, `sim/ritmo_quadros.ts`
@@ -168,6 +173,8 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 - **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Com pedaço que pode passar dele (montagem, descarte, manchas), `ORCAMENTO.volta` e `outra`, que só roda se couber.
 - **Sem limite:** o salto do TELEPORTE e o TESTE DE LIMITES, com as etapas da GPU.
 
+**Conferir:** testes `painel_opcoes`, `ritmo_quadros`, `fps_na_tela` e `tela_deitada`; e2e `paisagem`.
+
 ## Versão do jogo
 Arquivos: `versao.ts`
 
@@ -178,12 +185,14 @@ Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/b
 - Servidor de desenvolvimento, fora do git ou clone raso sem o commit da série: `0.S.dev`. O CI baixa o histórico inteiro e falha se sair `.dev`.
 - **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙ e abertura: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
 - O build publicado lê `version.json` 5 s depois de abrir, a cada 10 min e ao voltar ao app. Havendo versão mais nova, um ponto no ⚙ avisa e o painel ganha o botão **ATUALIZAR PARA …**, que recarrega.
+- **Conferir:** teste `versao`; e2e `rapido`.
 
 ## PWA e publicação
 
 Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web/build/service_worker.ts), [`build/dados_sem_textos.ts`](../../web/build/dados_sem_textos.ts)
 
-- **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>`. A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir. O three vai num chunk próprio, que não muda entre publicações do jogo.
+- **Cache por conteúdo:** um cache só (`galapago-web-arquivos`), que atravessa versões, com a chave `arquivo?v=<hash>` (os de `assets/` já trazem o hash no nome).
+  A versão nova baixa só o que mudou, confere cada corpo pelo hash e apaga o que não é dela ao assumir. O three vai num chunk próprio, que não muda entre publicações do jogo.
 - **Cada versão recebe os seus bytes:** a página pede com o hash dela, então a aba antiga nunca lê o dado da nova.
 - **Sob demanda** (`SOB_DEMANDA`, lista à mão): as copas e os sons ficam fora do precache; a página pede e o worker guarda. Numa versão nova só se atualizam se o aparelho já os usava; se o arquivo trocou de nome, o `sw.js` liga o novo ao antigo, senão ele falta offline.
 - **Primeira visita:** a copa e os sons descem antes de o worker existir; quando ele assume, a página diz o que usou (`guardarUsados`) e ele guarda a cópia.
@@ -198,3 +207,5 @@ Fontes: [`sw.js`](../../web/public/sw.js), [`build/service_worker.ts`](../../web
 
 - Hospedagem estática pode servir corpo vazio ou velho: corpo que não confere com o hash não entra no cache. O GLSL não é minificado: o ganho não paga o risco de um shader quebrar só no aparelho.
 - A listagem de artefatos do Actions atrasa e o nome se repete na segunda tentativa: por isso o artefato do Pages leva o número da tentativa e o job espera ele aparecer.
+
+**Conferir:** testes `service_worker_build`, `dados_sem_textos` e `tools/publicacao.test.mjs`; e2e `pwa`.

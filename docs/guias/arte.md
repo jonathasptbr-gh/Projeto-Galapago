@@ -68,6 +68,8 @@ O passe em meia resolução e o passe final são de [`render.ts`](../../web/src/
 
 - O feixe lê o mapa de sombra do quadro: quem mexe na sombra do sol mexe no feixe.
 
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **PÔR DO SOL**; teste `estilo` (os feixes por horário e a leitura do bloco).
+
 ## Sombra e abrigo das plantas baixas
 
 Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
@@ -80,7 +82,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
 - **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `mancha_contato.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); testes `mancha_contato` e `mancha_queimada` (a moita queimada não esconde).
 
 **Armadilhas:**
 
@@ -98,6 +100,7 @@ A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só de
 - **Lugar** (`LUGARES_DA_PEDRA`): na encosta a quina é viva; no campo, gasta e quente; na mata, arredondada, escura e com limo no pé. A cor é a do paredão ([montanha](mundo.md#montanha)).
 - **Custo:** as de um chunk vão com as [da água](agua.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA`, menor que a pata, a pedra sai de um conjunto fixo (`sementeDaForma`), sem quina gasta: são muitas, e montar cada uma atrasaria o chão.
 - **O que barra** (`Unica.pegada`): uma cápsula no rumo mais comprido da pedra vista, com a altura do topo dela. A medida fica num `Float64Array`, não em campos: no V8 do Node 24.22 dois objetos às vezes dividiam os números dos campos, e a pedra barraria com a medida de outra.
+- **Conferir:** testes `pedras_forma` e `pedras_do_rio_malha`.
 
 ## Pedras da serra
 
@@ -105,9 +108,11 @@ Arquivos: `sim/mapa/bancadas_serra.ts`, `sim/mapa/pedras_serra.ts`
 
 A pedra é a camada de rocha que chega à superfície. É feita de blocos assentados ([chão de pedras](render.md#chão-de-pedras)), com quina larga e clara, cada face no seu tom e tufo de capim nas juntas:
 
-- **Degrau** (`fazerTrecho`): blocos encaixados na linha da fiada (`pontoDaFiada`), rachados em até quatro (`rachada`), com outros mais baixos na frente e pedras caídas adiante. A face olha para o lado sem vento.
+- **Degrau** (`fazerTrecho`): blocos encaixados na linha da fiada (`pontoDaFiada`), rachados em até quatro (`rachada`), com outros mais baixos na frente e pedras caídas adiante.
+  A face olha para o lado sem vento; onde o morro sobe forte para lá, vira para o outro, e o trecho não abriga (`ladoDaFace`).
   Nenhum passa do degrau que ela sobe (`DEGRAU`); nada fica no ar, nem na água, nem em clareira.
 - **Coroa** (`coroaDoCastelo`): no topo mais alto de cada `LONGE` u, blocos altos em ferradura aberta para sotavento, com degraus na volta. Só os altos barram (`vaosDosCastelos`). O vão do meio abriga, e o fogo não o leva. A cratera tira o bloco e a barreira juntos.
+- **Conferir:** ⚙ › TELEPORTE › LUGARES › **SERRA**; testes `serra` e `serra_mundo`.
 
 ## Aparência da criatura
 
@@ -148,6 +153,8 @@ A apresentação depende. Um modelo que troque o lobo precisa de:
 
 Sem os ossos, o jogo usa a marcha de reserva, sem trava. Trocar o ator ou as proporções é decisão do operador.
 
+**Conferir:** testes `pegadas_toque` e `criatura_estilo`, com o GLB de verdade, e `tools/lobo.test.mjs` (os clipes servidos).
+
 ## Som
 
 Arquivos: `sim/som.ts`, `sim/som_ambiente.ts`, `sim/som_bichos.ts`, `audio/*.ts`
@@ -168,7 +175,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Trovão** (`Trovao`): vem de 0,8 a 3 s depois do clarão da tempestade; quanto mais tarde, mais baixo.
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
-    - Ela borbulha: o volume vai e vem (`borbulho`), sem se repetir.
+    - Ela borbulha: o volume vai e vem (`borbulho`), num desenho que só volta depois de um minuto.
   - **Cachoeira:** cada queda da montanha tem a voz dela (`vozDaQueda`), do lugar onde a água bate no poço: a força sai da batida e da altura, e o som vai mais longe que o do rio (`area.queda.distancia`).
     - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
@@ -187,7 +194,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 **Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência.
 
 - Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo).
-- Também TELEPORTE › CORREDEIRA e CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `som_ambiente.test.ts`, `cachoeira_som.test.ts` e `som_vozes_bichos.test.ts`.
+- Também TELEPORTE › CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `som_ambiente.test.ts`, `cachoeira_som.test.ts`, `som_passo_na_grama.test.ts` e `som_vozes_bichos.test.ts`.
 
 ## Modelo 3D pronto
 
@@ -197,3 +204,4 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Licenças aceitas:** CC0, CC-BY (crédito visível obrigatório) e Sketchfab Free Standard. O kit recusa NC, ND, SA, pago e marca de IA. Fan-art ou marca pede revisão humana mesmo com licença aceita.
 - **O escolhido** entra com `<Nome>.credito.txt`: título, autor, licença, URL, data e alteração.
 - Escala, pivô, clipes e materiais se ajustam no código, sem tocar no GLB. Mudar o GLB pede script reproduzível e crédito atualizado.
+- **Conferir:** `tools/sketchfab.test.mjs`, a licença aceita e a recusada.
