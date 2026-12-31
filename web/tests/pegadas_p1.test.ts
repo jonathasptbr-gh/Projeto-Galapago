@@ -168,14 +168,20 @@ describe('a lama que a pata encontra', () => {
     geo.computeBoundingBox();
     const chunks = [{ relevo: { mesh: { geometry: geo } } }] as unknown as ChunkCena[];
     const molhado = { amostrar: () => ({ umidade: 1, neve: 0 }) } as unknown as Superficie;
-    const conta = { terra: 0, fundo: 0 }, erros: string[] = [];
+    const conta = { terra: 0, fundo: 0 }, some: number[] = [], erros: string[] = [];
     for (let z = -5 * 16 + 0.3; z < -4 * 16; z += 0.7) for (let x = 9 * 16 + 0.3; x < 10 * 16; x += 0.7) {
       const { borda } = aguaComBordaEm(x, z, 42), lama = lamaNoPonto(molhado, chunks, x, z);
       if (borda < -0.5) { conta.terra++; if (lama < 1) erros.push(`terra ${x}, ${z}: ${lama}`); }
+      if (borda > 0.2 && borda < 0.4) some.push(lama);
       if (borda > 1) { conta.fundo++; if (lama > 0) erros.push(`fundo ${x}, ${z}: ${lama}`); }
     }
     expect(erros).toEqual([]);
-    expect(Math.min(conta.terra, conta.fundo)).toBeGreaterThan(20);
+    expect(Math.min(conta.terra, conta.fundo, some.length)).toBeGreaterThan(15);
+    // A dois ou três palmos da beira ela já quase acabou, mas não de uma vez.
+    expect(some.some((l) => l > 0 && l < 1)).toBe(true);
+    expect(some.reduce((a, b) => a + b) / some.length).toBeLessThan(0.35);
+    // Sem a malha vale só o chão; sem chão nem malha, não há lama.
     expect(lamaNoPonto(molhado, undefined, 0, 0)).toBe(1);
+    expect(lamaNoPonto(null, undefined, 0, 0)).toBe(0);
   });
 });
