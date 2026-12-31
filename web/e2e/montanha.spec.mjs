@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
+import gestos from '../../dados/gestos.json' with { type: 'json' };
 
 // MA3: o Worker monta o chão da montanha. Um ciclo de importação
 // já o impediu de abrir, e o jogo parava no carregamento sem que nenhum teste de
@@ -59,6 +60,9 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   expect(erros).toEqual([]);
 });
 
+/** O raio do joystick na tela (px de CSS). */
+const RAIO_PX = (gestos.limiares.joystick_limite_mm * 160) / 25.4;
+
 // PT1: o dedo de verdade não acerta as pedras: o traço passa a 1 u delas, tremendo, e ela atravessa aos pulos assim mesmo.
 for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça', true]]) test(`TRAVESSIA DE PEDRAS: o dedo passa ao lado das pedras e ela atravessa pulando nelas${camera}`, async ({ page }) => {
   test.setTimeout(600_000);
@@ -103,10 +107,11 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
     await expect.poll(() => page.evaluate(() => Number.isFinite(window.__GALAPAGO__.rig.camera.olho)), { message: 'a perspectiva está ligada' }).toBe(true);
   }
   const cdp = await page.context().newCDPSession(page);
-  const toque = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
+  const toque = (type, p, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [], timestamp });
   // O dedo vai para onde, na tela, fica o próximo alvo a partir da ponta do traço, com o tremor de quem não mira.
-  const rumo = (i) => page.evaluate((k) => {
-    const g = window.__GALAPAGO__, c = g.corpo, o = g.janela.origem, alvo = window.__pt1.alvos[k];
+  // `andou`: antes de o traço aparecer, quanto ele já rendeu no chão (m), a partir dela.
+  const rumo = (i, andou = { x: 0, z: 0 }) => page.evaluate(([k, ja]) => {
+    const g = window.__GALAPAGO__, c = g.corpo, w = g.janela.origem, o = c.traco.length ? w : [w[0] + ja.x, w[1] + ja.z], alvo = window.__pt1.alvos[k];
     const p = c.traco[c.traco.length - 1] ?? c.pos, de = { x: o[0] + p.x / 32, z: o[1] + p.y / 32 }, falta = Math.hypot(alvo.x - de.x, alvo.z - de.z);
     // A altura do chão em que o jogo lê o dedo.
     const y = -g.rig.plane.constant, tela = (x, z) => {
@@ -114,17 +119,34 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
       return [v.x * innerWidth / 2, -v.y * innerHeight / 2];
     };
     const [ax, ay] = tela(de.x, de.z), [bx, by] = tela(de.x + (alvo.x - de.x) / falta, de.z + (alvo.z - de.z) / falta), l = Math.hypot(bx - ax, by - ay);
-    return { falta, x: (bx - ax) / l, y: (by - ay) / l };
-  }, i);
-  const dedo = { x: 180, y: 520 };
-  await toque('touchStart', dedo);
-  let alvo = 0;
-  for (let k = 0; k < 400 && alvo < 3; k++) {
-    const r = await rumo(alvo);
-    if (r.falta < 0.5) { alvo++; continue; }
+    return { falta, x: (bx - ax) / l, y: (by - ay) / l, pxPorM: l, rumo: { x: (alvo.x - de.x) / falta, z: (alvo.z - de.z) / falta } };
+  }, [i, andou]);
+  const dedo = { x: 180, y: 520 }, tocou = { ...dedo };
+  let alvo = 0, k = 0;
+  const andar = (r) => {
     const passo = Math.min(8, 4 + r.falta * 4), treme = Math.sin(k * 2.1) * 2;
     dedo.x += r.x * passo - r.y * treme;
     dedo.y += r.y * passo + r.x * treme;
+    return passo;
+  };
+  // Perto do toque o dedo é o joystick, que a leva pela água: quem quer as pedras desenha, e sai do raio depressa.
+  const comeco = [], andou = { x: 0, z: 0 };
+  for (; k < 100 && Math.hypot(dedo.x - tocou.x, dedo.y - tocou.y) < RAIO_PX + 8; k++) {
+    const r = await rumo(alvo, andou);
+    if (r.falta < 0.5) { alvo++; continue; }
+    // O ganho do traço: o dobro para os lados e para baixo (`fatorSensibilidade`).
+    const m = (andar(r) * (1 + Math.max(Math.abs(r.x), r.y, 0))) / r.pxPorM;
+    andou.x += r.rumo.x * m;
+    andou.z += r.rumo.z * m;
+    comeco.push({ ...dedo });
+  }
+  const t0 = Date.now() / 1000 - 0.2;
+  await Promise.all([toque('touchStart', tocou, t0), ...comeco.map((p, i) => toque('touchMove', p, t0 + (0.08 * (i + 1)) / comeco.length))]);
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length), { message: 'o traço apareceu' }).toBeGreaterThan(1);
+  for (; k < 400 && alvo < 3; k++) {
+    const r = await rumo(alvo);
+    if (r.falta < 0.5) { alvo++; continue; }
+    andar(r);
     await toque('touchMove', dedo);
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
   }

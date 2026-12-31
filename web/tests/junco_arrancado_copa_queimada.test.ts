@@ -208,7 +208,7 @@ describe('a câmera lenta do traço', () => {
     let t = 1000, y = 500;
     const mover = (x: number, z: number): boolean => { t += 16; g.mover(1, { x, y: z }, t); g.tick(t); return g.planejando(); };
     g.iniciar(1, { x: 100, y }, t);
-    for (let k = 0; k < 40; k++) mover(100, y -= 3);
+    for (let k = 0; k < 40; k++) mover(100, y -= 4);
     // 50 e 18 px/s: devagar, mas desenhando.
     for (const passo of [0.8, 0.29]) for (let k = 0; k < 60; k++) expect(mover(100, y -= passo)).toBe(true);
     let presos = 0;
