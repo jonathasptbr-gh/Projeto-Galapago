@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
+
+// E6a — segurar é o mundo, com toques reais do Chromium num celular: junto da moita, come enquanto o dedo fica, e soltar
+// para; sem nada por perto, não há ícone. A regra, em números: tests/interagir.test.ts e tests/sistema_interacao.test.ts.
+test.describe.configure({ mode: 'parallel' });
+test.use({ viewport: { width: 384, height: 832 }, hasTouch: true, isMobile: true });
+
+for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o processador a 1/${lento}`, async ({ page }) => {
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
+  await semDesenho(page);
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  await page.evaluate(() => {
+    document.getElementById('frutosMaduros').click();
+    const c = window.__GALAPAGO__.corpo, passo = c.passo.bind(c);
+    window.__e6a = { t: 0, fez: 0 };
+    c.passo = (dt, m, alvos) => {
+      // Só os deste passo: os eventos esperam na lista até o fim do quadro.
+      const antes = c.eventos.length;
+      passo(dt, m, alvos);
+      window.__e6a.t += dt;
+      window.__e6a.fez += c.eventos.slice(antes).filter((e) => e === 'fez:comer').length;
+    };
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: lento });
+  const toque = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 1 }] : [] });
+  const ler = () => page.evaluate(() => {
+    const g = window.__GALAPAGO__, c = g.corpo;
+    return { ...window.__e6a, icone: g.icone(), faz: c.fazendo()?.oque ?? null, ha: g.comida(1.3).length, x: c.pos.x, y: c.pos.y, noAr: c.noAr() };
+  });
+  const viver = async (s) => {
+    const { t } = await ler();
+    await page.waitForFunction((ate) => window.__e6a.t >= ate, t + s, { timeout: 120_000 });
+  };
+  const icone = page.locator('#icone');
+
+  await test.step('longe de tudo não há ícone, e segurar não faz nada', async () => {
+    await page.waitForFunction(() => window.__GALAPAGO__.comida(1.3).length === 0);
+    await expect(icone).toBeHidden();
+    const { x, y } = await ler();
+    await toque('touchStart', [192, 700]);
+    await viver(1.2);
+    expect(await ler()).toMatchObject({ faz: null, fez: 0, x, y });
+    await toque('touchEnd');
+  });
+
+  await test.step('junto da moita, um toque não come; segurar come uma e outra; soltar para', async () => {
+    await page.evaluate(() => {
+      const g = window.__GALAPAGO__, i = g.comida(40).filter((f) => f.d > 2).sort((a, b) => a.d - b.d)[0];
+      g.corpo.pos = { x: i.x - 26, y: i.y + 6 };
+    });
+    await expect.poll(async () => (await ler()).icone).toBe('comer');
+    await expect(icone).toBeVisible();
+    const { ha } = await ler();
+    expect(ha).toBeGreaterThan(1);
+    await toque('touchStart', [60, 760]);
+    await toque('touchEnd');
+    await viver(1);
+    expect((await ler()).fez).toBe(0);
+    await toque('touchStart', [60, 760]);
+    await expect.poll(async () => (await ler()).fez, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+    await toque('touchEnd');
+    await expect.poll(async () => (await ler()).faz).toBe(null);
+    const largou = await ler();
+    expect(largou.ha).toBeLessThanOrEqual(ha - 2);
+    await viver(1.5);
+    expect((await ler()).fez).toBe(largou.fez);
+  });
+
+  await test.step('do joystick, o dedo de volta ao ponto do toque come', async () => {
+    const { fez } = await ler();
+    await toque('touchStart', [60, 700]);
+    for (let k = 1; k <= 4; k++) await toque('touchMove', [60 + k * 5, 700]);
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.dirigindo())).toBe(true);
+    for (let k = 3; k >= 0; k--) await toque('touchMove', [60 + k * 5, 700]);
+    await expect.poll(async () => (await ler()).fez, { timeout: 60_000 }).toBeGreaterThan(fez);
+    await toque('touchEnd');
+  });
+  expect(erros).toEqual([]);
+});

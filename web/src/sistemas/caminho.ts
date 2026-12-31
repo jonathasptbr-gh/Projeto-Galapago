@@ -22,7 +22,7 @@ const MEIO_CORPO_M = 0.45;
 /** O raio (px da sim) do toque nela. */
 const RAIO_DELA = 12;
 
-export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'criatura' | 'alvos'>) {
+export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'criatura' | 'interacao' | 'alvos'>) {
   /** Nasce com a cena: o dedo na tela de carregar não é gesto. */
   let gesto: Caminho | null = null;
   let sensibilidade = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE));
@@ -71,6 +71,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     sensibilidade: () => sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),
+    mundo: { baixou: (dedo) => jogo.interacao.baixou(dedo), segurar: (quem) => jogo.interacao.segurar(quem), soltar: (quem) => jogo.interacao.soltar(quem) },
   }));
 
   /** Já andado até o fim, não. */

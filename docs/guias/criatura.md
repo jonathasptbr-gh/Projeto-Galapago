@@ -22,10 +22,11 @@ O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo d
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
 - **Andar:** `dirigir` (na direção, sem rota, a passo ou a trote, no quanto da velocidade que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
-- **Agir:** `correr`, `pararDeCorrer`, `cavar` (a cratera), `pular` (o bote), `atirar` (só com a habilidade FOGO) e `interromper` (corta a corrida, sem embalo).
+- **Agir:** `correr`, `pararDeCorrer`, `abaixar` (parada, sem nada ao alcance: hoje só abre a cratera, com ela ligada), `pular` (o bote), `atirar` (só com a habilidade FOGO) e `interromper` (corta a corrida, sem embalo).
+- **Mexer no mundo:** `interagir` (o que fazer, hoje só comer, com o ponto do alvo) e `desistir` (largar antes de acabar). O corpo para na hora, vira-se e avisa `fez:comer` no fim; andar, pular ou levar golpe interrompe.
 - **Ela nunca anda sozinha** (operador): sem comando, fica onde está, por quanto tempo for.
 - **Trocar de comando não dá tranco:** a direção e o caminho novos partem da velocidade em que ela está (`_vel`, `_rampaDe`).
-- **Correr é de quem anda, cavar é de quem está parada:** fora disso, o pedido é recusado. Quem escolhe entre os dois é o gesto (`temRumo`).
+- **Correr é de quem anda, abaixar é de quem está parada:** fora disso, o pedido é recusado. Quem escolhe entre os dois é o gesto (`temRumo`).
 - **Cada corpo tem os seus comandos** (`criarComandos`), que leem o mundo e os alvos a cada pedido: a janela os troca.
 
 **Conferir:** `comandos.test.ts` põe o dedo, a tecla e o pedido direto lado a lado, quadro a quadro, e procura no código quem chame os métodos de mando do corpo por fora.
@@ -46,13 +47,14 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | arrastar além do limite, ou depressa | desenha a rota no chão, ao vivo |
 | um toque, no meio de um traço | com FOGO, [tiro](#toque-e-habilidades-e2b) no destino; senão, nada |
 | dois toques | bote |
-| segurar com rota | corrida (sprint), até soltar |
+| segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
+| segurar com rota, sem ícone | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
-| segurar parada | cratera (no embalo do fim da rota, nada) |
+| segurar parada, sem ícone | com CRATERA, abre uma (no embalo do fim da rota, nada) |
 | dois dedos | giro ou zoom |
 
 - **Joystick, o começo do traço:** da beira do toque (`toque_max_px`) até `joystick_limite_mm`, a velocidade vai de `joystick_minimo` ao passo inteiro, pela distância do dedo ao ponto em que tocou. O tempo corre normal.
-  - Dedo parado mantém a velocidade. Ao soltar, ou de volta ao ponto do toque, ela para na hora.
+  - Dedo parado mantém a velocidade. Ao soltar, ou de volta ao ponto do toque, ela para na hora; o dedo que fica nesse ponto passa a segurar.
   - Só pega com o dedo `joystick_espera_ms` ali dentro: o traço rápido passa antes, e vale inteiro desde o toque. Conta a hora dos eventos, não a do quadro.
   - De pé numa pedra da travessia, ele só a vira: quem segue pelas pedras é o caminho.
   - O limite é em milímetros de tela (`PX_POR_MM`, uma conta média: o navegador não diz o tamanho dela).
@@ -98,7 +100,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
-- **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
+- **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
 - **No teclado e no joystick não há contorno, travessia nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
@@ -127,6 +129,26 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 - Nenhum ritmo zera as quatro patas: no clipe, dianteira e traseira têm passadas diferentes. Por isso a trava existe.
 - `ler` vem depois do `mixer.update`, e `fixar` depois do `ler`. O `mixer` só reescreve o osso que mudou no clipe: sem `soltar` antes, a pose parada soma o `fixar` a cada quadro.
 - `natural` e `pouso` são medidos no `Lobo.glb`. Clipe novo pede medir de novo, e modelo sem esses ossos não tem trava.
+
+## Segurar é o mundo
+
+Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pose_corpo.ts`
+
+Dados: `interagir.json`
+
+- **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`). Sem nada por perto não há ícone, e segurar parada não faz nada.
+- **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
+- **Quando há** (`atenta`): parada, no andar lento do joystick (`lento`) e logo no começo ou no fim de um caminho (`comeco_m`, `fim_m`); ela para sozinha para agir. No trote, na corrida e no embalo dela, no ar e desenhando, não.
+- **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
+- **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
+- **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com o joystick ou as teclas a levando, `E` espera ela parar.
+- **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
+- **Só o alvo do ícone acende,** um por vez (operador): nada brilha o tempo todo.
+- **Um toque e dois toques** são sempre habilidade, também perto das coisas.
+- **Com CRATERA ligada,** segurar parada sem ícone abre a cratera; com ele, faz o dele.
+- **A pose** (cabeça baixa, a boca trabalhando) se soma ao clipe: não há clipe novo.
+
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **FRUTOS: TODOS MADUROS**, junto de uma moita; **DEVOLVER O QUE ELA COMEU** repõe. Testes `interagir`, `sistema_interacao` e o e2e `segurar`.
 
 ## Toque e habilidades (E2b)
 
@@ -219,7 +241,7 @@ Arquivos: `frutos_queda.ts`, `sim/derrubar.ts`, `sim/registro_lugar.ts`
 Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o desenho do fruto são das [árvores](arvores.md#frutos-e-flores-das-árvores).
 
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
-- **Destaque:** o maduro comível fica mais saturado, com brilho e contorno leves; o bom no chão, um pouco menos. Verde, flor e podre, nenhum.
+- **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
 - **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote com VENTO, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
 - **Queda:** o fruto cai do galho com um quique.
 - **No chão:** fica bom uns dias, depois podre, e some.

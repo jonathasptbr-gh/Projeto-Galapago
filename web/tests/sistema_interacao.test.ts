@@ -1,0 +1,353 @@
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { atualizarFrutos, comidaAoAlcance, criarCamadasFruto, devolverComidos } from '../src/frutos_view';
+import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
+import { INTERAGIR } from '../src/sim/interagir';
+import { v2 } from '../src/sim/vec';
+import { criarInteracao } from '../src/sistemas/interacao';
+import type { Jogo } from '../src/sistemas/tipos';
+import { DT, Mesa } from './apoio/mesa';
+import { abrirPagina } from './apoio/pagina';
+
+const COGUMELO = 'boleto', PX = 32, BOCADA_S = INTERAGIR.fazer.comer.dura_s, maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06;
+afterEach(() => {
+  devolverComidos();
+  vi.unstubAllGlobals();
+});
+
+/** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
+function montar({ fruta = true, cogumelo = false } = {}) {
+  abrirPagina();
+  const m = new Mesa(), origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
+  const pontos: number[] = [];
+  const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);
+  pontosDoFruto({ especie: 'macieira', ancoras, x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  if (cogumelo) pontosDoFruto({ especie: COGUMELO, ancoras: ancoras.map(([x, , z]) => [x, 0.1, z]), x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  chunk.position.set(origem.x + base + 0.9 - 4, 0, origem.y + m.corpo.pos.y / PX - 6);
+  const camadas = fruta ? criarCamadasFruto(new Float32Array(pontos), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()) : [];
+  for (const c of camadas) chunk.add(c.malha);
+  chunk.updateMatrixWorld(true);
+  atualizarFrutos(MADURO);
+  const camera = new THREE.OrthographicCamera(-4, 4, 8, -8, 0.1, 100);
+  const jogo = {
+    criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { desenhando: () => m.caminho.desenhando() }, camera: { rig: { camera } },
+    chao: {
+      cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }), px: (x: number, z: number) => v2((x - origem.x) * PX, (z - origem.y) * PX),
+      doCorpo: () => 0,
+    },
+  } as unknown as Jogo;
+  const interacao = criarInteracao(jogo);
+  interacao.tela({ modo: 'natural', largura: 400, altura: 800, toque: true } as never);
+  Object.assign(m.le, { mundo: interacao });
+  const mirar = (): void => {
+    const { x, z } = jogo.chao.cena(m.corpo.pos);
+    camera.position.set(x, 20, z);
+    camera.lookAt(x, 0, z);
+    camera.updateMatrixWorld();
+  };
+  /** Um quadro do jogo, com o sistema no lugar dele. */
+  function quadro(n = 1): void {
+    for (let k = 0; k < n; k++) {
+      const antes = m.eventos.length;
+      m.quadro();
+      mirar();
+      interacao.passo({ real: DT, dt: DT, tempo: m.ms / 1000, calendario: 0, agora: m.ms }, { corpo: m.corpo, eventos: m.eventos.slice(antes), impactos: [] });
+    }
+  }
+  const rodar = (s: number): void => quadro(Math.ceil(s / DT));
+  const perto = () => { const { x, z } = jogo.chao.cena(m.corpo.pos); return comidaAoAlcance(x, 0, z, INTERAGIR.fazer.comer); };
+  const naTela = (i: { onde: { x: number; y: number; z: number } }) => { const p = new THREE.Vector3(i.onde.x, i.onde.y, i.onde.z).project(camera); return v2(((p.x + 1) / 2) * 400, ((1 - p.y) / 2) * 800); };
+  const acesos = (): number => camadas.reduce((n, c) => n + (c.malha.geometry.getAttribute('aDestaque').array as Float32Array).subarray(0, c.visiveis).filter((d) => d > 0).length, 0);
+  const desenhados = (): number => camadas.reduce((n, c) => n + c.visiveis, 0);
+  mirar();
+  quadro(8);
+  return { m, desenhados, interacao, quadro, rodar, perto, naTela, acesos, soltar: () => { for (const c of camadas) c.descartar(); } };
+}
+
+describe('a interação', () => {
+  it('perto da fruta, o ícone é comer e só o alvo acende; andando a passo inteiro, apaga', () => {
+    const j = montar();
+    expect(j.interacao.oferta()).toBe('comer');
+    expect(j.acesos()).toBe(1);
+    j.m.comandos.dirigir(v2(0, 1), 'passo');
+    j.quadro(8);
+    expect(j.interacao.oferta()).toBeNull();
+    expect(j.acesos()).toBe(0);
+    j.soltar();
+  });
+
+  it('segurar come uma, continuar segurando come outra, e soltar para', () => {
+    const j = montar(), havia = j.perto().length, [perto] = j.perto().sort((a, b) => a.d - b.d), vistos = j.desenhados();
+    expect(havia).toBeGreaterThan(3);
+    // O dedo longe de todos fica com o do ícone, e o comido some do desenho.
+    j.m.descer(v2(5, 5));
+    j.rodar(0.38 + BOCADA_S + 0.1);
+    expect(j.perto()).toHaveLength(havia - 1);
+    expect(j.perto().some((i) => i.semente === perto.semente && Math.abs(i.x - perto.x) < 0.01)).toBe(false);
+    expect(j.desenhados()).toBe(vistos - 1);
+    j.rodar(BOCADA_S + 0.05);
+    expect(j.perto()).toHaveLength(havia - 2);
+    j.m.soltar();
+    j.rodar(2);
+    expect(j.perto()).toHaveLength(havia - 2);
+    expect(j.m.pedidos).not.toContain('abaixar');
+    j.soltar();
+  });
+
+  it('um toque não come', () => {
+    const j = montar(), havia = j.perto().length;
+    j.m.descer(v2(5, 5));
+    j.rodar(0.15);
+    j.m.soltar();
+    j.rodar(2);
+    expect(j.perto()).toHaveLength(havia);
+    j.soltar();
+  });
+
+  it('segurar em cima de um item escolhe aquele, e não o mais perto', () => {
+    const j = montar(), longe = j.perto().sort((a, b) => b.d - a.d)[0];
+    j.m.descer(j.naTela(longe));
+    j.rodar(0.38 + BOCADA_S + 0.1);
+    j.m.soltar();
+    const resta = j.perto();
+    expect(resta.some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    j.soltar();
+  });
+
+  it('o dedo em cima de um item antes de ela chegar vale quando ela o alcança; ao soltar, a escolha acaba', () => {
+    const j = montar(), longe = j.perto().sort((a, b) => b.d - a.d)[0], { x, y } = j.m.corpo.pos, havia = j.perto().length;
+    j.m.corpo.pos = v2(x - 70, y);
+    j.quadro(8);
+    expect(j.interacao.oferta()).toBeNull();
+    const dedo = j.naTela(longe);
+    j.interacao.baixou(dedo);
+    j.m.corpo.pos = v2(x, y);
+    j.quadro(8);
+    expect(j.interacao.segurar('dedo')).toBe(true);
+    j.rodar(BOCADA_S + 0.05);
+    j.interacao.soltar('dedo');
+    expect(j.perto()).toHaveLength(havia - 1);
+    expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    // Solta em cima de outro, a tecla come o mais perto.
+    const [perto, ...outros] = j.perto().sort((a, b) => a.d - b.d);
+    j.interacao.baixou(j.naTela(outros.at(-1)!));
+    j.interacao.soltar('dedo');
+    j.quadro(8);
+    j.interacao.segurar('tecla');
+    j.rodar(BOCADA_S + 0.05);
+    expect(j.perto().some((i) => i.semente === perto.semente && Math.abs(i.x - perto.x) < 0.01)).toBe(false);
+    j.soltar();
+  });
+
+  it.each([0.6, 0.8, 1, 1.2])('chegando a trote com o dedo em cima de um, ela não para por outro (dedo a %f m do fim)', (alem) => {
+    const j = montar(), { x, y } = j.m.corpo.pos, longe = j.perto().sort((a, b) => b.d - a.d)[0], fim = v2(x + 30, y);
+    j.m.corpo.pos = v2(x, y - 300);
+    j.m.comandos.seguir([v2(x, y - 300), v2(x, y - 60), fim]);
+    while (j.m.corpo.emRota() && Math.hypot(j.m.corpo.pos.x - fim.x, j.m.corpo.pos.y - fim.y) > (alem + 1.5) * PX) j.quadro();
+    j.m.descer(j.naTela(longe));
+    for (let k = 0; k < 200 && !j.m.eventos.includes('fez:comer'); k++) j.quadro();
+    j.m.soltar();
+    j.m.corpo.porEm(v2(x, y));
+    expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    j.soltar();
+  });
+
+  it('E com o joystick ou as teclas a levando não dá tranco: espera ela parar', () => {
+    const j = montar();
+    j.m.descer(v2(200, 400));
+    j.m.arrastar(22);
+    j.rodar(0.3);
+    expect(j.interacao.oferta()).toBe('comer');
+    j.m.teclado.pressionar('KeyE');
+    for (let k = 0; k < 6; k++) { j.quadro(); expect(j.m.corpo.fazendo()).toBeNull(); }
+    j.m.soltar();
+    j.rodar(0.2);
+    expect(j.m.corpo.fazendo()).not.toBeNull();
+    j.soltar();
+  });
+
+  it('o que não se repete sai uma vez por segurar, de cada um', () => {
+    const comer = INTERAGIR.fazer.comer, vezes = (j: ReturnType<typeof montar>): number => j.m.eventos.filter((e) => e === 'fez:comer').length;
+    comer.repete = false;
+    try {
+      const j = montar();
+      j.interacao.segurar('dedo');
+      for (let k = 0; k < 90; k++) { j.interacao.segurar('dedo'); j.quadro(); }
+      expect(vezes(j)).toBe(1);
+      j.interacao.segurar('tecla');
+      j.interacao.soltar('dedo');
+      for (let k = 0; k < 90; k++) { j.interacao.segurar('tecla'); j.quadro(); }
+      expect(vezes(j)).toBe(2);
+      j.interacao.soltar('tecla');
+      for (let k = 0; k < 90; k++) { j.interacao.segurar('tecla'); j.quadro(); }
+      expect(vezes(j)).toBe(3);
+      j.soltar();
+    } finally { comer.repete = true; }
+  });
+
+  it('o calendário que anda devolve o comido, mesmo com o chunk fora da cena', () => {
+    const j = montar(), havia = j.perto().length;
+    j.m.teclado.pressionar('KeyE');
+    j.rodar(BOCADA_S + 0.05);
+    j.m.teclado.soltar('KeyE');
+    expect(j.perto().length).toBeLessThan(havia);
+    j.soltar();
+    for (let t = 0; t < 1; t += 0.01) atualizarFrutos((MADURO + t) % 1);
+    expect(devolverComidos()).toBe(0);
+  });
+
+  it('o dedo fora de um item fica com o que o ícone mostrava, mesmo que ela ande um pouco', () => {
+    const j = montar(), [alvo] = j.perto().sort((a, b) => a.d - b.d), { x, y } = j.m.corpo.pos;
+    j.interacao.baixou(v2(5, 5));
+    j.m.corpo.pos = v2(x - (INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m * 0.6 - alvo.d) * PX, y);
+    expect(j.perto()).toEqual([]);
+    expect(j.interacao.segurar('dedo')).toBe(true);
+    j.interacao.soltar('dedo');
+    j.soltar();
+  });
+
+  it('chegou correndo com o dedo ainda ali: parada junto da fruta, come', () => {
+    const j = montar(), { x, y } = j.m.corpo.pos;
+    j.m.corpo.pos = v2(x, y - 400);
+    j.m.comandos.seguir([v2(x, y - 400), v2(x, y)]);
+    j.rodar(0.5);
+    j.m.descer(v2(5, 5));
+    j.rodar(0.5);
+    expect(j.m.corpo.correndo()).toBe(true);
+    while (j.m.corpo.emRota()) { expect(j.m.corpo.fazendo()).toBeNull(); j.quadro(); }
+    j.rodar(1.5);
+    expect(j.m.eventos).toContain('fez:comer');
+    j.m.soltar();
+    j.soltar();
+  });
+
+  it('E segurada: interrompida por um passo, volta a comer quando para', () => {
+    const j = montar();
+    j.m.teclado.pressionar('KeyE');
+    j.quadro(5);
+    expect(j.m.corpo.fazendo()).not.toBeNull();
+    j.m.teclado.pressionar('KeyW');
+    j.quadro(3);
+    expect(j.m.corpo.fazendo()).toBeNull();
+    expect(j.m.eventos).not.toContain('fez:comer');
+    j.m.teclado.soltar('KeyW');
+    j.rodar(1.5);
+    expect(j.m.eventos).toContain('fez:comer');
+    j.soltar();
+  });
+
+  it('dedo e E juntos: um que sai não derruba o outro', () => {
+    const j = montar(), vezes = (): number => j.m.eventos.filter((e) => e === 'fez:comer').length;
+    j.m.teclado.pressionar('KeyE');
+    j.rodar(0.2);
+    j.m.tocar();
+    j.quadro(3);
+    expect(j.m.corpo.fazendo()!.quanto).toBeGreaterThan(0.4);
+    j.rodar(0.4);
+    expect(vezes()).toBe(1);
+    j.m.descer(v2(5, 5));
+    j.rodar(0.6);
+    const antes = vezes();
+    j.m.teclado.soltar('KeyE');
+    j.rodar(1);
+    expect(vezes()).toBeGreaterThan(antes + 1);
+    j.m.soltar();
+    const fim = vezes();
+    j.rodar(1);
+    expect(vezes()).toBe(fim);
+    j.soltar();
+  });
+
+  it('posta noutro lugar no meio da bocada, não come o que ficou para trás', () => {
+    const j = montar(), havia = j.perto().length, { x, y } = j.m.corpo.pos;
+    j.m.teclado.pressionar('KeyE');
+    j.quadro(8);
+    j.m.corpo.porEm(v2(x - 300, y));
+    j.rodar(1);
+    expect(j.m.eventos).not.toContain('fez:comer');
+    j.m.teclado.soltar('KeyE');
+    j.m.corpo.porEm(v2(x, y));
+    expect(j.perto()).toHaveLength(havia);
+    j.soltar();
+  });
+
+  it('com o cogumelo no mesmo chunk, cada um aparece uma vez', () => {
+    const j = montar({ cogumelo: true }), vistos = j.perto();
+    expect(new Set(vistos.map((i) => i.especie)).size).toBe(2);
+    expect(new Set(vistos.map((i) => `${i.semente} ${i.x} ${i.z}`)).size).toBe(vistos.length);
+    j.soltar();
+  });
+
+  it('o ícone fica por cima do alvo, o anel enche, e some quando ela se afasta', () => {
+    const j = montar(), estilo = new Map<string, string>();
+    const no = { hidden: true, dataset: {}, innerHTML: '', style: { transform: '', setProperty: (k: string, v: string) => void estilo.set(k, v) } };
+    Object.assign(document, { createElement: () => no });
+    Object.assign(document.getElementById('hud')!, { append: () => {} });
+    j.interacao.icone();
+    expect(no.hidden).toBe(false);
+    j.m.teclado.pressionar('KeyE');
+    j.rodar(BOCADA_S / 2);
+    j.interacao.icone();
+    expect(parseInt(estilo.get('--cheio')!)).toBeGreaterThan(20);
+    j.m.teclado.soltar('KeyE');
+    j.m.corpo.porEm(v2(j.m.corpo.pos.x - 300, j.m.corpo.pos.y));
+    j.quadro(8);
+    j.interacao.icone();
+    expect(no.hidden).toBe(true);
+    j.soltar();
+  });
+
+  it('o item que o dedo escolheu segue valendo um pouco além do alcance', () => {
+    const j = montar(), longe = j.perto().sort((a, b) => b.d - a.d)[0], { x, y } = j.m.corpo.pos;
+    j.interacao.baixou(j.naTela(longe));
+    j.m.corpo.pos = v2(x - (INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m * 0.7 - longe.d) * PX, y);
+    expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    expect(j.interacao.segurar('dedo')).toBe(true);
+    j.rodar(BOCADA_S + 0.05);
+    j.interacao.soltar('dedo');
+    j.m.corpo.pos = v2(x, y);
+    expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
+    j.soltar();
+  });
+
+  it('acabou a comida com o dedo ainda segurando: ela para, e nada mais começa', () => {
+    const j = montar();
+    j.m.descer(v2(5, 5));
+    for (let k = 0; k < 4000 && j.perto().length; k++) j.quadro();
+    expect(j.perto()).toEqual([]);
+    j.rodar(3);
+    expect(j.m.pedidos).not.toContain('abaixar');
+    expect(j.m.corpo.fazendo()).toBeNull();
+    j.soltar();
+  });
+
+  it('sem nada por perto não há ícone, e segurar parada é o pedido da cratera; com fruta, é dela', () => {
+    const c = montar({ fruta: false });
+    c.rodar(3);
+    expect(c.interacao.oferta()).toBeNull();
+    c.m.segurar();
+    expect(c.m.pedidos).toContain('abaixar');
+    expect(c.m.corpo.fazendo()).toBeNull();
+    const comFruta = montar();
+    comFruta.m.segurar();
+    expect(comFruta.m.pedidos).not.toContain('abaixar');
+    comFruta.soltar();
+  });
+
+  it('na chegada de um caminho, segurar para e come, sem correr', () => {
+    const j = montar(), havia = j.perto().length, { x, y } = j.m.corpo.pos;
+    j.m.corpo.pos = v2(x - 200, y);
+    j.quadro(8);
+    expect(j.interacao.oferta()).toBeNull();
+    j.m.comandos.seguir([v2(x - 200, y), v2(x, y)]);
+    while (j.interacao.oferta() !== 'comer') j.quadro();
+    expect(j.m.corpo.emRota()).toBe(true);
+    j.m.descer(v2(5, 5));
+    j.rodar(0.38 + BOCADA_S + 0.1);
+    j.m.soltar();
+    expect(j.m.pedidos).not.toContain('correr');
+    expect(j.m.eventos).toContain('fez:comer');
+    expect(havia).toBeGreaterThan(0);
+    j.soltar();
+  });
+});

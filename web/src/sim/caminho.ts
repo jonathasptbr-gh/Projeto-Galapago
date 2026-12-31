@@ -26,6 +26,20 @@ export interface LeituraDoCaminho {
   agora(): number;
   /** Um traço começou a ser desenhado. */
   tracoNovo(): void;
+  /** O que se faz no mundo com o dedo parado. */
+  readonly mundo: Segurar;
+}
+
+/** Quem segura: o dedo e a tecla podem segurar juntos. */
+export type QuemSegura = 'dedo' | 'tecla';
+/** Segurar é o mundo: o ícone manda (`sistemas/interacao`). */
+export interface Segurar {
+  /** O dedo desceu ali (px de CSS): se for num item, é ele o alvo. */
+  baixou(tela: Vec2): void;
+  /** Segura: faz o que o ícone mostra. Pede-se a cada quadro, enquanto segura; devolve se está com ela. */
+  segurar(quem: QuemSegura): boolean;
+  /** Ele não segura mais: sem outro que segure, o que não se completou não acontece. */
+  soltar(quem: QuemSegura): void;
 }
 
 /** O retrato do instante em que o dedo do toque saiu: o toque só se decide depois da janela do duplo. */
@@ -62,17 +76,27 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
   let toqueSolto: ToqueSolto | null = null;
   /** O dedo do gesto já saiu do lugar em que tocou: não é toque. */
   let arrastou = false;
+  /** O segurar de agora é o do ícone. */
+  let noMundo = false;
   /** Pontos da tela que não viraram chão: o número do relatório. */
   let perdidos = 0;
 
   const pedir: Record<string, () => void> = {
     pular: () => void comandos.pular(),
     segurar() {
+      largar();
+      noMundo = le.mundo.segurar('dedo');
+      if (noMundo) return;
       const corpo = comandos.corpo();
-      if (corpo) void (temRumo(corpo) ? comandos.correr() : comandos.cavar());
+      if (corpo) void (temRumo(corpo) ? comandos.correr() : comandos.abaixar());
     },
-    soltar_segurar: () => void comandos.pararDeCorrer(),
+    soltar_segurar: () => (noMundo ? undefined : void comandos.pararDeCorrer()),
   };
+  /** O dedo não segura mais no lugar: o que fazia no mundo acaba. */
+  function soltarOMundo(): void {
+    noMundo = false;
+    le.mundo.soltar('dedo');
+  }
 
   function zerarTraco(): void {
     pontos = [];
@@ -178,7 +202,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
   function anular(estado: GestoCancelado | null): void {
     if (!estado) return;
     if (estado.desenhando && pedido) comandos.desfazerCaminho();
-    if (estado.segurando) comandos.interromper();
+    if (estado.segurando && !noMundo) comandos.interromper();
+    soltarOMundo();
     largar();
     pedido = false;
     zerarTraco();
@@ -188,7 +213,10 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     // ---------------------------------------------------------------- o dedo
     baixar(dedo: number, p: Vec2, t: number): void {
       zerarTraco();
-      if (!gestos.ativo()) arrastou = false;
+      if (!gestos.ativo()) {
+        arrastou = false;
+        le.mundo.baixou(p);
+      }
       gestos.iniciar(dedo, p, t);
     },
     mover(dedo: number, p: Vec2, t: number): void {
@@ -201,6 +229,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       }
       const desenhava = gestos.desenhando();
       gestos.mover(dedo, p, t);
+      if (gestos.saiu()) soltarOMundo();
       // Traço novo: o toque de antes já não atira para o caminho velho.
       arrastou ||= gestos.saiu();
       if (toqueSolto && arrastou) toqueSolto.destino = null;
@@ -216,6 +245,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       }
       tratar(gestos.soltar(dedo, p, t));
       largar();
+      if (!gestos.ativo()) soltarOMundo();
     },
     /** O sistema tirou este dedo; se não é o do gesto, nada. */
     perder: (dedo: number): void => anular(gestos.cancelar(dedo, le.agora())),
@@ -226,6 +256,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     /** O que o tempo decide: o segurar, o toque sem segundo toque e o joystick, que segue a câmera. */
     decidir(t: number): void {
       tratar(gestos.tick(t));
+      // o dedo segue ali: a corrida acabou junto da comida, ou o que ela fazia foi interrompido
+      if (gestos.segurando() && !gestos.desenhando() && le.mundo.segurar('dedo')) noMundo = true;
       dirigir();
     },
     /** O traço ao vivo vira caminho, uma vez por quadro. */

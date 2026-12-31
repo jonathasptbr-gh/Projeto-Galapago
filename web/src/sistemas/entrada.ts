@@ -21,7 +21,7 @@ function quandoFoi(e: Event): number {
 }
 const naTela = (e: PointerEvent): Vec2 => ({ x: e.clientX, y: e.clientY });
 
-export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' | 'criatura'>) {
+export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' | 'criatura' | 'interacao'>) {
   /** CAM1: um dedo (gesto), pinça, giro de dois dedos e giro enquanto desenha. */
   const dedos = new DoisDedos();
   const giroDaBarra = new BarraGiro();
@@ -106,7 +106,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       // Depois de um quadro lento, só com a fila vazia: os eventos do dedo que esperavam chegam antes.
       if (intervalo > ENGASGO_MS) window.setTimeout(() => jogo.caminho.gesto()?.decidir(performance.now()), 0);
       else jogo.caminho.gesto()?.decidir(agora);
-      teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw);
+      teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw, jogo.interacao);
     },
     ritmo: () => (jogo.caminho.gesto()?.planejando() ? gestosJson.planejamento.escala_tempo : 1),
     girou(): void {

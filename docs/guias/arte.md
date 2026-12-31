@@ -173,7 +173,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Chão do passo**, na ordem: água rasa, neve, grama, lama, pedra, folhas ou terra (na trilha da mata, `pisoDaMata` diz terra).
   - **Regra do operador:** onde se vê grama, o passo é o da grama. Quem responde é `gramaDesenhada`, a regra do semeio, não o bioma nem a estação.
 - **Roçar:** ao atravessar um arbusto (as plantas de [abrigo](#sombra-e-abrigo-das-plantas-baixas)) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam. Ele e a água soam só um pouco acima dos outros passos.
-- **Criatura:** ganido no golpe. Comer, goles, ofego e a respiração dormindo só se ouvem no TESTAR SONS (⚙ › TELEPORTE), à espera do jogo novo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
+- **Criatura:** ganido no golpe e mordida em cada [bocada](criatura.md#segurar-é-o-mundo). Goles, ofego e a respiração dormindo só se ouvem no TESTAR SONS (⚙ › TELEPORTE), à espera do jogo novo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
 - **Vento do pulo** (`VentoDoPulo`): cada [sopro](clima.md#sopro-do-bote-e-do-pulo) solta uma lufada, uma vez só, só com a habilidade VENTO ligada, como o sopro. O volume segue a força e o comprimento do pulo: parada, sopra mais baixo que correndo. A gravação já vem com a curva do sopro: abre num instante e o ar freia.
 - **Trovão** (`Trovao`): vem de 0,8 a 3 s depois do clarão da tempestade; quanto mais tarde, mais baixo.
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.

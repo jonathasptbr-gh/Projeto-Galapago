@@ -3,14 +3,15 @@
  *
  * W A S D andam a criatura DIRETO, sem rota, na direção relativa à câmera
  * (W = para o fundo da tela); Espaço pula; Shift segurado é a corrida
- * acelerada (o sprint do segurar). Tudo vira pedido aos mesmos comandos do
- * caminho (`sim/comandos`): não há física paralela. A escuta do DOM mora em
+ * acelerada (o sprint do segurar); E segurado faz o que o ícone mostra. Tudo
+ * vira pedido aos mesmos comandos do caminho (`sim/comandos`): não há física paralela. A escuta do DOM mora em
  * `src/teclado.ts`.
  */
+import type { Segurar } from './caminho';
 import type { Comandos } from './comandos';
 import { type Vec2, v2 } from './vec';
 
-export type Tecla = 'frente' | 'tras' | 'esquerda' | 'direita' | 'pulo' | 'corrida';
+export type Tecla = 'frente' | 'tras' | 'esquerda' | 'direita' | 'pulo' | 'corrida' | 'interagir';
 
 /** `KeyboardEvent.code` → tecla do jogo (posição física: ZQSD do AZERTY vale). */
 export function teclaDeCodigo(code: string): Tecla | null {
@@ -23,6 +24,8 @@ export function teclaDeCodigo(code: string): Tecla | null {
       return 'esquerda';
     case 'KeyD':
       return 'direita';
+    case 'KeyE':
+      return 'interagir';
     case 'Space':
       return 'pulo';
     case 'ShiftLeft':
@@ -64,6 +67,7 @@ export class ControleTeclado {
   private puloPedido = false;
   private sprintPedido = false;
   private dirigia = false;
+  private segurava = false;
 
   /** Devolve se a tecla é do jogo (quem chama decide o `preventDefault`). */
   pressionar(code: string, repeticao = false): boolean {
@@ -104,7 +108,7 @@ export class ControleTeclado {
    * simulação. A direção do mundo (x, z) é a mesma do corpo (x, y): só muda a
    * escala. Devolve as respostas dos comandos emitidos.
    */
-  aplicar(comandos: Comandos, yaw: number): string[] {
+  aplicar(comandos: Comandos, yaw: number, mundo: Pick<Segurar, 'segurar' | 'soltar'>): string[] {
     const saida: string[] = [];
     const correndo = (): boolean => comandos.corpo()?.correndo() ?? false;
     const dir = this.direcao(yaw);
@@ -123,6 +127,11 @@ export class ControleTeclado {
       if (correndo()) saida.push(comandos.pararDeCorrer());
       this.sprintPedido = false;
     }
+    // Apertada antes de o ícone aparecer, vale assim que ele aparece.
+    const segura = this.baixas.has('interagir');
+    if (segura) mundo.segurar('tecla');
+    else if (this.segurava) mundo.soltar('tecla');
+    this.segurava = segura;
     if (this.puloPedido) {
       this.puloPedido = false;
       saida.push(comandos.pular());

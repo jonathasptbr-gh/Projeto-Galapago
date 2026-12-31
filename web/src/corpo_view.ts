@@ -3,6 +3,7 @@
  * chão. O que se guarda de um quadro ao outro é deste corpo só: dois corpos são dois destes.
  */
 import * as THREE from 'three';
+import { PoseDoCorpo } from './pose_corpo';
 import { pousosAVista, ritmoDoLobo, toqueDoLeitor } from './patas_lobo';
 import { PROF_NADO } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
@@ -39,6 +40,7 @@ export interface QuadroDoCorpo {
 export class CorpoView {
   private readonly altura = new AlturaDoCorpo();
   private readonly inclinacao = new InclinacaoDoCorpo();
+  private readonly pose = new PoseDoCorpo();
   /** A reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
   private readonly passada = new Passada();
   private readonly amostras: AmostraPata[] = [];
@@ -61,7 +63,9 @@ export class CorpoView {
 
   quadro(q: QuadroDoCorpo): VistaDela {
     this.ossosFrescos = false;
-    const { dt, corpo, ator, chao } = q, { inclinacao, antes } = this;
+    const { dt, corpo, ator, chao } = q, { inclinacao, antes, pose } = this;
+    ator.patas?.soltar();
+    pose.soltar(ator.root, dt, corpo);
     const visto = corpo.vista(q.fracao);
     const local = chao.local(visto);
     const chaoY = this.alturaDoApoio(q, local.x, local.y);
@@ -81,8 +85,8 @@ export class CorpoView {
     antes.y = visto.y;
     this.marcha += (velPx - this.marcha) * (1 - Math.exp(-Math.max(dt, 0) / SUAVIZA_S));
     ator.setMarcha(andando ? ritmoDoLobo(clipe, this.marcha / PX / inclinacao.noPlano) : 1);
-    ator.patas?.soltar();
     ator.mixer.update(dt);
+    pose.aplicar(ator.root);
     // As patas logo depois do mixer: o pouso e a trava, com os ossos já presos para o render e para quem os ler depois.
     const pousos = this.patasQueTocaram(q);
     return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + MEIO_M, andou, pousos };

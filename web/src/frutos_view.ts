@@ -14,7 +14,7 @@
  * `aBase`); o da moita, com a moita (`aBase.w` negativo, `sim/tomba_planta`) e, na de vara, com a vara dele (`aHaste`);
  * o fruto no chão (`aBase.w = 0`) fica parado.
  *
- * E3c: o maduro comível tem DESTAQUE (`aDestaque`, do `sim/frutos`): mais
+ * Só o alvo do ícone (`acenderFruto`) tem DESTAQUE (`aDestaque`): mais
  * saturado e com um contorno claro leve (`GLSL_DESTAQUE_FRAGMENTO`), no mesmo material e
  * no mesmo passe. O balanço
  * (`balancarArvores`) derruba frutos maduros das árvores perto: a queda vai ao
@@ -32,7 +32,8 @@ import { GLSL_PASSAGEM } from './sim/passagem';
 import { subirAte } from './subir_atributo';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 import { PlanosDaVista, classificar } from './recorte_instancias';
-import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, sorteiosDoFruto, type BuffersFruto, type GalhoQueimado } from './sim/frutos';
+import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, ESPECIES_FRUTO, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
+import { COMIDOS, aoAlcance, mesmoFruto, type Achado, type Alcance } from './sim/interagir';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
 
 const f3 = (n: number): string => n.toFixed(3);
@@ -212,6 +213,7 @@ class Camada implements CamadaFruto {
   private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; hastes: Float32Array; destaques: Float32Array; oclusoes: Float32Array };
   /** E3c: as árvores de fruto do chunk (base e frutos), feitas na primeira consulta. */
   private arvores: ArvoreCamada[] | null = null;
+  private aceso: Comivel | null = null;
   /** As células das plantas com fruto, feitas na primeira consulta do fogo. */
   private celulas: Set<string> | null = null;
   /** Índices (no buffer do calendário) do último recorte; `null`: a malha está com todos. */
@@ -277,7 +279,27 @@ class Camada implements CamadaFruto {
   }
 
   atualizar(fracao: number): void {
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, QUEDAS, CAINDO.size > 0 ? caindoAgora : null, QUEIMA.size > 0 ? galhoQueimado : null));
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, QUEDAS, CAINDO.size > 0 ? caindoAgora : null, QUEIMA.size > 0 ? galhoQueimado : null, COMIDOS.tamanho > 0 ? foiComido : null, this.aceso && this.estaAceso));
+  }
+
+  /** O alvo do ícone, se é daqui; `null`, nenhum. */
+  acender(f: Comivel | null): void {
+    const meu = f?.chunk === this.malha.parent ? f : null, antes = this.aceso;
+    this.aceso = meu;
+    if (fracaoAgora !== null && antes !== meu && !(antes && meu && mesmoFruto(antes, meu))) this.atualizar(fracaoAgora);
+  }
+  private readonly estaAceso = (s: number, x: number, z: number): boolean => !!this.aceso && mesmoFruto(this.aceso, { semente: s, x, z });
+
+  /** O que se come ao alcance do ponto (m, cena), em `saida`. */
+  aoAlcance(x: number, y: number, z: number, ate: Alcance, saida: Comivel[]): void {
+    if (this.malha.parent === null || fracaoAgora === null) return;
+    this.malha.updateWorldMatrix(true, false);
+    const m = this.malha.matrixWorld, p = _q.set(x, y, z).applyMatrix4(_inv.copy(m).invert()), r = this.malha.geometry.boundingSphere;
+    if (r && Math.hypot(r.center.x - p.x, r.center.z - p.z) > r.radius + ate.alcance_m) return;
+    for (const a of aoAlcance(this.pontos, fracaoAgora, p.x, p.y, p.z, ate, ESPECIES_FRUTO, COMIDOS, [], QUEDAS, QUEIMA.size > 0 ? galhoQueimado : null, this.cogumelos)) {
+      const { x: ox, y: oy, z: oz } = _q.set(a.onde.x, a.onde.y, a.onde.z).applyMatrix4(m);
+      saida.push({ ...a, onde: { x: ox, y: oy, z: oz }, chunk: this.malha.parent });
+    }
   }
 
   /** E3c: as árvores de fruto do chunk (coordenadas do chunk), pela base guardada em cada fruto. */
@@ -332,7 +354,7 @@ class Camada implements CamadaFruto {
       if (!fen) continue;
       const s = p[o + 11] | 0;
       const e = estadoAgora(fen, fracao, s, p[o], p[o + 2], QUEDAS);
-      if (e.fase !== 'maduro' || e.tamanho <= 0.02) continue;
+      if (e.fase !== 'maduro' || e.tamanho <= 0.02 || COMIDOS.tem(s, p[o], p[o + 2])) continue;
       if (QUEIMA.size > 0 && galhoQueimado(p[o + 6], p[o + 8], s, fen.naCopa)) continue;
       cand.push(s);
       offs.push(o);
@@ -530,6 +552,35 @@ function animarQuedas(fracao: number): void {
   estadoQuedaFrutos.caindo = CAINDO.size;
 }
 
+// ------------------------------------------------------------ comer e acender
+/** Um comível ao alcance, com o lugar na cena (m) e o chunk em que mora. */
+export interface Comivel extends Achado { chunk: THREE.Object3D }
+const foiComido = (s: number, x: number, z: number, fase: FaseFruto): boolean => COMIDOS.esconde(s, x, z, fase);
+/** Tudo o que ela alcança com a boca. */
+export function comidaAoAlcance(x: number, y: number, z: number, ate: Alcance): Comivel[] {
+  const saida: Comivel[] = [];
+  for (const c of vivas) c.aoAlcance(x, y, z, ate, saida);
+  return saida;
+}
+/** Some da planta, e volta com o calendário. */
+export function comerFruto(f: Comivel): void {
+  if (fracaoAgora === null) return;
+  COMIDOS.marcar(f.semente, f.x, f.z, fracaoAgora);
+  // os frutos e os cogumelos de um chunk são camadas dele
+  for (const c of vivas) if (c.malha.parent === f.chunk) c.atualizar(fracaoAgora);
+}
+/** Só um aceso por vez; `null`, nenhum. */
+export function acenderFruto(f: Comivel | null): void {
+  for (const c of vivas) c.acender(f);
+}
+/** (teste) Todo comido volta agora. */
+export function devolverComidos(): number {
+  const n = COMIDOS.tamanho;
+  COMIDOS.limpar();
+  refazerFrutos();
+  return n;
+}
+
 const _inv = new THREE.Matrix4();
 
 /** E3c: uma árvore de fruto de um chunk (coordenadas do chunk) e os offsets dos frutos dela no buffer. */
@@ -620,6 +671,7 @@ export function atualizarFrutos(fracao: number): void {
     if (d < PASSO_ATUALIZACAO) return;
   }
   ultimaFracao = fracao;
+  COMIDOS.passar(fracao);
   for (const c of vivas) c.atualizar(fracao);
 }
 

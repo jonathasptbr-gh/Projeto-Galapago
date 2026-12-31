@@ -29,7 +29,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
-    expect(ids(corte('id="testesBox"', 'id="fpsTela"'))).toEqual(['frutosMaduros', 'frutosApodrecer', 'chamarMicro']);
+    expect(ids(corte('id="testesBox"', 'id="fpsTela"'))).toEqual(['frutosMaduros', 'frutosApodrecer', 'frutosDevolver', 'chamarMicro']);
     // Sem botão, o subgrupo inteiro some, com o título.
     expect(readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')).toContain('#testesBox:not(:has(button)) { display: none; }');
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
