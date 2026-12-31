@@ -292,6 +292,7 @@ export class SomJogo {
       this.rocar(cri, R.volume_contato);
       this.contatoS = R.pausa_contato_s;
     }
+    if (e.eventos.includes('fez:comer')) this.golpe(DEFS_SOM.criatura.comer, cri, DEFS_SOM.criatura.comer.volume, 0.05);
     if (this.dor.quadro(e.dt, e.eventos.includes('levou:golpe'))) this.ganido(cri);
     // --- o vento do pulo (um por sopro), a queda na água e o trovão.
     const sopro = this.ventoDoPulo.quadro(e.sopro);

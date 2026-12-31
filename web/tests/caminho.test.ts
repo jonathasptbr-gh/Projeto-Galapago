@@ -30,7 +30,7 @@ describe('o segurar', () => {
   it('com caminho corre; parada, cava', () => {
     const m = new Mesa();
     m.segurar();
-    expect(m.pedidos).toEqual(['cavar']);
+    expect(m.pedidos).toEqual(['abaixar']);
     m.soltar();
     m.tracoComum(400);
     m.pedidos.length = 0;

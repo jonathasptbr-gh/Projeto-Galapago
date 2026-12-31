@@ -194,7 +194,7 @@ export class Levantado {
   }
 
   /**
-   * Os fios, `PONTOS_FIO` pontos cada, no formato das fitas do pulo (as do `AnelDoPulo`), com a `cor` (rgb linear) de
+   * Os fios, `PONTOS_FIO` pontos cada, no formato da névoa do pulo (`AnelDoPulo.preencherNevoa`), com a `cor` (rgb linear) de
    * cada ponto. A fase é positiva: o corpo granulado da poeira. Devolve quantos.
    */
   preencherFios(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array, cor: Float32Array): number {

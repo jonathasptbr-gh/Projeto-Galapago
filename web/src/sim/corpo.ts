@@ -58,6 +58,7 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
+import type { Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
   type Colisor,
@@ -451,6 +452,8 @@ export class Corpo {
   _cargaPonto: Vec2 | null = null; // R42: o ponto do tiro (destino do caminho)
   // SPRINT (v0.11): segurar DURANTE um caminho acelera, sem limite.
   _sprint = false;
+  /** O que segurar pediu, em curso. */
+  private _fazendo: { oque: Fazer; alvo: Vec2 | null; t: number; dura: number } | null = null;
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
   _rampaT = 0;
@@ -580,6 +583,27 @@ export class Corpo {
   }
 
   // ---------------------------------------------------------------- consultas
+
+  /** Quanto do que segurar pediu já foi feito (0 a 1); `null` sem nada em curso. */
+  fazendo(): { oque: Fazer; quanto: number } | null {
+    const f = this._fazendo;
+    return f && { oque: f.oque, quanto: clamp(f.t / f.dura, 0, 1) };
+  }
+
+  /** Quanto do passo normal a direção direta pede agora (0 sem ela). */
+  quantoDirige(): number {
+    return this._diretaAtiva ? this._diretaQuanto : 0;
+  }
+
+  /** Quanto do trote dela neste chão ela anda agora (1, o trote inteiro). */
+  quantoDoTrote(): number {
+    return this._vel / Math.max(this.velocidade * this._fatorTerreno() * this._encostaF, 1e-6);
+  }
+
+  /** O caminho em curso (px): quanto ela já andou dele e quanto falta. */
+  doCaminho(): { andou: number; falta: number } {
+    return { andou: this.tracoT, falta: Math.max(0, this.totalRota - this.rotaT) };
+  }
 
   emRota(): boolean {
     return this.rota.length >= 2;
@@ -722,13 +746,13 @@ export class Corpo {
     return this._puloT > 0;
   }
 
-  /** Posta noutro lugar (TELEPORTE): o caminho e o voo acabam aqui, senão o salto a puxaria de volta. */
+  /** Posta noutro lugar (TELEPORTE): o caminho, o voo e o que ela fazia acabam aqui, senão o salto a puxaria de volta. */
   porEm(p: Vec2): void {
     this.cancelarRota();
     this._puloT = this.z = this._puloFilaT = 0;
     this._bote = false;
     this._boteRotaS = -1;
-    this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = null;
+    this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = null;
     this.pos = { ...p };
   }
 
@@ -783,6 +807,7 @@ export class Corpo {
     for (const e of this.efeitos) mexer(e.pos);
     for (const p of this.impactos) mexer(p);
     if (this._cargaPonto) mexer(this._cargaPonto);
+    if (this._fazendo?.alvo) mexer(this._fazendo.alvo);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
     // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
     // a reta antiga (16 células de teletransporte, e a troca seguinte de novo).
@@ -1649,6 +1674,38 @@ export class Corpo {
     return this._cmdHabilidade();
   }
 
+  /** Ela para onde está, vira para `alvo` e começa `oque`, que leva `dura` s. Outro comando, golpe ou salto interrompe. */
+  interagir(oque: Fazer, alvo: Vec2 | null, dura: number): string {
+    if (this.noAr() || this.segurada()) return 'recusado: ocupada';
+    this.trote = false;
+    if (this._diretaAtiva) this._pararDireta();
+    this.cancelarRota();
+    this._fazendo = { oque, alvo, t: 0, dura: Math.max(dura, 0.01) };
+    return `ok: ${oque}`;
+  }
+
+  /** O que ela fazia não se completa. */
+  desistir(): void {
+    this._fazendo = null;
+  }
+
+  _avancarFazer(dt: number): void {
+    const f = this._fazendo;
+    if (!f) return;
+    if (this.emRota() || this._diretaAtiva || this._perseguindo || this.noAr() || this.segurada()) {
+      this._fazendo = null;
+      return;
+    }
+    if (f.alvo && distance(f.alvo, this.pos) > 0.5) {
+      this._virarPara(sub(f.alvo, this.pos), dt);
+      this._dirSuave = this._olharSuave = this.olhar;
+    }
+    f.t += dt;
+    if (f.t < f.dura) return;
+    this._fazendo = null;
+    this.eventos.push(`fez:${f.oque}`);
+  }
+
   /** SOLTAR o segurar: desliga o sprint, com a CAUDA mantendo o embalo. */
   _cmdSoltarSegurar(): string {
     if (this._sprint) {
@@ -2404,6 +2461,7 @@ export class Corpo {
     this._atualizarAtaque(dt);
     this._atualizarHabilidade(dt);
     this._atualizarEfeitos(dt, alvos);
+    this._avancarFazer(dt);
     this._turboT = Math.max(this._turboT - dt, 0);
     // o bicho mirado pelo fim do traço foi embora ou morreu: a mira sai, e ela não o persegue
     if (this.miraFinalId !== '' && !this._vivo(alvos, this.miraFinalId)) {

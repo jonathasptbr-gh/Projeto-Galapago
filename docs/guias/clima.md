@@ -248,7 +248,7 @@ Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
 Com a habilidade VENTO ligada, o bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. Com ela desligada, o bote não faz vento.
 
-- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. Fitas de névoa, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
+- **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O anel de névoa, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.
 - **Árvores:** mais lentas. A ida dura o mesmo que a volta; as folhas saem antes e o tronco, `EMPURRAO_ATRASO_TRONCO` depois; os dois chegam juntos ao pico. A soma é do [campo das árvores](#árvores-no-vento).
 - **Altura do sopro:** ele nasce perto do chão. Acima de `SOPRO_ALTURA` a força cai, e a copa da árvore alta quase não o sente. O vento do clima não tem essa queda.
@@ -311,10 +311,10 @@ O vento não tem desenho próprio: o lugar é que reage a ele (decisão do opera
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Capim:** só com rajada a até `espalha` m, onde há planta; lâminas e folhas menores, rente ao chão, na cor do lugar de onde saíram, mais claras com a luz por trás (`brilho`).
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
-  - **Fitas de névoa:** poucas, curtas, ralas e macias, sem fiapos (`GLSL_CORPO_DA_NEVOA`). Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
+  - **Névoa** (`nevoa`): um anel só, claro e fino, que cresce em círculo com a frente da onda, em volta do meio do pulo, rente ao chão, com falhas desiguais; alarga, esmaece e some antes da onda (decisão do operador: nem raios nem traço).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
   - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
-  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as fitas velhas somem logo.
+  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, a névoa velha some logo.
 - **Custo fixo:** duas chamadas, com teto de fios e de peças, escondidas quando nada vive. No Artístico sai metade do que vem do chão, sem pedrinhas.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.noAr()` (quanto há de cada coisa); os quatro chãos, no TELEPORTE. Testes `vento_visivel`, `levantado`, `vento_nevoa`, `sistema_no_ar`, `pulo_anel` e `folha_do_pulo`.

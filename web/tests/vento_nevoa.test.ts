@@ -324,7 +324,9 @@ describe('o desenho', () => {
     const { fios, gotas, pedrinhas } = v.levantado.quantos;
     expect(Math.min(fios, gotas, pedrinhas)).toBeGreaterThan(0);
     expect(v.pontos.geometry.drawRange.count).toBe(v.soltas.quantas() + gotas + pedrinhas);
-    expect(v.fitas.geometry.drawRange.count).toBe(fios * (PONTOS_FIO - 1) * 6);
+    // Nas pontas apagadas não se pinta nada.
+    expect(v.fitas.geometry.drawRange.count).toBeGreaterThan(0);
+    expect(v.fitas.geometry.drawRange.count).toBeLessThanOrEqual(fios * (PONTOS_FIO - 1) * 6);
     expect(v.pontos.position.x).toBe(foco.x);
     const p = v.pontos.geometry.getAttribute('position');
     for (let i = 0; i < v.soltas.quantas(); i++) expect(Math.abs(p.getX(i))).toBeLessThan(22);

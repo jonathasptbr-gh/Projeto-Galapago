@@ -69,7 +69,7 @@ export interface FenologiaFruto {
   corChao: Rgb;
   /** E3c: árvore (fica metade dos frutos e é derrubável); a moita e o chão, não. */
   arvore: boolean;
-  /** E3c: se come (comestível ou tóxico, pelo registro): só o comível tem destaque e apodrece. */
+  /** E3c: se come (comestível ou tóxico, pelo registro): só o comível apodrece. */
   comivel: boolean;
   /**
    * CAM1: o fruto nasce na COPA de uma árvore (a que a câmera deixa
@@ -160,7 +160,7 @@ const FENOLOGIAS: readonly FenologiaFruto[] = ESPECIES_FRUTO.map((e) => lerFenol
 
 interface E3cJson {
   fracao_arvore: number;
-  destaque: { saturacao: number; brilho: number; contorno: number; chao: number };
+  destaque: { saturacao: number; brilho: number; contorno: number };
   derruba: number[];
   raio_sopro_m: number;
   bom_dias: number[];
@@ -201,12 +201,12 @@ export function diasBons(h1: number, h3: number): number {
 export function estadoNoChao(f: FenologiaFruto, dias: number, bom: number): EstadoFruto | null {
   if (!(dias >= 0)) return null;
   if (dias < bom) {
-    return { fase: 'chao', tamanho: 1, cor: misturarRgb(f.corMaduro, f.corChao, 0.3 * suave(dias / bom)), destaque: E3C.destaque.chao };
+    return { fase: 'chao', tamanho: 1, cor: misturarRgb(f.corMaduro, f.corChao, 0.3 * suave(dias / bom)) };
   }
   const t = (dias - bom) / Math.max(1e-6, E3C.podre_dias);
   if (t >= 1) return null;
   // Podre: escurece além da cor do chão e murcha.
-  return { fase: 'podre', tamanho: 1 - 0.4 * suave(t), cor: misturarRgb(f.corChao, [0.16, 0.12, 0.08], 0.35 + 0.4 * suave(t)), destaque: 0 };
+  return { fase: 'podre', tamanho: 1 - 0.4 * suave(t), cor: misturarRgb(f.corChao, [0.16, 0.12, 0.08], 0.35 + 0.4 * suave(t)) };
 }
 
 export function indiceDaEspecie(especie: string): number {
@@ -228,11 +228,9 @@ export interface EstadoFruto {
   /** Multiplica o raio (0 = invisível). */
   tamanho: number;
   cor: Rgb;
-  /** E3c: o destaque (0..1): o maduro comível (e, menos, o bom no chão); o resto 0. */
-  destaque: number;
 }
 
-const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0], destaque: 0 };
+const NADA: EstadoFruto = { fase: 'nada', tamanho: 0, cor: [0, 0, 0] };
 
 /** A rampa suave 0..1, aparada fora da faixa. */
 const suave = (t: number): number => smoothstep(0, 1, t);
@@ -243,27 +241,26 @@ function faseEm(f: FenologiaFruto, u: number, vinga: boolean, cai: boolean, qued
     const t = (u - f.flor[0]) / (f.flor[1] - f.flor[0]);
     // A flor abre e murcha; a que vinga passa direto ao fruto verde pequeno.
     const abre = suave(t / 0.2), murcha = vinga ? 1 : 1 - suave((t - 0.75) / 0.25);
-    return { fase: 'flor', tamanho: 0.85 * abre * murcha, cor: f.corFlor, destaque: 0 };
+    return { fase: 'flor', tamanho: 0.85 * abre * murcha, cor: f.corFlor };
   }
   if (!vinga) return null;
   if (u >= f.verde && u < f.maduro) {
     const t = (u - f.verde) / (f.maduro - f.verde);
-    return { fase: 'verde', tamanho: f.tamanhoVerde + (1 - f.tamanhoVerde) * suave(t / 0.85), cor: f.corVerde, destaque: 0 };
+    return { fase: 'verde', tamanho: f.tamanhoVerde + (1 - f.tamanhoVerde) * suave(t / 0.85), cor: f.corVerde };
   }
   if (u >= f.maduro && u < queda) {
     const t = (u - f.maduro) / Math.max(1e-6, queda - f.maduro);
     // Vira de cor no começo; o que não cai murcha (comido, seco) no fim.
     const murcha = cai ? 1 : 1 - 0.6 * suave((t - 0.7) / 0.3);
     const vira = suave(t / 0.3);
-    // E3c: o destaque acende junto com a cor madura (só o comível).
-    return { fase: 'maduro', tamanho: murcha, cor: misturarRgb(f.corVerde, f.corMaduro, vira), destaque: f.comivel ? vira : 0 };
+    return { fase: 'maduro', tamanho: murcha, cor: misturarRgb(f.corVerde, f.corMaduro, vira) };
   }
   // E3c: o comível no chão fica bom uns dias, apodrece e some (não espera o `chao_ate`).
   if (cai && f.comivel && u >= queda) return estadoNoChao(f, (u - queda) * DIAS_POR_ANO, bom);
   if (cai && u >= queda && u < f.chaoAte) {
     const t = (u - queda) / Math.max(1e-6, f.chaoAte - queda);
     // No chão escurece e encolhe até sumir (apodrece, é comido, enterra).
-    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: misturarRgb(f.corMaduro, f.corChao, suave(t / 0.5)), destaque: 0 };
+    return { fase: 'chao', tamanho: 1 - 0.75 * suave((t - 0.55) / 0.45), cor: misturarRgb(f.corMaduro, f.corChao, suave(t / 0.5)) };
   }
   return null;
 }
@@ -322,7 +319,7 @@ export function estadoAgora(
 ): EstadoFruto {
   const [h1, h2, h3] = sorteiosDoFruto(semente);
   const e = FRUTOS_TESTE.maduros
-    ? (h2 < f.pega ? { fase: 'maduro' as const, tamanho: 1, cor: f.corMaduro, destaque: f.comivel ? 1 : 0 } : NADA)
+    ? (h2 < f.pega ? { fase: 'maduro' as const, tamanho: 1, cor: f.corMaduro } : NADA)
     : estadoDoFruto(f, fracao, h1, h2, h3);
   if (!quedas || quedas.tamanho === 0) return e;
   const q = quedas.quando(semente, x, z);
@@ -592,7 +589,7 @@ export interface BuffersFruto {
   bases: Float32Array;
   /** R53: o centro da vara do fruto a partir da base (mundo); zero fora da moita de vara. */
   hastes: Float32Array;
-  /** E3c: o destaque (0..1) por instância. */
+  /** Aceso (1): o alvo do ícone. */
   destaques: Float32Array;
   /**
    * CAM1: 1 = o fruto está no galho de uma ÁRVORE (`naCopa`) e some junto
@@ -657,6 +654,10 @@ export function preencherFrutos(
   caindo?: ((semente: number, x: number, z: number) => number | null) | null,
   /** O fogo levou o galho: o fruto que está nele não aparece (o do chão fica). */
   queimado?: GalhoQueimado | null,
+  /** O comido some do desenho. */
+  comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
+  /** O alvo do ícone: só ele acende. */
+  aceso?: ((semente: number, x: number, z: number) => boolean) | null,
 ): number {
   let n = 0;
   const total = Math.floor(pontos.length / PASSO_FRUTO);
@@ -672,6 +673,7 @@ export function preencherFrutos(
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
     // O que queimou não cai depois: some também do chão.
     if (queimado && frutoDoGalho(fen) && queimado(pontos[o + 6], pontos[o + 8], pontos[o + 11] | 0, fen.naCopa)) continue;
+    if (comido?.(pontos[o + 11] | 0, pontos[o], pontos[o + 2], e.fase)) continue;
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.
     const b42 = !flor;
@@ -699,7 +701,7 @@ export function preencherFrutos(
     buf.bases[n * 4 + 2] = pontos[o + 8];
     buf.bases[n * 4 + 3] = noChao ? 0 : pontos[o + 9];
     for (let k = 0; k < 3; k++) buf.hastes[n * 3 + k] = pontos[o + 12 + k];
-    buf.destaques[n] = e.destaque;
+    buf.destaques[n] = aceso?.(pontos[o + 11] | 0, pontos[o], pontos[o + 2]) ? 1 : 0;
     buf.oclusoes[n] = frutoSegueCopa(fen.naCopa, noChao) ? 1 : 0;
     n++;
   }

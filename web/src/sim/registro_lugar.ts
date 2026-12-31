@@ -53,6 +53,12 @@ export class RegistroPorLugar<T> {
     this.versao++;
   }
 
+  /** Esquece os que `passou` diz. */
+  protected esquecerSe(passou: (valor: T) => boolean): void {
+    if (this.n === 0) return;
+    for (const [semente, l] of [...this.porSemente]) for (const { x, z, valor } of [...l]) if (passou(valor)) this.esquecer(semente, x, z);
+  }
+
   limpar(): void {
     this.porSemente.clear();
     this.n = 0;

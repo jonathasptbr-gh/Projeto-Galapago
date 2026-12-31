@@ -3,11 +3,11 @@
  * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai (VENTO) e
  * `quadro` a cada quadro; aqui moram o fruto do esbarrão, a crista da
  * rajada passando pelas árvores e os botões de teste de ⚙ › MEDIÇÃO E TESTES:
- * FRUTOS: TODOS MADUROS (TESTE) e APODRECER FRUTOS DO CHÃO (TESTE).
+ * FRUTOS: TODOS MADUROS (TESTE), APODRECER FRUTOS DO CHÃO (TESTE) e DEVOLVER O QUE ELA COMEU (TESTE).
  */
 
 import {
-  apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
+  apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, devolverComidos, estadoQuedaFrutos, refazerFrutos,
 } from './frutos_view';
 import { arvoreBatida, arvoresNaRajada } from './sim/derrubar';
 import { E3C, FRUTOS_TESTE } from './sim/frutos';
@@ -78,6 +78,10 @@ export function ligarBotoesFrutos(fracao: () => number | null): void {
     if (f === null) return;
     const n = apodrecerFrutosDoChao(f);
     podres.textContent = `APODRECER FRUTOS DO CHÃO (TESTE): ${n}`;
+  });
+  const comidos = document.getElementById('frutosDevolver');
+  comidos?.addEventListener('click', () => {
+    comidos.textContent = `DEVOLVER O QUE ELA COMEU (TESTE): ${devolverComidos()}`;
   });
   pintar();
 }

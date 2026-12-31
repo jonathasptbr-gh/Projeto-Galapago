@@ -11,6 +11,7 @@ import { Rng } from '../src/sim/rng';
 import { ControleTeclado } from '../src/sim/teclado';
 import { pontoVisto, toqueAtira } from '../src/sim/toque';
 import { v2 } from '../src/sim/vec';
+import { SEM_ICONE } from './apoio/mesa';
 
 /** O toque e quem manda nela: a barra do topo, o duplo toque, o engasgo, o Shift e o toque nela. */
 
@@ -93,7 +94,7 @@ describe('teclado: Shift segurado', () => {
       const correu = new Set<boolean>();
       for (let k = 0; k < s * 60; k++) {
         c.pos = v2(640, 640); // esteira: o mapa é pequeno
-        t.aplicar(comandos, 0);
+        t.aplicar(comandos, 0, SEM_ICONE);
         c.passo(DT, mundo, []);
         correu.add(c.correndo());
       }

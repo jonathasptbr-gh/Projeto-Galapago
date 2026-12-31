@@ -19,12 +19,12 @@ import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
 import { MAX_SOLTAS, MODO_PECA, SoltasNoVento, type CoresPorEstacao } from './sim/ar_vento';
 import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
-import { AnelDoPulo, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL, PONTOS_VEU } from './sim/anel_pulo';
+import { AnelDoPulo, MAX_ANEIS, MAX_NEVOAS, PECAS_ANEL, PONTOS_NEVOA } from './sim/anel_pulo';
 import { Levantado, MAX_FIOS, MAX_GRAOS, PONTOS_FIO } from './sim/levantado';
 import { subirAte } from './subir_atributo';
 
 /** Os buffers levam a névoa do pulo e a poeira, as folhas do ar, as do pulo e os grãos: as mesmas duas chamadas. */
-const MAX_PONTOS = MAX_FITAS_ANEL * PONTOS_VEU + MAX_FIOS * PONTOS_FIO;
+const MAX_PONTOS = MAX_NEVOAS * PONTOS_NEVOA + MAX_FIOS * PONTOS_FIO;
 const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL + MAX_GRAOS;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
@@ -223,7 +223,7 @@ export class ArVentoView {
 
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena (px, e px do alvo por px de CSS). */
   atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color, lugar?: CorDoLugar): void {
-    const nAnel = this.anel.preencherFitas(origem, this.pos, this.outro, this.fita), p0 = nAnel * PONTOS_VEU;
+    const nAnel = this.anel.preencherNevoa(origem, this.pos, this.outro, this.fita), p0 = nAnel * PONTOS_NEVOA;
     const nFios = this.levantado.preencherFios(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4), this.cor.subarray(p0 * 3));
     const n = p0 + nFios * PONTOS_FIO;
     this.fitas.visible = n > 0;
@@ -240,7 +240,9 @@ export class ArVentoView {
       let i = 0;
       for (let p = 0; p < n - 1; p++) {
         // A última de cada fita não se liga à primeira da seguinte.
-        if (p < p0 ? p % PONTOS_VEU === PONTOS_VEU - 1 : (p - p0) % PONTOS_FIO === PONTOS_FIO - 1) continue;
+        if (p < p0 ? p % PONTOS_NEVOA === PONTOS_NEVOA - 1 : (p - p0) % PONTOS_FIO === PONTOS_FIO - 1) continue;
+        // Nem o que está todo apagado dos dois lados: nas falhas do anel não se pinta nada.
+        if (!(this.fita[p * 4 + 1] + this.fita[p * 4 + 5] > 0)) continue;
         const a = p * 2;
         for (const q of [a, a + 1, a + 2, a + 1, a + 3, a + 2]) this.indices[i++] = q;
       }

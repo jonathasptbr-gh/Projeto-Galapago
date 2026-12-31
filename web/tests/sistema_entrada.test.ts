@@ -14,6 +14,7 @@ import { criarCamera } from '../src/sistemas/camera';
 import { criarCaminho } from '../src/sistemas/caminho';
 import { criarEntrada } from '../src/sistemas/entrada';
 import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
+import { SEM_ICONE } from './apoio/mesa';
 import { abrirPagina } from './apoio/pagina';
 
 const PX = 32, LADO = 80, CORPO_PX = 40, PASSO = 1 / 60, SEGURAR_MS = gestosJson.limiares.segurar_min_ms;
@@ -62,7 +63,8 @@ function montar({ fogo = false, cena = true, neve = 0, alto = 0 } = {}) {
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
-  Object.assign(jogo, { camera });
+  const doIcone: string[] = [];
+  Object.assign(jogo, { camera, interacao: { ...SEM_ICONE, segurar: (quem: string) => (doIcone.push(quem), false), soltar: (quem: string) => void doIcone.push(`soltou ${quem}`) } });
   const caminho = criarCaminho(jogo as unknown as Jogo);
   Object.assign(jogo, { caminho });
   const entrada = criarEntrada(jogo as unknown as Jogo);
@@ -101,7 +103,7 @@ function montar({ fogo = false, cena = true, neve = 0, alto = 0 } = {}) {
   /** Os pedidos desde a última leitura, sem repetir os seguidos. */
   const lerPedidos = (): string[] => pedidos.splice(0).filter((p, i, l) => p !== l[i - 1]);
   const noMundo = (p: Vec2): Vec2 => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX });
-  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, lidos, aMostra, subirOChao: (y: number) => { chao = y; } };
+  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, doIcone, lidos, aMostra, subirOChao: (y: number) => { chao = y; } };
 }
 
 describe('um dedo', () => {
@@ -446,6 +448,16 @@ describe('a barra, o mouse e as teclas', () => {
     camera.zoom(12);
     pagina.mandar(tela, 'wheel', { deltaY: -100, deltaMode: 0 });
     expect(camera.rig.height).toBeCloseTo(12 * Math.exp(-0.15), 6);
+  });
+
+  it('E segurada pede o do ícone, e solta larga', () => {
+    const { pagina, quadros, doIcone } = montar();
+    pagina.elemento('abertura').hidden = true;
+    pagina.tecla('down', 'KeyE');
+    quadros(2);
+    pagina.tecla('up', 'KeyE');
+    quadros(2);
+    expect(doIcone.filter((q) => q.endsWith('tecla'))).toEqual(['tecla', 'tecla', 'soltou tecla']);
   });
 
   it('as teclas andam no rumo da câmera, e não com a abertura na frente', () => {
