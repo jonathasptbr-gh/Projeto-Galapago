@@ -6,6 +6,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
+import { SENSIBILIDADE_TRACO_MAX } from '../src/sim/gestos';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { criarCamera } from '../src/sistemas/camera';
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 /** O jogo sem desenho: a página, a câmera, o caminho, a entrada e o corpo de verdade num chão raso. */
-function montar({ fogo = false, cena = true } = {}) {
+function montar({ fogo = false, cena = true, neve = 0 } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
@@ -43,7 +44,7 @@ function montar({ fogo = false, cena = true } = {}) {
     };
   }
   const janela = {
-    origem: { x: 160, y: -320 }, mundo, superficie: { neveEm: () => 0 },
+    origem: { x: 160, y: -320 }, mundo, superficie: { neveEm: () => neve },
     mapa: { origem: [160, -320] as [number, number], largura: LADO, altura: LADO, semente: 1, relevo: { edicoes: 0 } },
   };
   const cenaDe = (p: Vec2, em = { x: 0, z: 0 }): { x: number; z: number } => Object.assign(em, { x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX });
@@ -84,6 +85,8 @@ function montar({ fogo = false, cena = true } = {}) {
     caminho.marcas(q, dela);
     return ritmo;
   }
+  /** O que está à mostra na cena, por altura. */
+  const aMostra = (): number[] => (jogo.palco as THREE.Scene).children.filter((o) => o.visible).map((o) => o.position.y);
   const quadros = (n: number): void => { for (let k = 0; k < n; k++) quadro(); };
   /** Desce o dedo e o arrasta, um quadro por passo; ele fica na tela. */
   function arrastar(id: number, x: number, y: number, dx: number, dy: number, passos = 10): void {
@@ -96,7 +99,7 @@ function montar({ fogo = false, cena = true } = {}) {
   /** Os pedidos desde a última leitura, sem repetir os seguidos. */
   const lerPedidos = (): string[] => pedidos.splice(0).filter((p, i, l) => p !== l[i - 1]);
   const noMundo = (p: Vec2): Vec2 => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX });
-  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, lidos };
+  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, lidos, aMostra };
 }
 
 describe('um dedo', () => {
@@ -119,6 +122,44 @@ describe('um dedo', () => {
     expect(lerPedidos()).toEqual(['tracar', 'finalizarRota']);
   });
 
+  it('parado na tela depois de ela andar tudo, ainda é o do gesto, mas não há mais caminho', () => {
+    const { caminho, arrastar, quadros } = montar();
+    arrastar(1, 200, 400, 60, 0);
+    quadros(600);
+    expect([caminho.desenhando(), caminho.vale(), caminho.rota.dots.count]).toEqual([true, false, 0]);
+  });
+
+  it('o caminho sobe com a neve, e a marca do golpe também', () => {
+    const altura = (neve: number): [number, number[]] => {
+      const { corpo, caminho, arrastar, quadro, aMostra } = montar({ neve }), m = new THREE.Matrix4();
+      arrastar(1, 200, 400, 120, 0);
+      expect(aMostra()).toEqual([]);
+      corpo.levarGolpe({ x: 0, y: 1 }, 0, 1);
+      quadro();
+      caminho.rota.dots.getMatrixAt(0, m);
+      return [m.elements[13], aMostra()];
+    };
+    const [semNeve, [marca]] = altura(0), [comNeve, [marcaNaNeve]] = altura(0.5);
+    expect(comNeve - semNeve).toBeCloseTo(0.13, 5);
+    expect(marcaNaNeve - marca).toBeCloseTo(0.13, 5);
+  });
+
+  it('a sensibilidade escolhida estica o traço, fica no limite e vale na próxima visita', () => {
+    const guardado = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) });
+    const alcance = (escolha: number): number => {
+      const { corpo, caminho, arrastar } = montar();
+      caminho.mudarSensibilidade(escolha);
+      arrastar(1, 200, 400, 60, 0);
+      return caminho.fim()!.x - corpo.pos.x;
+    };
+    const { caminho } = montar(), padrao = caminho.sensibilidade();
+    caminho.mudarSensibilidade(99);
+    expect(caminho.sensibilidade()).toBe(SENSIBILIDADE_TRACO_MAX);
+    expect(montar().caminho.sensibilidade()).toBe(SENSIBILIDADE_TRACO_MAX);
+    expect(alcance(SENSIBILIDADE_TRACO_MAX)).toBeGreaterThan(alcance(padrao) * 1.2);
+  });
+
   it('interrompido pelo sistema, não é soltar: o caminho se desfaz', () => {
     const { pagina, tela, corpo, quadro, arrastar, lerPedidos } = montar();
     arrastar(1, 200, 400, 120, 0);
@@ -136,8 +177,8 @@ describe('um dedo', () => {
     arrastar(1, 200, 400, 120, 0);
     pagina.aba('hidden');
     pagina.aba('visible');
+    // O navegador nem sempre manda o fim dele.
     pagina.dedo(tela, 'move', 1, 340, 420);
-    pagina.dedo(tela, 'up', 1, 340, 420);
     quadro();
     expect(corpo.emRota()).toBe(false);
     expect(lerPedidos()).toEqual(['tracar', 'cancelarRota']);
@@ -372,6 +413,17 @@ describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
     const { yaw } = camera.rig;
     pagina.dedo(barra, 'down', 7, 100, 20);
     entradaGira();
+    pagina.dedo(barra, 'move', 7, 500, 20);
+    expect(camera.rig.yaw).toBe(yaw);
+    // Outro dedo toca o jogo: o desenho não anda com ele, nem a vista.
+    pagina.dedo(tela, 'down', 2, 300, 200);
+    pagina.dedo(tela, 'move', 1, 400, 80);
+    quadro();
+    const comOutro = noMundo(caminho.fim()!);
+    expect(Math.hypot(comOutro.x - fixado.x, comOutro.y - fixado.y)).toBeLessThan(0.05);
+    // Um gesto novo mede o da barra na tela de agora, também sem salto.
+    for (const id of [1, 2]) pagina.dedo(tela, 'up', id, 300, 200);
+    pagina.dedo(tela, 'down', 1, 300, 200);
     pagina.dedo(barra, 'move', 7, 500, 20);
     expect(camera.rig.yaw).toBe(yaw);
 

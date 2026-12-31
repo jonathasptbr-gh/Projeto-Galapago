@@ -155,6 +155,13 @@ describe('o central', () => {
     expect(corpoDe('quadroDoSalto')).toContain('jogo.camera.focar(la.x, y, la.y);');
   });
 
+  it('decide o gesto antes de medir o ritmo do quadro, e o firma no chão antes de a câmera receber a tela nova', () => {
+    expect(corpoDe('quadroDoLoop')).toMatch(/\n {2}jogo\.entrada\.decidir\(now, intervalo\);\n[\s\S]*\n {2}const dt = dtReal \* jogo\.entrada\.ritmo\(\);\n {2}time \+= dt;/);
+    expect(corpoDe('telaMudou')).toMatch(/ jogo\.entrada\.girou\(\);\n {2}\}\n {2}if \(mudou\) resize\(\);/);
+    expect(corpoDe('porNoPonto')).toMatch(/ jogo\.caminho\.gesto\(\)\?\.cancelar\(\);\n {2}porEm\(x, z\);/);
+    expect(corpoDe('iniciarSistemas')).toContain('hud.setSensTraco(jogo.caminho.sensibilidade());');
+  });
+
   it('avisa a troca com a janela nova inteira no lugar, o fogo também', () => {
     const troca = main.split('      trocarJanela: (j) => {\n')[1].split('\n      },\n')[0];
     const [ultimaParte, fogo, aviso] = ['agua = j.agua;', 'trocarFogo(vegetacao', 'ligado.trocou(antes, vegetacao && { mapa: j.mapa, vegetacao, estatico: undefined });'].map((t) => troca.indexOf(t));
