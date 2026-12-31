@@ -20,7 +20,6 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 | `sim/mapa/hidrografia.ts` | 5.044 | 24 | 5 |
 
 - **O arquivo central é o ponto fraco:** 218 imports e 116 variáveis soltas. Nem todo conserto nasce ali, mas quase todo sistema novo obriga a mexer nele. É o que não escala.
-- **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
 - **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), da abertura até hoje: CENTRAL 697 → 507, ESTADO 110 → 109, DONO 84 → 83, CICLO 56 → 53, LEQUE 6 → 5, ESPECIE 148 → 113, TESTE 1.024 → 966; MUNDO nasce com 11. O `main.ts`, de 4.100 linhas de código para 3.028.
 
@@ -77,24 +76,25 @@ O guardião não deixa no jogo código que só o teste lê; por isso as peças s
 
 ## Como saber que deu certo
 
-- **Defeitos** (operador), 14 dias depois: dos 77 consertos que eram defeito de verdade, 27 eram esquecimento ou dois donos, e a meta é a metade; 16 repetiam a mesma pergunta, e a meta é no máximo 1 em 20.
-  A parte do central nos consertos não é meta: cai só de mover código. Só informa: arquivos por conserto, mediana de 4 hoje.
+- **Defeitos** (operador), 14 dias depois: dos 77 consertos que eram defeito de verdade, 27 eram esquecimento ou dois donos (meta: a metade) e 16 repetiam a mesma pergunta (meta: 1 em 20). A parte do central não é meta: cai só de mover código. Só informa: arquivos por conserto, mediana de 4.
 
 ### O que a régua mediu
 
-*Medido* com o mesmo conteúdo fictício no código de antes do formato e no de hoje, rodando no navegador: arquivos do jogo tocados e, entre parênteses, só os **de sistema editados**, cuja meta é zero. Teste à parte. Microfauna e animal do cenário só mudam na 7, que os mede do mesmo jeito.
+O mesmo conteúdo fictício posto no código de antes do formato (`3f8905bbc`) e no de hoje (`9c93425b`), editado até compilar; o `git diff` conta os arquivos do jogo tocados: **total = dado + novo + índice + sistema editado** (meta: zero no último).
+Índice é `lista.ts` (onde entra a linha do quadro), `tipos.ts`, `hud.ts`, `toque.ts` e `index.html`. Teste à parte: hoje, sempre mais um, o da ordem do quadro; antes, nenhum. *Medido*:
 
 | conteúdo | antes | hoje | de sistema editado, hoje |
 |---|---|---|---|
-| sistema (poeira do galope) | 4 (1) | 5 (0) | — |
-| o mesmo, com botão em ⚙ | 5 (1) | 8 (1) | `main.ts`, uma linha que liga o botão a `testes` |
-| e com outro sistema que o pergunta (só compilado) | 5 (1) | 9 (2) | o de cima e quem pergunta |
-| habilidade (tremor no pouso do bote) | 7 (1) | 8 (0) | — |
-| a mesma, que derruba os frutos, de dono ainda no central | 7 (1) | 10 (1) | `main.ts`, uma linha em `partesDoCentral` |
-| segundo corpo por roteiro, com cópia de código | 4 (1) | 4 (0) | — (o guardião recusa a cópia) |
-| o mesmo, sem cópia e com terreno, nado e pegada certos | 4 (1) | 9 (3) | `criatura.ts`, `chao.ts` e `pegadas.ts`, uma vez só |
+| sistema (poeira do galope) | 4 = 1+2+0+1 | 5 = 1+3+1+0 | — |
+| com botão em ⚙ | 5 = 1+2+1+1 | 8 = 1+3+3+1 | `main.ts`, uma linha |
+| com botão e outro sistema que o pergunta | 5 = 1+2+1+1 | 9 = 1+3+3+2 | o de cima e quem pergunta |
+| habilidade (tremor no pouso do bote) | 7 = 1+2+3+1 | 8 = 1+3+4+0 | — |
+| que derruba os frutos, ainda do central | 7 = 1+2+3+1 | 10 = 1+3+5+1 | `main.ts`, uma linha |
+| segundo corpo por roteiro, copiando o terreno | 4 = 1+2+0+1 | 4 = 1+2+1+0 | — (o guardião recusa a constante repetida) |
+| sem copiar o terreno, com nado e pegada dele | 4 = 1+2+0+1 | 9 = 1+3+2+3 | `criatura.ts`, `chao.ts`, `pegadas.ts` |
 
-- **O total não diminuiu:** ficou igual ou subiu, porque o que era trecho no `main.ts` virou arquivo próprio e linha de índice. **O que diminuiu foi mexer em sistema:** de 1 a 0 nos três casos simples, e o `main.ts`, que recebia de 20 a 54 linhas por conteúdo, não muda neles.
-- **Decisão do operador, pendente:** o combinado era a 7 não abrir se os arquivos tocados não diminuíssem. Pelo total, não diminuíram; pela meta da régua (zero de sistema editado), sim. A 7 só abre se ele decidir.
+- **O total não diminuiu em nenhum caso:** igual em um, maior em seis. **Sistema editado** caiu de 1 a 0 em três, ficou em 1 em dois e subiu em dois (a 2 e a 3); antes, nunca passaria de 1, porque quase tudo morava no `main.ts` (20 a 64 linhas por conteúdo; hoje, nenhuma ou uma).
+- **Visto no navegador**, igual nos dois: poeira, botão, tremor, frutos e o segundo corpo no seco; o resto, só compilado. **Microfauna e animal do cenário** só mudam na 7, que os mede assim (antes, no histórico: 2 de código e 1 de dado; 2 e 1 ou 2).
+- **Decisão do operador**, no [roadmap](../../ROADMAP.md#decisões-pendentes): o combinado era que, se os arquivos tocados não diminuíssem, o formato estaria errado e a 7 não abriria.
 
 Nenhum padrão garante zero defeito. O que ele garante é que o defeito fique num lugar só e que o guardião barre o tipo que já aconteceu.

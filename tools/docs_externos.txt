@@ -44,5 +44,3 @@ web/src/sim/chao_firme.ts
 superficieNaVolta
 neveDaCopaNaVolta
 chaoFirmePerto
-# Nasce na sessão 4 da organização.
-web/src/sistemas/lista.ts

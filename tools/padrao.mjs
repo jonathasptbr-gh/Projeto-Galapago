@@ -20,25 +20,31 @@ const AVISOS = new Set(['mudou', 'preparar', 'rebase', 'aquecer', 'tela', 'save'
 /** As partes de `jogo` que têm dono: só o arquivo dele escreve nelas. Parte nova ganha a sua linha na sessão que a migra. */
 const DONO_DA_PARTE = { 'janela.agua': 'agua.ts', 'janela.fogo': 'fogo.ts', 'janela.mundo': 'chao.ts' };
 /**
- * MUNDO: as contas por ponto (altura, leito, lâmina, borda da água) que respondem pela semente, e que uma cratera, uma poça
- * ou uma laje desmente. A que o jogo não desmente (serra, clareira, turbidez) não entra: qualquer um a importa.
- * `LONGE_DO_RELEVO` também não: é a medida que o gerador recebe para instalar as pedras.
+ * MUNDO: as contas por ponto (altura, inclinação, leito, lâmina, borda da água) que dão só um pedaço da resposta: a uma falta
+ * a cratera, a outra a água da grade, a ponte ou a laje que está na cena. A que o jogo não desmente (serra, clareira,
+ * turbidez) não entra: qualquer um a importa. Quem embrulha uma delas fora da simulação entra também, com o nome do embrulho.
  */
 export const CONTAS_DO_CHAO = {
-  'web/src/sim/niveis.ts': ['alturaEm', 'chaoDaCelula', 'inclinacaoEm'],
-  'web/src/sim/mapa/altura_jogo.ts': ['alturaChao', 'alturaChaoGrampeada', 'alturaJogoEm', 'chaoMedioDaCelula', 'inclinacaoJogoEm'],
-  'web/src/sim/mapa/relevo.ts': ['aguaComBordaEm', 'aguaFixaEm', 'alturaProcedural', 'baseJogo', 'distanciaDaAguaDoRelevo', 'hidroDoRelevo', 'tetoAguaFixaEm'],
-  'web/src/sim/mapa/hidrografia.ts': ['aguaEm', 'aguaPertoEm', 'distanciaDaAguaEm', 'foraDaAguaEm', 'hidroEm', 'tetoNivelAguaEm'],
+  'web/src/mundo_chunks.ts': ['alturaDoLeito', 'alturaDoPonto'],
+  'web/src/sim/niveis.ts': ['alturaEm', 'chaoDaCelula', 'inclinacaoEm', 'normalDoVertice', 'normalEm'],
+  'web/src/sim/mapa/altura_jogo.ts': ['alturaChao', 'alturaChaoGrampeada', 'alturaJogoEm', 'campoDoJogo', 'chaoMedioDaCelula', 'inclinacaoJogoEm'],
+  'web/src/sim/mapa/relevo.ts': ['BASE_DAS_FORMAS', 'LONGE_DO_RELEVO', 'aguaComBordaEm', 'aguaFixaEm', 'alturaProcedural', 'baseJogo', 'beiraDoAltoDoRelevo', 'distanciaDaAguaDoRelevo', 'hidroDoRelevo', 'margemVivaDoRelevo', 'tetoAguaFixaEm'],
+  'web/src/sim/mapa/relevo_formas.ts': ['chaoComFormas'],
+  'web/src/sim/mapa/hidrografia.ts': ['aguaEm', 'aguaPertoEm', 'beiraDoAltoEm', 'distanciaDaAguaEm', 'foraDaAguaEm', 'hidroEm', 'margemVivaEm', 'ondaAltaEm', 'tetoNivelAguaEm'],
+  'web/src/sim/mapa/habitat.ts': ['aguaDaCelula'],
+  'web/src/sim/mapa/grupo_pedras.ts': ['aguaDaPedra'],
   'web/src/sim/mapa/estatico_janela.ts': ['alturaVisivel', 'alturaVisivelPeloTeto'],
-  'web/src/sim/mapa/lajes_montanha.ts': ['alturaDaLajeEm', 'lajeSob'],
+  'web/src/sim/mapa/lajes_montanha.ts': ['alturaDaLajeEm', 'lajeSob', 'naLajeDaMontanha'],
 };
 const DONO_DO_CHAO = `${SISTEMAS}chao.ts`;
-/** TELA: quem fala com a página do navegador. O sistema da tela, quando existir, ganha a sua linha aqui. */
+/** TELA: quem fala com a página do navegador. O sistema que nascer para a tela, o save ou a medição ganha a sua linha aqui. */
 const DONOS_DA_PAGINA = new Set([`${SISTEMAS}entrada.ts`]);
-const DA_PAGINA = new Set(['window', 'document', 'globalThis', 'self', 'navigator', 'screen', 'visualViewport', 'localStorage', 'sessionStorage', 'location', 'history',
-  'innerWidth', 'innerHeight', 'devicePixelRatio', 'matchMedia', 'addEventListener', 'removeEventListener', 'requestAnimationFrame']);
+export const DA_PAGINA = new Set(['window', 'document', 'globalThis', 'self', 'top', 'parent', 'navigator', 'screen', 'visualViewport', 'localStorage', 'sessionStorage', 'indexedDB', 'location', 'history',
+  'innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'scrollX', 'scrollY', 'devicePixelRatio', 'matchMedia', 'getComputedStyle', 'addEventListener', 'removeEventListener', 'requestAnimationFrame', 'requestIdleCallback', 'alert', 'ResizeObserver', 'IntersectionObserver', 'MutationObserver']);
 /** O mesmo, alcançado por um objeto que veio de fora (`jogo.pipeline.renderer.domElement`). */
-const MEMBRO_DA_PAGINA = new Set(['domElement', 'ownerDocument', 'addEventListener', 'removeEventListener', 'clientWidth', 'clientHeight', 'getBoundingClientRect']);
+export const MEMBRO_DA_PAGINA = new Set(['domElement', 'ownerDocument', 'addEventListener', 'removeEventListener', 'clientWidth', 'clientHeight', 'offsetWidth', 'offsetHeight', 'getBoundingClientRect', 'querySelector', 'querySelectorAll', 'closest']);
+/** Os avisos do three.js têm o mesmo método e não são da página. */
+const EVENTOS_DO_THREE = new Set(['added', 'removed', 'childadded', 'childremoved', 'dispose']);
 const MUTAM = new Set(['set', 'add', 'delete', 'clear', 'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copy']);
 const JANELA_DO_NAVEGADOR = new Set(['window', 'globalThis', 'self', 'top', 'parent']);
 /** Onde moram os nomes de bicho nos dados (`especies` dos outros arquivos são plantas). */
@@ -47,7 +53,7 @@ const DADOS_DE_BICHO = {
 };
 
 /** TELA só vale na pasta dos sistemas, e por isso não tem dívida. */
-const TELA = 'só a entrada fala com a página do navegador: o gesto e a tecla chegam prontos por ela, o tamanho e o MODO pelo momento `tela`, e o botão de ⚙ se pede por `testes`';
+const TELA = 'só a entrada fala com a página do navegador: o gesto e a tecla chegam prontos por ela, o tamanho e o MODO pelo momento `tela`, o relógio por `q.agora`, e o botão de ⚙ se pede por `testes`; o que se guarda passa por web/src/armazenamento.ts';
 /** As regras com dívida herdada e o que fazer em cada uma. */
 export const REGRAS = {
   CENTRAL: 'o main.ts só monta e percorre a lista: leve o estado, a função ou o campo ao arquivo de ligação do sistema dono (enquanto a pasta web/src/sistemas/ não existe, a um arquivo próprio em web/src/, fechado numa fábrica)',
@@ -55,7 +61,7 @@ export const REGRAS = {
   DONO: 'só o arquivo dono muda o seu estado: exporte dele uma função que faça a mudança e chame-a daqui',
   CICLO: 'esta importação fecha um círculo entre arquivos: leve o que os dois usam para um terceiro arquivo, ou receba a função por parâmetro',
   LEQUE: `importa mais de ${LEQUE} arquivos do jogo e vira um segundo main.ts: leve parte dele ao sistema dono, ou receba o que falta por parâmetro`,
-  MUNDO: 'esta conta não sabe da cratera, da poça nem da laje: pergunte a `jogo.chao`, e, se falta a pergunta, ela nasce em web/src/sistemas/chao.ts, o único que importa a conta',
+  MUNDO: 'esta conta é só um pedaço da resposta (falta a cratera, a água da grade, a ponte ou a laje): pergunte a `jogo.chao`, e, se falta a pergunta, ela nasce em web/src/sistemas/chao.ts, o único que importa a conta. Se você só quer outra coisa do arquivo, importe-a pelo nome',
   ESPECIE: 'o sistema não pergunta o nome do bicho: leia um campo do dado (`voa`, `da_agua`) ou chame a peça da tabela por código',
   TESTE: 'nome de teste diz o comportamento, não o lote: tire o código do começo do título ou do nome do arquivo (o git guarda o lote)',
 };
@@ -243,33 +249,53 @@ function especies({ nos }, bichos, achar) {
   }
 }
 
-/** MUNDO: cada conta do chão que o arquivo importa ou reexporta; `*` é o arquivo inteiro, de onde se tira qualquer uma. */
-function contasCruas({ arquivo, nos }, achar) {
+/** MUNDO: cada conta do chão que o arquivo importa ou reexporta. O arquivo inteiro (`*`) traz todas as dele. */
+function contasCruas({ arquivo, nos }, vigiadas, achar) {
   for (const n of nos) {
     const importa = ts.isImportDeclaration(n), exporta = ts.isExportDeclaration(n);
     const m = importa || exporta ? n.moduleSpecifier : ts.isCallExpression(n) && n.expression.kind === K.ImportKeyword ? n.arguments[0] : null;
     if (!m || !ts.isStringLiteralLike(m) || !m.text.startsWith('.')) continue;
-    const alvo = alvoDe(arquivo, m.text), contas = CONTAS_DO_CHAO[alvo];
+    const contas = vigiadas[alvoDe(arquivo, m.text)];
     if (!contas || (importa && (!n.importClause || n.importClause.isTypeOnly)) || (exporta && n.isTypeOnly)) continue;
     const b = importa ? n.importClause.namedBindings : exporta ? n.exportClause : null;
-    if (!b || !(ts.isNamedImports(b) || ts.isNamedExports(b))) achar('MUNDO', n, `* de ${path.posix.basename(alvo)}`);
+    if (!b || !(ts.isNamedImports(b) || ts.isNamedExports(b))) for (const c of contas) achar('MUNDO', n, c);
     else for (const e of b.elements) if (!e.isTypeOnly && contas.includes((e.propertyName ?? e.name).text)) achar('MUNDO', e, (e.propertyName ?? e.name).text);
   }
 }
+/** Os nomes que o arquivo exporta; o que ele só repassa de outro vale se a conta de lá também é vigiada. */
+function exportados(arquivo, sf) {
+  return new Set(sf.statements.flatMap(st => {
+    if (ts.isExportDeclaration(st) && st.exportClause && ts.isNamedExports(st.exportClause)) {
+      const la = st.moduleSpecifier && (CONTAS_DO_CHAO[alvoDe(arquivo, st.moduleSpecifier.text)] ?? []);
+      return st.exportClause.elements.filter(e => !la || la.includes((e.propertyName ?? e.name).text)).map(e => e.name.text);
+    }
+    if (!st.modifiers?.some(m => m.kind === K.ExportKeyword)) return [];
+    return ts.isVariableStatement(st) ? st.declarationList.declarations.flatMap(d => nomesDe(d.name)).map(n => n.text) : [st.name?.text];
+  }));
+}
 /** A conta que mudou de nome ou de arquivo sairia da regra calada. */
 export function contasPerdidas(arquivos, abrir) {
-  const saida = [];
-  for (const [arquivo, contas] of Object.entries(CONTAS_DO_CHAO)) {
-    const nomes = new Set(!arquivos.has(arquivo) ? [] : abrir(arquivo, arquivos.get(arquivo)).sf.statements.filter(st => st.modifiers?.some(m => m.kind === K.ExportKeyword))
-      .flatMap(st => (ts.isVariableStatement(st) ? st.declarationList.declarations.flatMap(d => nomesDe(d.name)) : [st.name]).map(n => n?.text)));
-    for (const c of contas) if (!nomes.has(c)) saida.push({ regra: 'MUNDO', arquivo, linha: 1, mensagem: `${c} não está mais aqui, e a regra MUNDO a vigia: ponha o nome e o arquivo novos em CONTAS_DO_CHAO, em tools/padrao.mjs, ou tire-a de lá se a conta acabou` });
+  return Object.entries(CONTAS_DO_CHAO).flatMap(([arquivo, contas]) => {
+    const nomes = arquivos.has(arquivo) ? exportados(arquivo, abrir(arquivo, arquivos.get(arquivo)).sf) : new Set();
+    return contas.filter(c => !nomes.has(c)).map(c => ({ regra: 'MUNDO', arquivo, linha: 1, mensagem: `${c} não está mais aqui, e a regra MUNDO a vigia: ponha o nome e o arquivo novos em CONTAS_DO_CHAO, em tools/padrao.mjs, ou tire-a de lá se a conta acabou` }));
+  });
+}
+/**
+ * A lista de agora somada à daquele commit: o nome que mudou conta nos dois lados, e o que entrou na lista não vira dívida nova.
+ * Commit de antes de haver lista fica com a de agora.
+ */
+export function contasDe(texto, abrir) {
+  const soma = { ...CONTAS_DO_CHAO };
+  for (const st of abrir('padrao.ts', texto).sf.statements.filter(ts.isVariableStatement)) for (const d of st.declarationList.declarations) {
+    if (d.name.getText() !== 'CONTAS_DO_CHAO') continue;
+    for (const p of capa(d.initializer).properties) soma[p.name.text] = [...new Set([...(soma[p.name.text] ?? []), ...capa(p.initializer).elements.map(e => e.text)])];
   }
-  return saida;
+  return soma;
 }
 
 /** TELA: o sistema que ouve ou mede a página por conta própria. */
 function naPagina({ sf, nos }, achar) {
-  const daqui = importados(sf, () => true), ver = origens(nos, n => (DA_PAGINA.has(n) && !daqui.has(n) ? { pagina: true } : null)), linhas = new Set();
+  const daqui = new Set([...importados(sf, () => true).keys(), ...nos.filter(n => ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n) || ts.isEnumDeclaration(n)).map(n => n.name?.text)]), ver = origens(nos, n => (DA_PAGINA.has(n) && !daqui.has(n) ? { pagina: true } : null)), linhas = new Set();
   for (const n of nos) {
     if (!ts.isIdentifier(n) || ts.isTypeNode(n.parent) || linhas.has(linhaDe(sf, n))) continue;
     // `renderer.domElement` e `const { domElement } = renderer` alcançam a mesma coisa.
@@ -277,6 +303,8 @@ function naPagina({ sf, nos }, achar) {
     // Nome de campo, de método e de tipo não é a página: `{ screen: 1 }`, `history(): void`.
     if (membro ? !MEMBRO_DA_PAGINA.has(n.text) : (p.name === n || p.propertyName === n) && !ts.isShorthandPropertyAssignment(p)) continue;
     if (!membro && !ver(n)) continue;
+    const evento = membro && ts.isCallExpression(p.parent) && p.parent.expression === p && p.parent.arguments[0];
+    if (evento && /EventListener$/.test(n.text) && ts.isStringLiteralLike(evento) && EVENTOS_DO_THREE.has(evento.text)) continue;
     linhas.add(linhaDe(sf, n));
     achar('TELA', n, n.text);
   }
@@ -303,7 +331,7 @@ function usosDe(nos) {
 }
 
 /** Tudo o que se tira de UM arquivo. */
-function doArquivo(f, bichos) {
+function doArquivo(f, bichos, vigiadas) {
   const { arquivo, sf, nos } = f, achados = [], semDivida = [];
   const achar = (regra, n, chave) => achados.push({ regra, arquivo, linha: linhaDe(sf, n), chave });
   const errar = (regra, n, chave) => semDivida.push({ regra, arquivo, linha: linhaDe(sf, n), mensagem: `${chave}: ${regra === 'TELA' ? TELA : REGRAS[regra]}` });
@@ -317,7 +345,7 @@ function doArquivo(f, bichos) {
   especies(f, bichos, achar);
   // Na pasta dos sistemas nenhuma das duas tem dívida; fora dela, MUNDO é herança do código que ainda não migrou.
   const naPasta = arquivo.startsWith(SISTEMAS);
-  if (arquivo !== DONO_DO_CHAO && !arquivo.startsWith('web/src/sim/')) contasCruas(f, naPasta ? errar : achar);
+  if (arquivo !== DONO_DO_CHAO && !arquivo.startsWith('web/src/sim/')) contasCruas(f, vigiadas, naPasta ? errar : achar);
   if (naPasta && !DONOS_DA_PAGINA.has(arquivo)) naPagina(f, errar);
   return { achados, semDivida, liga: importacoes(f), usos: usosDe(nos), f: arquivo.startsWith(SISTEMAS) || arquivo === MAIN ? f : null };
 }
@@ -454,12 +482,12 @@ const vistos = new Map();
  * Mede `arquivos` (Map caminho → texto); `abrir` é o leitor do guardião. Devolve os achados com dívida, os erros sem
  * ela e as importações (`de>para`). O arquivo igual nas duas árvores só se lê uma vez.
  */
-export function medir(arquivos, abrir, bichos = vocabulario(arquivos)) {
-  const sal = [...bichos].join(), lidos = new Map(), erros = [];
+export function medir(arquivos, abrir, bichos = vocabulario(arquivos), vigiadas = CONTAS_DO_CHAO) {
+  const sal = `${[...bichos].join()} ${JSON.stringify(vigiadas)}`, lidos = new Map(), erros = [];
   for (const [a, t] of arquivos) {
     if (!/^web\/(?:src|tests)\/.*\.ts$/.test(a)) continue;
     const chave = `${a}\0${sal}\0${t}`;
-    if (!vistos.has(chave)) vistos.set(chave, doArquivo(abrir(a, t), bichos));
+    if (!vistos.has(chave)) vistos.set(chave, doArquivo(abrir(a, t), bichos, vigiadas));
     lidos.set(a, vistos.get(chave));
   }
   for (const l of lidos.values()) erros.push(...l.semDivida);
@@ -482,7 +510,7 @@ export function medir(arquivos, abrir, bichos = vocabulario(arquivos)) {
 export function conferir(raizDoClone, arquivos, abrir) {
   const bichos = vocabulario(arquivos), { achados, erros } = medir(arquivos, abrir, bichos), EU = 'tools/padrao.mjs';
   const em = commit => {
-    const a = arvore(raizDoClone, commit, ['web/src', 'web/tests', EU], f => f.endsWith('.ts') || f === EU), m = medir(a, abrir, bichos);
+    const a = arvore(raizDoClone, commit, ['web/src', 'web/tests', EU], f => f.endsWith('.ts') || f === EU), m = medir(a, abrir, bichos, contasDe(a.get(EU) ?? '', abrir));
     const teto = /\bCENTRAL_LINHAS = (\d+)/.exec(a.get(EU) ?? '');
     return { ...m, teto: teto ? Number(teto[1]) : CENTRAL_LINHAS, conta: regra => m.achados.filter(x => x.regra === regra).length };
   };
