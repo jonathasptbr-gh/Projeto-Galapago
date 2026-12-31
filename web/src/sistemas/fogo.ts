@@ -10,6 +10,7 @@ import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, junc
 import type { CopaParticula } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import { Fumaca } from '../sim/fumaca';
+import { Queimada } from '../sim/queimada';
 import { Queimadura } from '../sim/queimadura';
 import { Rng } from '../sim/rng';
 import { fogoMaisPerto } from '../sim/som';
@@ -30,7 +31,7 @@ interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
 
 export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'avisar'>) {
   let grade: Fogo | null = null, fumaca: Fumaca | null = null;
-  const queimadura = new Queimadura(fogoJson);
+  const queimadura = new Queimadura(fogoJson), queimada = new Queimada(fogoJson);
   const prontas = new WeakMap<MapaGerado, Pronta>();
   /** Segue a chuva de agora e seca com os dias de jogo. */
   let chuvaRecente = 0;
@@ -83,7 +84,11 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       janela: () => {
         const { mapa } = jogo.janela, pronta = prontas.get(mapa), antes = daqui();
         grade = pronta?.selos === jogo.mudancas.edicoes.length ? pronta.fogo : montar(mapa, { vegetacao: pronta?.vegetacao ?? jogo.cena.vegetacao, serra: pronta?.serra, verdor: pronta?.verdor });
+        // A janela que voltar a ser esta não herda a grade já usada.
+        if (pronta) prontas.set(mapa, { ...pronta, selos: -1 });
         grade.copiarSobreposicaoDe(antes, grade.origem[0] - antes.origem[0], grade.origem[1] - antes.origem[1]);
+        queimada.sair(antes, grade);
+        queimada.entrar(grade, antes, jogo.janela.agua);
         fumaca?.mudarPara(grade.origem);
       },
       salto: 'não o afeta', relevo: ({ selo }) => void aplicarSeloAoFogo(daqui(), selo, jogo.mudancas.edicoes),
@@ -95,6 +100,8 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       prontas.set(mapa, { ...de, selos: jogo.mudancas.edicoes.length, fogo });
       if (grade) return;
       grade = fogo;
+      queimada.ler(jogo.mudancas.queimadaDoSave(mapa.semente), fogo);
+      queimada.entrar(fogo, null, jogo.janela.agua);
       fumaca = new Fumaca(fogo.largura, fogo.altura, fogo.origem, fogoJson);
       // A primeira, atrás da tela de carga: a herança roda sobre cópias, e a primeira troca do jogo não paga o código frio.
       for (const [dx, dz] of DESLOCAMENTOS) montar({ ...mapa, origem: [mapa.origem[0] + dx, mapa.origem[1] + dz] }, de, false).copiarSobreposicaoDe(fogo, dx, dz);
@@ -120,7 +127,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     passo({ dt, tempo, calendario }: Quadro): void {
       const fogo = daqui(), { agua } = jogo.janela, clima = jogo.clima.agora;
       const raio = raioDaTempestade(sorte, clima?.tipo ?? '', clima?.chuva ?? 0, dt, fogo.largura, fogo.altura);
-      if (!raio && fogo.nAtivos === 0) {
+      if (!raio && fogo.nAtivos === 0 && !queimada.guarda) {
         // Apagado, o passo não lê o ambiente: só a chuva recente anda.
         avancarChuva(calendario);
         fogo.passo(dt, AMBIENTE_NEUTRO, agua);
@@ -128,6 +135,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         const amb = ambiente(calendario);
         if (raio) fogo.acender(raio, amb, agua);
         fogo.passo(dt, amb, agua);
+        queimada.passo(fogo, amb);
       }
       queimadura.passo(dt);
       fumaca?.passo(dt, fogo, jogo.vento.em);
@@ -142,6 +150,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     },
 
     get grade() { return daqui(); },
+    guardar: () => (grade ? queimada.texto(grade) : ''),
     fere: (corpo) => queimadura.fere(corpo, queimando),
     fumaca: (x: number, z: number) => fumaca?.em(x, z) ?? 0,
     maisPerto(x: number, z: number, raio: number) {

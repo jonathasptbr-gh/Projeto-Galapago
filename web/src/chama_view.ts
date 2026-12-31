@@ -430,8 +430,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     return alvo;
   };
 
-  /** Junta os pedaços e as nuvens numa lista só, ordenada; devolve quantos. */
-  function encher(q: QuadroDaChama): number {
+  /** Junta os pedaços e as nuvens numa lista só, ordenada, e abre a `caixa` para o que se vê deles. */
+  function encher(q: QuadroDaChama): void {
     const { pedacos: P, base } = q, vista = camF.matrixWorldInverse.elements, a = A.array, b = B.array, c = C.array;
     const nN = Math.min(q.nuvens.length, MAX_PEDACOS), nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
     for (let i = 0; i < nP; i++) {
@@ -444,7 +444,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       if (P[p + 7] > 0.5) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
     }
     // De noite a luz no chão se vê até onde ela chega: cortada na margem do dia, faria uma linha reta.
-    if (n && U.uNoite.value > 0.02) {
+    if (!q.campo.vazio && U.uNoite.value > 0.02) {
       const { caixa: [x0, z0, x1, z1], origem: [ox, oz] } = q.campo;
       for (const x of [x0, x1]) for (const z of [z0, z1]) abrir(x + ox - base[0], 0, z + oz - base[2], ALCANCE_DA_LUZ);
     }
@@ -475,7 +475,6 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     subirAte(B, n);
     subirAte(C, n);
     geo.instanceCount = n;
-    return n;
   }
 
   function pintar(camera: THREE.Camera, w: number, h: number): void {
@@ -512,7 +511,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       U.uNivel.value.set(leito, lingua, soltos, corpo);
       U.uLinguas.value = nivel === INTEIRA ? 2 : 1;
       geo.setDrawRange(0, Math.max(BOLAS, leito + lingua + soltos) * 6);
-      cola.visible = encher(q) > 0 && caixa[2] > caixa[0] && caixa[3] > caixa[1];
+      encher(q);
+      cola.visible = caixa[2] > caixa[0] && caixa[3] > caixa[1];
       UC.uCaixa.value.fromArray(caixa);
       // Vale do próximo quadro em diante: a lista deste veio no feitio do nível de agora.
       nivel = proximo;

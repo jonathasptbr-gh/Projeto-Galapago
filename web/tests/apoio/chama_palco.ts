@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { criarChamaView } from '../../src/chama_view';
 import { criarChama } from '../../src/sistemas/chama';
-import type { Jogo, Quadro } from '../../src/sistemas/tipos';
+import type { FaceDoFogo, Jogo, Quadro } from '../../src/sistemas/tipos';
 
 export function fogoFalso(largura = 80, altura = 80, origem: [number, number] = [0, 0]) {
   const n = largura * altura, de = (v: number): Float32Array => new Float32Array(n).fill(v);
@@ -19,7 +19,7 @@ export function fogoFalso(largura = 80, altura = 80, origem: [number, number] = 
 export type FogoFalso = ReturnType<typeof fogoFalso>;
 
 /** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
-export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
+export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
   const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0 };
   let geo: THREE.InstancedBufferGeometry | null = null;
   camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
@@ -44,16 +44,22 @@ export function palcoDaChama(fogo: FogoFalso, { foco = [40, 0, 40], altura = 19,
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const grade = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
-    palco, pipeline, janela: grade, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: { grade: fogo },
+    palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
   } as unknown as Jogo, vista);
   chama.tela({ modo: 'natural', largura: 720, altura: 1560, toque: true });
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, camera, cola, pintou, janela: grade, estado, palco,
+    chama, conta: vista.conta, camera, cola, pintou, janela, estado, palco,
+    /** A janela trocou, com o fogo dela. */
+    trocar(f: FaceDoFogo['grade']): void {
+      face.grade = f;
+      janela.mapa = { largura: f.largura, altura: f.altura, origem: f.origem };
+      chama.mudou.janela();
+    },
     /** Os uniformes da camada. */
     u: ((cola as THREE.Mesh).material as THREE.ShaderMaterial).uniforms,
     /** A altura do pé de cada pedaço do último quadro, a partir do foco; sem as nuvens. */

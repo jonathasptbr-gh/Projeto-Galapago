@@ -35,8 +35,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g. No chão queimado, carvão e cinza em pó, como na [imagem da chama](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), com poucas brasas, macias (operador).
 - **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
-- **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
-- **Etapas** (divisão do agente): **VF1c**, o resto da regra do fogo (queimada salva).
+- **Etapas** (divisão do agente):
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
   - Depois: **VF1d**, o que falta do [desenho do fogo](../guias/render.md#chama-e-fumaça): a queimada em pó, o capim que some por sorteio e as flores e plantas miúdas que queimam junto (após o CM1); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
 

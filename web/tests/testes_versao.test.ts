@@ -87,6 +87,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')",
       "main.ts: lerPreferencia('galapago-velocidade')", 'sistemas/caminho.ts: lerPreferencia(CHAVE_SENSIBILIDADE)',
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
+      // Só para gravar, e o ensaio não grava (conferido abaixo).
+      'main.ts: lerPreferencia(chaveSave(gerente.semente)',
       // A posse do save entre abas: o ensaio nem a toma.
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',
       // A última semente só aparece na tela de abertura, que o ensaio pula.
@@ -109,5 +111,10 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     }
     expect(achadas.length).toBeGreaterThan(10);
     expect(achadas.filter((a) => !permitidas.has(a))).toEqual([]);
+    // O ensaio abre sem selos nem queimada: se gravasse ao sair da frente, apagaria os do jogador.
+    const main = readFileSync(new URL('main.ts', raiz), 'utf8');
+    expect(main).toContain('let saveProtegido = !!ENSAIO;');
+    expect(main).toMatch(/function salvarEdicoesRelevo\(\): void \{\s*if \([^\n]*\bsaveProtegido\b[^\n]*\) return;/);
+    expect(main).toMatch(/function carregarEdicoesRelevo\([^\n]*\{\s*if \(ENSAIO\) return \[\];/);
   });
 });

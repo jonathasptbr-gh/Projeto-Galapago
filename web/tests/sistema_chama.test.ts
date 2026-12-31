@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import fogoJson from '../../dados/fogo.json';
 import { MAX_PEDACOS } from '../src/chama_view';
 import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
+import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
+import { Queimada } from '../src/sim/queimada';
 import { fogoFalso, palcoDaChama } from './apoio/chama_palco';
 
 const cordao = (n = 12): ReturnType<typeof fogoFalso> => {
@@ -107,6 +110,69 @@ describe('a chama e a fumaça no quadro', () => {
       return y0 < em(48.5) && y1 > em(32.5);
     };
     expect([na(0), na(1)]).toEqual([false, true]);
+  });
+  it('de noite o fogo logo fora da tela ainda clareia o chão à vista, e só a fumaça não abre a camada inteira', () => {
+    LUZ_DOS_ELEMENTOS.uElNoite.value = 1;
+    try {
+      const f = fogoFalso();
+      f.acender(49, 40);
+      const p = palcoDaChama(f);
+      p.anda(0.2);
+      expect(p.conta().instancias).toBe(0);
+      expect(p.cola.visible).toBe(true);
+      const g = cordao(2), so = palcoDaChama(g, { altura: 45 });
+      so.anda(2);
+      g.apagar();
+      so.anda(2);
+      expect(so.conta().nuvens).toBeGreaterThan(0);
+      const [x0, y0, x1, y1] = so.conta().caixa;
+      expect((x1 - x0) * (y1 - y0)).toBeLessThan(2);
+    } finally {
+      LUZ_DOS_ELEMENTOS.uElNoite.value = 0;
+    }
+  });
+  it('a queimada que volta do save ou de longe não traz chama nem fumaça do que já apagou', () => {
+    const L = 48, VERAO = { ...AMBIENTE_NEUTRO, secura: 0.9 }, campo = (x: number, z: number): Fogo => {
+      const f = new Fogo(L, L, [x, z], 7, fogoJson);
+      for (let i = 0; i < L * L; i++) f.definirCelula({ x: i % L, y: Math.floor(i / L) }, fichaDaCelula('campo', null, false, fogoJson));
+      return f;
+    };
+    let f = campo(0, 0);
+    const q = new Queimada(fogoJson), p = palcoDaChama(f, { foco: [24, 0, 24], altura: 40 });
+    const corre = (s: number, amb = VERAO): void => { for (let t = 0; t < s; t += 0.1) { f.passo(0.1, amb); q.passo(f, amb); p.anda(0.1); } };
+    const ir = (x: number): void => { const antes = f; f = campo(x, 0); f.copiarSobreposicaoDe(antes, x - antes.origem[0], 0); q.sair(antes, f); q.entrar(f, antes); p.trocar(f); };
+    /** Todo o calor desenhado, de onde nasce também a fumaça, está a uma célula do que arde agora. */
+    const soOndeArde = (): void => {
+      const d = (p.u.tC.value as THREE.DataTexture).image.data as Uint8Array;
+      for (let i = 0; i < L * L; i++) if (d[i * 4] > 0) expect([-1, 0, 1].some((b) => [-1, 0, 1].some((a) => f.calor[i + b * L + a] > 0)), `célula ${i}`).toBe(true);
+    };
+    f.acender({ x: 24, y: 24 }, VERAO);
+    corre(6);
+    expect(p.conta().instancias).toBeGreaterThan(20);
+    // Longe, a fumaça que estava no ar acaba; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
+    ir(640);
+    corre(8);
+    expect(p.cola.visible).toBe(false);
+    ir(0);
+    expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
+    p.anda(0, 1);
+    soOndeArde();
+    // Apagado longe, pela chuva: volta só a marca. O mesmo pelo save, numa partida nova.
+    ir(640);
+    corre(20, { ...VERAO, chuva: 1, secura: 0.2 });
+    ir(0);
+    expect(f.temQuentes).toBe(false);
+    const pintou = p.pintou.vezes;
+    corre(1, { ...VERAO, secura: 0.2 });
+    expect(p.pintou.vezes).toBe(pintou);
+    const nova = campo(0, 0), lida = new Queimada(fogoJson);
+    lida.ler(q.texto(f), nova);
+    lida.entrar(nova, null);
+    expect(nova.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
+    const outra = palcoDaChama(nova, { foco: [24, 0, 24] });
+    outra.anda(1);
+    expect(outra.pintou.vezes, 'só o quadro que compila').toBe(1);
+    expect(outra.cola.visible).toBe(false);
   });
   it('a língua alta da árvore cabe na camada, deitada pelo vento', () => {
     const f = cordao(2), dentro = (): boolean => {
