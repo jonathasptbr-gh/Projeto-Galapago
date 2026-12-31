@@ -29,15 +29,15 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clima.md#campo-de-vento).
 
-- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): vento sem névoa; pulo com o anel de névoa; poeira e fumaça espalhadas, não em bolas.
+- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): vento sem névoa; pulo com o anel de névoa; poeira rala e rente ao chão, da cor da terra, só em terra nua e seca; no capim, folhas voando. Fumaça desfiada, densa e escura.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
 - **O vento não tem destaque; o lugar é que reage** (decidido pelo operador), e é assim que ele se vê: na água, respingos levados; na vegetação, folhas que sobem; na terra, poeira; na rocha, poeira e pedras menores.
   - A ventania levanta pouca poeira e pouco respingo em lugar úmido (menos que no ensaio). O vento de habilidade é mais focado e forte, e levanta mais.
-- **A chama** (decidido pelo operador): fluida, ligada de um foco ao outro, transparente (mais que a B do ensaio) e variada em tamanho e forma. No Artístico, por ora, a facetada (A). Imagem da nova antes de construir.
+- **A chama** (decidido pelo operador): fluida, ligada de um foco ao outro, transparente (mais que a B do ensaio) e variada em tamanho e forma. No Artístico, por ora, a facetada (A). O [segundo ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-chama/ensaio-vf1-chama/LEIA.md) não agradou: nova imagem, guiada por fotos que ele manda.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
-- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva: vira incêndio de verdade; no verde continua pequeno. **Fere todos,** menos quem está com o elemento fogo; o chão queimado fica com carvão, cinza e textura, nunca liso (decidido pelo operador).
+- **No mato seco o fogo segue** até água, chão úmido, terra nua ou chuva: vira incêndio de verdade; no verde continua pequeno. **Fere todos,** menos quem está com o elemento fogo; no chão queimado, carvão e cinza em grão fino, como pó, sem liso nem grade à vista (operador).
 - **A fumaça avisa de longe, esconde quem está dentro e espanta os bichos,** sem ferir; o vento a leva embora (decidido pelo operador).
 - **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
 - **Etapas** (divisão do agente): **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva). O fogo passa a ler a onda do anel, e os empurrões parados saem.
