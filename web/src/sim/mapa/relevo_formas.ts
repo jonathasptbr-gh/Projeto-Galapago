@@ -307,9 +307,9 @@ function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): 
   medirAgua(x, z, semente, base);
   let soma = 0;
   // B84: o chão ao lado da água nunca fica abaixo dela. Na coroa da montanha o rio desce depressa, e a planície seca
-  // logo abaixo puxava o nível para menos que o dele: ali só a lâmina conta.
+  // logo abaixo puxava o nível para menos que o dele: ali vale a lâmina, onde ela é mais alta.
   if (perto.dist < LADO_SOME[1] && perto.nivel > -Infinity) {
-    const nivel = perto.nivel + (perto.lamina - perto.nivel) * (1 - foraDaMontanha(x, z, semente));
+    const nivel = perto.nivel + Math.max(0, perto.lamina - perto.nivel) * (1 - foraDaMontanha(x, z, semente));
     const alvo = nivel + LADO_ALTO * smoothstep(0, LADO_LONGE, perto.dist);
     const falta = alvo - base.chao(x, z, semente);
     // O máximo suave: a correção nasce sem vinco onde o chão cruza o nível.
