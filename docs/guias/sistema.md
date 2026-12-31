@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts) e as [pegadas](../../web/src/sistemas/pegadas.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` (o que falta está na [organização](../estudos/organizacao/README.md)); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts) e as [pegadas](../../web/src/sistemas/pegadas.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 
@@ -41,11 +41,9 @@ A lista só cria e chama; cada sistema fica no nome da fábrica (`const flores =
 
 ## Dono único
 
-- Só o sistema muda o próprio estado. Os outros **perguntam** (`fogo.queimando(x, z)`) ou **pedem** (`fogo.acender(x, z)`), em metros de mundo: célula e px envelhecem na troca de janela.
+- Só o sistema muda o próprio estado. Os outros **perguntam** (`fogo.queimando(x, z)`) ou **pedem** (`fogo.acender(x, z)`), em metros de mundo: célula e px envelhecem na troca de janela. Pedido cuja resposta decide a linha seguinte se faz na hora (o golpe que atordoa).
 - **O pedido fica na fila do dono.** Se outros a leem (o abalo), ele a esvazia depois do último leitor; se só ele a lê, no começo do passo dele. Nunca no fim do quadro.
-- Pedido cuja resposta decide a linha seguinte se faz na hora (o golpe que atordoa).
-- **Quem muda o mundo avisa** por `jogo.avisar.<tipo>(dado)`. Todos ouvem; aviso feito dentro de aviso espera o atual acabar.
-- **A resposta** copia os números e não guarda o aviso, que prenderia a janela velha na memória.
+- **Quem muda o mundo avisa** por `jogo.avisar.<tipo>(dado)`. Todos ouvem; aviso feito dentro de aviso espera o atual acabar. **A resposta** copia os números e não guarda o aviso, que prenderia a janela velha na memória.
 - **Na troca de janela:** `rebase` de todos, a janela nova no lugar, `janela` de todos e só então `salto`. As copas vêm num quadro seguinte.
 - **`jogo.janela`** é o que troca junto (origem, mapa, mundo, superfície, água, fogo); refaz-se da semente e nunca vai ao save. **`jogo.mudancas`** é o que o jogo fez ao mundo, em metros, e vai ao save.
 - **`jogo.chao`:** cada pergunta tem nome e uma resposta só (o que se vê, o leito, a lâmina, onde o corpo se sustenta). O mesmo assunto com outro número é outra pergunta: juntar as duas é mudar o jogo.
@@ -69,11 +67,13 @@ Roda em `node tools/codigo.mjs`. **A dívida herdada só desce:** ele conta cada
 | DONO | escrita em campo de objeto importado, também por apelido |
 | CICLO, LEQUE | importação de valor que fecha círculo; arquivo que importa mais de 30 do jogo |
 | ESPECIE, TESTE | comparação com nome de bicho, ou lista deles para comparar; título ou arquivo de `web/tests` com código de lote |
+| MUNDO | conta por ponto de altura, leito, lâmina ou borda da água (`CONTAS_DO_CHAO`) importada por quem não é o `chao.ts` nem a simulação: o jogo a desmente (cratera, poça, laje). Na pasta dos sistemas, sem dívida. A que só depende da semente, qualquer um importa |
+| TELA | na pasta dos sistemas, sem dívida: quem, além da entrada (`DONOS_DA_PAGINA`), ouve, procura ou mede a página do navegador |
 | SISTEMA | na pasta dos sistemas, sem dívida: cada arquivo exporta a sua fábrica `criar<Nome>` (ou só tipos), nada de estado no topo, outro sistema só por `import type`, nenhuma escrita na parte alheia de `jogo` (`DONO_DA_PARTE`), momento que ninguém chama, lista que decide |
 
 - **Subir** é decisão do operador: `Divida-sobe: REGRA n motivo` numa linha do commit, com o motivo em três palavras ou mais. Para consertar defeito a sessão pode, e diz no relatório. O que um `git revert` devolve só avisa.
 - **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map`, num `new` ou num objeto `_x` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve ou guardado depois num `let`, tabela `{ peixe: true }`,
-  recado por evento ou `localStorage`, ordem errada dentro do quadro.
+  conta do chão embrulhada na simulação ou fora de `CONTAS_DO_CHAO`, ouvinte da página num arquivo que o sistema importa, recado por evento ou `localStorage`, ordem errada dentro do quadro.
 
 ## Conferir
 

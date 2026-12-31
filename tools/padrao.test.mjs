@@ -7,13 +7,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { abrir } from './codigo.mjs';
 import { arvore, comparar, licencas, mensagens, raizDoLote, ultimaEstavel } from './divida.mjs';
-import { CENTRAL_LINHAS, REGRAS, conferir, linhasDeCodigo, medir as medirCom, tamanho, vocabulario } from './padrao.mjs';
+import { CENTRAL_LINHAS, CONTAS_DO_CHAO, REGRAS, conferir, contasPerdidas, linhasDeCodigo, medir as medirCom, tamanho, vocabulario } from './padrao.mjs';
 
 const medir = (arquivos, bichos) => medirCom(arquivos, abrir, bichos);
 const DADOS = { 'dados/microfauna.json': '{"especies":{"_leia":{},"sapo":{},"peixe":{}}}', 'dados/cenario_vivo.json': '{"especies":{"esquilo":{}}}' };
 const MAIN = "import { criarFogo } from './sistemas/fogo';\nlet agua = 0;\nconst est = { a: 1 };\nfunction laco() { agua++; est.a = 2; criarFogo({}); }\nlaco();\n";
+/** As contas do chão, cada uma no arquivo de onde o jogo a tira. */
+const CONTAS = Object.fromEntries(Object.entries(CONTAS_DO_CHAO).map(([a, nomes]) => [a, `${nomes.map(n => `export function ${n}() { return 0; }`).join('\n')}\nexport const SO_DA_SEMENTE = 1;\n`]));
 const BASE = {
-  ...DADOS,
+  ...DADOS, ...CONTAS,
   'web/src/main.ts': MAIN,
   'web/src/otim.ts': 'export const OTIM = { grama: true, sub: { v: 1 } };\nexport function trocar() { OTIM.grama = false; }\n',
   'web/src/a.ts': "import { b } from './b';\nexport const a = () => b();\n", 'web/src/b.ts': 'export const b = () => 1;\n',
@@ -141,6 +143,49 @@ const CASOS = {
       'tabela por código': arquivo('x.ts', "export const VOZ = { sapo: 1, peixe: 2 };\nexport const f = (e: string) => e === 'pedra';\n"),
     },
   },
+  MUNDO: {
+    errado: {
+      'arquivo antigo que passa a importar a conta': arquivo('x_view.ts', "import { alturaChao } from './sim/mapa/altura_jogo';\nexport const f = () => alturaChao();\n"),
+      'no main.ts': arquivo('main.ts', `import { aguaFixaEm } from './sim/mapa/relevo';\n${MAIN}`),
+      'sistema que não é o chão': fogo(DEVOLVE, "import { alturaDaLajeEm } from '../sim/mapa/lajes_montanha';\n"),
+      'com outro nome': fogo(DEVOLVE, "import { aguaComBordaEm as borda } from '../sim/mapa/relevo';\n"),
+      'ao lado de uma que pode': fogo(DEVOLVE, "import { SO_DA_SEMENTE, type Laje, lajeSob } from '../sim/mapa/lajes_montanha';\n"),
+      'arquivo inteiro': fogo(DEVOLVE, "import * as relevo from '../sim/mapa/relevo';\n"),
+      'por `import()`': arquivo('x.ts', "export const f = () => import('./sim/mapa/relevo');\n"),
+      'reexportada': arquivo('ponte.ts', "export { alturaVisivel } from './sim/mapa/estatico_janela';\n"),
+      'tudo reexportado': arquivo('ponte.ts', "export * from './sim/niveis';\n"),
+    },
+    certo: {
+      'o dono do chão': { ...fogo(DEVOLVE), ...arquivo('sistemas/chao.ts', "import type { Sistema } from './tipos';\nimport { alturaChao } from '../sim/mapa/altura_jogo';\nexport function criarChao(jogo: any) { return { mudou: {}, altura: () => alturaChao() } satisfies Sistema & Record<string, unknown>; }\n"), ...arquivo('x.ts', 'export const f = (chao: any) => chao.altura();\n') },
+      'conta que só depende da semente': fogo(DEVOLVE, "import { SO_DA_SEMENTE } from '../sim/mapa/relevo';\n"),
+      'só o tipo dela': fogo(DEVOLVE, "import type { aguaFixaEm } from '../sim/mapa/relevo';\nimport { type alturaChao } from '../sim/mapa/altura_jogo';\n"),
+      'pergunta ao chão': fogo(`const alturaChao = (x: number) => jogo.chao.leito(x); n = alturaChao(1); ${DEVOLVE}`),
+      'regra pura': arquivo('sim/x.ts', "import { alturaChao } from './mapa/altura_jogo';\nexport const f = () => alturaChao();\n"),
+      'reexporta a que pode e o tipo da outra': arquivo('ponte.ts', "export { SO_DA_SEMENTE } from './sim/mapa/relevo';\nexport type { aguaFixaEm } from './sim/mapa/relevo';\n"),
+      'mesmo nome em outro arquivo': { ...arquivo('sim/contato.ts', 'export const alturaEm = () => 1;\n'), ...arquivo('x.ts', "import { alturaEm } from './sim/contato';\nexport const f = () => alturaEm();\n") },
+    },
+  },
+  TELA: {
+    errado: {
+      'ouve a página': fogo(`window.addEventListener('blur', () => { n = 0; }); ${DEVOLVE}`),
+      'ouve sem dizer de quem': fogo(`addEventListener('blur', () => { n = 0; }); ${DEVOLVE}`),
+      'ouve o desenho do jogo': fogo(`jogo.pipeline.renderer.domElement.addEventListener('pointerdown', () => { n = 1; }); ${DEVOLVE}`),
+      'o desenho do jogo, pelo pedaço': fogo(`const { domElement: alvo } = jogo.pipeline.renderer; n = alvo; ${DEVOLVE}`),
+      'procura um botão': fogo(`const b = document.getElementById('b'); b!.onclick = () => { n = 1; }; ${DEVOLVE}`),
+      'mede a tela': fogo(DEVOLVE.replace('n++', 'n = innerWidth / devicePixelRatio')),
+      'mede um elemento': fogo(DEVOLVE.replace('n++', 'n = jogo.barra.clientWidth')),
+      'pergunta ao aparelho': fogo(DEVOLVE.replace('n++', "n = matchMedia('(pointer: coarse)').matches ? 1 : 0")),
+      'passa a página adiante': fogo(`jogo.ligar({ document }); ${DEVOLVE}`),
+    },
+    certo: {
+      'a entrada': { ...fogo(DEVOLVE), ...arquivo('sistemas/entrada.ts', "import type { Sistema } from './tipos';\nexport function criarEntrada(jogo: any) { let n = 0; document.addEventListener('blur', () => { n = innerWidth; }); return { mudou: {}, gesto: () => n } satisfies Sistema & Record<string, unknown>; }\n"), ...arquivo('x.ts', 'export const f = (entrada: any) => entrada.gesto();\n') },
+      'fora da pasta': arquivo('hud_novo.ts', "export const f = () => document.getElementById('b')?.addEventListener('click', () => {});\n"),
+      'o momento `tela`': fogo(DEVOLVE.replace('passo()', 'tela({ largura }: any) { n = largura; }, passo()')),
+      'local e campo de mesmo nome': fogo(`const screen = jogo.camera.screen, history = [1]; n = screen.location + history.length; jogo.ver({ document: 1, self: n }); ${DEVOLVE}`),
+      'importado com o mesmo nome': fogo(`n = screen; ${DEVOLVE}`, "import { screen } from '../b';\n"),
+      'tipo e tempo': fogo(`const d: { document?: Document; w?: typeof window } = {}; setTimeout(() => { n = performance.now(); }, 5); jogo.ver(d); ${DEVOLVE}`),
+    },
+  },
   TESTE: {
     errado: {
       'lote por extenso': teste("it('lote 48: o sapo pula', () => {});\n"), 'código no título': teste("it('B48: o sapo pula', () => {});\n"),
@@ -205,6 +250,25 @@ test('toda regra com dívida tem caso errado e certo', () => {
   for (const r of Object.keys(REGRAS)) assert.ok(CASOS[r] && Object.keys(CASOS[r].errado).length && Object.keys(CASOS[r].certo).length, r);
 });
 
+test('conta do chão que muda de nome ou de arquivo não sai da regra calada', () => {
+  assert.deepEqual(contasPerdidas(mapa(BASE), abrir), []);
+  const relevo = 'web/src/sim/mapa/relevo.ts', perdidas = texto => contasPerdidas(mapa({ ...BASE, [relevo]: texto }), abrir).map(e => `${e.regra} ${e.arquivo} ${e.mensagem.split(' ')[0]}`);
+  assert.deepEqual(perdidas(BASE[relevo].replace('aguaFixaEm', 'aguaParadaEm')), [`MUNDO ${relevo} aguaFixaEm`]);
+  assert.deepEqual(perdidas(BASE[relevo].replace('export function aguaFixaEm', 'function aguaFixaEm')), [`MUNDO ${relevo} aguaFixaEm`]);
+  assert.deepEqual(perdidas(BASE[relevo].replace('export function aguaFixaEm() { return 0; }', 'export const aguaFixaEm = () => 0;')), []);
+  const sem = mapa(BASE); sem.delete(relevo);
+  assert.equal(contasPerdidas(sem, abrir).length, CONTAS_DO_CHAO[relevo].length);
+});
+test('cada regra sem dívida ensina o próprio conserto, uma vez por linha', () => {
+  const { erros } = medir(mapa({ ...BASE, ...fogo(`n = innerWidth / innerHeight; ${DEVOLVE}`, "import { lajeSob } from '../sim/mapa/lajes_montanha';\n") }));
+  assert.deepEqual(erros.map(e => [e.regra, e.linha, /^\w+: /.exec(e.mensagem)[0], /jogo\.chao/.test(e.mensagem), /momento `tela`/.test(e.mensagem)]), [['MUNDO', 2, 'lajeSob: ', true, false], ['TELA', 3, 'innerWidth: ', false, true]]);
+});
+test('na pasta dos sistemas MUNDO reprova mesmo com a dívida descendo', () => {
+  const importa = "import { alturaChao } from './sim/mapa/altura_jogo';\nexport const f = () => alturaChao();\n";
+  const era = medir(mapa({ ...BASE, ...arquivo('x.ts', importa), ...arquivo('y.ts', importa) })), e = medir(mapa({ ...BASE, ...fogo(DEVOLVE, "import { alturaChao } from '../sim/mapa/altura_jogo';\n") }));
+  assert.deepEqual(comparar(era.achados, e.achados, REGRAS).erros, []);
+  assert.deepEqual(e.erros.map(x => `${x.regra} ${x.arquivo}`), ['MUNDO web/src/sistemas/fogo.ts']);
+});
 test('mudar de arquivo não é dívida nova; a que sobra é apontada', () => {
   const de = (nome, corpo) => medir(mapa({ ...DADOS, ...arquivo(nome, `export const f = (e: string) => ${corpo};\n`) })).achados;
   const era = de('x.ts', "e === 'sapo'");
