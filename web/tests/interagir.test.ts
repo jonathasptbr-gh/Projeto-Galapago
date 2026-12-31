@@ -118,6 +118,17 @@ describe('quando há ícone', () => {
     for (let k = 0; k < 40; k++) { m.quadro(); expect(vez(m)).toBe(false); }
   });
 
+  it('encostada no que a barra, também, por mais que o dedo peça', () => {
+    const m = new Mesa();
+    m.descer();
+    m.arrastar(110, 0, 20);
+    expect(vez(m)).toBe(false);
+    m.corpo.pos = v2(60 * 32 - 20, 640);
+    m.rodar(1.5);
+    expect(m.corpo._vel).toBe(0);
+    expect(vez(m)).toBe(true);
+  });
+
   it.each([1, 0.75, 0.5])('no embalo da corrida, não, nem no caminho novo que ela já pega a trote; no ar e presa, também não (chão a %f)', (chao) => {
     const m = new Mesa(), n = new Mesa();
     for (const { corpo } of [m, n]) corpo.terreno = { fatorVelocidade: () => chao } as never;

@@ -58,7 +58,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
   - Pega `joystick_espera_ms` depois de o dedo sair do toque, pela hora dos eventos. O traço rápido, que passa de `traco_rapido_mm` e se solta logo (`SOLTO_MS`), é caminho. O clipe segue a velocidade dela (`DEPRESSA_X`), não o comando.
 - **O traço é guardado desde o toque** (operador), sem aparecer dentro do raio. Passou do raio, aparece e vale **inteiro**, com a forma que o dedo fez (`virarCaminho`). Não volta a ser joystick com o mesmo dedo.
   - Sai dela, onde ela está: o que ela já andou não come o começo do traço nem a faz voltar.
-  - **Quem dirigia não rabisca o chão:** se dentro do raio o dedo andou pouco para o tempo que levou (`DIRIGE_PX_S`) ou deu voltas (`VOLTAS_RAIOS`), vale a reta do toque até ele. De volta ao ponto do toque, o que ele dirigiu acabou: vale o traço que sair dali.
+  - **Quem dirigia não rabisca o chão:** se dentro do raio o dedo andou pouco para o tempo que levou (`DIRIGE_PX_S`), parou num rumo (`FIRME_MS`) ou deu voltas (`VOLTAS_RAIOS`), vale a reta do toque até ele. Parou de volta no ponto do toque: vale o traço que sair dali.
 - **Rota:** trota sempre. A saída tem rampa; no fim sobra um pouco de inércia.
 - **Atrás do dedo que ainda desenha** (`ACOMPANHA_PX`): perto do fim do traço a velocidade cai com o que falta, e ela vai no ritmo dele. O traço ainda curto (na corrida) anda com ela, até dar um caminho (`brotou`). Solto o dedo, ela acelera pela rampa; correndo, o teto não vale.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.

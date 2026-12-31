@@ -71,6 +71,8 @@ const TREMOR_PX = 3;
 
 /** Dentro do raio, o dedo que na média anda menos que isto (px/s) dirigia; quem desenha devagar, ou hesita num canto, anda mais. */
 const DIRIGE_PX_S = 50;
+/** Também dirigia o que ficou parado num rumo mais que isto (ms); hesitar num canto é menos. */
+const FIRME_MS = 1300;
 /** E o traço mais comprido que isto (em raios) são as voltas de quem dirige sem parar. */
 const VOLTAS_RAIOS = 5;
 /** O traço rápido (`traco_rapido_mm`) se solta até isto (ms) depois de sair do lugar do toque. */
@@ -146,6 +148,8 @@ export class Gestos {
   /** O traço de agora: quando saiu do lugar do toque (-1, ainda não) e quanto o dedo andou nele (px), sem o tremor. */
   private tTraco = -1;
   private andou = 0;
+  /** O dedo já ficou parado num rumo, no traço de agora. */
+  private firme = false;
   /** O raio do joystick e a menor distância do traço rápido (px). */
   private readonly limitePx: number;
   private readonly rapidoPx: number;
@@ -335,10 +339,13 @@ export class Gestos {
   private moverCaminho(pos: Vec2, tMs: number): void {
     this.tEvento = tMs;
     this.chegou = true;
-    if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) {
-      this.pontosAgora.push(pos);
-    }
     if (distance(this.ondeMexeu, pos) > TREMOR_PX) {
+      const ficou = tMs - this.tMexeu;
+      if (this.tTraco >= 0 && !this.desenhoFlag) {
+        // Parou no lugar do toque, e ela com ele: o que vem é outro traço. Quem só passa por ali segue o mesmo.
+        if (this.noLugar && ficou > this.lim.desenho_parado_ms) this.tracoDoToque();
+        else this.firme ||= ficou > FIRME_MS;
+      }
       this.andou += distance(this.ondeMexeu, pos);
       this.ondeMexeu = pos;
       this.tMexeu = tMs;
@@ -348,6 +355,7 @@ export class Gestos {
       this.ondeMexeu = pos;
       this.parado = true;
     }
+    if (distance(this.pontosAgora[this.pontosAgora.length - 1], pos) > 1) this.pontosAgora.push(pos);
     if (this.desenhoFlag) return;
     const longe = distance(pos, this.inicioAgora);
     const estava = this.noLugar;
@@ -369,11 +377,12 @@ export class Gestos {
     this.pontosAgora = [this.inicioAgora];
     this.tTraco = -1;
     this.andou = 0;
+    this.firme = false;
   }
 
   /** O dedo do traço de agora dirigia, em vez de desenhar? */
   private dirigia(t: number): boolean {
-    return this.tTraco >= 0 && (this.andou < (DIRIGE_PX_S * (t - this.tTraco)) / 1000 || this.andou > VOLTAS_RAIOS * this.limitePx);
+    return this.tTraco >= 0 && (this.firme || this.andou < (DIRIGE_PX_S * (t - this.tTraco)) / 1000 || this.andou > VOLTAS_RAIOS * this.limitePx);
   }
 
   /**
@@ -392,7 +401,7 @@ export class Gestos {
     const last = this.pontosAgora[this.pontosAgora.length - 1];
     if (last.x !== pos.x || last.y !== pos.y) this.pontosAgora.push(pos);
     const dur = tMs - this.t0, longe = distance(pos, this.inicioAgora);
-    const rapido = this.tSaiu < 0 || tMs - this.tSaiu <= SOLTO_MS;
+    const rapido = this.tTraco < 0 || tMs - this.tTraco <= SOLTO_MS;
     if (!this.desenhoFlag && !this.segurandoAgora && longe > (rapido ? this.rapidoPx : this.limitePx)) this.virarCaminho(tMs);
     if (this.desenhoFlag) return [this.evento('trajetoria', tMs)];
     if (this.segurandoAgora) {

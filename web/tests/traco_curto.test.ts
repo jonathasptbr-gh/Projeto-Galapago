@@ -394,6 +394,41 @@ describe('o joystick usado por muito tempo', () => {
     }
   });
 
+  it.each([[1.5, 1], [2, 1], [1.5, 2], [1.5, 3]])('parado %f s em cada rumo, com %i virada(s) de 90°, também', (s, viradas) => {
+    for (const ritmo of RITMOS) {
+      const m = mesa(ritmo);
+      m.descer();
+      for (let k = 0; k <= viradas; k++) {
+        const a = (k * Math.PI) / 2;
+        levar(m, v2(200 + Math.cos(a) * 90, 400 - Math.sin(a) * 90), 200);
+        m.rodar(s / ritmo);
+      }
+      const a = (viradas * Math.PI) / 2, fora = v2(200 + Math.cos(a) * LIMITE * 1.2, 400 - Math.sin(a) * LIMITE * 1.2);
+      ehReta(sair(m, fora), m, fora);
+    }
+  });
+
+  it.each([0.5, 1, 2])('dirigindo só %f s e parando no lugar do toque, o que vem depois é outro traço, e o rápido vale', (s) => {
+    const voltar = (): Mesa => {
+      const m = mesa();
+      m.descer();
+      levar(m, v2(290, 400), 200);
+      m.rodar(s);
+      levar(m, v2(200, 400), 150);
+      m.rodar(0.3);
+      return m;
+    };
+    const m = voltar();
+    const traco = sair(m, v2(200, 400 - LIMITE * 1.3));
+    expect(Math.max(...traco.map((p) => Math.abs(p.x - traco[0].x)))).toBeLessThan(1);
+    const r = voltar();
+    levar(r, v2(200, 300), 150);
+    r.soltar();
+    const de = r.corpo.pos.y;
+    r.rodar(2);
+    expect(de - r.corpo.pos.y).toBeGreaterThan(60);
+  });
+
   it('o dedo que treme no lugar enquanto segura o rumo não parece desenhar', () => {
     const m = mesa();
     m.descer();
