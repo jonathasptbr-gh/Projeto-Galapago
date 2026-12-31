@@ -10,6 +10,7 @@ import type { Corpo } from './corpo';
 import { FORMAS_COGUMELO, PASSO_FRUTO, estadoAgora, fenologiaDe, frutoDoGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 import { PX_POR_MM } from './gestos';
+import type { Vec2 } from './vec';
 
 /** O que segurar faz, pelo que há por perto. Coisa nova é uma entrada nos dados, o desenho dela e quem a procura (`sistemas/interacao`). */
 export type Fazer = keyof typeof interagirJson.fazer;
@@ -24,7 +25,13 @@ export interface DefsFazer {
   alcance_m: number;
   alto_m: number;
   baixo_m: number;
+  /** A boca fica isto à frente do meio dela (m, × o porte): anda até o alvo ficar aí. */
+  boca_m: number;
+  /** A que velocidade ela dá esses passos (m/s). */
+  chega_m_s: number;
 }
+/** O ponto do que se faz: no plano dela (px), com a altura no mundo (m). */
+export interface AlvoDeFazer extends Vec2 { alto: number }
 /** Os números que se acertam no aparelho (`dados/interagir.json`). */
 export interface DefsInteragir {
   /** Quanto além do alcance o alvo que o dedo escolheu ainda vale (m): ela anda um pouco enquanto ele decide. */

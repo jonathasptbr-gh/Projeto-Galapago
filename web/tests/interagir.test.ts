@@ -159,15 +159,17 @@ describe('quando há ícone', () => {
 });
 
 describe('o corpo faz', () => {
+  const BOCA_PX = COMER.boca_m * 32;
   it('no meio do caminho ela para na hora, vira para o item e a bocada leva o tempo dela', () => {
     const m = new Mesa();
     m.comandos.seguir([v2(200, 640), v2(600, 640)]);
     m.rodar(0.5);
-    const alvo = v2(m.corpo.pos.x, m.corpo.pos.y + 40), onde = { ...m.corpo.pos };
+    const alvo = { ...v2(m.corpo.pos.x, m.corpo.pos.y + BOCA_PX), alto: 0.5 }, onde = { ...m.corpo.pos };
     expect(m.comandos.interagir('comer', alvo)).toBe('ok: comer');
     let s = 0;
     while (!m.eventos.includes('fez:comer')) { m.quadro(); s += DT; expect(m.corpo.pos).toEqual(onde); }
-    expect(s).toBeCloseTo(BOCADA_S, 1);
+    expect(s).toBeGreaterThanOrEqual(BOCADA_S);
+    expect(s).toBeLessThan(BOCADA_S + 0.3);
     expect(m.corpo.emRota()).toBe(false);
     expect(m.corpo.olhar.y).toBeGreaterThan(0.8);
     expect(m.corpo.fazendo()).toBeNull();
@@ -175,10 +177,10 @@ describe('o corpo faz', () => {
 
   it('a janela que anda no meio da bocada não a vira para outro lado', () => {
     const m = new Mesa(), { x, y } = m.corpo.pos;
-    m.comandos.interagir('comer', v2(x, y + 40));
+    m.comandos.interagir('comer', { ...v2(x, y + BOCA_PX), alto: 0.5 });
     m.quadro(2);
     m.corpo.rebasear(160, 320);
-    m.rodar(BOCADA_S);
+    m.rodar(BOCADA_S + 0.3);
     expect(m.eventos).toContain('fez:comer');
     expect(m.corpo.olhar.y).toBeGreaterThan(0.8);
   });

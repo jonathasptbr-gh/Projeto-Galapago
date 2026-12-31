@@ -1,6 +1,6 @@
 import type { Alvo } from './alvos';
 import { TRACO_JA_ANDADO, type Corpo, type Marcha } from './corpo';
-import { INTERAGIR, type Fazer } from './interagir';
+import { INTERAGIR, type AlvoDeFazer, type Fazer } from './interagir';
 import type { Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
@@ -47,7 +47,7 @@ export interface Comandos {
   /** A corrida acaba na hora, sem embalo. */
   interromper(): void;
   /** Ela para, vira para o `alvo` (px) e começa. Diz que acabou no evento `fez:<o quê>`. */
-  interagir(oque: Fazer, alvo: Vec2 | null): string;
+  interagir(oque: Fazer, alvo: AlvoDeFazer | null): string;
   /** Larga no meio o que começou. */
   desistir(): void;
   /** O bote. */
@@ -97,7 +97,7 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     correr: () => pedir('segurar'),
     pararDeCorrer: () => pedir('soltar_segurar'),
     interromper: () => void quem()?.corpo.cancelarSegurar(),
-    interagir: (oque, alvo) => quem()?.corpo.interagir(oque, alvo, INTERAGIR.fazer[oque].dura_s) ?? SEM_CORPO,
+    interagir: (oque, alvo) => quem()?.corpo.interagir(oque, alvo, INTERAGIR.fazer[oque]) ?? SEM_CORPO,
     desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),
     atirar: (destino) => pedir('tiro', { destino }),

@@ -85,7 +85,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
   function comecar(): boolean {
     if (!alvo) return false;
     const { onde } = alvo.coisa;
-    if (!jogo.criatura.comandos.interagir(alvo.oque, jogo.chao.px(onde.x, onde.z)).startsWith('ok')) return false;
+    if (!jogo.criatura.comandos.interagir(alvo.oque, { ...jogo.chao.px(onde.x, onde.z), alto: onde.y }).startsWith('ok')) return false;
     emCurso = alvo;
     return true;
   }

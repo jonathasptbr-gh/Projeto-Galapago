@@ -23,7 +23,7 @@ O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o 
 
 - **Andar:** `dirigir` (na direção, sem rota, a trote ou na marcha `livre`, no quanto do trote que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
 - **Agir:** `correr`, `pararDeCorrer`, `pular` (o bote), `atirar`, `segundoToque` (a cratera, no tiro já solto) e `interromper` (corta a corrida, sem embalo).
-- **Mexer no mundo:** `interagir` (o que fazer, hoje só comer, com o ponto do alvo) e `desistir` (largar antes de acabar). O corpo para na hora, vira-se e avisa `fez:comer` no fim; andar, pular ou levar golpe interrompe.
+- **Mexer no mundo:** `interagir` (o que fazer, hoje só comer, com o ponto do alvo) e `desistir` (largar antes de acabar). O corpo larga o caminho, vira-se, chega ao alvo e avisa `fez:comer` no fim; andar, pular ou levar golpe interrompe.
 - **Ela nunca anda sozinha** (operador): sem comando, fica onde está, por quanto tempo for.
 - **Trocar de comando não dá tranco:** a direção e o caminho novos partem da velocidade em que ela está (`_vel`, `_rampaDe`).
 - **Correr é de quem anda:** parada, ou com pouco caminho pela frente (`temRumo`), o pedido é recusado.
@@ -136,6 +136,7 @@ Dados: `interagir.json`
 - **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
 - **Quando há** (`atenta`): parada, ou com pouco caminho pela frente (`rota.curto_px`); ela para sozinha para agir. No resto dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
+- **Come de perto** (B135, operador): ela se vira, dá os passos que faltam, ou recua, até a boca (`boca_m`) ficar na fruta, e só então o anel enche. O pescoço leva a boca à altura da fruta (`pose_corpo.ts`, medido no modelo; `comer_perto.test.ts`). Barrada no caminho, come dali.
 - **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com as teclas a levando, `E` espera ela parar.
 - **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
