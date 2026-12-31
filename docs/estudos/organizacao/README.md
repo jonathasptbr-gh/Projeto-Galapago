@@ -27,9 +27,9 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **4 e 9**; **7 e 10**; **6 e 5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **4**; **7 e 10**; **6 e 5**.
 
-- **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
+- **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4 e 7**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
@@ -37,15 +37,15 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 | 7 | **Central, parte 2** | água, clima, flora, fauna e medição no formato novo | o central só monta e percorre a lista |
-| 9 | **Água** | primeiro a causa comum dos bugs abertos da água, depois a simplificação só onde ela estiver | bugs fechados, sem regressão nas sementes de prova |
 | 10 | **Sobras aprovadas** | DS50 e DS51 | o que o [estudo deles](../reaproveitamento/README.md) pede |
 
-- **Rios e corpo:** `hidrografia.ts` só se a sessão 9 apontar; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
+- **Rios e corpo:** `hidrografia.ts` não se divide: os bugs da água não têm causa comum, e nenhum pede isso; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
 - **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abre a E6a.**
 
 ### O que cada uma precisa saber
 
 - **5:** o esqueleto do guia é o que é, regras, arquivos, armadilhas, como conferir; um assunto por guia, com teto que caiba. Ela acrescenta ao guardião a seção de guia sem `Conferir`.
+- **5, 7 — água:** o nível perto da água tem duas contas, com e sem a planície seca (`AguaPerto.lamina`). A largura da água na borda da cachoeira é uma só, `bordaDaQueda`, da folha, da soleira e da lâmina; `LaminaAgua.tetoNaBorda` a leva ao desenho e não vale na simulação.
 - **4, 7 — jogo meio migrado:** `jogo` é um objeto só, de leitura viva, feito dentro de uma função do `main.ts` (no topo, cada campo contaria no CENTRAL).
   O que ainda é do central já entra na forma que o dono vai ter (`clima: { get chuva() { … } }`), e o migrado lê o que nasceu; migrar troca essa linha.
   O que o central ainda guarda chega à lista por `linhasDoCentral` e a `jogo` por `partesDoCentral`, e não ouve avisos: quem migra passa a ouvir.
