@@ -5,13 +5,14 @@ import type { NomePose } from '../src/corpos/pose';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, type EstiloCriatura } from '../src/estilo';
 import { ritmoDoLobo } from '../src/patas_lobo';
+import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import type { WolfActor } from '../src/world';
 import { carregarLobo } from '../src/world_gen';
 import { alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
 import type { MapaGerado } from '../src/sim/mapa/janela';
 
 export interface Peca { codigo: CodigoCorpo; pele?: NomePele; pose?: NomePose; fase?: number; x?: number; z?: number; rumo?: number; pontos?: boolean }
-export interface Vista { pecas: Peca[]; w: number; h: number; altura: number; pitch: number; yaw?: number; foco?: [number, number, number]; fundo?: string; chao?: string }
+export interface Vista { pecas: Peca[]; w: number; h: number; altura: number; pitch: number; yaw?: number; foco?: [number, number, number]; fundo?: string; chao?: string; /** Risca o chão de meio em meio metro: no filme, mostra se o pé desliza. */ grade?: boolean }
 
 const MARCADOR = new THREE.SphereGeometry(0.045, 8, 6), PINO = new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5).rotateX(Math.PI / 2).translate(0, 0, 0.11);
 
@@ -31,15 +32,22 @@ export function bancada(v: Vista): { url: string; triangulos: Record<string, num
   desenho.shadowMap.enabled = true;
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(v.fundo ?? '#7f9a5a');
-  const sol = new THREE.DirectionalLight('#fff2dd', 2.6);
+  const sol = new THREE.DirectionalLight('#fff2dd', 1.7);
   sol.position.set(-4, 7, 3);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
-  cena.add(sol, new THREE.HemisphereLight('#cfe2ff', '#6b6a4a', 1.5));
+  cena.add(sol, new THREE.HemisphereLight('#cfe2ff', '#6b6a4a', 1.15));
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: v.chao ?? v.fundo ?? '#7f9a5a', roughness: 1 }));
   chao.receiveShadow = true;
   cena.add(chao);
+  // No jogo o quadro mede a luz do céu; aqui ela sairia cheia e o branco perderia o volume.
+  LUZ_DOS_ELEMENTOS.uElCeu.value.setScalar(0.42);
+  if (v.grade) {
+    const g = new THREE.GridHelper(60, 120, '#3f5a30', '#3f5a30');
+    g.position.y = 0.004;
+    cena.add(g);
+  }
   const triangulos: Record<string, number> = {};
   for (const p of v.pecas) {
     const c = new CorpoAnimal(p.codigo, p.pele);
