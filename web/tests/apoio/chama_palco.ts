@@ -35,8 +35,8 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
       getRenderTarget: () => estado.alvo, setRenderTarget: (a: unknown) => { estado.alvo = a; },
       getClearAlpha: () => estado.alfa, getClearColor: (c: THREE.Color) => c.copy(estado.cor), setClearColor: (c: THREE.ColorRepresentation, a: number) => { estado.cor.set(c); estado.alfa = a; },
       render: (cena: THREE.Scene) => {
-        const [malha] = cena.children as THREE.Mesh[];
-        if ((malha.material as THREE.Material).name !== 'chama-grumos') return;
+        const malha = (cena.children as THREE.Mesh[]).find((m) => (m.material as THREE.Material).name === 'chama-grumos');
+        if (!malha) return;
         pintou.vezes++;
         geo = malha.geometry as THREE.InstancedBufferGeometry;
       },
@@ -44,7 +44,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (): number => regra.fumaca }, regra = { fumaca: 1 };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
     palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
@@ -53,7 +53,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, camera, cola, pintou, janela, estado, palco,
+    chama, conta: vista.conta, regra, camera, cola, pintou, janela, estado, palco,
     /** A janela trocou, com o fogo dela. */
     trocar(f: FaceDoFogo['grade']): void {
       face.grade = f;

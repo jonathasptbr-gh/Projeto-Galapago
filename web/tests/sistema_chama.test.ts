@@ -31,9 +31,11 @@ describe('a chama e a fumaça no quadro', () => {
     expect(p.conta().instancias).toBeGreaterThan(4 * 12);
     expect(p.conta().nuvens).toBeGreaterThan(0);
     f.apagar();
-    p.anda(1);
-    expect(p.cola.visible).toBe(true);
-    p.anda(6);
+    p.regra.fumaca = 0;
+    p.anda(8);
+    expect(p.conta().nuvens, 'a do alto fica').toBeGreaterThan(0);
+    p.anda(12);
+    expect(p.conta().nuvens).toBe(0);
     expect(p.cola.visible).toBe(false);
     const parou = p.pintou.vezes;
     p.anda(1);
@@ -118,7 +120,7 @@ describe('a chama e a fumaça no quadro', () => {
       f.acender(49, 40);
       const p = palcoDaChama(f);
       p.anda(0.2);
-      expect(p.conta().instancias).toBe(0);
+      expect(p.conta().instancias, 'só a fumaça').toBe(p.conta().nuvens);
       expect(p.cola.visible).toBe(true);
       const g = cordao(2), so = palcoDaChama(g, { altura: 45 });
       so.anda(2);
@@ -179,7 +181,7 @@ describe('a chama e a fumaça no quadro', () => {
   it('a língua alta da árvore cabe na camada, deitada pelo vento', () => {
     const f = cordao(2), dentro = (): boolean => {
       const p = palcoDaChama(f, { altura: 90, pitch: -0.6 });
-      p.anda(3);
+      p.anda(1);
       const [x0, , x1, y1] = p.conta().caixa, q = new THREE.Vector3(40 + 0.96 * 10, 8.5, 40.5).project(p.camera);
       return q.x > x0 && q.x < x1 && q.y < y1;
     };

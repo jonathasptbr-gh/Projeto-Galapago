@@ -3,8 +3,9 @@
  * quadro que os pinta (`chama_view`). Só lê o fogo; no Artístico, quem desenha é a chama facetada (`fogo_view`).
  */
 import * as THREE from 'three';
+import fogoJson from '../../../dados/fogo.json';
 import { INTEIRA, criarChamaView } from '../chama_view';
-import { CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
+import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
 import { Rng } from '../sim/rng';
 import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
@@ -14,12 +15,16 @@ const PASSO_S = 1 / 20;
 const LISTA = 1800;
 /** O que passa da borda da tela e ainda entra: a língua alta, o clarão e a luz no chão (m). */
 const MARGEM = 4;
-/** A fumaça e a língua cedem a esta parte do vento do lugar (m/s por unidade de força). */
+/** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
 
 export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
   const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
+  const ar: ArDaFumaca = {
+    leva: (x, z) => { const v = jogo.vento.em(x, z); return { x: v.x * fogoJson.fumaca.leva_ms, y: v.y * fogoJson.fumaca.leva_ms }; },
+    regra: (x, z) => jogo.fogo.fumaca(x, z),
+  };
   let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
 
   /** O campo da janela de agora, com o calor que a anterior tinha. */
@@ -63,7 +68,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
         vento.x += (v.x * VENTO_MS - vento.x) * k;
         vento.y += (v.y * VENTO_MS - vento.y) * k;
         c.passo(grade, sobra);
-        nuvens.passo(c, chao!, vento, tempo, sobra);
+        nuvens.passo(c, chao!, ar, tempo, sobra);
         vista.calorMudou();
         sobra = 0;
       }

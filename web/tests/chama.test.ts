@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import fogoJson from '../../dados/fogo.json';
 import { nivelDaChama } from '../src/chama_view';
-import { CAMPOS, CampoDaChama, ChaoDaChama, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
+import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
+import { FUMACA_ESCONDE, Fumaca } from '../src/sim/fumaca';
+import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, LADRILHOS, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
 import { Rng } from '../src/sim/rng';
 import { type FogoFalso, fogoFalso } from './apoio/chama_palco';
 
@@ -111,6 +114,28 @@ describe('os pedaços que ardem', () => {
     }
     expect(listar(f, { cabem: 1000 })).toHaveLength(4 * listar(f, { inteira: true, cabem: 1000 }).length);
   });
+  it('o leito ladrilha a célula sem folga nem sobra, e os cantos dele ficam no chão, também na encosta torta', () => {
+    const f = fogoFalso(20, 20, [-300, 200]), torta = (x: number, z: number): number => 2 + 0.6 * (x + 290) - 0.3 * (z - 210) + 0.4 * ((x * 7 + z * 3) % 5);
+    for (let x = 8; x < 12; x++) for (let z = 8; z < 12; z++) f.acender(x, z);
+    for (const inteira of [false, true]) {
+      const base = [-290, 1, 210] as [number, number, number], lado = inteira ? 1 : 0.5, l = listar(f, { altura: torta, base, inteira, cabem: 1000 }), vistos = new Set<string>();
+      const alturaEm = (x: number, z: number): number => {
+        const a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b, h = (i: number, j: number): number => torta(a + i + base[0], b + j + base[2]);
+        return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v - base[1];
+      };
+      for (const p of l) {
+        // A conta do vértice (`chama_view`).
+        const cz = p[10] % LADRILHOS, x0 = ((p[10] - cz) / LADRILHOS - LADRILHOS / 2) / 2, z0 = (cz - LADRILHOS / 2) / 2;
+        vistos.add(`${x0},${z0}`);
+        for (const a of [0.001, 0.999]) for (const b of [0.001, 0.999]) {
+          const x = x0 + a * lado, z = z0 + b * lado, dx = x - p[0], dz = z - p[2];
+          expect(p[1] + dx * p[5] + dz * p[6] + p[11] * dx * dz).toBeCloseTo(alturaEm(x, z), 3);
+        }
+      }
+      expect(vistos.size, 'nenhum ladrilho repetido').toBe(l.length);
+      expect(l.length * lado * lado, 'a área inteira das células').toBe(listar(f, { inteira: true, cabem: 1000 }).length);
+    }
+  });
   it('o foco sozinho junta as raízes no meio; na massa cheia elas se espalham', () => {
     expect(juntaDaRaiz(0, 1, 0).aperta).toBeCloseTo(0.6);
     expect(juntaDaRaiz(1, 1, 1)).toEqual({ aperta: 0, desloca: 0 });
@@ -134,9 +159,10 @@ describe('os pedaços que ardem', () => {
 });
 
 describe('a fumaça', () => {
+  const ar = (x: number, y = 0, regra = 1): ArDaFumaca => ({ leva: () => ({ x, y }), regra: () => regra });
   const soltar = (f: FogoFalso, s: number): NuvensDeFumaca => {
     const n = new NuvensDeFumaca(new Rng(5)), c = campoDe(f), chao = chaoDe(f, () => 7);
-    for (let i = 0; i < s * 20; i++) n.passo(c, chao, { x: 1, y: 0 }, i / 20, 1 / 20);
+    for (let i = 0; i < s * 20; i++) n.passo(c, chao, ar(1), i / 20, 1 / 20);
     return n;
   };
   it('incêndio grande solta mais que o foco, e nunca passa do teto', () => {
@@ -151,18 +177,67 @@ describe('a fumaça', () => {
   it('sobe do chão, cresce e anda com o vento; sem fogo as que há acabam', () => {
     const f = fogoFalso();
     for (let x = 30; x < 50; x++) f.acender(x, 40);
-    const nuvens = soltar(f, 6), n = nuvens.vivas[0], a = { x: 0, y: 0, z: 0, r: 0, idade: 0 }, b = { ...a };
+    const nuvens = soltar(f, 6), n = nuvens.vivas.find((v) => !v.rasteira)!, a = { x: 0, y: 0, z: 0, r: 0, idade: 0 }, b = { ...a };
     nuvemEm(n, n.em, a);
     nuvemEm(n, n.em + 3, b);
     expect(a.y).toBeGreaterThan(7);
     expect(b.y).toBeGreaterThan(a.y + 2);
     expect(b.r).toBeGreaterThan(a.r);
     expect(b.x).toBeGreaterThan(a.x + 1);
-    nuvemEm({ ...n, vz: 2 }, n.em + 3, b);
-    expect(b.z, 'e o vento de z também a leva').toBeCloseTo(a.z + 6);
+    nuvemEm({ ...n, vz: 2 }, n.visto + 3, b);
+    expect(b.z, 'e o vento de z também a leva').toBeCloseTo(n.z + 6);
     f.apagar();
-    nuvens.passo(campoDe(f), chaoDe(f), { x: 1, y: 0 }, 20, 1 / 20);
+    nuvens.passo(campoDe(f), chaoDe(f), ar(1), 30, 1 / 20);
     expect(nuvens.vivas).toHaveLength(0);
+  });
+  it('entre um passo e outro ela anda sem salto, e vira com o vento', () => {
+    const f = fogoFalso();
+    f.acender(40, 40);
+    const nuvens = soltar(f, 3), campo = campoDe(f), chao = chaoDe(f), n = nuvens.vivas[0], a = { x: 0, y: 0, z: 0, r: 0, idade: 0 }, b = { ...a };
+    nuvemEm(n, 3, a);
+    nuvens.passo(campo, chao, ar(0, 3), 3, 1 / 20);
+    nuvemEm(n, 3, b);
+    expect([b.x, b.z]).toEqual([a.x, a.z]);
+    for (let i = 1; i < 30; i++) nuvens.passo(campo, chao, ar(0, 3), 3 + i / 20, 1 / 20);
+    expect(n.vz).toBeGreaterThan(2);
+    expect(n.vx).toBeLessThan(0.6);
+  });
+  it('apagado o fogo, a do alto fica por bem mais tempo e bem acima da comum', () => {
+    const f = fogoFalso();
+    for (let x = 30; x < 50; x++) f.acender(x, 40);
+    const nuvens = soltar(f, 8), frio = campoDe(fogoFalso()), chao = chaoDe(f, () => 7), em = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
+    for (let i = 0; i < 9 * 20; i++) nuvens.passo(frio, chao, ar(1, 0, 0), 8 + i / 20, 1 / 20);
+    expect(nuvens.vivas.length).toBeGreaterThan(2);
+    for (const n of nuvens.vivas) {
+      expect(n.rasteira, 'sem fumaça na regra, a rasteira sumiu').toBe(false);
+      nuvemEm(n, 17, em);
+      expect(em.y).toBeGreaterThan(7 + 6);
+    }
+  });
+  it.each([[1, 0.5], [7, 0.3], [42, 0.8]])('a rasteira se vê onde a da regra esconde, e não além de onde ela existe (semente %i, vento %f)', (semente, vento) => {
+    const L = 80, fogo = new Fogo(L, L, [0, 0], semente, fogoJson), regra = new Fumaca(L, L, [0, 0], fogoJson), nuvens = new NuvensDeFumaca(new Rng(semente));
+    for (let i = 0; i < L * L; i++) fogo.definirCelula({ x: i % L, y: Math.floor(i / L) }, { capim: i % L < 26 ? 1 : 0, arbusto: 0.15, arvore: 0, umidade: 0.15 });
+    for (let y = 34; y < 47; y += 3) for (let x = 14; x < 24; x += 3) fogo.acender({ x, y });
+    const campo = new CampoDaChama(L, L, [0, 0]), chao = new ChaoDaChama(L, L, [0, 0], () => 0), sopro = (): { x: number; y: number } => ({ x: vento, y: 0 });
+    const doAr: ArDaFumaca = { leva: () => ({ x: vento * fogoJson.fumaca.leva_ms, y: 0 }), regra: (x, z) => regra.em(x, z) }, em = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
+    const vistas: { x: number; z: number; r: number }[] = [];
+    let ate = 0;
+    for (let i = 0; i < 16 * 20; i++) {
+      fogo.passo(1 / 20, AMBIENTE_NEUTRO);
+      regra.passo(1 / 20, fogo, sopro);
+      campo.passo(fogo, 1 / 20);
+      nuvens.passo(campo, chao, doAr, i / 20, 1 / 20);
+      if (i < 10 * 20 || i % 10) continue;
+      for (let x = 0; x < L; x++) for (let z = 0; z < L; z++) if (regra.em(x, z) >= FUMACA_ESCONDE) ate = Math.max(ate, x);
+      for (const n of nuvens.vivas) if (n.rasteira && n.densa > 0.3) {
+        nuvemEm(n, i / 20, em);
+        vistas.push({ x: em.x, z: em.z, r: em.r });
+        expect(em.y, 'rente ao chão').toBeLessThan(3);
+        expect(regra.em(em.x, em.z)).toBeGreaterThan(0.05);
+      }
+    }
+    expect(ate, 'a da regra passa do fogo').toBeGreaterThan(30);
+    expect(Math.max(...vistas.map(({ x, r }) => x + r))).toBeGreaterThan(ate - 1);
   });
 });
 
