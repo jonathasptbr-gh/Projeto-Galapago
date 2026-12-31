@@ -42,6 +42,9 @@ Regras fechadas com o operador; o visual espera as imagens. O de hoje está no [
 - **A brasa voa com o vento e acende onde cai,** só no mato seco (decidido pelo operador): o incêndio pode pular um riacho, e o vento das habilidades a leva mais longe.
 - **A fumaça avisa de longe, esconde quem está dentro e espanta os bichos,** sem ferir; o vento a leva embora (decidido pelo operador).
 - **O que o jogador viu queimar fica salvo exatamente como foi** (decidido pelo operador). Longe dele, o fogo não congela nem para à toa, mas não se calcula ao vivo: na volta, uma conta por alto diz até onde foi e quanto já rebrotou.
+- **Etapas** (divisão do agente), sem esperar as imagens: **VF1a**, regra do vento local (faixa com direção, anel, sucção, coluna, ar parado; quem empurra o corpo é a E6b); depois **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva).
+  - Com as imagens: **VF1b**, o lugar reage e o anel (depois da a; respingo encosta no CM2), e **VF1d**, desenho do fogo (depois da c; hoje o teto é de 48 chamas, e o risco de FPS é a fumaça transparente).
+  - **VF1e**, corte e queda da árvore: depois do CM1 (mesma flora) e até a lâmina, na E6e.
 
 ## Pontos de interesse
 
