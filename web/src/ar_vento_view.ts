@@ -16,7 +16,7 @@ import { GLSL_ESTILO_CHAO } from './estilo_chao';
 import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
 import { glslRuido } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
-import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
+import { GLSL_COR_MEDIA_GRAMA } from './cor_grama';
 import { MAX_SOLTAS, MODO_PECA, SoltasNoVento, type CoresPorEstacao } from './sim/ar_vento';
 import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
 import { AnelDoPulo, MAX_ANEIS, MAX_NEVOAS, PECAS_ANEL, PONTOS_NEVOA } from './sim/anel_pulo';

@@ -128,7 +128,7 @@ describe('mediump no fragmento', () => {
     for (const mat of todos()) lados(mat);
     const visto = (nome: string) => ULTIMO_MEDIUMP.get(nome)!;
     expect(visto('grama').locais).toEqual(expect.arrayContaining(['outgoingLight', 'corPintada', 'laminaFundo', 'corGrama', 'gramaHash', 'sombraNuvem']));
-    expect(visto('grama').varyings).toEqual(['vUvY', 'vNeve', 'vUmido', 'vQuente', 'vCampo', 'vNormalCima']);
+    expect(visto('grama').varyings).toEqual(['vUvY', 'vNeve', 'vUmido', 'vQuente', 'vCampo', 'vNaTerra', 'vNormalCima']);
     expect(visto('grama-cartao').locais).toEqual(expect.arrayContaining(['corCartao', 'cartaoHash']));
     expect(visto('flor').uniformes).toEqual(['uFlorA', 'uFlorB', 'uFlorC']);
     expect(visto('grama-beira').locais).toEqual(expect.arrayContaining(['beiraCor', 'beiraPalha']));

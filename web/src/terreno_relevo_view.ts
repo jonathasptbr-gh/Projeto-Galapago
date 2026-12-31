@@ -40,7 +40,7 @@ import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFO
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
-import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NO_QUADRADO } from './relevo_view';
+import { COR_DA_TRILHA, COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NA_SERRA, NO_MONTE, NO_QUADRADO } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { encadearRemendo, remendar } from './remendo';
 import { AVANCO_MAX, RECUO_MAX } from './sim/beira_viva';
@@ -678,10 +678,11 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
 
 /** LC5: a trilha de bicho da mata é a terra da clareira (`chao_view`), mais batida, com a beira roída pelo grão. */
 const TERRA_NA_TRILHA = [
+  ['float terraCor = terraFaixas.y;', `float terraCor = max(terraFaixas.y, ${COR_DA_TRILHA('vTrilhaChao')} * faceUp);`],
   [
-    'float terraChao = pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0;',
+    'float terraChao = terraFaixas.x;',
     `float terraTrilha = vTrilhaChao > 0.0 ? smoothstep(0.16, 0.42, vTrilhaChao + (grao - 0.5) * 0.3 * smoothstep(0.0, 0.1, vTrilhaChao)) * faceUp : 0.0;
-      float terraChao = max(terraTrilha, pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0);`,
+      float terraChao = max(terraTrilha, terraFaixas.x);`,
   ],
   ['float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;', 'float batida = max(0.4 * terraTrilha, smoothstep(0.10, 0.55, sp.a) * uPegadaForca);'],
 ] as const;
@@ -698,7 +699,7 @@ const CLAREIRA_NA_SERRA = [
   'float pesoTerra = grama * faceUp * uChaoTerraForca;',
   'float pesoTerra = grama * faceUp * uChaoTerraForca * (1.0 - serraMarca);',
 ] as const;
-const MARCA_NO_CHAO = ['float leitoMarca = 1.0;', 'float leitoMarca = 1.0;\n      float serraMarca = smoothstep(0.02, 0.07, vPesosBioma.y);'] as const;
+const MARCA_NO_CHAO = ['float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float serraMarca = ${NA_SERRA('vPesosBioma')};`] as const;
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, terraMiolo, terraPeso);',
@@ -759,7 +760,7 @@ function fragmentoDoChao(): string {
     ? base.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : base;
   if (!MONTANHA.ligada) return codigo.replaceAll(' FORA_DA_MONTANHA', '');
   return codigo.replaceAll('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
-    .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = clamp((1.0 - dot(vPesosBioma, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0);
+    .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = ${NO_MONTE('vPesosBioma')};
       float mtVerde = 1.0, mtQueda = 0.0;
       vec3 mtQuedaCor = vec3(0.0);
       vec2 mtRelevo = vec2(0.0);

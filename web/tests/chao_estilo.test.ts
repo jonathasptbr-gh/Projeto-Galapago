@@ -71,7 +71,7 @@ describe('estilo pintado — chão e grama', () => {
     const { map } = malhas.camadas.cartoes[0].material as THREE.MeshLambertMaterial;
     expect([map!.generateMipmaps, map!.mipmaps!.length]).toEqual([false, Math.log2(CARTAO_LADO) + 1]);
     for (const sh of [cartao, cerda]) {
-      expect(sh.vertexShader).toContain('estiloTerra(');
+      expect(sh.vertexShader).toContain('aEstilo.y');
       expect(sh.vertexShader).toContain('uGramaAltura');
       expect(sh.fragmentShader).toContain('corPintada');
       expect(sh.fragmentShader.split('#include <color_fragment>').length - 1).toBe(1);
@@ -79,14 +79,15 @@ describe('estilo pintado — chão e grama', () => {
       expect(sh.uniforms.uChaoMancha).toBeDefined()
     }
     expect(cerda.vertexShader).toContain('uGramaLargura');
-    expect(chao.fragmentShader).toContain('estiloTerra(vChaoXZ)');
+    expect(chao.fragmentShader).toContain('estiloTerraFaixas(vChaoXZ)');
     expect(chao.fragmentShader).toContain('estiloTinta(quenteChao)');
     expect(chao.uniforms.uChaoTerra).toBeDefined();
     // LC10: o ladrilho dos restos pinta a clareira.
     expect(chao.uniforms.tRestos).toBeDefined();
     expect(chao.fragmentShader).toContain('cor = mix(cor, terraMiolo, terraPeso);');
     // O piso do gramado sai da conta de cor da lâmina, com os uniforms dela e a mesma mancha do campo.
-    expect(chao.fragmentShader).toContain('corMediaDaGrama(quenteGrama, 0.5, 0.30) * corDoCampo(estiloCampo(vChaoXZ)), verdeChao)');
+    expect(chao.fragmentShader).toContain('cor = mix(cor, corDoPiso(quenteGrama, vChaoXZ), verdeChao)');
+    expect(chao.fragmentShader).toContain('return corMediaDaGrama(quente, 0.5, 0.30) * corDoCampo(estiloCampo(xz));');
     expect(chao.uniforms.uGramaA).toBe(cerda.uniforms.uGramaA);
     for (const sh of [cartao, cerda]) expect(sh.vertexShader).toContain('vCampo = corDoCampo(aEstilo.z);');
   });

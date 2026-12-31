@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
-import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
+import { GLSL_COR_DO_PISO } from './cor_grama';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { LADO_RESTOS, RESTOS_U, TOM_TERRA, ladrilhoDosRestos } from './sim/chao_restos';
@@ -313,9 +313,6 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       #endif
       vChaoXZ = chaoMundo.xz;`;
 
-/** A que altura da lâmina o piso do gramado tira a cor. */
-const PISO_DO_GRAMADO = 0.3;
-
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform sampler2D tMascaraGrama;
@@ -339,14 +336,7 @@ uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
 ${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}
-uniform vec3 uGramaA;
-uniform vec3 uGramaB;
-uniform float uGramaVariacao;
-uniform float uGramaMatiz;
-uniform float uGramaBaseTom;
-uniform vec3 uGramaBaseCor;
-uniform float uGramaPontaTom;
-${GLSL_COR_MEDIA_GRAMA}`;
+${GLSL_COR_DO_PISO}`;
 
 /**
  * Depois do `map_fragment` (o `color_fragment`, do `nuvens.ts`, vem logo em
@@ -375,7 +365,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // O ruído da clareira só roda onde o peso dela não é zero (fora do gramado,
       // encosta íngreme ou força 0 o produto já seria 0).
       float pesoTerra = grama * faceUp * uChaoTerraForca;
-      float terraChao = pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0;
+      vec2 terraFaixas = pesoTerra > 0.0 ? estiloTerraFaixas(vChaoXZ) * pesoTerra : vec2(0.0);
+      float terraChao = terraFaixas.x;
 
       // 1) Detalhe: grão de vegetação multiplicando a cor do vértice; só
       //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
@@ -387,7 +378,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       float quenteGrama = quenteChao;
       vec3 corSemVerde = cor;
       float verdeChao = smoothstep(0.1, 0.9, gramaNaBorda + (grao - 0.5) * 0.3) * faceUp * pisoVerde;
-      if (verdeChao > 0.0) cor = mix(cor, corMediaDaGrama(quenteGrama, 0.5, ${PISO_DO_GRAMADO.toFixed(2)}) * corDoCampo(estiloCampo(vChaoXZ)), verdeChao);
+      if (verdeChao > 0.0) cor = mix(cor, corDoPiso(quenteGrama, vChaoXZ), verdeChao);
       // LC10: a terra da clareira, com torrão, pedrinha, graveto, raiz e folha
       // seca (\`sim/chao_restos\`), úmida e escura junto da grama. A folha
       // cresce com a serapilheira da estação, e a pata a varre e bate a terra.
@@ -401,8 +392,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;
         float folhaSolta = smoothstep(0.0, 0.12, resto.b - mix(0.7, 0.2, smoothstep(0.1, 0.5, sp.b))) * (1.0 - 0.85 * batida);
         float restoDuro = smoothstep(0.35, 0.65, resto.g) * (1.0 - 0.6 * batida);
-        // A borda esfarela no torrão em vez de seguir uma linha.
-        terraRota = terraChao * max(smoothstep(0.0, 0.5, terraChao + (resto.r - ${TOM_TERRA.toFixed(2)}) * 1.6), smoothstep(0.3, 0.6, terraChao));
+        // Do verde do piso à terra em degradê, com o torrão furando antes; onde a grama acaba, só terra.
+        float terraCor = terraFaixas.y;
+        terraRota = max(uChaoTerraForca, terraChao) * smoothstep(0.0, 0.85, terraCor + (resto.r - ${TOM_TERRA.toFixed(2)}) * 3.9 * terraCor * max(0.0, uChaoTerraForca - terraCor));
         terraSolta = uChaoTerra * mix(0.74, 1.12, smoothstep(0.25, 0.8, terraChao)) * (1.0 - 0.22 * batida);
         terraSolta = mix(terraSolta, mix(vec3(0.33, 0.31, 0.27), vec3(0.22, 0.14, 0.08), resto.a), restoDuro);
         terraSolta = mix(terraSolta, uSerapilheiraCor, folhaSolta);
@@ -410,8 +402,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         terraSolta *= luzResto;
       }
       // O miolo da clareira é a terra sobre o chão do bioma, e não sobre o verde do piso.
-      vec3 terraMiolo = mix(corSemVerde, terraSolta, max(uChaoTerraForca, terraRota));
-      float terraPeso = min(1.0, terraRota / max(uChaoTerraForca, 0.01));
+      float terraCheia = max(uChaoTerraForca, terraChao);
+      vec3 terraMiolo = mix(corSemVerde, terraSolta, terraCheia);
+      float terraPeso = terraRota / max(terraCheia, 0.01);
       cor = mix(cor, terraMiolo, terraPeso);
 
       // 2) Umidade: escurece e esfria. O smoothstep faz a chuva LEVE aparecer

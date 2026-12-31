@@ -218,7 +218,7 @@ O gramado é cheio e lê como massa: o furo que sobra tem a [cor da grama](arte.
   A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `grama_encosta.test.ts`.
 - **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): de semente fixa e quase cinza, porque a cor vem da estação. No cartão o alfa é a distância à silhueta (`alfaDaBeira`), e a beira se mistura ao gramado. O fundo é o de toda [folhagem recortada](render.md#folhagem-recortada).
 - **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base um pouco mais escura que a ponta); a grama recebe sombra (menos a flor) e não projeta.
-- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
+- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão. Na borda da terra o chão vai ao verde em degradê e o pé do fio leva a cor dela (`vNaTerra`).
 - **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).
 
 **O que o quadro desenha:** cada chunk em trechos, cada um com a **caixa real** das plantas em repouso (`sim/grama_caixas.ts`) mais o que o shader mexe (`FOLGA_DINAMICA`). Pré-passe, contorno do cartão, lâmina mínima e trechos estão no [desenho](render.md#folhagem-recortada).

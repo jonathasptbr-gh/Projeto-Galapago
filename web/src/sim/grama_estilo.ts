@@ -34,7 +34,7 @@ export interface ParamsEstiloGrama {
   terraLimiar: number;
 }
 
-/** Números por instância no `aEstilo`: quente, terra, campo. */
+/** Números por instância no `aEstilo`: quente, terra (negativa na beira da trilha de bicho, que só pinta o pé: `mapa/estilo_no_lugar`), campo. */
 export const PASSO_ESTILO = 3;
 
 const f = Math.fround;
@@ -53,8 +53,9 @@ const K_123 = f(12.3);
 const K_27 = f(2.7);
 const K_33T = f(3.3);
 const K_012 = f(0.12);
-/** LC10: a grama avança esta faixa do ruído clareira adentro, cada vez mais rala; a do chão pintado é `K_012`. */
-const K_RALA = f(0.155);
+/** LC10: a grama avança esta faixa do ruído clareira adentro, cada vez mais rala; a cor do chão chega à terra na mesma faixa, e a terra batida, em `K_012`. */
+export const FAIXA_RALA = 0.155;
+const K_RALA = f(FAIXA_RALA);
 const K_137 = f(1.37);
 const K_51 = f(5.1);
 const K_97 = f(9.7);

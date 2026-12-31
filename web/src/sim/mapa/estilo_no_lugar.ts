@@ -2,9 +2,10 @@
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { estilizarLoteAosPoucos, FIOS_POR_PASSO, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
 import type { LoteGrama } from '../grama_lote';
+import { smoothstep } from '../rng';
 import { tomDoAlto } from './cobertura_montanha';
 import { tomDosMontes } from './grama_alta';
-import { MATA_ZONAS, tomNaMata } from './mata_zonas';
+import { MATA_ZONAS, terraDaTrilha, tomNaMata } from './mata_zonas';
 import { MONTANHA } from './montanha';
 import { serraPorCima } from './serra';
 import { douradoDaSerra } from './zonas_serra';
@@ -57,6 +58,13 @@ export function tomDoChunk(x0: number, z0: number, tamanho: number, resolucao: n
   return out;
 }
 
+/**
+ * Quanto (0 a 0,5) o pé do fio na beira da trilha de bicho leva a cor da terra. Vai no canal da clareira com o
+ * sinal trocado: a cor lê o módulo, e só a clareira, positiva, encurta o fio.
+ */
+const peNaTrilha = (x: number, z: number, semente: number): number =>
+  (MATA_ZONAS.ligada ? 0.5 * smoothstep(0.1, 0.45, terraDaTrilha(x, z, semente)) : 0);
+
 /** O estilo do lote (`estilizarLoteAosPoucos`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
 export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
   return deUmaVez(estilizarNoLugarAosPoucos(lote, p));
@@ -72,6 +80,8 @@ export function* estilizarNoLugarAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama
     for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) {
       if (i % (FIOS_POR_PASSO * PASSO_ESTILO) === 0) yield;
       e[i] = tom(e[i], m[j + 12], m[j + 14]);
+      const naTrilha = peNaTrilha(m[j + 12], m[j + 14], lote.semente);
+      if (naTrilha > e[i + 1]) e[i + 1] = -naTrilha;
     }
   }
   return lote;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { glslRuido } from './glsl_comum';
-import { CAMPO } from './sim/grama_estilo';
+import { CAMPO, FAIXA_RALA } from './sim/grama_estilo';
 
 /**
  * CHÃO E GRAMA PINTADOS (E5 da adaptação, `docs/guias/arte.md#o-visual-do-jogo`).
@@ -52,14 +52,14 @@ float estiloQuente(vec2 xz) {
   float n = estiloRuido(p) * 0.65 + estiloRuido(p * 2.3 + 7.1) * 0.35;
   return smoothstep(0.3, 0.7, n);
 }
-// Clareira de terra (0–1).
-float estiloTerra(vec2 xz) {
+// Clareira de terra (0–1): x na faixa em que o chão bate, y na da cor, que chega à terra onde a grama acaba.
+vec2 estiloTerraFaixas(vec2 xz) {
   vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);
   float n = estiloRuido(p) * 0.7;
   // O segundo ruído soma no máximo 0,3: abaixo disto a clareira é zero sem ele.
-  if (n + 0.3 <= uChaoTerraLimiar) return 0.0;
+  if (n + 0.3 <= uChaoTerraLimiar) return vec2(0.0);
   n += estiloRuido(p * 2.7 + 3.3) * 0.3;
-  return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);
+  return vec2(smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n), smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + ${FAIXA_RALA}, n));
 }
 // O campo: a cor em manchas largas do mundo, o mesmo no chão e na lâmina.
 ${ruidoDoCampo()}

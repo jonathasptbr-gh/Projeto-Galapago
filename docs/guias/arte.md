@@ -13,7 +13,7 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 ## O visual do jogo
 
-Arquivos: `estilo.ts`, `estilo_chao.ts`, `sim/chao_restos.ts`
+Arquivos: `estilo.ts`, `estilo_chao.ts`, `cor_grama.ts`, `sim/chao_restos.ts`
 
 Dados: `estilo.json`
 
@@ -44,9 +44,9 @@ Dados: `estilo.json`
 
 - **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam.
   - **O piso do gramado tem a cor da grama de cima** (operador): o chão usa a conta da lâmina (`corMediaDaGrama`) e as manchas largas do campo (`estiloCampo`), com o tom do lugar por vértice (`tomDoChunk`: bosque, monte, montanha, serra). O furo entre as lâminas não lê como terra.
-  - Pedra, terra, lama, praia, barranco e leito descontam em `pisoVerde`: chão novo que não é gramado desconta também. O miolo da clareira é a terra sobre a cor do bioma, sem o verde.
+  - Pedra, terra, lama, praia, barranco e leito descontam em `pisoVerde`: chão novo que não é gramado desconta também. O miolo da clareira é a terra sobre a cor do bioma, sem o verde: a cor dela acaba onde a grama acaba (`FAIXA_RALA`).
 - **O tom é vivo:** a cor vem das massas (chão, copa, água, flor), não do ruído entre lâminas. A lâmina quase não muda da base à ponta, nem de um tufo ao outro (`grama_base`, `grama_variacao`), e o cartão do carpete tem pouco tom gravado (`CARTAO_PINTADO_TOM_BASE`).
-- **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`, faixa mais larga que a do chão pintado), e a terra esfarela na borda, mais escura e úmida.
+- **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`), e a terra esfarela na borda, mais escura e úmida.
   - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.
   - A folha aumenta com a serapilheira do outono; a pata a varre e bate a terra. Na montanha a clareira segue a da [rocha](render.md).
 - **Outono e inverno:** a lâmina recebe só parte do matiz pintado (`grama_matiz_estacao`), para a cor da estação aparecer.
@@ -55,7 +55,7 @@ Dados: `estilo.json`
 
 **Armadilhas:**
 
-- A mancha e a clareira têm a conta duas vezes: `GLSL_ESTILO_CHAO` no chão e `sim/grama_estilo.ts` na [grama](flora.md#grama). Mudou uma, mude a outra, senão piso e lâmina discordam. `estiloRala` só existe na grama.
+- A mancha, a do campo e a clareira têm a conta duas vezes: `GLSL_ESTILO_CHAO` no chão e `sim/grama_estilo.ts` na [grama](flora.md#grama). Mudou uma, mude a outra, senão piso e lâmina discordam.
 - Vento, neve, estação, oclusão e sombra de nuvem se encadeiam nos materiais por cima da tinta. Material novo entra pela [cadeia de remendos](render.md#o-quadro).
 
 ## Atmosfera

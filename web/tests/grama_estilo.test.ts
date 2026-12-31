@@ -23,6 +23,8 @@ import { criarChao } from '../src/chao_view';
 import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
+import { terraDaTrilha } from '../src/sim/mapa/mata_zonas';
+import { lugarDaMata } from './apoio/lugares_mata_zonas';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
@@ -137,9 +139,9 @@ describe('estilo da grama por instância', () => {
       'vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);',
       // A segunda parcela só falta onde nem o máximo dela (0,3) chega ao limiar: a conta é a mesma.
       'float n = estiloRuido(p) * 0.7;',
-      'if (n + 0.3 <= uChaoTerraLimiar) return 0.0;',
+      'if (n + 0.3 <= uChaoTerraLimiar) return vec2(0.0);',
       'n += estiloRuido(p * 2.7 + 3.3) * 0.3;',
-      'return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);',
+      'return vec2(smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n), smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.155, n));',
       // A mancha do campo: o chão a faz no pixel, com os números do preparo do fio.
       'float estiloCampo(vec2 xz) { return smoothstep(0.25, 0.75, estiloRuido(xz * vec2(0.55, 0.8) + 7.3) * 0.65 + estiloRuido(xz * vec2(1.7, 2.3) + 31.0) * 0.35); }',
     ]) {
@@ -261,7 +263,10 @@ describe('estilo da grama por instância', () => {
             saiu++;
             continue;
           }
-          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * PASSO_ESTILO], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * PASSO_ESTILO + 1], t) && Object.is(eb[j * PASSO_ESTILO + 2], Math.fround(estiloCampo(x, z)));
+          let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * PASSO_ESTILO], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * PASSO_ESTILO + 2], Math.fround(estiloCampo(x, z)));
+          // Na beira da trilha a terra vai negativa: o pé leva a cor dela, e o fio não encurta.
+          const terra = eb[j * PASSO_ESTILO + 1];
+          certa &&= terra < 0 ? -terra > t && terraDaTrilha(x, z, 42) > 0.1 : Object.is(terra, t);
           for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
           if (!certa) {
             erradas++;
@@ -337,7 +342,7 @@ describe('estilo da grama por instância', () => {
     // O shader lê o estilo do atributo (sem os hashes por vértice).
     const sh = compilar(malha.material as THREE.Material);
     expect(sh.vertexShader).toContain('attribute vec3 aEstilo;');
-    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+vCampo = corDoCampo\(aEstilo\.z\);\s+float estiloTerraInst = aEstilo\.y;/);
+    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+vCampo = corDoCampo\(aEstilo\.z\);\s+\/\/.*\s+float estiloTerraInst = max\(aEstilo\.y, 0\.0\);\s+vNaTerra = smoothstep\(0\.0, 0\.5, abs\(aEstilo\.y\)\);/);
     expect(sh.vertexShader).not.toContain('estiloQuente(gramaMundo.xz)');
     // Dispose: a malha solta o aEstilo dela e deixa a forma compartilhada.
     const pos = malha.geometry.getAttribute('position');
@@ -414,6 +419,21 @@ describe('o tom do lugar no piso', () => {
       }
     }
     expect(vistos).toBeGreaterThan(100);
+  });
+
+  it('o pé do fio leva a cor da terra na beira da trilha, sem encurtar, e só ali', () => {
+    let naBeira = 0, longe = 0;
+    for (const s of [42, 7]) {
+      const p = lugarDaMata('trilha', s, { x: 0, z: 0 })!;
+      const [{ lote: l }] = gramaDosChunks([[Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK)]], s, undefined, undefined, PARAMS);
+      for (const [m, e] of [[l.matrizesCartoes, l.estiloCartoes!], [l.matrizesTufos, l.estiloTufos!]]) for (let i = 0; i * PASSO_ESTILO < e.length; i++) {
+        const terra = terraDaTrilha(m[16 * i + 12], m[16 * i + 14], s), pe = e[i * PASSO_ESTILO + 1];
+        if (terra < 0.1) { longe++; expect(pe).toBeGreaterThanOrEqual(0); }
+        else if (terra > 0.3 && pe < -0.2) naBeira++;
+      }
+    }
+    expect(naBeira).toBeGreaterThan(20);
+    expect(longe).toBeGreaterThan(1000);
   });
 
   it('chega ao chão desenhado: o vértice e o material', () => {
