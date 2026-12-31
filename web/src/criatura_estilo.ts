@@ -2,6 +2,23 @@ import * as THREE from 'three';
 import type { EstiloCriatura } from './estilo';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { encadearRemendo } from './remendo';
+import { amaciarNormais } from './sim/normal_macia';
+
+/** Até que dobra (graus) o corpo lê como uma superfície só: o dorso e o flanco somem de placa; orelha, focinho e pata seguem com quina. */
+const DOBRA_MACIA = 50;
+
+/** Tira as placas do corpo: só a normal muda; triângulos, forma, ossos e sombra projetada são os do modelo. */
+export function amaciarCorpo(root: THREE.Object3D): void {
+  const pecas: { posicao: ArrayLike<number>; normal: Float32Array; indice: ArrayLike<number> | null }[] = [];
+  root.traverse((o) => {
+    const geo = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null;
+    const normal = geo?.getAttribute('normal');
+    if (!geo || !(normal?.array instanceof Float32Array)) return;
+    pecas.push({ posicao: geo.getAttribute('position').array, normal: normal.array, indice: geo.index?.array ?? null });
+    normal.needsUpdate = true;
+  });
+  amaciarNormais(pecas, DOBRA_MACIA);
+}
 
 /**
  * E7: pinta o pelo do Lobo.glb, não o modelo. O GLB não tem textura/UV:
@@ -19,7 +36,7 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (n
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      // Olhos e nariz continuam originais, inclusive seu brilho. Não recolore
+      // Olhos e nariz ficam com o material original, inclusive seu brilho. Não recolore
       // materiais desconhecidos se o ator vier a ganhar acessórios.
       if (!(mat as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
           (mat.name !== 'Main' && mat.name !== 'Main_Light')) continue;
