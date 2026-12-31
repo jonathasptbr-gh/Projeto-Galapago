@@ -29,11 +29,9 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clima.md#campo-de-vento).
 
-- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): vento sem névoa; pulo com o anel de névoa; poeira rala e rente ao chão, da cor da terra, só em terra nua e seca; no capim, folhas voando. Fumaça densa e escura, desfiada nas pontas, sem bolas.
+- **Escolhido em imagem** ([ensaio](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-ensaio/ensaio-vf1/LEIA.md), decidido pelo operador): pulo com o anel de névoa. Fumaça densa e escura, desfiada nas pontas, sem bolas.
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades.
-- **O vento não tem destaque; o lugar é que reage** (decidido pelo operador), e é assim que ele se vê: na água, respingos levados; na vegetação, folhas que sobem; na terra, poeira; na rocha, poeira e pedras menores.
-  - A ventania levanta pouca poeira e pouco respingo em lugar úmido (menos que no ensaio). O vento de habilidade é mais focado e forte, e levanta mais.
 - **A chama** ([imagem aprovada](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), operador): grumos macios que se mesclam, com volume. Ajustes: línguas de alturas bem diferentes, falhas no meio, frente menos reta. No Artístico, por ora, a facetada.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
@@ -43,7 +41,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **Etapas** (divisão do agente): **VF1c**, regra do fogo (seco que segue, brasa, fumaça, ferir, queimada salva). O fogo passa a ler a onda do anel, e os empurrões parados saem.
   - Medido (média de 40 casos; células queimadas sem pulo, com os empurrões e com a onda), por tempo entre o fogo e o pulo: campo 0,5 s: 24,5, 16,7 e 22; floresta 0,5 s: 23,6, 16,3 e 20,9; floresta 2 s: 23,6, 17,4 e 22,5; nos outros (campo 2 s, os dois a 5 s), menos de 1 de diferença.
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
-  - Depois: **VF1b**, o lugar reage e o anel (já pode começar; respingo encosta no CM2); **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
+  - Depois: **VF1b**, o anel do pulo (o lugar já [reage](../guias/clima.md#vento-visível)); **VF1d**, desenho do fogo (após a VF1c; o risco de FPS é a área transparente de chama e fumaça: teto de área); **VF1e**, corte e queda da árvore (após o CM1, até a E6e).
 
 ## Pontos de interesse
 

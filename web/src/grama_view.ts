@@ -48,7 +48,7 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
-import { PASSO_ESTILO, gradeDosFios, mesmoEstilo, quenteNaGrade, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { PASSO_ESTILO, cobertoDeFios, coberturaDosFios, gradeDosFios, mesmoEstilo, quenteNaGrade, type ParamsEstiloGrama } from './sim/grama_estilo';
 import { estilizarNoLugar } from './sim/mapa/estilo_no_lugar';
 
 /**
@@ -155,6 +155,8 @@ export interface Grama {
   uniforms: Record<string, THREE.IUniform>;
   /** B100: `SistemaGrama.quenteEm`. */
   quenteEm(x: number, z: number): number | undefined;
+  /** Há grama na tela neste ponto? Lê o lote carregado, nunca o mundo. */
+  coberto(x: number, z: number): boolean;
   /** Quantos tufos de cerda foram semeados (orçamento/relatório). */
   tufos: number;
   /** Quantos cartões do carpete foram semeados (orçamento/relatório). */
@@ -1501,6 +1503,7 @@ export interface SistemaGrama {
   malhasAosPoucos(lote: LoteGrama, origem: [number, number]): AosPoucos<MalhasGrama>;
   /** B100: a mancha (`aEstilo.x`) do fio carregado em (x, z), ou do mais perto a até 2 u. */
   quenteEm(x: number, z: number): number | undefined;
+  coberto(x: number, z: number): boolean;
   /** MA3b: uma instância degenerada de cada material do chão de pedras, para compilar no boot. */
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
@@ -1944,7 +1947,7 @@ export function criarSistemaGrama(
 
   // B100: os lotes na cena, com o canto deles, para `quenteEm`; a grade de
   // cada um nasce na primeira consulta.
-  const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; grade?: Float32Array }>();
+  const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; grade?: Float32Array; cobre?: Uint8Array }>();
   const quenteEm = (x: number, z: number): number | undefined => {
     for (const c of carregados) {
       if (x < c.x || z < c.z || x >= c.x + c.lado || z >= c.z + c.lado) continue;
@@ -1953,6 +1956,14 @@ export function criarSistemaGrama(
       if (q !== undefined) return q;
     }
     return undefined;
+  };
+
+  const coberto = (x: number, z: number): boolean => {
+    for (const c of carregados) {
+      if (x < c.x || z < c.z || x >= c.x + c.lado || z >= c.z + c.lado) continue;
+      if (cobertoDeFios((c.cobre ??= coberturaDosFios(c.lote, c.x, c.z, c.lado)), c.x, c.z, c.lado, x, z)) return true;
+    }
+    return false;
   };
 
   const malhasAosPoucos = function* (lote: LoteGrama, origem: [number, number]): AosPoucos<MalhasGrama> {
@@ -2258,6 +2269,7 @@ export function criarSistemaGrama(
     malhas: (lote, origem) => deUmaVez(malhasAosPoucos(lote, origem)),
     malhasAosPoucos,
     quenteEm,
+    coberto,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,
     folhasNoAr: sistemaFolhas.noAr,

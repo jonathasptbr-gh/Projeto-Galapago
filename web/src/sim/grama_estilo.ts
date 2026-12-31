@@ -154,6 +154,39 @@ export function quenteNaGrade(grade: Float32Array, x0: number, z0: number, lado:
   return undefined;
 }
 
+/** Células por unidade da `coberturaDosFios`, com quantos fios a célula está coberta (um só, na franja, não cobre) e o vão (células) entre fios que ainda é gramado. */
+const COBRE_POR_U = 2;
+const COBRE_FIOS = 2;
+const COBRE_VAO = 2;
+
+/** Que meias unidades do lote, com canto em (x0, z0), estão cobertas de grama (1): têm fios (cartões e cerdas) ou são um vão estreito entre fios. */
+export function coberturaDosFios(lote: LoteGrama, x0: number, z0: number, lado: number): Uint8Array {
+  const n = lado * COBRE_POR_U, grade = new Uint8Array(n * n);
+  for (const m of [lote.matrizesCartoes, lote.matrizesTufos]) for (let j = 0; j < m.length; j += 16) {
+    const cx = Math.floor((m[j + 12] - x0) * COBRE_POR_U), cz = Math.floor((m[j + 14] - z0) * COBRE_POR_U);
+    if (cx >= 0 && cz >= 0 && cx < n && cz < n && grade[cz * n + cx] < COBRE_FIOS) grade[cz * n + cx]++;
+  }
+  const tem = (cx: number, cz: number): boolean => cx >= 0 && cz >= 0 && cx < n && cz < n && grade[cz * n + cx] >= COBRE_FIOS;
+  /** Do outro lado da divisa o lote não se vê: vale como gramado, desde que haja fios deste lado. */
+  const fora = (cx: number, cz: number): boolean => cx < 0 || cz < 0 || cx >= n || cz >= n;
+  /** Há fios dos dois lados, neste rumo, com até `COBRE_VAO` células vazias no meio? */
+  const entre = (cx: number, cz: number, dx: number, dz: number): boolean => {
+    for (let a = 1; a <= COBRE_VAO; a++) for (let b = 1; a + b <= COBRE_VAO + 1; b++) {
+      const ax = cx - a * dx, az = cz - a * dz, bx = cx + b * dx, bz = cz + b * dz;
+      if (tem(ax, az) ? tem(bx, bz) || fora(bx, bz) : fora(ax, az) && tem(bx, bz)) return true;
+    }
+    return false;
+  };
+  return Uint8Array.from(grade, (_v, i) => {
+    const cx = i % n, cz = (i - cx) / n;
+    return tem(cx, cz) || entre(cx, cz, 1, 0) || entre(cx, cz, 0, 1) || entre(cx, cz, 1, 1) || entre(cx, cz, 1, -1) ? 1 : 0;
+  });
+}
+
+/** O ponto (dentro do lote) está coberto de fios? */
+export const cobertoDeFios = (grade: Uint8Array, x0: number, z0: number, lado: number, x: number, z: number): boolean =>
+  grade[Math.floor((z - z0) * COBRE_POR_U) * lado * COBRE_POR_U + Math.floor((x - x0) * COBRE_POR_U)] > 0;
+
 /** `estiloTerra(xz)`: clareira de terra, 0–1. */
 export function estiloTerra(x: number, z: number, p: ParamsEstiloGrama): number {
   return faixaDaTerra(x, z, p, K_012);

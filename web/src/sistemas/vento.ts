@@ -1,6 +1,6 @@
 /**
  * O VENTO: o campo (brisa, rajada e vento forte, `sim/vento`), os ventos locais (`sim/vento_local`) e as batidas nas árvores,
- * e o que disso chega ao desenho (`vento_view`, `vento_arvores_view`). A névoa, a poeira e as folhas no ar leem o que o `passo` devolve.
+ * e o que disso chega ao desenho (`vento_view`, `vento_arvores_view`). O que ele leva (`no_ar`) lê o que o `passo` devolve.
  */
 import ventoJson from '../../../dados/vento.json';
 import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from '../flora_vento';
