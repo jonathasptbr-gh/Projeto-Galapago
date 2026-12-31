@@ -66,8 +66,7 @@ const nosDaSerra = new GradeMemo(NO_DA_SERRA, 1, (x, z, semente, saida, o) => { 
 export function serraEm(x: number, z: number, semente: number): number {
   const i = x / NO_DA_SERRA, k = z / NO_DA_SERRA;
   if (!Number.isInteger(i) || !Number.isInteger(k)) return serraNoPonto(x, z, semente);
-  const o = nosDaSerra.no(i, k, semente);
-  return nosDaSerra.dados[o];
+  return nosDaSerra.doNo(0, i, k, semente);
 }
 
 function serraNoPonto(x: number, z: number, semente: number): number {
@@ -95,8 +94,7 @@ const lugares = new GradeMemo(GRADE_DA_SERRA, 3, (x, z, semente, saida, o) => {
   const exposto = clamp01(0.24 + 0.46 * alta - 0.38 * dobra + 0.22 * Math.max(-1, Math.min(1, sobe / BARLAVENTO)) - 0.4 * molha);
   let volta = 0;
   for (const [a, b] of EM_VOLTA) {
-    const q = serras.no(i + a, k + b, semente);
-    volta += (serras.dados[q] + pesoDaMontanha((i + a) * GRADE_DA_SERRA, (k + b) * GRADE_DA_SERRA, semente)) / EM_VOLTA.length;
+    volta += (serras.doNo(0, i + a, k + b, semente) + pesoDaMontanha((i + a) * GRADE_DA_SERRA, (k + b) * GRADE_DA_SERRA, semente)) / EM_VOLTA.length;
   }
   const larga = smoothstep(LARGA[0], LARGA[1], volta);
   saida[o] = exposto * (NA_ILHA + (1 - NA_ILHA) * larga);

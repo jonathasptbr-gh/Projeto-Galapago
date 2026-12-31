@@ -10,9 +10,9 @@
  */
 import { rochaDaCachoeira } from './cachoeiras';
 import { sal } from './campo';
+import { GradeMemo } from './grade_memo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
-import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
-
+import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { INGREME, caminhoEm, encostaDePedra, pedraEm, quedaDoMiolo } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -62,44 +62,21 @@ const TORCE = 1.6;
 /** Passo (u) da grade do abrigo e da umidade, que mudam devagar, e o alcance (u) da dobra. */
 const PASSO = 4;
 const DOBRA = 9;
-const memo = new Map<number, number>();
-/** Os nós com água a menos de `UMIDO[1]` (u): só junto deles se procura a margem. */
-const molhados = new Set<number>();
-let mundoDoMemo = Number.NaN;
-
-/** Quanto (0..1) a falta de grama diminui no nó `(i, k)`: pela água perto e pela dobra do morro (a crista soma). */
-function abrigoNoNo(i: number, k: number, semente: number): number {
-  const mundo = chaveDoMundo(semente);
-  if (mundo !== mundoDoMemo || memo.size > 60_000) {
-    memo.clear();
-    molhados.clear();
-    mundoDoMemo = mundo;
-  }
-  const chave = i * 1048576 + k;
-  let v = memo.get(chave);
-  if (v === undefined) {
-    const x = i * PASSO, z = k * PASSO, meio = somaDaMontanha(x, z, semente);
-    const volta = (somaDaMontanha(x + DOBRA, z, semente) + somaDaMontanha(x - DOBRA, z, semente)
-      + somaDaMontanha(x, z + DOBRA, semente) + somaDaMontanha(x, z - DOBRA, semente)) / 4;
-    const dobra = Math.max(-1, Math.min(1, (volta - meio) / 1.6));
-    const umido = 1 - smoothstep(UMIDO[0], UMIDO[1], distanciaDaAguaDoRelevo(x, z, UMIDO[1], semente));
-    if (umido > 0) molhados.add(chave);
-    memo.set(chave, v = DA_AGUA * umido + DO_ABRIGO * dobra);
-  }
-  return v;
-}
-
-function abrigo(x: number, z: number, semente: number): number {
-  const u = x / PASSO, v = z / PASSO, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  return (abrigoNoNo(i, k, semente) * (1 - fx) + abrigoNoNo(i + 1, k, semente) * fx) * (1 - fz)
-    + (abrigoNoNo(i, k + 1, semente) * (1 - fx) + abrigoNoNo(i + 1, k + 1, semente) * fx) * fz;
-}
+/** Os campos de cada nó: quanto (0..1) a falta de grama diminui, pela água perto e pela dobra do morro (a crista soma); e se há água a menos de `UMIDO[1]` (u), que só junto dela se procura a margem. */
+const ABRIGO = 0, MOLHADO = 1;
+const abrigos = new GradeMemo(PASSO, 2, (x, z, semente, saida, o) => {
+  const meio = somaDaMontanha(x, z, semente);
+  const volta = (somaDaMontanha(x + DOBRA, z, semente) + somaDaMontanha(x - DOBRA, z, semente)
+    + somaDaMontanha(x, z + DOBRA, semente) + somaDaMontanha(x, z - DOBRA, semente)) / 4;
+  const dobra = Math.max(-1, Math.min(1, (volta - meio) / 1.6));
+  const umido = 1 - smoothstep(UMIDO[0], UMIDO[1], distanciaDaAguaDoRelevo(x, z, UMIDO[1], semente));
+  saida[o + ABRIGO] = DA_AGUA * umido + DO_ABRIGO * dobra;
+  saida[o + MOLHADO] = umido > 0 ? 1 : 0;
+});
 
 /** A zona da margem (`ALCANCE_MARGEM`) pode chegar ao ponto? O nó da grade fica a menos de `PASSO` dele. */
 export function temAguaPerto(x: number, z: number, semente: number): boolean {
-  const i = Math.round(x / PASSO), k = Math.round(z / PASSO);
-  abrigoNoNo(i, k, semente);
-  return ALCANCE_MARGEM + PASSO < UMIDO[1] && molhados.has(i * 1048576 + k) && margemPodeChegar(x, z, semente);
+  return ALCANCE_MARGEM + PASSO < UMIDO[1] && abrigos.doNo(MOLHADO, Math.round(x / PASSO), Math.round(z / PASSO), semente) > 0 && margemPodeChegar(x, z, semente);
 }
 
 /** Quanto (0..1) se subiu entre o pé e o cume, para tudo o que rareia com a altura (u) do chão. */
@@ -150,7 +127,7 @@ export function coberturaDoChao(
   const fino = ruidoValor(x / 2.4, z / 2.4, s + 2), gx = GIRA_C * x - GIRA_S * z + TORCE * (fino - 0.5), gz = GIRA_S * x + GIRA_C * z - TORCE * (fino - 0.5);
   const largo = ruidoValor(gx / 21, gz / 21, s), medio = ruidoValor(gz / 7.3, gx / 7.3, s + 1);
   const lugar = smoothstep(0.2, 0.8, 0.42 * largo + 0.34 * medio + 0.24 * fino);
-  const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
+  const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigos.entre(ABRIGO, x, z, semente) * smoothstep(0, 0.12, u);
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   let rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
@@ -228,28 +205,10 @@ export function tomDoAlto(x: number, z: number, semente: number): number {
 }
 
 /** O porte da grama nos nós de `PASSO`: cada fio o pergunta, e a conta do maciço por fio pesava mais que o resto do semeio. */
-const portes = new Map<number, number>();
-let mundoDosPortes = Number.NaN;
-
-function porteNoNo(i: number, k: number, semente: number): number {
-  const mundo = chaveDoMundo(semente);
-  if (mundo !== mundoDosPortes || portes.size > 60_000) {
-    portes.clear();
-    mundoDosPortes = mundo;
-  }
-  const chave = i * 1048576 + k;
-  let v = portes.get(chave);
-  if (v === undefined) {
-    const alto = tomDoAlto(i * PASSO, k * PASSO, semente);
-    portes.set(chave, v = alto > 0 ? 1 - 0.58 * alto * (1 - clamp01(1.6 * abrigoNoNo(i, k, semente))) : 1);
-  }
-  return v;
-}
+const portes = new GradeMemo(PASSO, 1, (x, z, semente, saida, o) => {
+  const alto = tomDoAlto(x, z, semente);
+  saida[o] = alto > 0 ? 1 - 0.58 * alto * (1 - clamp01(1.6 * abrigos.doNo(ABRIGO, x / PASSO, z / PASSO, semente))) : 1;
+});
 
 /** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto, mas ainda alta no bolsão abrigado e junto da água. 1 fora da montanha. */
-export function porteDaGrama(x: number, z: number, semente: number): number {
-  if (!MONTANHA.ligada) return 1;
-  const u = x / PASSO, v = z / PASSO, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  return (porteNoNo(i, k, semente) * (1 - fx) + porteNoNo(i + 1, k, semente) * fx) * (1 - fz)
-    + (porteNoNo(i, k + 1, semente) * (1 - fx) + porteNoNo(i + 1, k + 1, semente) * fx) * fz;
-}
+export const porteDaGrama = (x: number, z: number, semente: number): number => (MONTANHA.ligada ? portes.entre(0, x, z, semente) : 1);

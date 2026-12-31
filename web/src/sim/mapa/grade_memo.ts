@@ -60,10 +60,15 @@ export class GradeMemo {
     return o;
   }
 
+  /** O campo no nó `(i, k)`: `dados` só se lê depois da pergunta, que pode trocá-lo. */
+  doNo(campo: number, i: number, k: number, semente: number): number {
+    return this.dados_(this.no(i, k, semente), campo);
+  }
+
   /** O campo no ponto, entre os quatro nós em volta. */
   entre(campo: number, x: number, z: number, semente: number): number {
     const u = x / this.passo, v = z / this.passo, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-    const a = this.dados_(this.no(i, k, semente), campo), b = this.dados_(this.ler(i + 1, k, semente), campo);
+    const a = this.doNo(campo, i, k, semente), b = this.dados_(this.ler(i + 1, k, semente), campo);
     const c = this.dados_(this.ler(i, k + 1, semente), campo), d = this.dados_(this.ler(i + 1, k + 1, semente), campo);
     return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
   }

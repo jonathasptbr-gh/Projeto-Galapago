@@ -135,9 +135,8 @@ const ravinas = new Map<number, Ravina | null>();
 /** `x`, `z`, distância, nível e nível só das lâminas por nó da treliça da água. */
 const NUMEROS_DO_NO = 5;
 const nos = new Float64Array(VAGAS * NUMEROS_DO_NO).fill(Number.NaN);
-/** `x`, `z` e a soma de tudo, menos a ravina e com ela. */
-const lisas = new Float64Array(VAGAS * 3).fill(Number.NaN);
-const somas = new Float64Array(VAGAS * 3).fill(Number.NaN);
+/** `x`, `z` e o chão pronto. */
+const alturas = new Float64Array(VAGAS * 3).fill(Number.NaN);
 const inicio: [number, number] = [0, 0];
 
 function abrirMundo(semente: number): void {
@@ -147,8 +146,7 @@ function abrirMundo(semente: number): void {
   colinas.clear();
   ravinas.clear();
   nos.fill(Number.NaN);
-  lisas.fill(Number.NaN);
-  somas.fill(Number.NaN);
+  alturas.fill(Number.NaN);
   const b = baciaEm(0, 0, semente);
   [inicio[0], inicio[1]] = sitioBacia(b.gx, b.gz, semente);
 }
@@ -266,17 +264,6 @@ function alturaDaColina(c: Colina, x: number, z: number, semente: number): numbe
 /** 0..1: 0 na água desenhada e 1 a `RENTE` u da beira dela. */
 const foraDaBeira = (x: number, z: number, semente: number, base: ChaoDeBase): number => smoothstep(0, RENTE, -base.borda(x, z, semente));
 
-/** Tudo que ergue o chão no ponto (u), sem as ravinas. */
-function somaLisa(x: number, z: number, semente: number, base: ChaoDeBase): number {
-  const v = vagaDoPonto(x, z) * 3;
-  if (lisas[v] === x && lisas[v + 1] === z) return lisas[v + 2];
-  const soma = calcularLisa(x, z, semente, base);
-  lisas[v] = x;
-  lisas[v + 1] = z;
-  lisas[v + 2] = soma;
-  return soma;
-}
-
 /** O quanto (u) o vale sobe longe da água no ponto, com a força cheia. */
 function alturaDoVale(x: number, z: number, semente: number): number {
   return VALE_ALTO[0] + (VALE_ALTO[1] - VALE_ALTO[0]) * smoothstep(0.3, 0.7, ruidoValor(x / 60, z / 60, sal(S_VALE, semente)));
@@ -295,7 +282,8 @@ export function barrancoDaBeira(x: number, z: number, semente: number): number {
   return vale * barrancoEm(x, z, semente, vale);
 }
 
-function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): number {
+/** Tudo que ergue o chão no ponto (u), sem as ravinas. */
+function somaLisa(x: number, z: number, semente: number, base: ChaoDeBase): number {
   const forca = forcaDoLugar(x, z, semente);
   const doLado = ladoDoLugar(x, z, semente, forca);
   if (forca <= 0 && doLado <= 0) return 0;
@@ -454,12 +442,12 @@ function comRavinas(h: number, x: number, z: number, semente: number, base: Chao
   return chao;
 }
 
-/** O que as formas somam (u) ao chão `base.chao` no ponto; zero com a opção desligada. */
-export function formasDoRelevo(x: number, z: number, semente: number, base: ChaoDeBase): number {
-  if (!RELEVO_NOVO.ligada) return 0;
+/** O chão pronto (u) no ponto: `base.chao` com as formas somadas, ou só ele com a opção desligada. */
+export function chaoComFormas(x: number, z: number, semente: number, base: ChaoDeBase): number {
+  if (!RELEVO_NOVO.ligada) return base.chao(x, z, semente);
   abrirMundo(semente);
   const v = vagaDoPonto(x, z) * 3;
-  if (somas[v] === x && somas[v + 1] === z) return somas[v + 2];
+  if (alturas[v] === x && alturas[v + 1] === z) return alturas[v + 2];
   const chao = base.chao(x, z, semente), lisa = somaLisa(x, z, semente, base);
   const rente = foraDaBeira(x, z, semente, base);
   let soma = 0;
@@ -468,8 +456,7 @@ export function formasDoRelevo(x: number, z: number, semente: number, base: Chao
     // A ravina também acaba antes da lagoa.
     soma = lisa + (cortado < 0 ? cortado * rente * smoothstep(RENTE, FORA_LAGOA, base.fora(x, z, semente).lagoa) : 0);
   }
-  somas[v] = x;
-  somas[v + 1] = z;
-  somas[v + 2] = soma;
-  return soma;
+  alturas[v] = x;
+  alturas[v + 1] = z;
+  return (alturas[v + 2] = chao + soma);
 }

@@ -42,19 +42,30 @@ describe('o Worker do preparo', () => {
     expect(escopo.onmessage).toBeTypeOf('function');
   });
 
-  it.each(['no campo', 'na montanha'])('RT8: o Worker faz o mesmo chão da thread principal, %s', (onde) => {
-    const m = primeiraMontanha(42);
-    {
-      const [x, z] = onde === 'no campo' ? [160, -112] : [m.x, m.z].map((v) => Math.floor(v / 16) * 16);
-      let base: Float32Array | undefined;
+  // A montanha leva segundos de cada lado: um caso faz o chão no Worker, o outro o refaz aqui e compara.
+  describe.each(['no campo', 'na montanha'])('RT8: o Worker faz o mesmo chão da thread principal, %s', (onde) => {
+    const m = primeiraMontanha(42), [x, z] = onde === 'no campo' ? [160, -112] : [m.x, m.z].map((v) => Math.floor(v / 16) * 16);
+    let base: Float32Array | undefined;
+    const noWorker = (): Float32Array => {
+      if (base) return base;
       const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: { mapa: { relevo: { base: Float32Array } } } }) => void } = {
         postMessage: (m) => { base = m.dados.mapa.relevo.base; },
       };
       new Function('self', codigo)(escopo);
       escopo.onmessage!({ data: { id: 1, origemX: x, origemZ: z, semente: 42, chunks: [] } });
-      const daqui = gerarJanela(x, z, 42).relevo!.base;
-      expect(Buffer.compare(Buffer.from(base!.buffer, base!.byteOffset, base!.byteLength), Buffer.from(daqui.buffer, daqui.byteOffset, daqui.byteLength))).toBe(0);
-    }
+      return base!;
+    };
+
+    it('o Worker entrega um chão com relevo', () => {
+      const chao = noWorker();
+      expect(chao.every(Number.isFinite)).toBe(true);
+      expect(new Set(chao).size).toBeGreaterThan(100);
+    });
+
+    it('e é o daqui, byte a byte', () => {
+      const la = noWorker(), daqui = gerarJanela(x, z, 42).relevo!.base;
+      expect(Buffer.compare(Buffer.from(la.buffer, la.byteOffset, la.byteLength), Buffer.from(daqui.buffer, daqui.byteOffset, daqui.byteLength))).toBe(0);
+    });
   });
 
   it('LC2: na serra, o Worker faz o mesmo chão, a mesma grama e as mesmas pedras da thread principal', () => {

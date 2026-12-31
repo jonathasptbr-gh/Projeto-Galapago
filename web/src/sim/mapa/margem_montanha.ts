@@ -11,9 +11,8 @@
  * Puro em `(x, z, semente)`; quem desenha e quem põe pedra lê daqui.
  */
 import { sal } from './campo';
-import { chaveDoMundo } from './montanha';
+import { GradeMemo } from './grade_memo';
 import { beiraDoAltoDoRelevo } from './relevo';
-import type { BeiraDoAlto } from './hidrografia';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
 export interface MargemMontanha {
@@ -45,33 +44,23 @@ const COMUM_ALTO: readonly [number, number] = [26, 50];
 
 const S_MARGEM = 58101;
 
-/** A beira lida de 1 em 1 u; entre os nós, interpolada. */
-const memo = new Map<number, BeiraDoAlto>();
-let mundoDoMemo = Number.NaN;
-
-function beiraNoNo(i: number, k: number, semente: number): BeiraDoAlto {
-  const mundo = chaveDoMundo(semente);
-  if (mundo !== mundoDoMemo || memo.size > 40_000) {
-    memo.clear();
-    mundoDoMemo = mundo;
-  }
-  const chave = i * 1048576 + k;
-  let b = memo.get(chave);
-  if (!b) memo.set(chave, b = beiraDoAltoDoRelevo(i, k, ALCANCE_MARGEM + 2, semente));
-  return b;
-}
+/** A beira lida de 1 em 1 u, e os campos dela em cada nó. */
+const DIST = 0, FORCA = 1, PARADA = 2;
+const beiras = new GradeMemo(1, 3, (x, z, semente, saida, o) => {
+  const b = beiraDoAltoDoRelevo(x, z, ALCANCE_MARGEM + 2, semente);
+  saida[o + DIST] = b.dist;
+  saida[o + FORCA] = b.forca;
+  saida[o + PARADA] = b.parada;
+});
 
 /** O nó mais perto diz se a zona pode chegar ao ponto: o ruído da borda e a distância ao nó somam menos de 1,5 u. */
 export function margemPodeChegar(x: number, z: number, semente: number): boolean {
-  return beiraNoNo(Math.round(x), Math.round(z), semente).dist < ALCANCE_MARGEM + 1.5;
+  return beiras.doNo(DIST, Math.round(x), Math.round(z), semente) < ALCANCE_MARGEM + 1.5;
 }
 
 /** A margem no ponto; `graus` é a inclinação do chão, `verde` (0..1) a grama que haveria ali e `altura` a do chão. Escreve em `saida`. */
 export function margemDaMontanha(x: number, z: number, semente: number, altura: number, graus: number, verde: number, saida: MargemMontanha): MargemMontanha {
-  const i = Math.floor(x), k = Math.floor(z), fx = x - i, fz = z - k;
-  const a = beiraNoNo(i, k, semente), b = beiraNoNo(i + 1, k, semente), c = beiraNoNo(i, k + 1, semente), d = beiraNoNo(i + 1, k + 1, semente);
-  const mistura = (q: 'dist' | 'forca' | 'parada'): number => (a[q] * (1 - fx) + b[q] * fx) * (1 - fz) + (c[q] * (1 - fx) + d[q] * fx) * fz;
-  const dist = mistura('dist'), forca = mistura('forca'), parada = mistura('parada'), s = sal(S_MARGEM, semente);
+  const dist = beiras.entre(DIST, x, z, semente), forca = beiras.entre(FORCA, x, z, semente), parada = beiras.entre(PARADA, x, z, semente), s = sal(S_MARGEM, semente);
   const largura = LARGURA + LARGURA_RUIDO * ruidoValor(x / 6, z / 6, s) + LARGURA_FORCA * forca;
   saida.dist = dist;
   saida.forca = forca;

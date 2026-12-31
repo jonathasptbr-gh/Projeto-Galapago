@@ -37,30 +37,30 @@ Sem vida salva nem canto no link, a criatura começa na margem seca do lago da b
 
 ## Relevo
 
-Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`, `sim/aos_poucos.ts`
+Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`, `sim/aos_poucos.ts`, `sim/mapa/grade_memo.ts`
 Dados: `relevo.json`, `terrenos.json`
 
 - **Altura contínua:** o perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva a elevação à altura em unidades. A base já sai escavada por rios e lagos (`alturaProcedural`).
 - **Malha por chunk:** 2 segmentos por célula, sem parede vertical. Os vértices de fora do chunk (halo) entram só na normal, e a emenda não aparece.
 - **Material:** cada vértice mistura quatro materiais (terra, rocha, chão de mata, campo) por pesos que somam 255. O fragmento recorta a borda com ruído; as cores vêm de [`terrenos.json`](../../dados/terrenos.json).
 - **Uma altura só:** quem precisa do chão chama [`altura_jogo.ts`](../../web/src/sim/mapa/altura_jogo.ts). A conta interpola os mesmos triângulos da malha; interpolar bilinear faria o pé flutuar ou afundar. `baseNaPegada` dá o chão mais baixo sob um objeto largo: tronco e pedra não ficam com o pé no ar na encosta.
+- **Regra cara que muda devagar** se guarda por nó numa `GradeMemo`. Na margem e na grama da montanha e no capim da mata, entre os nós vale a média dos quatro; `margemPodeChegar` e `temAguaPerto` leem o mais perto. As zonas da serra só guardam o nó exato; fora dele, fazem a conta.
 
 ## Relevo novo
 
 Arquivos: `sim/mapa/relevo_formas.ts`, `sim/mapa/relevo_opcao.ts`, `sim/mapa/raizes_barranco.ts`, `sim/mapa/lugares_relevo.ts`
 
-- Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
-- **Depois da água** (`formasDoRelevo`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina e a uma ravina (`lugarDoRelevo`).
-- **O chão ao lado** sobe acima do nível da água perto dele; a planície seca conta como água, menos na coroa da montanha, onde o rio desce depressa (`AguaPerto.lamina`).
+- Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo. **O chão ao lado** da água sobe acima do nível dela; a planície seca conta como água, menos na coroa da montanha, onde o rio desce depressa (`AguaPerto.lamina`).
+- **Depois da água** (`chaoComFormas`): rios e lagos ficam onde estão e o chão ao lado sobe, então o rio corre no fundo do vale. Só a ravina corta, e nada muda rente à lâmina. O TELEPORTE de ⚙ leva a uma colina e a uma ravina (`lugarDoRelevo`).
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
 ## Serra
 
-Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.ts`, `sim/zimbro.ts`
+Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/zimbro.ts`
 
 **Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva a ela.
-- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras. A `GradeMemo` guarda as zonas por nó.
+- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras.
 - **Degraus** (`bancadasNaArea`): blocos rachados que se sobem andando e entram na relva de um lado; às vezes um pinheiro só na ponta. Seguem raros pelo pé da montanha, até `PE_ATE`. No topo, a coroa ([arte](arte.md#pedras-da-serra)).
 - **Lugar** (`expostoEm`, `umidoEm`): o alto e a encosta de frente para o vento são secos; na dobra úmida a urze cede ao capim verde e ao bosquete. A **ilha pequena** (`LARGA`) segue o vizinho. Bichos do campo, urze que queima mais, poça na laje.
 

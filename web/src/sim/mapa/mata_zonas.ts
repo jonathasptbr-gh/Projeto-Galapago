@@ -16,6 +16,7 @@
 import { climaEm } from './beira_plantas';
 import { elevacao, florestaLonga, sal } from './campo';
 import type { EspecieF1 } from './flora_f1';
+import { GradeMemo } from './grade_memo';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { aguaComBordaEm, turbidezDoRelevo } from './relevo';
 import { clamp, distAoSegmento } from '../rng';
@@ -321,11 +322,7 @@ export const semMoita = (x: number, z: number, semente: number): boolean => {
 /** Nó da grade da grama (u), o mesmo dos vértices do chão: o porte, o tom, a flor e a terra da trilha se leem por cima dela. */
 const GRADE = 0.5;
 type Capim = readonly [porte: number, tom: number, flor: number, terra: number];
-const nosDoCapim = new Map<number, Capim>();
-let mundoDoCapim = Number.NaN;
 const NEUTRO: Capim = [1, 0, 1, 0];
-/** Os quatro nós da última leitura. */
-const quatro = { i: Number.NaN, k: Number.NaN, mundo: Number.NaN, a: NEUTRO, b: NEUTRO, c: NEUTRO, d: NEUTRO };
 
 /** O tom do capim no fundo do bosque (`grama_view`), sempre verde: a sombra seca e a úmida, mais funda. */
 const SOMBRA_SECA = -1.3;
@@ -347,25 +344,11 @@ function capimNoPonto(x: number, z: number, semente: number): Capim {
   return [mistura(q.peso, porte), q.peso * tom, mistura(q.peso, 0.1 + 1.4 * borda + 5 * q.filtra * (1 - q.clareira) + q.clareira * (2 + 10 * smoothstep(0.45, 0.6, ruidoValor(x / 3, z / 3, s + 2)))), q.peso * terra];
 }
 
+const nosDoCapim = new GradeMemo(GRADE, NEUTRO.length, (x, z, semente, saida, o) => { saida.set(capimNoPonto(x, z, semente), o); });
+
 /** O porte (0), o tom (1), a flor (2) do capim ou a terra da trilha (3) entre os quatro nós em volta. */
-function doCapim(qual: 0 | 1 | 2 | 3, x: number, z: number, semente: number): number {
-  if (!MATA_ZONAS.ligada) return NEUTRO[qual];
-  const mundo = chaveDoMundo(semente);
-  if (mundo !== mundoDoCapim || nosDoCapim.size > 120_000) { nosDoCapim.clear(); mundoDoCapim = mundo; }
-  const u = x / GRADE, v = z / GRADE, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  // As lâminas vêm em ordem: a seguinte costuma cair entre os mesmos quatro nós.
-  if (quatro.i !== i || quatro.k !== k || quatro.mundo !== mundo) {
-    const no = (a: number, b: number): Capim => {
-      const chave = a * 1048576 + b;
-      let c = nosDoCapim.get(chave);
-      if (!c) nosDoCapim.set(chave, c = capimNoPonto(a * GRADE, b * GRADE, semente));
-      return c;
-    };
-    Object.assign(quatro, { i, k, mundo, a: no(i, k), b: no(i + 1, k), c: no(i, k + 1), d: no(i + 1, k + 1) });
-  }
-  const { a, b, c, d } = quatro;
-  return (a[qual] * (1 - fx) + b[qual] * fx) * (1 - fz) + (c[qual] * (1 - fx) + d[qual] * fx) * fz;
-}
+const doCapim = (qual: 0 | 1 | 2 | 3, x: number, z: number, semente: number): number =>
+  (MATA_ZONAS.ligada ? nosDoCapim.entre(qual, x, z, semente) : NEUTRO[qual]);
 
 /** Quantas vezes a grama cresce na zona. */
 export const porteNaMata = (x: number, z: number, semente: number): number => doCapim(0, x, z, semente);

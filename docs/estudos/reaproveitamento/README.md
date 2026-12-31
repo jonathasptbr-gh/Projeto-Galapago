@@ -3,7 +3,7 @@
 Estado: aberto
 Destino: o operador escolhe os lotes; o escolhido vira linha do [roadmap](../../ROADMAP.md), e o aprendido vai ao guia do sistema ([web](../../guias/web.md), [mundo](../../guias/mundo.md), [criatura](../../guias/criatura.md)).
 
-Nada foi mudado no jogo. Seis leitores varreram o código por família, e um cético tentou derrubar as 14 propostas principais.
+Os lotes já feitos saíram daqui. Seis leitores varreram o código por família, e um cético tentou derrubar as 14 propostas principais.
 
 **Como ler a prova:** *contado* saiu de contador no jogo rodando no contêiner ou de contagem no código. *Lido* está no código, sem rodar. *Suposto* é estimativa. Nenhum tempo daqui vale para o celular.
 
@@ -20,10 +20,9 @@ Nada foi mudado no jogo. Seis leitores varreram o código por família, e um cé
 | nº | o que é | ganho | risco | tamanho |
 |---|---|---|---|---|
 | 2 | **Guardar o pedaço de mundo pronto** em vez de pedir de novo | andando em curva, de 74 para 30 pedidos ao Worker em 35 s | médio | M |
-| 3 | **Uma memória de grade** no lugar de quatro caseiras, na geração | ~170 mil objetos temporários a menos por troca de janela; ~50 linhas | baixo | M |
 | 4 | **O fogo para de revistar a cena** depois que tudo rebrotou | 3 revistas da cena inteira por segundo a menos, para sempre | baixo | P |
 | 5 | **Pacote miúdo:** material nunca desenhado, quatro listas iguais, fruto e chão lidos em dobro | um programa a menos na abertura; ~45 linhas | baixo | P |
-| 6 | **Limpeza da geração:** chão, recorte e normais refeitos à toa | código mais simples; tempo quase igual | baixo | P |
+| 6 | **Limpeza da geração:** recorte e normais refeitos à toa | código mais simples; tempo quase igual | baixo | P |
 | 8 | **Moradores por célula** guardados, em vez de recriados a cada segundo | some um pico periódico, se ele existir: medir antes | médio | M |
 | 9 | **Peças do desenho** (cortes, remendo, texturas, espelho) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
 
@@ -53,15 +52,6 @@ A proposta 1, uma regra só para o que ela pode fazer, saiu com a sobrevivência
 - **Como provar:** ir e voltar (A, B, C, A), com cratera no meio e com neve, e comparar a janela reusada com a refeita, byte a byte. **Ainda não foi feito.** O teste de `orfas` em `fila_por_chunk.test.ts` muda.
 - **Antes de aprovar o ganho:** contar, num registro do aparelho, quantas janelas são pedidas de novo em jogo livre.
 
-### 3. Uma memória de grade só, na geração do mundo
-
-- **Onde:** o dono já existe, `sim/mapa/grade_memo.ts`. Refazem à mão: `mata_zonas.ts` (`doCapim`), `margem_montanha.ts` (`beiraNoNo`) e `cobertura_montanha.ts` (`abrigo` e `porteDaGrama`).
-- **Igual:** guardar a conta em nós de uma grade e misturar os quatro vizinhos, na mesma ordem. **De propósito:** o passo da grade e o que cada nó guarda.
-- **Ganho contado:** numa troca de 5 chunks, a do capim é chamada 203 mil vezes; em 173 mil (85%) ela cria um objeto e faz quatro buscas. O dono lê o nó direto num bloco: sem objeto, e só busca ao mudar de bloco.
-- **Tempo:** com a parte do chão (nº 6), o preparo caiu de 5 a 16% na mediana de 4 voltas alternadas, mas de −10% a +5% no melhor tempo. É indício.
-- **Prova que já existe:** mundo idêntico, por hash de tudo que o preparo devolve, em 36 janelas de 4 sementes (início, campo e montanha), 8 delas com cratera e aterro. Falta a suíte.
-- **Condições:** duas funções leem o nó mais perto, e não a mistura (`margemPodeChegar`, `temAguaPerto`). Conferir a memória: até ~10 MB em cada lado, no teto.
-
 ### 4. O fogo que nunca para de procurar
 
 - **Onde:** `fogo_view.ts` (`malhasQueQueimam`, `aplicarMalha`, `houveFogo`).
@@ -82,9 +72,8 @@ Quatro trocas sem relação entre si, cada uma num commit:
 
 ### 6. Limpeza da geração
 
-Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e ficou no ruído.
+Vale pela simplicidade: o tempo fica quase igual.
 
-- **Chão:** `relevo_formas.ts` calcula a altura inteira, guarda só uma parte e `relevo.ts` refaz o resto. A memória `lisas` nunca acertou nas janelas medidas e sai, com ~1 MB por lado. O mundo sai idêntico (a prova do nº 3).
 - **Recorte por chunk:** `montagem_chunk.ts` (`regiaoDoChunk`) o monta sempre, e só a reserva sem Worker o lê. Fazer sob demanda; as duas guardas que dependem dele mudam junto, senão o chunk não nasce.
 - **Normais do chão:** o Worker as calcula (`relevo_chunk.ts`) e não as manda. No chunk sem blocos a página usa as dela, então ali o trabalho só muda de lugar. Cinco testes as leem.
 
@@ -136,13 +125,11 @@ Decidido pelo operador: os três ficam como estão.
 
 | lote | leva | pode correr junto de | espera por |
 |---|---|---|---|
-| **R2** | nº 3 e o chão do nº 6 | todos | nada: o protótipo existe |
-| **R3** | nº 4 e nº 5, um commit por troca | R2, R4 | B120, só para o vento do nº 5 (`main.ts`) |
-| **R4** | nº 2 | R2, R3 | a contagem no aparelho |
-| **R5** | resto do nº 6 | R2, R4 | R3 (`mundo_chunks.ts`) |
+| **R3** | nº 4 e nº 5, um commit por troca | R4 | B120, só para o vento do nº 5 (`main.ts`) |
+| **R4** | nº 2 | R3 | a contagem no aparelho |
+| **R5** | resto do nº 6 | R4 | R3 (`mundo_chunks.ts`) |
 
-- **Recomendado:** R2 e R3; R4 depois da contagem. O nº 8 depende de medida, e o nº 9 não vira lote.
-- **Não subir** a `VERSAO_GERADOR` em R2: o mundo tem de sair igual, e o hash antes e depois é o aceite. O B120 muda as plantas: comparar os dois lados sobre a mesma base.
+- **Recomendado:** R3; R4 depois da contagem. O nº 8 depende de medida, e o nº 9 não vira lote.
 - **Com o estudo da cena e das copas** (ramo `claude/practical-gauss-yy1awj`, `docs/estudos/cena-e-copas/README.md`): a lista da sombra, os atributos e o teste repetido da grama são de lá e não entram aqui.
   - O bloco comum de valores (P3 dele) mexe em todos os materiais: fazer o material do nº 5 antes, e nenhum remendo do nº 9 ao mesmo tempo.
   - A nova ordem dos cartões da copa e o material do nº 5 podem cair em `flora_detalhada.ts`: um depois do outro.

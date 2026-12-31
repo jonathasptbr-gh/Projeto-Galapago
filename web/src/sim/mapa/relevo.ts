@@ -46,7 +46,7 @@ import { pedraEm } from './montanha_pedra';
 
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
-import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
+import { chaoComFormas, type ChaoDeBase } from './relevo_formas';
 import { cachoeirasNaArea } from './cachoeiras';
 import { aguasDaTrama, chegadaDaTravessia, pertoDeTravessia } from './travessias_montanha';
 export type { PlantaBeira } from './beira_plantas';
@@ -256,7 +256,7 @@ export const BASE_DAS_FORMAS: ChaoDeBase = {
 
 /** Altura do chão do jogo no ponto: a base, escavada pela água onde ela toca. */
 export function alturaProcedural(x: number, z: number, semente = SEMENTE_MUNDO): number {
-  return chaoSemFormas(x, z, semente) + formasDoRelevo(x, z, semente, BASE_DAS_FORMAS);
+  return chaoComFormas(x, z, semente, BASE_DAS_FORMAS);
 }
 
 /** RGBA8 com soma EXATA 255 (restos maiores recebem os bytes restantes). */

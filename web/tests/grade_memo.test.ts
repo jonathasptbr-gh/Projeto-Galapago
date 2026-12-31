@@ -10,8 +10,7 @@ const nova = (): { g: GradeMemo; contas: () => number } => {
   return { g: new GradeMemo(0.5, 2, (x, z, s, saida, o) => { n++; [saida[o], saida[o + 1]] = regra(x, z, s); }), contas: () => n };
 };
 
-/** `dados` só vale depois de `no`, que pode trocar de bloco. */
-const ler = (g: GradeMemo, i: number, k: number, s: number): number => { const o = g.no(i, k, s); return g.dados[o]; };
+const ler = (g: GradeMemo, i: number, k: number, s: number): number => g.doNo(0, i, k, s);
 
 describe('GradeMemo', () => {
   it('cada nó tem o número da regra, dos dois lados do zero, e a segunda pergunta não refaz a conta', () => {
@@ -23,6 +22,11 @@ describe('GradeMemo', () => {
       }
       expect(contas()).toBe(17 * 27);
     }
+  });
+
+  it('o campo do nó é o do bloco dele, também quando a pergunta troca de bloco', () => {
+    const { g } = nova();
+    for (const i of [0, 40, -3, 41, 1]) expect([g.doNo(0, i, 5, 7), g.doNo(1, 90 - i, 5, 7)]).toEqual([regra(i / 2, 2.5, 7)[0], regra(45 - i / 2, 2.5, 7)[1]]);
   });
 
   it('entre os nós vale a média dos quatro, também na emenda de dois blocos', () => {
