@@ -20,7 +20,7 @@ const CELULA = 0.42, PONTOS_POR_U = CELULA * CAUSTICA_LADO;
 /**
  * No programa que calcula a água. `aguaDobraJunta`: uma crista a `n` u (n > 0: por fora), de força `f`. Fica a mais perto,
  * e a fraca não apaga a forte. A força morre antes do fim da faixa, e a distância segue além dela: onde a escolhida troca
- * ou acaba, a distância salta, e o filtro do alvo riscaria um fio falso. `aguaTrilhaJunta`: o caminho dela a `d` u, com a idade e o porte.
+ * ou acaba, a distância salta, e o filtro do alvo riscaria um fio falso. `aguaCaminhoJunta`: o caminho dela a `d` u, com a idade e o porte.
  */
 export const DECLARA_DOBRA = `#ifdef ${CHAVE_DO_TRACO}
 float dobraN = -${DOBRA_DENTRO};
@@ -39,7 +39,7 @@ void aguaDobraJunta(float n, float f) {
   dobraN = n;
   dobraForca = f;
 }
-void aguaTrilhaJunta(float d, float idade, float porte, float f) {
+void aguaCaminhoJunta(float d, float idade, float porte, float f) {
   float meia = (${TRILHA.meia} + ${TRILHA.abre} * idade) * porte;
   trilhaForca = max(trilhaForca, f * clamp((${TRILHA.some.toFixed(1)} - idade) / ${(TRILHA.some - TRILHA.cheia).toFixed(1)}, 0.0, 1.0) * (1.0 - smoothstep(0.35, 1.0, d / meia)));
 }
@@ -87,7 +87,7 @@ vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 c
     r.w = f * max(fora * (0.5 + 0.5 * q), max(dentro * (0.3 + 0.3 * q), 0.3 * segunda * q));
   }
   if (trilha > 0.004) {
-    float lod = max(log2(px * ${PONTOS_POR_U.toFixed(1)}), 0.0), fase = fract(t / 3.0);
+    float lod = log2(max(px * ${PONTOS_POR_U.toFixed(1)}, 1.0)), fase = fract(t / 3.0);
     vec2 anda = corre.xy * corre.z * 3.0, p0 = p - anda * (fase - 0.5), p1 = p - anda * (fract(fase + 0.5) - 0.5);
     float cacos = corre.z > 0.05 ? mix(aguaCacos(p1 + 3.7, lod), aguaCacos(p0, lod), 1.0 - abs(2.0 * fase - 1.0)) : aguaCacos(p, lod);
     // Perto dela quase cheia; depois os furos crescem, sobram os fios, e eles somem.

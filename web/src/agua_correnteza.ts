@@ -231,7 +231,7 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
             // O meio dos dois braços é o caminho dela.
             vec2 meioA = 0.5 * (antes.xy + antes.zw), caminho = 0.5 * (e.xy + e.zw) - meioA, doMeio = vAguaXZ - meioA;
             float noCaminho = clamp(dot(doMeio, caminho) / max(dot(caminho, caminho), 1e-6), 0.0, 1.0);
-            aguaTrilhaJunta(length(doMeio - caminho * noCaminho), mix(dadosAntes.y, i.y, noCaminho), uAguaCriatura.w, smoothstep(0.1, 0.6, i.x));
+            aguaCaminhoJunta(length(doMeio - caminho * noCaminho), mix(dadosAntes.y, i.y, noCaminho), uAguaCriatura.w, smoothstep(0.1, 0.6, i.x));
 #endif
             bool ultimo = float(k + 1) >= uAguaEpicentrosN || uAguaEpicentrosDir[min(k + 1, ${MAX_EPICENTROS_AGUA - 1})].x <= 0.0;
             for (int lado = 0; lado < 2; lado++) {
