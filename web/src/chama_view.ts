@@ -377,13 +377,24 @@ void main() {
  * contada uma vez ali, sai de cada pixel da tela.
  */
 const FATOR_DO_CLARAO = 4;
+/** ENSAIO: o tremor do ar quente: quanto desvia, o tamanho da onda (m) e a pressa com que sobe (m/s). */
+const AR_QUENTE = { desvio: 0.085, onda: 0.42, sobe: 1.9 };
 const CLARAO = `
 uniform sampler2D tF, tD;
 uniform vec2 uPixel;
+uniform float uMetro;
 varying highp vec2 vU;
 void main() {
   float c = textureLod(tF, vU, 3.8).r * 0.42 + textureLod(tF, vU + uPixel * vec2(7.0, 4.0), 4.4).r * 0.34 + textureLod(tF, vU + uPixel * vec2(-5.0, -8.0), 5.1).r * 0.6;
-  gl_FragColor = vec4(max(0.0, c * c / (c + 0.09) - 0.035), textureLod(tD, vU, 4.4).r / max(textureLod(tF, vU, 4.4).a, 1e-3), 0.0, 1.0);
+  // O ar quente (B) e a distância dele (A): a chama arrastada para cima, cada vez mais larga e mais fraca.
+  float quente = 0.0, longe = 0.0, peso = 1e-4;
+  for (int i = 0; i < 5; i++) {
+    highp vec2 u = vU - vec2(0.0, uPixel.y * uMetro * (float(i) * 0.55 - 0.15));
+    float l = 2.6 + float(i) * 0.35, f = textureLod(tF, u, l).r * (1.0 - float(i) * 0.19);
+    quente = max(quente, f);
+    longe += f * textureLod(tD, u, l).r / max(textureLod(tF, u, l).a, 1e-3); peso += f;
+  }
+  gl_FragColor = vec4(max(0.0, c * c / (c + 0.09) - 0.035), textureLod(tD, vU, 4.4).r / max(textureLod(tF, vU, 4.4).a, 1e-3), smoothstep(0.02, 0.4, quente), longe / peso);
 }`;
 
 const COLA = `
@@ -421,8 +432,9 @@ void main() {
   if (f.a > 0.0) f = chamaEm(vU);
   // A cena na frente da chama a tapa, com um palmo de passagem: o tronco no meio do fogo não a corta em fio. A fumaça (dF.y) entra pelo
   // capim com mais folga: rente ao chão, a borda dele a cortaria em linha reta.
-  float a = mix(smoothstep(0.06 - 0.03 * uMole, 0.46 + 0.22 * uMole, f.a), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
-  float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
+  float a = mix(mix(smoothstep(0.06, 0.46, f.a), f.a, uMole), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
+  // Some com a distância do fogo, e não com a do que está atrás: contra o céu, a chama acabaria numa linha reta no horizonte.
+  float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), veuF = f.a > 0.004 ? 1.0 - smoothstep(uVeu.x, uVeu.y, min(fundo, dF.x)) : veu, luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
   // O clarão é do ar em volta do fogo: a copa bem na frente dele fica quase sem.
   highp vec2 h = texture2D(tH, vU).rg;
   float c = h.x * uClarao * (0.2 + 0.8 * smoothstep(-5.0, -1.0, fundo - h.y));
@@ -430,13 +442,13 @@ void main() {
   vec3 fogo = a < 0.004 ? vec3(0.0) : emSrgb(f.rgb / max(f.a, 1e-3));
   // A névoa que já cobre a cena cobre a fumaça; a chama brilha através dela.
   fogo = mix(fogo, uArCor, smoothstep(uAr.x, uAr.y, dF.x) * (0.35 + 0.65 * clamp(dF.y, 0.0, 1.0)));
-  if (a > 0.98) { gl_FragColor = vec4(fogo, 1.0) * veu; return; }
+  if (a > 0.98) { gl_FragColor = vec4(fogo, 1.0) * veuF; return; }
   vec3 cena = texture2D(tCena, vU).rgb;
   // De noite ela também toma o lugar do azul que o passe final pôs: só somada, o chão perto do fogo sairia cinza.
   float toma = min(0.88, luz * uToma);
   // A luz do fogo guarda a cor do que alcança (a copa segue verde) e um tanto da claridade, que a noite já azulou.
   vec3 acesa = cena * mix(vec3(1.0), vec3(1.0, 0.7, 0.35), toma) + mix(cena, vec3(max(cena.r, max(cena.g, cena.b))), 0.35) * vec3(1.0, 0.4, 0.05) * luz * uAcende + vec3(1.0, 0.27, 0.03) * c;
-  gl_FragColor = vec4((fogo * a + (emSrgb(acesa) - emSrgb(cena) * (1.0 - toma)) * (1.0 - a)) * veu, (a + toma * (1.0 - a)) * veu);
+  gl_FragColor = vec4(fogo * a * veuF + (emSrgb(acesa) - emSrgb(cena) * (1.0 - toma)) * (1.0 - a) * veu, a * veuF + toma * (1.0 - a) * veu);
 }`;
 
 export interface QuadroDaChama {
@@ -521,8 +533,9 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     name: 'chama-cola', uniforms: UC, fragmentShader: COLA, ...mistura,
     vertexShader: 'uniform vec4 uCaixa; uniform mat4 uVolta; varying highp vec2 vU; varying highp vec4 vQ; void main() { vec2 p = mix(uCaixa.xy, uCaixa.zw, position.xy); vU = p * 0.5 + 0.5; vQ = uVolta * vec4(p, -1.0, 1.0); gl_Position = vec4(p, 0.0, 1.0); }',
   }));
+  const uMetro = { value: 30 };
   const clarao = new THREE.Mesh(quad, new THREE.ShaderMaterial({
-    name: 'chama-clarao', uniforms: { tF: UC.tF, tD: UC.tD, uPixel: UC.uPixel }, fragmentShader: CLARAO, depthTest: false, depthWrite: false,
+    name: 'chama-clarao', uniforms: { tF: UC.tF, tD: UC.tD, uPixel: UC.uPixel, uMetro }, fragmentShader: CLARAO, depthTest: false, depthWrite: false,
     vertexShader: 'varying highp vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy * 2.0 - 1.0, 0.0, 1.0); }',
   }));
   const UR = { tCalor: { value: null as THREE.Texture | null }, tFundo: { value: null as THREE.Texture | null }, tB: U.tB, uPasso: { value: new THREE.Vector2() }, uLuz: U.uLuz, uCaixa: UC.uCaixa };
@@ -680,6 +693,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       UC.uToma.value = 1.9 * noite;
       if (q.nevoa instanceof THREE.Fog) porAr(q.nevoa);
       const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
+      uMetro.value = (px * UC.uPixel.value.y > 0 ? px / (h * UC.uPixel.value.y) : 30);
+      // ENSAIO: o ar quente treme o que está atrás do fogo, no passe final.
+      doPasse.tArQuente.value = alvoH.texture;
+      doPasse.uArQuente.value.set(ensaio() === 'volume' ? (px * AR_QUENTE.desvio) / h : 0, h / (px * AR_QUENTE.onda), q.tempo * AR_QUENTE.sobe / AR_QUENTE.onda % 1024);
       const [veus] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.noChao / (nivel === INTEIRA ? 1 : 4) + (q.nPedacos - q.noChao) / 4);
       U.uNivel.value.fromArray(NIVEIS[nivel]);
       const antiga = ensaio() === 'antiga';
@@ -692,7 +709,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       UC.uCaixa.value.fromArray(caixa);
       // Vale do próximo quadro em diante: a lista deste veio no feitio do nível de agora.
       nivel = proximo;
-      if (!cola.visible) return;
+      if (!cola.visible) { doPasse.uArQuente.value.x = 0; return; }
     } else {
       // No aquecimento: compila tudo e cria os alvos, sem fogo nenhum; a camada, fora da tela.
       geo.instanceCount = geoLeito.instanceCount = 1;
@@ -728,7 +745,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     /** O que o próximo desenho mostra; `null`: nada arde nem fumega. */
     mostrar(q: QuadroDaChama | null): void {
       agora = q;
-      if (!q) { cola.visible = false; return; }
+      if (!q) { cola.visible = false; doPasse.uArQuente.value.x = 0; return; }
       cola.visible = true;
       const { campo } = q;
       if (tCalor.image.data !== campo.pixels) {

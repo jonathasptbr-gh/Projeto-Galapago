@@ -67,8 +67,10 @@ in vec4 vPerto, vLonge;
 layout(location = 0) out vec4 oCor;
 layout(location = 1) out vec4 oFundo;
 const int N = 32;
+const float CORPO = 7.5, VAPOR = 1.5; // quanto tapam, por metro
 float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // O fogo num ponto: negativo fora, até 1 no miolo. \`alto\`: 0 no pé, 1 na ponta.
+float vapor = 0.0; // o véu de fogo em volta do corpo: ralo, sobe mais alto e se desfia
 float chao = 0.0, pula = 0.0; // o chão da última coluna lida e quanto ar há até o fogo dela (m)
 float forma(vec3 p, out float alto) {
   float sobe = uT * 1.7;
@@ -79,10 +81,11 @@ float forma(vec3 p, out float alto) {
   vec4 m = textureLod(tM, uv, 0.0);
   chao = m.r + uYMapa;
   y = p.y - chao;
+  float solto = m.b;
   // A beira do fogo é funda logo: devagar, o cordão viraria um rolo mole.
   m.b *= sv(0.02, 0.42, m.b);
   // Ar sem fogo: nem lê o resto, e o raio anda mais depressa.
-  alto = 0.0;
+  alto = vapor = 0.0;
   bool embaixo = m.b > 0.02 && y < m.g * 2.3;
   vec4 c = uTemCopa > 0.5 ? textureLod(tN, uv, 0.0) : vec4(0.0);
   pula = c.b < 0.02 ? max(0.0, m.b > 0.02 ? y - m.g * 1.5 : 0.3) : 0.0;
@@ -96,6 +99,10 @@ float forma(vec3 p, out float alto) {
   float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.55 + 0.95 * sobeN) * m.b;
   d = min(d, (y + 0.12) * 5.0);
   if (!embaixo) d = -0.5;
+  else {
+    float av = y / (H * 1.45 + 0.25);
+    vapor = sv(0.0, 0.55, solto * 1.35 * (1.0 - av * av) - 0.1 + (n * 1.7 + (w.a - 0.5) * 0.9) * (0.35 + 0.65 * min(av, 1.0)) * solto) * sv(-0.1, 0.15, y);
+  }
   if (c.b > 0.02) {
     float v = (p.y - uYMapa - c.r) / max(c.g, 0.1);
     // Em volta da copa: fecha embaixo, e em cima sobe em línguas.
@@ -103,6 +110,7 @@ float forma(vec3 p, out float alto) {
     float ramo = texture(t3, vec3(q.x, p.y * 0.7 - sobe * 0.35, q.y) / 4.4 + vec3(0.1, 0.6, 0.3)).g;
     float a = v > 0.0 ? max(0.0, (p.y - uYMapa - c.r) - c.g * 0.4) / (c.a * (0.35 + 1.9 * pico)) : -v * 0.8;
     float e = c.b * ((1.05 - a) * mix(0.35, 1.0, sv(0.3, 0.62, ramo)) + n * 1.15) - 0.4;
+    vapor = max(vapor, 0.8 * sv(-0.3, 0.25, e + n * 0.5));
     if (e > d) { d = e; alto = clamp(0.35 + 0.35 * v, 0.0, 1.0); }
   }
   return d;
@@ -121,7 +129,7 @@ void main() {
   if (I.x > 900.0 && nevoa < 0.004) return;
   vec3 fumaca = s.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * sf.b;
   vec3 C = vec3(0.0);
-  float A = 0.0, D = 0.0, somaF = 0.0, antes = -1.0, andou = 0.0;
+  float A = 0.0, D = 0.0, somaF = 0.0, antes = 0.0, andou = 0.0;
   bool fumou = nevoa < 0.004;
   if (I.x < 900.0) {
     // O fim da cena: o mais fundo de quatro pontos do pixel largo; a camada corta rente depois.
@@ -139,15 +147,16 @@ void main() {
     for (int i = 0; i < N; i++) {
       if (t > fim || A > 0.97) break;
       if (!fumou && t > fundoS) { C += (1.0 - A) * fumaca * nevoa; somaF = (1.0 - A) * nevoa; A += somaF; D += somaF * fundoS; fumou = true; }
-      float alto, d = forma(a + dir * (t - da), alto), anda = d > -0.1 ? passo : max(passo * 1.5, 0.6 * pula / porM);
-      if (d > 0.0) {
-        // Só a parte do último passo que já era fogo: sem isso a entrada do raio deixaria curvas de nível.
-        float grosso = andou * porM * (antes < 0.0 ? d / (d - antes) : 1.0), m = antes < 0.0 ? 0.5 * d : 0.5 * (d + antes);
-        float k = 1.0 - exp(-grosso * 11.0 * sv(0.0, 0.24, m)), calor = clamp(0.11 + 2.0 * m * (1.1 - 0.35 * clamp(alto, 0.0, 1.0)), 0.08, 0.8);
-        k *= (1.0 - A) * sv(1.4, 4.0, t);
-        C += k * cor(calor); A += k; D += k * t;
+      float alto, d = forma(a + dir * (t - da), alto), anda = d > -0.1 || vapor > 0.0 ? passo : max(passo * 1.5, 0.6 * pula / porM);
+      float corpo = CORPO * sv(0.0, 0.4, d), ralo = VAPOR * vapor * (1.0 - sv(0.0, 0.2, d)), junto = corpo + ralo;
+      if (junto + antes > 0.0) {
+        // A média com o passo de antes: sem ela a entrada do raio deixaria curvas de nível.
+        float k = (1.0 - exp(-0.5 * (junto + antes) * andou * porM)) * (1.0 - A) * sv(1.4, 4.0, t), h = clamp(alto, 0.0, 1.0);
+        float calor = clamp(0.17 + 0.95 * max(d, 0.0) * (1.3 - 0.8 * h), 0.08, 0.7), so = ralo / max(junto, 1e-3);
+        // O véu acende mais do que tapa: por ele se vê o que está atrás.
+        C += k * mix(cor(calor), cor(0.3 - 0.1 * h) * 1.15, so); k *= 1.0 - 0.45 * so; A += k; D += k * t;
       }
-      antes = d; andou = anda;
+      antes = junto; andou = anda;
       t += anda;
       passo *= cresce;
     }
