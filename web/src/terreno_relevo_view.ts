@@ -502,7 +502,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // continua em volta de cada poça. Sem musgo pintado (chão da beira).
         float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
         corBioma = mix(corBioma, corUmida * 0.8, brejo);
-        pisoVerde *= (1.0 - brejo) * (1.0 - molhadoBeira * naBeira);
+        pisoVerde *= (1.0 - brejo) * (1.0 - lamaNua(tDetalhe, vChaoXZ, distTerra, hAgua, vMargemAgua.y, mancha, lamaBorda));
         // CB2 (operador: fronteiras sem suavização): na franja da lama a cor
         // começa perto da terra úmida em volta e escurece para o miolo.
         corMolhada *= mix(1.1, 1.0, smoothstep(0.2, 0.7, molhadoBeira));

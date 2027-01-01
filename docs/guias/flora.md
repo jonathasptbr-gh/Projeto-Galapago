@@ -198,7 +198,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 
 ## Grama
 
-Arquivos: `grama_view.ts`, `grama_textura.ts`, `sim/vegetacao.ts`, `sim/grama_lote.ts`, `sim/grama_caixas.ts`, `sim/grama_estilo.ts`, `sim/mapa/grama_chunk.ts`
+Arquivos: `grama_view.ts`, `grama_textura.ts`, `sim/vegetacao.ts`, `sim/grama_lote.ts`, `sim/grama_borda.ts`, `sim/grama_caixas.ts`, `sim/grama_estilo.ts`, `sim/mapa/grama_chunk.ts`
 Arquivos: `sim/mapa/regra_grama.ts`, `sim/mapa/margem_grama.ts`, `sim/mapa/praia.ts`, `sim/mapa/tiradas_grama.ts`, `sim/mapa/repartir_grama.ts`, `sim/mapa/estilo_no_lugar.ts`
 
 O gramado é cheio e lê como massa: o furo que sobra tem a [cor da grama](arte.md#o-visual-do-jogo). A densidade não se reduz (regra do operador).
@@ -216,11 +216,12 @@ O gramado é cheio e lê como massa: o furo que sobra tem a [cor da grama](arte.
 - **Semeio:** `gramaDosChunks` calcula vários chunks numa região só, com `MARGEM_GRAMA_CHUNK` células de vizinhança, e reparte. O sorteio é por célula de mundo, então o fio nasce no mesmo lugar em qualquer janela.
 - **Uma casa por pergunta:** se nasce e com que altura, `regra_grama` (a mesma conta no semeio e no som do passo); o que a água muda, `margem_grama`; o fim da praia, `praia`; o que cova, cratera e laje tiram de cada camada, `tiradas_grama`; o tom, `estilo_no_lugar`.
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
+- **Na beira** o carpete se desfaz em tufos soltos ([`grama_borda`](beira.md#grama-na-beira)).
 - **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
   A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `grama_encosta.test.ts`.
 - **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): de semente fixa e quase cinza, porque a cor vem da estação. No cartão o alfa é a distância à silhueta (`alfaDaBeira`), e a beira se mistura ao gramado. O fundo é o de toda [folhagem recortada](render.md#folhagem-recortada).
 - **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base um pouco mais escura que a ponta); a grama recebe sombra (menos a flor) e não projeta.
-- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão. Na borda da terra o chão vai ao verde em degradê e o pé do fio leva a cor dela (`vNaTerra`).
+- **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão. Na borda da terra o chão vai ao verde em degradê e o pé do fio leva a cor dela (`vNaTerra`), como na trilha e na lama da beira (`aEstilo.y` negativo: só pinta, não encurta).
 - **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).
 
 **O que o quadro desenha:** cada chunk em trechos, cada um com a **caixa real** das plantas em repouso (`sim/grama_caixas.ts`) mais o que o shader mexe (`FOLGA_DINAMICA`). Pré-passe, contorno do cartão, lâmina mínima e trechos estão no [desenho](render.md#folhagem-recortada).
@@ -259,6 +260,8 @@ O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio.
 
 A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
 
+**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`); de longe ele sobe (`CIPERACEA_LONGE`), senão a haste se parte. Ela é verde-azulada: a cor do gramado foi recusada.
+
 **Junco:**
 
 - Hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
@@ -275,7 +278,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** testes `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
+**Conferir:** testes `ciperacea_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
 
 **Armadilhas:**
 

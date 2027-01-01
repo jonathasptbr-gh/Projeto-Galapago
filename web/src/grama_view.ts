@@ -8,7 +8,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_COR_MEDIA_GRAMA, UNIFORMES_COR_MEDIA, tingirGrama } from './cor_grama';
 import { glslFolgaNaSombra } from './luz_folha';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { ALFA_BEIRA, CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA, TUFO_AFINA } from './sim/mapa/beira_plantas';
@@ -243,14 +243,17 @@ const f3 = (n: number): string => n.toFixed(3);
  * porte (`sim/vento_porte`), a passagem do animal (`sim/passagem`) e a volta
  * de um deslocamento de MUNDO para o espaço local da instância. Na encosta as
  * colunas x e z sobem com o chão (`seguirEncosta`): sem descontar a subida, a
- * planta abria e balançava menos quanto mais íngreme. Na instância tombada
- * (o eixo y fora do prumo) a coluna z é o próprio tombo, e vale inteira.
+ * planta abria e balançava menos quanto mais íngreme. Na instância tombada por
+ * giro (o eixo y fora do prumo e a coluna z mais curta no plano) a coluna z é o
+ * próprio tombo, e vale inteira; a da borda da beira só tomba o eixo y.
  */
 const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
 vec2 paraLocalXZ(mat3 rot, vec2 w) {
-  vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)), 1.0);
+  float lx = dot(rot[0].xz, rot[0].xz), lz = dot(rot[2].xz, rot[2].xz);
+  vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)) * step(1e-3 * lx, abs(lx - lz)), 1.0);
   vec3 a = rot[0] * k, b = rot[2] * k, m = vec3(w.x, 0.0, w.y);
-  return vec2(dot(a, m) / max(dot(a, a), 1e-6), dot(b, m) / max(dot(b, b), 1e-6));
+  float aa = max(dot(a, a), 1e-6), bb = max(dot(b, b), 1e-6), ab = dot(a, b), am = dot(a, m), bm = dot(b, m);
+  return vec2(am * bb - bm * ab, bm * aa - am * ab) / max(aa * bb - ab * ab, 1e-9);
 }
 `;
 
@@ -472,9 +475,6 @@ export function geometriaBeira(): THREE.BufferGeometry {
   g.setIndex(INDICE_CRUZADO);
   return g;
 }
-
-/** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
-export const ALFA_BEIRA = 0.4;
 
 let atlasBeira: THREE.DataTexture | null = null;
 /** O atlas da beira na GPU, um só: a grama o desenha e a sombra das moitas recorta por ele. */
@@ -968,9 +968,9 @@ ${GLSL_COMUM}`;
 const ESTILO_VERTICE = `
       vQuente = aEstilo.x;
       vCampo = corDoCampo(aEstilo.z);
-      // Positivo, a clareira, que encurta o fio; negativo, a beira da trilha, que só pinta o pé.
+      // Positivo, a clareira, que encurta o fio; negativo, a beira da trilha e a da água, que só pintam o pé (abaixo de −0,5, o do fio solto na lama, mais).
       float estiloTerraInst = max(aEstilo.y, 0.0);
-      vNaTerra = smoothstep(0.0, 0.5, abs(aEstilo.y));
+      vNaTerra = smoothstep(0.0, 0.5, abs(aEstilo.y)) + max(0.0, -0.5 - aEstilo.y);
       transformed.y *= uGramaAltura * (1.0 - 0.5 * estiloTerraInst);`;
 
 /**

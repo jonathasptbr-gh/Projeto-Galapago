@@ -27,9 +27,9 @@ Do operador e das sessões; saem quando a correção publica.
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
-| B103 | a perna da filhote estica ao andar, mais na encosta: o ritmo do clipe e `trava_max` não seguem o porte. No adulto, só em parede de ~70°: passo em diagonal e galope de lado | criatura | aberto |
+| B103 | a perna da filhote estica ao andar, mais na encosta: o ritmo do clipe e `trava_max` não seguem o porte. No adulto, só em parede de ~70° | criatura | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo e a haste do sub-bosque trocam de lado. A taboa (`macio`) só salta na decolagem e no pouso | passagem | a olhar no aparelho |
-| B84 | sobram pontos raros de rio em crista na coroa da montanha: rente a uma lagoa, que corta a subida do chão, até 0,5 u (64, (-1075, 612)); e de 455 a 480 u do cume, onde a correção ainda está entrando, até 1,2 u (30, (920, 983)); causas lidas | água, relevo | aberto, sem pressa |
+| B84 | sobram pontos raros de rio em crista na coroa da montanha: rente a uma lagoa, até 0,5 u (64, (-1075, 612)); e de 455 a 480 u do cume, onde a correção ainda está entrando, até 1,2 u (30, (920, 983)); causas lidas | água, relevo | aberto, sem pressa |
 | B108 | água até 0,8 u no ar onde dois rios de alturas diferentes se encostam (42, (-654, -105); 14, (-833, 443)): o teto do nível não sabe da beira. O conserto óbvio faz degrau de até 0,5 u dentro da água e pede `margemFirme` lendo mais perto da beira | água | aberto, sem pressa |
 | B132, B138 | em cerca de 1 em 30 cachoeiras a pedra da soleira fura a lâmina na quina, onde a água dobra para cair (54 em 1557; semente 2024, (-755, 64)): a curva da água ali desce mais que a pedra. B138: riacho em zigue-zague (42, (-122, -300)) | água | aberto, sem pressa |
 | B128 | no lago do alto, a água acaba em parede de até 0,8 u onde o ponto do eixo mais perto pula de uma volta à outra (2024, (-610, -23)); o conserto muda a forma do lago: imagem antes. No poço das cachoeiras sobra até 0,5 u, causa não provada | água | aberto, sem pressa |
@@ -38,14 +38,14 @@ Do operador e das sessões; saem quando a correção publica.
 | B114 | a sombra da samambaia e dos arbustos não segue o ângulo do sol (operador): causa não provada; suspeita, a sombra alargada em volta do pé. Também não segue a planta que dobra no esbarrão (até ~0,5 u): medir o custo antes | sombra, flora | **a seguir** |
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800; 2024, (-795, 172)) | água | aberto, sem pressa |
-| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
-| B122, B125 | bote em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não acabar; dedo lento (2 u/s) entra no rio antes do tronco-ponte e corta a corrida | criatura | aberto |
+| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura | sombra | a olhar no aparelho |
+| B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e entra no rio antes da ponte | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
-| B141 | garça: teclado contra obstáculo a para até 0,85 s no ar; dedo lento (< 2 m/s), paradinhas; em 360 corridas, 1 passo em pedra e 2 pousos onde não cabe | criatura | aberto |
+| B141 | garça: teclado contra obstáculo a para no ar (0,85 s); dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (medir o último ponto do traço); traçando, árvore a faz pousar; raro: pousa onde não cabe | criatura | aberto |
 | B136, B139 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)) | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
-| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
+| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar longe; a giesta da serra queima como mato baixo; a árvore já queimada segue na conta da chama: cratera até ~370 ms | vento, água | aberto |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
@@ -60,7 +60,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
-| E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
+| E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como Anuaf |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
 | E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir, renascer e escolher o animal; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
 | E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
@@ -98,7 +98,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
 | RT8b | **Barrancos com volume** | imagem antes |
 | LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
-| FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: junco e as outras plantas da beira; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
+| FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: junco e as plantas que boiam; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
 | R45, R61 | **Bichos** | corpo deitado na encosta; peixe que faz a curva com o corpo |
 | 5b | **Neve e inverno** | revisão com capturas, a chuva como referência; inverno sem neve (DS16) |
 | 21 | **Calibragem final** | passada única sobre luz, paleta, neblina, partículas, UI e som (interface e música, que faltam) |

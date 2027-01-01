@@ -13,6 +13,7 @@ import {
   estiloTerra,
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
+import { chaveDoPe } from '../src/sim/grama_borda';
 import { estilizarCamada } from './apoio/de_uma_vez';
 import { TOM_MAXIMO, quenteNoLugar, tomDoChunk } from '../src/sim/mapa/estilo_no_lugar';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -264,9 +265,10 @@ describe('estilo da grama por instância', () => {
             continue;
           }
           let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * PASSO_ESTILO], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * PASSO_ESTILO + 2], Math.fround(estiloCampo(x, z)));
-          // Na beira da trilha a terra vai negativa: o pé leva a cor dela, e o fio não encurta.
+          // Na beira da trilha e na da água a terra vai negativa: o pé leva a cor dela, e o fio não encurta.
           const terra = eb[j * PASSO_ESTILO + 1];
-          certa &&= terra < 0 ? -terra > t && terraDaTrilha(x, z, 42) > 0.1 : Object.is(terra, t);
+          const naLama = a.peNaLama?.get(chaveDoPe(x, z)) ?? 0;
+          certa &&= terra < 0 ? -terra > t && (terraDaTrilha(x, z, 42) > 0.1 || Math.abs(naLama + terra) < 1e-6) : Object.is(terra, t) && naLama <= t;
           for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
           if (!certa) {
             erradas++;
@@ -342,7 +344,7 @@ describe('estilo da grama por instância', () => {
     // O shader lê o estilo do atributo (sem os hashes por vértice).
     const sh = compilar(malha.material as THREE.Material);
     expect(sh.vertexShader).toContain('attribute vec3 aEstilo;');
-    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+vCampo = corDoCampo\(aEstilo\.z\);\s+\/\/.*\s+float estiloTerraInst = max\(aEstilo\.y, 0\.0\);\s+vNaTerra = smoothstep\(0\.0, 0\.5, abs\(aEstilo\.y\)\);/);
+    expect(sh.vertexShader).toMatch(/vQuente = aEstilo\.x;\s+vCampo = corDoCampo\(aEstilo\.z\);\s+\/\/.*\s+float estiloTerraInst = max\(aEstilo\.y, 0\.0\);\s+vNaTerra = smoothstep\(0\.0, 0\.5, abs\(aEstilo\.y\)\) \+ max\(0\.0, -0\.5 - aEstilo\.y\);/);
     expect(sh.vertexShader).not.toContain('estiloQuente(gramaMundo.xz)');
     // Dispose: a malha solta o aEstilo dela e deixa a forma compartilhada.
     const pos = malha.geometry.getAttribute('position');

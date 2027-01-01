@@ -67,6 +67,20 @@ describe('borboletas e libélulas', () => {
     expect([...n.seres.values()].some((s) => s.esp === 'borboleta')).toBe(false);
   });
 
+  it('onde a margem tira a grama não nasce planta, e a borboleta não visita flor que não há', () => {
+    const semGrama = (x: number, z: number): boolean => Math.sin(x * 0.3) + Math.sin(z * 0.3) > 0.4;
+    for (const semente of [3, 7, 42]) {
+      const c = new CenarioVivo(semente), livre = new CenarioVivo(semente), m = { ...mundo(), semGrama };
+      c.refazer(-100, 0, m, dia(0));
+      livre.refazer(-100, 0, mundo(), dia(0));
+      // Nada na terra nua; fora dela, as mesmas plantas de antes.
+      expect(livre.plantas.some((p) => semGrama(p.x, p.z))).toBe(true);
+      expect(c.plantas.filter((p) => semGrama(p.x, p.z))).toEqual([]);
+      expect(c.plantas.length).toBeGreaterThan(0);
+      for (const b of c.seres.values()) if (b.esp === 'borboleta') expect(c.florido(b.casaX, b.casaZ, 8)).toBe(true);
+    }
+  });
+
   it('libélula de dia sobre a água (raso e beira), nunca no campo seco', () => {
     for (let h = 0; h < 1; h += 0.02) {
       expect(sorteioSer(h, 'campo', 1, false, true)).not.toBe('libelula');

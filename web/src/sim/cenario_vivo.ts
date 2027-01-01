@@ -150,6 +150,8 @@ export interface MundoCena extends MundoMicro {
   clareira?(x: number, z: number): boolean;
   /** LC8: quanto do chão é grama (0–1; 1 fora da montanha e sem esta consulta). */
   gramado?(x: number, z: number): number;
+  /** A margem da água não deixa grama no ponto (a lama nua, o cascalho)? Ali a flor ficaria solta: nem nasce. */
+  semGrama?(x: number, z: number): boolean;
   /** O relógio (ms) de quem joga; sem ele, as células novas se leem todas no mesmo quadro. */
   relogio?(): number;
 }
@@ -383,7 +385,7 @@ export class CenarioVivo {
     for (let j = 0; j < n; j++) {
       const a = h(10 + j) * Math.PI * 2, r = raio * Math.sqrt(h(40 + j));
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (m.prof(x, z) > 0.03) continue;
+      if (m.prof(x, z) > 0.03 || m.semGrama?.(x, z)) continue;
       const ehFlor = tipo.flores.length > 0 && h(70 + j) < fase.flor;
       if (ehFlor) {
         // Uma ou duas espécies: a segunda fica com ~1/3 das flores.
@@ -417,7 +419,7 @@ export class CenarioVivo {
     const out: Planta[] = [];
     for (let j = 0; j < n; j++) {
       const x = (i + h(10 + j)) * cel, z = (k + h(40 + j)) * cel;
-      if (m.prof(x, z) > 0.03) continue;
+      if (m.prof(x, z) > 0.03 || m.semGrama?.(x, z)) continue;
       const ehFlor = !!tipo && tipo.flores.length > 0 && h(70 + j) < fase.flor;
       if (ehFlor && tipo) {
         const nome = tipo.flores.length > 1 && h(100 + j) < 0.35 ? tipo.flores[1] : tipo.flores[0];
