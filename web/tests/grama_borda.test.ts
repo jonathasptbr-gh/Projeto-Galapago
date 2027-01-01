@@ -6,6 +6,8 @@ import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { margemDaGramaNaArea, type MargemDaGrama } from '../src/sim/mapa/margem_grama';
 import { gramaNaBorda } from '../src/sim/grama_lote';
+import superficieJson from '../../dados/superficie.json';
+import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -114,6 +116,38 @@ describe('a borda do gramado, num meio plano', () => {
   });
 });
 
+describe('a borda do lote', () => {
+  // Gramado em x < 12, lama além; cada tirada vale numa faixa de 12 u em z, e a última é livre.
+  const campos = prepararCamposGrama(Array.from({ length: 48 }, () => ','.repeat(24)));
+  const faixa = (n: number) => (_x: number, z: number): boolean => Math.floor(z / 12) === n;
+  const lote = (o: Parameters<typeof instanciarGrama>[2] = {}) => instanciarGrama(campos, superficieJson, {
+    pertoDaAgua: (x) => (x < 12 ? 1 : 0), acabaPerto: (x) => Math.abs(x - 12) < 3, soltaNaBeira: () => true, ...o,
+  });
+
+  it('o solto segue as tiradas do semeio: nenhum na cova nem sob a urze, e ralo no trilho do bebedouro', () => {
+    const l = lote({
+      recentes: { tira: faixa(0), tufos: [], cartoes: [] }, sobPlanta: faixa(1), gastarNaAgua: (x, z) => (faixa(2)(x, z) ? 1 : 0),
+    });
+    const n = [0, 0, 0, 0];
+    for (let o = 0; o < l.tufos * 16; o += 16) if (l.matrizesTufos[o + 12] > 12.15) n[Math.floor(l.matrizesTufos[o + 14] / 12)]++;
+    expect(n[3]).toBeGreaterThan(60);
+    expect(n.slice(0, 2)).toEqual([0, 0]);
+    expect(n[2]).toBeGreaterThan(0);
+    expect(n[2]).toBeLessThan(0.6 * n[3]);
+  });
+
+  it('a cerda da borda tomba uma vez só: o que deita a grama da beira não soma', () => {
+    const reta = lote(), deitada = lote({ deitarNaAgua: () => 1 });
+    expect(deitada.tufos).toBe(reta.tufos);
+    let borda = 0, outras = 0;
+    for (let o = 0; o < reta.tufos * 16; o += 16) {
+      const a = Array.from(reta.matrizesTufos.subarray(o, o + 16)), b = Array.from(deitada.matrizesTufos.subarray(o, o + 16));
+      if (reta.peNaLama!.has(chaveDoPe(a[12], a[14]))) { borda++; expect(b).toEqual(a); } else { outras++; expect(b).not.toEqual(a); }
+    }
+    expect(Math.min(borda, outras)).toBeGreaterThan(100);
+  });
+});
+
 /** As cerdas e os painéis dos chunks em que os rios da semente passam, com a margem de cada um. */
 function* naBeira(semente: number): Generator<{ x: number; z: number; alto: number; lado: [number, number]; pe: number; cartao: boolean; m: MargemDaGrama }> {
   for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 3)) {
@@ -158,9 +192,9 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       } else if (!p.cartao && p.pe === 0 && p.m.perto(p.x, p.z) > 0.95 && p.m.crescer(p.x, p.z) > 1.6) dentro.push(p.alto);
     }
     expect(soltos).toBeGreaterThan(40);
-    // O passo neles é o da grama (salvo um fio isolado além da trilha ou da parede); a flor do cenário segue a margem (salvo rente à linha).
+    // O passo neles é o da grama; a flor do cenário segue a margem (salvo rente à linha).
     expect(comoAMargem / soltos).toBeGreaterThan(0.97);
-    expect(mudos / soltos).toBeLessThan(0.04); // o pior medido: 0,028
+    expect(mudos / soltos).toBeLessThan(0.02);
     expect(tombam).toBeGreaterThan(100);
     expect(fora / tombam).toBeGreaterThan(0.9);
     const meio = (h: number[]): number => h.sort((a, b) => a - b)[h.length >> 1];
