@@ -176,7 +176,8 @@ export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: (
   const cores = fina ? [casca, CERNE] : [casca, misturarHex(casca, CERNE, 0.55), CERNE];
   const ult = aneis.length - 1;
   const ns = (fina ? [0, 1.5] : [0, 1, 4]).map((w) => radial.map((n) => unit(soma(n, mul(eixo, w)))));
-  const meio = soma(centro, mul(eixo, alcance * 0.2));
+  // Da crista para dentro a madeira desce: ali a luz vem do outro lado.
+  const dentro = radial.map((n) => unit(sub(mul(eixo, 2), n))), meio = soma(centro, mul(eixo, alcance * 0.2));
   for (let i = 0; i < k; i++) {
     const q = (i + 1) % k, fora = unit(soma(soma(radial[i], radial[q]), eixo));
     for (let j = 0; j < ult; j++) {
@@ -184,7 +185,7 @@ export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: (
       o.tri(a[i], b[i], b[q], [cores[j], cores[j + 1], cores[j + 1]], [ns[j][i], ns[j + 1][i], ns[j + 1][q]], fora);
       o.tri(a[i], b[q], a[q], [cores[j], cores[j + 1], cores[j]], [ns[j][i], ns[j + 1][q], ns[j][q]], fora);
     }
-    o.tri(aneis[ult][i], meio, aneis[ult][q], [CERNE, MIOLO, CERNE], [ns[ult][i], eixo, ns[ult][q]], eixo);
+    o.tri(aneis[ult][i], meio, aneis[ult][q], [CERNE, MIOLO, CERNE], [dentro[i], eixo, dentro[q]], eixo);
   }
 }
 

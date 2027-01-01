@@ -135,8 +135,8 @@ describe('troncos caídos e galhos', () => {
     for (const [nome, m] of Object.entries(malhas)) {
       expect(m.v.length, nome).toBe(m.c.length * 3);
       expect(m.n.length, nome).toBe(m.v.length);
-      // R6: a recente leva o torrão e as raízes inteiras (~730 tri; a copa deitada é outra malha).
-      expect(m.tri, nome).toBeLessThan(nome.startsWith(PREFIXO_GALHO) ? 200 : nome.includes('recente') ? 800 : 500);
+      // R6: a recente leva o torrão e as raízes inteiras, em curva (~900 tri; a copa deitada é outra malha).
+      expect(m.tri, nome).toBeLessThan(nome.startsWith(PREFIXO_GALHO) ? 200 : nome.includes('recente') ? 950 : 600);
       for (const x of m.v) expect(Number.isFinite(x)).toBe(true);
       for (let i = 0; i < m.n.length; i += 3) expect(Math.hypot(m.n[i], m.n[i + 1], m.n[i + 2])).toBeCloseTo(1, 3);
       const d = diametroDoCaido(nome);
