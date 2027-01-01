@@ -212,7 +212,7 @@ Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo
 
 Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`, `corpos/bisao.ts`
 
-Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, contra quatro do lobo. Só o bisão, todo de pelo, passa dele em triângulos: 3,6 mil, quase o dobro.
+Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, contra quatro do lobo. Só o bisão, todo de pelo, passa dele em triângulos: 3,7 mil, quase o dobro.
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.

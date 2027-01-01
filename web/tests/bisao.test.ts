@@ -56,6 +56,30 @@ describe('a forma', () => {
     for (let v = 0; v < color.count; v++) expect(Number.isFinite(color.getX(v) + color.getY(v) + color.getZ(v))).toBe(true);
   });
 
+  it('o alto das pernas e do rabo fica dentro do corpo em toda pose: a tampa não aparece', () => {
+    const a = nova(), { position, skinIndex, skinWeight } = a.corpo.malha.geometry.attributes, { index } = a.corpo.malha.geometry;
+    const nomes = a.corpo.malha.skeleton.bones.map((b) => Object.keys(a.corpo.juntas).find((n) => a.corpo.juntas[n] === b)!);
+    const so = (v: number, n: string): boolean => nomes[skinIndex.getX(v)] === n && skinWeight.getX(v) > 0.99, todos = Array.from({ length: position.count }, (_, v) => v);
+    const tampas = ['coxaFE', 'coxaFD', 'coxaTE', 'coxaTD', 'rabo1'].map((n) => {
+      const dele = todos.filter((v) => so(v, n)), alto = Math.max(...dele.map((v) => position.getY(v))), frente = Math.max(...dele.map((v) => position.getZ(v)));
+      return { n, v: dele.filter((v) => (n === 'rabo1' ? position.getZ(v) > frente - 0.05 : position.getY(v) > alto - 0.03)) };
+    });
+    const canto = (i: number): number => (index ? index.getX(i) : i), tronco: number[][] = [];
+    // Só a casca do tronco, a primeira do molde (14 lados, 10 gomos e as duas tampas): o tufo não esconde nada.
+    for (let i = 0; i < 3 * (14 * 2 * 10 + 14 * 2); i += 3) { const t = [canto(i), canto(i + 1), canto(i + 2)]; if (t.every((v) => ['tronco', 'peito', 'cabeca'].includes(nomes[skinIndex.getX(v)]))) tronco.push(t); }
+    const fora = new Set<string>(), raio = new THREE.Ray(), onde = new THREE.Vector3();
+    for (const n of ['parado', 'andar', 'correr', 'pular', 'pousar', 'comer', 'nadar', 'dormir'] as const) for (const f of [0, 0.2, 0.4, 0.6, 0.8]) {
+      posar(a, n, f);
+      const p = pele(a), malha = tronco.map((t) => t.map((v) => p[v]));
+      for (const t of tampas) for (const v of t.v) for (const para of [[Math.sign(p[v].x) || 1, 0, 0], [0, 1, 0]] as const) {
+        raio.origin.copy(p[v]);
+        raio.direction.fromArray(para);
+        if (!malha.some(([x, y, z]) => raio.intersectTriangle(x, y, z, false, onde))) fora.add(`${n} ${f} ${t.n}`);
+      }
+    }
+    expect([...fora]).toEqual([]);
+  });
+
   it('nenhuma pose fura o chão, e as que se repetem são contínuas na volta do ciclo', () => {
     const a = nova();
     for (const n of ['parado', 'andar', 'correr', 'pular', 'pousar', 'comer'] as const) for (const f of FASES) {
