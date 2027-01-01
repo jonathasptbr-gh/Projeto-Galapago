@@ -12,7 +12,8 @@ Low poly pintado, com luz de ilustração. É guia de direção, não molde.
 - **Chão pintado:** grama em pinceladas, variação quente/fria, manchas de terra; nem cor chapada nem granulado.
 - **Luz quente de um lado**, com feixes; massas claras e escuras bem definidas.
 - **Sombras macias e coloridas** (verde/azulado), nunca pretas. Quem projeta sombra do sol fica só com ela; planta baixa, flor e bicho ficam sem mancha de contato, que resta só nos cogumelos.
-- **Longe nítido no tempo limpo** (decidido pelo operador): névoa da distância, bruma, névoa baixa e desfoque saem do limpo, ensolarado, nublado e ventania, em qualquer hora. A névoa é do clima (neblina, chuva, tempestade) e do pântano. Fica o véu da câmera próxima, que esconde o fim do mapa. Antes e depois em imagem, com a névoa e o desfoque separados.
+- **Longe nítido no tempo limpo** (decidido pelo operador): névoa da distância, bruma, névoa baixa e desfoque saem do limpo, ensolarado, nublado e ventania, a qualquer hora.
+  - A névoa é do clima (neblina, chuva, tempestade) e do pântano. Fica o véu da câmera próxima, que esconde o fim do mapa. Antes e depois em imagem, com névoa e desfoque separados.
 - **Acentos pontuais:** flores em tufos, pedras soltas, troncos com musgo.
 - **Descartado:** contorno e luz em faixas de desenho animado (no Natural), iluminação global fiel, textura pintada à mão nos objetos, mundo curvo.
 
