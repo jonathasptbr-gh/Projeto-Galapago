@@ -8,6 +8,7 @@ import type { ChaoUniforms } from './chao_view';
 import { GLSL_COR_DO_PISO, UNIFORMES_COR_MEDIA } from './cor_grama';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
+import { GLSL_TERRA_LUGAR } from './terra_view';
 import { SEM_FIO } from './sim/mapa/mata_zonas';
 import { SOMA_NA_MONTANHA } from './sim/mapa/relevo_chunk';
 import { encadearRemendo, remendar } from './remendo';
@@ -351,11 +352,20 @@ export const COR_DA_TRILHA = (trilha: string): string => `smoothstep(${(SEM_FIO[
 export const NO_MONTE = (pesos: string): string => `clamp((1.0 - dot(${pesos}, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0)`;
 /** A marca da serra no vértice: ali não há clareira de terra. */
 export const NA_SERRA = (pesos: string): string => `smoothstep(0.02, 0.07, ${pesos}.y)`;
+/** Quanto a terra nua molhada é mais escura que a seca. */
+const TERRA_MOLHADA = 0.5;
 /** Quanto a lama sob a grama é mais escura que o piso seco. */
 const PISO_MOLHADO = 0.82;
 
+/** Até onde (0..1) a casca da terra pisada levanta da altura da lama: só o bastante para a marca da pata aparecer. */
+const SOBE_NA_TERRA = 0.25;
+/** Quanto da lama do splat o gramado e a terra nua escondem: a chuva só os escurece (`chao_view`), e a casca não tapa o verde entre os fios nem alisa a terra. */
+const SOB_O_GRAMADO = `float relevoGramaEm(vec2 uv) { return smoothstep(0.15, 0.8, texture2D(tMascaraGrama, uv).r); }
+`;
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
+uniform sampler2D tMascaraGrama;
 attribute float beiraAgua;
 attribute vec2 margemAgua;
 attribute vec4 beiraViva;
@@ -363,8 +373,9 @@ attribute float trilhaChao;
 attribute vec2 tomChao;
 attribute vec4 pesosBioma;
 varying vec4 vRelevoPiso;
+varying vec4 vRelevoNua;
 varying vec4 vRelevoViva;
-${CASCA_VIVA_GLSL}
+${CASCA_VIVA_GLSL}${SOB_O_GRAMADO}${GLSL_TERRA_LUGAR}
 varying float vRelevoBeira;
 varying float vRelevoAltura;
 varying float vRelevoCausa;
@@ -411,6 +422,9 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       // terra que o fio curto da montanha deixa ver (mais no alto, como no chão), e onde pode haver clareira.
       vRelevoPiso = vec4(tomChao, (pesosBioma.z + pesosBioma.w) / max(dot(pesosBioma, vec4(1.0)), 1e-4) * (1.0 - ${COR_DA_TRILHA('trilhaChao')})
         * (1.0 - ${NO_MONTE('pesosBioma')} * (0.3 + 0.3 * smoothstep(30.0, 90.0, relevoMundo.y))), 1.0 - ${NA_SERRA('pesosBioma')});
+      // A terra da trilha: a cor do lugar e quanto do chão é ela.
+      vRelevoNua = vec4(terraDoLugar(pesosBioma, tomChao).rgb, ${COR_DA_TRILHA('trilhaChao')});
+      relevoSp.g *= 1.0 - ${(1 - SOBE_NA_TERRA).toFixed(2)} * min(1.0, vRelevoPiso.z + vRelevoNua.w) * relevoGramaEm(relevoUv);
       // N1: altura acima da água e lama com causa (gramado e cascalho já
       // vêm com a causa rara ou nula).
       vRelevoAltura = margemAgua.x;
@@ -450,6 +464,7 @@ const FRAGMENTO_DECL = `${NO_QUADRADO}uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform sampler2D tMascaraGrama;
 varying vec4 vRelevoPiso;
+varying vec4 vRelevoNua;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform vec2 uRelevoBordaN;
@@ -472,7 +487,7 @@ varying float vRelevoCausa;
 varying vec4 vRelevoViva;
 ${LAMA_BEIRA_GLSL}
 ${CASCA_VIVA_GLSL}
-${PEGADAS_GLSL}
+${PEGADAS_GLSL}${SOB_O_GRAMADO}
 ${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}
 ${GLSL_COR_DO_PISO}`;
 
@@ -500,6 +515,16 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       }
       if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       // A lama do banhado e a da chuva também param na beira: o fundo da água é o leito.
+      // B99: no gramado e na terra nua a da chuva não cobre o chão; na terra molhada fica só a marca da pata.
+      float relevoCoberto = min(1.0, vRelevoPiso.z + vRelevoNua.w) * relevoGramaEm(relevoUv), relevoTerra = 0.0;
+      vec2 relevoMarca = vec2(0.0);
+      if (relevoCoberto > 0.0 && relevoSp.g > uRelevoBordaL.x) {
+        relevoTerra = max(vRelevoNua.w, estiloTerraFaixas(vRelevoXZ).y * vRelevoPiso.w) * relevoCoberto;
+        if (relevoTerra > 0.0) relevoMarca = pegadaEm(vRelevoXZ);
+      }
+      float relevoMarcada = smoothstep(0.4, 0.9, relevoTerra) * smoothstep(0.02, 0.1, relevoMarca.x + relevoMarca.y);
+      relevoSp.g *= 1.0 - relevoCoberto * (1.0 - relevoMarcada);
+      relevoTerra *= 1.0 - smoothstep(0.0, 0.2, relevoBeiraL);
       relevoSp.g = max(relevoSp.g * relevoEntra, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
@@ -573,6 +598,8 @@ const FRAGMENTO_COR = `#include <color_fragment>
         float relevoQuente = estiloQuente(vRelevoXZ) * (1.0 + vRelevoPiso.x) + vRelevoPiso.y * ${TOM_MAXIMO.toFixed(1)};
         relevoCorLama = mix(relevoCorLama, corDoPiso(relevoQuente, vRelevoXZ) * ${PISO_MOLHADO.toFixed(2)}, 0.9 * relevoGramado);
       }
+      // A terra pisada na chuva é a do lugar, molhada.
+      relevoCorLama = mix(relevoCorLama, vRelevoNua.rgb * ${TERRA_MOLHADA.toFixed(2)} * (0.85 + 0.3 * relevoGrao), relevoTerra);
       // A lama da queimada é cinza molhada: a mancha do chão (chao_view)
       // segue por cima dela, mais escura.
       vec2 relevoQueimaDx = dFdx(vRelevoXZ), relevoQueimaDy = dFdy(vRelevoXZ);

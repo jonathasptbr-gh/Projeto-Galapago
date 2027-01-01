@@ -1116,7 +1116,7 @@ const aguaMicro = consultasComSelos({
   junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => jogo.fogo.juncoDePe(p) && !jogo.corte.rocado(p.x, p.z) && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
-  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z, mapaJanela) : 0),
   altura: jogo.chao.comLaje,
   leito: jogo.chao.leito,
   lamina: (x, z) => {
@@ -3217,7 +3217,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     passagem,
     // R7: captura da beira viva — o relógio da maré fixo num instante (null solta).
     fixarTempoDaBeira,
-    lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
+    lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z, mapaJanela),
     // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
     // pegadas procura lama descoberta por ele.

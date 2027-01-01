@@ -1,6 +1,9 @@
 import type { ChunkCena } from '../src/montagem_chunk';
 import { lamaNoPonto } from '../src/pegadas_lama';
+import type { MapaGerado } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { terraNua } from '../src/sim/mapa/terra_nua';
+import { lugarDaMata } from './apoio/lugares_mata_zonas';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import type { Superficie } from '../src/sim/superficie';
 import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
@@ -180,6 +183,15 @@ describe('a lama que a pata encontra', () => {
     // A um palmo da beira ela já quase acabou, mas não de uma vez.
     expect(some.some((l) => l > 0 && l < 1)).toBe(true);
     expect(some.reduce((a, b) => a + b) / some.length).toBeLessThan(0.35);
+    // No gramado a da chuva só marca a terra nua; no chão sem grama, todo lugar.
+    const p = lugarDaMata('trilha', 42, { x: 0, z: 0 })!, origem: [number, number] = [Math.floor(p.x) - 20, Math.floor(p.z) - 20], marca = { nua: 0, grama: 0 };
+    const mapa = (c: string): MapaGerado => ({ semente: 42, origem, celulas: Array.from({ length: 40 }, () => c.repeat(40)) }) as unknown as MapaGerado;
+    for (let z = origem[1] + 0.2; z < origem[1] + 40; z += 0.6) for (let x = origem[0] + 0.2; x < origem[0] + 40; x += 0.6) {
+      const t = terraNua(x, z, 42), lama = lamaNoPonto(molhado, undefined, x, z, mapa(','));
+      if (t > 0.9) { marca.nua++; expect(lama).toBe(1); } else if (t < 0.4) { marca.grama++; expect(lama).toBe(0); }
+      expect(lamaNoPonto(molhado, undefined, x, z, mapa('.'))).toBe(1);
+    }
+    expect(Math.min(marca.nua, marca.grama)).toBeGreaterThan(50);
     // Sem a malha vale só o chão; sem chão nem malha, não há lama.
     expect(lamaNoPonto(molhado, undefined, 0, 0)).toBe(1);
     expect(lamaNoPonto(null, undefined, 0, 0)).toBe(0);

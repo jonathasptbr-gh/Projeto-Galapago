@@ -107,7 +107,7 @@ Arquivos: `sistemas/pegadas.ts`, `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_v
 - **Quando marca:** no pouso da pata do modelo. `patas_lobo.ts` lê os ossos dos pés depois do `mixer.update` e passa posição e altura ao `ToquePatas`, que decide: estava no ar, agora está baixa e quase parada. A trilha tem o passo, a curva e a parada do clipe.
 - Uma pata que só se ajeita não remarca; pulo e nado não marcam, o pouso do pulo sim.
 - **Trava da pata:** do pouso até subir, a pata fica presa no ponto, e a perna dobra até ela. O ritmo do clipe está na [criatura](criatura.md#a-pata-não-desliza-no-apoio-l17b30).
-- **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
+- **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`); no gramado, só na beira e na terra nua molhada (`lamaNoGramado`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
 - **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, o lado da área e o da textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
 - **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada; [corpo sem pés](fauna.md#corpos-em-formas-simples) deixa a marca redonda dele inteiro (`CORPO_INTEIRO`).

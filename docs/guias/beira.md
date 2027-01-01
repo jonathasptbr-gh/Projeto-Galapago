@@ -10,7 +10,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`); a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco.
 - A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `orla_sem_dentes.test.ts`.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`); a areia cede a ela onde a casca aparece (`areiaCede`), e à da chuva só rente à água. Rente à água, a do banhado e a da chuva têm a cor da beira.
-- Entre a grama, a casca tem a cor do piso molhada (`corDoPiso`): marrom só na beira, na clareira, na trilha e onde a pata bateu, e mais terrosa no alto da montanha.
+- **A casca da chuva e a do banhado não cobrem o gramado nem a terra nua** (`relevoCoberto`): a chuva só os escurece, e na terra molhada aparece só a marca da pata. A da beira segue inteira, com a cor do piso molhada entre a grama (`corDoPiso`).
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
 - **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente, o limo sob a água e a faixa abaixo.
 - **Onde a grama se desfaz na lama,** o verde do chão se quebra em torrões (`lamaNua`), como na clareira de terra: degradê com fio por cima, não mancha lisa (operador).
