@@ -36,8 +36,8 @@ interface DefsAlcance {
   boca_m: number;
   /** A que velocidade ela dá esses passos (m/s). */
   chega_m_s: number;
-  /** O que passa de `alto_m`, até `ate_m`: o corpo que não tem isto não chega lá. `boca_m`: a boca nas duas alturas. Entra em `sobe_s` e sai em `desce_s`. */
-  no_alto?: { jeito: Jeito; ate_m: number; boca_m: readonly number[]; sobe_s: number; desce_s: number };
+  /** O que passa de `alto_m`, até `ate_m`: o corpo que não tem isto não chega lá. `boca_m`: a boca nas duas alturas; `pe_m`: o pé que o sustenta, atrás do meio dele. Entra em `sobe_s` e sai em `desce_s`. */
+  no_alto?: { jeito: Jeito; ate_m: number; boca_m: readonly number[]; pe_m: number; sobe_s: number; desce_s: number };
 }
 export type DefsFazer = DefsCoisa & DefsAlcance;
 /** O ponto do que se faz: no plano dela (px), com a altura no mundo (m). `noAlto`: passa da boca dela no chão, e fica isto (m) acima do pé de quem o pega. */

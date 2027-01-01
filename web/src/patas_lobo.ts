@@ -139,7 +139,7 @@ const JOELHO_MIN = 0.6;
 const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _C = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3();
 const _qMundo = new THREE.Quaternion(), _qPai = new THREE.Quaternion(), _qGiro = new THREE.Quaternion();
 /** Gira o osso `o` por `giro` (no mundo), mantendo a posição. */
-function girar(o: THREE.Object3D, giro: THREE.Quaternion): void {
+export function girar(o: THREE.Object3D, giro: THREE.Quaternion): void {
   o.getWorldQuaternion(_qMundo);
   o.parent!.getWorldQuaternion(_qPai);
   o.quaternion.copy(_qPai.invert().multiply(giro).multiply(_qMundo));

@@ -487,8 +487,8 @@ export class Corpo {
   animal: Animal = 'lobo';
   /** Quanto ela já está no jeito dela de chegar ao alto (0, no chão; 1, lá): entra só com ela no lugar, e sai sozinho. */
   erguida = 0;
-  /** O jeito de que ela desce. */
-  private _jeito: DefsFazer['no_alto'];
+  /** Em quanto tempo (s) ela desce do jeito em que está. */
+  private _desceS = 1;
   /** Entre uma bocada e outra (s) ela espera lá em cima. */
   private _ficaT = 0;
 
@@ -1872,7 +1872,8 @@ export class Corpo {
       this._fazendo = null;
       return;
     }
-    if (f.alvo && distance(f.alvo, this.pos) > 0.5) {
+    // Erguida, só um ajuste: para o que está de lado, antes ela desce.
+    if (f.alvo && distance(f.alvo, this.pos) > 0.5 && (!this.erguida || dot(normalized(sub(f.alvo, this.pos)), this.olhar) >= DE_FRENTE)) {
       this._virarPara(sub(f.alvo, this.pos), dt);
       this._dirSuave = this._olharSuave = this.olhar;
     }
@@ -1888,12 +1889,12 @@ export class Corpo {
 
   /** No lugar de uma coisa no alto, ela se ergue; no resto do tempo, e assim que anda, volta ao chão. */
   _atualizarErguida(dt: number): void {
-    const f = this._fazendo, la = this._noAlto() && !f!.chegando;
-    if (la) this._jeito = f!.ela.no_alto;
+    const f = this._fazendo, no = this._noAlto() && !f!.chegando ? f!.ela.no_alto! : null;
     this._ficaT = this.emDeslocamento() || this.noAr() || this.segurada() ? 0 : Math.max(this._ficaT - dt, 0);
-    if (!this._jeito || (!la && !this.erguida)) return;
-    const sobe = la || (!f && this._ficaT > 0);
-    this.erguida = clamp(this.erguida + (sobe ? dt / this._jeito.sobe_s : -dt / this._jeito.desce_s), 0, 1);
+    if (no) {
+      this._desceS = no.desce_s;
+      this.erguida = Math.min(this.erguida + dt / no.sobe_s, 1);
+    } else if (f || !this._ficaT) this.erguida = Math.max(this.erguida - dt / this._desceS, 0);
   }
 
   /** SOLTAR o segurar: desliga o sprint, com a CAUDA mantendo o embalo. */

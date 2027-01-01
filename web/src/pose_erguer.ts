@@ -4,7 +4,8 @@
  * tem a dele.
  */
 import * as THREE from 'three';
-import { PERNAS, dobrarPerna } from './patas_lobo';
+import type { PoseNoAlto } from './pose_corpo';
+import { PERNAS, dobrarPerna, girar } from './patas_lobo';
 
 /** No `Lobo.glb`: o corpo todo menos as patas, a boca, as coxas de trás e a cauda. */
 const CORPO = 'Body', BOCA = 'Head_end', COXAS = ['BackLegL', 'BackLegR'] as const, CAUDA = 'Tail1';
@@ -16,8 +17,10 @@ const COXA = 0.75, CAUDA_DESFAZ = 0.6;
 const QUADRIL_FRENTE = 0.08, QUADRIL_ALTO = 0.48, DESLIZA = 0.14;
 /** O que o corpo gira (rad): mais que isso ela cairia para trás; negativo, na ladeira em que já está deitado. */
 const GIRO_MIN = -0.5, GIRO_MAX = 1.25;
+/** Nesta fração da subida as mãos já deixaram o chão. */
+const MAOS_SOLTAS = 0.25;
 
-export class PoseDeErguer {
+export class PoseDeErguer implements PoseNoAlto {
   private de: THREE.Object3D | null = null;
   private corpo: THREE.Object3D | null = null;
   private boca: THREE.Object3D | null = null;
@@ -33,7 +36,8 @@ export class PoseDeErguer {
   private readonly em = new THREE.Vector3();
   private readonly v = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
-  private readonly pai = new THREE.Quaternion();
+
+  maosNoAr(quanto: number): number { return Math.min(1, quanto / MAOS_SOLTAS); }
 
   /** Antes do `mixer.update`. */
   soltar(root: THREE.Object3D): void {
@@ -53,9 +57,7 @@ export class PoseDeErguer {
   }
 
   private girar(o: THREE.Object3D, giro: number): void {
-    o.parent!.getWorldQuaternion(this.pai).invert();
-    o.quaternion.premultiply(this.q.setFromAxisAngle(this.v.copy(this.lado).applyQuaternion(this.pai), giro));
-    o.updateMatrixWorld(true);
+    girar(o, this.q.setFromAxisAngle(this.lado, giro));
   }
 
   /**
