@@ -550,7 +550,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   /** A caixa já é a tela inteira. */
   const toda = (): boolean => caixa[0] === -1 && caixa[1] === -1 && caixa[2] === 1 && caixa[3] === 1;
   const volume = criarChamaVolume(U, UC), gotas = criarChamaGotas(U);
-  (globalThis as { __volume?: unknown }).__volume = volume;
+  (globalThis as { __volume?: unknown }).__volume = { ...volume, grumos, leito, alvos: () => [alvo, cru], mapa: () => agora?.volume, conta: () => ({ instancias: geo.instanceCount, caixa: [...caixa], nivel }) };
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
     ponto.set(x, y, z, 1).applyMatrix4(PV);
