@@ -70,7 +70,7 @@ export class MapaDoVolume {
         baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.35 + 0.65 * k));
         baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
       }
-      if (c.baixo > 0.03) this.caixa(c.x, c.z, R / POR_METRO + 0.9, c.y, c.y + c.sobe * 2.1);
+      if (c.baixo > 0.03) this.caixa(c.x, c.z, R / POR_METRO + 0.9, c.y, c.y + c.sobe * 1.8);
       if (!c.arvore || c.copa < 0.03) continue;
       this.temCopa = true;
       const Rc = (c.raio + 0.35) * POR_METRO, meia = (c.alto * 0.52) / 2, meio = y0 + c.alto * 0.68;
@@ -88,7 +88,7 @@ export class MapaDoVolume {
       const o = z * L + x;
       if (campo.macio[o] < 0.05 || !campo.pertoDaBase[o]) continue;
       const p = ((z * POR_METRO + 1) * W + x * POR_METRO + 1) * 4, y = yBase + baixo[p];
-      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.1, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 2.1 + 0.2);
+      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.1, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 1.8 + 0.2);
     }
     void caixas;
   }

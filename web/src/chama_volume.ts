@@ -66,10 +66,10 @@ in vec2 vU;
 in vec4 vPerto, vLonge;
 layout(location = 0) out vec4 oCor;
 layout(location = 1) out vec4 oFundo;
-const int N = 30;
+const int N = 32;
 float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // O fogo num ponto: negativo fora, até 1 no miolo. \`alto\`: 0 no pé, 1 na ponta.
-float chao = 0.0;
+float chao = 0.0, pula = 0.0; // o chão da última coluna lida e quanto ar há até o fogo dela (m)
 float forma(vec3 p, out float alto) {
   float sobe = uT * 1.7;
   vec4 w = texture(t3, vec3(p.x, p.y * 0.55 - sobe * 0.55, p.z) / 3.6);
@@ -81,6 +81,12 @@ float forma(vec3 p, out float alto) {
   y = p.y - chao;
   // A beira do fogo é funda logo: devagar, o cordão viraria um rolo mole.
   m.b *= sv(0.02, 0.42, m.b);
+  // Ar sem fogo: nem lê o resto, e o raio anda mais depressa.
+  alto = 0.0;
+  bool embaixo = m.b > 0.02 && y < m.g * 2.3;
+  vec4 c = uTemCopa > 0.5 ? textureLod(tN, uv, 0.0) : vec4(0.0);
+  pula = c.b < 0.02 ? max(0.0, m.b > 0.02 ? y - m.g * 1.5 : 0.3) : 0.0;
+  if (!embaixo && c.b < 0.02) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
   vec4 l = texture(t3, vec3(q.x, uT * 0.6, q.y) / 3.3 + vec3(0.37, 0.0, 0.11));
   float pico = sv(0.3, 0.8, l.b * 0.72 + l.a * 0.28);
@@ -89,8 +95,8 @@ float forma(vec3 p, out float alto) {
   alto = y / H;
   float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.55 + 0.95 * sobeN) * m.b;
   d = min(d, (y + 0.12) * 5.0);
-  if (uTemCopa > 0.5) {
-    vec4 c = textureLod(tN, uv, 0.0);
+  if (!embaixo) d = -0.5;
+  if (c.b > 0.02) {
     float v = (p.y - uYMapa - c.r) / max(c.g, 0.1);
     // Em volta da copa: fecha embaixo, e em cima sobe em línguas.
     // Aos ramos, e não num balão: entre um e outro aparece a folhagem.
@@ -115,15 +121,17 @@ void main() {
   if (I.x > 900.0 && nevoa < 0.004) return;
   vec3 fumaca = s.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * sf.b;
   vec3 C = vec3(0.0);
-  float A = 0.0, D = 0.0, somaF = 0.0;
+  float A = 0.0, D = 0.0, somaF = 0.0, antes = -1.0, andou = 0.0;
   bool fumou = nevoa < 0.004;
   if (I.x < 900.0) {
     // O fim da cena: o mais fundo de quatro pontos do pixel largo; a camada corta rente depois.
     float z = max(max(textureLod(tProf, vU + uPasso * vec2(0.33, 0.33), 0.0).r, textureLod(tProf, vU + uPasso * vec2(-0.33, 0.33), 0.0).r), max(textureLod(tProf, vU + uPasso * vec2(0.33, -0.33), 0.0).r, textureLod(tProf, vU - uPasso * vec2(0.33, 0.33), 0.0).r));
     vec4 q = vPerto + uFundura * z;
     float cena = dot(q.xyz / q.w - uOlho, uFrente);
-    float porM = length(dir), t = max(I.x, 1.2), fim = min(-I.y, cena + 0.3 / porM), passo = 0.085 / porM;
-    passo = max(passo, (fim - t) / (float(N) * 1.9));
+    float porM = length(dir), t = max(I.x, 1.2), fim = min(-I.y, cena + 0.3 / porM), passo = 0.08 / porM, cresce = 1.0;
+    // Iguais enquanto cabem no trecho; no trecho longo crescem, mais finos na frente, que é o que se vê.
+    if (fim - t > passo * float(N)) cresce = 1.04;
+    passo = max(passo, (fim - t) / 80.0);
     chao = (a + dir * (t - da)).y - 0.6;
     // Quatro começos num quadrado de dois por dois: a curva que amplia o quadro os soma, e vale por quatro vezes os passos.
     vec2 par = mod(floor(gl_FragCoord.xy), 2.0);
@@ -131,14 +139,17 @@ void main() {
     for (int i = 0; i < N; i++) {
       if (t > fim || A > 0.97) break;
       if (!fumou && t > fundoS) { C += (1.0 - A) * fumaca * nevoa; somaF = (1.0 - A) * nevoa; A += somaF; D += somaF * fundoS; fumou = true; }
-      float alto, d = forma(a + dir * (t - da), alto), anda = passo * (d < -0.25 ? 1.7 : 1.0);
+      float alto, d = forma(a + dir * (t - da), alto), anda = d > -0.1 ? passo : max(passo * 1.5, 0.6 * pula / porM);
       if (d > 0.0) {
-        float k = 1.0 - exp(-passo * porM * 12.0 * sv(0.0, 0.26, d)), calor = clamp(0.1 + 1.25 * d * (1.1 - 0.35 * clamp(alto, 0.0, 1.0)), 0.08, 0.76);
+        // Só a parte do último passo que já era fogo: sem isso a entrada do raio deixaria curvas de nível.
+        float grosso = andou * porM * (antes < 0.0 ? d / (d - antes) : 1.0), m = antes < 0.0 ? 0.5 * d : 0.5 * (d + antes);
+        float k = 1.0 - exp(-grosso * 11.0 * sv(0.0, 0.24, m)), calor = clamp(0.11 + 2.0 * m * (1.1 - 0.35 * clamp(alto, 0.0, 1.0)), 0.08, 0.8);
         k *= (1.0 - A) * sv(1.4, 4.0, t);
         C += k * cor(calor); A += k; D += k * t;
       }
+      antes = d; andou = anda;
       t += anda;
-      passo *= 1.06;
+      passo *= cresce;
     }
   }
   if (!fumou) { float k = (1.0 - A) * nevoa; C += fumaca * k; somaF = k; A += k; D += k * fundoS; }
@@ -184,7 +195,7 @@ export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<s
     return t;
   };
   return {
-    material: marcha.material, uniforms: UV,
+    material: marcha.material, uniforms: UV, alvoI, meia,
     pintar(r: THREE.WebGLRenderer, cam: THREE.Camera, mapa: MapaDoVolume, base: readonly [number, number, number], fumo: THREE.WebGLRenderTarget, para: THREE.WebGLRenderTarget): void {
       if (!tM || !tN || tM.image.width !== mapa.largura || tM.image.height !== mapa.altura) { tM?.dispose(); tN?.dispose(); tM = folha(mapa.largura, mapa.altura); tN = folha(mapa.largura, mapa.altura); vez = -1; }
       if (vez !== mapa.vez) {
