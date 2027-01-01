@@ -34,11 +34,11 @@ function palco(solo: Solo = () => 0) {
     m.quadro();
     vista.quadro({ dt: DT, corpo: m.corpo, ator: wolf, chao: face, fracao: 1, naLamina: false });
     wolf.root.updateMatrixWorld(true);
-    return { boca: osso('Head_end'), pes: PES.map(osso) };
+    return { boca: osso('Head_end'), pes: PES.map(osso), cauda: Math.min(...[3, 5, 8].map((n) => { const c = osso(`Tail${n}`); return c.y - chao(c.x, c.z); })) };
   }
   /** A fruta a `d` m dela no rumo `rumo` do olhar, a `alto` m do chão em que os pés ficam. */
   function fruta(d: number, rumo: number, alto: number) {
-    const x = de.x + Math.cos(rumo) * d, z = de.z + Math.sin(rumo) * d, pe = bocaNo(COMER, { noAlto: alto }) + 0.2;
+    const x = de.x + Math.cos(rumo) * d, z = de.z + Math.sin(rumo) * d, pe = bocaNo(COMER, { noAlto: alto }) + ALTO.pe_m;
     const y = alto + chao(x - Math.cos(rumo) * pe, z - Math.sin(rumo) * pe);
     return { onde: new THREE.Vector3(x, y, z), alvo: { ...v2(x * PX, z * PX), alto: y, noAlto: alto } };
   }
@@ -57,7 +57,8 @@ function come(p: ReturnType<typeof palco>, f: ReturnType<ReturnType<typeof palco
 describe('a fruta no alto', () => {
   it.each(NO_ALTO)('a %f m, de qualquer rumo e distância: a boca chega nela, com os pés de trás no chão e as mãos no ar', (alto) => {
     for (let k = 0; k < 6; k++) for (const d of [0.1, 0.5, COMER.alcance_m + INTERAGIR.folga_m]) {
-      const p = palco(), f = p.fruta(d, (k * Math.PI) / 3, alto), { boca, pes } = come(p, f), onde = `${alto} ${k} ${d}`;
+      const p = palco(), f = p.fruta(d, (k * Math.PI) / 3, alto), { boca, pes, cauda } = come(p, f), onde = `${alto} ${k} ${d}`;
+      expect(cauda, onde).toBeGreaterThan(0.02);
       expect(boca.distanceTo(f.onde), onde).toBeLessThan(0.2);
       for (const pe of pes.slice(2)) expect(pe.y, onde).toBeLessThan(0.05);
       for (const mao of pes.slice(0, 2)) expect(mao.y, onde).toBeGreaterThan(0.12);
@@ -67,7 +68,9 @@ describe('a fruta no alto', () => {
   it.each([['subindo', 0.4, 0], ['descendo', -0.4, 0], ['de lado', 0, 0.45], ['na diagonal', 0.3, -0.3]] as const)('na encosta, %s, também', (_n, ix, iz) => {
     const p0: Solo = (x, z) => x * Math.tan(ix) + z * Math.tan(iz);
     for (const alto of [0.8, 0.9, ...NO_ALTO]) for (const d of [0.4, 1.3]) {
-      const p = palco(p0), f = p.fruta(d, 0, alto), { boca, pes } = come(p, f), onde = `${alto} ${d}`;
+      const p = palco(p0), f = p.fruta(d, 0, alto), { boca, pes } = come(p, f), onde = `${alto} ${d}`, reta = palco(() => 0), mao = come(reta, reta.fruta(d, 0, alto)).pes;
+      // De lado na encosta as mãos ficam onde ficariam no plano, diante dela: não vão atrás do chão.
+      if (!ix) for (const i of [0, 1]) expect(Math.abs(pes[i].z - mao[i].z), `${onde} mão ${i}`).toBeLessThan(0.13);
       expect(boca.distanceTo(f.onde), onde).toBeLessThan(0.25);
       const { x, y } = p.m.corpo.pos;
       for (const pe of pes.slice(2)) expect(Math.abs(pe.y - p0(pe.x - 200 / PX, pe.z - 640 / PX)), `${onde} ${x} ${y}`).toBeLessThan(0.08);
@@ -115,6 +118,33 @@ describe('a fruta no alto', () => {
     expect(p.m.corpo.erguida).toBe(0);
   });
 
+  it('de uma a outra mais alta, sem descer, a boca vai aos poucos', () => {
+    const p = palco(), boca = (noAlto: number): number => bocaNo(COMER, { noAlto });
+    come(p, p.fruta(boca(1.06), 0, 1.06));
+    p.m.comandos.interagir('comer', p.fruta(boca(1.24), 0, 1.24).alvo);
+    expect(saltos(p, 20).boca).toBeLessThan(0.06);
+    expect(p.m.corpo.erguida).toBe(1);
+  });
+
+  it('a seguinte mais longe, ou do outro lado: ela desce antes de andar e de se virar, e come', () => {
+    for (const [d, rumo] of [[1.2, 0], [0.5, Math.PI], [0.4, 1.5]] as const) {
+      const p = palco(), { corpo } = p.m;
+      come(p, p.fruta(0.35, 0, 1.1));
+      expect(corpo.erguida).toBe(1);
+      p.m.comandos.interagir('comer', p.fruta(d, rumo, 1.1).alvo);
+      for (let k = 0; k < 300 && p.m.eventos.filter((e) => e === 'fez:comer').length < 2; k++) {
+        const { pos: { x, y }, olhar, erguida } = corpo;
+        p.m.quadro();
+        if (!erguida) continue;
+        expect([corpo.pos.x, corpo.pos.y]).toEqual([x, y]);
+        expect(Math.acos(Math.min(1, corpo.olhar.x * olhar.x + corpo.olhar.y * olhar.y)), `${rumo}`).toBeLessThan(0.1);
+        // Esperando para andar, ela não marcha no lugar.
+        if (corpo.erguida) expect(corpo.emDeslocamento()).toBe(false);
+      }
+      expect(p.m.eventos.filter((e) => e === 'fez:comer')).toHaveLength(2);
+    }
+  });
+
   it('o anel só enche com ela erguida, e ela só anda com as quatro patas no chão', () => {
     const p = palco(), { corpo } = p.m;
     p.m.comandos.interagir('comer', p.fruta(1.2, 0, 1.2).alvo);
@@ -139,6 +169,28 @@ describe('a fruta no alto', () => {
       m.rodar(ALTO.desce_s + 0.05);
       expect([m.corpo.erguida, m.eventos.includes('fez:comer')]).toEqual([0, false]);
     }
+  });
+
+  it('logo depois da bocada ela espera a próxima lá em cima; soltou ou andou, desce na hora, e o TELEPORTE a põe de quatro', () => {
+    const cortes: [(m: Mesa) => void, (e: number) => boolean][] = [
+      [() => {}, (e) => e === 1], [(m) => m.comandos.desistir(), (e) => e < 1], [(m) => void m.comandos.dirigir(v2(-1, 0), 'livre'), (e) => e < 1],
+      [(m) => m.corpo.porEm(v2(300, 640)), (e) => e === 0],
+    ];
+    for (const [k, [corta, certo]] of cortes.entries()) {
+      const p = palco();
+      come(p, p.fruta(0.35, 0, 1.1));
+      corta(p.m);
+      p.m.quadro(3);
+      expect(certo(p.m.corpo.erguida), `${k} ${p.m.corpo.erguida}`).toBe(true);
+    }
+  });
+
+  it('barrada no recuo, longe de ficar embaixo dela, desiste', () => {
+    const { m, fruta } = palco(), { x, y } = m.corpo.pos, p = v2(x - 0.5 * PX, y);
+    colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: p, b: p, raio: 0.25 * PX, altura: 5 }]);
+    m.comandos.interagir('comer', fruta(0.05, 0, 1.02).alvo);
+    m.rodar(1.5);
+    expect([m.corpo.fazendo(), m.eventos.includes('fez:comer'), m.corpo.erguida]).toEqual([null, false, 0]);
   });
 
   it('sem lugar para recuar até ficar embaixo dela, não oferece; da pedra da travessia, só a que já está à distância', () => {

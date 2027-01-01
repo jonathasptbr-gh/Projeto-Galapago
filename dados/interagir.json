@@ -1,5 +1,5 @@
 {
- "_leia": "Segurar é o mundo (docs/guias/criatura.md, em Segurar é o mundo). Em metros do jogo, segundos e milímetros de tela. `folga_m`: quanto além do alcance o alvo que o dedo escolheu ainda vale. `mira_m`: até onde o dedo escolhe um item, mesmo antes de ela chegar. `troca_m`: o ícone só muda de alvo por outro mais perto do que isto. `fazer`: cada coisa que segurar faz; `dura_s`, quanto leva, depois de `segurar_min_ms` (gestos.json); `repete`, se continuar segurando faz outra. `corpos`: o que é de cada animal. `alcance_m`, `alto_m` e `baixo_m`, até onde ele chega, do meio dele e para cima e para baixo do chão; `boca_m`, onde a boca fica, do meio dele: ele anda até o alvo ficar aí, a `chega_m_s`, e só então o anel enche. `no_alto`, só de quem tem um movimento para o que passa de `alto_m`: o `jeito` (a pose de `pose_corpo.ts`), `ate_m`, até onde chega com ele, `boca_m`, onde a boca fica em `alto_m` e em `ate_m`, e `sobe_s` e `desce_s`, quanto leva para entrar nele e sair. Andando, só há ícone com até `rota.curto_px` (acoes.json) de caminho pela frente. `dedo_mm`: até onde o dedo escolhe um item.",
+ "_leia": "Segurar é o mundo (docs/guias/criatura.md, em Segurar é o mundo). Em metros do jogo, segundos e milímetros de tela. `folga_m`: quanto além do alcance o alvo que o dedo escolheu ainda vale. `mira_m`: até onde o dedo escolhe um item, mesmo antes de ela chegar. `troca_m`: o ícone só muda de alvo por outro mais perto do que isto. `fazer`: cada coisa que segurar faz; `dura_s`, quanto leva, depois de `segurar_min_ms` (gestos.json); `repete`, se continuar segurando faz outra. `corpos`: o que é de cada animal. `alcance_m`, `alto_m` e `baixo_m`, até onde ele chega, do meio dele e para cima e para baixo do chão; `boca_m`, onde a boca fica, do meio dele: ele anda até o alvo ficar aí, a `chega_m_s`, e só então o anel enche. `no_alto`, só de quem tem um movimento para o que passa de `alto_m`: o `jeito` (a pose de `pose_corpo.ts`), `ate_m`, até onde chega com ele, `boca_m`, onde a boca fica em `alto_m` e em `ate_m`, `pe_m`, a que distância atrás do meio dele fica o pé que o sustenta, e `sobe_s` e `desce_s`, quanto leva para entrar nele e sair. Andando, só há ícone com até `rota.curto_px` (acoes.json) de caminho pela frente. `dedo_mm`: até onde o dedo escolhe um item.",
  "folga_m": 0.4,
  "mira_m": 4,
  "troca_m": 0.2,
@@ -10,7 +10,7 @@
   "lobo": {
    "comer": {
     "alcance_m": 1.3, "alto_m": 1, "baixo_m": 0.6, "boca_m": 0.58, "chega_m_s": 1.4,
-    "no_alto": { "jeito": "patas_de_tras", "ate_m": 1.3, "boca_m": [0.45, 0], "sobe_s": 0.35, "desce_s": 0.25 }
+    "no_alto": { "jeito": "patas_de_tras", "ate_m": 1.3, "boca_m": [0.45, 0], "pe_m": 0.2, "sobe_s": 0.35, "desce_s": 0.25 }
    }
   }
  },

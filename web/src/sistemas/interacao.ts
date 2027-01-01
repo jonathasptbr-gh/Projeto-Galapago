@@ -15,8 +15,6 @@ import type { FaceDaInteracao, FatosDoCorpo, Jogo, Quadro, Sistema } from './tip
 const PROCURA_S = 0.1;
 /** Ladeira acima a boca recua com o corpo: a altura se conta também do chão a isto (m) da coisa, do lado dela. Medido no modelo (`comer_perto.test.ts`). */
 export const LADEIRA_M = 1.2;
-/** Erguida, o que a sustenta são os pés de trás, a isto (m) atrás do meio dela. */
-const PE_ATRAS_M = 0.2;
 /** Na ladeira íngreme, o que fica abaixo desta fração do alcance dela no chão não pede que ela se erga. */
 const ERGUE_DE = 0.8;
 /** O ícone fica isto (m) acima da coisa. */
@@ -96,7 +94,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
     let noAlto: number | undefined;
     if (Math.max(sobe, deTras) > ela.alto_m) {
       if (!ela.no_alto) return [];
-      const boca = bocaNo(ela, { noAlto: sobe }), pe = aqui(boca + PE_ATRAS_M);
+      const boca = bocaNo(ela, { noAlto: sobe }), pe = aqui(boca + ela.no_alto.pe_m);
       noAlto = onde.y - chao.doCorpo(...pe, nado);
       if (noAlto > ela.no_alto.ate_m || noAlto < ERGUE_DE * ela.alto_m || chao.funduraSentida(...pe) >= nado) return [];
     }

@@ -91,7 +91,8 @@ for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o proce
     await expect.poll(async () => (await ler()).faz).toBe(null);
   });
 
-  await test.step('na mata, a fruta pouco acima dela: ela se ergue, come, e ao soltar volta ao chão', async () => {
+  // Uma vez basta: a regra do processador lento é a de cima.
+  if (lento === 1) await test.step('na mata, a fruta pouco acima dela: ela se ergue, come, e ao soltar volta ao chão', async () => {
     // Junto de uma do alto, sem nenhuma baixa por perto, por um lado em que nada a barra.
     const junto = (k, lado) => page.evaluate(([k, lado]) => {
       const g = window.__GALAPAGO__, todas = g.comida(50);
@@ -100,20 +101,27 @@ for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o proce
       if (f) g.corpo.porEm({ x: f.x + Math.cos(lado * Math.PI / 2) * 19, y: f.y + Math.sin(lado * Math.PI / 2) * 19 });
       return !!f;
     }, [k, lado]);
-    let achou = false;
-    for (let vez = 0; vez < 4 && !achou; vez++) {
-      const { x, y } = await ler();
-      await page.evaluate(() => document.getElementById('ir_mata').click());
-      await page.waitForFunction(([x0, y0]) => { const g = window.__GALAPAGO__, { pos } = g.corpo, { origem: o } = g.janela; return Math.hypot(pos.x + o[0] * 32 - x0, pos.y + o[1] * 32 - y0) > 640 && g.comida(50).length > 100; }, [x, y], { timeout: 90_000 });
-      for (let k = 0; k < 12 && !achou && await junto(k >> 2, k & 3); k++) { await viver(0.3); achou = (await ler()).icone === 'comer'; }
+    /** Até ela se erguer, ou até um segundo e meio dela passar sem isso: em cima da laje a boca chega do chão. */
+    const ergueSe = () => page.evaluate(() => new Promise((ok) => {
+      const { corpo } = window.__GALAPAGO__, fim = window.__e6a.t + 1.5;
+      const olha = () => (corpo.erguida === 1 || window.__e6a.t > fim ? ok(corpo.erguida === 1) : requestAnimationFrame(olha));
+      olha();
+    }));
+    const { x, y } = await ler();
+    await page.evaluate(() => document.getElementById('ir_mata').click());
+    await page.waitForFunction(([x0, y0]) => { const g = window.__GALAPAGO__, { pos } = g.corpo, { origem: o } = g.janela; return Math.hypot(pos.x + o[0] * 32 - x0, pos.y + o[1] * 32 - y0) > 640 && g.comida(50).length > 100; }, [x, y], { timeout: 90_000 });
+    let fez = 0, ergueu = false;
+    for (let k = 0; k < 48 && !ergueu && await junto(k >> 2, k & 3); k++) {
+      await viver(0.3);
+      if ((await ler()).icone !== 'comer') continue;
+      ({ fez } = await ler());
+      await toque('touchStart', [60, 760]);
+      if (!(ergueu = await ergueSe())) await toque('touchEnd');
     }
-    expect(achou).toBe(true);
-    const { fez } = await ler(), erguida = () => page.evaluate(() => window.__GALAPAGO__.corpo.erguida);
-    await toque('touchStart', [60, 760]);
-    await expect.poll(erguida, { timeout: 60_000, intervals: [50] }).toBe(1);
+    expect(ergueu).toBe(true);
     await expect.poll(async () => (await ler()).fez, { timeout: 60_000 }).toBeGreaterThan(fez);
     await toque('touchEnd');
-    await expect.poll(erguida, { timeout: 60_000 }).toBe(0);
+    await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.erguida), { timeout: 60_000 }).toBe(0);
     expect((await ler()).faz).toBe(null);
   });
   expect(erros).toEqual([]);

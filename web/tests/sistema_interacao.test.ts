@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 /** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
-function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false, alta = 0, fundura = 0 } = {}) {
+function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false, alta = 0, fundura = (_dx: number): number => 0 } = {}) {
   abrirPagina();
   const m = new Mesa();
   if (joystick) Object.assign(m, { caminho: criarJoystick(m.comandos, gestosJson, Object.assign(m.le, { yaw: () => 0 })) });
@@ -42,7 +42,7 @@ function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: nu
     criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { gesto: () => m.caminho }, camera: { rig: { camera } },
     chao: {
       cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }), px: (x: number, z: number) => v2((x - origem.x) * PX, (z - origem.y) * PX),
-      funduraSentida: () => fundura, doCorpo: (x: number) => solo(x - origem.x - m.corpo.pos.x / PX),
+      funduraSentida: (x: number) => fundura(x - origem.x - m.corpo.pos.x / PX), doCorpo: (x: number) => solo(x - origem.x - m.corpo.pos.x / PX),
     },
   } as unknown as Jogo;
   const interacao = criarInteracao(jogo);
@@ -102,7 +102,7 @@ describe('a interação', () => {
 
   it('as frutas pouco acima da boca têm ícone, e ela se ergue até elas; muito acima, e em água funda, não', () => {
     for (const [alta, fundura, come] of [[0.75, 0, true], [0.75, 0.4, true], [0.75, 1, false], [1.6, 0, false]] as const) {
-      const j = montar({ alta, fundura }), de = { ...j.m.corpo.pos };
+      const j = montar({ alta, fundura: () => fundura }), de = { ...j.m.corpo.pos };
       expect(j.interacao.oferta(), `${alta} ${fundura}`).toBe(come ? 'comer' : null);
       j.m.descer(v2(5, 5));
       let ergueu = 0;
@@ -114,6 +114,25 @@ describe('a interação', () => {
       expect([j.m.corpo.erguida, j.bocadas()]).toEqual([0, come ? 2 : 0]);
       j.soltar();
     }
+  });
+
+  it('conta o chão e a água de onde ficam os pés dela, e não os da fruta', () => {
+    const oferta = (o: Parameters<typeof montar>[0]): string | null => { const j = montar(o), r = j.interacao.oferta(); j.soltar(); return r; };
+    // As frutas, de 1,1 a 1,7 m: do degrau de 0,5 em que os pés ficam ela as alcança; sem ele, com 0,35 m a mais, não.
+    const alta = 1.15;
+    expect(oferta({ alta })).toBeNull();
+    expect(oferta({ alta, solo: (dx) => (dx < 0.15 ? 0.5 : 0) })).toBe('comer');
+    // Ela sai do fundo para o raso e come; com a fruta no raso e os pés ainda no fundo, não.
+    expect(oferta({ alta: 0.85, fundura: (dx) => (dx < 0.1 ? 2 : 0) })).toBe('comer');
+    expect(oferta({ alta: 0.85, fundura: (dx) => (dx < 0.6 ? 2 : 0) })).toBeNull();
+  });
+
+  it('o animal sem jeito de chegar ao alto só tem ícone no que a boca alcança do chão', () => {
+    const { comer } = FAZER.lobo, { no_alto } = comer;
+    comer.no_alto = undefined;
+    try {
+      for (const [alta, tem] of [[0.85, null], [0, 'comer']] as const) { const j = montar({ alta }), tinha = j.interacao.oferta(); j.soltar(); expect(tinha).toBe(tem); }
+    } finally { comer.no_alto = no_alto; }
   });
 
   it('o que a boca alcança do chão vem antes do que está no alto, mesmo mais longe; acabou, ela se ergue', () => {

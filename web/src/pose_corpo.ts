@@ -4,8 +4,9 @@
  */
 import * as THREE from 'three';
 import { PoseDeErguer } from './pose_erguer';
+import { girar } from './patas_lobo';
 import type { Corpo } from './sim/corpo';
-import { FAZER, type Jeito } from './sim/interagir';
+import { FAZER, type Fazer, type Jeito } from './sim/interagir';
 import { PX_CELULA as PX } from './streaming_comum';
 
 /** O desenho de um jeito de chegar ao alto. */
@@ -14,10 +15,10 @@ export interface PoseNoAlto {
   soltar(root: THREE.Object3D): void;
   /** Depois do pescoço: `quanto` (0 a 1) do caminho até a boca ficar à altura `alto` (m, mundo) e a `longe` m do meio dela. */
   aplicar(root: THREE.Object3D, quanto: number, alto: number, longe: number, porte: number): void;
+  /** Com ela a `quanto` do caminho, quanto as patas da frente deixaram o chão (0 a 1). */
+  maosNoAr(quanto: number): number;
 }
 const NO_ALTO: Readonly<Record<Jeito, () => PoseNoAlto>> = { patas_de_tras: () => new PoseDeErguer() };
-/** Nesta fração da subida as mãos já deixaram o chão. */
-const MAOS_SOLTAS = 0.25;
 
 /** Em quanto tempo (s) a pose vai a ~63 %. */
 const COME_S = 0.09;
@@ -39,6 +40,8 @@ export class PoseDoCorpo {
   private vai = 1;
   private t = 0;
   private de: THREE.Object3D | null = null;
+  /** O que ela fez por último. */
+  private oque: Fazer = 'comer';
   private jeito: Jeito | null = null;
   private noAlto: PoseNoAlto | null = null;
   /** Quanto ela já se ergueu (0 a 1), amaciado nas duas pontas, e a altura (m, mundo) e a distância (m) da fruta do alto. */
@@ -59,7 +62,8 @@ export class PoseDoCorpo {
     }
     const faz = corpo.fazendo(), ate = faz?.oque === 'comer' ? 1 : 0;
     if (ate) this.alto = faz!.alto;
-    const jeito = FAZER[corpo.animal].comer.no_alto?.jeito ?? null;
+    if (faz) this.oque = faz.oque;
+    const jeito = FAZER[corpo.animal][this.oque].no_alto?.jeito ?? null;
     this.noAlto?.soltar(root);
     if (jeito !== this.jeito) {
       this.jeito = jeito;
@@ -84,7 +88,7 @@ export class PoseDoCorpo {
   }
 
   /** Quanto as patas da frente deixaram o chão (0 a 1). */
-  get maosNoAr(): number { return Math.min(1, this.erguida / MAOS_SOLTAS); }
+  get maosNoAr(): number { return this.noAlto?.maosNoAr(this.erguida) ?? 0; }
 
   /** Depois do `mixer.update`, antes de ler as patas. */
   aplicar(root: THREE.Object3D): void {
@@ -107,11 +111,7 @@ export class PoseDoCorpo {
     const mastiga = MASTIGA * Math.sin(this.t * MASTIGA_HZ * Math.PI * 2);
     for (const { o, q, giro } of this.ossos) {
       q.copy(o.quaternion);
-      // No espaço do pai, para somar por cima do que o clipe pôs.
-      const pai = o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
-      this.giro.setFromAxisAngle(this.lado.clone().applyQuaternion(pai), (giro * this.pose * (1 - this.erguida) + (o.name === 'Head' ? mastiga : 0)) * this.come);
-      o.quaternion.premultiply(this.giro);
-      o.updateMatrixWorld(true);
+      girar(o, this.giro.setFromAxisAngle(this.lado, (giro * this.pose * (1 - this.erguida) + (o.name === 'Head' ? mastiga : 0)) * this.come));
     }
   }
 }
