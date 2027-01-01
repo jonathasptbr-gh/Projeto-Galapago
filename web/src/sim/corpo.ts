@@ -1658,7 +1658,7 @@ export class Corpo {
       return 'ok: tiro';
     }
     if (seguido) {
-      // sai no passo seguinte, e no ar espera o chão, como todo tiro
+      // sai logo depois da pausa do anterior, e no ar espera o chão, como todo tiro
       this._cargaAtiva = true;
       this._cargaT = this._cargaMaxS = this.cargaTiroS;
       return 'ok: tiro';
