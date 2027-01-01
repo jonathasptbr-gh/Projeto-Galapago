@@ -32,6 +32,8 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades. **Vento não se desenha com linha,** nem o das habilidades: mostra-se pelo ambiente e, se preciso, por vapor esparso, como fumaça.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. A regra do corte e a queda já [estão no jogo](../guias/arvores.md#corte-e-queda). Proposta: ela se vê pelo corte que abre.
+- **O pulo corta** (decidido pelo operador): os dois toques soltam o golpe que hoje só o botão de teste dá, até a lâmina de vento existir. O pulo automático não corta.
+- **O baque balança** (decidido pelo operador): a queda está boa, mas a árvore bate e cola no chão. No impacto ela deve balançar, se curvar e então assentar, e as folhas seguem balançando por um tempo.
 - **O que falta na queda da árvore** (decidido pelo operador): a rebrota do mato cortado (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
 - **Cada planta com a sua chama** (decidido pelo operador): o fogo na copa da árvore não tem o desenho do fogo no chão. Ver se capim, arbusto e árvore alta pedem versões próprias; o arbusto ralo, que hoje arde sem chama à vista, ganha uma baixa. Imagem antes.
