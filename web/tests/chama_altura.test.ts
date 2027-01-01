@@ -66,7 +66,24 @@ describe('a altura do que queima', () => {
     a.lugar(f, [], []);
     for (let k = 0; k < 5; k++) a.medir(f, [i, j], para);
     expect([para[i], para[j]].map((v) => +v.toFixed(3))).toEqual([0.9, 0.35]);
-    expect(lidos).toEqual(['-89.5,45.5', '-29.5,45.5']);
+    expect(lidos.filter((l) => l === '-89.5,45.5')).toHaveLength(1);
+  });
+  it('o fio que chega depois, com o chunk, passa a valer, e a grama que o chunk troca também', () => {
+    const f = fogoFalso(), i = celula(f, 40, 40, CAPIM), para = new Float32Array(L * L);
+    let fio = 0;
+    const a = new AlturaDoQueQueima(() => fio), em = (): number => { a.medir(f, [i], para); return +para[i].toFixed(3); };
+    a.lugar(f, [], []);
+    expect(em()).toBe(0.35);
+    fio = 0.84;
+    expect(em()).toBe(0.84);
+    fio = 0.5;
+    a.lugar(f, [], []);
+    expect(em()).toBe(0.5);
+  });
+  it('a célula sem cerda tem a altura dos cartões dela', () => {
+    const fio = (x: number, alto: number): Float32Array => { const m = new Float32Array(16); m[5] = alto; m[12] = x; m[14] = 2.5; return m; };
+    const h = alturaDosFios({ matrizesTufos: fio(1.5, 0.4), matrizesCartoes: Float32Array.from([...fio(1.5, 0.1), ...fio(3.5, 0.2)]) }, 0, 0, 16);
+    expect([1, 3, 5].map((x) => +h[2 * 16 + x].toFixed(3))).toEqual([0.4, 0.2, 0]);
   });
   it('gramado, arbusto, árvore: cada um bem acima do outro, e só a árvore chega ao máximo', () => {
     const f = fogoFalso(), i = [celula(f, 10, 10, CAPIM), celula(f, 30, 30, CAPIM | ARBUSTO), celula(f, 60, 60, CAPIM | ARVORE)];

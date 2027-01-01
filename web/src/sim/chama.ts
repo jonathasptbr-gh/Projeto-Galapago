@@ -410,7 +410,7 @@ export class NuvensDeFumaca {
         // Ela nasce devagar, no calor, e o vento a pega em seguida.
         vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: sobeAlta ? sorte.range(1.5, 2.1) : sorte.range(0.85, 1.35) * (0.6 + 0.6 * forte), leva, abreX, abreZ,
         r0: sorte.range(0.3, 0.45) * (0.6 + 0.5 * forte), r1: (sobeAlta ? sorte.range(1.9, 2.6) : sorte.range(1.2, 1.95)) * (0.55 + 0.75 * forte) * junto,
-        forca: (0.55 + 0.5 * forte) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira: false, dura: sobeAlta, densa: 1,
+        forca: (0.3 + 0.75 * forte) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira: false, dura: sobeAlta, densa: 1,
       });
     }
   }

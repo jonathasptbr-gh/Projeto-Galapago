@@ -100,7 +100,7 @@ export class AlturaDoQueQueima {
     const copas: number[] = [];
     for (const i of acesas) {
       let h = 0;
-      if (camadas[i] & CAPIM) h = Math.max((this.capim[i] ||= this.fios(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5) || GRAMADO_M), this.moita[i]) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
+      if (camadas[i] & CAPIM) h = Math.max((this.capim[i] ||= this.fios(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5)) || GRAMADO_M, this.moita[i]) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
       if (camadas[i] & ARBUSTO) h = Math.max(h, Math.max(this.arbusto[i], carga.arbusto[i] > 0.3 ? MATO_M : 0) * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
       para[i] = h;
       if (camadas[i] & ARVORE) copas.push(i);

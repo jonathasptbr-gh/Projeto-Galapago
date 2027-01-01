@@ -199,6 +199,10 @@ describe('a fumaça', () => {
     });
     for (const k of ['n', 'y', 'r'] as const) { expect(nasce[1][k], k).toBeGreaterThan(nasce[0][k]); expect(nasce[2][k], k).toBeGreaterThan(nasce[1][k]); }
   });
+  it('a nuvem do foco pequeno é menor que a do incêndio, com a mesma planta', () => {
+    const maior = (lado: number): number => { const f = fogoFalso(); for (let x = 30; x < 30 + lado; x++) for (let z = 30; z < 30 + lado; z++) f.acender(x, z); const r = soltar(f, 12, 0).vivas.filter((n) => !n.dura).map((n) => n.r1); return r.reduce((a, b) => a + b, 0) / r.length; };
+    expect(maior(4)).toBeLessThan(0.8 * maior(16));
+  });
   it('sobe do chão, cresce e anda com o vento; sem fogo as que há acabam', () => {
     const f = fogoFalso();
     for (let x = 30; x < 50; x++) f.acender(x, 40);

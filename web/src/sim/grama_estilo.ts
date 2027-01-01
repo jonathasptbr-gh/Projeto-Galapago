@@ -152,8 +152,12 @@ export function gradeDosFios(lote: LoteGrama, x0: number, z0: number, lado: numb
   return grade;
 }
 
-/** A altura média (m) dos fios de cada célula do lote (`lado`², a partir do canto), como se desenham; 0 onde não há. */
-export function alturaDosFios({ matrizesTufos: m }: Pick<LoteGrama, 'matrizesTufos'>, x0: number, z0: number, lado: number): Float32Array {
+/** A altura média (m) dos fios de cada célula do lote (`lado`², a partir do canto), como se desenham: a das cerdas ou, sem elas, a dos cartões; 0 onde não há nenhum. */
+export function alturaDosFios({ matrizesTufos, matrizesCartoes }: Pick<LoteGrama, 'matrizesTufos' | 'matrizesCartoes'>, x0: number, z0: number, lado: number): Float32Array {
+  const cerdas = mediaDasAlturas(matrizesTufos, x0, z0, lado), cartoes = mediaDasAlturas(matrizesCartoes, x0, z0, lado);
+  return cerdas.map((h, i) => h || cartoes[i]);
+}
+function mediaDasAlturas(m: Float32Array, x0: number, z0: number, lado: number): Float32Array {
   const soma = new Float32Array(lado * lado), fios = new Uint16Array(lado * lado);
   for (let j = 0; j < m.length; j += 16) {
     const cx = Math.floor(m[j + 12] - x0), cz = Math.floor(m[j + 14] - z0);
