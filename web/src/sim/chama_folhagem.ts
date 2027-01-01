@@ -83,7 +83,13 @@ export class FolhagemEmChamas {
     }
     for (const nome of postas.keys()) {
       const [x, z] = nome.split(',').map(Number), a = (x - origem[0]) * V, b = (z - origem[1]) * V;
-      if (a < R || b < R || a > W - R || b > H - R) this.tirar(nome);
+      // A que a borda de antes cortou também sai: entra de novo, inteira.
+      if (this.cortada(a, b) || this.cortada(a + dx, b + dz)) this.tirar(nome);
+    }
+    // O que saiu todo da janela não deixou ponto nela.
+    for (const nome of this.restos.keys()) {
+      const [x, z] = nome.split(',').map(Number), [, , w, h] = this.quadrado(...this.meio(x, z));
+      if (w <= 0 || h <= 0) this.restos.delete(nome);
     }
   }
 
@@ -101,6 +107,9 @@ export class FolhagemEmChamas {
     }
     for (const m of todas) if (m.muda) this.restos.delete(m.nome);
   }
+
+  /** A borda da janela corta o quadrado da árvore com o pé em (a, b), em pontos. */
+  private cortada(a: number, b: number): boolean { return a < R || b < R || a > this.W - R - 1 || b > this.H - R - 1; }
 
   private tirar(nome: string): void {
     const p = this.postas.get(nome);
