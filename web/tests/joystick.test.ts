@@ -366,6 +366,43 @@ describe('a mira do tiro', () => {
     for (let k = 0; k < 90 && !tiros(m); k++) m.quadro();
     expect([m.corpo.noAr(), tiros(m)]).toEqual([false, 1]);
   });
+  it('já solto, à espera do chão ou do fim de um golpe, não se mira de novo: o dedo posto nesse meio anda, e o tiro sai', () => {
+    for (const espera of [(m: Dedos) => void m.comandos.pular(), (m: Dedos) => void m.corpo.levarGolpe(v2(1, 0), 5, 0.5)]) for (const perde of [false, true]) {
+      const m = carregando();
+      m.descer();
+      m.arrastar(0, -60, 4);
+      espera(m);
+      m.soltar();
+      m.descer();
+      m.arrastar(0, RAIO, 4);
+      expect([m.corpo.mira(), m.corpo.carregando(), tiros(m)]).toEqual([null, true, 0]);
+      if (perde) m.caminho.perder(1);
+      m.rodar(1.2);
+      expect(tiros(m)).toBe(1);
+      expect(m.anda().v > TROTE / 2).toBe(!perde);
+    }
+  });
+  it('o segundo dedo que hesita na carga ainda mira; sem arrastar, o tiro sai no tempo dele e só então ela corre', () => {
+    for (const arrasta of [true, false]) {
+      const m = new Dedos().andando();
+      m.tocarOutro();
+      for (let k = 0; k < 30 && !m.corpo.carregando(); k++) m.quadro();
+      m.descerOutro();
+      m.rodar(L.segurar_min_ms / 1000 + 0.03);
+      expect([m.corpo.carregando(), m.corpo.correndo(), tiros(m)]).toEqual([true, false, 0]);
+      if (arrasta) {
+        expect(m.arrastarOutro(-50)).toBe(false);
+        m.rodar(CARGA);
+        expect([m.corpo.mira() !== null, tiros(m), pediu(m, 'correr')]).toEqual([true, 0, 0]);
+        m.soltarOutro();
+        m.quadro();
+      } else {
+        m.rodar(CARGA);
+        expect(m.corpo.correndo()).toBe(true);
+      }
+      expect(tiros(m)).toBe(1);
+    }
+  });
   it('interrompida, pelo sistema ou pela troca de modo, o tiro não sai, e o seguinte sai como sempre', () => {
     for (const para of [(m: Dedos) => m.caminho.perder(1), (m: Dedos) => m.caminho.cancelar()]) {
       const m = carregando();
@@ -462,6 +499,17 @@ describe('a mira do tiro', () => {
       expect(m.corpo.mira()).toBeNull();
       expect(m.anda().v).toBeGreaterThan(TROTE / 2);
     });
+    it('mira depois do disparo não estica o tiro: o voo inteiro cabe no alcance dele', () => {
+      const m = atirou(com({ mira_depois: true }));
+      m.quadro(12);
+      m.descer();
+      m.arrastar(0, -900, 3);
+      const tiro = m.corpo.efeitos[0], ja = tiro.andado;
+      expect(ja).toBeGreaterThan(60);
+      expect(distance(m.corpo.mira()!, tiro.pos)).toBeCloseTo(tiro.alcance - ja, 3);
+      m.soltar();
+      expect(tiro.distanciaDestino).toBeCloseTo(tiro.alcance, 3);
+    });
     it('mira depois do disparo, com o tiro caindo antes de soltar ou o dedo perdido: nada muda nele', () => {
       for (const sai of [(m: Dedos) => m.soltar(), (m: Dedos) => m.caminho.perder(1)]) {
         const m = atirou(com({ mira_depois: true })), de = { ...m.corpo.pos };
@@ -477,16 +525,36 @@ describe('a mira do tiro', () => {
       const m = atirou(com({ seguidos: 3 }));
       const tocar = (): void => { m.tocar(); m.rodar(DUPLO); };
       tocar();
+      m.quadro();
       expect([tiros(m), m.corpo.carregando()]).toEqual([2, false]);
+      // No ar, espera o chão.
+      m.comandos.pular();
+      m.comandos.atirar(v2(900, 640));
+      m.quadro(3);
+      expect([m.corpo.noAr(), tiros(m)]).toEqual([true, 2]);
+      for (let k = 0; k < 60 && m.corpo.noAr(); k++) m.quadro();
+      // e a pausa do tiro de antes
+      m.rodar(acoes.combate.tiro_pausa_s + 0.05);
+      expect(tiros(m)).toBe(3);
       tocar();
-      tocar();
+      m.quadro(2);
       expect(tiros(m)).toBe(3);
       m.rodar(acoes.combate.tiro_recarga_s);
       tocar();
       expect([tiros(m), m.corpo.carregando()]).toEqual([3, true]);
       m.rodar(CARGA + 0.1);
       tocar();
+      m.quadro(2);
       expect(tiros(m)).toBe(5);
+    });
+    it('a mira que sobrou de um tiro já caído não prende o seguinte', () => {
+      const m = atirou(com({ mira_depois: true, seguidos: 3 }));
+      m.descer();
+      m.arrastar(0, -40, 3);
+      for (let k = 0; k < 90 && m.corpo.efeitos.length; k++) m.quadro();
+      m.comandos.atirar(v2(900, 640));
+      m.quadro(2);
+      expect(tiros(m)).toBe(2);
     });
   });
 

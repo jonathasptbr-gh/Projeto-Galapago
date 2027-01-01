@@ -75,7 +75,7 @@ export function criarJoystick(
       // Quem arrasta não vai tocar: o toque de antes já vale, e o tiro dele carrega com este dedo mirando.
       for (const d of [anda, outro]) tratar(d, d.gestos.adiantar());
       // O segundo dedo que já corre segue correndo.
-      if (!mira && !(dedo === outro && gestos.segurando()) && comandos.corpo()?.miraDe()) {
+      if (!mira && !(dedo === outro && corria) && comandos.corpo()?.miraDe()) {
         mira = dedo;
         miraDe = gestos.inicio();
       }
@@ -107,9 +107,10 @@ export function criarJoystick(
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
-  /** O segundo dedo que segura corre enquanto ela anda; se a corrida acaba sozinha (um golpe), volta quando puder. */
+  /** O segundo dedo que segura corre enquanto ela anda, mas só depois do tiro que carrega: até lá ele pode mirar; se a corrida acaba sozinha (um golpe), volta quando puder. */
   function correr(): void {
-    const quer = outro.gestos.segurando() && dirigia, corre = comandos.corpo()?.correndo() ?? false;
+    const corpo = comandos.corpo(), corre = corpo?.correndo() ?? false;
+    const quer = outro.gestos.segurando() && mira !== outro && dirigia && !corpo?.carregando();
     if (quer && !corre) comandos.correr();
     else if (!quer && corria && corre) comandos.pararDeCorrer();
     corria = quer;

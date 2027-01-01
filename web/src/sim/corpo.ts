@@ -18,9 +18,9 @@
  *
  * v0.19 — TOQUE = TIRO CARREGADO com TEMPO CONFIGURÁVEL (`_cmdTiro`): o toque
  * começa a carga (o animal para e `_cargaT` cresce) e o disparo sai sozinho ao
- * completar `cargaTiroS`; o TAMANHO é proporcional a esse tempo (0 = base
+ * completar `cargaTiroS`, ou ao soltar a mira (`mirar`); o TAMANHO é proporcional a esse tempo (0 = base
  * 9/280/24, `tiroCargaMaxS()` = máximo 13,5/448/48). A direção é o DESTINO
- * FINAL capturado no começo; senão `olhar` — nunca o
+ * FINAL capturado no começo, ou o marcador da mira; senão `olhar` — nunca o
  * toque. O SEGUNDO TOQUE, com o tiro solto, é a cratera (`_cmdSegundoToque`).
  * SEGURAR = CORRER (`_cmdSegurar`), com caminho. RAMPA de aceleração (`rota.rampa_s`), INÉRCIA depois do fim, pulo
  * automático e alongado no sprint. O caminho curto (`rota.curto_px`) vai a
@@ -1651,9 +1651,16 @@ export class Corpo {
     else if (this._tirosSeguidos >= this._gestoDoTiro.seguidos) return 'recusado: recarga';
     if (!cmd.destino) return 'recusado: sem alvo';
     this._cargaPonto = { ...cmd.destino };
+    this._mira = null;
     // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
-    if (seguido || this.cargaTiroS <= 0.001) {
+    if (this.cargaTiroS <= 0.001) {
       this._dispararCarga();
+      return 'ok: tiro';
+    }
+    if (seguido) {
+      // sai no passo seguinte, e no ar espera o chão, como todo tiro
+      this._cargaAtiva = true;
+      this._cargaT = this._cargaMaxS = this.cargaTiroS;
       return 'ok: tiro';
     }
     this._iniciarCarga();
@@ -1662,7 +1669,9 @@ export class Corpo {
 
   /** De onde a mira parte e até onde vai (px): dela, enquanto carrega, ou do tiro que ainda voa; `null` se o tiro não a aceita agora. */
   miraDe(): { de: Vec2; ate: number } | null {
-    if (this._cargaAtiva) return this._gestoDoTiro.mira_na_carga ? { de: this.pos, ate: this._alcanceDoTiro(this._forcaDaCarga()) } : null;
+    // o que já foi solto e só espera o chão, ou o fim de um golpe, não se mira de novo
+    const solto = !this._mira && this._cargaT >= this._cargaMaxS;
+    if (this._cargaAtiva) return this._gestoDoTiro.mira_na_carga && !solto ? { de: this.pos, ate: this._alcanceDoTiro(this._forcaDaCarga()) } : null;
     const tiro = this._gestoDoTiro.mira_depois ? this.efeitos.at(-1) : undefined;
     return tiro ? { de: tiro.pos, ate: tiro.alcance - tiro.andado } : null;
   }
