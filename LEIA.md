@@ -4,3 +4,7 @@ Imagens tiradas do jogo, na semente 42, para conferir os corpos. O ramo só guar
 
 - `cobra/`: parada, andando e correndo na neve, correndo na grama, no capim alto (some, menos o que o capim deixa ver) e a nado.
 - `garca/`: parada, andando na grama, voando, voando depressa, voando na neve, pairando sobre o lago e boiando.
+
+## Cabeça de jiboia
+
+`cobra/cabeca-antes.png` e `cobra/cabeca-depois.png`: de cima, de três quartos e de lado.
