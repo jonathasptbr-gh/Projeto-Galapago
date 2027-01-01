@@ -176,9 +176,9 @@ export class BatidaPassada {
     if (clipe === null || clipe !== antes || !Number.isFinite(fase)) return false;
     const b = batidas[clipe];
     if (!b || fase === f0) return false;
-    // A fase só anda para a frente; se diminuiu, o ciclo virou.
-    const virou = fase < f0;
-    return b.some((p) => (virou ? p > f0 || p <= fase : p > f0 && p <= fase));
+    // O sentido é o do caminho mais curto: de costas a fase diminui; indo para a frente, só ao virar o ciclo.
+    const frente = (fase - f0 + 1) % 1 <= 0.5, [de, ate] = frente ? [f0, fase] : [fase, f0];
+    return b.some((p) => (ate < de ? p > de || p <= ate : p > de && p <= ate));
   }
   zerar(): void {
     this.clipe = null;

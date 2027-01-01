@@ -269,6 +269,10 @@ describe('sons mais sutis', () => {
     // 5 ciclos do Gallop em passos de 1/30 do ciclo, com a fase dando a volta.
     for (let i = 0; i <= 150; i++) if (b.quadro('Gallop', (i / 30) % 1, B)) n++;
     expect(n).toBe(5);
+    // De costas a fase diminui, e o passo é um por ciclo do mesmo jeito.
+    n = 0;
+    for (let i = 150; i >= 0; i--) if (b.quadro('Gallop', (i / 30) % 1, B)) n++;
+    expect(n).toBe(5);
     // Parado (Idle) não bate; trocar de clipe não dobra o passo.
     for (let i = 0; i < 60; i++) expect(b.quadro('Idle', (i / 30) % 1, B)).toBe(false);
     expect(b.quadro('Gallop', 0.5, B)).toBe(false);

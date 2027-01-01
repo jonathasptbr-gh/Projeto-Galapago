@@ -87,7 +87,7 @@ describe('come de perto', () => {
       if (arvore !== undefined) perto = Math.min(perto, distance(m.corpo.pos, tronco) / PX);
     }
     expect(m.corpo.fazendo()).toBeNull();
-    return { deLado, perto, oferece, comeu: m.eventos.includes('fez:comer'), boca: Math.abs(distance(m.corpo.pos, ir(d)) / PX - COMER.boca_m) };
+    return { deLado, perto, oferece, comeu: m.eventos.includes('fez:comer'), boca: distance(m.corpo.pos, ir(d)) / PX - COMER.boca_m };
   }
 
   it('ela só anda de frente ou de costas para a fruta, de qualquer rumo', () => {
@@ -98,10 +98,10 @@ describe('come de perto', () => {
     }
   });
 
-  it('a árvore no meio, ou atrás quando ela recua, a segura: não a atravessa, não oferece e não come de longe', () => {
-    for (const p of [passos(1.6, 0.7, 0.9), passos(0.1, 0, -0.55)]) {
+  it('a árvore no meio, ou atrás quando ela recua, a segura: não a atravessa; de longe não oferece nem come, e a que está aos pés dela, sim', () => {
+    for (const [p, come] of [[passos(1.6, 0.7, 0.9), false], [passos(0.1, 0, -0.55), true]] as const) {
       expect(p.perto).toBeGreaterThan(0.4);
-      expect(p).toMatchObject({ oferece: false, comeu: false });
+      expect(p).toMatchObject({ oferece: come, comeu: come });
     }
   });
 

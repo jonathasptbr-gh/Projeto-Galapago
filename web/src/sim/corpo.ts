@@ -111,7 +111,7 @@ const DEPRESSA_X = 1.5, DEPRESSA_FICA = 1.25;
 const DE_FRENTE = 0.98;
 /** A esta distância da boca (m), o alvo já está nela. */
 const NA_BOCA_M = 0.1;
-/** Com algo no caminho, ainda se faz dali com o alvo até isto (m) da boca; e até quanto se oferece, com folga para o passo a passo parar mais cedo. */
+/** Com algo na frente, ainda se faz dali com o alvo até isto (m) da boca; e até quanto se oferece, com folga para o passo a passo parar mais cedo. */
 const LONGE_DA_BOCA_M = 0.3, LONGE_OFERECE_M = 0.2;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
@@ -1703,14 +1703,15 @@ export class Corpo {
     return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
   }
 
-  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? */
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, sempre: ela recua o que der. */
   levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
-    const px = mundo.celulaPx, ate = sub(alvo, this.pos), dir = length(ate) > 0.5 ? normalized(ate) : this.olhar;
-    const fim = add(this.pos, mul(dir, this._faltaAteABoca(alvo, ela, px)));
+    const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px);
+    if (falta <= 0) return true;
+    const fim = add(this.pos, mul(normalized(sub(alvo, this.pos)), falta));
     return distance(this._mundoDoPasso(mundo).limitarSegmento(this.pos, fim, SUPERFICIE), fim) <= LONGE_OFERECE_M * px;
   }
 
-  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada longe dele, desiste. */
+  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada indo, e longe dele, desiste. */
   _chegar(alvo: Vec2, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
     const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = this._faltaAteABoca(alvo, ela, px);
     if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
@@ -1720,7 +1721,7 @@ export class Corpo {
     const andou = distance(novo, this.pos);
     this.pos = novo;
     if (andou > passo / 2) return true;
-    if (Math.abs(falta) > LONGE_DA_BOCA_M * px) this._fazendo = null;
+    if (falta > LONGE_DA_BOCA_M * px) this._fazendo = null;
     return false;
   }
 
