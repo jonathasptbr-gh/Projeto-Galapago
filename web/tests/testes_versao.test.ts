@@ -26,7 +26,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'ir_campo', 'ir_mata', 'ir_serra', 'ir_montanha', 'ir_cachoeira', 'ir_pantano', 'ir_rio', 'ir_lago', 'ir_colina', 'ir_ravina',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
-      'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeIncendio', 'testeQueimada', 'testeSons',
+      'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeCorte', 'testeIncendio', 'testeQueimada', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="fpsTela"'))).toEqual(['frutosMaduros', 'frutosApodrecer', 'frutosDevolver', 'chamarMicro']);

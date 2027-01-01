@@ -1,0 +1,177 @@
+/**
+ * O CORTE (VF1e): o que os golpes já cortaram no mundo (`sim/corte`), a árvore que tomba agora e o que ficou no chão. O resto do
+ * jogo pergunta aqui o que segue de pé. Ainda não há habilidade que corte: o golpe é o do teste. As árvores saem uma por quadro: a
+ * conta de onde ela cai e a malha deitada dela custam alguns ms cada.
+ */
+import { criarCorteView, type Cortada, type Tombo } from '../corte_view';
+import { assetFloraAtual } from '../mundo_chunks';
+import { obstaculosNaAgua } from '../sim/agua_fluidez';
+import { formasDeCaidas } from '../sim/caidas';
+import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contato';
+import {
+  Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, girarNaQueda, itensDaCortada, tocoCortado, troncoCortado, type Golpe, type Queda,
+} from '../sim/corte';
+import { arvoreDesenhada, cascaDaArvore, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
+import type { ArvoreMapa } from '../sim/mapa/vegetacao';
+import type { FaceDoCorte, Jogo, Ponto, Quadro, Sistema } from './tipos';
+
+/** O golpe do teste: de onde a onde vai à frente dela e a meia largura (m), com a força de uma lâmina fraca. */
+const GOLPE_DE_TESTE = { de: 0.3, ate: 3.2, meia: 0.4, forca: 1 } as const;
+
+/** Uma que tomba: nos primeiros quadros as malhas dela se fazem, e a de pé ainda aparece. */
+interface Tombando extends Cortada { faltam: number; tombo: Tombo | null; t: number }
+
+export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'chao' | 'criatura' | 'vento' | 'fogo'>) {
+  const cortes = new Cortes(), vista = criarCorteView(jogo.palco);
+  let lido = false;
+  const fila: { a: ArvoreMapa; g: Golpe }[] = [];
+  let tombando: Tombando[] = [];
+  /** O que já está no desenho e no contato: a cena, as árvores dela e a versão dos cortes. */
+  const posto = { mundo: null as unknown, arvores: null as unknown, versao: -1, sujo: false, noChao: [null] as (Queda | null)[] };
+  const desenho = { versao: 0, derrubadas: new Set<string>(), mato: cortes.matoCortadoEm() };
+  /** A última resposta de `dePe` por lista: quem pergunta a cada quadro compara a identidade. */
+  const respostas = new WeakMap<object, { n: number; versao: number; lista: readonly Ponto[] }>();
+
+  const daqui = (): Cortes => {
+    if (!lido) {
+      lido = true;
+      cortes.ler(jogo.mudancas.cortesDoSave(jogo.janela.mapa.semente));
+    }
+    return cortes;
+  };
+  function dePe<T extends Ponto>(arvores: readonly T[]): readonly T[] {
+    const { versao } = daqui(), tem = respostas.get(arvores);
+    if (tem && tem.n === arvores.length && tem.versao === versao) return tem.lista as readonly T[];
+    const lista = cortes.dePe(arvores);
+    respostas.set(arvores, { n: arvores.length, versao, lista });
+    return lista;
+  }
+  const montar: Parameters<typeof vista.deitadas>[2] = (itens) => jogo.cena.montarFlora(itens);
+  const raioEmPe = (a: ArvoreMapa): number => raioDoTroncoEmPe(a.porte, CONTATO_DADOS.raio_arvore_m);
+
+  function cortada(a: ArvoreMapa, queda: Queda): Cortada | null {
+    const asset = assetFloraAtual(), d = asset && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito);
+    return d && { queda, desenho: { ...d, x: a.x, z: a.z, giro: a.giro, copa: medidaCortada(asset, d.tronco)?.k ?? 1 } };
+  }
+
+  /** Um golpe numa árvore: `true` se ela caiu. */
+  function bater(a: ArvoreMapa, g: Golpe): boolean {
+    const asset = assetFloraAtual(), { leito } = jogo.chao, viva = asset && troncoDePe(asset, a, jogo.janela.mapa.semente, leito, alturaDoCorte);
+    if (!viva || daqui().caiu(a.x, a.z)) return false;
+    const perto = jogo.cena.vegetacao.arvores.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) < 2 * viva.altura).map((o) => ({ x: o.x, z: o.z, raio: raioEmPe(o) }));
+    const queda = cortes.golpear({ ...viva, queimada: jogo.fogo.semCopa(a) }, g, { chao: leito, arvores: perto, noChao: jogo.cena.colisoresCorpo(), caidas: jogo.cena.troncos() });
+    if (!queda) {
+      jogo.vento.bater({ x: g.x0, z: g.z0 }, a);
+      return false;
+    }
+    const c = cortada(a, queda);
+    if (c) tombando.push({ ...c, faltam: 2, tombo: null, t: 0 });
+    jogo.chao.tirarArvores([a]);
+    jogo.fogo.derrubou(a);
+    return true;
+  }
+
+  /** Um quadro das que tombam; a que chegou ao chão passa a ser das deitadas. `prepara`: há tempo para fazer as malhas da próxima. */
+  function tombar(dt: number, prepara: boolean): void {
+    for (const c of tombando) {
+      if (c.tombo) {
+        c.t += dt;
+        const caminho = girarNaQueda(c.queda, c.t);
+        c.tombo.por(caminho, dt);
+        if (caminho.parte < 1) continue;
+        c.tombo.soltar();
+        tombando = tombando.filter((o) => o !== c);
+        posto.sujo = true;
+      } else if (!prepara) {
+        continue;
+      } else if (c.faltam > 0) {
+        // O tronco num quadro e a copa no outro: montar e soltar deixa a malha feita.
+        const item = itensDaCortada(c.queda, c.desenho)[c.faltam--];
+        if (item) montar([item])?.descartar();
+        return;
+      } else {
+        const asset = assetFloraAtual()!;
+        c.tombo = vista.tombar(c, medidaCortada(asset, c.desenho.tronco)!, montar);
+        c.tombo?.por(girarNaQueda(c.queda, 0), 0);
+        if (!c.tombo) tombando = tombando.filter((o) => o !== c);
+        posto.sujo = true;
+        return;
+      }
+    }
+  }
+
+  /** O que está deitado na janela de agora, no desenho e no contato. */
+  function refazer(sujo: boolean): void {
+    const { arvores } = jogo.cena.vegetacao, asset = assetFloraAtual(), caidas: Cortada[] = [], tocos: Cortada[] = [];
+    desenho.derrubadas.clear();
+    for (const a of arvores) {
+      const queda = cortes.quedaDe(a.x, a.z), agora = queda && tombando.find((c) => c.queda === queda);
+      if (!queda || (agora && !agora.tombo)) continue;
+      const c = agora ?? cortada(a, queda);
+      if (!c) continue;
+      desenho.derrubadas.add(chaveDe(a.x, a.z));
+      (agora ? tocos : caidas).push(c);
+    }
+    // O golpe que só cortou mato não mexe no que está deitado.
+    const noChao = [...caidas.map((c) => c.queda), null, ...tocos.map((c) => c.queda)];
+    if (sujo || noChao.length !== posto.noChao.length || noChao.some((q, i) => q !== posto.noChao[i])) vista.deitadas(caidas, tocos, montar);
+    posto.noChao = noChao;
+    const troncos = caidas.map(({ queda, desenho: d }) => troncoCortado(queda, d.tronco, copaCaidaDoTronco(asset!, d.tronco) ?? undefined));
+    jogo.cena.porCortadas({
+      formas: formasDeCaidas(troncos), colisores: [...colisoresDaFlora(troncos), ...[...caidas, ...tocos].map((c) => tocoCortado(c.queda))],
+      naAgua: obstaculosNaAgua(troncos, jogo.chao.aguaDoMapa), rocado: (x, z) => cortes.matoCortado(x, z),
+    });
+    const entalhadas = new Map(cortes.entalhadas().map((e) => [chaveDe(e.x, e.z), e.entalhes]));
+    vista.entalhes(!asset || !entalhadas.size ? [] : arvores.flatMap((a) => {
+      const entalhes = entalhadas.get(chaveDe(a.x, a.z)), de = [asset, a, jogo.janela.mapa.semente, jogo.chao.leito] as const;
+      const viva = entalhes?.length ? troncoDePe(...de, alturaDoCorte) : null, casca = viva && cascaDaArvore(...de);
+      return casca ? [{ x: a.x, y: jogo.chao.leito(a.x, a.z), z: a.z, h: alturaDoCorte(viva.altura), raio: viva.raio, casca, entalhes: entalhes! }] : [];
+    }));
+    desenho.versao++;
+  }
+
+  /** Corta o mato por onde passa e põe na fila as árvores que toca: quantas são. */
+  function golpear(g: Golpe): number {
+    daqui().cortarMato(g);
+    const tocadas = arvoresNoGolpe(g, dePe(jogo.cena.vegetacao.arvores).map((a) => ({ x: a.x, z: a.z, raio: raioEmPe(a), a })));
+    fila.push(...tocadas.map(({ a }) => ({ a, g })));
+    return tocadas.length;
+  }
+
+  return {
+    mudou: {
+      janela: 'relê a cada uso', salto: 'não o afeta', relevo: () => { posto.sujo = true; }, queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
+    },
+    /** `true`: caiu árvore neste quadro, e as listas de quem as lê mudaram. */
+    passo({ dt }: Quadro): boolean {
+      const { mundo } = jogo.janela, { arvores } = jogo.cena.vegetacao, { versao } = daqui();
+      if (posto.mundo !== mundo) {
+        posto.mundo = mundo;
+        // O bloqueio da janela nova nasceu com a lista inteira.
+        jogo.chao.tirarArvores(arvores.filter((a) => cortes.caiu(a.x, a.z)));
+      }
+      const vez = fila.shift(), caiu = !!vez && bater(vez.a, vez.g);
+      tombar(dt, !caiu);
+      if (posto.sujo || posto.arvores !== arvores || posto.versao !== versao) {
+        const sujo = posto.sujo || posto.arvores !== arvores;
+        Object.assign(posto, { arvores, versao, sujo: false });
+        refazer(sujo);
+      }
+      return caiu;
+    },
+
+    dePe,
+    rocado: (x: number, z: number) => daqui().matoCortado(x, z),
+    derrubadas: () => daqui().derrubadas(),
+    desenho: () => desenho,
+    guardar: () => daqui().texto(),
+    testes: {
+      golpe: (g?: Golpe): number => {
+        if (g) return golpear(g);
+        const { corpo } = jogo.criatura, { x, z } = jogo.chao.cena(corpo.pos), l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, { de, ate, meia, forca } = GOLPE_DE_TESTE;
+        const dx = corpo.olhar.x / l, dz = corpo.olhar.y / l;
+        return golpear({ x0: x + dx * de, z0: z + dz * de, x1: x + dx * ate, z1: z + dz * ate, meia, forca });
+      },
+    },
+  } satisfies Sistema & FaceDoCorte & Record<string, unknown>;
+}

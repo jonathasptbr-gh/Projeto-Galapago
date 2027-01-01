@@ -89,7 +89,7 @@ export interface World {
 
 const COLOR_CACHE = new Map<string, [number, number, number]>();
 
-function hexToLinear(hex: string): [number, number, number] {
+export function hexToLinear(hex: string): [number, number, number] {
   const hit = COLOR_CACHE.get(hex);
   if (hit) return hit;
   const lin = hexParaRgb01(hex).map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));

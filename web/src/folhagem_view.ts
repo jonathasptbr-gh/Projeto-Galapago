@@ -135,8 +135,9 @@ const verticeCodigo = (rigido: boolean): string => `#include <begin_vertex>
         vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
         vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
         // Base da instância: a altura da folha é relativa a ela, então a
-        // montanha não muda o que é "folha alta".
-        vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y;
+        // montanha não muda o que é "folha alta". A deitada conta do tronco
+        // embaixo da folha, que morro abaixo fica além do pé dela.
+        vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y + min(0.0, instanceMatrix[0].y * transformed.x);
       #else
         vFolhaNormal = normalize(mat3(modelMatrix) * objectNormal);
         vec4 folhaMundo = modelMatrix * vec4(transformed, 1.0);

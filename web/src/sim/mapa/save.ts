@@ -18,9 +18,9 @@ import { MAX_EDICOES_RELEVO, edicaoValida, type EdicaoRelevo } from './edicao_re
 
 /**
  * Versão do FORMATO do save. 2 (T6, 2026-12-03): `relevo`, a lista ordenada
- * de selos de cratera/aterro. 3 (2026-12-31): `queimada`. Um save sem eles continua válido.
+ * de selos de cratera/aterro. 3 (2026-12-31): `queimada`. 4 (2027-01-01): `cortes`. Um save sem eles continua válido.
  */
-export const VERSAO_SAVE = 3;
+export const VERSAO_SAVE = 4;
 /**
  * Versão do GERADOR que produziu o mundo; muda quando o campo muda.
  * 2 (G1 do habitat, 2026-12-03): mundo sem mar e sem borda, bacias regionais.
@@ -61,6 +61,8 @@ export interface SaveMapa {
   relevo?: EdicaoRelevo[];
   /** O que queimou (`sim/queimada`, que lê e confere o texto). */
   queimada?: string;
+  /** O que foi cortado (`sim/corte`, idem). */
+  cortes?: string;
 }
 
 const TIPOS: ReadonlySet<string> = new Set<TipoEdicao>(['escavado', 'arvore_removida']);
@@ -122,6 +124,7 @@ export function validarSave(dado: unknown): string[] {
     }
   }
   if (s.queimada !== undefined && typeof s.queimada !== 'string') erros.push('queimada precisa ser um texto');
+  if (s.cortes !== undefined && typeof s.cortes !== 'string') erros.push('cortes precisa ser um texto');
   if (s.relevo !== undefined) {
     if (!Array.isArray(s.relevo)) erros.push('relevo precisa ser uma lista');
     else {
@@ -143,6 +146,7 @@ export function criarSave(
   gerador: number = VERSAO_GERADOR,
   relevo: readonly EdicaoRelevo[] = [],
   queimada = '',
+  cortes = '',
 ): SaveMapa {
   const save: SaveMapa = {
     versao: VERSAO_SAVE,
@@ -152,6 +156,7 @@ export function criarSave(
     edits: { ...edits },
     relevo: relevo.map((e) => ({ x: e.x, z: e.z, raio: e.raio, altura: e.altura })),
     ...(queimada && { queimada }),
+    ...(cortes && { cortes }),
   };
   const erros = validarSave(save);
   if (erros.length) throw new Error(`save inválido: ${erros.join('; ')}`);
@@ -188,6 +193,7 @@ export function parseSave(texto: string): SaveMapa {
 export interface LeituraSave {
   relevo: EdicaoRelevo[];
   queimada?: string;
+  cortes?: string;
   protegido: boolean;
   aviso?: [string, string];
 }
@@ -209,7 +215,7 @@ export function lerSaveDaSemente(texto: string | null, semente: number): Leitura
       aviso: ['GALAPAGO_SAVE_GERADOR_ANTIGO', `gerador ${save.gerador}: edições descartadas`],
     };
   }
-  return { relevo: (save.relevo ?? []).map((e) => ({ ...e })), ...(save.queimada && { queimada: save.queimada }), protegido: false };
+  return { relevo: (save.relevo ?? []).map((e) => ({ ...e })), ...(save.queimada && { queimada: save.queimada }), ...(save.cortes && { cortes: save.cortes }), protegido: false };
 }
 
 function saveMaisNovo(texto: string): boolean {

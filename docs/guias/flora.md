@@ -103,7 +103,7 @@ Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/arvore_deitada.ts`, `sim/
 
 Dados: `caidas.json`
 
-Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
+Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas. A que o golpe derruba é das [árvores](arvores.md#corte-e-queda) e entra nas mesmas listas.
 
 - **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com o carpete e os tufos da grama do lugar, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
   O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não. As raízes barram e o tronco se pula onde é baixo ([contato](criatura.md#contato-e-pulo-automático-r7)).
@@ -115,7 +115,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 - Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa.
 - No salgueiro cada cordão escorre do galho, cai e pousa em curva em volta da copa, com a ponta no capim ou na água (`CORTINA_DEITADA`).
-- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
+- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo nem pré-passe; só a [cortada](arvores.md#corte-e-queda) faz sombra; a beira abre quando o animal passa.
 - Sem copa nenhuma no asset, a caída nasce antiga.
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):

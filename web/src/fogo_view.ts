@@ -45,13 +45,21 @@ export interface FogoView {
   facetada(sim: boolean): void;
 }
 
+/** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada e de mato cortado. */
+export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; mato: ReadonlySet<string> }
+const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), mato: new Set() };
+
 interface Original {
   matriz: THREE.Matrix4;
   cor: THREE.Color;
 }
 
-/** O que o fogo mostra de uma célula na flora: o que resta da copa e do arbusto (0..1). */
+/** O que o fogo e o corte mostram de uma célula na flora: o que resta da copa e do arbusto (0..1). */
 interface EstadoCelula {
+  /** A árvore foi cortada: o tronco de pé some com a copa. */
+  derrubada?: boolean;
+  /** O mato foi cortado: vai também o que o fogo não leva (a taboa e o galho). */
+  rocada?: boolean;
   copa: number;
   arbusto: number;
   queimando: boolean;
@@ -85,7 +93,8 @@ interface IndiceMalha {
   tipo: string;
 }
 
-export function criarFogoView(raiz: THREE.Object3D): FogoView {
+/** `corte`: as matrizes de instância da flora têm um dono só, e o que o corte tirou se esconde por aqui também. */
+export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho = () => SEM_CORTE): FogoView {
   const grupo = new THREE.Group();
   grupo.name = 'fogo';
   raiz.add(grupo);
@@ -116,6 +125,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   let houveFogo = false;
   /** Pode haver marca do fogo em malha da cena: a passada sem nada queimado a tira e para a procura, e o chunk que entra a retoma. */
   let procurar = false;
+  let versaoCorte = -1;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
@@ -160,11 +170,11 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     const lida = `${haQueima} ${ha} ${capim.uuid} ${capim.version} ${fogo.origem}`;
     if (m.lida === lida) return;
     m.lida = lida;
-    const p = m.original, atual = attr.array as Float32Array;
+    const p = m.original, atual = attr.array as Float32Array, { mato } = corte();
     let mudou = false;
     for (let o = 0; o < p.length; o += 12) {
       const x = (p[o] + p[o + 3] + p[o + 6] + p[o + 9]) / 4, z = (p[o + 2] + p[o + 5] + p[o + 8] + p[o + 11]) / 4;
-      const some = moitaQueimada(fogo, x, z);
+      const some = moitaQueimada(fogo, x, z) || mato.has(`${Math.floor(x)},${Math.floor(z)}`);
       if (some === m.fora.has(o)) continue;
       mudou = true;
       if (some) {
@@ -186,10 +196,15 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       s = e.copa;
       tom = e.queimando ? 0.35 + 0.4 * e.copa : 1;
     } else if (tipo === 'tronco') {
+      s = e.derrubada ? 0 : 1;
       tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
     } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
       s = e.arbusto;
       tom = e.queimando ? 0.4 : 1;
+    } else if (e.rocada && (tipo === 'beira' || tipo === 'galho')) {
+      s = 0;
+    } else if (tipo === 'beira' || tipo === 'galho') {
+      return INTEIRA;
     } else {
       return null;
     }
@@ -308,11 +323,17 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         carbonizado: fogo.copaQueimada(i),
       });
     }
+    const { versao, derrubadas, mato } = corte(), haFogo = alvo.size > 0;
+    // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
+    if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || mato.size)) return;
+    versaoCorte = versao;
+    for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, rocada: true });
+    for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, derrubada: true });
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;
-    // Sem nada queimado, uma passada devolve tudo o que está em cena.
-    procurar = alvo.size > 0;
+    // Sem nada queimado, uma passada devolve tudo o que está em cena e esconde o que foi cortado.
+    procurar = haFogo;
     const { flora, sombras } = malhasQueQueimam();
     for (const inst of flora) aplicarMalha(inst, alvo);
     for (const s of sombras) aplicarSombraMoitas(s, fogo, alvo.size > 0);
@@ -358,6 +379,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       }
       // Janela nova: os índices de célula são outros; o chão é refeito já.
       const trocou = fogo !== fogoChao;
+      // A árvore de pé some no quadro em que a que tomba aparece.
+      if (corte().versao !== versaoCorte) tFlora = tGrama = 0;
       tChao -= dt;
       tBrasa -= dt;
       // A brasa do chão esfria, e a célula apagada no meio vira, sem mudar a versão do fogo.
@@ -372,7 +395,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       // O capim que arde some sem mudar a versão do fogo: com célula ativa, a grama relê.
       if ((tGrama -= dt) <= 0) {
         tGrama = REFRESCO_CHAO_S;
-        pintarQueima(fogo, !comFacetada);
+        pintarQueima(fogo, !comFacetada, corte());
       }
       desenharBrasas(fogo, tempo, alturaChao);
       tFlora -= dt;

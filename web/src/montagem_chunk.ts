@@ -43,6 +43,7 @@ import type { ObstaculoAgua } from './sim/agua_fluidez';
 import { andar, type AosPoucos } from './sim/aos_poucos';
 import type { FormaCaida } from './sim/caidas';
 import type { ColisorMundo } from './sim/contato';
+import type { CaidaDoPlano } from './sim/corte';
 import { TAMANHO_CHUNK, chaveChunk } from './sim/mapa/campo';
 import { criarPacoteDoChunk, type DadosAoNascer, type DadosDoChunk, type FonteChunk } from './sim/mapa/dados_chunk';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
@@ -149,6 +150,8 @@ export interface ChunkCena {
   readonly colisoresCorpo: readonly ColisorMundo[];
   /** R6: as árvores caídas deste chunk (`sim/caidas`). */
   readonly caidas: readonly FormaCaida[];
+  /** VF1e: os mesmos troncos, como o plano os põe (a árvore cortada pousa neles). */
+  readonly troncos: readonly CaidaDoPlano[];
   /** R14: os arbustos e as moitas deste chunk (abrigo). */
   readonly abrigos: readonly PlantaChao[];
   /** Um job da montagem (terreno, flora, grama). `true` = pronto. */
@@ -379,7 +382,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
     let flora: CenaFlora | null = null;
     let obstaculos: ObstaculoAgua[] = [];
     let colisoresCorpo: ColisorMundo[] = [];
-    let caidas: FormaCaida[] = [];
+    let caidas: FormaCaida[] = [], troncos: readonly CaidaDoPlano[] = [];
     let abrigos: PlantaChao[] = [];
     // R14b: a sombra do sol das moitas da beira (só no passe de sombra).
     let sombraMoitas: THREE.Mesh | null = null;
@@ -419,6 +422,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       obstaculos = dados.obstaculos;
       colisoresCorpo = dados.colisores ?? [];
       caidas = dados.caidas ?? [];
+      troncos = dados.troncos ?? [];
       abrigos = dados.abrigos ?? [];
       sombraMoitas = malhaSombraMoitas(dados.sombraMoitas);
       // AC13: a sombra da flora e das moitas da beira entra e sai aos poucos (`sombra_esmaecer`).
@@ -440,6 +444,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       obstaculos = [];
       colisoresCorpo = [];
       caidas = [];
+      troncos = [];
       abrigos = [];
       if (sombraMoitas) {
         sombraMoitas.removeFromParent();
@@ -640,6 +645,9 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       },
       get abrigos(): readonly PlantaChao[] {
         return abrigos;
+      },
+      get troncos(): readonly CaidaDoPlano[] {
+        return troncos;
       },
       get caidas(): readonly FormaCaida[] {
         return caidas;

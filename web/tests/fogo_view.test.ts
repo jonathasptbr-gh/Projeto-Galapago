@@ -120,6 +120,44 @@ describe('chão queimado na GPU', () => {
   });
 });
 
+describe('flora cortada', () => {
+  const cortado = { versao: 1, derrubadas: new Set<string>(), mato: new Set<string>() };
+  it('a derrubada some inteira e o mato cortado também, no quadro em que o corte muda, sem fogo; o resto fica, e o fogo não os traz de volta', () => {
+    const cena = new THREE.Scene(), malhas = plantar(cena), antes = malhas.map((m) => [...m.instanceMatrix.array]), fogo = new Fogo(9, 9, [0, 0], 5);
+    fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 0, umidade: 0 });
+    const corte = { ...cortado, derrubadas: new Set<string>(), mato: new Set<string>() }, view = criarFogoView(cena, () => corte);
+    const quadro = (t: number, dt = 1 / 60): void => view.atualizar(fogo, t, dt, { x: 4, z: 4 }, () => 0);
+    const escala = (k: number): number => new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().fromArray(malhas[k].instanceMatrix.array), 0).length();
+    for (let i = 0; i < 40; i++) quadro(i / 60);
+    expect(malhas.map((m) => [...m.instanceMatrix.array])).toEqual(antes);
+    corte.derrubadas.add('4,4');
+    corte.versao++;
+    quadro(1);
+    expect(TIPOS.map((_, k) => escala(k) > 0)).toEqual([false, false, true]);
+    corte.mato.add('4,4');
+    corte.versao++;
+    quadro(1.1);
+    expect(TIPOS.map((_, k) => escala(k))).toEqual([0, 0, 0]);
+    malhas.forEach((m, k) => expect([...m.instanceMatrix.array].slice(16)).toEqual(antes[k].slice(16)));
+    // Parado, ninguém procura na cena o que esconder.
+    quadro(1.5);
+    const procura = vi.spyOn(cena, 'traverse');
+    for (let i = 0; i < 300; i++) quadro(2 + i / 30, 1 / 30);
+    expect(procura).not.toHaveBeenCalled();
+    // Parado, nada volta a subir; a malha que entra depois já nasce sem elas.
+    const v = versoes(malhas);
+    for (let i = 0; i < 60; i++) quadro(2 + i / 60);
+    expect(versoes(malhas)).toEqual(v);
+    const novas = plantar(cena);
+    view.floraMudou();
+    quadro(4);
+    expect(new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().fromArray(novas[0].instanceMatrix.array), 0).length()).toBe(0);
+    fogo.acender({ x: 4, y: 4 }, SECO);
+    for (let i = 0; i < 200; i++) { fogo.passo(1 / 3, { ...SECO, crescimento: 1, dias: 1 }); quadro(5 + i, 1 / 3); }
+    expect(TIPOS.map((_, k) => escala(k))).toEqual([0, 0, 0]);
+  });
+});
+
 describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('célula parada não sobe de novo; a rebrota lenta sobe de tempo em tempo e devolve a original exata', () => {
     const { malhas, gpu, fogo, andar } = cenario();

@@ -12,12 +12,12 @@ import { criarCraterasMemo, terraDeCratera, trechoSolto } from '../sim/mapa/edic
 import { alturaVisivelPeloTeto } from '../sim/mapa/estatico_janela';
 import { indicePesoJanela } from '../sim/mapa/janela';
 import { alturaDaLajeEm, lajeSob, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
-import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm } from '../sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm, type AguaFixa } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 import { PX_CELULA as PX } from '../streaming_comum';
-import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
+import type { FaceDoChao, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
@@ -70,7 +70,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
   /** L1.1: o leito (grade) primeiro, a água analítica só onde o teto do nível ainda pode subir a câmera. */
   const raio: AlturasSeparadas = {
     chao: (x, z) => (dentro(x, z) ? leito(x, z) : SEM_CHAO),
-    nivel: (x, z) => aguaFixaEm(x, z, jogo.janela.mapa.semente)?.nivel ?? null,
+    nivel: (x, z) => aguaDoMapa(x, z)?.nivel ?? null,
     teto: (x, z) => (dentro(x, z) ? tetoAguaFixaEm(x, z, jogo.janela.mapa.semente) : SEM_CHAO),
   };
 
@@ -101,6 +101,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     const c = { x: Math.floor(x - mapa.origem[0]), y: Math.floor(z - mapa.origem[1]) };
     return agua.dentro(c) ? agua.indice(c) : -1;
   }
+  const aguaDoMapa = (x: number, z: number): AguaFixa | null => aguaFixaEm(x, z, jogo.janela.mapa.semente);
   function lamina(x: number, z: number, correndo = false): number {
     const { agua } = jogo.janela, i = celulaDaAgua(x, z);
     if (i < 0 || agua.agua[i] <= (correndo && !agua.rios.has(i) ? LAMINA_CORRENDO : 0.01)) return -Infinity;
@@ -211,7 +212,11 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       verTronco();
     },
     contato,
+    tirarArvores(arvores: readonly Ponto[]): void {
+      const { mundo, origem } = jogo.janela;
+      if (arvores.length) mundo.removerArvores(arvores.map((a) => ({ x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) })));
+    },
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
-    visivel, comLaje, leito, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+    visivel, comLaje, leito, aguaDoMapa, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }

@@ -20,7 +20,7 @@ const MARGEM = 4;
 /** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
 
-export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
+export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo' | 'corte'>, vista = criarChamaView(jogo.pipeline)) {
   const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const plantas = new AlturaDoQueQueima((x, z) => jogo.cena.grama.alturaEm(x, z));
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
@@ -47,7 +47,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
   /** O campo anda com o que passou (`sobra`). */
   function andar(c: CampoDaChama, luz: boolean): void {
     const { grade } = jogo.fogo;
-    plantas.lugar(grade, jogo.cena.vegetacao.arvores, jogo.cena.abrigosPlantas());
+    plantas.lugar(grade, jogo.corte.dePe(jogo.cena.vegetacao.arvores), jogo.cena.abrigosPlantas());
     c.passo(grade, plantas, sobra, luz);
   }
 

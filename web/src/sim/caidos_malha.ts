@@ -47,6 +47,8 @@ export const VARIANTES_GALHO = 3;
  * (B44(a)) não mudam.
  */
 export const RECENTE = { comprimento: 5.4, centroCopa: 4.55, raio: 0.19, ponta: 0.1, ergue: [0.4, 0.2] } as const;
+/** VF1e: a forma do tronco cortado (`sim/corte`): a da recente, sem as raízes de pé. */
+export const FORMA_CORTADA = 'Troncos_caidos_recente_1';
 /** Comprimento (u, em +X) de cada tronco caído na escala 1, a malha antiga inclusa. */
 export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos: 3.7,
@@ -55,6 +57,7 @@ export const COMPRIMENTO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_3: 4.0,
   // R6: a recente, com as pernadas abertas na ponta.
   Troncos_caidos_recente_0: RECENTE.comprimento,
+  [FORMA_CORTADA]: RECENTE.comprimento,
 };
 
 
@@ -63,6 +66,8 @@ const CASCA_ESCURA = '#4e2f1c';
 const CERNE = '#d3a875';
 const ANEL = '#9c6e45';
 const MIOLO = '#bb8f5d';
+/** O corte de lâmina: madeira discreta, só um tanto mais clara que a casca. */
+export const CORTE_DA_MADEIRA = { casca: '#5c3d28', cerne: '#a98660', anel: ANEL, miolo: '#94714d' } as const;
 const OCO = '#2e1d12';
 export const MUSGO = '#5c9a3a';
 const MUSGO_CLARO = '#8cc24f';

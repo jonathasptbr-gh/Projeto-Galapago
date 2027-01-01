@@ -49,6 +49,7 @@ import { colisoresDaFlora, type ColisorMundo } from '../contato';
 import { colisoresDasTravessias } from './travessias_montanha';
 import { moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
+import { troncosNoChao, type CaidaDoPlano } from '../corte';
 import {
   craterasDoChunk,
   entradaFloraDoChunk,
@@ -133,6 +134,8 @@ export interface FloraChunk {
   colisores?: ColisorMundo[];
   /** R6: a forma das árvores caídas do chunk (abrigo, ponte; o obstáculo do R7). */
   caidas: FormaCaida[];
+  /** VF1e: os troncos caídos como o plano os põe: a árvore cortada pousa neles. */
+  troncos: CaidaDoPlano[];
   /** R14: os arbustos e as moitas do chunk (abrigo para esconder-se e para a microfauna). */
   abrigos?: PlantaChao[];
   /** R14b: a sombra do sol das moitas da beira do chunk (`sombraDasMoitas`). */
@@ -274,6 +277,7 @@ export function* floraDoChunkAosPoucos(
     obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
     colisores: [...colisoresDaFlora(plano.itens), ...colisoresDasTravessias(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente)],
     caidas: formasDeCaidas(plano.itens),
+    troncos: troncosNoChao(plano.itens),
     abrigos: [...plantasDeAbrigo(plano.itens), ...moitasDaBeira(arbustos)],
     ...(sombraMoitas ? { sombraMoitas } : {}),
   };
