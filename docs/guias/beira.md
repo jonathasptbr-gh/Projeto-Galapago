@@ -17,7 +17,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 
 ### Grama na beira
 
-- **Mais alta perto da água:** cresce de `CRESCE_LONGE` até `CRESCE_MAX` vezes a `CRESCE_PERTO` da linha, e encurta de novo rente a ela. Nenhum fio nasce na água.
+- **Mais alta perto da água:** cresce de `CRESCE_LONGE` até `CRESCE_MAX` vezes a `CRESCE_PERTO` da linha. Na borda da lama e rente à água baixa de novo em rampa (`BORDA_BAIXA`), sem parede de capim nem fio comprido caído na água. Nenhum fio nasce na água.
 - **Bebedouro:** mancha de lama sem causa ganha um trilho de grama gasta que desce do campo até a água.
 - **Banco de cascalho:** a grama começa onde a praia pintada acaba (`meioDaPraia`), baixa na entrada.
 

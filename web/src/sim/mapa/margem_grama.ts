@@ -52,6 +52,8 @@ const GRAMA_RENTE = 0.55;
  */
 export const CRESCE_PERTO = 0.5;
 export const CRESCE_LONGE = 3.2;
+/** O fator da orla (`perto`) em que a grama da borda tem a altura do campo e aquele em que cresce inteira. */
+const BORDA_BAIXA: readonly [number, number] = [0.5, 1];
 /**
  * CB3 (operador, 2026-12-14; refina a descida da CB2): a mancha de lama SEM
  * causa hídrica (`MargemViva.causaHidrica` < `BEBEDOURO_CAUSA` no trecho
@@ -403,6 +405,8 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     const banco = LARGURA_BANCO * lerp(casc, x, z);
     const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
     let k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    // Onde a margem encurta o fio (a linha d'água, a mancha de lama), o crescimento também se desfaz: a grama baixa em rampa.
+    k = 1 + (k - 1) * suave((perto(x, z) - BORDA_BAIXA[0]) / (BORDA_BAIXA[1] - BORDA_BAIXA[0]));
     // B22: do banco largo para o campo, a grama baixa do trilho (no lugar da
     // alta da margem), crescendo até a do campo.
     const [w, e] = entrada(x, z, di);

@@ -69,6 +69,28 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
   };
   const em = (h: number[], p: number): number => h[Math.floor((h.length - 1) * p)];
 
+  it.each([42, 7, 2024])('semente %i: na borda da lama e da água a grama baixa em rampa, sem parede de capim', (semente) => {
+    const borda: number[] = [], dentro: number[] = [];
+    for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 3)) {
+      const i = Math.round((r.pontos.length / 2 - 1) * 0.5), x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+      const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK), m = margemDaGramaNaArea(cx * 16 - 1, cz * 16 - 1, 18, 18, semente);
+      if (!m) continue;
+      for (const { lote } of gramaDosChunks([[cx, cz]], semente)) {
+        const t = lote.matrizesTufos;
+        for (let o = 0; o < lote.tufos * 16; o += 16) {
+          // Sem o trilho do bebedouro nem a entrada do cascalho: ali a grama é baixa por outra regra.
+          const px = t[o + 12], pz = t[o + 14], k = m.perto(px, pz), lista = k < 0.65 ? borda : k > 0.95 && m.crescer(px, pz) > 1.6 ? dentro : null;
+          if (lista && m.gastar(px, pz) === 0) lista.push(Math.hypot(t[o + 4], t[o + 5], t[o + 6]));
+        }
+      }
+    }
+    borda.sort((a, b) => a - b); dentro.sort((a, b) => a - b);
+    expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
+    // Antes a altura da beira desfazia o encurtamento da borda: o último fio era tão alto quanto o de dentro.
+    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeLessThan(0.3);
+    expect(em(borda, 0.95) / em(dentro, 0.5)).toBeLessThan(0.5);
+  });
+
   it('o monte de grama alta tem o porte do capim da beira, em várias sementes', () => {
     const beira = alturas(chunksEm(...TRECHOS[0]), S, (x, z) => {
       const d = -aguaComBordaEm(x, z, S).borda;
