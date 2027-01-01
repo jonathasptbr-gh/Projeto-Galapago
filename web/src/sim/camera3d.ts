@@ -42,6 +42,14 @@ const GIRO_PERTO = 1.5;
 /** Giro (px de dedo, ~2°) a partir do qual a mão manda: encostar na barra não cala a câmera. */
 export const GIRO_NA_MAO_PX = 6;
 
+/** No joystick não há próximo traço: depois de a mão girar a vista, quanto tempo (s) a automática espera. */
+export const MAO_ESPERA_S = 3;
+/** Quanto o dedo do joystick muda de ângulo na tela para a vista ter um rumo novo a buscar. */
+export const DEDO_MUDA = (15 * Math.PI) / 180;
+/** Até este ângulo com o "para cima" a vista busca o rumo inteiro; daí a `DEDO_ATRAS`, cada vez menos, e dali para trás, nada. */
+const DEDO_LADO = (60 * Math.PI) / 180;
+const DEDO_ATRAS = (120 * Math.PI) / 180;
+
 /** O que a câmera automática precisa saber do quadro. */
 export interface QuadroCameraAuto {
   /** Do animal ao fim do caminho (px da sim). */
@@ -80,6 +88,12 @@ export class CameraAuto {
   private girado = 0;
   /** O giro do último quadro (rad/s). */
   private vel = 0;
+  private maoS = 0;
+  /** O ângulo do dedo do joystick que deu o rumo em curso, e o yaw que ele pede. */
+  private dedo: number | null = null;
+  private yawDoDedo = 0;
+  /** A mão acabou de girar a vista: o dedo como está já tem o rumo dele. */
+  private dedoDeAgora = false;
 
   constructor(public ligada: boolean) {}
 
@@ -104,13 +118,35 @@ export class CameraAuto {
 
   /** O segundo dedo na tela (CAM1b): a vista para onde está até o próximo traço. */
   pausar(): void {
-    this.naMao = true;
+    this.naMao = this.dedoDeAgora = true;
+    this.maoS = MAO_ESPERA_S;
   }
 
   /** O jogador girou a vista `px`: ela fica onde ele a pôs até o próximo traço. */
   girouNaMao(px: number): void {
     this.girado += px;
-    if (Math.abs(this.girado) >= GIRO_NA_MAO_PX) this.naMao = true;
+    if (this.naMao || Math.abs(this.girado) >= GIRO_NA_MAO_PX) this.pausar();
+  }
+
+  /**
+   * No joystick: para que yaw a vista vai com o dedo a `angulo` do "para cima" da tela (à direita, positivo); `null`, solto.
+   * A direção do dedo é a da tela, e virar a vista vira o rumo dela junto: atrás dele o giro não acabaria. Por isso cada
+   * ângulo do dedo dá um rumo só, e o dedo parado de lado gira a vista uma vez. A mão que gira fica com a vista dela até o dedo mudar.
+   */
+  rumoDoDedo(dt: number, angulo: number | null, yaw: number): number | null {
+    if (this.naMao && (this.maoS -= dt) <= 0) this.tracoNovo();
+    const agora = this.dedoDeAgora;
+    this.dedoDeAgora = false;
+    if (angulo === null) return (this.dedo = null);
+    if (this.dedo === null) this.esperar();
+    if (agora) {
+      this.dedo = angulo;
+      this.yawDoDedo = yaw;
+    } else if (!this.naMao && (this.dedo === null || Math.abs(wrapPi(angulo - this.dedo)) > DEDO_MUDA)) {
+      this.dedo = angulo;
+      this.yawDoDedo = wrapPi(yaw - angulo * clamp01((DEDO_ATRAS - Math.abs(angulo)) / (DEDO_ATRAS - DEDO_LADO)));
+    }
+    return this.yawDoDedo;
   }
 
   /** Quanto girar o yaw neste quadro (rad). */

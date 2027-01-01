@@ -373,6 +373,72 @@ describe('dois dedos', () => {
   });
 });
 
+describe('INVERTER GIRO', () => {
+  const guardar = (): Map<string, string> => {
+    const g = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => g.get(k) ?? null, setItem: (k: string, v: string) => void g.set(k, v), removeItem: (k: string) => void g.delete(k) });
+    return g;
+  };
+  type Cena = ReturnType<typeof montar>;
+  /** Quanto cada jeito de girar vira a vista com 60 px para a direita. */
+  const jeitos: Record<string, (c: Cena) => void> = {
+    barra: ({ pagina, barra }) => { pagina.dedo(barra, 'down', 7, 100, 20); pagina.dedo(barra, 'move', 7, 160, 20); },
+    mouse: ({ pagina, tela }) => { for (const [tipo, x] of [['down', 100], ['move', 160]] as const) pagina.dedo(tela, tipo, 9, x, 400, { pointerType: 'mouse', button: 2, buttons: 2 }); },
+    'segundo dedo no caminho': ({ pagina, tela, arrastar }) => { arrastar(1, 200, 400, 150, 0); pagina.dedo(tela, 'down', 2, 100, 600); pagina.dedo(tela, 'move', 2, 160, 600); },
+    'segundo dedo no joystick': ({ pagina, tela, arrastar, caminho, corpo }) => { caminho.trocarControle(); arrastar(1, 200, 400, 60, 0); expect(corpo.dirigindo()).toBe(true); pagina.dedo(tela, 'down', 2, 100, 600); pagina.dedo(tela, 'move', 2, 160, 600); },
+    'dois juntos': ({ pagina, tela }) => { for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'down', id, x, 400); for (let k = 1; k <= 10; k++) for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'move', id, x + k * 6, 400); },
+  };
+  const gira = (jeito: string, inverte: boolean): number => {
+    vi.stubGlobal('localStorage', undefined);
+    guardar();
+    const c = montar();
+    if (inverte) c.entrada.inverterGiro();
+    const { yaw } = c.camera.rig;
+    jeitos[jeito](c);
+    return ((c.camera.rig.yaw - yaw) * 180) / Math.PI;
+  };
+  it('no joystick o deslizar sai ao contrário dos outros, e a opção troca todos, menos o dos dois dedos juntos', () => {
+    for (const jeito of Object.keys(jeitos)) {
+      const normal = gira(jeito, false), trocado = gira(jeito, true);
+      expect(normal, jeito).toBeCloseTo(jeito === 'segundo dedo no joystick' ? -21 : 21, 5);
+      expect(trocado, jeito).toBeCloseTo(jeito === 'dois juntos' ? normal : -normal, 5);
+    }
+  });
+  it('a escolha fica guardada', () => {
+    const g = guardar(), a = montar().entrada;
+    expect(a.giroInvertido()).toBe(false);
+    a.inverterGiro();
+    expect([a.giroInvertido(), g.get('galapago-inverter-giro'), montar().entrada.giroInvertido()]).toEqual([true, '1', true]);
+    a.inverterGiro();
+    expect(montar().entrada.giroInvertido()).toBe(false);
+  });
+});
+
+describe('no joystick, a câmera automática', () => {
+  it('segue a direção do dedo; o segundo dedo que toca ou corre não a para, e o que gira, sim', () => {
+    const { pagina, tela, camera, caminho, corpo, arrastar, quadros } = montar();
+    caminho.trocarControle();
+    camera.ligarAutomatica(true);
+    arrastar(1, 200, 400, 60, -60);
+    quadros(20);
+    pagina.dedo(tela, 'down', 2, 100, 600);
+    quadros(Math.ceil((SEGURAR_MS / 1000) * 60) + 2);
+    expect(corpo.correndo()).toBe(true);
+    quadros(400);
+    expect((camera.rig.yaw * 180) / Math.PI).toBeCloseTo(-45, 0);
+    pagina.dedo(tela, 'up', 2, 100, 600);
+    quadros(60);
+    pagina.dedo(tela, 'down', 3, 100, 600);
+    pagina.dedo(tela, 'move', 3, 140, 600);
+    const posta = camera.rig.yaw;
+    quadros(400);
+    expect(camera.rig.yaw).toBeCloseTo(posta, 6);
+    pagina.dedo(tela, 'up', 1, 260, 340);
+    quadros(60);
+    expect(camera.rig.yaw).toBeCloseTo(posta, 6);
+  });
+});
+
 describe('a barra, o mouse e as teclas', () => {
   it('o dedo na barra gira e não desenha; ao sair, ou se o sistema o tira, para', () => {
     for (const fim of ['up', 'cancel'] as const) {

@@ -16,7 +16,7 @@ afterEach(() => { VISTA_LARGA.aMais = 0; });
 /** A câmera num chão raso de altura `chao`, com ela no meio da janela. */
 function montar(chaoEm: (x: number, z: number) => number = () => 0) {
   const lidos: { x: number; z: number }[] = [], lidosNoRaio: typeof lidos = [], relevo = { edicoes: 0 };
-  const estado = { relevo: chaoEm, vale: false, desenhando: false };
+  const estado = { relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
   const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), porte: 1, traco: [] as Vec2[], tracoT: 0, totalTraco: () => 0 };
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
@@ -29,7 +29,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0) {
       raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
     },
     criatura: { corpo, raiz: () => raiz },
-    caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null },
+    caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo }) },
   };
   const camera = criarCamera(jogo as unknown as Jogo);
   const silhueta = criarSilhueta({ ...jogo, camera } as unknown as Jogo);
@@ -60,6 +60,12 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0) {
     corpo.totalTraco = () => Math.hypot(x - corpo.pos.x, y - corpo.pos.y);
     estado.vale = true;
   }
+  /** O dedo do joystick, `graus` à direita do "para cima" da tela (`null`, solto), por `n` quadros. */
+  function dedo(graus: number | null, n: number): void {
+    estado.joystick = true;
+    estado.angulo = graus === null ? null : (graus * Math.PI) / 180;
+    quadros(n);
+  }
   /** Cava ou levanta o chão, como a cratera. */
   function editar(f: typeof chaoEm): void {
     estado.relevo = f;
@@ -67,7 +73,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0) {
   }
   const l = dela();
   camera.focar(l.x, 0.55, l.z);
-  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, editar, mundo, l };
+  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l };
 }
 
 describe('a câmera', () => {
@@ -105,6 +111,64 @@ describe('a câmera', () => {
     camera.tracoNovo();
     quadros(400);
     expect(camera.rig.yaw).toBeCloseTo(virou, 1);
+  });
+
+  describe('no joystick', () => {
+    const GRAU = Math.PI / 180;
+    it('vira para onde o dedo a leva, devagar e de longe ou de perto; solto, para', () => {
+      for (const zoom of [6, 18.75]) for (const graus of [-50, 30]) {
+        const { camera, dedo } = montar();
+        camera.zoom(zoom);
+        dedo(graus, 30);
+        const cedo = camera.rig.yaw / GRAU;
+        expect(Math.abs(cedo), 'espera o dedo firmar').toBeLessThan(5);
+        let antes = camera.rig.yaw, maior = 0;
+        for (let k = 0; k < 600; k++) { dedo(graus, 1); maior = Math.max(maior, Math.abs(camera.rig.yaw - antes) / DT); antes = camera.rig.yaw; }
+        expect(camera.rig.yaw / GRAU).toBeCloseTo(-graus, 0);
+        expect(maior / GRAU).toBeLessThan(46);
+        dedo(graus, 60);
+        dedo(null, 120);
+        expect(camera.rig.yaw / GRAU).toBeCloseTo(-graus, 0);
+      }
+    });
+    it('o dedo parado de lado gira a vista uma vez só; para trás, nada; endireitá-lo a deixa onde está', () => {
+      for (const [graus, gira] of [[90, 45], [-90, 45], [135, 0], [180, 0], [-170, 0]]) {
+        const { camera, dedo } = montar();
+        dedo(graus, 900);
+        const virou = camera.rig.yaw;
+        expect(virou / GRAU, `${graus}`).toBeCloseTo(-Math.sign(graus) * gira, 0);
+        dedo(graus, 3600);
+        expect(camera.rig.yaw - virou).toBeCloseTo(0, 2);
+        // Tremendo no lugar, também.
+        for (let k = 0; k < 120; k++) dedo(graus + (k % 2 ? 6 : -6), 3);
+        expect(camera.rig.yaw - virou).toBeCloseTo(0, 2);
+        dedo(0, 600);
+        expect(camera.rig.yaw - virou).toBeCloseTo(0, 2);
+      }
+    });
+    it('a mão manda: girada a vista, ela espera, e só volta a virar com o dedo noutro rumo', () => {
+      const { camera, dedo } = montar();
+      dedo(40, 60);
+      camera.girar(100);
+      const posta = camera.rig.yaw;
+      dedo(40, 900);
+      expect(camera.rig.yaw).toBeCloseTo(posta, 6);
+      dedo(-40, 600);
+      expect((camera.rig.yaw - posta) / GRAU).toBeCloseTo(40, 0);
+      // Logo depois de girar, nem o dedo novo a vira.
+      camera.girar(100);
+      const outra = camera.rig.yaw;
+      dedo(20, 150);
+      expect(camera.rig.yaw).toBeCloseTo(outra, 6);
+      dedo(-30, 600);
+      expect((camera.rig.yaw - outra) / GRAU).toBeCloseTo(30, 0);
+    });
+    it('desligada em ⚙, não vira', () => {
+      const { camera, dedo } = montar();
+      camera.ligarAutomatica(false);
+      dedo(50, 600);
+      expect(camera.rig.yaw).toBe(0);
+    });
   });
 
   it('desligada em ⚙, ou com o segundo dedo na tela, não vira sozinha', () => {

@@ -39,6 +39,8 @@ export function criarJoystick(
   let onde: Vec2 = v2(0, 0);
   /** Foi este joystick que a pôs a andar, e a correr. */
   let dirigia = false, corria = false;
+  /** O ângulo do dedo que anda com o "para cima" da tela, à direita positivo. */
+  let angulo = 0;
 
   const frente = (): Vec2 | null => {
     const corpo = comandos.corpo();
@@ -68,6 +70,7 @@ export function criarJoystick(
     const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
     if (anda.gestos.desenhando() && longe > beira) {
       const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
+      angulo = Math.atan2(onde.x - de.x, de.y - onde.y);
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
@@ -138,6 +141,7 @@ export function criarJoystick(
     conduz: () => anda.gestos.desenhando(),
     planejando: () => false,
     fim: () => null,
+    angulo: () => (dirigia ? angulo : null),
     perdidos: () => 0,
   };
 }

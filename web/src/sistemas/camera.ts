@@ -21,6 +21,8 @@ import type { FaceDaCamera, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
 /** A altura (m) do meio dela acima do chão, que a vista segue também mais à frente no caminho. */
 const MEIO_DELA = 0.55;
+/** Um ponto (px) no rumo do dedo, longe o bastante para a CÂMERA AUTO girar em qualquer zoom. */
+const LONGE_PX = 1000;
 /** O ritmo (1/s) com que a vista baixa para achar chão. */
 const DESCE_RITMO = 1.2;
 
@@ -75,12 +77,18 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     rig.updatePosition();
   }
 
-  /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
+  /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho, ou para onde o dedo do joystick a leva. */
   function seguirOCaminho(dt: number): void {
     if (!auto.ligada) return;
     const { corpo } = jogo.criatura, { caminho } = jogo;
     const perto = vistaDePerto(rig.height);
     const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
+    if (caminho.noJoystick()) {
+      const yaw = auto.rumoDoDedo(dt, caminho.gesto()?.angulo() ?? null, rig.yaw);
+      virar(yaw === null ? auto.assentar(dt, perto, calma)
+        : auto.giro(dt, { dx: -Math.sin(yaw) * LONGE_PX, dz: -Math.cos(yaw) * LONGE_PX, ndcX: 0, desenhando: false, altura: rig.height, yaw: rig.yaw, perto, calma }));
+      return;
+    }
     let alvo: Vec2 | null = null;
     if (caminho.vale()) alvo = corpo.traco.length ? corpo.traco[corpo.traco.length - 1] : caminho.fim();
     if (!alvo) {

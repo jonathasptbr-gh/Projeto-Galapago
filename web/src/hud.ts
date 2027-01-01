@@ -7,6 +7,7 @@ export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
   onControle(): void;
+  onInverterGiro(): void;
   onVelocidade(v: number): void;
   /** Sensibilidade do traço do dedo (0,5× a 3×). */
   onSensTraco(v: number): void;
@@ -28,6 +29,7 @@ export class Hud {
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
   private readonly controleBtn = document.getElementById('controleModo') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
+  private readonly giroBtn = document.getElementById('inverterGiro') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
   private readonly sensTracoEl = document.getElementById('sensTraco') as HTMLInputElement | null;
@@ -56,6 +58,7 @@ export class Hud {
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
     this.controleBtn.addEventListener('click', cb.onControle);
+    this.giroBtn.addEventListener('click', cb.onInverterGiro);
     this.climaForcadoBtn.addEventListener('click', cb.onClimaForcado);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
@@ -93,6 +96,11 @@ export class Hud {
   setCameraAuto(on: boolean): void {
     this.cameraBtn.textContent = `CÂMERA AUTO: ${on ? 'ON' : 'OFF'}`;
     this.cameraBtn.classList.toggle('on', on);
+  }
+
+  setInverterGiro(on: boolean): void {
+    this.giroBtn.textContent = `INVERTER GIRO: ${on ? 'ON' : 'OFF'}`;
+    this.giroBtn.classList.toggle('on', on);
   }
 
   setVelocidade(v: number): void {

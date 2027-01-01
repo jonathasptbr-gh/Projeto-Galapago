@@ -132,9 +132,9 @@ O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E 
 **Conferir:** `joystick`, `trilho`, `travessia_pedras` e o e2e `joystick`.
 
 - **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para; correndo, desliza um pouco. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
-- **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar gira a câmera. O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
+- **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
-- **Tiro:** sai para a frente dela, também com ela parada. Andar logo depois de tocar não o desfaz; correr, sim. A CÂMERA AUTO não vira a vista: segue o fim do caminho, e aqui não há um.
+- **Tiro:** sai para a frente dela, também com ela parada. Andar logo depois de tocar não o desfaz; correr, sim.
 - **As ajudas do caminho** (operador): a cada passo o dedo vira um caminho curto e reto no rumo dele (`Trilho`), que ela anda com as peças do [contato](#contato-e-pulo-automático-r7): contorno, pulo automático (PULO AUTO), pedras e tronco-ponte. Nada se desenha, e a batida na árvore não a para.
 - **Contorno:** ela volta ao rumo do dedo. Sem passagem, ou com uma volta maior que `VOLTA_MAX_M`, para e espera. O dedo que vira mais que `VIRA` larga o contorno.
 - **Pedras e tronco-ponte:** no rumo do rio, a atração a leva a eles. Em cima, ela os segue com o dedo mais ou menos ao longo; virá-lo a traz de volta, soltá-lo a deixa ali, e de lado ela só desce se ele fica (`DE_LADO_S`).

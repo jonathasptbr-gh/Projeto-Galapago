@@ -44,11 +44,11 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
     const andando = await ler(page);
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
-    // O segundo desliza: gira.
+    // O segundo desliza para a esquerda: gira ao contrário da barra, que por aí levaria o yaw para menos.
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
     await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
     for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
-    await expect.poll(async () => Math.abs(voltas((await ler(page)).yaw - andando.yaw))).toBeGreaterThan(40 * 0.35 * GRAU);
+    await expect.poll(async () => voltas((await ler(page)).yaw - andando.yaw)).toBeGreaterThan(40 * 0.35 * GRAU);
     expect((await ler(page)).dirigindo).toBe(true);
     // Volta o giro e dá meia-volta: por onde ela veio não há nada que a pare.
     await toque('touchMove', [[x + 60, y, 1], [x2, y2, 2]]);
@@ -87,4 +87,9 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await toque('touchEnd', []);
   await trocar();
   expect(await page.evaluate(() => localStorage.getItem('galapago-controle'))).toBe('joystick');
+  const giro = page.locator('#inverterGiro');
+  await expect(giro).toHaveText('INVERTER GIRO: OFF');
+  await page.evaluate(() => document.getElementById('inverterGiro').click());
+  await expect(giro).toHaveText('INVERTER GIRO: ON');
+  expect(await page.evaluate(() => localStorage.getItem('galapago-inverter-giro'))).toBe('1');
 });
