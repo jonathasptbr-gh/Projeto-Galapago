@@ -75,7 +75,7 @@ vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 c
   vec4 r = vec4(0.0);
   if (f > 0.004) {
     float anda = length(g), gn = clamp(anda, 0.002, 0.05), b = 1.6 * gn;
-    // n é distância: não anda mais que o mundo. Se anda, é o filtro do alvo entre duas cristas que se cruzam, e ali não há fio.
+    // n é distância: não anda mais que o mundo (√2 px, com a vista girada). Se anda, é o filtro do alvo entre duas cristas que se cruzam, e ali não há fio.
     f *= 1.0 - smoothstep(1.5 * px, 2.2 * px, anda);
     float na = f * (1.0 - smoothstep(${MEIA} - gn, ${MEIA} + gn, abs(n)));
     // Um tubo d'água: puxa o fundo para a crista de um lado e do outro.
