@@ -7,14 +7,16 @@ import { ABRIGO_DE_PEDRA, type PlantaChao } from './mapa/mancha_contato';
 
 export const COMBUSTIVEIS = ['grama baixa', 'grama alta', 'arbusto', 'árvore'] as const;
 export type Combustivel = (typeof COMBUSTIVEIS)[number];
-/** Entre que distâncias dela (m), e quanto um fogo fica do outro. */
-const DE = 4.5, ATE = 15, ENTRE = 5;
+/** Entre que distâncias dela (m), e quanto um fogo fica do outro: juntos na tela em pé do celular. */
+const DE = 3, ATE = 15, ENTRE = 3.5;
+/** A grama acende em mancha: uma célula só quase não se vê, e ela arde em segundos. */
+const MANCHA = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** A grama baixa e a alta (m): fora disto não serve de exemplo. */
 const BAIXA = 0.34, ALTA = 0.55;
 
 type Ponto = { readonly x: number; readonly z: number };
-/** Onde acender cada um (metros de mundo); falta o que não há por perto. */
-export function lugaresDeCadaPlanta(f: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'carga' | 'resta' | 'calor'>, ela: Ponto, plantas: readonly PlantaChao[], grama: (x: number, z: number) => number): Map<Combustivel, Ponto> {
+/** As células de cada um (metros de mundo), a do meio primeiro; falta o que não há por perto. */
+export function lugaresDeCadaPlanta(f: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'carga' | 'resta' | 'calor'>, ela: Ponto, plantas: readonly PlantaChao[], grama: (x: number, z: number) => number): Map<Combustivel, readonly Ponto[]> {
   const postos = new Map<Combustivel, Ponto>(), [ox, oz] = f.origem;
   const inteira = (camada: 'capim' | 'arbusto' | 'arvore', x: number, z: number): boolean => {
     const a = Math.floor(x) - ox, b = Math.floor(z) - oz, i = b * f.largura + a;
@@ -33,7 +35,7 @@ export function lugaresDeCadaPlanta(f: Pick<Fogo, 'largura' | 'altura' | 'origem
   por('árvore', celulas.filter((p) => inteira('arvore', p.x, p.z)), dela);
   por('arbusto', arbustos, dela);
   const so = celulas.filter((p) => inteira('capim', p.x, p.z) && !inteira('arvore', p.x, p.z) && arbustos.every((a) => Math.hypot(a.x - p.x, a.z - p.z) > a.raio + 1)), alta = new Map(so.map((p) => [p, grama(p.x, p.z)]));
-  por('grama alta', so.filter((p) => alta.get(p)! >= ALTA), (p) => -alta.get(p)!);
+  por('grama alta', so.filter((p) => alta.get(p)! >= ALTA), dela);
   por('grama baixa', so.filter((p) => alta.get(p)! > 0 && alta.get(p)! <= BAIXA), dela);
-  return postos;
+  return new Map([...postos].map(([nome, p]) => [nome, nome.startsWith('grama') ? MANCHA.map(([a, b]) => ({ x: p.x + a, z: p.z + b })) : [p]]));
 }

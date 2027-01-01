@@ -55,7 +55,7 @@ export class FolhagemEmChamas {
   /** O mapa inteiro é outro: a janela andou. */
   inteiro = false;
   private readonly postas = new Map<string, Posta | null>();
-  private obra: { readonly nome: string; readonly passos: Generator<undefined, Posta> } | null = null;
+  private obra: { readonly nome: string; readonly passos: Generator<undefined, Posta>; andou: boolean } | null = null;
 
   constructor(celulas: number, fileiras: number, private origem: readonly [number, number]) {
     this.W = Math.round(celulas * VOXEIS_POR_METRO);
@@ -85,6 +85,12 @@ export class FolhagemEmChamas {
     }
   }
 
+  /** Começa uma volta pelas árvores que ardem: a que entrava e já não é pedida (apagou, caiu) deixa a vez às outras. */
+  volta(): void {
+    if (this.obra && !this.obra.andou) this.obra = null;
+    if (this.obra) this.obra.andou = false;
+  }
+
   /** O que está posto da árvore em (x, z); `undefined`: ainda não, e ela entra na vez dela; `null`: ela não tem malha. */
   por(x: number, z: number, chaoEm: (x: number, z: number) => number, desenhada: () => ArvoreDesenhada | null): Posta | null | undefined {
     const nome = `${x},${z}`, tem = this.postas.get(nome);
@@ -94,8 +100,9 @@ export class FolhagemEmChamas {
       const d = desenhada();
       if (!d) return undefined;
       if (!this.dados.length) { this.dados = new Uint8Array(this.W * this.H * CAMADAS * 2); this.inteiro = true; }
-      this.obra = { nome, passos: this.erguer(x, z, chaoEm, d) };
+      this.obra = { nome, passos: this.erguer(x, z, chaoEm, d), andou: true };
     }
+    this.obra.andou = true;
     const r = this.obra.passos.next();
     if (!r.done) return undefined;
     this.obra = null;

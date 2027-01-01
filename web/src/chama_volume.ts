@@ -101,16 +101,19 @@ float forma(vec3 p, out float alto) {
   pula = planta ? 0.0 : c.g + c.b > 0.02 ? 0.12 : max(0.0, m.b > 0.02 ? y - m.g : 0.3);
   if (!embaixo && !planta) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
-  vec4 l = texture(t3, vec3(q.x, uT * 0.55, q.y) / 1.9 + vec3(0.37, 0.0, 0.11));
+  // A chama baixa tem língua fina: larga como a da alta, leria como massa.
+  float rasa = sv(1.5, 0.5, m.g) * (1.0 - m.a), fino = 1.0 + 0.7 * rasa;
+  vec4 l = texture(t3, vec3(q.x * fino, uT * 0.55, q.y * fino) / 1.9 + vec3(0.37, 0.0, 0.11));
   float pico = sv(0.36, 0.74, mix(l.a, l.b * 0.6 + l.a * 0.4, sv(0.5, 1.5, m.g)));
   // A beira do fogo é falha: focos pegados e soltos, com vãos entre eles; o meio segue cheio.
   // No arbusto não há vãos, e alguma língua está sempre alta: o pequeno, sozinho, sumiria.
   m.b = max(0.0, m.b - 0.95 * (1.0 - m.a) * sv(1.0, 0.5, solto) * sv(0.62, 0.34, l.g * 0.7 + l.a * 0.3));
   pico = max(pico, (0.68 + 0.32 * sv(0.25, 0.75, l.a)) * m.a);
+  pico *= 1.0 - 0.55 * rasa * sv(0.6, 0.3, w.g);
   float H = m.g * (0.1 + 0.93 * pico * pico);
   // Fios em pé: finos de lado, compridos para cima, e correm para o alto.
-  float n = texture(t3, vec3(q.x, p.y * 0.2 - sobe * 0.5, q.y) / 1.7 + w.brg * 0.16).a - 0.5;
-  dobra = n * 0.9 + (w.b - 0.5) * 0.35;
+  float n = texture(t3, vec3(q.x * fino, p.y * 0.2 - sobe * 0.5, q.y * fino) / 1.7 + w.brg * 0.16).a - 0.5;
+  dobra = n * 0.9 + (w.b - 0.5) * 0.35 - 0.5 * rasa * (0.62 - pico * (0.55 + 0.9 * w.g));
   alto = y / H;
   // No alto a língua se parte: onde a nuvem que sobe é rala, abre um vão, e a ponta segue solta até sumir.
   float sobeN = clamp(alto, 0.0, 1.3), parte = sv(0.45, 1.0, alto) * sv(0.52, 0.34, w.b);
@@ -124,9 +127,9 @@ float forma(vec3 p, out float alto) {
   if (planta) {
     // A língua sai da folha e do galho e sobe; o sorteio dela diz até onde, e a ponta afina sozinha.
     // Acima da folha ela afina em fios, se parte e some.
-    float parteP = sv(0.54, 0.34, w.b), solta = 1.24 - 0.76 * pico * c.b;
+    float parteP = sv(0.54, 0.34, w.b), solta = 1.34 - 0.8 * pico * c.b;
     float folha = c.b < 0.02 || tapada ? -0.5 : v.r - solta + n * (0.9 + 1.5 * (1.0 - v.r)) - 0.5 * sv(0.8, 0.4, v.r) * parteP;
-    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.78 - 1.1 * c.b * sv(0.02, 0.2, v.r) + 0.45 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
+    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.82 - 0.3 * sv(1.2, 3.0, y) - 1.1 * c.b * sv(0.02, 0.2, v.r) + 0.5 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
     float e = max(folha, casca) * 0.85;
     vapor = max(vapor, 0.6 * sv(-0.3, 0.15, e + n * 0.3) * sv(0.05, 0.35, max(v.r * c.b, v.g * c.g)));
     if (e > d) { d = e; dobra = dobra * 1.3 - 0.05; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }

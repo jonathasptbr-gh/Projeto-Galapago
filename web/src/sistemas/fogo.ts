@@ -227,7 +227,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         chuvaRecente = 0;
         const amb = { ...hoje, chuva: 0, neve: 0, secura: secura() }, fogo = daqui(), { grama, abrigosPlantas } = jogo.cena;
         const onde = lugaresDeCadaPlanta(fogo, jogo.chao.cena(jogo.criatura.corpo.pos), abrigosPlantas(), (x, z) => grama.alturaEm(x, z));
-        return COMBUSTIVEIS.filter((c) => { const p = onde.get(c); return p !== undefined && fogo.acender(celula(p.x, p.z), amb, jogo.janela.agua); });
+        return COMBUSTIVEIS.filter((c) => onde.get(c)?.filter((p) => fogo.acender(celula(p.x, p.z), amb, jogo.janela.agua)).length);
       },
       queimada(capim: number): boolean {
         const fogo = daqui(), { capim: dias, arbusto, arvore } = fogoJson.camadas, p = jogo.chao.cena(jogo.criatura.corpo.pos);

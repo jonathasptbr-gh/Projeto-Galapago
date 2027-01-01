@@ -101,6 +101,14 @@ describe('a árvore no mapa do fogo', () => {
     expect(w * h * CAMADAS * 2).toBeLessThan(0.03 * f.dados.length);
     for (let i = 0; i < f.dados.length; i += 2) if (f.dados[i] || f.dados[i + 1]) { const a = (i / 2) % f.W, b = Math.floor(i / 2 / f.W) % f.H; expect(a >= x0 && a < x0 + w && b >= z0 && b < z0 + h).toBe(true); }
   });
+  it('a que apaga antes de entrar não segura a vez das outras', () => {
+    const f = new FolhagemEmChamas(80, 80, [0, 0]);
+    f.volta();
+    f.por(20.5, 20.5, plano, () => arvore(20.5, 20.5));
+    for (let i = 0; i < 200; i++) { f.volta(); f.por(40.5, 40.5, plano, () => arvore(40.5, 40.5)); }
+    expect(f.mudou).toHaveLength(1);
+    expect(f.por(40.5, 40.5, plano, () => null)).toBeTruthy();
+  });
   it('a madeira arde no tronco, e a folha só em tufos: a copa segue copa', () => {
     const o = [0, 0] as const, f = new FolhagemEmChamas(80, 80, o);
     let cheios = 0, todos = 0;

@@ -84,6 +84,7 @@ export class MapaDoVolume {
     if (mudou[2] <= mudou[0]) for (let k = 0; k < 4; k++) mudou[k] = cheia[k];
     for (let k = 0; k < 2; k++) { mudou[k] = Math.min(mudou[k], cheia[k]); mudou[k + 2] = Math.max(mudou[k + 2], cheia[k + 2]); }
     this.doChao(campo, chao);
+    this.folhagem.volta();
     for (const c of corpos) {
       if (c.baixo + c.copa < 0.03) continue;
       if (c.arvore) this.daArvore(c, chao, desenhada);
