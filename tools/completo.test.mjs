@@ -83,7 +83,9 @@ test('o completo do main vermelho avisa sem recusar, até um verde mais novo; a 
 test('a fila parada no §Agora do main recusa, mesmo com o completo verde; o --conserto dispensa só ela', async () => {
   const main = (mapa, jobs = VERDE) => ({ [ROADMAP]: mapa, [RUNS]: { workflow_runs: [run(1, 'b'.repeat(40), jobs === VERDE ? 'success' : 'failure')] }, 'actions/runs/1/jobs': jobs });
   const trava = (rotas, ...a) => roda(rotas, ['trava', ...a]);
-  for (const linha of [PARADA, PARADA.slice(2), PARADA.replace(':**', '**:')]) {
+  const M = 'o jogo não abre (B200)';
+  for (const linha of [PARADA, PARADA.slice(2), `- **Fila parada**: ${M}`, `- **Fila parada (operador):** ${M}`, `- **Fila parada** (operador): ${M}`, `- **Fila parada: ${M}**`,
+    `- **Fila parada** — ${M}`, `- Fila parada: ${M}`, `  - ⛔ **FILA  PARADA:** ${M}`, `1. __Fila parada:__ ${M}`, `> **Fila parada:** ${M}`, `${PARADA}\r`, `- o marcador \`<!--\` abre\n${PARADA}\n- e \`-->\` fecha`]) {
     const r = await trava(main(roadmap(linha)));
     assert.equal(r.status, 1, r.saida);
     assert.match(r.saida, /^trava: FILA PARADA — o jogo não abre \(B200\);/);
@@ -95,6 +97,10 @@ test('a fila parada no §Agora do main recusa, mesmo com o completo verde; o --c
   const ambos = await trava(main(roadmap(PARADA), RUBRO));
   assert.equal(ambos.status, 1);
   assert.match(ambos.saida, /aviso — completo do main em bbbbbbb: VERMELHO[^]*FILA PARADA/);
+  assert.doesNotMatch(ambos.saida, /seguem publicando/);
+  const semRuns = await trava({ [ROADMAP]: roadmap(PARADA) });
+  assert.equal(semRuns.status, 2);
+  assert.match(semRuns.saida, /FILA PARADA — o jogo não abre/, 'o motivo já lido não some com a outra consulta');
   const conserto = await trava(main(roadmap(PARADA)), '--conserto');
   assert.equal(conserto.status, 0, conserto.saida);
   assert.match(conserto.saida, /FILA PARADA — o jogo não abre[^]*livre para o conserto/);
@@ -103,7 +109,8 @@ test('a fila parada no §Agora do main recusa, mesmo com o completo verde; o --c
   for (const mapa of [
     roadmap('- **Regra:** defeito grave põe aqui a linha `**Fila parada:** <motivo>`, e **Fila parada:** some com o conserto.\n  `**Fila parada:** x` é o formato.'),
     roadmap('- **Fila parada** só por defeito grave: o formato está no protocolo.'),
-    roadmap('```md\n**Fila parada:** exemplo\n```\n<!--\n**Fila parada:** exemplo\n-->'),
+    roadmap('- **Regra:** quem acha o defeito escreve\n  **Fila parada:** e o motivo.'),
+    roadmap('```md\n**Fila parada:** exemplo\n```\n````md\n```\n**Fila parada:** exemplo\n```\n````\n<!--\n**Fila parada:** exemplo\n-->'),
     roadmap('', `## Bugs\n\n${PARADA}\n`),
   ]) {
     const r = await trava(main(mapa));
