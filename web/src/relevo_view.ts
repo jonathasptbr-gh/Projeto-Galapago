@@ -273,26 +273,27 @@ export const LAMA_BEIRA_GLSL = `
 // bordas não coincidiam. As entradas (altura, causa, distância) vêm por
 // vértice, a 0,5 u: sem ruído fino a borda seguia a interpolação linear dos
 // triângulos e lia reta. \`borda\` é um ruído de ~2 u e ~0,7 u
-// (\`lamaBordaRuido\`) que desloca os três limiares juntos.
+// (\`lamaBordaRuido\`) que desloca os três limiares juntos. Os três passam um palmo de onde a grama começa
+// (\`margem_grama\`, com outro ruído): a lama entra por baixo dela, sem nesga de verde pintado entre as duas.
 float lamaBordaRuido(sampler2D detalhe, vec2 xz) {
   return (texture2D(detalhe, xz * 0.47 + vec2(0.17, 0.83)).r - 0.5) * 0.7 +
     (texture2D(detalhe, xz * 1.37 + vec2(0.59, 0.31)).r - 0.5) * 0.3;
 }
 float lamaFaixa(float dist, float altura, float mancha, float borda) {
   // A faixa em que o nível oscila (até a cheia), recortada.
-  float zona = 1.0 - smoothstep(0.04, 0.12, altura + (mancha - 0.5) * 0.12 + borda * 0.16);
+  float zona = 1.0 - smoothstep(0.08, 0.16, altura + (mancha - 0.5) * 0.12 + borda * 0.16);
   // No plano, some antes dos 2 u que o chão lê, recortada (sem linha paralela).
-  return zona * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
+  return zona * (1.0 - smoothstep(0.85, 1.9, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
 }
 float lamaBordaBeira(float dist, float altura, float causa, float mancha, float borda) {
-  float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
+  float c = smoothstep(0.22, 0.45, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
 // Quanto a areia cede à lama: só onde a casca dela aparece, e um pouco antes, para o chão ter a mesma cor onde ela acaba.
 // A da chuva (umidade, o G do splat) cobre também a praia, e a areia cede a ela só rente à água, onde a casca para.
 float areiaCede(float dist, float altura, float causa, float umidade, float mancha, float borda) {
   return max(smoothstep(0.25, 0.45, umidade) * (1.0 - smoothstep(0.0, 0.5, dist)),
-    smoothstep(0.0, 0.1, causa) * smoothstep(0.3, 0.46, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
+    smoothstep(0.0, 0.1, causa) * smoothstep(0.2, 0.36, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
 }
 // A casca acaba logo depois da linha d'água, onde o chão ainda tem a cor da margem (leitoNoFundo): o corte dela não se vê.
 // 1 em terra, 0 dali para dentro.
