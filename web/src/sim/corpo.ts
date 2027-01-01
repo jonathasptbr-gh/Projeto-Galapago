@@ -1850,7 +1850,7 @@ export class Corpo {
   levaABoca(alvo: PontoDeFazer, ela: DefsFazer, mundo: Mundo): boolean {
     const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px), lim = this.limitesContato();
     // A boca vai à frente do corpo: sem isto ela passaria por dentro do tronco fino em que o corpo encosta.
-    const barra = (c: Colisor): boolean => (c.tipo === 'arvore' ? this._raioContato(mundo, c, lim) > 0 : c.altura > lim.passaPorCima && !this._emCimaDe(c));
+    const barra = (c: Colisor): boolean => (c.tipo === 'arvore' ? this._raioContato(mundo, c, lim) > 0 : c.altura > lim.passaPorCima && !(c.tipo === 'tronco' && this.sobTronco()) && !this._emCimaDe(c));
     if (colisoresDe(mundo).perto(this.pos, alvo, 0).some((c) => barra(c) && noMeio(this.pos, alvo, c))) return false;
     const noAlto = alvo.noAlto !== undefined;
     if (this._naPonte || (falta <= 0 && !noAlto)) return (noAlto ? Math.abs(falta) : falta) <= LONGE_OFERECE_M * px;
@@ -1984,6 +1984,11 @@ export class Corpo {
     return { ...limitesDoPorte(this._contato, this.porte), ...medidasDe(this.animal).contato };
   }
 
+  /** Passa por baixo do tronco caído? */
+  sobTronco(): boolean {
+    return !!medidasDe(this.animal).sob_tronco;
+  }
+
   /** Correndo acelerado (sprint ou a cauda dele)? */
   _correndo(): boolean {
     return this._sprint || this._sprintCaudaT > 0;
@@ -2059,6 +2064,15 @@ export class Corpo {
     return m;
   }
 
+  /** Do meio dele à coisa mais perto que o barra (m), até 1 m; em cima do tronco-ponte ou da pedra, nada. */
+  folga(mundo: Mundo): number {
+    if (this._naPonte) return 0;
+    const px = mundo.celulaPx, lim = this.limitesContato();
+    let perto = px;
+    for (const c of colisoresDe(mundo).perto(this.pos, this.pos, px)) if (this._raioContato(mundo, c, lim, true) > 0) perto = Math.min(perto, distanciaAoEixo(this.pos, c) - c.raio);
+    return Math.max(perto, 0) / px;
+  }
+
   /** Ela está de pé nesta pedra da travessia ou neste tronco-ponte, suba como suba? Dele ela sai para qualquer lado. */
   _emCimaDe(c: Colisor): boolean {
     return c === this._naPonte || (!!(c.passo || c.ponte) && distanciaAoEixo(this.pos, c) < c.raio);
@@ -2074,7 +2088,7 @@ export class Corpo {
       const corpo = this._correndo() || this._inerciaPasso ? lim.raioCorrendo : lim.raioCorpo;
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
-    if (c.altura <= lim.passaPorCima) return 0;
+    if (c.altura <= lim.passaPorCima || (c.tipo === 'tronco' && this.sobTronco())) return 0;
     if (this._emCimaDe(c)) return 0;
     if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra

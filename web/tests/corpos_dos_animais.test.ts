@@ -33,7 +33,7 @@ interface Pede { trote?: boolean; come?: { quanto: number; alto: number } }
 function quadro(a: AtorDeForma, q: Partial<Movimento> & Pede = {}): PataNoChao[] {
   const andou = q.andou ?? 0, z = (a.root.position.z += andou);
   return a.mover({
-    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: true, nada: false, salto: null, em: { x: 0, z }, rumo: Math.PI / 2, chao: null as never,
+    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: true, nada: false, salto: null, ar: 0, surgiu: false, folga: () => 1, em: { x: 0, z }, rumo: Math.PI / 2, chao: null as never,
     ...q, corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), trotando: () => !!q.trote } as never,
   });
 }

@@ -1,0 +1,159 @@
+/**
+ * QUEM TEM O CORPO COMPRIDO: a cabeça vai onde o jogo a põe, e o resto passa por onde ela passou (`sim/fio.ts`). Não há pose
+ * por momento: parado, o corpo fica deitado onde parou, e só a cabeça muda aos poucos de jeito.
+ */
+import * as THREE from 'three';
+import { Fio, type Onda } from '../sim/fio';
+import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
+import { clamp01 } from '../sim/rng';
+import type { V3 } from '../sim/v3';
+import type { PontoXZ } from '../sim/passagem';
+import { TAU } from '../sim/vec';
+import type { Ator, Movimento, PassoQueSoa } from './ator';
+import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
+import type { Forma } from './forma';
+import { onda, type Pose } from './pose';
+
+/** O jeito da cabeça: quanto ela se ergue (m do molde), se abaixa e se vira (rad), abre a boca (rad) e põe a língua para fora (0 a 1). */
+export interface Cabeca { readonly ergue: number; readonly baixa: number; readonly vira: number; readonly abre: number; readonly lingua: number }
+
+export interface FormaDeFio extends Pick<Forma, 'juntas' | 'molde'> {
+  /** Da nuca à ponta da cauda (m do molde). */
+  readonly longo: number;
+  /** A junta do meio do corpo, a da ponta da cauda e a da barriga logo atrás da cabeça. */
+  readonly meio: string;
+  readonly cauda: string;
+  readonly ventre: string;
+  /** O corpo deitado na linha (m do molde, da nuca à cauda, no apoio). */
+  deitar(linha: readonly V3[], cabeca: Cabeca): Pose;
+}
+
+type Jeito = 'parado' | 'andar' | 'correr' | 'pular' | 'nadar';
+export interface DadosDoFio extends DadosDaForma {
+  /** A onda do deslizar, em metros do molde: a meia-largura e o comprimento. */
+  readonly ondas: Readonly<Record<'andar' | 'correr' | 'nadar', { readonly larga_m: number; readonly longa_m: number }>>;
+  /** Quanto a cabeça se ergue em cada jeito (m do molde). */
+  readonly ergue_m: Readonly<Record<Jeito, number>>;
+  /** Os segundos entre uma língua e outra. */
+  readonly lingua_s: number;
+  readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
+}
+
+/** A cabeça muda de jeito neste tempo (s, ~63 %). */
+const JEITO_S = 0.12;
+/** De quanto em quanto (m) o corpo abre o mato, e até que altura do chão (m). */
+const MATO_M = 0.28, MATO_ATE_M = 0.12;
+/** Apertada, a onda não passa disto (m) além da coisa que barra. */
+const ONDA_MINIMA_M = 0.02;
+/** A altura da boca com a cabeça no chão, e quanto ela se abre na bocada (m do molde, rad). */
+const BOCA_M = 0.06, ABRE = 0.8;
+const QUIETA: Cabeca = { ergue: 0, baixa: 0, vira: 0, abre: 0, lingua: 0 };
+
+const _inverso = new THREE.Matrix4(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+
+export class AtorDeFio implements Ator {
+  readonly root: THREE.Object3D;
+  readonly foot = 0;
+  readonly corpo: CorpoAnimal;
+  readonly meio: THREE.Object3D;
+  readonly fio: Fio;
+  jeito: Jeito = 'parado';
+  private cabeca = QUIETA;
+  private tempo = 0;
+  private semMarca = 0;
+  private soa = false;
+  private readonly noMato: PontoXZ[] = [];
+
+  constructor(private readonly codigo: string, private readonly forma: FormaDeFio, private readonly dados: DadosDoFio) {
+    this.corpo = new CorpoAnimal(codigo, forma, dados);
+    this.root = this.corpo.root;
+    this.meio = this.corpo.juntas[forma.meio];
+    this.fio = new Fio(forma.longo * dados.escala);
+    this.corpo.aplicar(forma.deitar([[0, 0, 0], [0, 0, -forma.longo]], QUIETA));
+  }
+
+  /** Da cabeça à cauda, em linha reta pelo meio do corpo: ondulando, ele é mais curto. */
+  comprimento(): number {
+    const { cabeca, [this.forma.cauda]: cauda } = this.corpo.juntas;
+    this.meio.getWorldPosition(_p);
+    return cabeca.getWorldPosition(_a).distanceTo(_p) + cauda.getWorldPosition(_b).distanceTo(_p);
+  }
+  adiante(): number { return 0.3 * this.dados.escala; }
+  recomecar(): void {
+    this.fio.largar();
+    Object.assign(this, { jeito: 'parado', cabeca: QUIETA, semMarca: 0 });
+  }
+  soltar(): void {}
+
+  mover(m: Movimento): PataNoChao[] {
+    const { dados, fio, root } = this, k = dados.escala;
+    this.jeito = m.ar > 0 ? 'pular' : m.nada ? 'nadar' : !m.andando ? 'parado' : m.corpo.trotando() ? 'correr' : 'andar';
+    this.tempo += m.dt;
+    const o = dados.ondas[this.jeito === 'nadar' ? 'nadar' : m.corpo.trotando() ? 'correr' : 'andar'];
+    const ondula: Onda = { larga: Math.min(o.larga_m * k, Math.max(ONDA_MINIMA_M, m.folga())), longa: o.longa_m * k };
+    // A raiz desce o que as pernas dobrariam na ladeira: ele não as tem.
+    const em = { x: root.position.x, y: root.position.y - m.ar + m.chao.acima, z: root.position.z, noAr: m.ar };
+    if (m.surgiu || !fio.estendido) fio.estender(em, m.rumo, m.chao, ondula);
+    else fio.andar(em, ondula, m.recua);
+    fio.cair(m.dt);
+    this.cabeca = this.jeitoDaCabeca(m);
+    const { pontos, noAr } = fio.linha();
+    root.updateMatrixWorld(true);
+    _inverso.copy(root.matrixWorld).invert();
+    this.corpo.aplicar(this.forma.deitar(pontos.map((p): V3 => _p.fromArray(p).applyMatrix4(_inverso).toArray()), this.cabeca));
+    this.abrirOMato(pontos, noAr);
+    this.soa = m.andando && m.ar <= 0;
+    return m.noChao ? this.marcas(m) : [];
+  }
+
+  /** Para onde a cabeça vai neste quadro. */
+  private jeitoDaCabeca(m: Movimento): Cabeca {
+    const { dados, cabeca: de } = this, faz = m.corpo.fazendo(), come = faz?.oque === 'comer' && faz.quanto > 0 && faz.alto !== null;
+    const volta = (this.tempo / dados.lingua_s) % 1, parado = this.jeito === 'parado';
+    let ergue = dados.ergue_m[this.jeito], abre = 0, baixa = 0;
+    if (come) {
+      // Ela chega à comida com a boca aberta, e a fecha no fim da bocada.
+      const alto = Math.max(0, (faz.alto! - this.root.position.y) / dados.escala - BOCA_M);
+      ergue += (alto - ergue) * clamp01(faz.quanto * 2);
+      abre = ABRE * Math.sin(Math.PI * clamp01(faz.quanto * 1.25));
+      baixa = alto < BOCA_M ? 0.3 : 0;
+    }
+    const j = 1 - Math.exp(-m.dt / JEITO_S), perto = (a: number, b: number): number => a + (b - a) * j;
+    return {
+      ergue: perto(de.ergue, ergue), abre: perto(de.abre, abre), baixa: perto(de.baixa, baixa),
+      vira: perto(de.vira, parado && !come ? 0.14 * onda(volta) : 0),
+      lingua: this.jeito !== 'pular' && !come && volta > 0.6 && volta < 0.8 ? Math.abs(Math.sin((volta - 0.6) * 5 * TAU)) : 0,
+    };
+  }
+
+  /** Os pontos do corpo que encostam no chão, da cabeça à cauda. */
+  private abrirOMato(pontos: readonly V3[], noAr: readonly number[]): void {
+    this.noMato.length = 0;
+    let falta = MATO_M;
+    for (let i = 1; i < pontos.length; i++) {
+      falta -= Math.hypot(pontos[i][0] - pontos[i - 1][0], pontos[i][2] - pontos[i - 1][2]);
+      if (falta > 0) continue;
+      falta += MATO_M;
+      if (noAr[i] <= MATO_ATE_M) this.noMato.push({ x: pontos[i][0], z: pontos[i][2] });
+    }
+  }
+
+  /** O sulco: uma marca a cada tanto, onde a cabeça passa. */
+  private marcas(m: Movimento): PataNoChao[] {
+    const { tamanho_m, cada_m } = this.dados.marca;
+    this.semMarca += m.andou;
+    if (this.semMarca < cada_m) return [];
+    this.semMarca = 0;
+    this.corpo.juntas.cabeca.getWorldPosition(_p);
+    return [{ x: _p.x, z: _p.z, rumo: m.rumo, pata: CORPO_INTEIRO, tamanho: tamanho_m }];
+  }
+
+  passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.jeito}`, fase: this.fio.fase - Math.floor(this.fio.fase) } : null; }
+  pes(): boolean { return false; }
+  deitado(): readonly PontoXZ[] { return this.noMato; }
+  ventre(saida: THREE.Vector3): boolean {
+    this.corpo.juntas[this.forma.ventre].getWorldPosition(saida);
+    return true;
+  }
+  pelo(neve: number, noite: number): void { this.corpo.pelo(neve, noite); }
+}

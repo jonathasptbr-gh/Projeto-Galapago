@@ -96,6 +96,9 @@ const rota = (m: number): Vec2[] => Array.from({ length: m * 2 + 1 }, (_, k) => 
 /** As marcas que estão no chão. */
 const noChao = (): readonly Pegada[] => desenhos[0].atualizar.mock.lastCall![1];
 
+/** O botão ANIMAL, até chegar a este. */
+const virar = (c: ReturnType<typeof montar>['criatura'], nome: string): string => { for (let k = 0; k < 9; k++) if (c.testes.trocarAnimal() === nome) return nome; return ''; };
+
 describe('trocar de animal', () => {
   it('só o desenho de agora aparece, no lugar do outro, e cada um nasce uma vez', () => {
     const { criatura, wolf, nascer, quadros } = montar();
@@ -109,7 +112,7 @@ describe('trocar de animal', () => {
     expect(bola).not.toBe(lobo);
     expect(visiveis()).toEqual([bola.root]);
     expect(bola.root.position.distanceTo(wolf.root.position)).toBeLessThan(0.01);
-    expect(criatura.testes.trocarAnimal()).toBe('LOBO');
+    expect(virar(criatura, 'LOBO')).toBe('LOBO');
     expect(criatura.ator()).toBe(lobo);
     expect(visiveis()).toEqual([wolf.root]);
     expect(cena.children).toHaveLength(quantos);
@@ -139,9 +142,9 @@ describe('trocar de animal', () => {
     lugar.lama = 1;
     criatura.comandos.seguir(rota(30));
     quadros(60);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(90);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     for (let k = 0; k < 60; k++) {
       const v = quadro();
       for (const p of v.pousos) expect(Math.hypot(p.x - v.x, p.z - v.z)).toBeLessThan(1.2);
@@ -152,23 +155,23 @@ describe('trocar de animal', () => {
     const { criatura, lugar, nascer, quadros } = montar(), corpo = nascer();
     criatura.aquecer();
     lugar.lama = 1;
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     criatura.comandos.pular();
     quadros(12);
     expect(corpo.noAr()).toBe(true);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(90);
     const cabeca = (): number => (criatura.ator().root.updateMatrixWorld(true), criatura.ator().root.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y), dePe = cabeca();
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     expect(quadros(40).flatMap((v) => v.pousos)).toEqual([]);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(40);
     expect(criatura.comandos.interagir('comer', { x: corpo.pos.x, y: corpo.pos.y - 0.6 * PX, alto: 0 })).toBe('ok: comer');
     for (let k = 0; k < 120 && (corpo.fazendo()?.quanto ?? 0) < 0.8; k++) quadros(1);
     expect(cabeca()).toBeLessThan(dePe - 0.08);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(90);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(1);
     expect(cabeca()).toBeGreaterThan(dePe);
   });
@@ -178,7 +181,7 @@ describe('trocar de animal', () => {
     nascer();
     quadros(60);
     const noLobo = criatura.ator().root.position.y + criatura.ator().foot;
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(60);
     expect(noLobo).toBeCloseTo(0, 5);
     expect(criatura.ator().root.position.y).toBeCloseTo(0.2 * criatura.medidas().sobre_neve, 2);
@@ -781,7 +784,7 @@ describe('dois corpos', () => {
     for (const m of [sozinho, junto]) m.criatura.comandos.seguir(rota(12));
     const ver = (v: CorpoView, m: typeof sozinho, k: number): VistaDela => {
       corpos[k].passo(QUADRO, m.janela.mundo as never, []);
-      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: atores.get(m)!, chao: m.jogo.chao as never, fracao: 0, naLamina: false });
+      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: atores.get(m)!, chao: m.jogo.chao as never, fracao: 0, naLamina: false, folga: () => 1 });
     };
     for (let n = 0; n < 90; n++) {
       const a = ver(views.sozinho, sozinho, 0), b = ver(views.junto, junto, 1), c = ver(views.outro, outro, 2);

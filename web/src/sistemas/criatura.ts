@@ -89,7 +89,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua(), folga: () => corpo!.folga(jogo.janela.mundo) });
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
       return vista;
@@ -109,6 +109,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     nado: () => nadoDe(corpo?.porte ?? 1),
     correndo,
     correSobreAgua,
+    sobTronco: () => !!corpo?.sobTronco(),
     subiu: () => !!corpo && (corpo.noAr() || corpo._naPonte !== null),
     abrirCaminho(v: Vao): boolean {
       const dela = pronto(corpo, 'criatura'), { x, z } = jogo.chao.cena(dela.pos), { raioCorpo: raio, passaPorCima: passa } = dela.limitesContato();

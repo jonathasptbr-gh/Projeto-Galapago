@@ -61,6 +61,7 @@ export class AtorDeForma implements Ator {
   }
 
   comprimento(): number { return this.longo; }
+  adiante(): number { return this.longo / 2; }
   recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, agora: this.forma.pose('parado', 0, {}) }); }
   soltar(): void {}
 

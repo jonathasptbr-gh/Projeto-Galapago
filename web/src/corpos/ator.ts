@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { Corpo } from '../sim/corpo';
 import type { ChaoDasPatas } from '../sim/inclina_corpo';
+import type { PontoXZ } from '../sim/passagem';
 import type { PataNoChao } from '../sim/pegadas';
 
 /** O que o corpo fez neste quadro, com a raiz já no lugar. */
@@ -23,6 +24,12 @@ export interface Movimento {
   readonly nada: boolean;
   /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
   readonly salto: number | null;
+  /** Quanto o pulo o põe acima do apoio (m). */
+  readonly ar: number;
+  /** Apareceu neste lugar agora: não veio andando. */
+  readonly surgiu: boolean;
+  /** Do meio dele à coisa mais perto que o barra (m). */
+  folga(): number;
   /** Onde a simulação o põe (m, cena), para onde olha (rad) e o chão sob ele. */
   readonly em: { readonly x: number; readonly z: number };
   readonly rumo: number;
@@ -40,6 +47,8 @@ export interface Ator {
   readonly meio?: THREE.Object3D;
   /** O comprimento do corpo agora (m). */
   comprimento(): number;
+  /** Quanto do corpo vai à frente do ponto do jogo (m). */
+  adiante(): number;
   /** Ele volta a ser o de agora: nada do que fazia antes de sair conta. */
   recomecar(): void;
   /** Antes de a raiz ir ao lugar do quadro. */
@@ -52,6 +61,8 @@ export interface Ator {
   pes(saida: readonly THREE.Vector3[]): boolean;
   /** A parte de baixo do corpo, em `saida`; `false`, sem ela. Mundo. */
   ventre(saida: THREE.Vector3): boolean;
+  /** Os pontos em que o corpo comprido encosta no chão agora, da cabeça à cauda; sem ele, o mato se abre só no ponto do jogo. Mundo. */
+  deitado?(): readonly PontoXZ[];
   /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1. */
   pelo(neve: number, noite: number): void;
 }

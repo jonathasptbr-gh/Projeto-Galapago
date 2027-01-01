@@ -103,7 +103,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       const { corpo } = jogo.criatura, { cena } = jogo.chao, mira = corpo.mira();
       nascido().desenhar();
       if (mira) rota.marcar(mira, cena, altura);
-      else if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, jogo.criatura.ator().comprimento() * PX, corpo.totalTraco());
+      else if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, 2 * jogo.criatura.ator().adiante() * PX, corpo.totalTraco());
       else rota.update([], 0, cena, altura);
     },
     marcas({ tempo }: Quadro, dela: VistaDela): void {

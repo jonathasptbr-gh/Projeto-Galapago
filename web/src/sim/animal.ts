@@ -22,5 +22,7 @@ export interface Medidas {
   readonly abre: number;
   /** Quanto da neve do lugar o ergue (0: pisa na terra). */
   readonly sobre_neve: number;
+  /** Passa por baixo do tronco caído. */
+  readonly sob_tronco?: boolean;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;

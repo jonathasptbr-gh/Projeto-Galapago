@@ -228,7 +228,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 
 Arquivos: `sim/passagem.ts`, `sim/trilha_baixa.ts`, `sim/fronde.ts`
 
-A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memória é curta: as últimas posições dele, com a idade e a largura de cada uma (`abre`, do [corpo](fauna.md#o-corpo-de-cada-animal)).
+A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memória é curta: as últimas posições dele, com a idade e a largura de cada uma (`abre`, do [corpo](fauna.md#o-corpo-de-cada-animal)). Sob o [corpo comprido](fauna.md#corpo-comprido), fica aberta da cabeça à cauda até ele sair.
 
 - **Dobra por contato:** cada vértice consulta a passada no próprio ponto e é empurrado para fora por uma mola. No ar ele não toca nada.
 - **Grama baixa** abre só na largura do animal, com mola que não balança de volta (`molaBaixa`). Depois, a [pisada](#superfície-do-chão) segura o caminho aberto por 10 a 20 s reais.

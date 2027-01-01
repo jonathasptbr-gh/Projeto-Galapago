@@ -34,7 +34,7 @@ function palco(solo: Solo = () => 0) {
   const osso = (n: string): THREE.Vector3 => wolf.root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
   function quadro() {
     m.quadro();
-    vista.quadro({ dt: DT, corpo: m.corpo, ator, chao: face, fracao: 1, naLamina: false });
+    vista.quadro({ dt: DT, corpo: m.corpo, ator, chao: face, fracao: 1, naLamina: false, folga: () => 1 });
     wolf.root.updateMatrixWorld(true);
     return { boca: osso('Head_end'), pes: PES.map(osso), cauda: Math.min(...[3, 5, 8].map((n) => { const c = osso(`Tail${n}`); return c.y - chao(c.x, c.z); })) };
   }
