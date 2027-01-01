@@ -9,6 +9,8 @@ export const CHAVE_DO_TRACO = 'AGUA_TRACO';
 
 /** Onde o traço existe (u): a faixa de distância da margem e até quanto de um objeto. Fora das duas a conta não roda. */
 const DA_MARGEM = [0.04, 0.53] as const, DO_OBJETO = 0.16;
+/** Os traços da correnteza: o lado (u) das duas grades em que nascem, a parte das células com um, a meia largura (u) e a vida (s). */
+const FIO = { lado: ['2.4', '1.9'], parte: '0.42', meia: '0.02', vida: 2.6 } as const;
 /** O maior valor de cada distância que cabe no alvo de 8 bits (u). A da margem tem de passar da faixa. */
 export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.5;
 
@@ -47,8 +49,30 @@ float aguaTraco(float margem, float objeto, vec2 px, vec2 p, float t) {
 float aguaTracoOnde(float branca, float brava, float turvo, float poca) {
   return (1.0 - smoothstep(0.0, 0.3, branca)) * (1.0 - smoothstep(0.0, 0.5, brava)) * (1.0 - 0.6 * turvo) * (1.0 - poca);
 }
+// Um traço da correnteza na célula de p: nasce num ponto dela, anda com a água e some, afinando nas pontas. O giro é em volta
+// desse ponto, e não do mundo: a corrente que vira não o estica.
+float aguaFioDaCelula(vec2 p, vec2 dir, float vel, float t, float lado, float sal, float px) {
+  vec2 c = floor(p / lado);
+  float h = aguaHash(c + sal), vida = t / ${FIO.vida.toFixed(1)} + h * 7.0, vez = floor(vida), fase = vida - vez;
+  float s = aguaHash(c + sal + vez * vec2(17.0, 31.0));
+  if (s > ${FIO.parte}) return 0.0;
+  s /= ${FIO.parte};
+  vec2 q = p - (c + 0.5 + 0.34 * (vec2(s, fract(s * 9.7)) - 0.5)) * lado;
+  float longo = lado * mix(0.14, 0.24, fract(s * 5.3)), u = (dot(q, dir) - min(vel * ${FIO.vida.toFixed(1)}, 0.36 * lado) * (fase - 0.5)) / longo;
+  if (abs(u) >= 1.0) return 0.0;
+  float v = dot(q, vec2(-dir.y, dir.x)) + 0.05 * (fract(s * 3.1) - 0.5) * lado * u * u;
+  return aguaTracoFino(v, 0.0, ${FIO.meia}, (1.0 - u * u) * smoothstep(0.0, 0.25, fase) * smoothstep(1.0, 0.6, fase), px);
+}
+float aguaFios(vec2 p, vec3 fluxo, float t, float px) {
+  float rio = smoothstep(0.12, 0.3, fluxo.z), l = length(fluxo.xy);
+  if (rio <= 0.0 || l < 1e-3) return 0.0;
+  px = clamp(px * 0.7, 1e-4, 0.05);
+  return rio * max(aguaFioDaCelula(p, fluxo.xy / l, fluxo.z, t, ${FIO.lado[0]}, 0.0, px), aguaFioDaCelula(p + 0.9, fluxo.xy / l, fluxo.z, t, ${FIO.lado[1]}, 53.0, px));
+}
 vec3 aguaCorDoTraco(vec3 luz) { return mix(luz, vec3(dot(luz, vec3(0.2126, 0.7152, 0.0722))), 0.75) * vec3(0.98, 1.05, 1.06); }
 `;
 
+/** O quanto o traço da correnteza risca, contra 1 do da beira. */
+export const FORCA_DO_FIO = 0.55;
 /** A força dele sobre a cor da água. */
 export const FORCA_DO_TRACO = 0.92;

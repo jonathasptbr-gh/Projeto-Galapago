@@ -10,7 +10,8 @@
  */
 import * as THREE from 'three';
 import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
-import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
+import { GLSL_AGUA_HASH } from './beira_viva_view';
+import { CHAVE_DO_TRACO, FORCA_DO_FIO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
 export const FATOR_DA_AGUA = 3;
@@ -86,7 +87,7 @@ varying vec3 vCorredeira;
 #else
 varying vec3 vTintaAgua;
 #endif
-${GLSL_TRACO}#endif
+${GLSL_AGUA_HASH}${GLSL_TRACO}#endif
 void main() {
   vec2 uv = gl_FragCoord.xy / uAguaTela;
   vec4 d = texture2D(tAguaD, uv);
@@ -101,6 +102,8 @@ void main() {
 #ifdef ${CHAVE_DO_TRACO}
   float objeto = texture2D(tAguaT, uv).r * inv * ${OBJETO_MAX_NO_ALVO};
   float traco = aguaTraco(margem, objeto, fwidth(vec2(margem, objeto)), vAguaXZ, uAguaTempo);
+  vec2 andaP = fwidth(vAguaXZ);
+  traco = max(traco, ${FORCA_DO_FIO} * smoothstep(0.3, 0.55, margem) * aguaFios(vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y)));
   if (traco > 0.0) {
 #ifdef BEIRA_VIVA
     traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);

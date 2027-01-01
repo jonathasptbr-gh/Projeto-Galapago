@@ -203,13 +203,13 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 
 Arquivos: `sim/agua_fluidez.ts`, `agua_corredeira.ts`
 
-Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
+Pluma e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
-- **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído).
+- **No rio manso não há desenho da corrente** no Natural (operador): quem a mostra são a espuma das pedras, a água branca e as ondas. O ruído da água branca (`aguaRiscos`) a segue em duas fases que se revezam, para não esticar.
 - **Corredeira** (R48): onde o rio desce depressa, a lâmina faz ondas, sobe na cara da pedra, sem a cobrir, e afunda atrás dela, com branco nas cristas e na esteira.
   - No tronco comprido, só a esteira de sempre (o toco curto que sai da água conta como pedra, `bravaTemPedra`).
-  - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz, na borda da cachoeira e junto da margem. Com ela cheia, as cristas tomam o lugar dos riscos lisos.
+  - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz, na borda da cachoeira e junto da margem. Com ela cheia, as cristas tomam o lugar da água branca lisa.
   - O desenho mora no lugar do rio (`AguaFixa.brava`: ao longo e de lado), por vértice, em `corredeiraAgua`: as cristas ficam atravessadas na corrente em qualquer curva. Onde esse lugar salta (confluência, dois braços), `corredeiraDoCampo` zera a força.
   - O vértice sobe com a mesma onda que o pixel ilumina. É a malha da lâmina, sem chamada nem triângulo a mais; a água das regras (nado, travessia, nível) não muda.
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).
