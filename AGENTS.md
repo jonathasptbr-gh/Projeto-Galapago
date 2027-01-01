@@ -44,8 +44,7 @@ Cada uma só muda com o operador (regra do operador).
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
-- **A fila não anda sozinha** (operador): cada lote é escolhido e pedido por ele; a gerência só abre, por conta própria, a sessão necessária ao que já está em andamento (juntar, publicar, terminar).
-- **Quem abre sessões:** a gerência, até o número de sessões de trabalho ao mesmo tempo que o operador puser no §Agora do roadmap (gerência e direção não contam); sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
+- **Quem abre sessões:** a gerência, só para o que o operador pediu ou já está em andamento (**a fila não anda sozinha**), até o número do §Agora do roadmap, sem contar gerência e direção; sem número, só ele. Nunca duas nos mesmos arquivos. A de trabalho não abre outra; pode chamar agentes.
 - **Modelo e esforço pela tarefa** (operador): do Sonnet, no trabalho mecânico, ao Opus com esforço alto, no pesado; quem abre a sessão escreve sempre os dois ([níveis](docs/PROTOCOLO-AGENTES.md#executar-ou-delegar)).
 - **Teste no aparelho:** o item conta como pronto, e só volta a ser problema quando o operador relatar um erro.
 - **Relatório:** curto — o que mudou, a **versão publicada** (`0.S.P`, a do canto do jogo) e o link https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem parâmetro de debug); formato em [§Relatar](docs/PROTOCOLO-AGENTES.md#relatar). Sem resumo de consumo ou desempenho, salvo pedido.
