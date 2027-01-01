@@ -85,8 +85,8 @@ const pesoEscrito = (p: Peso): string => {
     ...(p.por_redesenho_ms === undefined ? [] : [`; ${n(p.por_redesenho_ms)} cada vez que ${p.tela_ms === undefined ? 'se refaz' : 'a sombra se refaz'}`]), ')',
   ].join('');
 };
-/** Dois erros opostos que a medida da tela leva: o que a folha cobria passa a custar, e o espelho da água se refaz em todo desenho do teste. */
-const LEITURA_DAS_COPAS = '   (na tela, a copa pesa mais que isso: sem ela, a grama e o chão de baixo\n   passam a custar. Com água à vista pode pesar menos: o teste refaz o\n   reflexo toda vez.\n   A sombra dela também está na do sol)';
+/** O erro que a medida da tela leva: o que a folha cobria passa a custar. */
+const LEITURA_DAS_COPAS = '   (na tela, a copa pesa mais que isso: sem ela, a grama e o chão de baixo\n   passam a custar. A sombra dela também está na do sol)';
 
 /** O que pesa num dos piores casos. */
 const linhasDoPeso = (g: Dissecada): string[] => {

@@ -1,6 +1,6 @@
 /**
- * O reflexo da água, com desenho de verdade: o espelho de plantas (`agua_espelho.ts`) pinta o lago e, com a câmera
- * andando, o alvo de um quadro atrás dá a mesma imagem que o refeito; e o animal aparece inteiro na poça.
+ * O traço branco e o reflexo da água, com desenho de verdade: o traço risca a beira do lago, e o animal aparece
+ * inteiro na poça.
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -8,15 +8,12 @@ import { semDesenho } from './sem_desenho.mjs';
 
 const { estacoes } = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
 
-/** Quantos pixels mudam mais de 4 níveis: sem o espelho, e com o alvo de um passo atrás no lugar do refeito. */
-const espelhoNoLago = () => {
-  const G = window.__GALAPAGO__, E = G.aguaEspelho, r = G.pipeline.renderer, g = r.getContext(), P = WebGL2RenderingContext.prototype;
-  const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]])), ritmo = E.cada, foco = G.rig.focus.clone();
+/** O quadro com e sem o traço: quantos pixels clareiam e escurecem mais de 4 níveis. */
+const tracoNoLago = () => {
+  const G = window.__GALAPAGO__, r = G.pipeline.renderer, g = r.getContext(), P = WebGL2RenderingContext.prototype;
+  const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
   Object.assign(P, window.__glReal);
-  let lamina;
-  G.world.wolf.root.parent.traverse((o) => { if (o.name === 'lago_rio') lamina ??= o; });
-  const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
-  const refaz = (sim) => { const n = sim ? 1 : Infinity; E.cada = { girando: n, andando: n, parado: n }; };
+  const w = g.drawingBufferWidth, h = g.drawingBufferHeight, cru = G.pipeline.passeFinalCru();
   const foto = () => {
     // A mistura dos dois mapas de sombra segue o relógio, e os feitos sem desenho estão vazios: a foto a refaz.
     G.invalidarSombra('e2e');
@@ -25,37 +22,39 @@ const espelhoNoLago = () => {
     g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
     return px;
   };
-  const mudam = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(...[0, 1, 2].map((k) => Math.abs(a[i + k] - b[i + k]))) > 4) n++; return n; };
-  refaz(true);
-  G.testeGpu.desenharParado();
-  const gasto = { ...E.gasto };
-  G.rig.focusOn(foco.x + 0.12, foco.y, foco.z + 0.07);
-  refaz(false);
-  const atrasado = foto(), { uAguaEspelhoLigado: ligado } = r.properties.get(lamina.material).uniforms;
-  ligado.value = 0;
-  const sem = foto();
-  ligado.value = 1;
-  refaz(true);
-  const refeito = foto();
-  E.cada = ritmo;
-  G.rig.focusOn(foco.x, foco.y, foco.z);
+  foto();
+  const com = foto(), cores = G.alvoDaAgua().textures.length, volta = G.testeGpu.etapas().find((e) => e.id === 'agua-traco').aplicar();
+  foto();
+  const sem = foto(), coresSem = G.alvoDaAgua().textures.length;
+  volta();
+  foto();
+  const deVolta = foto();
+  cru();
   Object.assign(P, parados);
-  return { gasto, reflexo: mudam(refeito, sem), atraso: mudam(refeito, atrasado), tela: w * h };
+  const n = { claro: 0, escuro: 0, voltou: 0 };
+  for (let i = 0; i < com.length; i += 4) {
+    const d = com[i] + com[i + 1] + com[i + 2] - sem[i] - sem[i + 1] - sem[i + 2];
+    if (d > 12) n.claro++;
+    if (d < -12) n.escuro++;
+    if ([0, 1, 2].some((k) => com[i + k] !== deVolta[i + k])) n.voltou++;
+  }
+  return { ...n, cores, coresSem, tela: w * h };
 };
 
-test('ÁGUA: o espelho de plantas pinta o lago, e andando o alvo de um quadro atrás serve', async ({ page }) => {
+test('ÁGUA: o traço branco risca a beira do lago, fino, e a etapa que o tira devolve a mesma imagem', async ({ page }) => {
   const erros = [];
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await semDesenho(page);
   await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), estacoes.find((e) => e.id === 'lago'));
-  const r = await page.evaluate(espelhoNoLago);
-  console.log('espelho no lago', JSON.stringify(r));
-  expect(r.gasto.chamadas).toBeGreaterThan(5);
-  expect(r.gasto.chamadas, 'uma chamada por planta, não por chunk').toBeLessThan(60);
-  expect(r.reflexo / r.tela, 'sem o reflexo a imagem mudaria').toBeGreaterThan(0.01);
-  expect(r.atraso / r.reflexo, 'o reflexo treme ao andar').toBeLessThan(0.05);
+  const r = await page.evaluate(tracoNoLago);
+  console.log('traço no lago', JSON.stringify(r));
+  expect([r.cores, r.coresSem]).toEqual([4, 3]);
+  expect(r.claro / r.tela, 'o traço aparece').toBeGreaterThan(0.0005);
+  expect(r.claro / r.tela, 'e é fino').toBeLessThan(0.03);
+  expect(r.escuro / r.claro, 'só clareia').toBeLessThan(0.05);
+  expect(r.voltou).toBe(0);
   expect(erros).toEqual([]);
 });
 

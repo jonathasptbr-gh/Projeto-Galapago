@@ -269,11 +269,11 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 - Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
-- `ALFA_BOIA` marca o cartão como leito: a refração o entorta com o fundo. O espelho não o desenha, porque não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
+- `ALFA_BOIA` marca o cartão como leito: a refração o entorta com o fundo. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** testes `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos`, `moita_tufos` e `agua_espelho` (o que boia fora do espelho).
+**Conferir:** testes `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
 
 **Armadilhas:**
 

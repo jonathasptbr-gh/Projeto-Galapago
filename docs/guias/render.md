@@ -10,7 +10,7 @@ A sombra do sol tem [guia próprio](sombra.md); a vista de perto está na [câme
 
 Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`, `contexto_gl.ts`, `uniformes_sem_lixo.ts`
 
-`Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem (no Natural, com reflexo de planta à vista, o [espelho](agua.md#reflexo) vem antes de tudo):
+`Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
 1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
 2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda. Com fogo no Natural, vem em seguida o quadro da [chama](#chama-e-fumaça) (`antesDoFinal`).

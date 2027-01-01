@@ -163,9 +163,9 @@
     {
       "id": "e-agua",
       "lugar": "lago",
-      "rotulo": "ÁGUA E ESPELHO: LAGO NA CHEIA",
+      "rotulo": "ÁGUA: LAGO NA CHEIA",
       "cena": { "clima": "limpo", "mes": 1, "hora": 17.3, "cheia": true },
-      "por_que": "a água em mais da metade da tela, com o espelho das plantas e o sol baixo",
+      "por_que": "a água em mais da metade da tela e o sol baixo",
       "esperado": { "chamadas": 130, "triangulos": 205000 }
     },
     {

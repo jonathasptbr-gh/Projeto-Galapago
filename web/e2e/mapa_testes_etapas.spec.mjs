@@ -24,8 +24,6 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE)) test(`TESTE DE LIMITES
   await desenhar(page, true);
   const medir = () => page.evaluate((ids) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
-    // Como no teste do aparelho: o espelho de plantas da referência se refaz em todo desenho.
-    g.aguaEspelho.cada = { girando: 1, andando: 1, parado: 1 };
     const ler = (etapa) => {
       etapa?.porQuadro?.();
       g.invalidarSombra('e2e');
@@ -43,7 +41,7 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE)) test(`TESTE DE LIMITES
       r.renderBufferDirect = desenha;
       return n;
     };
-    // As folhas de cada desenho: na tela (com o espelho da água) e no mapa de sombra, que o three desenha sem cena.
+    // As folhas de cada desenho: na tela e no mapa de sombra, que o three desenha sem cena.
     const folhas = () => {
       const n = { tela: 0, sombra: 0 };
       r.renderBufferDirect = function (...a) { if (a[4].name.includes('Folhas_')) n[a[1] ? 'tela' : 'sombra'] += a[4].count ?? 1; return desenha.apply(this, a); };

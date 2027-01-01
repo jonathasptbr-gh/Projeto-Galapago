@@ -59,7 +59,7 @@ Cada etapa se publica sozinha. A ordem é a sugerida.
    - As cargas fixas da GPU e da CPU como porteiro: rodada com o aparelho em outro estado não se compara.
    - A tela diz **mudou**, **igual** ou **não dá para saber**. *Decisão do operador:* a diferença que importa (sugestão: 3%).
 2. **Dono para o quadro inteiro**, no lugar de esconder partes. Responde aos 60 a 85% sem dono.
-   - Desenhar cada alvo (cena, sombra, espelho, água) em tamanhos diferentes e ver quanto o tempo muda.
+   - Desenhar cada alvo (cena, sombra, água) em tamanhos diferentes e ver quanto o tempo muda.
    - Um alvo de 1 pixel separa o que é vértice do que é pixel; o desenho sem GPU separa a CPU.
    - Nos casos do TESTE DE LIMITES, em blocos alternados.
 3. **FPS de quebra.** Subir uma carga fixa até os 60 quebrarem: diz a folga real com a tela ligada, que o FPS sem limite não diz.

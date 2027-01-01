@@ -36,9 +36,9 @@ import type { DoCentral, Quadro, Restos, VistaDela } from './sistemas/tipos';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
-import { espelho, informarAnimal } from './agua_espelho';
+import { informarAnimal } from './agua_reflexo_corpo';
 import {
-  aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
+  aquecerAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarAguaDoQuadro, ligarFundoAgua,
   definirPesoCheia, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
@@ -337,7 +337,7 @@ function dprDoPerfil(): number {
 }
 pipeline.dpr = dprDoPerfil();
 ligarFundoAgua(pipeline.fundoAgua);
-ligarReflexoDaAgua(pipeline);
+ligarAguaDoQuadro(pipeline);
 pipeline.aquecer();
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
@@ -2229,8 +2229,8 @@ function cicloModo(): void {
   cenaJanela?.fundoVivo.ligar(modo !== 'artistico');
   avisarTela();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
-  // A água do modo novo e, na volta ao NATURAL, o espelho, que o ARTÍSTICO não usa, compilam aqui.
-  aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
+  // A água do modo novo compila aqui.
+  aquecerAgua(pipeline, scene, scene, rig.camera);
   // Os programas da copa compilam aqui, no toque, também os das espécies que a janela não tem.
   const tirar = cenaJanela?.porFloraDeAquecer();
   const desfazer = aquecerJanelaInteira(scene);
@@ -3170,8 +3170,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // As etapas da GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
-    // O espelho de plantas dos rios e lagos: o que reflete, o ritmo e o gasto.
-    aguaEspelho: espelho,
     aguaMenor,
     alvoDaAgua,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
@@ -3311,8 +3309,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   avisarTela();
   ligado.aquecer(scene);
   const registrados = prepararAquecimentos(pipeline.renderer);
-  // Também a planta que ainda não caiu em água nenhuma, e a água em menos pixels.
-  aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
+  // Também a água em menos pixels.
+  aquecerAgua(pipeline, scene, scene, rig.camera);
   // L7: a janela inteira, sem os recortes pela vista e com as malhas vazias
   // escondidas à mostra (`aquecer_boot`).
   const desfazerAquecer = aquecerJanelaInteira(scene, pipeline.cenaPorCima);
@@ -3333,7 +3331,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // na hora (`mundo_chunks.aoTerminarChunk`), não no desenho da troca.
   definirCompiladorFaltantes((raiz) => {
     ligado.aquecer(raiz);
-    aquecerReflexoDaAgua(pipeline, raiz, scene, rig.camera);
+    aquecerAgua(pipeline, raiz, scene, rig.camera);
     return pipeline.compilarFaltantes(raiz, scene, rig.camera);
   });
   // DS23: o programa dela compila aqui, antes da leitura que espera a GPU.

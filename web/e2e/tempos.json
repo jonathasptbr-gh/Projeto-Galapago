@@ -5,7 +5,7 @@
   "[chromium] › agua_menor.spec.mjs › ÁGUA, natural: em 1/3 ela roda em menos pixels, atrás da pedra não roda, e fora dela nada muda": 41,
   "[chromium] › agua_menor.spec.mjs › ÁGUA: girar a tela, trocar o MODO, andar e perder o contexto não deixam lâmina velha nem água por compilar": 31,
   "[chromium] › agua_reflexo.spec.mjs › ÁGUA: o animal do jogador aparece inteiro na poça, parado e depois de andar": 33,
-  "[chromium] › agua_reflexo.spec.mjs › ÁGUA: o espelho de plantas pinta o lago, e andando o alvo de um quadro atrás serve": 44,
+  "[chromium] › agua_reflexo.spec.mjs › ÁGUA: o traço branco risca a beira do lago, fino, e a etapa que o tira devolve a mesma imagem": 44,
   "[chromium] › cachoeira.spec.mjs › CACHOEIRA: o teleporte chega ao pé dela, a queda aparece e some da cena fora da vista": 21,
   "[chromium] › carregamento_sem_engasgo.spec.mjs › nenhum programa novo depois do aquecimento e a troca sem o síncrono": 14,
   "[chromium] › dois_dedos.spec.mjs › CÂMERA AUTO: vira para o fim do caminho; o giro do segundo dedo fica; o traço novo a religa": 9,
