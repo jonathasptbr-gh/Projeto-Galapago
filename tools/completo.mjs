@@ -104,16 +104,19 @@ export async function ultimaEstavel(api) {
   return tags[0] ?? null;
 }
 
+/** Item ou parágrafo que começa por "Fila parada" e dois-pontos ou travessão, com qualquer marcador e negrito: o que se escreve às pressas também para. */
+const LINHA_PARADA = /^(?:[^\S\n]*(?:[-*+>]|#+|\d+[.)])[^\S\n]+|(?!\s))[^\p{L}\p{N}`"'“«\n]*fila[^\S\n]+parada(?:[*_]|[^\S\n])*(?:\([^)\n]*\))?(?:[*_]|[^\S\n])*[:—–-](.*)$/miu;
+
 /**
- * O motivo da fila parada, ou `null`. Vale a linha que começa por `**Fila parada:**` (com ou sem marcador de lista) no
- * §Agora; a menção no meio de um texto, em bloco de código ou em comentário, não. Roadmap sem §Agora é falha, não "livre".
+ * O motivo da fila parada, ou `null`. Só vale a linha do §Agora: a menção no meio de um texto (ou na continuação recuada
+ * de um item), entre crases, em bloco de código ou em comentário, não. Roadmap sem §Agora é falha, não "livre".
  */
 export function filaParada(roadmap) {
-  const visivel = roadmap.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^ *(```|~~~)[\s\S]*?^ *\1.*$/gm, '');
+  const visivel = roadmap.replace(/\r/g, '').replace(/^ *(`{3,}|~{3,})[\s\S]*?^ *\1.*$/gm, '').replace(/^ *<!--[\s\S]*?-->/gm, '');
   const agora = visivel.split(/^## /m).slice(1).find((s) => /^Agora *\n/.test(s));
   if (agora === undefined) throw new Error('o roadmap do main não tem a seção Agora');
-  const m = agora.match(/^ *(?:[-*] +)?\*\*Fila parada(?::\*\*|\*\*:)(.*)$/mi);
-  return m && (m[1].trim() || 'sem motivo escrito');
+  const m = agora.match(LINHA_PARADA);
+  return m && (m[1].replace(/^[*_\s]+|[*_\s]+$/g, '') || 'sem motivo escrito');
 }
 
 /** O roadmap do main de agora, lido do GitHub: o clone pode estar velho. */
@@ -126,10 +129,12 @@ async function roadmapDoMain(api) {
 /** O que se diz antes de um push em main: `recusa`, e as `linhas` que o `trava`, o `estado.sh` e o `juntar.mjs` mostram. */
 export async function trava(api, { conserto = false, rodadas } = {}) {
   const parada = filaParada(await roadmapDoMain(api)), recusa = parada !== null && !conserto;
-  const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
+  const aviso = `FILA PARADA — ${parada}; só entra o conserto (--conserto)`;
+  const lidas = rodadas ?? await rodadasDoMain(api).catch((e) => { throw parada === null ? e : new Error(`${aviso}; completo do main: ${e.message}`); });
+  const ruim = lidas.find(({ run, jobs }) => vermelho(run, jobs));
   const linhas = [];
-  if (ruim) linhas.push(`aviso — completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; a dona conserta ou reverte, e os outros lotes seguem publicando`);
-  if (parada !== null) linhas.push(`FILA PARADA — ${parada}; só entra o conserto (--conserto)`);
+  if (ruim) linhas.push(`aviso — completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; a dona conserta ou reverte${parada === null ? ', e os outros lotes seguem publicando' : ''}`);
+  if (parada !== null) linhas.push(aviso);
   if (!recusa) linhas.push(parada === null ? 'livre' : 'livre para o conserto');
   return { recusa, linhas: linhas.map((l) => `trava: ${l}`) };
 }
