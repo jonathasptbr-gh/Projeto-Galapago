@@ -361,6 +361,9 @@ const cabeEmMenosPixels = (): boolean => refracaoLigada || aguaPlanaLigada();
 export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua'>): void {
   pipeline.antesDaCena = (cena, camera, w, h) => {
     prepararAguaMenor(w, h, cabeEmMenosPixels());
+    // O fundo vivo dos lagos se desenha antes da primeira lâmina: sem isto ele leria a câmera do quadro anterior.
+    camera.updateMatrixWorld();
+    atualizarCameraAgua(camera);
     // Só vale a cópia deste quadro (a névoa pode estar à vista sem água na tela).
     if (!pipeline.fundoAgua.copiado) luzAgua.tAguaProf.value = null;
     if (reflexoModo !== 'ceu') desenharEspelho(pipeline.renderer, cena, camera, w, h, luzAgua.uAguaZenite.value);

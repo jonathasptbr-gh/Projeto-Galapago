@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import { QUADROS_DA_VISTA, custoNaVista, gradeDaJanela, pesoDe, serveDeEstacao, type Custo } from '../bench/custo_do_lugar';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { lugarDoRelevo } from '../src/sim/mapa/lugares_relevo';
+import { planoDoRelevo } from '../src/sim/mapa/relevo';
 import type { ConfigMapaTestes } from '../src/sim/mapa_testes';
 
 const cfg = cfgJson as unknown as ConfigMapaTestes, s = cfg.semente;
@@ -40,6 +41,9 @@ const perto = (forma: 'ravina'): boolean => {
  * (varrer, ordenar, medir) acha a que entra no lugar dela em `dados/mapa_testes.json`.
  */
 describe('as estações do ensaio continuam sendo os piores lugares', () => {
+  // A montanha do mundo se monta uma vez só, e custa segundos: não é do primeiro lugar medido.
+  beforeAll(() => void planoDoRelevo(s));
+
   it('todas têm prova, e uma só é a leve', () => {
     expect(cfg.estacoes.filter((e) => !e.leve).map((e) => e.id).sort()).toEqual(Object.keys(MOTIVO).sort());
     expect(cfg.estacoes.filter((e) => e.leve)).toHaveLength(1);

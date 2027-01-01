@@ -7,8 +7,8 @@
  */
 import type { AguaFixa, Bacia, MargemViva } from './hidrografia';
 import { pesosHabitat } from './habitat';
-import { somaDaMontanha } from './montanha';
-import { beiraDoAltoDoRelevo, bocasDoRelevo, lagoDoRelevo, margemVivaDoRelevo } from './relevo';
+import { chaveDoMundo, somaDaMontanha } from './montanha';
+import { baciasDoRelevo, beiraDoAltoDoRelevo, bocasDoRelevo, lagoDoRelevo, margemVivaDoRelevo } from './relevo';
 import { smoothstep } from './ruido';
 import { TAU } from '../vec';
 
@@ -67,24 +67,46 @@ export function votosDaVolta(b: Bacia, semente: number): Record<FundoDoLago, num
   return votos;
 }
 
-const DO_LAGO = new WeakMap<Bacia, FundoDoLago>();
+/** O fundo já escolhido de cada lago, pelo mundo e pela bacia: a memória das bacias solta uma e a refaz noutra cópia. */
+const doLago = new Map<string, FundoDoLago>();
+const LAGOS_MAX = 4000;
+const chaveDoLago = (b: Pick<Bacia, 'gx' | 'gz'>, semente: number): string => `${chaveDoMundo(semente)}:${b.gx}:${b.gz}`;
+function guardarFundo(chave: string, f: FundoDoLago): FundoDoLago {
+  if (doLago.size >= LAGOS_MAX) doLago.clear();
+  doLago.set(chave, f);
+  return f;
+}
 
 /** O fundo do lago `b`. */
 export function fundoDoLago(b: Bacia, semente: number): FundoDoLago {
-  let f = DO_LAGO.get(b);
-  if (!f) {
-    const v = b.pantano ? null : votosDaVolta(b, semente);
-    f = !v || v.lodo >= LODO_DE ? 'lodo' : v.pedra >= Math.max(v.folhas, v.plantas) ? 'pedra' : v.folhas >= v.plantas ? 'folhas' : 'plantas';
-    DO_LAGO.set(b, f);
-  }
-  return f;
+  if (b.pantano) return 'lodo';
+  const chave = chaveDoLago(b, semente), ja = doLago.get(chave);
+  if (ja) return ja;
+  const v = votosDaVolta(b, semente);
+  return guardarFundo(chave, v.lodo >= LODO_DE ? 'lodo' : v.pedra >= Math.max(v.folhas, v.plantas) ? 'pedra' : v.folhas >= v.plantas ? 'folhas' : 'plantas');
+}
+
+/** O fundo de um lago, para levar de uma thread a outra. */
+export interface FundoPronto { gx: number; gz: number; fundo: FundoDoLago }
+/**
+ * O fundo dos lagos que `fundosEm` pode pedir no retângulo. O Worker os manda com a janela: o voto lê a rocha em volta, e no pé da
+ * montanha a primeira leitura custa de 0,3 a 2 s, que a thread principal pagaria no quadro em que a chuva molha a beira do lago.
+ */
+export const fundosNaArea = (x0: number, z0: number, x1: number, z1: number, semente: number): FundoPronto[] =>
+  baciasDoRelevo(x0, z0, x1, z1, semente)
+    .filter((b) => !b.pantano && Math.hypot(Math.max(x0 - b.lagoX, 0, b.lagoX - x1), Math.max(z0 - b.lagoZ, 0, b.lagoZ - z1)) < 2 * b.raioLago + ENTRA_NO_RIO)
+    .map((b) => ({ gx: b.gx, gz: b.gz, fundo: fundoDoLago(b, semente) }));
+/** Guarda os fundos que outra thread já escolheu. */
+export function receberFundos(semente: number, fundos: readonly FundoPronto[]): void {
+  for (const f of fundos) guardarFundo(chaveDoLago(f, semente), f.fundo);
 }
 
 /** Quanto (0..1) de cada fundo há no ponto, que tem a água `agua` e a margem `viva`. A soma não passa de 1; tudo 0, o leito comum do rio. */
 export function fundosEm(x: number, z: number, agua: Pick<AguaFixa, 'tipo' | 'corrente'>, semente: number, viva?: Pick<MargemViva, 'curva' | 'cascalho'>): Record<Fundo, number> {
   const out: Record<Fundo, number> = { lodo: 0, folhas: 0, plantas: 0, pedra: 0, areia: 0 };
   const lago = lagoDoRelevo(x, z, semente), fora = lago ? -lago.contorno : Infinity, noRio = agua.tipo === 'rio';
-  if (lago) {
+  // Longe do lago o fundo dele não pesa: nem se pergunta qual é.
+  if (lago && fora < (noRio ? ENTRA_NO_RIO : LAGOA_SOLTA[1])) {
     const doLago = fundoDoLago(lago.bacia, semente);
     if (noRio) {
       // Logo na saída do lago a corrente ainda não lava o fundo: sem isso ele acabava num corte.
@@ -95,7 +117,7 @@ export function fundosEm(x: number, z: number, agua: Pick<AguaFixa, 'tipo' | 'co
       out[doLago] = 1 - solta;
       out.lodo += solta;
     }
-  }
+  } else if (lago && !noRio) out.lodo = 1;
   // O lago do alto é um rio que para e se alarga: não é bacia, e o fundo dele é o da serra.
   if (fora > 0 && somaDaMontanha(x, z, semente) > 0) {
     // Encostado num lago, o fundo é o dele: a beira do alto acaba de uma vez ali, e a pedra sairia num corte.

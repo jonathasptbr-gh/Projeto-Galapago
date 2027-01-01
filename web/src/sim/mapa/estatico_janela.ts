@@ -33,6 +33,7 @@ import { ladoDaCurva } from './margem_chunk';
 import { larguraDaPraia } from './praia';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
+import { fundosNaArea, type FundoPronto } from './fundo_lago';
 import { BASE_DAS_FORMAS, LONGE_DO_RELEVO, alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
 import { ravinasNaArea, type RavinaPronta } from './relevo_formas';
@@ -78,6 +79,8 @@ export interface EstaticoJanela {
    * o Worker fica com as dele.
    */
   bacias?: Bacia[];
+  /** O fundo dos lagos da janela, que a cor das poças da beira lê (`fundosNaArea`). */
+  fundos?: FundoPronto[];
   /** DS20: as ravinas que o chão da janela (com `MARGEM_RAVINAS` em volta) lê, também por cópia. */
   ravinas?: RavinaPronta[];
   /** B102: as pedras da montanha na janela e em `MARGEM_PEDRAS` em volta; ausente sem montanha ali. */
@@ -405,6 +408,7 @@ export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegeta
       mapa.origem[0] - MARGEM_BACIAS, mapa.origem[1] - MARGEM_BACIAS,
       mapa.origem[0] + mapa.largura + MARGEM_BACIAS, mapa.origem[1] + mapa.altura + MARGEM_BACIAS, mapa.semente,
     ),
+    fundos: fundosNaArea(mapa.origem[0], mapa.origem[1], mapa.origem[0] + mapa.largura, mapa.origem[1] + mapa.altura, mapa.semente),
     ravinas: ravinasNaArea(
       mapa.origem[0] - MARGEM_RAVINAS, mapa.origem[1] - MARGEM_RAVINAS,
       mapa.origem[0] + mapa.largura + MARGEM_RAVINAS, mapa.origem[1] + mapa.altura + MARGEM_RAVINAS, mapa.semente, BASE_DAS_FORMAS,
