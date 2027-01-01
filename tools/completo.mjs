@@ -2,8 +2,9 @@
 // O completo (`.github/workflows/lentos.yml`): a suíte inteira e os e2e lentos, depois de cada publicação de código.
 //   node tools/completo.mjs trava [--conserto]   antes do push em main: pode entrar?
 //   node tools/completo.mjs selo <version.json>  só no CI: marca a versão estável (tag e release)
-// A trava recusa (código 1) com o completo do main vermelho; consulta que falha é código 2, e não passa por livre.
-// `--conserto` é do lote que conserta ou reverte o vermelho, e dispensa a recusa.
+// O completo vermelho do main é aviso: os outros lotes seguem. A trava só recusa (código 1) com a linha
+// `**Fila parada:** <motivo>` no §Agora do roadmap do main remoto; consulta que falha é código 2, e não passa por livre.
+// `--conserto` é do lote que conserta ou reverte o defeito grave, e dispensa só essa recusa.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -103,11 +104,39 @@ export async function ultimaEstavel(api) {
   return tags[0] ?? null;
 }
 
-/** Por que nada novo pode entrar no main; lista vazia é livre. */
-export async function acusacoes(api, { conserto = false, rodadas } = {}) {
-  const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
-  if (!ruim || conserto) return [];
-  return [`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`];
+/** Item ou parágrafo que começa por "Fila parada" e pontuação (ou um negrito que acaba em dois-pontos), com qualquer marcador e negrito: o que se escreve às pressas também para. */
+const LINHA_PARADA = /^(?:[^\S\n]*(?:[-*+>]|#+|\d+[.)])[^\S\n]+|(?!\s))[^\p{L}\p{N}`"'“«\n]*fila[^\S\n]+parada(?:[^*\n]*:(?=\*\*)|(?:[*_]|[^\S\n])*(?:\([^)\n]*\))?(?:[*_]|[^\S\n])*[:—–.,!-])(.*)$/miu;
+
+/**
+ * O motivo da fila parada, ou `null`. Só vale a linha do §Agora: a menção no meio de um texto (ou em linha recuada sem
+ * marcador, a continuação de um item), entre crases, em bloco de código ou em comentário, não. Roadmap sem §Agora é falha, não "livre".
+ */
+export function filaParada(roadmap) {
+  const visivel = roadmap.replace(/\r/g, '').replace(/^ *(`{3,}|~{3,})[\s\S]*?^ *\1.*$/gm, '').replace(/(?<!`)<!--[\s\S]*?-->/g, '');
+  const agora = visivel.split(/^## /m).slice(1).find((s) => /^Agora *\n/.test(s));
+  if (agora === undefined) throw new Error('o roadmap do main não tem a seção Agora');
+  const m = agora.match(LINHA_PARADA);
+  return m && (m[1].replace(/^[*_\s]+|[*_\s]+$/g, '') || 'sem motivo escrito');
+}
+
+/** O roadmap do main de agora, lido do GitHub: o clone pode estar velho. */
+async function roadmapDoMain(api) {
+  const { encoding, content } = await api('contents/docs/ROADMAP.md?ref=main');
+  if (encoding !== 'base64' || !content) throw new Error('a API não devolveu o roadmap do main');
+  return Buffer.from(content, 'base64').toString('utf8');
+}
+
+/** O que se diz antes de um push em main: `recusa`, e as `linhas` que o `trava`, o `estado.sh` e o `juntar.mjs` mostram. */
+export async function trava(api, { conserto = false, rodadas } = {}) {
+  const parada = filaParada(await roadmapDoMain(api)), recusa = parada !== null && !conserto;
+  const aviso = `FILA PARADA — ${parada}; só entra o conserto (--conserto)`;
+  const lidas = rodadas ?? await rodadasDoMain(api).catch((e) => { throw parada === null ? e : new Error(`${aviso}; completo do main: ${e.message}`); });
+  const ruim = lidas.find(({ run, jobs }) => vermelho(run, jobs));
+  const linhas = [];
+  if (ruim) linhas.push(`aviso — completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; a dona conserta ou reverte${parada === null ? ', e os outros lotes seguem publicando' : ''}`);
+  if (parada !== null) linhas.push(aviso);
+  if (!recusa) linhas.push(parada === null ? 'livre' : 'livre para o conserto');
+  return { recusa, linhas: linhas.map((l) => `trava: ${l}`) };
 }
 
 /** Marca a versão estável. O completo já passou neste run; falta o Web do mesmo commit, que a pôs no ar. */
@@ -151,10 +180,9 @@ async function principal(args) {
   if (modo === 'selo' && resto.length === 1) return selo(api, resto[0]);
   const conserto = resto[0] === '--conserto';
   if (modo !== 'trava' || resto.length > Number(conserto)) throw new Error('uso: node tools/completo.mjs trava [--conserto] | selo <version.json>');
-  const motivos = await acusacoes(api, { conserto });
-  if (!motivos.length) return console.log('trava: livre');
-  console.log(motivos.map((m) => `trava: FECHADA — ${m}`).join('\n'));
-  process.exitCode = 1;
+  const { recusa, linhas } = await trava(api, { conserto });
+  console.log(linhas.join('\n'));
+  if (recusa) process.exitCode = 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
