@@ -250,7 +250,8 @@ const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PA
 vec2 paraLocalXZ(mat3 rot, vec2 w) {
   vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)), 1.0);
   vec3 a = rot[0] * k, b = rot[2] * k, m = vec3(w.x, 0.0, w.y);
-  return vec2(dot(a, m) / max(dot(a, a), 1e-6), dot(b, m) / max(dot(b, b), 1e-6));
+  float aa = max(dot(a, a), 1e-6), bb = max(dot(b, b), 1e-6), ab = dot(a, b), am = dot(a, m), bm = dot(b, m);
+  return vec2(am * bb - bm * ab, bm * aa - am * ab) / max(aa * bb - ab * ab, 1e-9);
 }
 `;
 

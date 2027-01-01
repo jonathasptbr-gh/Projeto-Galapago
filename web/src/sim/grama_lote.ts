@@ -39,6 +39,7 @@ import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
+import { cartaoNaBorda, type CartaoNaBorda } from './grama_borda';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -200,6 +201,8 @@ export interface OpcoesInstanciar {
    * grama encolhe aos poucos até a beira em vez de parar num degrau.
    */
   pertoDaAgua?: (x: number, z: number) => number;
+  /** A grama pode acabar a um cartão deste ponto, pela água, pela lama ou pela praia? Só ali o cartão se alinha à borda (`grama_borda`). */
+  acabaPerto?: (x: number, z: number) => boolean;
   /**
    * Gramado até a água (R1): 0..1, quanto o fio deita — 1 na água rasa. O
    * fio tomba até `DEITA_MAX` para um lado sorteado (o vento e a pegada do
@@ -372,6 +375,36 @@ function compor(
   out[o + 15] = 1;
 }
 
+/** Pontos por unidade da grade em que o cartão da beira procura a borda, e quanto (u) ela passa da região. */
+const BORDA_POR_U = 8, BORDA_FOLGA = 2;
+/**
+ * Nasce grama no ponto? `k`, o fator da grama, lido uma vez por ponto de uma grade do mundo (a mesma em qualquer região), só onde se
+ * pergunta: cada cartão da beira pergunta dezenas de vezes, quase sempre nos mesmos lugares.
+ */
+function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [number, number], largura: number, altura: number): (x: number, z: number) => boolean {
+  const nx = (largura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1, nz = (altura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1;
+  const lido = new Float32Array(nx * nz).fill(NaN), ox = x0 - BORDA_FOLGA, oz = z0 - BORDA_FOLGA;
+  const em = (i: number, j: number): number => {
+    const q = j * nx + i;
+    if (Number.isNaN(lido[q])) lido[q] = k(ox + i / BORDA_POR_U, oz + j / BORDA_POR_U);
+    return lido[q];
+  };
+  return (x, z) => {
+    const u = Math.min(nx - 1.001, Math.max(0, (x - ox) * BORDA_POR_U)), v = Math.min(nz - 1.001, Math.max(0, (z - oz) * BORDA_POR_U));
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+    return (em(i, j) * (1 - a) + em(i + 1, j) * a) * (1 - b) + (em(i, j + 1) * (1 - a) + em(i + 1, j + 1) * a) * b >= GRAMA_SOME;
+  };
+}
+
+/** Põe os dois planos do cartão `i` nas direções da borda; o espelho inverte o primeiro, como no campo. */
+function naDirecaoDaBorda(out: Float32Array, i: number, b: CartaoNaBorda, espelho: number): void {
+  const o = i * 16;
+  out[o] = b.ax * b.w * espelho;
+  out[o + 2] = b.az * b.w * espelho;
+  out[o + 8] = b.bx * b.w;
+  out[o + 10] = b.bz * b.w;
+}
+
 /** Quantos vértices do chão por unidade: a treliça de `niveis.alturaEm`. */
 const TRELICA = relevoJson.resolucao;
 /** A maior subida (u por u) que a planta acompanha; dali à da parede em que a grama já sumiu, ela volta a ficar reta. */
@@ -461,8 +494,10 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
   g.limite_cartoes = SEM_TETO;
   f.limite = SEM_TETO;
 
-  const perto = opcoes.pertoDaAgua;
+  const perto = opcoes.pertoDaAgua, perdeGrama = opcoes.acabaPerto;
   const chao = opcoes.alturaChao;
+  /** Nasce grama no ponto? O que o cartão da beira pergunta em volta do pé dele. */
+  let naGrama: ((x: number, z: number) => boolean) | undefined;
   const sub: [number, number] = [0, 0];
   const extras = {
     densidade: campos.densidade,
@@ -495,6 +530,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
           return 1 - smoothstep(0, 1, (Math.hypot(gx, gz) - 1) / 0.6);
         }
       : (): number => 1;
+    if (perdeGrama) naGrama = bordaNaGrade((x, z) => { const k = perto(x, z); return k > 0 ? k * encosta(x, z) : 0; }, origem, campos.largura, campos.altura);
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
     // O cartão do carpete encolhido vira borrão (textura minúscula): encolhe
@@ -552,8 +588,11 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     const orla = orlaCrescida(c.orla, k);
     const w = Math.max(0.05, larguraCartao * c.escala * orla * kw) * espelho;
     const h = Math.max(0.02, alturaCartao * c.altura * orla * k);
-    compor(matrizesCartoes, i, c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
-    if (chao) seguirEncosta(matrizesCartoes, i, subidaDoChao(chao, c.x, c.z, sub));
+    const b = naGrama && perdeGrama!(c.x, c.z) ? cartaoNaBorda(naGrama, c.x, c.z, Math.abs(w), c.giro, espelho) : null;
+    const x = b ? b.x : c.x, z = b ? b.z : c.z;
+    compor(matrizesCartoes, i, x, plantarEm(x, z), z, c.giro, w, h, Math.abs(w));
+    if (b) naDirecaoDaBorda(matrizesCartoes, i, b, espelho);
+    if (chao) seguirEncosta(matrizesCartoes, i, subidaDoChao(chao, x, z, sub));
   }
   // O carpete e os tufos da touceira crescem o mesmo que a grama do lugar dela.
   const noLugar = (s: TufoSolto): number => (crescer ? Math.max(1, crescer(s.x, s.z)) : 1);
