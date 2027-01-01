@@ -17,16 +17,14 @@ function latifolia(spec, seed) {
   const bark = rgb('#695139'), leaf = rgb(spec.cor_folha);
   const h = r.range(...spec.altura), radius = spec.copa, count = spec.ramos;
   const trunkTop = h * (spec.arquetipo === 'latifolia' && h < 8 ? 0.43 : 0.52);
-  let prev = P();
+  const eixo = [P()];
   for (let i = 1; i <= 7; i++) {
     const t = i / 7, next = P(Math.sin(t * 2.4 + seed) * 0.10, trunkTop * t, Math.cos(t * 1.6 + seed) * 0.09);
-    madeira.ramo(prev, next, 0.23 * (1 - 0.7 * (i - 1) / 7), 0.23 * (1 - 0.7 * i / 7), bark, 7);
-    prev = next;
+    madeira.ramo(eixo[i - 1], next, 0.23 * (1 - 0.7 * (i - 1) / 7), 0.23 * (1 - 0.7 * i / 7), bark, 7);
+    eixo.push(next);
   }
-  for (let i = 0; i < 5; i++) {
-    const a = i * TAU / 5;
-    madeira.ramo(P(0, 0.85, 0), P(Math.cos(a) * 0.7, 0.02, Math.sin(a) * 0.7), 0.12, 0.014, bark, 5);
-  }
+  const raizes = [0.7, 0.58, 0.67, 0.55, 0.64].map((l, i) => [P(0, 0.7, 0), P(Math.cos(i * TAU / 5) * l, 0.02, Math.sin(i * TAU / 5) * l)]);
+  madeira.pe(raizes, 0.1, { eixo, raio: 0.23, perde: 0.1 }, bark);
   // O contorno da copa difere por espécie: copa baixa da macieira, leve da
   // cerejeira, maciça do carvalho, alta e aberta do castanheiro.
   for (let i = 0; i < count; i++) {

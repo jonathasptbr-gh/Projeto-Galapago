@@ -12,6 +12,7 @@ import { COMPRIMENTO_CAIDO, FORMA_CORTADA, PREFIXO_GALHO, malhasDeCaidos } from 
 import { CURVA_FATOR, CURVA_SOBE, curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { pontosNoCorte } from '../src/sim/tronco_grosso';
 import { floraDoJogo } from './apoio/flora';
 
 /**
@@ -23,13 +24,11 @@ const ASSET = floraDoJogo();
 const DO_MAPA = Object.keys(COMPRIMENTO_CAIDO).filter((n) => n !== FORMA_CORTADA);
 const RESUMO = resumoDaFlora(ASSET);
 
-/** Raio do tronco vivo (unidades da malha): o 10º percentil do anel de 0,6–1,6 de altura. */
+/** Raio do tronco vivo (unidades da malha): a meia largura do corte logo acima das raízes, sem contar o quanto ele entorta. */
 function raioDoTronco(nome: string): number {
-  const v = ASSET.meshes[nome].v;
-  const r: number[] = [];
-  for (let i = 0; i < v.length; i += 3) if (v[i + 1] > 0.6 && v[i + 1] < 1.6) r.push(Math.hypot(v[i], v[i + 2]));
-  r.sort((a, b) => a - b);
-  return r[Math.floor(r.length * 0.1)];
+  const xs: number[] = [], zs: number[] = [];
+  pontosNoCorte(ASSET.meshes[nome].v, 1.25, (x, z) => { xs.push(x); zs.push(z); });
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2;
 }
 /** Diâmetro do tronco caído (unidades da malha), longe da ponta da raiz. */
 function diametroDoCaido(nome: string): number {

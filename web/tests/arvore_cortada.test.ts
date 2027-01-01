@@ -71,6 +71,27 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     expect(tampa / discos(1)).toBeGreaterThan(0.94);
   });
 
+  it('nada do que o corte pega por dentro do tronco encosta na tampa: riscaria a madeira', () => {
+    const { v, tri } = malhaDoToco(tronco, m);
+    for (let t = 0; t < tri; t++) {
+      const noCorte = [0, 1, 2].filter((i) => Math.abs(v[t * 9 + i * 3 + 1] - m.corte) < 1e-9);
+      // (a tampa tem os três; a casca, um ou dois)
+      if (noCorte.length === 3) continue;
+      for (const i of noCorte) expect(Math.min(...m.discos.map((d) => Math.hypot(v[t * 9 + i * 3] - d.x, v[t * 9 + i * 3 + 2] - d.z) / d.r)), `triângulo ${t}`).toBeGreaterThan(0.79);
+    }
+  });
+
+  it('o arredondado do corte é só da casca: a peça de dentro do tronco fica onde estava', () => {
+    const fica = new Set<string>(), { v } = malhaDoToco(tronco, m), chave = (a: ArrayLike<number>, i: number): string => [0, 1, 2].map((q) => a[i + q].toFixed(6)).join();
+    for (let i = 0; i < v.length; i += 3) fica.add(chave(v, i));
+    const andou: string[] = [];
+    for (let i = 0; i < tronco.v.length; i += 3) {
+      const r = Math.min(...m.discos.map((d) => Math.hypot(tronco.v[i] - d.x, tronco.v[i + 2] - d.z) / d.r));
+      if (tronco.v[i + 1] < m.corte && r < 0.55 && !fica.has(chave(tronco.v, i))) andou.push(`vértice ${i / 3}, a ${r.toFixed(2)} do raio`);
+    }
+    expect(andou).toEqual([]);
+  });
+
   it('a tampa casa com a casca em toda a volta, no toco e no tronco: nem no ar, nem pequena, nem em estrela', () => {
     for (const d of m.discos) {
       // No meio do fuste que havia ali, e da grossura dele: a maior parte da volta tem a casca da árvore perto da beira.
@@ -84,10 +105,7 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     }
   });
 
-  it('acima do corte o tronco segue inteiro, e a raiz não vai com ele', () => {
-    // Cada triângulo de raiz que passaria do corte fica fora: nem sobra dele, nem falta de outro.
-    const sem = { ...m, raiz: m.raiz.map(() => 0) }, { c: comRaiz } = malhaDoTroncoCortado(tronco, sem, 0), { c: semRaiz } = malhaDoTroncoCortado(tronco, m, 0);
-    expect(semRaiz.length < comRaiz.length).toBe(m.raiz.some(Boolean));
+  it('acima do corte o tronco segue inteiro', () => {
     const { v } = acimaEmPe(tronco, m), r = Math.max(...m.discos.map((d) => d.r));
     for (const alto of [0.1, 0.5, 1, 2, 3, 4, 5]) {
       const antes = m.discos.map((d) => naAltura(tronco.v, m.corte + alto * r, d, m.discos)), depois = m.discos.map((d) => naAltura(v, m.corte + alto * r, d, m.discos));
@@ -111,6 +129,23 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
         const de = (l: number[]): number => l.filter((_, i) => i % 2 === e).reduce((p, q) => fim(p, q));
         expect(Math.abs(de(tampa) - de(casca)), `giro ${k}`).toBeLessThan(0.1 * m.discos[0].r * m.k);
       }
+    }
+  });
+
+  it('deitado, a casca do corte anda com a tampa: o resto do pé aberto não descola dela', () => {
+    for (let k = 0; k < GIROS; k++) {
+      const { v, emPe } = malhaDoTroncoCortado(tronco, m, k), andou = (i: number): number[] => [0, 1, 2].map((q) => v[i + q] - emPe[i + q]);
+      const tampa: number[] = [], casca: number[] = [];
+      for (let t = 0; t < v.length; t += 9) {
+        const no = [0, 3, 6].filter((i) => Math.abs(emPe[t + i]) < 1e-6);
+        for (const i of no) (no.length === 3 ? tampa : casca).push(t + i);
+      }
+      let pior = 0;
+      for (const i of casca) {
+        const j = tampa.reduce((a, b) => (Math.hypot(emPe[b + 1] - emPe[i + 1], emPe[b + 2] - emPe[i + 2]) < Math.hypot(emPe[a + 1] - emPe[i + 1], emPe[a + 2] - emPe[i + 2]) ? b : a)), [a, b] = [andou(i), andou(j)];
+        pior = Math.max(pior, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+      }
+      expect(pior, `giro ${k}`).toBeLessThan(0.02);
     }
   });
 
