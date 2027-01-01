@@ -530,7 +530,7 @@ export class Fogo {
   }
 
   /** A célula ardeu no mato seco, de um relógio a outro, fora de vista, e cresceu por `dias` desde então. */
-  ardeu(i: number, de: number, ate: number, dias = 0): void {
+  ardeu(i: number, de: number, ate: number, dias: number): void {
     this.acesaEm[i] = de;
     this.apagouEm[i] = ate;
     this.rebrotou[i] = dias / this._par.capim.rebrota;
@@ -548,7 +548,7 @@ export class Fogo {
     const pegou = this.acender({ x: i % this.largura, y: Math.floor(i / this.largura) }, { ...AMBIENTE_NEUTRO, secura: 1 });
     // A que só tinha restos não pega: já apagou, e é cinza.
     if (!pegou) this.restaurar(i, ...this.sobraDepois(i, 0));
-    this.ardeu(i, seca ? em : -1, this.relogio);
+    this.ardeu(i, seca ? em : -1, this.relogio, 0);
     this._ativos.add(i);
   }
 

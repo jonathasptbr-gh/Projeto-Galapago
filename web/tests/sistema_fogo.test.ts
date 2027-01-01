@@ -312,6 +312,21 @@ describe('a queimada que fica', () => {
     for (const i of longe) expect(g.rebrotou[i]).toBeGreaterThan(0);
   });
 
+  it('a beira da janela que saiu volta com o que já rebrotou', () => {
+    const m = comecar();
+    m.tempo.estacao = 1;
+    m.tiro(3.5, 24.5);
+    m.passo(25);
+    m.passo(8, 600);
+    m.trocar(480, 0);
+    m.trocar(-16, 0);
+    // A coluna 0 do mundo, a beira de antes: queimou inteira, e o que voltou é o que já não falta.
+    const g = m.fogo.testes.grade(), beira = Array.from({ length: LADO }, (_, z) => z * LADO + 16).filter((i) => g.apagouEm[i] > 0 && g.calor[i] <= 0);
+    expect(beira.length).toBeGreaterThan(10);
+    expect(Math.max(...beira.map((i) => g.rebrotou[i]))).toBeGreaterThan(0.3);
+    for (const i of beira) expect(Math.abs(g.rebrotou[i] + g.capimQueimado(i) - 1)).toBeLessThan(0.1);
+  });
+
   it('longe dela a queimada rebrota no ritmo da estação', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);

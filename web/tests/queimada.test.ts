@@ -597,7 +597,7 @@ describe('no save', () => {
     // Cada célula queimada de um jeito: nada se resume.
     for (let w = 0; w < Math.ceil(blocos / 9) + 6; w++) {
       const f = m.grade([w * L, 0]);
-      for (let i = 0; i < L * L; i++) { f.restaurar(i, r.next() * 0.98, r.next() * 0.98, r.next()); f.ardeu(i, w, w + 5); }
+      for (let i = 0; i < L * L; i++) { f.restaurar(i, r.next() * 0.98, r.next() * 0.98, r.next()); f.ardeu(i, w, w + 5, 0); }
       m.queimada.sair(f, null);
     }
     m.fogo = m.grade([-4800, 0]);

@@ -202,7 +202,7 @@ export class Queimada {
       const i = (z - oz) * L + x - ox;
       quando[i] = t;
       if (arde) this.acabar(fogo, i, t, fim, true);
-      else fogo.ardeu(i, t, ate);
+      else fogo.ardeu(i, t, ate, this.na(ate).dias);
     }
     for (const [k, { x, z, t, ate, fim }] of this.pontas) {
       const lx = x - ox, lz = z - oz;
