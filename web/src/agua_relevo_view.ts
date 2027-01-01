@@ -971,6 +971,9 @@ ${GLSL_CORPO_REFLETIDO}`,
       // A ondulação entra antes do recorte: a linha branca e a borda da água andam juntas, com a mesma largura.
       dMargem += 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
       planaMargem = dMargem;
+#else
+      // Rente à margem a lâmina é um filme: quase não espelha o céu, e o chão de fora segue nela com a mesma cor.
+      aguaEspelha.x *= mix(smoothstep(-0.1, 0.5, dMargem), 1.0, aguaDeSempre);
 #endif
 #ifdef AGUA_MENOR
       margemMenor = dMargem;
@@ -979,10 +982,6 @@ ${GLSL_CORPO_REFLETIDO}`,
 #ifdef ${CHAVE_DO_TRACO}
       tracoMargem = dMargem;
 #endif
-#endif
-#ifndef AGUA_PLANA
-      // Rente à margem a lâmina é um filme: quase não espelha o céu, e o chão de fora segue nela com a mesma cor.
-      aguaEspelha.x *= mix(smoothstep(-0.1, 0.5, dMargem), 1.0, aguaDeSempre);
 #endif
       // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
       float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);

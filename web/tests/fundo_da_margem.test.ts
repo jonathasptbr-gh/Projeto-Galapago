@@ -72,6 +72,7 @@ describe('o chão da margem segue no fundo', () => {
     expect(espelha(0.5, 0)).toBe(1);
     for (const d of [0, 0.2, 0.5]) expect(espelha(d, 1)).toBe(1);
     // A água de longe, sem a linha da margem, não lê a distância dela.
-    expect(agua.slice(0, agua.indexOf('aguaEspelha.x *= ')).trimEnd().split('\n').slice(-2)[0]).toBe('#ifndef AGUA_PLANA');
+    const antes = agua.slice(0, agua.indexOf('aguaEspelha.x *= '));
+    expect(antes.slice(antes.lastIndexOf('#if')).match(/^#.*/gm)).toEqual(['#ifdef AGUA_PLANA', '#else']);
   });
 });
