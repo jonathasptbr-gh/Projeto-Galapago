@@ -5,8 +5,6 @@
  */
 import { CHAVE_DO_TRACO } from './agua_traco';
 
-/** Meia largura da dobra (u), e onde corre o fio claro dela, do lado de fora. */
-const MEIA = 0.11, FIO = 0.04;
 /** O quanto se desenha de um lado e do outro da crista (u): é o que o alvo de 8 bits guarda. */
 export const DOBRA_FAIXA = 0.22;
 /** Meia largura da trilha ao nascer e o que ela abre por segundo (u, no porte 1), até quando (s) ela é cheia e quando some. */
@@ -68,13 +66,21 @@ export const FECHA_DOBRA = `#ifdef ${CHAVE_DO_TRACO}
  * que `n` anda em um pixel, nos dois rumos, e `px` o que o mundo anda (u), lidos fora de todo desvio. `corre`: a
  * corrente (rumo e u/s), que leva a espuma em duas fases que se revezam.
  */
-export const GLSL_DOBRA = `// A espuma da trilha no ponto: fitas curvas em rede, que com a idade afinam, se rasgam e sobram em tufos.
+export const GLSL_DOBRA = `// Onda de bico (-1 a 1): os cantos dela fazem o recorte da espuma.
+vec2 aguaBico(vec2 v) { return abs(fract(v) - 0.5) * 4.0 - 1.0; }
+// A espuma da trilha no ponto: manchas cheias com furos e pontas; com a idade sobram pernas em zigue-zague e riscos soltos.
 float aguaFitas(vec2 p, float trilha, float px) {
-  vec2 q = p + 0.16 * sin(p.yx * vec2(6.1, 5.3) + 1.8 * sin(p * vec2(2.7, 3.1)));
-  vec2 rede = sin(q * vec2(12.5, 14.5) + 1.7 * sin(q.yx * vec2(5.1, 4.3)));
-  vec2 tufo = sin(p * vec2(4.3, 5.1) + 1.5 * sin(p.yx * vec2(2.9, 3.5))), rasgo = sin(p * vec2(9.7, 10.3) + 2.0 * sin(p.yx * vec2(6.1, 5.3)));
-  float velha = 1.05 - trilha, limiar = max(1.16 - 0.72 * trilha + velha * (0.35 * rasgo.x * rasgo.y - 0.5 * clamp(3.0 * tufo.x * tufo.y, -1.0, 1.0)), 0.42), m = 0.03 + 6.0 * px;
-  return smoothstep(limiar - m, limiar + m, 1.0 - abs(rede.x * rede.y)) * smoothstep(0.0, 0.3, trilha);
+  vec2 q = p + 0.10 * aguaBico(p.yx * vec2(1.35, 1.15) + 0.12 * sin(p * vec2(3.1, 2.7)));
+  q += 0.045 * aguaBico(q.yx * vec2(3.7, 3.1) + 0.3);
+  // Duas famílias de pernas, tortas entre si; a segunda é mais fina, e some antes.
+  vec2 perna = abs(aguaBico(vec2(q.x * 2.15 + q.y * 0.7, q.y * 2.3 - q.x * 0.85))) + vec2(0.0, 0.30 - 0.16 * trilha);
+  // A largura delas: mancha onde engorda, fio entre uma e outra, nada nos vãos entre os tufos.
+  vec2 gordo = sin(q * vec2(5.3, 6.1) + 1.6 * sin(q.yx * vec2(3.3, 2.9))), tufo = sin(p * vec2(3.1, 3.7) + 1.5 * sin(p.yx * vec2(2.3, 2.7)));
+  vec2 dente = aguaBico(q * vec2(4.6, 4.1) + 0.35 * q.yx);
+  float largo = -0.25 + 0.27 * trilha + 0.60 * trilha * trilha + (0.30 + 0.45 * trilha) * smoothstep(0.05, 0.5, gordo.x * gordo.y) + (0.5 - 0.25 * trilha) * tufo.x * tufo.y;
+  float dentro = largo + 0.12 * (dente.x + dente.y) * (0.3 + trilha) - min(perna.x, perna.y) - 0.3 * (1.0 - smoothstep(0.0, 0.2, trilha)), m = 0.01 + 6.0 * px;
+  // Aqui e ali a água transparece nas grossas.
+  return smoothstep(-m, m, dentro) * (1.0 - 0.05 * smoothstep(-0.2, 1.0, gordo.x) * smoothstep(0.0, 0.5, dentro)) * smoothstep(0.0, 0.06, trilha);
 }
 vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 corre, float t) {
   vec4 r = vec4(0.0);
@@ -82,19 +88,28 @@ vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 c
     float anda = length(g), gn = clamp(anda, 0.002, 0.05);
     // n é distância: não anda mais que o mundo (√2 px, com a vista girada). Se anda, é o filtro do alvo entre duas cristas que se cruzam, e ali não há fio.
     f *= 1.0 - smoothstep(1.5 * px, 2.2 * px, anda);
-    float s = clamp(n / ${MEIA}, -1.0, 1.0), corpo = f * (1.0 - smoothstep(0.35, 1.0, abs(s)));
-    // Um vinco macio: puxa o fundo para a crista de um lado e do outro, claro por fora e escuro por dentro.
-    r.xy = g / (gn * gn) * sin(s * 3.1416) * corpo * 0.16;
-    r.z = 0.26 * corpo * (1.0 - smoothstep(-0.7, 0.2, s));
-    // O branco falha ao longo da crista, e no fim só sobram traços e arcos soltos; o vinco segue inteiro.
-    float q = 0.5 + 0.5 * sin(p.x * 2.3 + p.y * 1.1 + 1.7 * sin(p.y * 1.9 - p.x * 0.7 + t * 0.25));
-    float fio = 1.0 - smoothstep(0.006, 0.006 + 1.6 * gn, abs(n - ${FIO}));
-    r.w = (corpo * 0.16 * smoothstep(-0.3, 0.5, s) + 0.13 * fio * min(3.0 * f, 1.0)) * smoothstep(0.75 - f, 1.15 - f, q);
+    // Ao longo da crista, devagar: onde o vidro abre num olho comprido, e onde cada fio falha.
+    vec2 v = sin(p * vec2(2.3, 2.6) + 1.4 * sin(p.yx * vec2(1.5, 1.3) + vec2(0.2, -0.15) * t)), u = sin(p.yx * vec2(3.9, 3.4) + 1.3 * v);
+    vec2 treme = sin(p * vec2(9.3, 8.1) + 2.0 * u);
+    float meio = n + 0.018 * v.y + 0.006 * treme.x, abre = 0.006 + 0.027 * (v.x + v.y) + 0.006 * (u.y + treme.y), olho = abs(meio) - abre;
+    float forca = min(1.6 * f, 1.0);
+    // Dentro da faixa o fundo se dobra, como por um vidro grosso.
+    r.xy = g / (gn * gn) * sin(n * 21.0) * forca * 0.10 * (1.0 - smoothstep(0.11, 0.16, abs(n)));
+    float dentro = 1.0 - smoothstep(-0.02, 0.01, olho);
+    r.z = forca * ((0.15 + 0.07 * u.x) * dentro + 0.09 * (1.0 - smoothstep(0.03, 0.12, abs(meio + 0.02))));
+    // Fios de um pixel: a volta do olho e dois por fora, cada um com as suas falhas.
+    vec3 fio = 1.0 - smoothstep(vec3(0.4 * gn), vec3(1.5 * gn), abs(vec3(olho, meio - 0.095 - 0.015 * u.x, meio + 0.1 + 0.015 * u.y)));
+    // De longe o pixel engorda o fio: clareia menos.
+    fio *= clamp(0.014 / gn, 0.4, 1.0) * vec3(0.28, 0.2, 0.16) * smoothstep(-0.1, 0.7, vec3(0.6 + u.y, u.x, u.y + v.x));
+    // Onde o olho fecha, uma névoa clara.
+    float nevoa = 0.10 * (1.0 - smoothstep(0.0, 0.07, abs(meio))) * (1.0 - dentro);
+    r.w = forca * max(nevoa, max(fio.x, max(fio.y, fio.z)));
   }
   if (trilha > 0.004) {
-    float fase = fract(t / 3.0);
+    float fase = fract(t / 3.0), a = 1.0 - abs(2.0 * fase - 1.0), b = 1.0 - a;
     vec2 anda = corre.xy * corre.z * 3.0, p0 = p - anda * (fase - 0.5), p1 = p - anda * (fract(fase + 0.5) - 0.5);
-    r.w = max(r.w, corre.z > 0.05 ? mix(aguaFitas(p1 + 3.7, trilha, px), aguaFitas(p0, trilha, px), 1.0 - abs(2.0 * fase - 1.0)) : aguaFitas(p, trilha, px));
+    // Na corrente, cada fase se abre e se fecha como a espuma envelhece: o branco segue cheio, sem uma fase cinza sobre a outra.
+    r.w = max(r.w, corre.z > 0.05 ? max(aguaFitas(p1 + 3.7, trilha * b * (1.65 - 0.65 * b), px), aguaFitas(p0, trilha * a * (1.65 - 0.65 * a), px)) : aguaFitas(p, trilha, px));
   }
   return r;
 }

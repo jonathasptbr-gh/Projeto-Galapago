@@ -249,24 +249,40 @@ describe('o corte no pixel cheio', () => {
   const corte = g.funcao<number[]>('aguaRastro'), PX = 0.0125;
   const em = (n: number, f: number, trilha = 0, p = [3, 4], t = 2, corre = [1, 0, 0]): number[] => corte(n, f, trilha, [PX, 0], PX, p, corre, t);
 
-  it('um vinco macio: claro por fora, escuro por dentro, quase transparente, e o fundo puxado para a crista dos dois lados', () => {
-    const fora = em(0.045, 1), dentro = em(-0.045, 1);
-    expect([fora[3] > 0.08, fora[2] < 0.02, dentro[3] < 0.03, dentro[2] > 0.1]).toEqual([true, true, true, true]);
-    for (let n = -0.2; n <= 0.2; n += 0.01) for (let x = 0; x < 6; x += 0.3) expect(em(n, 1, 0, [x, 4])[3]).toBeLessThan(0.35);
-    expect([em(0.05, 1)[0] > 1, em(-0.05, 1)[0] < -1]).toEqual([true, true]);
-    expect(em(0, 1)[0]).toBeCloseTo(0);
+  /** O corte de lado a lado da crista no ponto `x` ao longo dela. */
+  const perfil = (x: number, f = 1): number[][] => Array.from({ length: 89 }, (_, i) => em((i - 44) * 0.005, f, 0, [x, 4 + 0.4 * x]));
+  const AO_LONGO = Array.from({ length: 40 }, (_, i) => i * 0.15);
+
+  it('o V e os anéis são vidro: quase transparentes, de fios finos em par e miolo escuro, e o fundo dobra igual dos dois lados', () => {
+    let fios = 0, escuro = 0;
+    for (const x of AO_LONGO) {
+      const p = perfil(x), branco = p.map((r) => r[3]);
+      expect(Math.max(...branco), `${x}`).toBeLessThan(0.36);
+      expect(branco.reduce((s, v) => s + v, 0) / branco.length, `${x}`).toBeLessThan(0.1);
+      // Fio: um pico que se destaca do que há a 0,02 u dele, de um lado e do outro.
+      fios += branco.filter((v, i) => i > 4 && i < 84 && v > branco[i - 1] && v >= branco[i + 1] && v > 0.05 + Math.max(Math.min(branco[i - 4], v), 0) * 0.5 + Math.min(branco[i + 4], v) * 0.5).length;
+      escuro = Math.max(escuro, ...p.map((r) => r[2]));
+    }
+    expect([fios / AO_LONGO.length > 1.5, fios / AO_LONGO.length < 4.5], `${fios}`).toEqual([true, true]);
+    expect([escuro > 0.15, escuro < 0.35], `${escuro}`).toEqual([true, true]);
+    expect([em(0.05, 1)[0] > 1, em(0, 1)[0]]).toEqual([true, expect.closeTo(0)]);
+    expect(em(-0.05, 1)[0]).toBeCloseTo(-em(0.05, 1)[0]);
     // Nas pontas da faixa do alvo não há mais nada, e sem força também não.
-    for (const v of [em(DOBRA_FAIXA, 1), em(-DOBRA_FAIXA, 1), em(0.045, 0)]) expect(Math.max(...v.map(Math.abs))).toBe(0);
+    for (const x of AO_LONGO) for (const v of [perfil(x)[0], perfil(x)[88], perfil(x, 0)[50]]) expect(Math.max(...v.map(Math.abs))).toBe(0);
   });
 
-  it('o vinco fraco se parte em arcos: o branco falha em pedaços, e o desvio do fundo não', () => {
-    const branco: number[] = [];
-    for (let i = 0; i < 60; i++) {
-      const r = corte(0.045, 0.45, 0, [PX, 0], PX, [i * 0.13, i * 0.05], [1, 0, 0], 2);
-      branco.push(r[3]);
-      expect(Math.hypot(r[0], r[1])).toBeGreaterThan(0.1);
+  it('os fios falham ao longo da crista, e o desvio do fundo não', () => {
+    const maior = AO_LONGO.map((x) => Math.max(...perfil(x, 0.45).map((r) => r[3])));
+    for (const x of AO_LONGO) expect(em(0.045, 0.45, 0, [x, 4 + 0.4 * x])[0]).toBeGreaterThan(1);
+    expect(Math.min(...maior)).toBeLessThan(0.55 * Math.max(...maior));
+  });
+
+  it('na corrente a espuma segue branca no meio da troca das fases, sem uma cinza sobre a outra', () => {
+    for (const t of [0.4, 0.75, 1.1, 2.25]) for (const trilha of [1, 0.6]) {
+      let cinza = 0, tudo = 0;
+      for (let i = 0; i < 50; i++) for (let k = 0; k < 50; k++) { const v = em(0.2, 0, trilha, [i * 0.11, k * 0.11], t, [0.8, 0.6, 0.6])[3]; if (v > 0.1) tudo++; if (v > 0.1 && v < 0.8) cinza++; }
+      expect(cinza / tudo, `t ${t}, trilha ${trilha}`).toBeLessThan(0.3);
     }
-    expect([branco.filter((b) => b < 0.01).length > 10, branco.filter((b) => b > 0.08).length > 10]).toEqual([true, true]);
   });
 
   it('onde duas cristas se cruzam (o anel no V, a curva), o filtro do alvo não risca: nem fio, nem escuro, nem desvio', () => {
