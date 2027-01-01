@@ -57,9 +57,15 @@ describe('o chão da margem segue no fundo', () => {
       expect(cede(d, 0, causa, 0, mancha, borda) / g.funcao<number>('lamaFaixa')(d, 0, mancha, borda)).toBeGreaterThan(0.8);
     }
     expect(vistos).toBeGreaterThan(50);
-    // A lama da chuva cobre também a praia sem causa: de onde a casca começa a aparecer em diante, não há areia clara ao lado dela.
-    const comeca = superficieJson.visual.volume.lama_borda[0] - 0.2;
-    for (const umidade of [comeca, 0.35, 0.9]) expect(cede(0, 0, 0, umidade, 0.5, 0), `umidade ${umidade}`).toBeGreaterThan(0.8);
+    // A lama da chuva cobre também a praia sem causa. Rente à água, onde a casca para, não há areia clara ao lado dela.
+    for (const umidade of [0.45, 0.6, 0.9]) expect(cede(0, 0, 0, umidade, 0.5, 0), `umidade ${umidade}`).toBe(1);
+  });
+
+  it('com o chão só úmido, longe da água ou com pouca causa de lama, a praia continua clara', () => {
+    const cede = g.funcao<number>('areiaCede');
+    for (const umidade of [0, 0.1, 0.25]) expect(cede(0, 0, 0, umidade, 0.5, 0), `umidade ${umidade}`).toBe(0);
+    for (const d of [0.5, 1, 2]) expect(cede(d, 0, 0, 0.9, 0.5, 0), `a ${d} u`).toBe(0);
+    for (const causa of [0.1, 0.2, 0.3]) expect(cede(0, 0, causa, 0, 0.5, 0), `causa ${causa}`).toBe(0);
   });
 
   it('rente à água toda lama tem a cor da beira, sem o verde do piso', () => {

@@ -288,10 +288,11 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
-// Quanto a areia cede à lama, a da beira e a da chuva (umidade, o G do splat): começa antes da lama aparecer, e onde a
-// casca dela acaba o chão já tem a mesma cor.
+// Quanto a areia cede à lama: só onde a casca dela aparece, e um pouco antes, para o chão ter a mesma cor onde ela acaba.
+// A da chuva (umidade, o G do splat) cobre tudo, e a areia cede a ela só rente à água, onde a casca para.
 float areiaCede(float dist, float altura, float causa, float umidade, float mancha, float borda) {
-  return max(smoothstep(0.04, 0.18, umidade), smoothstep(0.0, 0.1, causa) * smoothstep(0.0, 0.42, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
+  return max(smoothstep(0.25, 0.45, umidade) * (1.0 - smoothstep(0.0, 0.5, dist)),
+    smoothstep(0.0, 0.1, causa) * smoothstep(0.3, 0.46, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
 }
 // A casca acaba logo depois da linha d'água, onde o chão ainda tem a cor da margem (leitoNoFundo): o corte dela não se vê.
 // 1 em terra, 0 dali para dentro.
