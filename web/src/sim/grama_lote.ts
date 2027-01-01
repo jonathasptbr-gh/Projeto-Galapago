@@ -39,7 +39,7 @@ import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
-import { cartaoNaBorda, type CartaoNaBorda } from './grama_borda';
+import { cartaoNaBorda, fioNaBorda, type CartaoNaBorda } from './grama_borda';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -616,19 +616,20 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     const orla = orlaCrescida(t.orla, k);
     const escala = t.escala * orla * (1 + CRESCE_LARGURA * (k - 1));
     const tombo = deitar ? DEITA_MAX * deitar(t.x, t.z) : 0;
+    const { x, z } = (naGrama && perdeGrama!(t.x, t.z) && fioNaBorda(naGrama, t.x, t.z)) || t;
     compor(
       matrizesTufos,
       i,
-      t.x,
-      plantarEm(t.x, t.z),
-      t.z,
+      x,
+      plantarEm(x, z),
+      z,
       t.giro,
       escala,
       Math.max(0.02, alturaDe(t) * orla * k),
       escala,
       tombo
     );
-    if (chao) seguirEncosta(matrizesTufos, i, subidaDoChao(chao, t.x, t.z, sub));
+    if (chao) seguirEncosta(matrizesTufos, i, subidaDoChao(chao, x, z, sub));
   }
 
   const alturaMedia = (g.altura[0] + g.altura[1]) / 2;

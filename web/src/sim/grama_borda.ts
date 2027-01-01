@@ -71,3 +71,21 @@ export function cartaoNaBorda(grama: (x: number, z: number) => boolean, x: numbe
   }
   return monta(x, z, w * ENCOLHE[ENCOLHE.length - 1]);
 }
+
+/** O fio solto fica a este tanto (u) da borda, onde os cartões já o cercam: na linha, ele lia como um "V" perdido na lama. */
+const LONGE_DA_BORDA = 0.16;
+
+/** O pé do fio (x, z) puxado para dentro da grama; `null` se ele já está longe da borda. */
+export function fioNaBorda(grama: (x: number, z: number) => boolean, x: number, z: number): { x: number; z: number } | null {
+  let fx = 0, fz = 0, fora = 0;
+  for (let i = 0; i < VOLTA; i++) {
+    const t = (i * 2 * Math.PI) / VOLTA, c = Math.cos(t), s = Math.sin(t);
+    if (grama(x + c * LONGE_DA_BORDA, z + s * LONGE_DA_BORDA)) continue;
+    fx += c; fz += s; fora++;
+  }
+  const l = Math.hypot(fx, fz);
+  if (!fora || l < 1e-6) return null;
+  // Meia volta fora: ele está na linha, e anda a distância toda; uma ponta só: anda pouco.
+  const d = LONGE_DA_BORDA * Math.min(1, (2 * fora) / VOLTA), px = x - (fx / l) * d, pz = z - (fz / l) * d;
+  return grama(px, pz) ? { x: px, z: pz } : null;
+}
