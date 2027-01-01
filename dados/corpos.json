@@ -8,9 +8,9 @@
     "medidas": {
       "nome": "BOLA DE PELO", "porte": 0.4, "trote": 0.73,
       "contato": { "raioCorpo": 0.165, "raioCorrendo": 0.1, "passaPorCima": 0.12, "sobe": 0.45, "desce": 0.9, "contorna": 0.35, "folgaArvore": 0.15 },
-      "alto_m": 0.27, "meio_m": 0.2, "toque_m": 0.14, "abre": 0.5, "sobre_neve": 0.75
+      "alto_m": 0.236, "meio_m": 0.18, "toque_m": 0.14, "abre": 0.5, "sobre_neve": 0.75
     },
-    "escala": 0.388, "dobra_macia": 52,
+    "escala": 0.36, "dobra_macia": 52,
     "peles": {
       "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "manta": "#ede7e4", "ponta": "#ffffff", "pele": "#d98f8c", "focinho": "#b9545c", "olho": "#3a0c18", "brilho": "#ffffff", "neve": "#fdfdff" }
     },

@@ -56,9 +56,9 @@ describe('os dados de cada animal', () => {
 });
 
 describe('a bola de pelo', () => {
-  it('tem 33 cm, é uma malha só de poucos triângulos, e cada vértice está preso a uma junta', () => {
+  it('tem 34 cm, é uma malha só de poucos triângulos, e cada vértice está preso a uma junta', () => {
     const a = nova(), z = pele(a).map((p) => p.z), malhas: THREE.Object3D[] = [];
-    expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(0.33, 2);
+    expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(0.34, 2);
     a.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) malhas.push(o); });
     expect(malhas).toHaveLength(1);
     expect(a.corpo.triangulos).toBeLessThan(1500);
@@ -76,6 +76,18 @@ describe('a bola de pelo', () => {
     posar(a, 'correr', 0);
     const meio = a.corpo.juntas.corpo.getWorldPosition(new THREE.Vector3()).y;
     expect(D.marchas.correr.passada_m * D.escala).toBeCloseTo(TAU * meio, 1);
+  });
+
+  it('parada ela não é uma esfera: bem mais larga que alta, mais larga embaixo e de contorno em mechas', () => {
+    const p = pele(nova()), alto = Math.max(...p.map((v) => v.y)), largura = (q: THREE.Vector3[]): number => Math.max(...q.map((v) => v.x)) - Math.min(...q.map((v) => v.x));
+    const faixa = (de: number, ate: number): number => largura(p.filter((v) => v.y >= de * alto && v.y < ate * alto));
+    expect(largura(p) / alto).toBeGreaterThan(1.4);
+    expect(faixa(0.15, 0.4) / faixa(0.6, 0.85)).toBeGreaterThan(1.1);
+    // O contorno visto de cima: quanto a ponta mais longe de cada rumo foge da média das vizinhas.
+    const pontas = Array.from({ length: 60 }, () => 0);
+    for (const v of p) { const k = Math.floor(((Math.atan2(v.z, v.x) / TAU + 1) % 1) * 60); pontas[k] = Math.max(pontas[k], Math.hypot(v.x, v.z)); }
+    const foge = pontas.reduce((s, r, i) => s + Math.abs(r - (pontas[(i + 59) % 60] + pontas[(i + 1) % 60]) / 2), 0) / 60;
+    expect(foge).toBeGreaterThan(0.0026);
   });
 
   it('nenhuma pose fura o chão, e a parada assenta nele', () => {
