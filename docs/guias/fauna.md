@@ -189,9 +189,10 @@ Arquivos: `corpos/ator.ts`, `corpos/atores.ts`, `corpos/ator_lobo.ts`, `corpos/a
 
 Dados: `corpos.json`
 
-Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo, a bola de pelo (na tela, **Anuaf**), a cobra e a garça. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
+Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: a bola de pelo (na tela, **Anuaf**), o lobo, a cobra, a garça e o bisão. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
-- **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola anda mais devagar e corre igual.
+- **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola e o bisão andam mais devagar e correm igual.
+- **Peso:** `vira` diz com que pressa ele muda de rumo, e `pulo`, quanto o dele é mais baixo e mais curto, em partes do do lobo. O porte maior perde o pé mais fundo e se atrasa menos na mesma água: é o que o firma no rio, que não empurra ninguém.
 - **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola e a cobra andam por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
 - **Por onde passa:** `contato` muda os limites dele contra tronco, pedra e degrau; com `sob_tronco`, o tronco caído não barra; com `voo`, ele [voa baixo](#voo-baixo).
 - **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.
@@ -200,15 +201,16 @@ Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo
 - **Trocar** (`Corpo.vestir`): na hora, também andando e no ar, no mesmo lugar e no mesmo embalo; só o que ele fazia com a boca se perde. Todos os desenhos nascem na abertura e ficam escondidos, e o que volta recomeça parado (`recomecar`).
   - O corpo maior que surge encostado numa coisa, ou entre duas, sai dali; cercado de perto por três, pode só sair pulando.
 - **O que a bola não faz,** pelos dados: sem `no_alto`, não pega a fruta do alto; sem pés (`pes`), a água se abre em volta do corpo inteiro e a marca na lama é uma cova redonda.
+- **O bisão** alcança do chão até a altura da cabeça dele, sem `no_alto`. O capim ainda não se come.
 - **Nem a cobra e a garça:** sem `no_alto` e sem pés na água, comem só o que o bico ou a boca alcança do chão, e a água se abre em volta do corpo inteiro.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **ANIMAL**; testes `animal`, `trocar_animal` e `sistema_criatura`.
 
 ## Corpos em formas simples
 
-Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`
+Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`, `corpos/bisao.ts`
 
-Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, com menos triângulos que o lobo. O bisão espera no ramo `claude/e6b-corpos`.
+Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, com menos triângulos que o lobo.
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
@@ -216,11 +218,16 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 - **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
+- **O bisão:** a corcova, a cabeça enorme e baixa e a manta de pelo da frente fazem a silhueta.
+  - Andando, a perna da frente vai quase reta, e é o corpo que passa por cima dela (operador). Correndo, a cabeça não passa do dorso.
+  - **De quatro patas** (`Forma.quatro`): cada pata acha o chão que tem embaixo (`noChaoDelas`), e em cima do tronco elas vão quase em linha. Ele abre o mato ao longo do corpo e mostra os pés e a barriga à água.
+  - O ponto do jogo fica atrás do peito (`recuo_m`), e o corpo se deita no plano das patas dele (`apoios_m`).
+  - Pastando e no pouso as patas se afastam e se firmam (`FIRMES`). Dormindo, ele fecha os olhos.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
 - **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
 - **Peles** (`peles`, uma cor por parte do molde): `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
 
-**Conferir:** teste `corpos_dos_animais`.
+**Conferir:** testes `corpos_dos_animais` e `bisao`.
 
 ## Voo baixo
 

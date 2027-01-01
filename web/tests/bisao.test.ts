@@ -145,6 +145,15 @@ describe('as quatro patas', () => {
     expect(pior({ ar: 0.3 })).toBeGreaterThan(0.05);
   });
 
+  it('dormindo, ele se deita no chão, com as patas embaixo, e fecha os olhos', () => {
+    const a = nova(), deDia = pele(a);
+    a.corpo.aplicar(BISAO.pose('dormir', 0.3, {}));
+    const deita = pele(a), olhos = (p: THREE.Vector3[]): number => { const { skinIndex } = a.corpo.malha.geometry.attributes, k = a.corpo.malha.skeleton.bones.findIndex((b) => b === a.corpo.juntas.olhos), y = p.filter((_, i) => skinIndex.getX(i) === k).map((v) => v.y); return Math.max(...y) - Math.min(...y); };
+    const alto = (p: THREE.Vector3[]): number => Math.max(...p.map((v) => v.y));
+    expect(alto(deita)).toBeLessThan(0.7 * alto(deDia));
+    expect(olhos(deita)).toBeLessThan(0.4 * olhos(deDia));
+  });
+
   it('em cima do tronco, as patas vão quase em linha, e voltam ao lugar no chão', () => {
     const a = nova(), lado = (chaoEm: Movimento['chaoEm']): number => { for (let i = 0; i < 20; i++) quadro(a, { chaoEm }); a.root.updateMatrixWorld(true); return Math.max(...PATAS.map((l) => Math.abs(em(a, `pe${l}`).x))); };
     const solto = lado(() => 0);

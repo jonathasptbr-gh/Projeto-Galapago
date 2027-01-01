@@ -79,8 +79,8 @@ function molde(m: Molde): void {
     // O chifre sai do lado da testa, curto e grosso, e vira para cima. A orelha fica embaixo dele, no meio do pelo.
     casca(m, [daCabeca([s * 0.22, 1.1, 0.93], 0.07), daCabeca([s * 0.36, 1.1, 0.95], 0.062), daCabeca([s * 0.445, 1.17, 0.97], 0.046), daCabeca([s * 0.46, 1.27, 0.98], 0.022)], 7, (_, k) => (k > 0 ? 'casco' : 'pele'), [s * 0.44, 1.33, 0.98], [0, 0, 1]);
     casca(m, [daCabeca([s * 0.25, 1.0, 0.87], 0.03), daCabeca([s * 0.34, 0.97, 0.84], 0.05), daCabeca([s * 0.4, 0.93, 0.83], 0.028)], 6, 'manta', [s * 0.425, 0.915, 0.825], [0, 1, 0]);
-    bola(m, rosto.pele({ k: OLHO.k, a: s * OLHO.a }, -0.004), [0.024, 0.03, 0.028], 6, 4, 'cabeca', 'olho');
-    bola(m, soma(rosto.pele({ k: OLHO.k, a: s * OLHO.a }, 0.014), [0, 0.012, 0.012]), [0.009, 0.009, 0.009], 4, 3, 'cabeca', 'brilho');
+    bola(m, rosto.pele({ k: OLHO.k, a: s * OLHO.a }, -0.004), [0.024, 0.03, 0.028], 6, 4, 'olhos', 'olho');
+    bola(m, soma(rosto.pele({ k: OLHO.k, a: s * OLHO.a }, 0.014), [0, 0.012, 0.012]), [0.009, 0.009, 0.009], 4, 3, 'olhos', 'brilho');
     perna(m, s * 0.24, 0.46, `F${l}`, DIANTEIRA, true);
     perna(m, s * 0.22, -0.8, `T${l}`, TRASEIRA, false);
   });
@@ -174,11 +174,11 @@ function bocada(f: number, alvo: number): Pose {
   return misturarPoses(QUIETO, baixa ? PASTA : ESTICA, vai * (baixa ? (BOCA - Math.max(CHAO, alvo)) / (BOCA - CHAO) : (Math.min(ALTO, alvo) - BOCA) / (ALTO - BOCA)));
 }
 
-/** Dormindo ele se deita sobre o peito, com as patas dobradas embaixo dele e a barba no chão. O dorso sobe e desce devagar. */
+/** Dormindo ele se deita sobre o peito, com as patas dobradas embaixo dele, a barba no chão e os olhos fechados num risco. O dorso sobe e desce devagar. */
 const DEITA = 0.53;
 const dorme = (f: number): Pose => ({
   ...pes((n) => (daFrente(n) ? [0, 0.04, -0.34] : [Math.sign(PES[n][0]) * 0.07, 0, 0.36]), (n) => (daFrente(n) ? 1.35 : 0.1)), ...rabo(0.02, 0.3),
-  tronco: { d: [0, -DEITA, 0], e: [1 + 0.014 * onda(f), 1 + 0.01 * onda(f), 1] }, cabeca: { d: [0, 0.01 * onda(f), 0.02], g: [-0.36, 0, 0] },
+  tronco: { d: [0, -DEITA, 0], e: [1 + 0.014 * onda(f), 1 + 0.01 * onda(f), 1] }, cabeca: { d: [0, 0.01 * onda(f), 0.02], g: [-0.36, 0, 0] }, olhos: { e: [1, 0.2, 1] },
 });
 
 function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: { marcha?: Marcha; alvo?: number }): Pose {
@@ -201,7 +201,7 @@ const daPerna = (l: Pata, topo: number, joelhoY: number, quadril = 0, recua = 0)
 
 export const BISAO: Forma = {
   juntas: {
-    raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.95, -0.4] }, peito: { pai: 'tronco', em: [0, 1.0, 0.1] }, cabeca: { pai: 'peito', em: [0, 1.12, 0.74] },
+    raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.95, -0.4] }, peito: { pai: 'tronco', em: [0, 1.0, 0.1] }, cabeca: { pai: 'peito', em: [0, 1.12, 0.74] }, olhos: { pai: 'cabeca', em: [0, 0.9, 1.06] },
     rabo1: { pai: 'tronco', em: [0, 1.06, -1.05] }, rabo2: { pai: 'rabo1', em: [0, 0.86, -1.16] },
     ...daPerna('FE', 0.76, 0.42), ...daPerna('FD', 0.76, 0.42), ...daPerna('TE', 0.84, 0.43, 0.08, JARRETE), ...daPerna('TD', 0.84, 0.43, 0.08, JARRETE),
   },
