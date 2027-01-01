@@ -1,0 +1,5 @@
+S=/tmp/claude-0/s/657608367827/scratchpad; cd $S/vid; F=/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf
+monta() { R="x=20:y=20:fontsize=34:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=10"
+ ffmpeg -y -loglevel error -framerate 30 -i P-$1/q-%03d.jpg -framerate 30 -i L-$1/q-%03d.jpg -filter_complex "[0]crop=$2,scale=720:-2,drawtext=fontfile=$F:text='ANTIGA':$R[a];[1]crop=$2,scale=720:-2,drawtext=fontfile=$F:text='LIQUIDA NOVA':$R[b];[a][b]hstack,split[c][d];[c][d]concat=n=2" -c:v libx264 -crf 21 -preset medium -pix_fmt yuv420p -movflags +faststart $3; }
+monta arvore "iw*0.8:ih*0.74:0:ih*0.03" 1-arvore-dia.mp4 & monta noite "iw*0.8:ih*0.74:0:ih*0.03" 2-arvore-noite.mp4 & monta capim "iw*0.8:ih*0.5:iw*0.2:ih*0.42" 3-capim.mp4 & wait
+ffmpeg -y -loglevel error -ss 1.5 -i 2-arvore-noite.mp4 -frames:v 1 f-n.png; for t in 0.5 2.5 4.5; do ffmpeg -y -loglevel error -ss $t -i 3-capim.mp4 -frames:v 1 f-$t.png; done; ffmpeg -y -loglevel error -ss 1.5 -i 1-arvore-dia.mp4 -frames:v 1 f-a.png; ffmpeg -y -loglevel error -i f-a.png -i f-n.png -i f-2.5.png -i f-4.5.png -filter_complex vstack=4 f.png
