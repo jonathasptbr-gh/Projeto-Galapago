@@ -210,6 +210,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
 - **A bola** anda aos pulos (carga, salto, pouso) e, no trote e na corrida, rola.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
+- **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
 - **Peles:** `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
 
 **Conferir:** teste `corpos_dos_animais`.
