@@ -1,15 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { eixoDeitadoEm } from '../src/sim/arvore_deitada';
-import { copaCortada, malhaDoTroncoCortado } from '../src/sim/arvore_cortada';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { carregarFloraT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
+import { nomeDaAntigaInteira } from '../src/sim/arvore_antiga';
+import { eixoDeitadoEm, nomeDaRecenteInteira } from '../src/sim/arvore_deitada';
+import { copaCortada, malhaDoTroncoCortado, nomeDaCopaCortada, nomeDoToco, nomeDoTroncoCortado } from '../src/sim/arvore_cortada';
 import { RECENTE } from '../src/sim/caidos_malha';
-import { deitarCopa, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
+import { deitarCopa, nomeDaCopaCaida, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
 import { GLSL_DOBRA_ARVORE } from '../src/sim/dobra_arvore';
 import { medidaCortada } from '../src/sim/flora_plano';
 import { sorteio } from '../src/sim/rng';
 import { GLSL_CAMPO_ARVORES } from '../src/sim/vento_arvores';
 import { GLSL_VENTO_CAIDA, solturaDe } from '../src/sim/vento_caida';
-import { floraDoJogo, lerT3 } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
 import { Glsl } from './apoio/glsl';
+import { compilar } from './apoio/shader';
 
 // O vento na árvore deitada (docs/guias/clima.md#árvores-no-vento): a conta do shader do jogo, em todas as espécies.
 
@@ -66,6 +70,36 @@ describe.each(ESPECIES)('%s deitada, no vento', (nome) => {
       expect(andou).toBeGreaterThan(0);
       expect(aFavor / andou).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe('a ligação com o desenho', () => {
+  afterEach(() => { vi.unstubAllGlobals(); reiniciarFolhagemT3ParaTeste(); });
+
+  it('toda deitada com copa tem o que o material do vento lê, e nenhuma outra malha leva isso à toa', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(ARQUIVO_T3, { status: 200 })));
+    const flora = criarFloraDeTeste(ASSET), vergam = ESPECIES.flatMap((t) => { const f = t.replace('Troncos_', 'Folhas_'); return [nomeDoTroncoCortado(t, 1), nomeDaCopaCortada(t, 1), nomeDaRecenteInteira(f), nomeDaCopaCaida('folhosa', f)]; });
+    const parados = [...ESPECIES.flatMap((t) => [nomeDoToco(t), nomeDaAntigaInteira('Troncos_caidos', t.replace('Troncos_', 'Folhas_'))]), 'Troncos_caidos_1'], nomes = [...vergam, ...parados];
+    const grupos = nomes.map((malha, inicio) => ({ malha, tipo: /^Copas/.test(malha) ? ('copa_caida' as const) : ('tronco_caido' as const), sombra: false, inicio, quantidade: 1 })), n = nomes.length;
+    const { grupo } = flora.montarPreparada({ grupos, matrizes: new Float32Array(n * 16), cores: new Float32Array(n * 3), curvas: new Float32Array(n * 4), frutos: new Float32Array(0), arvores: 0, subBosque: 0, contagens: {} as never, malhas: nomes, triangulos: 0 });
+    await carregarFloraT3();
+    await new Promise((r) => setTimeout(r, 20));
+    const malhas = new Map(grupo.children.filter((o) => o instanceof THREE.InstancedMesh).map((o) => [o.userData.malha as string, o as THREE.InstancedMesh]));
+    expect(nomes.filter((v) => !malhas.has(v))).toEqual([]);
+    const textos = new Map<THREE.Material, string>();
+    for (const [nome, { geometry, material }] of malhas) {
+      const mat = material as THREE.Material, texto = textos.get(mat) ?? compilar(mat).vertexShader, le = texto.includes('attribute vec4 aSolto;'), solto = geometry.getAttribute('aSolto') as THREE.BufferAttribute | undefined;
+      textos.set(mat, texto);
+      expect(le && !solto, nome).toBe(false);
+      if (!vergam.includes(nome)) { for (let i = 0; i < (solto?.count ?? 0); i++) expect(Math.hypot(solto!.getX(i), solto!.getY(i), solto!.getZ(i))).toBe(0); continue; }
+      expect(le, nome).toBe(true);
+      expect(texto.split('ventoNaCaida(aSolto,')).toHaveLength(2);
+      expect(texto).not.toMatch(/= dobraNoVertice\(position/);
+      let maior = 0;
+      for (let i = 0; i < solto!.count; i++) maior = Math.max(maior, Math.hypot(solto!.getX(i), solto!.getY(i), solto!.getZ(i)));
+      expect(maior, nome).toBeGreaterThan(0.1);
+    }
+    flora.descartar();
   });
 });
 
