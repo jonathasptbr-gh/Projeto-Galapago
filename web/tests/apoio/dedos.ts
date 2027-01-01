@@ -12,10 +12,12 @@ export class Dedos extends Mesa {
   yaw = 0;
   /** A tela em pé; muda no meio do gesto quando o aparelho gira. */
   emPe = false;
+  /** A SENSIBILIDADE do joystick; muda no meio do gesto quando o slider anda. */
+  sensivel = 1;
   readonly noMundo: string[] = [];
   oferece = false;
   override readonly caminho = criarJoystick(this.comandos, gestosJson, {
-    ...this.le, yaw: () => this.yaw, emPe: () => this.emPe,
+    ...this.le, yaw: () => this.yaw, emPe: () => this.emPe, sensibilidade: () => this.sensivel,
     mundo: { baixou: () => {}, segurar: (q) => (this.noMundo.push(q), this.oferece), soltar: (q) => void this.noMundo.push(`soltou ${q}`) },
   });
   outro: Vec2 = v2(0, 0);
@@ -76,10 +78,10 @@ export class Dedos extends Mesa {
 
 export type Evento = { p: Vec2; t: number };
 /** O que o joystick pede a cada evento do dedo, na hora dele; `junta`: quantos chegam de uma vez. */
-export function ordens(eventos: Evento[], cfg = gestosJson, junta = 1, emPe = false): { dir: Vec2; quanto: number }[] {
+export function ordens(eventos: Evento[], cfg = gestosJson, junta = 1, emPe = false, sensivel = 1): { dir: Vec2; quanto: number }[] {
   const saem: { dir: Vec2; quanto: number }[] = [];
   const comandos = { corpo: () => null, dirigir: (d: Vec2) => { const quanto = Math.hypot(d.x, d.y); saem.push({ dir: quanto ? v2(d.x / quanto, d.y / quanto) : d, quanto }); return quanto > 0; } };
-  const mesa = new Mesa(), j = criarJoystick(Object.assign(Object.create(mesa.comandos), comandos), cfg, { ...mesa.le, yaw: () => 0, emPe: () => emPe });
+  const mesa = new Mesa(), j = criarJoystick(Object.assign(Object.create(mesa.comandos), comandos), cfg, { ...mesa.le, yaw: () => 0, emPe: () => emPe, sensibilidade: () => sensivel });
   j.baixar(1, eventos[0].p, eventos[0].t);
   eventos.slice(1).forEach(({ p, t }, k) => { j.mover(1, p, t); if ((k + 1) % junta === 0 || k === eventos.length - 2) j.decidir(t); });
   return saem;

@@ -122,11 +122,20 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await abrir(page, 360, 780, null);
   const botao = page.locator('#controleModo'), trocar = () => page.evaluate(() => document.getElementById('controleModo').click());
   await expect(botao).toHaveText('CONTROLE: CAMINHO');
+  // Cada controle tem a sua SENSIBILIDADE, e o slider é o do que está em uso.
+  const sens = page.locator('#sensTraco'), numero = page.locator('#sensTracoValor');
+  const por = (v) => page.evaluate((x) => { const s = document.getElementById('sensTraco'); s.value = x; s.dispatchEvent(new Event('input')); }, v);
+  await por('2');
+  await expect(numero).toHaveText('2,0×');
   await toque('touchStart', [[120, 560, 1]]);
   for (let k = 1; k <= 8; k++) await toque('touchMove', [[120 + k * 20, 560 - k * 20, 1]]);
   await expect.poll(async () => (await ler(page)).emRota).toBe(true);
   await trocar();
   await expect(botao).toHaveText('CONTROLE: JOYSTICK INVISÍVEL');
+  await expect(numero).toHaveText('1,0×');
+  await expect(sens).toHaveValue('1');
+  await por('1.5');
+  await expect(numero).toHaveText('1,5×');
   // O dedo que desenhava não faz mais nada.
   for (let k = 1; k <= 4; k++) await toque('touchMove', [[280 - k * 20, 400, 1]]);
   await page.waitForTimeout(300);
@@ -138,9 +147,11 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await expect.poll(async () => (await ler(page)).dirigindo).toBe(true);
   await trocar();
   await expect.poll(async () => { d = await ler(page); return [d.emRota, d.dirigindo]; }).toEqual([false, false]);
+  await expect(numero).toHaveText('2,0×');
+  await expect(sens).toHaveValue('2');
   await toque('touchEnd', []);
   await trocar();
-  expect(await page.evaluate(() => localStorage.getItem('galapago-controle'))).toBe('joystick');
+  expect(await page.evaluate(() => ['galapago-controle', 'galapago-sens-traco', 'galapago-sens-joystick'].map((k) => localStorage.getItem(k)))).toEqual(['joystick', '2', '1.5']);
   const giro = page.locator('#inverterGiro');
   await expect(giro).toHaveText('INVERTER GIRO: OFF');
   await page.evaluate(() => document.getElementById('inverterGiro').click());
