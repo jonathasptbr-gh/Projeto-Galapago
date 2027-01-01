@@ -140,6 +140,15 @@ describe('a fruta no alto', () => {
     }
   });
 
+  it('a primeira subida já mira a fruta, e não a de antes', () => {
+    const p = palco();
+    p.parada();
+    p.m.comandos.interagir('comer', p.fruta(bocaNo(COMER, { noAlto: 1.2 }), 0, 1.2).alvo);
+    let { boca } = p.quadro();
+    while (p.m.corpo.erguida < 0.45) ({ boca } = p.quadro());
+    expect(boca.y).toBeGreaterThan(0.9);
+  });
+
   it('as mãos só deixam o chão com ela se erguendo', () => {
     const pose = new PoseDeErguer();
     expect([pose.maosNoAr(0), pose.maosNoAr(1)]).toEqual([0, 1]);
