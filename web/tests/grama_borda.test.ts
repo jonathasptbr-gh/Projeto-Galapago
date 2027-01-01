@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { beirada, chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda } from '../src/sim/grama_borda';
 import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
-import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { AVANCO_MAX } from '../src/sim/beira_viva';
+import { descreverBacia, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { gradeDaMargem, margemDaGramaNaArea, type MargemDaGrama } from '../src/sim/mapa/margem_grama';
 import { gramaNaBorda } from '../src/sim/grama_lote';
@@ -181,6 +182,8 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       if (Math.abs(p.pe - 0.8) < 1e-6) {
         soltos++;
         expect(gramaNaTrilha(p.x, p.z, semente), 'na trilha de bicho').toBeGreaterThan(0.7);
+        const longe = -aguaComBordaEm(p.x, p.z, semente).borda;
+        if (longe < AVANCO_MAX) expect(longe - Math.max(0, ondaAltaEm(p.x, p.z, semente, baseJogo)), `sob a crista da onda em ${p.x},${p.z}`).toBeGreaterThan(0);
         if (gramaDaCena(() => area).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;
         if (!passo(p.x, p.z)) mudos++;
         let perto = false;

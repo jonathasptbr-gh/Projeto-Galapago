@@ -6,9 +6,9 @@
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
 import { CRESCE_MAX } from './grama_alta';
-import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
+import { fendaDaLaje, LARGURA_BANCO, ondaAltaEm, rochaDaLaje } from './hidrografia';
 import { meioDaPraia } from './praia';
-import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
+import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, baseJogo, margemVivaDoRelevo } from './relevo';
 import { ruidoValor, smoothstep } from './ruido';
 
 /**
@@ -322,7 +322,12 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     const di = lerp(dist, x, z), d = di < PERTO_EXATO ? exata(x, z) : di;
     return d > SOLTA_SECA + Math.max(0, d < AVANCO_MAX + SOLTA_SECA ? ondaAlta(x, z) : 0);
   };
-  const solta = (x: number, z: number): boolean => seco(x, z) && lerp(casc, x, z) < 0.6 && rocha(x, z, lerp(dist, x, z)) < 0.3;
+  /** Fora da crista da onda, pela conta exata: a grade de 1 u erra mais que a folga do fio solto, e poucos pontos chegam aqui. */
+  const alemDaOnda = (x: number, z: number): boolean => {
+    const d = -aguaComBordaEm(x, z, semente).borda;
+    return d > SOLTA_SECA + (d < AVANCO_MAX + SOLTA_SECA ? Math.max(0, ondaAltaEm(x, z, semente, baseJogo)) : 0);
+  };
+  const solta = (x: number, z: number): boolean => seco(x, z) && lerp(casc, x, z) < 0.6 && rocha(x, z, lerp(dist, x, z)) < 0.3 && alemDaOnda(x, z);
   const pertoSemLaje = (x: number, z: number, di: number, cb: number): number => {
     // Chão da beira: rente à água, a distância exata; na água, nada — nem
     // no gramado (os fios deitados da R1 saíram).
