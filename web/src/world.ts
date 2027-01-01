@@ -22,7 +22,7 @@ import { ligarVentoPorte } from './flora_vento';
 
 import { hexParaRgb01 } from './sim/cor';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
-import { DOBRA_DA_CASCA, DOBRA_DA_COPA, GLSL_DOBRA_ARVORE } from './sim/dobra_arvore';
+import { GLSL_DOBRA_ARVORE, GLSL_DOBRA_DA_CASCA, GLSL_DOBRA_DA_COPA } from './sim/dobra_arvore';
 import { GLSL_CAMPO_ARVORES } from './sim/vento_arvores';
 import { UNIFORME_CAMPO_ARVORES } from './vento_arvores_view';
 
@@ -177,7 +177,7 @@ export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte
         // rigidez pela espessura) e, no vértice, só o peso (h/H)² — a mesma
         // conta da copa, então tronco e copa nunca se separam.
         vec3 baseArvoreMundo = (modelMatrix * vec4(baseArvore, 1.0)).xyz;
-        ${DOBRA_DA_CASCA}`
+        ${GLSL_DOBRA_DA_CASCA}`
           : `vec3 dMundo = vec3(uVentoDir.x, 0.0, uVentoDir.y);
         vec3 local = vec3(dot(rotBase[0], dMundo), dot(rotBase[1], dMundo), dot(rotBase[2], dMundo));
         vec2 dirVento = length(local.xz) > 0.0001 ? normalize(local.xz) : vec2(0.0);
@@ -226,7 +226,7 @@ export function makeLeafMaterial(wind: WindUniforms, vento: UniformesVentoPorte)
          // a altura pela do galho de onde a cortina pende.
          vec3 baseCopaMundo = (modelMatrix * vec4(baseCopa, 1.0)).xyz;
          float alturaDobra = position.y;
-         ${DOBRA_DA_COPA}`;
+         ${GLSL_DOBRA_DA_COPA}`;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>

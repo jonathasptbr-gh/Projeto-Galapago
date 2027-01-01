@@ -17,7 +17,7 @@ import { GLSL_PASSAGEM } from './sim/passagem';
 import { COPA_DEITADA } from './sim/copa_deitada';
 import type { UniformesPassagem } from './flora_vento';
 import { encadearRemendo, remendar } from './remendo';
-import { DOBRA_DA_CASCA, DOBRA_DA_COPA } from './sim/dobra_arvore';
+import { GLSL_DOBRA_DA_CASCA, GLSL_DOBRA_DA_COPA } from './sim/dobra_arvore';
 import { GLSL_VENTO_CAIDA } from './sim/vento_caida';
 /** Quanto a ponta da copa caída abre (u) quando o animal passa. */
 export const ABRE_COPA_CAIDA = 0.2;
@@ -38,7 +38,7 @@ function trocarDobra(shader: { vertexShader: string }, dobra: string, rot: strin
 
 /** A casca dos galhos deitados, no mesmo vento da copa deles. */
 export function aplicarVentoNaCasca(mat: THREE.MeshLambertMaterial): void {
-  encadearRemendo(mat, 'vento-caida', (shader) => trocarDobra(shader, DOBRA_DA_CASCA, 'rotBase', 'transformed +='));
+  encadearRemendo(mat, 'vento-caida', (shader) => trocarDobra(shader, GLSL_DOBRA_DA_CASCA, 'rotBase', 'transformed +='));
 }
 
 /** A passagem, depois do vento (local da instância: giro em Y e escala). */
@@ -59,7 +59,7 @@ export const GLSL_COPA_DEITADA = `${ANCORA_COPA}
 export function aplicarCopaDeitada(mat: THREE.MeshLambertMaterial, passagem: UniformesPassagem): void {
   encadearRemendo(mat, 'copa-deitada', (shader) => {
     if (!shader.vertexShader.includes(ANCORA_COPA)) throw new Error('copa deitada: o material não é a copa rígida');
-    trocarDobra(shader, DOBRA_DA_COPA, 'rotCopa', 'vec3 dobraCopa =');
+    trocarDobra(shader, GLSL_DOBRA_DA_COPA, 'rotCopa', 'vec3 dobraCopa =');
     const { uPassagem, uPassagemCaixa, uPassagemGrupos } = passagem;
     remendar(shader, {
       uniforms: { uPassagem, uPassagemCaixa, uPassagemGrupos },
