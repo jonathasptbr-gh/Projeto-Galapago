@@ -3230,10 +3230,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     tempo,
     // E3c: balanços e frutos derrubados (rajada e corrida).
     frutos: () => quedaFrutos.estado(),
-    /** O que se come a até `raio` m dela, com o lugar em px da janela, e o que o ícone mostra. */
+    /** O que se come a até `raio` m dela, com o lugar em px da janela e a altura sobre o chão dele (m), e o que o ícone mostra. */
     comida: (raio: number) => {
       const p = jogo.chao.cena(corpo!.pos);
-      return comidaAoAlcance(p.x, jogo.chao.leito(p.x, p.z), p.z, { alcance_m: raio, alto_m: 1.4, baixo_m: 1.4 }).map(({ especie, onde, d }) => ({ especie, d, ...jogo.chao.px(onde.x, onde.z) }));
+      return comidaAoAlcance(p.x, jogo.chao.leito(p.x, p.z), p.z, { alcance_m: raio, alto_m: 1.4, baixo_m: 1.4 }).map(({ especie, onde, d }) => ({ especie, d, acima: onde.y - jogo.chao.leito(onde.x, onde.z), ...jogo.chao.px(onde.x, onde.z) }));
     },
     icone: jogo.interacao.oferta,
     /** E3c: as árvores de fruto (base, m, cena) até `raio` m da criatura. */

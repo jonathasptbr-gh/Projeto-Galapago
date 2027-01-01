@@ -5,13 +5,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PoseDoCorpo } from '../src/pose_corpo';
 import { colisoresDe } from '../src/sim/contato';
-import { INTERAGIR } from '../src/sim/interagir';
+import { FAZER, INTERAGIR } from '../src/sim/interagir';
 import { add, distance, type Vec2, v2 } from '../src/sim/vec';
 import { LADEIRA_M } from '../src/sistemas/interacao';
 import { montarLobo } from '../src/world_gen';
 import { DT, Mesa } from './apoio/mesa';
 
-const PX = 32, COMER = INTERAGIR.fazer.comer, LONGE_M = 0.35;
+const PX = 32, COMER = FAZER.lobo.comer, LONGE_M = 0.35;
 let wolf: ReturnType<typeof montarLobo>['wolf'];
 /** O vértice da ponta do focinho. */
 let focinho: [THREE.SkinnedMesh, number];

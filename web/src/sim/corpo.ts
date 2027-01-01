@@ -58,7 +58,7 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
-import type { AlvoDeFazer, DefsFazer, Fazer } from './interagir';
+import { bocaNo, type AlvoDeFazer, type Animal, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
   type Colisor,
@@ -115,6 +115,10 @@ const DE_FRENTE = 0.98;
 const NA_BOCA_M = 0.1;
 /** Com algo na frente, ainda se faz dali com o alvo até isto (m) da boca; e até quanto se oferece, com folga para o passo a passo parar mais cedo. */
 const LONGE_DA_BOCA_M = 0.3, LONGE_OFERECE_M = 0.2;
+/** Comida uma fruta no alto, ela espera isto (s) lá em cima pela próxima. */
+const FICA_NO_ALTO_S = 0.2;
+/** O ponto a que a boca vai. */
+type PontoDeFazer = Pick<AlvoDeFazer, 'x' | 'y' | 'noAlto'>;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
@@ -479,6 +483,15 @@ export class Corpo {
   _sprint = false;
   /** O que segurar pediu, em curso. */
   private _fazendo: { oque: Fazer; alvo: AlvoDeFazer | null; t: number; ela: DefsFazer; chegando: boolean } | null = null;
+  /** De que animal é o corpo: o alcance e o jeito dele (`FAZER`). */
+  animal: Animal = 'lobo';
+  /** Quanto ela já está no jeito dela de chegar ao alto (0, no chão; 1, lá): entra só com ela no lugar, e sai sozinho. */
+  erguida = 0;
+  /** O jeito de que ela desce. */
+  private _jeito: DefsFazer['no_alto'];
+  /** Entre uma bocada e outra (s) ela espera lá em cima. */
+  private _ficaT = 0;
+
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
   _rampaT = 0;
@@ -616,10 +629,18 @@ export class Corpo {
 
   // ---------------------------------------------------------------- consultas
 
-  /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. */
-  fazendo(): { oque: Fazer; quanto: number; alto: number | null } | null {
+  /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. `noAlto`: pede o jeito dela de chegar ao alto. */
+  fazendo(): { oque: Fazer; quanto: number; alto: number | null; noAlto: boolean } | null {
     const f = this._fazendo;
-    return f && { oque: f.oque, quanto: clamp(f.t / f.ela.dura_s, 0, 1), alto: f.alvo?.alto ?? null };
+    return f && { oque: f.oque, quanto: clamp(f.t / f.ela.dura_s, 0, 1), alto: f.alvo?.alto ?? null, noAlto: this._noAlto() };
+  }
+  /** O que ela faz agora está acima da boca dela no chão. */
+  private _noAlto(): boolean {
+    return this._fazendo?.alvo?.noAlto !== undefined && !!this._fazendo.ela.no_alto;
+  }
+  /** Do meio dela ao que ela faz (px). */
+  longeDoQueFaz(): number {
+    return this._fazendo?.alvo ? distance(this._fazendo.alvo, this.pos) : 0;
   }
 
   /** Quanto do trote dela neste chão ela anda agora (1, o trote inteiro). */
@@ -734,7 +755,7 @@ export class Corpo {
   emDeslocamento(): boolean {
     if (this.segurada()) return false;
     if (this._diretaAtiva || this.emRota()) return !this._barrado;
-    if (this.emInercia() || this._fazendo?.chegando) return true;
+    if (this.emInercia() || (this._fazendo?.chegando && !this.erguida)) return true;
     return this._perseguindo && !this._barrado;
   }
 
@@ -797,6 +818,7 @@ export class Corpo {
     this._bote = false;
     this._boteRotaS = -1;
     this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = null;
+    this.erguida = this._ficaT = 0;
     this.pos = { ...p };
   }
 
@@ -1800,21 +1822,23 @@ export class Corpo {
   /** O que ela fazia não se completa. */
   desistir(): void {
     this._fazendo = null;
+    this._ficaT = 0;
   }
 
   /** Quanto ela anda (px) até a boca ficar no alvo; negativo, recua. */
-  _faltaAteABoca(alvo: Vec2, ela: DefsFazer, px: number): number {
-    return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
+  _faltaAteABoca(alvo: PontoDeFazer, ela: DefsFazer, px: number): number {
+    return distance(alvo, this.pos) - bocaNo(ela, alvo) * this.porte * px;
   }
 
-  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, do lado de cá deles, sempre: ela recua o que der. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
-  levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, do lado de cá deles, sempre: ela recua o que der; só no que está no alto ela precisa caber. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
+  levaABoca(alvo: PontoDeFazer, ela: DefsFazer, mundo: Mundo): boolean {
     const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px), lim = this.limitesContato();
     // A boca vai à frente do corpo: sem isto ela passaria por dentro do tronco fino em que o corpo encosta.
     const barra = (c: Colisor): boolean => (c.tipo === 'arvore' ? this._raioContato(mundo, c, lim) > 0 : c.altura > lim.passaPorCima && !this._emCimaDe(c));
     if (colisoresDe(mundo).perto(this.pos, alvo, 0).some((c) => barra(c) && noMeio(this.pos, alvo, c))) return false;
-    if (falta <= 0 || this._naPonte) return falta <= LONGE_OFERECE_M * px;
-    const passo = mul(normalized(sub(alvo, this.pos)), falta);
+    const noAlto = alvo.noAlto !== undefined;
+    if (this._naPonte || (falta <= 0 && !noAlto)) return (noAlto ? Math.abs(falta) : falta) <= LONGE_OFERECE_M * px;
+    const ate = sub(alvo, this.pos), passo = mul(length(ate) > 0.5 ? normalized(ate) : this.olhar, falta);
     return distance(this._rente(passo, this._mundoDoPasso(mundo)), add(this.pos, passo)) <= LONGE_OFERECE_M * px;
   }
 
@@ -1827,16 +1851,18 @@ export class Corpo {
   }
 
   /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada indo, e longe dele, desiste. */
-  _chegar(alvo: Vec2, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
+  _chegar(alvo: PontoDeFazer, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
     const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = this._faltaAteABoca(alvo, ela, px);
     if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
     if (Math.abs(falta) <= NA_BOCA_M * px) return false;
+    // Antes de andar, as quatro patas no chão.
+    if (this.erguida) return true;
     const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = this._naPonte ? 0 : Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
     const novo = this._rente(mul(dir, Math.sign(falta) * passo), mundo);
     const andou = distance(novo, this.pos);
     this.pos = novo;
     if (andou > passo / 2) return true;
-    if (falta > LONGE_DA_BOCA_M * px) this._fazendo = null;
+    if ((alvo.noAlto === undefined ? falta : Math.abs(falta)) > LONGE_DA_BOCA_M * px) this._fazendo = null;
     return false;
   }
 
@@ -1852,10 +1878,23 @@ export class Corpo {
       this._dirSuave = this._olharSuave = this.olhar;
     }
     if (f.chegando && ((f.chegando = this._chegar(f.alvo!, f.ela, dt, mundo)) || !this._fazendo)) return;
+    // Só enche com a boca lá: no alto, erguida; no chão, de volta a ele.
+    if (this.erguida !== Number(this._noAlto())) return;
     f.t += dt;
     if (f.t < f.ela.dura_s) return;
+    if (this.erguida) this._ficaT = FICA_NO_ALTO_S;
     this._fazendo = null;
     this.eventos.push(`fez:${f.oque}`);
+  }
+
+  /** No lugar de uma coisa no alto, ela se ergue; no resto do tempo, e assim que anda, volta ao chão. */
+  _atualizarErguida(dt: number): void {
+    const f = this._fazendo, la = this._noAlto() && !f!.chegando;
+    if (la) this._jeito = f!.ela.no_alto;
+    this._ficaT = this.emDeslocamento() || this.noAr() || this.segurada() ? 0 : Math.max(this._ficaT - dt, 0);
+    if (!this._jeito || (!la && !this.erguida)) return;
+    const sobe = la || (!f && this._ficaT > 0);
+    this.erguida = clamp(this.erguida + (sobe ? dt / this._jeito.sobe_s : -dt / this._jeito.desce_s), 0, 1);
   }
 
   /** SOLTAR o segurar: desliga o sprint, com a CAUDA mantendo o embalo. */
@@ -2598,6 +2637,7 @@ export class Corpo {
     this._atualizarAtaque(dt);
     this._atualizarEfeitos(dt, alvos);
     this._avancarFazer(dt, mundo);
+    this._atualizarErguida(dt);
     this._turboT = Math.max(this._turboT - dt, 0);
     // o bicho mirado pelo fim do traço foi embora ou morreu: a mira sai, e ela não o persegue
     if (this.miraFinalId !== '' && !this._vivo(alvos, this.miraFinalId)) {

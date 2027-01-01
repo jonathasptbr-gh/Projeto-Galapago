@@ -1,6 +1,6 @@
 import type { Alvo } from './alvos';
 import { TRACO_JA_ANDADO, type Corpo, type Marcha } from './corpo';
-import { INTERAGIR, type AlvoDeFazer, type Fazer } from './interagir';
+import { FAZER, type AlvoDeFazer, type Fazer } from './interagir';
 import type { Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
@@ -49,7 +49,7 @@ export interface Comandos {
   /** Ela larga o que fazia, vira para o `alvo` (px), chega a ele e começa. Diz que acabou no evento `fez:<o quê>`. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null): string;
   /** Ela chega com a boca ao `alvo` (px), ou há algo no caminho? */
-  alcanca(oque: Fazer, alvo: Vec2): boolean;
+  alcanca(oque: Fazer, alvo: Pick<AlvoDeFazer, 'x' | 'y' | 'noAlto'>): boolean;
   /** Larga no meio o que começou. */
   desistir(): void;
   /** O bote. */
@@ -105,10 +105,13 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     correr: () => pedir('segurar'),
     pararDeCorrer: () => pedir('soltar_segurar'),
     interromper: () => void quem()?.corpo.cancelarSegurar(),
-    interagir: (oque, alvo) => quem()?.corpo.interagir(oque, alvo, INTERAGIR.fazer[oque]) ?? SEM_CORPO,
+    interagir(oque, alvo) {
+      const corpo = quem()?.corpo;
+      return corpo?.interagir(oque, alvo, FAZER[corpo.animal][oque]) ?? SEM_CORPO;
+    },
     alcanca(oque, alvo) {
       const q = quem();
-      return !!q && q.corpo.levaABoca(alvo, INTERAGIR.fazer[oque], q.mundo);
+      return !!q && q.corpo.levaABoca(alvo, FAZER[q.corpo.animal][oque], q.mundo);
     },
     desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),

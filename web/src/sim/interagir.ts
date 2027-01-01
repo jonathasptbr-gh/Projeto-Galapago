@@ -10,17 +10,24 @@ import type { Corpo } from './corpo';
 import { FORMAS_COGUMELO, PASSO_FRUTO, estadoAgora, fenologiaDe, foiComOGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 import { PX_POR_MM } from './gestos';
-import type { Vec2 } from './vec';
+import { clamp, type Vec2 } from './vec';
 
 /** O que segurar faz, pelo que há por perto. Coisa nova é uma entrada nos dados, o desenho dela e quem a procura (`sistemas/interacao`). */
 export type Fazer = keyof typeof interagirJson.fazer;
+/** De quem é o corpo. */
+export type Animal = keyof typeof interagirJson.corpos;
+/** O movimento com que um corpo chega ao que está pouco acima dele; a pose de cada um é de `pose_corpo`. */
+export type Jeito = 'patas_de_tras';
 
-/** Uma coisa que segurar faz. */
-export interface DefsFazer {
+/** Uma coisa que segurar faz, em qualquer corpo. */
+interface DefsCoisa {
   /** Quanto leva (s). */
   dura_s: number;
   /** Continuar segurando faz outra. */
   repete: boolean;
+}
+/** Até onde um corpo chega, e como. */
+interface DefsAlcance {
   /** Do meio dela até onde alcança, na horizontal, e para cima e para baixo do chão dela (m). */
   alcance_m: number;
   alto_m: number;
@@ -29,9 +36,12 @@ export interface DefsFazer {
   boca_m: number;
   /** A que velocidade ela dá esses passos (m/s). */
   chega_m_s: number;
+  /** O que passa de `alto_m`, até `ate_m`: o corpo que não tem isto não chega lá. `boca_m`: a boca nas duas alturas. Entra em `sobe_s` e sai em `desce_s`. */
+  no_alto?: { jeito: Jeito; ate_m: number; boca_m: readonly number[]; sobe_s: number; desce_s: number };
 }
-/** O ponto do que se faz: no plano dela (px), com a altura no mundo (m). */
-export interface AlvoDeFazer extends Vec2 { alto: number }
+export type DefsFazer = DefsCoisa & DefsAlcance;
+/** O ponto do que se faz: no plano dela (px), com a altura no mundo (m). `noAlto`: passa da boca dela no chão, e fica isto (m) acima do pé de quem o pega. */
+export interface AlvoDeFazer extends Vec2 { alto: number; noAlto?: number }
 /** Os números que se acertam no aparelho (`dados/interagir.json`). */
 export interface DefsInteragir {
   /** Quanto além do alcance o alvo que o dedo escolheu ainda vale (m): ela anda um pouco enquanto ele decide. */
@@ -40,11 +50,22 @@ export interface DefsInteragir {
   mira_m: number;
   /** O alvo do ícone só troca por outro mais perto do que isto (m). */
   troca_m: number;
-  fazer: Record<Fazer, DefsFazer>;
+  fazer: Record<Fazer, DefsCoisa>;
+  corpos: Record<Animal, Record<Fazer, DefsAlcance>>;
   /** O dedo escolhe o item até esta distância dele na tela (mm). */
   dedo_mm: number;
 }
-export const INTERAGIR: Readonly<DefsInteragir> = interagirJson;
+export const INTERAGIR: Readonly<DefsInteragir> = interagirJson as DefsInteragir;
+/** O que cada animal faz ao segurar, com o alcance dele. */
+export const FAZER = Object.fromEntries(Object.entries(INTERAGIR.corpos).map(([animal, dele]) => [
+  animal, Object.fromEntries(Object.entries(dele).map(([oque, d]) => [oque, { ...INTERAGIR.fazer[oque as Fazer], ...d }])),
+])) as unknown as Readonly<Record<Animal, Record<Fazer, DefsFazer>>>;
+/** A que distância do meio dela (m, × o porte) a boca fica no alvo. */
+export function bocaNo({ alto_m, boca_m, no_alto }: DefsFazer, { noAlto }: Pick<AlvoDeFazer, 'noAlto'>): number {
+  if (!no_alto || noAlto === undefined) return boca_m;
+  const [embaixo, emCima] = no_alto.boca_m;
+  return embaixo + (emCima - embaixo) * clamp((noAlto - alto_m) / (no_alto.ate_m - alto_m), 0, 1);
+}
 /** O raio do dedo sobre um item (px de CSS). */
 export const DEDO_NO_ITEM_PX = INTERAGIR.dedo_mm * PX_POR_MM;
 

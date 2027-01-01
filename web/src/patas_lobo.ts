@@ -29,7 +29,7 @@ const PES = ['FFL', 'FFR', 'FFBL', 'FFBR'] as const;
  * sempre na ponta da canela (`baixo`), porque o IK do Blender foi cozido no
  * clipe. Movendo o `alvo`, a perna (`cima` e `baixo`) dobra até ele.
  */
-const PERNAS = [
+export const PERNAS = [
   ['FrontUpperLegL', 'FrontLowerLegL', 'IKFrontLegL'],
   ['FrontUpperLegR', 'FrontLowerLegR', 'IKFrontLegR'],
   ['BackUpperLegL', 'BackLowerLegL', 'IKBackLegL'],
@@ -48,9 +48,10 @@ export interface LeitorPatas {
    * L17: empurra cada pata `desvio` (x, z no mundo, o `ToquePatas.desvio`) e
    * dobra a perna até ela. Com `chao` (B101), a pata também sai do plano do
    * corpo para o do chão: de lado na encosta a perna de cima dobra e a de
-   * baixo estica. Chamar depois do `ler` do mesmo quadro.
+   * baixo estica. `maosNoAr` (0 a 1): quanto as da frente deixaram o chão, e
+   * ficam onde a pose as pôs. Chamar depois do `ler` do mesmo quadro.
    */
-  fixar(desvio: ArrayLike<number>, chao?: ChaoDasPatas): void;
+  fixar(desvio: ArrayLike<number>, chao?: ChaoDasPatas, maosNoAr?: number): void;
   /**
    * Devolve os ossos à pose de antes do `fixar`. Chamar antes do
    * `mixer.update`: ele só reescreve o osso cujo valor mudou no clipe, e no
@@ -135,6 +136,36 @@ const DESVIO_MIN = 1e-4, GIRO_MIN = 1e-3;
 /** O menor ângulo do joelho (rad) a que a encosta leva a perna: a pata erguida sobe menos em vez de fechar mais. */
 const JOELHO_MIN = 0.6;
 
+const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _C = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3();
+const _qMundo = new THREE.Quaternion(), _qPai = new THREE.Quaternion(), _qGiro = new THREE.Quaternion();
+/** Gira o osso `o` por `giro` (no mundo), mantendo a posição. */
+function girar(o: THREE.Object3D, giro: THREE.Quaternion): void {
+  o.getWorldQuaternion(_qMundo);
+  o.parent!.getWorldQuaternion(_qPai);
+  o.quaternion.copy(_qPai.invert().multiply(giro).multiply(_qMundo));
+  o.updateMatrixWorld(true);
+}
+/** Dobra ou estica a perna, no plano em que ela já dobra, até a `ponta` da canela (no espaço de `baixo`) chegar a `T` (mundo), ou o mais perto que ela alcança. */
+export function dobrarPerna(cima: THREE.Object3D, baixo: THREE.Object3D, ponta: THREE.Vector3, T: THREE.Vector3): void {
+  _A.setFromMatrixPosition(cima.matrixWorld);
+  _B.setFromMatrixPosition(baixo.matrixWorld);
+  baixo.localToWorld(_C.copy(ponta));
+  const la = _A.distanceTo(_B), lb = _B.distanceTo(_C);
+  // Joelho: o ângulo que dá a distância quadril–alvo.
+  if (!(la > 1e-6 && lb > 1e-6)) return;
+  const d = Math.min(la + lb - 1e-5, Math.max(Math.abs(la - lb) + 1e-5, _A.distanceTo(T)));
+  _u.subVectors(_A, _B);
+  _w.subVectors(_C, _B);
+  _n.crossVectors(_u, _w);
+  if (_n.lengthSq() > 1e-12) {
+    const quer = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
+    girar(baixo, _qGiro.setFromAxisAngle(_n.normalize(), quer - _u.angleTo(_w)));
+  }
+  // Quadril: a ponta nova da canela aponta para o alvo.
+  baixo.localToWorld(_C.copy(ponta));
+  girar(cima, _qGiro.setFromUnitVectors(_u.subVectors(_C, _A).normalize(), _w.subVectors(T, _A).normalize()));
+}
+
 /**
  * L17: IK de dois ossos por perna. Para o desvio (dx, dz) da pata `i`: o
  * osso `alvo` anda (dx, dz) no mundo; a canela gira no joelho até a perna
@@ -152,12 +183,6 @@ function criarTrava(root: THREE.Object3D, pernas: (Perna & { pe: THREE.Object3D;
   const B = new THREE.Vector3();
   const C = new THREE.Vector3();
   const T = new THREE.Vector3();
-  const u = new THREE.Vector3();
-  const w = new THREE.Vector3();
-  const n = new THREE.Vector3();
-  const qMundo = new THREE.Quaternion();
-  const qPai = new THREE.Quaternion();
-  const qGiro = new THREE.Quaternion();
   const l0 = new THREE.Vector3();
   const l1 = new THREE.Vector3();
   const P = new THREE.Vector3();
@@ -165,20 +190,14 @@ function criarTrava(root: THREE.Object3D, pernas: (Perna & { pe: THREE.Object3D;
   const nCorpo = new THREE.Vector3();
   const nChao = new THREE.Vector3();
   const qSola = new THREE.Quaternion();
+  const qMao = new THREE.Quaternion();
   const guardados = pernas.flatMap((p) => [p.cima, p.baixo, p.alvo]).map((o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion() }));
   let mexeu = false;
   const soltar = (): void => {
     if (mexeu) for (const g of guardados) { g.o.position.copy(g.p); g.o.quaternion.copy(g.q); }
     mexeu = false;
   };
-  /** Gira o osso `o` por `giro` (no mundo), mantendo a posição. */
-  const girar = (o: THREE.Object3D, giro: THREE.Quaternion) => {
-    o.getWorldQuaternion(qMundo);
-    o.parent!.getWorldQuaternion(qPai);
-    o.quaternion.copy(qPai.invert().multiply(giro).multiply(qMundo));
-    o.updateMatrixWorld(true);
-  };
-  const fixar = (desvio: ArrayLike<number>, chao?: ChaoDasPatas): void => {
+  const fixar = (desvio: ArrayLike<number>, chao?: ChaoDasPatas, maosNoAr = 0): void => {
     // Outro `fixar` sem o `soltar` no meio parte da pose que vê, mas volta à do clipe.
     if (!mexeu) for (const g of guardados) { g.p.copy(g.o.position); g.q.copy(g.o.quaternion); }
     let atual = false;
@@ -191,6 +210,8 @@ function criarTrava(root: THREE.Object3D, pernas: (Perna & { pe: THREE.Object3D;
     for (let i = 0; i < 4; i++) {
       let dx = desvio[i * 2], dz = desvio[i * 2 + 1];
       if (!gira && !(Math.abs(dx) > DESVIO_MIN || Math.abs(dz) > DESVIO_MIN)) continue;
+      const noAr = i < 2 ? maosNoAr : 0;
+      if (noAr >= 1) continue;
       if (!atual) root.updateMatrixWorld(true);
       atual = mexeu = true;
       const { cima, baixo, alvo, pe, ponta } = pernas[i];
@@ -217,30 +238,16 @@ function criarTrava(root: THREE.Object3D, pernas: (Perna & { pe: THREE.Object3D;
         const perna = T.distanceTo(A), menor = Math.min(A.distanceTo(C), Math.sqrt(la * la + lb * lb - 2 * la * lb * Math.cos(JOELHO_MIN)));
         if (perna > 1e-6 && perna < menor) T.sub(A).multiplyScalar(menor / perna).add(A);
       }
+      if (noAr > 0) T.lerp(C, noAr);
       // A pata vai para T (no espaço do pai do alvo).
       l0.copy(C);
       l1.copy(T);
       alvo.parent!.worldToLocal(l0);
       alvo.parent!.worldToLocal(l1);
       alvo.position.add(l1.sub(l0));
-      if (gira) girar(alvo, qSola);
+      if (gira) girar(alvo, noAr > 0 ? qMao.identity().slerp(qSola, 1 - noAr) : qSola);
       else alvo.updateMatrixWorld(true);
-      // Joelho: o ângulo que dá a distância quadril–alvo, no plano de dobra do clipe.
-      if (!(la > 1e-6 && lb > 1e-6)) continue;
-      const d = Math.min(la + lb - 1e-5, Math.max(Math.abs(la - lb) + 1e-5, A.distanceTo(T)));
-      u.subVectors(A, B);
-      w.subVectors(C, B);
-      n.crossVectors(u, w);
-      if (n.lengthSq() > 1e-12) {
-        const agora = u.angleTo(w);
-        const quer = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
-        girar(baixo, qGiro.setFromAxisAngle(n.normalize(), quer - agora));
-      }
-      // Quadril: a ponta nova da canela aponta para o alvo.
-      baixo.localToWorld(C.copy(pontas[i]));
-      u.subVectors(C, A).normalize();
-      w.subVectors(T, A).normalize();
-      girar(cima, qGiro.setFromUnitVectors(u, w));
+      dobrarPerna(cima, baixo, pontas[i], T);
     }
   };
   return { fixar, soltar };

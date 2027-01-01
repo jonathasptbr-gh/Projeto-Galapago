@@ -4,7 +4,7 @@ import gestosJson from '../../dados/gestos.json';
 import { atualizarFrutos, comidaAoAlcance, criarCamadasFruto, devolverComidos } from '../src/frutos_view';
 import { colisoresDe } from '../src/sim/contato';
 import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
-import { INTERAGIR } from '../src/sim/interagir';
+import { FAZER, INTERAGIR } from '../src/sim/interagir';
 import { criarJoystick } from '../src/sim/joystick';
 import { v2 } from '../src/sim/vec';
 import { criarInteracao } from '../src/sistemas/interacao';
@@ -12,23 +12,25 @@ import type { Jogo } from '../src/sistemas/tipos';
 import { DT, Mesa } from './apoio/mesa';
 import { abrirPagina } from './apoio/pagina';
 
-const COGUMELO = 'boleto', PX = 32, BOCADA_S = INTERAGIR.fazer.comer.dura_s, maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06;
+const COGUMELO = 'boleto', PX = 32, BOCADA_S = FAZER.lobo.comer.dura_s, maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06;
 afterEach(() => {
   devolverComidos();
   vi.unstubAllGlobals();
 });
 
 /** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
-function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false } = {}) {
+function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false, alta = 0, fundura = 0 } = {}) {
   abrirPagina();
   const m = new Mesa();
   if (joystick) Object.assign(m, { caminho: criarJoystick(m.comandos, gestosJson, Object.assign(m.le, { yaw: () => 0 })) });
   const origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
   const pontos: number[] = [];
-  const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);
+  const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, alta + 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);
   pontosDoFruto({ especie: 'macieira', ancoras, x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  // Um pé baixo à esquerda dela, mais longe que os do alto.
+  if (alta && cogumelo) pontosDoFruto({ especie: 'macieira', ancoras: [[0, 0.6, 0]], x: 2.5, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   if (longe) pontosDoFruto({ especie: 'macieira', ancoras, x: 6, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
-  if (cogumelo) pontosDoFruto({ especie: COGUMELO, ancoras: ancoras.map(([x, , z]) => [x, 0.1, z]), x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  if (cogumelo && !alta) pontosDoFruto({ especie: COGUMELO, ancoras: ancoras.map(([x, , z]) => [x, 0.1, z]), x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   chunk.position.set(origem.x + base + 0.9 - 4, 0, origem.y + m.corpo.pos.y / PX - 6);
   if (arvore) { const p = v2(m.corpo.pos.x + 0.65 * PX, m.corpo.pos.y); colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: p, b: p, raio: 0.35 * PX, altura: 5 }]); }
   const camadas = fruta ? criarCamadasFruto(new Float32Array(pontos), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()) : [];
@@ -40,7 +42,7 @@ function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: nu
     criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { gesto: () => m.caminho }, camera: { rig: { camera } },
     chao: {
       cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }), px: (x: number, z: number) => v2((x - origem.x) * PX, (z - origem.y) * PX),
-      doCorpo: (x: number) => solo(x - origem.x - m.corpo.pos.x / PX),
+      funduraSentida: () => fundura, doCorpo: (x: number) => solo(x - origem.x - m.corpo.pos.x / PX),
     },
   } as unknown as Jogo;
   const interacao = criarInteracao(jogo);
@@ -62,7 +64,7 @@ function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: nu
     }
   }
   const rodar = (s: number): void => quadro(Math.ceil(s / DT));
-  const perto = () => { const { x, z } = jogo.chao.cena(m.corpo.pos); return comidaAoAlcance(x, 0, z, INTERAGIR.fazer.comer); };
+  const perto = () => { const { x, z } = jogo.chao.cena(m.corpo.pos); return comidaAoAlcance(x, 0, z, FAZER.lobo.comer); };
   /** Tudo o que se come em volta, também o que ela não alcança dali. */
   const emVolta = () => { const { x, z } = jogo.chao.cena(m.corpo.pos); return comidaAoAlcance(x, 0, z, { alcance_m: 12, alto_m: 4, baixo_m: 4 }); };
   const comido = (f: { semente: number; x: number }): boolean => !emVolta().some((i) => i.semente === f.semente && Math.abs(i.x - f.x) < 0.01);
@@ -93,9 +95,36 @@ describe('a interação', () => {
     const oferta = (solo: (dx: number) => number): string | null => { const j = montar({ solo }), o = j.interacao.oferta(); expect(j.perto().length).toBeGreaterThan(3); j.soltar(); return o; };
     expect(oferta(() => 0)).toBe('comer');
     // `dx`: metros dela para o lado da moita; as frutas começam a 0,16.
-    expect(oferta((dx) => (dx > 0.1 ? -1.1 : 0))).toBeNull();
-    expect(oferta((dx) => (dx < -0.001 ? -1.1 : 0))).toBeNull();
+    expect(oferta((dx) => (dx > 0.1 ? -1.6 : 0))).toBeNull();
+    expect(oferta((dx) => (dx < 0.2 ? -1.6 : 0))).toBeNull();
     expect(oferta((dx) => (dx > 0.1 ? 2 : 0))).toBeNull();
+  });
+
+  it('as frutas pouco acima da boca têm ícone, e ela se ergue até elas; muito acima, e em água funda, não', () => {
+    for (const [alta, fundura, come] of [[0.75, 0, true], [0.75, 0.4, true], [0.75, 1, false], [1.6, 0, false]] as const) {
+      const j = montar({ alta, fundura }), de = { ...j.m.corpo.pos };
+      expect(j.interacao.oferta(), `${alta} ${fundura}`).toBe(come ? 'comer' : null);
+      j.m.descer(v2(5, 5));
+      let ergueu = 0;
+      for (let k = 0; k < 400 && j.bocadas() < 2; k++) { j.quadro(); ergueu = Math.max(ergueu, j.m.corpo.erguida); }
+      expect([ergueu, j.bocadas()], `${alta} ${fundura}`).toEqual(come ? [1, 2] : [0, 0]);
+      if (!come) expect(j.m.corpo.pos).toEqual(de);
+      j.m.soltar();
+      j.rodar(0.5);
+      expect([j.m.corpo.erguida, j.bocadas()]).toEqual([0, come ? 2 : 0]);
+      j.soltar();
+    }
+  });
+
+  it('o que a boca alcança do chão vem antes do que está no alto, mesmo mais longe; acabou, ela se ergue', () => {
+    const j = montar({ alta: 0.8, cogumelo: true }), baixas = j.emVolta().filter((i) => i.onde.y <= FAZER.lobo.comer.alto_m && i.onde.x < 160 + j.m.corpo.pos.x / PX);
+    expect(baixas.length).toBeGreaterThan(0);
+    j.m.descer(v2(5, 5));
+    for (let n = 1; n <= baixas.length; n++) { while (j.bocadas() < n) { j.quadro(); expect(j.m.corpo.erguida).toBe(0); } }
+    expect(baixas.every(j.comido)).toBe(true);
+    j.ateComer(baixas.length + 1);
+    expect(j.m.corpo.erguida).toBe(1);
+    j.soltar();
   });
 
   it('perto da fruta, o ícone é comer e só o alvo acende; andando a passo inteiro, apaga', () => {
@@ -212,8 +241,8 @@ describe('a interação', () => {
 
   it('o dedo em cima de um item a que o caminho não leva não apaga o ícone', () => {
     const j = montar({ longe: true }), { x, y } = j.m.corpo.pos, fim = v2(x, y);
-    const la = comidaAoAlcance(160 + x / PX, 0, -320 + y / PX, { ...INTERAGIR.fazer.comer, alcance_m: 4 }).sort((a, b) => b.d - a.d)[0];
-    expect(la.d).toBeGreaterThan(INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m);
+    const la = comidaAoAlcance(160 + x / PX, 0, -320 + y / PX, { ...FAZER.lobo.comer, alcance_m: 4 }).sort((a, b) => b.d - a.d)[0];
+    expect(la.d).toBeGreaterThan(FAZER.lobo.comer.alcance_m + INTERAGIR.folga_m);
     j.m.corpo.pos = v2(x, y - 300);
     j.quadro(8);
     j.m.comandos.seguir([v2(x, y - 300), fim]);
@@ -238,7 +267,7 @@ describe('a interação', () => {
   });
 
   it('o que não se repete sai uma vez por segurar, de cada um', () => {
-    const comer = INTERAGIR.fazer.comer, vezes = (j: ReturnType<typeof montar>): number => j.m.eventos.filter((e) => e === 'fez:comer').length;
+    const comer = FAZER.lobo.comer, vezes = (j: ReturnType<typeof montar>): number => j.m.eventos.filter((e) => e === 'fez:comer').length;
     comer.repete = false;
     try {
       const j = montar();
@@ -270,7 +299,7 @@ describe('a interação', () => {
   it('o dedo fora de um item fica com o que o ícone mostrava, mesmo que ela ande um pouco', () => {
     const j = montar(), [alvo] = j.perto().sort((a, b) => a.d - b.d), { x, y } = j.m.corpo.pos;
     j.interacao.baixou(v2(5, 5));
-    j.m.corpo.pos = v2(x - (INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m * 0.6 - alvo.d) * PX, y);
+    j.m.corpo.pos = v2(x - (FAZER.lobo.comer.alcance_m + INTERAGIR.folga_m * 0.6 - alvo.d) * PX, y);
     expect(j.perto()).toEqual([]);
     expect(j.interacao.segurar('dedo')).toBe(true);
     j.interacao.soltar('dedo');
@@ -373,7 +402,7 @@ describe('a interação', () => {
   it('o item que o dedo escolheu segue valendo um pouco além do alcance', () => {
     const j = montar(), longe = j.perto().sort((a, b) => b.d - a.d)[0], { x, y } = j.m.corpo.pos;
     j.interacao.baixou(j.naTela(longe));
-    j.m.corpo.pos = v2(x - (INTERAGIR.fazer.comer.alcance_m + INTERAGIR.folga_m * 0.7 - longe.d) * PX, y);
+    j.m.corpo.pos = v2(x - (FAZER.lobo.comer.alcance_m + INTERAGIR.folga_m * 0.7 - longe.d) * PX, y);
     expect(j.perto().some((i) => i.semente === longe.semente && Math.abs(i.x - longe.x) < 0.01)).toBe(false);
     expect(j.interacao.segurar('dedo')).toBe(true);
     j.ateComer();

@@ -1,8 +1,23 @@
 /**
- * A POSE por cima do clipe: comendo, o pescoço leva a boca à altura do que ela come, e a boca trabalha. O modelo servido não tem clipe disso.
+ * A POSE por cima do clipe: comendo, o pescoço leva a boca à altura do que ela come, e a boca trabalha; o que está no alto, o
+ * jeito do animal alcança (`NO_ALTO`). O modelo servido não tem clipe disso.
  */
 import * as THREE from 'three';
+import { PoseDeErguer } from './pose_erguer';
 import type { Corpo } from './sim/corpo';
+import { FAZER, type Jeito } from './sim/interagir';
+import { PX_CELULA as PX } from './streaming_comum';
+
+/** O desenho de um jeito de chegar ao alto. */
+export interface PoseNoAlto {
+  /** Antes do `mixer.update`: devolve os ossos ao clipe. */
+  soltar(root: THREE.Object3D): void;
+  /** Depois do pescoço: `quanto` (0 a 1) do caminho até a boca ficar à altura `alto` (m, mundo) e a `longe` m do meio dela. */
+  aplicar(root: THREE.Object3D, quanto: number, alto: number, longe: number, porte: number): void;
+}
+const NO_ALTO: Readonly<Record<Jeito, () => PoseNoAlto>> = { patas_de_tras: () => new PoseDeErguer() };
+/** Nesta fração da subida as mãos já deixaram o chão. */
+const MAOS_SOLTAS = 0.25;
 
 /** Em quanto tempo (s) a pose vai a ~63 %. */
 const COME_S = 0.09;
@@ -24,6 +39,11 @@ export class PoseDoCorpo {
   private vai = 1;
   private t = 0;
   private de: THREE.Object3D | null = null;
+  private jeito: Jeito | null = null;
+  private noAlto: PoseNoAlto | null = null;
+  /** Quanto ela já se ergueu (0 a 1), amaciado nas duas pontas, e a altura (m, mundo) e a distância (m) da fruta do alto. */
+  private erguida = 0;
+  private cima = { alto: 0, longe: 0 };
   private ossos: { o: THREE.Object3D; q: THREE.Quaternion; giro: number }[] = [];
   private mexeu = false;
   private readonly giro = new THREE.Quaternion();
@@ -39,9 +59,23 @@ export class PoseDoCorpo {
     }
     const faz = corpo.fazendo(), ate = faz?.oque === 'comer' ? 1 : 0;
     if (ate) this.alto = faz!.alto;
+    const jeito = FAZER[corpo.animal].comer.no_alto?.jeito ?? null;
+    this.noAlto?.soltar(root);
+    if (jeito !== this.jeito) {
+      this.jeito = jeito;
+      this.noAlto = jeito && NO_ALTO[jeito]();
+      this.noAlto?.soltar(root);
+    }
+    this.erguida = THREE.MathUtils.smoothstep(corpo.erguida, 0, 1);
     this.porte = corpo.porte;
     const k = 1 - Math.exp(-Math.max(dt, 0) / COME_S);
     this.vai = this.come > 0 ? k : 1;
+    if (faz?.noAlto) {
+      // De uma a outra lá em cima, aos poucos.
+      const vai = this.erguida > 0 ? k : 1, { cima } = this;
+      cima.alto += (faz.alto! - cima.alto) * vai;
+      cima.longe += (corpo.longeDoQueFaz() / PX - cima.longe) * vai;
+    }
     this.come += (ate - this.come) * k;
     if (Math.abs(ate - this.come) < 1e-3) this.come = ate;
     // Só mastiga com a fruta na boca.
@@ -49,9 +83,16 @@ export class PoseDoCorpo {
     else if (this.come <= 0) this.t = 0;
   }
 
+  /** Quanto as patas da frente deixaram o chão (0 a 1). */
+  get maosNoAr(): number { return Math.min(1, this.erguida / MAOS_SOLTAS); }
+
   /** Depois do `mixer.update`, antes de ler as patas. */
   aplicar(root: THREE.Object3D): void {
-    if (this.come <= 0) return;
+    if (this.come > 0) this.pescoco(root);
+    if (this.erguida > 0) this.noAlto?.aplicar(root, this.erguida, this.cima.alto, this.cima.longe, this.porte);
+  }
+
+  private pescoco(root: THREE.Object3D): void {
     this.mexeu = true;
     root.updateMatrixWorld(true);
     // O lado dela, no mundo: girar em volta dele abaixa a cabeça.
@@ -68,7 +109,7 @@ export class PoseDoCorpo {
       q.copy(o.quaternion);
       // No espaço do pai, para somar por cima do que o clipe pôs.
       const pai = o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
-      this.giro.setFromAxisAngle(this.lado.clone().applyQuaternion(pai), (giro * this.pose + (o.name === 'Head' ? mastiga : 0)) * this.come);
+      this.giro.setFromAxisAngle(this.lado.clone().applyQuaternion(pai), (giro * this.pose * (1 - this.erguida) + (o.name === 'Head' ? mastiga : 0)) * this.come);
       o.quaternion.premultiply(this.giro);
       o.updateMatrixWorld(true);
     }
