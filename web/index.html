@@ -74,12 +74,13 @@
           u.searchParams.set('guardada', '1');
           location.replace(u);
         };
+        const CARREGANDO = 'carregando a mata…';
         /** As etapas do boot, na ordem, e quanto da espera (0 a 1) já passou quando cada uma acaba. */
         const ETAPAS = { codigo: 0.1, asset: 0.15, esperaMapa: 0.27, mapa: 0.27, sim: 0.28, aquecerTroca: 0.28, esperaWorker: 0.7, cena: 0.82, desenho: 1 };
         const etapa = (nome) => {
           document.getElementById('cargaBarra')?.style.setProperty('--cheia', ETAPAS[nome]);
           // O jogo abriu: o aviso de demora e o botão dele não ficam por cima.
-          if (nome === 'desenho') dizer('');
+          if (nome === 'desenho') dizer(CARREGANDO);
         };
         /** Só o texto, sem aviso nem botão. */
         const dizer = (texto) => {
@@ -128,7 +129,7 @@
           b.addEventListener('click', () => {
             caiu = false; // a rede que volta não recarrega mais: a partida segue
             escolhendo = false;
-            dizer('carregando a mata…');
+            dizer(CARREGANDO);
             esperar();
             entrar();
           });
