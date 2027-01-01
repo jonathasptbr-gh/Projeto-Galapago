@@ -49,7 +49,7 @@ const PADRAO: Limiares = {
 };
 
 /** O dedo parado treme até isto (px, de ponta a ponta): menos não é mexer. */
-const TREMOR_PX = 3;
+export const TREMOR_PX = 3;
 
 /**
  * SENSIBILIDADE POR DIREÇÃO (2026-11-30, pedido do operador): no retrato sobra

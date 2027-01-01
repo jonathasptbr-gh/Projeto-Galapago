@@ -1,0 +1,143 @@
+import { acaoDoGesto, type Gesto, type LeituraDoCaminho } from './caminho';
+import type { Comandos } from './comandos';
+import { Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, type Limiares } from './gestos';
+import { direcaoNoChao } from './teclado';
+import { FOLGA_TOQUE_PX, toqueAtira } from './toque';
+import { type Vec2, add, distance, mul, v2 } from './vec';
+
+/**
+ * JOYSTICK INVISÍVEL — o outro jeito de jogar com os dedos (docs/guias/criatura.md#joystick-invisível): os mesmos
+ * gestos do caminho (`Gestos`) e os mesmos comandos, com o traço trocado pela direção. O primeiro dedo anda; o
+ * segundo, com ela andando, toca, corre ou gira a câmera. Qual dedo é qual, `sim/dois_dedos` diz.
+ *
+ * Pontos de tela em px de CSS. Nada aqui é ponto do mundo: a janela pode andar.
+ */
+export interface DefsJoystick {
+  /** Do ponto em que o dedo tocou até isto (mm de tela), do passo ao trote. */
+  raio_mm: number;
+  /** O passo, em fração do trote. */
+  passo: number;
+}
+
+/** O que o joystick lê do jogo, a cada uso. */
+export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'agora' | 'mundo'> & {
+  /** O giro da câmera: a direção é a da tela. */
+  yaw(): number;
+};
+
+/** O tiro sem caminho sai para a frente dela, até onde ele alcança: isto (px) é mais longe que qualquer um. */
+const A_FRENTE_PX = 4096;
+
+export function criarJoystick(
+  comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string>; joystick: DefsJoystick }, le: LeituraDoJoystick
+): Gesto {
+  /** Cada dedo com o gesto dele, e o que ele tocou ao sair: o toque só se decide depois da janela do duplo. */
+  const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false } });
+  type Dedo = ReturnType<typeof novo>;
+  const anda = novo(), outro = novo();
+  /** Onde está o dedo que anda. */
+  let onde: Vec2 = v2(0, 0);
+  /** Foi este joystick que a pôs a andar, e a correr. */
+  let dirigia = false, corria = false;
+
+  const frente = (): Vec2 | null => {
+    const corpo = comandos.corpo();
+    return corpo && add(corpo.pos, mul(corpo.olhar, A_FRENTE_PX));
+  };
+  function tratar(dedo: Dedo, eventos: EventoGesto[]): void {
+    for (const ev of eventos) {
+      if (ev.gesto === 'toque') {
+        const alvo = frente();
+        if (dedo.solto.segundo) comandos.segundoToque();
+        else if (alvo && !dedo.solto.nela) comandos.atirar(alvo);
+      } else if (acaoDoGesto(ev.gesto, cfg.mapa) === 'pular') comandos.pular();
+    }
+  }
+  function soltar(dedo: Dedo, id: number, p: Vec2, sob: Vec2, t: number): void {
+    // o toque anterior, vencido, sai com o retrato dele
+    tratar(dedo, dedo.gestos.tick(t, true));
+    if (dedo.gestos.ativo() && !dedo.gestos.desenhando() && !dedo.gestos.segurando()) {
+      dedo.solto = { nela: !toqueAtira(le.chao(sob), le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
+    }
+    tratar(dedo, dedo.gestos.soltar(id, p, t));
+  }
+
+  /** A direção é a da tela, na câmera de agora; de volta ao ponto em que tocou, ou sem dedo, ela para. */
+  function dirigir(): void {
+    // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
+    const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
+    if (anda.gestos.desenhando() && longe > beira) {
+      const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
+      dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
+    } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
+  }
+  /** O segundo dedo que segura corre enquanto ela anda; se a corrida acaba sozinha (um golpe), volta quando puder. */
+  function correr(): void {
+    const quer = outro.gestos.segurando() && dirigia, corre = comandos.corpo()?.correndo() ?? false;
+    if (quer && !corre) comandos.correr();
+    else if (!quer && corria && corre) comandos.pararDeCorrer();
+    corria = quer;
+  }
+  function anular(dedo: Dedo): void {
+    dedo.gestos.cancelarTudo(le.agora());
+    if (corria) comandos.interromper();
+    corria = false;
+    if (dedo !== anda) return;
+    le.mundo.soltar('dedo');
+    dirigir();
+  }
+
+  return {
+    // ------------------------------------------------- o dedo que anda, toca e segura
+    baixar(id, p, t) {
+      if (!anda.gestos.ativo()) le.mundo.baixou(p);
+      anda.gestos.iniciar(id, p, t);
+      onde = { ...p };
+    },
+    mover(id, p, t) {
+      anda.gestos.mover(id, p, t);
+      onde = { ...p };
+      if (anda.gestos.desenhando()) le.mundo.soltar('dedo');
+    },
+    soltar(id, p, sob, t) {
+      soltar(anda, id, p, sob, t);
+      le.mundo.soltar('dedo');
+    },
+    perder: () => anular(anda),
+    cancelar() {
+      anular(outro);
+      anular(anda);
+    },
+
+    // ------------------------------------------------- o segundo, com o primeiro andando
+    segundo: {
+      baixar: (id, p, t) => void outro.gestos.iniciar(id, p, t),
+      /** Devolve se ele gira a câmera. O que ele faz se decide uma vez: quem segurou corre até sair, mesmo que deslize. */
+      mover(id, p, t) {
+        outro.gestos.mover(id, p, t);
+        return !outro.gestos.ativo() || outro.gestos.desenhando() && !outro.gestos.segurando();
+      },
+      soltar: (id, p, sob, t) => soltar(outro, id, p, sob, t),
+      perder: () => anular(outro),
+    },
+
+    // ------------------------------------------------- o quadro
+    decidir(t) {
+      tratar(anda, anda.gestos.tick(t));
+      tratar(outro, outro.gestos.tick(t));
+      dirigir();
+      correr();
+      if (anda.gestos.segurando() && !anda.gestos.desenhando()) le.mundo.segurar('dedo');
+    },
+    desenhar: () => undefined,
+    fixar: () => undefined,
+    rebasear: () => undefined,
+
+    // ------------------------------------------------- as perguntas
+    desenhando: () => false,
+    conduz: () => anda.gestos.desenhando(),
+    planejando: () => false,
+    fim: () => null,
+    perdidos: () => 0,
+  };
+}

@@ -309,7 +309,7 @@ describe('a travessia de pedras', () => {
     expect(c.drenarEventos()).not.toContain('pulo:auto');
   });
 
-  it.each(SEMENTES)('semente %i: de pé numa pedra, o passo direto só a vira; o caminho seguinte continua pelas pedras, e as teclas a tiram dela', (s) => {
+  it.each(SEMENTES)('semente %i: de pé numa pedra, a direção direta a tira dela; o caminho seguinte continua pelas pedras', (s) => {
     for (const fase of [FASES[0], FASES[2]]) {
       const k = cena(s, 0, fase.porte), c = criatura(fase, traco(k, false)[0]), fim = k.em(...k.t.margens[1]);
       c.tracar(traco(k, false), k.m, true, []);
@@ -317,24 +317,24 @@ describe('a travessia de pedras', () => {
       for (let t = 0; t < 20 && !(k.pedra(c.pos) && !c.noAr()); t += DT) c.passo(DT, k.m, []);
       const onde = { ...c.pos }, rumo = normalized(sub(fim, c.pos));
       expect(k.pedra(onde)).toBeGreaterThan(0);
-      c.dirigir(rumo, 'livre');
-      for (let t = 0; t < 0.6; t += DT) c.passo(DT, k.m, []);
-      expect(distance(c.pos, onde), fase.nome).toBeLessThan(1);
-      expect(dot(c.olhar, rumo)).toBeGreaterThan(0.9);
-      expect(c.emDeslocamento()).toBe(false);
+      c.cancelarRota();
       const pts = [{ ...c.pos }, ...traco(k, false).filter((p) => dot(sub(p, c.pos), rumo) > 0)];
       c.tracar(pts, k.m, true, []);
       c.finalizarRota([]);
       expect(andar(k, c).molhou, fase.nome).toBe(false);
       expect(distance(c.pos, pts.at(-1)!)).toBeLessThan(PX);
     }
-    const k = cena(s, 0), c = criatura(FASES[2], traco(k, false)[0]), eventos: string[] = [];
-    c.tracar(traco(k, false), k.m, true, []);
-    c.finalizarRota([]);
-    for (let t = 0; t < 20 && !(k.pedra(c.pos) && !c.noAr()); t += DT) c.passo(DT, k.m, []);
-    c.dirigir(normalized(sub(k.em(...k.t.margens[1]), c.pos)));
-    for (let t = 0; t < 0.6; t += DT) { c.passo(DT, k.m, []); eventos.push(...c.drenarEventos()); }
-    expect(eventos).toContain('ponte:desce');
+    for (const marcha of ['trote', 'livre'] as const) {
+      const k = cena(s, 0), c = criatura(FASES[2], traco(k, false)[0]), eventos: string[] = [];
+      c.tracar(traco(k, false), k.m, true, []);
+      c.finalizarRota([]);
+      for (let t = 0; t < 20 && !(k.pedra(c.pos) && !c.noAr()); t += DT) c.passo(DT, k.m, []);
+      const onde = { ...c.pos };
+      c.dirigir(normalized(sub(k.em(...k.t.margens[1]), c.pos)), marcha);
+      for (let t = 0; t < 0.6; t += DT) { c.passo(DT, k.m, []); eventos.push(...c.drenarEventos()); }
+      expect(eventos, marcha).toContain('ponte:desce');
+      expect(distance(c.pos, onde), marcha).toBeGreaterThan(PX / 2);
+    }
   }, 30_000);
 
   it('se a cratera leva uma pedra com ela em cima de outra, a travessia se desfaz e ela segue a nado', () => {

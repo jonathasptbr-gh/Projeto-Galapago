@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+import { semDesenho } from './sem_desenho.mjs';
+
+// O joystick invisível com toques reais do Chromium (CDP): a regra está em tests/joystick.test.ts; aqui, que cada dedo chega a ela.
+test.describe.configure({ mode: 'parallel' });
+
+const GRAU = Math.PI / 180;
+const voltas = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const errors = [];
+/** `touchStart` e `touchMove` levam todos os dedos na tela; `touchEnd`, os que saem (vazio, todos). */
+let toque;
+
+async function abrir(page, width, height, controle) {
+  test.setTimeout(900_000);
+  errors.length = 0;
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  page.on('crash', () => errors.push('A página do jogo encerrou inesperadamente'));
+  await semDesenho(page);
+  await page.setViewportSize({ width, height });
+  await page.addInitScript((c) => {
+    localStorage.setItem('galapago-camera-auto', '0');
+    if (c && !localStorage.getItem('galapago-controle')) localStorage.setItem('galapago-controle', c);
+  }, controle);
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+  await expect(page.locator('#loading')).toHaveClass(/off/);
+  const cdp = await page.context().newCDPSession(page);
+  toque = (type, pontos) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pontos.map(([x, y, id]) => ({ x, y, id })) });
+}
+/** No mundo: a janela pode trocar no meio, e a posição nela salta sem ela andar. */
+const ler = (page) => page.evaluate(() => {
+  const { corpo: c, janela: { origem }, rig } = window.__GALAPAGO__;
+  return { dirigindo: c.dirigindo(), correndo: c.correndo(), emRota: c.emRota(), traco: c.traco.length, x: c.pos.x + origem[0] * 32, y: c.pos.y + origem[1] * 32, yaw: rig.yaw };
+});
+
+test.afterEach(() => expect(errors).toEqual([]));
+
+for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
+  test(`${nome}: um dedo leva, o segundo gira ou corre, e solto ela para`, async ({ page }) => {
+    await abrir(page, l, a, 'joystick');
+    const x = l * 0.25, y = a * 0.6, x2 = l * 0.75, y2 = a * 0.4, antes = await ler(page);
+    await toque('touchStart', [[x, y, 1]]);
+    for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + k * 10, y, 1]]);
+    await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
+    const andando = await ler(page);
+    expect([andando.emRota, andando.traco]).toEqual([false, 0]);
+    // O segundo desliza: gira.
+    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
+    await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
+    for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
+    await expect.poll(async () => Math.abs(voltas((await ler(page)).yaw - andando.yaw))).toBeGreaterThan(40 * 0.35 * GRAU);
+    expect((await ler(page)).dirigindo).toBe(true);
+    // Volta o giro e dá meia-volta: por onde ela veio não há nada que a pare.
+    await toque('touchMove', [[x + 60, y, 1], [x2, y2, 2]]);
+    await toque('touchEnd', [[x2, y2, 2]]);
+    await toque('touchMove', [[x - 60, y, 1]]);
+    // Outro segura: corre até soltar.
+    await toque('touchStart', [[x - 60, y, 1], [x2, y2, 3]]);
+    await expect.poll(async () => (await ler(page)).correndo, { message: 'o segundo dedo que segura corre' }).toBe(true);
+    await toque('touchEnd', [[x2, y2, 3]]);
+    await expect.poll(async () => (await ler(page)).correndo).toBe(false);
+    await toque('touchEnd', []);
+    await expect.poll(async () => (await ler(page)).dirigindo).toBe(false);
+  });
+}
+
+test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', async ({ page }) => {
+  await abrir(page, 360, 780, null);
+  const botao = page.locator('#controleModo'), trocar = () => page.evaluate(() => document.getElementById('controleModo').click());
+  await expect(botao).toHaveText('CONTROLE: CAMINHO');
+  await toque('touchStart', [[120, 560, 1]]);
+  for (let k = 1; k <= 8; k++) await toque('touchMove', [[120 + k * 20, 560 - k * 20, 1]]);
+  await expect.poll(async () => (await ler(page)).emRota).toBe(true);
+  await trocar();
+  await expect(botao).toHaveText('CONTROLE: JOYSTICK INVISÍVEL');
+  // O dedo que desenhava não faz mais nada.
+  for (let k = 1; k <= 4; k++) await toque('touchMove', [[280 - k * 20, 400, 1]]);
+  await page.waitForTimeout(300);
+  let d = await ler(page);
+  expect([d.emRota, d.dirigindo]).toEqual([false, false]);
+  await toque('touchEnd', []);
+  await toque('touchStart', [[120, 560, 1]]);
+  for (let k = 1; k <= 5; k++) await toque('touchMove', [[120, 560 - k * 12, 1]]);
+  await expect.poll(async () => (await ler(page)).dirigindo).toBe(true);
+  await trocar();
+  await expect.poll(async () => { d = await ler(page); return [d.emRota, d.dirigindo]; }).toEqual([false, false]);
+  await toque('touchEnd', []);
+  await trocar();
+  expect(await page.evaluate(() => localStorage.getItem('galapago-controle'))).toBe('joystick');
+});

@@ -19,7 +19,7 @@ Arquivos: `sistemas/criatura.ts`, `sim/comandos.ts`, `sim/corpo.ts`
 
 O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo dela: faz nascer, dá o passo fixo (o mesmo em qualquer taxa de quadros), diz o que ela fez e onde aparece no quadro (`VistaDela`).
 
-O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
+O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o joystick, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
 - **Andar:** `dirigir` (na direção, sem rota, a trote ou na marcha `livre`, no quanto do trote que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
 - **Agir:** `correr`, `pararDeCorrer`, `pular` (o bote), `atirar`, `segundoToque` (a cratera, no tiro já solto) e `interromper` (corta a corrida, sem embalo).
@@ -97,7 +97,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **Shift** andando corre. Se a corrida para com ele apertado, volta assim que puder.
-- **No teclado não há contorno, travessia nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
+- **No teclado e no joystick não há contorno, travessia nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
@@ -126,6 +126,17 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 - `ler` vem depois do `mixer.update`, e `fixar` depois do `ler`. O `mixer` só reescreve o osso que mudou no clipe: sem `soltar` antes, a pose parada soma o `fixar` a cada quadro.
 - `natural` e `pouso` são medidos no `Lobo.glb`. Clipe novo pede medir de novo, e modelo sem esses ossos não tem trava.
 
+## Joystick invisível
+
+Arquivos: `sim/joystick.ts`
+
+O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam. **Conferir:** `joystick.test.ts` e o e2e `joystick`.
+
+- **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para; correndo, desliza um pouco. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
+- **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar gira a câmera. O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
+- **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
+- **Tiro:** sai para a frente dela, também com ela parada. Andar logo depois de tocar não o desfaz; correr, sim. A CÂMERA AUTO não vira a vista: segue o fim do caminho, e aqui não há um.
+
 ## Segurar é o mundo
 
 Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pose_corpo.ts`
@@ -151,7 +162,7 @@ Dados: `interagir.json`
 
 Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 
-**O toque não anda.** Andar é só pelo traço ou pelo teclado. Um toque só faz algo no meio de um traço, e fora dela (`toqueAtira`), ou com o tiro dela já solto.
+**O toque não anda.** Andar é só pelo traço, pelo joystick ou pelo teclado. No caminho, um toque só faz algo no meio de um traço, e fora dela (`toqueAtira`), ou com o tiro dela já solto.
 
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo.
 - **O toque nela é no desenho dela:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.

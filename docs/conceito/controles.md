@@ -9,23 +9,13 @@ O jogo é o mesmo em todo controle: mesmas ações, habilidades e regras. O que 
 | jeito | para quem | como anda |
 |---|---|---|
 | **Caminho** | celular, com um dedo | a trilha desenhada, desde o toque; é o padrão |
-| **[Joystick invisível](#joystick-invisível-decidido-pelo-operador)** | celular, com uma ou duas mãos | controle direto, sem nada desenhado na tela |
+| **[Joystick invisível](../guias/criatura.md#joystick-invisível)** | celular, com uma ou duas mãos | controle direto, sem nada desenhado na tela |
 | **Joystick na tela** | celular, com as duas mãos | controle direto, com botões |
 | **Teclado e mouse** | computador | controle direto, sem caminho, com a mesma adaptação |
 
 - **Dois modelos do joystick:** em pé, os controles ficam embaixo; deitado, um conjunto em cada lado da tela.
 - **Nada de misto:** caminho que começa como joystick foi testado e recusado (operador), por ser inconsistente. O caminho é só trilha.
-- **Escolhe-se em ⚙.** Primeiro o invisível, que basta por todo o esqueleto; o da tela, o teclado e o mouse vêm depois dele (operador). Os comandos são separados do gesto: todo jeito pede as mesmas ações.
-
-## Joystick invisível (decidido pelo operador)
-
-O mesmo jogo dos gestos, com o caminho trocado pela direção:
-
-- **Primeiro dedo:** arrastar, de onde ele tocou, dá a direção, do passo ao trote conforme a distância. Soltou, ela para.
-- **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar gira a câmera.
-- **Parada, com um dedo só:** toque, dois toques e segurar (interagir) como hoje.
-- **Dois dedos juntos** giram a câmera, e a pinça aproxima.
-- **Tiro:** vale a [mira](#mira) de quem não tem caminho: sai para a frente dela.
+- **Escolhe-se em ⚙.** O invisível já é do jogo e basta por todo o esqueleto; o da tela, o teclado e o mouse vêm depois dele (operador). Os comandos são separados do gesto: todo jeito pede as mesmas ações.
 
 ## Mira
 

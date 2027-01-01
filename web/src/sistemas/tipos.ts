@@ -16,7 +16,7 @@ import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
-import type { Caminho, Segurar } from '../sim/caminho';
+import type { Gesto, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
@@ -233,10 +233,14 @@ export interface FaceDoCaminho {
   desenhando(): boolean;
   /** O último ponto do traço em curso (px da simulação). */
   fim(): Vec2 | null;
-  /** O gesto do dedo que desenha, toca e segura; `null` antes da cena, quando a tela ainda não é do jogo. */
-  gesto(): Caminho | null;
+  /** O gesto do dedo que desenha ou leva, toca e segura; `null` antes da cena, quando a tela ainda não é do jogo. */
+  gesto(): Gesto | null;
   /** O desenho dela no chão. */
   readonly rota: PathView;
+  /** Os dedos a levam pelo joystick invisível, e não pelo caminho? */
+  noJoystick(): boolean;
+  /** Passa ao outro. O dedo que está na tela não vai junto: o que ele fazia acaba, com o caminho dela. */
+  trocarControle(): void;
   /** O multiplicador do jogador sobre o ganho do traço. */
   sensibilidade(): number;
   mudarSensibilidade(valor: number): void;

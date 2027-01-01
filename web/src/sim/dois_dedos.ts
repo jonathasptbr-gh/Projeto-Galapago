@@ -64,6 +64,8 @@ export interface MovimentoDedos {
   altura: number | null;
   /** O movimento é do dedo do gesto de um dedo (vai ao `Gestos.mover`). */
   doGesto: boolean;
+  /** É do dedo que desceu com o primeiro já desenhando. */
+  doSegundo: boolean;
 }
 
 /**
@@ -213,7 +215,7 @@ export class DoisDedos {
   }
 
   mover(id: number, p: PontoTela): MovimentoDedos {
-    const r: MovimentoDedos = { girarPx: 0, altura: null, doGesto: false };
+    const r: MovimentoDedos = { girarPx: 0, altura: null, doGesto: false, doSegundo: false };
     if (!this.dedos.has(id)) return r;
     const antes = this.dedos.get(id)!;
     this.dedos.set(id, { x: p.x, y: p.y });
@@ -223,6 +225,7 @@ export class DoisDedos {
     }
     if (this.modo === 'giro_traco' && id === this.giroDedo) {
       r.girarPx = p.x - antes.x;
+      r.doSegundo = true;
       return r;
     }
     if (this.modo !== 'decidindo' && this.modo !== 'pinca' && this.modo !== 'giro') return r;
@@ -261,6 +264,11 @@ export class DoisDedos {
     if (this.modo !== 'decidindo' && this.modo !== 'pinca' && this.modo !== 'giro') return false;
     this.modo = 'resto';
     return true;
+  }
+
+  /** Ele desceu com o primeiro já desenhando? */
+  segundo(id: number): boolean {
+    return this.modo === 'giro_traco' && id === this.giroDedo;
   }
 
   /** Um dedo saiu (ou foi cancelado). Devolve se ele era o do gesto de um dedo. */

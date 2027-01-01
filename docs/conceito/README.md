@@ -20,7 +20,7 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 | [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | E6 |
 | [combate](combate.md) | luta de leitura, motivo do conflito, builds, troca no recanto, raros | LU1 e RE1 |
 | [online](online.md) | coop, cosméticos, live service e o que já se prepara | — |
-| [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | E6a2, CT1 e CB1 |
+| [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | CT1 e CB1 |
 | [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | E6 e 19 |
 | [narrativa](narrativa.md) | pesquisador, simulação, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |

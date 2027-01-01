@@ -21,7 +21,7 @@ export interface Comandado {
 }
 
 /** O que quem pede pode perguntar ao corpo. */
-export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto'>>;
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'olhar' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto'>>;
 
 export interface Comandos {
   corpo(): FatosDoCorpo | null;

@@ -49,7 +49,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     const gesto = jogo.caminho.gesto();
     if (!gesto || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
     jogoNaTela.setPointerCapture(e.pointerId);
-    if (!gesto.desenhando()) {
+    if (!gesto.conduz()) {
       // Sem salto na barra: o dedo dela muda de lugar sem girar a vista.
       for (const [id, p] of dedosNoGiro.naTela()) {
         dedos.mover(id, p);
@@ -57,10 +57,11 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       }
     }
     dedosNoGiro.baixar(e.pointerId, naTela(e));
-    const descida = dedos.baixar(e.pointerId, naTela(e), gesto.desenhando(), jogo.camera.rig.height);
-    // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue); um 3º dedo não faz nada.
+    const descida = dedos.baixar(e.pointerId, naTela(e), gesto.conduz(), jogo.camera.rig.height);
+    // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue), ou faz o que o joystick diz; um 3º dedo não faz nada.
     // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço.
     if (descida === 'giro_traco' || descida === 'dois_dedos') jogo.camera.esperarOTraco();
+    if (descida === 'giro_traco') gesto.segundo?.baixar(e.pointerId, naTela(e), quandoFoi(e));
     if (descida === 'giro_traco' || descida === 'ignorar') return;
     if (descida === 'dois_dedos') {
       // Cancela o que o 1º dedo começou: segurando, o sprint para aqui (o soltar dele já não é do gesto e não o pararia).
@@ -75,17 +76,19 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     if (!gesto) return;
     const p = pontoDoDedo(e), mov = dedos.mover(e.pointerId, p);
     if (mov.altura !== null) jogo.camera.zoom(mov.altura);
-    girar(mov.girarPx);
+    if (!mov.doSegundo || !gesto.segundo || gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girar(mov.girarPx);
     if (mov.doGesto) gesto.mover(e.pointerId, p, quandoFoi(e));
   });
   jogoNaTela.addEventListener('pointerup', (e) => {
     const p = pontoDoDedo(e);
     dedosNoGiro.soltar(e.pointerId);
+    if (dedos.segundo(e.pointerId)) jogo.caminho.gesto()?.segundo?.soltar(e.pointerId, p, naTela(e), quandoFoi(e));
     if (dedos.soltar(e.pointerId)) jogo.caminho.gesto()?.soltar(e.pointerId, p, naTela(e), quandoFoi(e));
   });
   // Ser cancelado NÃO é soltar: o que o toque começou é anulado.
   jogoNaTela.addEventListener('pointercancel', (e) => {
     dedosNoGiro.soltar(e.pointerId);
+    if (dedos.segundo(e.pointerId)) jogo.caminho.gesto()?.segundo?.perder(e.pointerId);
     if (dedos.soltar(e.pointerId)) jogo.caminho.gesto()?.perder(e.pointerId);
   });
   // App ou aba em segundo plano com o dedo na tela: o toque foi interrompido (B2).

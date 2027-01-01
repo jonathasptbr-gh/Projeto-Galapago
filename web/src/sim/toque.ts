@@ -6,7 +6,7 @@ import { type Vec2, distance } from './vec';
  * toque simples faz.
  *
  * - O toque atira para o destino do traço em curso (R42); sem traço, nada
- *   acontece. Andar é só pelo traço.
+ *   acontece. No joystick, o destino é a frente dela.
  * - O toque no próprio animal não atira.
  */
 

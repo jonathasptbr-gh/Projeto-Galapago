@@ -59,7 +59,16 @@ export function acaoDoGesto(gesto: string, mapa: Record<string, string>): string
   return gesto === 'segurar_fim' ? 'soltar_segurar' : null;
 }
 
-export type Caminho = ReturnType<typeof criarCaminho>;
+/** O segundo dedo, com o primeiro já andando. */
+export interface SegundoDedo {
+  baixar(dedo: number, p: Vec2, t: number): void;
+  /** Devolve se ele gira a câmera. */
+  mover(dedo: number, p: Vec2, t: number): boolean;
+  soltar(dedo: number, p: Vec2, sob: Vec2, t: number): void;
+  perder(dedo: number): void;
+}
+/** O que todo jeito de jogar com os dedos sabe fazer: o caminho e o joystick (`sim/joystick`). */
+export type Gesto = ReturnType<typeof criarCaminho>;
 
 export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string> }, le: LeituraDoCaminho) {
   const gestos = new Gestos(cfg.limiares);
@@ -257,6 +266,10 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
 
     // ------------------------------------------------------------ as perguntas
     desenhando: (): boolean => gestos.desenhando(),
+    /** O primeiro dedo já a leva: outro que desça não forma par com ele. */
+    conduz: (): boolean => gestos.desenhando(),
+    /** Sem ele, o segundo dedo só gira a câmera. */
+    segundo: null as SegundoDedo | null,
     planejando: (): boolean => gestos.planejando(),
     /** O último ponto do traço em curso no chão. */
     fim: (): Vec2 | null => pontos.at(-1) ?? null,

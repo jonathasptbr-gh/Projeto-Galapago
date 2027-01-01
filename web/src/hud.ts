@@ -6,6 +6,7 @@ import { rotuloVelocidade, sliderDaVelocidade, velocidadeDoSlider } from './sim/
 export interface HudCallbacks {
   onPuloAuto(): void;
   onCameraAuto(): void;
+  onControle(): void;
   onVelocidade(v: number): void;
   /** Sensibilidade do traço do dedo (0,5× a 3×). */
   onSensTraco(v: number): void;
@@ -25,6 +26,7 @@ export class Hud {
   private readonly fpsEl = document.getElementById('fps')!;
   private readonly fpsPotencialEl = document.getElementById('fpsPotencial');
   private readonly puloBtn = document.getElementById('puloAuto') as HTMLButtonElement;
+  private readonly controleBtn = document.getElementById('controleModo') as HTMLButtonElement;
   private readonly cameraBtn = document.getElementById('cameraAuto') as HTMLButtonElement;
   private readonly velocidadeEl = document.getElementById('velocidade') as HTMLInputElement;
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
@@ -53,6 +55,7 @@ export class Hud {
     this.modoBtn?.addEventListener('click', cb.onModo);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
+    this.controleBtn.addEventListener('click', cb.onControle);
     this.climaForcadoBtn.addEventListener('click', cb.onClimaForcado);
     this.velocidadeEl.addEventListener('input', () => {
       const v = velocidadeDoSlider(Number(this.velocidadeEl.value));
@@ -81,6 +84,10 @@ export class Hud {
   /** Rótulo do MODO (`ROTULO_MODO`), inteiro. */
   setModo(rotulo: string): void {
     if (this.modoBtn) this.modoBtn.textContent = rotulo;
+  }
+
+  setControle(joystick: boolean): void {
+    this.controleBtn.textContent = `CONTROLE: ${joystick ? 'JOYSTICK INVISÍVEL' : 'CAMINHO'}`;
   }
 
   setCameraAuto(on: boolean): void {
