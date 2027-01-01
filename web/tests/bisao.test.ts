@@ -60,9 +60,10 @@ describe('a forma', () => {
     const a = nova(), { position, skinIndex, skinWeight } = a.corpo.malha.geometry.attributes, { index } = a.corpo.malha.geometry;
     const nomes = a.corpo.malha.skeleton.bones.map((b) => Object.keys(a.corpo.juntas).find((n) => a.corpo.juntas[n] === b)!);
     const so = (v: number, n: string): boolean => nomes[skinIndex.getX(v)] === n && skinWeight.getX(v) > 0.99, todos = Array.from({ length: position.count }, (_, v) => v);
+    // Da coxa de trás, também o anel abaixo da tampa: a tira entre os dois pega a luz do mesmo jeito.
     const tampas = ['coxaFE', 'coxaFD', 'coxaTE', 'coxaTD', 'rabo1'].map((n) => {
       const dele = todos.filter((v) => so(v, n)), alto = Math.max(...dele.map((v) => position.getY(v))), frente = Math.max(...dele.map((v) => position.getZ(v)));
-      return { n, v: dele.filter((v) => (n === 'rabo1' ? position.getZ(v) > frente - 0.05 : position.getY(v) > alto - 0.03)) };
+      return { n, v: dele.filter((v) => (n === 'rabo1' ? position.getZ(v) > frente - 0.05 : position.getY(v) > alto - (n[4] === 'T' ? 0.12 : 0.03))) };
     });
     const canto = (i: number): number => (index ? index.getX(i) : i), tronco: number[][] = [];
     // Só a casca do tronco, a primeira do molde (14 lados, 10 gomos e as duas tampas): o tufo não esconde nada.
@@ -78,6 +79,15 @@ describe('a forma', () => {
       }
     }
     expect([...fora]).toEqual([]);
+  });
+
+  it('onde a coxa sai do corpo, ela recebe a luz de lado, sem clarear como o que se vira para cima', () => {
+    const a = nova(), { position: p, normal: n, skinIndex } = a.corpo.malha.geometry.attributes, coxa = a.corpo.malha.skeleton.bones.indexOf(a.corpo.juntas.coxaTE);
+    // Os anéis da coxa na emenda, sem os tufos, que não têm a altura deles.
+    const emenda = Array.from({ length: p.count }, (_, v) => v).filter((v) => skinIndex.getX(v) === coxa && Math.abs(p.getY(v) - 0.92) < 0.01 && p.getX(v) > 0.3);
+    const lisos = emenda.filter((v) => Math.abs(n.getY(v)) < 0.01);
+    expect(lisos.length).toBeGreaterThanOrEqual(10);
+    for (const v of lisos) expect(n.getX(v)).toBeGreaterThan(0);
   });
 
   it('nenhuma pose fura o chão, e as que se repetem são contínuas na volta do ciclo', () => {

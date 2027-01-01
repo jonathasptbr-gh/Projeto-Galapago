@@ -1,6 +1,6 @@
 /** O BISÃO: grande e pesado. A corcova em cima das patas da frente, a cabeça enorme, larga e baixa, encostada no peito, e a manta de pelo da frente fazem a silhueta. */
 import { clamp01, smoothstep } from '../sim/rng';
-import { soma, type V3 } from '../sim/v3';
+import { soma, unit, type V3 } from '../sim/v3';
 import type { Forma } from './forma';
 import { bola, casca, dosDoisLados, type Anel, type Molde, type Preso } from './molde';
 import { couroDosAneis, deCima, fiosDoTrecho, pelagem, type Trecho } from './pelo';
@@ -29,17 +29,23 @@ type Perfil = readonly (readonly [number, number, number, number, number])[];
 /** A dianteira sustenta a corcova, a prumo: antebraço de músculo cheio, o joelho marcado, a canela enxuta e o boleto antes do casco. */
 const DIANTEIRA: Perfil = [[0.9, 0.12, 0.17, -0.02, 0], [0.74, 0.17, 0.2, -0.01, 0], [0.61, 0.158, 0.178, 0.01, 0], [0.5, 0.112, 0.128, 0.008, 0], [0.425, 0.108, 0.122, 0.018, 0.5], [0.35, 0.078, 0.086, 0.004, 1], [0.22, 0.072, 0.08, -0.004, 1], [0.12, 0.09, 0.1, 0.004, 1.6]];
 /** A traseira: coxa e quadril cheios, que se fundem na garupa, e a canela quase a prumo do jarrete ao casco. */
-const TRASEIRA: Perfil = [[1.0, 0.12, 0.2, 0.08, 0], [0.82, 0.19, 0.26, 0.09, 0], [0.66, 0.17, 0.215, 0.06, 0], [0.53, 0.118, 0.142, 0.005, 0], [0.43, 0.09, 0.108, -JARRETE, 0.5], [0.34, 0.074, 0.082, -0.02, 1], [0.21, 0.07, 0.078, -0.006, 1], [0.11, 0.088, 0.096, 0, 1.6]];
+const TRASEIRA: Perfil = [[1.0, 0.08, 0.13, 0.08, 0], [0.92, 0.145, 0.215, 0.085, 0], [0.82, 0.19, 0.26, 0.09, 0], [0.66, 0.17, 0.215, 0.06, 0], [0.53, 0.118, 0.142, 0.005, 0], [0.43, 0.09, 0.108, -JARRETE, 0.5], [0.34, 0.074, 0.082, -0.02, 1], [0.21, 0.07, 0.078, -0.006, 1], [0.11, 0.088, 0.096, 0, 1.6]];
+
+/** Daqui para cima (m) a perna se funde no corpo. */
+const EMENDA = 0.8;
 
 function perna(m: Molde, x: number, z: number, l: string, perfil: Perfil, manta: boolean): void {
   const ossos = [`coxa${l}`, `canela${l}`, `pe${l}`], casco = perfil[perfil.length - 1][1];
   const aneis = perfil.map(([y, w, cima, dz, j]): Anel => ({ c: [x, y, z + dz], w, cima, j: j % 1 ? [ossos[Math.floor(j)], ossos[Math.floor(j) + 1], j % 1] : ossos[j] }));
   // A calça: o pelo comprido da perna da frente, até o joelho; na de trás, curto.
-  peludo(m, aneis, [{ de: 0.4, ate: manta ? 2.5 : 2.2, passo: manta ? 0.09 : 0.12, fio: () => ({ longo: manta ? 0.15 : 0.13, larg: 0.085, sai: manta ? 0.022 : 0.006, corre: 1, tom: manta ? 'manta' : 'corpo', ponta: manta ? 'mancha' : 'corpo' }) }]);
+  peludo(m, aneis, [{ de: manta ? 0.4 : 0.9, ate: manta ? 2.5 : 3.2, passo: manta ? 0.09 : 0.12, fio: () => ({ longo: manta ? 0.15 : 0.13, larg: 0.085, sai: manta ? 0.022 : 0.006, corre: 1, tom: manta ? 'manta' : 'corpo', ponta: manta ? 'mancha' : 'corpo' }) }]);
   const joelho = aneis.findIndex((a) => typeof a.j !== 'string');
   // A perna se fecha dentro do corpo: a tampa do alto, chata, pegaria a luz como um risco.
   const { c: [, y, zAlto], w, cima } = aneis[0], dentro: Anel = { c: [x * 0.7, y + 0.09, zAlto], w: w * 0.3, cima: cima * 0.4, j: ossos[0] };
+  const de = m.pos.length / 3;
   casca(m, [dentro, ...aneis], 8, (_, k) => (k <= joelho ? (manta ? 'manta' : 'corpo') : k === joelho + 1 ? 'mancha' : 'ponta'));
+  // O alto dela recebe a luz de lado, como o flanco de onde sai: virado um pouco para cima, clareava num retângulo.
+  for (let v = de; v < m.pos.length / 3; v++) if (m.pos[3 * v + 1] > EMENDA) m.normal[v] = unit([(m.pos[3 * v] - x) / w, 0, (m.pos[3 * v + 2] - zAlto) / cima]);
   casca(m, [{ c: [x, 0.13, z + 0.01], w: casco * 1.1, cima: casco * 1.22, j: ossos[2] }, { c: [x, 0, z + 0.03], w: casco * 1.22, cima: casco * 1.42, j: ossos[2] }], 7, 'casco');
 }
 
