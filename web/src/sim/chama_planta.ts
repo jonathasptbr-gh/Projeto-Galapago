@@ -67,8 +67,9 @@ export class PlantasEmChamas {
           para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: false, baixo: forca, sobe: (0.5 * v.alto + 1.5 * porteDaChama(v.alto)) * (0.35 + 0.65 * forca), copa: 0 });
           continue;
         }
-        const foi = 1 - r, { tronco, copa } = partesDaArvore(foi), quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r);
-        para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: true, baixo: quente * (0.5 + 0.5 * tronco), sobe: 1 + v.alto * 0.5 * smoothstep(-0.02, 0.08, foi) * (0.03 + 0.97 * tronco ** 3), copa: copa * quente });
+        // A folha é fina: pega depressa e acaba com a copa. A madeira segue forte, do pé aos galhos, até quase o fim.
+        const foi = 1 - r, quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r), folha = smoothstep(0.03, 0.13, foi) * (1 - smoothstep(0.35, 0.7, foi));
+        para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: true, baixo: quente, sobe: 1 + v.alto * 1.1 * smoothstep(-0.02, 0.3, foi) * (1 - 0.6 * smoothstep(0.85, 1, foi)), copa: folha * quente });
       }
     }
     return para;

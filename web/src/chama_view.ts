@@ -33,6 +33,8 @@ export const FATOR_DA_CHAMA = 3;
 export const MAX_PEDACOS = 1800;
 /** Bolas por nuvem de fumaça; a alta, maior, tem uma a menos, e a rasteira, que se junta à do lado, duas. */
 const BOLAS = 4;
+/** Fagulhas que sobem com cada nuvem nova. */
+const FAGULHAS = 3;
 /** A inclinação do chão nunca chega aqui: abaixo disto a instância é uma nuvem, e o que falta é quantas bolas ela tem. */
 const NUVEM = -8;
 
@@ -154,7 +156,22 @@ void main() {
   vH = 1.0;
   if (iB.w < ${NUVEM.toFixed(1)}) {
     // Uma nuvem: bolas em volta do centro, que se esticam no rumo em que ela anda. iA: centro e raio; iB: idade, sorteio, força, bolas.
-    if (k >= ${NUVEM.toFixed(1)} - iB.w) { some(); return; }
+    float bolas = ${NUVEM.toFixed(1)} - iB.w;
+    if (k >= bolas) {
+      // As fagulhas que sobem com a fumaça nova: cada uma nasce no fogo, sobe torta e se apaga. A rasteira não as tem.
+      float j = k - bolas, z = h1(vec2(iB.y * 213.0, j)), g = uT * (0.28 + 0.3 * z) + z * 9.0, t = fract(g), gira = 6.28 * h1(vec2(iB.y * 77.0 + j, mod(floor(g), 512.0)));
+      if (bolas < ${(BOLAS - 1.5).toFixed(1)} || j > ${(FAGULHAS - 0.5).toFixed(1)} || iB.x > 0.7) { some(); return; }
+      c = iA.xyz + vec3(cos(gira) * (0.25 + 0.5 * t) + 0.14 * sin(t * 11.0 + gira), t * (1.6 + 1.8 * z) - 0.5, sin(gira) * (0.25 + 0.5 * t) + 0.14 * cos(t * 9.0 + gira)) + 0.6 * t * vec3(uVento.x, 0.0, uVento.y);
+      r = 0.065 * (1.0 - 0.6 * t); calor = 0.9 - 0.4 * t; sorte = z;
+      forca = sv(0.0, 0.08, t) * sv(1.0, 0.6, t) * sv(0.7, 0.4, iB.x); lado = vec2(0.7, 1.4);
+      vec4 m = viewMatrix * vec4(c, 1.0);
+      forca *= sv(1.4, 4.0, -m.z);
+      vP = vec4(position.xy, position.xy * lado);
+      vD = vec4(calor, sorte, forca, -m.z);
+      m.xy += vP.zw * r;
+      gl_Position = projectionMatrix * m;
+      return;
+    }
     float u = iB.x, s = iB.y, a = 6.2832 * (s + k * 0.27) + u * (s - 0.5) * 3.0, e = 0.3 + 0.4 * h1(vec2(s * 91.0, k));
     c = iA.xyz + iA.w * vec3(cos(a) * e, (h1(vec2(s * 57.0, k)) - 0.4) * 0.8, sin(a) * e);
     r = iA.w * (0.62 + 0.34 * h1(vec2(s * 33.0, k)));
@@ -703,7 +720,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       [grumos.material, leito.material] = antiga ? deAntes : daqui;
       if (antiga) U.uNivel.value.fromArray(NIVEIS_DOS_GRUMOS[nivel]);
       U.uLinguas.value = nivel === INTEIRA ? 2 : 1;
-      geo.setDrawRange(0, Math.max(BOLAS, antiga ? NIVEIS_DOS_GRUMOS[nivel][0] + NIVEIS_DOS_GRUMOS[nivel][1] : veus) * 6);
+      geo.setDrawRange(0, Math.max(BOLAS + FAGULHAS, antiga ? NIVEIS_DOS_GRUMOS[nivel][0] + NIVEIS_DOS_GRUMOS[nivel][1] : veus) * 6);
       encher(q);
       cola.visible = caixa[2] > caixa[0] && caixa[3] > caixa[1];
       UC.uCaixa.value.fromArray(caixa);

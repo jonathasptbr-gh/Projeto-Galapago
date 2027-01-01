@@ -91,19 +91,24 @@ float forma(vec3 p, out float alto) {
   alto = vapor = 0.0;
   bool embaixo = m.b > 0.02 && y < m.g * 2.3;
   vec4 c = uTemCopa > 0.5 ? textureLod(tN, uv, 0.0) : vec4(0.0);
-  // A folhagem e a madeira desta coluna (menos torta: a chama fica presa ao que arde).
-  vec2 v = c.g + c.b > 0.02 ? textureLod(tF3, vec3((p.xz + torto * 0.5) * uMapa.xy + uMapa.zw, y * uAlto), 0.0).rg : vec2(0.0);
+  // A folhagem e a madeira deste ponto: pouco torta e pouco levada pelo vento, para a chama ficar presa ao que arde.
+  vec2 v = c.g + c.b > 0.02 ? textureLod(tF3, vec3((p.xz + (w.rg - 0.5) * 0.45 - uVento * 0.22) * uMapa.xy + uMapa.zw, y * uAlto), 0.0).rg : vec2(0.0);
   bool planta = v.r * c.b > 0.01 || v.g * c.g > 0.01;
   pula = planta ? 0.0 : c.g + c.b > 0.02 ? 0.12 : max(0.0, m.b > 0.02 ? y - m.g * 2.3 : 0.3);
   if (!embaixo && !planta) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
   vec4 l = texture(t3, vec3(q.x, uT * 0.55, q.y) / 2.3 + vec3(0.37, 0.0, 0.11));
   float pico = sv(0.32, 0.8, l.b * 0.62 + l.a * 0.38);
-  float H = m.g * (0.22 + 2.1 * pico * pico);
-  float n = texture(t3, vec3(q.x, p.y * 0.26 - sobe * 0.6, q.y) / 1.9 + w.brg * 0.2).a - 0.5;
-  dobra = n * 0.75 + (w.b - 0.5) * 0.45;
+  // A beira do fogo é falha: focos pegados e soltos, com vãos entre eles; o meio segue cheio.
+  m.b = max(0.0, m.b - 0.95 * sv(1.0, 0.5, solto) * sv(0.62, 0.34, l.g * 0.7 + l.a * 0.3));
+  float H = m.g * (0.3 + 1.9 * pico * pico);
+  // Fios em pé: finos de lado, compridos para cima, e correm para o alto.
+  float n = texture(t3, vec3(q.x, p.y * 0.2 - sobe * 0.5, q.y) / 1.7 + w.brg * 0.16).a - 0.5;
+  dobra = n * 0.9 + (w.b - 0.5) * 0.35;
   alto = y / H;
-  float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.55 + 0.95 * sobeN) * m.b;
+  // No alto a língua se parte: onde a nuvem que sobe é rala, abre um vão, e a ponta segue solta até sumir.
+  float sobeN = clamp(alto, 0.0, 1.3), parte = sv(0.45, 1.0, alto) * sv(0.52, 0.34, w.b);
+  float d = m.b * (1.02 - alto * (0.62 + 0.24 * alto)) - 0.14 + n * (0.5 + 1.5 * sobeN) * m.b - 0.55 * parte;
   d = min(d, (y + 0.12) * 5.0);
   if (!embaixo) d = -0.5;
   else {
@@ -112,11 +117,13 @@ float forma(vec3 p, out float alto) {
   }
   if (planta) {
     // A língua sai da folha e do galho e sobe; o sorteio dela diz até onde, e a ponta afina sozinha.
-    float solta = 0.86 - 0.66 * pico * c.b, folha = c.b < 0.02 ? -0.5 : v.r - solta + n * (0.25 + 0.75 * (1.0 - v.r));
-    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.62 + 0.45 * pico + n * 0.5;
-    float e = max(folha, casca);
-    vapor = max(vapor, 0.7 * sv(-0.28, 0.2, e + n * 0.4) * sv(0.0, 0.2, max(v.r * c.b, v.g * c.g)));
-    if (e > d) { d = e; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
+    // Acima da folha ela afina em fios, se parte e some.
+    float parteP = sv(0.54, 0.34, w.b), solta = 1.0 - 0.55 * pico * c.b;
+    float folha = c.b < 0.02 ? -0.5 : v.r - solta + n * (0.9 + 1.5 * (1.0 - v.r)) - 0.5 * sv(0.8, 0.4, v.r) * parteP;
+    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.74 + 0.45 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
+    float e = max(folha, casca) * 0.85;
+    vapor = max(vapor, 0.6 * sv(-0.3, 0.15, e + n * 0.3) * sv(0.05, 0.35, max(v.r * c.b, v.g * c.g)));
+    if (e > d) { d = e; dobra = dobra * 1.3 - 0.05; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
   }
   return d;
 }
@@ -130,9 +137,12 @@ void main() {
   float da = dot(a - uOlho, uFrente), db = dot(b - uOlho, uFrente);
   vec3 dir = (b - a) / (db - da);
   // Sobre o fogo ela é rala: cheia, sujaria o claro.
-  nevoa *= 1.0 - 0.8 * sv(0.08, 0.5, textureLod(tC, (a + dir * (fundoS - da)).xz * uMapa.xy + uMapa.zw, 0.0).r);
+  float rala = 1.0 - 0.8 * sv(0.08, 0.5, textureLod(tC, (a + dir * (fundoS - da)).xz * uMapa.xy + uMapa.zw, 0.0).r);
+  rala = mix(rala, 1.0, min(1.0, s.r * 4.0));
+  nevoa *= rala;
   if (I.x > 900.0 && nevoa < 0.004) return;
-  vec3 fumaca = s.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * sf.b;
+  // O que veio da lista: a fumaça e, no calor (R), as fagulhas que ela leva.
+  vec3 fumaca = cor(0.66) * 1.5 * s.r + s.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * sf.b;
   vec3 C = vec3(0.0);
   float A = 0.0, D = 0.0, somaF = 0.0, antes = 0.0, andou = 0.0;
   bool fumou = nevoa < 0.004;
@@ -151,13 +161,13 @@ void main() {
     t += passo * (par.x * 0.5 + abs(par.x - par.y) * 0.25 + 0.125);
     for (int i = 0; i < N; i++) {
       if (t > fim || A > 0.97) break;
-      if (!fumou && t > fundoS) { C += (1.0 - A) * fumaca * nevoa; somaF = (1.0 - A) * nevoa; A += somaF; D += somaF * fundoS; fumou = true; }
+      if (!fumou && t > fundoS) { C += (1.0 - A) * fumaca * rala; somaF = (1.0 - A) * nevoa; A += somaF; D += somaF * fundoS; fumou = true; }
       float alto, d = forma(a + dir * (t - da), alto), anda = d > -0.1 || vapor > 0.0 ? passo : max(passo * 1.5, 0.6 * pula / porM);
-      float corpo = CORPO * sv(0.0, 0.4, d), ralo = VAPOR * vapor * (1.0 - sv(0.0, 0.2, d)), junto = corpo + ralo;
+      float corpo = CORPO * sv(0.0, 0.62, d), ralo = VAPOR * vapor * (1.0 - sv(0.0, 0.2, d)), junto = corpo + ralo;
       if (junto + antes > 0.0) {
         // A média com o passo de antes: sem ela a entrada do raio deixaria curvas de nível.
         float k = (1.0 - exp(-0.5 * (junto + antes) * andou * porM)) * (1.0 - A) * sv(1.4, 4.0, t), h = clamp(alto, 0.0, 1.0);
-        float calor = clamp(0.3 + 0.75 * max(d, 0.0) + dobra + 0.16 * (1.0 - 2.0 * h), 0.1, 0.72), so = ralo / max(junto, 1e-3);
+        float calor = clamp(0.2 + 1.05 * max(d, 0.0) + dobra + 0.16 * (1.0 - 2.0 * h), 0.1, 0.74), so = ralo / max(junto, 1e-3);
         // O véu acende mais do que tapa: por ele se vê o que está atrás.
         C += k * mix(cor(calor), cor(0.27 - 0.1 * h), so); k *= 1.0 - 0.45 * so; A += k; D += k * t;
       }
@@ -166,7 +176,7 @@ void main() {
       passo *= cresce;
     }
   }
-  if (!fumou) { float k = (1.0 - A) * nevoa; C += fumaca * k; somaF = k; A += k; D += k * fundoS; }
+  if (!fumou) { float k = (1.0 - A) * nevoa; C += fumaca * (1.0 - A) * rala; somaF = k; A += k; D += k * fundoS; }
   oCor = vec4(C, A);
   oFundo = vec4(D, somaF, 0.0, A);
 }`;

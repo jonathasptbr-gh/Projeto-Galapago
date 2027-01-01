@@ -7,6 +7,7 @@ import { type CampoDaChama, type ChaoDaChama } from './chama';
 import { porteDaChama } from './chama_altura';
 import type { CorpoEmChamas } from './chama_planta';
 import { type ArvoreDesenhada, FolhagemEmChamas } from './chama_folhagem';
+import { ruidoValor } from './mapa/ruido';
 import { smoothstep } from './rng';
 
 /** Pontos do mapa por metro. */
@@ -14,6 +15,8 @@ export const POR_METRO = 2;
 /** Uma coluna com fogo: centro (x, z), meia largura, de onde a onde ela vai (y). */
 export const CAMPOS_DA_CAIXA = 5;
 const MAX_CAIXAS = 900;
+/** O quanto a beira do fogo se entorta (m, de ponta a ponta). */
+const ENTORTA = 1.5;
 
 export class MapaDoVolume {
   readonly largura: number;
@@ -28,6 +31,8 @@ export class MapaDoVolume {
   temCopa = false;
   /** Muda a cada passo: o desenho sobe de novo. */
   vez = 0;
+  /** Quanto cada ponto lê o fogo ao lado (m): sem isto a beira sairia nos quadrados das células. */
+  private readonly torta: Float32Array;
   private suja: [number, number, number, number] = [0, 0, 0, 0];
 
   /** As alturas se guardam a partir de `yBase`: números pequenos cabem em 16 bits. */
@@ -36,6 +41,11 @@ export class MapaDoVolume {
     this.altura = fileiras * POR_METRO;
     this.baixo = new Float32Array(this.largura * this.altura * 4);
     this.copa = new Float32Array(this.largura * this.altura * 4);
+    this.torta = new Float32Array(this.largura * this.altura * 2);
+    for (let b = 0; b < this.altura; b++) for (let a = 0; a < this.largura; a++) for (let k = 0; k < 2; k++) {
+      const x = origem[0] + a / POR_METRO, z = origem[1] + b / POR_METRO;
+      this.torta[(b * this.largura + a) * 2 + k] = ENTORTA * (ruidoValor(x / 1.7, z / 1.7, 61 + k) + 0.5 * ruidoValor(x / 0.8, z / 0.8, 67 + k) - 0.75);
+    }
     this.folhagem = new FolhagemEmChamas(celulas, fileiras, origem);
   }
 
@@ -62,7 +72,7 @@ export class MapaDoVolume {
     for (let b = b0; b < b1; b++) for (let a = a0; a < a1; a++) {
       const p = (b * W + a) * 4, cx = (a + 0.5) / POR_METRO, cz = (b + 0.5) / POR_METRO;
       baixo[p] = alturaEm(cx, cz) - yBase;
-      const q = macio(campo.macio, cx - 0.5, cz - 0.5), base = macio(campo.base, cx - 0.5, cz - 0.5), h = macio(campo.alta, cx - 0.5, cz - 0.5);
+      const tx = cx - 0.5 + this.torta[(b * W + a) * 2], tz = cz - 0.5 + this.torta[(b * W + a) * 2 + 1], q = macio(campo.macio, tx, tz), base = macio(campo.base, tx, tz), h = macio(campo.alta, tx, tz);
       const porte = porteDaChama(Math.max(h, 0.3));
       baixo[p + 1] = Math.max(0.35, porte * 1.8 * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
       baixo[p + 2] = smoothstep(0.08, 0.5, base) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
