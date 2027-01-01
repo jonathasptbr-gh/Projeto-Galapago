@@ -113,11 +113,6 @@ const base = await abrirPreview(arg('dist', undefined)), b = await abrirChromium
 const p = await b.newPage({ viewport: { width: 412, height: 826 }, hasTouch: true, isMobile: true });
 p.on('pageerror', (e) => console.error('pageerror', e.message));
 p.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 600)); });
-// Nem todo lugar que o jogo sabe achar tem botão em ⚙: o do RIO faz as vezes.
-if (ir && ir !== 'rio') await p.route((u) => u.searchParams.has('semente'), async (rota) => {
-  const resposta = await rota.fetch(), texto = await resposta.text();
-  await rota.fulfill({ response: resposta, body: texto.includes(`id="ir_${ir}"`) ? texto : texto.replace('id="ir_rio"', `id="ir_${ir}"`) });
-});
 await p.goto(`${base}?${ir ? 'semente=42' : 'ensaio=1'}`, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction((ir) => (ir ? window.__GALAPAGO__?.testeGpu : window.__GALAPAGO__?.mapaTestes?.()), ir, { timeout: 300_000 });
 if (arg('modo', null) === 'artistico') await p.evaluate(() => document.getElementById('modo').click());
