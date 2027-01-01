@@ -11,7 +11,7 @@ streaming.trocar =janela streaming.descartar =descarte streaming.refazer =refeit
 streaming.refazerDeNovo =refeitos streaming.descartarDeNovo =descarte
 criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou) interacao.passo(fatos) +vida_eventos
 fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
-relevo.cratera(fatos) fogo.impactos(fatos) =acoes
+relevo.cratera(fatos) fogo.impactos(fatos) corte.passo copas.cortadas(caiu) =acoes
 agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua
 fogo.passo fogo.copas copas.queimadas(comCopa) =fogo
 caminho.passo =caminho criatura.vista =lobo

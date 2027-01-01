@@ -52,11 +52,13 @@ import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
-import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
+import { medirCortada, type MedidaCortada } from './arvore_cortada';
+import { CURVA_FATOR, curvarPonto, direcaoLocal, type CurvaArvore } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { ancoraNaAntiga, nomeDaAntigaInteira } from './arvore_antiga';
+import type { ArvoreDePe } from './corte';
 import { MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
@@ -661,6 +663,46 @@ export function galhoDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): number | n
   const sy = esc.base * esc.fatorAltura;
   const pe = peDoTronco(malha);
   return Math.max(0, enc * sy - (pe ? ENTERRA_PE * pe.altura * sy : 0) - 0.02);
+}
+
+/**
+ * VF1e: a árvore como o corte a lê (`sim/corte`): a altura até o topo e o raio do tronco na altura `corteEm(altura)`, o lado mais
+ * fino dele. `null`: o asset não a desenha, ou só traz o resumo.
+ */
+export function troncoDePe(
+  asset: AssetPlanoFlora, a: ArvoreMapa, semente: number, chaoEm: (x: number, z: number) => number, corteEm: (altura: number) => number,
+): ArvoreDePe | null {
+  const esc = escolhaDaArvore(asset, a), casca = cascaDaArvore(asset, a, semente, chaoEm);
+  if (!esc || !casca) return null;
+  const topo = Math.max(faixaYDaMalha(asset.meshes[esc.par.tronco])?.[1] ?? 0, faixaYDaMalha(asset.meshes[esc.par.copa])?.[1] ?? 0);
+  const altura = topo * esc.base * esc.fatorAltura + baseDoTronco(asset, esc, a, chaoEm) - chaoEm(a.x, a.z), h = corteEm(altura);
+  const meia = (lado: number): number => {
+    const [ax, az] = casca(h, lado), [bx, bz] = casca(h, lado + Math.PI);
+    return Math.hypot(ax - bx, az - bz) / 2;
+  };
+  return { x: a.x, z: a.z, altura, raio: Math.min(...[0, 1, 2, 3].map((k) => meia((k * Math.PI) / 4))) };
+}
+
+const cortadasMedidas = new WeakMap<object, MedidaCortada>();
+/** VF1e: onde se corta a malha da espécie (`Troncos_<Espécie>_<n>`) e como ela deita; `null` sem os vértices. */
+export function medidaCortada(asset: AssetPlanoFlora, tronco: string): MedidaCortada | null {
+  const malha = asset.meshes[tronco];
+  if (!malha?.v || malha.v.length < 9) return null;
+  let m = cortadasMedidas.get(malha);
+  if (!m) cortadasMedidas.set(malha, (m = medirCortada({ v: malha.v }, Math.max(faixaYDaMalha(malha)?.[1] ?? 0, faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')])?.[1] ?? 0), peDoTronco(malha)?.altura ?? 0)));
+  return m;
+}
+
+/** VF1e: como o plano desenha a árvore: as malhas, a altura da base, a escala (largura, altura), a cor e a curva do tronco. */
+export function arvoreDesenhada(asset: AssetPlanoFlora, a: ArvoreMapa, semente: number, chaoEm: (x: number, z: number) => number): { tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null } | null {
+  const esc = escolhaDaArvore(asset, a);
+  if (!esc) return null;
+  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z) ?? tortaPeloVento(a.x, a.z, semente);
+  const c = inc && curvaDoTronco(asset, esc.par, inc, a.giro);
+  return {
+    tronco: esc.par.tronco, y: baseDoTronco(asset, esc, a, chaoEm), largura: esc.base * esc.fatorLargura, altura: esc.base * esc.fatorAltura,
+    cor: corDaArvore(a, Math.floor(a.x), Math.floor(a.z)), curva: c && { dx: c[0], dz: c[1], angulo: c[2], comprimento: c[3] },
+  };
 }
 
 /** Variantes que o asset traz para a espécie (`Troncos_Mata_0/1` → 2). */

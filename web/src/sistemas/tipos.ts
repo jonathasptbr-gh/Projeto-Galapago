@@ -20,11 +20,14 @@ import type { Gesto, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
+import type { Golpe } from '../sim/corte';
+import type { CorteNoDesenho } from '../fogo_view';
 import type { Fogo } from '../sim/fogo';
 import type { Fazer } from '../sim/interagir';
 import type { CorpoNoFogo } from '../sim/queimadura';
 import type { PontoPerto } from '../sim/som';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
+import type { AguaFixa } from '../sim/mapa/relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
@@ -181,6 +184,8 @@ export interface FaceDoChao {
   apoioAlto(x: number, z: number): number | null;
   /** O topo da água da grade; `-Infinity` no seco. Com `correndo`, só o da que leva quem corre por cima. */
   lamina(x: number, z: number, correndo?: boolean): number;
+  /** A água que nasce com o mapa, com o nível e a correnteza, sem a da grade; `null` no seco. */
+  aguaDoMapa(x: number, z: number): AguaFixa | null;
   /** A fundura da água da grade: 0 em cima do que sustenta. */
   fundura(x: number, z: number): number;
   /** A mesma, com o fio d'água mais estreito que a célula. */
@@ -190,6 +195,8 @@ export interface FaceDoChao {
   caidas(): readonly FormaCaida[];
   /** Põe na `Mundo` os colisores que a cena já montou, sem esperar o próximo quadro. */
   contato(): void;
+  /** O tronco destas árvores não barra mais, na janela de agora. */
+  tirarArvores(arvores: readonly Ponto[]): void;
   /** Ponto local da janela (px da simulação) em metros, `{ x, y }`. */
   local(p: Vec2): Vec2;
   /** O mesmo, `{ x, z }`, em `em` se vier. */
@@ -337,6 +344,10 @@ export interface FaceDoFogo {
   /** Quanto (0 a 1) as `plantas` que o fogo não levou escondem quem está no ponto. */
   abrigo(plantas: readonly PlantaChao[], x: number, z: number): number;
   juncoDePe(pe: Ponto): boolean;
+  /** O fogo levou a copa da árvore deste lugar? */
+  semCopa(arvore: Ponto): boolean;
+  /** A árvore caiu cortada: a célula dela perde o combustível da copa. */
+  derrubou(arvore: Ponto): void;
   /** Quanto (0 a 1) da flor ou da folhagem rasteira do ponto o fogo deixou. */
   miuda(x: number, z: number): number;
   /** A lista nova de copas da janela sem as queimadas; `refazerChao`: a cobertura do chão não é a delas. `cortou`: um selo tirou árvore. */
@@ -344,6 +355,23 @@ export interface FaceDoFogo {
   /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
   copasPerdidas(janelas: number): void;
   readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean; /** O chão em volta dela já queimou, e `capim` (0..1) dele voltou; `false` se não há mato. */ queimada(capim: number): boolean };
+}
+/** O que foi cortado no mundo. Pontos em metros de mundo. */
+export interface FaceDoCorte {
+  /** A lista sem as derrubadas (pelo lugar do tronco): é a que lê todo mundo, menos o plano da flora. A mesma, enquanto nada mudar. */
+  dePe<T extends Ponto>(arvores: readonly T[]): readonly T[];
+  /** O mato deste ponto foi cortado? */
+  rocado(x: number, z: number): boolean;
+  /** Onde estavam as derrubadas, no mundo inteiro. */
+  derrubadas(): readonly Ponto[];
+  /** O que a flora e a grama escondem, por célula de mundo (`x,z`). O objeto é o mesmo; a `versao` diz quando mudou. */
+  desenho(): CorteNoDesenho;
+  /** Tudo, para o save (vazio: nada). Volta por `jogo.mudancas.cortesDoSave`. */
+  guardar(): string;
+  readonly testes: {
+    /** Um golpe (sem dizer qual, à frente dela): corta o mato por onde passa e acerta as árvores, que respondem nos quadros seguintes. Quantas ele toca. */
+    golpe(g?: Golpe): number;
+  };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
@@ -368,6 +396,7 @@ export interface Nascidos {
   readonly pegadas: FaceDasPegadas;
   readonly vento: FaceDoVento;
   readonly fogo: FaceDoFogo;
+  readonly corte: FaceDoCorte;
   readonly noAr: FaceDoNoAr;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
@@ -381,7 +410,7 @@ export interface DoCentral {
   readonly janela: Janela;
   readonly cena: CenaJanela;
   /** O que o jogo fez ao mundo: vai ao save. */
-  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined };
+  readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined; /** O mesmo, do que `corte.guardar` deu. */ cortesDoSave(semente: number): string | undefined };
   readonly alvos: readonly Alvo[];
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
@@ -403,7 +432,7 @@ export interface Restos {
   readonly frutos: { passo(q: Quadro, batida: Ponto | null, soprou: { readonly de: Ponto; readonly ate: Ponto } | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
   readonly relevo: { cratera: ComFatos };
-  readonly copas: { queimadas(q: Quadro, comCopa: readonly CopaParticula[] | null): void };
+  readonly copas: { queimadas(q: Quadro, comCopa: readonly CopaParticula[] | null): void; /** Caiu árvore cortada neste quadro? */ cortadas(caiu: boolean): void };
   readonly agua: { corrida: P; passo: P; pocas: P; luz: P; fluidez: ComFatos };
   readonly tempo: { passo(q: Quadro): Readonly<EstadoTempo> };
   readonly clima: { passo: ComHora; particulas: ComHora };

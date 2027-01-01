@@ -28,8 +28,9 @@ function montar(semente = 7) {
   const janela = { origem: { x: 0, y: 0 }, mapa: primeira.mapa, superficie: { neveEm: (_x: number, _z: number) => 0 }, agua: undefined };
   const clima = { agora: { tipo: 'limpo', chuva: 0, neve: 0 }, get chuva() { return clima.agora.chuva; } };
   const tempo = { velocidade: 1, estacao: 0, estado: () => ({ estacao: tempo.estacao, diaDaEstacao: 14, diasDaEstacao: 28 }) };
-  const corpo = { pos: { x: 20 * PX, y: 20 * PX } };
+  const corpo = { pos: { x: 20 * PX, y: 20 * PX } }, cortadas: { x: number; z: number }[] = [];
   const fogo = criarFogo({
+    corte: { derrubadas: () => cortadas, desenho: () => ({ versao: cortadas.length, derrubadas: new Set(), mato: new Set() }) },
     palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas, clima, tempo, criatura: { corpo },
     vento: { em: (x: number, z: number) => (lidos.push([x, z]), { x: 0, y: 0 }) },
     camera: { rig: { focus: { x: 20, z: 20 } } }, fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
@@ -47,7 +48,7 @@ function montar(semente = 7) {
     return nova.mapa;
   };
   const tiro = (x: number, z: number): void => fogo.impactos({ corpo: null as never, eventos: [], impactos: [{ x, z }], crateras: [] });
-  return { fogo, tiro, primeira, janela, mudancas, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
+  return { fogo, cortadas, tiro, primeira, janela, mudancas, edicoes, abalos, queimadas, lidos, clima, tempo, grupoChunks, palco, q, passo, trocar };
 }
 const comecar = (semente?: number): ReturnType<typeof montar> => { const m = montar(semente); m.fogo.preparar({ ...m.primeira, estatico: undefined }); return m; };
 
@@ -444,7 +445,7 @@ it('a queimada de teste não pinta o que o fogo não queima, e diz quando não h
 });
 
 it('o jogo: a flor e a folhagem do cenário vivo leem o fogo', () => {
-  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: jogo\.fogo\.miuda\b/);
+  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: [^;]*jogo\.fogo\.miuda\b/);
 });
 
 it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
@@ -459,4 +460,26 @@ it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
   const cheio = m.fogo.testes.grade().queimando();
   m.fogo.testes.manterAceso();
   expect(m.fogo.testes.grade().queimando()).toBe(cheio);
+});
+
+it('a árvore cortada não tem copa que arda: na hora, na grade que chega e ao abrir o jogo', () => {
+  const m = comecar(), [a, b] = m.primeira.vegetacao.arvores.filter((v) => v.x > 18 && v.x < 60 && v.z > 18 && v.z < 60);
+  const copa = (p: { x: number; z: number }): number => { const g = m.fogo.testes.grade(); return g.carga.arvore[g.indice({ x: Math.floor(p.x - g.origem[0]), y: Math.floor(p.z - g.origem[1]) })]; };
+  expect(copa(a)).toBeGreaterThan(0);
+  const g0 = m.fogo.testes.grade(), cel = g0.indice({ x: Math.floor(b.x - g0.origem[0]), y: Math.floor(b.z - g0.origem[1]) }), resta = g0.resta.arvore[cel];
+  Object.assign(g0.resta.arvore, { [cel]: 0 });
+  g0.queimado[cel] = 1;
+  expect([m.fogo.semCopa(a), m.fogo.semCopa(b), m.fogo.semCopa({ x: -1e4, z: 0 })]).toEqual([false, true, false]);
+  Object.assign(g0.resta.arvore, { [cel]: resta });
+  g0.queimado[cel] = 0;
+  m.cortadas.push(a);
+  m.fogo.derrubou(a);
+  expect([copa(a), copa(b) > 0]).toEqual([0, true]);
+  m.trocar(16, 0);
+  expect([copa(a), copa(b) > 0]).toEqual([0, true]);
+  const outro = montar();
+  outro.cortadas.push(a);
+  outro.fogo.preparar({ ...outro.primeira, estatico: undefined });
+  const g = outro.fogo.testes.grade();
+  expect(g.carga.arvore[g.indice({ x: Math.floor(a.x), y: Math.floor(a.z) })]).toBe(0);
 });

@@ -17,7 +17,7 @@
  *   chão some embaixo dele) é chão: ela anda por cima.
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
-import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
+import { COMPRIMENTO_CAIDO, COPA_CAIDA, FORMA_CORTADA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { PRATO, eixoDeitadoEm, formaDaCaida, troncoDaRecente, type CopaNoChao } from './arvore_deitada';
 import { PORTE_NOVA, coberturaDaFolha, folhagemDaMalha, type FolhagemDaEspecie } from './folhas_especie';
 import { clamp01, hash2 } from './mapa/ruido';
@@ -65,6 +65,7 @@ export const RAIO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_2: 0.14,
   Troncos_caidos_3: 0.16,
   [`${PREFIXO_RECENTE}_0`]: (RECENTE.raio + RECENTE.ponta) / 2,
+  [FORMA_CORTADA]: (RECENTE.raio + RECENTE.ponta) / 2,
 };
 
 /**
@@ -95,7 +96,7 @@ export interface ItemCaida {
   inclina?: readonly [number, number, number] | number[];
   caida?: TipoCaida;
   /** RT5b: a copa deitada da espécie vista de cima (escala 1); sem ela, a medida única de `COPA_CAIDA`. */
-  copaVista?: CopaNoChao;
+  copaVista?: CopaNoChao | null;
 }
 
 /** A forma de uma caída no mundo (u). */
@@ -152,7 +153,7 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
       x1, y1: y0 - L * Math.sin(ang), z1,
       raio, altura: 2 * raio,
     };
-    if (forma.tipo === 'recente') {
+    if (forma.tipo === 'recente' && it.copaVista !== null) {
       const [centro, a, b] = it.copaVista ?? [RECENTE.centroCopa, COPA_CAIDA.meioComprimento, COPA_CAIDA.meiaLargura];
       const c = centro * s;
       forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: a * s, b: b * s, folhagem: folhagemDaMalha(troncoDaRecente(it.malha) ?? '') };

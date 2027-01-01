@@ -401,10 +401,10 @@ describe('a borda não tem a forma da célula', () => {
     const f = comIdade(campo(s), 0), v = natural(), P = pontos(f, DE - 5, DE + 1, 1500);
     v.mostrar(f);
     const ler = (): unknown[] => { const c = chao(), l = lamina(); return P.map(([x, z]) => [c(x, z), l(x, z)]); }, com = ler();
-    const guardados = ([[UNIFORMES_QUEIMA_CHAO.tQueimaChao.value, 1], [UNIFORMES_QUEIMA.tQueima.value, 3]] as const).map(([t, canal]) => {
+    const guardados = ([[UNIFORMES_QUEIMA_CHAO.tQueimaChao.value, 1, 255], [UNIFORMES_QUEIMA.tQueima.value, 3, 128]] as const).map(([t, canal, perto]) => {
       const d = t.image.data as Uint8Array, antes = d.slice();
       expect(d.filter((b, n) => n % 4 === canal && b === 0).length).toBeGreaterThan(50);
-      for (let n = canal; n < d.length; n += 4) d[n] = 255;
+      for (let n = canal; n < d.length; n += 4) d[n] = perto;
       return (): void => d.set(antes);
     });
     const sem = ler();

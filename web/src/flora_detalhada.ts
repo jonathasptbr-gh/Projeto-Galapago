@@ -53,6 +53,7 @@ import { malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
+import { copaCortada, malhaDoToco, malhaDoTroncoCortado, nomeDoToco, pecaCortada } from './sim/arvore_cortada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { aplicarCopaDeitada } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
@@ -84,6 +85,7 @@ export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
   erva: { ...PLANTAS_F2.erva, abre: 0.2, tomba: true },
 };
 import {
+  medidaCortada,
   medidaDaCaida,
   floraTipada,
   planejarFlora,
@@ -470,6 +472,7 @@ export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
   /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
   cascaBetulaCaida: THREE.MeshLambertMaterial;
+  cascaBetulaCortada: THREE.MeshLambertMaterial;
   /** MA4c: as rochas grandes da montanha e as pedras da água, pintadas como o paredão. */
   rochaMontanha: THREE.MeshLambertMaterial;
   /** L5: a casca do tronco das árvores, com a curva da beira. */
@@ -605,9 +608,13 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
   // R37: a bétula caída é a casca dos caídos com o desenho da bétula ao longo dela.
-  const cascaBetulaCaida = makeBarkMaterial(opcoes.wind);
-  aplicarNeveNoObjeto(cascaBetulaCaida, opcoes.chao, superficieJson);
-  aplicarCascaBetula(cascaBetulaCaida, true);
+  const betulaNoChao = (qual: 'caida' | 'cortada'): THREE.MeshLambertMaterial => {
+    const mat = makeBarkMaterial(opcoes.wind);
+    aplicarNeveNoObjeto(mat, opcoes.chao, superficieJson);
+    aplicarCascaBetula(mat, qual);
+    return mat;
+  };
+  const cascaBetulaCaida = betulaNoChao('caida'), cascaBetulaCortada = betulaNoChao('cortada');
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
@@ -679,7 +686,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   });
   const semCopa = new THREE.MeshLambertMaterial({ visible: false });
   semCopa.name = 'sem-copa';
-  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, semCopa, subBosque, samambaia, taboa, f2, urze, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
+  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, cascaBetulaCortada, copas, semCopa, subBosque, samambaia, taboa, f2, urze, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -743,6 +750,7 @@ function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE
   return achados;
 }
 
+const ehBetula = (caida: string): boolean => !!troncoDaCaida(caida)?.startsWith('Troncos_Betula_');
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
   if (tipo === 'copa') return copaDaMalha(materiais, nome).t3;
   if (tipo === 'tronco') return materiais.cascaArvore;
@@ -751,7 +759,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return copaDaCaida(materiais, nome);
-  if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
+  if (tipo === 'tronco_caido' && ehBetula(nome)) return pecaCortada(nome) === null ? materiais.cascaBetulaCaida : materiais.cascaBetulaCortada;
   if (tipo === 'urze') return materiais.urze;
   if (tipo === 'rocha' && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
@@ -781,7 +789,12 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   /** R37: a medida da árvore deitada, pelo tronco da espécie; a copa e o tronco leem a mesma. */
   const medidaDeitada = (tronco: string): MedidaDeitada | null => medidaDaCaida(asset, tronco);
   /** R37, RT5b: a caída feita do tronco da espécie (a recente com a touceira, a antiga seca), montada na primeira vez que aparece. */
-  const caidaInteira = (nome: string): MalhaCaido | null => {
+  const caidaInteira = (nome: string): (Omit<MalhaCaido, 'n'> & { n?: number[]; emPe?: Float32Array; casca?: number[] }) | null => {
+    const peca = pecaCortada(nome);
+    if (peca !== null) {
+      const de = troncoDaCaida(nome)!, medida = medidaCortada(asset, de);
+      return !medida ? null : peca === 'toco' ? malhaDoToco(asset.meshes[de], medida) : malhaDoTroncoCortado(asset.meshes[de], medida, peca);
+    }
     const antiga = troncoDaRecente(nome) ? null : troncoDaCaida(nome);
     if (antiga) return asset.meshes[antiga] ? antigaInteira(formaDaCaida(nome), asset.meshes[antiga]) : null;
     const tronco = troncoDaRecente(nome), medida = tronco && medidaDeitada(tronco);
@@ -809,7 +822,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       vestirDeitadaGeo(nome, geo);
       return geo;
     }
-    const malha = asset.meshes[nome] ?? (nome === MALHA_COVA ? malhaDaCova() : caidaInteira(nome));
+    const malha: (MalhaFlora & { emPe?: Float32Array; casca?: number[] }) | null = asset.meshes[nome] ?? (nome === MALHA_COVA ? malhaDaCova() : caidaInteira(nome));
     if (!malha) return null;
     if (nome.startsWith('Folhas_')) {
       // A copa clássica do asset é só resumo: a geometria nasce vazia e veste
@@ -833,6 +846,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const geo = makeGeometry(data);
     if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
     geo.name = nome;
+    if (malha.emPe) geo.userData.emPe = atributoT3(malha.emPe, 3).array;
+    if (malha.casca && ehBetula(nome)) geo.setAttribute('aCasca', atributoT3(malha.casca, 3));
     geo.computeBoundingSphere();
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
@@ -870,6 +885,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     bT3?: THREE.BufferAttribute;
     /** A normal e a altura na copa inteira, só lidas no ARTÍSTICO (`massaDaCopa`): nascem na primeira vez que ele as pede. */
     massa?: THREE.BufferAttribute;
+    /** VF1e: cada vértice da copa cortada com a árvore ainda de pé. */
+    emPe?: Float32Array;
     esfera: THREE.Sphere;
   }
   const antigos = new Map<string, AtributosMalha>();
@@ -927,23 +944,25 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   function deitadaDe(nome: string): AtributosMalha | null {
     const copa = lerNomeDaCopaCaida(nome).copa;
     if (!copa) return null;
-    // A forma do nome não muda a copa: as três da espécie dividem a mesma conta.
-    const pronto = feitosDeitada.get(copa);
+    // A forma do nome não muda a copa: as três da espécie dividem a mesma conta. A da cortada é outra, por giro.
+    const giro = pecaCortada(nome), chave = giro === null ? copa : nome, pronto = feitosDeitada.get(chave);
     if (pronto !== undefined) return pronto;
     let feito: AtributosMalha | null = null;
     const original = malhasT3?.malha(copa);
     if (original) {
-      const malha = doTopoParaABase(deitarCopa(original, undefined, medidaDeitada(copa.replace('Folhas_', 'Troncos_'))));
+      const tronco = copa.replace('Folhas_', 'Troncos_'), corte = typeof giro === 'number' ? medidaCortada(asset, tronco) : null;
+      const malha: MalhaT3 & { emPe?: Float32Array } = corte ? copaCortada(doTopoParaABase(original), corte, giro as number) : doTopoParaABase(deitarCopa(original, undefined, medidaDeitada(tronco)));
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       compactarGeometria(geo);
       feito = {
         ...atributosDe(geo),
         uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
         bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+        ...(malha.emPe ? { emPe: atributoT3(malha.emPe, 3).array as Float32Array } : {}),
       };
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
     }
-    feitosDeitada.set(copa, feito);
+    feitosDeitada.set(chave, feito);
     return feito;
   }
   function vestirDeitadaGeo(nome: string, geo: THREE.BufferGeometry): void {
@@ -957,6 +976,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       aplicarAtributos(geo, alvo);
       geo.boundingSphere = alvo.esfera.clone();
       geo.userData.copa = 't3';
+      geo.userData.emPe = alvo.emPe;
     } else vestirMassa(geo, alvo);
   }
   function vestirDeitada(inst: THREE.InstancedMesh): void {
@@ -1200,6 +1220,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       } else if (g.tipo === 'copa_caida' && lerNomeDaCopaCaida(g.malha).copa) {
         deitadasVivas.add(inst);
         vestirDeitada(inst);
+        // VF1e: a copa cortada guarda as folhas todas, e a sombra que tinha de pé.
+        if (g.sombra) inst.customDepthMaterial = copaDaMalha(materiais, lerNomeDaCopaCaida(g.malha).copa!).sombraT3;
       }
       inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       (inst.instanceMatrix.array as Float32Array).set(dados.matrizes.subarray(g.inicio * 16, (g.inicio + g.quantidade) * 16));
@@ -1306,8 +1328,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
     // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
     const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
-    // R37: e a bétula caída inteira, a única com casca própria.
-    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).map(nomeDaRecenteInteira);
+    // R37, VF1e: e a bétula caída inteira e a cortada, as únicas com casca própria.
+    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).flatMap((f) => [nomeDaRecenteInteira(f), nomeDoToco(f.replace('Folhas_', 'Troncos_'))]);
     const sombraDe = (tipo: TipoFlora): string =>
       tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
     const vistos = new Set<string>();

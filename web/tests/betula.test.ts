@@ -4,7 +4,7 @@ import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import floraF1 from '../public/data/flora_f1.json';
-import { CLARO } from '../src/casca_betula';
+import { CLARO, aplicarCascaBetula } from '../src/casca_betula';
 import type { ChaoUniforms } from '../src/chao_view';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
@@ -43,6 +43,16 @@ describe('o tronco da bétula', () => {
       if (!nome.startsWith('Troncos_') || nome.startsWith('Troncos_Betula')) continue;
       for (const c of new Set(m.c)) expect(menorCanal(c), nome).toBeLessThan(CLARO[0]);
     }
+  });
+});
+
+describe('a bétula cortada', () => {
+  it('o desenho da casca sai do lugar que o vértice tinha de pé; a de pé e a caída do mapa, da posição', () => {
+    const vertice = (qual: 'emPe' | 'caida' | 'cortada'): string => { const mat = new THREE.MeshLambertMaterial(); aplicarCascaBetula(mat, qual); return compilar(mat).vertexShader; };
+    expect(vertice('cortada')).toMatch(/attribute vec3 aCasca;[^]*vCascaPos = aCasca;/);
+    expect(vertice('emPe')).toContain('vCascaPos = position;');
+    expect(vertice('caida')).toContain('vCascaPos = position.yxz;');
+    expect(vertice('emPe') + vertice('caida')).not.toContain('aCasca');
   });
 });
 
