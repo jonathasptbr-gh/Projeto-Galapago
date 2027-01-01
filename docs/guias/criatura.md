@@ -61,7 +61,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
-- **O chão freia:** neve funda, lama e vau tiram velocidade.
+- **O chão freia:** neve funda, lama e vau tiram velocidade; na corrida, a água não.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. Não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
 - **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, bichos, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
@@ -157,6 +157,10 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. O traço novo a desfaz. Acende fogo onde cai, só em célula com combustível e seca.
 - **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro.
   Vale onde ele está quando o toque se decide, passada a janela do duplo. Dois toques seguidos seguem sendo o bote.
+- **Água na corrida e vento no bote** (operador): sempre, até as habilidades de água e de vento.
+  - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
+  - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
+  - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo).
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
@@ -165,7 +169,7 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **Alvo que reage** (`sim/alvos.ts`): o corpo já sabe perseguir, acertar no bote ou no fim do traço, empurrar e levar golpe (`invencivel_s`), mas hoje nada no mundo é esse alvo.
   Um golpe pararia a corrida e a derrubaria da pedra da travessia, para o lado em que bateu (`ponte:cai`); num bicho, uma batida por traço, mesmo com o dedo na tela. Espera as formas e o perigo do [esqueleto](../ROADMAP.md).
 
-**Conferir:** testes `toque_atira_e_bote.test.ts` e `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts` e `camera_lenta_golpe.test.ts`.
+**Conferir:** testes `toque_atira_e_bote.test.ts` e `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts`, `camera_lenta_golpe.test.ts` e `corre_na_agua.test.ts`.
 
 **Armadilhas:**
 
@@ -229,7 +233,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
-- **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto a balança e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
+- **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
 - **Queda:** o fruto cai do galho com um quique.
 - **No chão:** fica bom uns dias, depois podre, e some.
 - **Derrubados** ficam em `RegistroPorLugar`, só na sessão.

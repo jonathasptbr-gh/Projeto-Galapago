@@ -33,6 +33,8 @@ export interface QuadroDoCorpo {
   readonly chao: FaceDoChao;
   /** Quanto do passo seguinte já correu (0 a 1): ele aparece entre os dois últimos passos. */
   readonly fracao: number;
+  /** Corre por cima da água. */
+  readonly naLamina: boolean;
 }
 
 export class CorpoView {
@@ -90,8 +92,8 @@ export class CorpoView {
     return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + MEIO_M, andou, pousos };
   }
 
-  /** A altura em que ele se apoia, sem salto ao trocar de apoio (ponte, chão). */
-  private alturaDoApoio({ dt, corpo, chao }: QuadroDoCorpo, x: number, z: number): number {
+  /** A altura em que ele se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
+  private alturaDoApoio({ dt, corpo, chao, naLamina }: QuadroDoCorpo, x: number, z: number): number {
     const prof = nadoDe(corpo.porte), { olhar } = corpo;
     const em = (p: Vec2): number => {
       const l = chao.local(p);
@@ -102,13 +104,14 @@ export class CorpoView {
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
     const cai = corpo.mergulho(), ali = chao.doCorpo(x, z, prof);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
+    const lamina = naLamina ? chao.lamina(x, z, true) : -Infinity;
     const laje = chao.lajes.sob(x, z);
-    const apoio: Apoio = salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.lajes.topo(x, z) ? laje : 'chao';
-    // Na encosta o corpo se deita no chão; em cima do tronco e da pedra da travessia, não.
-    const plano = apoio === 'ponte' ? null
+    const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.lajes.topo(x, z) ? laje : 'chao';
+    // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
+    const plano = apoio === 'ponte' || apoio === 'lamina' ? null
       : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), chao.doCorpoSemApoio(px, pz, prof));
     this.inclinacao.quadro(dt, plano, x, z, olhar.x, olhar.y, corpo.porte, corpo.z / PX);
-    return this.altura.quadro(dt, apoio, y, x, z);
+    return this.altura.quadro(dt, apoio, Math.max(y, lamina), x, z);
   }
 
   /** As patas que pousaram neste quadro: as do modelo, pelos ossos dos pés; sem esqueleto, as da marcha sintética. */

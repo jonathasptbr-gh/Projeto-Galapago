@@ -52,7 +52,7 @@ function montar() {
   wolf.setClip = (c) => { clipes.push(c); setClip(c); };
   /** O chão, a água e o que o jogo faz dele agora. */
   const lugar = {
-    chao: (_x: number, _z: number) => 0, semApoio: null as null | ((x: number, z: number) => number), fundura: 0, ponte: null as number | null,
+    chao: (_x: number, _z: number) => 0, semApoio: null as null | ((x: number, z: number) => number), fundura: 0, lamina: -Infinity, ponte: null as number | null,
     laje: null as Laje | null, topo: -Infinity, passo: 1, neve: 1, lama: 0, chuva: 0, queima: false,
   };
   const janela = { origem: { x: 160, y: -320 }, mundo, superficie: { fatorVelocidade: () => lugar.neve, amostrar: () => ({ umidade: lugar.lama, neve: 0 }) } };
@@ -65,7 +65,7 @@ function montar() {
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
       doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
-      funduraSentida: () => lugar.fundura, apoioAlto: () => lugar.ponte,
+      funduraSentida: () => lugar.fundura, lamina: () => lugar.lamina, apoioAlto: () => lugar.ponte,
       lajes: { topo: () => lugar.topo, sob: () => lugar.laje },
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       cena: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }),
@@ -158,6 +158,7 @@ describe('o passo dela', () => {
     const { criatura } = montar();
     expect(criatura.comandos.pular()).toBe('recusado: sem corpo');
     expect(() => criatura.corpo).toThrow('jogo.criatura');
+    expect(criatura.correSobreAgua()).toBe(false);
     expect(criatura.nado()).toBe(nadoDe(1));
     expect(() => criatura.rebase(1, 1)).not.toThrow();
   });
@@ -197,6 +198,35 @@ describe('o que atrasa o passo dela', () => {
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 1), 10);
     m.criatura.corpo.porte = 0.5;
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 0.5), 10);
+  });
+
+  it('correndo, a água não a atrasa, e ela pisa na lâmina; andando, ou ao soltar a corrida, atrasa', () => {
+    const m = montar();
+    m.nascer();
+    Object.assign(m.lugar, { fundura: 0.3, lamina: 0.7 });
+    m.criatura.comandos.seguir(rota(20));
+    m.quadros(10);
+    expect(m.criatura.correSobreAgua()).toBe(false);
+    expect(fator(m)).toBeLessThan(1);
+    expect(m.quadro().chao).toBe(0);
+    m.criatura.comandos.correr();
+    m.quadros(60);
+    expect(m.criatura.correSobreAgua()).toBe(true);
+    expect(fator(m)).toBe(1);
+    expect(m.quadro().chao).toBeCloseTo(0.7, 3);
+    // Na ponte que passa por cima da lâmina, é a ponte que a leva.
+    Object.assign(m.lugar, { chao: () => 1, ponte: 1 });
+    m.quadros(40);
+    expect(m.quadro().chao).toBeCloseTo(1, 3);
+    Object.assign(m.lugar, { chao: () => 0, ponte: null });
+    m.quadros(40);
+    // Na lâmina ela fica a prumo, mesmo com o fundo íngreme.
+    m.lugar.semApoio = (_x, z) => -0.4 * z;
+    m.quadros(40);
+    expect(Math.abs(m.wolf.root.rotation.x)).toBeLessThan(1e-3);
+    m.criatura.comandos.pararDeCorrer();
+    expect(m.criatura.correSobreAgua()).toBe(false);
+    expect(fator(m)).toBeLessThan(1);
   });
 
   it('a superfície é lida em metros de mundo, na janela de agora', () => {
@@ -374,7 +404,7 @@ describe('o que ela pergunta ao chão', () => {
   /** Tudo o que o quadro perguntou, por pergunta. */
   function ouvir(m: ReturnType<typeof montar>): Record<string, number[][]> {
     const feitas: Record<string, number[][]> = {}, { chao } = m.jogo, alvo = { ...chao, ...chao.lajes } as unknown as Record<string, (...a: number[]) => unknown>;
-    for (const nome of ['doCorpo', 'doCorpoSemApoio', 'funduraSentida', 'apoioAlto', 'topo', 'sob']) {
+    for (const nome of ['doCorpo', 'doCorpoSemApoio', 'funduraSentida', 'lamina', 'apoioAlto', 'topo', 'sob']) {
       const o = alvo[nome], dono = (nome === 'topo' || nome === 'sob' ? chao.lajes : chao) as unknown as Record<string, unknown>;
       dono[nome] = (...a: number[]) => ((feitas[nome] ??= []).push(a), o(...a));
     }
@@ -385,11 +415,14 @@ describe('o que ela pergunta ao chão', () => {
     const m = montar(), corpo = m.nascer();
     corpo.pos = v2(30 * PX, 50 * PX);
     corpo.porte = 0.5;
+    vi.spyOn(corpo, 'correndo').mockReturnValue(true);
+    vi.spyOn(corpo, 'emDeslocamento').mockReturnValue(true);
     Object.assign(m.lugar, { laje: {} as Laje, topo: 0 });
     m.quadros(2);
     const feitas = ouvir(m), { x, z } = m.quadro();
     expect([x, z]).toEqual([190, -270]);
-    for (const nome of ['doCorpo', 'funduraSentida', 'apoioAlto', 'sob']) expect(feitas[nome][0].slice(0, 2), nome).toEqual([x, z]);
+    for (const nome of ['doCorpo', 'funduraSentida', 'lamina', 'apoioAlto', 'sob']) expect(feitas[nome][0].slice(0, 2), nome).toEqual([x, z]);
+    expect(feitas.lamina[0][2]).toBe(true);
     // O plano das patas: em volta dela, menos o meio.
     for (const nome of ['topo', 'doCorpoSemApoio']) {
       const perto = feitas[nome].map(([a, b]) => Math.hypot(a - x, b - z));
@@ -642,7 +675,7 @@ describe('dois corpos', () => {
     for (const m of [sozinho, junto]) m.criatura.comandos.seguir(rota(12));
     const ver = (v: CorpoView, m: typeof sozinho, k: number): VistaDela => {
       corpos[k].passo(QUADRO, m.janela.mundo as never, []);
-      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: m.wolf, chao: m.jogo.chao as never, fracao: 0 });
+      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: m.wolf, chao: m.jogo.chao as never, fracao: 0, naLamina: false });
     };
     for (let n = 0; n < 90; n++) {
       const a = ver(views.sozinho, sozinho, 0), b = ver(views.junto, junto, 1), c = ver(views.outro, outro, 2);

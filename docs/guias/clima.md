@@ -245,7 +245,7 @@ A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memó
 
 Arquivos: `sim/sopro.ts`, `sim/sopro_baixo.ts`
 
-Uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. O bote ainda não a solta: ela espera as [habilidades](../conceito/habilidades.md), e só o teste de ⚙ a mostra.
+Todo bote solta uma onda que sai da linha do pulo e empurra para fora dela, até `SOPRO_ALCANCE`. É assim até as [habilidades](../conceito/habilidades.md) de vento (operador).
 
 - **Velocidade:** a frente arranca forte e o ar a freia sem parar, até sumir (decisão do operador). A força depende só da distância. O vapor, folhas, poeira, frutos, grama e árvores leem a mesma conta: `frenteDoSopro` (onde está), `chegadaDoSopro` (quando chega) e `velocidadeDoSopro`.
 - **Plantas baixas:** a onda chega, a planta dobra em ~0,2 s e volta por uma mola curta. Pulos seguidos somam (`SoprosBaixos`); a última das `SOPROS_BAIXOS` vagas é do mais velho, que sai apagando.

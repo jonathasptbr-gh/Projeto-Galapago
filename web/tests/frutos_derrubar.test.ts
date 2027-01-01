@@ -3,7 +3,7 @@ import {
   DIAS_POR_ANO, E3C, FRUTOS_TESTE, contagemVazia, diasBons, estadoAgora, estadoDoFruto, estadoNoChao,
   fenologiaDe, novosBuffersFruto, PASSO_FRUTO, pontosDoFruto, preencherFrutos, sorteiosDoFruto, type ArvoreComFruto,
 } from '../src/sim/frutos';
-import { Quedas, escolherQueda, quantosCaem } from '../src/sim/derrubar';
+import { Quedas, arvoresNaRajada, escolherQueda, quantosCaem } from '../src/sim/derrubar';
 
 /**
  * E3c — frutos em destaque e derrubar (guia em
@@ -92,6 +92,24 @@ describe('derrubar', () => {
     expect(n).toBeGreaterThan(E3C.derruba[1] * 2);
   });
 
+  it('a rajada balança cada árvore uma vez, quando a crista chega a ela', () => {
+    const arv = [{ chave: 'perto', x: 1, z: 1 }, { chave: 'longe', x: 0, z: E3C.raio_sopro_m + 1 }, { chave: 'meio', x: 2, z: 2.5 }];
+    const ja = new Set<string>();
+    const a = { x: 0, z: 0 }, b = { x: 3, z: 0 };
+    expect(arvoresNaRajada(a, b, 0.5, arv, ja)).toEqual([]);
+    expect(arvoresNaRajada(a, b, 1.2, arv, ja).map((x) => x.chave)).toEqual(['perto']);
+    expect(arvoresNaRajada(a, b, 3, arv, ja).map((x) => x.chave)).toEqual(['meio']);
+    expect(arvoresNaRajada(a, b, 9, arv, ja)).toEqual([]);
+  });
+
+  it('a distância se conta da linha do bote, longe da origem e na diagonal', () => {
+    // A linha vai de (10, 20) a (13, 24): `s` m ao longo dela e `r` m para o lado.
+    const a = { x: 10, z: 20 }, b = { x: 13, z: 24 }, em = (s: number, r: number) => ({ chave: `${s} ${r}`, x: a.x + 0.6 * s - 0.8 * r, z: a.z + 0.8 * s + 0.6 * r });
+    for (const [s, r, d] of [[0, 1, 1], [2.5, -2, 2], [5, 2, 2], [6.5, 0, 1.5], [-2, 0, 2]]) {
+      expect(arvoresNaRajada(a, b, d - 0.05, [em(s, r)], new Set()), `${s} ${r}`).toEqual([]);
+      expect(arvoresNaRajada(a, b, d + 0.05, [em(s, r)], new Set()), `${s} ${r}`).toHaveLength(1);
+    }
+  });
 });
 
 describe('no chão, bom e podre', () => {

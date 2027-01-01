@@ -22,7 +22,7 @@ function montar(semente = 42) {
   const j = {
     janela: janelaDe(semente), mudancas: { edicoes: [] as { x: number; z: number; raio: number; altura: number }[] }, avisar: { lajes: (a: Avisos['lajes']) => void avisos.push(a) },
     cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], caidas(): FormaCaida[] { return this.formas; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
-    criatura: { nado: () => PROF_NADO },
+    criatura: { nado: () => PROF_NADO, sobre: false, correndo(): boolean { return this.sobre; }, correSobreAgua(): boolean { return this.sobre; } },
   };
   const { agua, origem } = j.janela;
   // Um poço de 9 células com 2 u de água, no meio da janela.
@@ -30,11 +30,6 @@ function montar(semente = 42) {
   for (let a = 39; a <= 41; a++) for (let b = 39; b <= 41; b++) agua.agua[agua.indice({ x: a, y: b })] = 2;
   return { j, avisos, chao: criarChao(j as unknown as Jogo), x, z, fundo };
 }
-/** O topo da água da grade; `-Infinity` no seco. */
-const laminaEm = ({ janela: { agua } }: { janela: Janela }, chao: ReturnType<typeof criarChao>, x: number, z: number): number => {
-  const i = chao.celulaDaAgua(x, z);
-  return i < 0 || agua.agua[i] <= 0.01 ? -Infinity : agua.chao[i] + agua.agua[i];
-};
 const quadro = (tempo: number): Quadro => ({ real: 0, dt: 0, tempo, calendario: 0, agora: 0 });
 /** O tronco deitado de través em (x, z), com o topo a 0,3 m da água. */
 const tronco = (x: number, z: number, y: number): FormaCaida => ({ tipo: 'recente', x0: x - 3, y0: y, z0: z, x1: x + 3, y1: y, z1: z, raio: 0.3, altura: 0.6 });
@@ -44,15 +39,16 @@ describe.each([42, 7])('o chão da janela (semente %i)', (semente) => {
     const { j, chao, x, z, fundo } = montar(semente), { agua } = j.janela;
     expect(chao.celulaDaAgua(x, z)).toBe(fundo);
     expect(chao.fundura(x, z)).toBe(agua.agua[fundo]);
-    expect(chao.doCorpo(x, z, 0.2)).toBeCloseTo(laminaEm(j, chao, x, z) - 0.2, 6);
+    expect(chao.lamina(x, z)).toBe(agua.chao[fundo] + agua.agua[fundo]);
+    expect(chao.doCorpo(x, z, 0.2)).toBeCloseTo(chao.lamina(x, z) - 0.2, 6);
     expect(chao.apoioAlto(x, z)).toBeNull();
-    j.cena.formas = [tronco(x, z, laminaEm(j, chao, x, z))];
+    j.cena.formas = [tronco(x, z, chao.lamina(x, z))];
     const topo = chao.ponte(x, z)!;
-    expect(topo).toBeGreaterThan(laminaEm(j, chao, x, z));
+    expect(topo).toBeGreaterThan(chao.lamina(x, z));
     expect(chao.fundura(x, z)).toBe(0);
     expect(chao.funduraSentida(x, z)).toBe(0);
     expect(chao.doCorpo(x, z, 0.2)).toBe(topo);
-    expect(chao.doCorpoSemApoio(x, z, 0.2)).toBeCloseTo(laminaEm(j, chao, x, z) - 0.2, 6);
+    expect(chao.doCorpoSemApoio(x, z, 0.2)).toBeCloseTo(chao.lamina(x, z) - 0.2, 6);
   });
 
   it('o visível nunca fica abaixo do leito, e no seco o corpo pisa nele', () => {
@@ -62,7 +58,7 @@ describe.each([42, 7])('o chão da janela (semente %i)', (semente) => {
       const x = origem.x + a, z = origem.y + b, leito = chao.leito(x, z);
       expect(chao.visivel(x, z)).toBeGreaterThanOrEqual(leito);
       expect(chao.comLaje(x, z)).toBeGreaterThanOrEqual(chao.visivel(x, z));
-      if (chao.visivel(x, z) > leito || laminaEm(j, chao, x, z) > -Infinity) continue;
+      if (chao.visivel(x, z) > leito || chao.lamina(x, z) > -Infinity) continue;
       secos++;
       expect(chao.doCorpo(x, z, PROF_NADO)).toBe(leito);
     }
@@ -104,7 +100,7 @@ describe('o que sustenta o corpo', () => {
   });
 
   it('em cima da pedra da travessia ela pisa em seco; entre duas, na água', () => {
-    const { j, chao, x, z } = montar(), topo = laminaEm(j, chao, x, z) + 0.2;
+    const { j, chao, x, z } = montar(), topo = chao.lamina(x, z) + 0.2;
     const passos = [{ x, z, topo }, { x: x + 1.2, z, topo }], pedra = (p: { x: number; z: number }): ColisorMundo => ({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: 0.4, altura: 1, passo: true });
     j.cena.colisores = [{ tipo: 'travessia', ax: x - 2, az: z, bx: x + 3, bz: z, raio: 0.4, altura: 0, passos }, ...passos.map(pedra)];
     chao.contato();
@@ -146,12 +142,24 @@ describe('o corpo no chão', () => {
     expect(chao.cena({ x: 32, y: 64 })).toEqual({ x: origem.x + 17, z: origem.y + 2 });
   });
 
-  it('a água do corpo é a lâmina onde ela pesa', () => {
+  it('a água do corpo é a lâmina onde ela pesa; correndo sobre a água, não há nado', () => {
     const { j, chao, x, z } = montar();
     chao.passo(quadro(0));
     const { agua } = j.janela.mundo;
-    expect(agua!.lamina(chao.px(x, z))).toBe(laminaEm(j, chao, x, z));
+    expect(agua!.lamina(chao.px(x, z))).toBe(chao.lamina(x, z));
     expect(agua!.profNado()).toBe(PROF_NADO);
+    j.criatura.sobre = true;
+    expect(agua!.profNado()).toBe(0);
+    // Correndo, a do rio leva em qualquer fundura; fora dele, a poça do rastro (até 0,17) não.
+    const poca = j.janela.agua, meio = poca.indice({ x: 40, y: 40 });
+    for (const [f, rio, leva] of [[0.17, false, false], [0.25, false, true], [0.12, true, true]] as const) {
+      if (rio) poca.rio({ x: 40, y: 40 }, f);
+      else poca.agua[meio] = f;
+      expect(agua!.lamina(chao.px(x, z)) !== null, `${f} ${rio}`).toBe(leva);
+      expect(chao.lamina(x, z, true) > -Infinity, `${f} ${rio}`).toBe(leva);
+      // Quem só quer saber onde está a água a vê sempre.
+      expect(chao.lamina(x, z)).toBeGreaterThan(-Infinity);
+    }
     // A película da poça não leva o peso dela.
     const grade = j.janela.agua;
     grade.agua[grade.indice({ x: 40, y: 40 })] = 0.05;
@@ -174,7 +182,7 @@ describe('o corpo no chão', () => {
 
   it('o tronco sobre a água vira ponte para o corpo ao entrar na cena, e a água que mudou é relida a cada segundo', () => {
     const { j, chao, x, z, fundo } = montar();
-    const eixo = tronco(x, z, laminaEm(j, chao, x, z));
+    const eixo = tronco(x, z, chao.lamina(x, z));
     j.cena.formas = [eixo];
     j.cena.colisores = [{ tipo: 'tronco', ax: eixo.x0, az: eixo.z0, bx: eixo.x1, bz: eixo.z1, raio: 0.3, altura: 0.6 }];
     const p = chao.px(x, z), ehPonte = (): boolean[] => colisoresDe(j.janela.mundo).perto(p, p, PX / 4).map((c) => !!c.ponte);

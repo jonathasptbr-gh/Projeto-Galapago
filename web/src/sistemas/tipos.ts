@@ -179,6 +179,8 @@ export interface FaceDoChao {
   ponte(x: number, z: number): number | null;
   /** O que sustenta acima da água: a ponte ou a pedra de travessia, ou `null`. */
   apoioAlto(x: number, z: number): number | null;
+  /** O topo da água da grade; `-Infinity` no seco. Com `correndo`, só o da que leva quem corre por cima. */
+  lamina(x: number, z: number, correndo?: boolean): number;
   /** A fundura da água da grade: 0 em cima do que sustenta. */
   fundura(x: number, z: number): number;
   /** A mesma, com o fio d'água mais estreito que a célula. */
@@ -272,6 +274,10 @@ export interface FaceDaCriatura {
   osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
+  /** A corrida está ligada, também parada no tiro ou barrada. */
+  correndo(): boolean;
+  /** Correndo, e andando de verdade, ela pisa na lâmina. */
+  correSobreAgua(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
 }
@@ -384,11 +390,11 @@ type ComEla = (q: Quadro, dela: VistaDela) => void;
 /** O que ainda não migrou, pelo dono que vai ter. Migrar troca `r.x.y` pela chamada do sistema e tira daqui. */
 export interface Restos {
   readonly streaming: { trocar: P; descartar: P; refazer: P; preparar: P; refazerDeNovo: P; descartarDeNovo: P };
-  readonly frutos: { passo(q: Quadro, batida: Ponto | null): void };
+  readonly frutos: { passo(q: Quadro, batida: Ponto | null, soprou: { readonly de: Ponto; readonly ate: Ponto } | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
   readonly relevo: { cratera: ComFatos };
   readonly copas: { queimadas(q: Quadro, comCopa: readonly CopaParticula[] | null): void };
-  readonly agua: { passo: P; pocas: P; luz: P; fluidez: ComFatos };
+  readonly agua: { corrida: P; passo: P; pocas: P; luz: P; fluidez: ComFatos };
   readonly tempo: { passo(q: Quadro): Readonly<EstadoTempo> };
   readonly clima: { passo: ComHora; particulas: ComHora };
   readonly ceu: { passo: ComHora; nuvens: P };
