@@ -2495,13 +2495,13 @@ function seguirFaixaSombra(): void {
 }
 
 /** Os uniforms da clareira que se abre na mata em volta dela. */
-function abrirAClareira({ x, z, chao }: VistaDela): void {
+function abrirAClareira({ x, z, chao, corpo }: VistaDela): void {
   const { oclusao } = world!;
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
-  // câmera que vai desenhar.
-  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(x, chao + 0.5, z));
+  // câmera que vai desenhar. Quem voa o leva consigo.
+  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(x, chao + 0.5 + (corpo.voando() ? corpo.z / PX : 0), z));
   oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
 }
 

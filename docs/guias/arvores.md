@@ -75,7 +75,7 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 Arquivos: `oclusao_view.ts`
 Dados: `camera3d.json`
 
-Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](camera.md#câmera-próxima), a copa diante dela some inteira.
+Um **cone** nasce no animal, também no alto em que ele voa, e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](camera.md#câmera-próxima), a copa diante dela some inteira.
 
 - **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira.
 - Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
