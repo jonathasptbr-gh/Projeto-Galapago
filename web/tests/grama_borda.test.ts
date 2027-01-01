@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { beirada, chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda } from '../src/sim/grama_borda';
 import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
-import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { AVANCO_MAX } from '../src/sim/beira_viva';
+import { descreverBacia, ondaAltaEm } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { gradeDaMargem, margemDaGramaNaArea, type MargemDaGrama } from '../src/sim/mapa/margem_grama';
 import { gramaNaBorda } from '../src/sim/grama_lote';
@@ -73,12 +74,12 @@ describe('a borda do gramado, num meio plano', () => {
   it('os fios soltos seguem além da linha, do denso ao ralo, menores e com o pé da cor da terra', () => {
     const faixa = [0, 0, 0, 0];
     let pende = 0, total = 0;
-    for (const fios of fiosSoltos(grama, grama, sim, seco, -3, 0, 6, 60)) {
+    for (const fios of fiosSoltos(grama, grama, sim, seco, sim, -3, 0, 6, 60)) {
       // Cada planta são 12 triângulos: poucas por tufo, e juntas.
       expect(fios.length).toBeLessThanOrEqual(4);
       for (const p of fios) expect(Math.hypot(p.x - fios[0].x, p.z - fios[0].z)).toBeLessThan(0.19);
     }
-    for (const fios of fiosSoltos(grama, grama, sim, seco, -3, 0, 6, 60)) for (const p of fios) {
+    for (const fios of fiosSoltos(grama, grama, sim, seco, sim, -3, 0, 6, 60)) for (const p of fios) {
       expect(seco(p.x)).toBe(true);
       // Nenhum no meio do gramado, onde o carpete basta.
       expect(p.x).toBeGreaterThan(-0.6);
@@ -103,14 +104,14 @@ describe('a borda do gramado, num meio plano', () => {
     expect(fioNaBorda(grama, -1.3, 2)).toBeNull();
     for (let i = 0; i < 50; i++) expect(fioNaBorda(grama, -0.1, i * 0.37)!.dx).toBeGreaterThan(0.5);
     const pode = (x: number, z: number): boolean => seco(x) && z > 20;
-    const fios = [...fiosSoltos(grama, grama, sim, pode, -3, 0, 6, 60)].flat();
+    const fios = [...fiosSoltos(grama, grama, sim, pode, sim, -3, 0, 6, 60)].flat();
     expect(fios.length).toBeGreaterThan(100);
     expect(fios.every((p) => pode(p.x, p.z))).toBe(true);
   });
 
   it('o mesmo fio nasce em qualquer janela', () => {
     const chaves = (x0: number, z0: number, l: number, a: number): string[] =>
-      [...fiosSoltos(grama, grama, sim, seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
+      [...fiosSoltos(grama, grama, sim, seco, sim, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
     const inteira = chaves(-4, 0, 8, 16);
     expect(inteira.length).toBeGreaterThan(10);
     expect(chaves(-1, 3, 2, 6)).toEqual(inteira);
@@ -135,6 +136,39 @@ describe('a borda do lote', () => {
     expect(n.slice(0, 2)).toEqual([0, 0]);
     expect(n[2]).toBeGreaterThan(0);
     expect(n[2]).toBeLessThan(0.6 * n[3]);
+  });
+
+  it('numa ilha em que a margem deixa grama e o semeio não planta, não nasce fio sozinho', () => {
+    // Gramado até x = 12 e água depois; a margem ainda deixa grama numa ilha de 0,8 u, a 3 u dele.
+    const rio = prepararCamposGrama(Array.from({ length: 48 }, () => ','.repeat(12) + '~'.repeat(12)));
+    const l = instanciarGrama(rio, superficieJson, {
+      pertoDaAgua: (x) => (x < 12 || (x > 15 && x < 15.8) ? 1 : 0), acabaPerto: (x) => x > 9, soltaNaBeira: () => true,
+    });
+    let perto = 0, naIlha = 0;
+    for (let o = 0; o < l.tufos * 16; o += 16) { const x = l.matrizesTufos[o + 12]; if (x > 13.2) naIlha++; else if (x > 12.15) perto++; }
+    expect(perto).toBeGreaterThan(60);
+    expect(naIlha).toBe(0);
+  });
+
+  it('a trilha de bicho tira o solto só da terra dela, e o painel se desfaz também na beira dela', () => {
+    const terra = (z: number): boolean => z > 20 && z < 22, fator = (x: number): number => (x < 12 ? 1 : 0), trilha = (_x: number, z: number): number => (terra(z) ? 0 : 1);
+    const sem = lote(), com = lote({ pertoDaAgua: (x, z) => fator(x) * trilha(x, z), linhaDaBeira: { fator, trilha }, soltaNaBeira: (_x, z) => !terra(z) });
+    const soltos = (l: typeof sem): string[] => Array.from({ length: l.tufos }, (_, i) => [l.matrizesTufos[i * 16 + 12], l.matrizesTufos[i * 16 + 14]])
+      .filter(([x, z]) => x > 12.15 && !terra(z)).map(([x, z]) => `${x},${z}`).sort();
+    expect(soltos(sem).length).toBeGreaterThan(300);
+    // Nem na travessia da água: só o tufo cuja casa cai na terra (até 0,1 u) sai com ela.
+    const tem = new Set(soltos(com)), faltam = soltos(sem).filter((s) => !tem.has(s)).map((s) => Number(s.split(',')[1]));
+    expect(tem.size).toBeLessThanOrEqual(soltos(sem).length);
+    expect(faltam.filter((z) => z < 19.9 || z > 22.1)).toEqual([]);
+    let paineis = 0, tombam = 0;
+    for (let o = 0; o < com.cartoes * 16; o += 16) {
+      const x = com.matrizesCartoes[o + 12], z = com.matrizesCartoes[o + 14];
+      if (x < 9.5 || x > 10.5 || Math.min(Math.abs(z - 20), Math.abs(z - 22)) > 0.3) continue;
+      paineis++;
+      if (com.peNaLama!.has(chaveDoPe(x, z))) tombam++;
+    }
+    expect(paineis).toBeGreaterThan(5);
+    expect(tombam).toBe(paineis);
   });
 
   it('a cerda da borda tomba uma vez só: o que deita a grama da beira não soma', () => {
@@ -181,6 +215,8 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       if (Math.abs(p.pe - 0.8) < 1e-6) {
         soltos++;
         expect(gramaNaTrilha(p.x, p.z, semente), 'na trilha de bicho').toBeGreaterThan(0.7);
+        const longe = -aguaComBordaEm(p.x, p.z, semente).borda;
+        if (longe < AVANCO_MAX) expect(longe - Math.max(0, ondaAltaEm(p.x, p.z, semente, baseJogo)), `sob a crista da onda em ${p.x},${p.z}`).toBeGreaterThan(0);
         if (gramaDaCena(() => area).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;
         if (!passo(p.x, p.z)) mudos++;
         let perto = false;

@@ -86,13 +86,17 @@ export function* celulasDaGramaAosPoucos(celulas: string[], origem: readonly [nu
   return celulasComCapimDaSerra(naAgua, origem, semente);
 }
 
+/** O fator 0..1 da grama pela cobertura da montanha e da serra e pela margem da água, sem a trilha de bicho. */
+const semATrilha = (monte: Ponto | undefined, perto: Ponto | undefined): Ponto | undefined =>
+  // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
+  monte && perto ? (x, z) => monte(x, z) * perto(x, z) : monte ?? perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+
 /**
  * O fator 0..1 da grama no ponto: a cobertura da montanha e da serra (`gramaPelaCobertura`), a margem da água e, LC5, a trilha de
  * bicho da mata, onde não nasce fio. `undefined`: nada o muda na área.
  */
 function fatorDaGrama(monte: Ponto | undefined, perto: Ponto | undefined, semente: number): Ponto | undefined {
-  // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
-  const doLugar = monte && perto ? (x: number, z: number): number => monte(x, z) * perto(x, z) : monte ?? perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+  const doLugar = semATrilha(monte, perto);
   return MATA_ZONAS.ligada ? (x, z) => (doLugar ? doLugar(x, z) : 1) * gramaNaTrilha(x, z, semente) : doLugar;
 }
 
@@ -179,14 +183,15 @@ const nasceSolto = (solta: (x: number, z: number) => boolean, cobre: Ponto | und
 
 /** A regra do lugar para o semeio de uma região (`instanciarGramaAosPoucos`). `margem`: a da água, se ela toca a região. */
 export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto, covas?: Covas): Pick<
-  OpcoesInstanciar, 'pertoDaAgua' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
+  OpcoesInstanciar, 'pertoDaAgua' | 'linhaDaBeira' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
 > {
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente);
   // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
   const crescerNaAgua = (x: number, z: number): number => altura1(margem ? margem.crescer(x, z) : 1, x, z);
-  const naMata = MATA_ZONAS.ligada, cobre = gramaPelaCobertura(regiao, semente, chaoExato);
+  const naMata = MATA_ZONAS.ligada, cobre = gramaPelaCobertura(regiao, semente, chaoExato), semTrilha = semATrilha(cobre, margem?.perto);
   return {
     pertoDaAgua: fatorDaGrama(cobre, margem?.perto, semente),
+    linhaDaBeira: naMata && semTrilha ? { fator: semTrilha, trilha: (x, z) => gramaNaTrilha(x, z, semente) } : undefined,
     acabaPerto: margem?.acabaPerto,
     soltaNaBeira: margem && nasceSolto(margem.solta, cobre, semente),
     secoNaBeira: margem?.seco,
@@ -286,7 +291,9 @@ export function gramaDesenhada(
   janela: MapaGerado, margem: (x: number, z: number) => Pick<CrescerDaGrama, 'perto' | 'solta'>, chao: (x: number, z: number) => number,
 ): (x: number, z: number) => boolean {
   const { origem, semente } = janela;
-  const cobre = gramaPelaCobertura(janela, semente, chao), fator = fatorDaGrama(cobre, (x, z) => margem(x, z).perto(x, z), semente)!;
+  const cobre = gramaPelaCobertura(janela, semente, chao), daMargem: Ponto = (x, z) => margem(x, z).perto(x, z);
+  // O fio solto segue a linha da beira, que não conta a trilha.
+  const fator = fatorDaGrama(cobre, daMargem, semente)!, linha = semATrilha(cobre, daMargem)!;
   const solto = nasceSolto((x, z) => margem(x, z).solta(x, z), cobre, semente);
   const urze = sobUrzeDaSerra(semente);
   const simboloEm = (x: number, z: number): string | undefined => janela.celulas[Math.floor(z) - origem[1]]?.[Math.floor(x) - origem[0]];
@@ -295,11 +302,11 @@ export function gramaDesenhada(
     return !!simbolo && deUmaVez(celulasDaGramaAosPoucos([simbolo], aqui, semente))[0] === ',';
   };
   const p = PASSA_DA_CELULA;
-  const noPonto = (x: number, z: number): boolean => {
+  const noPonto = (k: Ponto, x: number, z: number): boolean => {
     if (!comGrama(x, z)) {
       if (!comGrama(x - p, z) && !comGrama(x + p, z) && !comGrama(x, z - p) && !comGrama(x, z + p)) return false;
     } else if (simboloEm(x, z) === '^' && urze(x, z)) return true;
-    return gramaNaBorda(fator(x, z), x, z);
+    return gramaNaBorda(k(x, z), x, z);
   };
-  return (x, z) => EM_VOLTA.some(([a, b]) => noPonto(x + a, z + b)) || (solto(x, z) && NOS_SOLTOS.some(([a, b]) => noPonto(x + a, z + b)));
+  return (x, z) => EM_VOLTA.some(([a, b]) => noPonto(fator, x + a, z + b)) || (solto(x, z) && NOS_SOLTOS.some(([a, b]) => noPonto(linha, x + a, z + b)));
 }
