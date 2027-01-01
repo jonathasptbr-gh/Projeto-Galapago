@@ -6,6 +6,8 @@ import ACOES from '../../dados/acoes.json';
 import AUDIO from '../../dados/audio.json';
 import { CENTRO_DO_CORPO, RAIO_DO_CORPO } from '../src/agua_reflexo_corpo';
 import type { Movimento } from '../src/corpos/ator';
+import { avancarRastroAgua, criarRastroAgua, MAX_EPICENTROS_AGUA, type HistoricoRastro } from '../src/sim/agua_fluidez';
+import { balancarBracos, criarRastroNaTela, rastroNaTela, suavizarBracos } from '../src/sim/agua_rastro';
 import { AtorDeFio, type Cabeca } from '../src/corpos/ator_fio';
 import { COBRA } from '../src/corpos/cobra';
 import type { Animal } from '../src/sim/animal';
@@ -63,11 +65,13 @@ describe('a cobra', () => {
     expect(COBRA.longo / grossa).toBeGreaterThan(25);
   });
 
-  it('a cabeça é a da jiboia: mais larga atrás, na articulação da mandíbula, focinho largo e rombudo, e nuca fina', () => {
+  it('a cabeça é a da jiboia: mais larga atrás, na articulação da mandíbula, focinho largo e rombudo, e pouco mais larga que o corpo', () => {
     const a = nova(), { skinIndex } = a.corpo.malha.geometry.attributes, ossos = a.corpo.malha.skeleton.bones;
     anda(a, 4, 1);
     for (let i = 0; i < 60; i++) quadro(a);
     const { cabeca, c1 } = a.corpo.juntas, dela = pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === cabeca).map((p) => cabeca.worldToLocal(p));
+    const tamanho = Math.max(...dela.map((p) => p.z)) / 0.282;
+    for (const p of dela) p.z /= tamanho;
     const larga = (de: number, ate: number): number => Math.max(...dela.filter((p) => p.z >= de && p.z <= ate).map((p) => Math.abs(p.x)));
     const atras = larga(-0.1, 0.0), meio = larga(0.08, 0.13), ponta = larga(0.24, 0.29);
     expect(atras).toBeGreaterThan(meio * 1.15);
@@ -78,10 +82,24 @@ describe('a cobra', () => {
     // Cheia, e não achatada: quase tão alta quanto larga, atrás e no focinho, e a bochecha sobe a prumo.
     const entre = (de: number, ate: number): THREE.Vector3[] => dela.filter((p) => p.z >= de && p.z <= ate), alta = (de: number, ate: number): number => Math.max(...entre(de, ate).map((p) => p.y)) - Math.min(...entre(de, ate).map((p) => p.y));
     expect(alta(-0.05, 0.06)).toBeGreaterThan(atras * 2 * 0.7);
-    expect(Math.max(...entre(-0.05, 0.02).filter((p) => p.y > 0.06).map((p) => Math.abs(p.x)))).toBeGreaterThan(atras * 0.8);
-    // E é mais larga que o pescoço.
-    const pescoco = Math.max(...pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === c1).map((p) => Math.abs(c1.worldToLocal(p).x)));
-    expect(atras).toBeGreaterThan(pescoco * 1.8);
+    expect(Math.max(...entre(-0.05, 0.02).filter((p) => p.y > 0.06 * tamanho).map((p) => Math.abs(p.x)))).toBeGreaterThan(atras * 0.8);
+    // E é só um pouco mais larga que o pescoço e que o mais grosso do corpo (operador).
+    const grossura = (gomo: THREE.Object3D): number => Math.max(...pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === gomo).map((p) => Math.abs(gomo.worldToLocal(p).x)));
+    expect(atras / grossura(c1)).toBeGreaterThan(1.2);
+    expect(atras / grossura(c1)).toBeLessThan(1.5);
+    expect(atras / Math.max(...GOMOS.map((c) => grossura(a.corpo.juntas[c])))).toBeLessThan(1.2);
+  });
+
+  it('a nuca entra no pescoço, sem degrau, com ele reto ou dobrado para os lados e para baixo', () => {
+    const a = nova(), { skinIndex, skinWeight } = a.corpo.malha.geometry.attributes, ossos = a.corpo.malha.skeleton.bones, { cabeca, c0 } = a.corpo.juntas;
+    // O fim da cabeça: o que dela já é só do primeiro gomo.
+    const fim = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => ossos[skinIndex.getX(i)] === cabeca && ossos[skinIndex.getY(i)] === c0 && skinWeight.getY(i) > 0.99);
+    expect(fim.length).toBeGreaterThan(20);
+    for (let q = 0; q < 90; q++) {
+      quadro(a, { andou: DT, gira: Math.sin(q / 15) * 2 });
+      const p = pele(a);
+      for (const i of fim) { const { x, y } = c0.worldToLocal(p[i]); expect(Math.hypot(x / 1.08, y)).toBeLessThan(0.063); }
+    }
   });
 
   it('o queixo não entra no chão, parada, andando nem correndo', () => {
@@ -143,14 +161,16 @@ describe('a cobra', () => {
     expect(pior).toBeLessThan(0.12);
   });
 
-  it.each([0.05, 0.3, 0.6])('comendo a %s m de altura, a boca aberta chega lá', (alto) => {
+  it.each([0, 0.05, 0.1, 0.3, 0.6])('comendo a %s m de altura, a boca aberta chega lá e não entra no chão', (alto) => {
     const a = nova();
     anda(a, 3, 1);
     let perto = Infinity, abre = 0;
     for (let i = 1; i <= 24; i++) {
       quadro(a, { come: { quanto: i / 24, alto } });
+      expect(Math.min(...pele(a).map((p) => p.y))).toBeGreaterThan(0);
       a.root.updateMatrixWorld(true);
-      perto = Math.min(perto, Math.abs(a.corpo.juntas.cabeca.localToWorld(new THREE.Vector3(0, -0.01, 0.2)).y - alto));
+      // A comida fica entre os lábios: no chão é o queixo que a alcança, e no alto, o crânio.
+      for (const j of ['cabeca', 'queixo']) perto = Math.min(perto, Math.abs(a.corpo.juntas[j].localToWorld(new THREE.Vector3(0, -0.01, 0.15)).y - alto));
       abre = Math.max(abre, a.corpo.juntas.queixo.rotation.x);
     }
     expect(perto).toBeLessThan(0.08);
@@ -219,6 +239,30 @@ describe('a cobra', () => {
       a.meio.getWorldPosition(centro).y += CENTRO_DO_CORPO * c;
       expect(Math.max(...p.map((v) => v.distanceTo(centro))), `gira ${gira}`).toBeLessThan(RAIO_DO_CORPO * c);
     }
+  });
+
+  it.each([[1.4, 0], [4.8, 0], [1.4, 0.5]])('nadando a %s m/s (curva %s), o V balança um pouco com a cabeça, no mesmo lado e na mesma hora', (vel, gira) => {
+    const a = nova();
+    let reto = criarRastroAgua(), h: HistoricoRastro = reto, t = 0;
+    const meios: number[] = [];
+    for (let i = 0; i < 5 * 60; i++) {
+      quadro(a, { andou: vel * DT, nada: true, noChao: false, gira });
+      const { x, z } = a.root.position, rumo = a.root.userData.rumo as number;
+      const da = { x, z, tempo: (t += DT), profundidade: 0.8, dirX: Math.cos(rumo), dirZ: Math.sin(rumo), porte: D.medidas.porte };
+      reto = avancarRastroAgua(reto, da);
+      h = avancarRastroAgua(h, { ...da, balanco: a.balanco() });
+      if (i < 200) continue;
+      const no = (r: HistoricoRastro) => { const v = rastroNaTela(r.epicentros, r.ponta ?? null, t, MAX_EPICENTROS_AGUA, criarRastroNaTela()); suavizarBracos(v); balancarBracos(v); return v; };
+      const sem = no(reto), com = no(h), k = (com.n - 1) * 4, cabeca = a.corpo.juntas.cabeca.getWorldPosition(V());
+      expect(com.n).toBe(sem.n);
+      // O V inteiro vai para o lado: os dois braços juntos, na ponta o mesmo tanto que a cabeça, e em nenhum lugar mais que ela.
+      for (let j = 0; j < com.n * 4; j += 2) expect(com.pontos[j] - sem.pontos[j]).toBeCloseTo(com.pontos[(j ^ 2)] - sem.pontos[(j ^ 2)], 5);
+      const lado = (com.pontos[k] - sem.pontos[k]) * -Math.sin(rumo) + (com.pontos[k + 1] - sem.pontos[k + 1]) * Math.cos(rumo);
+      expect(lado).toBeCloseTo((cabeca.x - x) * -Math.sin(rumo) + (cabeca.z - z) * Math.cos(rumo), 2);
+      for (let j = 0; j < com.n; j++) meios.push(Math.hypot(com.pontos[j * 4] - sem.pontos[j * 4], com.pontos[j * 4 + 1] - sem.pontos[j * 4 + 1]));
+    }
+    expect(Math.max(...meios)).toBeGreaterThan(0.035);
+    expect(Math.max(...meios)).toBeLessThan(0.08);
   });
 
   it('recomeçada (a troca de animal), o corpo nasce de novo onde ela está', () => {

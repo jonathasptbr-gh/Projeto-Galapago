@@ -1057,7 +1057,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     const profundidade = corpo.foraDoChao() && !pulsoAgua ? 0 : jogo.chao.funduraSentida(x, z);
     const [correnteX, correnteZ] = correnteVisualEm(x, z);
     historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, jogo.criatura.sobra()), profundidade, correnteX, correnteZ,
-      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, porte: corpo.porte, acao });
+      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, porte: corpo.porte, balanco: world ? jogo.criatura.ator().balanco?.() : 0, acao });
     atacavaNaAgua = !!corpo.ataque;
     const r = historicoAgua.contato;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y, porte: corpo.porte };
