@@ -222,6 +222,7 @@ import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_sa
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
 import { comBarreiras } from './sim/mapa/fundo_vivo';
+import { receberFundos, type FundoPronto } from './sim/mapa/fundo_lago';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -1698,8 +1699,10 @@ const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null 
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
  * de qualquer consulta da janela nova. Idempotente.
  */
-function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; ravinas?: readonly RavinaPronta[]; pedras?: PedrasProntas } | undefined): void {
+function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; fundos?: readonly FundoPronto[]; ravinas?: readonly RavinaPronta[]; pedras?: PedrasProntas } | undefined): void {
   if (estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
+  // E o fundo dos lagos, que a cor das poças da beira lê: o voto dele aqui atrasaria o quadro.
+  if (estatico?.fundos) receberFundos(mapa.semente, estatico.fundos);
   // DS20: e as ravinas, que o chão além da borda da janela lê (árvore caída, planta, bicho).
   if (estatico?.ravinas) instalarRavinas(mapa.semente, estatico.ravinas);
   // B102: e as pedras da montanha, que o cenário vivo, os bichos e o caminho leem. As formas antes: sem os caminhos delas, instalar os traça aqui, em segundos.

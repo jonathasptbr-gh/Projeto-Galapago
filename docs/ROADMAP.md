@@ -11,7 +11,7 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - **Liberados** (operador): CM2, VF1 e E6b; os outros esperam.
-- **Até 6 sessões de trabalho** ao mesmo tempo, com as decisões fechadas antes. Publicação em conjunto, 1 ou 2 por dia; urgente sai na hora.
+- **Até 3 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
 
 ## Decisões pendentes
 
@@ -44,7 +44,7 @@ Do operador e das sessões; saem quando a correção publica.
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
 | B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
-| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado | vento | aberto |
+| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista | vento, água | aberto |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
