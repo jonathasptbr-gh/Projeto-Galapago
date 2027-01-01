@@ -83,8 +83,8 @@ function tronco(k: number): MoldeDoFundo {
     return misturarHex(misturarHex(CASCA, CASCA_CLARA, toco ? 0.4 : cima), LIMO, cima * cima * (limo[s * lados + lado] > 0.45 ? 0.75 : 0.1));
   };
   const aneis = tubo(o, { centros, raios, lados, cor, sulcos });
-  if (!toco) pontaQuebrada(o, aneis[0], centros[0], [-1, 0, 0], r, 0.1, CASCA);
-  pontaQuebrada(o, aneis[SEGMENTOS], centros[SEGMENTOS], [1, 0, 0], r, toco ? 0.35 : 0.2, CASCA);
+  if (!toco) pontaQuebrada(o, aneis[0], centros[0], [-1, 0, 0], r, 0.1, CASCA, true);
+  pontaQuebrada(o, aneis[SEGMENTOS], centros[SEGMENTOS], [1, 0, 0], r, toco ? 0.35 : 0.2, CASCA, true);
   const casca = o.c.length;
   for (const [g, [t, comprimento, grosso]] of galhos.entries()) {
     const s = Math.min(SEGMENTOS - 1, Math.floor(t * SEGMENTOS)), f = t * SEGMENTOS - s;
