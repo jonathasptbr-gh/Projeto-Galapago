@@ -259,7 +259,7 @@ export interface FaceDoCaminho {
   noJoystick(): boolean;
   /** Passa ao outro. O dedo que está na tela não vai junto: o que ele fazia acaba, com o caminho dela. */
   trocarControle(): void;
-  /** O multiplicador do jogador sobre o ganho do traço. */
+  /** A SENSIBILIDADE (⚙) do controle em uso: cada um guarda a sua. */
   sensibilidade(): number;
   mudarSensibilidade(valor: number): void;
 }

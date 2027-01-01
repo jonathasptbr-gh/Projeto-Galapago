@@ -182,6 +182,8 @@ describe('o central', () => {
     expect(corpoDe('telaMudou')).toMatch(/ jogo\.entrada\.girou\(\);\n {2}\}\n {2}if \(mudou\) resize\(\);/);
     expect(corpoDe('porNoPonto')).toMatch(/ jogo\.caminho\.gesto\(\)\?\.cancelar\(\);\n {2}porEm\(x, z\);/);
     expect(corpoDe('iniciarSistemas')).toContain('hud.setSensTraco(jogo.caminho.sensibilidade());');
+    // A troca de CONTROLE põe no slider a sensibilidade do outro.
+    expect(main).toMatch(/onControle: .*hud\.setSensTraco\(jogo\.caminho\.sensibilidade\(\)\); \},/);
     expect(main).toContain('onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),');
   });
 
