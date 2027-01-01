@@ -41,6 +41,8 @@
     "grave": { "arquivo": "trovao", "cortes": [0], "golpe": 1.1, "taxa": 1.5, "corte_hz": 700, "volume": 0.35 },
     "folhas": { "arquivo": "passo_folhas", "cortes": [0, 0.9, 1.8], "golpe": 0.9, "taxa": 0.7, "corte_hz": 3000, "ataque_s": 0.02, "volume": 0.5 }
   },
+  "_leia_estalo": "LC5b: o graveto que se parte sob a pata, com dois estalos da gravação do fogo, mais agudos e mais baixos no fino.",
+  "estalo": { "arquivo": "fogo", "cortes": [2.708, 4.443], "golpe": 0.1, "taxa": 1, "corte_hz": 5000, "ataque_s": 0.004, "volume": 0.2 },
   "ambiente": {
     "vento": { "arquivo": "vento", "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
     "chuva": { "arquivo": "chuva", "volume": 0.6 },

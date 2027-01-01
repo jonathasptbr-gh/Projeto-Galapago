@@ -5,6 +5,8 @@
  */
 import { TAMANHO_CHUNK } from './mapa/campo';
 
+/** Até esta fundura (u) a pata alcança a peça no fundo: a corrida deixa um rastro d'água sob ela mesma. */
+export const AGUA_RASA = 0.3;
 /** Células de 1 u por chunk. */
 const CELULAS = TAMANHO_CHUNK * TAMANHO_CHUNK;
 

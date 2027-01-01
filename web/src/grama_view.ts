@@ -162,6 +162,8 @@ export interface Grama {
   coberto(x: number, z: number): boolean;
   /** `SistemaGrama.alturaEm`. */
   alturaEm(x: number, z: number): number;
+  /** `SistemaGrama.terraSolta`. */
+  terraSolta: SistemaTerra;
   /** Quantos tufos de cerda foram semeados (orçamento/relatório). */
   tufos: number;
   /** Quantos cartões do carpete foram semeados (orçamento/relatório). */
@@ -1511,8 +1513,8 @@ export interface SistemaGrama {
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
   folhasDeAquecer: SistemaFolhas['aquecer'];
-  /** LC5b: uma peça degenerada da terra solta, para compilar no boot. */
-  terraDeAquecer: SistemaTerra['aquecer'];
+  /** LC5b: o que está solto na terra. */
+  terraSolta: SistemaTerra;
   /** R32: a malha das folhas no ar, que a cena recebe uma vez. */
   folhasNoAr: SistemaFolhas['noAr'];
   /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
@@ -2292,7 +2294,7 @@ export function criarSistemaGrama(
     alturaEm,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,
-    terraDeAquecer: sistemaTerra.aquecer,
+    terraSolta: sistemaTerra,
     folhasNoAr: sistemaFolhas.noAr,
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),

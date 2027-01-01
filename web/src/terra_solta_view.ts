@@ -6,7 +6,8 @@ import { GLSL_COR_DA_PEDRA, GLSL_SOLO_DA_PECA, LER_SOLO, uniformsDasPedras } fro
 import { encadearRemendo, remendar } from './remendo';
 import { malhaSolta } from './sim/terra_solta_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
-import type { LoteTerra } from './sim/mapa/terra_solta';
+import { DADOS_DA_PECA, type LoteTerra } from './sim/mapa/terra_solta';
+import { TerraSolta } from './sim/terra_solta_mov';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
@@ -16,6 +17,11 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
  */
 export interface SistemaTerra {
   malhas(lote: LoteTerra, origem: readonly [number, number]): { malha: THREE.InstancedMesh; soltar(): void };
+  /** As que se movem, de todos os lotes na tela, e a malha delas: uma para a cena toda. */
+  readonly soltas: TerraSolta;
+  readonly movendo: THREE.InstancedMesh;
+  /** Um quadro delas. */
+  mover(...passo: Parameters<TerraSolta['passo']>): void;
   /** Uma peça de tamanho zero, para compilar o programa no boot. */
   aquecer(): { malha: THREE.InstancedMesh; soltar(): void };
 }
@@ -69,9 +75,19 @@ const FRAGMENTO = `float tsCima = dot(normalize(vNormal), (viewMatrix * vec4(0.0
       tsPe = mix(tsPe, vec3(0.62, 0.68, 0.78), smoothstep(0.12, 0.4, vPedraSolo.r));
       diffuseColor.rgb = mix(mix(tsPedra, tsMadeira, step(0.5, vGraveto)), tsPe, step(1.5, vParte));`;
 
-/** O sistema: um material e uma geometria para todos os chunks. */
+const _ponto = new THREE.Vector3();
+
+/** A peça do lote ou, `inteira`, a que rola e mostra o lado de baixo. */
+function geometriaDaPeca(inteira: boolean): THREE.BufferGeometry {
+  const m = malhaSolta(inteira), geo = new THREE.BufferGeometry();
+  for (const [nome, dados, n] of [['position', m.pedra, 3], ['normal', m.pedraN, 3], ['aGraveto', m.graveto, 3], ['aGravetoN', m.gravetoN, 3], ['aParte', m.parte, 1]] as const)
+    geo.setAttribute(nome, new THREE.Float32BufferAttribute(dados, n));
+  return compactarGeometria(geo);
+}
+
+/** O sistema: um material e uma geometria para todos os chunks, outra para as que se movem. */
 export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): SistemaTerra {
-  const mat = new THREE.MeshLambertMaterial(), m = malhaSolta(), geo = new THREE.BufferGeometry();
+  const mat = new THREE.MeshLambertMaterial(), geo = geometriaDaPeca(false), soltas = new TerraSolta(), movendo = new THREE.InstancedMesh(geometriaDaPeca(true), mat, 0);
   mat.name = 'terra-solta';
   if (nuvens) comSombraDeNuvens(mat, nuvens);
   encadearRemendo(mat, 'terra-solta', (shader) => remendar(shader, {
@@ -81,21 +97,46 @@ export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuven
     fragmentoDecl: FRAGMENTO_DECL,
     fragmento: [['#include <color_fragment>', FRAGMENTO], ['#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA]],
   }));
-  for (const [nome, dados, n] of [['position', m.pedra, 3], ['normal', m.pedraN, 3], ['aGraveto', m.graveto, 3], ['aGravetoN', m.gravetoN, 3], ['aParte', m.parte, 1]] as const)
-    geo.setAttribute(nome, new THREE.Float32BufferAttribute(dados, n));
-  compactarGeometria(geo);
-  const sistema: SistemaTerra = {
+  movendo.name = 'terra-solta:movendo';
+  movendo.instanceMatrix = new THREE.InstancedBufferAttribute(soltas.matrizes, 16).setUsage(THREE.DynamicDrawUsage);
+  movendo.instanceColor = new THREE.InstancedBufferAttribute(soltas.dados, DADOS_DA_PECA).setUsage(THREE.DynamicDrawUsage);
+  movendo.receiveShadow = true;
+  movendo.frustumCulled = false;
+  movendo.visible = false;
+  const montar = (lote: LoteTerra, x0: number, z0: number): { malha: THREE.InstancedMesh; caixa: THREE.Box3 } => {
+    const caixa = new THREE.Box3(new THREE.Vector3(x0 - FOLGA, lote.baixo - FOLGA, z0 - FOLGA), new THREE.Vector3(x0 + TAMANHO_CHUNK + FOLGA, lote.alto + FOLGA, z0 + TAMANHO_CHUNK + FOLGA));
+    return { malha: malhaDeCartoes('terra-solta', geo, mat, lote.matrizes, lote.dados, 0, lote.dados.length / DADOS_DA_PECA, caixa), caixa };
+  };
+  return {
+    soltas,
+    movendo,
     malhas(lote, [x0, z0]) {
-      const caixa = new THREE.Box3(new THREE.Vector3(x0 - FOLGA, lote.baixo - FOLGA, z0 - FOLGA), new THREE.Vector3(x0 + TAMANHO_CHUNK + FOLGA, lote.alto + FOLGA, z0 + TAMANHO_CHUNK + FOLGA));
-      const malha = malhaDeCartoes('terra-solta', geo, mat, lote.matrizes, lote.dados, 0, lote.dados.length / 3, caixa);
-      return { malha, soltar: () => malha.dispose() };
+      const { malha, caixa } = montar(lote, x0, z0), m = lote.matrizes;
+      // A que saiu do lugar ou parou: só a matriz dela sobe de novo.
+      soltas.entrar(lote, x0, z0, (i) => {
+        const o = i * 16;
+        if (m[o] || m[o + 2]) caixa.expandByPoint(_ponto.set(m[o + 12], m[o + 13], m[o + 14]));
+        malha.instanceMatrix.addUpdateRange(o, 16);
+        malha.instanceMatrix.needsUpdate = true;
+      });
+      return { malha, soltar: () => { soltas.sair(lote, x0, z0); malha.dispose(); } };
+    },
+    mover(...passo) {
+      soltas.passo(...passo);
+      movendo.count = soltas.movendo;
+      movendo.visible = movendo.count > 0;
+      if (!movendo.visible) return;
+      for (const [a, n] of [[movendo.instanceMatrix, 16], [movendo.instanceColor!, DADOS_DA_PECA]] as const) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, movendo.count * n);
+        a.needsUpdate = true;
+      }
     },
     aquecer() {
-      const a = sistema.malhas({ matrizes: new Float32Array(16), dados: new Float32Array(3), gravetos: [0, 0], baixo: 0, alto: 0 }, [0, 0]);
+      const { malha } = montar({ matrizes: new Float32Array(16), dados: new Float32Array(DADOS_DA_PECA), gravetos: [0, 0], baixo: 0, alto: 0 }, 0, 0);
       // Desenha onde quer que a câmera esteja.
-      a.malha.frustumCulled = false;
-      return a;
+      malha.frustumCulled = false;
+      return { malha, soltar: () => malha.dispose() };
     },
   };
-  return sistema;
 }

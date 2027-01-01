@@ -1,0 +1,77 @@
+/** LC5b: a ligação do que está solto na terra: quem pisa, a água, o pulo e a neve decidem se as peças respondem, e a vista guarda onde elas pararam. */
+import { describe, expect, it } from 'vitest';
+import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
+import { DADOS_DA_PECA, GRAVETO, PEDRA_SOLTA, type LoteTerra } from '../src/sim/mapa/terra_solta';
+import { AGUA_RASA } from '../src/sim/lotes_vivos';
+import { v2 } from '../src/sim/vec';
+import type { Jogo, VistaDela } from '../src/sistemas/tipos';
+import { criarTerraSolta } from '../src/sistemas/terra_solta';
+import { criarSistemaTerra } from '../src/terra_solta_view';
+
+const DT = 1 / 60, SEM_VENTO = { bandas: new Float32Array(64), base: 0, dirX: 1, dirZ: 0, sopro: new Float32Array(8) };
+
+/** Cascalho no rumo dela e um graveto grosso atravessado, com ela andando em x. */
+function montar() {
+  const m: number[] = [], d: number[] = [], N = 40;
+  for (let i = 0; i < N; i++) { matrizDeitada(m, 4 + i * 0.2, 0, 8 + ((i % 5) - 2) * 0.05, i, 0.03, 0.02, 0.025, 0, 0); d.push(PEDRA_SOLTA, 0.5, 0.5); }
+  matrizDeitada(m, 8, 0, 8, Math.PI / 2, 0.25, 0.02, 0.02, 0, 0);
+  d.push(GRAVETO, 0.5, 0.5, GRAVETO, 0.5, 0.5);
+  m.push(...new Array<number>(16).fill(0));
+  const lote: LoteTerra = { matrizes: Float32Array.from(m), dados: Float32Array.from(d), gravetos: [N, 1], baixo: 0, alto: 0 };
+  expect(lote.dados.length / DADOS_DA_PECA).toBe(lote.matrizes.length / 16);
+  const vista = criarSistemaTerra({}), corpo = { pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
+  const sistema = criarTerraSolta({
+    cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar } },
+    chao: { cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
+  } as unknown as Jogo);
+  const passo = (x: number): void => {
+    corpo.pos = v2(x, 8);
+    sistema.passo({ real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 }, { corpo, pousos: [{ x, z: 8 }] } as unknown as VistaDela, SEM_VENTO as never);
+  };
+  /** Atravessa a 5 u/s e espera tudo parar. */
+  const atravessa = () => {
+    let pico = 0, estalos = 0;
+    for (let x = 3; x < 13; x += 5 * DT) { passo(x); pico = Math.max(pico, vista.movendo.visible ? vista.movendo.count : 0); estalos += sistema.estalos().length; }
+    for (let t = 0; t < 4; t += DT) passo(13);
+    return { pico, estalos };
+  };
+  return { lote, vista, lugar, atravessa };
+}
+
+describe('o que está solto na terra', () => {
+  it('salta sob ela, também no rastro raso que a corrida deixa, e o graveto estala uma vez', () => {
+    for (const fundura of [0, AGUA_RASA]) {
+      const { lote, vista, lugar, atravessa } = montar();
+      vista.malhas(lote, [0, 0]);
+      lugar.fundura = fundura;
+      const { pico, estalos } = atravessa();
+      expect(pico, `${fundura}`).toBeGreaterThan(3);
+      expect(estalos, `${fundura}`).toBe(1);
+      // Tudo parou: a malha das que se movem some.
+      expect(vista.movendo.visible).toBe(false);
+    }
+  });
+
+  it.each([['nadando', { fundura: AGUA_RASA + 0.1 }], ['no ar', { noAr: true }], ['sob a neve', { neve: 0.5 }]])('%s, nada se mexe', (_, como) => {
+    const { lote, vista, lugar, atravessa } = montar(), antes = lote.matrizes.slice();
+    vista.malhas(lote, [0, 0]);
+    Object.assign(lugar, como);
+    expect(atravessa()).toEqual({ pico: 0, estalos: 0 });
+    expect(lote.matrizes).toEqual(antes);
+  });
+
+  it('fica onde parou: sobem só as matrizes que mudaram, e o chunk que volta vem como ficou', () => {
+    const { lote, vista, atravessa } = montar(), nascido = structuredClone(lote), { malha, soltar } = vista.malhas(lote, [0, 0]), versao = malha.instanceMatrix.version;
+    atravessa();
+    expect(malha.instanceMatrix.version).toBeGreaterThan(versao);
+    const mexidas = Array.from({ length: lote.matrizes.length / 16 }, (_, i) => i).filter((i) => lote.matrizes[i * 16 + 12] !== nascido.matrizes[i * 16 + 12]);
+    expect(mexidas.length).toBeGreaterThan(3);
+    for (const i of mexidas) expect(malha.instanceMatrix.updateRanges.some((r) => r.start === i * 16 && r.count === 16)).toBe(true);
+    // A peça que foi parar fora da caixa do chunk a estica: senão sumiria na borda da tela.
+    for (const i of mexidas) expect(malha.boundingBox!.min.x <= lote.matrizes[i * 16 + 12] && lote.matrizes[i * 16 + 12] <= malha.boundingBox!.max.x).toBe(true);
+    const ficou = lote.matrizes.slice();
+    soltar();
+    vista.malhas(nascido, [0, 0]);
+    expect(nascido.matrizes).toEqual(ficou);
+  });
+});

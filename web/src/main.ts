@@ -22,6 +22,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, comidaAoAlcance, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
+import { AGUA_RASA } from './sim/lotes_vivos';
 import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -283,7 +284,7 @@ function moverFolhas(dt: number): void {
   const g = world.grama.uniforms;
   const c = jogo.chao.cena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
   moverFolhasDoChao(dt, {
-    x: c.x, z: c.z, noChao: !corpo.foraDoChao() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0,
+    x: c.x, z: c.z, noChao: !corpo.foraDoChao() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= AGUA_RASA,
     // Encharcada ou sob a neve, quase não se mexe.
     solta: (1 - 0.85 * (s?.umidade ?? 0)) * (1 - smoothstep(0.05, 0.3, s?.neve ?? 0)),
     vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number, dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
@@ -2582,7 +2583,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
-    sopro: jogo.vento.sopro(), baques: jogo.corte.baques(),
+    sopro: jogo.vento.sopro(), baques: jogo.corte.baques(), estalos: jogo.terraSolta.estalos(),
     clarao: ceu?.relampago ?? 0,
     aguaEm: jogo.chao.fundura,
     aguaSom: aguaSomEm,
@@ -3125,7 +3126,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.
-    folhasNoAr: () => folhasSoltas.voando,
+    folhasNoAr: () => folhasSoltas.voando, terraMovendo: () => world?.grama?.terraSolta.soltas.movendo ?? 0,
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
     corteSombra: ultimoCorteSombra,
     // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.
