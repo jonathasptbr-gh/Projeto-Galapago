@@ -5,9 +5,9 @@
  * segmento de ~1 u tinha uma cor inteira e o tronco lia como pedaços
  * emendados.
  *
- * O material é o mesmo de todos os troncos: a casca clara se reconhece pela
- * cor do vértice (nenhuma outra árvore passa de `CLARO`), sem atributo nem
- * programa a mais. O código roda antes da neve, que cai por cima.
+ * De pé, o material é o mesmo de todos os troncos: a casca clara se reconhece
+ * pela cor do vértice (nenhuma outra árvore passa de `CLARO`), sem atributo nem
+ * programa a mais; a caída e a cortada têm o seu. O código roda antes da neve, que cai por cima.
  */
 import * as THREE from 'three';
 import { glslRuido } from './glsl_comum';

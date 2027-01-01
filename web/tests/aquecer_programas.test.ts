@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
-import { TIPOS_FLORA } from '../src/sim/flora_plano';
+import { itensDaCortada } from '../src/sim/corte';
+import { TIPOS_FLORA, floraTipada, medidaCortada, type PlanoFlora } from '../src/sim/flora_plano';
 import { aquecimentosRegistrados, prepararAquecimentos, registrarAquecimento, soltarAquecimento } from '../src/aquecer_programas';
 import { aquecerJanelaInteira } from '../src/aquecer_boot';
 import { criarPocas } from '../src/agua_relevo_view';
@@ -108,6 +109,19 @@ describe('a flora de aquecimento (`SistemaFlora.montarAquecimento`)', () => {
     for (const u of usadas) expect(cobertas).toContain(u);
     aquecer.descartar();
     s.descartar();
+  });
+
+  it('a árvore cortada, de toda espécie, não traz material nem sombra que o aquecimento não tenha', () => {
+    const s = sistema(), prontas = combinacoes(s.montarAquecimento().grupo), troncos = Object.keys(ASSET.meshes).filter((n) => /^Troncos_[A-Z]\w*_\d$/.test(n) && medidaCortada(ASSET, n));
+    expect(troncos.length).toBeGreaterThan(8);
+    const queda = { x: 0, z: 0, raio: 0.3, escala: 1, rumo: 0, desce: 0, y: 0 };
+    for (const tronco of troncos) {
+      const itens = itensDaCortada(queda, { x: 0, z: 0, giro: 0, tronco, y: 0, largura: 1, altura: 1, cor: 0xffffff, curva: null, copa: 1 });
+      const cena = s.montarPreparada(floraTipada({ itens, arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: itens.map((i) => i.malha).sort(), triangulos: 0, frutos: [] }));
+      const dela = combinacoes(cena.grupo);
+      expect(dela.size).toBeGreaterThan(0);
+      for (const c of dela) expect(prontas.has(c), `${tronco}: ${c}`).toBe(true);
+    }
   });
 
   it('TIPOS_FLORA lista todos os tipos (o aquecimento monta um de cada material deles)', () => {

@@ -53,7 +53,7 @@ import { malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
-import { copaCortada, malhaDoToco, malhaDoTroncoCortado, pecaCortada } from './sim/arvore_cortada';
+import { copaCortada, malhaDoToco, malhaDoTroncoCortado, nomeDoToco, pecaCortada } from './sim/arvore_cortada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
 import { aplicarCopaDeitada } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
@@ -1328,8 +1328,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
     // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
     const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
-    // R37: e a bétula caída inteira, a única com casca própria.
-    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).map(nomeDaRecenteInteira);
+    // R37, VF1e: e a bétula caída inteira e a cortada, as únicas com casca própria.
+    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).flatMap((f) => [nomeDaRecenteInteira(f), nomeDoToco(f.replace('Folhas_', 'Troncos_'))]);
     const sombraDe = (tipo: TipoFlora): string =>
       tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
     const vistos = new Set<string>();
