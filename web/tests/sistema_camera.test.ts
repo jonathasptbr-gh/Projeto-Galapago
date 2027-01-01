@@ -306,12 +306,22 @@ describe('a câmera', () => {
       let vaga = { esquerda: 0, direita: 1, cima: 0.1, baixo: 0.8 };
       camera.zoom(6);
       montagem.raiz.position.copy(rig.focus);
-      camera.enquadrar({ vaga: () => vaga, inclina: 0.2 });
+      camera.enquadrar({ vaga: () => vaga, inclina: (yaw) => 0.2 + 0.1 * Math.sin(yaw) });
       quadros(1);
       const perto = alto(), foco = rig.focus.clone();
       quadros(30);
       expect(rig.focus.distanceTo(foco)).toBeLessThan(1e-6);
       expect(alto()).toBe(perto);
+      // A mão gira a vista em volta dela: o tamanho e o centro ficam, e a câmera sobe onde o lugar pede.
+      for (let k = 0; k < 60; k++) {
+        camera.girar(12);
+        quadros(1);
+        expect(alto()).toBe(perto);
+        expect(rig.focus.distanceTo(foco)).toBeLessThan(0.3);
+      }
+      quadros(60);
+      expect(rig.ajustePitch).toBeCloseTo(-0.2 - 0.1 * Math.sin(rig.yaw), 3);
+      const giro = rig.yaw;
       vaga = { esquerda: 0, direita: 1, cima: 0.45, baixo: 0.55 };
       camera.tela({ modo: 'natural', largura: 400, altura: 700, toque: true } as never);
       quadros(1);
@@ -329,6 +339,34 @@ describe('a câmera', () => {
       }
       expect(alto()).toBeCloseTo(rig.alturaNaTela, 6);
       if (!pinca) expect(rig.height).toBeCloseTo(18.75, 6);
+      expect(rig.yaw).toBe(giro);
+    }
+  });
+
+  it('o corpo comprido, de que o jogo segue a cabeça e o menu o meio: ao sair do menu nada na tela salta', () => {
+    for (const [yaw, deitada] of [[0, false], [1.2, false], [-2, true], [1.2, true], [2.6, true]] as const) {
+      const { camera, raiz, quadros } = montar(), { rig } = camera, corpo = raiz.children[0];
+      if (deitada) camera.tela({ modo: 'natural', largura: 844, altura: 390, toque: true });
+      corpo.scale.z = 5;
+      corpo.position.z = -2.5;
+      camera.zoom(6);
+      camera.olharPara(yaw);
+      quadros(1);
+      raiz.position.copy(rig.focus);
+      camera.enquadrar({ vaga: () => (deitada ? { esquerda: 0.4, direita: 1, cima: 0.1, baixo: 1 } : { esquerda: 0, direita: 1, cima: 0.1, baixo: 0.8 }), inclina: () => 0 });
+      quadros(30);
+      /** Onde a cabeça e a cauda estão na tela (-1 a 1). */
+      const naTela = (): THREE.Vector3[] => [0, -5].map((z) => { rig.camera.updateMatrixWorld(); return new THREE.Vector3(0, 0, z).add(raiz.position).project(rig.camera).setZ(0); });
+      let antes = naTela(), maior = 0;
+      camera.irAoZoom(18.75, 2.2);
+      camera.enquadrar(null, 2.2);
+      for (let k = 0; k < 150; k++) {
+        quadros(1);
+        const agora = naTela();
+        maior = Math.max(maior, ...agora.map((p, i) => p.distanceTo(antes[i])));
+        antes = agora;
+      }
+      expect(maior, `giro ${yaw}, ${deitada ? 'deitada' : 'em pé'}`).toBeLessThan(0.03);
     }
   });
 

@@ -31,6 +31,25 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
     expect(new URL(page.url()).search).toBe('?outro=1');
   });
 
+  const giro = () => page.evaluate(() => window.__GALAPAGO__.rig.yaw);
+  const arrastar = async () => {
+    await page.mouse.move(150, 300);
+    await page.mouse.down();
+    await page.mouse.move(200, 300);
+    await page.mouse.move(250, 300);
+    await page.mouse.up();
+  };
+  let virado;
+
+  await test.step('arrastar fora dos botões só gira a vista', async () => {
+    const antes = await giro();
+    await arrastar();
+    await expect.poll(async () => Math.abs(Math.sin(await giro() - antes))).toBeCloseTo(Math.sin((35 * Math.PI) / 180), 3);
+    virado = await giro();
+    await page.mouse.wheel(0, 400);
+    expect(await ela()).toEqual(dormindo);
+  });
+
   await test.step('toque e tecla não chegam ao animal, que só dorme', async () => {
     await page.mouse.click(195, 250);
     await page.keyboard.down('w');
@@ -68,6 +87,8 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
     await page.getByRole('button', { name: 'OPÇÕES', exact: true }).click();
     await expect(page.locator('#configPanel')).toBeVisible();
     await expect(page.locator('#voltarAoMenu')).toBeHidden();
+    await arrastar();
+    expect(await giro()).toBe(virado);
     await page.locator('#configFechar').click();
     await expect(jogar).toBeVisible();
   });
@@ -80,6 +101,7 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
     await expect.poll(() => new URL(page.url()).searchParams.get('semente')).toBe(String(semente));
     expect(await page.evaluate(() => window.__mesma)).toBe(true);
     expect(await ela()).toMatchObject({ semente, animal: 'garca' });
+    expect(await giro()).toBe(virado);
   });
 
   await test.step('recarregar volta direto ao jogo, com o mesmo animal', async () => {

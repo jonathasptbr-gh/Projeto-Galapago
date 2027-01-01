@@ -37,8 +37,8 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
 - **No [menu](mundo.md#menu-inicial)** (`camera.enquadrar`) ela fica parada no corpo inteiro, mais perto do que a pinça deixa. Só fecha a abertura, sem andar (`CameraRig.enquadrar`): a grama não chega à lente.
-  - Todos saem de tamanho parecido (`TAMANHO`): o corpo é medido vértice a vértice ao surgir, e animal novo não pede número. Ele fica no centro, ou o mais perto dele que os botões deixam.
-  - Onde o capim tapa a cara, ela olha mais de cima (`INCLINA`). JOGAR abre a vista aos poucos, junto com o zoom.
+  - Todos saem de tamanho parecido (`TAMANHO`), que não muda ao girar: o corpo é medido ao surgir, e animal novo não pede número. Ele fica no centro, ou o mais perto dele que os botões deixam.
+  - Arrastar fora dos botões gira a vista (`entrada.girar`), que sobe onde algo o taparia (`voltaDaCamera`). JOGAR abre a vista aos poucos, do giro em que ela está e do meio do corpo ao ponto que o jogo segue.
 
 **Conferir:** `enquadrar.test.ts`, `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera.test.ts` (zoom e centro), `camera_proxima.test.ts`, `camera3d.test.ts` (o caminho mais curto que a CÂMERA AUTO segue), `tela_deitada.test.ts` e o e2e `paisagem`.
 

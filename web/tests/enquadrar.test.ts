@@ -1,8 +1,8 @@
-/** O enquadre do menu: o corpo inteiro no meio da tela, na parte livre dela, e cada animal num tamanho parecido. */
+/** O enquadre do menu: o corpo inteiro no meio da tela, na parte livre dela, em qualquer giro, e cada animal num tamanho parecido. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ALTURA_CAMERA_MIN, CameraRig } from '../src/controls';
-import { caixaNaTela, enquadre, type Vaga } from '../src/enquadrar';
+import { caixaNaTela, desvioNaTela, eixosDoOlhar, parteDaVolta, pontosDoCorpo, type Vaga } from '../src/enquadrar';
 
 /** Um corpo de `l` × `a` × `f` (m) num osso, deslocado da raiz como o da cobra, virado `giro`. */
 function corpo(l: number, a: number, f: number, giro: number): THREE.Group {
@@ -25,18 +25,25 @@ describe('o enquadre do menu', () => {
     ['computador', 1600, 900, { esquerda: 0.17, direita: 1, cima: 0.06, baixo: 1 }],
   ];
   const corpos: [string, number, number, number][] = [['pequeno', 0.36, 0.3, 0.36], ['comprido', 0.15, 0.12, 2.6], ['alto', 0.3, 1, 0.6]];
-  it.each(telas.flatMap(([tela, w, h, vaga]) => corpos.map(([nome, ...m]) => ({ tela, nome, w, h, vaga, m }))))('$tela, o $nome: inteiro na vaga, no centro da tela se cabe', ({ w, h, vaga, m, nome }) => {
+  it.each(telas.flatMap(([tela, w, h, vaga]) => corpos.map(([nome, ...m]) => ({ tela, nome, w, h, vaga, m }))))('$tela, o $nome: na volta inteira, na vaga e no centro da tela se cabe', ({ w, h, vaga, m, nome }) => {
     const rig = new CameraRig(), raiz = corpo(m[0], m[1], m[2], 0.65);
     rig.setViewport(w, h);
     rig.setHeight(ALTURA_CAMERA_MIN);
-    rig.focusOn(raiz.position.x, raiz.position.y, raiz.position.z);
-    const caixa = caixaNaTela(raiz, rig.camera);
-    const cabe = enquadre(caixa, rig.alturaNaTela, rig.aspect, vaga), eixo = (k: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixColumn(rig.camera.matrixWorld, k);
-    rig.enquadrar(cabe.parte);
-    rig.ela.copy(raiz.position).add(caixa.meio);
-    const foco = rig.ela.clone().addScaledVector(eixo(0), cabe.lado).addScaledVector(eixo(1), cabe.alto);
+    const pontos = pontosDoCorpo(raiz), t = { alto: rig.alturaNaTela, aspect: rig.aspect, vaga }, inclina = (yaw: number): number => 0.2 + 0.2 * Math.sin(yaw);
+    const olharDo = (yaw: number) => ({ yaw, pitch: rig.pitch - inclina(yaw), olho: rig.camera.olho }), parte = parteDaVolta(pontos, olharDo, t);
+    rig.enquadrar(parte);
+    const tamanhos: number[] = [], larguras: number[] = [];
+    for (let yaw = -3; yaw < 3.2; yaw += 0.4) {
+    rig.yaw = yaw;
+    rig.ajustePitch = -inclina(yaw);
+    const caixa = caixaNaTela(pontos, olharDo(yaw), true), eixos = eixosDoOlhar(olharDo(yaw)).map((e) => new THREE.Vector3(...e)), [lado, alto] = desvioNaTela(caixa, parte, t);
+    rig.ela.copy(raiz.position);
+    eixos.forEach((e, k) => rig.ela.addScaledVector(e, caixa.meio[k]));
+    const foco = rig.ela.clone().addScaledVector(eixos[0], lado).addScaledVector(eixos[1], alto);
     rig.focusOn(foco.x, foco.y, foco.z);
     rig.camera.updateMatrixWorld();
+    // Os eixos das contas são os da câmera.
+    eixos.forEach((e, k) => expect(e.distanceTo(new THREE.Vector3().setFromMatrixColumn(rig.camera.matrixWorld, k))).toBeLessThan(1e-6));
     const min = new THREE.Vector2(Infinity, Infinity), max = new THREE.Vector2(-Infinity, -Infinity), v = new THREE.Vector3(), malha = raiz.children[0] as THREE.Mesh;
     raiz.updateMatrixWorld(true);
     for (let i = 0; i < malha.geometry.getAttribute('position').count; i++) {
@@ -52,13 +59,16 @@ describe('o enquadre do menu', () => {
       if (Math.min(0.5 - a, b - 0.5) > tam / 1.8) expect(de + tam / 2).toBeCloseTo(0.5, 1);
     }
     // A área coberta é a mesma para todos, em partes do lado curto; só o comprido encolhe, para caber.
-    const tamanho = Math.sqrt(largura * w * altura * h * caixa.cheia) / Math.min(w, h);
-    if (nome === 'comprido') expect(Math.max(largura / (vaga.direita - vaga.esquerda), tamanho / 0.25)).toBeGreaterThan(0.85);
+    tamanhos.push(Math.sqrt(largura * w * altura * h * caixa.cheia) / Math.min(w, h));
+    larguras.push(largura / (vaga.direita - vaga.esquerda));
+    }
+    const tamanho = tamanhos.reduce((a, b) => a + b, 0) / tamanhos.length;
+    if (nome === 'comprido') expect(Math.max(...larguras, tamanho / 0.25)).toBeGreaterThan(0.85);
     else expect(tamanho).toBeCloseTo(0.25, 1);
   });
 
   it('sem corpo para medir, ainda há o que mostrar', () => {
-    const c = caixaNaTela(new THREE.Group(), new CameraRig().camera);
+    const c = caixaNaTela(pontosDoCorpo(new THREE.Group()), { yaw: 0, pitch: -0.4, olho: Infinity });
     expect(c).toMatchObject({ largura: 1, altura: 1 });
   });
 });

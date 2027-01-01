@@ -119,6 +119,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       else jogo.caminho.gesto()?.decidir(agora);
       teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw, jogo.interacao);
     },
+    girar,
     giroInvertido: () => inverte,
     inverterGiro(): void {
       inverte = !inverte;

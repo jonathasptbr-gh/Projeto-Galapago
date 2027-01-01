@@ -104,7 +104,7 @@ import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
 import { dentroDoCampo } from './sim/mapa/altura_jogo';
 import { resumoDaFlora } from './flora_detalhada';
 import { decidirAbertura, urlDoMenu, urlDoMundo, urlSemMundo, type Abertura } from './abertura';
-import { abrirMenu, deitarNoMenu, noMenu } from './menu';
+import { abrirMenu, deitarNoMenu, marcarAnimal, noMenu } from './menu';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto } from './copiar_baixar';
 import {
@@ -1357,7 +1357,10 @@ function ligarBotoesCenario(): void {
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
     atualizarHudTempo();
   });
-  document.getElementById('testeAnimal')?.addEventListener('click', () => hud.setAnimal(jogo.criatura.testes.trocarAnimal()));
+  document.getElementById('testeAnimal')?.addEventListener('click', () => {
+    hud.setAnimal(jogo.criatura.testes.trocarAnimal());
+    marcarAnimal(jogo.criatura.corpo.animal);
+  });
   const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
   arvoreEmChamas?.addEventListener('click', () => {
     if (!tempo) return;

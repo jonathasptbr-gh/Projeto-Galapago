@@ -6,24 +6,24 @@
 import { avisoForaDaFaixa, urlDoMundo } from './abertura';
 import { ALTURA_CAMERA_MIN, ALTURA_CAMERA_PADRAO } from './controls';
 import type { Vaga } from './enquadrar';
-import { ANIMAIS, medidasDe } from './sim/animal';
-import { lugarDeDormir } from './sim/lugar_de_dormir';
+import { ANIMAIS, medidasDe, type Animal } from './sim/animal';
+import { INCLINA_MAX, inclinaNoGiro, lugarDeDormir } from './sim/lugar_de_dormir';
 import { LARGURA_JANELA } from './sim/mapa/campo';
 import type { CopaParticula } from './sim/mapa/estatico_janela';
 import { normalizarSemente, sementeDaFracao } from './sim/mapa/semente';
 import type { Jogo } from './sistemas/tipos';
 
-/** Quanto (rad) a câmera olha mais de cima onde o capim tapa tudo: por cima dele a cara aparece. */
-const INCLINA = 0.6;
 /** Em quantos segundos a vista se afasta quando o jogo começa. */
 const AFASTA_S = 2.2;
+/** Acima disto (m) o corpo é comprido: a cauda fica longe da cabeça, e a vista olha por cima do que taparia também a ela. */
+const LONGO = 3;
 
 const pelo = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 /** O menu está na tela: o jogo não ouve teclas nem escreve a URL. */
 export const noMenu = (): boolean => document.body.classList.contains('noMenu');
 
-type JogoDoMenu = Pick<Jogo, 'janela' | 'chao' | 'cena' | 'criatura' | 'camera'>;
+type JogoDoMenu = Pick<Jogo, 'janela' | 'chao' | 'cena' | 'criatura' | 'camera' | 'entrada'>;
 
 /** O que o menu deixa livre: em pé, entre o título e os botões; deitado, ao lado deles. */
 function vagaDoMenu(): Vaga {
@@ -43,7 +43,7 @@ export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]):
   criatura.dormir(true);
   camera.olharPara(giro);
   camera.zoom(ALTURA_CAMERA_MIN);
-  camera.enquadrar({ vaga: vagaDoMenu, inclina: INCLINA * (lugar?.tapado ?? 1) });
+  camera.enquadrar({ vaga: vagaDoMenu, inclina: (giro) => (lugar ? inclinaNoGiro(criatura.ator().comprimento() > LONGO ? lugar.voltaDoLongo : lugar.volta, giro) : INCLINA_MAX) });
 }
 
 export interface MeiosDoMenu {
@@ -58,6 +58,29 @@ export interface MeiosDoMenu {
   comecou(): void;
 }
 
+/** Arrastar fora dos botões gira a vista, um dedo (ou o mouse) por vez. */
+function girarNoMenu(menu: HTMLElement, girar: (px: number) => void): void {
+  let dedo: number | null = null, x = 0;
+  menu.addEventListener('pointerdown', (e) => {
+    if (dedo !== null || (e.target as HTMLElement).closest('button, input, label')) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    ({ pointerId: dedo, clientX: x } = e);
+    menu.setPointerCapture(dedo);
+  });
+  menu.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== dedo) return;
+    girar(e.clientX - x);
+    x = e.clientX;
+  });
+  const soltar = (e: PointerEvent): void => { if (e.pointerId === dedo) dedo = null; };
+  for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) menu.addEventListener(fim, soltar);
+}
+
+/** O botão aceso é o do animal que está na tela, também quando quem o trocou foi o teste das opções. */
+export function marcarAnimal(animal: Animal): void {
+  for (const b of pelo('menuAnimais').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.animal === animal));
+}
+
 /** Mostra o menu e liga os botões dele. */
 export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou }: MeiosDoMenu): void {
   const menu = pelo('menu'), campo = pelo<HTMLInputElement>('sementeCampo'), diz = pelo('sementeAviso'), jogar = pelo<HTMLButtonElement>('menuJogar');
@@ -67,20 +90,19 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     avisar(pedida === null || pedida === semente ? '' : 'JOGAR carrega este mundo.');
   };
 
-  const botoes = ANIMAIS.map((animal) => {
+  pelo('menuAnimais').replaceChildren(...ANIMAIS.map((animal) => {
     const b = document.createElement('button');
     b.type = 'button';
+    b.dataset.animal = animal;
     b.textContent = medidasDe(animal).nome;
     b.addEventListener('click', () => {
       jogo.criatura.escolher(animal);
-      pintar();
+      marcarAnimal(animal);
       escolheu();
     });
-    return { animal, b };
-  });
-  const pintar = (): void => botoes.forEach(({ animal, b }) => b.setAttribute('aria-pressed', String(animal === jogo.criatura.corpo.animal)));
-  pelo('menuAnimais').replaceChildren(...botoes.map(({ b }) => b));
-  pintar();
+    return b;
+  }));
+  marcarAnimal(jogo.criatura.corpo.animal);
 
   campo.value = String(semente);
   avisar(aviso);
@@ -113,6 +135,7 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     jogar.textContent = 'JOGAR';
   });
 
+  girarNoMenu(menu, jogo.entrada.girar);
   document.body.classList.add('noMenu');
   menu.hidden = false;
   if (document.body.classList.contains('teclado')) jogar.focus({ preventScroll: true });

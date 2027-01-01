@@ -276,6 +276,8 @@ export interface FaceDaEntrada {
   /** INVERTER GIRO (⚙): troca o lado de todos os giros da mão, no caminho e no joystick. */
   giroInvertido(): boolean;
   inverterGiro(): void;
+  /** A mão arrastou `px` para girar a vista: o lado e a medida são os do jogo. */
+  girar(px: number): void;
   /** O aparelho vai girar, com a câmera ainda na tela de antes. */
   girou(): void;
 }
