@@ -107,11 +107,13 @@ float forma(vec3 p, out float alto) {
   y = p.y - chao;
   float solto = m.b;
   // A beira do fogo é funda logo: devagar, o cordão viraria um rolo mole.
-  cheio = 1.0 - 0.75 * m.a;
   m.b *= sv(0.02, 0.42, m.b);
   // Ar sem fogo: nem lê o resto, e o raio anda mais depressa.
   alto = vapor = 0.0;
   bool embaixo = m.b > 0.02 && y < m.g;
+  // O arbusto só manda até a altura dele: a árvore que arde acima não muda.
+  float moita = embaixo ? m.a : 0.0;
+  cheio = 1.0 - 0.75 * moita;
   // A folhagem e a madeira deste ponto, e o chão delas: pouco tortas e quase nada levadas pelo vento, para a chama ficar presa ao que arde.
   vec2 uvP = (p.xz + (w.rg - 0.5) * 0.45 - 0.35 * uVento / (1.0 + length(uVento))) * uMapa.xy + uMapa.zw, v = vec2(0.0);
   vec4 c = uTemCopa > 0.5 ? textureLod(tN, uvP, 0.0) : vec4(0.0);
@@ -122,13 +124,13 @@ float forma(vec3 p, out float alto) {
   if (!embaixo && !planta) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
   // A chama baixa tem língua fina: larga como a da alta, leria como massa.
-  float rasa = sv(1.5, 0.5, m.g) * (1.0 - m.a), fino = 1.0 + 0.7 * rasa + 1.6 * m.a, noChao = embaixo ? rasa : 0.0;
+  float rasa = sv(1.5, 0.5, m.g) * (1.0 - m.a), fino = 1.0 + 0.7 * rasa + 1.6 * moita, noChao = embaixo ? rasa : 0.0;
   vec4 l = texture(t3, vec3(q.x * fino, uT * 0.55, q.y * fino) / 1.9 + vec3(0.37, 0.0, 0.11));
   float pico = sv(0.36 + 0.1 * noChao, 0.74 + 0.08 * noChao, mix(l.a, l.b * 0.6 + l.a * 0.4, sv(0.5, 1.5, m.g)));
   // A beira do fogo é falha: focos pegados e soltos, com vãos entre eles; o meio segue cheio.
   // No arbusto não há vãos, e alguma língua está sempre alta: o pequeno, sozinho, sumiria.
   m.b = max(0.0, m.b - 0.95 * (1.0 - m.a) * sv(1.0, 0.5, solto) * sv(0.62, 0.34, l.g * 0.7 + l.a * 0.3));
-  pico = mix(pico, max(0.12 + 0.95 * sv(0.42, 0.64, l.a), 0.9 * sv(0.9, 1.0, m.a)), m.a);
+  pico = mix(pico, max(0.12 + 0.95 * sv(0.42, 0.64, l.a), 0.9 * sv(0.9, 1.0, m.a)), moita);
   pico *= 1.0 - 0.55 * rasa * sv(0.6, 0.3, w.g);
   // Poucas pontas altas sobre um fogo baixo: todas iguais, leriam como grumos.
   float H = m.g * (0.1 + 0.93 * pico * pico * mix(1.0, pico, rasa)) * (1.0 + 0.2 * rasa);
@@ -153,7 +155,7 @@ float forma(vec3 p, out float alto) {
     float ateOnde = 1.0 - sv(c.r, c.r + 0.9, yP), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.82 - 0.3 * sv(1.2, 3.0, yP) - 1.1 * c.b * sv(0.02, 0.2, v.r) + 0.5 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
     float e = max(folha, casca) * 0.85;
     vapor = max(vapor, 0.6 * sv(-0.3, 0.15, e + n * 0.3) * sv(0.05, 0.35, max(v.r * c.b, v.g * c.g)));
-    if (e > d) { d = e; dobra = dobra * 1.3 - 0.05; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
+    if (e > d) { d = e; cheio = 1.0; dobra = dobra * 1.3 - 0.05; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
   }
   return d;
 }
