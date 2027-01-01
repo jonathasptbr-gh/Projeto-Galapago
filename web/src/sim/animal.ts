@@ -22,5 +22,7 @@ export interface Medidas {
   readonly abre: number;
   /** Quanto da neve do lugar o ergue (0: pisa na terra). */
   readonly sobre_neve: number;
+  /** A velocidade dele sem correr, em partes da do lobo; a corrida é a mesma. Sem ela, 1. */
+  readonly trote?: number;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;

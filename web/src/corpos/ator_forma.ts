@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
+import { PX_CELULA as PX } from '../streaming_comum';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
 import type { Forma } from './forma';
@@ -12,15 +13,17 @@ import { desvirada, misturarPoses, type Marcha, type NomePose, type Pose } from 
 /** Uma pose passa à outra neste tempo (s). */
 const TROCA_S = 0.16;
 /** Devagar, o passo encurta até esta fração dele. */
-const PASSO_CURTO = 0.35;
+const PASSO_CURTO = 0.15;
+/** Largada a corrida, o embalo dela dura enquanto ele vai acima de tantas vezes o trote dele. */
+const AINDA_EMBALADO = 1.15;
 /** A bocada: a boca chega na metade do ciclo, e daí ele volta ao chão. Passada esta fase, quem parou já comeu. */
 const NA_BOCA = 0.5, QUASE_NA_BOCA = 0.4;
 
 type Andar = 'andar' | 'correr';
 type NoTempo = 'parado' | 'pousar' | 'nadar' | 'comer';
 export interface DadosDoAtor extends DadosDaForma {
-  /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. */
-  readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number }>>;
+  /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. `so_na_corrida`: no trote ele ainda anda. */
+  readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number; readonly so_na_corrida?: boolean }>>;
   /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
   readonly tempos: Readonly<Record<NoTempo, number>>;
   /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
@@ -45,6 +48,8 @@ export class AtorDeForma implements Ator {
   private alvo = 0;
   /** Quanto andou no chão desde a última marca (m). */
   private semMarca = 0;
+  /** Corre, ou ainda vai no embalo da corrida. O embalo de um bote não é dela. */
+  private embalado = false;
   /** Ele anda ou nada: o ciclo de agora se ouve. */
   private soa = false;
   private readonly longo: number;
@@ -61,11 +66,12 @@ export class AtorDeForma implements Ator {
   }
 
   comprimento(): number { return this.longo; }
-  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, agora: this.forma.pose('parado', 0, {}) }); }
+  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, agora: this.forma.pose('parado', 0, {}) }); }
   soltar(): void {}
 
   mover(m: Movimento): PataNoChao[] {
     const { dados, forma } = this, antes = this.nome, faseAntes = this.fase, faz = m.corpo.fazendo();
+    this.embalado = m.corpo.correndo() || (this.embalado && m.vel * PX > m.corpo.velocidade * AINDA_EMBALADO);
     const come = faz?.oque === 'comer' && faz.quanto > 0, nome = this.qual(m, come);
     const marcha = naMarcha(nome) ? this.marcha(nome, m.vel / m.noPlano) : undefined;
     // A bocada que recomeça também passa aos poucos da que acabou.
@@ -94,7 +100,7 @@ export class AtorDeForma implements Ator {
   private qual(m: Movimento, come: boolean): NomePose {
     if (m.salto !== null) return 'pular';
     if (m.nada) return 'nadar';
-    if (m.andando) return m.corpo.trotando() ? 'correr' : 'andar';
+    if (m.andando) return (this.dados.marchas.correr.so_na_corrida ? this.embalado : m.corpo.trotando()) ? 'correr' : 'andar';
     if (come || (this.nome === 'comer' && this.fase > QUASE_NA_BOCA && this.fase < 1)) return 'comer';
     return this.nome === 'pular' || (this.nome === 'pousar' && this.fase < 1) ? 'pousar' : 'parado';
   }

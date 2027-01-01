@@ -191,6 +191,7 @@ Dados: `corpos.json`
 
 Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo e a bola de pelo. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
+- **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola anda mais devagar e corre igual.
 - **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola anda quase por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
 - **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.
 - **Animal novo:** um bloco em `corpos.json`, o alcance em `interagir.json`, a forma e a linha em `ATORES`. O compilador cobra os que faltarem.
@@ -208,7 +209,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
-- **A bola** anda aos pulos (carga, salto, pouso) e, no trote e na corrida, rola.
+- **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
 - **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
 - **Peles:** `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
