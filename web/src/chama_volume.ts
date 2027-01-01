@@ -67,9 +67,10 @@ in vec4 vPerto, vLonge;
 layout(location = 0) out vec4 oCor;
 layout(location = 1) out vec4 oFundo;
 const int N = 32;
-const float CORPO = 7.5, VAPOR = 1.5; // quanto tapam, por metro
+const float CORPO = 12.0, VAPOR = 1.1; // quanto tapam, por metro
 float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // O fogo num ponto: negativo fora, até 1 no miolo. \`alto\`: 0 no pé, 1 na ponta.
+float dobra = 0.0; // claro nas cristas, escuro entre elas
 float vapor = 0.0; // o véu de fogo em volta do corpo: ralo, sobe mais alto e se desfia
 float chao = 0.0, pula = 0.0; // o chão da última coluna lida e quanto ar há até o fogo dela (m)
 float forma(vec3 p, out float alto) {
@@ -93,8 +94,9 @@ float forma(vec3 p, out float alto) {
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
   vec4 l = texture(t3, vec3(q.x, uT * 0.6, q.y) / 3.3 + vec3(0.37, 0.0, 0.11));
   float pico = sv(0.3, 0.8, l.b * 0.72 + l.a * 0.28);
-  float H = m.g * (0.24 + 1.75 * pico * pico);
+  float H = m.g * (0.2 + 1.9 * pico * pico);
   float n = texture(t3, vec3(q.x, p.y * 0.4 - sobe * 0.75, q.y) / 1.9 + w.brg * 0.2).a - 0.5;
+  dobra = n * 0.75 + (w.b - 0.5) * 0.45;
   alto = y / H;
   float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.55 + 0.95 * sobeN) * m.b;
   d = min(d, (y + 0.12) * 5.0);
@@ -152,9 +154,9 @@ void main() {
       if (junto + antes > 0.0) {
         // A média com o passo de antes: sem ela a entrada do raio deixaria curvas de nível.
         float k = (1.0 - exp(-0.5 * (junto + antes) * andou * porM)) * (1.0 - A) * sv(1.4, 4.0, t), h = clamp(alto, 0.0, 1.0);
-        float calor = clamp(0.17 + 0.95 * max(d, 0.0) * (1.3 - 0.8 * h), 0.08, 0.7), so = ralo / max(junto, 1e-3);
+        float calor = clamp(0.3 + 0.75 * max(d, 0.0) + dobra + 0.16 * (1.0 - 2.0 * h), 0.1, 0.72), so = ralo / max(junto, 1e-3);
         // O véu acende mais do que tapa: por ele se vê o que está atrás.
-        C += k * mix(cor(calor), cor(0.3 - 0.1 * h) * 1.15, so); k *= 1.0 - 0.45 * so; A += k; D += k * t;
+        C += k * mix(cor(calor), cor(0.27 - 0.1 * h), so); k *= 1.0 - 0.45 * so; A += k; D += k * t;
       }
       antes = junto; andou = anda;
       t += anda;
