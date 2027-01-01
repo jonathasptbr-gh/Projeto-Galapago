@@ -1050,8 +1050,7 @@ ${GLSL_CORPO_REFLETIDO}`,
 #else
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
         float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
-                       (0.3 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0)) *
-                       smoothstep(0.5, 0.72, aguaRuido(vAguaXZ * 0.55 + vec2(uAguaTempo * 0.05, -uAguaTempo * 0.04)));
+                       (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
 #endif
         // Corredeira: água branca onde o nível cai rápido (declive na malha).
         float branca = 0.0;
