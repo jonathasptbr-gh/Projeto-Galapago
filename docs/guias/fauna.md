@@ -192,6 +192,7 @@ Bola de pelo, cobra, bisão e garça, em ensaio: o jogo ainda não os usa. Cada 
 - **Pose:** `posar(nome, fase)`; `misturarPoses` faz a troca. A fase da marcha é a distância andada sobre a `passada_m` × `porte`: o pé no apoio, a bola assentada e os gomos da cobra não deslizam.
 - **Tamanho:** a bola tem um terço do comprimento do lobo; bisão e garça vêm do molde e do `porte`.
 - **Pernas:** a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Parado, o tronco do bisão não desce, e as pernas da frente ficam retas.
+- **Cobra:** de cima, a cabeça é um triângulo de cantos redondos: a nuca abre aos poucos e o focinho acaba rombudo. De lado, é alta atrás do olho e reta na boca; o olho fica na lateral.
 - **Bisão:** o pico da corcova fica em cima das patas da frente e cai antes do meio das costas; a cabeça é larga, baixa e encostada no peito, com o olho quase coberto; a canela de trás desce quase a prumo.
 - **Asa** (`asa.ts`): braço, antebraço e mão, com uma junta por pena, e as coberteiras na mesma junta da pena que cobrem. A mesma asa voa e pousa: `asas` recebe quanto cada segmento se ergue e dobra, e `batida` dá o ciclo.
   Ela desce esticada e mais rápido do que sobe; na subida o punho dobra, a mão atrasa e o leque fecha. Pousada, dobra em Z e se deita no flanco. O corpo sobe com a descida da asa.

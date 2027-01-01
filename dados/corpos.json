@@ -36,13 +36,13 @@
     "marchas": { "andar": { "passada_m": 0.95, "apoio": 1, "alto_m": 0 }, "correr": { "passada_m": 1.35, "apoio": 1, "alto_m": 0 } },
     "tempos": { "parado": 3.2, "abaixado": 4, "golpe": 0.8 },
     "pontos": {
-      "testa": { "junta": "cabeca", "em": [0, 0.075, 0.1], "para": [0, 1, 0] },
+      "testa": { "junta": "cabeca", "em": [0, 0.078, 0.08], "para": [0, 1, 0] },
       "pescoco": { "junta": "c1", "em": [0, 0.05, -0.18], "para": [0, 1, 0] },
       "dorso": { "junta": "c6", "em": [0, 0.075, -1.02], "para": [0, 1, 0] },
       "flancoE": { "junta": "c6", "em": [0.08, 0.02, -1.02], "para": [1, 0, 0] },
       "flancoD": { "junta": "c6", "em": [-0.08, 0.02, -1.02], "para": [-1, 0, 0] },
       "cauda": { "junta": "c15", "em": [0, 0.02, -2.44], "para": [0, 0, -1] },
-      "boca": { "junta": "cabeca", "em": [0, -0.01, 0.27], "para": [0, 0, 1] }
+      "boca": { "junta": "cabeca", "em": [0, -0.01, 0.285], "para": [0, 0, 1] }
     }
   },
   "bisao": {

@@ -194,13 +194,19 @@ describe('o que toca o chão não desliza', () => {
 });
 
 describe('a cobra e a cabeça dela', () => {
-  it('vista de cima, a cabeça é um triângulo: larga na mandíbula, estreita no focinho, e o pescoço marcado', () => {
+  it('vista de cima, a cabeça é um triângulo de cantos redondos: larga na mandíbula, estreita no focinho, e a nuca abre aos poucos', () => {
     const c = new CorpoAnimal('cobra');
     c.aplicar({ juntas: {} });
     const p = pele(c), largura = (de: number, ate: number): number => Math.max(...p.filter((v) => v.z >= de && v.z <= ate).map((v) => Math.abs(v.x)));
-    const mandibula = largura(-0.06, 0.02);
-    expect(largura(0.21, 0.31)).toBeLessThan(mandibula * 0.45);
-    expect(largura(-0.2, -0.09)).toBeLessThan(mandibula * 0.45);
+    const mandibula = largura(-0.02, 0.05), porte = dadosDoCorpo('cobra').porte;
+    const em = (z: number): number => largura((z - 0.012) * porte, (z + 0.012) * porte) / mandibula;
+    expect(em(0.265)).toBeLessThan(0.45);
+    for (const [z, de, ate] of [[0.135, 0.65, 0.9], [-0.085, 0.55, 0.8]]) {
+      expect(em(z), `${z}`).toBeGreaterThan(de);
+      expect(em(z), `${z}`).toBeLessThan(ate);
+    }
+    // O pescoço continua mais fino que ela.
+    expect(largura(-0.25, -0.17)).toBeLessThan(mandibula * 0.5);
   });
 });
 
