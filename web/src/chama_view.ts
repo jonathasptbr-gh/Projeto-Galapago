@@ -273,7 +273,7 @@ void main() {
     // Quem enfraquece encolhe, e não fica transparente. O pé se abre do nada, mais devagar na folhagem, onde não há capim que o esconda.
     float n = texture(tR, vec2(vP.x * 0.16, y * 0.35 - uT * 0.05) + vD.y * 7.0).g - 0.5;
     bool alta = fract(vD.y * 17.0) >= 0.62;
-    float quente = d.r * (0.6 + 0.5 * vD.x) * (1.12 - 0.5 * y) - 1.2 * smoothstep(alta ? 0.6 : 0.47, alta ? ${g(VEU.fumaca)} : ${g(VEU.chama)}, y + 0.2 * n) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.16, 2.2 * fwidth(quente));
+    float quente = d.r * (0.6 + 0.5 * vD.x) * (1.12 - 0.5 * y) - 1.2 * smoothstep(alta ? 0.66 : 0.52, alta ? ${g(VEU.fumaca)} : ${g(VEU.chama)}, y + 0.2 * n) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.16, 2.2 * fwidth(quente));
     // Beira macia: quem desenha o contorno é o corpo já somado. Em volta da língua vai um corpo mole, que a liga à do lado.
     float pe = smoothstep(0.0, mix(0.07, 0.16, solta), y - 0.04 * solta - mix(0.22, 0.34, step(vI, -2.5)) * lado * lado + 0.12 * n);
     float a = smoothstep(0.0, 0.1 + fino, quente) * pe * 0.86;
@@ -345,14 +345,14 @@ void main() {
   }
   perto *= 0.25; largo *= 0.25;
   // O contorno sai mais mole que a cor: a camada o aperta já no pixel da tela, sem a escada do quadro pequeno.
-  float beira = mix(c.r, m.r, 0.9);
-  c = mix(c, m, 0.42);
+  float beira = mix(c.r, m.r, 0.55);
+  c = mix(c, m, 0.1);
   float h = relevo(c);
   float esq = relevo(texture(tCalor, vU - vec2(2.0, -1.0) * uPasso)), dir = relevo(texture(tCalor, vU + vec2(2.0, -1.0) * uPasso));
   // Crista e vão; lado de lá e de cá; frente e trás.
   float crista = (h - perto) * 0.5 + (h - largo) * 0.42, lado = clamp(esq - dir, -0.4, 0.4) * 0.22, frente = clamp(atras / soma - fundo, -1.5, 1.5) * 0.07;
   float fumo = min(d.g, c.a), cheio = 1.0 - exp(-1.2 * c.g);
-  float a = smoothstep(0.0, 0.55, beira * 1.1 + 0.4 * cheio * cheio);
+  float a = smoothstep(0.02, 0.7, beira * 1.1 + 0.4 * cheio * cheio);
   // Dentro do corpo o vão ainda brilha: só a beira de fora chega ao vermelho escuro.
   float t = clamp(0.1 + 0.66 * h * h + 0.1 * h + 0.08 * cheio + crista + lado + frente * a, mix(0.15, 0.24, cheio), 0.8);
   vec3 k = texture(tB, vec2(t, 0.5)).rgb;
