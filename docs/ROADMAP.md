@@ -35,13 +35,14 @@ Do operador e das sessões; saem quando a correção publica.
 | B128 | no lago do alto, a água acaba em parede de até 0,8 u onde o ponto do eixo mais perto pula de uma volta à outra (semente 2024, em (-610, -23)); o conserto muda a forma do lago: imagem antes. No poço das cachoeiras sobra até 0,5 u, causa não provada | água | aberto, sem pressa |
 | B110, B123, B126 | tufos sob a crista da margem ondulada: 5 cm (sementes 6, 11, 14), 10 (262301052); junco na divisa (lido). B126 (semente 42): 44 de 121 chunks mudam na beira da janela; bebedouro corta em x=224 | flora | aberto, sem pressa |
 | B127 | em cerca de 1 em 10 cachoeiras em coluna a lâmina acaba antes da borda, e o fundo escuro aparece entre ela e a soleira (semente 2024, em (-853, 74)); causa não provada | água | aberto, sem pressa |
-| B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
+| B114 | a sombra da samambaia e dos arbustos não segue o ângulo do sol (operador): causa não provada; suspeita, a sombra alargada em volta do pé. Também não segue a planta que dobra no esbarrão (até ~0,5 u): medir o custo antes | sombra, flora | **a seguir** |
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, em (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800 quedas; semente 2024, em (-795, 172)) | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
 | B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`travessia_pedras.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
-| B136, B139 | a urze do pé das formações nasce às vezes dentro da pedra; canto de painel na trilha | flora | aberto, sem pressa |
+| B136 | a urze do pé das formações nasce às vezes dentro da pedra | flora | aberto, sem pressa |
+| B139 | faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)) | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
 
@@ -96,7 +97,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
 | RT8b | **Barrancos com volume** | imagem antes |
 | LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
-| FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: tronco caído; junco, taboa e planta da beira; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
+| FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: tronco caído; junco e as outras plantas da beira; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
 | R45, R61 | **Bichos** | corpo deitado na encosta; peixe que faz a curva com o corpo |
 | 5b | **Neve e inverno** | revisão com capturas, a chuva como referência; inverno sem neve (DS16) |
 | 21 | **Calibragem final** | passada única sobre luz, paleta, neblina, partículas, UI e som (interface e música, que faltam) |
@@ -112,7 +113,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 Sem utilidade agora (operador): **Artístico**, arte plana e cortes (AE2, AC11b, [etapas](conceito/estilo.md#cortes-do-modo-artístico)); **sub-bosque novo** (DS13).
 
-O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue vira ajuste dentro dela; desejo novo nunca entra no meio da fila, até a gerência o encaixar num item com o operador.
+O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue é ajuste dela; desejo novo espera a gerência encaixá-lo num item com o operador.
 
 ## Regras da lista
 

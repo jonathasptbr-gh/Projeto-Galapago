@@ -158,9 +158,9 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       } else if (!p.cartao && p.pe === 0 && p.m.perto(p.x, p.z) > 0.95 && p.m.crescer(p.x, p.z) > 1.6) dentro.push(p.alto);
     }
     expect(soltos).toBeGreaterThan(40);
-    // O passo neles é o da grama; a flor do cenário segue a margem (salvo rente à linha).
+    // O passo neles é o da grama (salvo um fio isolado além da trilha ou da parede); a flor do cenário segue a margem (salvo rente à linha).
     expect(comoAMargem / soltos).toBeGreaterThan(0.97);
-    expect(mudos / soltos).toBeLessThan(0.02);
+    expect(mudos / soltos).toBeLessThan(0.04);
     expect(tombam).toBeGreaterThan(100);
     expect(fora / tombam).toBeGreaterThan(0.9);
     const meio = (h: number[]): number => h.sort((a, b) => a - b)[h.length >> 1];

@@ -59,11 +59,11 @@ describe('o contorno da folha', () => {
       }
       return n;
     };
-    expect(Object.fromEntries(FORMAS_DA_FOLHA.map((f) => [f, dentes(f)]))).toEqual({ oval: 0, serrilha: 6, lanca: 0, fronde: 0, espinho: 3, larga: 4 });
+    expect(Object.fromEntries(FORMAS_DA_FOLHA.map((f) => [f, dentes(f)]))).toEqual({ oval: 0, serrilha: 6, lanca: 0, fronde: 0, espinho: 3, larga: 4, fita: 0 });
     // A fronde e a folha larga têm desenho próprio, escolhido pelo número.
-    const faixa = /frForma > ([\d.]+) && frForma < ([\d.]+)/.exec(fragmento)!, larga = /if \(frForma > ([\d.]+)\) \{/.exec(fragmento)!;
+    const faixa = /frForma > ([\d.]+) && frForma < ([\d.]+)/.exec(fragmento)!, larga = /if \(frForma > ([\d.]+) && frForma < ([\d.]+)\) \{\s*\/\/ A folha larga/.exec(fragmento)!;
     expect(FORMAS_DA_FOLHA.filter((f) => numero(f) > Number(faixa[1]) && numero(f) < Number(faixa[2]))).toEqual(['fronde']);
-    expect(FORMAS_DA_FOLHA.filter((f) => numero(f) > Number(larga[1]))).toEqual(['larga']);
+    expect(FORMAS_DA_FOLHA.filter((f) => numero(f) > Number(larga[1]) && numero(f) < Number(larga[2]))).toEqual(['larga']);
   });
 
   it('nasce no pé, fecha na ponta e cabe no cartão', () => {

@@ -45,9 +45,13 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R52 | LC17 | **som de andar na água** (operador): hoje parece passo; deve soar como água empurrada, contínua; talvez juntar dois sons | som |
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
+| R71 | CT1 | **joystick invisível em pé, menor e mais sensível** (operador): a tela é estreita, e o dedo deve andar menos no retrato. Hoje as medidas são as mesmas em pé e deitado (`joystick`, em `gestos.json`: 12 mm até o trote); raio menor só no retrato, e a virada e a mira conferidas junto | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar | criatura |
 | R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
+| R68 | FM2 | **emenda do pé da árvore** (operador): na árvore grande aparece uma linha onde o tronco encontra a parte alargada; tirar só a linha, junto das copas, sem mexer nas raízes | flora |
+| R69 | LC5b | **canto dos painéis de grama nas trilhas** (operador): levar para lá o conserto da beira da água, depois que ela estiver no ar | flora |
+| R70 | FM2 | **moita de esconder macia** (operador): cada uma, uma massa só, com a luz suave de tufo a tufo; as vizinhas se juntam em touceira contínua, sem bolas lado a lado; e o desenho dos outros arbustos e das copas. Imagem antes; depois da grama da beira | flora |
 | R67 | OT | **`smoothstep` com as bordas invertidas** em `quedas_view.ts` (respingo) e `rocha_montanha_view.ts` (veio): o GLSL não define o resultado; sem defeito relatado. Conserto: `1.0 - smoothstep` na ordem certa, com a mesma imagem | desenho |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |
@@ -69,6 +73,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS28 | OT | **CI enxuto, resto**: uma semana depois de publicado, contar o que só o completo pegou; mais de um erro de verdade, a suíte com uma semente por caso entra no enxuto. E dividir os seis testes mais longos (`tempos.json`), o piso do completo | testes, CI |
 | DS43 | OT | **desempenho no navegador**: boas práticas cruzadas com o jogo; o [estudo](../estudos/desempenho-navegador/README.md) guarda as propostas que esperam a escolha do operador, e as feitas estão nos guias | desempenho |
 | DS55 | OT | **sobras da saída da MÉDIA e da BAIXA**: o modo `auto` das partículas, que nada liga; as copas em cartões de `flora_frias.json`; os tempos do `sombra_teto`; sem teste, a esfera de corte da copa T3 e a margem na cheia | limpeza |
+| DS58 | OT | **Artístico acima da meta junto da água**: numa vista de lago, 270 mil triângulos e 162 chamadas; a grama da beira soma até 17 mil (excesso aceito pelo operador) | desempenho |
 | DS54 | OT | **o que pesa no lugar da sombra** (aprovado, para 30/12): o TESTE DE LIMITES mede ali também chão, plantas, troncos e passe final, dentro do tempo; é o único caso abaixo de 75 ([resultado](../estudos/cena-e-copas/README.md#o-resultado-no-s24)) | medição, sombra |
 | DS53 | OT | **bloco comum de valores, prova pequena** (P3 do [estudo](../estudos/cena-e-copas/README.md#1-o-processador)): só luz, névoa e sombra. Em espera, depois do DS54 | flora, sombra |
 | DS57 | OT | **sobras vistas nos guias**: `emCurso` e `parar` de `procura_lugar.ts` sem uso no jogo; comentários que ainda falam da vida salva (`dono_do_save.ts`) e das pegadas no registro (`aquecer_programas.ts`) | limpeza |
