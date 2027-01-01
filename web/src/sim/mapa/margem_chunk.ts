@@ -89,7 +89,7 @@ export function relevoDoChunkComRegiao(
 }
 
 /** A fundura (u) em que a cor do vértice chega à funda: a poça de chuva e a água plana a leem; a do Natural é `agua_fundura`. */
-export const PROF_DA_COR_FUNDA = 0.6;
+const PROF_DA_COR_FUNDA = 0.6;
 /** Quanto (u) da linha d'água para dentro a lama do lodo e a laje da pedra levam para tomar o leito: de uma vez, a beira saía em dentes de triângulo. As cores dos fundos entram inteiras. */
 const FUNDO_ENTRA = 0.5;
 /** Até onde (u) da água o vértice seco pode dividir um triângulo da lâmina com um molhado: a diagonal da treliça. */

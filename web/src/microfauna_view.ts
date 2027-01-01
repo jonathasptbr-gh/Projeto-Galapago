@@ -829,7 +829,7 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
 }
 
 /** De noite o peixe é uma silhueta mais escura que a água em qualquer lua (fração da luz do lugar), e o inseto, um ponto claro sobre o capim. */
-const PEIXE_DE_NOITE = 0.18, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
+const PEIXE_DE_NOITE = 0.21, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
 
 /** Quanto o peixe da água plana (Artístico) a escurece, de dia e de noite, e a altura da cauda deitada: ela começa embaixo do corpo, que a tapa (à vista, pintaria duas vezes). */
 const PEIXE_PLANO = { dia: 0.36, noite: 0.55, cauda: -0.05 };

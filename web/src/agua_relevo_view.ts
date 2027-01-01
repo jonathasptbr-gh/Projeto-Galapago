@@ -38,7 +38,7 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
-import { GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
+import { ACIMA_MINIMO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
 import { aguaMenor, aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, FORCA_DO_TRACO, GLSL_TRACO } from './agua_traco';
 import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
@@ -917,7 +917,8 @@ ${GLSL_CORPO_REFLETIDO}`,
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
     aguaAqui = aguaCores(vTintaAgua.xy);
-    aguaEspelha = vec2(uAguaReflexo, uAguaBrilho);
+    // A turva espelha um pouco mais o céu que as outras.
+    aguaEspelha = vec2(uAguaReflexo * (1.0 + 0.25 * clamp(vTurvoAgua, 0.0, 1.0)), uAguaBrilho);
 #ifdef BEIRA_POCA
     aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
     aguaEspelha = mix(aguaEspelha, uAguaPocaEspelha, vTintaAgua.z);
@@ -936,8 +937,6 @@ ${GLSL_CORPO_REFLETIDO}`,
 #else
     diffuseColor.rgb = aguaCorpo(aguaAqui, fundura + fundaAMais);
 #endif
-    // A turva espelha um pouco mais o céu que as outras.
-    aguaEspelha.x *= 1.0 + 0.25 * clamp(vTurvoAgua, 0.0, 1.0);
 #endif
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
@@ -1166,11 +1165,9 @@ ${LUZ_DA_CORREDEIRA}#endif
 #ifdef ${CHAVE_DO_TRACO}
       desvio += rastroNovo.xy / uAguaTela;
 #endif
-      vec4 fundoAqui = texture2D(tAguaFundo, uvFundo);
-      vec4 fundoDesv = texture2D(tAguaFundo, uvFundo + desvio);
-      vec4 atras = mix(fundoAqui, fundoDesv, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+      vec4 atras = aguaAtras(tAguaFundo, uAguaTela, uvFundo, desvio);
       float acima = aguaAcima(atras.a);
-      vec3 fundo = acima * fundaAMais > 0.0 ? aguaAcimaDoLeito(atras.rgb, acima, absorve * fundaAMais, corpoAgua) : atras.rgb;
+      vec3 fundo = acima > ${ACIMA_MINIMO} && fundaAMais > 0.0 ? aguaAcimaDoLeito(atras.rgb, acima, absorve * fundaAMais, corpoAgua) : atras.rgb;
       fundo *= 1.0 + caustica * 0.65;
       outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
     } else {

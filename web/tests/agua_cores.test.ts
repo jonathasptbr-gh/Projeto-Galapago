@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import { atualizarLuzDaAgua, configurarEstiloAgua, geometriaPocas, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { ALFA_CHAO, ALFA_DA_PECA, ALFA_LEITO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from '../src/agua_fundura';
+import { ACIMA_MINIMO, ALFA_CHAO, ALFA_DA_PECA, ALFA_LEITO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from '../src/agua_fundura';
 import { ESTILO_PADRAO, lerEstilo, type CoresDaAgua } from '../src/estilo';
 import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
 import { fundosEm } from '../src/sim/mapa/fundo_lago';
@@ -74,10 +74,10 @@ describe('a cor da água', () => {
   it('a lâmina da poça troca a cor, o reflexo e o brilho pelos dela; a fixa, nunca', () => {
     configurarEstiloAgua(A);
     const u = luzAgua, texto = compilar(materialAguaRasa()).fragmentShader, conta = 'aguaAqui = aguaCores' + trecho(texto, 'aguaAqui = aguaCores', 'diffuseColor.rgb = mix(aguaAqui[0]').slice('aguaAqui = aguaCores'.length);
-    const roda = (defines: string[], poca: number): unknown => {
-      const g = new Glsl(`${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua; mat3 aguaAqui; vec2 aguaEspelha; uniform float uAguaReflexo; uniform float uAguaBrilho; uniform mat3 uAguaPoca; uniform vec2 uAguaPocaEspelha;\nvoid roda() { ${conta} }`, defines).por({
+    const roda = (defines: string[], poca: number, turvo = 0): unknown => {
+      const g = new Glsl(`${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua; varying float vTurvoAgua; mat3 aguaAqui; vec2 aguaEspelha; uniform float uAguaReflexo; uniform float uAguaBrilho; uniform mat3 uAguaPoca; uniform vec2 uAguaPocaEspelha;\nvoid roda() { ${conta} }`, defines).por({
         uAguaRasa: u.uAguaRasa.value.toArray(), uAguaFunda: u.uAguaFunda.value.toArray(), uAguaAbsorcao: u.uAguaAbsorcao.value.toArray(), uAguaLodo: u.uAguaLodo.value.elements, uAguaFolhas: u.uAguaFolhas.value.elements,
-        uAguaPoca: u.uAguaPoca.value.elements, uAguaPocaEspelha: u.uAguaPocaEspelha.value.toArray(), uAguaReflexo: u.uAguaReflexo.value, uAguaBrilho: u.uAguaBrilho.value, vTintaAgua: [0, 0, poca],
+        uAguaPoca: u.uAguaPoca.value.elements, uAguaPocaEspelha: u.uAguaPocaEspelha.value.toArray(), uAguaReflexo: u.uAguaReflexo.value, uAguaBrilho: u.uAguaBrilho.value, vTintaAgua: [0, 0, poca], vTurvoAgua: turvo,
       });
       g.funcao('roda')();
       return [g.ler('aguaAqui'), g.ler('aguaEspelha')].flat(2);
@@ -86,6 +86,9 @@ describe('a cor da água', () => {
     confere(roda(['BEIRA_POCA'], 1), A.poca, [A.poca.reflexo, A.poca.brilho]);
     confere(roda(['BEIRA_POCA'], 0), A, [A.reflexo, A.brilho]);
     confere(roda([], 1), A, [A.reflexo, A.brilho]);
+    // A turva espelha um pouco mais; a poça de chuva, também no pântano, só o dela.
+    confere(roda(['BEIRA_POCA'], 0, 1), A, [1.25 * A.reflexo, A.brilho]);
+    confere(roda(['BEIRA_POCA'], 1, 1), A.poca, [A.poca.reflexo, A.poca.brilho]);
     expect(texto).toContain('clamp(fresnelRef * aguaEspelha.x * ');
     expect(texto).toContain('brilho * aguaEspelha.y * semEspuma');
   });
@@ -149,8 +152,8 @@ describe('a cor da água', () => {
     const acima = new Glsl(GLSL_ACIMA_DO_LEITO).funcao<number>('aguaAcima');
     // Como a cena os guarda, em 8 bits.
     const lido = (a: number): number => acima(Math.round(a * 255) / 255);
-    expect(lido(1)).toBe(1);
-    for (const a of [ALFA_LEITO, ALFA_CHAO]) expect(lido(a)).toBeLessThan(0.01);
+    expect(lido(1)).toBeCloseTo(1, 5);
+    for (const a of [ALFA_LEITO, ALFA_CHAO]) expect(lido(a)).toBeLessThan(ACIMA_MINIMO);
     expect(acima(ALFA_LEITO + ALFA_DA_PECA)).toBeCloseTo(1, 5);
   });
 

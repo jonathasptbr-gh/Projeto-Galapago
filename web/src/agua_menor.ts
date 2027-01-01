@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
-import { GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
+import { ACIMA_MINIMO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
 import { GLSL_AGUA_HASH } from './beira_viva_view';
 import { DOBRA_FAIXA, GLSL_DOBRA } from './agua_dobra';
 import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
@@ -89,6 +89,9 @@ varying vec2 vAguaXZ;
 varying float vProfAgua;
 varying float vTurvoAgua;
 varying vec3 vTintaAgua;
+#ifdef BEIRA_POCA
+uniform mat3 uAguaPoca;
+#endif
 ${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}#ifdef ${CHAVE_DO_TRACO}
 #include <fog_pars_fragment>
 uniform sampler2D tAguaT;
@@ -113,17 +116,19 @@ void main() {
     desvio += rastro.xy / uAguaTela * step(0.001, uAguaRefracaoForca);
   }
 #endif
-  vec4 fundoAqui = texture2D(tAguaFundo, uv);
-  vec4 fundoDesv = texture2D(tAguaFundo, uv + desvio);
   // Só o leito desvia (o alfa da cena o marca), como na água cheia.
-  vec4 atras = mix(fundoAqui, fundoDesv, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+  vec4 atras = aguaAtras(tAguaFundo, uAguaTela, uv, desvio);
   vec3 fundo = atras.rgb;
   float acima = aguaAcima(atras.a), turvo = clamp(vTurvoAgua, 0.0, 1.0), soTurva = turvo;
 #ifdef BEIRA_POCA
   soTurva = max(soTurva, vTintaAgua.z);
 #endif
-  if (acima > 0.0 && soTurva < 1.0) {
+  // No leito, que é quase tudo, a conta não roda.
+  if (acima > ${ACIMA_MINIMO} && soTurva < 1.0) {
     mat3 cores = aguaCores(vTintaAgua.xy);
+#ifdef BEIRA_POCA
+    cores = cores * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
+#endif
     float prof = max(vProfAgua, 0.0), aMais = (1.0 - soTurva) * aguaAMais(prof, vAguaXZ), vista = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo).y : -uAguaCamDir.y;
     fundo = aguaAcimaDoLeito(fundo, acima, mix(cores[2], uAguaAbsorcaoTurva, turvo) * (aMais / max(0.35, vista)), aguaCorpoAceso(cores, prof + aMais, uAguaTurva, turvo, uAguaLuz));
   }

@@ -7,9 +7,12 @@
 
 /**
  * O alfa da cena diz à água o que há atrás dela. Abaixo de 0,5 a onda o entorta: `ALFA_LEITO`, o chão do fundo. Acima, fica no
- * lugar: `ALFA_CHAO`, o chão que a cheia cobre, que se vê tão fundo quanto o leito ao lado, e 1, tudo o que não é chão.
+ * lugar: `ALFA_CHAO`, o chão que a cheia cobre, que se vê tão fundo quanto o leito ao lado, e 1, tudo
+ * o que não é chão.
  */
 export const ALFA_LEITO = 0.25, ALFA_CHAO = 0.6;
+/** Abaixo disto é chão: o alfa da cena tem 8 bits e volta com esta folga. */
+export const ACIMA_MINIMO = 0.01;
 /** Da altura 0 (o leito) à tona, a peça do fundo sobe este tanto no alfa. A soma fica abaixo de 0,5: a onda ainda a entorta. */
 export const ALFA_DA_PECA = 0.23;
 /** A fundura (u) que se vê em que o corpo da água chega à cor funda. */
@@ -39,10 +42,20 @@ vec3 aguaCorpo(mat3 cores, float funda) { return mix(cores[0], cores[1], clamp(f
 vec3 aguaCorpoAceso(mat3 cores, float funda, vec3 turva, float turvo, vec3 luz) { return mix(aguaCorpo(cores, funda), turva, turvo) * luz * ${LUZ_DO_CORPO}; }
 `;
 
-/** Quem compõe: `fundo` é a cor da cena atrás da água, `alfa`, o dela, `some`, o que a fundura a mais absorve, e `corpo`, a cor da água. */
-export const GLSL_ACIMA_DO_LEITO = `float aguaAcima(float alfa) { return alfa < 0.5 ? clamp((alfa - ${ALFA_LEITO}) / ${ALFA_DA_PECA}, 0.0, 1.0) : clamp((alfa - ${ALFA_CHAO}) / ${(1 - ALFA_CHAO).toFixed(1)}, 0.0, 1.0); }
+/**
+ * Quem compõe. `aguaAtras`: a cor da cena atrás da água e o alfa dela. Só o que a onda entorta se desvia, e o alfa do desviado
+ * vem sem filtro: a mistura do leito com o objeto ao lado se leria como uma peça perto da tona, um fio claro em volta dele.
+ * `aguaAcimaDoLeito`: `fundo` é essa cor, `some`, o que a fundura a mais absorve, e `corpo`, a cor da água. O resultado passa de
+ * zero para baixo no que é escuro, e é o certo: a água por cima ainda soma a dela.
+ */
+export const GLSL_ACIMA_DO_LEITO = `vec4 aguaAtras(sampler2D cena, vec2 tela, vec2 uv, vec2 desvio) {
+  vec4 aqui = texture2D(cena, uv), la = texture2D(cena, uv + desvio);
+  float alfa = texelFetch(cena, ivec2(clamp(uv + desvio, vec2(0.0), vec2(0.9999)) * tela), 0).a;
+  return max(aqui.a, max(la.a, alfa)) < 0.5 ? vec4(la.rgb, alfa) : aqui;
+}
+float aguaAcima(float alfa) { return alfa < 0.5 ? clamp((alfa - ${ALFA_LEITO}) / ${ALFA_DA_PECA}, 0.0, 1.0) : clamp((alfa - ${ALFA_CHAO}) / ${(1 - ALFA_CHAO).toFixed(1)}, 0.0, 1.0); }
 vec3 aguaAcimaDoLeito(vec3 fundo, float acima, vec3 some, vec3 corpo) {
   vec3 razao = exp(some * acima);
-  return max(fundo * razao - corpo * (razao - 1.0), 0.0);
+  return fundo * razao - corpo * (razao - 1.0);
 }
 `;
