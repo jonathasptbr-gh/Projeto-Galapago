@@ -19,7 +19,7 @@
  * O giro é o da barra: o arraste LATERAL em px vai para `CameraRig.rotatePixels`
  * (0,35°/px, a mesma direção). No giro de dois dedos conta o ponto do meio
  * (os dois andando 10 px para o lado giram o mesmo que a barra arrastada
- * 10 px). Puro: quem chama traduz em câmera e gesto (`sistemas/entrada.ts`).
+ * 10 px). O segundo dedo do joystick rende o `ganho` da posição da tela. Puro: quem chama traduz em câmera e gesto (`sistemas/entrada.ts`).
  */
 
 export interface PontoTela {

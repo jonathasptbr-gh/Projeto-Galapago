@@ -62,8 +62,8 @@ export function acaoDoGesto(gesto: string, mapa: Record<string, string>): string
 /** O segundo dedo, com o primeiro já andando. */
 export interface SegundoDedo {
   baixar(dedo: number, p: Vec2, t: number): void;
-  /** Devolve se ele gira a câmera. */
-  mover(dedo: number, p: Vec2, t: number): boolean;
+  /** Devolve quantos px de giro da câmera rende cada px dele: 0, não a gira. */
+  mover(dedo: number, p: Vec2, t: number): number;
   soltar(dedo: number, p: Vec2, sob: Vec2, t: number): void;
   perder(dedo: number): void;
 }

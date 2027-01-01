@@ -125,15 +125,17 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 Arquivos: `sim/joystick.ts`, `sim/trilho.ts`
 
-O outro jeito de jogar com os dedos (operador; CONTROLE, em ⚙, `galapago-controle`): os gestos e comandos do caminho, que é o padrão, com a direção no lugar do traço. Trocar larga o que os dedos faziam. **Conferir:** `joystick`, `trilho`, `trilho_montanha`, `travessia_pedras` e o e2e `joystick`.
+O outro jeito de jogar com os dedos (operador; CONTROLE, em ⚙, `galapago-controle`): os gestos e comandos do caminho, que é o padrão, com a direção no lugar do traço. Trocar larga o que os dedos faziam. **Conferir:** `joystick*`, `trilho*`, `travessia_pedras` e o e2e.
 
 - **Primeiro dedo:** dá a direção da tela a partir do centro, do passo (`passo`) ao trote (`raio_mm`), e vira com a câmera. O centro nasce onde ele tocou e o segue, a no máximo `raio_mm` (operador). Solto, ela para; correndo, desliza um pouco. Parado, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
-- **Virada rápida** (operador, `virada`): o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha; devagar, só reduz. De lado o rumo vira aos poucos: ali, gesto curto é pouco ângulo. A hora é a dos eventos; curva, tremor e escorregão curto ao sair, não.
+- **Em pé, o dedo anda menos** (operador): cada posição da tela tem as suas medidas (`em_pe` e `deitado`, em `gestos.json`): raio, virada e `ganho`, o que rende o arrasto que mira e o do segundo dedo que gira. Girar o aparelho as troca na hora (`medir`), e ela segue no rumo e no passo em que ia.
+  - O `recuo_mm` em pé não desce na proporção do raio: com menos de 3,4 mm, o dedo que escorrega ao sair vira. A folga do toque (`toque_max_px`), de onde ela começa a andar, é a mesma.
+- **Virada rápida** (operador, `recuo_mm` e `mm_s`): o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha; devagar, só reduz. De lado o rumo vira aos poucos: ali, gesto curto é pouco ângulo. A hora é a dos eventos; curva, tremor e escorregão curto ao sair, não.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
 - **Tiro:** o toque começa a carga, e ele sai para a frente dela no tempo de sempre, também com ela parada. O segundo dedo que segura só corre depois dele.
 - **Mira** (operador): o dedo que começa a arrastar com o tiro carregando, qualquer dos dois, leva um marcador no chão, em vez de andar ou girar a câmera. A carga o espera, e o tiro sai ao soltar e cai nele (no ar, ao pousar).
-  - O marcador parte dela e anda como o traço do caminho, com a mesma sensibilidade, até o alcance do tiro. É ponto do chão, guardado no corpo (`Corpo.mira`): câmera que gira e troca de janela não o arrastam.
+  - O marcador parte dela e anda como o traço do caminho, com a mesma sensibilidade, vezes o `ganho`, até o alcance do tiro. É ponto do chão, guardado no corpo (`Corpo.mira`): câmera que gira e troca de janela não o arrastam.
   - Arrastar logo depois do toque já mira: não há duplo a esperar (`Gestos.adiantar`). Dedo parado não segura a carga; passado o disparo, ele anda, corre ou gira. Mira interrompida desfaz o tiro.
   - **Cada tiro diz o que aceita** (`tiros`, em `acoes.json`): `mira_na_carga`, `segundo_toque`, `mira_depois` (arrastar depois do disparo desvia o tiro que ainda voa) e `seguidos` (quantos saem antes da recarga). O de hoje aceita os dois primeiros.
 - **As ajudas do caminho** (operador): a cada passo o dedo vira um caminho curto e reto no rumo dele (`Trilho`), que ela anda com as peças do [contato](#contato-e-pulo-automático-r7): contorno, pulo automático (PULO AUTO), pedras e tronco-ponte. O rumo não se desenha, e a batida na árvore não a para.
@@ -175,10 +177,9 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
   - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
   - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
   - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo) e [corta](arvores.md#corte-e-queda) por onde voa. O aviso (`bote:on`) sai no primeiro passo do voo, quando o pouso já está escolhido.
-- **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
+- **Bote:** para cima e para a frente, também parada; vai mais longe correndo. Pedido no ar, espera o pouso (`buffer_s`).
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima. Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto. A falésia e a altura se conferem na decolagem (`Mundo.alvoDoBote`): contra o paredão, o voo já vai ao pé dele.
-  - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Alvo que reage** (`sim/alvos.ts`): o corpo já sabe perseguir, acertar no bote ou no fim do traço, empurrar e levar golpe (`invencivel_s`), mas hoje nada no mundo é esse alvo.
   Um golpe pararia a corrida e a derrubaria da pedra da travessia, para o lado em que bateu (`ponte:cai`); num bicho, uma batida por traço, mesmo com o dedo na tela. Espera as formas e o perigo do [esqueleto](../ROADMAP.md).
 
@@ -196,8 +197,7 @@ Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atraca
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados por ele, então um corpo da metade do tamanho pula metade; hoje só há o adulto. Só `esquece_lado_m`, `rodeia_m`, `desiste_volta_m` e os `ponte_*` valem em metros para todos.
 
 - **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela (a solta, uma cápsula na pegada da forma; o arco e a de vários pés, um círculo por pé).
-  O tronco caído é uma cápsula, com outra atravessada no pé para as raízes (`colisoresDaFlora`).
-  O escombro da cratera, a cova, os galhos e a copa deitada não barram.
+  O tronco caído é uma cápsula, com outra atravessada no pé para as raízes (`colisoresDaFlora`). O escombro da cratera, a cova, os galhos e a copa deitada não barram.
 - **O que ela faz diante de um** (`decidir`):
 
 | obstáculo | ação |
