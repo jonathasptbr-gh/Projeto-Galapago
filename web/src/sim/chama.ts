@@ -34,10 +34,10 @@ const ACABA = [0.1, 0.45] as const;
 /** Quanto de chama a célula mostra: cresce com o calor, fica cheia enquanto há o que queimar e deixa um resto baixo até o combustível acabar. */
 export function forcaDaChama(f: Fonte, i: number): number {
   if (!(f.calor[i] > 0)) return 0;
-  const capim = resta(f, 'capim', i), moita = f.carga.arbusto[i] > 0.3 ? resta(f, 'arbusto', i) : 0, arvore = resta(f, 'arvore', i);
-  const cheia = Math.max(smoothstep(...ACABA, capim), 0.9 * smoothstep(...ACABA, moita), smoothstep(...ACABA, arvore));
-  const fim = 0.27 * smoothstep(0, 0.25, Math.max(capim, moita, arvore));
-  return Math.max(cheia, fim) * Math.min(1, 0.21 + f.calor[i]);
+  // O chão só arde alto enquanto há capim: depois fica a chama baixa do mato miúdo, e quem queima é a planta (`chama_planta`).
+  const capim = resta(f, 'capim', i), mato = resta(f, 'arbusto', i), arvore = resta(f, 'arvore', i);
+  const cheia = smoothstep(...ACABA, capim), fim = 0.16 * smoothstep(0, 0.2, capim), baixa = 0.13 * smoothstep(0, 0.3, mato), pe = 0.1 * smoothstep(0, 0.2, arvore);
+  return Math.max(cheia, fim, baixa, pe) * Math.min(1, 0.21 + f.calor[i]);
 }
 
 /** Quanto de luz e de fumaça a chama dá pela altura (m) do que queima: 1 na árvore, um quarto no gramado. */
@@ -60,6 +60,8 @@ export class CampoDaChama {
   total = 0;
   private readonly luz: Float32Array;
   private readonly aux: Float32Array;
+  /** O que as plantas somam de luz e de fumaça. */
+  readonly acima: Float32Array;
   /** A altura que a da planta de cada célula busca. */
   private readonly busca: Float32Array;
 
@@ -73,6 +75,7 @@ export class CampoDaChama {
     this.busca = new Float32Array(n);
     this.luz = new Float32Array(n);
     this.aux = new Float32Array(n);
+    this.acima = new Float32Array(n);
     this.pixels = new Uint8Array(n * 4);
   }
 
@@ -144,7 +147,7 @@ export class CampoDaChama {
       // Um foco sozinho já arde inteiro; a massa grande não passa de 1.
       macio[o] = 1 - Math.exp(-0.15 * c);
       alta[o] = p > 0 ? h / p : 0;
-      this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o]));
+      this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o])) + 0.3 * this.acima[o];
     }
     this.espalharLuz();
   }

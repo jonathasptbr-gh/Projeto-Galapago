@@ -54,8 +54,6 @@ export function restaDaCamada(f: Pick<Fogo, 'resta' | 'carga' | 'acesas'>, camad
 }
 
 interface Copa { readonly alta: number; readonly raio: number }
-/** A copa da célula que arde sem árvore na lista. */
-const SOLTA: Copa = { alta: ARVORE_M.mata, raio: 1 };
 
 export class AlturaDoQueQueima {
   /** A moita, que arde com o capim, e o arbusto de cada célula (m). */
@@ -96,22 +94,12 @@ export class AlturaDoQueQueima {
 
   /** A altura do que arde em cada uma das células `acesas`, em `para`. */
   medir(f: FonteDaAltura, acesas: readonly number[], para: Float32Array): void {
-    const { largura: L, altura: A, origem: [ox, oz], carga, acesas: camadas } = f;
-    const copas: number[] = [];
+    const { largura: L, origem: [ox, oz], acesas: camadas } = f;
     for (const i of acesas) {
       let h = 0;
       if (camadas[i] & CAPIM) h = Math.max((this.capim[i] ||= this.fios(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5)) || GRAMADO_M, this.moita[i]) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
-      if (camadas[i] & ARBUSTO) h = Math.max(h, Math.max(this.arbusto[i], carga.arbusto[i] > 0.3 ? MATO_M : 0) * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
+      if (camadas[i] & ARBUSTO) h = Math.max(h, MATO_M * 0.6 * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
       para[i] = h;
-      if (camadas[i] & ARVORE) copas.push(i);
-    }
-    // A árvore arde inteira: o que queima debaixo da copa sobe com ela, mais baixo para a beira.
-    for (const i of copas) {
-      const { alta: inteira, raio } = this.arvores.get(i) ?? SOLTA, alta = inteira * smoothstep(0, 0.5, restaDaCamada(f, 'arvore', i)), x = i % L, z = Math.floor(i / L), R = Math.floor(raio);
-      for (let b = Math.max(0, z - R); b <= Math.min(A - 1, z + R); b++) for (let a = Math.max(0, x - R); a <= Math.min(L - 1, x + R); a++) {
-        const j = b * L + a, d = Math.hypot(a - x, b - z) / raio;
-        if (d < 1 && camadas[j]) para[j] = Math.max(para[j], alta * (1 - 0.65 * d * d));
-      }
     }
   }
 }

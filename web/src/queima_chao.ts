@@ -131,6 +131,9 @@ vec3 queimadaEmPo(vec3 cor, vec2 p, vec2 dx, vec2 dy, float tom, out vec3 brasa)
     float junta = smoothstep(-0.05, 0.3, meio + 0.4 * grande), tem = step(0.84, fract(h.x * 37.0 + h.y * 11.0));
     float ponto = 1.0 - smoothstep(0.0, 0.14 + 0.12 * h.y, length(u - casa - 0.5 - (h - 0.5) * 0.45));
     brasa = vec3(1.0, 0.24, 0.03) * min(1.0, 2.0 * ponto) * tem * junta * calor * fica * (1.0 - velho);
+    // O talo que ainda arde: um fio torto e curto, aceso aos pedaços.
+    float fio = abs(poEm(${giro(-41, 4.2)}, p, dx, dy).g - 0.5), onde = smoothstep(0.56, 0.68, poEm(${giro(22, 1.6)}, p, dx, dy).r);
+    brasa += vec3(1.0, 0.34, 0.06) * (1.0 - smoothstep(0.006, 0.034, fio)) * onde * calor * fica * (1.0 - velho) * 1.2;
   }
   return mix(fora, mix(carvao, terra, velho), fica);
 }

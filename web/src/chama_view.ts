@@ -30,7 +30,7 @@ const NUVEM = -8;
  * Quantos grumos na língua do pedaço, quantos soltos e de que tamanho: [língua, soltos, corpo]. De longe, ou com fogo demais na tela,
  * menos e maiores: a área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
  */
-export const NIVEIS = [[9, 1, 1], [7, 0, 1.12], [6, 0, 1.25], [12, 0, 1.4]] as const;
+export const NIVEIS = [[2, 1, 1], [1, 0, 1.12], [1, 0, 1.25], [3, 0, 1.4]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -111,6 +111,23 @@ out float vI;          // idade da fumaça; na chama, -1
 out float vH;          // altura do ponto acima do chão (m)
 void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(0.0); vI = 0.0; vH = 1.0; }
 
+// O véu: largura (meia) e altura em metros, calor, sorteio e quanto aparece. Em pé, um pouco virado para a câmera alta: de cima a chama em pé encurtaria.
+void veu(vec3 pe, float largo, float alto, float calor, float sorte, float forca) {
+  vec3 dir = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cima = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float y = position.y * 0.5 + 0.5, h = y * alto * 1.3;
+  vec3 q = pe + dir * position.x * largo + (vec3(0.0, 1.0, 0.0) + 0.4 * cima) * h * 0.8;
+  q.xz += uVento * (h * 0.25 + h * h * 0.08);
+  q.y -= 0.04;
+  vec4 m = viewMatrix * vec4(q, 1.0);
+  forca *= sv(1.4, 4.0, -m.z);
+  if (forca < 0.02) { some(); return; }
+  vP = vec4(position.x, y, position.x * largo, h);
+  vD = vec4(calor, sorte, forca, -m.z);
+  vI = -2.0;
+  vH = 1.0 / (0.45 + 0.5 * alto);
+  gl_Position = projectionMatrix * m;
+}
+
 void main() {
   float k = position.z, forca = 1.0, calor, sorte, r;
   vec2 lado = vec2(1.0), eixo = vec2(1.0, 0.0);
@@ -135,52 +152,32 @@ void main() {
     if (forca < 0.1) { some(); return; }
     calor = -(0.01 + 0.99 * (1.0 - sv(0.0, 0.3, u)) * min(1.0, iB.z));
     vI = u;
+    vH = textureLod(tC, c.xz * uGrade.xy + uGrade.zw, 0.0).b * (1.0 - sv(1.0, 7.0, subiu));
+  } else if (iB.w < -5.0) {
+    // A língua de uma planta: iA o pé e a altura; iB meia largura, calor e feitio; iC.y o sorteio.
+    float s = iC.y, pulso = 0.5 + 0.5 * sin(uT * (1.2 + 1.5 * fract(s * 7.3)) + 6.28 * s);
+    if (k < 0.5) { veu(iA.xyz, iB.x, iA.w * (0.72 + 0.5 * pulso), iB.y * 0.9 + 0.12, s, sv(0.05, 0.3, iB.y)); return; }
+    // A faísca que sai dela e sobe torta.
+    float u = uT * (0.35 + 0.3 * fract(s * 3.1)) + s * 9.0 + k * 0.37, t = fract(u), g = mod(floor(u), 512.0);
+    if (k > 1.5 || h1(vec2(s * 331.0, g)) > 0.3 * iB.y) { some(); return; }
+    c = iA.xyz + vec3(0.35 * sin(t * 7.0 + s * 40.0) + uVento.x * t, iA.w * 0.5 + t * (1.6 + 2.0 * fract(s * 5.0)), 0.35 * cos(t * 6.0 + s * 31.0) + uVento.y * t);
+    r = 0.045 * (1.0 - t * t);
+    calor = 0.72 - 0.35 * t; sorte = s; forca = sv(0.0, 0.1, t); lado = vec2(0.7, 1.5);
   } else {
     // iA: centro e altura da planta que arde; iB: lados e inclinação do chão; iC: ânimo, sorteio.
     float semente = iC.y * 977.0, porte = min(${g(PORTE.teto)}, ${g(PORTE.vezes)} * pow(max(iA.w, 1e-3), ${g(PORTE.exp)})), rara = sv(${g(PORTE.rara[0])}, ${g(PORTE.rara[1])}, iA.w), corpulenta = sv(${g(PORTE.corpo[0])}, ${g(PORTE.corpo[1])}, iA.w), animo = mix(1.0, iC.x, 0.5 + 0.5 * corpulenta);
     #define S(i, n) h1(vec2(semente + (i) * 1.37, (n) + 0.5))
     float nK = uNivel.x;
     if (k < nK) {
-      // A língua: uma coluna redonda, de pé largo. O lugar na fila é a altura (o grumo de baixo é sempre o primeiro); o grumo sobe trocando de lugar.
-      nK /= uLinguas;
-      float j = floor(k / nK);
-      k -= j * nK;
-      semente += j * 53.0;
-      vec2 p = vec2(S(41.0, 0.0), S(42.0, 0.0));
-      if (uLinguas > 1.5) {
-        // Duas no mesmo pedaço: primeiro a da metade mais longe do olho.
-        vec2 metade = abs(1.0 - j - step(0.0, uOlhar.xz));
-        p = abs(uOlhar.x) > abs(uOlhar.z) ? vec2(0.5 * (p.x + metade.x), p.y) : vec2(p.x, 0.5 * (p.y + metade.y));
-      }
-      p = iA.xz + (p - 0.5) * iB.xy;
-      float qs = sv(0.15, 0.64, calorEm(p, 0.1)), hs = S(46.0, 0.0);
-      // Sem leito embaixo não há língua: sozinha, na borda que se apaga, ela seria uma pétala solta.
-      float leito = sv(0.2, 0.34, calorCru(p));
-      if (hs > qs * 1.4 + 0.1 || leito < 0.02) { some(); return; }
-      // Alturas bem diferentes: quase todas baixas, algumas o dobro e, na árvore, umas bem acima; cada uma respira no seu tempo.
-      float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
-      float sobe = porte * animo * ((${g(PORTE.lingua.baixa)} + ${g(PORTE.lingua.varia)} * sa) * (1.0 + ${g(PORTE.lingua.encorpa)} * corpulenta) + (${g(PORTE.lingua.somaArbusto)} * corpulenta + ${g(PORTE.lingua.somaArvore)} * rara) * pow(max(sa, 0.0), 6.0 - 3.0 * rara)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
-      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs) * (0.62 + 0.38 * corpulenta + 0.5 * rara);
-      float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
-      // O pé se abre até o da língua ao lado, o corpo segue cheio até passar do meio e só então fecha até a ponta.
-      float corpo = pow(max(1.0 - t, 0.0), 0.85) * (1.0 + 0.45 * sin(3.14 * min(t * 1.5, 1.0))), pe = 1.0 - sv(0.0, 0.3, t);
-      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (0.06 + 0.95 * corpo + 0.35 * pe), tn = uT - t * v;
-      vec2 d = vec2(cos(an), sin(an)) * ra * R, bal = 0.2 * t * vec2(sin(tn * 3.3 + S(44.0, 0.0) * 6.28), cos(tn * 2.7 + S(45.0, 0.0) * 6.28));
-      // Frio na volta da coluna vista daqui, e não na frente dela: o miolo aparece claro de qualquer lado.
-      float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
-      alto = 0.05 + sobe * t * (0.92 + 0.16 * S(i, 4.0));
-      c = vec3(p.x + d.x + bal.x, alto, p.y + d.y + bal.y);
-      r = (0.03 + (0.15 + 0.06 * S(i, 6.0)) * corpo + 0.02 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs) * (0.75 + 0.25 * corpulenta);
-      calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
-      sorte = S(i, 9.0);
-      // De cima, a ponta escura cairia no meio da base clara, como um olho: ali ela rareia.
-      forca = leito * (0.85 - 0.1 * t) * (1.0 - 0.75 * sv(0.75, 1.0, uOlhar.y) * sv(0.45, 0.95, t));
-      // Cada grumo se estica até o de cima, no rumo em que a língua anda na tela, deitada ou não pelo vento: a ponta é uma linha só, e não
-      // gotas em fila.
-      vec2 sobeTela = (viewMatrix * vec4(uVento.x * (0.25 + 0.24 * alto), 1.0, uVento.y * (0.25 + 0.24 * alto), 0.0)).xy;
-      float anda = length(sobeTela);
-      eixo = vec2(sobeTela.y, -sobeTela.x) / max(anda, 1e-3);
-      lado = vec2(1.0 + 0.6 * pe + 0.15 * corpo, clamp(sobe / nK * 1.6 * anda / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 10.0));
+      // Um véu de pé no chão, virado para a câmera: a chama é desenhada nele, e não feita de bolas.
+      float j = k + 1.0, lado2 = uLinguas > 1.5 ? 0.9 : 0.58;
+      vec2 p = iA.xz + (vec2(S(41.0, j), S(42.0, j)) - 0.5) * iB.xy * 1.15;
+      float qs = sv(0.1, 0.62, calorEm(p, 0.12)), sa = S(48.0, j), leitoV = sv(0.16, 0.32, calorCru(p));
+      if (qs < 0.06 || leitoV < 0.03 || S(46.0, j) > qs * 1.7 + 0.06) { some(); return; }
+      float pulso = 0.5 + 0.5 * sin(uT * (1.3 + 1.4 * S(49.0, j)) + 6.28 * S(50.0, j));
+      float alt = porte * (0.6 + 1.3 * sa * sa) * (0.75 + 0.45 * pulso) * (0.3 + 1.1 * qs) * mix(1.0, animo, 0.35);
+      veu(vec3(p.x, iA.y + dot(p - iA.xz, iB.zw), p.y), min(lado2 * (0.75 + 0.5 * S(43.0, j)), 0.14 + 0.62 * alt), alt, 0.5 + 0.5 * qs, S(44.0, j), leitoV);
+      return;
     } else if (k < nK + uNivel.y) {
       // O solto: um fiapo que se desprende da ponta, sobe e some.
       float id = 300.0 + k, v = 0.7 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = mod(floor(u), 512.0), t = fract(u);
@@ -219,7 +216,7 @@ void main() {
 /** A cor do calor, de 0 a 1, em raiz (o fragmento eleva ao quadrado): brasa, vermelho, laranja, amarelo e quase branco. */
 function texturaDaBrasa(): THREE.DataTexture {
   const n = 128, dados = new Uint8Array(n * 4), sv = THREE.MathUtils.smoothstep;
-  const paradas: readonly [readonly number[], number, number][] = [[[0.86, 0.085, 0.006], 0.02, 0.24], [[1, 0.27, 0.014], 0.2, 0.46], [[1, 0.62, 0.075], 0.46, 0.74], [[1, 0.92, 0.6], 0.7, 1]];
+  const paradas: readonly [readonly number[], number, number][] = [[[0.86, 0.085, 0.006], 0.02, 0.24], [[1, 0.27, 0.014], 0.2, 0.46], [[1, 0.56, 0.05], 0.46, 0.74], [[1, 0.86, 0.34], 0.7, 1]];
   for (let i = 0; i < n; i++) {
     const c = [0.3, 0.014, 0.002], h = (i + 0.5) / n;
     for (const [cor, de, ate] of paradas) for (let k = 0; k < 3; k++) c[k] += (cor[k] - c[k]) * sv(h, de, ate);
@@ -240,7 +237,7 @@ void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vL = vec4(0.0);
   vM = vec2(0.0);
-  if (iB.w < ${NUVEM.toFixed(1)}) return;
+  if (iB.w < -5.0) return;
   float cz = mod(iC.z, ${LADRILHOS.toFixed(1)}), lado = uLinguas > 1.5 ? 1.0 : 0.5;
   vec2 p = (vec2((iC.z - cz) / ${LADRILHOS.toFixed(1)}, cz) - ${(LADRILHOS / 2).toFixed(1)}) * 0.5 + position.xy * lado, d = p - iA.xz;
   vec4 m = viewMatrix * vec4(p.x, iA.y + ${ALTO_DO_LEITO} + dot(d, iB.zw) + iC.w * d.x * d.y, p.y, 1.0);
@@ -262,8 +259,8 @@ void main() {
   // Ferve no lugar, com veios que correm; na borda só sobram as manchas mais quentes. Mais escuro que a língua, que aparece contra ele.
   vec2 w = texture(tR, vL.xy * 3.0 + vec2(uT * 0.011, uT * 0.007)).rg - 0.5;
   float n = texture(tR, vL.xy * 5.0 + w * 0.16 - vec2(uT * 0.013, uT * 0.021)).b - 0.5;
-  float a = smoothstep(0.1, 0.5, vL.z * vL.w * 1.5 + (n + w.x) * 0.45) * smoothstep(0.0, 0.25, vL.w) * 0.94;
-  vec3 c = texture(tB, vec2(0.08 + 0.3 * vL.z * vM.x + n * 0.24 + w.y * 0.12, 0.5)).rgb;
+  float a = smoothstep(0.35, 0.95, vL.z * vL.w * 1.1 + (n + w.x) * 0.9) * smoothstep(0.0, 0.25, vL.w) * 0.7;
+  vec3 c = texture(tB, vec2(0.02 + 0.3 * vL.z * vM.x + n * 0.24 + w.y * 0.12, 0.5)).rgb;
   oCor = vec4(c * c * a, a);
   oFundo = vec4((vM.y - ${FOLGA_DO_LEITO}) * a, 0.0, 0.0, a);
 }`;
@@ -280,6 +277,21 @@ layout(location = 0) out vec4 oCor;
 layout(location = 1) out vec4 oFundo;
 void main() {
   oCor = oFundo = vec4(0.0);
+  if (vI < -1.5) {
+    // O véu da chama: um ruído que sobe, torcido por outro, rasga a beira e solta as pontas. Claro no pé, vermelho na borda, aberto no alto.
+    float y = vP.y, s = vD.y * 37.0;
+    vec2 q = vP.zw * vec2(0.5, 0.2) * vH + vec2(s, s * 1.7);
+    vec2 w = texture(tR, q * 0.6 - vec2(0.0, uT * 0.085)).rg - 0.5;
+    float n = texture(tR, q + w * 0.16 - vec2(0.0, uT * 0.2)).r * 0.62 + texture(tR, q * 2.3 + w * 0.22 - vec2(0.0, uT * 0.42)).g * 0.38 - 0.5;
+    float x = abs(vP.x + w.x * (0.25 + 1.5 * y)), lado = 1.0 - smoothstep(0.1, 1.0, x / ((1.05 - 0.72 * y) * (0.5 + 0.5 * smoothstep(-0.05, 0.3, y))));
+    float d = lado * 1.1 - 0.78 * y + n * (1.1 + 1.3 * y) - 0.06;
+    float a = smoothstep(0.13, 0.25, d) * smoothstep(-0.02, 0.34, y + n * 0.5) * (1.0 - smoothstep(0.82, 1.0, abs(vP.x))) * (1.0 - smoothstep(0.85, 1.0, y)) * (0.92 - 0.5 * y) * vD.z;
+    if (a < 0.004) return;
+    vec3 c = texture(tB, vec2(clamp(0.07 + (d - 0.13) * 0.74 * (0.4 + 0.75 * vD.x) + 0.16 * lado * (1.0 - y) * smoothstep(0.0, 0.25, y) * vD.x, 0.02, 0.84), 0.5)).rgb;
+    oCor = vec4(c * c * a, a * 0.88);
+    oFundo = vec4(vD.w * a * 0.88, 0.0, 0.0, a * 0.88);
+    return;
+  }
   float longe = dot(vP.xy, vP.xy);
   if (longe >= 1.0) return; // O canto do quadrado: nada a somar.
   if (vI >= 0.0) {
@@ -291,8 +303,9 @@ void main() {
     float f = smoothstep(0.02, 0.85, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
     vec3 N = normalize(vec3(vP.zw + w * 0.9, sqrt(max(d, 0.0)) + 0.05));
     float l = clamp(dot(N, uSol) * 0.55 + 0.45 + m * 0.35, 0.0, 1.0), aceso = -vD.x - 0.01;
-    vec3 k = mix(vec3(0.011, 0.0092, 0.008), vec3(0.112, 0.101, 0.084), l * l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
+    vec3 k = mix(vec3(0.05, 0.049, 0.047), vec3(0.3, 0.295, 0.28), l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
     k += vec3(0.012, 0.017, 0.034) * l * uNoite + vec3(1.0, 0.24, 0.03) * aceso * (0.24 + 0.16 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l));
+    k += vec3(1.0, 0.2, 0.03) * vH * (0.07 + 0.3 * uNoite) * (1.15 - l) * (0.6 + 1.6 * max(0.0, m + 0.2));
     oCor = vec4(k * f, f);
     oFundo = vec4(vD.w * f, f, 0.0, f);
     return;
@@ -536,7 +549,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       const v = aVista[i - nP], p = (i - nP) * 5, x = ondeNuvem[p], y = ondeNuvem[p + 1], z = ondeNuvem[p + 2], raio = ondeNuvem[p + 3], u = ondeNuvem[p + 4], sv = THREE.MathUtils.smoothstep;
       a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = raio;
       b[o] = u; b[o + 1] = v.semente; b[o + 3] = NUVEM - (v.rasteira ? BOLAS - 2 : v.dura ? BOLAS - 1 : BOLAS);
-      b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25) * v.densa;
+      b[o + 2] = 0.8 * sv(u, 0.02, 0.28) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25) * v.densa * (v.rasteira ? 0.6 : 1);
       c[o] = v.y - base[1] - 0.5; c[o + 1] = v.vx; c[o + 2] = v.vy; c[o + 3] = v.vz;
       abrir(x, y, z, raio * 3);
     }

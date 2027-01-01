@@ -84,6 +84,16 @@ const INTEIRA: Aparencia = { s: 1, tom: 1 };
 const TOLERANCIA_COPA = 1 / 4096;
 const TOLERANCIA_BAIXA = 1 / 1024;
 
+/** A folha que arde: amarela, torrada e preta. O tronco só escurece. */
+const TORRA: readonly (readonly [number, number, number, number])[] = [[0, 0.13, 0.11, 0.1], [0.4, 1.1, 0.26, 0.1], [0.75, 3, 0.85, 0.2], [1, 1, 1, 1]];
+function torrar(c: THREE.Color, tom: number, tipo: string): THREE.Color {
+  if (tipo === 'tronco') return c.multiplyScalar(tom);
+  let k = 1;
+  while (k < TORRA.length - 1 && TORRA[k][0] < tom) k++;
+  const a = TORRA[k - 1], b = TORRA[k], t = (tom - a[0]) / (b[0] - a[0]), v = (j: number): number => a[j] + (b[j] - a[j]) * t;
+  return c.setRGB(c.r * v(1), c.g * v(2), c.b * v(3));
+}
+
 interface IndiceMalha {
   /** Célula de mundo `x,z` → instâncias. */
   celulas: Map<string, number[]>;
@@ -193,14 +203,14 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     let s = 1;
     let tom = 1;
     if (tipo === 'copa') {
-      s = e.copa;
-      tom = e.queimando ? 0.35 + 0.4 * e.copa : 1;
+      s = e.queimando ? Math.min(1, Math.max(0, (e.copa - 0.3) / 0.35)) : e.copa;
+      tom = e.queimando ? 0.99 - 0.9 * Math.min(1, (1 - e.copa) / 0.6) : 1;
     } else if (tipo === 'tronco') {
       s = e.derrubada ? 0 : 1;
       tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
     } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
-      s = e.arbusto;
-      tom = e.queimando ? 0.4 : 1;
+      s = e.queimando ? Math.min(1, e.arbusto / 0.5) : e.arbusto;
+      tom = e.queimando ? 0.99 - 0.9 * Math.min(1, (1 - e.arbusto) / 0.7) : 1;
     } else if (e.rocada && (tipo === 'beira' || tipo === 'galho')) {
       s = 0;
     } else if (tipo === 'beira' || tipo === 'galho') {
@@ -248,7 +258,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
           inst.setMatrixAt(id, m);
         }
       }
-      if (tinta) inst.setColorAt(id, a.tom === 1 ? orig.cor : cor.copy(orig.cor).multiplyScalar(a.tom));
+      if (tinta) inst.setColorAt(id, a.tom === 1 ? orig.cor : torrar(cor.copy(orig.cor), a.tom, idx.tipo));
     }
   };
 
