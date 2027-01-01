@@ -115,12 +115,15 @@ const CASA = 0.21, MANCHA = 1.1;
 const DE_DENTRO = 0.68;
 /** Fora dele, são cheias até a primeira proximidade e somem na segunda: nenhuma fica perdida no meio da lama. */
 const DE_FORA: readonly [number, number] = [0.85, 0.07];
+/** A que distância (u) tem de haver painel do carpete: a margem deixa grama em ilhas em que o semeio não planta, e ali o fio nasceria sozinho na lama. */
+const TAPETE_DENTRO = 0.6, TAPETE_FORA = 1;
 
 /**
  * As touceirinhas soltas de uma área: fios que cobrem a linha e seguem para fora dela, mais ralos, mais baixos e mais tombados. `daBeira`: o
  * ponto está onde a linha pode passar? `podeCair`: nele o solto nasce (em terra, fora de pedra e de parede)? `aros`: a mesma `grama`, lembrada.
+ * `tapete`: há painel a menos de tanto (u) do ponto?
  */
-export function* fiosSoltos(grama: Onde, aros: Onde, daBeira: Onde, podeCair: Onde, x0: number, z0: number, largura: number, altura: number): Generator<Pedaco[]> {
+export function* fiosSoltos(grama: Onde, aros: Onde, daBeira: Onde, podeCair: Onde, tapete: (x: number, z: number, raio: number) => boolean, x0: number, z0: number, largura: number, altura: number): Generator<Pedaco[]> {
   for (let j = Math.floor(z0 / CASA); j < (z0 + altura) / CASA; j++) for (let i = Math.floor(x0 / CASA); i < (x0 + largura) / CASA; i++) {
     const r = (k: number): number => hash2(i, j, SAL + 128 + k);
     const x = (i + r(0)) * CASA, z = (j + r(1)) * CASA;
@@ -129,7 +132,7 @@ export function* fiosSoltos(grama: Onde, aros: Onde, daBeira: Onde, podeCair: On
     const mancha = ruidoValor(x / MANCHA, z / MANCHA, SAL);
     if (r(2) > (dentro ? (c - DE_DENTRO) * 3 : smoothstep(DE_FORA[1], DE_FORA[0], c) * (0.45 + 1.1 * mancha))) continue;
     // Por último, o que mais custa: poucas casas chegam aqui.
-    if (!podeCair(x, z)) continue;
+    if (!tapete(x, z, dentro ? TAPETE_DENTRO : TAPETE_FORA) || !podeCair(x, z)) continue;
     // De fora, a linha fica para trás.
     const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = (dentro ? 1 : 2) + Math.floor(r(3) * (dentro ? 2 : 2.8 - 1.8 * c)), fios: Pedaco[] = [];
     for (let k = 0; k < n; k++) {
