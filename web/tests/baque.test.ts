@@ -51,6 +51,10 @@ describe.each(SEMENTES)('quem está no caminho, semente %i', (s) => {
       expect(Math.hypot(ate.x - q.x, ate.z - q.z)).toBeCloseTo(FAIXA.raio + q.raio + corteJson.baque.folga_m - distAoSegmento(q.x, q.z, FAIXA.x, FAIXA.z, FAIXA.x1, FAIXA.z1), 9);
     }
     for (const q of quem) if (!dentro.includes(q)) expect(sairDeLado(vao(), q)).toBeNull();
+    // Atrás do pé, o toco é um pouco mais largo que o tronco: passa dele, e não mais que isso.
+    const q = { ...ELA, x: -0.52, z: 0.1 }, ate = sairDeLado(vao({ barra: [pedra(0, 0, 0.5)] }), q)!;
+    expect(Math.hypot(ate.x, ate.z)).toBeGreaterThanOrEqual(0.5 + q.raio);
+    expect(Math.hypot(ate.x - q.x, ate.z - q.z)).toBeLessThan(0.5 + q.raio + 0.05 - Math.hypot(q.x, q.z) + 1e-9);
   });
   it('sai aos poucos, e já está fora quando o tronco chega, em qualquer taxa de quadros', () => {
     for (const dt of [1 / 60, 1 / 24, 0.11]) for (const q of dentro.slice(0, 20)) {

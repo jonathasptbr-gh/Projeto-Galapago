@@ -77,8 +77,8 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     const tronco = (f: FormaCaida): Barreira => ({ ax: f.x0, az: f.z0, bx: f.x1, bz: f.z1, raio: f.raio, altura: f.altura });
     return {
       faixa: { x: x0, z: z0, x1, z1, raio }, dt,
-      // Na encosta acima o chão dali já o aproxima do tronco.
-      falta: (s, alto) => atraso ?? quandoGira(queda, Math.atan2(s, alto + jogo.chao.leito(x0 + ex * s, z0 + ez * s) - queda.y)) - t,
+      // O chão dali, a ponte ou a laje o deixam mais perto do tronco, ou mais longe, que o chão do pé.
+      falta: (s, alto) => atraso ?? quandoGira(queda, Math.atan2(s, alto + jogo.chao.doCorpo(x0 + ex * s, z0 + ez * s, 0) - queda.y)) - t,
       barra: [
         ...jogo.cena.colisoresCorpo().filter((c) => c.tipo !== 'travessia' && perto((c.ax + c.bx) / 2, (c.az + c.bz) / 2, c.raio + Math.hypot(c.bx - c.ax, c.bz - c.az) / 2)),
         ...dePe(jogo.cena.vegetacao.arvores).filter((a) => perto(a.x, a.z, 1)).map((a) => ({ ax: a.x, az: a.z, bx: a.x, bz: a.z, raio: raioEmPe(a), altura: Infinity })),

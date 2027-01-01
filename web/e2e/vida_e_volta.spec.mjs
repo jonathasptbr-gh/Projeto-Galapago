@@ -157,10 +157,10 @@ test('o golpe do ⚙ derruba a árvore à frente, quem está embaixo sai de lado
     const { scene, pipeline: { renderer } } = window.__GALAPAGO__, gl = renderer.getContext();
     return ['vento-fitas', 'vento-soltas'].map((n) => gl.getProgramParameter(renderer.properties.get(scene.getObjectByName(n).material).currentProgram.program, gl.LINK_STATUS));
   })).toEqual([true, true]);
-  // A que fica a leste, para a janela seguinte ainda a ter.
+  // A que fica a leste, para a janela seguinte ainda a ter, mas longe da borda: embaixo dela a janela ainda não troca.
   const arvore = await page.evaluate(() => {
     const g = window.__GALAPAGO__, [ox, oz] = g.janela.origem, L = g.vegetacao.arvores;
-    const a = L.filter((v) => v.x > ox + 44 && v.x < ox + 66 && v.z > oz + 24 && v.z < oz + 56 && g.mundo.andavel({ x: Math.floor(v.x - ox - 2), y: Math.floor(v.z - oz) }, 'superficie') && !L.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 4))[0];
+    const a = L.filter((v) => v.x > ox + 44 && v.x < ox + 50 && v.z > oz + 24 && v.z < oz + 56 && g.mundo.andavel({ x: Math.floor(v.x - ox - 2), y: Math.floor(v.z - oz) }, 'superficie') && !L.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 4))[0];
     return { x: a.x, z: a.z, troncos: g.cenaJanela.caidas().length, colisores: g.cenaJanela.colisoresCorpo().length };
   });
   await expect.poll(() => page.evaluate((a) => {
