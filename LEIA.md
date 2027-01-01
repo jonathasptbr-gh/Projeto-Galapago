@@ -13,6 +13,7 @@ Em cada foto, à esquerda a versão 0.2.68 e à direita a nova. Mesmo lugar, mes
 | `grande.jpg` | incêndio de 400 m² |
 | `outra_semente.jpg` | só a nova, noutro mundo: gramado, arbusto, salgueiro e misto |
 | `ventania.jpg` | só a nova, com vento forte |
+| `chuva.jpg` | só a nova, na chuva: misto e árvore |
 | `artistico.jpg` | modo Artístico: as quatro primeiras antes, as quatro últimas depois |
 
-O que não convence de todo: na árvore sozinha, a fumaça cobre boa parte do fogo; no gramado, ela às vezes parece uma bola escura solta; a copa verde no meio do fogo é da foto (o fogo está parado), no jogo ela some enquanto arde.
+O que não convence de todo: uma ou outra fumaça recém-nascida parece uma bola redonda e escura (`noite`, `chuva`); com vento forte a chama da árvore deita e se distingue menos da do capim. A copa verde no meio do fogo é da foto (o fogo está parado): no jogo ela some enquanto arde.
