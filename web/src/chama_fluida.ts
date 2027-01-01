@@ -12,7 +12,7 @@ const VEL = [192, 128] as const, COR = [384, 256] as const;
 /** Largura da faixa por altura dela: o trecho de um véu guarda a proporção. */
 export const VOLTA_DA_FAIXA = 3;
 /** Fogueiras em cada faixa; o véu pega uma inteira. */
-export const VAGAS = [10, 5] as const;
+export const VAGAS = [10, 8] as const;
 /** Passo fixo (s) e quantos cabem num quadro: no lento, o fogo desacelera em vez de estourar. */
 const PASSO = 1 / 30, MAX_PASSOS = 2;
 /** Passos corridos de uma vez antes do primeiro fogo. */
@@ -28,6 +28,8 @@ out vec4 o;
 uniform sampler2D tV, tD, tP, tW;
 uniform float uT, uDt;
 const float L = ${VOLTA_DA_FAIXA.toFixed(1)};
+/** O ar em volta do fogo já sobe junto: em ar parado a ponta viraria chapéu de cogumelo. */
+const vec2 SOBE = vec2(0.0, 0.32);
 const vec2 pV = vec2(1.0 / ${VEL[0]}.0, 1.0 / ${VEL[1]}.0), pD = vec2(1.0 / ${COR[0]}.0, 1.0 / ${COR[1]}.0);
 const vec2 VAGAS = vec2(${VAGAS[0]}.0, ${VAGAS[1]}.0);
 // A faixa (0 miúdo, 1 grande) e o lugar nela.
@@ -48,13 +50,13 @@ float rv(float x, float y, float n) {
 const LEVA_V = `${COMUM}
 void main() {
   float f = faixa();
-  vec2 p = lugar(), v = texture(tV, vU).xy, q = p - uDt * v;
+  vec2 p = lugar(), v = texture(tV, vU).xy, q = p - uDt * (v + SOBE);
   vec2 n = texture(tV, uvDe(q, f, 0.5 * pV.y)).xy;
   vec2 d = texture(tD, vU).rg;
   // O quente sobe; a fumaça, já fria, ainda puxa um pouco. Um sopro torto e lento empurra de lado, mais no alto.
   n.y += uDt * (mix(7.5, 8.0, f) * d.r + 0.25 * d.g);
   float s = rv(p.x * mix(3.0, 2.0, f), uT * mix(1.1, 0.9, f) + p.y * 1.5 + 50.0 * f, L * mix(3.0, 2.0, f)) - 0.5;
-  n.x += uDt * s * mix(3.2, 4.4, f) * smoothstep(0.0, 0.25, p.y);
+  n.x += uDt * s * mix(4.6, 4.8, f) * smoothstep(0.0, 0.25, p.y);
   n *= exp(-uDt * (0.9 + 3.0 * smoothstep(0.75, 1.0, p.y)));
   n.y = q.y < 0.0 ? max(n.y, 0.0) : n.y;
   o = vec4(clamp(n, vec2(-3.0), vec2(3.0)), 0.0, 1.0);
@@ -75,7 +77,7 @@ void main() {
   float c = texture(tW, vU).r;
   vec2 g = vec2(abs(texture(tW, uvDe(p + vec2(e.x, 0.0), f, m)).r) - abs(texture(tW, uvDe(p - vec2(e.x, 0.0), f, m)).r), abs(texture(tW, uvDe(p + vec2(0.0, e.y), f, m)).r) - abs(texture(tW, uvDe(p - vec2(0.0, e.y), f, m)).r));
   g /= length(g) + 1e-3;
-  vec2 v = texture(tV, vU).xy + uDt * mix(0.06, 0.1, f) * vec2(g.y, -g.x) * c;
+  vec2 v = texture(tV, vU).xy + uDt * 0.085 * vec2(g.y, -g.x) * c;
   o = vec4(clamp(v, vec2(-3.0), vec2(3.0)), 0.0, 1.0);
 }`;
 
@@ -108,17 +110,17 @@ void main() {
 const LEVA_D = `${COMUM}
 void main() {
   float f = faixa(); vec2 p = lugar(); float m = 0.5 * pD.y;
-  vec2 v = texture(tV, vU).xy, meio = texture(tV, uvDe(p - 0.5 * uDt * v, f, 0.5 * pV.y)).xy, q = p - uDt * meio;
+  vec2 v = texture(tV, vU).xy, meio = texture(tV, uvDe(p - 0.5 * uDt * v, f, 0.5 * pV.y)).xy, q = p - uDt * (meio + SOBE);
   vec2 d = texture(tD, uvDe(q, f, m)).rg;
   if (q.y > 1.0) d = vec2(0.0);
   // Uma fogueira por vaga: ela vagueia, pulsa e se parte em manchas.
   float n = mix(VAGAS.x, VAGAS.y, f), vaga = floor(p.x * n / L), larga = L / n, s = h1(vec2(vaga, 7.0 + 30.0 * f));
   float x = (fract(p.x * n / L) - 0.5) * larga + 0.05 * sin(uT * (0.9 + s) + 6.28 * s), pulso = 0.5 + 0.5 * sin(uT * (1.7 + 1.6 * s) + 20.0 * s);
-  float b = rv(p.x * mix(16.0, 12.0, f), uT * 1.5 + 90.0 * f, L * mix(16.0, 12.0, f)), c = rv(p.x * mix(40.0, 30.0, f), uT * 5.0 + 9.0 + 90.0 * f, L * mix(40.0, 30.0, f));
-  float fonte = smoothstep(0.32, 0.62, (1.0 - abs(x) / (larga * (mix(0.46, 0.34, f) + 0.11 * pulso))) * 0.75 + (b - 0.5) * 0.55 + (c - 0.5) * 0.3 + 0.14) * smoothstep(0.07, 0.015, p.y);
+  float b = rv(p.x * mix(16.0, 12.0, f), uT * 1.5 + 90.0 * f, L * mix(16.0, 12.0, f));
+  float fonte = smoothstep(0.32, 0.62, (1.0 - abs(x) / (larga * (mix(0.46, 0.34, f) + 0.11 * pulso))) * 0.75 + (b - 0.5) * 0.6 + 0.14) * smoothstep(0.07, 0.015, p.y);
   // O ar entra aos pedaços: onde ele entra, o calor some antes, e a ponta rasga.
-  float ar = rv(p.x * 14.0, (p.y - uT * 0.9) * 14.0 + 40.0 * f, L * 14.0);
-  float frio = mix(2.3, 1.9, f) * (0.35 + 1.5 * ar * ar + 0.5 * (1.0 - d.r)), antes = d.r;
+  float ar = rv(p.x * 9.0, (p.y - uT * 0.9) * 6.0 + 40.0 * f, L * 9.0);
+  float frio = mix(2.0, 1.8, f) * (0.2 + 1.5 * ar * ar + 1.0 * (1.0 - d.r)) * (1.0 + 2.5 * smoothstep(0.34, 0.6, p.y)), antes = d.r;
   d.r = max(0.0, d.r - uDt * frio);
   d.r = max(d.r, mix(d.r, 1.0, min(1.0, fonte * uDt * 16.0)));
   // O que esfria vira fumaça, que rareia devagar.
@@ -140,7 +142,7 @@ export function criarChamaFluida(r: THREE.WebGLRenderer) {
   const malha = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), levaV), cena = new THREE.Scene(), camera = new THREE.Camera();
   malha.frustumCulled = false;
   cena.add(malha);
-  const textura = { value: D[0].texture };
+  const textura = { value: D[0].texture }, anterior = { value: D[1].texture }, fracao = { value: 1 };
   let antes = -1, sobra = 0, t = 0;
 
   const pinta = (m: THREE.RawShaderMaterial, para: THREE.WebGLRenderTarget): void => {
@@ -161,25 +163,27 @@ export function criarChamaFluida(r: THREE.WebGLRenderer) {
     pinta(solta, V[1]); troca(V, U.tV);
     pinta(levaD, D[1]); troca(D, U.tD);
     textura.value = D[0].texture;
+    anterior.value = D[1].texture;
   }
 
   return {
     /** O calor (R) e a fumaça (G): metade de baixo, o fogo miúdo; a de cima, o grande. */
     textura,
+    /** O estado de um passo atrás e quanto do último já vale: o desenho mistura os dois, e o fogo não anda aos trancos. */
+    anterior, fracao,
     /** Ensaio: a captura, que pula o desenho, pede que o fluido corra de novo. */
     esquecer(): void { antes = -1; },
     /** Anda até `tempo` (s). Na primeira vez, corre o bastante para a chama já nascer formada. */
     andar(tempo: number): void {
-      const guarda = r.getRenderTarget(), limpa = r.autoClear;
-      r.autoClear = false;
+      const guarda = r.getRenderTarget();
       if (antes < 0) for (let i = 0; i < JA_FORMADA; i++) passo();
       else {
         sobra = Math.min(sobra + Math.max(0, tempo - antes), MAX_PASSOS * PASSO);
         for (; sobra >= PASSO - 1e-4; sobra -= PASSO) passo();
       }
+      fracao.value = Math.min(1, sobra / PASSO);
       antes = tempo;
       r.setRenderTarget(guarda);
-      r.autoClear = limpa;
     },
   };
 }

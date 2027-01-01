@@ -31,7 +31,7 @@ const NUVEM = -8;
  * Quantos grumos na língua do pedaço, quantos soltos e de que tamanho: [língua, soltos, corpo]. De longe, ou com fogo demais na tela,
  * menos e maiores: a área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
  */
-export const NIVEIS = [[2, 0, 1], [1, 0, 1.12], [1, 0, 1.25], [3, 0, 1.4]] as const;
+export const NIVEIS = [[1, 0, 1], [1, 0, 1.12], [1, 0, 1.25], [3, 0, 1.4]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -116,7 +116,7 @@ void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(
 // fumaça por cima, e fica em pé, um pouco virado para a câmera alta: de cima a chama em pé encurtaria.
 void veu(vec3 pe, float alto, float calor, float sorte, float forca, float faixa) {
   vec3 dir = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cima = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  float vagas = mix(${VAGAS[0]}.0, ${VAGAS[1]}.0, faixa), y = position.y * 0.5 + 0.5, todo = alto * ${g(1 / 0.45)}, h = y * todo, abre = faixa > 0.5 ? 0.85 : 1.35, meia = abre * ${VOLTA_DA_FAIXA.toFixed(1)} / vagas;
+  float vagas = mix(${VAGAS[0]}.0, ${VAGAS[1]}.0, faixa), y = (position.y * 0.5 + 0.5) * (fract(sorte * 17.0) < 0.62 ? 0.62 : 1.0), todo = alto * ${g(1 / 0.45)}, h = y * todo, abre = faixa > 0.5 ? 0.85 : 1.2, meia = abre * ${VOLTA_DA_FAIXA.toFixed(1)} / vagas;
   vec3 q = pe + dir * position.x * meia * todo + (vec3(0.0, 1.0, 0.0) + 0.4 * cima) * h * 0.8;
   q.xz += uVento * (h * 0.25 + h * h * 0.05);
   q.y -= 0.04;
@@ -176,10 +176,10 @@ void main() {
       float j = k + 1.0, lado2 = uLinguas > 1.5 ? 0.9 : 0.58;
       vec2 p = iA.xz + (vec2(S(41.0, j), S(42.0, j)) - 0.5) * iB.xy * 1.15;
       float qs = sv(0.1, 0.62, calorEm(p, 0.12)), sa = S(48.0, j), leitoV = sv(0.16, 0.32, calorCru(p));
-      if (qs < 0.2 || leitoV < 0.1 || S(46.0, j) > qs * 1.7 + 0.06) { some(); return; }
+      if (qs < 0.3 || leitoV < 0.1 || S(46.0, j) > qs * 2.2) { some(); return; }
       float pulso = 0.5 + 0.5 * sin(uT * (1.3 + 1.4 * S(49.0, j)) + 6.28 * S(50.0, j));
-      float alt = max(0.3, porte * (0.7 + 1.3 * sa * sa) * (0.85 + 0.25 * pulso) * (0.45 + 1.1 * qs) * mix(1.0, animo, 0.35));
-      veu(vec3(p.x, iA.y + dot(p - iA.xz, iB.zw), p.y), alt, 0.6 + 0.4 * qs, S(44.0, j), leitoV, j < 1.5 ? step(0.6, S(45.0, j)) : 0.0);
+      float alt = max(0.38, porte * (0.7 + 1.3 * sa * sa) * (0.85 + 0.25 * pulso) * (0.45 + 1.1 * qs) * mix(1.0, animo, 0.35));
+      veu(vec3(p.x, iA.y + dot(p - iA.xz, iB.zw), p.y), alt, 0.6 + 0.4 * qs, S(44.0, j), leitoV, j < 1.5 ? step(0.5, S(45.0, j)) : 0.0);
       return;
     } else if (k < nK + uNivel.y) {
       // O solto: um fiapo que se desprende da ponta, sobe e some.
@@ -262,14 +262,15 @@ void main() {
   // Ferve no lugar, com veios que correm; na borda só sobram as manchas mais quentes. Mais escuro que a língua, que aparece contra ele.
   vec2 w = texture(tR, vL.xy * 3.0 + vec2(uT * 0.011, uT * 0.007)).rg - 0.5;
   float n = texture(tR, vL.xy * 5.0 + w * 0.16 - vec2(uT * 0.013, uT * 0.021)).b - 0.5;
-  float a = smoothstep(0.35, 0.95, vL.z * vL.w * 1.1 + (n + w.x) * 0.9) * smoothstep(0.0, 0.25, vL.w) * 0.42;
+  float a = smoothstep(0.35, 0.95, vL.z * vL.w * 1.1 + (n + w.x) * 0.9) * smoothstep(0.0, 0.25, vL.w) * 0.26;
   vec3 c = texture(tB, vec2(0.02 + 0.3 * vL.z * vM.x + n * 0.24 + w.y * 0.12, 0.5)).rgb;
   oCor = vec4(c * c * a, a);
   oFundo = vec4((vM.y - ${FOLGA_DO_LEITO}) * a, 0.0, 0.0, a);
 }`;
 
 const FRAGMENTO = `
-uniform sampler2D tR, tB, tFluido;
+uniform sampler2D tR, tB, tFluido, tFluidoAntes;
+uniform float uFracao;
 uniform float uT, uNoite;
 uniform vec3 uSol, uLuz;
 in vec4 vP;
@@ -283,7 +284,7 @@ void main() {
   if (vI < -1.5) {
     // O véu: um trecho do fluido. A beira come o calor, e não a cor: a chama do trecho do lado acaba em ponta, e não em corte reto.
     float y = vP.y, lado = abs(vP.x);
-    vec2 d = texture(tFluido, vec2(vP.z, min(mix(0.012, 0.03, vP.w) + y * 0.47, 0.496) + 0.5 * vP.w)).rg;
+    vec2 uv = vec2(vP.z, min(mix(0.012, 0.03, vP.w) + y * 0.47, 0.496) + 0.5 * vP.w), d = mix(texture(tFluidoAntes, uv).rg, texture(tFluido, uv).rg, uFracao);
     // Quem enfraquece encolhe, e não fica transparente. O pé se abre do nada, mais devagar na folhagem, onde não há capim que o esconda.
     float n = texture(tR, vec2(vP.x * 0.16, y * 0.35 - uT * 0.05) + vD.y * 7.0).g - 0.5;
     float quente = d.r * (0.6 + 0.5 * vD.x) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.13, 1.6 * fwidth(quente));
@@ -291,7 +292,7 @@ void main() {
     // Só parte das línguas fumega: com todas, a fumaça das da frente apagaria as de trás.
     float f = smoothstep(0.03, 0.8, d.g) * (1.0 - smoothstep(0.35, 0.95, lado)) * smoothstep(0.2, 0.45, y) * (1.0 - smoothstep(0.55, 1.0, y)) * step(0.62, fract(vD.y * 17.0)) * mix(0.1, 0.24, vP.w) * vD.z * (1.0 - a);
     if (a + f < 0.004) return;
-    vec3 c = texture(tB, vec2(clamp(0.1 + quente * 0.78, 0.02, 0.84), 0.5)).rgb;
+    vec3 c = texture(tB, vec2(clamp(0.06 + quente * (0.5 + 0.34 * quente), 0.02, 0.86), 0.5)).rgb;
     // A fumaça nasce acesa pelo fogo embaixo dela e vai ficando da cor da luz do lugar.
     vec3 k = vec3(0.17, 0.165, 0.155) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.2) + vec3(1.0, 0.26, 0.04) * (0.05 + 0.13 * uNoite) * vD.x * exp(-3.5 * y);
     oCor = vec4(c * c * a + k * f, a * 0.9 + f);
@@ -307,8 +308,9 @@ void main() {
     float d = 1.0 - dot(p, p), fio = (texture(tR, p * vec2(0.14, 0.34) + vD.y * 3.0 - vec2(uT * 0.02, 0.0)).b - 0.5) * (0.35 + 0.65 * smoothstep(0.1, 0.5, vI)), m = texture(tR, vP.xy * 0.3 + w * 0.4 + vD.y - vec2(0.0, uT * 0.03)).a - 0.5;
     float borda = (1.0 - smoothstep(0.3, 0.9, longe + fio * 1.1 + m * 0.5)) * min(1.0, 5.0 - 5.0 * longe);
     // O corpo dela é a fumaça do fluido, que enrola e passa por dentro da bola enquanto ela anda.
-    float rolo = texture(tFluido, vec2(vD.y + (vP.x + w.x * 0.6) * 0.13, 0.5 + 0.5 * (0.5 + 0.34 * (vP.y + w.y * 0.6)))).g;
-    float f = smoothstep(0.02, 0.5, rolo * (0.35 + d) - 0.12 * vI) * smoothstep(0.02, 0.6, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
+    vec2 uv = vec2(vD.y + (vP.x + w.x * 0.6) * 0.13, 0.5 + 0.5 * (0.5 + 0.34 * (vP.y + w.y * 0.6)));
+    float rolo = mix(texture(tFluidoAntes, uv).g, texture(tFluido, uv).g, uFracao);
+    float f = mix(0.3, 1.0, smoothstep(0.02, 0.5, rolo)) * smoothstep(0.02, 0.85, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
     vec3 N = normalize(vec3(vP.zw + w * 0.9, sqrt(max(d, 0.0)) + 0.05));
     float l = clamp(dot(N, uSol) * 0.55 + 0.45 + m * 0.35, 0.0, 1.0), aceso = -vD.x - 0.01;
     vec3 k = mix(vec3(0.05, 0.049, 0.047), vec3(0.3, 0.295, 0.28), l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
@@ -419,7 +421,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   const fluido = criarChamaFluida(r);
   Object.assign(pipeline, { fluidoDaChama: fluido }); // Ensaio: para a captura.
   const U = {
-    tFluido: fluido.textura, tR: { value: texturaDoRuido() }, tB: { value: texturaDaBrasa() }, tC: { value: tCalor }, uGrade: { value: new THREE.Vector4() }, uFase: { value: new THREE.Vector2() },
+    tFluido: fluido.textura, tFluidoAntes: fluido.anterior, uFracao: fluido.fracao, tR: { value: texturaDoRuido() }, tB: { value: texturaDaBrasa() }, tC: { value: tCalor }, uGrade: { value: new THREE.Vector4() }, uFase: { value: new THREE.Vector2() },
     uVento: { value: new THREE.Vector2() }, uOlhar: { value: new THREE.Vector3(0, 1, 0) }, uNivel: { value: new THREE.Vector3(...NIVEIS[0]) }, uLinguas: { value: 1 }, uT: { value: 0 },
     uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuz: { value: new THREE.Color(1, 1, 1) }, uNoite: LUZ_DOS_ELEMENTOS.uElNoite,
   };
