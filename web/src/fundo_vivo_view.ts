@@ -11,7 +11,6 @@ import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { BOIA, MOLE, type FundoVivo, type MalhaDoFundo } from './sim/mapa/fundo_vivo';
 import type { FormaCaida } from './sim/caidas';
 import { colisorDaForma, type ColisorMundo } from './sim/contato';
-import { PROF_DA_COR_FUNDA } from './sim/mapa/margem_chunk';
 
 /**
  * O FUNDO VIVO NA TELA: uma malha por chunk, já pronta do Worker (`sim/mapa/fundo_vivo`), desenhada com os opacos,
@@ -100,8 +99,9 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
         vec3 vistaFundo = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vFundoMundo) : -uAguaCamDir;
         float turvoFundo = clamp(vFundo.z, 0.0, 1.0);
         mat3 cores = aguaCores(vFundoTinta);
-        vec3 razao = exp(mix(cores[2], uAguaAbsorcaoTurva, turvoFundo) * max(vFundo.x, 0.0) / max(0.35, vistaFundo.y));
-        vec3 corpoFundo = mix(mix(cores[0], cores[1], clamp((vFundo.x + vFundo.y) / ${PROF_DA_COR_FUNDA.toFixed(1)}, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
+        float fundura = max(vFundo.x + vFundo.y, 0.001), vistaFunda = mix(aguaFunda(fundura, vFundoMundo.xz), fundura, turvoFundo);
+        vec3 razao = exp(mix(cores[2], uAguaAbsorcaoTurva, turvoFundo) * (max(vFundo.x, 0.0) * vistaFunda / fundura) / max(0.35, vistaFundo.y));
+        vec3 corpoFundo = mix(mix(cores[0], cores[1], clamp(vistaFunda / 1.25, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
         gl_FragColor.rgb = max(gl_FragColor.rgb * razao - corpoFundo * (razao - 1.0), 0.0);
       }
       // A marca do leito: a onda entorta a peça junto com ele.

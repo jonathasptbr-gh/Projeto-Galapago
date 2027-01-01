@@ -125,6 +125,11 @@ uniform vec3 uAguaFunda;
 uniform vec3 uAguaAbsorcao;
 uniform mat3 uAguaLodo;
 uniform mat3 uAguaFolhas;
+// A fundura que se vê: o lago é raso, mas a água o pinta fundo, mais numas manchas largas que noutras.
+float aguaFunda(float p, vec2 xz) {
+  float m = 0.5 + 0.3 * sin(xz.x * 0.52 + xz.y * 0.31 + 1.4 * sin(xz.y * 0.37 - xz.x * 0.19)) + 0.2 * sin(xz.y * 0.83 - xz.x * 0.47 + 1.1 * sin(xz.x * 0.61));
+  return p + smoothstep(0.06, 0.32, p) * (1.0 - 0.8 * smoothstep(0.45, 1.1, p)) * mix(0.2, 0.95, clamp(m, 0.0, 1.0));
+}
 mat3 aguaCores(vec2 tinta) {
   return mat3(uAguaRasa, uAguaFunda, uAguaAbsorcao) * (1.0 - tinta.x - tinta.y) + uAguaLodo * tinta.x + uAguaFolhas * tinta.y;
 }
@@ -931,6 +936,11 @@ ${GLSL_CORPO_REFLETIDO}`,
     aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
     aguaEspelha = mix(aguaEspelha, uAguaPocaEspelha, vTintaAgua.z);
 #endif
+    #ifdef BEIRA_POCA
+    profCor = mix(clamp(aguaFunda(max(vProfAgua, 0.0), vAguaXZ) / 1.25, 0.0, 1.0), profCor, vTintaAgua.z);
+#else
+    profCor = clamp(aguaFunda(max(vProfAgua, 0.0), vAguaXZ) / 1.25, 0.0, 1.0);
+#endif
     diffuseColor.rgb = mix(aguaAqui[0], aguaAqui[1], profCor);
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
@@ -1040,7 +1050,8 @@ ${GLSL_CORPO_REFLETIDO}`,
 #else
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
         float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
-                       (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
+                       (0.3 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0)) *
+                       smoothstep(0.5, 0.72, aguaRuido(vAguaXZ * 0.55 + vec2(uAguaTempo * 0.05, -uAguaTempo * 0.04)));
 #endif
         // Corredeira: água branca onde o nível cai rápido (declive na malha).
         float branca = 0.0;
@@ -1125,7 +1136,11 @@ ${LUZ_DA_CORREDEIRA}#endif
     // A6: a lama em suspensão do pântano absorve muito mais (e mais o azul):
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
-    vec3 transm = exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
+    float profVista = mix(aguaFunda(profAgua, vAguaXZ), profAgua, turvo);
+#ifdef BEIRA_POCA
+    profVista = mix(profVista, profAgua, vTintaAgua.z);
+#endif
+    vec3 transm = exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) * (profVista / max(0.35, vistaAgua.y)));
     // Cáusticas: a rede clara no leito raso e só com luz; some no fundo.
     // Uma textura de células de 128² que repete a cada ~3,3 u, lida duas vezes
     // em escalas e derivas diferentes: o mínimo das duas dá linhas finas que se
@@ -1135,7 +1150,7 @@ ${LUZ_DA_CORREDEIRA}#endif
     float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
     float causticaRede = min(1.0, min(k1, k2) * 1.5);
     float caustica = causticaRede *
-                     smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
+                     smoothstep(0.01, 0.05, profAgua) * 0.4 * (1.0 - smoothstep(0.08, 0.22, profAgua)) *
                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
                      (1.0 - turvo);
     vec3 corpoAgua = outgoingLight;
@@ -1211,10 +1226,10 @@ ${LUZ_DA_CORREDEIRA}#endif
         float crista = 0.5 + 0.5 * sin(fase);
         crista *= crista; crista *= crista;
         marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;
-        refletido *= 1.0 + 0.12 * marolaLago;
+        refletido *= 1.0 + 0.22 * marolaLago;
       }
     }
-    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
+    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + 0.75 * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
