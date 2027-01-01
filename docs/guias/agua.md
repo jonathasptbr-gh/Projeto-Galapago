@@ -224,7 +224,7 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 
 Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agua_correnteza.ts`, `agua_dobra.ts`, `sim/altura_corpo.ts`
 
-- **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
+- **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o da física (`tempoDoPasso`), igual de 60 a 120 Hz. Quem nada ondulando balança o V com a cabeça (`balancarBracos`).
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, pedra de travessia) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
 - **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos, sem quina no Natural (`suavizarBracos`). A ação (mergulho, pouso, peixe) é um anel. A largura do V e a da trilha seguem o `porte` do corpo.
 - **No NATURAL, dobras e trilha** (operador; `agua_dobra`): cada braço e cada anel é vidro, de fios finos, que entorta o fundo. Domina a espuma atrás: manchas rasgadas (`aguaFitas`) que viram tufos e riscos e somem em 3 s. Nadando (`avancarNado`), o contorno some. No ARTÍSTICO, o V é espuma.
