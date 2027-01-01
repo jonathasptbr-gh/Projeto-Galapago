@@ -586,6 +586,38 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     expect(Math.hypot(q.pos.x - de.x - 12 * px, q.pos.y - de.y) / px).toBeLessThan(1);
   });
 
+  it('soltar o joystick logo depois de atirar no ar não perde o tiro', () => {
+    const { mundo, de, px } = campo();
+    for (const depois of [0.05, 0.2, 0.6]) {
+      const q = novo(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+      q.pos = { ...de };
+      let saiu = false;
+      for (let t = 0; t < 5; t += DT) {
+        c.dirigir({ x: t < 2.8 + depois ? 1 : 0, y: 0 }, 'livre');
+        if (Math.abs(t - 2.8) < DT / 2) expect(c.atirar({ x: q.pos.x + 9 * px, y: q.pos.y })).toContain('ok');
+        q.passo(DT, mundo, []);
+        saiu ||= q.drenarEventos().includes('tiro:disparo');
+      }
+      expect(saiu, `${depois} s`).toBe(true);
+    }
+  });
+
+  it('o dedo que desenha à frente, mais devagar que ela, não a faz começar o pouso', () => {
+    for (const dedo of [2, 2.5, 3, 3.4]) {
+      const v = new Voo();
+      por(v, 2, pede({ falta: 20 }));
+      let falta = 3;
+      for (let t = 0; t < 8; t += DT) {
+        const vel = v.velocidade(DT, 3.44, falta);
+        falta += (dedo - vel) * DT;
+        v.passo(DT, V, pede({ falta, tracando: true, vel }));
+        expect(v.pousando, `dedo a ${dedo} m/s, ${t.toFixed(2)} s`).toBe(false);
+      }
+      for (let t = 0; t < 1 && !v.pousando; t += DT) v.passo(DT, V, pede({ falta: falta -= 3.44 * DT, tracando: true }));
+      expect(v.pousando).toBe(true);
+    }
+  });
+
   it('o caminho que o dedo desenha de novo no ar a mantém voando, atrás dele; parado o dedo, ela pousa', () => {
     const { mundo, de, px } = campo();
     for (const dedo of [3, 6]) {

@@ -2871,8 +2871,11 @@ export class Corpo {
         melhor = add(this.pos, mul(dir, m * px));
       }
     }
+    // O tiro que ela carrega sai no ar, e não se perde com o caminho.
+    const { _cargaAtiva, _cargaT, _cargaPonto, _mira } = this;
     this.cancelarRota();
     if (melhor) this._guardarRota([{ ...this.pos }, melhor], true);
+    Object.assign(this, { _cargaAtiva, _cargaT, _cargaPonto, _mira });
   }
 
   /** Ela volta pelo ar ao lugar de onde veio, há pouco. */
@@ -2963,7 +2966,8 @@ export class Corpo {
     let passo = anda * dt;
     // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a velocidade
     // que a leva ao tronco; depois de um golpe no ar, a que o pulo tinha.
-    if (this._esbarraoT > 0 && !this._trilho) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
+    // No ar ele vem e passa aos poucos.
+    if (this._esbarraoT > 0 && !this._trilho) passo *= 1 - (1 - clamp(this._contato.esbarrao_fator, 0, 1)) * (this.voando() ? Math.sin((Math.PI * this._esbarraoT) / this._contato.esbarrao_s) : 1);
     if (!this.noAr()) this._puloAutoVel = 0;
     else if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);

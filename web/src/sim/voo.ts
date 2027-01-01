@@ -144,7 +144,8 @@ export class Voo {
     this.d = d ?? this.d;
     this.vel = p.vel;
     if (!this.d || dt <= 0) return;
-    this.parado = p.tracando && this.tracando && (p.falta ?? 0) <= this.faltava ? this.parado + dt : 0;
+    // O que ela andou também encurta o que falta: conta o que o dedo somou.
+    this.parado = p.tracando && this.tracando && (p.falta ?? 0) + 0.9 * p.vel * dt <= this.faltava ? this.parado + dt : 0;
     this.tracando = p.tracando;
     this.faltava = p.falta ?? 0;
     const barrada = this.estaBarrada(dt, p), pode = !!d && !barrada && p.livre;
