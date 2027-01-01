@@ -1,7 +1,7 @@
 /** O traço branco da água: onde ele cai, o que o apaga, o que o alvo em 1/3 leva, e a etapa que o tira. */
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { comAguaMenor, FRAGMENTO_COMPOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
+import { comAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
 import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
@@ -78,7 +78,13 @@ describe('a conta do traço', () => {
     expect(onde(0, 0, 1, 0)).toBeCloseTo(0.4);
   });
 
-  it('as distâncias cabem no alvo: a que satura ainda está fora da conta', () => {
+  it('as distâncias voltam do alvo como entraram, e a que satura ainda está fora da conta', () => {
+    const pega = (texto: string, r: RegExp): number[] => r.exec(texto)!.slice(1).map(Number);
+    const [somaM, escalaM] = pega(GRAVA_AGUA_MENOR, /\(margemMenor \+ ([\d.]+)\) \/ ([\d.]+), gl_FragColor\.a/), [voltaM, tiraM] = pega(FRAGMENTO_COMPOR, /float margem = d\.b \* inv \* ([\d.]+) - ([\d.]+)/);
+    expect([voltaM, tiraM]).toEqual([escalaM, somaM]);
+    expect(escalaM - somaM).toBeCloseTo(MARGEM_MAX_NO_ALVO);
+    // Os canais g e b são os livres, em zero.
+    expect(pega(FRAGMENTO_COMPOR, /tAguaT, uv\)\.r \* inv \* ([\d.]+);/)).toEqual(pega(GRAVA_AGUA_MENOR, /saiT = vec4\(tracoObjeto \/ ([\d.]+), 0\.0, 0\.0, gl_FragColor\.a\)/));
     expect(em(MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO).max).toBe(0);
   });
 });
