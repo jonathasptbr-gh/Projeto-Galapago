@@ -32,7 +32,7 @@ import { GLSL_PASSAGEM } from './sim/passagem';
 import { subirAte } from './subir_atributo';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 import { PlanosDaVista, classificar } from './recorte_instancias';
-import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, ESPECIES_FRUTO, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
+import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, foiComOGalho, frutoQueimado, ESPECIES_FRUTO, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
 import { COMIDOS, aoAlcance, mesmoFruto, type Achado, type Alcance } from './sim/interagir';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
 
@@ -370,6 +370,19 @@ class Camada implements CamadaFruto {
     }
     agoraQuedaMs = t0;
     return caem.length;
+  }
+
+  /** A planta em `(x, z)` (do chunk) saiu: o que o calendário já tinha posto no chão fica, com a idade que tem. */
+  largar(x: number, z: number, fracao: number): void {
+    const p = this.pontos;
+    for (let o = 0; o + PASSO_FRUTO <= p.length; o += PASSO_FRUTO) {
+      if (Math.hypot(p[o + 6] - x, p[o + 8] - z) > MESMA_BASE_M) continue;
+      const fen = fenologiaDe(p[o + 10]), s = p[o + 11] | 0;
+      if (!fen) continue;
+      const { fase } = estadoAgora(fen, fracao, s, p[o], p[o + 2], QUEDAS);
+      // O que o fogo já tinha levado não volta.
+      if ((fase === 'chao' || fase === 'podre') && !foiComOGalho(p, o, fen, fase, fracao, galhoQueimado, QUEDAS)) QUEDAS.largar(s, p[o], p[o + 2], fracao);
+    }
   }
 
   /** E3c (teste): todo comível bom no chão fica podre agora. Devolve quantos. */
@@ -713,6 +726,17 @@ export function arvoresDeFrutoPerto(x: number, z: number, raio: number): ArvoreP
     }
   }
   return out;
+}
+
+/** Até onde (m) a base guardada no fruto é a da árvore. */
+const MESMA_BASE_M = 0.3;
+/** A árvore em `(x, z)` (m, cena) foi cortada: os frutos do chão ficam; os do galho vão com ela (`queimarFrutos`). */
+export function largarFrutos(x: number, z: number): void {
+  if (fracaoAgora === null) return;
+  for (const c of vivas) {
+    const loc = c.paraLocal(x, z, _q);
+    if (loc) c.largar(loc.x, loc.z, fracaoAgora);
+  }
 }
 
 /**

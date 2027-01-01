@@ -7,7 +7,7 @@
  */
 import interagirJson from '../../../dados/interagir.json';
 import type { Corpo } from './corpo';
-import { FORMAS_COGUMELO, PASSO_FRUTO, estadoAgora, fenologiaDe, frutoDoGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
+import { FORMAS_COGUMELO, PASSO_FRUTO, estadoAgora, fenologiaDe, foiComOGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 import { PX_POR_MM } from './gestos';
 import type { Vec2 } from './vec';
@@ -115,7 +115,7 @@ export function aoAlcance(
     if (!especie || !fen || !seCome(especie) || (cogumelos !== undefined && FORMAS_COGUMELO.has(fen.forma) !== cogumelos)) continue;
     const s = pontos[o + 11] | 0, e = estadoAgora(fen, fracao, s, gx, gz, quedas);
     if (!faseComivel(e.fase) || e.tamanho <= 0.02 || comidos.tem(s, gx, gz)) continue;
-    if (queimado && frutoDoGalho(fen) && queimado(pontos[o + 6], pontos[o + 8], s, fen.naCopa)) continue;
+    if (foiComOGalho(pontos, o, fen, e.fase, fracao, queimado, quedas)) continue;
     const pendura = e.fase === 'maduro', d = pendura ? noGalho : caido, y = pendura ? pontos[o + 1] : pontos[o + 4];
     // O que caiu na água não tem altura.
     if (!(d <= alcance) || !Number.isFinite(y) || y - chaoY > alto_m || chaoY - y > baixo_m) continue;

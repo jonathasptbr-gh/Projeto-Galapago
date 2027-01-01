@@ -226,6 +226,33 @@ test('o golpe do ⚙ derruba a árvore à frente, quem está embaixo sai de lado
   expect(erros).toEqual([]);
 });
 
+test('o pulo do teclado derruba a muda diante dela e corta o mato do voo; o save leva os dois', async ({ context }) => {
+  await preparar(context);
+  const page = await context.newPage(), erros = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  await abrir(page);
+  const muda = await page.evaluate(() => {
+    const g = window.__GALAPAGO__, [ox, oz] = g.janela.origem, L = g.vegetacao.arvores, livre = (x, z) => g.mundo.andavel({ x: Math.floor(x - ox), y: Math.floor(z - oz) }, 'superficie');
+    const a = L.filter((v) => v.x > ox + 20 && v.x < ox + 60 && v.z > oz + 20 && v.z < oz + 60 && livre(v.x - 1.9, v.z) && livre(v.x - 1, v.z) && !L.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 2.5)).sort((v, o) => v.porte - o.porte)[0];
+    g.corpo.cancelarRota();
+    g.corpo.pos = { x: (a.x - ox - 1.9) * 32, y: (a.z - oz) * 32 };
+    g.corpo.olhar = { x: 1, y: 0 };
+    return { x: a.x, z: a.z };
+  });
+  const cortado = () => page.evaluate((a) => {
+    const { corte } = window.__GALAPAGO__;
+    return { caiu: corte.derrubadas().some((v) => v.x === a.x && v.z === a.z), mato: corte.rocado(a.x - 1, a.z) };
+  }, muda);
+  expect(await cortado()).toEqual({ caiu: false, mato: false });
+  await page.keyboard.press('Space');
+  await expect.poll(cortado, { timeout: 120_000 }).toEqual({ caiu: true, mato: true });
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await pronto(page);
+  expect(await cortado()).toEqual({ caiu: true, mato: true });
+  expect(erros).toEqual([]);
+});
+
 test.describe('a mata que não baixou', () => {
 // O service worker baixa por conta própria, fora do `page.route`, e consertaria a falha.
 test.use({ serviceWorkers: 'block' });

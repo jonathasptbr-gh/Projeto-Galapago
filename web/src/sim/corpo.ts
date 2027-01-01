@@ -1545,7 +1545,6 @@ export class Corpo {
     this._boteRota = this._boteRotaS >= 0 ? this.rota : null;
     const v = sub(mira, this.pos);
     if (length(v) > 0.5) this.olhar = normalized(v);
-    this.eventos.push('bote:on');
   }
 
   /** O ponto mais longe do bote até `ate` sem entrar num tronco de árvore em pé. */
@@ -1572,6 +1571,8 @@ export class Corpo {
         this._puloDur = dura;
         this._mergulha = true;
       }
+      // Só agora se sabe onde ele cai: o vento e o corte leem a linha dele por aqui.
+      this.eventos.push('bote:on');
     }
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));

@@ -12,7 +12,7 @@
  */
 
 import { hash2 } from './mapa/ruido';
-import { E3C, type RegistroQuedas } from './frutos';
+import { DIAS_POR_ANO, E3C, diasDesde, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
 import { clamp01 } from './rng';
 import { MESMA_ARVORE_M } from './sopro';
@@ -41,8 +41,8 @@ export function escolherQueda(candidatos: readonly number[], k: number, balanco:
   return ordem.slice(0, Math.max(0, Math.min(k, ordem.length))).map((o) => o.i);
 }
 
-/** O registro das quedas da sessão: o lugar do galho → a fração do ano em que o fruto caiu. */
-export class Quedas extends RegistroPorLugar<number> implements RegistroQuedas {
+/** O lugar do galho → a fração do ano em que o fruto caiu. */
+class Datas extends RegistroPorLugar<number> {
   /** O fruto (semente, lugar do galho) caiu na fração do ano `fracao`. */
   marcar(semente: number, x: number, z: number, fracao: number): void {
     this.guardar(semente, x, z, fracao);
@@ -50,6 +50,23 @@ export class Quedas extends RegistroPorLugar<number> implements RegistroQuedas {
 
   quando(semente: number, x: number, z: number): number | null {
     return this.buscar(semente, x, z) ?? null;
+  }
+}
+/** O registro das quedas da sessão. */
+export class Quedas extends Datas implements RegistroQuedas {
+  private readonly largados = new Datas();
+  /** O calendário já o tinha posto no chão quando a árvore foi cortada, em `fracao`. */
+  largar(semente: number, x: number, z: number, fracao: number): void {
+    this.largados.marcar(semente, x, z, fracao);
+  }
+
+  largado(semente: number, x: number, z: number, fracao: number): boolean {
+    const q = this.largados.quando(semente, x, z);
+    if (q === null) return false;
+    // Meio ano depois ele já sumiu, e a fração do ano volta a ser a mesma: o do ano que vem não é ele.
+    if (diasDesde(q, fracao) < DIAS_POR_ANO / 2) return true;
+    this.largados.esquecer(semente, x, z);
+    return false;
   }
 }
 

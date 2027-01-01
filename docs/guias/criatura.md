@@ -173,7 +173,7 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **Água na corrida e vento no bote** (operador): sempre, até as habilidades de água e de vento.
   - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
   - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
-  - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo).
+  - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo) e [corta](arvores.md#corte-e-queda) por onde voa. O aviso (`bote:on`) sai no primeiro passo do voo, quando o pouso já está escolhido.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima. Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto. A falésia e a altura se conferem na decolagem (`Mundo.alvoDoBote`): contra o paredão, o voo já vai ao pé dele.
@@ -245,6 +245,6 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
 - **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
 - **Queda:** o fruto cai do galho com um quique; no chão, fica bom uns dias, depois podre, e some.
-- **Derrubados** ficam em `RegistroPorLugar`, só na sessão.
+- **Derrubados** ficam em `RegistroPorLugar`, só na sessão. A árvore [cortada](arvores.md#corte-e-queda) leva os do galho; os do chão ficam.
 
 **Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `frutos_derrubar.test.ts`.

@@ -260,7 +260,7 @@ export const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor
 export class Cortes {
   private readonly arvores = new Map<string, Golpeada>();
   private readonly mato = new Set<string>();
-  /** Muda a cada golpe que corta. */
+  /** Muda a cada golpe que corta algo. */
   versao = 0;
 
   /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda; golpe sem força ou sem rumo não corta. */
@@ -285,13 +285,14 @@ export class Cortes {
 
   /** O golpe corta o mato das células por onde passa. */
   cortarMato(g: Golpe): void {
+    let novo = false;
     for (const [x, z] of celulasNoGolpe(g)) {
       const c = chaveDe(x, z);
-      this.mato.delete(c);
+      if (!this.mato.delete(c)) novo = true;
       this.mato.add(c);
     }
     this.aparar();
-    this.versao++;
+    if (novo) this.versao++;
   }
 
   matoCortado(x: number, z: number): boolean {

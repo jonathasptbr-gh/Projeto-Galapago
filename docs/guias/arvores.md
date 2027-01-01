@@ -117,7 +117,7 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
 Dados: `corte.json`
 
-- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra.
+- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
 - **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.
 - **Baque:** quem está embaixo sai de lado no fim da queda, sem se ferir (`sairDeLado`): pedra, outro tronco, paredão e água funda barram; sem saída, fica. No toque, `baques()` vive um quadro, em que o [ar](clima.md#vento-visível), o [som](arte.md#som) e o [susto](fauna.md#reação-a-pulo-vento-e-habilidade) o leem.

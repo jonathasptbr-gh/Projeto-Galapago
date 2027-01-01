@@ -68,6 +68,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.vida);
     r.relevo.cratera(q, fatos);
     fogo.impactos(fatos);
+    corte.bote(fatos);
     const caiu = corte.passo(q);
     r.copas.cortadas(caiu);
     fase(F.acoes);

@@ -1,14 +1,19 @@
+import acoesJson from '../../dados/acoes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FloraAsset } from '../src/flora_detalhada';
 import { carregarFloraT3 } from '../src/flora_detalhada';
 import { atributoT3, massaDaCopa } from '../src/copa_t3_view';
 import type { Cortadas } from '../src/mundo_chunks';
+import { atualizarFrutos, criarCamadasFruto, queimarFrutos } from '../src/frutos_view';
 import { doTopoParaABase } from '../src/malha_t3';
+import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
 import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim/baque';
 import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
-import { CONTATO_DADOS, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
+import { CONTATO_DADOS, colisoresDasArvores, colisoresDe, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
+import { Corpo, type Defs } from '../src/sim/corpo';
 import { quandoGira, type Golpe, type Queda } from '../src/sim/corte';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { arvoreDesenhada, floraTipada, medidaCortada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
@@ -16,6 +21,7 @@ import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { criarCorte } from '../src/sistemas/corte';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
@@ -372,11 +378,20 @@ it('o golpe só no mato não refaz o que está deitado, e a que tomba segue cain
     expect(pose()).not.toBe(antes);
   }
   for (let n = 0; n < 900 && (caindo(j).length || j.cortadas.formas.length < 2 || n < 300); n++) j.corte.passo(q);
-  const grupo = j.palco.getObjectByName('corte:no-chao');
+  const grupo = j.palco.getObjectByName('corte:no-chao'), { formas, colisores, naAgua } = j.cortadas, { versao } = j.corte.desenho();
+  const boca = (j.palco.getObjectByName('corte:entalhes') as THREE.Mesh).geometry;
   j.corte.testes.golpe({ x0: x + 2, z0: z + 2, x1: x + 3, z1: z + 2, meia: 0.1, forca: 1 });
   j.corte.passo(q);
+  expect((j.palco.getObjectByName('corte:entalhes') as THREE.Mesh).geometry).toBe(boca);
   expect(j.cortadas.rocado(x + 2.5, z + 2)).toBe(true);
   expect(j.palco.getObjectByName('corte:no-chao')).toBe(grupo);
+  // Listas novas fariam o contato e a água se refazerem a cada pulo.
+  expect([j.cortadas.formas === formas, j.cortadas.colisores === colisores, j.cortadas.naAgua === naAgua]).toEqual([true, true, true]);
+  // E o golpe onde o mato já saiu não muda nada.
+  expect(j.corte.desenho().versao).toBe(versao + 1);
+  j.corte.testes.golpe({ x0: x + 2, z0: z + 2, x1: x + 3, z1: z + 2, meia: 0.1, forca: 1 });
+  j.corte.passo(q);
+  expect(j.corte.desenho().versao).toBe(versao + 1);
 });
 
 it('o golpe do teste sai à frente dela, corta o mato e deixa a pedra; várias árvores caem uma por quadro', () => {
@@ -393,4 +408,128 @@ it('o golpe do teste sai à frente dela, corta o mato e deixa a pedra; várias �
   for (let n = 0; n < 600 && (caindo(j).length || j.cortadas.formas.length < 3); n++) j.corte.passo(q);
   expect(j.corte.derrubadas()).toHaveLength(3);
   expect(j.cortadas.formas).toHaveLength(3);
+});
+
+describe.each(JANELAS_4_SEMENTES)('o bote corta: semente %i, janela %i,%i', (s, x, z) => {
+  /** Ela de verdade, num chão plano com os troncos da janela. */
+  function comEla() {
+    const j = jogoEm(s, x, z), { arvores } = j.cena.vegetacao, celulas = Array.from({ length: 80 }, () => ','.repeat(80)), corpo = new Corpo(acoesJson as unknown as Defs);
+    const m = Mundo.criar({ celula_px: 32, celulas, subsolo: [], objetos: arvores.map((a) => ({ tipo: 'arvore', celula: [Math.floor(a.x - x), Math.floor(a.z - z)] as [number, number] })) }, terrenosJson as unknown as Terrenos);
+    colisoresDe(m).definir('arvores', colisoresDasArvores(arvores, { x, y: z }, 32, CONTATO_DADOS.raio_arvore_m));
+    const noMundoDela = (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z });
+    /** Um quadro, com o corte no lugar dele: as árvores que levaram golpe nele. */
+    const quadro = (): string[] => {
+      const antes = [j.batidas.length, j.semCopa.length, j.tiradas.length];
+      corpo.passo(1 / 60, m, []);
+      const eventos = corpo.drenarEventos();
+      j.corte.bote({ corpo, eventos, impactos: [], crateras: [] });
+      j.corte.passo({ ...q, dt: 1 / 60 });
+      m.removerArvores(j.tiradas.slice(antes[2]).map((l) => l.split(',').map(Number)).map(([px, pz]) => ({ x: Math.floor(px - x), y: Math.floor(pz - z) })));
+      return [...j.batidas.slice(antes[0]).map((b) => j.lugar((b as [unknown, ArvoreMapa])[1])), ...j.semCopa.slice(antes[1])];
+    };
+    return { j, corpo, arvores, noMundoDela, quadro, pular: () => corpo.comandar({ acao: 'pular' }, m, []) };
+  }
+
+  it('acerta uma vez o que há no voo e o tronco que a para, e nada às costas dela nem além', () => {
+    const { j, corpo, arvores, noMundoDela, quadro, pular } = comEla(), r = new Rng(s), raio = (a: ArvoreMapa): number => raioDoTroncoEmPe(a.porte, CONTATO_DADOS.raio_arvore_m);
+    let paradas = 0, passou = 0, curtos = 0;
+    for (const alvo of arvores.filter((a) => a.x > x + 10 && a.x < x + 70 && a.z > z + 10 && a.z < z + 70).slice(0, 40)) for (const [longe, torto] of [[raio(alvo) + 0.25, 0.1], [2.5, -0.1], [1.5, Math.asin((raio(alvo) + 0.3) / 1.5)]]) {
+      if (j.corte.derrubadas().some((d) => d.x === alvo.x && d.z === alvo.z)) continue;
+      const rumo = r.range(0, 6.283), pe = { x: alvo.x - Math.cos(rumo) * longe, z: alvo.z - Math.sin(rumo) * longe }, dePe = [...j.corte.dePe(arvores)];
+      if (dePe.some((a) => Math.hypot(a.x - pe.x, a.z - pe.z) < raio(a) + 0.2)) continue;
+      corpo.cancelarRota();
+      corpo.pos = { x: (pe.x - x) * 32, y: (pe.z - z) * 32 };
+      corpo.olhar = { x: Math.cos(rumo + torto), y: Math.sin(rumo + torto) };
+      for (let n = 0; n < 12; n++) quadro();
+      const olhar = { ...corpo.olhar };
+      expect(pular()).toBe('ok: bote');
+      const pegas: string[] = [];
+      for (let n = 0; n < 60 && (n === 0 || corpo.noAr()); n++) pegas.push(...quadro());
+      const de = noMundoDela(corpo._boteDe), ate = noMundoDela(corpo._boteAte), vai = Math.hypot(ate.x - de.x, ate.z - de.z);
+      const e = vai > 0.05 ? { x: (ate.x - de.x) / vai, z: (ate.z - de.z) / vai } : { x: olhar.x, z: olhar.y };
+      expect(new Set(pegas).size).toBe(pegas.length);
+      // Ao longo do voo e para o lado, de cada tronco que estava de pé.
+      const lugar = dePe.map((a) => ({ a, l: j.lugar(a), ao: (a.x - de.x) * e.x + (a.z - de.z) * e.z, lado: Math.abs((a.z - de.z) * e.x - (a.x - de.x) * e.z), r: raio(a) }));
+      for (const t of lugar) {
+        const noVoo = t.ao > 0.3 && t.ao < vai && t.lado < t.r + 0.39, longeDele = t.ao < 0.3 - t.r - 0.41 || t.ao > vai + t.r + 0.91 || t.lado > t.r + 0.41;
+        if (noVoo) { passou++; expect(pegas, `no voo, a ${t.ao} m`).toContain(t.l); }
+        if (longeDele) expect(pegas, `fora dele: ${t.ao}, ${t.lado}`).not.toContain(t.l);
+      }
+      if (vai * 32 < corpo.comprimentoBote() - 4) {
+        const [parou] = [...lugar].sort((a, b) => Math.hypot(a.a.x - ate.x, a.a.z - ate.z) - a.r - Math.hypot(b.a.x - ate.x, b.a.z - ate.z) + b.r);
+        expect(pegas, 'o tronco que a parou').toContain(parou.l);
+        paradas++;
+        if (vai < 0.05) curtos++;
+      }
+      // O mato sai por célula: quase todo o chão do voo, a partir de um passo à frente dela.
+      const chao = Array.from({ length: 20 }, (_, k) => 0.5 + ((vai - 0.5) * k) / 19).map((d) => j.corte.rocado(de.x + e.x * d, de.z + e.z * d));
+      if (vai > 1) expect(chao.filter(Boolean).length).toBeGreaterThan(12);
+    }
+    expect(paradas).toBeGreaterThan(20);
+    expect(curtos).toBeGreaterThan(3);
+    // (as que ela deixa de lado, rente)
+    expect(passou).toBeGreaterThan(0);
+  });
+
+  it('o pulo emendado no ar dá o segundo golpe; o automático não corta', () => {
+    const { j, corpo, quadro, pular } = comEla();
+    corpo.pos = { x: 40 * 32, y: 40 * 32 };
+    corpo._iniciarPulo();
+    for (let n = 0; n < 60; n++) quadro();
+    expect(j.corte.desenho().mato.size).toBe(0);
+    const golpes: number[] = [];
+    let versao = JSON.stringify([...j.corte.desenho().mato]);
+    pular();
+    for (let n = 0; n < 120; n++) {
+      if (n === 12) expect(pular()).toBe('ok: pulo na fila');
+      quadro();
+      const agora = JSON.stringify([...j.corte.desenho().mato]);
+      if (agora !== versao) golpes.push(n);
+      versao = agora;
+    }
+    expect(golpes).toHaveLength(2);
+    expect(golpes[0]).toBe(0);
+  });
+});
+
+it('o golpe guardado para o quadro seguinte ainda derruba a árvore na janela que trocou no meio', () => {
+  const [s, x, z] = JANELAS_4_SEMENTES[0], j = jogoEm(s, x, z), L = j.cena.vegetacao.arvores;
+  const fina = L.find((a) => a.faixaPorte === 0 && a.x > x + 12 && a.x < x + 68 && a.z > z + 12 && a.z < z + 68 && !L.some((o) => o !== a && Math.hypot(o.x - a.x, o.z - a.z) < 3))!;
+  j.corte.passo(q);
+  const px = (p: { x: number; z: number }) => ({ x: (p.x - x) * 32, y: (p.z - z) * 32 }), de = px({ x: fina.x - 1, z: fina.z });
+  j.corte.bote({ corpo: { _boteDe: de, _boteAte: px({ x: fina.x - 0.5, z: fina.z }), olhar: { x: 1, y: 0 } } as Corpo, eventos: ['pulo:on', 'bote:on'], impactos: [], crateras: [] });
+  Object.assign(j.janela, { mundo: {} });
+  j.cena.vegetacao = { ...j.cena.vegetacao, arvores: j.cena.vegetacao.arvores.map((a) => ({ ...a })) };
+  expect(j.corte.passo(q)).toBe(true);
+  expect(j.corte.derrubadas()).toEqual([expect.objectContaining({ x: fina.x, z: fina.z })]);
+});
+
+it('a árvore de fruto que cai deixa os que já estavam no chão', () => {
+  const [s, x, z] = JANELAS_4_SEMENTES[0], j = jogoEm(s, x, z), a = escolher(j), pontos: number[] = [];
+  pontosDoFruto({ especie: 'macieira', ancoras: Array.from({ length: 30 }, (_, i) => [Math.cos(i) * 2, 3, Math.sin(i) * 2]), x: a.x, z: a.z, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
+  const [{ malha }] = criarCamadasFruto(Float32Array.from(pontos), new THREE.MeshBasicMaterial(), null);
+  new THREE.Group().add(malha);
+  atualizarFrutos(fenologiaDe('macieira')!.queda + 0.02);
+  derrubar(j, a);
+  queimarFrutos(new Map([[`${Math.floor(a.x)},${Math.floor(a.z)}`, { copa: 0, arbusto: 1 }]]));
+  expect(malha.count).toBeGreaterThan(0);
+  queimarFrutos(new Map());
+});
+
+it('o golpe do bote vai na linha do voo, olhe ela para onde for, e passa meio metro do pouso; colada no tronco, vai para onde ela olha', () => {
+  const [s, x, z] = JANELAS_4_SEMENTES[0], a = escolher(jogoEm(s, x, z)), r = raioDoTroncoEmPe(a.porte, CONTATO_DADOS.raio_arvore_m), px = (p: { x: number; z: number }) => ({ x: (p.x - x) * 32, y: (p.z - z) * 32 }), rumo = 0.9;
+  /** Um bote que sai a `longe` m do tronco, no rumo dele, e voa `vai` m: de que lado veio o golpe que o atingiu (rad), ou `null`. */
+  const bote = (longe: number, vai: number, olha: number): number | null => {
+    const em = (d: number) => ({ x: a.x - Math.cos(rumo) * d, z: a.z - Math.sin(rumo) * d }), de = em(longe), j = jogoEm(s, x, z);
+    j.corte.bote({ corpo: { _boteDe: px(de), _boteAte: px(em(longe - vai)), olhar: { x: Math.cos(olha), y: Math.sin(olha) } } as Corpo, eventos: ['pulo:on', 'bote:on'], impactos: [], crateras: [] });
+    expect(j.corte.passo(q)).toBe(false);
+    const [vem, qual] = (j.batidas[0] ?? []) as [{ x: number; z: number }?, ArvoreMapa?];
+    if (qual) expect([qual.x, qual.z]).toEqual([a.x, a.z]);
+    return vem ? Math.atan2(vem.z - de.z, vem.x - de.x) : null;
+  };
+  // (o voo que só treme, para trás, não dá rumo)
+  expect(bote(r + 0.25, -0.01, rumo + 0.2)).toBeCloseTo(rumo + 0.2, 3);
+  expect(bote(2.5, 1, rumo + 2)).toBeNull();
+  expect(bote(1 + 0.5 + 0.4 + r + 0.05, 1, rumo)).toBeNull();
+  expect(bote(1 + 0.5 + 0.4 + r - 0.05, 1, rumo + 2)).toBeCloseTo(rumo, 3);
 });

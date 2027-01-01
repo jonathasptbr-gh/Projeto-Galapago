@@ -288,6 +288,8 @@ export function estadoDoFruto(f: FenologiaFruto, fracao: number, h1: number, h2:
 export interface RegistroQuedas {
   readonly tamanho: number;
   quando(semente: number, x: number, z: number): number | null;
+  /** A árvore foi cortada há pouco, com ele já no chão? */
+  largado(semente: number, x: number, z: number, fracao: number): boolean;
   esquecer(semente: number, x: number, z: number): void;
 }
 
@@ -629,10 +631,18 @@ export function frutoQueimado(resta: number, s: number): boolean {
 }
 
 /** O fruto nasce num galho que o fogo leva (o cogumelo, não)? */
-export const frutoDoGalho = (fen: FenologiaFruto): boolean => !FORMAS_COGUMELO.has(fen.forma);
+const frutoDoGalho = (fen: FenologiaFruto): boolean => !FORMAS_COGUMELO.has(fen.forma);
 
 /** O galho de um fruto (base da planta e semente dele) queimou? `naCopa` falso: é arbusto. */
 export type GalhoQueimado = (baseX: number, baseZ: number, semente: number, naCopa: boolean) => boolean;
+
+/** O fruto em `o` foi com o galho, queimado ou cortado? O derrubado e o que já estava no chão ficam; o que cairia depois, não. */
+export function foiComOGalho(pontos: ArrayLike<number>, o: number, fen: FenologiaFruto, fase: FaseFruto, fracao: number, queimado: GalhoQueimado | null | undefined, quedas: RegistroQuedas | null | undefined): boolean {
+  const s = pontos[o + 11] | 0;
+  if (!queimado || !frutoDoGalho(fen) || !queimado(pontos[o + 6], pontos[o + 8], s, fen.naCopa)) return false;
+  const x = pontos[o], z = pontos[o + 2], fica = !!quedas && (quedas.largado(s, x, z, fracao) || quedas.quando(s, x, z) !== null);
+  return !fica || (fase !== 'chao' && fase !== 'podre');
+}
 
 /** Contagem por fase, para teste e medição. */
 export type ContagemFases = Record<FaseFruto, number>;
@@ -652,7 +662,7 @@ export function preencherFrutos(
   quedas?: RegistroQuedas | null,
   /** E3d: o progresso (0–1) da queda animada do fruto derrubado agora, ou `null` (já no chão). */
   caindo?: ((semente: number, x: number, z: number) => number | null) | null,
-  /** O fogo levou o galho: o fruto que está nele não aparece (o do chão fica). */
+  /** O fogo ou o corte levou o galho: o fruto que está nele não aparece (`foiComOGalho`). */
   queimado?: GalhoQueimado | null,
   /** O comido some do desenho. */
   comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
@@ -671,8 +681,7 @@ export function preencherFrutos(
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
     const noChao = e.fase === 'chao' || e.fase === 'podre';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água
-    // O que queimou não cai depois: some também do chão.
-    if (queimado && frutoDoGalho(fen) && queimado(pontos[o + 6], pontos[o + 8], pontos[o + 11] | 0, fen.naCopa)) continue;
+    if (foiComOGalho(pontos, o, fen, e.fase, fracao, queimado, quedas)) continue;
     if (comido?.(pontos[o + 11] | 0, pontos[o], pontos[o + 2], e.fase)) continue;
     const flor = e.fase === 'flor';
     // A flor é um tufo claro do tamanho de um fruto médio, achatado.

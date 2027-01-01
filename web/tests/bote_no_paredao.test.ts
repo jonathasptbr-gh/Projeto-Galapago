@@ -23,9 +23,13 @@ describe('o bote contra o paredão da montanha', () => {
         c.pos = { ...p };
         c.olhar = rumo;
         expect(c.comandar({ acao: 'pular' }, m, [])).toBe('ok: bote');
+        // O quadro sem passo do corpo (tela mais rápida que ele) ainda não sabe onde ela cai: nada a avisar.
+        expect(c.drenarEventos()).not.toContain('bote:on');
         botes++;
-        let antes = c.pos;
-        for (let q = 0; q < 60 && (q === 0 || c.noAr()); q++) { antes = { ...c.pos }; c.passo(1 / 60, m, []); }
+        let antes = c.pos, linha = c.pos;
+        for (let q = 0; q < 60 && (q === 0 || c.noAr()); q++) { antes = { ...c.pos }; c.passo(1 / 60, m, []); if (c.drenarEventos().includes('bote:on')) linha = { ...c._boteAte }; }
+        // O vento e o corte leem a linha do bote quando ele avisa: já é a de onde ela cai.
+        expect(distance(linha, c.pos) / PX).toBeLessThan(0.2);
         const salto = distance(antes, c.pos) / PX;
         if (salto > 0.2) voltas.push(`${salto.toFixed(2)} u em (${(p.x / PX).toFixed(1)}, ${(p.y / PX).toFixed(1)})`);
         if (distance(c.pos, p) > PX) longe++;
