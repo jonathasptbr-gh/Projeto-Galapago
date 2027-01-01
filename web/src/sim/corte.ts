@@ -2,7 +2,7 @@
  * CORTE E QUEDA (VF1e) — LÓGICA PURA: o golpe que corta, a árvore que tomba e o que fica guardado.
  *
  * - **Golpe:** uma linha no chão, com largura e força. O mato fino sai na primeira passada, por célula, como no fogo; a árvore
- *   aguenta conforme a grossura do tronco, e cada golpe que não a derruba deixa um entalhe; a pedra não se corta.
+ *   aguenta conforme a grossura do tronco, e cada golpe que não a derruba aprofunda o corte (`sim/entalhe`); a pedra não se corta.
  * - **Queda:** para onde o golpe ia, virando o mínimo para fugir de tronco de pé, de rampa forte ou do que lhe erga o pé. O tronco pousa no que houver embaixo:
  *   chão, pedra, barranco, outra caída ou as duas margens de um rio.
  * - **O que fica:** o toco e o tronco deitado, no formato das caídas do mapa (`sim/caidas`), que é o que o contato, a ponte e o abrigo
@@ -17,6 +17,7 @@ import { LADOS, type Embaixo } from './balanco_baque';
 import { TOPOS_RECENTE, eixoDaCaida, type ItemCaida } from './caidas';
 import { FORMA_CORTADA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { finito, numerosDe } from './cfg';
+import type { Entalhe } from './entalhe';
 import type { ColisorMundo } from './contato';
 import type { CurvaArvore } from './curva_arvore';
 import type { ItemFlora } from './flora_plano';
@@ -38,8 +39,6 @@ const POR_GRAU = TAU / 360;
 export interface Golpe { x0: number; z0: number; x1: number; z1: number; meia: number; forca: number }
 /** Uma árvore de pé: o tronco no chão, o raio dele na altura do corte e a altura até o topo da copa (u). */
 export interface ArvoreDePe { x: number; z: number; raio: number; altura: number; queimada?: boolean }
-/** O entalhe de um golpe: para onde ele ia (rad, `x = cos`, `z = sen`) e quanto do raio do tronco abriu (u). */
-export type Entalhe = readonly [rumo: number, fundo: number];
 
 /** Uma árvore cortada: para onde caiu e como pousou. O resto sai daqui e da espécie dela. */
 export interface Queda {
@@ -80,6 +79,9 @@ const medida = (v: unknown, de: number, ate: number): v is number => typeof v ==
 const milesimo = (v: number): number => Math.round(v * 1000) / 1000 + 0;
 /** Quanto do raio um golpe desta força abre (u); sem força, nada. */
 const fundoDoGolpe = (forca: number): number => (forca > 0 && finito(forca) ? Math.max(0.001, milesimo(CORTE.golpe.raio_por_golpe * forca)) : 0);
+
+/** O entalhe que este golpe deixa. */
+export const entalheDe = (g: Golpe): Entalhe => [milesimo(Math.atan2(g.z1 - g.z0, g.x1 - g.x0)), fundoDoGolpe(g.forca)];
 
 /** As árvores que a linha do golpe toca, na ordem em que ela chega: ele atravessa todas. */
 export function arvoresNoGolpe<T extends { x: number; z: number; raio: number }>(g: Golpe, arvores: readonly T[]): T[] {
@@ -256,6 +258,12 @@ const ritmoDaQueda = (q: Queda): { fim: number; de: number; k: number } => ({ fi
 /** A árvore como o plano a desenhava (`arvoreDesenhada`), com o lugar e o giro dela, e o tamanho da copa sobre o do tronco (`MedidaCortada.k`). */
 export interface Desenhada { x: number; z: number; giro: number; tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null; copa: number }
 
+/** O tronco da árvore de pé, como o plano o põe. */
+export const troncoDePeDe = (d: Desenhada): ItemFlora => ({
+  tipo: 'tronco', malha: d.tronco, x: d.x, y: d.y, z: d.z, giro: d.giro, escala: [d.largura, d.altura, d.largura], cor: d.cor, sombra: true,
+  ...(d.curva ? { curva: [d.curva.dx, d.curva.dz, d.curva.angulo, d.curva.comprimento] } : {}),
+});
+
 /** O que a cortada deixa para desenhar: o toco, o tronco e a copa deitada. */
 export function itensDaCortada(q: Queda, d: Desenhada): [toco: ItemFlora, tronco: ItemFlora] | [toco: ItemFlora, tronco: ItemFlora, copa: ItemFlora] {
   const t = troncoCortado(q, d.tronco), { k } = giroCortado(d.giro, t.giro), c = q.escala * d.copa;
@@ -294,9 +302,9 @@ export class Cortes {
   /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda; golpe sem força ou sem rumo não corta. */
   golpear(a: ArvoreDePe, g: Golpe, emVolta: EmVolta): Queda | null {
     const chave = chaveDe(a.x, a.z), tem = this.arvores.get(chave) ?? { x: a.x, z: a.z, entalhes: [], queda: null };
-    const rumo = milesimo(Math.atan2(g.z1 - g.z0, g.x1 - g.x0)), fundo = fundoDoGolpe(g.forca);
+    const entalhe = entalheDe(g), [rumo, fundo] = entalhe;
     if (tem.queda || !fundo || !(Math.hypot(g.x1 - g.x0, g.z1 - g.z0) > 0) || !medida(a.altura, 0, 100) || !medida(a.raio, 0, 10)) return null;
-    tem.entalhes.push([rumo, fundo]);
+    tem.entalhes.push(entalhe);
     if (tem.entalhes.reduce((s, e) => s + e[1], 0) >= a.raio - 1e-9) {
       // As que já caíram não estão mais de pé: contam como tronco no chão.
       const q = cair(a, rumo, { ...emVolta, arvores: this.dePe(emVolta.arvores), caidas: this.comCortadas(a, comprimentoDe(escalaDaDeitada(a.altura)), emVolta.caidas) });

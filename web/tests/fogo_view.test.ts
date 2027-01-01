@@ -121,7 +121,20 @@ describe('chão queimado na GPU', () => {
 });
 
 describe('flora cortada', () => {
-  const cortado = { versao: 1, derrubadas: new Set<string>(), mato: new Set<string>() };
+  const cortado = { versao: 1, derrubadas: new Set<string>(), entalhadas: new Set<string>(), mato: new Set<string>() };
+  it('do tronco entalhado aparece só o do corte, com a copa; o fogo escurece um como os outros, e cortado por inteiro somem os dois', () => {
+    const cena = new THREE.Scene(), [copa, tronco] = plantar(cena), entalhado = tronco.clone(), fogo = new Fogo(9, 9, [0, 0], 5);
+    entalhado.userData = { ...tronco.userData, entalhada: true };
+    cena.add(entalhado);
+    const corte = { ...cortado, derrubadas: new Set<string>(), entalhadas: new Set(['4,4']) }, view = criarFogoView(cena, () => corte), quadro = (t: number): void => view.atualizar(fogo, t, 1, { x: 4, z: 4 }, () => 0);
+    const escala = (m: THREE.InstancedMesh): number => new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().fromArray(m.instanceMatrix.array), 0).length();
+    quadro(0);
+    expect([copa, tronco, entalhado].map((m) => escala(m) > 0)).toEqual([true, false, true]);
+    corte.derrubadas.add('4,4');
+    corte.versao++;
+    quadro(1);
+    expect([copa, tronco, entalhado].map(escala)).toEqual([0, 0, 0]);
+  });
   it.each([['Artístico', true], ['Natural', false]] as const)('no %s, a derrubada some inteira e o mato cortado também, no quadro em que o corte muda, sem fogo; o resto fica, e o fogo não os traz de volta', (_modo, facetada) => {
     const cena = new THREE.Scene(), malhas = plantar(cena), antes = malhas.map((m) => [...m.instanceMatrix.array]), fogo = new Fogo(9, 9, [0, 0], 5);
     fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 0, umidade: 0 });

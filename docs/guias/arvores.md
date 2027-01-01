@@ -107,19 +107,19 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 **Conferir:** em ⚙ › TEMPO E CLIMA, CLIMA pula de estação e o ACELERADOR passa o ano. `frutos_f1.test.ts` prova as quatro estações.
 
 **Armadilhas:**
-
 - As datas de `frutos.json` ficam dentro das estações de `flora_especies.json`; as exatas são plausíveis, não medidas.
 - O fruto entra no recorte da vista com folga própria (`FOLGA_RECORTE_FRUTO`): movimento novo pede rever a folga.
 - Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
 
 ## Corte e queda
-Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/baque.ts`, `sim/balanco_baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
+Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/entalhe.ts`, `sim/baque.ts`, `sim/balanco_baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
 Dados: `corte.json`
 
-- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
+- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, num número de golpes que vem da grossura do tronco. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
+- **Entalhe** (`sim/entalhe.ts`): um só por árvore, na altura do toco. Cada golpe o aprofunda; o que vem de outro lado abre o dele ali, na mesma altura, até se encontrarem. O último atravessa; no chão, a face abre para cima. De pé, ela tem malha própria (`malhaEntalhada`).
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
 - **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem touceira (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.
 - **Baque:** quem está embaixo sai de lado no fim da queda, sem se ferir (`sairDeLado`): pedra, outro tronco, paredão e água funda barram; sem saída, fica. No toque, `baques()` vive um quadro, em que o [ar](clima.md#vento-visível), o [som](arte.md#som) e o [susto](fauna.md#reação-a-pulo-vento-e-habilidade) o leem.
 - **Balanço** (`balancoDe`; bloco `balanco`): do toque em diante a ponta repica, o tronco se curva entre os apoios e as folhas balançam uns segundos; a fina mais que a grossa. É só desenho, na malha própria: contato e ponte já são os finais. Parada, ela dá lugar à deitada.
-- **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.
-- **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `baque`, `balanco_baque`, `arvore_cortada`, `sistema_corte` e o e2e `vida_e_volta`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).
+- **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada, o tronco da entalhada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.
+- **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `entalhe`, `baque`, `balanco_baque`, `arvore_cortada`, `sistema_corte` e o e2e `vida_e_volta`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).
