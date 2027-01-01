@@ -7,6 +7,7 @@ import { criarComandos } from '../src/sim/comandos';
 import { SUPERFICIE, type Mundo } from '../src/sim/mundo';
 import acoesJson from '../../dados/acoes.json';
 import { chaoEmVolta } from './apoio/janela_do_jogo';
+import { Mesa } from './apoio/mesa';
 
 const DT = 1 / 60;
 const novo = (): Corpo => new Corpo(acoesJson as unknown as Defs);
@@ -58,6 +59,32 @@ describe('trocar de animal', () => {
       expect(corpo.porte).toBe(medidasDe(animal).porte);
       expect(anda(corpo, mundo, 0, 0.5)).toBeGreaterThan(0.5);
     }
+  });
+
+  it('sem correr, a bola anda mais devagar que o lobo, no joystick, nas teclas e no caminho; correndo, igual', () => {
+    const V = acoesJson.mover.velocidade, CORRE = V * acoesJson.sprint.fator, trote = medidasDe('bola').trote!;
+    const cheia = (animal: 'bola' | 'lobo', como: 'livre' | 'trote' | 'caminho', corre: boolean): number => {
+      const m = new Mesa(), rumo = { x: 1, y: 0 };
+      m.corpo.vestir(animal);
+      let pior = 0;
+      if (como === 'caminho') m.comandos.seguir([{ ...m.corpo.pos }, { x: 1700, y: 640 }]);
+      for (let i = 0; i < 90; i++) {
+        if (como !== 'caminho') m.comandos.dirigir(rumo, como);
+        if (corre && i === 20) m.comandos.correr();
+        m.corpo.passo(DT, m.mundo, []);
+        pior = Math.max(pior, m.corpo._vel);
+      }
+      return pior;
+    };
+    for (const como of ['livre', 'trote', 'caminho'] as const) {
+      expect(cheia('lobo', como, false), como).toBeCloseTo(V, -0.5);
+      expect(cheia('bola', como, false), como).toBeCloseTo(V * trote, -0.5);
+      for (const animal of ['lobo', 'bola'] as const) expect(cheia(animal, como, true), `${animal} ${como}`).toBeCloseTo(CORRE, -0.5);
+    }
+    const volta = novo();
+    volta.vestir('bola');
+    volta.vestir('lobo');
+    expect(volta.velocidade).toBe(V);
   });
 
   it('a bola chega à fruta do chão e come, e quem troca no meio da bocada larga', () => {

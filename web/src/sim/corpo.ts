@@ -825,6 +825,7 @@ export class Corpo {
     this.erguida = 0;
     this.animal = animal;
     this.porte = medidasDe(animal).porte;
+    this.velocidade = (this.defs.mover?.velocidade ?? 110) * this._trote();
   }
 
   /** Posta noutro lugar (TELEPORTE): o caminho, o voo e o que ela fazia acabam aqui, senão o salto a puxaria de volta. */
@@ -1291,9 +1292,14 @@ export class Corpo {
     return 1 + (this._turboFator - 1) * Math.sin(Math.PI * u);
   }
 
-  /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. */
+  /** O trote do animal de agora, em partes do do lobo. */
+  _trote(): number {
+    return medidasDe(this.animal).trote ?? 1;
+  }
+
+  /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. Quem trota devagar acelera mais: a corrida é a mesma. */
   _fatorSprint(): number {
-    const cheio = Math.max(this._sprintCfg.fator ?? 1.7, 1);
+    const cheio = Math.max((this._sprintCfg.fator ?? 1.7) / this._trote(), 1);
     if (this._sprint) return cheio;
     if (this._sprintCaudaT <= 0) return 1;
     const dur = Math.max(this._sprintCfg.cauda_s ?? 0.6, 0.01);

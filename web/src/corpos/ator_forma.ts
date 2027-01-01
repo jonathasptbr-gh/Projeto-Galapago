@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
+import { PX_CELULA as PX } from '../streaming_comum';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
 import type { Forma } from './forma';
@@ -12,15 +13,17 @@ import { desvirada, misturarPoses, type Marcha, type NomePose, type Pose } from 
 /** Uma pose passa à outra neste tempo (s). */
 const TROCA_S = 0.16;
 /** Devagar, o passo encurta até esta fração dele. */
-const PASSO_CURTO = 0.35;
+const PASSO_CURTO = 0.15;
+/** Quem só rola na corrida: fora dela, rola acima de tantas vezes o trote dele, e deixa de rolar abaixo de tantas. */
+const EMBALADO = 1.4, AINDA_EMBALADO = 1.15;
 /** A bocada: a boca chega na metade do ciclo, e daí ele volta ao chão. Passada esta fase, quem parou já comeu. */
 const NA_BOCA = 0.5, QUASE_NA_BOCA = 0.4;
 
 type Andar = 'andar' | 'correr';
 type NoTempo = 'parado' | 'pousar' | 'nadar' | 'comer';
 export interface DadosDoAtor extends DadosDaForma {
-  /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. */
-  readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number }>>;
+  /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. `so_na_corrida`: no trote ele ainda anda. */
+  readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number; readonly so_na_corrida?: boolean }>>;
   /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
   readonly tempos: Readonly<Record<NoTempo, number>>;
   /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
@@ -94,9 +97,15 @@ export class AtorDeForma implements Ator {
   private qual(m: Movimento, come: boolean): NomePose {
     if (m.salto !== null) return 'pular';
     if (m.nada) return 'nadar';
-    if (m.andando) return m.corpo.trotando() ? 'correr' : 'andar';
+    if (m.andando) return this.corre(m) ? 'correr' : 'andar';
     if (come || (this.nome === 'comer' && this.fase > QUASE_NA_BOCA && this.fase < 1)) return 'comer';
     return this.nome === 'pular' || (this.nome === 'pousar' && this.fase < 1) ? 'pousar' : 'parado';
+  }
+
+  /** O embalo que sobra da corrida ainda é dela. */
+  private corre({ corpo, vel }: Movimento): boolean {
+    if (!this.dados.marchas.correr.so_na_corrida) return corpo.trotando();
+    return corpo.correndo() || vel * PX > corpo.velocidade * (this.nome === 'correr' ? AINDA_EMBALADO : EMBALADO);
   }
 
   /** A marcha a `vel` (m/s). */
