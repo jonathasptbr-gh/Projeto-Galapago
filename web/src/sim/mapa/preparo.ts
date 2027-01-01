@@ -24,9 +24,9 @@ import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
 import { buffersDoLote, gramaDosChunks } from './grama_chunk';
 import type { GramaChunk } from './repartir_grama';
-import { arbustosForaDasCovas, type FloraDaGrama } from './tiradas_grama';
+import { arbustosForaDasCovas, covasDaRegiao, type FloraDaGrama } from './tiradas_grama';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
-import type { MemoChunks } from './regiao';
+import { regiaoDaGrama, type MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
 import {
   laminaDoCampo,
@@ -257,17 +257,21 @@ export function* floraDoChunkAosPoucos(
   // Com os selos também fora do campo do chunk: a caída perto da divisa olha o chão do vizinho.
   // T6: o fundo das crateras fica sem planta e com escombros.
   const semente = mapa.semente, chao = chaoDoChunk(relevo), crs = craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes);
+  // A cova da árvore do chunk vizinho também passa da divisa.
+  const covas = mapa.relevo ? covasDaRegiao(regiaoDaGrama(cx, cz, cx, cz, semente, memo), semente, mapa.relevo, floraDaGrama) : undefined;
+  yield;
   const plano = planejarFlora(regiao, vegetacaoDoChunk, resumoFlora, {
     densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
     alturaChao: chao,
     crateras: crs,
     selosEmVolta: (relevo.campo as CampoEditavel).selos,
+    ...(mapa.relevo ? { naCova: covas?.tira ?? (() => false) } : {}),
   });
   yield;
   const flora = floraTipada(plano);
   yield;
   // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
-  const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, mapa.relevo, floraDaGrama, memo);
+  const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, covas);
   const sombraMoitas = sombraDasMoitas(arbustos, chao);
   yield;
   return {

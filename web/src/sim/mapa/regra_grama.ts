@@ -24,6 +24,7 @@ import { aguaComBordaEm, aguaPodeTocarArea, margemVivaDoRelevo } from './relevo'
 import { RELEVO_NOVO } from './relevo_opcao';
 import { ruidoValor, smoothstep } from './ruido';
 import { celulasComCapimDaSerra, gramaNaSerra, serraVazia } from './serra';
+import type { Covas } from './tiradas_grama';
 import { porteDaSerra } from './zonas_serra';
 
 type Ponto = (x: number, z: number) => number;
@@ -163,15 +164,15 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
   };
 }
 
-/** A touceira do urzal que o plano da flora aceita: a que ele recusa (laje, parede, pedra da montanha, clareira, água) não tira cerda nenhuma. */
-const urzalPlantado = (semente: number, chao: (x: number, z: number) => number) => ({ x, z }: { x: number; z: number }): boolean => {
-  if (naLajeDaMontanha(x, z, semente) || encostaSemPlanta(x, z, semente, chao) || aguaComBordaEm(x, z, semente).borda > -1) return false;
+/** A touceira do urzal que o plano da flora aceita: a que ele recusa (laje, parede, pedra da montanha, clareira, água, cova) não tira cerda nenhuma. */
+const urzalPlantado = (semente: number, chao: (x: number, z: number) => number, covas: Covas | undefined) => ({ x, z }: { x: number; z: number }): boolean => {
+  if (covas?.tira(x, z, 0) || naLajeDaMontanha(x, z, semente) || encostaSemPlanta(x, z, semente, chao) || aguaComBordaEm(x, z, semente).borda > -1) return false;
   if (clareirasPerto(x, z, x, z, semente).some((c) => Math.hypot(x - c.x, z - c.z) <= c.raio + 0.8)) return false;
   return !MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0 || coberturaDaMontanha(x, z, semente, chao).grama >= 0.35;
 };
 
 /** A regra do lugar para o semeio de uma região (`instanciarGramaAosPoucos`). `margem`: a da água, se ela toca a região. */
-export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto): Pick<
+export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto, covas?: Covas): Pick<
   OpcoesInstanciar, 'pertoDaAgua' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
 > {
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente);
@@ -184,7 +185,7 @@ export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: Marge
     deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
     crescerNaAgua,
     gastarNaAgua: margem?.gastar,
-    sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato)) : undefined,
+    sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato, covas)) : undefined,
     florir: naMata ? (x, z) => florNaMata(x, z, semente) : undefined,
   };
 }

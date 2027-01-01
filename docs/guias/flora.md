@@ -107,7 +107,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 - **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com o carpete e os tufos da grama do lugar, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
   O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não. As raízes barram e o tronco se pula onde é baixo ([contato](criatura.md#contato-e-pulo-automático-r7)).
-- **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama, planta nem moita de esconder dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
+- **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama, planta, urze nem moita de esconder dentro, também no chunk vizinho (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
 - **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
 
@@ -126,7 +126,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, entre os troncos caídos; testes `caida_tronco_copa` (cova, touceira, copa e abrigo), `copa_deitada`, `caidas_antigas`, `caidas_densidade` e `caida_ponte`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, entre os troncos caídos; testes `caida_tronco_copa` (cova, touceira, copa e abrigo), `flora_cova_pe` (a cova sem urze), `copa_deitada`, `caidas_antigas`, `caidas_densidade` e `caida_ponte`.
 
 **Armadilhas:**
 

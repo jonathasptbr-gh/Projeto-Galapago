@@ -3,7 +3,7 @@
  *
  * | tira | fio, cartão e flor | cartão da beira | pedra solta | folha caída | moita (abrigo e sombra) |
  * |---|---|---|---|---|---|
- * | cova | no semeio (`recentes`) | só a moita, antes de virar cartão (`naCova`); junco e ciperácea ficam | — | `tiraDaFolha` | `naCova` |
+ * | cova | no semeio (`recentes`); a cerda volta onde a urze saiu (`urzalPlantado`) | só a moita, antes de virar cartão (`naCova`); junco e ciperácea ficam | — | `tiraDaFolha` | `naCova` |
  * | cratera | `tiraDoLote` | `tiraDoLote` | `chao_pedras` | `folhas_chao` | `mancha_contato` |
  * | laje | `tiraDoLote` | `tiraDoLote` | `chao_pedras` | `tiraDaFolha` | — |
  *
@@ -19,7 +19,6 @@ import { fundoDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_
 import type { MapaGerado } from './janela';
 import { sobreALaje, type Laje } from './lajes_montanha';
 import { arbustosDoChunk } from './mancha_contato';
-import { regiaoDaGrama, type MemoChunks } from './regiao';
 import { chaoDoChunk } from './relevo_chunk';
 import type { VegetacaoMapa } from './vegetacao';
 
@@ -46,12 +45,8 @@ export function covasDaRegiao(regiao: MapaGerado, semente: number, campo: CampoN
 export const naCova = (covas: Covas | undefined, p: PlantaBeira): boolean => !!covas?.tira(p.x, p.z, 0);
 
 /** R36: as moitas do chunk (abrigo e sombra) sem as que estavam numa cova, de árvore dele ou do vizinho. */
-export function arbustosForaDasCovas(
-  cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[], campo: CampoNiveis | undefined, flora: FloraDaGrama, memo?: MemoChunks,
-): PlantaBeira[] {
+export function arbustosForaDasCovas(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[], covas: Covas | undefined): PlantaBeira[] {
   const todos = arbustosDoChunk(cx, cz, semente, crateras);
-  if (!todos.length || !campo) return todos;
-  const covas = covasDaRegiao(regiaoDaGrama(cx, cz, cx, cz, semente, memo), semente, campo, flora);
   return covas ? todos.filter((p) => !naCova(covas, p)) : todos;
 }
 
