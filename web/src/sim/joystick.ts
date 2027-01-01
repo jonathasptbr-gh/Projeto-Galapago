@@ -14,7 +14,7 @@ import { type Vec2, add, distance, mul, sub, v2 } from './vec';
  * Pontos de tela em px de CSS. Nada aqui é ponto do mundo: a janela pode andar.
  */
 export interface DefsJoystick {
-  /** Do ponto em que o dedo tocou até isto (mm de tela), do passo ao trote. */
+  /** Do centro até isto (mm de tela), do passo ao trote. O dedo que passa disso puxa o centro. */
   raio_mm: number;
   /** O passo, em fração do trote. */
   passo: number;
@@ -26,11 +26,17 @@ export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'sens
   yaw(): number;
 };
 
-/** O `angulo` lê um ponto que o dedo puxa por um fio deste comprimento (px): o tremor dele, perto de onde tocou, não é um rumo novo. */
+/** O `angulo` lê um ponto que o dedo puxa por um fio deste comprimento (px): o tremor dele, perto do centro, não é um rumo novo. */
 const FIO_PX = 8;
 
 /** O tiro sem caminho sai para a frente dela, até onde ele alcança: isto (px) é mais longe que qualquer um. */
 const A_FRENTE_PX = 4096;
+
+/** `p`, puxado por um fio de `fio` px preso em `dedo`. */
+function puxado(p: Vec2, dedo: Vec2, fio: number): Vec2 {
+  const longe = distance(p, dedo);
+  return longe > fio ? add(dedo, mul(sub(p, dedo), fio / longe)) : p;
+}
 
 export function criarJoystick(
   comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string>; joystick: DefsJoystick }, le: LeituraDoJoystick
@@ -39,8 +45,9 @@ export function criarJoystick(
   const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false } });
   type Dedo = ReturnType<typeof novo>;
   const anda = novo(), outro = novo();
-  /** Onde está o dedo que anda. */
-  let onde: Vec2 = v2(0, 0);
+  const raio = cfg.joystick.raio_mm * PX_POR_MM;
+  /** Onde está o dedo que anda, e o centro do joystick: nasce onde ele tocou e o segue, a no máximo `raio`. */
+  let onde: Vec2 = v2(0, 0), centro: Vec2 = v2(0, 0);
   /** Foi este joystick que a pôs a andar, e a correr. */
   let dirigia = false, corria = false;
   /** O ponto que o dedo que anda puxa pelo fio. */
@@ -96,15 +103,14 @@ export function criarJoystick(
     tratar(dedo, dedo.gestos.soltar(id, p, t));
   }
 
-  /** A direção é a da tela, na câmera de agora; de volta ao ponto em que tocou, ou sem dedo, ela para. */
+  /** A direção é a da tela, na câmera de agora; de volta ao centro, ou sem dedo, ela para. */
   function dirigir(): void {
     // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
-    const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
+    const beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, centro);
     if (anda.gestos.desenhando() && mira !== anda && longe > beira) {
-      const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
-      const puxa = distance(onde, firme);
-      if (puxa > FIO_PX) firme = add(onde, mul(sub(firme, onde), FIO_PX / puxa));
-      dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
+      const { passo } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio - beira));
+      firme = puxado(firme, onde, FIO_PX);
+      dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - centro.x, centro.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
   /** O segundo dedo que segura corre enquanto ela anda, mas só depois do tiro que carrega: até lá ele pode mirar; se a corrida acaba sozinha (um golpe), volta quando puder. */
@@ -133,11 +139,12 @@ export function criarJoystick(
     baixar(id, p, t) {
       if (!anda.gestos.ativo()) le.mundo.baixou(p);
       anda.gestos.iniciar(id, p, t);
-      onde = firme = { ...p };
+      onde = firme = centro = { ...p };
     },
     mover(id, p, t) {
       mover(anda, id, p, t);
       onde = { ...p };
+      centro = puxado(centro, onde, raio);
       if (anda.gestos.desenhando()) le.mundo.soltar('dedo');
     },
     soltar(id, p, sob, t) {
@@ -180,10 +187,7 @@ export function criarJoystick(
     planejando: () => false,
     fim: () => null,
     /** O do dedo que anda com o "para cima" da tela, à direita positivo; parado o tremor. */
-    angulo() {
-      const de = anda.gestos.inicio();
-      return dirigia ? Math.atan2(firme.x - de.x, de.y - firme.y) : null;
-    },
+    angulo: () => dirigia ? Math.atan2(firme.x - centro.x, centro.y - firme.y) : null,
     perdidos: () => 0,
   };
 }

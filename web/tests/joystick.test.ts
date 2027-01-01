@@ -46,6 +46,33 @@ class Dedos extends Mesa {
     const d = sub(this.corpo.pos, de), v = distance(this.corpo.pos, de) / s;
     return { v, dir: v > 1 ? v2(d.x / (v * s), d.y / (v * s)) : v2(0, 0) };
   }
+  /** O que o joystick pede agora: para onde, e quanto do trote. */
+  pede(): { dir: Vec2; quanto: number } {
+    return { dir: this.corpo.dirigindo() ? this.corpo._direta : v2(0, 0), quanto: this.corpo.dirigindo() ? this.corpo._diretaQuanto : 0 };
+  }
+  /** O dedo anda a `mmS`, a `graus` da direita no sentido do relógio, com `hz` eventos por segundo na hora de cada um, até `ate` valer ou andar `mm`. Devolve quanto andou (mm). */
+  passar(mmS: number, graus: number, mm: number, hz = 120, ate: () => boolean = () => false): number {
+    const de = { ...this.dedo }, t0 = this.ms, a = (graus * Math.PI) / 180, passo = 1000 / hz;
+    for (let k = 1, andou = 0; ; this.quadro()) {
+      for (; k * passo <= this.ms - t0 + 1e-6; k++) {
+        andou = Math.min(mm, (k * passo * mmS) / 1000);
+        this.dedo = v2(de.x + Math.cos(a) * andou * PX_POR_MM, de.y + Math.sin(a) * andou * PX_POR_MM);
+        this.caminho.mover(1, this.dedo, t0 + k * passo);
+      }
+      if (andou > 0) this.caminho.decidir(this.ms);
+      if (andou >= mm || ate()) return andou;
+    }
+  }
+  /** Foi `mm` para a direita e parou; daí volta a `mmS`, ou vai a `graus`. Quantos mm até ela ser mandada para lá (a menos de 30°). */
+  virar(mm: number, mmS: number, graus = 180, hz = 120): number {
+    this.descer();
+    this.passar(80, 0, mm, hz);
+    this.rodar(0.3);
+    expect(this.pede().dir.x).toBeCloseTo(1, 6);
+    expect(this.pede().quanto).toBeCloseTo(1, 6);
+    const a = (graus * Math.PI) / 180;
+    return this.passar(mmS, graus, 200, hz, () => { const { dir } = this.pede(); return dir.x * Math.cos(a) + dir.y * Math.sin(a) > Math.cos(Math.PI / 6); });
+  }
   /** O primeiro dedo na direção, ao trote. */
   andando(dx = RAIO, dy = 0): this { this.descer(); this.arrastar(dx, dy); return this; }
 }
@@ -53,7 +80,7 @@ const pediu = (m: Mesa, nome: string): number => m.pedidos.filter((p) => p === n
 
 describe('o ângulo que a CÂMERA AUTO lê', () => {
   it('o dedo que treme onde está, também perto de onde tocou, não dá rumo novo; o que muda de verdade, dá', () => {
-    for (const longe of [L.toque_max_px + 2, 22, 30, 60]) for (const graus of [0, 30, 60, 90, -120]) for (const treme of [3, 5]) {
+    for (const longe of [L.toque_max_px + 2, 22, 30, 60, RAIO, 150, 400]) for (const graus of [0, 30, 60, 90, -120]) for (const treme of [3, 5]) {
       const m = new Dedos(), a = (graus * Math.PI) / 180, auto = new CameraAuto(true);
       m.descer();
       m.arrastar(Math.sin(a) * longe, -Math.cos(a) * longe);
@@ -75,8 +102,66 @@ describe('o ângulo que a CÂMERA AUTO lê', () => {
   });
 });
 
+describe('o centro segue o dedo', () => {
+  it('a meia-volta custa o mesmo, por mais longe que o dedo tenha ido: o raio e a beira; a virada de lado também', () => {
+    for (const hz of [60, 120, 240]) for (const mm of [20, 40, 80]) {
+      const volta = new Dedos().virar(mm, 40, 180, hz), lado = new Dedos().virar(mm, 40, 90, hz);
+      expect(volta, `${mm} mm a ${hz} Hz`).toBeGreaterThan(J.raio_mm);
+      expect(volta, `${mm} mm a ${hz} Hz`).toBeLessThan(J.raio_mm + L.toque_max_px / PX_POR_MM + 1);
+      expect(lado, `${mm} mm a ${hz} Hz`).toBeLessThan(J.raio_mm * 1.5);
+    }
+  });
+  it('de longe, voltar devagar reduz do trote ao passo, e no centro ela para; seguir adiante volta ao trote', () => {
+    const m = new Dedos();
+    m.descer();
+    m.passar(80, 0, 50);
+    let antes = 1;
+    for (let mm = 1; mm <= 9; mm++) {
+      m.passar(40, 180, 1);
+      const { dir, quanto } = m.pede();
+      expect(dir.x).toBeCloseTo(1, 6);
+      expect(quanto).toBeLessThan(antes);
+      antes = quanto;
+    }
+    expect(antes).toBeLessThan(J.passo * 1.5);
+    m.passar(40, 180, 3);
+    expect(m.pede().quanto).toBe(0);
+    m.passar(40, 0, 12);
+    expect(m.pede().quanto).toBeCloseTo(1, 6);
+  });
+  it('dentro do raio ele não anda: de volta ao ponto em que tocou, ela para', () => {
+    for (let k = 0; k < 8; k++) {
+      const m = new Dedos(), { raio_mm: R } = J;
+      m.descer();
+      for (let vez = 0; vez < 3; vez++) {
+        m.passar(40, k * 45, R - 0.1);
+        expect(m.pede().quanto).toBeGreaterThan(0.95);
+        m.passar(40, k * 45 + 180, R - 0.1);
+        expect(m.pede().quanto).toBe(0);
+      }
+    }
+  });
+  it('o dedo que treme longe não tira o trote nem o rumo, e o seguinte começa de onde toca', () => {
+    const m = new Dedos();
+    m.descer();
+    m.passar(80, 0, 60);
+    const no = { ...m.dedo };
+    for (let k = 0; k < 600; k++) {
+      m.caminho.mover(1, v2(no.x + 1.5 * Math.sin(k * 0.7), no.y + 1.5 * Math.sin(k * 0.43)), m.ms);
+      m.quadro();
+      expect(m.pede().quanto).toBeGreaterThan(0.95);
+      expect(m.pede().dir.x).toBeGreaterThan(0.998);
+    }
+    m.soltar();
+    m.quadro();
+    m.descer(v2(100, 700));
+    m.passar(40, -90, 4);
+    expect(m.pede().dir.y).toBeCloseTo(-1, 6);
+  });
+});
+
 describe('o primeiro dedo', () => {
-  it('dá a direção de onde tocou, do passo na beira ao trote no raio, e não passa disso', () => {
+  it('dá a direção a partir do centro, do passo na beira ao trote no raio, e não passa disso', () => {
     const m = new Dedos();
     m.andando(L.toque_max_px + 1);
     m.rodar(0.5);
