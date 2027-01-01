@@ -3,11 +3,12 @@
  *
  * - **No chão:** o toco, o tronco e a copa são itens da flora, com as malhas de `sim/arvore_cortada`, num grupo só.
  * - **Tombando:** as mesmas malhas, com os vértices numa cópia: começam na árvore de pé e, perto do chão, passam à forma
- *   deitada. No fim os dois desenhos são iguais, e um dá lugar ao outro.
+ *   deitada. Depois da batida balançam (`sim/balanco_baque`); no fim os dois desenhos são iguais, e um dá lugar ao outro.
  */
 import * as THREE from 'three';
 import { massaDaCopa } from './copa_t3_view';
 import type { CenaFlora } from './flora_detalhada';
+import { balancar, campoDaMalha, type Balanco } from './sim/balanco_baque';
 import { deitando, giroCortado, vestirEmPe, type MedidaCortada } from './sim/arvore_cortada';
 import { CORTE_DA_MADEIRA } from './sim/caidos_malha';
 import { itensDaCortada, poseNaQueda, type Desenhada, type Entalhe, type Queda } from './sim/corte';
@@ -64,6 +65,8 @@ interface PecaCaindo { malha: THREE.InstancedMesh; passa: { nome: string; de: Fl
 export interface Tombo {
   /** Desenha-a no ponto do caminho (`girarNaQueda`). */
   por(caminho: { angulo: number; parte: number }): void;
+  /** Já no chão, `t` s depois da batida. */
+  balancar(b: Balanco, t: number): void;
   soltar(): void;
 }
 
@@ -133,7 +136,7 @@ export function criarCorteView(palco: THREE.Object3D) {
         if (peca) pecas.push(peca);
       }
       comum.descartar();
-      let forma = -1;
+      let forma = -1, campos: Float32Array[] | null = null;
       /** Onde ela está agora: é por aqui que a sombra sabe o lugar dela no mapa. */
       const medir = (p: PecaCaindo, outraForma: boolean): void => {
         if (outraForma) p.malha.geometry.computeBoundingBox();
@@ -158,6 +161,15 @@ export function criarCorteView(palco: THREE.Object3D) {
             medir(p, b !== forma);
           }
           forma = b;
+        },
+        balancar(b, t) {
+          campos ??= pecas.map((p) => campoDaMalha(b, p.passa[0].ate, p.escala));
+          for (const [k, p] of pecas.entries()) {
+            const a = p.malha.geometry.getAttribute('position') as THREE.BufferAttribute;
+            balancar(b, t, p.passa[0].ate, campos[k], p.escala, a.array as Float32Array);
+            a.needsUpdate = true;
+            medir(p, true);
+          }
         },
         soltar() {
           for (const p of pecas) {

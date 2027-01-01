@@ -6,10 +6,10 @@ import type { FloraAsset } from '../src/flora_detalhada';
 import { carregarFloraT3 } from '../src/flora_detalhada';
 import { atributoT3, massaDaCopa } from '../src/copa_t3_view';
 import type { Cortadas } from '../src/mundo_chunks';
-import { pedidosSombra } from '../src/sombra_cache';
 import { atualizarFrutos, criarCamadasFruto, queimarFrutos } from '../src/frutos_view';
 import { doTopoParaABase } from '../src/malha_t3';
 import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
+import { pedidosSombra } from '../src/sombra_cache';
 import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim/baque';
 import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
@@ -86,6 +86,10 @@ function derrubar(j: Cena, a: ArvoreMapa): { golpes: number; avisos: number } {
 }
 const caindo = (j: Cena): THREE.InstancedMesh[] => j.palco.children.filter((o) => o.name.startsWith('corte:') && (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh[];
 const noChao = (j: Cena): THREE.InstancedMesh[] => (j.palco.getObjectByName('corte:no-chao')?.children ?? []) as THREE.InstancedMesh[];
+/** Até a última bater, balançar e parar. */
+function assentar(j: Cena, quantas = 1): void {
+  for (let n = 0; n < 900 && (caindo(j).length || j.cortadas.formas.length < quantas); n++) j.corte.passo(q);
+}
 /** Os vértices da instância no mundo. */
 function noMundo(m: THREE.InstancedMesh): THREE.Vector3[] {
   const p = m.geometry.getAttribute('position'), mat = new THREE.Matrix4(), out: THREE.Vector3[] = [];
@@ -124,7 +128,8 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
       for (const b of j.corte.baques()) {
         batidas++;
         expect(b.copa!.folhas).toBeGreaterThan(0.5);
-        expect(noChao(j).length).toBe(3);
+        // O contato já é o da posição final; o desenho ainda é a malha que balança, mais o toco.
+        expect([j.cortadas.formas.length, noChao(j).length, caindo(j).length]).toEqual([1, 1, 2]);
         expect(j.sustos).toHaveLength(3);
         expect(corpos.length).toBeGreaterThan(15);
         const presos = corpos.filter((c) => naFaixa(b, c.x, c.z, c.raio));
@@ -174,7 +179,7 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     for (let n = 0; n < 6; n++) j.corte.passo(q);
     expect(faltas).toEqual([0.1, 0.1, 0.1]);
   });
-  it('enquanto tomba, a sombra dela anda todo quadro no lugar em que a árvore está, e o mapa do sol só se refaz quando ela sai de pé e quando fica no chão', () => {
+  it('enquanto tomba, a sombra dela anda todo quadro no lugar em que a árvore está, balança também, e o mapa do sol só se refaz quando ela sai de pé e quando fica no chão', () => {
     const j = jogoEm(s, x, z), a = escolher(j), mundo = new THREE.Box3(), v = new THREE.Vector3(), mat = new THREE.Matrix4();
     derrubar(j, a);
     pedidosSombra.tudo = '';
@@ -184,12 +189,14 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     for (; quadros < 400; quadros++) {
       pedidosSombra.tudo = '';
       j.corte.passo(q);
-      if (!caindo(j).length || j.cortadas.formas.length) break;
+      if (!caindo(j).length) break;
       expect(pedidosSombra.tudo).toBe('');
       for (const m of caindo(j)) {
         expect(m.userData.sombraDinamica && m.castShadow).toBe(true);
         m.updateMatrixWorld();
         m.getMatrixAt(0, mat);
+        // No balanço ela anda menos que a folga: a caixa tem de ser a da forma de agora.
+        expect(m.geometry.boundingBox!.equals(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute))).toBe(true);
         mundo.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
         const p = m.geometry.getAttribute('position'), cheia = new THREE.Box3();
         for (let i = 0; i < p.count; i++) {
@@ -232,14 +239,16 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     // O toco já barra, e o tronco só quando chega.
     expect(j.cortadas.colisores).toHaveLength(1);
     expect(j.cortadas.formas).toHaveLength(0);
-    let ultimo: THREE.Vector3[][] = [], n = 0;
-    for (; n < 400 && caindo(j).length; n++) {
-      ultimo = caindo(j).map(noMundo);
-      for (const m of ultimo) for (const v of m) if (!Number.isFinite(v.x + v.y + v.z)) throw new Error('vértice perdido');
+    let n = 0, toque = 0;
+    for (; n < 600 && caindo(j).length; n++) {
+      if (!j.cortadas.formas.length) toque = n + 1;
+      for (const m of caindo(j).map(noMundo)) for (const v of m) if (!Number.isFinite(v.x + v.y + v.z)) throw new Error('vértice perdido');
       expect(j.corte.passo(q)).toBe(false);
     }
-    expect(n * DT).toBeGreaterThan(0.8);
-    expect(n * DT).toBeLessThan(5);
+    expect(toque * DT).toBeGreaterThan(0.8);
+    expect(toque * DT).toBeLessThan(5);
+    expect((n - toque) * DT).toBeGreaterThan(2);
+    expect((n - toque) * DT).toBeLessThan(5.5);
     const deitadas = noChao(j);
     expect(deitadas).toHaveLength(3);
     expect(j.cortadas.formas).toHaveLength(1);
@@ -279,7 +288,7 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     let mudou = 0;
     for (let n = 0, v = pos.version, antes = [...pos.array].join(); n < 400; n++) {
       j.corte.passo(q);
-      if (!caindo(j).includes(copa)) break;
+      if (j.cortadas.formas.length) break;
       expect([...copa.instanceMatrix.array].slice(12, 15)).toEqual(pe);
       const agora = [...pos.array].join();
       if (agora !== antes) { mudou++; expect(pos.version, `passo ${n}`).toBeGreaterThan(v); }
@@ -289,12 +298,13 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     Object.assign(j, jogoEm(s, x, z));
     derrubar(j, a = escolher(j, torta));
     for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
-    // O último quadro antes de trocar: a uma fração do chão, tudo já perto do que fica.
+    // O último quadro antes da batida: a uma fração do chão, tudo já perto do que fica.
     let ultimo: THREE.Vector3[][] = [];
-    for (let n = 0; n < 4000 && caindo(j).length; n++) {
+    for (let n = 0; n < 4000 && !j.cortadas.formas.length; n++) {
       ultimo = caindo(j).map(noMundo);
       j.corte.passo({ ...q, dt: 1 / 400 });
     }
+    assentar(j);
     const fim = noChao(j).filter((m) => !m.name.includes('_toco')).sort((p, r) => Number(p.name.includes('Copas')) - Number(r.name.includes('Copas'))).map(noMundo);
     for (const [k, peca] of fim.entries()) expect(longe(ultimo[k], peca)).toBeLessThan(0.12);
     expect(medidaCortada(casa.asset!, d.tronco)).not.toBeNull();
@@ -304,10 +314,93 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     expect(Math.hypot(noFim[4], noFim[5], noFim[6]) / d.altura).toBeCloseTo(1, 1);
   });
 
+  it('com várias caindo juntas, a batida de uma não refaz o que está no chão: só quando ela para', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), perto = [...j.cena.vegetacao.arvores].filter((o) => (o.faixaPorte ?? 0) >= 2).sort((o, p) => Math.hypot(o.x - a.x, o.z - a.z) - Math.hypot(p.x - a.x, p.z - a.z)).slice(0, 4);
+    for (let k = 0; k < 9; k++) {
+      for (const o of perto) j.corte.testes.golpe(golpeEm(o));
+      j.corte.passo(q);
+    }
+    for (let k = 0; k < 40 && !j.cortadas.formas.length; k++) j.corte.passo(q);
+    const quantas = new Set(caindo(j).map((m) => `${m.position.x},${m.position.z}`)).size;
+    expect(quantas).toBeGreaterThan(2);
+    let batidas = 0, refeitas = 0, antes = j.corte.desenho().versao;
+    for (let k = 0; k < 900 && caindo(j).length; k++) {
+      const malhas = caindo(j).length;
+      j.corte.passo({ ...q, dt: 1 / 60 });
+      const { versao } = j.corte.desenho(), bateu = j.corte.baques().length;
+      batidas += bateu;
+      if (versao !== antes) { refeitas++; expect(caindo(j).length, 'refez sem nenhuma parar').toBeLessThan(malhas); }
+      antes = versao;
+    }
+    expect(batidas).toBeGreaterThan(1);
+    expect(refeitas).toBeGreaterThan(1);
+  });
+
+  it('bate, balança e assenta sem salto nem entrar no chão, e a troca pela que fica deitada não se vê; o fogo só relê a flora quando ela para', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), dt = 1 / 60;
+    derrubar(j, a);
+    for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
+    const { versao } = j.corte.desenho();
+    while (!j.cortadas.formas.length) j.corte.passo({ ...q, dt: 1 / 240 });
+    const fica = caindo(j).map(noMundo), chao = fica.map((m) => m.map((v) => v.y - j.leito(v.x, v.z))), toco = j.palco.getObjectByName('corte:no-chao'), contato = j.cortadas.formas, foto = j.corte.guardar();
+    let antes = fica, t = 0, maior = 0, fundo = 0, batidas = j.corte.baques().length;
+    const naTela = (): number[] => caindo(j).map((m) => (m.geometry.getAttribute('position') as THREE.BufferAttribute).version);
+    for (; caindo(j).length; t += dt) {
+      pedidosSombra.tudo = '';
+      const enviada = naTela();
+      j.corte.passo({ ...q, dt });
+      batidas += j.corte.baques().length;
+      if (!caindo(j).length) break;
+      naTela().forEach((v, k) => expect(v).toBeGreaterThan(enviada[k]));
+      // Nem no toque: nada aparece nem some.
+      expect(j.corte.desenho().versao).toBe(versao);
+      expect(j.palco.getObjectByName('corte:no-chao')).toBe(toco);
+      const agora = caindo(j).map(noMundo);
+      for (const [k, m] of agora.entries()) {
+        expect(longe(m, antes[k]), `${t} s`).toBeLessThan(0.15);
+        maior = Math.max(maior, longe(m, fica[k]));
+        // Nenhum ponto que fica acima do chão entra nele (a folha rente à lombada, uns centímetros).
+        if (Math.round(t / dt) % 6 === 0) m.forEach((v, i) => { if (chao[k][i] > 0) fundo = Math.max(fundo, j.leito(v.x, v.z) - v.y); });
+      }
+      antes = agora;
+    }
+    expect(batidas).toBe(1);
+    expect(j.corte.desenho().versao).toBe(versao + 1);
+    expect(maior).toBeGreaterThan(0.08);
+    expect(fundo).toBeLessThan(0.1);
+    const fim = noChao(j).filter((m) => !m.name.includes('_toco')).sort((p, r) => Number(p.name.includes('Copas')) - Number(r.name.includes('Copas'))).map(noMundo);
+    for (const [k, peca] of fim.entries()) expect(longe(antes[k], peca)).toBeLessThan(0.004);
+    // Do toque em diante o contato e o save não mudam.
+    expect([j.cortadas.formas === contato, j.corte.guardar() === foto]).toEqual([true, true]);
+    pedidosSombra.tudo = '';
+    for (let n = 0; n < 30; n++) j.corte.passo(q);
+    expect(pedidosSombra.tudo).toBe('');
+  });
+
+  it('no meio do balanço: a troca de janela a deixa seguir, o save a traz parada, e a cratera ou a janela sem ela a leva', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), comTudo = j.cena.vegetacao;
+    derrubar(j, a);
+    for (let n = 0; n < 400 && !j.cortadas.formas.length; n++) j.corte.passo(q);
+    for (let n = 0; n < 9; n++) j.corte.passo(q);
+    const volta = jogoEm(s, x, z, j.corte.guardar());
+    volta.corte.passo(q);
+    expect([caindo(volta).length, noChao(volta).length, volta.corte.baques().length]).toEqual([0, 3, 0]);
+    Object.assign(j.janela, { mundo: {} });
+    j.cena.vegetacao = { ...comTudo, arvores: [...comTudo.arvores] };
+    j.corte.passo(q);
+    expect([caindo(j).length, noChao(j).length, j.cortadas.formas.length]).toEqual([2, 1, 1]);
+    j.cena.vegetacao = { ...comTudo, arvores: comTudo.arvores.filter((o) => o !== a) };
+    j.corte.passo(q);
+    expect([caindo(j).length, noChao(j).length, j.cortadas.formas.length]).toEqual([0, 0, 0]);
+    j.cena.vegetacao = comTudo;
+    j.corte.passo(q);
+    expect([caindo(j).length, noChao(j).length, j.corte.baques().length]).toEqual([0, 3, 0]);
+  });
+
   it('volta do save e da troca de janela como estava: deitada, com toco, tronco e sem tombar de novo', () => {
     const antes = jogoEm(s, x, z), a = escolher(antes);
     derrubar(antes, a);
-    for (let n = 0; n < 400 && !antes.cortadas.formas.length; n++) antes.corte.passo(q);
+    assentar(antes);
     const foto = (j: Cena): number[] => noChao(j).flatMap((m) => [...m.instanceMatrix.array]);
     const depois = jogoEm(s, x, z, antes.corte.guardar());
     // Quem pergunta antes do primeiro quadro já tem a resposta do save.
@@ -345,7 +438,7 @@ it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: a que o fogo já tinha qu
   for (const c of [viva, j]) {
     if (c === j) j.queimadas.add(j.lugar(a));
     derrubar(c, a);
-    for (let n = 0; n < 400 && !c.cortadas.formas.length; n++) {
+    for (let n = 0; n < 900 && (caindo(c).length || !c.cortadas.formas.length); n++) {
       c.corte.passo(q);
       copaNoBaque.get(c)!.push(...c.corte.baques().map((b) => !!b.copa));
       if (c === j) expect(caindo(c).length).toBeLessThan(2);
@@ -375,7 +468,7 @@ it('a bétula guarda o desenho da casca branca no toco, na queda e no chão; as 
       for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
       const tem = (m: THREE.Mesh): boolean => m.geometry.hasAttribute('aCasca');
       expect(tem(caindo(j).find((m) => m.name.includes('Troncos_'))!)).toBe(branca);
-      for (let n = 0; n < 400 && caindo(j).length; n++) j.corte.passo(q);
+      assentar(j);
       const dela = noChao(j).filter((o) => String(o.userData.malha).endsWith(de(a)));
       expect(dela.map(tem)).toEqual([branca, branca]);
     }
