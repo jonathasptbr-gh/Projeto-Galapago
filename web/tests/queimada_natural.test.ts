@@ -355,6 +355,22 @@ describe('a passagem de arder para apagada', () => {
     for (let k = 1; k < marca.length; k++) expect(Math.abs(marca[k] - marca[k - 1])).toBeLessThan(40);
   });
 
+  it.each([[true, 1.6], [true, 9], [true, 14], [false, 1.6]] as const)('a mata em rebrota que pega fogo de novo e a água apaga: a marca não some nem pula (Artístico: %s, aos %f s)', (facetada, segundos) => {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), agua = new Agua(LADO, LADO), marca: number[] = [], amb = { ...AMBIENTE_NEUTRO, secura: 0.9 };
+    f.definirCelula({ x: 12, y: 12 }, fichaDaCelula('floresta', 'mata', true, fogoJson));
+    f.restaurar(i, 1, 0.6, 0.1);
+    v.facetada(facetada);
+    const anda = (s: number): void => { for (let t = 0; t < s; t += 0.1) { v.atualizar(f, t, 0.1, { x: 0, z: 0 }, () => 0); marca.push(UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z > 0 ? noChao(i)[3] : 0); f.passo(0.1, amb, agua); } };
+    anda(0.5);
+    expect(f.acender({ x: 12, y: 12 }, amb)).toBe(true);
+    anda(segundos);
+    expect(f.calor[i]).toBeGreaterThan(0);
+    agua.agua[i] = 0.1;
+    anda(2);
+    expect(f.calor[i]).toBe(0);
+    for (let k = 1; k < marca.length; k++) { expect(marca[k] - marca[k - 1]).toBeGreaterThanOrEqual(-3); expect(marca[k] - marca[k - 1]).toBeLessThan(20); }
+  });
+
   it('na troca de janela a virada segue de onde estava', () => {
     const a = campo(7), b = campo(7);
     const i = 12 * LADO + 12;

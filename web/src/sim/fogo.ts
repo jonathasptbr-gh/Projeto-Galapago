@@ -938,7 +938,7 @@ export class Fogo {
     this.aquecimento[i] = 0;
     this.apagouEm[i] = this.relogio;
     this.rebrotou[i] = 0;
-    // Apagada cedo, só o que queimou.
+    // Apagada cedo, só o que falta.
     this.queimado[i] = Math.max(1e-3, this.faltaNa(i));
   }
 

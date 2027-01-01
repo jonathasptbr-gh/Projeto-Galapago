@@ -23,9 +23,9 @@ const COR: Record<Exclude<EstadoQueima, 'viva'>, readonly [number, number, numbe
   cinza: [0.3, 0.29, 0.27],
   rebrota: [0.22, 0.2, 0.15],
 };
-/** No Artístico, abaixo desta marca (`Fogo.queimado`) a mancha começa a se abrir, até sumir com a rebrota. */
+/** No Artístico, a falta (`Fogo.faltaNa`) que já dá a mancha inteira: ela cresce com a chama até aqui, e abaixo disto se abre com a rebrota. */
 const MARCA_CHEIA = 0.6;
-/** Com este tanto da célula já queimado, a marca é cheia: antes, ela cresce com a chama. */
+/** No Natural, com este tanto do capim já queimado, a marca é cheia: antes, ela cresce com a chama. */
 const MARCA_PEGA = 0.4;
 /** Quanto (s) a brasa do chão leva para esfriar, em degraus: cada um é uma subida da textura. */
 export const BRASA_S = 60;
@@ -150,7 +150,7 @@ export function brasaDoChao(fogo: Fogo, i: number): number {
   return Math.ceil(clamp01(1 - (fogo.relogio - fogo.apagouEm[i]) / BRASA_S) * DEGRAUS_DA_BRASA) / DEGRAUS_DA_BRASA;
 }
 
-/** Quanto da marca a chama abriu na célula (0..1), pelo capim que levou: a fagulha quase não marca o chão. Apagada, conta também o que já voltou. */
+/** No Natural, quanto da marca a chama abriu na célula (0..1), pelo capim que levou: a fagulha quase não marca o chão. Apagada, conta também o capim que já voltou. */
 function marcaDaChama(fogo: Fogo, i: number): number {
   const capim = fogo.capimQueimado(i) + (fogo.calor[i] > 0 ? 0 : fogo.rebrotou[i]);
   return Math.min(1, Math.max(0.01, fogo.carga.capim[i] > 0 ? capim : fogo.faltaNa(i)) / MARCA_PEGA);
@@ -167,7 +167,7 @@ function doNatural(fogo: Fogo, i: number): Texel {
 function doArtistico(fogo: Fogo, i: number): Texel {
   const estado = fogo.estado({ x: i % fogo.largura, y: Math.floor(i / fogo.largura) });
   if (estado === 'viva') return SEM_MARCA;
-  const a = estado === 'queimando' ? marcaDaChama(fogo, i) : Math.min(1, fogo.queimado[i] / MARCA_CHEIA), [r, g, b] = COR[estado];
+  const a = Math.min(1, Math.max(0.01, fogo.faltaNa(i)) / MARCA_CHEIA), [r, g, b] = COR[estado];
   return [r * a, g * a, b * a, a];
 }
 
