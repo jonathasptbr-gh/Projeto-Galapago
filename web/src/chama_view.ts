@@ -449,7 +449,7 @@ void main() {
   if (f.a > 0.0) f = chamaEm(vU);
   // A cena na frente da chama a tapa, com um palmo de passagem: o tronco no meio do fogo não a corta em fio. A fumaça (dF.y) entra pelo
   // capim com mais folga: rente ao chão, a borda dele a cortaria em linha reta.
-  float a = mix(mix(smoothstep(0.06, 0.46, f.a), f.a, uMole), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
+  float a = mix(smoothstep(0.06, mix(0.46, 0.84, uMole), f.a), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
   // Some com a distância do fogo, e não com a do que está atrás: contra o céu, a chama acabaria numa linha reta no horizonte.
   float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), veuF = f.a > 0.004 ? 1.0 - smoothstep(uVeu.x, uVeu.y, min(fundo, dF.x)) : veu, luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
   // O clarão é do ar em volta do fogo: a copa bem na frente dele fica quase sem.

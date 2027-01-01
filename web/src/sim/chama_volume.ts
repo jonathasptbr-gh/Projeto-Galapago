@@ -87,7 +87,7 @@ export class MapaDoVolume {
         baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.35 + 0.65 * k));
         baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
       }
-      if (c.baixo > 0.03 && !c.arvore) this.caixa(c.x, c.z, R / POR_METRO + 1.25, c.y, c.y + c.sobe * 2.3);
+      if (c.baixo > 0.03 && !c.arvore) this.caixa(c.x, c.z, R / POR_METRO + 1.25, c.y, c.y + c.sobe * 2.7);
       if (!c.arvore || c.baixo + c.copa < 0.03) continue;
       this.temCopa = true;
       const posta = this.folhagem.por(c.x, c.z, (wx, wz) => alturaEm(wx - this.origem[0], wz - this.origem[1]), () => desenhada(c.x, c.z));
@@ -106,7 +106,7 @@ export class MapaDoVolume {
       const o = z * L + x;
       if (campo.macio[o] < 0.05 || !campo.pertoDaBase[o]) continue;
       const p = ((z * POR_METRO + 1) * W + x * POR_METRO + 1) * 4, y = yBase + baixo[p];
-      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.4, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 2.3 + 0.2);
+      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.4, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 2.7 + 0.2);
     }
     void caixas;
   }
