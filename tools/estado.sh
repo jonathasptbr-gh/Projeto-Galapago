@@ -3,10 +3,11 @@
 # cita. Uso: tools/estado.sh [--ci] [--metricas] [--resumo]
 #   (sem opção)  clone local: HEAD, árvore, distância do origin/main local
 #   --ci         CI do SHA do HEAD, com o que segura o site e o completo em
-#                separado; o completo do main, a trava (completo.mjs) e a última
-#                versão estável; último deploy do Pages e o SHA que o site
-#                SERVE (version.json) — publicado só se o site servir o HEAD
-#                ou um commit que só difere dele em documentação (so_docs.sh)
+#                separado; o completo do main, a trava (completo.mjs: vermelho
+#                avisa, fila parada recusa) e a última versão estável; último
+#                deploy do Pages e o SHA que o site SERVE (version.json) —
+#                publicado só se o site servir o HEAD ou um commit que só
+#                difere dele em documentação (so_docs.sh)
 #   --metricas   runs recentes concluídos: verdes/vermelhos e duração
 #   --resumo     abrevia para abrir sessão: uma linha por assunto
 # Sai com 1 se alguma consulta (CI, deploy, site, métricas) falhou: o
@@ -24,7 +25,7 @@ for arg in "$@"; do
     --ci) CI=1 ;;
     --metricas) METRICAS=1 ;;
     --resumo) RESUMO=1 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $arg (use --help)" >&2; exit 2 ;;
   esac
 done
@@ -59,7 +60,7 @@ if [ "$CI" -eq 1 ] || [ "$METRICAS" -eq 1 ]; then
   fi
   HEAD_SHA="$HEAD_SHA" CI="$CI" METRICAS="$METRICAS" RESUMO="$RESUMO" node --input-type=module - <<'EOF'
 import { execFileSync } from 'child_process';
-import { abrirApi, acusacoes, credencial, ehCompleto, jobsDe, rodadasDoMain, situacao, ultimaEstavel } from './tools/completo.mjs';
+import { abrirApi, credencial, ehCompleto, jobsDe, rodadasDoMain, situacao, trava, ultimaEstavel } from './tools/completo.mjs';
 const SITE = process.env.ESTADO_SITE || 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 const head = process.env.HEAD_SHA || '';
 const T = credencial(), api = abrirApi(T);
@@ -85,14 +86,13 @@ if (process.env.CI === '1') {
     }
   });
   // O HEAD pode ser só documentação, ou ter cedido a vez: vale a última rodada que correu.
+  let rodadas;
   await tenta('completo no main', async () => {
-    const rodadas = await rodadasDoMain(api);
+    rodadas = await rodadasDoMain(api);
     for (const { run, jobs } of rodadas) console.log(`completo no main, ${curto(run.head_sha)}: ${situacao(run, jobs)}`);
     if (!rodadas.length) console.log('completo no main: nenhuma rodada nos últimos runs');
-    const motivos = await acusacoes(api, { rodadas });
-    for (const m of motivos) console.log(`trava: FECHADA — ${m}`);
-    if (!motivos.length) console.log('trava: livre');
   });
+  await tenta('trava', async () => { for (const l of (await trava(api, { rodadas })).linhas) console.log(l); });
   await tenta('última estável', async () => {
     const e = await ultimaEstavel(api);
     console.log(`última estável: ${e ? `${e.versao} · ${curto(e.sha)}` : 'nenhuma ainda'}`);

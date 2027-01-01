@@ -1,6 +1,6 @@
 // A junção dos lotes, num repositório de mentira.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,9 +12,9 @@ const FERRAMENTA = fileURLToPath(new URL('juntar.mjs', import.meta.url));
 const ID = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@exemplo.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@exemplo.invalid' };
 
 /** `lotes`: ramo → { arquivo: texto }, cada um saindo do main. */
-function comRepo(lotes, f) {
+function comRepo(lotes, f, api = 'http://127.0.0.1:9') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'juntar-teste-'));
-  const env = { ...process.env, ...ID, JUNTAR_RAIZ: dir, ESTADO_API: 'http://127.0.0.1:9', HTTPS_PROXY: '', https_proxy: '' };
+  const env = { ...process.env, ...ID, JUNTAR_RAIZ: dir, ESTADO_API: api, HTTPS_PROXY: '', https_proxy: '' };
   const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const commit = (arquivos, m) => { for (const [n, t] of Object.entries(arquivos)) fs.writeFileSync(path.join(dir, n), t); git('add', '.'); git('commit', '-qm', m); };
   try {
@@ -47,6 +47,22 @@ test('junta com um merge por lote, sem mexer na árvore, e um lote se reverte se
     assert.notEqual(roda('juntar', 'conjunto', 'x').status, 0, 'não passa por cima de um ramo que existe');
     assert.equal(git('rev-parse', 'conjunto'), ponta);
   });
+});
+
+test('o conjunto fica pronto, e a saída diz o que a trava diz: fila parada, ou desconhecido', async () => {
+  const dizer = (api) => { let r; comRepo({ x: { 'x.txt': 'x' } }, ({ roda }) => { r = roda('juntar', 'conjunto', 'x'); }, api); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  assert.match(dizer(), /desconhecido, não passa por livre/);
+  // Noutro processo: o `spawnSync` do comRepo prende este.
+  const api = spawn(process.execPath, ['-e', `
+    const content = Buffer.from('## Agora\\n\\n- **Fila parada:** o jogo não abre\\n').toString('base64');
+    const s = require('http').createServer((q, r) => r.end(JSON.stringify(q.url.includes('ROADMAP') ? { encoding: 'base64', content } : { workflow_runs: [] })));
+    s.listen(0, '127.0.0.1', () => console.log(s.address().port));`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const porta = await new Promise((ok) => api.stdout.once('data', (d) => ok(String(d).trim())));
+    const saida = dizer(`http://127.0.0.1:${porta}`);
+    assert.match(saida, /trava: FILA PARADA — o jogo não abre/);
+    assert.doesNotMatch(saida, /livre/);
+  } finally { api.kill(); }
 });
 
 test('acusa todos os conflitos, com o arquivo e os dois lotes, e não cria o ramo', () => {

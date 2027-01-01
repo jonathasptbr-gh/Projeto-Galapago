@@ -101,20 +101,20 @@ A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bu
 
 ## Publicar
 
-- Gate enxuto verde (`tools/testes.sh enxuto`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O site espera só o enxuto e o e2e rápido.
-- **Completo** (suíte inteira e e2e lentos): roda sozinho depois de cada publicação de código. Verde, marca a versão estável ([guia web](guias/web.md#versão-do-jogo)); vermelho, não tira o site do ar, mas **nada novo entra** até o conserto ou o revert ficar verde.
-- **Trava**, antes de todo push de código em `main`: `node tools/completo.mjs trava`. Recusou, não empurra. `--conserto` é só do lote que conserta ou reverte o vermelho.
-  - Ela recusa só com o completo do `main` vermelho. O completo roda depois de publicar e nunca é condição antes, nem num ramo.
+- Gate enxuto verde (`tools/testes.sh enxuto`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. Teste pesado fica para o completo: um bug pode ir ao ar antes dele, e o uso do operador também é teste (operador).
+- **Completo** (suíte inteira e e2e lentos): roda sozinho depois de cada publicação de código. Verde, marca a versão estável ([guia web](guias/web.md#versão-do-jogo)); vermelho, os outros lotes **seguem publicando** enquanto a dona conserta ou reverte (operador).
+- **Fila parada:** só por defeito grave (o jogo não abre, trava ou perde a imagem). Quem o acha põe em §Agora do roadmap a linha `**Fila parada:** <motivo>` e avisa a gerência; só o conserto entra, e a linha sai com ele.
+  - Antes de todo push de código: `node tools/completo.mjs trava`. Ela lê essa linha no `main` de agora e recusa (o conserto usa `--conserto`); completo vermelho é só aviso: a sessão publica e diz isso no relatório.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho**, enxuto ou completo, tem dono: a sessão que publicou (num conjunto, a do lote culpado). Ela acompanha o completo até o fim (`tools/estado.sh --ci`) e conserta ou reverte. Rodada que cedeu: vale a do commit mais novo.
 - **Espera única** depois do último push do lote: em segundo plano, para o Web, o Completo e o e2e local juntos, acordando no fim de todos ou na primeira falha.
-- **Fila:** com mais de uma sessão, a gerência dá a ordem. Com sessão de publicação aberta, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**; o relatório sai com a versão do conjunto. Sem ela, cada sessão publica o seu.
+- **Cada lote publica sozinho, assim que fica pronto** (operador): a própria sessão, sem esperar os outros. Push de outra ainda no Web: esperar o site dela, e só então o seu.
+- **Conjunto,** só quando os lotes mexem nas mesmas coisas ou o mundo recomeça (operador): a gerência abre a sessão de publicação, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**.
   - `node tools/juntar.mjs conferir <ramo>…` acusa conflito cedo; `juntar <destino> <ramo>…` faz um merge por lote, com os commits de cada um.
-  - no conjunto rodam o gate enxuto uma vez e os e2e que os lotes tocam; o `juntar` já diz se a trava está fechada. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
+  - no conjunto rodam o gate enxuto uma vez e os e2e que os lotes tocam; o `juntar` já diz como está o completo. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
   - conflito de código volta às donas dos ramos. Conjunto que falha: `culpado <ramo>… -- <comando do teste>` acha o lote, que sai e volta à dona; os outros seguem. Publicado, um lote sai com `git revert -m 1 <merge>` e só volta num ramo refeito a partir do `main`.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`.
-- O push vai num comando sozinho, exatamente assim: é o único que o operador liberou para todas as sessões (`.claude/settings.json`); forçar fica de fora.
+- Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`, num comando sozinho e exatamente assim: é o único que o operador liberou (`.claude/settings.json`); forçar fica de fora.
 - No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado. Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
@@ -139,10 +139,10 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 - **Sessão limpa** (operador, sem perguntar), com rigor em erro, retrabalho e limite, sem exceção por pressa. A gerência se mede e mede cada sessão (`context_usage` e `cost_usd` do `get_session`) a cada entrega e antes de cada pedido.
   - **Gerência:** na primeira metade do contexto, compacta (pede ao operador `/compact`); na segunda, ou se já compactou sozinha uma vez, troca de sessão na hora ou no fim de um ciclo (tema publicado).
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
-  - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
+  - **De publicação** (conjunto): sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
-- **Pedido novo só a sessão nova** (operador) se a antiga passou da metade do contexto ou de 25 pontos, se o operador recusou o que ela fez, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega e longe disso, volta a quem fez.
+- **Correção que o operador pede vai a sessão nova** (operador), nunca a uma carregada; pedido novo também, se a antiga passou da metade do contexto ou de 25 pontos, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega, volta a quem fez.
 
 ### Rotina da gerência
 
@@ -173,7 +173,7 @@ Só sistema novo de jogo ou cenário novo ou redesenhado pede antes conceito ou 
 7. **Publicar ela mesma** ([§Publicar](#publicar)) e ficar até o fim: o site servindo o sha e o completo verde. Vermelho seu: conserta ou reverte.
    - Depois do `pull --rebase`, vai direto ao `main`; o ramo não se empurra de novo (pediria forçar). Conflito de código ela resolve, repetindo gate e revisão; ao operador só leva escolha de design.
    - Sessão `🚀 Publicação` só leva o lote se estiver **trabalhando agora** (`status_bucket` `working`) ou com push cujo CI corre: manda o sha por `send_message` e acompanha até ir ao ar. Parada não conta.
-   - Trava fechada por outro lote: se um completo mais novo corre, esperar por ele. Senão, a dona é a do rodapé `Claude-Session` do commit; sem resposta nem commit dela em 30 minutos, a avulsa conserta ou reverte (`--conserto`), num commit à parte, e avisa o operador.
+   - Completo vermelho por outro lote não a segura ([§Publicar](#publicar)). Com a **fila parada**, a dona é a do rodapé `Claude-Session` do commit; sem resposta nem commit dela em 30 minutos, a avulsa conserta ou reverte, num commit à parte, e avisa o operador.
 8. **Relatar no chat**, ao operador ([§Relatar](#relatar)): não há `@parent`. Em bug, uma linha diz o que só o aparelho confirma. Com gerência viva, mandar a ela uma linha com o que publicou, sem esperar resposta.
 
 - **Modelo e esforço** são os que o operador escolheu ao abrir; se o trabalho pede mais ([níveis](#executar-ou-delegar)), ela avisa numa linha e segue.

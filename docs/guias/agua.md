@@ -95,6 +95,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 - **Um fundo por lago** (`fundoDoLago`), pelo voto da volta a 4 u da beira: serra dá pedra, mata folhas, campo plantas. Banhado só ganha com 70% (`LODO_DE`): quase todo lago tem um setor dele. Pântano é lodo; o lago do alto da montanha, que não é bacia, é pedra.
 - **Qual fundo há em cada ponto** (`fundosEm`): o peso de cada um, que some rio acima. A areia toma a foz, a praia da curva de dentro e o banco de cascalho, só na água mansa.
+- **O fundo de cada lago vem do Worker com a janela** (`fundosNaArea`, `receberFundos`): o voto lê a rocha em volta, e no pé da montanha, feito no quadro, ele engasgaria o jogo.
 - O leito e a lâmina o recebem por vértice (`CANAL_DO_FUNDO`). No leito, folhas, plantas, pedra e areia têm cor própria (`LEITO_DO_FUNDO`), e o lodo é a lama da várzea. O vértice seco encostado na água leva a média dos molhados em volta: sem isso a cor do rio entrava em cunhas pela beira.
 - **O que nasce em cada um** (`CHANCE`), em manchas, numa malha por chunk feita no Worker:
   - **lodo:** lama escura, troncos, galhos, alga, e lentilha na beira;
@@ -104,11 +105,12 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
   - **areia:** poucos seixos, um galho ou uma planta.
 - **Folha e seixo são cartões** que seguem o chão canto a canto; planta e pedra, formas simples. Só tronco, galho e pedra fazem sombra.
 - **O que está na água se pinta compensado** pela água de cima, na cor dela (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
+- Ele se desenha antes da lâmina: por isso a câmera da água se põe antes da cena (`ligarReflexoDaAgua`).
 - **Troncos por lago** (`troncosDoLago`): no lodo, nenhum a quatro, e na mata, até dois, pelo sorteio e pelo tamanho do lago, a `ENTRE_TRONCOS` uns dos outros e de tipos diferentes: encostado, à flor d'água, toco ou afundado (este não na água turva).
 - **O que sai da água sustenta** (`troncoQueSustenta`): é [ponte](criatura.md#contato-e-pulo-automático-r7) para quem segue o tronco ou cai do pulo nele; quem o cruza nadando passa reto, na altura da água. A cheia que o cobre desfaz a ponte; toco e afundado não são. Não abriga nem cria larva.
 - **Bicho que nada** trata o tronco e a pedra como beira a pique (`bordaComBarreiras`): o peixe em fuga dá a volta e o sapo se esconde neles. O que nasceu onde depois se montou uma pedra passa para a água ao lado (`tirarDasPedras`), e dali quase sempre vai embora: o lugar dele acabou.
 - **No Artístico** só se monta o que sai da água, a casca dos troncos e dos tocos, sem galho (`FundoVivo.fora`). O que sustenta e o que barra é igual nos dois modos.
-- Testes `agua_cores`, `fundo_vivo`, `fundo_vivo_fundos`, `fundo_vivo_sementes` (trinta sementes; com `CONTAGEM=1` diz o que há em cada lago), `fundo_vivo_view` e `tronco_do_lago`.
+- Testes `agua_cores`, `fundo_vivo`, `fundo_vivo_fundos`, `fundo_lago_worker`, `fundo_vivo_sementes` (trinta sementes; com `CONTAGEM=1` diz o que há em cada lago), `fundo_vivo_view` e `tronco_do_lago`.
 
 ### Reflexo
 

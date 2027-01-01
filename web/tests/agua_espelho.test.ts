@@ -652,6 +652,17 @@ describe('o espelho de plantas', () => {
     expect([espelhos.length, uniformsDoEspelho.uAguaEspelhoLigado.value]).toEqual([antes, 0]);
   });
 
+  it('a câmera da água já é a do quadro antes da cena: o fundo dos lagos se desenha antes da primeira lâmina', () => {
+    const { r } = renderer(), pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: { copiado: false } as never };
+    ligarReflexoDaAgua(pipeline);
+    const cam = camera();
+    for (const x of [3, 40]) {
+      cam.position.x = x;
+      pipeline.antesDaCena!(new THREE.Scene(), cam, 720, 1280);
+      expect(luzAgua.uAguaCamPos.value.toArray()).toEqual(cam.position.toArray());
+    }
+  });
+
   it('na vista espelhada a face troca de lado, e o que está abaixo da água não se desenha', () => {
     const feitos: THREE.Material[] = [], { r, cru } = renderer(), cena = new THREE.Scene();
     cru.render = (c: THREE.Scene) => { feitos.push(...c.children.map((o) => (o as THREE.Mesh).material as THREE.Material)); };

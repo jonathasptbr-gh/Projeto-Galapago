@@ -78,7 +78,9 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
 Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o grupo rápido) e o `build`, que carimba o SHA e sobe o artefato do e2e. Com eles e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
 **Grupo rápido:** a suíte menos os `PESADOS` (`partes.ts`), os arquivos com tempo em `web/tests/tempos.json`. Arquivo novo entra nele. `tools/estado.sh --ci` mostra o que segura o site e o completo.
-**Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, fecha a trava (`tools/completo.mjs`).
+- **Não engorda:** arquivo dele que chega a 10 s no CI sai num aviso do run, sem reprovar. `node tools/e2e_partes.mjs --medir` tira a média das últimas rodadas e leva ao completo quem chega a 8 s: numa rodada lenta ele passaria de 10.
+
+**Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, avisa, e os outros lotes seguem; quem recusa o push é só a [fila parada](../PROTOCOLO-AGENTES.md#publicar) (`tools/completo.mjs`).
 
 | spec | confere | desenha |
 |---|---|---|
@@ -89,7 +91,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `segurar.spec.mjs`, `dois_dedos.spec.mjs`, `joystick.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, TESTE GERAL, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
-- **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
+- **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
 - **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha; melhor desligar na própria página, que enfileira quadros enquanto o teste espera.
 - Commit de código só vai ao ar pelo run dele, com o e2e rápido dele verde; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
