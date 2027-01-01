@@ -75,8 +75,6 @@ const medida = (v: unknown, de: number, ate: number): v is number => typeof v ==
 const milesimo = (v: number): number => Math.round(v * 1000) / 1000 + 0;
 /** Quanto do raio um golpe desta força abre (u); sem força, nada. */
 const fundoDoGolpe = (forca: number): number => (forca > 0 && finito(forca) ? Math.max(0.001, milesimo(CORTE.golpe.raio_por_golpe * forca)) : 0);
-/** Quantos golpes de força `forca` derrubam um tronco deste raio. */
-export const golpesQueAguenta = (raio: number, forca = 1): number => Math.max(1, Math.ceil(raio / fundoDoGolpe(forca) - 1e-9));
 
 /** As árvores que a linha do golpe toca, na ordem em que ela chega: ele atravessa todas. */
 export function arvoresNoGolpe<T extends { x: number; z: number; raio: number }>(g: Golpe, arvores: readonly T[]): T[] {

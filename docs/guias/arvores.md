@@ -114,12 +114,12 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 - Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
 
 ## Corte e queda
-Arquivos: `sim/corte.ts`
+Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
 
 Dados: `corte.json`
 
-- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco (`golpesQueAguenta`), com um entalhe por golpe. A pedra não entra.
+- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra.
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
-- **O que fica:** o toco (`tocoCortado`) e uma [caída](flora.md#árvores-caídas) recente sem raízes (`troncoCortado`). `Cortes` guarda tudo em metros do mundo, com texto para o save.
-- **Tirar a árvore:** só o plano da flora lê a lista inteira, com a opção `cortada` (`Cortes.caiu`): fora dela, nasceria outra coisa no lugar. Bloqueio, copas, alvos e fogo leem a lista sem as cortadas (`Cortes.dePe`).
-- Nada no jogo chama a regra ([o que falta](../conceito/desafios.md#vento-e-fogo-vf1)). **Conferir:** `corte_e_queda`. **Armadilha:** a forma cortada só tem medida nas tabelas das caídas com as duas linhas que o teste acrescenta.
+- **O que fica:** o toco (`tocoCortado`), de corte redondo, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte e abriga. A copa é a dela mesma, com todas as folhas, e amassa só onde encosta no solo. Vai ao save.
+- **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.
+- **Conferir:** ⚙ › MEDIÇÃO E TESTES › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `arvore_cortada`, `sistema_corte`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).

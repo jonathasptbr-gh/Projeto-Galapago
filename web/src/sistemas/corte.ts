@@ -1,7 +1,7 @@
 /**
- * O CORTE (VF1e): o que os golpes já cortaram no mundo (`sim/corte`), a árvore que tomba agora e o que ficou no chão. Quem golpeia
- * pede aqui; o resto do jogo pergunta o que segue de pé. As árvores saem uma por quadro: a conta de onde ela cai e a malha
- * deitada dela custam alguns ms cada.
+ * O CORTE (VF1e): o que os golpes já cortaram no mundo (`sim/corte`), a árvore que tomba agora e o que ficou no chão. O resto do
+ * jogo pergunta aqui o que segue de pé. Ainda não há habilidade que corte: o golpe é o do teste. As árvores saem uma por quadro: a
+ * conta de onde ela cai e a malha deitada dela custam alguns ms cada.
  */
 import { criarCorteView, type Cortada, type Tombo } from '../corte_view';
 import { assetFloraAtual } from '../mundo_chunks';
@@ -10,7 +10,7 @@ import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contat
 import {
   Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, girarNaQueda, itensDaCortada, tocoCortado, troncoCortado, type Golpe, type Queda,
 } from '../sim/corte';
-import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
+import { arvoreDesenhada, cascaDaArvore, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
 import type { ArvoreMapa } from '../sim/mapa/vegetacao';
 import type { FaceDoCorte, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
@@ -113,12 +113,14 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     jogo.cena.porCortadas(formasDeCaidas(troncos), [...colisoresDaFlora(troncos), ...[...caidas, ...tocos].map((c) => tocoCortado(c.queda))], (x, z) => cortes.matoCortado(x, z));
     const entalhadas = new Map(cortes.entalhadas().map((e) => [chaveDe(e.x, e.z), e.entalhes]));
     vista.entalhes(!asset || !entalhadas.size ? [] : arvores.flatMap((a) => {
-      const entalhes = entalhadas.get(chaveDe(a.x, a.z)), d = entalhes?.length ? arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito) : null, m = d && medidaCortada(asset, d.tronco);
-      return d && m ? [{ x: a.x, y: d.y + m.corte * d.altura, z: a.z, raio: m.raio * d.largura, entalhes: entalhes! }] : [];
+      const entalhes = entalhadas.get(chaveDe(a.x, a.z)), de = [asset, a, jogo.janela.mapa.semente, jogo.chao.leito] as const;
+      const viva = entalhes?.length ? troncoDePe(...de, alturaDoCorte) : null, casca = viva && cascaDaArvore(...de);
+      return casca ? [{ x: a.x, y: jogo.chao.leito(a.x, a.z), z: a.z, h: alturaDoCorte(viva.altura), raio: viva.raio, casca, entalhes: entalhes! }] : [];
     }));
     desenho.versao++;
   }
 
+  /** Corta o mato por onde passa e põe na fila as árvores que toca: quantas são. */
   function golpear(g: Golpe): number {
     daqui().cortarMato(g);
     const tocadas = arvoresNoGolpe(g, dePe(jogo.cena.vegetacao.arvores).map((a) => ({ x: a.x, z: a.z, raio: raioEmPe(a), a })));
@@ -147,14 +149,14 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       return caiu;
     },
 
-    golpear,
     dePe,
     rocado: (x: number, z: number) => daqui().matoCortado(x, z),
     derrubadas: () => daqui().derrubadas(),
     desenho: () => desenho,
     guardar: () => daqui().texto(),
     testes: {
-      golpe: (): number => {
+      golpe: (g?: Golpe): number => {
+        if (g) return golpear(g);
         const { corpo } = jogo.criatura, { x, z } = jogo.chao.cena(corpo.pos), l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, { de, ate, meia, forca } = GOLPE_DE_TESTE;
         const dx = corpo.olhar.x / l, dz = corpo.olhar.y / l;
         return golpear({ x0: x + dx * de, z0: z + dz * de, x1: x + dx * ate, z1: z + dz * ate, meia, forca });

@@ -16,31 +16,34 @@ import { hexToLinear } from './world';
 
 /** Uma árvore derrubada: como caiu e como se desenhava. */
 export interface Cortada { queda: Queda; desenho: Desenhada }
-/** Uma de pé com entalhes: o lugar e a altura do corte, o raio do tronco ali e os golpes. */
-export interface Entalhada { x: number; y: number; z: number; raio: number; entalhes: readonly Entalhe[] }
+/** Uma de pé com entalhes: o pé, a altura do corte e o raio do tronco ali (m), a casca dele (`cascaDaArvore`) e os golpes. */
+export interface Entalhada { x: number; y: number; z: number; h: number; raio: number; casca: (h: number, lado: number) => [number, number]; entalhes: readonly Entalhe[] }
 
 type Montar = (itens: readonly ItemFlora[]) => CenaFlora | null;
 /** De quanto em quanto (s) a sombra segue a árvore que tomba: a cadência do mapa. */
 const SOMBRA_S = 0.13;
-/** Os entalhes que se desenham ao mesmo tempo. */
-const MAX_ENTALHES = 48;
+/** O entalhe: até onde ele vai em volta do tronco (rad, de cada lado), em quantos pedaços, quanto sai da casca e quanto acima do corte fica, livre das raízes (m). */
+const BOCA = { abre: 1.7, pedacos: 14, sai: 0.05, sobe: 0.14 } as const;
 
-/** A boca do corte: uma lente na casca, de um lado do tronco, clara nos lábios e escura no fundo. */
-function malhaDoEntalhe(): THREE.BufferGeometry {
-  const N = 12, ABRE = 1.05, ALTO = 0.5, v: number[] = [], c: number[] = [], n: number[] = [];
-  const claro = hexToLinear(CORTE_DA_MADEIRA.cerne), fundo = hexToLinear(CORTE_DA_MADEIRA.casca);
-  const por = (k: number, lado: number): void => {
-    const a = ((k / N) * 2 - 1) * ABRE, h = lado * ALTO * Math.cos((a / ABRE) * (Math.PI / 2)), r = lado ? 1.05 : 1.01;
-    v.push(Math.cos(a) * r, h, Math.sin(a) * r);
-    n.push(Math.cos(a) * 0.8, -lado * 0.6, Math.sin(a) * 0.8);
-    c.push(...(lado ? claro : fundo));
-  };
-  for (let k = 0; k < N; k++) for (const lado of [1, -1]) {
-    const faces: [number, number][] = [[k, 0], [k, lado], [k + 1, 0], [k + 1, 0], [k, lado], [k + 1, lado]];
-    for (let t = 0; t < 6; t += 3) for (const q of lado > 0 ? [0, 1, 2] : [0, 2, 1]) por(...faces[t + q]);
+/** A boca de cada corte: uma lente rente à casca, do lado de onde o golpe veio, de madeira clara e com o fundo escuro. */
+function malhaDosEntalhes(lista: readonly Entalhada[]): THREE.BufferGeometry {
+  const v: number[] = [], c: number[] = [], claro = hexToLinear(CORTE_DA_MADEIRA.cerne), fundo = hexToLinear(CORTE_DA_MADEIRA.anel);
+  for (const { x, y, z, h, raio, casca, entalhes } of lista) for (const [i, [rumo]] of entalhes.entries()) {
+    // Cada golpe um tanto acima ou abaixo do outro.
+    const alto = 0.06 + 0.25 * raio, meio = h + BOCA.sobe + 0.9 * alto * i;
+    const por = (k: number, lado: number): void => {
+      const a = (k / BOCA.pedacos) * 2 - 1, em = meio + lado * alto * Math.cos((a * Math.PI) / 2), para = rumo + Math.PI + a * BOCA.abre, [px, pz] = casca(em, para), sai = lado ? BOCA.sai : BOCA.sai / 2;
+      v.push(x + px + Math.cos(para) * sai, y + em, z + pz + Math.sin(para) * sai);
+      c.push(...(lado ? claro : fundo));
+    };
+    for (let k = 0; k < BOCA.pedacos; k++) for (const lado of [1, -1]) {
+      for (const [q, l] of [[k, 0], [k, lado], [k + 1, 0], [k + 1, 0], [k, lado], [k + 1, lado]]) por(q, l);
+    }
   }
   const g = new THREE.BufferGeometry();
-  for (const [nome, d] of [['position', v], ['normal', n], ['color', c]] as const) g.setAttribute(nome, new THREE.Float32BufferAttribute(d, 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.computeVertexNormals();
   return g;
 }
 
@@ -56,13 +59,11 @@ export interface Tombo {
 
 export function criarCorteView(palco: THREE.Object3D) {
   let noChao: CenaFlora | null = null;
-  const boca = new THREE.InstancedMesh(malhaDoEntalhe(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), MAX_ENTALHES);
+  const boca = new THREE.Mesh(malhaDosEntalhes([]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   boca.name = 'corte:entalhes';
-  boca.count = 0;
   boca.visible = false;
   boca.receiveShadow = true;
   palco.add(boca);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), esc = new THREE.Vector3();
 
   /** A peça do item, tirada do desenho comum da flora: divide tudo com ele, menos a posição. */
   function separar(inst: THREE.InstancedMesh, centro: number, medida: MedidaCortada, { queda, desenho }: Cortada): PecaCaindo | null {
@@ -72,7 +73,7 @@ export function criarCorteView(palco: THREE.Object3D) {
     for (let i = 0; i < p.count; i++) ate.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
     const { k, sobra } = giroCortado(desenho.giro, Math.atan2(-Math.sin(queda.rumo), Math.cos(queda.rumo)));
     const curva = desenho.curva && { ...desenho.curva, comprimento: centro ? -desenho.curva.comprimento : desenho.curva.comprimento };
-    const de = vestirEmPe(emPe, medida, { largura: desenho.largura / desenho.altura, sobra, curva, giro: k }, centro);
+    const deitada = queda.escala * medida.k, de = vestirEmPe(emPe, medida, { largura: desenho.largura / deitada, altura: desenho.altura / deitada, sobra, curva, giro: k }, centro);
     const geo = new THREE.BufferGeometry(), divididos = Object.keys(comum.attributes).filter((nome) => nome !== 'position');
     geo.name = `${comum.name}:tomba`;
     for (const nome of divididos) geo.setAttribute(nome, comum.getAttribute(nome));
@@ -101,18 +102,9 @@ export function criarCorteView(palco: THREE.Object3D) {
       if (antes || noChao) invalidarSombra('corte');
     },
     entalhes(lista: readonly Entalhada[]): void {
-      let n = 0;
-      for (const a of lista) for (const [i, [rumo]] of a.entalhes.entries()) {
-        if (n >= MAX_ENTALHES) break;
-        // Do lado de onde o golpe veio; cada um um tanto acima ou abaixo do outro.
-        pos.set(a.x, a.y + (i % 2 ? 0.06 : -0.02) * (1 + Math.floor(i / 2)), a.z);
-        q.setFromAxisAngle(Y, Math.PI - rumo);
-        boca.setMatrixAt(n++, m.compose(pos, q, esc.set(a.raio, 0.1 + 0.25 * a.raio, a.raio)));
-      }
-      boca.count = n;
-      boca.visible = n > 0;
-      boca.instanceMatrix.needsUpdate = true;
-      boca.computeBoundingSphere();
+      boca.geometry.dispose();
+      boca.geometry = malhaDosEntalhes(lista);
+      boca.visible = lista.length > 0;
     },
     /** Começa o tombo: com as malhas já prontas, sem custo à vista. `null`: a flora não está carregada. */
     tombar(c: Cortada, medida: MedidaCortada, montar: Montar): Tombo | null {

@@ -445,7 +445,7 @@ it('a queimada de teste não pinta o que o fogo não queima, e diz quando não h
 });
 
 it('o jogo: a flor e a folhagem do cenário vivo leem o fogo', () => {
-  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: jogo\.fogo\.miuda\b/);
+  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: [^;]*jogo\.fogo\.miuda\b/);
 });
 
 it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
@@ -458,4 +458,20 @@ it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
   const cheio = m.fogo.testes.grade().queimando();
   m.fogo.testes.manterAceso();
   expect(m.fogo.testes.grade().queimando()).toBe(cheio);
+});
+
+it('a árvore cortada não tem copa que arda: na hora, na grade que chega e ao abrir o jogo', () => {
+  const m = comecar(), [a, b] = m.primeira.vegetacao.arvores.filter((v) => v.x > 18 && v.x < 60 && v.z > 18 && v.z < 60);
+  const copa = (p: { x: number; z: number }): number => { const g = m.fogo.testes.grade(); return g.carga.arvore[g.indice({ x: Math.floor(p.x - g.origem[0]), y: Math.floor(p.z - g.origem[1]) })]; };
+  expect(copa(a)).toBeGreaterThan(0);
+  m.cortadas.push(a);
+  m.fogo.derrubou(a);
+  expect([copa(a), copa(b) > 0]).toEqual([0, true]);
+  m.trocar(16, 0);
+  expect([copa(a), copa(b) > 0]).toEqual([0, true]);
+  const outro = montar();
+  outro.cortadas.push(a);
+  outro.fogo.preparar({ ...outro.primeira, estatico: undefined });
+  const g = outro.fogo.testes.grade();
+  expect(g.carga.arvore[g.indice({ x: Math.floor(a.x), y: Math.floor(a.z) })]).toBe(0);
 });

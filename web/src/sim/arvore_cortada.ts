@@ -10,7 +10,7 @@
  */
 import { DEITADA, SEP, centrosDosVertices, eixoDeitadoEm } from './arvore_deitada';
 import { CORTE_DA_MADEIRA, FORMA_CORTADA, PREFIXO_CAIDO, PREFIXO_COPA_CAIDA, RECENTE } from './caidos_malha';
-import { COPA_DEITADA, deitarCopa, type ComoDeita, type MalhaCopaDeitavel } from './copa_deitada';
+import { deitarCopa, type ComoDeita, type MalhaCopaDeitavel } from './copa_deitada';
 import { misturarHex } from './cor';
 import { curvarPonto, type CurvaArvore } from './curva_arvore';
 import { smoothstep } from './rng';
@@ -197,13 +197,13 @@ export function copaCortada<M extends MalhaCopaDeitavel>(copa: M, m: MedidaCorta
 
 /** O que falta à malha em pé para ser a da árvore que estava ali. */
 export interface JeitoEmPe {
-  /** A largura sobre a altura, e o que a malha deitada girou a menos (rad). */
-  largura: number; sobra: number;
+  /** A escala dela (largura e altura) sobre a da deitada, que na encosta é um pouco menor, e o que a malha deitada girou a menos (rad). */
+  largura: number; altura: number; sobra: number;
   /** A curva dela, na malha em pé, e o giro da malha deitada. */
   curva: CurvaArvore | null; giro: number;
 }
 /** Os vértices de pé (`emPe`) como a árvore os tinha, com a largura, o giro e a curva dela. `centro`: de onde a peça conta o X. */
-export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, sobra, curva, giro }: JeitoEmPe, centro = 0): Float32Array {
+export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, altura, sobra, curva, giro }: JeitoEmPe, centro = 0): Float32Array {
   const out = new Float32Array(emPe.length), c = Math.cos(sobra), s = Math.sin(sobra), cg = Math.cos(giro * PASSO_GIRO), sg = Math.sin(giro * PASSO_GIRO);
   for (let i = 0; i < emPe.length; i += 3) {
     let X = emPe[i], x = (m.pe - emPe[i + 1]) / m.k, z = emPe[i + 2] / m.k;
@@ -214,7 +214,7 @@ export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, sobr
       z = p[2] * cg - p[0] * sg;
       X = (p[1] - m.corte) * m.k - centro;
     }
-    out[i] = X;
+    out[i] = (X + centro) * altura - centro;
     out[i + 1] = m.pe - (x * c + z * s) * largura * m.k;
     out[i + 2] = (z * c - x * s) * largura * m.k;
   }
@@ -223,5 +223,3 @@ export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, sobr
 
 /** Quanto a árvore que tomba já tem da forma deitada, pela parte do caminho: o lado de baixo só cede perto do chão. */
 export const deitando = (parte: number): number => smoothstep(0.45, 1, parte);
-/** A folga (u) da copa até o piso em que ela se amassa, para quem confere a malha. */
-export const PISO_DA_COPA = COPA_DEITADA.base;

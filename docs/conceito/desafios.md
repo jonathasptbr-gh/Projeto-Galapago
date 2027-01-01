@@ -31,11 +31,11 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 
 - **O vento forte empurra conforme o peso** (decidido pelo operador): folha, semente, fumaça e brasa voam; o bicho pequeno é arrastado; o grande também é empurrado, bem menos, conforme a escala do vento.
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades. **Vento não se desenha com linha,** nem o das habilidades: mostra-se pelo ambiente e, se preciso, por vapor esparso, como fumaça.
-- **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
-- **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
-  - **No chão** (decidido pelo operador, [imagens](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1e-imagens/LEIA.md)): a copa guarda quase todo o volume do lado do céu e amassa só onde encosta no solo.
-  - **No baque,** folhas voando, poeira e galhos miúdos. O toco tem corte redondo, em cor de madeira discreta.
-  - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
+- **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. A regra do corte e a queda já [estão no jogo](../guias/arvores.md#corte-e-queda). Proposta: ela se vê pelo corte que abre.
+- **O que falta na queda da árvore** (decidido pelo operador):
+  - **No baque,** folhas voando, poeira, galhos miúdos e som.
+  - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto.
+  - **A rebrota** do mato cortado (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
 - **O fogo é lento e cresce aos poucos** (decidido pelo operador): da fagulha ao incêndio há tempo de lidar com ele, e tudo demora muito mais a queimar do que hoje.
 - **O fogo que dura seca o que está em volta** (decidido pelo operador): a árvore verde no capim seco acaba pegando, e o fogo grande avança aos poucos pela beira úmida. Em geral vem do jogador, que o alimenta ou seca o lugar além do normal.

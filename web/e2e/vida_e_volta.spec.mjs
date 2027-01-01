@@ -147,6 +147,54 @@ test('o código que não baixou é pedido de novo sozinho, e o jogo abre', async
   expect(new URL(page.url()).searchParams.has('guardada')).toBe(false);
 });
 
+test('o golpe do ⚙ derruba a árvore à frente, e ela segue no chão na janela seguinte e na próxima visita', async ({ context }) => {
+  await preparar(context);
+  const page = await context.newPage(), erros = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  await abrir(page);
+  // A que fica a leste, para a janela seguinte ainda a ter.
+  const arvore = await page.evaluate(() => {
+    const g = window.__GALAPAGO__, [ox, oz] = g.janela.origem, L = g.vegetacao.arvores;
+    const a = L.filter((v) => v.x > ox + 44 && v.x < ox + 66 && v.z > oz + 24 && v.z < oz + 56 && g.mundo.andavel({ x: Math.floor(v.x - ox - 2), y: Math.floor(v.z - oz) }, 'superficie') && !L.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 4))[0];
+    return { x: a.x, z: a.z, troncos: g.cenaJanela.caidas().length, colisores: g.cenaJanela.colisoresCorpo().length };
+  });
+  await expect.poll(() => page.evaluate((a) => {
+    const g = window.__GALAPAGO__, [ox, oz] = g.janela.origem;
+    if (g.corte.derrubadas().length) return 1;
+    g.corpo.cancelarRota();
+    g.corpo.pos = { x: (a.x - ox - 1.9) * 32, y: (a.z - oz) * 32 };
+    g.corpo.olhar = { x: 1, y: 0 };
+    document.getElementById('testeCorte').click();
+    return 0;
+  }, arvore), { timeout: 120_000 }).toBe(1);
+  /** O que há dela: derrubada, ainda de pé para quem pergunta, e as peças no chão. */
+  const dela = () => page.evaluate((a) => {
+    const g = window.__GALAPAGO__, tem = (L) => L.some((v) => Math.hypot(v.x - a.x, v.z - a.z) < 0.01);
+    return { caiu: tem(g.corte.derrubadas()), dePe: tem(g.corte.dePe(g.vegetacao.arvores)), noChao: g.scene.getObjectByName('corte:no-chao')?.children.length ?? 0 };
+  }, arvore);
+  const deitada = { caiu: true, dePe: false, noChao: 3 };
+  await expect.poll(dela, { message: 'tomba e fica no chão: toco, tronco e copa', timeout: 180_000 }).toEqual(deitada);
+  const cena = await page.evaluate(() => { const c = window.__GALAPAGO__.cenaJanela; return [c.caidas().length, c.colisoresCorpo().length]; });
+  expect(cena[0]).toBe(arvore.troncos + 1);
+  expect(cena[1]).toBeGreaterThan(arvore.colisores);
+
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await pronto(page);
+  await expect.poll(dela, { message: 'na próxima visita', timeout: 120_000 }).toEqual(deitada);
+
+  const antes = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.streaming().pref?.fase), { timeout: 180_000 }).toBe('pronto');
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    for (let x = 53; x < 60; x++) for (let y = 30; y < 50; y++) if (g.mundo.andavel({ x, y }, 'superficie')) { g.corpo.pos = g.mundo.centro({ x, y }); return; }
+    throw new Error('sem chão andável depois da borda');
+  });
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), { message: 'a janela troca', timeout: 180_000 }).not.toEqual(antes);
+  await expect.poll(dela, { message: 'na janela seguinte', timeout: 120_000 }).toEqual(deitada);
+  expect(erros).toEqual([]);
+});
+
 test.describe('a mata que não baixou', () => {
 // O service worker baixa por conta própria, fora do `page.route`, e consertaria a falha.
 test.use({ serviceWorkers: 'block' });

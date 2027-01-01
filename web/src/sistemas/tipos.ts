@@ -353,8 +353,6 @@ export interface FaceDoFogo {
 }
 /** O que foi cortado no mundo. Pontos em metros de mundo. */
 export interface FaceDoCorte {
-  /** Corta o mato por onde passa e acerta as árvores, que respondem nos quadros seguintes: quantas ele toca. A pedra fica. */
-  golpear(g: Golpe): number;
   /** A lista sem as derrubadas (pelo lugar do tronco): é a que lê todo mundo, menos o plano da flora. A mesma, enquanto nada mudar. */
   dePe<T extends Ponto>(arvores: readonly T[]): readonly T[];
   /** O mato deste ponto foi cortado? */
@@ -365,7 +363,10 @@ export interface FaceDoCorte {
   desenho(): CorteNoDesenho;
   /** Tudo, para o save (vazio: nada). Volta por `jogo.mudancas.cortesDoSave`. */
   guardar(): string;
-  readonly testes: { /** Um golpe à frente dela: quantas árvores ele toca. */ golpe(): number };
+  readonly testes: {
+    /** Um golpe (sem dizer qual, à frente dela): corta o mato por onde passa e acerta as árvores, que respondem nos quadros seguintes. Quantas ele toca. */
+    golpe(g?: Golpe): number;
+  };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */

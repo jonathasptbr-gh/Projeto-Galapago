@@ -230,7 +230,7 @@ describe('a grama queimada', () => {
     /** O que o shader devolve no ponto, com a textura lida no texel. */
     const sobra = (x: number, z: number): number => {
       const { data, width: L, height: A } = tQueima.value.image;
-      const textura: Textura = { em: (u, v) => { lidas++; return [(data as Uint8Array)[(Math.floor(v * A) * L + Math.floor(u * L)) * 4] / 255, 0, 0, 1]; } };
+      const textura: Textura = { em: (u, v) => { lidas++; return [(data as Uint8Array)[(Math.floor(v * A) * L + Math.floor(u * L)) * 4] / 255, 0, 0, 0.5]; } };
       return new Glsl(GLSL_QUEIMA).por({ tQueima: textura, uQueimaCaixa: uQueimaCaixa.value.toArray() }).funcao('sobraDaQueima')([x, z]);
     };
     let lidas = 0;
@@ -278,6 +278,40 @@ describe('a grama queimada', () => {
       for (let k = 0; k < 50; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);
       expect(tQueima.value.version).toBe(v);
     }
+  });
+
+  it('o capim cortado fica rente e verde nos dois MODOS, sem flor; queimado, é a queima que se vê', async () => {
+    const { GLSL_QUEIMA, UNIFORMES_QUEIMA: { tQueima, uQueimaCaixa } } = await import('../src/queima_grama');
+    const f = new Fogo(13, 13, [SEMENTES[0] % 50, 3], 1, fogoJson), ox = SEMENTES[0] % 50, mato = new Set([`${ox + 6},9`, `${ox + 7},9`, '900,900']), corte = { versao: 1, derrubadas: new Set<string>(), mato }, view = criarFogoView(new THREE.Group(), () => corte);
+    const ler = (nome: string, x: number, z: number): number => {
+      const { data, width: L, height: A } = tQueima.value.image;
+      const textura: Textura = { em: (u, v) => [0, 1, 2, 3].map((k) => (data as Uint8Array)[(Math.floor(v * A) * L + Math.floor(u * L)) * 4 + k] / 255) as [number, number, number, number] };
+      return new Glsl(GLSL_QUEIMA).por({ tQueima: textura, uQueimaCaixa: uQueimaCaixa.value.toArray(), uQueimaSorteia: 0 }).funcao(nome)([x, z]);
+    };
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('campo', 'mata', false, fogoJson));
+    view.atualizar(f, 0, 0.3, { x: 0, z: 0 }, () => 0);
+    expect(ler('sobraDaQueima', ox + 6.5, 9.5)).toBeCloseTo(0.22, 2);
+    expect(ler('florNaQueima', ox + 6.5, 9.5)).toBe(0);
+    expect([ler('sobraDaQueima', ox + 4.5, 9.5), ler('florNaQueima', ox + 4.5, 9.5)]).toEqual([1, 1]);
+    // Parado, não sobe de novo.
+    const v = tQueima.value.version;
+    for (let k = 1; k < 30; k++) view.atualizar(f, k, 0.3, { x: 0, z: 0 }, () => 0);
+    expect(tQueima.value.version).toBe(v);
+    // O fogo só o encurta mais.
+    f.acender({ x: 6, y: 6 }, SECO);
+    for (let k = 0, antes = 0.23; k < 600; k++) {
+      rodar(f, 0.1, SECO);
+      view.atualizar(f, 40 + k / 10, 0.1, { x: 0, z: 0 }, () => 0);
+      const agora = ler('sobraDaQueima', ox + 6.5, 9.5);
+      expect(agora).toBeLessThanOrEqual(antes);
+      antes = agora + 1e-6;
+    }
+    expect(ler('sobraDaQueima', ox + 6.5, 9.5)).toBeLessThan(0.03);
+    // Sem nada cortado nem queimado na janela, o vértice não lê a textura.
+    mato.clear();
+    corte.versao++;
+    view.atualizar(new Fogo(13, 13, [ox, 3], 1, fogoJson), 50, 0.3, { x: 0, z: 0 }, () => 0);
+    expect(uQueimaCaixa.value.z).toBe(0);
   });
 
   it('a cerda, o cartão, a moita e a flor leem a mesma queima', () => {

@@ -4,7 +4,7 @@ import { RAIO_CAIDO, formasDeCaidas, ponteDeCaidas } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO, RECENTE } from '../src/sim/caidos_malha';
 import { colisoresDaFlora, type ColisorMundo } from '../src/sim/contato';
 import {
-  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, cair, celulasNoGolpe, girarNaQueda, golpesQueAguenta, pousar, tocoCortado, troncoCortado,
+  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, cair, celulasNoGolpe, girarNaQueda, pousar, tocoCortado, troncoCortado,
   type ArvoreDePe, type EmVolta, type Golpe, type Queda,
 } from '../src/sim/corte';
 import { copaCaidaDoTronco, faixaYDaMalha, planejarFlora, resumoDaFlora, troncoDePe } from '../src/sim/flora_plano';
@@ -28,6 +28,8 @@ const golpeEm = (a: { x: number; z: number }, rumo: number, forca = 1): Golpe =>
   const dx = Math.cos(rumo), dz = Math.sin(rumo);
   return { x0: a.x - 2 * dx, z0: a.z - 2 * dz, x1: a.x + 3 * dx, z1: a.z + 3 * dz, meia: 0.3, forca };
 };
+/** Quantos golpes de força `forca` um tronco deste raio pede, pela conta do dado. */
+const golpesQueAguenta = (raio: number, forca = 1): number => Math.max(1, Math.ceil(raio / Math.max(0.001, Math.round(1000 * CORTE.golpe.raio_por_golpe * forca) / 1000) - 1e-9));
 const desvio = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) / GRAU;
 const ponta = (q: Queda, L = RECENTE.comprimento * q.escala): [number, number] => [q.x + Math.cos(q.rumo) * L * Math.cos(q.desce), q.z + Math.sin(q.rumo) * L * Math.cos(q.desce)];
 
@@ -109,7 +111,6 @@ describe('o golpe', () => {
   });
 
   it('o raio que dá a conta exata não pede um golpe a mais', () => {
-    for (const n of [1, 2, 3, 4, 5, 6, 7]) expect(golpesQueAguenta(n * CORTE.golpe.raio_por_golpe)).toBe(n);
     const c = new Cortes(), a = arvore(0.5, 0.5, 3 * CORTE.golpe.raio_por_golpe);
     expect([1, 2, 3].map(() => c.golpear(a, golpeEm(a, 0), VAZIO) !== null)).toEqual([false, false, true]);
     expect(c.versao).toBe(3);
