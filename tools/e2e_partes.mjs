@@ -2,7 +2,8 @@
 // Reparte os e2e (e a suíte do Vitest, por web/tests/apoio/partes.ts) entre os jobs do CI pelo tempo de cada um.
 //   node tools/e2e_partes.mjs rapidos         a lista dos que seguram a publicação (para `playwright test --test-list`)
 //   node tools/e2e_partes.mjs 3/7             a parte 3 de 7 dos outros, os lentos
-//   node tools/e2e_partes.mjs --medir <run>…  atualiza os dois tempos.json com a média desses runs do CI (os do Web e os do completo)
+//   node tools/e2e_partes.mjs --medir [<run>…]  atualiza os dois tempos.json com a média desses runs do CI (do Web e do
+//                                             completo); sem dizer quais, os últimos do main que rodaram a suíte
 // Teste novo entra sozinho: sem tempo medido, conta TEMPO_NOVO e vai para a parte mais leve.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,8 +21,13 @@ const TEMPOS_SUITE = fileURLToPath(new URL('../web/tests/tempos.json', import.me
 export const RAPIDOS = ['rapido.spec.mjs', 'pwa.spec.mjs', 'smoke.spec.mjs › boot da seed 42 com assets e desenho reais'];
 /** Segundos de quem ainda não foi medido: como o de um teste que desenha de verdade. */
 export const TEMPO_NOVO = 120;
-/** Arquivo da suíte abaixo disto (segundos) fica fora do tempos.json, conta como `ARQUIVO_LEVE` e segura a publicação. */
-const ARQUIVO_PESADO = 10;
+/** Arquivo do grupo rápido que chega a isto (segundos) numa rodada do CI é avisado. */
+export const ARQUIVO_PESADO = 10;
+/**
+ * Na média o corte é antes: quem fica perto do teto passa dele na rodada lenta. Abaixo disto (segundos) o arquivo fica
+ * fora do tempos.json, conta como `ARQUIVO_LEVE` e segura a publicação.
+ */
+const MEDIA_PESADA = 8;
 export const ARQUIVO_LEVE = 3;
 
 /** `[chromium] › e2e/x.spec.mjs:5:1 › título` → `[chromium] › x.spec.mjs › título`: a linha do arquivo muda à toa. */
@@ -91,8 +97,27 @@ export function atualizar(velhos, pares, existe, minimo = 0) {
   return medias([...ficam, ...pares.filter(([t]) => existe(t))], minimo);
 }
 
-function medir(runs) {
+/** Quantas rodadas de cada fluxo entram na média: o mesmo arquivo varia ~1,6× de uma máquina do CI para outra. */
+const RODADAS = 3;
+
+/** As últimas rodadas do `main` que correram a suíte, em ordem: as só de documentação e as que cederam a vez não têm tempo. */
+export function comSuite(runs, jobsDe, n = RODADAS) {
+  const ids = [];
+  for (const run of runs) {
+    if (ids.length === n) break;
+    if (jobsDe(run).some((j) => /^testes/.test(j.name) && j.conclusion === 'success')) ids.push(run);
+  }
+  return ids;
+}
+
+function medir(pedidos) {
   const gh = (caminho, ...resto) => execFileSync('gh', ['api', `repos/{owner}/{repo}/actions/${caminho}`, ...resto], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const ultimas = (fluxo) => comSuite(
+    gh(`workflows/${fluxo}/runs?branch=main&status=completed&per_page=50`, '--jq', '.workflow_runs[].id').split('\n').filter(Boolean),
+    (run) => JSON.parse(gh(`runs/${run}/jobs?per_page=100`)).jobs,
+  );
+  const runs = pedidos.length ? pedidos : ['web.yml', 'lentos.yml'].flatMap(ultimas);
+  console.log(`rodadas: ${runs.join(' ')}`);
   const e2e = [], suite = [];
   for (const run of runs) {
     for (const linha of gh(`runs/${run}/jobs?per_page=100`, '--jq', '.jobs[]|[.id,.name]|@tsv').split('\n').filter(Boolean)) {
@@ -106,7 +131,7 @@ function medir(runs) {
   const existe = (pasta) => (t) => existsSync(join(RAIZ, pasta, t.replace(/^\[[^\]]+\] › /, '').split(' › ')[0]));
   for (const [arquivo, tempos] of [
     [TEMPOS, atualizar(ler(TEMPOS), e2e, existe('web/e2e'))],
-    [TEMPOS_SUITE, atualizar(ler(TEMPOS_SUITE), suite, existe('web/tests'), ARQUIVO_PESADO)],
+    [TEMPOS_SUITE, atualizar(ler(TEMPOS_SUITE), suite, existe('web/tests'), MEDIA_PESADA)],
   ]) {
     writeFileSync(arquivo, `${JSON.stringify(tempos, null, 2)}\n`);
     console.log(`${Object.keys(tempos).length} tempos em ${arquivo}`);
@@ -125,9 +150,9 @@ export function escolher(pedido, testes, tempos, quais = RAPIDOS) {
 }
 
 function principal(args) {
-  if (args[0] === '--medir' && args.length > 1) return medir(args.slice(1));
+  if (args[0] === '--medir') return medir(args.slice(1));
   const pedido = args[0] ?? '', [, i, n] = pedido.match(/^(\d+)\/(\d+)$/) ?? [];
-  if (pedido !== 'rapidos' && !(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs rapidos | <parte>/<total> | --medir <run>…');
+  if (pedido !== 'rapidos' && !(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs rapidos | <parte>/<total> | --medir [<run>…]');
   const listar = (...resto) => execFileSync('pnpm', ['exec', 'playwright', 'test', '--list', ...resto], { cwd: `${RAIZ}/web`, encoding: 'utf8', maxBuffer: 1 << 26 });
   const tudo = listar();
   const testes = lerLista(tudo);

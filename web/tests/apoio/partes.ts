@@ -8,7 +8,8 @@ const SEGUNDOS: Readonly<Record<string, number>> = tempos;
 
 /**
  * O grupo rápido, que segura a publicação (`tools/testes.sh rapidos`), é a suíte menos estes: os que têm tempo
- * medido no `tempos.json`, que só guarda os pesados. Arquivo novo, sem tempo, entra no rápido.
+ * medido no `tempos.json`, que só guarda os pesados. Arquivo novo, sem tempo, entra no rápido;
+ * se pesa, o CI avisa (`AvisoDeArquivosPesados`).
  */
 export const PESADOS: readonly string[] = Object.keys(tempos).map((nome) => `tests/${nome}`);
 
