@@ -38,8 +38,9 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
+import { GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
 import { aguaMenor, aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
-import { CHAVE_DO_TRACO, DECLARA_TRACO, FORCA_DO_FIO, FORCA_DO_TRACO, GLSL_TRACO } from './agua_traco';
+import { CHAVE_DO_TRACO, DECLARA_TRACO, FORCA_DO_TRACO, GLSL_TRACO } from './agua_traco';
 import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
 import { DECLARA_DOBRA, FECHA_DOBRA, GLSL_DOBRA } from './agua_dobra';
@@ -109,25 +110,6 @@ export const NOME_NEVOA_DA_QUEDA = 'quedas-graos';
 function coresNaMatriz(m: THREE.Matrix3, c: CoresDaAgua): void {
   m.fromArray([...new THREE.Color(c.rasa).toArray(), ...new THREE.Color(c.funda).toArray(), ...c.absorcao]);
 }
-
-/**
- * A cor da água do lugar: `tinta` é quanto ela tem de lodo e de folhas (`fundosEm`), e o resto é a clara. Devolve a
- * rasa, a funda e a absorção, uma por coluna. O fundo vivo a usa também: ele se pinta já compensado pela água de cima.
- */
-export const GLSL_CORES_DA_AGUA = `uniform vec3 uAguaRasa;
-uniform vec3 uAguaFunda;
-uniform vec3 uAguaAbsorcao;
-uniform mat3 uAguaLodo;
-uniform mat3 uAguaFolhas;
-// A fundura que se vê: o lago é raso, mas a água o pinta fundo, mais numas manchas largas que noutras.
-float aguaFunda(float p, vec2 xz) {
-  float m = 0.5 + 0.3 * sin(xz.x * 0.52 + xz.y * 0.31 + 1.4 * sin(xz.y * 0.37 - xz.x * 0.19)) + 0.2 * sin(xz.y * 0.83 - xz.x * 0.47 + 1.1 * sin(xz.x * 0.61));
-  return p + smoothstep(0.06, 0.32, p) * (1.0 - 0.8 * smoothstep(0.45, 1.1, p)) * mix(0.2, 0.95, clamp(m, 0.0, 1.0));
-}
-mat3 aguaCores(vec2 tinta) {
-  return mat3(uAguaRasa, uAguaFunda, uAguaAbsorcao) * (1.0 - tinta.x - tinta.y) + uAguaLodo * tinta.x + uAguaFolhas * tinta.y;
-}
-`;
 
 /** O quanto da onda sobra no reflexo com a nitidez no máximo. */
 const CALMA_NITIDA = 0.35;
@@ -728,9 +710,12 @@ uniform vec3 uAguaLuz;
 uniform vec3 uAguaCeu;
 uniform vec3 uAguaRasaAntiga;
 uniform vec3 uAguaFundaAntiga;
-${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua;
+${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}varying vec3 vTintaAgua;
 // A cor da água deste ponto (aguaCores), e o reflexo e o brilho dela.
 mat3 aguaAqui;
+// Quanto a água é das que ficam como são, a turva e a poça de chuva, e a fundura a mais das outras (aguaAMais).
+float aguaDeSempre = 0.0;
+float fundaAMais = 0.0;
 vec2 aguaEspelha;
 #ifdef BEIRA_POCA
 uniform mat3 uAguaPoca;
@@ -927,8 +912,8 @@ ${GLSL_CORPO_REFLETIDO}`,
         `#include <color_fragment>
   {
     float cobertura = diffuseColor.a;
-    // A profundidade sai da posição da cor na reta codificada na malha e
-    // escolhe entre a cor rasa e a funda da paleta.
+    // A profundidade escolhe entre a cor rasa e a funda da paleta. Na poça e no Artístico ela sai da posição da
+    // cor na reta codificada na malha; no resto, é a que se vê.
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
     aguaAqui = aguaCores(vTintaAgua.xy);
@@ -937,12 +922,23 @@ ${GLSL_CORPO_REFLETIDO}`,
     aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
     aguaEspelha = mix(aguaEspelha, uAguaPocaEspelha, vTintaAgua.z);
 #endif
-    #ifdef BEIRA_POCA
-    profCor = mix(clamp(aguaFunda(max(vProfAgua, 0.0), vAguaXZ) / 1.25, 0.0, 1.0), profCor, vTintaAgua.z);
-#else
-    profCor = clamp(aguaFunda(max(vProfAgua, 0.0), vAguaXZ) / 1.25, 0.0, 1.0);
-#endif
     diffuseColor.rgb = mix(aguaAqui[0], aguaAqui[1], profCor);
+#ifdef AGUA_PLANA
+#else
+    aguaDeSempre = clamp(vTurvoAgua, 0.0, 1.0);
+#ifdef BEIRA_POCA
+    aguaDeSempre = max(aguaDeSempre, vTintaAgua.z);
+#endif
+    float fundura = max(vProfAgua, 0.0);
+    if (aguaDeSempre < 1.0) fundaAMais = (1.0 - aguaDeSempre) * aguaAMais(fundura, vAguaXZ);
+#ifdef BEIRA_POCA
+    diffuseColor.rgb = mix(aguaCorpo(aguaAqui, fundura + fundaAMais), diffuseColor.rgb, vTintaAgua.z);
+#else
+    diffuseColor.rgb = aguaCorpo(aguaAqui, fundura + fundaAMais);
+#endif
+    // A turva espelha um pouco mais o céu que as outras.
+    aguaEspelha.x *= 1.0 + 0.25 * clamp(vTurvoAgua, 0.0, 1.0);
+#endif
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
     float recorte = 1.0;
@@ -1102,6 +1098,11 @@ ${FECHA_DOBRA}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(u
     1.0,
     0.058 * sin(vAguaXZ.x * 0.52 - vAguaXZ.y * 0.93 + uAguaTempo * 0.45)
   );
+  // Na água turva e na poça a onda é mais curta e viva.
+  if (aguaDeSempre > 0.0) normalAgua.xz = mix(normalAgua.xz, vec2(
+    0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo),
+    0.045 * sin(vAguaXZ.x * 0.9 - vAguaXZ.y * 1.6 + uAguaTempo * 0.72)
+  ), aguaDeSempre);
   // A4: terceira direção não comensurável quebra a repetição das duas ondas;
   // só a normal muda. Mantém a ondulação pequena da refração e do R2 nítido.
   float ondaCurta = sin(dot(vAguaXZ, vec2(-2.63, 1.17)) - uAguaTempo * 1.23);
@@ -1123,23 +1124,23 @@ ${LUZ_DA_CORREDEIRA}#endif
     // A6: a lama em suspensão do pântano absorve muito mais (e mais o azul):
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
-    float profVista = mix(aguaFunda(profAgua, vAguaXZ), profAgua, turvo);
-#ifdef BEIRA_POCA
-    profVista = mix(profVista, profAgua, vTintaAgua.z);
-#endif
-    vec3 transm = exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) * (profVista / max(0.35, vistaAgua.y)));
-    // Cáusticas: a rede clara no leito raso e só com luz; some no fundo.
+    vec3 absorve = mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) / max(0.35, vistaAgua.y);
+    vec3 transm = exp(-absorve * (profAgua + fundaAMais));
+    // Cáusticas: a rede clara no leito raso e só com luz; some no fundo, e na poça vai mais longe.
     // Uma textura de células de 128² que repete a cada ~3,3 u, lida duas vezes
     // em escalas e derivas diferentes: o mínimo das duas dá linhas finas que se
     // cruzam e mudam devagar. A onda entorta as duas leituras.
-    vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
-    float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
-    float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
-    float causticaRede = min(1.0, min(k1, k2) * 1.5);
-    float caustica = causticaRede *
-                     smoothstep(0.01, 0.05, profAgua) * 0.4 * (1.0 - smoothstep(0.08, 0.22, profAgua)) *
+    // Onde ela não chega, e é quase todo o lago, a textura nem se lê.
+    float caustica = smoothstep(0.01, 0.05, profAgua) * mix(0.4 * (1.0 - smoothstep(0.08, 0.22, profAgua)), 1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua), aguaDeSempre) *
                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
                      (1.0 - turvo);
+    if (NO_QUADRADO(caustica) > 0.0) {
+      vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
+      float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
+      float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
+      float causticaRede = min(1.0, min(k1, k2) * 1.5);
+      caustica *= causticaRede;
+    }
     vec3 corpoAgua = outgoingLight;
     float alfaAgua = 1.0;
 #ifdef AGUA_MENOR
@@ -1167,7 +1168,9 @@ ${LUZ_DA_CORREDEIRA}#endif
 #endif
       vec4 fundoAqui = texture2D(tAguaFundo, uvFundo);
       vec4 fundoDesv = texture2D(tAguaFundo, uvFundo + desvio);
-      vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+      vec4 atras = mix(fundoAqui, fundoDesv, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+      float acima = aguaAcima(atras.a);
+      vec3 fundo = acima * fundaAMais > 0.0 ? aguaAcimaDoLeito(atras.rgb, acima, absorve * fundaAMais, corpoAgua) : atras.rgb;
       fundo *= 1.0 + caustica * 0.65;
       outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
     } else {
@@ -1217,10 +1220,10 @@ ${LUZ_DA_CORREDEIRA}#endif
         float crista = 0.5 + 0.5 * sin(fase);
         crista *= crista; crista *= crista;
         marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;
-        refletido *= 1.0 + 0.22 * marolaLago;
+        refletido *= 1.0 + mix(0.22, 0.12, aguaDeSempre) * marolaLago;
       }
     }
-    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + 0.75 * marolaLago), 0.0, 0.9) * semEspuma;
+    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + mix(0.75, 0.45, aguaDeSempre) * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
@@ -1249,12 +1252,12 @@ ${LUZ_DA_CORREDEIRA}#endif
   {
     float traco = aguaTraco(tracoMargem, tracoObjeto, fwidth(vec2(tracoMargem, tracoObjeto)), vAguaXZ, uAguaTempo);
     vec2 andaP = fwidth(vAguaXZ);
-    traco = max(traco, ${FORCA_DO_FIO} * smoothstep(0.3, 0.55, tracoMargem) * aguaFios(vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y)));
 #ifdef BEIRA_VIVA
-    traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
+    float onde = aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
 #else
-    traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
+    float onde = aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
 #endif
+    traco = max(traco, aguaFios(tracoMargem, onde, vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y))) * onde;
     outgoingLight = mix(outgoingLight * (1.0 - rastroNovo.z), aguaCorDoTraco(uAguaLuz), ${FORCA_DO_TRACO} * max(traco, rastroNovo.w));
   }
 #endif

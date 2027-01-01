@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { GLSL_CORES_DA_AGUA, luzAgua } from './agua_relevo_view';
+import { ALFA_DA_PECA, ALFA_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
+import { luzAgua } from './agua_relevo_view';
 import { BOIA_VIES } from './grama_view';
 import { limitarGeometria } from './limites_geometria';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
-import { ALFA_LEITO } from './terreno_relevo_view';
 import { DESENHO_DO_FUNDO, pixelsDoFundo } from './sim/fundo_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { BOIA, MOLE, type FundoVivo, type MalhaDoFundo } from './sim/mapa/fundo_vivo';
@@ -19,7 +19,9 @@ import { colisorDaForma, type ColisorMundo } from './sim/contato';
  *
  * A água pinta o que está atrás dela pela profundidade do LEITO. O que está mais alto que ele sairia escuro demais,
  * então a parte de baixo d'água se pinta já compensada: `cor × razão − corpo × (razão − 1)`, com a razão da absorção
- * no trecho entre a peça e o leito. Ela depende só dessa altura, e por isso segue certa quando a cheia sobe.
+ * no trecho entre a peça e o leito. Ela depende só dessa altura, e por isso segue certa quando a cheia sobe. Aqui entra só
+ * a fundura de verdade: a que a água soma à vista (`aguaAMais`) não cabe nos 8 bits da cena, e quem compõe a desconta pelo
+ * alfa, que diz a que altura da água a peça está.
  */
 
 /** A lentilha se abre em volta do animal até esta distância (u) do centro dele. */
@@ -41,9 +43,6 @@ varying vec3 vFundo;
 varying vec3 vFundoMundo;
 varying vec2 vFundoTinta;
 `;
-
-/** O corpo da água sobre a peça, na mesma conta da lâmina: a cor do vértice dela e a luz que ela espalha. */
-const LUZ_DO_CORPO = 0.8;
 
 function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUniforms, { uBeiraCheia, uBeiraSecura }: Record<string, THREE.IUniform>): THREE.MeshLambertMaterial {
   const desenho = new THREE.DataTexture(pixelsDoFundo(), DESENHO_DO_FUNDO.largo, DESENHO_DO_FUNDO.alto, THREE.RGBAFormat);
@@ -95,17 +94,19 @@ function materialDoFundo(chao: Record<string, THREE.IUniform>, nuvens: NuvensUni
       if (fundoBoia) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.72, 0.32) * (dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * 2.1 + 0.04), 0.6 * uBeiraSecura);
       vec3 fundoSemNeve = diffuseColor.rgb;`],
       ['#include <opaque_fragment>', `#include <opaque_fragment>
+      float fundoAltura = 0.0;
       if (fundoNaAgua && !fundoBoia) {
         vec3 vistaFundo = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vFundoMundo) : -uAguaCamDir;
         float turvoFundo = clamp(vFundo.z, 0.0, 1.0);
         mat3 cores = aguaCores(vFundoTinta);
-        float fundura = max(vFundo.x + vFundo.y, 0.001), vistaFunda = mix(aguaFunda(fundura, vFundoMundo.xz), fundura, turvoFundo);
-        vec3 razao = exp(mix(cores[2], uAguaAbsorcaoTurva, turvoFundo) * (max(vFundo.x, 0.0) * vistaFunda / fundura) / max(0.35, vistaFundo.y));
-        vec3 corpoFundo = mix(mix(cores[0], cores[1], clamp(vistaFunda / 1.25, 0.0, 1.0)), uAguaTurva, turvoFundo) * uAguaLuz * ${LUZ_DO_CORPO.toFixed(2)};
+        float altura = max(vFundo.x, 0.0), fundura = max(vFundo.x + vFundo.y + uBeiraCheia, 0.001);
+        vec3 razao = exp(mix(cores[2], uAguaAbsorcaoTurva, turvoFundo) * altura / max(0.35, vistaFundo.y));
+        vec3 corpoFundo = aguaCorpoAceso(cores, fundura + (1.0 - turvoFundo) * aguaAMais(fundura, vFundoMundo.xz), uAguaTurva, turvoFundo, uAguaLuz);
         gl_FragColor.rgb = max(gl_FragColor.rgb * razao - corpoFundo * (razao - 1.0), 0.0);
+        fundoAltura = clamp(altura / fundura, 0.0, 1.0);
       }
       // A marca do leito: a onda entorta a peça junto com ele.
-      if (fundoNaAgua) gl_FragColor.a = ${ALFA_LEITO.toFixed(2)};`],
+      if (fundoNaAgua) gl_FragColor.a = ${ALFA_LEITO} + ${ALFA_DA_PECA} * fundoAltura;`],
     ],
   }));
   return mat;

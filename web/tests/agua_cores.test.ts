@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
-import { atualizarLuzDaAgua, configurarEstiloAgua, geometriaPocas, GLSL_CORES_DA_AGUA, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarLuzDaAgua, configurarEstiloAgua, geometriaPocas, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { ALFA_CHAO, ALFA_DA_PECA, ALFA_LEITO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from '../src/agua_fundura';
 import { ESTILO_PADRAO, lerEstilo, type CoresDaAgua } from '../src/estilo';
 import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
 import { fundosEm } from '../src/sim/mapa/fundo_lago';
@@ -21,8 +22,6 @@ import { compilar } from './apoio/shader';
 /** A cor da água de cada fundo: só no lago dele, até a linha d'água, na cheia também; o rio é claro, e a poça, a dela. */
 
 const L = 16, A = ESTILO_PADRAO.agua;
-/** A luz com que a lâmina acende o corpo da água (`corpoAgua`). */
-const LUZ_DO_CORPO = 0.8;
 const linear = (h: string): number[] => new THREE.Color(h).toArray();
 const colunas = (c: CoresDaAgua): number[][] => [linear(c.rasa), linear(c.funda), c.absorcao];
 const luzDoDia = (semLua = 0): void => atualizarLuzDaAgua(0, new THREE.Color(1, 1, 1), new THREE.Color(), new THREE.PerspectiveCamera(), undefined, undefined, undefined, semLua);
@@ -101,19 +100,71 @@ describe('a cor da água', () => {
     for (let i = 0; i < lida.count; i++) expect([lida.getX(i), lida.getY(i)]).toEqual([dela[4 * i] / 255, dela[4 * i + 1] / 255]);
     const { fragmentShader: texto, vertexShader } = compilar((dono.children[0] as THREE.Mesh).material as THREE.Material);
     expect(vertexShader).toContain('vFundoTinta = tinta;');
-    const conta = trecho(texto, 'if (fundoNaAgua && !fundoBoia) {', '// A marca do leito');
-    for (const [tinta, c] of [[[0, 0], A], [[1, 0], A.lodo], [[0, 1], A.folhas]] as const) {
-      const g = new Glsl(`${GLSL_CORES_DA_AGUA}uniform float uAguaOlho; uniform vec3 uAguaCamPos; uniform vec3 uAguaCamDir; uniform vec3 uAguaAbsorcaoTurva; uniform vec3 uAguaTurva; uniform vec3 uAguaLuz; varying vec3 vFundo; varying vec3 vFundoMundo; varying vec2 vFundoTinta; uniform vec4 peca; vec4 gl_FragColor;\nvoid roda() { gl_FragColor = peca; bool fundoNaAgua = true; bool fundoBoia = false; ${conta} }`).por({
+    const conta = trecho(texto, 'float fundoAltura = 0.0;', '// A marca do leito') + trecho(texto, 'if (fundoNaAgua) gl_FragColor.a =', 'fundoAltura;') + 'fundoAltura;';
+    // A cena guarda 8 bits: o que passa de 1 se corta, e o resto cai no degrau mais perto.
+    const naCena = (n: number): number => { const l = new THREE.Color(Math.min(1, n), 0, 0).convertLinearToSRGB(); l.r = Math.round(l.r * 255) / 255; return l.convertSRGBToLinear().r; };
+    const PECA = [0.3, 0.26, 0.2], TONA = 0.06, ALTA = 0.34;
+    let maior = 0;
+    for (const [tinta, c] of [[[0, 0], A], [[1, 0], A.lodo], [[0, 1], A.folhas]] as const) for (const cheia of [0, 0.15]) for (let k = 0; k < 12; k++) {
+      const xz = [3.7 * k, 9.1 - 2.9 * k], fundura = ALTA + TONA + cheia;
+      const g = new Glsl(`${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}uniform float uBeiraCheia; uniform float uAguaOlho; uniform vec3 uAguaCamPos; uniform vec3 uAguaCamDir; uniform vec3 uAguaAbsorcaoTurva; uniform vec3 uAguaTurva; uniform vec3 uAguaLuz; varying vec3 vFundo; varying vec3 vFundoMundo; varying vec2 vFundoTinta; uniform vec4 peca; vec4 gl_FragColor;\nvoid roda() { gl_FragColor = peca; bool fundoNaAgua = true; bool fundoBoia = false; ${conta} }`).por({
         uAguaRasa: u.uAguaRasa.value.toArray(), uAguaFunda: u.uAguaFunda.value.toArray(), uAguaAbsorcao: u.uAguaAbsorcao.value.toArray(), uAguaLodo: u.uAguaLodo.value.elements, uAguaFolhas: u.uAguaFolhas.value.elements,
-        uAguaOlho: 0, uAguaCamPos: [0, 0, 0], uAguaCamDir: [0, -1, 0], uAguaAbsorcaoTurva: A.absorcaoTurva, uAguaTurva: [0, 0, 0], uAguaLuz: [1, 1, 1], vFundo: [0.1, 0.5, 0], vFundoMundo: [0, 0, 0], vFundoTinta: tinta, peca: [0.5, 0.45, 0.4, 1],
+        uAguaOlho: 0, uAguaCamPos: [0, 0, 0], uAguaCamDir: [0, -1, 0], uAguaAbsorcaoTurva: A.absorcaoTurva, uAguaTurva: [0, 0, 0], uAguaLuz: [1, 1, 1], uBeiraCheia: cheia, vFundo: [ALTA, TONA, 0], vFundoMundo: [xz[0], 0, xz[1]], vFundoTinta: tinta, peca: [...PECA, 1],
       });
       g.funcao('roda')();
-      const cor = g.ler('gl_FragColor') as number[], funda = colunas(c)[1];
-      // A lâmina, na mesma conta dela: o corpo da água (a cor funda a 0,6 u) e a absorção até o leito, 0,1 u abaixo da peça.
-      [0.5, 0.45, 0.4].forEach((n, e) => {
-        const corpo = funda[e] * LUZ_DO_CORPO, passa = (y: number): number => Math.exp(-c.absorcao[e] * y);
-        expect(cor[e] * passa(0.6) + corpo * (1 - passa(0.6))).toBeCloseTo(n * passa(0.5) + corpo * (1 - passa(0.5)), 4);
+      const saiu = g.ler('gl_FragColor') as number[], alfa = Math.round(saiu[3] * 255) / 255, aMais = g.funcao<number>('aguaAMais')(fundura, xz);
+      maior = Math.max(maior, aMais);
+      // O fundo vivo segue sendo leito para a refração, e a tona é o teto do alfa dele.
+      expect(alfa).toBeLessThan(0.5);
+      const corpo = g.funcao<number[]>('aguaCorpoAceso')(g.funcao<number[][]>('aguaCores')(tinta), fundura + aMais, [0, 0, 0], 0, [1, 1, 1]), acima = g.funcao<number>('aguaAcima')(alfa);
+      expect(acima).toBeCloseTo(ALTA / fundura, 1);
+      const visto = g.funcao<number[]>('aguaAcimaDoLeito')(saiu.slice(0, 3).map(naCena), acima, c.absorcao.map((n) => n * aMais), corpo);
+      // A lâmina por cima, e o que ela devia deixar ver: a peça sob a água que há sobre ela, com a parte da fundura a mais que lhe cabe.
+      PECA.forEach((n, e) => {
+        const passa = (y: number): number => Math.exp(-c.absorcao[e] * y), toda = passa(fundura + aMais), sua = passa((TONA + cheia) * (1 + aMais / fundura));
+        expect(visto[e] * toda + corpo[e] * (1 - toda)).toBeCloseTo(n * sua + corpo[e] * (1 - sua), 1.7);
       });
+    }
+    // Passou por uma mancha funda, onde a compensação inteira não caberia na cena.
+    expect(maior).toBeGreaterThan(0.6);
+  });
+
+  it('a fundura a mais é do meio do lago: nada na beira, e quanto mais fundo, mais fundo se vê', () => {
+    const aMais = new Glsl(GLSL_CORES_DA_AGUA).funcao<number>('aguaAMais'), vistas: number[] = [];
+    for (let k = 0; k < 60; k++) {
+      const xz = [7.3 * k - 200, 130 - 4.1 * k];
+      expect(aMais(0.05, xz)).toBe(0);
+      vistas.push(aMais(0.33, xz));
+      let antes = 0;
+      for (let p = 0; p < 2.5; p += 0.02) {
+        const ve = p + aMais(p, xz);
+        expect(ve, `${p} em ${xz}`).toBeGreaterThanOrEqual(antes);
+        antes = ve;
+      }
+    }
+    expect([Math.min(...vistas) < 0.4, Math.max(...vistas) > 0.75]).toEqual([true, true]);
+  });
+
+  it('o que não é chão nem peça do fundo perde a fundura a mais inteira; o leito e o chão que a cheia cobre, nada', () => {
+    const acima = new Glsl(GLSL_ACIMA_DO_LEITO).funcao<number>('aguaAcima');
+    // Como a cena os guarda, em 8 bits.
+    const lido = (a: number): number => acima(Math.round(a * 255) / 255);
+    expect(lido(1)).toBe(1);
+    for (const a of [ALFA_LEITO, ALFA_CHAO]) expect(lido(a)).toBeLessThan(0.01);
+    expect(acima(ALFA_LEITO + ALFA_DA_PECA)).toBeCloseTo(1, 5);
+  });
+
+  it('a turva e a poça de chuva ficam fora da fundura a mais, e a onda, a marola e a cáustica leem o mesmo número', () => {
+    for (const [turvo, poca, sobra] of [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0.5, 0, 0.5]] as const) {
+      const texto = compilar(materialAguaRasa()).fragmentShader, conta = trecho(texto, 'aguaDeSempre = clamp(vTurvoAgua', '#ifdef BEIRA_POCA\n    diffuseColor.rgb = mix(aguaCorpo');
+      const g = new Glsl(`${GLSL_CORES_DA_AGUA}varying float vTurvoAgua; varying vec3 vTintaAgua; varying float vProfAgua; varying vec2 vAguaXZ; float aguaDeSempre; float fundaAMais;\nvoid roda() { ${conta} }`, ['BEIRA_POCA'])
+        .por({ vTurvoAgua: turvo, vTintaAgua: [0, 0, poca], vProfAgua: 0.33, vAguaXZ: [5, 7] });
+      g.funcao('roda')();
+      // Lidos antes da outra chamada, que zera os globais.
+      const [deSempre, aMais] = [g.ler('aguaDeSempre'), g.ler('fundaAMais')], inteira = g.funcao<number>('aguaAMais')(0.33, [5, 7]);
+      expect(deSempre).toBe(1 - sobra);
+      expect(inteira).toBeGreaterThan(0.1);
+      expect(aMais).toBeCloseTo(sobra * inteira, 5);
     }
   });
 });

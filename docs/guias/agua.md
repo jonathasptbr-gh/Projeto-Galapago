@@ -11,7 +11,7 @@ A lâmina desenha, com o mesmo material, a água fixa dos rios e lagos e a simul
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_menor.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_menor.ts`, `agua_fundura.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -63,7 +63,8 @@ Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta d
 - **A linha se corta no pixel cheio:** a gêmea grava em 1/3 a distância até a margem e até o objeto mais perto, e a lâmina que compõe corta o fio por elas (`aguaTraco`). Cortado em 1/3, ele sairia borrado.
 - **Na beira** são dois: o da margem e, às vezes, um mais fraco para dentro. A quebra anda devagar ao longo deles. Em volta da pedra na água parada, ele é a linha de contato. Na corrente, a [espuma do obstáculo](#rastro-e-obstáculos) continua.
 - **Onde não entra** (`aguaTracoOnde`): na água branca, na corredeira e na poça de chuva; na água turva fica fraco. O que afunda o leva para dentro de si, até sumir.
-- **Custo:** a conta só roda na faixa do fio (`DA_MARGEM`) e a menos de 0,16 u de um objeto.
+- **Na correnteza mansa** (`aguaFios`, operador), poucos riscos curtos e lisos no rumo da água, longe da margem: cada um nasce num ponto de uma célula do mundo, anda um pouco sem sair dela e some. O giro é em volta desse ponto; girar o ruído do mundo os esticava.
+- **Custo:** a conta só roda na faixa do fio (`DA_MARGEM`), a menos de 0,16 u de um objeto e, no meio do rio, nas faixas das células em que cabe um risco.
 
 **Armadilhas:**
 
@@ -97,15 +98,15 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 ### Corpo e fundo
 
 - **Cores** (`agua` em [`estilo.json`](../../dados/estilo.json), operador): cada água tem a rasa, a funda e a absorção, com que o fundo se perde canal a canal na profundidade. Pouco reflexo, para o fundo aparecer.
-  - **A clara** vale no rio, na cachoeira e nos lagos de plantas, pedra e areia; **a de lodo**, esverdeada, e **a de folhas**, cor de chá, só no lago delas. `tintaAgua` diz por vértice quanto há de cada uma, e `aguaCores` mistura.
+  - **Fundura que se vê** (`aguaAMais`, operador): o lago é raso, mas a cor e a absorção usam uma fundura maior, em manchas largas. A água turva e a poça (`aguaDeSempre`) ficam de fora, também da onda mais larga.
+  - **Ela é só do chão:** o que está acima dele a perde conforme a altura, que vai no alfa da cena (`ALFA_LEITO`, `ALFA_DA_PECA`), e quem compõe a desconta (`aguaAcimaDoLeito`).
+  - **A clara** vale no rio, na cachoeira e nos lagos de plantas, pedra e areia; **a de lodo**, mais verde, e **a de folhas**, verde-azulada, só no lago delas. `tintaAgua` diz por vértice quanto há de cada uma, e `aguaCores` mistura.
   - **A poça** tem a dela, mais azul e com mais reflexo: rasa demais, a clara não se veria. A água turva usa outra curva.
   - **A cheia**, e a cratera ao lado da água, levam a cor do rio ou do lago mais perto, que passa à da poça de 1 a 4 u da beira (`campoDaCorDoRio`).
-- **Refração:** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
-- A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`): é ela que a lê.
+- **Refração:** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar. A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`).
 - **O fundo é o leito:** a lama do banhado e a da chuva, como a da beira, param até ~0,35 u água adentro (`relevoLamaEntra`). Mais fundo, apareciam em manchas de borda reta e escureciam o lago.
-- A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
-- **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
-- **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
+- A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo. **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
+- **Cáustica:** uma rede de luz fraca só no raso da beira (na poça, também no fundo), mais fraca junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 - **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `agua_menor` (a refração e a cor que o fundo atravessa) e `agua_medicao` (a cáustica).
 
 ### Fundo vivo
@@ -123,7 +124,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
   - **pedra:** grupos de uma pedra maior e até três menores, sempre debaixo d'água, seixos, e laje rachada no leito, em manchas; planta e seixo não nascem por dentro delas; no lago fundo as pedras crescem;
   - **areia:** poucos seixos, um galho ou uma planta.
 - **Folha e seixo são cartões** que seguem o chão canto a canto; planta e pedra, formas simples. Só tronco, galho e pedra fazem sombra.
-- **O que está na água se pinta compensado** pela água de cima, na cor dela (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
+- **O que está na água se pinta compensado** pela água de cima, na cor dela (`fundo_vivo_view`), só pela altura sobre o leito e pela fundura de verdade: vale também na cheia. A cena tem 8 bits: a compensação da fundura a mais estouraria neles, e por isso fica para quem compõe.
 - Ele se desenha antes da lâmina: por isso a câmera da água se põe antes da cena (`ligarAguaDoQuadro`).
 - **Troncos por lago** (`troncosDoLago`): no lodo, nenhum a quatro, e na mata, até dois, pelo sorteio e pelo tamanho do lago, a `ENTRE_TRONCOS` uns dos outros e de tipos diferentes: encostado, à flor d'água, toco ou afundado (este não na água turva).
 - **O que sai da água sustenta** (`troncoQueSustenta`): é [ponte](criatura.md#contato-e-pulo-automático-r7) para quem segue o tronco ou cai do pulo nele; quem o cruza nadando passa reto, na altura da água. A cheia que o cobre desfaz a ponte; toco e afundado não são. Não abriga nem cria larva.
@@ -138,8 +139,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
   - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também a barriga; a pedra ou planta rente ao corpo não o tapa.
   - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
   - Só com água perto: o nível é o da que ele pisa; no seco, o do rio ou lago a até 7 u (`nivelDoRioPerto`, pela malha da lâmina) ou o da poça ao pé dele (`aoPeDe`). No rio e no lago sai a 80% (`FORCA_NO_LAGO`).
-- **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
-- Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
+- **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela. Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
 **Conferir:** ⚙ › TELEPORTE › **LAGO**, com ela na beira e a nado, e uma poça na chuva; teste `agua_reflexo.spec.mjs`.
 
@@ -203,7 +203,7 @@ Arquivos: `sim/agua_fluidez.ts`, `agua_corredeira.ts`
 Pluma e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
-- **No rio manso não há desenho da corrente** no Natural (operador): quem a mostra são a espuma das pedras, a água branca e as ondas. O ruído da água branca (`aguaRiscos`) a segue em duas fases que se revezam, para não esticar.
+- **No rio manso** do Natural, a corrente são os poucos riscos do [traço branco](#traço-branco), a espuma das pedras e as ondas. O ruído da água branca (`aguaRiscos`) a segue em duas fases que se revezam, para não esticar.
 - **Corredeira** (R48): onde o rio desce depressa, a lâmina faz ondas, sobe na cara da pedra, sem a cobrir, e afunda atrás dela, com branco nas cristas e na esteira.
   - No tronco comprido, só a esteira de sempre (o toco curto que sai da água conta como pedra, `bravaTemPedra`).
   - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz, na borda da cachoeira e junto da margem. Com ela cheia, as cristas tomam o lugar da água branca lisa.

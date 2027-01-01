@@ -829,7 +829,7 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
 }
 
 /** De noite o peixe é uma silhueta mais escura que a água em qualquer lua (fração da luz do lugar), e o inseto, um ponto claro sobre o capim. */
-const PEIXE_DE_NOITE = 0.35, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
+const PEIXE_DE_NOITE = 0.18, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
 
 /** Quanto o peixe da água plana (Artístico) a escurece, de dia e de noite, e a altura da cauda deitada: ela começa embaixo do corpo, que a tapa (à vista, pintaria duas vezes). */
 const PEIXE_PLANO = { dia: 0.36, noite: 0.55, cauda: -0.05 };
@@ -919,11 +919,11 @@ function criarMalhaAgua(): {
         #else
         if (vDado.x < 0.5) {
           // B51c: o peixe 3D — dorso escuro, flanco oliva, ventre mais claro; luz da face (chapada).
-          // B51d: tudo bem mais escuro (contraste com a água clara: o dorso quase preto-oliva).
-          if (vTom < 0.5) cor = vec3(0.06, 0.075, 0.05);
-          else if (vTom < 1.5) cor = vec3(0.17, 0.2, 0.14);
-          else if (vTom < 2.5) cor = vec3(0.3, 0.3, 0.25);
-          else cor = vec3(0.06, 0.065, 0.045);
+          // De dia, mais claro que a água, que é funda e escura: escuro, ele sumia nela.
+          if (vTom < 0.5) cor = vec3(0.13, 0.15, 0.09);
+          else if (vTom < 1.5) cor = vec3(0.33, 0.37, 0.25);
+          else if (vTom < 2.5) cor = vec3(0.5, 0.5, 0.42);
+          else cor = vec3(0.13, 0.135, 0.085);
           // De noite, sem os pisos do dia: a luz do lugar, já com a sombra.
           cor *= (0.45 + 0.75 * vLuzFace) * mix(vec3(0.65 + 0.35 * luz), ${PEIXE_DE_NOITE} * vLuzNoite, uElNoite);
           // O arranque acende o flanco (o brilho prateado que se vê de cima).

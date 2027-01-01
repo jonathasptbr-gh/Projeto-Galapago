@@ -10,9 +10,10 @@
  */
 import * as THREE from 'three';
 import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
+import { GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
 import { GLSL_AGUA_HASH } from './beira_viva_view';
 import { DOBRA_FAIXA, GLSL_DOBRA } from './agua_dobra';
-import { CHAVE_DO_TRACO, FORCA_DO_FIO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
+import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
 export const FATOR_DA_AGUA = 3;
@@ -77,18 +78,24 @@ uniform float uAguaRefracaoForca;
 uniform sampler2D tAguaA;
 uniform sampler2D tAguaK;
 uniform sampler2D tAguaD;
-#ifdef ${CHAVE_DO_TRACO}
+uniform vec3 uAguaLuz;
+uniform vec3 uAguaTurva;
+uniform vec3 uAguaAbsorcaoTurva;
+uniform vec3 uAguaCamPos;
+uniform vec3 uAguaCamDir;
+uniform float uAguaOlho;
+varying vec3 vAguaMundo;
+varying vec2 vAguaXZ;
+varying float vProfAgua;
+varying float vTurvoAgua;
+varying vec3 vTintaAgua;
+${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}#ifdef ${CHAVE_DO_TRACO}
 #include <fog_pars_fragment>
 uniform sampler2D tAguaT;
-uniform vec3 uAguaLuz;
 uniform float uAguaTempo;
-varying vec2 vAguaXZ;
 varying vec4 vFluxoAgua;
-varying float vTurvoAgua;
 #ifdef BEIRA_VIVA
 varying vec3 vCorredeira;
-#else
-varying vec3 vTintaAgua;
 #endif
 ${GLSL_AGUA_HASH}${GLSL_TRACO}${GLSL_DOBRA}#endif
 void main() {
@@ -109,19 +116,29 @@ void main() {
   vec4 fundoAqui = texture2D(tAguaFundo, uv);
   vec4 fundoDesv = texture2D(tAguaFundo, uv + desvio);
   // Só o leito desvia (o alfa da cena o marca), como na água cheia.
-  vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+  vec4 atras = mix(fundoAqui, fundoDesv, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+  vec3 fundo = atras.rgb;
+  float acima = aguaAcima(atras.a), turvo = clamp(vTurvoAgua, 0.0, 1.0), soTurva = turvo;
+#ifdef BEIRA_POCA
+  soTurva = max(soTurva, vTintaAgua.z);
+#endif
+  if (acima > 0.0 && soTurva < 1.0) {
+    mat3 cores = aguaCores(vTintaAgua.xy);
+    float prof = max(vProfAgua, 0.0), aMais = (1.0 - soTurva) * aguaAMais(prof, vAguaXZ), vista = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo).y : -uAguaCamDir.y;
+    fundo = aguaAcimaDoLeito(fundo, acima, mix(cores[2], uAguaAbsorcaoTurva, turvo) * (aMais / max(0.35, vista)), aguaCorpoAceso(cores, prof + aMais, uAguaTurva, turvo, uAguaLuz));
+  }
   float margem = d.b * inv * ${MARGEM_NO_ALVO.toFixed(2)} - 0.1, recorte = smoothstep(-0.02, 0.05, margem) * step(0.004, d.a);
   vec3 cor = (texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv;
 #ifdef ${CHAVE_DO_TRACO}
   float objeto = min(riscos.r, 0.5) * ${2 * OBJETO_MAX_NO_ALVO};
   float traco = aguaTraco(margem, objeto, fwidth(vec2(margem, objeto)), vAguaXZ, uAguaTempo);
-  traco = max(traco, ${FORCA_DO_FIO} * smoothstep(0.3, 0.55, margem) * aguaFios(vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y)));
-  if (traco > 0.0 || rastro.z + rastro.w > 0.0) {
 #ifdef BEIRA_VIVA
-    traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
+  float onde = aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
 #else
-    traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
+  float onde = aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
 #endif
+  traco = max(traco, aguaFios(margem, onde, vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y))) * onde;
+  if (traco > 0.0 || rastro.z + rastro.w > 0.0) {
     vec3 corTraco = aguaCorDoTraco(uAguaLuz);
 #ifdef USE_FOG
     corTraco = mix(corTraco, fogColor, smoothstep(fogNear, fogFar, vFogDepth));
