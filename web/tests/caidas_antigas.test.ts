@@ -49,6 +49,17 @@ describe('a malha da antiga', () => {
     expect(c[c.length - 1].alto[1] - c[0].baixo[1]).toBeGreaterThan(1.5);
   });
 
+  it.each(FORMAS)('%s: o pé aberto da árvore em pé não fica no tronco, como um anel de galhos partidos', (f) => {
+    // A conífera não abre o pé e tem galho de verdade ali.
+    const sobra = TRONCOS.filter((t) => !t.includes('Conifera')).flatMap((t) => {
+      const { v } = antiga(f, t), R = RAIO_CAIDO[f];
+      let fora = 0;
+      for (let i = 0; i < v.length; i += 3) if (v[i] > 0.3 && v[i] < 0.13 * COMPRIMENTO_CAIDO[f]) fora = Math.max(fora, Math.hypot(v[i + 1] - R, v[i + 2]));
+      return fora > 1.6 * R ? [`${t}: ${(fora / R).toFixed(2)}`] : [];
+    });
+    expect(sobra).toEqual([]);
+  });
+
   it.each(FORMAS)('%s: em toda espécie, no comprimento e no raio do contato, no chão e sem peça solta', (f) => {
     const L = COMPRIMENTO_CAIDO[f], R = RAIO_CAIDO[f];
     for (const t of TRONCOS) {

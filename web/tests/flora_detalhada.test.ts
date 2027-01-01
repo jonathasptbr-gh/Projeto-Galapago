@@ -404,7 +404,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
     expect([...vivos.keys()]).toEqual([]);
   });
 
-  it('o tronco recebe luz de casca redonda, a raiz guarda a quina, e a folha guarda a normal dela', () => {
+  it('o tronco e a raiz recebem luz de casca redonda, e a folha guarda a normal dela', () => {
     const asset = floraDoJogo(), sistema = criarFloraDeTeste(asset), nomes = Object.keys(asset.meshes).filter((n) => /^(Troncos_(?!caidos)|Raizes_|Sub_bosque_|F2_)/.test(n));
     const tipoDe = (n: string): TipoFlora => (n.startsWith('Troncos') ? 'tronco' : n.startsWith('Raizes') ? 'raiz' : n.startsWith('Sub') ? 'sub_bosque' : 'arbusto');
     const grupos = nomes.map((malha, inicio) => ({ malha, tipo: tipoDe(malha), sombra: true, inicio, quantidade: 1 })), n = grupos.length;
@@ -433,9 +433,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
     expect(Object.keys(medidos).sort()).toEqual(['arbusto', 'raiz', 'sub_bosque', 'tronco']);
     // Só a volta do tronco: as emendas não têm tampa para puxar a normal ao comprido.
     expect(Math.min(...medidos.tronco)).toBeGreaterThan(28);
-    // O fio da raiz tem três lados: só amacia ao comprido.
-    expect(Math.min(...medidos.raiz)).toBeGreaterThan(8);
-    expect(Math.max(...medidos.raiz)).toBeLessThan(25);
+    // O fio da raiz tem quatro lados: 45° da face ao canto.
+    expect(Math.min(...medidos.raiz)).toBeGreaterThan(38);
     expect(Math.max(...medidos.sub_bosque)).toBeLessThan(2);
     sistema.descartar();
   });

@@ -12,8 +12,9 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 - A largura cresce um pouco mais que a altura (`LARGURA_EXPOENTE`). Arvoreta, salgueiro, macieira, cerejeira e pereira param na faixa grande (`FAIXA_MAX`).
 - Árvore maior não custa triângulo: é a mesma malha instanciada. O tronco caído segue a mesma idade e nunca é mais grosso que o tronco ancião da janela.
 
-**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam. Os trechos dividem o anel, sem degrau, e a luz corre redonda até a dobra `DOBRA_DA_CASCA`; a raiz do barranco só amacia ao comprido.
+**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam. Os trechos dividem o anel, sem degrau, e a luz corre redonda até a dobra `DOBRA_DA_CASCA`, também na raiz do barranco.
 
+- **Pé** (`pe`, da [oficina](../../tools/flora/README.md)): uma pele só que nasce por dentro da casca e abre numa crista por raiz. Raiz em tubo lê como peça espetada, e a que corre baixa some no capim.
 - **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
 
 **Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](beira.md#plantas-da-beira)), em duas metades:
@@ -51,14 +52,14 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 
 | espécie | tronco | copa T3 |
 |---|---|---|
-| arvoreta | 246 | 388 |
-| bétula | 684 | 976 |
-| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 |
-| carvalho, castanheiro | 882 | 1 414–1 434 |
-| tília | 843 | 1 571–1 579 |
-| conífera | 1 533 | 1 223–1 243 |
-| mata | 1 758 | 1 685 |
-| salgueiro | 819 | 4 958 |
+| arvoreta | 206 | 388 |
+| bétula | 690 | 976 |
+| macieira, cerejeira, pereira | 773–834 | 1 065–1 246 |
+| carvalho, castanheiro | 895 | 1 414–1 434 |
+| tília | 937 | 1 571–1 579 |
+| conífera | 1 253 | 1 223–1 243 |
+| mata | 1 752 | 1 685 |
+| salgueiro | 756 | 4 958 |
 
 **Conferir:** `t3_folhagem.test.ts` (o jogo), `copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 
@@ -72,7 +73,6 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 ## Copa transparente diante do animal
 
 Arquivos: `oclusao_view.ts`
-
 Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](camera.md#câmera-próxima), a copa diante dela some inteira.
@@ -118,7 +118,7 @@ Dados: `corte.json`
 
 - **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
-- **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.
+- **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem touceira (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.
 - **Baque:** quem está embaixo sai de lado no fim da queda, sem se ferir (`sairDeLado`): pedra, outro tronco, paredão e água funda barram; sem saída, fica. No toque, `baques()` vive um quadro, em que o [ar](clima.md#vento-visível), o [som](arte.md#som) e o [susto](fauna.md#reação-a-pulo-vento-e-habilidade) o leem.
 - **Balanço** (`balancoDe`; bloco `balanco`): do toque em diante a ponta repica, o tronco se curva entre os apoios e as folhas balançam uns segundos; a fina mais que a grossa. É só desenho, na malha própria: contato e ponte já são os finais. Parada, ela dá lugar à deitada.
 - **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.

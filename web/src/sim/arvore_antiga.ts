@@ -195,7 +195,8 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
     return melhor;
   };
   const galhos = pecas.flatMap((g) => {
-    if (fuste.includes(g)) return [];
+    // O pé aberto desce do fuste ao chão: não é galho, e apodreceu com a ponta.
+    if (fuste.includes(g) || g.baixo[1] < y0) return [];
     const distancia = (p: V3): number => { const c = centroDoFuste(p[1]); return Math.hypot(p[0] - c[0], p[2] - c[2]); };
     const [base, ponta] = distancia(g.baixo) <= distancia(g.alto) ? [g.baixo, g.alto] : [g.alto, g.baixo];
     const preso = distancia(base) < 2.2 * grossoDoPe && base[1] > y0 + 0.06 * alto && base[1] < y1 - 0.04 * alto;
