@@ -1,17 +1,19 @@
 import { availableParallelism } from 'node:os';
 import { configDefaults, defineConfig } from 'vitest/config';
-import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos.ts';
+import { AvisoDeArquivosPesados, AvisoDeCasosLentos } from './tests/apoio/casos_lentos.ts';
 import { PESADOS, PartesPorTempo } from './tests/apoio/partes.ts';
 
 // No CI o dobro: o mesmo caso varia ~1,6× de uma máquina de lá para outra.
 const LIMITE_MS = process.env.CI ? 40_000 : 20_000;
+/** O grupo rápido, que segura a publicação (`partes.ts`). */
+const RAPIDOS = process.env.GALAPAGO_SUITE === 'rapidos';
 
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     // Só o grupo rápido tira arquivos, e só por esta variável; o completo é a suíte sem ela.
-    exclude: [...configDefaults.exclude, ...(process.env.GALAPAGO_SUITE === 'rapidos' ? PESADOS : [])],
+    exclude: [...configDefaults.exclude, ...(RAPIDOS ? PESADOS : [])],
     // Cede o laço de eventos entre casos (arquivo longo e síncrono derruba o RPC do worker).
     setupFiles: ['tests/ceder_laco.ts'],
     // Um worker por núcleo (o padrão do Vitest deixa um núcleo parado). Os
@@ -29,6 +31,8 @@ export default defineConfig({
     testTimeout: LIMITE_MS,
     hookTimeout: LIMITE_MS,
     // Dizer os `reporters` tira os do padrão: o do GitHub, que marca no run o caso que caiu, volta aqui.
-    reporters: ['default', ...(process.env.GITHUB_ACTIONS ? ['github-actions'] : []), new AvisoDeCasosLentos(LIMITE_MS)],
+    reporters: ['default', ...(process.env.GITHUB_ACTIONS ? ['github-actions'] : []), new AvisoDeCasosLentos(LIMITE_MS),
+      // O teto é do tempo do CI: a máquina de quem trabalha é outra.
+      ...(RAPIDOS && process.env.CI ? [new AvisoDeArquivosPesados()] : [])],
   },
 });
