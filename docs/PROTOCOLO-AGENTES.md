@@ -108,13 +108,13 @@ A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bu
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho**, enxuto ou completo, tem dono: a sessão que publicou (num conjunto, a do lote culpado). Ela acompanha o completo até o fim (`tools/estado.sh --ci`) e conserta ou reverte. Rodada que cedeu: vale a do commit mais novo.
 - **Espera única** depois do último push do lote: em segundo plano, para o Web, o Completo e o e2e local juntos, acordando no fim de todos ou na primeira falha.
-- **Fila:** com mais de uma sessão, a gerência dá a ordem. Com sessão de publicação aberta, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**; o relatório sai com a versão do conjunto. Sem ela, cada sessão publica o seu.
+- **Cada lote publica sozinho, assim que fica pronto** (operador): a própria sessão, sem esperar os outros. Push de outra ainda no Web: esperar o site dela, e só então o seu.
+- **Conjunto,** só quando os lotes mexem nas mesmas coisas ou o mundo recomeça (operador): a gerência abre a sessão de publicação, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**.
   - `node tools/juntar.mjs conferir <ramo>…` acusa conflito cedo; `juntar <destino> <ramo>…` faz um merge por lote, com os commits de cada um.
   - no conjunto rodam o gate enxuto uma vez e os e2e que os lotes tocam; o `juntar` já diz se a trava está fechada. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
   - conflito de código volta às donas dos ramos. Conjunto que falha: `culpado <ramo>… -- <comando do teste>` acha o lote, que sai e volta à dona; os outros seguem. Publicado, um lote sai com `git revert -m 1 <merge>` e só volta num ramo refeito a partir do `main`.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`.
-- O push vai num comando sozinho, exatamente assim: é o único que o operador liberou para todas as sessões (`.claude/settings.json`); forçar fica de fora.
+- Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`, num comando sozinho e exatamente assim: é o único que o operador liberou (`.claude/settings.json`); forçar fica de fora.
 - No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado. Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
@@ -139,7 +139,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 - **Sessão limpa** (operador, sem perguntar), com rigor em erro, retrabalho e limite, sem exceção por pressa. A gerência se mede e mede cada sessão (`context_usage` e `cost_usd` do `get_session`) a cada entrega e antes de cada pedido.
   - **Gerência:** na primeira metade do contexto, compacta (pede ao operador `/compact`); na segunda, ou se já compactou sozinha uma vez, troca de sessão na hora ou no fim de um ciclo (tema publicado).
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
-  - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
+  - **De publicação** (conjunto): sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - **Pedido novo só a sessão nova** (operador) se a antiga passou da metade do contexto ou de 25 pontos, se o operador recusou o que ela fez, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega e longe disso, volta a quem fez.
