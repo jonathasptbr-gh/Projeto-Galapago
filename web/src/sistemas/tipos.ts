@@ -279,7 +279,7 @@ export interface FaceDaEntrada {
 export interface FaceDaCriatura {
   readonly corpo: Corpo;
   /** Ela nasce em `pos` (px da simulação). */
-  nascer(pos: Vec2): Corpo;
+  nascer(pos: Vec2, animal?: Animal | null): Corpo;
   /** Onde o corpo estava no quadro anterior (px). */
   readonly antes: Readonly<Vec2>;
   /** O jogo esperou a janela de lá com ela já no ponto: o quadro que vem não a vê andar. */
@@ -290,7 +290,7 @@ export interface FaceDaCriatura {
   readonly comandos: Comandos;
   /** Pula sozinha o que a rota encontra. */
   ligarPuloAuto(on: boolean): void;
-  /** O animal que o jogador quer ser: vale já, e nas próximas aberturas. */
+  /** O animal que o jogador quer ser: vale já, e só nesta partida. */
   escolher(animal: Animal): void;
   /** Surge dormindo onde está, ou acorda e se levanta. */
   dormir(on: boolean): void;

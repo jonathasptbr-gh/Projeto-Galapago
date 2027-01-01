@@ -16,7 +16,7 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema, VistaD
 
 /** O passo da física (s): o mesmo em qualquer taxa de quadros. */
 const PASSO_S = 1 / 60;
-const CHAVE_PULO_AUTO = 'galapago-pulo-auto', CHAVE_ANIMAL = 'galapago-animal';
+const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 /** Deitada, ela amassa o mato: a largura dele, em partes da do lobo de pé, e quanto cresce por metro dela; e onde, em partes do comprimento, do meio à frente. */
 const NINHO = 1.2, NINHO_POR_METRO = 3, AO_LONGO = [-0.36, -0.12, 0.12, 0.36] as const;
 
@@ -75,11 +75,10 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       for (const a of ANIMAIS) atorDe(a).root.visible = a === corpo?.animal;
     },
 
-    nascer(pos: Vec2): Corpo {
+    nascer(pos: Vec2, animal?: Animal | null): Corpo {
       const novo = new Corpo(acoesJson as unknown as Defs);
       const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
       if (puloGuardado !== null) novo.puloAuto = puloGuardado === '1';
-      const guardado = lerEscolhaDoJogador(CHAVE_ANIMAL), animal = ANIMAIS.find((a) => a === guardado);
       if (animal) novo.vestir(animal);
       novo.pos = { ...pos };
       // A superfície fala em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
@@ -130,10 +129,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       pronto(corpo, 'criatura').puloAuto = on;
       gravarPreferencia(CHAVE_PULO_AUTO, on ? '1' : '0');
     },
-    escolher(animal: Animal): void {
-      vestir(animal);
-      gravarPreferencia(CHAVE_ANIMAL, animal);
-    },
+    escolher: vestir,
     dormir(on: boolean): void { dorme = surge = on; },
     noMato(): readonly [number, (readonly Ponto[])?] {
       const ator = atorDela(), { animal, pos, olhar } = pronto(corpo, 'criatura'), onde = ator.deitado?.();

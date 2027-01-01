@@ -40,7 +40,9 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
   });
 
   await test.step('o animal escolhido aparece na hora', async () => {
-    await expect(page.locator('#menuAnimais button')).toHaveText(['LOBO', 'BOLA DE PELO', 'COBRA', 'GARÇA']);
+    await expect(page.locator('#menuAnimais button')).toHaveText(['ANUAF', 'LOBO', 'COBRA', 'GARÇA']);
+    await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText('ANUAF');
+    expect(dormindo.animal).toBe('bola');
     for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca']]) {
       await page.getByRole('button', { name: nome, exact: true }).click();
       await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText(nome);
@@ -80,19 +82,27 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
     expect(await ela()).toMatchObject({ semente, animal: 'garca' });
   });
 
-  await test.step('VOLTAR AO MENU traz o menu neste mundo; outra semente carrega o outro e já começa', async () => {
+  await test.step('recarregar volta direto ao jogo, com o mesmo animal', async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await carregar(page);
+    await expect(menu).toBeHidden();
+    expect(await ela()).toMatchObject({ semente, animal: 'garca' });
+  });
+
+  await test.step('VOLTAR AO MENU traz o menu neste mundo, com o Anuaf; outra semente carrega o outro e já começa', async () => {
     await page.getByRole('button', { name: 'Opções', exact: true }).click();
     await page.locator('#voltarAoMenu').click();
     await expect(menu).toBeVisible({ timeout: 180_000 });
     await carregar(page);
     await expect(campo).toHaveValue(String(semente));
-    await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText('GARÇA');
+    await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText('ANUAF');
+    await page.getByRole('button', { name: 'COBRA', exact: true }).click();
     await campo.fill('7');
     await campo.press('Enter');
     await page.waitForURL((url) => url.searchParams.get('semente') === '7');
     await carregar(page);
     await expect(menu).toBeHidden();
-    expect(await ela()).toMatchObject({ semente: 7, animal: 'garca' });
+    expect(await ela()).toMatchObject({ semente: 7, animal: 'cobra' });
     expect(new URL(page.url()).searchParams.get('outro')).toBe('1');
   });
 
