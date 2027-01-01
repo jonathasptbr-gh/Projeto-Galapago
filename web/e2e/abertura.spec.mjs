@@ -65,10 +65,17 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
   });
 
   await test.step('o animal escolhido aparece na hora', async () => {
-    await expect(page.locator('#menuAnimais button')).toHaveText(['ANUAF', 'LOBO', 'COBRA', 'GARÇA']);
+    await expect(page.locator('#menuAnimais button')).toHaveText(['ANUAF', 'LOBO', 'COBRA', 'GARÇA', 'BISÃO']);
     await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText('ANUAF');
     expect(dormindo.animal).toBe('bola');
-    for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca']]) {
+    // Numa linha só, também no celular estreito, em pé e deitado.
+    const tela = page.viewportSize();
+    for (const [width, height] of [[320, 640], [640, 320]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.locator('#menuAnimais button').evaluateAll((bs) => new Set(bs.map((b) => b.offsetTop)).size), `${width} × ${height}`).toBe(1);
+    }
+    await page.setViewportSize(tela);
+    for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca'], ['BISÃO', 'bisao'], ['GARÇA', 'garca']]) {
       await page.getByRole('button', { name: nome, exact: true }).click();
       await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText(nome);
       expect((await ela()).animal).toBe(animal);

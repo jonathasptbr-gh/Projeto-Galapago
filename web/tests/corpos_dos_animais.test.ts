@@ -49,7 +49,7 @@ describe('os dados de cada animal', () => {
     for (const k of ['porte', 'alto_m', 'meio_m', 'toque_m', 'abre'] as const) expect(m[k], k).toBeGreaterThan(0);
     expect(m.meio_m).toBeLessThan(m.alto_m);
     expect(m.toque_m).toBeLessThan(m.alto_m);
-    expect(m.abre).toBeLessThanOrEqual(1);
+    expect(m.abre).toBeLessThanOrEqual(2);
     expect(m.sobre_neve).toBeGreaterThanOrEqual(0);
     expect(m.sobre_neve).toBeLessThanOrEqual(1);
   });

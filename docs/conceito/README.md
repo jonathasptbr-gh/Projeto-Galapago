@@ -46,7 +46,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
-| R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar; Anuaf, cobra e garça dormem de olhos abertos no menu | criatura |
+| R64 | E6b | **acertos dos corpos** (operador), em sessão própria: Anuaf, cobra e garça dormem de olhos abertos no menu | criatura |
 | R72 | E6b | **Anuaf, a bola de pelo, com pelo longo** (operador): macio, de muitos fios, não espinhos. O corpo encolhe, e o volume de hoje vira pelo: fios longos por fora, enchimento por dentro; contorno felpudo, olhos grandes. Pode pesar, mas é central ao conceito: medir o custo; imagem antes | criatura |
 | R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
 | R68 | FM2 | **emenda do pé da árvore** (operador): na árvore grande aparece uma linha onde o tronco encontra a parte alargada; tirar só a linha, junto das copas, sem mexer nas raízes | flora |
