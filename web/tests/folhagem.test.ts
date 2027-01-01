@@ -197,7 +197,7 @@ describe('folhagem (patch de shader)', () => {
     expect(sh.vertexShader).toContain('varying float vFolhaBaseY');
     expect(sh.vertexShader).toContain('vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix)');
     expect(sh.vertexShader).toContain('vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0)');
-    expect(sh.vertexShader).toContain('vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y');
+    expect(sh.vertexShader).toContain('vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y + min(0.0, instanceMatrix[0].y * transformed.x);');
     expect(sh.vertexShader).toContain('vFolhaXZ = folhaMundo.xz');
     expect(sh.vertexShader).toContain('vFolhaY = folhaMundo.y');
     expect(sh.vertexShader).toContain('transformed = vec3(0.0)');
