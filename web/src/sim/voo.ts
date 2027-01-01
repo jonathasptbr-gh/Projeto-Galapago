@@ -28,8 +28,8 @@ export interface PedidoDeVoo {
   readonly falta: number | null;
   /** Ela é levada pela direção. */
   readonly dirigida: boolean;
-  /** O dedo ainda desenha o caminho. */
-  readonly tracando: boolean;
+  /** O comprimento do caminho que o dedo ainda desenha (m); `null`, sem dedo. */
+  readonly traco: number | null;
   /** Correndo, ela bate as asas o tempo todo. */
   readonly corre: boolean;
   /** A velocidade dela (m/s). */
@@ -93,10 +93,9 @@ export class Voo {
   private d: DadosDoVoo | undefined;
   /** O que ela andou no chão sem parar (m). */
   private andou = 0;
-  /** O caminho que faltava no passo de antes (m), e há quanto tempo o dedo não o aumenta (s). */
-  private faltava = 0;
+  /** O `traco` do passo de antes, e há quanto tempo o dedo não o aumenta (s). */
+  private traco: number | null = null;
   private parado = 0;
-  private tracando = false;
   /** A velocidade que a marcha pede (m/s). */
   private pede = Infinity;
   /** Há quanto tempo ela se agacha para saltar (s). */
@@ -144,10 +143,9 @@ export class Voo {
     this.d = d ?? this.d;
     this.vel = p.vel;
     if (!this.d || dt <= 0) return;
-    // O que ela andou também encurta o que falta: conta o que o dedo somou.
-    this.parado = p.tracando && this.tracando && (p.falta ?? 0) + 0.9 * p.vel * dt <= this.faltava ? this.parado + dt : 0;
-    this.tracando = p.tracando;
-    this.faltava = p.falta ?? 0;
+    // Conta o dedo, não ela: virando, o que falta do caminho não diz se ele parou.
+    this.parado = p.traco !== null && this.traco !== null && p.traco <= this.traco ? this.parado + dt : 0;
+    this.traco = p.traco;
     const barrada = this.estaBarrada(dt, p), pode = !!d && !barrada && p.livre;
     if (!this.voando) {
       this.noChao(dt, p);
@@ -164,7 +162,7 @@ export class Voo {
       // Um empurrão ou o fim de um bote não contam como velocidade dela.
       this.ritmo = Math.min(p.vel, this.pede) + ATIRA;
     }
-    const longo = this.paraPousar(p.vel), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : (p.tracando && this.parado < CRESCE_S) || p.falta > longo + (this.pouso ? SEGUE_M : 0));
+    const longo = this.paraPousar(p.vel), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : (p.traco !== null && this.parado < CRESCE_S) || p.falta > longo + (this.pouso ? SEGUE_M : 0));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
   }
@@ -238,7 +236,7 @@ export class Voo {
   velocidade(dt: number, pede: number, falta: number | null): number {
     this.pede = pede;
     if (this.pouso) return this.ritmo!;
-    const dedo = this.voando && this.tracando && falta !== null ? Math.min(1, Math.max(SEGUE_MIN, (falta * SEGUE_DEDO) / pede)) : 1;
+    const dedo = this.voando && this.traco !== null && falta !== null ? Math.min(1, Math.max(SEGUE_MIN, (falta * SEGUE_DEDO) / pede)) : 1;
     const ate = pede * (this.jeito === 'mergulha' && this.voando ? EMBALA : dedo);
     if (this.ritmo === null) { if (ate === pede) return pede; this.ritmo = pede; }
     // Do pouso ao fim do caminho, ela só anda.

@@ -20,7 +20,7 @@ import { chaoEmVolta } from './apoio/janela_do_jogo';
 import { chaoDoLugar } from './apoio/subida_barranco';
 
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
-const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, tracando: false, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, embaixo: () => 0, ...p });
+const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, embaixo: () => 0, ...p });
 const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) v.passo(DT, V, p); };
 
 const D = DADOS.garca, nova = (): AtorDeForma => new AtorDeForma('garca', GARCA, D);
@@ -588,12 +588,13 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
 
   it('soltar o joystick logo depois de atirar no ar não perde o tiro', () => {
     const { mundo, de, px } = campo();
-    for (const depois of [0.05, 0.2, 0.6]) {
+    for (const depois of [0.05, 0.2, 0.6, 0.1]) {
       const q = novo(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
       q.pos = { ...de };
       let saiu = false;
       for (let t = 0; t < 5; t += DT) {
-        c.dirigir({ x: t < 2.8 + depois ? 1 : 0, y: 0 }, 'livre');
+        // O último solta e torna a empurrar.
+        c.dirigir({ x: t < 2.8 + depois || (depois === 0.1 && t > 3) ? 1 : 0, y: 0 }, 'livre');
         if (Math.abs(t - 2.8) < DT / 2) expect(c.atirar({ x: q.pos.x + 9 * px, y: q.pos.y })).toContain('ok');
         q.passo(DT, mundo, []);
         saiu ||= q.drenarEventos().includes('tiro:disparo');
@@ -602,18 +603,44 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     }
   });
 
+  it('parado o dedo depois de uma volta fechada, ela pousa junto do fim, sem desistir do pouso', () => {
+    const { mundo, de, px } = campo();
+    for (const volta of [2.2, 2.6, 3]) {
+      const q = novo(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+      q.pos = { ...de };
+      const pts = [{ ...de }];
+      let feito = 0, pousava = false, voou = false;
+      for (let t = 0; t < 14; t += DT) {
+        if (feito < 11) {
+          const n = 6 * DT, a = feito > 9.5 ? volta : 0, u = pts[pts.length - 1];
+          feito += n;
+          pts.push({ x: u.x + Math.cos(a) * n * px, y: u.y + Math.sin(a) * n * px });
+        }
+        c.tracar(pts, pts.length === 2);
+        q.dedoNoTraco = true;
+        q.passo(DT, mundo, []);
+        voou ||= q.voando();
+        if (feito >= 11 && pousava && q.voando()) expect(q['_voo'].pousando, `volta de ${volta}, ${t.toFixed(2)} s`).toBe(true);
+        pousava = q.voando() && q['_voo'].pousando;
+      }
+      const fim = pts[pts.length - 1];
+      expect([voou, q.voando()]).toEqual([true, false]);
+      expect(Math.hypot(q.pos.x - fim.x, q.pos.y - fim.y) / px, `volta de ${volta}`).toBeLessThan(0.8);
+    }
+  });
+
   it('o dedo que desenha à frente, mais devagar que ela, não a faz começar o pouso', () => {
     for (const dedo of [2, 2.5, 3, 3.4]) {
       const v = new Voo();
       por(v, 2, pede({ falta: 20 }));
-      let falta = 3;
+      let falta = 3, traco = 3;
       for (let t = 0; t < 8; t += DT) {
         const vel = v.velocidade(DT, 3.44, falta);
         falta += (dedo - vel) * DT;
-        v.passo(DT, V, pede({ falta, tracando: true, vel }));
+        v.passo(DT, V, pede({ falta, traco: traco += dedo * DT, vel }));
         expect(v.pousando, `dedo a ${dedo} m/s, ${t.toFixed(2)} s`).toBe(false);
       }
-      for (let t = 0; t < 1 && !v.pousando; t += DT) v.passo(DT, V, pede({ falta: falta -= 3.44 * DT, tracando: true }));
+      for (let t = 0; t < 1 && !v.pousando; t += DT) v.passo(DT, V, pede({ falta: falta -= 3.44 * DT, traco }));
       expect(v.pousando).toBe(true);
     }
   });

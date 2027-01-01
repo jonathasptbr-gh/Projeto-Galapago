@@ -493,6 +493,8 @@ export class Corpo {
   cargaTiroS = 0.5;
   _cargaAtiva = false;
   _cargaT = 0;
+  /** A rota de agora é a que a leva a pousar: não desfaz o tiro. */
+  _rotaDePouso = false;
   _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
   _cargaPonto: Vec2 | null = null; // R42: o ponto do tiro (destino do caminho)
   /** O marcador que o dedo arrasta: enquanto ele existe, a carga espera. */
@@ -742,7 +744,7 @@ export class Corpo {
 
   _comecarDireta(): void {
     const sprint = this._sprint;
-    if (this._cargaAtiva && this.rota.length > 0) this._zerarCarga(); // como o traço novo, desfaz o tiro que ia para o caminho velho
+    if (this._cargaAtiva && this.rota.length > 0 && !this._rotaDePouso) this._zerarCarga(); // como o traço novo, desfaz o tiro que ia para o caminho velho
     if (this.rota.length > 0 || this.traco.length > 0 || this._perseguindo) this.cancelarRota();
     this._inerciaT = 0;
     this._diretaAtiva = true;
@@ -1187,6 +1189,7 @@ export class Corpo {
    * o progresso é preservado (o traço ao vivo só CRESCE no fim).
    */
   _guardarRota(nova: Vec2[], reiniciar: boolean): void {
+    this._rotaDePouso = false;
     // Sair do repouso decide a marcha de novo; o traço que cresce só passa do passo ao trote.
     const partindo = this.rota.length === 0 && !this.emInercia();
     const andava = !partindo && !this._barrado && !this.segurada();
@@ -2679,7 +2682,7 @@ export class Corpo {
     }
     if (!c || c.tipo !== 'arvore' || !correndo || this._esbarradas.has(c)) return false;
     this._esbarradas.add(c);
-    this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    if (!this.voando() || this._esbarraoT <= 0) this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
     this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
     this.eventos.push('esbarrao:arvore');
     return true;
@@ -2795,7 +2798,7 @@ export class Corpo {
     this._voo.passo(dt, voo, {
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
-      tracando: this.dedoNoTraco,
+      traco: this.dedoNoTraco ? this.totalRota / px : null,
       corre: this._correndo(),
       vel: this._vel / px,
       vento: this.terreno?.vento?.() ?? 0,
@@ -2875,7 +2878,7 @@ export class Corpo {
     const { _cargaAtiva, _cargaT, _cargaPonto, _mira } = this;
     this.cancelarRota();
     if (melhor) this._guardarRota([{ ...this.pos }, melhor], true);
-    Object.assign(this, { _cargaAtiva, _cargaT, _cargaPonto, _mira });
+    Object.assign(this, { _cargaAtiva, _cargaT, _cargaPonto, _mira, _rotaDePouso: true });
   }
 
   /** Ela volta pelo ar ao lugar de onde veio, há pouco. */
