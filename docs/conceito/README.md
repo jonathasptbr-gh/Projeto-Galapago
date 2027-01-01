@@ -45,6 +45,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R52 | LC17 | **som de andar na água** (operador): hoje parece passo; deve soar como água empurrada, contínua; talvez juntar dois sons | som |
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
+| R71 | CT1 | **joystick invisível em pé, menor e mais sensível** (operador): a tela é estreita, e o dedo deve andar menos no retrato. Hoje as medidas são as mesmas em pé e deitado (`joystick`, em `gestos.json`: 12 mm até o trote); raio menor só no retrato, e a virada e a mira conferidas junto | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar | criatura |
 | R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
