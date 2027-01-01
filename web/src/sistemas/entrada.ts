@@ -32,10 +32,8 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
   const jogoNaTela = jogo.pipeline.renderer.domElement, barra = document.getElementById('bar') as HTMLElement;
   /** INVERTER GIRO, a escolha do jogador. */
   let inverte = lerPreferencia(CHAVE_GIRO) === '1';
-  /** A barra, o mouse e o dedo que gira com o outro desenhando: a vista acompanha o arraste. */
-  const girar = (px: number): void => jogo.camera.girar(inverte ? -px : px);
-  /** O dedo que gira com o joystick andando sai ao contrário deles (operador). */
-  const girarNoJoystick = (px: number): void => girar(-px);
+  /** Todo giro passa aqui, que decide o lado: no caminho a vista acompanha o arraste; no joystick, o contrário (operador). */
+  const girar = (px: number): void => jogo.camera.girar(inverte !== jogo.caminho.noJoystick() ? -px : px);
 
   /** Onde o dedo está, sem salto se a tela girou com ele nela. */
   const pontoDoDedo = (e: PointerEvent): Vec2 => dedosNoGiro.ponto(e.pointerId, naTela(e));
@@ -84,10 +82,8 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     if (!gesto) return;
     const p = pontoDoDedo(e), mov = dedos.mover(e.pointerId, p);
     if (mov.altura !== null) jogo.camera.zoom(mov.altura);
-    // Os dois dedos juntos levam a vista com eles: esse giro não se inverte.
-    if (!mov.doSegundo) jogo.camera.girar(mov.girarPx);
-    else if (!gesto.segundo) girar(mov.girarPx);
-    else if (gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girarNoJoystick(mov.girarPx);
+    // No joystick, o segundo dedo também toca e corre: só gira se for isso que ele faz.
+    if (!mov.doSegundo || !gesto.segundo || gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girar(mov.girarPx);
     if (mov.doGesto) gesto.mover(e.pointerId, p, quandoFoi(e));
   });
   jogoNaTela.addEventListener('pointerup', (e) => {
