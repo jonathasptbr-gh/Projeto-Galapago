@@ -44,11 +44,11 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
     const andando = await ler(page);
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
-    // O segundo desliza: gira.
+    // O segundo desliza para a esquerda: gira ao contrário da barra, que por aí levaria o yaw para menos.
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
     await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
     for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
-    await expect.poll(async () => Math.abs(voltas((await ler(page)).yaw - andando.yaw))).toBeGreaterThan(40 * 0.35 * GRAU);
+    await expect.poll(async () => voltas((await ler(page)).yaw - andando.yaw)).toBeGreaterThan(40 * 0.35 * GRAU);
     expect((await ler(page)).dirigindo).toBe(true);
     // Volta o giro e dá meia-volta: por onde ela veio não há nada que a pare.
     await toque('touchMove', [[x + 60, y, 1], [x2, y2, 2]]);
@@ -63,6 +63,28 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await expect.poll(async () => (await ler(page)).dirigindo).toBe(false);
   });
 }
+
+test('com o tiro carregando, o dedo posto de novo leva o marcador, e o tiro sai ao soltar', async ({ page }) => {
+  await abrir(page, 360, 780, 'joystick');
+  // A carga é longa para a máquina lenta: o tiro que sair saiu por soltar.
+  const estado = () => page.evaluate(() => {
+    const { corpo: c } = window.__GALAPAGO__, m = c.mira();
+    return { carregando: c.carregando(), dirigindo: c.dirigindo(), longe: m && Math.hypot(m.x - c.pos.x, m.y - c.pos.y), recarga: c._recargas.tiro ?? 0 };
+  });
+  await page.evaluate(() => { window.__GALAPAGO__.corpo.cargaTiroS = 600; });
+  // Na máquina lenta o dedo pode demorar a sair, e aí não foi toque: toca de novo.
+  await expect(async () => {
+    await toque('touchStart', [[60, 600, 1]]);
+    await toque('touchEnd', []);
+    await expect.poll(async () => (await estado()).carregando, { timeout: 3_000 }).toBe(true);
+  }).toPass({ timeout: 120_000 });
+  await toque('touchStart', [[180, 600, 1]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[180, 600 - k * 10, 1]]);
+  await expect.poll(async () => (await estado()).longe ?? 0).toBeGreaterThan(32);
+  expect(await estado()).toMatchObject({ carregando: true, dirigindo: false, recarga: 0 });
+  await toque('touchEnd', []);
+  await expect.poll(async () => { const e = await estado(); return [e.carregando, e.longe, e.recarga > 0]; }).toEqual([false, null, true]);
+});
 
 test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', async ({ page }) => {
   await abrir(page, 360, 780, null);
@@ -87,4 +109,9 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await toque('touchEnd', []);
   await trocar();
   expect(await page.evaluate(() => localStorage.getItem('galapago-controle'))).toBe('joystick');
+  const giro = page.locator('#inverterGiro');
+  await expect(giro).toHaveText('INVERTER GIRO: OFF');
+  await page.evaluate(() => document.getElementById('inverterGiro').click());
+  await expect(giro).toHaveText('INVERTER GIRO: ON');
+  expect(await page.evaluate(() => localStorage.getItem('galapago-inverter-giro'))).toBe('1');
 });

@@ -103,8 +103,8 @@ describe('chão queimado na GPU', () => {
     andar(1);
     const v0 = tQueimaChao.value.version;
     let marcadas = 0;
-    for (let i = 0; i < 900; i++) {
-      andar(1, { ...SECO, crescimento: 1, dias: i < 300 ? 0 : 0.15 });
+    for (let i = 0; i < 1200; i++) {
+      andar(1, { ...SECO, crescimento: 1, dias: i < 600 ? 0 : 0.15 });
       const marca = fogo.queimado.findIndex((m) => m > 0) >= 0;
       expect(uQueimaChaoCaixa.value.z > 0).toBe(marca);
       if (!marca) continue;
@@ -163,7 +163,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     const { malhas, gpu, fogo, andar } = cenario();
     const originais = buffers(malhas);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(120);
+    andar(600);
     expect(fogo.queimando()).toBe(0);
     expect(buffers(malhas)).not.toEqual(originais);
     // Tudo o que a queima escreveu chegou à GPU, o escuro do tronco também.
@@ -194,7 +194,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     const { cena, malhas, fogo, view, andar } = cenario();
     const originais = buffers(malhas);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(120);
+    andar(600);
     expect(buffers(malhas)).not.toEqual(originais);
     for (const m of malhas) m.removeFromParent();
     andar(3900, { ...SECO, crescimento: 1, dias: 0.1 });
@@ -208,7 +208,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('malha remontada com o fogo parado recebe o estado da célula', () => {
     const { cena, malhas, fogo, andar } = cenario();
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(120);
+    andar(600);
     const queimada = buffers(malhas);
     for (const m of malhas) m.removeFromParent();
     const novas = plantar(cena);
@@ -223,7 +223,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     const crescendo = { ...SECO, crescimento: 1, dias: 0.1 };
     expect(contar(() => { andar(9); view.floraMudou(); andar(9); })).toBe(0);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    expect(contar(() => andar(120))).toBe(120);
+    expect(contar(() => andar(600))).toBe(600);
     // Carbonizada e fria, a marca segue lá.
     expect(contar(() => andar(30))).toBe(30);
     while (fogo.nAtivos) andar(1, crescendo);
@@ -236,7 +236,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     for (const f of indexou) expect(f).not.toHaveBeenCalled();
     fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 1, umidade: 0 });
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(120);
+    andar(600);
     expect(buffers(nova)).toEqual(buffers(malhas));
     expect(contar(() => andar(30))).toBe(30);
   });
@@ -246,7 +246,7 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     const { sombra, lida } = sombraDeMoita(), inteira = lida();
     cena.add(sombra);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(120);
+    andar(600);
     expect(lida()).not.toEqual(inteira);
     sombra.removeFromParent();
     while (fogo.nAtivos) andar(1, { ...SECO, crescimento: 1, dias: 0.1 });

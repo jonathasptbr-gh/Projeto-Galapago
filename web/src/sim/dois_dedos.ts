@@ -12,7 +12,7 @@
  *   muda o zoom. A pinça parte da distância da decisão (sem salto no zoom); o
  *   giro leva o que o meio já andou (soma igual à da barra).
  * - **Um desenhando e o outro arrastando**: com o primeiro dedo já desenhando o
- *   caminho, o segundo só gira a câmera; o primeiro continua no gesto e o
+ *   caminho, o segundo só gira a câmera (no joystick, também toca, corre e mira); o primeiro continua no gesto e o
  *   caminho não é cancelado. O papel é do dedo, não da ordem: o da câmera fica
  *   nela até sair, e outro dedo que desça desenha um caminho novo.
  *

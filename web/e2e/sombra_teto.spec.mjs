@@ -194,7 +194,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
   await passo('fogo aceso', ACOES.acender, 12);
   // O fogo anda em passos grandes da simulação (o laço só mostra): alastra e queima a flora.
-  await passo('fogo alastrando', ACOES.fogo, 12, 20);
+  await passo('fogo alastrando', ACOES.fogo, 12, 200);
   await passo('fogo apagando', ACOES.fogo, 12, 600);
   // Cratera e aterro ao lado do lobo (chunks refeitos no Worker).
   await passo('cratera', ACOES.relevo, 16, 'cratera');
@@ -215,7 +215,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
   // O mundo como a primeira metade o deixa: flora queimada, chunks refeitos, lobo maior e folhas caindo.
   // Sem desenhar; o mapa de sombra é refeito inteiro antes da primeira conferência.
   await desenhar(page, false);
-  for (const [acao, n, arg] of [[ACOES.acender, 12], [ACOES.fogo, 12, 20], [ACOES.fogo, 12, 600], [ACOES.relevo, 16, 'cratera'], [ACOES.relevo, 16, 'aterro'], [ACOES.porte, 10], [ACOES.outono, 12]]) {
+  for (const [acao, n, arg] of [[ACOES.acender, 12], [ACOES.fogo, 12, 200], [ACOES.fogo, 12, 600], [ACOES.relevo, 16, 'cratera'], [ACOES.relevo, 16, 'aterro'], [ACOES.porte, 10], [ACOES.outono, 12]]) {
     await page.evaluate(acao, arg);
     await quadros(n);
   }

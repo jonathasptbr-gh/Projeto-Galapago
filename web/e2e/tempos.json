@@ -18,6 +18,7 @@
   "[chromium] › estresse.spec.mjs › TESTE DE LIMITES: cancelar na vazão ou nas etapas da GPU, ou o app no fundo, volta ao save com o que mediu": 64,
   "[chromium] › estresse.spec.mjs › TESTE DE LIMITES: o aquecimento, duas rodadas em ordens opostas com a mesma cena, só quadro desenhado na conta, o que pesa na pior e a volta ao save": 146,
   "[chromium] › joystick.spec.mjs › a escolha em ⚙ vale na hora, também com ela andando, e fica guardada": 10,
+  "[chromium] › joystick.spec.mjs › com o tiro carregando, o dedo posto de novo leva o marcador, e o tiro sai ao soltar": 9,
   "[chromium] › joystick.spec.mjs › deitado: um dedo leva, o segundo gira ou corre, e solto ela para": 9,
   "[chromium] › joystick.spec.mjs › em pé: um dedo leva, o segundo gira ou corre, e solto ela para": 8,
   "[chromium] › mapa_testes.spec.mjs › TESTE GERAL: roteiro curto, volta ao save intacto e repetível": 84,

@@ -28,13 +28,16 @@ const ADULTA = 5;
 
 type Fonte = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'acesas' | 'quentes'>;
 
-/** Quanto de chama a célula mostra: cheia enquanto há o que queimar, e um resto baixo até o combustível acabar. */
+/** De quanto a quanto do que resta a chama baixa: cheia até perto do fim, pois a fagulha leva metade da queima do capim para crescer. */
+const ACABA = [0.1, 0.45] as const;
+
+/** Quanto de chama a célula mostra: cresce com o calor, fica cheia enquanto há o que queimar e deixa um resto baixo até o combustível acabar. */
 export function forcaDaChama(f: Fonte, i: number): number {
   if (!(f.calor[i] > 0)) return 0;
   const capim = resta(f, 'capim', i), moita = f.carga.arbusto[i] > 0.3 ? resta(f, 'arbusto', i) : 0, arvore = resta(f, 'arvore', i);
-  const cheia = Math.max(smoothstep(0.62, 0.95, capim), 0.9 * smoothstep(0.55, 0.9, moita), smoothstep(0.4, 0.85, arvore));
+  const cheia = Math.max(smoothstep(...ACABA, capim), 0.9 * smoothstep(...ACABA, moita), smoothstep(...ACABA, arvore));
   const fim = 0.27 * smoothstep(0, 0.25, Math.max(capim, moita, arvore));
-  return Math.max(cheia, fim) * Math.min(1, 0.45 + 0.6 * f.calor[i]);
+  return Math.max(cheia, fim) * Math.min(1, 0.21 + f.calor[i]);
 }
 
 /** Quanto de luz e de fumaça a chama dá pela altura (m) do que queima: 1 na árvore, um quarto no gramado. */

@@ -247,6 +247,13 @@ export class Gestos {
     return out;
   }
 
+  /** O dedo que podia ser o segundo toque de um duplo arrasta: o toque que o esperava sai já. */
+  adiantar(): EventoGesto[] {
+    const ev = this.pendenteT >= 0 ? this.pendenteEv : null;
+    this.pendenteT = -1;
+    return ev ? [ev] : [];
+  }
+
   private iniciarCaminho(dedo: number, pos: Vec2, tMs: number): EventoGesto[] {
     this.caminho = dedo;
     this.desenhoFlag = false;

@@ -12,11 +12,15 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 
 - **Zoom:** a altura vai de 6 a 18,75 e parte da máxima. A inclinação é uma reta da altura (`pitchDaAltura`): de cerca de −51° longe a −23° perto.
 - **No centro:** parada e sem caminho, ela fica no centro da tela em qualquer zoom. Só o movimento a desloca, pela câmera na frente (abaixo).
-- **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
+- **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`, com a vista acompanhando o arraste. No [joystick](criatura.md#joystick-invisível), deslizar o segundo dedo gira ao contrário (operador).
+  - **INVERTER GIRO** (⚙ › CONTROLE E CÂMERA, `galapago-inverter-giro`) troca o sentido de todos, menos o dos dois dedos juntos, que levam a vista com eles.
 - **Morro na frente:** `pitchSemOclusaoSeparado` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). No jogo ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
-- **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
+- **No joystick** (`rumoDoDedo`) ela busca a direção do dedo. Como virar a vista vira o rumo junto, cada ângulo do dedo dá um giro só: parado de lado, gira uma vez; para trás, nada; mudar `DEDO_MUDA` dá outro (o tremor, não: `FIO_PX`).
+- **A mão que gira** cala a do joystick por `MAO_ESPERA_S`, e depois até o dedo mudar.
+- **A caminho de tronco-ponte ou pedras, e em cima** (`emTravessia`), ela espera: virar a vista viraria o rumo do dedo, e a poria na água.
+- **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param, nem o segundo dedo do joystick que toca ou corre.
 - **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra aos poucos da altura máxima ao meio da pinça (`vistaDePerto`), e dali para perto vale inteira; longe, vale o meio-termo com o destino.
 - **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`): caminho para a esquerda, ela fica à direita; para cima, abaixo do centro, com quase três quartos da tela à frente dela. Na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
   - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.

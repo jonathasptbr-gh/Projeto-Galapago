@@ -23,8 +23,10 @@ const COR: Record<Exclude<EstadoQueima, 'viva'>, readonly [number, number, numbe
   cinza: [0.3, 0.29, 0.27],
   rebrota: [0.22, 0.2, 0.15],
 };
-/** No Artístico, abaixo desta marca (`Fogo.queimado`) a mancha começa a se abrir, até sumir com a rebrota. */
+/** No Artístico, a falta (`Fogo.faltaNa`) que já dá a mancha inteira: ela cresce com a chama até aqui, e abaixo disto se abre com a rebrota. */
 const MARCA_CHEIA = 0.6;
+/** No Natural, com este tanto do capim já queimado, a marca é cheia: antes, ela cresce com a chama. */
+const MARCA_PEGA = 0.4;
 /** Quanto (s) a brasa do chão leva para esfriar, em degraus: cada um é uma subida da textura. */
 export const BRASA_S = 60;
 const DEGRAUS_DA_BRASA = 6;
@@ -148,17 +150,24 @@ export function brasaDoChao(fogo: Fogo, i: number): number {
   return Math.ceil(clamp01(1 - (fogo.relogio - fogo.apagouEm[i]) / BRASA_S) * DEGRAUS_DA_BRASA) / DEGRAUS_DA_BRASA;
 }
 
+/** No Natural, quanto da marca a chama abriu na célula (0..1), pelo capim que levou: a fagulha quase não marca o chão. Apagada, conta também o capim que já voltou. */
+function marcaDaChama(fogo: Fogo, i: number): number {
+  const capim = fogo.capimQueimado(i) + (fogo.calor[i] > 0 ? 0 : fogo.rebrotou[i]);
+  return Math.min(1, Math.max(0.01, fogo.carga.capim[i] > 0 ? capim : fogo.faltaNa(i)) / MARCA_PEGA);
+}
+
 /** Os quatro números (0..1) do texel da célula com marca. */
 type Texel = readonly [number, number, number, number];
 const SEM_MARCA: Texel = [0, 0, 0, 0];
 function doNatural(fogo: Fogo, i: number): Texel {
-  const idade = viradaDaQueima(fogo, i) * rebrotaVista(fogo, i), a = 1 - smoothstep(DESFAZ, 1, idade);
+  const vira = viradaDaQueima(fogo, i), volta = rebrotaVista(fogo, i), idade = vira * volta;
+  const nasce = marcaDaChama(fogo, i), a = nasce + (1 - smoothstep(DESFAZ, 1, volta) - nasce) * vira;
   return a > 0 ? [a * brasaDoChao(fogo, i) * (1 - smoothstep(0, 0.15, idade)), 1, a * idade, a] : SEM_MARCA;
 }
 function doArtistico(fogo: Fogo, i: number): Texel {
   const estado = fogo.estado({ x: i % fogo.largura, y: Math.floor(i / fogo.largura) });
   if (estado === 'viva') return SEM_MARCA;
-  const a = estado === 'queimando' ? 1 : Math.min(1, fogo.queimado[i] / MARCA_CHEIA), [r, g, b] = COR[estado];
+  const a = Math.min(1, Math.max(0.01, fogo.faltaNa(i)) / MARCA_CHEIA), [r, g, b] = COR[estado];
   return [r * a, g * a, b * a, a];
 }
 

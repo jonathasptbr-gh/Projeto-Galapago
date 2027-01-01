@@ -15,6 +15,7 @@
  *
  * REGRA (decisões do operador):
  * - acende por `acender` (o tiro de fogo, o raio);
+ * - a célula nasce FAGULHA, e o calor dela cresce aos poucos (operador);
  * - a célula que queima AQUECE as 8 vizinhas; a vizinha acende quando o
  *   aquecimento passa o limiar dela, que sobe com a umidade e cai com a
  *   inflamabilidade (capim seco rápido, mata lenta, úmido quase nunca);
@@ -32,6 +33,10 @@
  *   quando o foco ou o capim em volta a toca, dentro da mesma área;
  * - MATO SECO (`seca`, decisão do operador): a célula seca acende a qualquer distância do foco. O fogo segue
  *   até água, chão úmido, terra nua, mato verde ou chuva, e a brasa (`brasas.ts`) o leva por cima do que o para;
+ * - o fogo que DURA seca o que está em volta (`ressecado`, operador): muito calor perto, por um tempo, tira o verdor e a
+ *   umidade da célula, e ela passa a valer como mato seco. O verde que só arde porque o fogo o secou já gastou nisso o
+ *   calor, e seca pouco os outros: é o que dá fim ao avanço. O que o jogador acende no verde seca menos que o mato seco:
+ *   um tiro só para na beira, e o fogo alimentado entra nela. Some com o tempo e com a chuva;
  * - depois do fogo a célula REBROTA em sucessão — capim, depois arbusto (com
  *   o capim pela metade), depois árvore (com o arbusto pela metade) — no ritmo
  *   da estação (`crescimento`: primavera rápida, inverno parado).
@@ -103,21 +108,23 @@ export const PADRAO = {
   campo: {
     subpasso: 0.1,
     limiar_ignicao: 1.0,
-    taxa_aquecimento: 0.8,
-    esfria_aquecimento: 0.6,
+    taxa_aquecimento: 0.13,
+    esfria_aquecimento: 0.1,
+    calor_da_fagulha: 0.1,
     recupera_calor: 0.2,
-    apaga_sem_combustivel: 1.5,
+    cresce: 0.3,
+    apaga_sem_combustivel: 0.25,
     umidade_nao_queima: 0.85,
     peso_umidade: 4.0,
     jitter_limiar: 0.35,
     diagonal: 0.7,
   },
-  vento: { a_favor: 1.6, contra: 0.15, forte: 0.7, apaga_foco_pequeno: 1.5 },
+  vento: { a_favor: 1.6, contra: 0.15, forte: 0.7, apaga_foco_pequeno: 0.2 },
   clima: { chuva_umidade: 0.8, chuva_apaga: 0.55, chuva_abafa: 1.6, neve_umidade: 0.9, neve_enfraquece: 0.5, agua_apaga: 0.02, secura_desconta: 0.5 },
   camadas: {
-    capim: { inflamavel: 1.0, calor: 0.6, queima_s: 3.0, rebrota_dias: 3.0 },
-    arbusto: { inflamavel: 0.7, calor: 0.8, queima_s: 8.0, rebrota_dias: 7.0 },
-    arvore: { inflamavel: 0.35, calor: 1.0, queima_s: 25.0, rebrota_dias: 28.0 },
+    capim: { inflamavel: 1.0, calor: 0.6, queima_s: 15.0, rebrota_dias: 3.0 },
+    arbusto: { inflamavel: 0.7, calor: 0.8, queima_s: 45.0, rebrota_dias: 7.0 },
+    arvore: { inflamavel: 0.35, calor: 1.0, queima_s: 150.0, rebrota_dias: 28.0 },
   },
   biomas: {
     campo: { capim: 1.0, arbusto: 0.15, umidade: 0.15 },
@@ -139,6 +146,7 @@ export const PADRAO = {
   },
   foco: { raio_verde: 2.5, jitter_raio: 0.7, alcance_vento: 0.8 },
   seco: { limiar: 0.5, carga_minima: 0.5, chamusca: 0.45, copa: 0.55, mata: 0.34, baixada: 0.5, agua: 0.5, capim_frio: 0.34 },
+  resseca: { calor_minimo: 2.8, ritmo: 0.025, folga: 0.3, umido_gasta: 0.4, verde_gasta: 0.6, some_s: 240, chuva_s: 10 },
   brasa: { chance_capim: 0.02, chance_arbusto: 0.05, chance_arvore: 0.35, vida_min_s: 1.2, vida_max_s: 3.2, limiar_vento: 0.1, leva_ms: 8, teto: 24 },
   sub_bosque_arbusto: 0.4,
   secura_por_estacao: [0.3, 0.9, 0.6, 0.1],
@@ -158,7 +166,7 @@ function hashCelula(x: number, z: number, semente: number): number {
 }
 
 /** As seções que o passo da grade lê, só de números. */
-const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, foco: PADRAO.foco, seco: PADRAO.seco, brasa: PADRAO.brasa };
+const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, foco: PADRAO.foco, seco: PADRAO.seco, resseca: PADRAO.resseca, brasa: PADRAO.brasa };
 /**
  * A rebrota anda em rodízio: cada subpasso cuida de um lote das células, com os dias que ele esperou. Com o tempo correndo
  * (mais que isto, em dias de crescimento, por subpasso), todos os lotes vão juntos.
@@ -166,6 +174,20 @@ const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, f
 const LOTES_DA_REBROTA = 10, DIAS_DO_RODIZIO = 0.002;
 /** A chuva (0..1) que apaga a brasa do chão: a garoa do nublado, não. */
 const CHUVA_NA_BRASA = 0.1;
+/** Com menos que esta parte do que a célula tinha, o que sobrou ou rebrotou na cinza não pega fogo da vizinha: a árvore que arde ao lado o acenderia de novo a cada fio. */
+const PEGA_DE_NOVO = 0.2;
+/** O calor em que a chama já é crescida e pode soltar brasa. */
+const CALOR_DA_BRASA = 0.5;
+
+/** Até quantas células o fogo seca o que está em volta: o calor de cada uma chega dividido pela distância. */
+const ALCANCE = 4, LADO = 2 * ALCANCE + 1;
+/** A secagem anda em rodízio: cada subpasso seca uma de cada tantas linhas do mundo, e o que arde alcança uma só delas por vez (por isso, mais que `LADO`). */
+const LINHAS_DA_SECAGEM = 10;
+/** O que o calor alcança em cada linha, de −`ALCANCE` a `ALCANCE`. */
+const AO_REDOR = Array.from({ length: LADO }, (_, l) => Array.from({ length: LADO }, (_, k) => {
+  const dx = k - ALCANCE, d = Math.hypot(dx, l - ALCANCE);
+  return { dx, peso: d > 0 && d <= ALCANCE ? 1 / d : 0 };
+}).filter(({ peso }) => peso > 0));
 
 interface ParCamada {
   inflamavel: number;
@@ -281,6 +303,8 @@ export class Fogo {
   readonly umidadeBase: Float32Array;
   /** 0..1: quanto o lugar fica verde na seca (mata, sombra, baixada, água perto), e segura o incêndio. */
   readonly verdor: Float32Array;
+  /** 0..1: quanto o fogo ao lado já secou a célula; passada a `folga`, tira o verdor e a umidade dela (`guarda`). */
+  readonly ressecado: Float32Array;
   /** Intensidade do fogo (0 = apagado). */
   readonly calor: Float32Array;
   /** Calor recebido das vizinhas, rumo ao limiar. */
@@ -316,6 +340,8 @@ export class Fogo {
   /** Os dias de crescimento que cada lote da rebrota ainda não recebeu, e o lote da vez. */
   private readonly _porCrescer = new Float64Array(LOTES_DA_REBROTA);
   private _lote = 0;
+  /** As linhas da vez na secagem. */
+  private _linhaDaSecagem = 0;
   /** Rascunho do subpasso, limpo no fim dele: a dose de cada vizinha, a maior de uma só (−1: nenhuma) e se é mato seco (0: por ver, 1: não, 2: sim). */
   private readonly _dose: Float64Array;
   private readonly _maiorDose: Float64Array;
@@ -343,6 +369,7 @@ export class Fogo {
     this.resta = nova();
     this.umidadeBase = new Float32Array(n);
     this.verdor = new Float32Array(n);
+    this.ressecado = new Float32Array(n);
     this.calor = new Float32Array(n);
     this.aquecimento = new Float32Array(n);
     this.queimado = new Float32Array(n);
@@ -434,6 +461,7 @@ export class Fogo {
       if (permanente) this.queimado[i] = 0;
     }
     this.aquecimento[i] = 0;
+    this.ressecado[i] = 0;
     if (this.calor[i] > 0) {
       this.soltarFoco(i);
       this.apagouEm[i] = this.relogio;
@@ -476,16 +504,28 @@ export class Fogo {
     const cl = this.cfg.clima;
     // A secura tira umidade do que é seco; o que é encharcado (margem,
     // pântano) continua encharcado — é a barreira natural.
-    const ub = this.umidadeBase[i];
+    const ub = this.umidadeBase[i], fica = this.guarda(i);
     const base = ub * (1 - cl.secura_desconta * clamp01(amb.secura) * (1 - ub));
     const noChao = amb.neveEm ? amb.neveEm(i % this.largura, Math.floor(i / this.largura)) : 0;
     const neve = clamp01(Math.max(noChao, caindo ? amb.neve : 0));
-    let u = base + cl.chuva_umidade * clamp01(amb.chuva) + cl.neve_umidade * neve;
+    let u = base * fica + cl.chuva_umidade * clamp01(amb.chuva) + cl.neve_umidade * neve;
     if (agua && agua.largura === this.largura && agua.altura === this.altura) {
-      u = Math.max(u, agua.umidade[i]);
+      u = Math.max(u, agua.umidade[i] * fica);
       if (agua.agua[i] > cl.agua_apaga) u = 1;
     }
     return clamp01(u);
+  }
+
+  /** Que parte do verdor e da umidade da célula o fogo ao lado ainda não levou. O pouco que ele seca não conta. */
+  private guarda(i: number): number {
+    const r = this.ressecado[i], { folga } = this.cfg.resseca;
+    return r > folga ? (1 - r) / (1 - folga) : 1;
+  }
+
+  /** O verdor que o fogo ao lado ainda não secou. A clareira de terra (1) não é verde: segura sempre. */
+  private verde(i: number): number {
+    const v = this.verdor[i];
+    return v < 1 ? v * this.guarda(i) : 1;
   }
 
   /** Este lugar pode queimar? A pergunta única: quem o fogo nunca alcança (o recanto, na E6h) responde aqui. */
@@ -493,12 +533,18 @@ export class Fogo {
     return this.combustivel(i) > 1e-4;
   }
 
+  /** A célula que já queimou quase não tem o que queimar de novo? */
+  private eCinza(i: number): boolean {
+    const { capim, arbusto, arvore } = this.carga;
+    return this.queimado[i] > 0 && this.combustivel(i) < PEGA_DE_NOVO * (capim[i] + arbusto[i] + arvore[i]);
+  }
+
   /** Mato SECO: a estação secou, a célula não é úmida nem verde e tem o que queimar (a terra nua não leva o fogo adiante). */
   seca(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): boolean {
     const { limiar, carga_minima } = this.cfg.seco, secura = clamp01(amb.secura);
     if (secura < limiar || this.combustivel(i) < carga_minima) return false;
-    if (secura * (1 - this.verdor[i]) < limiar) return false;
-    return secura * (1 - this.verdor[i]) * (1 - this.umidade(i, amb, agua)) >= limiar;
+    const mato = secura * (1 - this.verde(i));
+    return mato >= limiar && mato * (1 - this.umidade(i, amb, agua)) >= limiar;
   }
 
   /** No verde junto do mato seco que arde, esta célula é das que ainda queimam? (A clareira de terra e o que já queimou, não.) */
@@ -518,17 +564,24 @@ export class Fogo {
     return CAMADAS.reduce((s, k) => (this.carga[k][i] > 0 ? Math.max(s, this._par[k].queima) : s), 0);
   }
 
+  /** Que parte do mato da célula falta agora (0: inteira). */
+  faltaNa(i: number): number {
+    let falta = 0, total = 0;
+    for (const k of CAMADAS) {
+      falta += this.carga[k][i] - this.resta[k][i];
+      total += this.carga[k][i];
+    }
+    return total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+  }
+
   /** A célula que já queimou, com a fração que resta de cada camada (1: inteira). */
   restaurar(i: number, capim: number, arbusto: number, arvore: number): void {
     const fr = [capim, arbusto, arvore];
-    let falta = 0, total = 0;
     CAMADAS.forEach((k, c) => {
       const carga = this.carga[k][i];
       this.resta[k][i] = Math.min(carga, carga * fr[c]);
-      falta += carga - this.resta[k][i];
-      total += carga;
     });
-    this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.queimado[i] = this.faltaNa(i);
     this.rebrotou[i] = 0;
     if (this.queimado[i] > 0) this._ativos.add(i);
     this.versao++;
@@ -549,18 +602,25 @@ export class Fogo {
   /** A célula que pegou fogo no relógio `em`, fora de vista, e ainda arde. `seca`: era mato seco. */
   reacender(i: number, em: number, seca: boolean): void {
     this.sobraDepois(i, Math.max(0, this.relogio - em)).forEach((f, c) => { this.resta[CAMADAS[c]][i] = f * this.carga[CAMADAS[c]][i]; });
-    // A umidade já foi conferida por quem fez a conta.
+    // A umidade já foi conferida por quem fez a conta; a beira úmida que ardia já tinha secado.
+    if (seca) this.ressecado[i] = 1;
     const pegou = this.acender({ x: i % this.largura, y: Math.floor(i / this.largura) }, { ...AMBIENTE_NEUTRO, secura: 1 });
     // A que só tinha restos não pega: já apagou, e é cinza.
     if (!pegou) this.restaurar(i, ...this.sobraDepois(i, 0));
+    else this.calor[i] = Math.min(this.calorCheio(i), this.calor[i] + this.cfg.campo.recupera_calor * this.cfg.campo.cresce * Math.max(0, this.relogio - em));
     this.ardeu(i, seca ? em : -1, this.relogio, 0);
     this._ativos.add(i);
+  }
+
+  /** O maior calor entre as camadas que ainda ardem na célula. */
+  calorCheio(i: number): number {
+    return CAMADAS.reduce((c, k, b) => (this.acesas[i] & (1 << b) ? Math.max(c, this._par[k].calor) : c), 0);
   }
 
   /** `seca` para a célula que já queima: conta o mato que havia nela, com a umidade `u` já lida. */
   private eraSeca(i: number, secura: number, u: number): boolean {
     const { limiar, carga_minima } = this.cfg.seco, { capim, arbusto, arvore } = this.carga;
-    return clamp01(secura) * (1 - this.verdor[i]) * (1 - u) >= limiar && capim[i] + arbusto[i] + arvore[i] >= carga_minima;
+    return clamp01(secura) * (1 - this.verde(i)) * (1 - u) >= limiar && capim[i] + arbusto[i] + arvore[i] >= carga_minima;
   }
 
   /** Inflamabilidade da célula: média das camadas pesada pelo combustível. */
@@ -622,10 +682,10 @@ export class Fogo {
     });
     if (!bits) return;
     const seca = this.seca(i, amb, agua);
-    if (seca) this.soltarBrasa(i, bits);
     this.acesaEm[i] = seca ? this.relogio : -1;
     this.acesas[i] = bits;
-    this.calor[i] = calor;
+    // Nasce fagulha, e a chama cresce aos poucos.
+    this.calor[i] = Math.min(calor, this.cfg.campo.calor_da_fagulha);
     this.semBrasa[i] = 0;
     foco.refs++;
     this.aquecimento[i] = 0;
@@ -635,7 +695,7 @@ export class Fogo {
     this.versao++;
   }
 
-  /** O mato seco que pega fogo às vezes solta uma brasa: a sorte é da célula de mundo, e a árvore solta mais. */
+  /** O mato seco em que a chama cresceu às vezes solta uma brasa: a sorte é da célula de mundo, e a árvore solta mais. */
   private soltarBrasa(i: number, bits: number): void {
     const { chance_capim, chance_arbusto, chance_arvore } = this.cfg.brasa;
     const chance = bits & 4 ? chance_arvore : bits & 2 ? chance_arbusto : chance_capim;
@@ -780,22 +840,21 @@ export class Fogo {
         if (!(this.acesas[i] & (1 << b))) return;
         const p = this._par[k];
         const r = Math.max(0, this.resta[k][i] - (this.carga[k][i] / p.queima) * dt);
-        this.resta[k][i] = r;
+        this.resta[k][i] = r > 1e-4 ? r : 0;
         if (r > 1e-4) calor = Math.max(calor, p.calor);
         else this.acesas[i] &= ~(1 << b);
       });
       // O calor é estado: sobe devagar até o das camadas que restam e cai com
       // a chuva e o vento — assim a supressão acumula entre subpassos.
-      if (calor <= 0) {
-        this.calor[i] = Math.max(0, this.calor[i] - cp.apaga_sem_combustivel * dt);
-      } else {
-        // A neve caindo baixa o teto do calor: a chama fraca aquece menos as vizinhas.
-        const anda = cp.recupera_calor * dt;
-        const teto = calor * (1 - cl.neve_enfraquece * clamp01(amb.neve));
-        this.calor[i] = this.calor[i] > teto ? Math.max(teto, Math.min(calor, this.calor[i]) - anda) : Math.min(teto, this.calor[i] + anda);
-      }
-      // Chuva apaga aos poucos; vento forte apaga foco pequeno sem árvore.
-      this.calor[i] = Math.max(0, this.calor[i] - cl.chuva_apaga * clamp01(amb.chuva) * dt);
+      const c = this.calor[i], molha = cl.chuva_apaga * clamp01(amb.chuva) * dt, anda = cp.recupera_calor * dt;
+      // A neve caindo baixa o teto do calor: a chama fraca aquece menos as vizinhas.
+      const teto = calor * (1 - cl.neve_enfraquece * clamp01(amb.neve));
+      if (calor <= 0) this.calor[i] = Math.max(0, c - cp.apaga_sem_combustivel * dt - molha);
+      else if (c > teto) this.calor[i] = Math.max(0, Math.max(teto, Math.min(calor, c) - anda) - molha);
+      // A chama perde para a chuva na hora, e cresce bem mais devagar do que perde.
+      else this.calor[i] = clamp(c + (anda - molha) * (anda > molha ? cp.cresce : 1), 0, teto);
+      if (c < CALOR_DA_BRASA && this.calor[i] >= CALOR_DA_BRASA && this.acesaEm[i] >= 0) this.soltarBrasa(i, this.acesas[i]);
+      // O vento forte apaga o foco pequeno sem árvore.
       const x = i % w, z = Math.floor(i / w);
       const v = amb.ventoEm ? amb.ventoEm(x, z) : amb.vento;
       const forca = amb.ventoEm ? Math.hypot(v.x, v.y) : forcaGlobal;
@@ -822,7 +881,7 @@ export class Fogo {
         const dx = VX[k], dz = VZ[k], nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
         const j = nz * w + nx;
-        if (this.calor[j] > 0 || !this.podeQueimar(j)) continue;
+        if (this.calor[j] > 0 || !this.podeQueimar(j) || this.eCinza(j)) continue;
         const vx = ox + nx + 0.5 - foco.x, vz = oz + nz + 0.5 - foco.z;
         const dist = Math.sqrt(vx * vx + vz * vz);
         // Longe do foco o sorteio do alcance não muda nada: só o mato seco conta.
@@ -873,7 +932,7 @@ export class Fogo {
       }
       if (this.aquecimento[i] > 0) continue;
       this._quentes.delete(i);
-      if (!this.emRebrota(i)) this._ativos.delete(i);
+      if (!this.emMudanca(i)) this._ativos.delete(i);
     }
     for (const j of tocadas) {
       doses[j] = 0;
@@ -881,24 +940,60 @@ export class Fogo {
     }
     for (const j of vistas) this._seca[j] = 0;
     tocadas.length = vistas.length = 0;
-    if (this.crescer(dias * amb.crescimento, amb.chuva, agua)) mudou = true;
+    this.secarEmVolta(LINHAS_DA_SECAGEM * dt, amb, agua);
+    if (this.crescer(dias * amb.crescimento, amb.chuva, dt, agua)) mudou = true;
     if (mudou) this.versao++;
   }
 
+  /** O calor de tudo o que arde por perto, somado, seca a célula que ainda não é mato seco. Abaixo de `calor_minimo`, o fogo pequeno, nada. */
+  private secarEmVolta(dt: number, amb: Readonly<AmbienteFogo>, agua?: Agua): void {
+    const vez = this._linhaDaSecagem;
+    this._linhaDaSecagem = (vez + 1) % LINHAS_DA_SECAGEM;
+    // O ar da estação ajuda ou segura: seco, tira mais água do mato no mesmo tempo.
+    const { calor_minimo, ritmo, umido_gasta, verde_gasta, folga } = this.cfg.resseca, anda = ritmo * clamp01(amb.secura) ** 2 * dt, w = this.largura, h = this.altura, oz = this.origem[1], soma = this._dose, tocadas = this._tocadas;
+    for (const i of this._quentes) {
+      // A linha da vez ao alcance desta célula: nenhuma ou uma.
+      const z = Math.floor(i / w), l = (((vez - (oz + z) + ALCANCE) % LINHAS_DA_SECAGEM) + LINHAS_DA_SECAGEM) % LINHAS_DA_SECAGEM, nz = z + l - ALCANCE;
+      if (l >= LADO || nz < 0 || nz >= h) continue;
+      // O verde que o fogo secou (passou da `folga`) não o leva adiante; o que pegou do tiro ou na beira do foco, em parte: um tiro só não chega a secar a beira, e vários, sim.
+      const forca = this.calor[i] * (1 - this.verdor[i] * (this.ressecado[i] > folga ? 1 : verde_gasta)) * (1 - umido_gasta * this.umidadeBase[i]);
+      if (forca <= 0) continue;
+      const x = i % w;
+      for (const { dx, peso } of AO_REDOR[l]) {
+        const nx = x + dx, j = nz * w + nx;
+        if (nx < 0 || nx >= w || this.calor[j] > 0) continue;
+        if (soma[j] === 0) tocadas.push(j);
+        soma[j] += forca * peso;
+      }
+    }
+    for (const j of tocadas) {
+      const sobra = soma[j] - calor_minimo;
+      soma[j] = 0;
+      if (sobra <= 0 || this.verdor[j] >= 1 || !this.podeQueimar(j) || this.eCinza(j) || this.seca(j, amb, agua)) continue;
+      this.ressecado[j] = Math.min(1, this.ressecado[j] + anda * sobra);
+      this._ativos.add(j);
+    }
+    tocadas.length = 0;
+  }
+
   /** A rebrota do lote da vez, com os dias que ele esperou; a célula que voltou inteira sai das ativas. A brasa do chão morre onde há água, ou em todo lugar na chuva. */
-  private crescer(dias: number, chuva: number, agua?: Agua): boolean {
-    const chove = chuva > CHUVA_NA_BRASA, { agua_apaga } = this.cfg.clima, poca = agua?.largura === this.largura && agua.altura === this.altura ? agua.agua : null;
+  private crescer(dias: number, chuva: number, dt: number, agua?: Agua): boolean {
+    const chove = chuva > CHUVA_NA_BRASA, { agua_apaga } = this.cfg.clima, { some_s, chuva_s } = this.cfg.resseca, poca = agua?.largura === this.largura && agua.altura === this.altura ? agua.agua : null;
     if (dias > 0) for (let k = 0; k < LOTES_DA_REBROTA; k++) this._porCrescer[k] += dias;
     const todos = dias > DIAS_DO_RODIZIO, lote = this._lote;
     this._lote = (lote + 1) % LOTES_DA_REBROTA;
+    // O que o fogo secou em volta volta a ser verde: devagar no tempo, logo na chuva.
+    const umedece = LOTES_DA_REBROTA * dt * (1 / some_s + clamp01(chuva) / chuva_s);
     let mudou = false;
     for (const i of this._ativos) {
       const l = i % LOTES_DA_REBROTA;
       if ((l !== lote && !todos) || this.calor[i] > 0) continue;
-      if (chove || (poca && poca[i] > agua_apaga)) this.semBrasa[i] = 1;
+      const alagada = poca !== null && poca[i] > agua_apaga;
+      if (chove || alagada) this.semBrasa[i] = 1;
+      if (this.ressecado[i] > 0 && (l === lote || alagada)) this.ressecado[i] = alagada ? 0 : Math.max(0, this.ressecado[i] - umedece);
       const espera = this._porCrescer[l];
       if (espera > 0) mudou = this.rebrotar(i, espera) || mudou;
-      if (!this._quentes.has(i) && !this.emRebrota(i)) this._ativos.delete(i);
+      if (!this._quentes.has(i) && !this.emMudanca(i)) this._ativos.delete(i);
     }
     if (todos) this._porCrescer.fill(0);
     else this._porCrescer[lote] = 0;
@@ -913,11 +1008,13 @@ export class Fogo {
     this.aquecimento[i] = 0;
     this.apagouEm[i] = this.relogio;
     this.rebrotou[i] = 0;
-    this.queimado[i] = 1;
+    // Apagada cedo, só o que falta.
+    this.queimado[i] = Math.max(1e-3, this.faltaNa(i));
   }
 
-  private emRebrota(i: number): boolean {
-    if (this.queimado[i] > 0) return true;
+  /** Rebrota, ou ainda está seca do fogo que houve ao lado? */
+  private emMudanca(i: number): boolean {
+    if (this.queimado[i] > 0 || this.ressecado[i] > 0) return true;
     for (const k of CAMADAS) if (this.resta[k][i] < this.carga[k][i] - 1e-4) return true;
     return false;
   }
@@ -936,20 +1033,15 @@ export class Fogo {
     if (metade('capim')) cresce('arbusto');
     if (metade('capim') && metade('arbusto')) cresce('arvore');
     // A marca some quando tudo voltou.
-    let falta = 0, total = 0;
-    for (const k of CAMADAS) {
-      falta += this.carga[k][i] - this.resta[k][i];
-      total += this.carga[k][i];
-    }
-    this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.queimado[i] = this.faltaNa(i);
     return this.queimado[i] !== antes;
   }
 
   /**
    * Continuidade na troca de janela, como `Agua.copiarSobreposicaoDe`: a
    * célula `(x, y)` daqui é a `(x + dx, y + dz)` da anterior (`dx`/`dz` =
-   * origem nova − origem antiga). Combustível, fogo, aquecimento e marca
-   * passam; a CARGA e a umidade de base são desta janela (as fichas já
+   * origem nova − origem antiga). Combustível, fogo, aquecimento, marca e o
+   * que o fogo secou passam; a CARGA e a umidade de base são desta janela (as fichas já
    * definidas). O que sai da janela é de `queimada.ts`.
    *
    * L4: por linha da sobreposição (cópia de trecho nos arrays e o mínimo com
@@ -974,6 +1066,7 @@ export class Fogo {
         this.acesas.set(anterior.acesas.subarray(a0, a0 + w), i0);
         this.aquecimento.set(anterior.aquecimento.subarray(a0, a0 + w), i0);
         this.queimado.set(anterior.queimado.subarray(a0, a0 + w), i0);
+        this.ressecado.set(anterior.ressecado.subarray(a0, a0 + w), i0);
         this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
         this.acesaEm.set(anterior.acesaEm.subarray(a0, a0 + w), i0);
         this.apagouEm.set(anterior.apagouEm.subarray(a0, a0 + w), i0);
@@ -987,6 +1080,8 @@ export class Fogo {
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
     this.relogio = anterior.relogio;
+    this._linhaDaSecagem = anterior._linhaDaSecagem;
+    this._lote = anterior._lote;
     for (let i = 0; i < this.calor.length; i++) {
       if (this.calor[i] <= 0) continue;
       const f = this._focos.get(this.foco[i]);

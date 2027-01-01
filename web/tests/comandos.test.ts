@@ -140,10 +140,11 @@ describe('o que cada pedido recusa', () => {
     const c = criarComandos(() => null);
     expect(c.corpo()).toBeNull();
     expect(c.dirigir(v2(1, 0), 'trote')).toBe(false);
-    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.pular(), c.atirar(v2(1, 1)), c.segundoToque()]) expect(r).toBe('recusado: sem corpo');
+    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.pular(), c.atirar(v2(1, 1)), c.mirar(v2(1, 1)), c.dispararNaMira(), c.segundoToque()]) expect(r).toBe('recusado: sem corpo');
     c.concluirTraco([v2(0, 0), v2(9, 9)], true);
     c.desfazerCaminho();
     c.interromper();
+    c.largarMira();
   });
   it('o traço que se conclui vale com dois pontos; com um só, não vira caminho', () => {
     for (const [pontos, vale] of [[[v2(200, 640)], false], [[v2(200, 640), v2(500, 640)], true]] as const) {
@@ -178,7 +179,7 @@ describe('o que cada pedido recusa', () => {
 });
 
 it('só `sim/comandos` manda no corpo: dedo, tecla, ensaio e controle novo pedem por ele', () => {
-  const raiz = new URL('../src/', import.meta.url), manda = /(?<!\bcomandos)\??\.(?:comandar|dirigir|tracar|finalizarRota|cancelarRota|cancelarSegurar|_cmd\w+|_iniciarPulo|_atirar|_\w+Carga)\(|\.(?:dedoNoTraco|_sprint)\s*=[^=]/;
+  const raiz = new URL('../src/', import.meta.url), manda = /(?<!\bcomandos)\??\.(?:comandar|dirigir|tracar|finalizarRota|cancelarRota|cancelarSegurar|_cmd\w+|mirar|dispararNaMira|largarMira|_iniciarPulo|_atirar|_\w+Carga)\(|\.(?:dedoNoTraco|_sprint)\s*=[^=]/;
   const quem = (readdirSync(raiz, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && manda.test(readFileSync(new URL(f, raiz), 'utf8')));
   expect(quem.map((f) => f.replaceAll('\\', '/')).sort()).toEqual(['sim/comandos.ts', 'sim/corpo.ts']);
 });

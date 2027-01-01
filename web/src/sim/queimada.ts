@@ -14,7 +14,7 @@ import { AMBIENTE_NEUTRO, CAMADAS, PADRAO, type AmbienteFogo, type Fogo, rebrota
 /** Reserva do JSON (mesmos valores). */
 export const PADRAO_LONGE = {
   /** `frente_ms`: a velocidade da frente onde o limiar de acender é 1 (o mato mais difícil de acender a atrasa na mesma proporção); os tetos do que se guarda. */
-  longe: { frente_ms: 1.35, blocos: 1024, pontas: 2048 },
+  longe: { frente_ms: 0.13, blocos: 1024, pontas: 2048 },
 };
 /** O lado do bloco (células). */
 const BLOCO = 16;

@@ -172,6 +172,7 @@
   "trilhas_beira.test.ts": 29,
   "trilhas_cruzamentos.test.ts": 59,
   "trilhas_trama.test.ts": 97,
+  "trilho_montanha.test.ts": 25,
   "troca_janela_aos_poucos.test.ts": 13,
   "tronco_do_lago.test.ts": 16,
   "vazao.test.ts": 9,
