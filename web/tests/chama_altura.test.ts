@@ -139,17 +139,20 @@ describe('a altura do que queima', () => {
     expect(em(39)).toBe(0);
   });
   it('vale até a beira da janela, em qualquer lugar do mundo, e a planta que sai da lista sai da altura', () => {
-    const f = fogoFalso(L, L, [-30, 20]), para = new Float32Array(L * L), a = new AlturaDoQueQueima(GRAMADO), copas = [[0, 0], [L - 1, L - 1], [0, 40]].map(([x, z]) => celula(f, x, z, ARVORE)), ao_lado = [celula(f, 0, 1, CAPIM), celula(f, 1, 0, CAPIM), celula(f, L - 1, L - 2, CAPIM)], pes = [celula(f, 20, 0, ARBUSTO), celula(f, 0, 20, ARBUSTO), celula(f, 20, L - 1, ARBUSTO)];
-    const grandes = [[-30, 20], [49, 99], [-30, 60]].map(([x, z]) => arvore(x + 0.5, z + 0.5, { altura: 2.3, raio: 2 })), moitas = [[-10, 20], [-30, 40], [-10, 99]].map(([x, z]) => arbusto(x + 0.5, z + 0.5));
+    const f = fogoFalso(L, L, [-30, 20]), para = new Float32Array(L * L), a = new AlturaDoQueQueima(GRAMADO), copas = [[0, 0], [L - 1, L - 1], [0, 40]].map(([x, z]) => celula(f, x, z, ARVORE)), ao_lado = [celula(f, 0, 1, CAPIM), celula(f, 1, 0, CAPIM), celula(f, L - 1, L - 2, CAPIM)], pes = [celula(f, 20, 0, ARBUSTO), celula(f, 0, 20, ARBUSTO), celula(f, 20, L - 1, ARBUSTO), celula(f, L - 1, 60, ARBUSTO)], vizinha = celula(f, 0, 61, CAPIM);
+    const grandes = [[-30, 20], [49, 99], [-30, 60]].map(([x, z]) => arvore(x + 0.5, z + 0.5, { altura: 2.3, raio: 2 })), moitas = [[-10, 20], [-30, 40], [-10, 99], [49, 80]].map(([x, z]) => arbusto(x + 0.5, z + 0.5));
+    moitas.push(arbusto(49.9, 80.5, 'moita_beira', 1));
     // As de fora da janela não caem na linha de cima nem na de baixo.
     a.lugar(f, [...grandes, arvore(-30.5, 61.5, { altura: 0.2 }), arvore(50.5, 59.5, { altura: 0.2 })], moitas);
     a.medir(f, f.quentes(), para);
     for (const i of copas) expect(para[i]).toBeCloseTo(alturaDaArvore(grandes[0]), 4);
     for (const i of ao_lado) expect(para[i]).toBeGreaterThan(0.5 * alturaDaArvore(grandes[0]));
     for (const i of pes) expect(para[i]).toBeCloseTo(alturaDaPlanta(moitas[0]), 4);
+    expect(para[vizinha], 'a moita da outra ponta não dá a volta').toBeCloseTo(0.35, 4);
     a.lugar(f, [], []);
     a.medir(f, f.quentes(), para);
     for (const i of copas) expect(para[i]).toBeLessThan(0.9 * alturaDaArvore(grandes[0]));
+    for (const i of pes) expect(para[i]).toBeLessThan(0.9 * alturaDaPlanta(moitas[0]));
   });
   it('a janela que anda lê as plantas dela, no mesmo lugar do mundo', () => {
     const a = new AlturaDoQueQueima(GRAMADO), lista = [arvore(40.5, 40.5)];

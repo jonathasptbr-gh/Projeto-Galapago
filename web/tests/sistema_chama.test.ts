@@ -285,7 +285,7 @@ describe('a chama e a fumaça no quadro', () => {
       p.anda(6);
       return Math.max(...p.lista().filter((n) => n[7] >= 0).map((n) => n[3]));
     };
-    expect(alta({ capim: () => 0.7 })).toBeCloseTo(0.7, 1);
+    expect(alta({ capim: (x, z) => (z > x ? 2 : 0.7) }, (f) => { f.apagar(); for (let x = 42; x < 47; x++) f.acender(x, 38); })).toBeCloseTo(0.7, 1);
     expect(alta({ plantas: [{ x: 40.5, z: 40.5, raio: 0.6, especie: 'azevinho' }] }, (f) => { f.carga.arbusto.fill(1); f.resta.arbusto.fill(1); })).toBeCloseTo(1.5, 1);
     expect(alta({ arvores: [{ x: 40.5, z: 40.5, especie: 'betula', altura: 1.15, raio: 0.9 } as never] }, (f) => { const i = 40 * 80 + 40; f.carga.arvore[i] = f.resta.arvore[i] = 1; })).toBeGreaterThan(6.5);
   });
