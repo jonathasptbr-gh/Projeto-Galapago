@@ -187,14 +187,14 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  *   embaixo e 3–4 hastes que passam delas com a umbela no topo — brácteas que
  *   vergam e as espiguetas cor de ferrugem, gotas em leque, o que se lê de
  *   cima, acima do capim.
- * - **Nenúfar**: 3–4 folhas redondas soltas (B7: vão entre elas) com o corte
- *   em V, verdes com a nervura mais clara; na coluna 3 uma flor branca de
- *   miolo amarelo.
+ * - **Nenúfar** (macio também, como o agrião e as folhas caídas): 3–4 folhas
+ *   redondas soltas (B7: vão entre elas) com o corte em V, verdes com nervuras
+ *   largas mais claras; na coluna 3 uma flor branca de miolo amarelo.
  */
 export const BEIRA_LADO = 128;
 /** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
 export const ALFA_BEIRA = 0.4;
-/** Em quantos texels o alfa da planta macia (a ciperácea) vai do corte a 1, para dentro da silhueta. */
+/** Em quantos texels o alfa da planta macia vai do corte a 1, para dentro da silhueta. */
 const MACIA_PX = 2;
 /**
  * O quanto o alfa da ciperácea sobe em cada nível de mip (do último em diante, igual): a haste dela tem 3 a 4 px de
@@ -275,6 +275,8 @@ export const BOIA_VAO = 8;
 export const BOIA_RAIO_PX = 60;
 /** B7: folhas por cartão de nenúfar (a primeira, maior, leva a flor). */
 export const NENUFAR_FOLHAS: readonly [number, number] = [3, 4];
+/** O corte em V da folha do nenúfar: metade da abertura (rad), onde o fundo dele fica (px do centro) e o quanto as quinas arredondam (px). */
+const NENUFAR_CORTE = 0.3, NENUFAR_FUNDO = 1.5, NENUFAR_QUINA = 5;
 /** B7: raminhos soltos por cartão de agrião. */
 export const AGRIAO_RAMOS: readonly [number, number] = [5, 7];
 
@@ -507,21 +509,18 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       folhas.push({ col, cx, cy, r: raio });
       const corte = rN() * Math.PI * 2;
       const cor = misturarRgb(folhaN, folhaClara, rN() * 0.6);
-      // Folha redonda com o corte em V (~35°) do centro até a borda.
-      for (let y = Math.max(0, Math.floor(cy - raio)); y <= Math.min(L - 1, Math.ceil(cy + raio)); y++) {
-        for (let x = Math.max(1, Math.floor(cx - raio)); x <= Math.min(L - 2, Math.ceil(cx + raio)); x++) {
-          const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-          const d = Math.hypot(dx, dy);
-          if (d > raio) continue;
-          let da = Math.atan2(dy, dx) - corte;
-          da = Math.atan2(Math.sin(da), Math.cos(da));
-          if (Math.abs(da) < 0.3 && d > 1.5) continue;
-          // As nervuras do centro para fora.
-          const ner = Math.abs(Math.sin((Math.atan2(dy, dx) - corte) * 4.5)) < 0.09 && d > 3 && d < raio - 3;
-          const c = ner ? nervura : cor;
-          const k = (y * largura + col * L + x) * 4;
-          for (let e = 0; e < 3; e++) dados[k + e] = Math.round(c[e]);
-          dados[k + 3] = 255;
+      // Folha redonda e macia, com o corte em V (~35°) até perto do centro e as quinas dele gastas.
+      const ca = Math.cos(corte), sa = Math.sin(corte), R = raio + MACIA_PX;
+      for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(L - 1, Math.ceil(cy + R)); y++) {
+        for (let x = Math.max(1, Math.floor(cx - R)); x <= Math.min(L - 2, Math.ceil(cx + R)); x++) {
+          const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy), da = Math.atan2(dy, dx) - corte;
+          // Ao longo do corte (a partir do fundo dele) e para o lado: a distância às duas margens.
+          const p = dx * ca + dy * sa - NENUFAR_FUNDO, q = Math.abs(dy * ca - dx * sa), cs = Math.cos(NENUFAR_CORTE), sn = Math.sin(NENUFAR_CORTE);
+          const naFolha = raio - d, noCorte = p * cs + q * sn > 0 ? q * cs - p * sn : Math.hypot(p, q);
+          const quina = Math.max(0, NENUFAR_QUINA - Math.abs(naFolha - noCorte)) / NENUFAR_QUINA;
+          // As nervuras: pinceladas largas e claras que saem do centro e somem antes da beira.
+          const raia = Math.pow(0.5 + 0.5 * Math.cos(da * 9), 3) * clamp01(d / 4) * clamp01(1.15 - d / raio);
+          assentar(col, x, y, Math.min(naFolha, noCorte) - (quina * quina * NENUFAR_QUINA) / 4, misturarRgb(cor, nervura, 0.02 + 0.55 * raia), 1);
         }
       }
     }
@@ -529,15 +528,15 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       // Flor: pétalas em dois anéis e o miolo amarelo, no meio da folha
       // maior (a primeira, ≥ 19 px: a flor de 12 px cabe dentro dela).
       const { cx: fx, cy: fy } = discos[0];
-      for (let p = 0; p < 9; p++) {
-        const a = (p / 9) * Math.PI * 2;
-        disco(3, fx + Math.cos(a) * 7, fy + Math.sin(a) * 7, 5, p % 2 ? petalaSombra : petala);
-      }
-      for (let p = 0; p < 6; p++) {
-        const a = (p / 6) * Math.PI * 2 + 0.5;
-        disco(3, fx + Math.cos(a) * 3.5, fy + Math.sin(a) * 3.5, 3.6, petala);
-      }
-      disco(3, fx, fy, 3, miolo);
+      const petalas = (n: number, gira: number, longe: number, gorda: number): void => {
+        for (let p = 0; p < n; p++) {
+          const a = (p / n) * Math.PI * 2 + gira, c = Math.cos(a), s = Math.sin(a);
+          pincel(3, [fx, fy], [fx + c * longe * 0.5, fy + s * longe * 0.5], [fx + c * longe, fy + s * longe], (q) => 2 + (gorda - 2) * Math.sin(Math.PI * 0.85 * q), (q) => misturarRgb(petalaSombra, petala, q * 1.1), 0.1);
+        }
+      };
+      petalas(9, 0, 10.6, 7);
+      petalas(6, 0.5, 6, 5.4);
+      pincel(3, [fx, fy], [fx, fy], [fx, fy], () => 6, () => miolo, 0.1);
     }
   }
 
@@ -564,17 +563,19 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     for (let j = 0; j < nf; j++) {
       const a = a0 + (j / nf) * Math.PI * 2;
       const fx = ramo.cx + Math.cos(a) * rho, fy = ramo.cy + Math.sin(a) * rho;
-      for (let i = 0, n = Math.ceil(rho * 1.5) + 2; i <= n; i++) disco(4, ramo.cx + Math.cos(a) * rho * (i / n), ramo.cy + Math.sin(a) * rho * (i / n), 0.8 - 0.2 * (i / n), peciolo);
+      pincel(4, [ramo.cx, ramo.cy], [(ramo.cx + fx) / 2, (ramo.cy + fy) / 2], [fx, fy], () => 2.4, () => peciolo, 0);
       const t = rA();
       const cor = t < 0.3 ? misturarRgb(agriaoEscuro, agriaoVivo, rA()) : misturarRgb(agriaoVivo, agriaoClaro, rA() * 0.8);
-      disco(4, fx, fy, rf, cor);
       folhas.push({ col: 4, cx: fx, cy: fy, r: rf });
-      // Um brilho na folhinha (a luz na folha lisa).
-      disco(4, fx - 1, fy - 1, 1.4, agriaoClaro);
+      // A folhinha: uma pincelada curta para fora, mais clara na ponta (a luz na folha lisa).
+      const c = Math.cos(a) * rf * 0.24, s = Math.sin(a) * rf * 0.24;
+      pincel(4, [fx - c, fy - s], [fx, fy], [fx + c, fy + s], () => rf * 1.8, (q) => misturarRgb(cor, agriaoClaro, q * 0.2), 0.08);
     }
-    disco(4, ramo.cx, ramo.cy, 1.8, peciolo);
     if (rA() < 0.4) {
-      for (let p = 0; p < 4; p++) disco(4, ramo.cx + (rA() - 0.5) * 3, ramo.cy + (rA() - 0.5) * 3, 1.3, branco);
+      for (let p = 0; p < 4; p++) {
+        const fx = ramo.cx + (rA() - 0.5) * 3, fy = ramo.cy + (rA() - 0.5) * 3;
+        pincel(4, [fx, fy], [fx, fy], [fx, fy], () => 2.8, () => branco, 0.05);
+      }
     }
   }
 
@@ -592,19 +593,11 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     const cs = Math.cos(rumo), sn = Math.sin(rumo);
     const cor = tonsFolha[Math.floor(rF() * tonsFolha.length)];
     const ner = misturarRgb(cor, hex('#e0c890'), 0.35);
-    for (let y = Math.max(0, Math.floor(cy - comp)); y <= Math.min(L - 1, Math.ceil(cy + comp)); y++) {
-      for (let x = Math.max(1, Math.floor(cx - comp)); x <= Math.min(L - 2, Math.ceil(cx + comp)); x++) {
-        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-        const u = (dx * cs + dy * sn) / comp, v = (-dx * sn + dy * cs) / larg;
-        // Elipse com a ponta fina num lado (a folha afila para a ponta).
-        const afila = u > 0 ? 1 - 0.55 * u : 1;
-        if (u * u + (v / Math.max(0.05, afila)) * (v / Math.max(0.05, afila)) > 1) continue;
-        const c = Math.abs(v) < 0.09 ? ner : cor;
-        const k = (y * largura + 5 * L + x) * 4;
-        for (let e = 0; e < 3; e++) dados[k + e] = Math.round(c[e]);
-        dados[k + 3] = 255;
-      }
-    }
+    // A folha: uma pincelada em arco, do cabinho à ponta, com a nervura por cima.
+    const em = (u: number, v: number): [number, number] => [cx + u * cs - v * sn, cy + u * sn + v * cs];
+    const arco = larg * (Math.sin(rumo * 9) > 0 ? 0.5 : -0.5), limbo = (q: number): number => 2.2 + (larg * 2.08 - 2.2) * Math.sin(Math.PI * Math.pow(clamp01((q - 0.1) / 0.9), 0.85));
+    pincel(5, em(1.2 - comp, -arco * 0.6), em(0, arco), em(comp - 1.2, -arco * 0.6), limbo, () => cor, 0.04);
+    pincel(5, em(1.2 - comp, -arco * 0.6), em(0, arco), em(comp * 0.7, -arco * 0.3), (q) => 2.2 - 0.8 * q, () => ner, 0);
   }
 
   // --- R62: o tufo da moita (colunas 6 e 7) ----------------------------------

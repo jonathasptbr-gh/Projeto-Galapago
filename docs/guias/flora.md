@@ -271,7 +271,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 - **De lado** o cartão se apaga num pontilhado entre `LADO_ATE` e `LADO_DE`: de perfil ele era uma risca que desenhava um X.
 - **De longe** entra o mip pintado (`mipsDaBeira`, `JUNCO_LONGE`): menos hastes, mais grossas, nos mesmos lugares. Com o mip comum as hastes cintilavam.
 
-**O que boia** (nenúfar, agrião, folhas):
+**O que boia** (nenúfar, agrião, folhas), no mesmo desenho macio, visto de cima e sem o pé escuro: folha de nenúfar com nervuras largas e o corte de quinas redondas, pétalas e folhinhas em gota, folha caída em arco.
 
 - Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
@@ -279,7 +279,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** testes `ciperacea_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
+**Conferir:** testes `ciperacea_macia`, `boia_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
 
 **Armadilhas:**
 
