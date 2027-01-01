@@ -46,7 +46,7 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
     alturas.set(k, h);
     return h;
   };
-  const palco = new THREE.Scene(), pedras: ColisorMundo[] = [], sustos: unknown[] = [], funda = { em: (_x: number, _z: number): boolean => false }, embaixo = { abrir: (_v: Vao): void => {}, ela: (_v: Vao): boolean => false }, tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
+  const apoio = { sobe: 0 }, palco = new THREE.Scene(), pedras: ColisorMundo[] = [], sustos: unknown[] = [], funda = { em: (_x: number, _z: number): boolean => false }, embaixo = { abrir: (_v: Vao): void => {}, ela: (_v: Vao): boolean => false }, tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
   const janela = { mapa, mundo: { bloqueio: () => '', celulaDe: () => null, falesiaEm: () => false } }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
   const cena = {
     vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => pedras, troncos: () => [],
@@ -55,11 +55,11 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
   };
   const corte = criarCorte({
     palco, cena, janela, mudancas: { cortesDoSave: () => save }, vento: { bater: (...a: unknown[]) => void batidas.push(a) }, fogo: { derrubou: (a: ArvoreMapa) => void semCopa.push(lugar(a)), semCopa: (a: ArvoreMapa) => queimadas.has(lugar(a)) },
-    chao: { leito, doCorpo: leito, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
+    chao: { leito, doCorpo: (px: number, pz: number) => leito(px, pz) + apoio.sobe, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
     fauna: { abalar: (...a: unknown[]) => void sustos.push(a), abrirCaminho: (v: Vao) => embaixo.abrir(v) }, tempo: { estado: () => ({ posicaoEstacao: 1.5, estacao: 1, fracaoEstacao: 0.5 }) },
     criatura: { corpo: { pos: { x: 0, y: 0 }, olhar: { x: 1, y: 0 } }, abrirCaminho: (v: Vao) => embaixo.ela(v) },
   } as unknown as Jogo);
-  return { corte, palco, cena, janela, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
+  return { corte, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
 }
 type Cena = ReturnType<typeof jogoEm>;
 /** Uma adulta longe da borda e das outras; `torta`: a que o plano desenha curva. */
@@ -144,10 +144,11 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
       for (const [v, outra] of [[vaos[0], vaos[1]], [vaos[1], vaos[0]]]) expect(v.barra.some((c) => c.ax === outra.faixa.x && c.az === outra.faixa.z && c.bx === outra.faixa.x1)).toBe(true);
     };
     cruzadas();
-    // Quem está encosta acima é alcançado antes: conta o chão dali, não o do pé.
-    for (const v of vaos) {
+    // Quem está encosta acima, ou numa ponte, é alcançado antes: conta o que o sustenta ali, não o chão do pé.
+    for (const v of vaos) for (const sobe of [0, 0.6]) {
+      j.apoio.sobe = sobe;
       const [qx, qz, raio, escala, rumo, desce, y] = (JSON.parse(j.corte.guardar()) as { arvores: number[][] }).arvores.find((d) => d[0] === v.faixa.x && d[1] === v.faixa.z)!;
-      const em = (d: number): number => quandoGira({ x: qx, z: qz, raio, escala, rumo, desce, y } as Queda, Math.atan2(d, 0.9 + j.leito(qx + Math.cos(rumo) * d, qz + Math.sin(rumo) * d) - y));
+      const em = (d: number): number => quandoGira({ x: qx, z: qz, raio, escala, rumo, desce, y } as Queda, Math.atan2(d, 0.9 + sobe + j.leito(qx + Math.cos(rumo) * d, qz + Math.sin(rumo) * d) - y));
       expect(v.falta(4, 0.9) - v.falta(1, 0.9)).toBeCloseTo(em(4) - em(1), 6);
     }
     expect(vaos[0].firme(a.x, a.z)).toBe(true);
