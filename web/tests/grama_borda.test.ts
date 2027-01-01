@@ -139,13 +139,13 @@ describe('a borda do lote', () => {
   });
 
   it('numa ilha em que a margem deixa grama e o semeio não planta, não nasce fio sozinho', () => {
-    // Gramado até x = 12 e água depois; a margem ainda deixa grama numa ilha de 0,8 u, a 3 u dele.
+    // Gramado até x = 12 e água depois; a margem ainda deixa grama em duas ilhas, a 0,8 u e a 3 u dele.
     const rio = prepararCamposGrama(Array.from({ length: 48 }, () => ','.repeat(12) + '~'.repeat(12)));
     const l = instanciarGrama(rio, superficieJson, {
-      pertoDaAgua: (x) => (x < 12 || (x > 15 && x < 15.8) ? 1 : 0), acabaPerto: (x) => x > 9, soltaNaBeira: () => true,
+      pertoDaAgua: (x) => (x < 12 || (x > 12.8 && x < 13.2) || (x > 15 && x < 15.8) ? 1 : 0), acabaPerto: (x) => x > 9, soltaNaBeira: () => true,
     });
     let perto = 0, naIlha = 0;
-    for (let o = 0; o < l.tufos * 16; o += 16) { const x = l.matrizesTufos[o + 12]; if (x > 13.2) naIlha++; else if (x > 12.15) perto++; }
+    for (let o = 0; o < l.tufos * 16; o += 16) { const x = l.matrizesTufos[o + 12]; if (x > 12.95) naIlha++; else if (x > 12.15) perto++; }
     expect(perto).toBeGreaterThan(60);
     expect(naIlha).toBe(0);
   });
@@ -169,6 +169,23 @@ describe('a borda do lote', () => {
     }
     expect(paineis).toBeGreaterThan(5);
     expect(tombam).toBe(paineis);
+  });
+
+  it('na divisa o solto é o mesmo com o chunk sozinho e numa região maior', () => {
+    const regiao = (x0: number, largura: number, linha: number): string[] => {
+      const z0 = 2744, c = prepararCamposGrama(Array.from({ length: 168 }, () => ','.repeat(largura)), { origem: [x0, z0] });
+      const l = instanciarGrama(c, superficieJson, { pertoDaAgua: (x) => (x < linha ? 1 : 0), acabaPerto: (x) => Math.abs(x - linha) < 3, soltaNaBeira: () => true, vizinhanca: 4 });
+      return Array.from({ length: l.tufos }, (_, i) => [l.matrizesTufos[i * 16 + 12], l.matrizesTufos[i * 16 + 14]])
+        .filter(([x, z]) => x >= 14 && x < 30 && z >= 2748 && z < 2908).map(String).sort();
+    };
+    let fios = 0;
+    // O gramado acaba a ~1 u do chunk (de x = 14 a 30): é lá que está o painel da touceira da divisa.
+    for (const linha of [13, 13.02, 13.05, 13.1, 13.5]) {
+      const sozinho = regiao(10, 24, linha);
+      fios += sozinho.length;
+      expect(sozinho, `linha em ${linha}`).toEqual(regiao(-6, 40, linha));
+    }
+    expect(fios).toBeGreaterThan(30);
   });
 
   it('a cerda da borda tomba uma vez só: o que deita a grama da beira não soma', () => {
@@ -238,6 +255,21 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
     expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
     // A borda não vira um tapete ralo (recusado pelo operador).
     expect(meio(borda) / meio(dentro)).toBeGreaterThan(0.5);
+  });
+
+  it('o solto só pode nascer em terra, além da crista da onda, pela conta exata', () => {
+    let podem = 0;
+    for (const r of descreverBacia(0, 0, semente, baseJogo).rios) for (const f of [0.25, 0.5, 0.75]) {
+      const i = Math.round((r.pontos.length / 2 - 1) * f), x0 = Math.floor(r.pontos[i * 2]) - 8, z0 = Math.floor(r.pontos[i * 2 + 1]) - 8, m = margemDaGramaNaArea(x0, z0, 16, 16, semente);
+      for (let z = 0.1; m && z < 16; z += 0.37) for (let x = 0.1; x < 16; x += 0.37) {
+        const px = x0 + x, pz = z0 + z;
+        // Só perto da água, onde a conta pode errar: o resto é caro e não diz nada.
+        if (-aguaComBordaEm(px, pz, semente).borda > AVANCO_MAX || !m.solta(px, pz)) continue;
+        podem++;
+        expect(-aguaComBordaEm(px, pz, semente).borda - Math.max(0, ondaAltaEm(px, pz, semente, baseJogo)), `${px},${pz}`).toBeGreaterThan(0);
+      }
+    }
+    expect(podem).toBeGreaterThan(40);
   });
 
   it('na rocha não nasce fio solto, e no cascalho e na laje nus o passo não soa a grama', () => {

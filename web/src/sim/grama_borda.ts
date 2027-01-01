@@ -111,6 +111,8 @@ export function fioNaBorda(grama: Onde, x: number, z: number): NaBorda | null {
 
 /** O lado (u) da casa em que nasce no máximo uma touceirinha, e o tamanho das manchas em que elas se juntam. */
 const CASA = 0.21, MANCHA = 1.1;
+/** Até onde (u) do centro dela a touceirinha põe um fio. */
+export const TOUCEIRA = 0.09;
 /** Dentro do gramado, as touceirinhas começam a esta proximidade da linha. */
 const DE_DENTRO = 0.68;
 /** Fora dele, são cheias até a primeira proximidade e somem na segunda: nenhuma fica perdida no meio da lama. */
@@ -136,7 +138,7 @@ export function* fiosSoltos(grama: Onde, aros: Onde, daBeira: Onde, podeCair: On
     // De fora, a linha fica para trás.
     const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = (dentro ? 1 : 2) + Math.floor(r(3) * (dentro ? 2 : 2.8 - 1.8 * c)), fios: Pedaco[] = [];
     for (let k = 0; k < n; k++) {
-      const s = (q: number): number => hash2(i * 8 + k, j, SAL + 160 + q), a = ((k + s(0) * 0.8) / n) * 2 * Math.PI, raio = 0.02 + 0.07 * s(1);
+      const s = (q: number): number => hash2(i * 8 + k, j, SAL + 160 + q), a = ((k + s(0) * 0.8) / n) * 2 * Math.PI, raio = 0.02 + (TOUCEIRA - 0.02) * s(1);
       const px = x + Math.cos(a) * raio, pz = z + Math.sin(a) * raio;
       if (!podeCair(px, pz)) continue;
       // A touceira abre em leque e pende para fora do gramado.

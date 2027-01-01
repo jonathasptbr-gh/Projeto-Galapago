@@ -87,7 +87,8 @@ describe('chão da beira — grama, lama e tufos', () => {
           }
           if (tapete < 0.6) continue;
           // A exceção é desenho (operador): na lama, onde a margem não deixa grama, o gramado se desfaz em fios soltos
-          // (o pé deles é 0,8 da cor da terra), até o último aro de `grama_borda`: 1,2 u.
+          // (o pé deles é 0,8 da cor da terra), até 1 u do pé de um painel (`grama_borda`), que a borda ainda recua um
+          // pouco: 1,2 u do painel desenhado. Nestes trechos não há cascalho, em cuja entrada ele também nasce.
           const solto = Math.abs((lote.peNaLama?.get(chaveDoPe(x, z)) ?? 0) - 0.8) < 1e-6;
           if (solto && tapete < 1.2 && margemVivaDoRelevo(x, z, S).lama > 0.1 && !naBeira.temGrama(x, z)) soltos++; else isolados++;
         }
