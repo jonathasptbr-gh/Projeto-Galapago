@@ -1,5 +1,5 @@
 /**
- * O RASTRO NOVO do Natural (docs/guias/agua.md#dobra-e-trilha): as duas dobras do V e as dos anéis, e a trilha de espuma
+ * O RASTRO NOVO do Natural (docs/guias/agua.md#rastro-e-obstáculos): as duas dobras do V e as dos anéis, e a trilha de espuma
  * de quem nada. Sai com o traço branco, pela chave dele, e do mesmo jeito: quem calcula a água (`LACO_RASTRO`) acha a
  * distância até a crista e a força; quem compõe corta no pixel cheio, entorta o fundo, escurece e risca.
  */
