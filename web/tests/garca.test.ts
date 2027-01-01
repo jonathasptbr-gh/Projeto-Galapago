@@ -721,6 +721,38 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     }
   });
 
+  it('quem voa pelo joystick não guarda o caminho de antes, e volta ao chão na velocidade em que vem', () => {
+    const { mundo } = chaoEmVolta(118, 64, 7), px = mundo.celulaPx, q = novo(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+    q.pos = { x: 40 * px, y: 40 * px };
+    let vento = 0, pousos = 0;
+    q.terreno = { fatorVelocidade: () => 1, vento: () => vento } as Corpo['terreno'];
+    for (let t = 0, voou = 0; t < 14; t += DT) {
+      // No chão a passo largo; no ar, devagar, até o vento a pousar.
+      const k = q.voando() ? 0.3 : 1, a = t * 0.6, antes = q['_vel'], voava = q.voando();
+      if (voava && voou > 0.5 && voou < 0.5 + 2 * DT) q['_trilho']!.preso = true;
+      vento = voou > 1.5 ? 99 : 0;
+      c.dirigir({ x: Math.cos(a) * k, y: Math.sin(a) * k }, 'livre');
+      q.passo(DT, mundo, []);
+      if (voava && q.voando()) { expect(q.rota.length).toBe(0); expect(q.emTravessia()).toBe(false); }
+      if (voava && !q.voando()) pousos++;
+      if (!voava && voou > 0) { expect(Math.abs(q['_vel'] - antes) / px, `t ${t}`).toBeLessThan(0.6); voou = 0; }
+      if (q.voando()) voou += DT;
+    }
+    expect(pousos).toBeGreaterThan(0);
+  });
+
+  it('pousando, a velocidade de um empurrão não vira a dela', () => {
+    const v = new Voo();
+    v.velocidade(DT, 3.4, null);
+    por(v, V.curto_direto_m / 3.4 + 2, pede({ dirigida: true }));
+    expect(v.voando).toBe(true);
+    for (let t = 0; t < 4 && v.voando; t += DT) {
+      v.passo(DT, V, pede({ dirigida: false, vel: 90 }));
+      if (v.voando) expect(v.velocidade(DT, 3.4, null)).toBeLessThan(5);
+    }
+    expect(v.voando).toBe(false);
+  });
+
   it('o resto de um bote ou de um empurrão não vira velocidade do voo', () => {
     const v = new Voo();
     v.velocidade(DT, 3.4, null);

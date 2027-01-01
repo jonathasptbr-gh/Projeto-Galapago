@@ -23,7 +23,10 @@ const NEVE_S = 0.12, MEIO_S = 0.15;
 /** Voando, a vista segue o chão embaixo dele neste tempo (s), e no chão alcança o dele neste. Mais alto que isto (m), ela sobe com ele. */
 const VISTA_NO_VOO_S = 0.5, VISTA_NO_CHAO_S = 0.2, VISTA_SOBE_M = 1.85;
 /** Passando disso em tanto, ela vem ao meio da tela: a vista a deixa só a tanto acima (m), aos poucos (s). */
-const VISTA_ALTA_M = 0.3, VISTA_PERTO_M = 0.4, VISTA_CHEGA_S = 0.7;
+const VISTA_ALTA_M = 1.1, VISTA_PERTO_M = 0.4, VISTA_CHEGA_S = 0.7;
+
+/** A laje da montanha em que a altitude de quem voa entra o ergue neste tempo, e vale desde antes: o que ele anda neste outro (s). */
+const LAJE_S = 0.1, LAJE_ANTES_S = 0.25;
 
 /** A fundura (m) em que um corpo perde o pé, pelo porte. */
 export const nadoDe = (porte: number): number => PROF_NADO * porte;
@@ -44,6 +47,7 @@ export interface QuadroDoCorpo {
 
 export class CorpoView {
   private readonly altura = new AlturaDoCorpo();
+  private naLaje = 0;
   private readonly inclinacao = new InclinacaoDoCorpo();
   /** Onde ele foi desenhado no quadro anterior: a velocidade da marcha que se vê. */
   private readonly antes: Vec2 = { x: 0, y: 0 };
@@ -107,9 +111,17 @@ export class CorpoView {
     return chaoY + v.resto;
   }
 
+  /** Quanto a laje ergue quem voa a `altitude` (m): a simulação não a conhece. */
+  private lajeNoVoo({ dt, corpo, chao }: QuadroDoCorpo, x: number, z: number, altitude: number | null): number {
+    if (altitude === null) return (this.naLaje = 0);
+    const d = (this.marcha / PX) * LAJE_ANTES_S, { topo } = chao.lajes;
+    const ergue = Math.max(0, topo(x, z) - altitude, topo(x + corpo.olhar.x * d, z + corpo.olhar.y * d) - altitude);
+    return (this.naLaje = ergue + (this.naLaje - ergue) * Math.exp(-Math.max(dt, 0) / LAJE_S));
+  }
+
   /** A altura em que ele se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). `altitude`: a de quem voa, que não depende do chão. */
-  private alturaDoApoio({ dt, corpo, chao, naLamina }: QuadroDoCorpo, x: number, z: number, acima: number, altitude: number | null): number {
-    const prof = nadoDe(corpo.porte), { olhar } = corpo;
+  private alturaDoApoio(q: QuadroDoCorpo, x: number, z: number, acima: number, altitude: number | null): number {
+    const { dt, corpo, chao, naLamina } = q, prof = nadoDe(corpo.porte), { olhar } = corpo, erguido = this.lajeNoVoo(q, x, z, altitude);
     const em = (p: Vec2): number => {
       const l = chao.local(p);
       return chao.doCorpo(l.x, l.y, prof);
@@ -117,7 +129,7 @@ export class CorpoView {
     // No salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
     const salto = corpo.saltoDePedra();
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
-    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? Math.max(altitude, chao.lajes.topo(x, z)) - acima : chao.doCorpo(x, z, prof);
+    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? altitude + erguido - acima : chao.doCorpo(x, z, prof);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
     this.solto = salto || cai ? Math.max(0, y - ali) : 0;
     const lamina = naLamina && !voa ? chao.lamina(x, z, true) : -Infinity;

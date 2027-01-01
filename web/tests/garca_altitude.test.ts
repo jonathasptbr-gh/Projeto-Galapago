@@ -154,7 +154,10 @@ describe('os toques do pulo', () => {
 
   it.each(['livre', 'trote'] as const)('levada pela direção contra o que a barra, no voo comum e no teto, ela desvia ou desce: nunca para no ar (%s)', (marcha) => {
     const arvores = (): Mundo => { const m = campo(() => 0); colisoresDe(m).definir('teste', Array.from({ length: 24 }, (_, i) => arvore(30, 12, 28 + i))); return m; };
-    const formas = [() => campo((x) => rampa(x, 30, 31, 12)), () => campo((x, z) => rampa(x + Math.sin(z / 2), 30, 31, 12)), () => campo((x, z) => rampa(x + Math.abs(z - 40) * 0.8, 30, 31, 12)), arvores];
+    const formas = [() => campo((x) => rampa(x, 30, 31, 12)), () => campo((x, z) => rampa(x + Math.sin(z / 2), 30, 31, 12)), () => campo((x, z) => rampa(x + Math.abs(z - 40) * 0.8, 30, 31, 12)), arvores,
+      // O fundo de um canto fechado, de rocha e de árvores.
+      () => campo((x, z) => rampa(x + Math.abs(z - 40) * 1.73, 30, 31, 12)),
+      () => { const m = campo(() => 0); colisoresDe(m).definir('teste', Array.from({ length: 31 }, (_, i) => arvore(30 - Math.abs(i - 15) * 1.21, 12, 40 + (i - 15) * 0.7))); return m; }];
     for (const [i, forma] of formas.entries()) for (const pula of [false, true]) for (const rumo of [0, 0.1, -0.15]) {
       const m = forma(), q = nova(8, MEIO - 22 * Math.tan(rumo)), c = criarComandos(() => ({ corpo: q, mundo: m, alvos: [] })), caso = `forma ${i}, pula ${pula}, rumo ${rumo}`;
       let parada = 0, voou = 0;

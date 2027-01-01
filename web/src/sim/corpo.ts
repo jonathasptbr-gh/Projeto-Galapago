@@ -101,7 +101,7 @@ const RECUA_S = 0.15, RECUA_VEL = 2.2;
 /** Voando, ela aperta a curva se em frente não há passagem até esta distância (m). */
 const VOO_APERTA_M = 1.2;
 /** Sem caminho traçado, ela desvia no ar do que a barra: os giros que tenta (graus), até onde olha (m, e s do voo dela), e quanto vale seguir para o mesmo lado (graus). */
-const DESVIO_GIROS = [20, 40, 60, 80, 100, 125] as const, DESVIO_M = 1.6, DESVIO_S = 0.6, DESVIO_LADO = 45;
+const DESVIO_GIROS = [20, 40, 60, 80, 100, 125, 150, 180] as const, DESVIO_M = 1.6, DESVIO_S = 0.6, DESVIO_LADO = 45;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
 /** A que distância (m) além do contato o traço já largou o tronco caído: mais perto que isto, ele segue ao longo dele. */
@@ -2792,12 +2792,11 @@ export class Corpo {
       this._recuar(dt, this._recua, mundo.celulaPx);
       return;
     }
-    // No ar não há trilho: ela vai pelo rumo pedido, e volta a ele no chão, na velocidade em que vem.
+    // No ar não há trilho: ela vai pelo rumo pedido, e volta a ele no chão.
     const guiada = this._diretaAtiva && !!this._trilho && !voando;
     if (voando && this._trilho) {
       if (this._temTrilha()) this._porTrilho([]);
       this._trilho.preso = false;
-      this._velLivre = this._vel;
     }
     if ((this._diretaAtiva && !(guiada && this.puloAuto)) || this._perseguindo) { if (this._naPonte?.passos) this._largarTravessia(false); }
     else if (!this._naPonte && !this.foraDoChao()) this._subirNaPedra(this._pedraSob(this.pos));
