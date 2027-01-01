@@ -81,7 +81,7 @@ describe('a árvore queimada fica sem copa nas partículas', () => {
       }
       return avisos;
     };
-    expect(passar(a.fogo, 120)).toBeGreaterThan(0);
+    expect(passar(a.fogo, 300)).toBeGreaterThan(0);
     expect(a.fogo.copaQueimada(a.fogo.indice(c))).toBe(true);
     expect(temCopa(alvo)).toBe(false);
     expect(p.coberturaEm(alvo.x, alvo.z)).toBe(0);
@@ -109,12 +109,13 @@ describe('a árvore queimada fica sem copa nas partículas', () => {
       if (!fogo.dentro(c) || !fogo.acender(c)) continue;
       // A primeira lista sai na hora; as seguintes, espaçadas.
       let atual = f.definir(lista, fogo), atraso = 0, pior = 0;
-      for (let t = 0; t < 30; t += 0.25) {
+      for (let t = 0; t < 100; t += 0.25) {
         fogo.passo(0.25, AMBIENTE_NEUTRO);
         atual = f.conferir(0.25, fogo) ?? atual;
         atraso = atual.includes(alvo) && fogo.copaQueimada(fogo.indice(c)) ? atraso + 0.25 : 0;
         pior = Math.max(pior, atraso);
       }
+      expect(fogo.copaQueimada(fogo.indice(c)), 'a copa queimou').toBe(true);
       expect(pior).toBeLessThanOrEqual(0.5);
     }
   });
@@ -125,7 +126,7 @@ describe('a árvore queimada fica sem copa nas partículas', () => {
     copas.definir(lista, f);
     const quando: number[] = [];
     let atual: readonly unknown[] = lista;
-    for (let t = 0; t < 80; t += 0.25) {
+    for (let t = 0; t < 200; t += 0.25) {
       if (t < 40 && t % 1 === 0) f.acender({ x: t, y: 0 });
       f.passo(0.25);
       const nova = copas.conferir(0.25, f);

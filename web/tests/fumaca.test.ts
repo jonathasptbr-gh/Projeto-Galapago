@@ -31,7 +31,7 @@ describe('a fumaça do fogo', () => {
     const { fumaca, correr } = comFogo([-64, 16], s);
     expect(fumaca.em(-64 + 24.5, 16 + 24.5)).toBe(0);
     expect(fumaca.tem).toBe(false);
-    correr(8);
+    correr(45);
     expect(fumaca.tem).toBe(true);
     expect(fumaca.em(-64 + 24.5, 16 + 24.5)).toBeGreaterThan(0.5);
     expect(fumaca.em(-64 + 4, 16 + 4)).toBe(0);
@@ -39,7 +39,7 @@ describe('a fumaça do fogo', () => {
 
   it('sem fogo não há fumaça, e a que ficou se desfaz sozinha', () => {
     const { fogo, fumaca, correr } = comFogo();
-    correr(8);
+    correr(45);
     const antes = total(fumaca);
     for (const i of [...fogo.quentes()]) fogo.removerCombustivel({ x: i % L, y: Math.floor(i / L) });
     correr(9);
@@ -50,8 +50,8 @@ describe('a fumaça do fogo', () => {
 
   it('o vento a leva para o lado dele, sem criar nem perder no caminho', () => {
     const a = comFogo(), b = comFogo();
-    a.correr(6);
-    b.correr(6);
+    a.correr(20);
+    b.correr(20);
     for (const { fogo } of [a, b]) for (const i of [...fogo.quentes()]) fogo.removerCombustivel({ x: i % L, y: Math.floor(i / L) });
     const de = centro(a.fumaca);
     a.correr(2, () => ({ x: 0.6, y: -0.3 }));
@@ -64,16 +64,16 @@ describe('a fumaça do fogo', () => {
 
   it('no vento mais forte que há ela continua positiva e finita, e sai pela borda', () => {
     const { fumaca, correr } = comFogo();
-    correr(4);
+    correr(20);
     correr(20, () => ({ x: 9, y: 9 }));
     expect(fumaca.densidade.every((d) => d >= 0 && Number.isFinite(d))).toBe(true);
-    correr(60, () => ({ x: 9, y: 9 }));
+    correr(300, () => ({ x: 9, y: 9 }));
     expect(total(fumaca)).toBe(0);
   });
 
   it('na troca de janela fica no mesmo lugar do mundo', () => {
     const { fumaca, correr } = comFogo();
-    correr(8);
+    correr(45);
     const pontos = [[24.5, 24.5], [22, 25], [27.3, 21.1]] as const, antes = pontos.map(([x, z]) => fumaca.em(x, z));
     fumaca.mudarPara([16, -8]);
     expect(pontos.map(([x, z]) => fumaca.em(x, z))).toEqual(antes);
@@ -85,7 +85,7 @@ describe('a fumaça do fogo', () => {
     const { fumaca, correr } = comFogo();
     const sustos: { x: number; z: number }[] = [], ouvir = (s: number): number => { sustos.length = 0; for (let t = 0; t < s; t += DT) fumaca.sustos(DT, (x, z) => sustos.push({ x, z })); return sustos.length; };
     expect(ouvir(3)).toBe(0);
-    correr(8);
+    correr(45);
     const n = ouvir(3);
     expect(n).toBeGreaterThan(0);
     expect(new Set(sustos.map((p) => `${p.x},${p.z}`)).size).toBeGreaterThanOrEqual(n - 1);
@@ -97,7 +97,7 @@ describe('a fumaça do fogo', () => {
 
   it('depois de um quadro muito longo ela não corre atrás, nem espanta tudo de uma vez', () => {
     const longo = comFogo(), curto = comFogo();
-    for (const { correr } of [longo, curto]) correr(8);
+    for (const { correr } of [longo, curto]) correr(45);
     longo.fumaca.passo(60, longo.fogo, PARADO);
     curto.fumaca.passo(1, curto.fogo, PARADO);
     expect(longo.fumaca.densidade).toEqual(curto.fumaca.densidade);
@@ -111,7 +111,7 @@ describe('a fumaça do fogo', () => {
 
   it('repete igual', () => {
     const [a, b] = [comFogo(), comFogo()];
-    for (const { correr } of [a, b]) correr(12, () => ({ x: 0.2, y: 0.1 }));
+    for (const { correr } of [a, b]) correr(30, () => ({ x: 0.2, y: 0.1 }));
     expect(a.fumaca.densidade).toEqual(b.fumaca.densidade);
   });
 });

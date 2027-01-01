@@ -1,12 +1,14 @@
 {
-  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). VEGETAÇÃO VERDE (decisão do operador 2026-12-04): cada ignição é um foco e o fogo só alcança até 'foco.raio_verde' células dele (± 'jitter_raio', esticado a favor do vento por 'alcance_vento'). MATO SECO: a célula em que secura × (1 − umidade) × (1 − verdor) chega a 'seco.limiar' e que tem ao menos 'seco.carga_minima' do que queimar acende a qualquer distância do foco. O verdor (decisão do operador 2026-12-31: o verde quebra o incêndio) junta quanto seguram, cada um até o seu valor em 'seco', a sombra da 'copa', a 'mata' fechada, a 'baixada' (na serra, a dobra úmida), a 'agua' por perto e a mancha fria do capim ('capim_frio'); a clareira de terra segura tudo; 'chamusca' é a parte da borda verde que ainda queima. 'brasa': a chance de a célula seca soltar uma ao pegar fogo (pela camada mais alta que arde), quanto ela voa e o que o vento a leva (m/s por unidade acima de 'limiar_vento').",
+  "_leia": "FOGO de grade (P27, decisões do operador 2026-12-04) e a FICHA DE COMBUSTÍVEL. Cada célula tem três camadas de combustível (capim, arbusto, arvore), cada uma com carga 0..1, inflamabilidade, tempo de queima (s reais) e rebrota (dias de jogo, na estação de crescimento 1). A umidade da célula vem do bioma (G2), da água de grade e do clima; acima de 'umidade_nao_queima' nada acende. Tempos de rebrota decididos pelo operador: capim dias, arbusto 1 semana, árvore 1 mês; primavera mais rápida, inverno parado ('crescimento_por_estacao'). RITMO (operador: o fogo é lento e cresce aos poucos): a célula nasce com 'calor_da_fagulha' e sobe a 'recupera_calor' × 'cresce' por segundo; 'taxa_aquecimento' diz em quanto tempo a vizinha acende e anda junto com os 'queima_s' (mudar um só muda até onde o fogo chega) e com 'longe.frente_ms', a frente de onde ninguém vê. VEGETAÇÃO VERDE (decisão do operador 2026-12-04): cada ignição é um foco e o fogo só alcança até 'foco.raio_verde' células dele (± 'jitter_raio', esticado a favor do vento por 'alcance_vento'). MATO SECO: a célula em que secura × (1 − umidade) × (1 − verdor) chega a 'seco.limiar' e que tem ao menos 'seco.carga_minima' do que queimar acende a qualquer distância do foco. O verdor (decisão do operador 2026-12-31: o verde quebra o incêndio) junta quanto seguram, cada um até o seu valor em 'seco', a sombra da 'copa', a 'mata' fechada, a 'baixada' (na serra, a dobra úmida), a 'agua' por perto e a mancha fria do capim ('capim_frio'); a clareira de terra segura tudo; 'chamusca' é a parte da borda verde que ainda queima. O FOGO QUE DURA SECA O QUE ESTÁ EM VOLTA (operador), em 'resseca': o calor do que arde até 4 células, somado, acima de 'calor_minimo' (o fogo pequeno não chega lá) seca a célula a 'ritmo' por segundo, vezes a secura da estação ao quadrado; só o que passa da 'folga' tira verdor e umidade; a célula que arde perde força para secar os outros: toda a do verdor se foi o fogo que a secou, só a parte 'verde_gasta' dele se não, e a parte 'umido_gasta' da umidade: subir o calor mínimo ou o gasto encurta o avanço; 'verde_gasta' alto deixa a beira do rio, que é verde, parar até o fogo que o jogador alimenta (com 0,6, onde o verdor passa de ~0,66), e baixo (0,4) deixa um tiro só entrar nela; some em 'some_s', e na chuva cheia em 'chuva_s'. 'brasa': a chance de a célula seca soltar uma quando a chama dela cresce (pela camada mais alta que arde), quanto ela voa e o que o vento a leva (m/s por unidade acima de 'limiar_vento').",
   "campo": {
     "subpasso": 0.1,
     "limiar_ignicao": 1.0,
-    "taxa_aquecimento": 0.8,
-    "esfria_aquecimento": 0.6,
+    "taxa_aquecimento": 0.13,
+    "esfria_aquecimento": 0.1,
+    "calor_da_fagulha": 0.1,
     "recupera_calor": 0.2,
-    "apaga_sem_combustivel": 1.5,
+    "cresce": 0.3,
+    "apaga_sem_combustivel": 0.25,
     "umidade_nao_queima": 0.85,
     "peso_umidade": 4.0,
     "jitter_limiar": 0.35,
@@ -16,7 +18,7 @@
     "a_favor": 1.6,
     "contra": 0.15,
     "forte": 0.7,
-    "apaga_foco_pequeno": 1.5
+    "apaga_foco_pequeno": 0.2
   },
   "clima": {
     "chuva_umidade": 0.8,
@@ -28,9 +30,9 @@
     "secura_desconta": 0.5
   },
   "camadas": {
-    "capim": { "inflamavel": 1.0, "calor": 0.6, "queima_s": 3.0, "rebrota_dias": 3.0 },
-    "arbusto": { "inflamavel": 0.7, "calor": 0.8, "queima_s": 8.0, "rebrota_dias": 7.0 },
-    "arvore": { "inflamavel": 0.35, "calor": 1.0, "queima_s": 25.0, "rebrota_dias": 28.0 }
+    "capim": { "inflamavel": 1.0, "calor": 0.6, "queima_s": 15.0, "rebrota_dias": 3.0 },
+    "arbusto": { "inflamavel": 0.7, "calor": 0.8, "queima_s": 45.0, "rebrota_dias": 7.0 },
+    "arvore": { "inflamavel": 0.35, "calor": 1.0, "queima_s": 150.0, "rebrota_dias": 28.0 }
   },
   "biomas": {
     "campo": { "capim": 1.0, "arbusto": 0.15, "umidade": 0.15 },
@@ -51,9 +53,10 @@
   },
   "fumaca": { "passo_s": 0.2, "por_s": 0.2, "some_s": 9, "leva_ms": 4, "espalha": 0.4, "espanta": 0.25, "susto_s": 3 },
   "fere": { "alto_m": 1, "impacto_m": 2, "impacto_s": 4 },
-  "longe": { "frente_ms": 1.35, "blocos": 1024, "pontas": 2048 },
+  "longe": { "frente_ms": 0.13, "blocos": 1024, "pontas": 2048 },
   "foco": { "raio_verde": 2.5, "jitter_raio": 0.7, "alcance_vento": 0.8 },
   "seco": { "limiar": 0.5, "carga_minima": 0.5, "chamusca": 0.45, "copa": 0.55, "mata": 0.34, "baixada": 0.5, "agua": 0.5, "capim_frio": 0.34 },
+  "resseca": { "calor_minimo": 2.8, "ritmo": 0.025, "folga": 0.3, "umido_gasta": 0.4, "verde_gasta": 0.6, "some_s": 240, "chuva_s": 10 },
   "brasa": { "chance_capim": 0.02, "chance_arbusto": 0.05, "chance_arvore": 0.35, "vida_min_s": 1.2, "vida_max_s": 3.2, "limiar_vento": 0.1, "leva_ms": 8, "teto": 24 },
   "sub_bosque_arbusto": 0.4,
   "secura_por_estacao": [0.3, 0.9, 0.6, 0.1],

@@ -1,5 +1,5 @@
 /**
- * AS BRASAS — LÓGICA PURA: o que o mato seco solta quando pega fogo (`fogo.ts`). Cada uma voa com o vento do lugar em que
+ * AS BRASAS — LÓGICA PURA: o que o mato seco solta quando a chama dele cresce (`fogo.ts`). Cada uma voa com o vento do lugar em que
  * está, por um tempo que é sorte da célula, e cai: quem a guarda decide se ali acende. Lugares em metros de mundo.
  */
 import { type Peso, sobraDoVento } from './peso_vento';

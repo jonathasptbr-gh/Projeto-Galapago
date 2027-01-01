@@ -137,7 +137,7 @@ describe('fogo apagado', () => {
     a.acender({ x: 5, y: 5 }, SECO);
     b.acender({ x: 5, y: 5 }, SECO);
     expect(a.nAtivos).toBe(1);
-    for (let q = 0; q < 90; q++) {
+    for (let q = 0; q < 600; q++) {
       a.passo(0.033, SECO);
       b.passo(0.033, SECO);
     }

@@ -34,6 +34,10 @@ class MundoDeTeste {
   correr(s: number, amb = VERAO, dt = DT): void {
     for (let t = 0; t < s; t += dt) { this.fogo.passo(dt, amb); this.queimada.passo(this.fogo, amb); }
   }
+  /** Até nada mais arder à vista. */
+  apagar(amb = VERAO): void {
+    while (this.fogo.temQuentes || this.fogo.brasas.voando.length) this.correr(5, amb);
+  }
   acender(x: number, z: number, amb = VERAO): boolean {
     return this.fogo.acender({ x: x - this.fogo.origem[0], y: z - this.fogo.origem[1] }, amb);
   }
@@ -52,7 +56,7 @@ const perto = (a: Record<string, number[]>, b: Record<string, number[]>, erro: n
   for (const k of Object.keys(a)) a[k].forEach((v, c) => expect(Math.abs(v - b[k][c]), k).toBeLessThanOrEqual(erro));
 };
 /** Um fogo pequeno, no verde, já apagado. */
-const apagado = (s: number): MundoDeTeste => { const m = new MundoDeTeste(s); m.acender(24, 24, VERDE); m.acender(20, 20, VERDE); m.correr(90, VERDE); expect(m.fogo.queimando()).toBe(0); return m; };
+const apagado = (s: number): MundoDeTeste => { const m = new MundoDeTeste(s); m.acender(24, 24, VERDE); m.acender(20, 20, VERDE); m.apagar(VERDE); expect(m.fogo.queimando()).toBe(0); return m; };
 
 it('o JSON e a reserva são os mesmos números', () => expect(fogoJson.longe).toEqual(PADRAO_LONGE.longe));
 
@@ -75,11 +79,11 @@ describe('o que o jogador viu queimar', () => {
     const [direto, passou] = [new MundoDeTeste(s), new MundoDeTeste(s)];
     for (const m of [direto, passou]) {
       m.acender(26, 24);
-      m.correr(5);
+      m.correr(50);
       if (m === passou) { m.ir(16, 0); m.ir(0); }
       const antes = m.tocadas();
       m.ir(640);
-      m.correr(25);
+      m.correr(250);
       m.ir(0);
       expect(m.tocadas()).toBeGreaterThan(antes * 2);
     }
@@ -121,7 +125,7 @@ describe('o que o jogador viu queimar', () => {
   it('a árvore queimada que ficou de pé no aterro volta sem copa', () => {
     const m = new MundoDeTeste(42), i = 25 * L + 25;
     m.acender(25, 25, VERDE);
-    m.correr(90, VERDE);
+    m.correr(300, VERDE);
     const copa = m.fogo.resta.arvore[i];
     expect(copa).toBeLessThan(0.1);
     m.fogo.removerCombustivel({ x: 25, y: 25 }, true, true);
@@ -136,8 +140,8 @@ describe('o que o jogador viu queimar', () => {
 
 describe('o fogo que ficou longe', () => {
   it.each(SEMENTES)('no mato seco seguiu, tanto quanto teria seguido de verdade, e a mesma volta dá o mesmo (semente %i)', (s) => {
-    for (const fora of [15, 30, 60]) {
-      const [vivo, a, b] = [0, 1, 2].map(() => { const m = new MundoDeTeste(s); m.acender(24, 24); m.correr(12); return m; });
+    for (const fora of [150, 300, 600]) {
+      const [vivo, a, b] = [0, 1, 2].map(() => { const m = new MundoDeTeste(s); m.acender(24, 24); m.correr(120); return m; });
       const antes = a.tocadas();
       vivo.correr(fora);
       for (const m of [a, b]) { m.ir(640); m.correr(fora); m.ir(0); }
@@ -146,16 +150,16 @@ describe('o fogo que ficou longe', () => {
       expect(a.tocadas() / vivo.tocadas(), `${fora} s`).toBeGreaterThan(0.8);
       expect(a.tocadas() / vivo.tocadas(), `${fora} s`).toBeLessThan(1.25);
       // A frente ainda arde na volta, enquanto há o que queimar.
-      if (fora < 60) expect(a.fogo.queimando()).toBeGreaterThan(0);
+      if (fora < 600) expect(a.fogo.queimando()).toBeGreaterThan(0);
     }
   });
 
   it.each(SEMENTES)('acaba: dias depois tudo queimou e já rebrota por igual, e nada arde (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(24, 24);
-    m.correr(12);
+    m.correr(120);
     m.ir(640);
-    m.correr(400);
+    m.correr(4000);
     m.correr(400, { ...VERAO, dias: (6 * DT) / 400 });
     m.ir(0);
     expect(m.fogo.queimando()).toBe(0);
@@ -169,11 +173,11 @@ describe('o fogo que ficou longe', () => {
   it('no mato verde não vai adiante, e o que ardia acaba de queimar', () => {
     const m = new MundoDeTeste(7);
     m.acender(24, 24, VERDE);
-    m.correr(8, VERDE);
+    m.correr(60, VERDE);
     const antes = Object.keys(m.foto()).sort();
     expect(m.fogo.queimando()).toBeGreaterThan(0);
     m.ir(640);
-    m.correr(60, VERDE);
+    m.correr(300, VERDE);
     m.ir(0);
     expect(m.fogo.queimando()).toBe(0);
     expect(Object.keys(m.foto()).sort()).toEqual(antes);
@@ -182,9 +186,9 @@ describe('o fogo que ficou longe', () => {
   it.each(['agua', 'margem'] as const)('para em %s', (bioma) => {
     const m = new MundoDeTeste(42, [0, 0], { bioma, de: 32, ate: 35 });
     m.acender(24, 24);
-    m.correr(5);
+    m.correr(50);
     m.ir(640);
-    m.correr(400);
+    m.correr(4000);
     m.ir(0);
     expect(m.tocadas(0, 31)).toBeGreaterThan(0.95 * 32 * L);
     expect(m.tocadas(32)).toBe(0);
@@ -194,25 +198,25 @@ describe('o fogo que ficou longe', () => {
     const [seco, molhado] = [false, true].map((chove) => {
       const m = new MundoDeTeste(42);
       m.acender(24, 24);
-      m.correr(12);
+      m.correr(120);
       m.ir(640);
-      m.correr(8);
+      m.correr(80);
       if (chove) m.correr(5, CHUVA);
-      m.correr(60);
+      m.correr(600);
       m.ir(0);
       return m;
     });
     expect(molhado.fogo.queimando()).toBe(0);
     expect(molhado.tocadas()).toBeLessThan(0.6 * seco.tocadas());
     const ficou = molhado.tocadas();
-    molhado.correr(30);
+    molhado.correr(300);
     expect(molhado.tocadas()).toBe(ficou);
   });
 
   it.each(SEMENTES)('que chegou à borda da janela segue no mato que entra depois (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(40, 24);
-    m.correr(60);
+    m.correr(600);
     expect(m.tocadas(47, 47)).toBeGreaterThan(20);
     m.ir(16);
     expect(m.tocadas(48, 63)).toBeGreaterThan(100);
@@ -230,24 +234,24 @@ describe('o fogo que ficou longe', () => {
   const OUTONO: AmbienteFogo = { ...VERAO, secura: 0.6 };
 
   it.each(SEMENTES)('o que ela viu escapar escapou: a mata que só seca depois não queima na volta, nem de longe, nem ao abrir (semente %i)', (s) => {
-    const novo = (): MundoDeTeste => { const m = new MundoDeTeste(s, [0, 0], { bioma: 'floresta', de: 24, ate: 200 }); m.acender(12, 24, OUTONO); m.correr(200, OUTONO); return m; };
+    const novo = (): MundoDeTeste => { const m = new MundoDeTeste(s, [0, 0], { bioma: 'floresta', de: 24, ate: 200 }); m.acender(12, 24, OUTONO); m.apagar(OUTONO); return m; };
     const m = novo(), antes = inteiras(m);
     expect(m.fogo.queimando()).toBe(0);
     expect(antes.length).toBeGreaterThan(0.4 * L * L);
-    m.correr(10);
+    m.correr(100);
     const texto = m.queimada.texto(m.fogo);
     m.ir(640);
-    m.correr(200);
+    m.correr(2000);
     m.ir(0);
     expect(queimaram(m, antes)).toBe(0);
     const n = new MundoDeTeste(s, [0, 0], m.faixa);
     n.queimada.ler(texto, n.fogo);
     n.queimada.entrar(n.fogo, null);
-    n.correr(5);
+    n.correr(50);
     expect(queimaram(n, antes)).toBe(0);
     // Ao andar, a mata que entra também não: na hora em que o campo ao lado ardeu, ela estava verde.
     const a = novo();
-    a.correr(10);
+    a.correr(100);
     a.ir(16);
     expect(a.tocadas(28)).toBe(0);
   });
@@ -256,15 +260,15 @@ describe('o fogo que ficou longe', () => {
     const m = new MundoDeTeste(s);
     m.acender(40, 24);
     // Chegou à borda? Então o que ardeu do lado de fora é outro fogo, e pode voltar: aqui ele não chega.
-    m.correr(6);
+    m.correr(60);
     expect(m.tocadas(47)).toBe(0);
     const cheia = { largura: L, altura: L, umidade: new Float32Array(L * L).fill(1), agua: new Float32Array(L * L) } as never;
     for (let t = 0; t < 5; t += DT) { m.fogo.passo(DT, VERAO, cheia); m.queimada.passo(m.fogo, VERAO); }
-    m.correr(20);
+    m.correr(200);
     expect(m.fogo.queimando()).toBe(0);
     const antes = inteiras(m);
     m.ir(640);
-    m.correr(300);
+    m.correr(3000);
     m.ir(0);
     expect(queimaram(m, antes)).toBe(0);
   });
@@ -275,12 +279,12 @@ describe('o fogo que ficou longe', () => {
   it.each(SEMENTES)('o fogo que a água apagou não volta a andar por ela dar uns passos (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(29, 24);
-    m.correr(6);
+    m.correr(60);
     // (até a última brasa no ar cair no molhado)
     alagar(m, 4);
     const antes = inteiras(m);
     m.ir(-16);
-    m.correr(5);
+    m.correr(50);
     // Quem grava e abre noutro lugar também não o esquece.
     m.ir(640);
     const n = new MundoDeTeste(s, [640, 0]);
@@ -295,7 +299,7 @@ describe('o fogo que ficou longe', () => {
   it.each(SEMENTES)('o que ela viu inteiro debaixo de chuva não aparece queimado na volta seca (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(40, 24);
-    m.correr(60);
+    m.correr(600);
     m.correr(30, CHUVA);
     expect(m.fogo.queimando()).toBe(0);
     // A faixa nova entra molhada: nada nela queimou.
@@ -305,15 +309,15 @@ describe('o fogo que ficou longe', () => {
     m.queimada.entrar(vista, antes, ALAGA);
     m.fogo = vista;
     expect(m.tocadas(48)).toBe(0);
-    m.correr(5);
+    m.correr(50);
     m.ir(640);
-    m.correr(20);
+    m.correr(200);
     m.ir(16);
     expect(m.tocadas(48)).toBe(0);
   });
 
   it('nem depois de muitas idas e voltas, nem de abrir o jogo muitas vezes', () => {
-    const novo = (): MundoDeTeste => { const m = new MundoDeTeste(42, [0, 0], { bioma: 'floresta', de: 24, ate: 200 }); m.acender(12, 4, OUTONO); m.correr(200, OUTONO); m.correr(10); return m; };
+    const novo = (): MundoDeTeste => { const m = new MundoDeTeste(42, [0, 0], { bioma: 'floresta', de: 24, ate: 200 }); m.acender(12, 4, OUTONO); m.apagar(OUTONO); m.correr(100); return m; };
     const m = novo(), antes = inteiras(m);
     for (let k = 0; k < 90; k++) { m.ir(0, 16); m.correr(0.2); m.ir(0); m.correr(0.2); }
     expect(queimaram(m, antes)).toBe(0);
@@ -327,7 +331,7 @@ describe('o fogo que ficou longe', () => {
   it.each(SEMENTES)('o que se apagou na borda da janela fica apagado e como estava, na volta e ao abrir (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(46, 24);
-    m.correr(2.5);
+    m.correr(25);
     alagar(m, 1);
     // (a marca no chão se acerta no primeiro instante de rebrota)
     m.correr(2, { ...VERDE, dias: 1e-6 });
@@ -340,7 +344,7 @@ describe('o fogo que ficou longe', () => {
     for (const q of [m, n]) {
       expect(q.fogo.queimando()).toBe(0);
       perto(antes, q.foto(), 0.02);
-      q.correr(40);
+      q.correr(400);
       expect(Object.keys(q.foto()).sort()).toEqual(Object.keys(antes).sort());
     }
   });
@@ -348,15 +352,15 @@ describe('o fogo que ficou longe', () => {
   it.each(SEMENTES)('o incêndio velho não apaga a queimada nova da mesma borda (semente %i)', (s) => {
     const m = new MundoDeTeste(s);
     m.acender(40, 24);
-    m.correr(5);
+    m.correr(50);
     // Ela sai com ele aceso, e volta logo.
     m.ir(640);
     m.ir(0);
-    m.correr(200);
+    m.correr(2000);
     m.correr(100, { ...VERDE, dias: (90 * DT) / 100 });
     expect(m.tocadas()).toBe(0);
     m.acender(46, 24, VERDE);
-    m.correr(90, VERDE);
+    m.correr(300, VERDE);
     const antes = m.foto();
     expect(m.tocadas(47)).toBeGreaterThan(0);
     for (const x of [16, 640, 0]) m.ir(x);
@@ -369,21 +373,21 @@ describe('o fogo que ficou longe', () => {
       m.grade = (o) => pintar(grade(o));
       pintar(m.fogo);
       m.acender(24, 24);
-      m.correr(4);
+      m.correr(40);
       const texto = m.queimada.texto(m.fogo);
       // Ela volta com a borda ainda ardendo, ou já apagada.
-      for (const fora of [12, 16, 20, 24, 300]) {
+      for (const fora of [120, 160, 200, 240, 3000]) {
         const n = new MundoDeTeste(s);
         n.grade = m.grade;
         n.fogo = m.grade([640, 0]);
         n.queimada.ler(texto, n.fogo);
         n.correr(fora);
         n.ir(0);
-        if (fora === 300) expect(n.tocadas(47, 47)).toBeGreaterThan(5);
+        if (fora === 3000) expect(n.tocadas(47, 47)).toBeGreaterThan(5);
         // (sem deixar correr à vista: ali a brasa pula a faixa, como deve)
         n.ir(16);
         n.ir(640);
-        n.correr(20);
+        n.correr(200);
         n.ir(16);
         expect(n.tocadas(48), `${fora} s`).toBe(0);
       }
@@ -393,7 +397,7 @@ describe('o fogo que ficou longe', () => {
   it('nem depois de ela correr o mundo: do fogo de que já não se sabe o que ela viu, nada mais anda', () => {
     const m = new MundoDeTeste(42);
     m.acender(44, 24);
-    m.correr(8);
+    m.correr(80);
     alagar(m, 4);
     const antes = inteiras(m);
     // O bloco revisto passa para o fim da fila: o teto esquece primeiro o que ela não vê há mais tempo.
@@ -410,12 +414,12 @@ describe('o fogo que ficou longe', () => {
   it('o que ela deixou ardendo debaixo de chuva não anda no sol de depois', () => {
     const m = new MundoDeTeste(7);
     m.acender(24, 24);
-    m.correr(12);
+    m.correr(120);
     m.correr(0.4, CHUVA);
     const antes = inteiras(m);
     expect(m.fogo.queimando()).toBeGreaterThan(20);
     m.ir(640);
-    m.correr(60);
+    m.correr(600);
     m.ir(0);
     expect(queimaram(m, antes)).toBe(0);
   });
@@ -436,12 +440,12 @@ describe('o fogo que ficou longe', () => {
     m.acender(40, 24);
     n.acender(36, 4);
     q.acender(24, 24);
-    m.correr(60);
+    m.correr(600);
     // Longe das colunas que saem na primeira troca: a grade é a única que sabe.
-    n.correr(8);
+    n.correr(120);
     alagar(n, 4);
     expect(n.tocadas(0, 18)).toBe(0);
-    q.correr(12);
+    q.correr(120);
     m.ir(640);
     m.ir(0);
     m.ir(16);
@@ -460,13 +464,13 @@ describe('o fogo que ficou longe', () => {
     for (const s of SEMENTES) {
       const m = new MundoDeTeste(s);
       m.acender(24, 24);
-      m.correr(12);
+      m.correr(120);
       const antes = inteiras(m), saiu = m.fogo.relogio;
       m.ir(640);
       m.ir(0);
       expect(queimaram(m, antes)).toBe(0);
       m.ir(640);
-      m.correr(15);
+      m.correr(150);
       m.ir(0);
       expect(queimaram(m, antes)).toBeGreaterThan(50);
       for (const k of antes) { const [x, y] = k.split(',').map(Number), em = m.fogo.acesaEm[y * L + x]; if (em >= 0) expect(em).toBeGreaterThanOrEqual(saiu - 1e-6); }
@@ -476,9 +480,9 @@ describe('o fogo que ficou longe', () => {
   it('a chuva de muito tempo atrás continua tendo parado o fogo', () => {
     const m = new MundoDeTeste(42);
     m.acender(24, 24);
-    m.correr(12);
+    m.correr(120);
     m.ir(640);
-    m.correr(3);
+    m.correr(30);
     m.correr(2, CHUVA);
     const uma = m.queimada.texto(m.fogo);
     for (let k = 0; k < 80; k++) { m.correr(1, VERAO, 0.5); m.correr(1, CHUVA, 0.5); }
@@ -491,9 +495,9 @@ describe('o fogo que ficou longe', () => {
   it('a célula que a chuva parou no meio não vira cinza', () => {
     const m = new MundoDeTeste(7);
     m.acender(24, 24);
-    m.correr(12);
+    m.correr(120);
     m.ir(640);
-    m.correr(3);
+    m.correr(30);
     m.correr(0.5, { ...CHUVA, crescimento: 0 });
     m.ir(0);
     const { resta, queimado } = m.fogo;
@@ -507,9 +511,9 @@ describe('o fogo que ficou longe', () => {
       m.grade = (o) => { const f = m.fogo; m.fogo = grade(o); verde(m); const g = m.fogo; m.fogo = f; return g; };
       verde(m);
       m.acender(24, 24);
-      m.correr(8);
+      m.correr(80);
       m.ir(640);
-      m.correr(300);
+      m.correr(3000);
       m.ir(0);
       expect(m.tocadas(0, 31)).toBeGreaterThan(0.95 * 32 * L);
       expect(m.tocadas(32, 32)).toBeGreaterThan(5);
@@ -522,12 +526,12 @@ describe('o fogo que ficou longe', () => {
     const m = new MundoDeTeste(42), agua = { largura: L, altura: L, umidade: new Float32Array(L * L), agua: new Float32Array(L * L) };
     for (let i = 0; i < L * L; i++) if (i % L >= 32 && i % L <= 35) agua.umidade[i] = 1;
     m.acender(24, 24);
-    m.correr(5);
+    m.correr(50);
     const antes = m.fogo, longe = m.grade([640, 0]), volta = m.grade([0, 0]);
     m.queimada.sair(antes, longe);
     m.queimada.entrar(longe, antes);
     m.fogo = longe;
-    m.correr(300);
+    m.correr(3000);
     m.queimada.sair(longe, volta);
     m.queimada.entrar(volta, longe, agua as never);
     m.fogo = volta;
@@ -538,7 +542,7 @@ describe('o fogo que ficou longe', () => {
   it('o mato que entra dias depois de queimar rebrotou tanto quanto o vizinho que ela viu', () => {
     const m = new MundoDeTeste(7);
     m.acender(40, 24);
-    m.correr(200);
+    m.correr(2000);
     m.correr(200, { ...VERAO, dias: (5 * DT) / 200 });
     m.ir(16);
     const f = m.fogo, visto = 24 * L + 31, novo = 24 * L + 33;
@@ -552,7 +556,7 @@ describe('no save', () => {
 
   it('sem fogo não há o que gravar', () => {
     const m = new MundoDeTeste(1);
-    m.correr(5);
+    m.correr(50);
     expect(m.queimada.texto(m.fogo)).toBe('');
   });
 
@@ -574,12 +578,12 @@ describe('no save', () => {
   it('o incêndio aceso continua aceso ao abrir, nas mesmas células', () => {
     const m = new MundoDeTeste(42);
     m.acender(24, 24);
-    m.correr(20);
+    m.correr(200);
     const n = abrir(m.queimada.texto(m.fogo), 42), arde = (q: MundoDeTeste): string[] => Object.entries(q.foto()).filter(([, v]) => v[4]).map(([k]) => k).sort();
     expect(arde(n).length).toBeGreaterThan(0.8 * arde(m).length);
     expect(arde(n).filter((k) => !arde(m).includes(k)).length).toBeLessThan(0.2 * arde(m).length);
     const antes = n.tocadas();
-    n.correr(15);
+    n.correr(150);
     expect(n.tocadas()).toBeGreaterThan(antes + 50);
   });
 

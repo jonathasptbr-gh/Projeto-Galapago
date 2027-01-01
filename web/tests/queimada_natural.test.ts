@@ -307,7 +307,9 @@ describe('a passagem de arder para apagada', () => {
   }
   it.each([[0, 50, 30], [0, 200, 8], [0.6, 50, 20], [0.97, 1, 40], [0.5, 0, 70]])('com %f do capim e o tempo %f vezes mais depressa, o carvão sai junto com a volta do capim, sem salto', (sobrou, vezes, segundos) => {
     const visto = assistir(sobrou, () => vezes, segundos), salto = Math.max(...visto.slice(1).map(({ chao }, n) => Math.abs(chao[3] - visto[n].chao[3])));
-    expect(visto[0].chao[3]).toBe(255);
+    // A que mal pegou fogo mal marcou o chão.
+    if (sobrou > 0.9) expect(visto[0].chao[3]).toBeLessThan(40);
+    else expect(visto[0].chao[3]).toBe(255);
     // A 200 vezes, o capim inteiro volta em 4 s, e cada pintura já é um pedaço dele; a 1, a rebrota anda em lotes.
     expect(salto).toBeLessThan({ 1: 100, 200: 130 }[vezes] ?? 40);
     for (const { chao, inteiro } of visto) if (inteiro) expect(chao[3]).toBeLessThan(60);
@@ -327,6 +329,48 @@ describe('a passagem de arder para apagada', () => {
     }
   });
 
+  it.each([true, false])('a marca nasce com a fagulha e cresce com a chama, sem salto (Artístico: %s)', (facetada) => {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), marca: number[] = [], amb = { ...AMBIENTE_NEUTRO, secura: 0.9 };
+    v.facetada(facetada);
+    f.acender({ x: 12, y: 12 }, amb);
+    for (let t = 0; t < 12; t += 0.1) { v.atualizar(f, t, 0.1, { x: 0, z: 0 }, () => 0); marca.push(noChao(i)[3]); f.passo(0.1, amb); }
+    expect(marca[0]).toBeGreaterThan(0);
+    expect(marca[10]).toBeLessThan(80);
+    expect(marca.at(-1)).toBe(255);
+    for (let k = 1; k < marca.length; k++) { expect(marca[k]).toBeGreaterThanOrEqual(marca[k - 1]); expect(marca[k] - marca[k - 1]).toBeLessThan(20); }
+  });
+
+  it.each([true, false].flatMap((fac) => ['água', 'chuva'].flatMap((por) => [0, 1].map((cresc) => [fac, por, cresc] as const))))('a fagulha apagada cedo não vira carvão (Artístico: %s, pela %s, crescimento %i)', (facetada, por, crescimento) => {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), agua = new Agua(LADO, LADO), marca: number[] = [], amb = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento, dias: 0.1 / 386 };
+    v.facetada(facetada);
+    const anda = (s: number, a = amb): void => { for (let t = 0; t < s; t += 0.1) { f.passo(0.1, a, agua); v.atualizar(f, t, 0.1, { x: 0, z: 0 }, () => 0); marca.push(noChao(i)[3]); } };
+    f.acender({ x: 12, y: 12 }, amb);
+    anda(1.6);
+    if (por === 'água') agua.agua[i] = 0.1;
+    else anda(3, { ...amb, chuva: 1, secura: 0.2 });
+    anda(3);
+    expect(f.queimando()).toBe(0);
+    expect(f.queimado[i]).toBeGreaterThan(0);
+    expect(Math.max(...marca)).toBeLessThan(120);
+    for (let k = 1; k < marca.length; k++) expect(Math.abs(marca[k] - marca[k - 1])).toBeLessThan(40);
+  });
+
+  it.each([[true, 1.6], [true, 9], [true, 14], [false, 1.6]] as const)('a mata em rebrota que pega fogo de novo e a água apaga: a marca não some nem pula (Artístico: %s, aos %f s)', (facetada, segundos) => {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), agua = new Agua(LADO, LADO), marca: number[] = [], amb = { ...AMBIENTE_NEUTRO, secura: 0.9 };
+    f.definirCelula({ x: 12, y: 12 }, fichaDaCelula('floresta', 'mata', true, fogoJson));
+    f.restaurar(i, 1, 0.6, 0.1);
+    v.facetada(facetada);
+    const anda = (s: number): void => { for (let t = 0; t < s; t += 0.1) { v.atualizar(f, t, 0.1, { x: 0, z: 0 }, () => 0); marca.push(UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z > 0 ? noChao(i)[3] : 0); f.passo(0.1, amb, agua); } };
+    anda(0.5);
+    expect(f.acender({ x: 12, y: 12 }, amb)).toBe(true);
+    anda(segundos);
+    expect(f.calor[i]).toBeGreaterThan(0);
+    agua.agua[i] = 0.1;
+    anda(2);
+    expect(f.calor[i]).toBe(0);
+    for (let k = 1; k < marca.length; k++) { expect(marca[k] - marca[k - 1]).toBeGreaterThanOrEqual(-3); expect(marca[k] - marca[k - 1]).toBeLessThan(20); }
+  });
+
   it('na troca de janela a virada segue de onde estava', () => {
     const a = campo(7), b = campo(7);
     const i = 12 * LADO + 12;
@@ -340,7 +384,7 @@ describe('a passagem de arder para apagada', () => {
     expect(a.rebrotou[i]).toBe(0);
     b.rebrotou[i] = 0.9;
     expect(b.acender({ x: 12, y: 12 })).toBe(true);
-    for (let t = 0; t < 300; t++) b.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 0 });
+    for (let t = 0; t < 800; t++) b.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 0 });
     expect(b.calor[i]).toBe(0);
     expect(b.rebrotou[i]).toBe(0);
   });
