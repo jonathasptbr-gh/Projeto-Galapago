@@ -766,6 +766,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
     {
+      // No tempo limpo não há névoa, e a etapa mede zero.
       id: 'nevoa',
       rotulo: 'névoa e bruma (passe final)',
       aplicar: () => {

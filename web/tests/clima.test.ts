@@ -160,6 +160,11 @@ describe('névoa no ar', () => {
     }
   });
 
+  it('basta a neblina ou a chuva, cada uma a partir do que já se nota', () => {
+    expect(nevoaNoAr({ neblina: 0.17, precipitacao: 0 })).toBeGreaterThan(0);
+    expect(nevoaNoAr({ neblina: 0, precipitacao: 0.12 })).toBeGreaterThan(0);
+  });
+
   it('entra e sai aos poucos na troca de tempo, sem salto', () => {
     const clima = new Clima(cfg);
     let trocas = 0;

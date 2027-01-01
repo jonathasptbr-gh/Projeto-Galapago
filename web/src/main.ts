@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAMERA_PROXIMA, faixaDoSumico, forcaDasSerras } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MIN, DISTANCIA_LONGE, aproximacao, margemDaVista } from './controls';
 import { ligarTelaGira } from './tela_gira';
-import { alivioNevoa } from './nevoa_perto';
+import { nevoaBaixa } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
@@ -2310,15 +2310,9 @@ function atualizarEstiloDoQuadro(): void {
     .copy(CORES_FEIXES.dia)
     .lerp(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha, hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
-  // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
-  // Câmera próxima: a névoa da hora alivia com a aproximação; a do clima e a
-  // do pântano, não. Sem névoa no ar (`nevoaNoAr`), nenhuma.
   q.aproximacao = aproximacao(rig.height);
   q.ar = ceu.nevoaAgora;
-  q.nevoa = Math.max(
-    q.ar * Math.max(hora.nevoa * alivioNevoa(q.aproximacao).nevoaHora, (climaAgora?.neblina ?? 0) * atm.nevoaClima),
-    ceu.nevoaDoBanhado
-  );
+  q.nevoa = nevoaBaixa({ ar: q.ar, banhado: ceu.nevoaDoBanhado, hora: hora.nevoa, neblina: (climaAgora?.neblina ?? 0) * atm.nevoaClima }, q.aproximacao);
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
   q.tempo = time;

@@ -33,7 +33,8 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **BAIXA
 ## Etapas da GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
-Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro de GPU. Rodam dentro do [TESTE DE LIMITES](#teste-de-limites), com a lista do JSON. A completa é `etapasDoJogo`; só entram as que o perfil e a cena usam (as das poças, só com poças na tela). `zoom-perto` e `camera-proxima` só comparam a vista.
+Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro de GPU. Rodam dentro do [TESTE DE LIMITES](#teste-de-limites), com a lista do JSON. A completa é `etapasDoJogo`; só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
+No tempo limpo, a da névoa mede zero. `zoom-perto` e `camera-proxima` só comparam a vista.
 
 - **Uma etapa fora do JSON** se mede no console da página: `__GALAPAGO__.testeGpu.iniciar({}, ['id'])` e, no fim, `testeGpu.paraRegistro()`. No aparelho, ela entra no JSON.
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.

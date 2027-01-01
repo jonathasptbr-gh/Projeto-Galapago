@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, aproximacao, pitchDaAltura } from '../src/controls';
 import {
@@ -7,7 +8,9 @@ import {
   alcanceDaNevoa,
   alivioNevoa,
   empurraCenaComClima,
+  nevoaBaixa,
 } from '../src/nevoa_perto';
+import { ESTILO_PADRAO, feixesDoHorario } from '../src/estilo';
 import { smoothstep } from '../src/sim/rng';
 
 /** O piso fixo do divisor antes da névoa de perto (a régua do "antes"). */
@@ -79,5 +82,29 @@ describe('névoa de perto', () => {
       }
       expect(antes).toBeCloseTo(smoothstep(0, 57, alem), 9);
     }
+    // Perto de onde ela começa, um quarto da névoa no ar dá um quarto da força.
+    expect(forca(0.25, 2) / forca(1, 2)).toBeCloseTo(0.25, 1);
+  });
+
+  it('a névoa baixa é zero no tempo limpo a qualquer hora; com névoa no ar, a da hora alivia de perto e a da neblina não', () => {
+    const a = ESTILO_PADRAO.atmosfera;
+    for (const sol of [60, 12, 3, -1, -30]) for (const perto of [0, 0.5, 1]) {
+      const hora = feixesDoHorario(sol, a).nevoa;
+      for (const neblina of [0.02, 0.05, 0.115]) expect(nevoaBaixa({ ar: 0, banhado: 0, hora, neblina }, perto), `sol a ${sol}`).toBe(0);
+    }
+    const hora = feixesDoHorario(3, a).nevoa;
+    expect(hora).toBe(1);
+    expect(nevoaBaixa({ ar: 1, banhado: 0, hora, neblina: 0.25 }, 0)).toBe(1);
+    expect(nevoaBaixa({ ar: 1, banhado: 0, hora, neblina: 0.25 }, 1)).toBeCloseTo(FORCA_PERTO);
+    expect(nevoaBaixa({ ar: 1, banhado: 0, hora: 0.1, neblina: 0.8 }, 1)).toBe(0.8);
+    expect(nevoaBaixa({ ar: 0.5, banhado: 0, hora, neblina: 0 }, 0)).toBe(0.5);
+    // No banhado, com o tempo limpo, a dele vale inteira, de perto também.
+    for (const perto of [0, 1]) expect(nevoaBaixa({ ar: 0.6, banhado: 0.6, hora: 0.1, neblina: 0.02 }, perto)).toBe(0.6);
+  });
+
+  it('o quadro do jogo leva ao céu a lama onde ela está, e ao passe final a névoa que o céu mediu', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toMatch(/ceu\.lama = superficie && l \? superficie\.lamaEm\(l\.x, l\.y\) : 0;[^]*?ceu\.atualizar\(/);
+    expect(main).toMatch(/q\.ar = ceu\.nevoaAgora;\s*q\.nevoa = nevoaBaixa\(\{ ar: q\.ar, banhado: ceu\.nevoaDoBanhado, hora: hora\.nevoa,/);
   });
 });

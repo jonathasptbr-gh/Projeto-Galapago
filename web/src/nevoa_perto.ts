@@ -64,7 +64,25 @@ const ALCANCE_SEM_NEVOA = 2e4;
 
 /** O alcance (de near a far) da névoa da cena com `ar` (0–1, `nevoaNoAr`): a força dela em cada ponto cai na proporção de `ar`. */
 export function alcanceDaNevoa(alcance: number, ar: number): number {
-  return ar > 0 ? Math.min(ALCANCE_SEM_NEVOA, alcance / Math.sqrt(ar)) : ALCANCE_SEM_NEVOA;
+  return Math.min(ALCANCE_SEM_NEVOA, alcance / Math.sqrt(ar));
+}
+
+/** De onde vem a névoa baixa de um quadro, cada parte de 0 a 1. */
+export interface PartesDaNevoa {
+  /** Quanto há de névoa no ar (`Ceu.nevoaAgora`) e quanto dela é do banhado. */
+  ar: number;
+  banhado: number;
+  /** A da hora do sol (`feixesDoHorario`) e a neblina do clima, já na fração do estilo. */
+  hora: number;
+  neblina: number;
+}
+
+/**
+ * A névoa baixa do quadro (0–1). A da hora, que alivia de perto, e a da neblina só existem com névoa no ar: no tempo
+ * limpo é zero a qualquer hora, também na dourada. A do banhado vale por si.
+ */
+export function nevoaBaixa({ ar, banhado, hora, neblina }: PartesDaNevoa, aproximacao: number): number {
+  return Math.max(ar * Math.max(hora * alivioNevoa(aproximacao).nevoaHora, neblina), banhado);
 }
 
 /** Quanto a névoa da cena empurra com o clima: some conforme chuva/neblina encurtam a vista (`bruma` 0–1). */
