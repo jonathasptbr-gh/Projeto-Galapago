@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { eixoDeitadoEm } from '../src/sim/arvore_deitada';
+import { copaCortada, malhaDoTroncoCortado } from '../src/sim/arvore_cortada';
+import { RECENTE } from '../src/sim/caidos_malha';
+import { deitarCopa, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
+import { GLSL_DOBRA_ARVORE } from '../src/sim/dobra_arvore';
+import { medidaCortada } from '../src/sim/flora_plano';
+import { sorteio } from '../src/sim/rng';
+import { GLSL_CAMPO_ARVORES } from '../src/sim/vento_arvores';
+import { GLSL_VENTO_CAIDA, solturaDe } from '../src/sim/vento_caida';
+import { floraDoJogo, lerT3 } from './apoio/flora';
+import { Glsl } from './apoio/glsl';
+
+// O vento na árvore deitada (docs/guias/clima.md#árvores-no-vento): a conta do shader do jogo, em todas as espécies.
+
+type V = number[];
+const ASSET = floraDoJogo(), COPAS = lerT3().meshes, comp = (v: V): number => Math.hypot(...v);
+const ESPECIES = Object.keys(ASSET.meshes).filter((n) => /^Troncos_[A-Z]\w*_\d$/.test(n) && medidaCortada(ASSET, n) && COPAS[n.replace('Troncos_', 'Folhas_')]);
+
+/** O shader com um campo de vento igual em todo lugar: tronco, folhas e sopro (x e z do mundo). */
+function vento(tronco: V, folhas: V, pontas = 0, sopro: V = [0, 0, 0, 0]): (solto: V, rot: V[]) => V {
+  const g = new Glsl(`uniform vec2 uVentoDir; uniform float uVentoTime;${GLSL_CAMPO_ARVORES}${GLSL_DOBRA_ARVORE}${GLSL_VENTO_CAIDA}`).por({
+    uVentoDir: tronco, uVentoTime: 1.3, uCampoArvores: { ler: (x: number) => [[...tronco, ...folhas], [0, pontas, comp(sopro) > 0 ? 1 : 0, 0], sopro][x % 3] },
+  });
+  const f = g.funcao<V>('ventoNaCaida');
+  return (solto, rot) => f(solto, rot, [3, 0, 5]);
+}
+/** A matriz da instância: giro, inclinação do chão e escala igual nos três eixos, por colunas. */
+function instancia(giro: number, inclina: number, tomba: number, s: number): V[] {
+  const [c, e] = [Math.cos(giro), Math.sin(giro)], [ci, si] = [Math.cos(inclina), Math.sin(inclina)], [ct, st] = [Math.cos(tomba), Math.sin(tomba)];
+  const roda = ([x, y, z]: V): V => { const a = [x, y * ct - z * st, y * st + z * ct], b = [a[0] * ci - a[1] * si, a[0] * si + a[1] * ci, a[2]]; return [b[0] * c + b[2] * e, b[1], b[2] * c - b[0] * e].map((q) => q * s); };
+  return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(roda);
+}
+const noMundo = (rot: V[], v: V): V => [0, 1, 2].map((i) => rot[0][i] * v[0] + rot[1][i] * v[1] + rot[2][i] * v[2]);
+/** Os pontos da malha, um a cada `salto`, com o que há de solto neles. */
+function pontos(v: ArrayLike<number>, x0: number, k: number, salto: number): { p: V; solto: V }[] {
+  const s = solturaDe(v, x0, k), out: { p: V; solto: V }[] = [];
+  for (let i = 0; i < v.length / 3; i += salto) out.push({ p: [v[i * 3] * k + x0, v[i * 3 + 1] * k, v[i * 3 + 2] * k], solto: [...s.subarray(i * 4, i * 4 + 4)] });
+  return out;
+}
+
+describe.each(ESPECIES)('%s deitada, no vento', (nome) => {
+  const m = medidaCortada(ASSET, nome)!, copa = COPAS[nome.replace('Troncos_', 'Folhas_')] as unknown as MalhaCopaDeitavel;
+  const tronco = pontos(malhaDoTroncoCortado(ASSET.meshes[nome] as { v: number[]; c: string[] }, m, 1).v, 0, 1, 5), folhas = pontos(copaCortada(copa, m, 1).v, 0, m.k, 23), doMapa = pontos(deitarCopa(copa).v, RECENTE.centroCopa, 1, 23);
+
+  it('o tronco, a touceira e o que está no chão ficam parados; o galho alto e longe do tronco anda', () => {
+    for (const { p, solto } of [...tronco, ...folhas, ...doMapa]) if (p[0] < 1.2 || p[1] < 0.12 || (p[0] < RECENTE.comprimento && Math.hypot(p[1] - eixoDeitadoEm(p[0]), p[2]) < RECENTE.raio)) expect(comp(solto.slice(0, 3)), p.join()).toBeLessThan(0.12);
+    for (const malha of [folhas, doMapa]) expect(Math.max(...malha.map((q) => comp(q.solto.slice(0, 3))))).toBeGreaterThan(0.8 / m.k ** Number(malha === folhas));
+  });
+
+  it('a copa e o tronco leem o vento no mesmo lugar: o meio da copa', () => {
+    for (const [malha, x0, k] of [[tronco, 0, 1], [folhas, 0, m.k], [doMapa, RECENTE.centroCopa, 1]] as const) for (const { solto } of malha) expect(solto[3] * k + x0).toBeCloseTo(RECENTE.centroCopa, 4);
+  });
+
+  it('em qualquer giro e inclinação, vai para onde o vento do mundo sopra, e nenhum galho estica', () => {
+    const r = sorteio(nome.length * 31 + 7);
+    for (let n = 0; n < 12; n++) {
+      const rumo = r() * 2 * Math.PI, d = [Math.cos(rumo), Math.sin(rumo)], rot = instancia(r() * 6.3, (r() - 0.5) * 1.2, (r() - 0.5) * 0.5, 0.7 + r() * 0.9), sopra = vento(d.map((q) => q * 0.3), d.map((q) => q * 0.18), 0.1);
+      let aFavor = 0, andou = 0;
+      for (const { solto } of [...tronco, ...folhas]) {
+        const g = noMundo(rot, solto.slice(0, 3)), a = noMundo(rot, sopra(solto, rot)), l = comp(g);
+        if (l < 0.01) { expect(comp(a)).toBe(0); continue; }
+        expect(Math.abs(comp(g.map((q, i) => q + a[i])) / l - 1)).toBeLessThan(0.06);
+        aFavor += a[0] * d[0] + a[2] * d[1]; andou += comp(a);
+      }
+      expect(andou).toBeGreaterThan(0);
+      expect(aFavor / andou).toBeGreaterThan(0.5);
+    }
+  });
+});
+
+it('a ponta livre anda mais que o meio do galho, e o vento forte mais que o fraco', () => {
+  const rot = instancia(0.7, 0.2, 0, 1), anda = (f: number, l: number): number => comp(vento([0, 0.3 * f], [0, 0.18 * f])([0.3 * l, 0.8 * l, 0.2 * l, 0], rot));
+  for (const f of [0.3, 1]) expect(anda(f, 1) / anda(f, 2)).toBeLessThan(0.6);
+  expect(anda(0.3, 2)).toBeLessThan(0.45 * anda(1, 2));
+  expect(anda(1, 2)).toBeGreaterThan(0.2);
+});
+
+it('o sopro do jogador também a move, e sem vento nenhum ela fica como foi posta', () => {
+  const rot = instancia(2, 0, 0, 1);
+  expect(comp(vento([0, 0], [0, 0], 0, [0.2, 0, 0.2, 0])([0, 1.5, 0, 0], rot))).toBeGreaterThan(0.05);
+  expect(comp(vento([0, 0], [0, 0])([0, 1.5, 0, 0], rot))).toBe(0);
+});
+
+it('a copa da cortada e a do mapa, da mesma árvore, andam igual no mesmo ponto', () => {
+  const v = [4, 1.2, 0.8], k = 1.7, a = solturaDe(v), b = solturaDe([(4 - 4.55) / k, 1.2 / k, 0.8 / k], 4.55, k);
+  for (let i = 0; i < 3; i++) expect(b[i] * k).toBeCloseTo(a[i], 5);
+});

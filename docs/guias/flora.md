@@ -115,7 +115,8 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 - Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa.
 - No salgueiro cada cordão escorre do galho, cai e pousa em curva em volta da copa, com a ponta no capim ou na água (`CORTINA_DEITADA`).
-- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo nem pré-passe; só a [cortada](arvores.md#corte-e-queda) faz sombra; a beira abre quando o animal passa.
+- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem curva, pêndulo nem pré-passe; só a [cortada](arvores.md#corte-e-queda) faz sombra; a beira abre quando o animal passa.
+- **Vento** (`solturaDe`), o mesmo [das em pé](clima.md#árvores-no-vento): cada galho verga sem esticar, a folha com ele e a ponta mais; o tronco e o que o chão segura ficam. Vem do mundo em qualquer giro e inclinação. A sombra, guardada, não balança, como a das em pé.
 - Sem copa nenhuma no asset, a caída nasce antiga.
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):

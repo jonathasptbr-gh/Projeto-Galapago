@@ -100,6 +100,10 @@ export function forteDaArvore(forca: number): number {
   return smoothstep(DOBRA_FORCA[0], DOBRA_FORCA[1], Number.isFinite(forca) ? forca : 0) * DOBRA_FORCA_TETO;
 }
 
+/** As linhas da dobra na casca e na copa em pé (`world.ts`): a árvore deitada as troca pela dela (`copa_caida_view`). */
+export const DOBRA_DA_CASCA = 'vec4 dobraArv = dobraDaArvore(baseArvoreMundo, rotBase);\n        transformed += dobraNoVertice(position, position.y, dobraArv, rotBase);';
+export const DOBRA_DA_COPA = 'vec4 dobraArv = dobraDaArvore(baseCopaMundo, rotCopa);\n         vec3 dobraCopa = dobraNoVertice(position, alturaDobra, dobraArv, rotCopa);';
+
 const f4 = (n: number): string => n.toFixed(4);
 
 /**

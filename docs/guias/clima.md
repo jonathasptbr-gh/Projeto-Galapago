@@ -262,9 +262,9 @@ Todo bote solta uma onda que sai da linha do pulo e empurra para fora dela, até
 
 ## Árvores no vento
 
-Arquivos: `sim/vento_arvores.ts`, `sim/dobra_arvore.ts`, `sim/vento_copa.ts`, `vento_arvores_view.ts`
+Arquivos: `sim/vento_arvores.ts`, `sim/dobra_arvore.ts`, `sim/vento_caida.ts`, `sim/vento_copa.ts`, `vento_arvores_view.ts`
 
-A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho mais longe ainda. Tronco, copa, frutos e o pé das cortinas usam a mesma dobra e nunca se separam.
+A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho mais longe ainda. Tronco, copa, frutos e o pé das cortinas usam a mesma dobra e nunca se separam. Na [deitada](flora.md#árvores-caídas), cada galho é uma árvore presa no tronco.
 
 - **Campo por árvore:** a CPU calcula o vento uma vez por célula de 2 u, numa grade em volta do animal, e manda uma textura (`uCampoArvores`). O vértice só aplica pesos. A batida vai à parte, por árvore, na última linha da textura (`BATIDAS_VAGAS_CAMPO`): numa célula cabem duas árvores.
 - **Acúmulo:** a força entra devagar (`ACUMULO.carga`) e solta depressa, por uma mola que passa um pouco do repouso. O empurrão vem sem tranco e a volta é elástica.
@@ -274,8 +274,8 @@ A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho m
 - **Sopro ou batida novos somam** ao que ainda balança: quem perde a vaga segue a curva até o fim (`herdar`).
 - **Peso da altura:** parábola até `DOBRA_ALTURA` e daí uma reta. Só com a parábola, a copa da árvore alta batia no teto e parava enquanto o corpo seguia curvando.
 
-**Conferir:** **RAJADA FORTE AGORA**, em ⚙ › TELEPORTE › MOMENTOS. Nas [etapas da GPU](medicao.md#etapas-da-gpu), `copas-sem-vento` e `arvores-campo-parado` medem o custo.
-Testes `arvore_dobra`, `arvore_elastica`, `arvore_vento_acumula`, `arvore_sopros_somam` e `arvore_empurrao`.
+**Conferir:** **RAJADA FORTE AGORA**, em ⚙ › TELEPORTE › MOMENTOS; para a deitada, **GOLPE QUE CORTA, À FRENTE** antes. Nas [etapas da GPU](medicao.md#etapas-da-gpu), `copas-sem-vento` e `arvores-campo-parado` medem o custo.
+Testes `arvore_dobra`, `arvore_elastica`, `arvore_vento_acumula`, `arvore_sopros_somam`, `arvore_empurrao` e `vento_caida`.
 
 **Armadilhas:**
 

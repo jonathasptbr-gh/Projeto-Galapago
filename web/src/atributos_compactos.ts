@@ -47,6 +47,7 @@ export const REGRAS_COMPACTAS: Readonly<Record<string, Regra>> = {
   aFronde: 'f16',
   aLado: 'f16',
   aUrze: 'f16',
+  aSolto: 'f16',
 };
 
 /**
