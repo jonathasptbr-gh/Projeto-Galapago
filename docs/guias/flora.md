@@ -261,17 +261,18 @@ O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio.
 
 A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
 
-**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`); de longe ele sobe (`CIPERACEA_LONGE`), senão a haste se parte. Ela é verde-azulada: a cor do gramado foi recusada.
+**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`).
+De longe o alfa sobe (`CIPERACEA_LONGE`) e, do nível 3 em diante, a haste é repintada mais grossa (`CIPERACEA_HASTE_LONGE`), senão ela se parte: é o que lê metade dos cartões no PC com a câmera no alto, e um quarto no celular. Ela é verde-azulada: a cor do gramado foi recusada.
 
 **Junco:**
 
-- Hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
+- Pincelada macia, redonda e de ponta redonda (teste `junco_macio`): hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
 - O pé fica enterrado (`JUNCO_ENTERRA`), com a base inclinada pela encosta: o corte reto do cartão some no solo.
 - Os molhos vizinhos pendem para o mesmo lado, o rumo da região (`rumoDoJunco`).
 - **De lado** o cartão se apaga num pontilhado entre `LADO_ATE` e `LADO_DE`: de perfil ele era uma risca que desenhava um X.
 - **De longe** entra o mip pintado (`mipsDaBeira`, `JUNCO_LONGE`): menos hastes, mais grossas, nos mesmos lugares. Com o mip comum as hastes cintilavam.
 
-**O que boia** (nenúfar, agrião, folhas):
+**O que boia** (nenúfar, agrião, folhas), no mesmo desenho macio, visto de cima e sem o pé escuro: folha de nenúfar com nervuras largas e o corte de quinas redondas, pétalas e folhinhas em gota, folha caída em arco.
 
 - Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
@@ -279,7 +280,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** testes `ciperacea_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
+**Conferir:** testes `ciperacea_macia`, `boia_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
 
 **Armadilhas:**
 

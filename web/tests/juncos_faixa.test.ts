@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BEIRA_LADO, JUNCO_LONGE, hastesDeLonge, mipsDaBeira, reduzirMetade, texturaBeira,
+  BEIRA_LADO, CIPERACEA_HASTE_LONGE, JUNCO_LONGE, hastesDeLonge, mipsDaBeira, reduzirMetade, texturaBeira,
 } from '../src/grama_textura';
 import { SOMBRA_JUNCO, geometriaFaixaJunco, materialFaixaJunco } from '../src/grama_view';
 import { origemDoSelo } from '../src/mundo_chunks';
@@ -51,7 +51,7 @@ describe('o mip pintado do junco', () => {
     expect(hastesDeLonge(8, 8)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('a cadeia vai até 1 × 1, o nível 0 é o atlas e as outras colunas são o mip comum (na ciperácea, a cor; o alfa dela sobe)', () => {
+  it('a cadeia vai até 1 × 1, o nível 0 é o atlas e as outras colunas são o mip comum (na ciperácea, até ser repintada, a cor; o alfa dela sobe)', () => {
     expect(mips[0].dados).toBe(t.dados);
     expect(mips.at(-1)).toMatchObject({ width: 1, height: 1 });
     expect(mips).toHaveLength(Math.log2(t.largura) + 1);
@@ -60,9 +60,9 @@ describe('o mip pintado do junco', () => {
       comum = reduzirMetade(comum.dados, comum.width, comum.height);
       const lado = BEIRA_LADO >> k;
       for (let y = 0; y < comum.height; y++) {
-        const ini = (y * comum.width + lado) * 4, fim = (y + 1) * comum.width * 4;
+        const ini = (y * comum.width + lado * (k < CIPERACEA_HASTE_LONGE[0].nivel ? 1 : 2)) * 4, fim = (y + 1) * comum.width * 4;
         const meu = mips[k].dados.slice(ini, fim), dele = comum.dados.slice(ini, fim);
-        for (let x = 0; x < lado; x++) {
+        if (k < CIPERACEA_HASTE_LONGE[0].nivel) for (let x = 0; x < lado; x++) {
           expect(meu[x * 4 + 3]).toBeGreaterThanOrEqual(dele[x * 4 + 3]);
           if (dele[x * 4] > dele[x * 4 + 1]) expect(meu[x * 4 + 3], 'a flor não engorda').toBe(dele[x * 4 + 3]);
           meu[x * 4 + 3] = dele[x * 4 + 3];

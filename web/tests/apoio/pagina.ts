@@ -5,7 +5,11 @@ class Elemento extends EventTarget {
   hidden = true;
   readonly tagName = 'DIV';
   readonly capturados: number[] = [];
-  readonly classList = { toggle: (): void => {} };
+  private readonly classes = new Set<string>();
+  readonly classList = {
+    toggle: (c: string, liga = !this.classes.has(c)): void => void (liga ? this.classes.add(c) : this.classes.delete(c)),
+    contains: (c: string): boolean => this.classes.has(c),
+  };
   setPointerCapture(id: number): void {
     this.capturados.push(id);
   }

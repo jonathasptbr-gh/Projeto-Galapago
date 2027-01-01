@@ -42,6 +42,8 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await toque('touchStart', [[x, y, 1]]);
     for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + k * 10, y, 1]]);
     await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
+    // Com a tela em pé, 60 px já são o trote; deitada, ainda não.
+    expect(await page.evaluate(() => window.__GALAPAGO__.corpo._diretaQuanto > 0.99)).toBe(a > l);
     const andando = await ler(page);
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
     // O segundo desliza para a esquerda: no joystick a vista vai ao contrário do arraste, que levaria o yaw para menos.
@@ -120,11 +122,20 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await abrir(page, 360, 780, null);
   const botao = page.locator('#controleModo'), trocar = () => page.evaluate(() => document.getElementById('controleModo').click());
   await expect(botao).toHaveText('CONTROLE: CAMINHO');
+  // Cada controle tem a sua SENSIBILIDADE, e o slider é o do que está em uso.
+  const sens = page.locator('#sensTraco'), numero = page.locator('#sensTracoValor');
+  const por = (v) => page.evaluate((x) => { const s = document.getElementById('sensTraco'); s.value = x; s.dispatchEvent(new Event('input')); }, v);
+  await por('2');
+  await expect(numero).toHaveText('2,0×');
   await toque('touchStart', [[120, 560, 1]]);
   for (let k = 1; k <= 8; k++) await toque('touchMove', [[120 + k * 20, 560 - k * 20, 1]]);
   await expect.poll(async () => (await ler(page)).emRota).toBe(true);
   await trocar();
   await expect(botao).toHaveText('CONTROLE: JOYSTICK INVISÍVEL');
+  await expect(numero).toHaveText('1,0×');
+  await expect(sens).toHaveValue('1');
+  await por('1.5');
+  await expect(numero).toHaveText('1,5×');
   // O dedo que desenhava não faz mais nada.
   for (let k = 1; k <= 4; k++) await toque('touchMove', [[280 - k * 20, 400, 1]]);
   await page.waitForTimeout(300);
@@ -136,9 +147,11 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await expect.poll(async () => (await ler(page)).dirigindo).toBe(true);
   await trocar();
   await expect.poll(async () => { d = await ler(page); return [d.emRota, d.dirigindo]; }).toEqual([false, false]);
+  await expect(numero).toHaveText('2,0×');
+  await expect(sens).toHaveValue('2');
   await toque('touchEnd', []);
   await trocar();
-  expect(await page.evaluate(() => localStorage.getItem('galapago-controle'))).toBe('joystick');
+  expect(await page.evaluate(() => ['galapago-controle', 'galapago-sens-traco', 'galapago-sens-joystick'].map((k) => localStorage.getItem(k)))).toEqual(['joystick', '2', '1.5']);
   const giro = page.locator('#inverterGiro');
   await expect(giro).toHaveText('INVERTER GIRO: OFF');
   await page.evaluate(() => document.getElementById('inverterGiro').click());
@@ -158,7 +171,7 @@ for (const [controle, lento] of [['joystick', 4], ['caminho', 1]]) test(`ANIMAL,
   });
   await toque('touchStart', [[90, 560, 1]]);
   for (let k = 1; k <= 6; k++) await toque('touchMove', [[90 + k * 20, 560 - k * 20, 1]]);
-  for (const [nome, animal] of [['BOLA DE PELO', 'bola'], ['COBRA', 'cobra'], ['GARÇA', 'garca'], ['LOBO', 'lobo'], ['BOLA DE PELO', 'bola'], ['COBRA', 'cobra']]) {
+  for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca'], ['ANUAF', 'bola'], ['LOBO', 'lobo'], ['COBRA', 'cobra'], ['GARÇA', 'garca']]) {
     const de = await ler(page);
     await page.evaluate(() => document.getElementById('testeAnimal').click());
     await expect(botao).toHaveText(`ANIMAL: ${nome} (TESTE)`);

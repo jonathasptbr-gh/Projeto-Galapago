@@ -4,7 +4,7 @@
  * do DOM e a detecção de "computador" para mostrar a dica certa.
  *
  * - As teclas valem sempre que chegam (um tablet com teclado também anda),
- *   exceto digitando num campo, com Ctrl/Alt/Meta, ou com a abertura aberta.
+ *   exceto digitando num campo, com Ctrl/Alt/Meta, ou com o menu aberto.
  * - "Computador" = ponteiro principal fino com hover (`(pointer: fine)` e
  *   `(hover: hover)`); um toque de dedo chegando (notebook com tela de toque)
  *   volta ao modo toque, e uma tecla do jogo volta ao modo computador. Só a

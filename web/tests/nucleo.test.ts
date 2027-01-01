@@ -156,7 +156,7 @@ describe('o central', () => {
   });
 
   it('faz a criatura nascer na célula do começo, e a põe onde ela já está enquanto a janela de lá não chega', () => {
-    expect(corpoDe('bootJanela')).toMatch(/const celula = celulaInicial\(mapaJanela, mundo, semente\);\n {2}corpo = jogo\.criatura\.nascer\(mundo\.centro\(celula\)\);/);
+    expect(corpoDe('bootJanela')).toMatch(/const celula = celulaInicial\(mapaJanela, mundo, semente\);\n {2}corpo = jogo\.criatura\.nascer\(mundo\.centro\(celula\), animal\);/);
     expect(corpoDe('quadroDoSalto')).toMatch(/ quadrosDoSalto = 0;\n {2}jogo\.criatura\.chegou\(\);/);
     expect(corpoDe('criarCoordenador')).toContain('corpoAnterior: () => jogo.criatura.antes,');
     expect(corpoDe('togglePuloAuto')).toMatch(/ jogo\.criatura\.ligarPuloAuto\(!corpo\.puloAuto\);\n {2}hud\.setPuloAuto\(corpo\.puloAuto\);/);
@@ -182,6 +182,8 @@ describe('o central', () => {
     expect(corpoDe('telaMudou')).toMatch(/ jogo\.entrada\.girou\(\);\n {2}\}\n {2}if \(mudou\) resize\(\);/);
     expect(corpoDe('porNoPonto')).toMatch(/ jogo\.caminho\.gesto\(\)\?\.cancelar\(\);\n {2}porEm\(x, z\);/);
     expect(corpoDe('iniciarSistemas')).toContain('hud.setSensTraco(jogo.caminho.sensibilidade());');
+    // A troca de CONTROLE põe no slider a sensibilidade do outro.
+    expect(main).toContain('onControle: () => { jogo.caminho.trocarControle(); hud.setControle(jogo.caminho.noJoystick()); hud.setSensTraco(jogo.caminho.sensibilidade()); },');
     expect(main).toContain('onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),');
   });
 

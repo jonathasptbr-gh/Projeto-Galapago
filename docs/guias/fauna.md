@@ -185,16 +185,17 @@ Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esqu
 
 ## O corpo de cada animal
 
-Arquivos: `corpos/ator.ts`, `corpos/atores.ts`, `corpos/ator_lobo.ts`, `corpos/ator_forma.ts`, `sim/animal.ts`
+Arquivos: `corpos/ator.ts`, `corpos/atores.ts`, `corpos/ator_lobo.ts`, `corpos/ator_forma.ts`, `pose_deitar.ts`, `sim/animal.ts`
 
 Dados: `corpos.json`
 
-Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo, a bola de pelo, a cobra e a garça. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
+Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo, a bola de pelo (na tela, **Anuaf**), a cobra e a garça. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
 - **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola anda mais devagar e corre igual.
 - **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola e a cobra andam por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
 - **Por onde passa:** `contato` muda os limites dele contra tronco, pedra e degrau; com `sob_tronco`, o tronco caído não barra; com `voo`, ele [voa baixo](#voo-baixo).
 - **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.
+- **Dormir** (`criatura.dormir`, só no [menu](mundo.md#menu-inicial)): cada um tem a pose `dormir`, e o lobo, a `PoseDeDeitar`, sobre o clipe parado. O mato em volta abre mais (`noMato`), e nada marca o chão.
 - **Animal novo:** um bloco em `corpos.json`, o alcance em `interagir.json`, a forma e a linha em `ATORES`. O compilador cobra os que faltarem.
 - **Trocar** (`Corpo.vestir`): na hora, também andando e no ar, no mesmo lugar e no mesmo embalo; só o que ele fazia com a boca se perde. Todos os desenhos nascem na abertura e ficam escondidos, e o que volta recomeça parado (`recomecar`).
   - O corpo maior que surge encostado numa coisa, ou entre duas, sai dali; cercado de perto por três, pode só sair pulando.

@@ -36,7 +36,7 @@ describe('a ciperácea macia', () => {
 
   it.each([...SEMENTES, 1, 2, 3, 4, 5, 6])('semente %i: de longe a haste segue inteira até a flor, e a planta cobre o de perto', (semente) => {
     const niveis = mipsDaBeira(texturaBeira(semente)), G = 128;
-    const area = [0, 0.8, 1, 1.6, 2].map((lod) => {
+    const lods = [0, 0.8, 1, 1.6, 2, 2.4, 2.7, 3, 3.4, 3.7, 4, 4.3], area = lods.map((lod) => {
       // O que passa do corte entre dois níveis, como a GPU lê; e o que dele se alcança a partir do pé.
       const a = Math.floor(lod), f = lod - a, planta = new Uint8Array(G * G), fila: number[] = [];
       let total = 0;
@@ -56,7 +56,18 @@ describe('a ciperácea macia', () => {
       expect(solta / alto, `lod ${lod}`).toBeLessThan(0.1);
       return total;
     });
-    for (const c of area) expect(Math.abs(c / area[0] - 1)).toBeLessThan(0.2);
+    // Do nível 2 em diante entra a haste grossa: a de um texel é larga no nível 3, e mais no 4.
+    area.forEach((c, i) => expect(Math.abs(c / area[0] - 1), `lod ${lods[i]}`).toBeLessThan(lods[i] > 3 ? 0.75 : lods[i] > 2 ? 0.4 : 0.2));
+  });
+
+  it.each(SEMENTES)('semente %i: o fundo transparente dos desenhos de longe tem a cor da planta, sem franja preta na beira', (semente) => {
+    const t = texturaBeira(semente);
+    for (const d of [...t.ciperaceaLonge, ...t.juncoLonge]) {
+      let vazios = 0, pretos = 0;
+      for (let k = 0; k < d.length; k += 4) if (!d[k + 3]) { vazios++; if (d[k] + d[k + 1] + d[k + 2] < 30) pretos++; }
+      expect(vazios).toBeGreaterThan(1000);
+      expect(pretos).toBe(0);
+    }
   });
 
   it.each(SEMENTES)('semente %i: folha verde-azulada, que não se confunde com o capim, e flor laranja no alto', (semente) => {

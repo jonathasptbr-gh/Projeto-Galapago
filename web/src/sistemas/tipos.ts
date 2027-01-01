@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import type { Ceu } from '../ceu_view';
 import type { CameraRig } from '../controls';
+import type { QuadroDoMenu } from '../enquadrar';
 import type { Ator } from '../corpos/ator';
 import type { Caixa } from '../coordenador_fila';
 import type { Baque, Vao } from '../sim/baque';
@@ -16,7 +17,7 @@ import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
-import type { Medidas } from '../sim/animal';
+import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
 import type { Gesto, Segurar } from '../sim/caminho';
@@ -214,7 +215,7 @@ export interface FaceDoChao {
 }
 export interface FaceDaCamera {
   /** Só para ler. */
-  readonly rig: Readonly<Pick<CameraRig, 'camera' | 'focus' | 'yaw' | 'pitch' | 'ajustePitch' | 'height' | 'aspect' | 'escala' | 'distance' | 'fimDoVeu' | 'vistaProxima' | 'rumoDoOlhar' | 'folgaDoPonto' | 'screenToGround'>>;
+  readonly rig: Readonly<Pick<CameraRig, 'camera' | 'focus' | 'ela' | 'yaw' | 'pitch' | 'ajustePitch' | 'height' | 'aspect' | 'escala' | 'distance' | 'fimDoVeu' | 'vistaProxima' | 'rumoDoOlhar' | 'folgaDoPonto' | 'screenToGround'>>;
   /** O chão que ela vê, com folga e com a sombra que entra vinda do `sol` (rumo do chão a ele), em células de mundo; `null` se ela não olha para o chão. */
   pegada(sol: THREE.Vector3): Caixa | null;
   /** A da última `pegada`, sem a folga nem o sol. */
@@ -224,6 +225,10 @@ export interface FaceDaCamera {
   olharPara(yaw: number): void;
   /** A altura da vista (m), nos limites da pinça. */
   zoom(altura: number): void;
+  /** Vai a essa altura em `s` segundos; a pinça a interrompe. */
+  irAoZoom(altura: number, s: number): void;
+  /** O MENU: fica parada no corpo dela inteiro, na vaga do menu. `null`: volta a segui-la, abrindo em `s` segundos. */
+  enquadrar(quadro: QuadroDoMenu | null, s?: number): void;
   /** Vai ao ponto da cena, sem a mola. */
   focar(x: number, y: number, z: number): void;
   /** O tranco do esbarrão. */
@@ -256,7 +261,7 @@ export interface FaceDoCaminho {
   noJoystick(): boolean;
   /** Passa ao outro. O dedo que está na tela não vai junto: o que ele fazia acaba, com o caminho dela. */
   trocarControle(): void;
-  /** O multiplicador do jogador sobre o ganho do traço. */
+  /** A SENSIBILIDADE (⚙) do controle em uso: cada um guarda a sua. */
   sensibilidade(): number;
   mudarSensibilidade(valor: number): void;
 }
@@ -273,13 +278,15 @@ export interface FaceDaEntrada {
   /** INVERTER GIRO (⚙): troca o lado de todos os giros da mão, no caminho e no joystick. */
   giroInvertido(): boolean;
   inverterGiro(): void;
+  /** A mão arrastou `px` para girar a vista: o lado e a medida são os do jogo. */
+  girar(px: number): void;
   /** O aparelho vai girar, com a câmera ainda na tela de antes. */
   girou(): void;
 }
 export interface FaceDaCriatura {
   readonly corpo: Corpo;
   /** Ela nasce em `pos` (px da simulação). */
-  nascer(pos: Vec2): Corpo;
+  nascer(pos: Vec2, animal?: Animal | null): Corpo;
   /** Onde o corpo estava no quadro anterior (px). */
   readonly antes: Readonly<Vec2>;
   /** O jogo esperou a janela de lá com ela já no ponto: o quadro que vem não a vê andar. */
@@ -290,6 +297,12 @@ export interface FaceDaCriatura {
   readonly comandos: Comandos;
   /** Pula sozinha o que a rota encontra. */
   ligarPuloAuto(on: boolean): void;
+  /** O animal que o jogador quer ser: vale já, e só nesta partida. */
+  escolher(animal: Animal): void;
+  /** Surge dormindo onde está, ou acorda e se levanta. */
+  dormir(on: boolean): void;
+  /** Como ela abre o mato: a largura, em partes da do lobo, e, se o corpo encosta em mais de um ponto, onde. */
+  noMato(): readonly [number, (readonly Ponto[])?];
   /** O desenho dela: o nó da cena, os pés, o passo que soa e o pelo. */
   ator(): Ator;
   /** O que o animal que ela é mede. */

@@ -73,7 +73,7 @@ export function fatorSensibilidade(dx: number, dy: number): number {
 }
 
 /**
- * SENSIBILIDADE DO TRAÇO (operador, 2026-12-15): multiplicador do jogador,
+ * SENSIBILIDADE (operador): multiplicador do jogador, um para o caminho e outro para o joystick,
  * no slider de CONTROLE E CÂMERA, sobre o ganho por direção acima. 1× é o
  * de sempre; maior, o mesmo arrasto de dedo rende traço mais longo.
  */

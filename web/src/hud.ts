@@ -9,15 +9,17 @@ export interface HudCallbacks {
   onControle(): void;
   onInverterGiro(): void;
   onVelocidade(v: number): void;
-  /** Sensibilidade do traço do dedo (0,5× a 3×). */
+  /** SENSIBILIDADE do controle em uso (0,5× a 3×). */
   onSensTraco(v: number): void;
   onClimaForcado(): void;
   /** BAIXAR REGISTRO. */
   onRecord(): void;
   /** Apaga as crateras e aterros guardados (recarrega o jogo). */
   onApagarRelevo(): void;
-  /** Volta à tela de abertura para escolher outra semente (S1). */
+  /** Ao menu, num mundo sorteado. */
   onTrocarSemente(): void;
+  /** Ao menu, neste mundo. */
+  onVoltarAoMenu(): void;
   /** MODO: NATURAL ↔ ARTÍSTICO (EM CONSTRUÇÃO). */
   onModo(): void;
 }
@@ -54,6 +56,7 @@ export class Hud {
   constructor(cb: HudCallbacks) {
     document.getElementById('relevoLimpar')?.addEventListener('click', cb.onApagarRelevo);
     document.getElementById('sementeTrocar')?.addEventListener('click', cb.onTrocarSemente);
+    document.getElementById('voltarAoMenu')?.addEventListener('click', cb.onVoltarAoMenu);
     this.modoBtn?.addEventListener('click', cb.onModo);
     this.puloBtn.addEventListener('click', cb.onPuloAuto);
     this.cameraBtn.addEventListener('click', cb.onCameraAuto);
@@ -128,6 +131,12 @@ export class Hud {
   setClimaForcado(rotulo: string | null): void {
     this.climaForcadoBtn.textContent = rotulo ? `CLIMA: ${rotulo}` : 'CLIMA: AUTO';
     this.climaForcadoBtn.classList.toggle('on', rotulo !== null);
+  }
+
+  /** O animal que ela é, no botão que o troca para testar. */
+  setAnimal(nome: string): void {
+    const b = document.getElementById('testeAnimal');
+    if (b) b.textContent = `ANIMAL: ${nome} (TESTE)`;
   }
 
   /** A semente do mundo em jogo (S1), nas opções. */

@@ -93,7 +93,7 @@ import { GerenciadorJanela, MARGEM_JANELA, cantoDaJanela, origemDaJanela } from 
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_worker';
 import { faltaDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
-import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
+import { ID_BOOT, pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
 import { anteciparLobo } from './world_gen';
 import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
@@ -103,7 +103,8 @@ import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
 import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
 import { dentroDoCampo } from './sim/mapa/altura_jogo';
 import { resumoDaFlora } from './flora_detalhada';
-import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
+import { decidirAbertura, urlDoMenu, urlDoMundo, urlSemMundo, type Abertura } from './abertura';
+import { abrirMenu, deitarNoMenu, marcarAnimal, noMenu } from './menu';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto } from './copiar_baixar';
 import {
@@ -170,7 +171,7 @@ import {
   type ResumoLoaf,
 } from './registro_desempenho';
 import { ContadorGl } from './contador_gl';
-import { FalhaAoBaixar, adiantarAte } from './arquivos';
+import { FalhaAoBaixar } from './arquivos';
 import { CronometroGpu } from './cronometro_gpu';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import {
@@ -306,14 +307,15 @@ ligarRecorteFloraNaTela(pipeline.renderer, scene, () => rig.camera);
 const hud = new Hud({
   onPuloAuto: () => togglePuloAuto(),
   onCameraAuto: () => toggleCameraAuto(),
-  onControle: () => { jogo.caminho.trocarControle(); hud.setControle(jogo.caminho.noJoystick()); },
+  onControle: () => { jogo.caminho.trocarControle(); hud.setControle(jogo.caminho.noJoystick()); hud.setSensTraco(jogo.caminho.sensibilidade()); },
   onInverterGiro: () => { jogo.entrada.inverterGiro(); hud.setInverterGiro(jogo.entrada.giroInvertido()); },
   onVelocidade: (v: number) => mudarVelocidade(v),
   onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),
   onClimaForcado: () => cicloClima(),
   onRecord: () => baixarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
-  onTrocarSemente: () => trocarSemente(),
+  onTrocarSemente: () => irAoMenu(urlSemMundo(location.href)),
+  onVoltarAoMenu: () => irAoMenu(urlDoMenu(location.href, gerente!.semente)),
   onModo: () => cicloModo(),
 });
 
@@ -1355,8 +1357,10 @@ function ligarBotoesCenario(): void {
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
     atualizarHudTempo();
   });
-  const animal = document.getElementById('testeAnimal');
-  animal?.addEventListener('click', () => { animal.textContent = `ANIMAL: ${jogo.criatura.testes.trocarAnimal()} (TESTE)`; });
+  document.getElementById('testeAnimal')?.addEventListener('click', () => {
+    hud.setAnimal(jogo.criatura.testes.trocarAnimal());
+    marcarAnimal(jogo.criatura.corpo.animal);
+  });
   const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
   arvoreEmChamas?.addEventListener('click', () => {
     if (!tempo) return;
@@ -1639,7 +1643,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   cobrir: (on) => {
     cobreBusca = on;
     const tela = document.getElementById('loading');
-    if (on && tela) tela.textContent = 'indo para lá…';
+    if (on) window.galapagoCarga?.indo('indo para lá…');
     if (on || (!esperandoSalto && !telaCobrindo)) tela?.classList.toggle('off', !on);
   },
   depois: (f, ms) => void setTimeout(f, ms),
@@ -1655,14 +1659,9 @@ for (const bioma of BIOMAS_DO_TELEPORTE) {
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
 
-/** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
+/** Escreve semente, animal e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
-  if (!gerente) return;
-  const url = new URL(location.href);
-  url.searchParams.set('semente', String(gerente.semente));
-  url.searchParams.set('x', String(gerente.origem[0]));
-  url.searchParams.set('z', String(gerente.origem[1]));
-  history.replaceState(null, '', url);
+  if (gerente && !noMenu()) history.replaceState(null, '', urlDoMundo(location.href, gerente.semente, jogo.criatura.corpo.animal, gerente.origem));
 }
 
 /**
@@ -1882,14 +1881,10 @@ function editarRelevo(tipo: TipoEdicaoRelevo, em?: { readonly x: number; readonl
   console.log('GALAPAGO_RELEVO', { tipo, selo, total: edicoesRelevo.length, chunks: refeitos, ms: Number(ms.toFixed(1)) });
 }
 
-/**
- * Volta à tela de abertura (S1) para escolher outra semente: a URL perde a
- * semente e o canto (o link teria prioridade sobre a tela). O save desta
- * semente fica guardado; cada semente tem o seu.
- */
-function trocarSemente(): void {
+/** Recarrega no menu. O save desta semente fica guardado: cada uma tem o seu. */
+function irAoMenu(url: string): void {
   salvarEdicoesRelevo();
-  location.assign(urlSemMundo(location.href));
+  location.assign(url);
 }
 
 /** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
@@ -2018,8 +2013,8 @@ function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined
 
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
 let preparoBoot: PreparoBoot | null = null;
-/** DS21: o pedido sai assim que se sabe (ou se prevê) a semente; o resumo da flora vai atrás, quando o asset chega. */
-const pedirMundo = umPedidoPorVez((semente, origem, edicoes) => pedirPreparoDoBoot({
+/** DS21: o pedido sai assim que se sabe a semente; o resumo da flora vai atrás, quando o asset chega. */
+const pedirMundo = (semente: number, origem: [number, number], edicoes: readonly EdicaoRelevo[]): PreparoBoot => pedirPreparoDoBoot({
   criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,
   origem: origemDaJanela(...origem),
   semente,
@@ -2027,27 +2022,19 @@ const pedirMundo = umPedidoPorVez((semente, origem, edicoes) => pedirPreparoDoBo
   resumo: carregarFloraDaCena().then((asset) => (asset ? resumoDaFlora(asset) : null)),
   // No dev o nome do Worker não muda com o código: nada se guarda.
   guarda: import.meta.env.PROD ? guardaDaJanela(JSON.stringify([1, URL_WORKER_PREPARO, semente, origem, edicoes])) : null,
-}));
+});
 /** O começo do mundo como canto da janela. */
 function cantoDoInicio(semente: number): [number, number] {
   if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   return origemDoSelo(semente);
 }
-/**
- * DS21: o que não depende do que o jogador fizer na tela da semente começa já:
- * a flora, o lobo e o mundo da semente que está escrita lá. Só lê o save; quem
- * toma a posse dele é a entrada. Se ele entrar noutro mundo, o pedido se larga.
- */
-function adiantarAbertura(): void {
-  void carregarFloraDaCena();
-  anteciparLobo();
-  const semente = ENSAIO ? null : sementePrevista();
-  if (semente === null || typeof Worker === 'undefined' || document.visibilityState !== 'visible') return;
-  // Um instante depois, para a tela da semente aparecer antes da conta do começo do mundo.
-  setTimeout(() => {
-    if (gerente || preparoBoot) return;
-    pedirMundo.adiantar(semente, cantoDoInicio(semente), lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).relevo);
-  }, 50);
+/** Mostra o menu sobre o jogo que acabou de nascer. */
+function mostrarMenu(semente: number, aviso: string): void {
+  abrirMenu({
+    jogo, semente, aviso, comecou: atualizarUrl,
+    abrirOpcoes: () => hud.opcoes.abrir(),
+    escolheu: () => hud.setAnimal(jogo.criatura.medidas().nome),
+  });
 }
 
 /**
@@ -2340,7 +2327,7 @@ function togglePuloAuto(): void {
 }
 
 /**
- * CAMINHO: PONTILHADO / SÓ DESTINO (⚙ › CONTROLE E CÂMERA, operador
+ * CAMINHO: PONTILHADO / SÓ DESTINO (⚙ › DESENVOLVEDOR, operador
  * 2026-12-17): opção do jogador, gravada como as outras preferências.
  */
 function ligarModoCaminho(): void {
@@ -2495,13 +2482,14 @@ function seguirFaixaSombra(): void {
 }
 
 /** Os uniforms da clareira que se abre na mata em volta dela. */
-function abrirAClareira({ x, z, chao, corpo }: VistaDela): void {
+function abrirAClareira({ chao, corpo }: VistaDela): void {
   const { oclusao } = world!;
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
   // câmera que vai desenhar. Quem voa o leva consigo.
-  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(x, chao + 0.5 + (corpo.voando() ? corpo.z / PX : 0), z));
+  // No ponto dela que a vista segue: no menu, o meio do corpo, que na cobra fica longe da cabeça.
+  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(rig.ela.x, chao + 0.5 + (corpo.voando() ? corpo.z / PX : 0), rig.ela.z));
   oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
 }
 
@@ -2521,9 +2509,9 @@ function tirarTela(): void {
   const m = desempenho.marcosAbertura;
   // O desvanecer só começa quando o navegador entrega o quadro com a classe:
   // se a thread estiver presa, começa depois (o que o registro quer ver).
-  el.addEventListener('transitionstart', () => {
-    if (m.desvanecerComecou < 0) m.desvanecerComecou = performance.now();
-  }, { once: true });
+  el.addEventListener('transitionstart', (e) => {
+    if (e.target === el && e.propertyName === 'opacity' && m.desvanecerComecou < 0) m.desvanecerComecou = performance.now();
+  });
   el.classList.remove('segura');
   el.classList.add('off');
   m.telaSaiu = performance.now();
@@ -2631,7 +2619,7 @@ function quadroDoSalto(): boolean {
   if (!esperandoSalto) {
     esperandoSalto = true;
     if (tela) {
-      tela.textContent = 'indo para lá…';
+      window.galapagoCarga?.indo('indo para lá…');
       tela.classList.remove('off');
     }
   }
@@ -2746,7 +2734,7 @@ function linhasDoCentral(): Restos {
       passagem({ tempo: agora }) {
         if (!world?.grama) return;
         const c = jogo.chao.cena(corpo!.pos);
-        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), jogo.criatura.medidas().abre, jogo.criatura.ator().deitado?.());
+        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), ...jogo.criatura.noMato());
         (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
         (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
         (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
@@ -3116,6 +3104,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   aplicarResolucaoESombra();
 
   hud.setPuloAuto(corpo.puloAuto);
+  hud.setAnimal(jogo.criatura.medidas().nome);
   hud.setCameraAuto(jogo.camera.automatica());
   hud.setInverterGiro(jogo.entrada.giroInvertido());
   hud.setControle(jogo.caminho.noJoystick());
@@ -3359,6 +3348,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   telaCobrindo = true;
   desempenho.emAbertura = true;
   // `off` já (quem espera o boot olha a classe); `segura` a mantém opaca.
+  window.galapagoCarga?.etapa('desenho');
   document.getElementById('loading')?.classList.add('off', 'segura');
   // Rede de segurança: o laço parado (aba oculta, erro) não prende a tela.
   setTimeout(tirarTela, 4000);
@@ -3378,10 +3368,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
 /**
  * Boot do mundo procedural em chunks — o caminho único desde 2026-12-02, quando
  * o mundo antigo (`?mundo=antigo`, cena exportada do Godot) foi removido. A
- * semente vem do link ou da tela de abertura (S1), o canto só do link; o selo
+ * semente vem do link ou do menu (`abertura.ts`), o canto só do link; o selo
  * mundial escolhe o início e o resto é a janela + `Mundo` + cena.
  */
-async function bootJanela(semente: number, origemUrl: [number, number] | null): Promise<void> {
+async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura): Promise<void> {
   hud.setSemente(semente);
   // A aba aberta em segundo plano só entra no mundo ao ser vista: não toma o save de quem está jogando.
   if (!ENSAIO) await esperarAVista();
@@ -3398,10 +3388,11 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   let tEtapa = performance.now();
   const marcarBoot = (nome: string): void => {
     const t = performance.now();
+    window.galapagoCarga?.etapa(nome);
     etapasBoot[nome] = Math.round(t - tEtapa);
     tEtapa = t;
   };
-  if (typeof Worker !== 'undefined') preparoBoot = pedirMundo.entrar(semente, origemPedida, edicoesRelevo);
+  if (typeof Worker !== 'undefined') preparoBoot = pedirMundo(semente, origemPedida, edicoesRelevo);
   await carregarFloraDaCena();
   marcarBoot('asset');
   if (floraIncompleta() && !ENSAIO) await window.galapagoCarga?.semMata();
@@ -3427,7 +3418,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   superficieDoJogoNovo(superficie, calendarioJson as never);
   if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   const celula = celulaInicial(mapaJanela, mundo, semente);
-  corpo = jogo.criatura.nascer(mundo.centro(celula));
+  corpo = jogo.criatura.nascer(mundo.centro(celula), animal);
 
   refazerAlvos(mapaJanela, vegetacao);
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
@@ -3458,6 +3449,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
             // As opções da cena vivem a sessão toda: não seguram os dados.
             pedidoBoot = null;
             tEspera = performance.now() - t;
+            window.galapagoCarga?.etapa('esperaWorker');
             return dados;
           },
         }
@@ -3483,8 +3475,13 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
+  const copas = copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, jogo.chao.visivel);
+  if (menu) {
+    deitarNoMenu(jogo, copas);
+    mostrarMenu(semente, menu.aviso);
+  }
   atualizarUrl();
-  iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, jogo.chao.visivel));
+  iniciarSistemas(copas);
 }
 
 async function boot(): Promise<void> {
@@ -3518,25 +3515,23 @@ async function boot(): Promise<void> {
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   ligarModoCaminho();
-  const escolha = ENSAIO ? null : escolherSemente();
-  if (escolha) adiantarAte(escolha);
-  adiantarAbertura();
+  // DS21: o que não depende do mundo baixa enquanto ele se faz.
+  void carregarFloraDaCena();
+  anteciparLobo();
   try {
-    // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
-    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z) } : await escolha!;
-    await bootJanela(semente, origem);
+    // AC21: o ensaio entra direto no mundo do mapa.
+    await bootJanela(ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z), animal: null, menu: null } : decidirAbertura(location.search, Math.random()));
   } catch (err) {
     console.error(err);
     if (err instanceof FalhaAoBaixar) window.galapagoCarga?.semRede();
     else window.galapagoCarga?.falhou(err instanceof Error ? err.message : String(err));
-    const el = document.getElementById('loading');
+    const el = document.getElementById('cargaBotoes');
     if (el) {
       // AC21: o ensaio que não subiu não prende o jogador (no PWA não há barra de endereço).
       if (ENSAIO) {
         const b = document.createElement('button');
         b.id = 'mapaTestesVoltarErro';
         b.textContent = 'VOLTAR AO SEU JOGO';
-        b.style.cssText = 'display:block;margin:16px auto 0;font:inherit;padding:8px 14px;pointer-events:auto';
         b.addEventListener('click', voltarDoEnsaio);
         el.appendChild(b);
       }

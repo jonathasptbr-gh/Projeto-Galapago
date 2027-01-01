@@ -13,8 +13,9 @@ afterEach(() => { vi.useRealTimers(); });
 function pagina(o: { endereco?: string; sessao?: Map<string, string> | null } = {}) {
   const { endereco = 'https://jogo.test/?semente=42&x=16', sessao = new Map<string, string>() } = o;
   const ouvintes: Record<string, ((e: unknown) => void)[]> = {};
-  const loading = elementoFalso();
-  loading.textContent = 'carregando mundo…';
+  const loading = elementoFalso(), texto = elementoFalso(), botoes = elementoFalso(), barra = { cheia: [] as number[], style: { setProperty: (_: string, v: number) => { barra.cheia.push(v); } } };
+  Object.defineProperties(loading, { textContent: { get: () => texto.textContent }, filhos: { get: () => botoes.filhos } });
+  const partes: Record<string, unknown> = { loading, cargaTexto: texto, cargaBotoes: botoes, cargaBarra: barra };
   const idas: string[] = [];
   const location = { href: endereco, replace: (u: URL) => { idas.push(String(u)); } };
   const janela = { addEventListener: (t: string, f: (e: unknown) => void) => { (ouvintes[t] ??= []).push(f); } } as Record<string, unknown>;
@@ -22,12 +23,12 @@ function pagina(o: { endereco?: string; sessao?: Map<string, string> | null } = 
   runInNewContext(SCRIPT, {
     window: janela, location, URL, setTimeout, clearTimeout, String, Number, Infinity,
     history: { replaceState: (_: unknown, __: unknown, u: URL) => { location.href = String(u); } },
-    document: { getElementById: () => loading, createElement: () => elementoFalso(), addEventListener: () => undefined },
+    document: { getElementById: (id: string) => partes[id] ?? null, createElement: () => elementoFalso(), addEventListener: () => undefined },
     sessionStorage: sessao ? { getItem: (k: string) => sessao.get(k) ?? null, setItem: (k: string, v: string) => sessao.set(k, v) } : { getItem: recusa, setItem: recusa },
   });
   const disparar = (t: string, e: Record<string, unknown> = {}): void => { for (const f of ouvintes[t] ?? []) f({ target: janela, ...e }); };
   return {
-    loading, idas, location, sessao, disparar,
+    loading, barra, idas, location, sessao, disparar,
     carga: janela.galapagoCarga as NonNullable<Window['galapagoCarga']>,
     botao: () => loading.filhos.at(-1) as ElementoFalso | undefined,
     naoBaixou: (tagName: string, rel?: string) => disparar('error', { target: { tagName, rel } }),
@@ -139,6 +140,38 @@ describe('tela de carga', () => {
     q.carga.chegou();
     vi.advanceTimersByTime(60_000);
     expect(q.botao()).toBeUndefined();
+  });
+
+  it('a barra conhece toda etapa que o boot anuncia e só anda para a frente, e a espera de um lugar não a usa', () => {
+    const p = pagina(), MAIN = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    p.carga.chegou();
+    const etapas = [...MAIN.matchAll(/(?:marcarBoot|galapagoCarga\?\.etapa)\('(\w+)'\)/g)].map((m) => m[1]);
+    expect([...etapas].sort()).toEqual(['aquecerTroca', 'asset', 'cena', 'desenho', 'esperaMapa', 'esperaWorker', 'mapa', 'sim']);
+    for (const e of ['asset', 'esperaMapa', 'mapa', 'sim', 'aquecerTroca', 'esperaWorker', 'cena', 'desenho']) p.carga.etapa(e);
+    expect(p.barra.cheia[0]).toBeGreaterThan(0);
+    expect(p.barra.cheia).toEqual([...p.barra.cheia].sort((a, b) => a - b));
+    expect(p.barra.cheia.at(-1)).toBe(1);
+    p.carga.indo('indo para lá…');
+    expect(p.loading.classList.contains('indo')).toBe(true);
+    expect(p.loading.textContent).toBe('indo para lá…');
+  });
+
+  it('o jogo que abre depois do aviso de demora, ou de um erro solto, não deixa o botão por cima dele', () => {
+    for (const atrapalha of [(p: ReturnType<typeof pagina>) => void p, (p: ReturnType<typeof pagina>) => p.disparar('error', { message: 'solto' })]) {
+      const p = pagina();
+      p.carga.chegou();
+      p.carga.esperar();
+      vi.advanceTimersByTime(20_000);
+      atrapalha(p);
+      expect(p.botao()).toBeDefined();
+      p.carga.etapa('desenho');
+      expect(p.botao()).toBeUndefined();
+      expect(p.loading.classList.contains('err')).toBe(false);
+      vi.advanceTimersByTime(60_000);
+      expect(p.botao()).toBeUndefined();
+    }
+    // Nem o estilo o deixa pegar toque com a tela fora.
+    expect(HTML).not.toMatch(/pointer-events:\s*auto/);
   });
 
   it('o recado ao service worker sai do endereço, e o resto dele fica', () => {

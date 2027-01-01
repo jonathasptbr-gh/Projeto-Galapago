@@ -23,6 +23,8 @@ export interface Movimento {
   readonly noChao: boolean;
   /** Boia. */
   readonly nada: boolean;
+  /** Está deitado, dormindo. */
+  readonly dorme?: boolean;
   /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
   readonly salto: number | null;
   /** Quanto o pulo ou a queda o põe acima do apoio (m). */
