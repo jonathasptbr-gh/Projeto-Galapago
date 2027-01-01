@@ -132,7 +132,9 @@ Arquivos: `preparo_boot.ts`, `ceder.ts`, `janela_guardada.ts`, `aquecer_boot.ts`
 
 **Conferir:** o console mostra `GALAPAGO_BOOT` com as etapas; `__GALAPAGO__.aquecerProgramas` conta só os chunks que compilaram material ao montar. Programa novo no desenho se vê em `renderer.info.programs`, como faz `carregamento_sem_engasgo.spec.mjs`.
 
-**Tela de carga** (script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`). Se um arquivo da flora não baixa, a mesma tela oferece tentar de novo ou ENTRAR ASSIM MESMO.
+**Tela de carga** (estilo e script no `<head>` do [`index.html`](../../web/index.html)): sem o código ou o estilo, recarrega sozinha até duas vezes e quando a rede volta; TENTAR DE NOVO abre a cópia guardada, se houver (`?guardada=1`).
+Se um arquivo da flora não baixa, a mesma tela oferece tentar de novo ou ENTRAR ASSIM MESMO.
+O nome do jogo fica no lugar exato do menu (a mesma regra de estilo). A barra anda por etapas do boot que acabaram (`galapagoCarga.etapa`, com os nomes do `GALAPAGO_BOOT`); o brilho que passa só diz que segue vivo. Os botões do menu aparecem depois que ela sai.
 Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`, que insistem. Com o jogo aberto, erro solto só vai ao registro (`erros_soltos`). Testes `tela_carga` e `rede_abertura`.
 
 ### Armadilhas do boot
@@ -156,7 +158,7 @@ Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`, `limit
 O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O menu inicial abre o mesmo painel. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
 **Jogador e desenvolvedor:** à vista ficam as três primeiras categorias e **VOLTAR AO MENU**. O resto mora em **DESENVOLVEDOR**, na base: relógio, data, lua, clima, fps e potencial, o CAMINHO e as quatro últimas categorias. Os guias escrevem só `⚙ › TELEPORTE`, sem repetir o DESENVOLVEDOR.
 **Vidro** (`.vidro` e o painel, no `style.css`): o desfoque do que está atrás (`backdrop-filter`) só existe com o menu ou as opções abertos, em poucas superfícies; jogando, nenhum. Sem suporte, o fundo fica mais opaco.
-**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no menu e na faixa de girar. O computador fica com o de sempre.
+**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙ e na faixa de girar; o computador fica com o de sempre. O menu põe os botões à esquerda em toda tela deitada, no computador também.
 
 | categoria | o que tem | guia |
 |---|---|---|

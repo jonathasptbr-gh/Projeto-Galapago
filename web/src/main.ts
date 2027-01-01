@@ -1643,7 +1643,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   cobrir: (on) => {
     cobreBusca = on;
     const tela = document.getElementById('loading');
-    if (on && tela) tela.textContent = 'indo para lá…';
+    if (on) window.galapagoCarga?.dizer('indo para lá…');
     if (on || (!esperandoSalto && !telaCobrindo)) tela?.classList.toggle('off', !on);
   },
   depois: (f, ms) => void setTimeout(f, ms),
@@ -2508,9 +2508,9 @@ function tirarTela(): void {
   const m = desempenho.marcosAbertura;
   // O desvanecer só começa quando o navegador entrega o quadro com a classe:
   // se a thread estiver presa, começa depois (o que o registro quer ver).
-  el.addEventListener('transitionstart', () => {
-    if (m.desvanecerComecou < 0) m.desvanecerComecou = performance.now();
-  }, { once: true });
+  el.addEventListener('transitionstart', (e) => {
+    if (e.target === el && e.propertyName === 'opacity' && m.desvanecerComecou < 0) m.desvanecerComecou = performance.now();
+  });
   el.classList.remove('segura');
   el.classList.add('off');
   m.telaSaiu = performance.now();
@@ -2618,7 +2618,7 @@ function quadroDoSalto(): boolean {
   if (!esperandoSalto) {
     esperandoSalto = true;
     if (tela) {
-      tela.textContent = 'indo para lá…';
+      window.galapagoCarga?.dizer('indo para lá…');
       tela.classList.remove('off');
     }
   }
@@ -3347,6 +3347,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   telaCobrindo = true;
   desempenho.emAbertura = true;
   // `off` já (quem espera o boot olha a classe); `segura` a mantém opaca.
+  window.galapagoCarga?.etapa('desenho');
   document.getElementById('loading')?.classList.add('off', 'segura');
   // Rede de segurança: o laço parado (aba oculta, erro) não prende a tela.
   setTimeout(tirarTela, 4000);
@@ -3386,6 +3387,7 @@ async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura
   let tEtapa = performance.now();
   const marcarBoot = (nome: string): void => {
     const t = performance.now();
+    window.galapagoCarga?.etapa(nome);
     etapasBoot[nome] = Math.round(t - tEtapa);
     tEtapa = t;
   };
@@ -3446,6 +3448,7 @@ async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura
             // As opções da cena vivem a sessão toda: não seguram os dados.
             pedidoBoot = null;
             tEspera = performance.now() - t;
+            window.galapagoCarga?.etapa('esperaWorker');
             return dados;
           },
         }
@@ -3521,14 +3524,13 @@ async function boot(): Promise<void> {
     console.error(err);
     if (err instanceof FalhaAoBaixar) window.galapagoCarga?.semRede();
     else window.galapagoCarga?.falhou(err instanceof Error ? err.message : String(err));
-    const el = document.getElementById('loading');
+    const el = document.getElementById('cargaBotoes');
     if (el) {
       // AC21: o ensaio que não subiu não prende o jogador (no PWA não há barra de endereço).
       if (ENSAIO) {
         const b = document.createElement('button');
         b.id = 'mapaTestesVoltarErro';
         b.textContent = 'VOLTAR AO SEU JOGO';
-        b.style.cssText = 'display:block;margin:16px auto 0;font:inherit;padding:8px 14px;pointer-events:auto';
         b.addEventListener('click', voltarDoEnsaio);
         el.appendChild(b);
       }

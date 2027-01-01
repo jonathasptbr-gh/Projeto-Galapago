@@ -17,6 +17,10 @@ declare global {
     galapagoCarga?: {
       /** Os últimos erros soltos, para o registro. */
       readonly erros: readonly string[];
+      /** Uma etapa do boot acabou (os nomes do `GALAPAGO_BOOT`). */
+      etapa(nome: string): void;
+      /** O jogo já aberto espera um lugar: o texto, sem etapas. */
+      dizer(texto: string): void;
       /** Recomeça a espera do aviso de demora. */
       esperar(): void;
       falhou(texto: string): void;

@@ -5,6 +5,42 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0d1a15" />
     <title>Galápago — port web</title>
+    <style>
+      /* A TELA DE CARGA, a primeira do desenho do menu. Fica aqui, e não no style.css, para nunca aparecer sem estilo. */
+      :root { --letra: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      html, body { margin: 0; height: 100%; background: #0e1a14; }
+      /* O nome do jogo, no mesmo lugar aqui e no menu: ele não pula quando um dá lugar ao outro. */
+      #loading h1, #menuTitulo h1 { margin: 0; font: 700 24px/1.15 var(--letra); letter-spacing: 0.08em; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.55); }
+      #loading {
+        position: fixed; inset: 0; z-index: 10; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+        padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+        background: linear-gradient(180deg, #1b3a2b, #12271d 45%, #0a1610); transition: opacity 0.5s ease;
+      }
+      #loading.off { opacity: 0; pointer-events: none; }
+      /* O jogo já começou atrás da tela; ela só desvanece no 2º quadro. */
+      #loading.off.segura { opacity: 1; }
+      #carga { width: 100%; max-width: 380px; align-self: center; display: grid; gap: 10px; color: rgba(255,255,255,0.78); font: 500 13px/1.4 var(--letra); letter-spacing: 0.03em; }
+      #cargaTexto { margin: 0; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; }
+      /* A barra anda por etapas do boot que terminaram (--cheia); o brilho que passa diz que segue vivo, e é só ele quando não há etapas. */
+      #cargaBarra { position: relative; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,0.14); }
+      #cargaBarra::before, #cargaBarra::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+      #cargaBarra::before { background: #e8b43c; transform: scaleX(var(--cheia, 0)); transform-origin: left; transition: transform 0.5s ease-out; }
+      #cargaBarra::after { width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: cargaPassa 1.8s linear infinite; }
+      @keyframes cargaPassa { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      #loading.err #cargaBarra { display: none; }
+      #loading.err #carga { color: #fff; font-size: 15px; }
+      #cargaBotoes { display: grid; gap: 10px; }
+      #cargaBotoes:empty { display: none; }
+      #cargaBotoes button {
+        min-height: 50px; padding: 0 16px; border-radius: 26px; border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.1);
+        font: 600 15px var(--letra); letter-spacing: 0.05em; color: #fff; pointer-events: auto;
+      }
+      #loading.err #cargaDenovo { background: rgba(232, 168, 40, 0.62); }
+      @media (prefers-reduced-motion: reduce) {
+        #loading, #cargaBarra::before { transition: none; }
+        #cargaBarra::after { animation: none; display: none; }
+      }
+    </style>
     <script>
       // A tela de carga: o que falhou antes de o jogo abrir aparece nela, com
       // saída. Fica no <head>, antes do código do jogo, para ver a queda dele.
@@ -37,6 +73,15 @@
           u.searchParams.set('guardada', '1');
           location.replace(u);
         };
+        /** As etapas do boot, na ordem, e quanto da espera (0 a 1) já passou quando cada uma acaba. */
+        const ETAPAS = { codigo: 0.1, asset: 0.15, esperaMapa: 0.27, mapa: 0.27, sim: 0.28, aquecerTroca: 0.28, esperaWorker: 0.7, cena: 0.82, desenho: 1 };
+        const etapa = (nome) => document.getElementById('cargaBarra')?.style.setProperty('--cheia', ETAPAS[nome] ?? 0);
+        /** Só o texto, sem botão nem etapas: o jogo que já abriu e espera um lugar. */
+        const dizer = (texto) => {
+          etapa('');
+          document.getElementById('cargaBotoes').textContent = '';
+          document.getElementById('cargaTexto').textContent = texto;
+        };
         const mostrar = (texto, erro) => {
           const el = document.getElementById('loading');
           if (!el) {
@@ -46,12 +91,13 @@
           // `off`: o jogo já abriu, e um erro solto não tapa a tela dele.
           if (el.classList.contains('off')) return;
           el.classList.toggle('err', erro);
-          el.textContent = texto;
-          const b = document.createElement('button');
+          const botoes = document.getElementById('cargaBotoes'), b = document.createElement('button');
+          botoes.textContent = '';
+          document.getElementById('cargaTexto').textContent = texto;
           b.id = 'cargaDenovo';
           b.textContent = 'TENTAR DE NOVO';
           b.addEventListener('click', denovo);
-          el.appendChild(b);
+          botoes.appendChild(b);
         };
         const semRede = () => {
           clearTimeout(relogio);
@@ -65,19 +111,19 @@
           caiu = true;
           escolhendo = true;
           mostrar('A MATA NÃO BAIXOU INTEIRA\nconfira a conexão', true);
-          const el = document.getElementById('loading');
-          const b = document.createElement('button');
+          const botoes = document.getElementById('cargaBotoes'), b = document.createElement('button');
           b.id = 'cargaAssim';
           b.textContent = 'ENTRAR ASSIM MESMO';
           b.addEventListener('click', () => {
             caiu = false; // a rede que volta não recarrega mais: a partida segue
             escolhendo = false;
-            el.classList.remove('err');
-            el.textContent = 'carregando a mata…';
+            document.getElementById('loading').classList.remove('err');
+            botoes.textContent = '';
+            document.getElementById('cargaTexto').textContent = 'carregando a mata…';
             esperar();
             entrar();
           });
-          el.appendChild(b);
+          botoes.appendChild(b);
         });
         const esperar = () => {
           clearTimeout(relogio);
@@ -92,6 +138,8 @@
         };
         window.galapagoCarga = {
           erros,
+          etapa,
+          dizer,
           esperar,
           falhou,
           semRede,
@@ -99,6 +147,7 @@
           /** O código do jogo chegou inteiro. */
           chegou: () => {
             codigo = true;
+            etapa('codigo');
             if (caiu) return; // o estilo não veio: a nova tentativa segue marcada
             clearTimeout(relogio);
             tentativas(0);
@@ -316,7 +365,14 @@
       <div id="fpsTela" aria-hidden="true" hidden></div>
     </div>
 
-    <div id="loading">carregando a mata…</div>
+    <div id="loading">
+      <h1>GALÁPAGO</h1>
+      <div id="carga">
+        <p id="cargaTexto" role="status">carregando a mata…</p>
+        <div id="cargaBarra"></div>
+        <div id="cargaBotoes"></div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

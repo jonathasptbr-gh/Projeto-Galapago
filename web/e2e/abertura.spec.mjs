@@ -41,6 +41,11 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
   };
   let virado;
 
+  await test.step('o nome está onde a tela de carga o pôs', async () => {
+    const nomes = await page.evaluate(() => ['#loading h1', '#menuTitulo h1'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.height]; }));
+    expect(nomes[0]).toEqual(nomes[1]);
+  });
+
   await test.step('arrastar fora dos botões só gira a vista', async () => {
     const antes = await giro();
     await arrastar();
