@@ -63,18 +63,31 @@ describe('a cobra', () => {
     expect(COBRA.longo / grossa).toBeGreaterThan(25);
   });
 
-  it('a cabeça é mais larga atrás, na articulação da mandíbula, e acaba num focinho estreito', () => {
+  it('a cabeça é a da jiboia: mais larga atrás, na articulação da mandíbula, focinho largo e rombudo, e nuca fina', () => {
     const a = nova(), { skinIndex } = a.corpo.malha.geometry.attributes, ossos = a.corpo.malha.skeleton.bones;
     anda(a, 4, 1);
     for (let i = 0; i < 60; i++) quadro(a);
     const { cabeca, c1 } = a.corpo.juntas, dela = pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === cabeca).map((p) => cabeca.worldToLocal(p));
     const larga = (de: number, ate: number): number => Math.max(...dela.filter((p) => p.z >= de && p.z <= ate).map((p) => Math.abs(p.x)));
     const atras = larga(-0.1, 0.0), meio = larga(0.08, 0.13), ponta = larga(0.24, 0.29);
-    expect(atras).toBeGreaterThan(meio * 1.25);
-    expect(meio).toBeGreaterThan(ponta * 1.6);
+    expect(atras).toBeGreaterThan(meio * 1.15);
+    expect(meio).toBeGreaterThan(ponta * 1.2);
+    expect(ponta).toBeGreaterThan(atras * 0.5);
+    // Na ponta mesmo, ela ainda é larga: acaba quase reta.
+    expect(larga(0.275, 0.3)).toBeGreaterThan(atras * 0.34);
+    // Cheia, e não achatada: quase tão alta quanto larga, atrás e no focinho, e a bochecha sobe a prumo.
+    const entre = (de: number, ate: number): THREE.Vector3[] => dela.filter((p) => p.z >= de && p.z <= ate), alta = (de: number, ate: number): number => Math.max(...entre(de, ate).map((p) => p.y)) - Math.min(...entre(de, ate).map((p) => p.y));
+    expect(alta(-0.05, 0.06)).toBeGreaterThan(atras * 2 * 0.7);
+    expect(Math.max(...entre(-0.05, 0.02).filter((p) => p.y > 0.06).map((p) => Math.abs(p.x)))).toBeGreaterThan(atras * 0.8);
     // E é mais larga que o pescoço.
     const pescoco = Math.max(...pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === c1).map((p) => Math.abs(c1.worldToLocal(p).x)));
     expect(atras).toBeGreaterThan(pescoco * 1.8);
+  });
+
+  it('o queixo não entra no chão, parada, andando nem correndo', () => {
+    const a = nova(), baixo = (oque: string): void => { expect(Math.min(...pele(a).map((v) => v.y)), oque).toBeGreaterThan(-0.005); };
+    for (const [oque, vel, trote] of [['andando', 1, false], ['correndo', 3.4, true]] as const) { anda(a, 4, vel, { trote }); baixo(oque); }
+    for (let i = 0; i < 90; i++) { quadro(a); if (i % 10 === 9) baixo('parada'); }
   });
 
   it.each([[1, false], [3.4, true]])('a %s m/s cada gomo vai por onde a cabeça passou, sem furar o chão', (vel, trote) => {

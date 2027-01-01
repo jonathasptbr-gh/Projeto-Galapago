@@ -10,18 +10,20 @@ import type { Osso } from './forma';
 const GOMOS = 30, COMPRIMENTO = 4.75, GOMO = COMPRIMENTO / GOMOS;
 /** A cabeça maior que a de verdade: de cima, é ela que diz para onde a cobra olha. */
 const CABECA: V3 = [1.02, 1.04, 1.08];
-/** O crânio, da nuca ao focinho: z, meia-largura e altura acima da boca. De cima, uma ponta de flecha de cantos redondos: o mais largo fica atrás, na articulação da mandíbula, a nuca abre depressa e o focinho acaba rombudo. De lado, alta atrás do olho e reta embaixo. */
+/** O crânio, da nuca ao focinho: z, meia-largura e altura acima da boca. É a de uma jiboia (operador): de cima, o mais largo fica atrás, na articulação da mandíbula, a nuca é fina e o focinho, largo e quase truncado. De lado e de frente, cheia e redonda (operador): bochecha a prumo, focinho alto e sem aresta. */
 const CRANIO: readonly (readonly [number, number, number])[] = [
-  [-0.145, 0.05, 0.051], [-0.11, 0.092, 0.066], [-0.07, 0.126, 0.082], [-0.02, 0.127, 0.091], [0.05, 0.109, 0.09], [0.12, 0.085, 0.08], [0.185, 0.065, 0.067], [0.235, 0.049, 0.056], [0.265, 0.034, 0.044], [0.28, 0.018, 0.026],
+  [-0.145, 0.057, 0.064], [-0.11, 0.088, 0.09], [-0.07, 0.122, 0.113], [-0.02, 0.131, 0.124], [0.05, 0.121, 0.121], [0.12, 0.106, 0.109], [0.18, 0.093, 0.093], [0.23, 0.081, 0.077], [0.262, 0.069, 0.061], [0.282, 0.048, 0.037],
 ];
 /** A mandíbula: z, meia-largura e altura abaixo da boca. A garganta, atrás do queixo, não abre com ela. */
-const MANDIBULA: readonly (readonly [number, number, number])[] = [[-0.125, 0.062, 0.032], [-0.07, 0.113, 0.046], [-0.01, 0.114, 0.05], [0.08, 0.09, 0.046], [0.17, 0.066, 0.034], [0.235, 0.045, 0.026], [0.264, 0.025, 0.015]];
+const MANDIBULA: readonly (readonly [number, number, number])[] = [[-0.125, 0.064, 0.046], [-0.07, 0.112, 0.066], [-0.01, 0.123, 0.073], [0.08, 0.11, 0.067], [0.17, 0.09, 0.054], [0.235, 0.074, 0.042], [0.265, 0.052, 0.026]]
+/** O quanto a seção da cabeça é mais cheia que a elipse. */
+const CHEIA = 0.72;;
 /** A altura da linha da boca, contada do meio do pescoço. */
 const BOCA = -0.012;
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.04 + 0.035 * smoothstep(0, 1, s) - 0.07 * smoothstep(0.5 * COMPRIMENTO, COMPRIMENTO, s);
+const raio = (s: number): number => 0.052 + 0.023 * smoothstep(0, 1, s) - 0.07 * smoothstep(0.5 * COMPRIMENTO, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];
@@ -32,15 +34,15 @@ function molde(m: Molde): void {
   // As selas escuras do dorso: dois anéis sim, dois não.
   casca(m, aneis, 7, (alto, k) => (alto < -0.5 ? 'ventre' : k > passos - 4 ? 'ponta' : alto > 0.35 && k % 4 < 2 ? 'mancha' : alto > 0.35 ? 'dorso' : 'corpo'));
   // O primeiro anel segue o pescoço, para a nuca não abrir degrau quando ele dobra. O céu da boca é vermelho; por fora só aparece a linha entre os lábios.
-  casca(m, CRANIO.map(([z, w, cima], k): Anel => ({ c: [0, BOCA, z], w, cima, baixo: 0.008, j: k ? 'cabeca' : ['cabeca', NOMES[0], 0.6] })), 10,
+  casca(m, CRANIO.map(([z, w, cima], k): Anel => ({ c: [0, BOCA, z], w, cima, baixo: 0.008, cheio: CHEIA, j: k ? 'cabeca' : ['cabeca', NOMES[0], 0.6] })), 14,
     (alto, k) => (alto < -0.5 ? (k > 1 ? 'boca' : 'ventre') : k > 7 ? 'focinho' : alto > 0.6 && k > 0 && k < 6 ? 'mancha' : 'dorso'));
-  casca(m, MANDIBULA.map(([z, w, baixo]): Anel => ({ c: [0, BOCA - 0.004, z], w, cima: 0.008, baixo, j: z < 0 ? 'cabeca' : 'queixo' })), 10, (alto, k) => (alto > 0 && k > 1 ? 'boca' : 'ventre'));
+  casca(m, MANDIBULA.map(([z, w, baixo]): Anel => ({ c: [0, BOCA - 0.004, z], w, cima: 0.008, baixo, cheio: CHEIA, j: z < 0 ? 'cabeca' : 'queixo' })), 14, (alto, k) => (alto > 0 && k > 1 ? 'boca' : 'ventre'));
   dosDoisLados((s) => {
-    // O olho fica no lado da cabeça, rente a ela, e a narina na ponta.
-    bola(m, [s * 0.065, 0.027, 0.148], [0.014, 0.021, 0.024], 6, 4, 'cabeca', 'olho');
-    bola(m, [s * 0.076, 0.036, 0.156], [0.006, 0.007, 0.008], 4, 3, 'cabeca', 'brilho');
-    bola(m, [s * 0.034, 0.016, 0.254], [0.006, 0.006, 0.007], 4, 3, 'cabeca', 'olho');
-    mecha(m, [s * 0.03, -0.008, 0.215], [s * 0.027, -0.04, 0.175], 0.018, [0, 0, 1], 'cabeca', 'casco');
+    // O olho fica no lado da cabeça, rente a ela e perto do focinho, e a narina na ponta.
+    bola(m, [s * 0.084, 0.036, 0.172], [0.016, 0.021, 0.023], 6, 4, 'cabeca', 'olho');
+    bola(m, [s * 0.097, 0.045, 0.18], [0.006, 0.007, 0.008], 4, 3, 'cabeca', 'brilho');
+    bola(m, [s * 0.052, 0.026, 0.266], [0.007, 0.006, 0.007], 4, 3, 'cabeca', 'olho');
+    mecha(m, [s * 0.05, -0.008, 0.215], [s * 0.046, -0.04, 0.175], 0.018, [0, 0, 1], 'cabeca', 'casco');
     mecha(m, [0, -0.012, 0.36], [s * 0.03, -0.01, 0.43], 0.014, [0, 1, 0], 'lingua', 'boca');
   });
   mecha(m, [0, -0.014, 0.2], [0, -0.012, 0.4], 0.022, [0, 1, 0], 'lingua', 'boca');

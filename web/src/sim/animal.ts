@@ -27,6 +27,8 @@ export interface Medidas {
   readonly trote?: number;
   /** Passa por baixo do tronco caído. */
   readonly sob_tronco?: boolean;
+  /** O que lhe resta da marcha a nado (acima de 1, ele nada mais depressa do que anda); sem ele, o de todos. */
+  readonly nado?: number;
   /** Voa baixo no caminho longo e depressa. */
   readonly voo?: DadosDoVoo;
 }

@@ -30,6 +30,8 @@ export interface Anel {
   readonly w: number;
   readonly cima: number;
   readonly baixo?: number;
+  /** Abaixo de 1, o anel é mais cheio que a elipse: o lado sobe a prumo e a quina some. */
+  readonly cheio?: number;
   readonly j: Preso;
 }
 
@@ -64,7 +66,7 @@ export function casca(m: Molde, aneis: readonly Anel[], lados: number, tom: TomD
   const voltas = aneis.map((a, k) => {
     const { cima, larg } = eixosDoAnel(aneis, k, lado);
     return Array.from({ length: lados }, (_, i): Vertice => {
-      const ang = ((i + 0.5) / lados) * Math.PI * 2, s = Math.sin(ang), w = Math.cos(ang) * a.w, h = s * (s > 0 ? a.cima : a.baixo ?? a.cima);
+      const ang = ((i + 0.5) / lados) * Math.PI * 2, s = Math.sin(ang), x = Math.cos(ang), e = a.cheio ?? 1, enche = (v: number): number => (e === 1 ? v : Math.sign(v) * Math.abs(v) ** e), w = enche(x) * a.w, h = enche(s) * (s > 0 ? a.cima : a.baixo ?? a.cima);
       const p: V3 = [a.c[0] + larg[0] * w + cima[0] * h, a.c[1] + larg[1] * w + cima[1] * h, a.c[2] + larg[2] * w + cima[2] * h];
       return { p, j: a.j, t: tomEm(s, k) };
     });
