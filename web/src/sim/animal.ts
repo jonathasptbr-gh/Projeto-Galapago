@@ -7,6 +7,7 @@ import type { Limites } from './contato';
 import type { DadosDoVoo } from './voo';
 
 export type Animal = Exclude<keyof typeof DADOS, '_leia' | 'realce'>;
+/** Na ordem do menu: o primeiro é o que ele traz escolhido. */
 export const ANIMAIS: readonly Animal[] = (Object.keys(DADOS) as (keyof typeof DADOS)[]).filter((k): k is Animal => k !== '_leia' && k !== 'realce');
 
 export interface Medidas {

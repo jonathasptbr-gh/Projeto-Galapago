@@ -4,6 +4,7 @@
  */
 import gestosJson from '../../../dados/gestos.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
+import { noMenu } from '../menu';
 import { botaoDeGesto, ligarMouse } from '../mouse';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../sim/dois_dedos';
 import type { Vec2 } from '../sim/vec';
@@ -107,7 +108,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     jogo.caminho.gesto()?.cancelar();
   });
 
-  const teclado = ligarTeclado(() => document.getElementById('abertura')?.hidden === false);
+  const teclado = ligarTeclado(noMenu);
   ligarMouse(jogoNaTela, { get height() { return jogo.camera.rig.height; }, setHeight: (h) => jogo.camera.zoom(h) }, girar);
 
   return {
@@ -118,6 +119,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       else jogo.caminho.gesto()?.decidir(agora);
       teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw, jogo.interacao);
     },
+    girar,
     giroInvertido: () => inverte,
     inverterGiro(): void {
       inverte = !inverte;

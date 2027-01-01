@@ -158,7 +158,7 @@ for (const [controle, lento] of [['joystick', 4], ['caminho', 1]]) test(`ANIMAL,
   });
   await toque('touchStart', [[90, 560, 1]]);
   for (let k = 1; k <= 6; k++) await toque('touchMove', [[90 + k * 20, 560 - k * 20, 1]]);
-  for (const [nome, animal] of [['BOLA DE PELO', 'bola'], ['COBRA', 'cobra'], ['GARÇA', 'garca'], ['LOBO', 'lobo'], ['BOLA DE PELO', 'bola'], ['COBRA', 'cobra']]) {
+  for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca'], ['ANUAF', 'bola'], ['LOBO', 'lobo'], ['COBRA', 'cobra'], ['GARÇA', 'garca']]) {
     const de = await ler(page);
     await page.evaluate(() => document.getElementById('testeAnimal').click());
     await expect(botao).toHaveText(`ANIMAL: ${nome} (TESTE)`);
