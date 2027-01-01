@@ -91,7 +91,11 @@ describe('a malha da antiga', () => {
 
   it('o limo fica no alto do fuste, e não embaixo', () => {
     const { v, n, c } = antiga('Troncos_caidos', TRONCOS[0]), verde = (i: number): number => parseInt(c[i].slice(3, 5), 16) - parseInt(c[i].slice(1, 3), 16);
-    const do_ = (lado: number): number => Math.max(...c.map((_, i) => (v[i * 3] > 0.3 && n[i * 3 + 1] * lado > 0.5 && verde(i) < 15 ? verde(i) : -99)));
+    // A borda da almofada de musgo tem uma cor só, a mais comum entre as esverdeadas: fora da conta.
+    const vezes = new Map<string, number>();
+    c.forEach((h, i) => { if (verde(i) > 0) vezes.set(h, (vezes.get(h) ?? 0) + 1); });
+    const almofada = new Set([...vezes].filter(([, q]) => q >= 24).map(([h]) => h));
+    const do_ = (lado: number): number => Math.max(...c.map((h, i) => (v[i * 3] > 0.3 && n[i * 3 + 1] * lado > 0.5 && !almofada.has(h) ? verde(i) : -99)));
     expect(do_(1)).toBeGreaterThan(do_(-1) + 5);
   });
 
