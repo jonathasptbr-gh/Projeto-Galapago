@@ -6,6 +6,7 @@ import type { FloraAsset } from '../src/flora_detalhada';
 import { carregarFloraT3 } from '../src/flora_detalhada';
 import { atributoT3, massaDaCopa } from '../src/copa_t3_view';
 import type { Cortadas } from '../src/mundo_chunks';
+import { pedidosSombra } from '../src/sombra_cache';
 import { atualizarFrutos, criarCamadasFruto, queimarFrutos } from '../src/frutos_view';
 import { doTopoParaABase } from '../src/malha_t3';
 import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
@@ -173,6 +174,38 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     for (let n = 0; n < 6; n++) j.corte.passo(q);
     expect(faltas).toEqual([0.1, 0.1, 0.1]);
   });
+  it('enquanto tomba, a sombra dela anda todo quadro no lugar em que a árvore está, e o mapa do sol só se refaz quando ela sai de pé e quando fica no chão', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), mundo = new THREE.Box3(), v = new THREE.Vector3(), mat = new THREE.Matrix4();
+    derrubar(j, a);
+    pedidosSombra.tudo = '';
+    for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
+    expect(pedidosSombra.tudo).toBe('corte');
+    let quadros = 0;
+    for (; quadros < 400; quadros++) {
+      pedidosSombra.tudo = '';
+      j.corte.passo(q);
+      if (!caindo(j).length || j.cortadas.formas.length) break;
+      expect(pedidosSombra.tudo).toBe('');
+      for (const m of caindo(j)) {
+        expect(m.userData.sombraDinamica && m.castShadow).toBe(true);
+        m.updateMatrixWorld();
+        m.getMatrixAt(0, mat);
+        mundo.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
+        const p = m.geometry.getAttribute('position'), cheia = new THREE.Box3();
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(mat).applyMatrix4(m.matrixWorld);
+          cheia.expandByPoint(v);
+          if (!mundo.containsPoint(v)) throw new Error(`fora da caixa: ${v.toArray()}`);
+        }
+        // Justa: a esfera da malha daria um pedaço de mapa várias vezes maior.
+        const t = mundo.getSize(new THREE.Vector3()), c = cheia.getSize(new THREE.Vector3());
+        expect(t.x * t.z * t.y).toBeLessThan(3.5 * (c.x + 0.8) * (c.y + 0.8) * (c.z + 0.8));
+      }
+    }
+    expect([quadros > 20, j.cortadas.formas.length]).toEqual([true, 1]);
+    expect(pedidosSombra.tudo).toBe('corte');
+  });
+
   it('a árvore golpeada leva o entalhe, tomba e fica no chão com o toco, e quem lê as árvores não a vê mais', () => {
     const j = jogoEm(s, x, z), a = escolher(j), todas = j.cena.vegetacao.arvores;
     j.corte.passo(q);

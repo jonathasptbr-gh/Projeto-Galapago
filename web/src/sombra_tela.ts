@@ -25,6 +25,7 @@ import {
   RESERVA,
   SOL_BAIXO,
   SONDA_SOL,
+  type Remendo,
   type Ret,
   alturaSobreOChao,
   andarDaSombra,
@@ -39,6 +40,7 @@ import {
   pedidosSombra,
   pxPorUnidade,
   retanguloDosPontos,
+  repartirReserva,
   retanguloNoMapa,
   sombraSempreRefeita,
   tesouraDosPontos,
@@ -1142,8 +1144,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     vista: new THREE.Matrix4(),
     parametros: [] as number[],
     assinatura: new Assinatura(),
-    /** Onde os dinâmicos estão desenhados no mapa (a reserva guarda o estático dali). */
-    retangulo: null as [number, number, number, number] | null,
+    /** Onde os dinâmicos estão desenhados no mapa (a reserva guarda o estático dali), e quantos destes valem. */
+    remendos: [] as Remendo[],
+    nRemendos: 0,
     reserva: null as THREE.WebGLRenderTarget | null,
     /** L5: o retângulo desenhado no redesenho (`null`: o mapa inteiro); a vista tem de caber nele. */
     tesoura: null as [number, number, number, number] | null,
@@ -1161,7 +1164,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Mistura: o chão visto já passava do fundo do mapa quando ele nasceu, e refazê-lo não ajuda. */
     fundoDemais: false,
     /** Os arrays fixos (os campos apontam para eles ou são `null`). */
-    retFixo: [0, 0, 0, 0] as Ret,
     tesFixa: [0, 0, 0, 0] as Ret,
     contornoFixo: novoContorno(),
   });
@@ -1183,7 +1185,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const _mantidos: THREE.Mesh[] = [];
   const _caixaDin = new THREE.Box3();
   const _regiaoEstado: Ret = [0, 0, 0, 0];
+  const _caixaDeUm = new THREE.Box3(), _deUm: THREE.Object3D[] = [];
   const _ret: [number, number, number, number] = [0, 0, 0, 0];
+  /** Os pedaços dos dinâmicos no mapa deste passe, e o lado da reserva que os guarda. */
+  const _remendos: Remendo[] = [];
+  let ladoDosRemendos = RESERVA;
   const _verts: number[] = [];
   const _q = new THREE.Vector3();
   const _ex = new THREE.Vector3();
@@ -1243,7 +1249,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const soltarCache = (motivo: string): void => {
     cache.valido = false;
     cache.motivo = motivo;
-    cache.retangulo = null;
+    cache.nRemendos = 0;
     cache.mundo = false;
     estadoCacheSombra.mundo = false;
   };
@@ -1381,13 +1387,28 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return true;
   };
 
-  /** O retângulo dos dinâmicos no mapa do cache (em `_ret`), ou `null`. */
-  const retanguloDosDinamicos = (sol: THREE.DirectionalLight): [number, number, number, number] | null => {
+  /**
+   * Os pedaços dos dinâmicos no mapa do cache (em `_remendos`), um por raiz: o lobo que corre para longe da árvore que tomba não
+   * estica o dela. `false`: não servem. Deixa em `_caixaDin` a caixa de todos.
+   */
+  const acharRemendos = (sol: THREE.DirectionalLight): boolean => {
     const alvo = sol.shadow.map!;
-    if (!caixaDosDinamicos(_dinamicos, _caixaDin)) return null;
-    const r = retanguloNoMapa(_caixaDin, cache.vista, sol.shadow.camera.projectionMatrix, alvo.width, alvo.height, FOLGA_RETANGULO, _ret);
-    return r !== null && r[2] <= RESERVA && r[3] <= RESERVA ? r : null;
+    _caixaDin.makeEmpty();
+    _remendos.length = 0;
+    for (const o of _dinamicos) {
+      _deUm[0] = o;
+      if (!caixaDosDinamicos(_deUm, _caixaDeUm)) return false;
+      if (_caixaDeUm.isEmpty()) continue;
+      _caixaDin.union(_caixaDeUm);
+      const r = remendoDe(sol, alvo);
+      if (r === null) return false;
+      _remendos.push([r[0], r[1], r[2], r[3], 0, 0]);
+    }
+    ladoDosRemendos = repartirReserva(_remendos);
+    return ladoDosRemendos > 0;
   };
+  const remendoDe = (sol: THREE.DirectionalLight, alvo: THREE.RenderTarget): Ret | null =>
+    retanguloNoMapa(_caixaDeUm, cache.vista, sol.shadow.camera.projectionMatrix, alvo.width, alvo.height, FOLGA_RETANGULO, _ret, cache.contorno !== null ? cache.regiao : undefined);
 
   /** Por que redesenhar o mapa neste quadro (`''`: o remendo basta). Junta os dinâmicos. */
   const motivoParaRedesenhar = (sol: THREE.DirectionalLight, camera: THREE.Camera): string => {
@@ -1431,7 +1452,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (cache.assinatura.terminar()) return 'cena';
     let topoDin = -Infinity;
     if (_dinamicos.length !== 0) {
-      if (retanguloDosDinamicos(sol) === null) return 'dinamico';
+      if (!acharRemendos(sol)) return 'dinamico';
       topoDin = _caixaDin.max.y;
     }
     // P1: quanto a sombra mais alta do mapa andaria sobre o chão onde cai, em
@@ -1533,15 +1554,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     estadoCacheSombra.copiados += w * h;
   };
 
-  /** A reserva de profundidade do remendo, no formato do mapa (a cópia exige o mesmo). */
-  const reservaPara = (alvo: THREE.RenderTarget): THREE.WebGLRenderTarget => {
+  /** A reserva de profundidade do remendo, no formato do mapa (a cópia exige o mesmo). `lado`: o que vai entrar nela pede ao menos este (texels). */
+  const reservaPara = (alvo: THREE.RenderTarget, lado = 0): THREE.WebGLRenderTarget => {
     const dt = alvo.depthTexture!;
     const r = cache.reserva;
-    if (r && r.depthTexture!.type === dt.type && r.depthTexture!.format === dt.format) return r;
+    if (r && r.width >= lado && r.depthTexture!.type === dt.type && r.depthTexture!.format === dt.format) return r;
     r?.dispose();
-    const prof = new THREE.DepthTexture(RESERVA, RESERVA, dt.type);
+    const l = Math.max(lado, RESERVA), prof = new THREE.DepthTexture(l, l, dt.type);
     prof.format = dt.format;
-    const nova = new THREE.WebGLRenderTarget(RESERVA, RESERVA, { depthTexture: prof });
+    const nova = new THREE.WebGLRenderTarget(l, l, { depthTexture: prof });
     tirarCorDoAlvo(renderer, nova);
     cache.reserva = nova;
     return nova;
@@ -1552,18 +1573,38 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
   };
 
+  /** O estático volta ao mapa, em todo pedaço onde há dinâmico. */
+  const devolverEstatico = (alvo: THREE.RenderTarget): void => {
+    for (let i = 0; i < cache.nRemendos; i++) {
+      const [x, y, w, h, rx, ry] = cache.remendos[i];
+      copiar(reservaPara(alvo), alvo, rx, ry, w, h, x, y);
+    }
+    cache.nRemendos = 0;
+  };
+
   /**
-   * Os dinâmicos no mapa, na pose do cache: guarda na reserva o estático do
-   * retângulo deles e os desenha só ali (tesoura, sem limpar; a cor, se houver, é
-   * descartada ao entrar, nada a carregar). Sem retângulo (só no redesenho):
-   * o mapa inteiro, sem limpar, e o próximo quadro redesenha.
+   * Os dinâmicos no mapa, na pose do cache: guarda na reserva o estático dos
+   * pedaços deles (`_remendos`) e os desenha só ali (tesoura, sem limpar; a cor, se
+   * houver, é descartada ao entrar, nada a carregar). Sem eles (`cabem` falso, só no
+   * redesenho): o mapa inteiro, sem limpar, e o próximo quadro redesenha.
    */
-  const desenharDinamicos = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight, ret: [number, number, number, number] | null): void => {
+  const desenharDinamicos = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight, cabem: boolean): void => {
     const alvo = sol.shadow.map!;
+    // Nenhum cai no que o mapa desenhou.
+    if (cabem && !_remendos.length) return;
     cenaDinamica.layers.mask = cenaAtual!.layers.mask;
-    if (ret !== null) {
-      copiar(alvo, reservaPara(alvo), ret[0], ret[1], ret[2], ret[3], 0, 0);
-      alvo.scissor.set(ret[0], ret[1], ret[2], ret[3]);
+    // O contorno no vértice é o do último mapa inteiro, que pode não ser este.
+    levarContornoAoVertice(null, _ex, _ey, _pLuz);
+    if (cabem) {
+      let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
+      const reserva = reservaPara(alvo, ladoDosRemendos);
+      for (const [x, y, w, h, rx, ry] of _remendos) {
+        copiar(alvo, reserva, x, y, w, h, rx, ry);
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h);
+      }
+      _ret[0] = x0; _ret[1] = y0; _ret[2] = x1 - x0; _ret[3] = y1 - y0;
+      // A tesoura junta os pedaços: cada um só pinta o dele.
+      alvo.scissor.set(x0, y0, x1 - x0, y1 - y0);
       alvo.scissorTest = true;
     }
     const limpar = renderer.clear;
@@ -1575,9 +1616,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       alvo.scissorTest = false;
       alvo.scissor.set(0, 0, alvo.width, alvo.height);
     }
-    if (ret !== null) {
-      cache.retangulo = copiarRet(cache.retFixo, ret);
-      copiarRet(estadoCacheSombra.retangulo, ret);
+    if (cabem) {
+      for (const [i, r] of _remendos.entries()) cache.remendos[i] = r;
+      cache.nRemendos = _remendos.length;
+      copiarRet(estadoCacheSombra.retangulo, _ret);
     } else soltarCache('dinamico');
   };
 
@@ -1595,6 +1637,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     // AC2: preso ao mundo, sem o corte da vista (a vista vai andar): só o
     // retângulo da região, que a assinatura confere depois do desenho.
     const mundo = presaAoMundo();
+    // O topo dos dinâmicos se mede antes do corte: ele os tira do passe, e fora dele não teriam caixa.
+    juntarDinamicos();
+    const topoDin = caixaDosDinamicos(_dinamicos, _caixaDin) && !_caixaDin.isEmpty() ? _caixaDin.max.y : -Infinity;
     _dinamicos.length = 0;
     corte.folga = FOLGA_CACHE;
     corte.porRetangulo = mundo;
@@ -1612,9 +1657,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     cache.assinatura.terminar();
     // L5: o retângulo vale para os quadros do cache: a folga da região dele.
     // Os dinâmicos (o lobo) entram depois, no mesmo mapa: o topo conta com eles.
-    if (corte.medirTopo && _dinamicos.length !== 0 && caixaDosDinamicos(_dinamicos, _caixaDin)) {
-      corte.topo = Math.max(corte.topo, _caixaDin.max.y);
-    }
+    if (corte.medirTopo) corte.topo = Math.max(corte.topo, topoDin);
     let tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, mundo ? 0 : FOLGA_CACHE) : null;
     // DS19: com o sol pedindo outro redesenho logo, só o que a vista lê; sem pressa, o retângulo, que cresce por faixas.
     // A vista que acabou de sair do contorno (a câmera gira ou corre) também leva o retângulo: sairia de novo em poucos quadros.
@@ -1684,7 +1727,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (_dinamicos.length !== 0) {
       abrirPasse(sol);
       try {
-        desenharDinamicos(luzes, camera, sol, retanguloDosDinamicos(sol));
+        desenharDinamicos(luzes, camera, sol, acharRemendos(sol));
       } finally {
         fecharPasse();
       }
@@ -1897,15 +1940,13 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (estadoCacheSombra.atrasoPx > estadoCacheSombra.atrasoMaxPx) estadoCacheSombra.atrasoMaxPx = estadoCacheSombra.atrasoPx;
     if (cache.mundo && _faixas.length !== 0) {
       // AC2: o estático volta ao lugar velho do lobo antes das faixas (que limpam e redesenham o delas).
-      const velho = cache.retangulo;
-      if (velho !== null) {
+      if (cache.nRemendos !== 0) {
         abrirPasse(sol);
         try {
-          copiar(reservaPara(sol.shadow.map!), sol.shadow.map!, 0, 0, velho[2], velho[3], velho[0], velho[1]);
+          devolverEstatico(sol.shadow.map!);
         } finally {
           fecharPasse();
         }
-        cache.retangulo = null;
       }
       desenharFaixas(luzes, cena, camera, sol);
       const g = cache.regiao;
@@ -1914,24 +1955,19 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       assinarRegiao();
       _faixas.length = 0;
     }
-    // `_ret` veio da conferência deste quadro.
-    andarDinamicos(luzes, camera, sol, _ret);
+    // `_remendos` veio da conferência deste quadro.
+    andarDinamicos(luzes, camera, sol);
     // Receptores e feixes leem o mapa com a matriz da pose do cache.
     sol.shadow.matrix.copy(cache.matriz);
   };
 
-  /** O estático volta ao lugar velho dos dinâmicos, e eles entram em `ret`. */
-  const andarDinamicos = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight, ret: [number, number, number, number]): void => {
+  /** O estático volta ao lugar velho dos dinâmicos, e eles entram nos `_remendos`. */
+  const andarDinamicos = (luzes: THREE.Light[], camera: THREE.Camera, sol: THREE.DirectionalLight): void => {
     const alvoCena = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), nivel = renderer.getActiveMipmapLevel();
     abrirPasse(sol);
     try {
-      const alvo = sol.shadow.map!;
-      const velho = cache.retangulo;
-      if (velho !== null) {
-        copiar(reservaPara(alvo), alvo, 0, 0, velho[2], velho[3], velho[0], velho[1]);
-        cache.retangulo = null;
-      }
-      if (_dinamicos.length !== 0) desenharDinamicos(luzes, camera, sol, ret);
+      devolverEstatico(sol.shadow.map!);
+      if (_dinamicos.length !== 0 && _remendos.length !== 0) desenharDinamicos(luzes, camera, sol, true);
       else trocarAlvo(alvoCena, face, nivel);
     } finally {
       fecharPasse();
@@ -1949,8 +1985,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let nascidos = 0, porSol = false;
   /** O mapa que nasce, ou o anterior a ele, veio porque a vista saiu do guardado: ela está girando ou correndo. */
   let saiuDaVista = false;
-  /** Motivos `seco` em que a luz é a mesma: só falta mapa para a vista. */
-  const DA_VISTA = new Set(['contorno', 'borda', 'vista', 'profundidade', 'faixa', 'dinamico']);
+  /** Motivos `seco` em que a luz é a mesma: falta mapa para a vista, ou o corte trocou a árvore de pé pela que tomba. */
+  const DA_VISTA = new Set(['contorno', 'borda', 'vista', 'profundidade', 'faixa', 'dinamico', 'corte']);
   const _dirDaTela = new THREE.Vector3(), _dirDeAgora = new THREE.Vector3();
   /** Com o sol pedindo mapa atrás de mapa, um em cada tantos confere a cena e mede de novo a altura da sombra. */
   const MAPAS_POR_MEDIDA = 4;
@@ -2006,7 +2042,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       if (pendente === 'borda' || (cache.fundoDemais && pendente === 'profundidade')) pendente = '';
     }
     juntarDinamicos();
-    if (_dinamicos.length !== 0 && retanguloDosDinamicos(sol) === null) return 'dinamico';
+    if (_dinamicos.length !== 0 && !acharRemendos(sol)) return 'dinamico';
     const topo = _dinamicos.length !== 0 ? Math.max(cache.yAlto, _caixaDin.max.y + MARGEM) : cache.yAlto;
     let fora = planoDoMundo(camera, sol, corte.yChao, topo);
     // Os vértices da vista são os que o `planoDoMundo` acabou de deixar.
@@ -2044,7 +2080,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
 
   /**
    * `f` com a luz na direção em que a sombra aparece agora, entre os dois mapas.
-   * O mapa que entra de uma vez porque a vista saiu nasce assim: com o sol de
+   * O mapa que entra de uma vez sem a luz ter saltado nasce assim: com o sol de
    * agora ela saltaria o atraso da mistura num quadro. O seguinte a alcança; se a
    * vista sai de novo antes dele, este anda o que ela ficou parada, e o atraso não cresce.
    */
@@ -2112,9 +2148,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (peso <= 0) antes.valido = false;
     if (antes.valido) {
       noDeAntes(sol, () => {
-        const ret = _dinamicos.length !== 0 ? retanguloDosDinamicos(sol) : _ret;
-        if (ret === null) soltarCache('dinamico');
-        else andarDinamicos(luzes, camera, sol, ret);
+        if (_dinamicos.length !== 0 && !acharRemendos(sol)) soltarCache('dinamico');
+        else andarDinamicos(luzes, camera, sol);
       });
       // A matriz e a câmera da sombra ficam na pose do novo, como sem a mistura.
       sol.shadow.matrix.copy(cache.matriz);

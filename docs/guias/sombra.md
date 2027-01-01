@@ -43,13 +43,17 @@ Quem decide é [`sombra_tela.ts`](../../web/src/sombra_tela.ts).
   - **Quem pede:** o sol (`ATRASO_MAX_PX`), um uniforme da profundidade, a cena da região, a vista perto da borda. Todos esperam o relógio. A conferência da cena vai no meio do intervalo, longe do quadro que desenha: a mudança que ninguém avisa entra em até ~0,25 s.
     Com o sol pedindo mapa atrás de mapa, só um em cada `MAPAS_POR_MEDIDA` confere (~0,6 s).
   - **Na hora, sem mistura** (`cacheSombra.secos`): a vista que sai do mapa novo, o sol que salta, a troca de mapa, o `invalidarSombra` sem objeto e o de antes que deixa de cobrir a vista, se o salto passar de `SALTO_MAX_PX`.
-  - **A vista que sai não salta a sombra** (`naLuzDaTela`): o mapa nasce com a luz na direção em que a sombra aparecia, e o seguinte, no relógio, traz o sol de agora. Girando rápido, a vista sai de novo antes disso: sobra um salto menor, com mais de 8 mapas por segundo.
+  - **A vista que sai não salta a sombra** (`naLuzDaTela`): o mapa nasce com a luz na direção em que a sombra aparecia, e o seguinte, no relógio, traz o sol de agora.
+    O do corte da árvore nasce igual. Girando rápido, a vista sai de novo antes disso: sobra um salto menor, com mais de 8 mapas por segundo.
   - **Vista maior que o mapa** (cachoeira, cume): o foco que anda até `TOLERANCIA_BORDA_U` espera o relógio. Chão além do fundo do mapa (`fundoDemais`) não conta: refazê-lo não ajuda.
   - **Quem lê:** `shadow.map` é o novo, e `MISTURA_DA_SOMBRA` traz o de antes. As leituras são as de um mapa só, repartidas: 5 no material, 1 na grama, os 4 passos dos feixes. A luz da noite, no vértice, lê os dois. O lobo se redesenha nos que pesam, sem olhar os outros projetores (`encherLista`).
   - Cada mapa traz o par dele (`parDoMapa`), criado no boot: ~204 MB nas duas faixas de zoom.
 - **Altura da sombra:** mede-se por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)); a do chunk se adianta na montagem dele (`adiantarMedida`), e a assinatura do redesenho não mede nenhuma.
+- **Remendo:** cada raiz dinâmica tem o seu pedaço, e os que se cruzam se juntam (`repartirReserva`): o lobo longe da árvore que tomba não estica nada.
+  - A reserva passa de `RESERVA` a `RESERVA_MAX` quando pedem; além disso, o mapa se refaz todo quadro. A instanciada que muda de forma mantém a própria `boundingBox`: pela esfera, o pedaço seria muito maior.
 - **Relógio acelerado:** mapa inteiro todo quadro, sem conferir. Com `sombraMisturada` desligada, também com sol baixo, uniforme andando ou sol que num quadro passa do atraso (ele se confere de novo a cada `SONDA_SOL` quadros).
-- **Quem muda a sombra avisa:** uniforme novo de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo. O vento não entra: a sombra da flora não balança.
+- **Quem muda a sombra avisa:** uniforme novo de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`.
+- **O que se mexe todo quadro** (o lobo, a árvore que tomba) leva `userData.sombraDinamica` e vai pelo remendo, cortado no mapa. O vento não entra: a sombra da flora não balança.
 - O e2e `sombra_teto.spec.mjs` compara cada mapa guardado, texel a texel, com o redesenho completo na pose dele (dentro do contorno; só falta quem está depois da vista), e na tela, de dia, se grama, material e feixes acham o mapa que pesa (a luz da noite: `noite_lua.test.ts`).
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose em que nasceu e cobre o contorno da vista com `FOLGA_MISTURA_U` em volta. Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas. Sem a mistura, com o sol lento, cresce por faixas (`FOLGA_MUNDO_U`).
 

@@ -15,7 +15,11 @@ import {
   limiarCruzado,
   pedidosSombra,
   pxPorUnidade,
+  RESERVA,
+  RESERVA_MAX,
+  repartirReserva,
   retanguloNoMapa,
+  type Remendo,
   verticesDaVista,
   vigiadosAndaram,
   vigiadosMudaram,
@@ -268,7 +272,35 @@ describe('regras puras do cache', () => {
     expect(caixas[1].max.toArray()).toEqual(caixas[0].max.toArray());
   });
 
-  it('retângulo no mapa: texels da caixa vista pela câmera da sombra; fora do mapa é null', () => {
+  it('a reserva guarda cada pedaço num lugar só dele: juntos só os que se cruzam de verdade, na menor que couber', () => {
+    const lugares = (l: number[][]): [number, Remendo[]] => { const r = l.map((a) => [...a, -1, -1] as Remendo); return [repartirReserva(r), r]; };
+    // O tronco dentro da copa: um só. Os de longe, cada um o seu, ainda que a caixa dos dois não caiba em reserva nenhuma.
+    expect(lugares([[100, 100, 300, 300], [150, 120, 100, 200]])).toEqual([RESERVA, [[100, 100, 300, 300, 0, 0]]]);
+    expect(lugares([[0, 0, 60, 80], [3900, 2800, 600, 700]])[0]).toBe(RESERVA);
+    expect(lugares([[0, 0, 60, 80], [3900, 2800, 600, 700]])[1]).toHaveLength(2);
+    // Juntos, estes dois não caberiam.
+    expect(lugares([[1000, 1000, 1270, 900], [1900, 1050, 1270, 900]])[0]).toBe(RESERVA_MAX);
+    expect(lugares([[1000, 1000, 900, 1270], [1050, 1900, 900, 1270]])[0]).toBe(RESERVA_MAX);
+    expect(lugares([[0, 0, 1100, 40]])[0]).toBe(RESERVA_MAX);
+    expect(lugares([[0, 0, 40, 2100]])[0]).toBe(0);
+    expect(lugares([[7, 7, 0, 90], [7, 7, 90, 0]])).toEqual([RESERVA, []]);
+    const r = new Rng(3);
+    let cheias = 0, grandes = 0;
+    for (let n = 0; n < 300; n++) {
+      const pedidos = Array.from({ length: 1 + Math.floor(r.next() * 9) }, () => [Math.floor(r.next() * 4000), Math.floor(r.next() * 3000), 20 + Math.floor(r.next() * 1300), 20 + Math.floor(r.next() * 1300)]), [lado, l] = lugares(pedidos);
+      // Todo pedido está coberto por um dos pedaços.
+      for (const [x, y, w, h] of pedidos) expect(l.some((p) => p[0] <= x && p[1] <= y && p[0] + p[2] >= x + w && p[1] + p[3] >= y + h)).toBe(true);
+      if (!lado) { cheias++; continue; }
+      if (lado === RESERVA_MAX) grandes++;
+      l.forEach((a, i) => {
+        expect(a[4] >= 0 && a[5] >= 0 && a[4] + a[2] <= lado && a[5] + a[3] <= lado).toBe(true);
+        for (const b of l.slice(i + 1)) expect(a[4] + a[2] <= b[4] || b[4] + b[2] <= a[4] || a[5] + a[3] <= b[5] || b[5] + b[3] <= a[5]).toBe(true);
+      });
+    }
+    expect([cheias > 5, grandes > 50]).toEqual([true, true]);
+  });
+
+  it('retângulo no mapa: texels da caixa vista pela câmera da sombra, cortados no mapa; fora da profundidade dele é null', () => {
     const cam = new THREE.OrthographicCamera(-34, 34, 46, -46, 1, 180);
     cam.position.set(0, 70, 0);
     cam.lookAt(0, 0, 0);
@@ -281,7 +313,13 @@ describe('regras puras do cache', () => {
     expect(r![2]).toBeGreaterThanOrEqual(Math.ceil((2 / 68) * 4096));
     expect(r![2]).toBeLessThanOrEqual(Math.ceil((2 / 68) * 4096) + 8);
     const longe = new THREE.Box3(new THREE.Vector3(33, 0, 0), new THREE.Vector3(36, 1, 1));
-    expect(retanguloNoMapa(longe, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)).toBeNull();
+    const naBorda = retanguloNoMapa(longe, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)!;
+    expect(naBorda[0]).toBe(Math.floor((67 / 68) * 4096) - 3);
+    expect(naBorda[0] + naBorda[2]).toBe(4096);
+    // E no pedaço do mapa que alguém lê; quem cai todo fora não tem texel.
+    expect(retanguloNoMapa(caixa, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida, [2048, 0, 2060, 4096])!.filter((_, i) => i % 2 === 0)).toEqual([2048, 12]);
+    expect(retanguloNoMapa(longe.translate(new THREE.Vector3(9, 0, 0)), cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)![2]).toBe(0);
+    expect(retanguloNoMapa(longe.translate(new THREE.Vector3(0, 80, 0)), cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)).toBeNull();
   });
 });
 
@@ -298,12 +336,17 @@ interface Passe {
   matriz: THREE.Matrix4;
   /** O mapa em que o passe desenhou. */
   alvo: THREE.WebGLRenderTarget;
+  /** O contorno que o vértice da copa leu. */
+  contorno: number[];
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
 interface Copia {
   de: object | null;
   para: object | null;
+  /** O retângulo lido e o gravado. */
+  lido: string;
+  gravado: string;
 }
 
 function rendererFalso() {
@@ -324,8 +367,8 @@ function rendererFalso() {
       if (alvo === FRAMEBUFFER || alvo === READ_FRAMEBUFFER) real.read = fb;
       if (alvo === FRAMEBUFFER || alvo === DRAW_FRAMEBUFFER) real.draw = fb;
     },
-    blitFramebuffer: vi.fn(() => {
-      copias.push({ de: real.read, para: real.draw });
+    blitFramebuffer: vi.fn((...r: number[]) => {
+      copias.push({ de: real.read, para: real.draw, lido: String(r.slice(0, 4)), gravado: String(r.slice(4, 8)) });
     }),
   };
   // O registro do `WebGLState.bindFramebuffer` do three 0.187: pula o bind igual
@@ -372,7 +415,7 @@ function rendererFalso() {
         for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
         const indices: Passe['indices'] = new Map();
         for (const o of desenhados as THREE.Mesh[]) if (o.geometry.index) indices.set(o, Math.min(o.geometry.drawRange.count, o.geometry.index.count));
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone(), alvo: mapa });
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone(), alvo: mapa, contorno: [...uContornoSombra.value] });
         r.setRenderTarget(antes);
       },
     },
@@ -609,12 +652,12 @@ describe('cache do mapa de sombra no passe', () => {
     expect(reserva).not.toBeNull();
     expect(reserva).not.toBe(mapa);
     expect(reserva).not.toBe(f.fbDe(f.alvoCena));
-    expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
+    expect(f.copias.splice(0)).toMatchObject([{ de: mapa, para: reserva }]);
     const ciclo = (): void => {
       // Remendos: devolve o velho ao mapa e guarda o novo; o redesenho pedido guarda.
       for (let i = 0; i < REMENDOS; i++) {
         expect(quadro(f, m).ultimo).toBe('remendo');
-        expect(f.copias.splice(0)).toEqual([
+        expect(f.copias.splice(0)).toMatchObject([
           { de: reserva, para: mapa },
           { de: mapa, para: reserva },
         ]);
@@ -622,7 +665,7 @@ describe('cache do mapa de sombra no passe', () => {
       invalidarSombra('pedido');
       expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'pedido' });
       // Antes da correção, esta lia do alvo da cena (o READ anotado ainda era o mapa).
-      expect(f.copias.splice(0)).toEqual([{ de: mapa, para: reserva }]);
+      expect(f.copias.splice(0)).toMatchObject([{ de: mapa, para: reserva }]);
     };
     ciclo();
     // O lobo anda e para em outro lugar: os mesmos alvos, ciclo após ciclo.
@@ -1045,7 +1088,7 @@ describe('contorno da vista no mapa guardado', () => {
       if (estadoCacheSombra.ultimo !== 'redesenho') continue;
       redesenho = p[0];
       luzDoRedesenho.copy(dir).negate();
-      noVertice = [...uContornoSombra.value];
+      noVertice = p[0].contorno;
       const luz = m.sol.shadow.camera.matrixWorldInverse;
       nosEixos = caixas.map((c) => c.position.clone().applyMatrix4(luz).toArray());
     }
@@ -1911,6 +1954,113 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     }
     expect(comDois).toBeGreaterThan(8);
     expect(separados).toBeGreaterThan(4);
+  });
+
+  it('a árvore que tomba anda no mapa todo quadro, sem derrubar a mistura nem pedir mapa: a reserva cresce e o pedaço fora do mapa se corta', () => {
+    const { f, m, quadro } = montar(), copa = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 12, 4).translate(0, 6, 0), new THREE.MeshLambertMaterial(), 1);
+    m.sol.shadow.mapSize.set(4096, 4096);
+    copa.castShadow = true;
+    copa.userData.sombraDinamica = true;
+    copa.frustumCulled = false;
+    const por = (x: number, giro: number, e = 1): void => {
+      copa.setMatrixAt(0, new THREE.Matrix4().makeRotationZ(giro).scale(new THREE.Vector3(e, e, e)).setPosition(x, 0, 0));
+      copa.computeBoundingBox();
+    };
+    por(3, 0);
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    // No quadro em que ela sai de pé o mapa se refaz na hora, com a luz em que a sombra aparecia.
+    m.cena.add(copa);
+    /** O que cada reserva guarda, e de onde saiu: volta tudo ao mesmo lugar antes do pedaço seguinte, salvo no mapa que se refez. */
+    const guardado = new Map<object, Copia[]>();
+    const conferirCopias = (refez: boolean): void => {
+      const nestas = new Set<object>();
+      for (const c of f.copias) {
+        const volta = guardado.get(c.de!)?.findIndex((g) => g.de === c.para && g.gravado === c.lido && g.lido === c.gravado) ?? -1;
+        if (volta >= 0) { guardado.get(c.de!)!.splice(volta, 1); continue; }
+        expect(guardado.has(c.de!), 'devolveu o que não guardou').toBe(false);
+        if (!nestas.has(c.para!)) {
+          if (!refez) expect(guardado.get(c.para!) ?? []).toEqual([]);
+          guardado.set(c.para!, []);
+          nestas.add(c.para!);
+        }
+        guardado.get(c.para!)!.push(c);
+      }
+    };
+    let pedacos = 0;
+    const medir = (x: number, quadros: number, e = 1) => {
+      guardado.clear();
+      let mapas = 0, maior = 0;
+      const reservas = new Set<object | null>();
+      por(x, 0, e);
+      pedidosSombra.tudo = 'corte';
+      f.copias.length = 0;
+      expect(quadro(GIRO)).toMatchObject({ motivo: 'corte', seco: true });
+      conferirCopias(true);
+      expect(m.sol.shadow.camera.getWorldDirection(new THREE.Vector3()).angleTo(m.sol.target.position.clone().sub(m.sol.position))).toBeGreaterThan(GIRO);
+      for (let i = 0; i < quadros; i++) {
+        por(x, (-i / quadros) * (Math.PI / 2), e);
+        f.copias.length = 0;
+        const q = quadro(GIRO), dela = q.passes.filter((p) => p.desenhados.includes(copa));
+        expect([q.motivo, q.seco, dela.length]).toEqual([q.ultimo === 'redesenho' ? 'sol' : '', false, q.peso > 0 ? 2 : 1]);
+        if (q.ultimo === 'redesenho') mapas++;
+        conferirCopias(q.ultimo === 'redesenho');
+        pedacos = Math.max(0, ...[...guardado.values()].map((g) => g.length));
+        // A última cópia do quadro é a que guarda o estático.
+        if (i > 9) reservas.add(f.copias.at(-1)!.para);
+        for (const p of dela) {
+          // O contorno é do último mapa inteiro: na copa que cai ele cortaria o miolo.
+          expect(p.contorno).toEqual([0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]));
+          expect(p.desenhados).toEqual(expect.arrayContaining([m.lobo.children[0], copa]));
+          const [x0, y0, w, h] = p.tesoura!;
+          maior = Math.max(maior, w, h);
+          expect([x0 >= 0, y0 >= 0, x0 + w <= 4096, y0 + h <= 4096]).toEqual([true, true, true, true]);
+          if (p.alvo !== q.mapa) continue;
+          // Toda a copa que cai no que o mapa desenhou está no retângulo, e nada dele fica fora dali.
+          const g = estadoCacheSombra.regiao!;
+          expect([x0 >= g[0], y0 >= g[1], x0 + w <= g[2], y0 + h <= g[3]]).toEqual([true, true, true, true]);
+          const v = new THREE.Vector3(), mat = new THREE.Matrix4(), pos = copa.geometry.getAttribute('position');
+          copa.getMatrixAt(0, mat);
+          for (let k = 0; k < pos.count; k++) {
+            v.fromBufferAttribute(pos, k).applyMatrix4(mat).applyMatrix4(m.sol.shadow.matrix).multiplyScalar(4096);
+            if (v.x < g[0] || v.x > g[2] || v.y < g[1] || v.y > g[3]) continue;
+            expect([v.x >= x0, v.x <= x0 + w, v.y >= y0, v.y <= y0 + h]).toEqual([true, true, true, true]);
+          }
+        }
+      }
+      return { mapas, maior, reservas };
+    };
+    const perto = medir(3, 48);
+    // Só os que o sol já pedia: um a cada 8 quadros.
+    expect(perto.mapas).toBe(6);
+    expect(perto.maior).toBeGreaterThan(600);
+    const largo = medir(-6, 48, 2);
+    expect(largo.maior).toBeGreaterThan(1024);
+    expect([...largo.reservas].filter((r) => !perto.reservas.has(r)).length).toBeGreaterThan(0);
+    expect(medir(33, 48).mapas).toBe(6);
+    // A reserva nova tem mesmo o lado maior.
+    expect(vi.mocked(f.r.initRenderTarget).mock.calls.map(([a]) => a.width)).toContain(RESERVA_MAX);
+    // Ela corre para longe da que tomba: cada uma com o seu pedaço, e nenhum mapa a mais.
+    m.lobo.position.set(-22, 0.5, 9);
+    const longe = medir(20, 48);
+    expect(longe.mapas).toBe(6);
+    expect(pedacos).toBe(2);
+    // Os dois fora do que o mapa desenhou: nada a desenhar, nem no mapa que nasce.
+    m.lobo.position.set(-60, 0.5, 0);
+    por(70, 0);
+    pedidosSombra.tudo = 'corte';
+    for (let i = 0; i < 16; i++) {
+      f.copias.length = 0;
+      // O mapa que nasceu sem eles não recebe o estático velho.
+      if (quadro(GIRO).ultimo === 'redesenho') for (const k of guardado.keys()) guardado.set(k, []);
+      conferirCopias(false);
+    }
+    let nasceram = 0;
+    for (let i = 0; i < 24; i++) {
+      const q = quadro(GIRO);
+      if (q.ultimo === 'redesenho') nasceram++;
+      expect([q.motivo, q.passes.length]).toEqual(q.ultimo === 'redesenho' ? ['sol', 1] : ['', 0]);
+    }
+    expect(nasceram).toBe(3);
   });
 
   it('a conferência da cena, que custa quase um mapa, roda uma vez por intervalo e longe do quadro que desenha', () => {
