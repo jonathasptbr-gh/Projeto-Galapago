@@ -32,7 +32,7 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.
 - **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje não faz nada.
 - **De longe,** a cor e o lugar já mostram o que se usa, e o modo foco ajuda a procurar (decidido pelo operador).
-- **Em perigo** não há ícone.
+- **Em perigo** não há ícone. Com tronco ou pedra entre ela e a fruta, também não: só come o que a boca alcança (decidido pelo operador).
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é o fim do caminho ([sem caminho](controles.md#mira), a mira), sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
@@ -64,11 +64,11 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
-- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, bem menor que o lobo (menos da metade), toda coberta de pelo cheio e fino, sem barriga lisa. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
+- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, de 33 cm (o lobo tem 1,32 m), toda coberta de pelo cheio e fino, sem barriga lisa. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
 - **No capim alto, bola e cobra somem mesmo** (decidido pelo operador): basta a passagem na grama cair no lugar certo de cada corpo.
-- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, [aprovados em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md), em retoque; (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se.
+- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, [aprovados em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md); (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se.
 - **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`), e o porte, que o corpo já lê e é sempre 1. Para a E6c, no git:
   - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
   - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
