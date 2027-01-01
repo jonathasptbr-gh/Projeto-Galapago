@@ -18,14 +18,16 @@ const chao = compilar(mat).fragmentShader, casca = compilar(criarMaterialRelevo(
 const agua = compilar(materialAguaRasa()).fragmentShader;
 
 describe('o chão da margem segue no fundo', () => {
-  it('na linha da água é o chão de fora, a 1,5 u é só fundo, e no meio nada salta', () => {
+  it('na linha da água é o chão de fora, a 1,2 u é só fundo, e no meio nada salta', () => {
     for (const [largo, fino] of grade(RUIDOS, RUIDOS)) {
       expect(fundo(0, largo, fino)).toBeLessThan(0.001);
-      expect(fundo(1.5, largo, fino)).toBe(1);
+      expect(fundo(1.2, largo, fino)).toBe(1);
+      // No meio do riacho de ~1,4 u de largura o fundo já aparece.
+      expect(fundo(0.7, 0.5, 0.5)).toBeGreaterThan(0.9);
       for (let d = 0; d < 1.5; d += 0.05) {
         const passo = fundo(d + 0.05, largo, fino) - fundo(d, largo, fino);
         expect(passo).toBeGreaterThanOrEqual(0);
-        expect(passo, `a ${d.toFixed(2)} u`).toBeLessThan(0.17);
+        expect(passo, `a ${d.toFixed(2)} u`).toBeLessThan(0.2);
       }
     }
   });
@@ -45,16 +47,19 @@ describe('o chão da margem segue no fundo', () => {
 
   it('onde a casca de lama aparece, a areia embaixo já cedeu; sem lama, a praia fica inteira', () => {
     const cede = g.funcao<number>('areiaCede'), lama = g.funcao<number>('lamaBordaBeira');
-    expect(chao).toContain('(1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, mancha, lamaBorda))');
+    expect(chao).toContain('(1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, sp.g, mancha, lamaBorda))');
     let vistos = 0;
     for (const [d, causa, mancha, borda] of grade([0, 0.3, 0.8], [0, 0.1, 0.3, 0.45, 0.6, 1], RUIDOS, [-0.4, 0, 0.4])) {
-      if (causa === 0) expect(cede(d, 0, causa, mancha, borda)).toBe(0);
+      if (causa === 0) expect(cede(d, 0, causa, 0, mancha, borda)).toBe(0);
       const ha = lama(d, 0, causa, mancha, borda);
       if (ha < 0.3) continue;
       vistos++;
-      expect(cede(d, 0, causa, mancha, borda) / g.funcao<number>('lamaFaixa')(d, 0, mancha, borda)).toBeGreaterThan(0.8);
+      expect(cede(d, 0, causa, 0, mancha, borda) / g.funcao<number>('lamaFaixa')(d, 0, mancha, borda)).toBeGreaterThan(0.8);
     }
     expect(vistos).toBeGreaterThan(50);
+    // A lama da chuva cobre também a praia sem causa: de onde a casca começa a aparecer em diante, não há areia clara ao lado dela.
+    const comeca = superficieJson.visual.volume.lama_borda[0] - 0.2;
+    for (const umidade of [comeca, 0.35, 0.9]) expect(cede(0, 0, 0, umidade, 0.5, 0), `umidade ${umidade}`).toBeGreaterThan(0.8);
   });
 
   it('rente à água toda lama tem a cor da beira, sem o verde do piso', () => {
@@ -66,13 +71,15 @@ describe('o chão da margem segue no fundo', () => {
   });
 
   it('a lâmina quase não espelha o céu rente à margem; na poça e na turva, espelha como antes', () => {
-    const conta = `aguaEspelha.x *= ${trecho(agua, 'aguaEspelha.x *= ', ';').split('aguaEspelha.x *= ')[1]}`;
-    const espelha = new Glsl(`vec2 aguaEspelha; float alvo(float dMargem, float aguaDeSempre) { aguaEspelha = vec2(1.0); ${conta}; return aguaEspelha.x; }`).funcao<number>('alvo');
+    const conta = trecho(agua, 'ceuNaMargem = mix(', ';');
+    const espelha = new Glsl(`float ceuNaMargem; float alvo(float dMargem, float aguaDeSempre) { ${conta}; return ceuNaMargem; }`).funcao<number>('alvo');
     expect(espelha(0, 0)).toBeLessThan(0.1);
     expect(espelha(0.5, 0)).toBe(1);
     for (const d of [0, 0.2, 0.5]) expect(espelha(d, 1)).toBe(1);
     // A água de longe, sem a linha da margem, não lê a distância dela.
-    const antes = agua.slice(0, agua.indexOf('aguaEspelha.x *= '));
+    const antes = agua.slice(0, agua.indexOf('ceuNaMargem = mix('));
     expect(antes.slice(antes.lastIndexOf('#if')).match(/^#.*/gm)).toEqual(['#ifdef AGUA_PLANA', '#else']);
+    // O animal refletido não some rente à margem: só o céu.
+    expect(agua).toContain('fresnelRef * aguaEspelha.x * mix(ceuNaMargem, 1.0, animal.a) *');
   });
 });

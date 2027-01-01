@@ -254,7 +254,7 @@ const BORDA_RUIDO = 0.2;
 const BORDA_CASCA_CLARA = 1.12;
 
 /** Da linha d'água para dentro (u), onde o chão da margem começa a virar o fundo e onde já é só fundo. */
-export const LEITO_ENTRA = [0.06, 0.95] as const;
+export const LEITO_ENTRA = [0.06, 0.8] as const;
 
 /**
  * A8c: lama da beira dos rios com corpo. A casca lê também a beira do chão
@@ -288,9 +288,10 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
-// Quanto a areia cede à lama: começa antes da lama aparecer, e onde a casca dela acaba o chão já tem a mesma cor.
-float areiaCede(float dist, float altura, float causa, float mancha, float borda) {
-  return smoothstep(0.0, 0.1, causa) * smoothstep(0.0, 0.42, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda);
+// Quanto a areia cede à lama, a da beira e a da chuva (umidade, o G do splat): começa antes da lama aparecer, e onde a
+// casca dela acaba o chão já tem a mesma cor.
+float areiaCede(float dist, float altura, float causa, float umidade, float mancha, float borda) {
+  return max(smoothstep(0.04, 0.18, umidade), smoothstep(0.0, 0.1, causa) * smoothstep(0.0, 0.42, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
 }
 // A casca acaba logo depois da linha d'água, onde o chão ainda tem a cor da margem (leitoNoFundo): o corte dela não se vê.
 // 1 em terra, 0 dali para dentro.

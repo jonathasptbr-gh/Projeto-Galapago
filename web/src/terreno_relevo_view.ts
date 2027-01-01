@@ -516,7 +516,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // estreita, ~0,16 u: um degrau do cascalho claro para a terra úmida).
         float naPraia = (1.0 - smoothstep(largPraia * mix(0.45, 0.7, cascalho), largPraia + 0.25, distTerra + (rb2 - 0.5) * 0.5 + lamaBorda * 0.5)) * praiaPeso;
         // Onde há lama a areia cede: a casca de lama acaba no chão da mesma cor.
-        float ondePraia = naPraia * praiaNaBeira * (1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, mancha, lamaBorda));
+        float ondePraia = naPraia * praiaNaBeira * (1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, sp.g, mancha, lamaBorda));
         if (NO_QUADRADO(ondePraia) > 0.0) {
         vec3 corPraia = uPraia * (0.8 + 0.34 * smoothstep(0.3, 0.75, seixo)) * luzBioma;
         // L6 (B11): grão e areia úmida em manchas — a praia lia chapada.

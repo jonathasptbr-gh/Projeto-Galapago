@@ -715,6 +715,7 @@ ${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}varying vec3 vTintaAgua;
 mat3 aguaAqui;
 // Quanto a água é das que ficam como são, a turva e a poça de chuva, e a fundura a mais das outras (aguaAMais).
 float aguaDeSempre = 0.0;
+float ceuNaMargem = 1.0;
 float fundaAMais = 0.0;
 vec2 aguaEspelha;
 #ifdef BEIRA_POCA
@@ -973,7 +974,7 @@ ${GLSL_CORPO_REFLETIDO}`,
       planaMargem = dMargem;
 #else
       // Rente à margem a lâmina é um filme: quase não espelha o céu, e o chão de fora segue nela com a mesma cor.
-      aguaEspelha.x *= mix(smoothstep(-0.1, 0.5, dMargem), 1.0, aguaDeSempre);
+      ceuNaMargem = mix(smoothstep(-0.1, 0.5, dMargem), 1.0, aguaDeSempre);
 #endif
 #ifdef AGUA_MENOR
       margemMenor = dMargem;
@@ -1223,7 +1224,7 @@ ${LUZ_DA_CORREDEIRA}#endif
         refletido *= 1.0 + mix(0.22, 0.12, aguaDeSempre) * marolaLago;
       }
     }
-    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + mix(0.75, 0.45, aguaDeSempre) * marolaLago), 0.0, 0.9) * semEspuma;
+    float forcaRef = clamp(fresnelRef * aguaEspelha.x * mix(ceuNaMargem, 1.0, animal.a) * (1.0 + mix(0.75, 0.45, aguaDeSempre) * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
