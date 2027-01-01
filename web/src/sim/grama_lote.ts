@@ -39,7 +39,7 @@ import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
-import { chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda, type NaBorda } from './grama_borda';
+import { chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda, TOUCEIRA, type NaBorda } from './grama_borda';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -209,7 +209,7 @@ export interface OpcoesInstanciar {
   soltaNaBeira?: (x: number, z: number) => boolean;
   /**
    * `pertoDaAgua` em duas partes: `fator`, sem a trilha de bicho, e `trilha`, quanto da grama ela deixa. O fio solto procura a linha
-   * sem ela, que não é o fim do gramado e só tira o fio da terra dela; o painel e a cerda se desfazem também nela. Sem isto, não há trilha.
+   * sem ela, que não é o fim do gramado: ele some na terra dela e onde o único painel por perto estava nela; o painel e a cerda se desfazem também nela. Sem isto, não há trilha.
    */
   linhaDaBeira?: { fator: (x: number, z: number) => number; trilha: (x: number, z: number) => number };
   /** As células da região, em volta dos chunks pedidos, que são só vizinhança: a planta que nasce nelas sai depois, e a borda não a trata. */
@@ -422,7 +422,7 @@ const UMA_PLANTA = 1;
 
 /**
  * Há painel do carpete a menos de `raio` u (até `UMA_PLANTA`) do ponto? Pelo pé do semeio, antes de a borda o partir: um chunk
- * sozinho os conhece até essa distância fora dele, e a resposta é a mesma em qualquer região.
+ * sozinho os conhece até essa distância da touceira mais de fora que ainda deixa fio nele, e a resposta é a mesma em qualquer região.
  */
 function tapeteAte(cartoes: readonly { x: number; z: number }[]): (x: number, z: number, raio: number) => boolean {
   const casas = new Map<number, number[]>(), casa = (i: number, j: number): number => i * 2 ** 26 + j;
@@ -572,7 +572,8 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     // A volta só dá contexto ao semeio: o que nasce longe dos chunks pedidos não cai neles, e as contas do lugar são o caro daqui.
     const cabe = (p: { x: number; z: number }): boolean => noMiolo(p.x, p.z, UMA_PLANTA);
     tufos = tufos.filter(cabe);
-    cartoes = cartoes.filter(cabe);
+    // O painel, um pouco mais longe: a touceira de centro logo fora do chunk, que deixa fio nele, também procura o dela (`tapeteAte`).
+    cartoes = cartoes.filter((p) => noMiolo(p.x, p.z, UMA_PLANTA + TOUCEIRA));
     flores = flores.filter(cabe);
     yield;
   }

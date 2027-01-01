@@ -23,7 +23,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
   - O painel da linha vira dois menores, de tamanho, altura e giro sorteados (`painelNaBorda`); painel e cerda tombam para fora, mais quanto mais perto dela. O pé fica em terra, e a ponta pode pender sobre a água.
   - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha (a da laje e a da serra), no cascalho cheio, na trilha de bicho, sob a urze nem na cova. O passo neles soa a grama (`NOS_SOLTOS`).
   - Cada um tem painel do carpete a menos de `TAPETE_FORA` (dentro do gramado, `TAPETE_DENTRO`): a margem deixa grama em ilhas que o semeio não planta. A crista da onda eles leem exata, não na grade de 1 u.
-  - **A trilha de bicho não é fim do gramado** (`linhaDaBeira`): o solto some só na terra dela; painel e cerda se desfazem também na beira dela, senão o canto volta.
+  - **A trilha de bicho não é fim do gramado** (`linhaDaBeira`): o solto some na terra dela e onde o único painel por perto estava nela; painel e cerda se desfazem também na beira dela, senão o canto volta.
   - Na lama nua e no cascalho não nasce flor do cenário (`semGrama`): ficava solta, sem grama no pé.
 - **Bebedouro:** mancha de lama sem causa ganha um trilho de grama gasta que desce do campo até a água.
 - **Banco de cascalho:** a grama começa onde a praia pintada acaba (`meioDaPraia`), baixa na entrada.

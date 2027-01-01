@@ -5,7 +5,7 @@
  *
  * O que os dois lados respondem diferente, de propósito: na urze o semeio tira só a cerda sob a copa que a flora plantou, e o passo
  * conta a urze como grama; o fio nasce até `PASSA_DA_CELULA` fora da célula, e o passo olha em volta dela. Os fios soltos da margem
- * soam como grama (`nasceSolto`, a mesma regra). A parede de terra (`encosta`, em `grama_lote`) e as tiradas (`tiradas_grama`) ficam fora daqui.
+ * soam como grama (`nasceSolto`); só o painel por perto, que o semeio ainda exige deles, o passo não confere. A parede de terra (`encosta`, em `grama_lote`) e as tiradas (`tiradas_grama`) ficam fora daqui.
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
@@ -177,7 +177,7 @@ const urzalPlantado = (semente: number, chao: (x: number, z: number) => number, 
 
 /** Quanto da grama a trilha de bicho (`gramaNaTrilha`) e a rocha da serra (`gramaPelaCobertura`) deixam para um fio solto ainda nascer. */
 const SOLTO_NA_TRILHA = 0.7, SOLTO_NA_ROCHA = 0.5;
-/** O fio solto da borda nasce no ponto? A mesma resposta para o semeio e para o passo. `solta`: a da margem; `cobre`: a cobertura da serra. */
+/** O fio solto da borda nasce no ponto? A mesma resposta para o semeio, que ainda pede um painel por perto, e para o passo. `solta`: a da margem; `cobre`: a cobertura da serra. */
 const nasceSolto = (solta: (x: number, z: number) => boolean, cobre: Ponto | undefined, semente: number) => (x: number, z: number): boolean =>
   solta(x, z) && (!MATA_ZONAS.ligada || gramaNaTrilha(x, z, semente) > SOLTO_NA_TRILHA) && (!cobre || cobre(x, z) > SOLTO_NA_ROCHA);
 
