@@ -81,6 +81,9 @@ export function contato(d: number): number {
   return 1 - smoothstep(PASSAGEM_RAIO[0], PASSAGEM_RAIO[1], d);
 }
 
+export interface PontoXZ { readonly x: number; readonly z: number }
+const SO_O_PONTO: readonly PontoXZ[] = [];
+
 export class Passagem {
   /** x, z, idade (s) e largura por amostra (1: a do lobo; 0: morta): o uniforme `uPassagem`. */
   readonly dados = new Float32Array(PASSAGEM_AMOSTRAS * 4);
@@ -100,30 +103,45 @@ export class Passagem {
   private readonly ht: number[] = [];
   /** A largura de quem passou ali. */
   private readonly hl: number[] = [];
-  private animal: { x: number; z: number } | null = null;
+  private animal: PontoXZ | null = null;
+  /** O resto do corpo no chão, de quem é comprido. */
+  private corpo = SO_O_PONTO;
+  /** Quantas vezes mais depressa o mato se fecha atrás do corpo comprido. */
+  private pressa = 1;
   private largura = 1;
 
   /**
    * Um quadro: o animal está em (x, z) no instante `tempo` (s); `noChao`
    * falso (no ar, na água funda, fora da superfície) não toca a vegetação.
    * `largura`: a do corpo, em partes da do lobo; multiplica os raios do contato.
+   * `corpo`: onde mais o corpo comprido encosta, da cabeça à cauda: ali o mato fica aberto até a cauda sair.
    */
-  atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1): void {
+  atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1, corpo = SO_O_PONTO): void {
+    const dt = Math.max(0, tempo - this.agora);
     this.agora = tempo;
     this.largura = largura;
-    if (noChao && Number.isFinite(x) && Number.isFinite(z)) {
+    this.corpo = corpo;
+    const aqui = noChao && Number.isFinite(x) && Number.isFinite(z), fim = corpo.length ? corpo[corpo.length - 1] : aqui ? { x, z } : null;
+    if (fim) {
       const n = this.hx.length;
-      const longe = n === 0 || Math.hypot(x - this.hx[n - 1], z - this.hz[n - 1]) >= PASSAGEM_PASSO;
-      if (longe) this.registrarEm(x, z, 0);
+      // Os pontos do corpo comprido não andam: a cauda passou de um, ele vira rastro.
+      const longe = n === 0 || Math.hypot(fim.x - this.hx[n - 1], fim.z - this.hz[n - 1]) >= (corpo.length ? PASSAGEM_PASSO / 2 : PASSAGEM_PASSO);
+      if (longe) this.registrarEm(fim.x, fim.z, 0);
       else {
         this.ht[n - 1] = tempo;
         this.hl[n - 1] = largura;
       }
-      this.animal = { x, z };
-    } else {
-      this.animal = null;
     }
+    this.animal = aqui ? { x, z } : null;
+    this.apressar(dt);
     this.preencher();
+  }
+
+  /** O corpo comprido deixa pouco lugar para o rastro: o mato fecha mais depressa atrás da cauda, em vez de sumir aberto. */
+  private apressar(dt: number): void {
+    const ultima = this.corpo.length ? this.hx.length - (PASSAGEM_AMOSTRAS - 1 - this.corpo.length) : -1;
+    const ate = ultima < 0 ? 1 : Math.max(1, PASSAGEM_VIDA / Math.max(1e-3, this.agora - this.ht[Math.min(ultima, this.ht.length - 1)]));
+    this.pressa += (ate - this.pressa) * (1 - Math.exp(-dt / (ate > this.pressa ? 0.05 : 0.4)));
   }
 
   /**
@@ -192,8 +210,17 @@ export class Passagem {
       vivas++;
     }
     let k = 1;
+    for (const p of this.corpo) {
+      if (k >= PASSAGEM_AMOSTRAS) break;
+      d.set([p.x, p.z, 0, this.largura], k * 4);
+      cx += p.x;
+      cz += p.z;
+      vivas++;
+      k++;
+    }
+    const doCorpo = k;
     for (let i = this.hx.length - 1; i >= 0 && k < PASSAGEM_AMOSTRAS; i--) {
-      const idade = this.agora - this.ht[i];
+      const idade = (this.agora - this.ht[i]) * (this.corpo.length ? this.pressa : 1);
       if (idade >= PASSAGEM_VIDA) break;
       d[k * 4] = this.hx[i];
       d[k * 4 + 1] = this.hz[i];
@@ -214,8 +241,9 @@ export class Passagem {
     cx /= vivas;
     cz /= vivas;
     let r = this.animal ? hipot(this.animal.x - cx, this.animal.z - cz) + PASSAGEM_RAIO[1] * this.largura : 0;
-    // As mesmas `k − 1` pisadas de cima, as mais novas.
-    for (let i = this.hx.length - 1, q = 1; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz) + PASSAGEM_RAIO[1] * this.hl[i]);
+    for (const p of this.corpo) r = Math.max(r, hipot(p.x - cx, p.z - cz) + PASSAGEM_RAIO[1] * this.largura);
+    // As mesmas pisadas de cima, as mais novas.
+    for (let i = this.hx.length - 1, q = doCorpo; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz) + PASSAGEM_RAIO[1] * this.hl[i]);
     this.caixa[0] = cx;
     this.caixa[1] = cz;
     this.caixa[2] = r;

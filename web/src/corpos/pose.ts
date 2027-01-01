@@ -4,10 +4,12 @@
  */
 import { smoothstep } from '../sim/rng';
 import { mul, soma, sub, type V3 } from '../sim/v3';
-import { TAU } from '../sim/vec';
+import { GRAU, TAU } from '../sim/vec';
 
 /** As poses que o jogo pede. `pular` vai da saída do chão ao pouso, e `pousar`, do pouso ao repouso: não se repetem. */
 export type NomePose = 'parado' | 'andar' | 'correr' | 'pular' | 'pousar' | 'nadar' | 'comer';
+/** No voo: no lugar (também subindo e pousando), no caminho e correndo. */
+export type NomeVoo = 'pairar' | 'voar' | 'rasar';
 
 export interface Junta {
   /** Quanto anda (m), nos eixos do pai. */
@@ -22,6 +24,7 @@ export type Pose = Readonly<Record<string, Junta>>;
 const ZERO: V3 = [0, 0, 0], UM: V3 = [1, 1, 1];
 
 export const onda = (fase: number, desvio = 0): number => Math.sin((fase + desvio) * TAU);
+export const entre = (a: number, b: number, t: number): number => a + (b - a) * t;
 const mistura = (a: V3, b: V3, t: number): V3 => soma(a, mul(sub(b, a), t));
 
 /** Da pose `a` à `b`. A junta que só uma tem vem do descanso. */
@@ -47,6 +50,19 @@ export function porChaves(chaves: readonly (readonly [number, Pose])[], fase: nu
   while (i + 2 < chaves.length && fase > chaves[i + 1][0]) i++;
   const [t0, a] = chaves[i], [t1, b] = chaves[i + 1];
   return misturarPoses(a, b, smoothstep(t0, t1, fase));
+}
+
+/** Os giros de uma cadeia de juntas (da primeira à ponta) a partir do ângulo (graus) de cada uma com o corpo. */
+export function cadeia(nomes: readonly string[], graus: readonly number[]): Record<string, Junta> {
+  return Object.fromEntries(nomes.map((n, i): [string, Junta] => [n, { g: [(graus[i] - (i > 0 ? graus[i - 1] : 0)) * GRAU, 0, 0] }]));
+}
+
+/** Onde o pé está, à frente (`z`) e acima (`y`) do lugar dele: no apoio, recua em linha reta e na velocidade do corpo. */
+export function pisada(fase: number, { passada, apoio, alto }: Marcha): { z: number; y: number; noChao: boolean } {
+  const f = fase - Math.floor(fase), alcance = passada * apoio;
+  if (f < apoio) return { z: alcance / 2 - passada * f, y: 0, noChao: true };
+  const u = (f - apoio) / (1 - apoio);
+  return { z: -alcance / 2 + alcance * smoothstep(0, 1, u), y: alto * Math.sin(Math.PI * u), noChao: false };
 }
 
 /** A marcha: `apoio` é a parte do ciclo no chão, `passada` o que o corpo anda num ciclo e `alto` quanto ele sobe (m do molde). */

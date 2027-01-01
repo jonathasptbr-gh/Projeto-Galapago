@@ -299,6 +299,8 @@ export interface FaceDaCriatura {
   correSobreAgua(): boolean;
   /** Está no ar, ou andando num tronco-ponte ou numa travessia? */
   subiu(): boolean;
+  /** Passa por baixo do tronco caído? */
+  sobTronco(): boolean;
   /** Um tronco desce: quem está embaixo sai de lado, sem se ferir. `true`: alguém no ar por cima dele, que ainda vai pousar. */
   abrirCaminho(v: Vao): boolean;
   /** Devolve o nome do animal que ela é. */

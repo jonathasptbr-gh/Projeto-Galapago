@@ -281,7 +281,7 @@ function moverFolhas(dt: number): void {
   const g = world.grama.uniforms;
   const c = jogo.chao.cena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
   moverFolhasDoChao(dt, {
-    x: c.x, z: c.z, noChao: !corpo.noAr() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0,
+    x: c.x, z: c.z, noChao: !corpo.foraDoChao() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0,
     // Encharcada ou sob a neve, quase não se mexe.
     solta: (1 - 0.85 * (s?.umidade ?? 0)) * (1 - smoothstep(0.05, 0.3, s?.neve ?? 0)),
     vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number, dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
@@ -1054,7 +1054,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     const { x, z } = jogo.chao.cena(corpo.pos);
     const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
     // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : jogo.chao.funduraSentida(x, z);
+    const profundidade = corpo.foraDoChao() && !pulsoAgua ? 0 : jogo.chao.funduraSentida(x, z);
     const [correnteX, correnteZ] = correnteVisualEm(x, z);
     historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, jogo.criatura.sobra()), profundidade, correnteX, correnteZ,
       dirX: corpo.olhar.x, dirZ: corpo.olhar.y, porte: corpo.porte, acao });
@@ -1070,7 +1070,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     }
     respingosAgua.simulacao.atualizar({ tempo: time, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
-      noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
+      noAr: corpo.foraDoChao(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: ventre ? contatoCorpo : undefined });
     if (cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z);
   }
@@ -1087,7 +1087,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     ondasDaBoia(epicentros, time, boia);
     if (corpo) {
       const { x, z } = jogo.chao.cena(corpo.pos);
-      corpoNaBoia(boia, x, z, !corpo.noAr(), dt);
+      corpoNaBoia(boia, x, z, !corpo.foraDoChao(), dt);
     }
   }
   atualizarFluidezAgua({ ponta: historicoAgua.ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
@@ -1219,7 +1219,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   if (eventos.includes('bote:pouso')) abalar('bote', l.x, l.y);
   else if (eventos.includes('pulo:off')) abalar('pouso', l.x, l.y);
   microJogador = {
-    x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.foraDoChao(),
     escondida: escondidaAgora,
   };
   microfauna.quadro(dt, microJogador, microCtx, mundoMicro, { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0 });
@@ -2738,7 +2738,7 @@ function linhasDoCentral(): Restos {
       passagem({ tempo: agora }) {
         if (!world?.grama) return;
         const c = jogo.chao.cena(corpo!.pos);
-        passagem.atualizar(agora, c.x, c.z, !corpo!.noAr(), jogo.criatura.medidas().abre);
+        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), jogo.criatura.medidas().abre, jogo.criatura.ator().deitado?.());
         (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
         (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
         (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
@@ -2823,7 +2823,7 @@ function linhasDoCentral(): Restos {
         if (!world?.grama) return;
         pedrasSoltas ??= new PedrasSoltasView(scene, world.grama.uniforms, world.nuvens);
         const c = jogo.chao.cena(corpo!.pos);
-        pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo!.noAr() && jogo.chao.apoioAlto(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0, patas: pousos }, chaoDasPedras);
+        pedrasSoltas.atualizar(dt, { x: c.x, z: c.z, noChao: !corpo!.foraDoChao() && jogo.chao.apoioAlto(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0, patas: pousos }, chaoDasPedras);
       },
     },
     tela: {
@@ -2934,7 +2934,7 @@ function passoDaSuperficie({ dt, calendario }: Quadro, et: Readonly<EstadoTempo>
   const w = jogo.chao.local(corpo.pos), { abre } = jogo.criatura.medidas();
   const ult = ultimoCarimbo;
   // No ar (bote, pulo) ela não pisa: a trilha recomeça no pouso.
-  if (!corpo.noAr() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
+  if (!corpo.foraDoChao() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
     superficie.pisar(w.x, w.y, abre);
     ultimoCarimbo = { x: w.x, y: w.y };
   }

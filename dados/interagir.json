@@ -15,6 +15,12 @@
   },
   "bola": {
    "comer": { "alcance_m": 1, "alto_m": 0.6, "baixo_m": 0.4, "boca_m": 0.37, "chega_m_s": 0.9 }
+  },
+  "cobra": {
+   "comer": { "alcance_m": 1, "alto_m": 0.6, "baixo_m": 0.5, "boca_m": 0.8, "chega_m_s": 0.9 }
+  },
+  "garca": {
+   "comer": { "alcance_m": 1.3, "alto_m": 1.5, "baixo_m": 0.6, "boca_m": 0.8, "chega_m_s": 1.1 }
   }
  },
  "dedo_mm": 7

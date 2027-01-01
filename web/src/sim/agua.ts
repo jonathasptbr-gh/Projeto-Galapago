@@ -138,14 +138,15 @@ export const PROF_NADO = 0.45;
 export const FATOR_NADO = 0.45;
 
 /**
- * Fator de marcha (0..1) pela profundidade da água no ponto. O `porte` é a
+ * Fator de marcha pela profundidade da água no ponto. O `porte` é a
  * escala do corpo: com metade do tamanho, perde o pé na metade da fundura.
+ * `aNado`: o que lhe resta da marcha sem dar pé; acima de 1, a água o apressa.
  */
-export function fatorVau(profundidade: number, porte = 1): number {
+export function fatorVau(profundidade: number, porte = 1, aNado = FATOR_NADO): number {
   const raso = VAU_RASO * porte, nado = PROF_NADO * porte;
   if (!(profundidade > raso)) return 1;
-  if (profundidade >= nado) return FATOR_NADO;
-  return 1 - ((profundidade - raso) / (nado - raso)) * (1 - FATOR_NADO);
+  if (profundidade >= nado) return aNado;
+  return 1 - ((profundidade - raso) / (nado - raso)) * (1 - aNado);
 }
 
 /** Até aqui (u) da margem a lâmina ainda é recorte da beira: o corpo a lê como seco. */

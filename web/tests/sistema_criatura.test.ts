@@ -10,6 +10,7 @@ import { AtorLobo } from '../src/corpos/ator_lobo';
 import { criarLeitorPatas, ritmoDoLobo, toqueDoLeitor } from '../src/patas_lobo';
 import { fatorVau } from '../src/sim/agua';
 import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
+import { ANIMAIS, medidasDe, type Animal } from '../src/sim/animal';
 import type { Laje } from '../src/sim/mapa/lajes_montanha';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, type Pegada } from '../src/sim/pegadas';
@@ -96,6 +97,9 @@ const rota = (m: number): Vec2[] => Array.from({ length: m * 2 + 1 }, (_, k) => 
 /** As marcas que estão no chão. */
 const noChao = (): readonly Pegada[] => desenhos[0].atualizar.mock.lastCall![1];
 
+/** O botão ANIMAL, até chegar a este. */
+const virar = (c: ReturnType<typeof montar>['criatura'], nome: string): string => { for (let k = 0; k < 9; k++) if (c.testes.trocarAnimal() === nome) return nome; return ''; };
+
 describe('trocar de animal', () => {
   it('só o desenho de agora aparece, no lugar do outro, e cada um nasce uma vez', () => {
     const { criatura, wolf, nascer, quadros } = montar();
@@ -109,10 +113,43 @@ describe('trocar de animal', () => {
     expect(bola).not.toBe(lobo);
     expect(visiveis()).toEqual([bola.root]);
     expect(bola.root.position.distanceTo(wolf.root.position)).toBeLessThan(0.01);
-    expect(criatura.testes.trocarAnimal()).toBe('LOBO');
+    expect(virar(criatura, 'LOBO')).toBe('LOBO');
     expect(criatura.ator()).toBe(lobo);
     expect(visiveis()).toEqual([wolf.root]);
     expect(cena.children).toHaveLength(quantos);
+  });
+
+  it('quem passa por baixo do tronco é o animal de agora, e sem corpo, ninguém', () => {
+    const { criatura, nascer } = montar();
+    expect(criatura.sobTronco()).toBe(false);
+    nascer();
+    expect(criatura.sobTronco()).toBe(false);
+    virar(criatura, 'COBRA');
+    expect(criatura.sobTronco()).toBe(true);
+  });
+
+  it.each(['mergulho', 'saltoDePedra'] as const)('a cobra inteira desce atrás da cabeça no fim da queda (%s), e nada dela fica no ar', (qual) => {
+    const { criatura, janela, lugar, nascer, quadros } = montar(), corpo = nascer(), borda = janela.origem.y + 38, ALTO = qual === 'mergulho' ? 7 : 1.2;
+    // Alto ao sul da borda; ao norte, lá embaixo.
+    lugar.chao = (_x, z) => (z > borda || (qual === 'saltoDePedra' && z < borda - 2) ? ALTO : 0);
+    virar(criatura, 'COBRA');
+    quadros(30);
+    const de = { ...corpo.pos }, ate = { x: de.x, y: de.y - 5 * PX };
+    for (let u = 0; u < 1; u += 0.02) {
+      corpo[qual] = () => ({ de, ate, u });
+      corpo.pos = { x: de.x, y: de.y + (ate.y - de.y) * u };
+      quadros(1);
+    }
+    corpo[qual] = () => null;
+    corpo.pos = { ...ate };
+    quadros(180);
+    const ossos = criatura.ator().root.children[0] as THREE.SkinnedMesh;
+    // Sem o pescoço, que ela ergue; a neve do lugar a levanta 0,2 m.
+    for (const o of ossos.skeleton.bones.filter((b) => /^c\d/.test(b.name)).slice(4)) {
+      const p = o.getWorldPosition(new THREE.Vector3());
+      // Na beira o corpo dobra de um chão ao outro: ali não se mede.
+      if (Math.abs(p.z - borda) > 0.4 && Math.abs(p.z - borda + 2) > 0.4) expect(Math.abs(p.y - lugar.chao(p.x, p.z)), `${o.name}`).toBeLessThan(0.35);
+    }
   });
 
   it('andando, correndo e pulando, a vista não salta e o passo segue', () => {
@@ -139,9 +176,9 @@ describe('trocar de animal', () => {
     lugar.lama = 1;
     criatura.comandos.seguir(rota(30));
     quadros(60);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(90);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     for (let k = 0; k < 60; k++) {
       const v = quadro();
       for (const p of v.pousos) expect(Math.hypot(p.x - v.x, p.z - v.z)).toBeLessThan(1.2);
@@ -152,23 +189,23 @@ describe('trocar de animal', () => {
     const { criatura, lugar, nascer, quadros } = montar(), corpo = nascer();
     criatura.aquecer();
     lugar.lama = 1;
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     criatura.comandos.pular();
     quadros(12);
     expect(corpo.noAr()).toBe(true);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(90);
     const cabeca = (): number => (criatura.ator().root.updateMatrixWorld(true), criatura.ator().root.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y), dePe = cabeca();
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     expect(quadros(40).flatMap((v) => v.pousos)).toEqual([]);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(40);
     expect(criatura.comandos.interagir('comer', { x: corpo.pos.x, y: corpo.pos.y - 0.6 * PX, alto: 0 })).toBe('ok: comer');
     for (let k = 0; k < 120 && (corpo.fazendo()?.quanto ?? 0) < 0.8; k++) quadros(1);
     expect(cabeca()).toBeLessThan(dePe - 0.08);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(90);
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'LOBO');
     quadros(1);
     expect(cabeca()).toBeGreaterThan(dePe);
   });
@@ -178,7 +215,7 @@ describe('trocar de animal', () => {
     nascer();
     quadros(60);
     const noLobo = criatura.ator().root.position.y + criatura.ator().foot;
-    criatura.testes.trocarAnimal();
+    virar(criatura, 'BOLA DE PELO');
     quadros(60);
     expect(noLobo).toBeCloseTo(0, 5);
     expect(criatura.ator().root.position.y).toBeCloseTo(0.2 * criatura.medidas().sobre_neve, 2);
@@ -288,6 +325,26 @@ describe('o que atrasa o passo dela', () => {
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 1), 10);
     m.criatura.corpo.porte = 0.5;
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 0.5), 10);
+  });
+
+  it('a cobra nada mais depressa do que anda, e do que qualquer outro nada; na lama e na neve ela segue a regra de todos', () => {
+    const m = montar(), nadando = (animal: Animal, correndo = false): number => {
+      m.nascer();
+      const c = m.criatura.corpo;
+      c.vestir(animal);
+      if (correndo) vi.spyOn(c, 'correndo').mockReturnValue(true);
+      return Math.min(fator(m), Math.max(1, medidasDe(animal).nado ?? 1)) * c.velocidade;
+    };
+    m.lugar.fundura = 2;
+    const cobra = nadando('cobra'), ela = m.criatura.corpo;
+    expect(ela._fatorTerreno()).toBeGreaterThan(1.3);
+    expect(cobra).toBeGreaterThan(ela.velocidade * 1.3);
+    for (const a of ANIMAIS) if (a !== 'cobra') expect(cobra, a).toBeGreaterThan(2 * nadando(a));
+    expect(nadando('cobra', true)).toBeGreaterThan(1.3 * nadando('lobo', true));
+    m.lugar.fundura = 0;
+    expect(nadando('cobra')).toBe(nadando('lobo'));
+    m.lugar.neve = 0.5;
+    expect(nadando('cobra')).toBe(nadando('lobo'));
   });
 
   it('correndo, a água não a atrasa, e ela pisa na lâmina; andando, ou ao soltar a corrida, atrasa', () => {
@@ -781,7 +838,7 @@ describe('dois corpos', () => {
     for (const m of [sozinho, junto]) m.criatura.comandos.seguir(rota(12));
     const ver = (v: CorpoView, m: typeof sozinho, k: number): VistaDela => {
       corpos[k].passo(QUADRO, m.janela.mundo as never, []);
-      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: atores.get(m)!, chao: m.jogo.chao as never, fracao: 0, naLamina: false });
+      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: atores.get(m)!, chao: m.jogo.chao as never, fracao: 0, naLamina: false, folga: () => 1 });
     };
     for (let n = 0; n < 90; n++) {
       const a = ver(views.sozinho, sozinho, 0), b = ver(views.junto, junto, 1), c = ver(views.outro, outro, 2);

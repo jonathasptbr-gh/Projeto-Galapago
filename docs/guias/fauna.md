@@ -189,30 +189,67 @@ Arquivos: `corpos/ator.ts`, `corpos/atores.ts`, `corpos/ator_lobo.ts`, `corpos/a
 
 Dados: `corpos.json`
 
-Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo e a bola de pelo. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
+Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: o lobo, a bola de pelo, a cobra e a garça. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
 - **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola anda mais devagar e corre igual.
-- **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola anda quase por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
+- **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola e a cobra andam por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
+- **Por onde passa:** `contato` muda os limites dele contra tronco, pedra e degrau; com `sob_tronco`, o tronco caído não barra; com `voo`, ele [voa baixo](#voo-baixo).
 - **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.
 - **Animal novo:** um bloco em `corpos.json`, o alcance em `interagir.json`, a forma e a linha em `ATORES`. O compilador cobra os que faltarem.
 - **Trocar** (`Corpo.vestir`): na hora, também andando e no ar, no mesmo lugar e no mesmo embalo; só o que ele fazia com a boca se perde. Todos os desenhos nascem na abertura e ficam escondidos, e o que volta recomeça parado (`recomecar`).
   - O corpo maior que surge encostado numa coisa, ou entre duas, sai dali; cercado de perto por três, pode só sair pulando.
 - **O que a bola não faz,** pelos dados: sem `no_alto`, não pega a fruta do alto; sem pés (`pes`), a água se abre em volta do corpo inteiro e a marca na lama é uma cova redonda.
+- **Nem a cobra e a garça:** sem `no_alto` e sem pés na água, comem só o que o bico ou a boca alcança do chão, e a água se abre em volta do corpo inteiro.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **ANIMAL**; testes `animal`, `trocar_animal` e `sistema_criatura`.
 
 ## Corpos em formas simples
 
-Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`
+Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`
 
-Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, com menos triângulos que o lobo. Cobra, bisão e garça esperam no ramo `claude/e6b-corpos`.
+Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, com menos triângulos que o lobo. O bisão espera no ramo `claude/e6b-corpos`.
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
 - **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, a junta `base` achata a barriga no chão.
 - **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
+- **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
+- **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
 - **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
-- **Peles:** `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
+- **Peles** (`peles`, uma cor por parte do molde): `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
 
 **Conferir:** teste `corpos_dos_animais`.
+
+## Voo baixo
+
+Arquivos: `sim/voo.ts`
+
+A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o caminho é o mesmo do chão, e `Corpo.foraDoChao` diz a todos que nada do chão a toca, no pulo ou no voo.
+
+- **Quando voa:** o caminho de até `curto_m` ela anda; o mais longo, voa. Com joystick ou teclado não há caminho: no passo ela anda, e depressa voa. Correr é voar depressa.
+- **Por cima do quê:** do que for mais baixo que o voo, da água e do barranco da altura dele. Árvore e pedra alta a barram como no chão; o paredão, para cima e para baixo. Encosta, neve e mato não a atrasam.
+- **No fim** ela pousa; sobre água funda, pedra, tronco ou beira de paredão, paira até sair dali. Barrada no meio do caminho (`BARRADA_S`), pousa também.
+- **Vento forte** (`vento`: o de levantar e o de aguentar) a põe no chão, e ela vai a pé.
+- **No ar** ela não pula, não bate, não come e não sobe em ponte nem pedra. Quem troca de animal no ar desce aos poucos.
+
+**Conferir:** teste `garca`.
+
+## Corpo comprido
+
+Arquivos: `sim/fio.ts`, `corpos/ator_fio.ts`, `corpos/cobra.ts`
+
+A cobra é desenhada pelo `AtorDeFio`, sem poses por momento: o ponto do jogo é a cabeça, e o resto do corpo passa por onde ela passou. Ela tem uns 5 m, fina para o comprimento (regra do operador).
+
+- **O fio** (`Fio`) guarda o caminho da cabeça e, uma vez por ponto, a altura do chão dali e do lugar para onde a onda o leva (`chaoEm`): o corpo assenta na ladeira e no degrau. De costas, ele volta pelo próprio caminho.
+- **A onda do deslizar fica no chão.** O corpo corre por ela, e nada escorrega de lado; parada, ela fica deitada como parou, e só a cabeça se ergue, olha em volta e mostra a língua. Correndo, a onda é mais estreita e mais longa.
+- **Na fresta** a onda se estreita até o que a folga deixa (`Corpo.folga`).
+- **No pulo**, na queda da cachoeira e no salto entre pedras o corpo segue o arco da cabeça, e o que ficou no ar cai sozinho (`Movimento.ar`).
+- **Por baixo do tronco caído** ela passa reto, sem pular. Sobre o tronco-ponte, anda em cima, como os outros.
+- **A cabeça** é a de uma jiboia (operador): larga atrás, focinho largo e rombudo, cheia e redonda em toda volta (`cheio`), nuca fina.
+- **Na água** ela é mais rápida do que em terra, e do que qualquer outro (operador; `nado`), também correndo.
+- **No capim alto ela some:** o mato se abre estreito, em pontos presos ao chão ao longo do corpo, e só se fecha quando a cauda sai (`deitado`, na [passagem](clima.md#passagem-na-vegetação)).
+
+**Limite:** o apoio que muda sob a cobra parada (a cratera, a água em que ela para de correr) só leva o corpo quando ela anda.
+
+**Conferir:** testes `fio` e `cobra`.

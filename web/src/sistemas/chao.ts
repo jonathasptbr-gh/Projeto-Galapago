@@ -135,7 +135,8 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
   const caidas = (): readonly FormaCaida[] => jogo.cena.caidas();
   /** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
   function ponte(x: number, z: number): number | null {
-    return naPonte(x, z, noTronco ? jogo.cena.pontes() : caidas());
+    // Quem passa por baixo do tronco só está em cima dele se subiu.
+    return naPonte(x, z, noTronco ? jogo.cena.pontes() : jogo.criatura.sobTronco() ? [] : caidas());
   }
   /** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
   function topoDaPedra(x: number, z: number): number | null {

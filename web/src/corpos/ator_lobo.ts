@@ -36,6 +36,8 @@ export class AtorLobo implements Ator {
     return comprimento && escalaNascenca ? comprimento * (root.scale.x / escalaNascenca) : 0;
   }
 
+  adiante(): number { return this.comprimento() / 2; }
+
   recomecar(): void { this.pose.recomecar(); }
   soltar(dt: number, corpo: Corpo): void {
     this.ossosFrescos = false;

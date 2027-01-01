@@ -10,6 +10,8 @@ import relevoJson from '../../../dados/relevo.json';
 export const SUPERFICIE = 'superficie';
 export const SUBSOLO = 'subsolo';
 const PASSO_AMOSTRA = 4;
+/** O barranco acaba até aqui (células): mais comprido, é encosta. */
+const BARRANCO_M = 4;
 
 /**
  * REGRA DO RELEVO (T3, decisões D2/D3 do operador, 2026-12-03). Só vale em mapa
@@ -255,6 +257,25 @@ export class Mundo {
     if (!this.falesiaEm(b)) return false;
     if (this.falesiaEm(a) && this.alturaEm(b) <= this.alturaEm(a) + 1e-6) return false;
     return true;
+  }
+
+  /** Na reta de `a` a `b`, a falésia inteira, da borda de trás à da frente, sobe ou desce até `alto` (unidades)? O barranco, sim; o paredão, não. */
+  barrancoAte(a: Vec2, b: Vec2, alto: number): boolean {
+    const l = distance(a, b), ate = BARRANCO_M * this.celulaPx;
+    if (alto <= 0 || l < 1e-6) return false;
+    const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+    let menor = Infinity, maior = -Infinity;
+    const borda = (de: Vec2, s: number): boolean => {
+      for (let d = 0; d <= ate; d += PASSO_AMOSTRA) {
+        const p = { x: de.x + ux * d * s, y: de.y + uy * d * s }, y = this.alturaEm(p);
+        menor = Math.min(menor, y);
+        maior = Math.max(maior, y);
+        if (maior - menor > alto) return false;
+        if (!this.falesiaEm(p)) return true;
+      }
+      return false;
+    };
+    return borda(a, -1) && borda(b, 1);
   }
 
   /**

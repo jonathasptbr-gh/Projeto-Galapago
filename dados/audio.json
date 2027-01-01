@@ -7,7 +7,7 @@
     "metros_por_passo": 0.55,
     "volume": 0.04,
     "volume_correndo": 0.056,
-    "batidas": { "Walk": [0.048], "Gallop": [0.185], "bola.andar": [0.82], "bola.correr": [0.5], "bola.nadar": [0.5] },
+    "batidas": { "Walk": [0.048], "Gallop": [0.185], "bola.andar": [0.82], "bola.correr": [0.5], "bola.nadar": [0.5], "cobra.andar": [0.5], "cobra.correr": [0.5], "cobra.nadar": [0.5], "garca.andar": [0.02, 0.5], "garca.correr": [0.02, 0.5], "garca.nadar": [0.5] },
     "rocar": {
       "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400,
       "ataque_s": 0.03, "ganhos": [1.1, 1.23, 1.34, 1.07, 1.02, 0.99],
