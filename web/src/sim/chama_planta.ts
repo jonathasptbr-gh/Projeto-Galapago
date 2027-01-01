@@ -3,7 +3,7 @@
  * nascem, a altura e a força, pelo que resta da camada que arde. A do capim é a do chão (`sim/chama`). Só lê o fogo.
  */
 import { type ChaoDaChama, CAMPOS } from './chama';
-import { alturaDaArvore, alturaDaPlanta, restaDaCamada } from './chama_altura';
+import { alturaDaArvore, alturaDaPlanta, porteDaChama, restaDaCamada } from './chama_altura';
 import { COPA_NO_AR } from './cobertura_copa';
 import type { Fogo } from './fogo';
 import { ABRIGO_DE_PEDRA, type PlantaChao } from './mapa/mancha_contato';
@@ -49,7 +49,31 @@ export function partesDaArvore(foi: number): { tronco: number; copa: number } {
   return { tronco: 1 - 0.55 * smoothstep(0.55, 0.95, foi), copa: smoothstep(0.03, 0.13, foi) * (1 - 0.8 * smoothstep(0.5, 0.85, foi)) };
 }
 
+/** ENSAIO: o corpo de uma planta que arde, para o fogo com volume: o pé, a altura, e quanto ela arde embaixo (até `sobe` m) e na copa. */
+export interface CorpoEmChamas { readonly x: number; readonly y: number; readonly z: number; readonly raio: number; readonly alto: number; readonly arvore: boolean; readonly baixo: number; readonly sobe: number; readonly copa: number }
+
 export class PlantasEmChamas {
+  corpos(f: Fonte, chao: ChaoDaChama): CorpoEmChamas[] {
+    const para: CorpoEmChamas[] = [], [ox, oz] = f.origem;
+    for (const [i, l] of this.porCelula) {
+      const calor = f.calor[i];
+      if (!(calor > 0)) continue;
+      for (const v of l) {
+        const r = restaDaCamada(f, v.camada, i);
+        if (r <= 0) continue;
+        const y = chao.canto(Math.round(v.x - ox), Math.round(v.z - oz));
+        if (!v.arvore) {
+          const forca = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.4, r);
+          para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: false, baixo: forca, sobe: (0.5 * v.alto + 1.5 * porteDaChama(v.alto)) * (0.35 + 0.65 * forca), copa: 0 });
+          continue;
+        }
+        const foi = 1 - r, { tronco, copa } = partesDaArvore(foi), quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r);
+        para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: true, baixo: quente * (0.5 + 0.5 * tronco), sobe: 1 + v.alto * 0.5 * smoothstep(-0.02, 0.08, foi) * (0.03 + 0.97 * tronco ** 3), copa: copa * quente });
+      }
+    }
+    return para;
+  }
+
   private porCelula = new Map<number, Viva[]>();
   private de: readonly unknown[] = [];
 

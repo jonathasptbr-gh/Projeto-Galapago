@@ -1,0 +1,211 @@
+/**
+ * ENSAIO: A CHAMA COM VOLUME DE VERDADE. Cada pixel do quadro pequeno anda pelo ar em poucos passos, só entre a entrada e a saída das
+ * colunas que ardem, e soma o fogo que atravessa: grosso e fino, frente e fundo saem do lugar, e não de uma figura virada para a câmera.
+ *  1. `INTERVALO`: as caixas das colunas dizem, por pixel, onde o raio entra e onde sai (mistura MIN).
+ *  2. `MARCHA`: os passos. A forma vem do mapa (`sim/chama_volume`) torcida por um ruído em três dimensões que sobe.
+ */
+import * as THREE from 'three';
+import { CAMPOS_DA_CAIXA, type MapaDoVolume, POR_METRO } from './sim/chama_volume';
+
+const LADO = 32;
+/** Ruído em três dimensões que se repete: R, G e B, três nuvens largas; A, uma fina, já torcida por elas. */
+function ruido3d(): THREE.Data3DTexture {
+  const N = LADO, h = (x: number, y: number, z: number, n: number, s: number): number => {
+    const v = Math.sin((((x % n) + n) % n) * 127.1 + (((y % n) + n) % n) * 311.7 + (((z % n) + n) % n) * 74.7 + s * 19.3) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const macio = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+  const valor = (x: number, y: number, z: number, n: number, s: number): number => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = macio(x - i), v = macio(y - j), w = macio(z - k);
+    let soma = 0;
+    for (let c = 0; c < 8; c++) { const a = c & 1, b = (c >> 1) & 1, d = c >> 2; soma += h(i + a, j + b, k + d, n, s) * (a ? u : 1 - u) * (b ? v : 1 - v) * (d ? w : 1 - w); }
+    return soma;
+  };
+  const dados = new Uint8Array(N * N * N * 4), canais = [0, 1, 2, 3].map(() => new Float32Array(N * N * N));
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const o = z * N * N + y * N + x, p = [x / N, y / N, z / N], w = [0, 1, 2].map((s) => valor(p[0] * 4, p[1] * 4, p[2] * 4, 4, s) * 0.7 + valor(p[0] * 8, p[1] * 8, p[2] * 8, 8, s + 5) * 0.3);
+    for (let s = 0; s < 3; s++) canais[s][o] = w[s];
+    const q = p.map((v, k) => v + (w[k] - 0.5) * 0.3);
+    canais[3][o] = valor(q[0] * 6, q[1] * 6, q[2] * 6, 6, 11) * 0.68 + valor(q[0] * 12, q[1] * 12, q[2] * 12, 12, 12) * 0.32;
+  }
+  canais.forEach((c, s) => {
+    let a = Infinity, b = -Infinity;
+    for (const v of c) { a = Math.min(a, v); b = Math.max(b, v); }
+    c.forEach((v, i) => { dados[i * 4 + s] = ((v - a) / (b - a)) * 255; });
+  });
+  const t = new THREE.Data3DTexture(dados, N, N, N);
+  t.format = THREE.RGBAFormat;
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+const VERTICE_INTERVALO = `
+in vec4 iQ; in float iY;
+uniform vec3 uFrente, uOlho;
+out highp float vF;
+void main() {
+  vec3 p = vec3(iQ.x + position.x * iQ.z, mix(iQ.w, iY, position.y), iQ.y + position.z * iQ.z);
+  vF = dot(p - uOlho, uFrente);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+
+export const MARCHA = `
+precision highp float;
+precision highp sampler2D;
+precision highp sampler3D;
+uniform sampler2D tI, tB, tC, tFumo, tFumoF, tProf, tM, tN;
+uniform sampler3D t3;
+uniform vec4 uMapa;      // da base ao mapa
+uniform vec3 uOlho, uFrente, uLuz;
+uniform vec2 uVento, uPasso;
+uniform float uT, uYMapa, uTemCopa;
+uniform vec4 uFundura;
+in vec2 vU;
+in vec4 vPerto, vLonge;
+layout(location = 0) out vec4 oCor;
+layout(location = 1) out vec4 oFundo;
+const int N = 26;
+float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+// O fogo num ponto: negativo fora, até 1 no miolo. \`alto\`: 0 no pé, 1 na ponta.
+float chao = 0.0;
+float forma(vec3 p, out float alto) {
+  float sobe = uT * 1.7;
+  vec4 w = texture(t3, vec3(p.x, p.y * 0.55 - sobe * 0.55, p.z) / 3.6);
+  float y = max(p.y - chao, 0.0);
+  vec2 torto = (w.rg - 0.5) * (0.2 + 0.75 * min(y, 1.6)) - uVento * (y * 0.25 + y * y * 0.05);
+  vec2 q = p.xz + torto, uv = q * uMapa.xy + uMapa.zw;
+  vec4 m = textureLod(tM, uv, 0.0);
+  chao = m.r + uYMapa;
+  y = p.y - chao;
+  // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
+  vec4 l = texture(t3, vec3(q.x, uT * 0.6, q.y) / 3.3 + vec3(0.37, 0.0, 0.11));
+  float pico = sv(0.3, 0.8, l.b * 0.72 + l.a * 0.28);
+  float H = m.g * (0.24 + 1.6 * pico * pico);
+  float n = texture(t3, vec3(q.x, p.y * 0.4 - sobe * 0.75, q.y) / 1.9 + w.brg * 0.2).a - 0.5;
+  alto = y / H;
+  float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.35 + 0.95 * sobeN) * m.b;
+  d = min(d, (y + 0.12) * 5.0);
+  if (uTemCopa > 0.5) {
+    vec4 c = textureLod(tN, uv, 0.0);
+    float v = (p.y - uYMapa - c.r) / max(c.g, 0.1);
+    // Em volta da copa: fecha embaixo, e em cima sobe em línguas.
+    float a = v > 0.0 ? max(0.0, (p.y - uYMapa - c.r) - c.g * 0.55) / (c.a * (0.4 + 1.5 * pico)) : -v * 0.85;
+    float e = c.b * (1.1 - a) - 0.42 + n * 1.2 * c.b;
+    if (e > d) { d = e; alto = clamp(0.35 + 0.35 * v, 0.0, 1.0); }
+  }
+  return d;
+}
+vec3 cor(float t) { vec3 k = textureLod(tB, vec2(t, 0.5), 0.0).rgb; return k * k; }
+void main() {
+  oCor = oFundo = vec4(0.0);
+  vec2 I = texelFetch(tI, ivec2(gl_FragCoord.xy), 0).rg;
+  vec4 s = texelFetch(tFumo, ivec2(gl_FragCoord.xy), 0), sf = texelFetch(tFumoF, ivec2(gl_FragCoord.xy), 0);
+  float nevoa = clamp(s.a, 0.0, 1.0), fundoS = sf.r / max(sf.a, 1e-3);
+  if (I.x > 900.0 && nevoa < 0.004) return;
+  vec3 fumaca = s.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * sf.b;
+  vec3 C = vec3(0.0);
+  float A = 0.0, D = 0.0, somaF = 0.0;
+  bool fumou = nevoa < 0.004;
+  if (I.x < 900.0) {
+    // O fim da cena: o mais fundo de quatro pontos do pixel largo; a camada corta rente depois.
+    float z = max(max(textureLod(tProf, vU + uPasso * vec2(0.33, 0.33), 0.0).r, textureLod(tProf, vU + uPasso * vec2(-0.33, 0.33), 0.0).r), max(textureLod(tProf, vU + uPasso * vec2(0.33, -0.33), 0.0).r, textureLod(tProf, vU - uPasso * vec2(0.33, 0.33), 0.0).r));
+    vec4 q = vPerto + uFundura * z;
+    vec3 a = vPerto.xyz / vPerto.w, b = vLonge.xyz / vLonge.w;
+    float da = dot(a - uOlho, uFrente), db = dot(b - uOlho, uFrente), cena = dot(q.xyz / q.w - uOlho, uFrente);
+    vec3 dir = (b - a) / (db - da);
+    float porM = length(dir), t = max(I.x, 1.2), fim = min(-I.y, cena + 0.3 / porM), passo = 0.11 / porM;
+    passo = max(passo, (fim - t) / (float(N) * 1.9));
+    chao = (a + dir * (t - da)).y - 0.6;
+    t += passo * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < N; i++) {
+      if (t > fim || A > 0.97) break;
+      if (!fumou && t > fundoS) { C += (1.0 - A) * fumaca * nevoa; somaF = (1.0 - A) * nevoa; A += somaF; D += somaF * fundoS; fumou = true; }
+      float alto, d = forma(a + dir * (t - da), alto), anda = passo * (d < -0.25 ? 1.7 : 1.0);
+      if (d > 0.0) {
+        float k = 1.0 - exp(-passo * porM * 7.0 * sv(0.0, 0.3, d)), calor = clamp(0.1 + 1.25 * d * (1.1 - 0.35 * clamp(alto, 0.0, 1.0)), 0.08, 0.8);
+        k *= (1.0 - A) * sv(1.4, 4.0, t);
+        C += k * cor(calor); A += k; D += k * t;
+      }
+      t += anda;
+      passo *= 1.05;
+    }
+  }
+  if (!fumou) { float k = (1.0 - A) * nevoa; C += fumaca * k; somaF = k; A += k; D += k * fundoS; }
+  oCor = vec4(C, A);
+  oFundo = vec4(D, somaF, 0.0, A);
+}`;
+
+export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<string, THREE.IUniform>) {
+  const MAX = 900, cubo = new THREE.BoxGeometry(2, 1, 2).translate(0, 0.5, 0), geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', cubo.getAttribute('position'));
+  geo.setIndex(cubo.getIndex());
+  const Q = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage), Y = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('iQ', Q);
+  geo.setAttribute('iY', Y);
+  const intervalo = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    name: 'chama-intervalo', glslVersion: THREE.GLSL3, uniforms: { uOlho: UC.uOlho, uFrente: UC.uFrente }, vertexShader: VERTICE_INTERVALO,
+    fragmentShader: 'in highp float vF; layout(location = 0) out highp vec4 o; void main() { o = vec4(vF, -vF, 0.0, 0.0); }',
+    side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  }));
+  intervalo.frustumCulled = false;
+  const cenaI = new THREE.Scene();
+  cenaI.add(intervalo);
+  const alvoI = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  let tM: THREE.DataTexture | null = null, tN: THREE.DataTexture | null = null, vez = -1;
+  const UV = {
+    tI: { value: alvoI.texture }, tB: U.tB, tC: U.tC, tFumo: { value: null as THREE.Texture | null }, tFumoF: { value: null as THREE.Texture | null }, tProf: UC.tProf, tM: { value: null as THREE.Texture | null }, tN: { value: null as THREE.Texture | null },
+    t3: { value: ruido3d() }, uMapa: { value: new THREE.Vector4() }, uOlho: UC.uOlho, uFrente: UC.uFrente, uLuz: U.uLuz, uVento: U.uVento, uPasso: { value: new THREE.Vector2() }, uT: U.uT, uYMapa: { value: 0 }, uTemCopa: { value: 0 }, uFundura: UC.uFundura, uVolta: UC.uVolta, uCaixa: UC.uCaixa,
+  };
+  const quad = new THREE.BufferGeometry();
+  quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+  quad.setIndex([0, 1, 2, 0, 2, 3]);
+  const marcha = new THREE.Mesh(quad, new THREE.RawShaderMaterial({
+    name: 'chama-marcha', glslVersion: THREE.GLSL3, uniforms: UV, fragmentShader: MARCHA, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    vertexShader: 'precision highp float; uniform vec4 uCaixa; uniform mat4 uVolta; in vec3 position; out vec2 vU; out vec4 vPerto, vLonge; void main() { vec2 p = mix(uCaixa.xy, uCaixa.zw, position.xy); vU = p * 0.5 + 0.5; vPerto = uVolta * vec4(p, -1.0, 1.0); vLonge = uVolta * vec4(p, 1.0, 1.0); gl_Position = vec4(p, 0.0, 1.0); }',
+  }));
+  marcha.frustumCulled = false;
+  const cenaM = new THREE.Scene();
+  cenaM.add(marcha);
+  const meia = (v: Float32Array): Uint16Array => { const u = new Uint16Array(v.length); for (let i = 0; i < v.length; i++) if (v[i]) u[i] = THREE.DataUtils.toHalfFloat(v[i]); return u; };
+  const folha = (w: number, h: number): THREE.DataTexture => {
+    const t = new THREE.DataTexture(new Uint16Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    return t;
+  };
+  return {
+    material: marcha.material, uniforms: UV,
+    pintar(r: THREE.WebGLRenderer, cam: THREE.Camera, mapa: MapaDoVolume, base: readonly [number, number, number], fumo: THREE.WebGLRenderTarget, para: THREE.WebGLRenderTarget): void {
+      if (!tM || !tN || tM.image.width !== mapa.largura || tM.image.height !== mapa.altura) { tM?.dispose(); tN?.dispose(); tM = folha(mapa.largura, mapa.altura); tN = folha(mapa.largura, mapa.altura); vez = -1; }
+      if (vez !== mapa.vez) {
+        vez = mapa.vez;
+        tM.image.data = meia(mapa.baixo) as never; tM.needsUpdate = true;
+        if (mapa.temCopa || UV.uTemCopa.value) { tN.image.data = meia(mapa.copa) as never; tN.needsUpdate = true; }
+      }
+      UV.tM.value = tM; UV.tN.value = tN;
+      UV.uTemCopa.value = mapa.temCopa ? 1 : 0;
+      UV.uMapa.value.set(1 / mapa.celulas, 1 / mapa.fileiras, (base[0] - mapa.origem[0]) / mapa.celulas, (base[2] - mapa.origem[1]) / mapa.fileiras);
+      UV.uYMapa.value = mapa.yBase - base[1];
+      const n = Math.min(MAX, mapa.nCaixas), q = Q.array, y = Y.array;
+      for (let i = 0; i < n; i++) {
+        const p = i * CAMPOS_DA_CAIXA, c = mapa.caixas;
+        q[i * 4] = c[p] - base[0]; q[i * 4 + 1] = c[p + 1] - base[2]; q[i * 4 + 2] = c[p + 2]; q[i * 4 + 3] = c[p + 3] - base[1]; y[i] = c[p + 4] - base[1];
+      }
+      Q.needsUpdate = Y.needsUpdate = true;
+      geo.instanceCount = n;
+      if (alvoI.width !== para.width || alvoI.height !== para.height) alvoI.setSize(para.width, para.height);
+      UV.uPasso.value.set(1 / para.width, 1 / para.height);
+      [UV.tFumo.value, UV.tFumoF.value] = fumo.textures;
+      const auto = r.autoClear;
+      r.setRenderTarget(alvoI);
+      r.setClearColor(new THREE.Color(1000, 1000, 1000), 1000);
+      r.render(cenaI, cam);
+      r.setClearColor(0, 0);
+      r.setRenderTarget(para);
+      r.render(cenaM, cam);
+      r.autoClear = auto;
+    },
+  };
+}
+void POR_METRO;
