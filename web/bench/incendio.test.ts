@@ -160,7 +160,7 @@ function comPulo(bioma: 'campo' | 'floresta', quando: number | null, k: number):
   const amb: AmbienteFogo = { vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: 0.3, crescimento: 0, dias: 0, ventoEm: (x, z) => vento.vetor({ x: k * 7 + x + 0.5, y: k * 3 + z + 0.5 }) };
   fogo.acender({ x: 10, y: 10 }, amb);
   let pulou = false;
-  for (let t = 0; t < 60; t += DT) {
+  for (let t = 0; t < 400 && fogo.queimando(); t += DT) {
     if (quando !== null && !pulou && t >= quando) {
       // O meio da linha do pulo passa a 1,2 m do fogo.
       const a = { x: c.x - 1.2 * Math.sin(rumo) - 1.5 * Math.cos(rumo), y: c.y + 1.2 * Math.cos(rumo) - 1.5 * Math.sin(rumo) };
@@ -188,7 +188,7 @@ describe.runIf(LIGADO)('a queimada que fica', () => {
     for (const lugar of LUGARES.slice(0, 4)) {
       const [semente, ox, oz] = lugar, { mapa, veg } = preparar(lugar), fogo = fogoDaJanela(mapa, veg, [], fogoJson), q = new Queimada(fogoJson), amb: AmbienteFogo = { vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: 0.9, crescimento: 1, dias: DT / 386 };
       for (let r = 0; r < 30 && !fogo.queimando(); r++) fogo.acender({ x: 40 + r, y: 40 }, amb);
-      for (let t = 0; t < 60; t += DT) { fogo.passo(DT, amb); q.passo(fogo, amb); }
+      for (let t = 0; t < 600 && fogo.queimando(); t += DT) { fogo.passo(DT, amb); q.passo(fogo, amb); }
       const texto = q.texto(fogo), nova = (dx: number): Fogo => { const j = preparar([semente, ox + dx, oz]); return fogoDaJanela(j.mapa, j.veg, [], fogoJson); }, trocas: string[] = [];
       let antes = fogo;
       for (const dx of [16, 32, 480, 0]) {

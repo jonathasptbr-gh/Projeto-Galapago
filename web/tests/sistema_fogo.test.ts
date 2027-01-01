@@ -456,7 +456,7 @@ it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
   expect(n).toBeGreaterThan(200);
   // Já crescido: a cena se mede nos primeiros segundos.
   expect(m.fogo.testes.grade().calor.reduce((s, c) => s + c)).toBeGreaterThan(0.5 * n);
-  for (let x = 0; x < LADO; x++) for (let z = 0; z < LADO; z++) if (m.fogo.testes.queimando(x + 0.5, z + 0.5)) expect(Math.hypot(x + 0.5 - 20, z + 0.5 - 20)).toBeGreaterThan(1);
+  for (let x = 0; x < LADO; x++) for (let z = 0; z < LADO; z++) if (m.fogo.testes.queimando(x + 0.5, z + 0.5)) { const r = Math.hypot(x + 0.5 - 20, z + 0.5 - 20); expect(r).toBeGreaterThan(1); expect(r).toBeLessThan(9.8); }
   for (let k = 0; k < LADO; k++) m.fogo.testes.grade().acender({ x: k, y: 40 }, AMBIENTE_NEUTRO);
   const cheio = m.fogo.testes.grade().queimando();
   m.fogo.testes.manterAceso();

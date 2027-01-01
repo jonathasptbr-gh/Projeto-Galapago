@@ -117,6 +117,7 @@ describe('a mancha queimada não mostra a grade', () => {
     const g = new Fogo(13, 13, f.origem as [number, number], 42, fogoJson);
     g.definirCelula({ x: 6, y: 6 }, fichaDaCelula('floresta', null, true, fogoJson));
     g.acender({ x: 6, y: 6 }, VERDE);
+    for (let t = 0; t < 12; t += 0.1) g.passo(0.1, VERDE);
     mostrar(g);
     em = await mancha();
     expect((brasa(em(...meio)) as unknown as number[])[0]).toBeGreaterThan(0.2);

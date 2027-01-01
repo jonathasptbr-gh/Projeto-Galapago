@@ -86,6 +86,20 @@ describe('o ritmo do fogo', () => {
     }
   });
 
+  it.each(SEMENTES)('o mato que esquentou e não pegou esfria no mesmo passo lento, em segundos (semente %i)', (s) => {
+    const f = aceso(s, 'campo'), ao_lado = MEIO + 1;
+    for (let t = 0; t < 8; t += 0.1) f.passo(0.1, VERAO);
+    f.restaurar(MEIO, 0, 0, 0);
+    f.calor[MEIO] = 0;
+    const quente = f.aquecimento[ao_lado];
+    expect(quente).toBeGreaterThan(0.1);
+    for (let t = 0; t < 1; t += 0.1) f.passo(0.1, VERAO);
+    expect(quente - f.aquecimento[ao_lado]).toBeCloseTo(0.1, 1);
+    for (let t = 0; t < 15; t += 0.1) f.passo(0.1, VERAO);
+    expect(f.aquecimento[ao_lado]).toBe(0);
+    expect(f.queimando()).toBe(0);
+  });
+
   it('a brasa só sai da chama crescida', () => {
     const sempre = { ...fogoJson, brasa: { ...fogoJson.brasa, chance_capim: 1, chance_arbusto: 1, chance_arvore: 1 } };
     for (const s of SEMENTES) {

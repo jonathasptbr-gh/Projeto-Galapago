@@ -444,8 +444,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       const trocou = fogo !== fogoChao;
       tChao -= dt;
       tBrasa -= dt;
-      // A brasa do chão esfria, e a célula apagada no meio vira, sem mudar a versão do fogo.
-      if (trocou || ((fogo.versao !== versaoChao || tBrasa <= 0) && tChao <= 0)) {
+      // A marca que se abre com a chama, a brasa que esfria e a célula apagada no meio andam sem mudar a versão do fogo.
+      if (trocou || ((fogo.versao !== versaoChao || fogo.temQuentes || tBrasa <= 0) && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
         tBrasa = REFRESCO_BRASA_S;
         pintarQueimaChao(fogo, !comChama);
