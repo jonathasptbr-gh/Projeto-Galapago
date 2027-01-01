@@ -103,6 +103,19 @@ describe('o ângulo que a CÂMERA AUTO lê', () => {
 });
 
 describe('o centro segue o dedo', () => {
+  it('o ângulo que a câmera lê é o do centro, e não se inverte no quadro lento, antes de o joystick decidir', () => {
+    const m = new Dedos();
+    m.descer();
+    m.arrastar(60);
+    for (const dx of [80, 100, 140]) {
+      m.dedo = v2(m.dedo.x + dx, m.dedo.y);
+      m.caminho.mover(1, m.dedo, m.ms);
+      expect(m.caminho.angulo(), `${dx} px`).toBeCloseTo(Math.PI / 2, 6);
+      m.quadro();
+    }
+    m.arrastar(-RAIO * 1.6, 0, 40);
+    expect(m.caminho.angulo()).toBeCloseTo(-Math.PI / 2, 6);
+  });
   it('a meia-volta custa o mesmo, por mais longe que o dedo tenha ido: o raio e a beira; a virada de lado também', () => {
     for (const hz of [60, 120, 240]) for (const mm of [20, 40, 80]) {
       const volta = new Dedos().virar(mm, 40, 180, hz), lado = new Dedos().virar(mm, 40, 90, hz);
