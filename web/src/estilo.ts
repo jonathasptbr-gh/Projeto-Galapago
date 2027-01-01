@@ -241,7 +241,7 @@ export interface EstiloChao {
 export interface EstiloCriatura {
   escuro: string;
   claro: string;
-  /** O dorso com neve em volta: mais escuro que ela. */
+  /** O pelo com neve em volta. */
   claroNeve: string;
   /** Quanto a mais da luz do céu do quadro ela recebe de dia, sem neve em volta (0 = como tudo; 1 = o dobro). De noite, nada. */
   realce: number;
@@ -406,9 +406,9 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     absorcaoTurva: [7, 8, 11],
   },
   criatura: {
-    escuro: '#22100a',
-    claro: '#fffaf2',
-    claroNeve: '#b3a38f',
+    escuro: '#8f6a68',
+    claro: '#ffffff',
+    claroNeve: '#fdfdff',
     realce: 1,
     mancha: 0.16,
     rugosidade: 1,

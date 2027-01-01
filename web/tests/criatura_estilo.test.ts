@@ -65,7 +65,8 @@ describe('material pintado da criatura', () => {
       expect(s.vertexShader).toContain('(position - uCriaturaMin) * uCriaturaInvTam');
       expect(s.vertexShader).toContain('#include <skinning_vertex>');
       expect(s.fragmentShader).toContain('diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa)');
-      expect(s.fragmentShader).toContain('massa = manto * (0.92 + 0.08 * massa)'); // LC3: o claro só no dorso
+      // Albino: fora do focinho, o corpo todo fica a menos de um quinto do caminho até a cor marcada.
+      expect(s.fragmentShader).toContain('massa = smoothstep(0.03, 0.13, p.y) * (0.86 + 0.14 * manto) * (0.96 + 0.04 * massa)');
       // O realce é a luz do céu do quadro, a mesma de todos: sem ela, não há brilho nenhum (o `emissive` do modelo é preto).
       for (const f of corpo) expect(f.mat.emissive.getHex()).toBe(0);
       expect(s.fragmentShader.match(/totalEmissiveRadiance [+*]?= .*/g)).toEqual(['totalEmissiveRadiance = emissive;', 'totalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCriaturaRealce;']);
@@ -78,7 +79,7 @@ describe('material pintado da criatura', () => {
     }
   });
 
-  it('o pelo segue o mundo: na neve o dorso escurece e perde o realce; de noite o realce some', () => {
+  it('o pelo segue o mundo: na neve segue branco e perde o realce; de noite o realce some', () => {
     const mat = new THREE.MeshStandardMaterial();
     mat.name = 'Main';
     const e = ESTILO_PADRAO.criatura, geo = new THREE.BoxGeometry(), root = new THREE.Group();
@@ -91,7 +92,10 @@ describe('material pintado da criatura', () => {
     for (const noite of [0, 0.5, 1]) expect(em(1, noite)).toEqual([e.claroNeve.slice(1), 0]);
     expect(e.realce).toBeGreaterThan(0);
     const lum = (hex: string): number => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
-    expect(lum(e.claroNeve)).toBeLessThan(lum(e.claro) * 0.6);
+    // Branco de verdade, com ou sem neve, e o focinho marcado, quase sem rosa.
+    for (const c of [e.claro, e.claroNeve]) expect(lum(c)).toBeGreaterThan(0.95);
+    expect(lum(e.escuro)).toBeLessThan(0.3);
+    expect(new THREE.Color(e.escuro).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).s).toBeLessThan(0.25);
     // Sem salto: em passos de 1/20, cada degrau é uma fração pequena do caminho.
     for (let i = 1; i <= 20; i++) {
       expect(Math.abs(em(i / 20, 0)[1] - em((i - 1) / 20, 0)[1])).toBeLessThan(0.06 * e.realce);

@@ -123,23 +123,17 @@ A pedra é a camada de rocha que chega à superfície. É feita de blocos assent
 
 Arquivos: `criatura_estilo.ts`, `sim/normal_macia.ts`
 
-O dorso é marfim; pernas, focinho e ponta da cauda, castanho escuro (`criatura` em `estilo.json`). As manchas ficam presas à posição de repouso da pele e acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
+O corpo do jogador é sempre albino ([conceito](../conceito/nucleo.md#formas)): o pelo é branco, com pernas e ponta da cauda um tom abaixo, e só o focinho e os olhos são marcados (`criatura` em `estilo.json`). As manchas ficam presas à posição de repouso da pele e acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
 
 - **Realce:** o pelo recebe a luz do céu do quadro (`uElCeu`) mais uma vez (`realce`). Como é a mesma luz da cena, ele escurece com a chuva; de noite o realce some, para ela não brilhar. De dia o pelo devolve mais luz do que recebe, de propósito: é o que a faz ser achada na mata.
-- **Na neve** (`neveNaVista`) o dorso vai a `claro_neve`, um pardo sem laranja, e o realce some: ela se lê mais escura que o chão.
+- **Na neve** (`neveNaVista`) o pelo vai a `claro_neve` e o realce some: ela segue branca, e quem a separa do chão são a sombra, o focinho e os olhos.
 - Só os materiais `Main` e `Main_Light` do modelo mudam. Olhos e nariz ficam com a cor e o brilho do GLB.
 - **Normal macia** (`amaciarCorpo`, no corpo todo, olhos e nariz também): o GLB tem uma normal por face, e o dorso leria em placas. Ao ler o arquivo, cada vértice passa à média das faces vizinhas até a dobra `DOBRA_MACIA`; a mais fechada (orelha, focinho, garra) segue em quina. Não soma triângulo.
 - Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam: quem a caça não vê diferença.
 
-Diferença de claridade (L de 0 a 100) entre o dorso e o que está em volta:
-
-| campo e mata | na água | chuva na mata | neve ao sol | lua cheia | lua nova | incêndio |
-|---|---|---|---|---|---|---|
-| +21 | +7 | +9 | −16 | +14 | +15 | +11 |
-
-- **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o marfim, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
-- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade, valia também de noite e fazia o marfim devolver mais luz do que recebia.
-- **Limite:** nadando ela se destaca menos. Com neve caindo, o dorso fica perto do chão: quem a separa são as pernas, o focinho e a cauda escuros.
+- **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o branco, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
+- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade, valia também de noite e fazia o pelo devolver mais luz do que recebia.
+- **Limite:** nadando e na neve ela se destaca menos.
 
 **Conferir:** testes `criatura_estilo.test.ts` e `normal_macia.test.ts`.
 

@@ -22,8 +22,7 @@ export function amaciarCorpo(root: THREE.Object3D): void {
 
 /**
  * E7: pinta o pelo do Lobo.glb, não o modelo. O GLB não tem textura/UV:
- * o dorso claro se separa do chão, e pernas, focinho e ponta da cauda escuros,
- * da neve (LC3), com manchas contínuas.
+ * ele é branco, como todo corpo do jogador, com o focinho marcado.
  * Posição BIND (antes do skinning) prende a tinta à pele durante a animação.
  * Entra ANTES da luz PBR, sem contorno, toon, textura ou passe extra. O realce é a
  * luz do céu do quadro recebida de novo: escurece com a chuva e some de noite, quando ela não pode brilhar.
@@ -92,9 +91,9 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (n
         float mancha = sin(p.y * 9.0 + sin(p.z * 5.0)) * cos(p.x * 5.0 + p.z * 4.0);
         // No bind do GLB a altura é Z (o mesh gira -90° em X), NÃO Y.
         massa = clamp(massa + uCriaturaMancha * (0.65 * mancha + 0.35 * (p.z - 0.5)), 0.0, 1.0);
-        // Dorso claro, que a luz do céu acende; pernas, focinho e ponta da cauda escuros (Y vai do focinho à cauda).
-        float manto = smoothstep(0.42, 0.60, p.z) * smoothstep(0.06, 0.16, p.y) * (1.0 - smoothstep(0.86, 0.95, p.y));
-        massa = manto * (0.92 + 0.08 * massa);
+        // Albino: o pelo branco, que a luz do céu acende; só o focinho marcado, e pernas e ponta da cauda um tom abaixo (Y vai do focinho à cauda).
+        float manto = smoothstep(0.42, 0.60, p.z) * (1.0 - smoothstep(0.86, 0.95, p.y));
+        massa = smoothstep(0.03, 0.13, p.y) * (0.86 + 0.14 * manto) * (0.96 + 0.04 * massa);
         diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa);
         totalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCriaturaRealce;`
       ).replace(
