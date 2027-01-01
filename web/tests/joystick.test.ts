@@ -239,6 +239,29 @@ describe('a virada rápida', () => {
       for (const x of o.slice(n - 1 - falta, q)) expect(lado(x.dir), nome).toBeLessThan(-0.8);
     }
   });
+  it('o arco do polegar e o ruído da tela não a atrapalham, e a volta que começa devagar vira quando acelera', () => {
+    for (const hz of [60, 120, 240]) for (const s of [1, -1]) for (const ruido of [0, 1]) {
+      const treme = (n: number): number => (ruido / M) * Math.sin(n * 7919), R = 40;
+      const arco = soma(espera(foi(30), 400), 0.12, hz, (t) => v2(-R * Math.sin((t * 90) / R) + treme(t * 31), s * R * (1 - Math.cos((t * 90) / R)) + treme(t * 17)));
+      expect(ordens(arco).at(-1)!.dir.x, `arco a ${hz} Hz`).toBeLessThan(-0.9);
+      const e = soma(espera(foi(30), 400), 0.12, hz, (t) => v2(-50 * t, 0)), n = ordens(e).length;
+      expect(ordens(e).at(-1)!.dir.x).toBeCloseTo(1, 6);
+      const o = ordens(soma(e, 0.025, hz, (t) => v2(-160 * t, 0)));
+      expect(o.length).toBeGreaterThan(n);
+      expect(o.at(-1)!.dir.x, `acelera a ${hz} Hz`).toBeCloseTo(-1, 6);
+    }
+  });
+  it('a volta que começa torta e endireita vira; a que corta de um rumo a outro, de lado ou pouco atrás, não pula', () => {
+    for (const hz of [60, 120, 240]) for (const s of [1, -1]) {
+      // Um gancho de 2 mm para o lado, em 12 mm de volta.
+      const e = soma(espera(foi(30), 400), 0.12, hz, (t) => v2(-100 * t, s * Math.min(2, 120 * t)));
+      expect(ordens(e).at(-1)!.dir.x, `gancho a ${hz} Hz`).toBeLessThan(-0.9);
+      for (const ate of [60, 90, 100, 110]) for (const vel of [100, 200]) {
+        const a = (s * ate * Math.PI) / 180, R = J.raio_mm, x = R * (Math.cos(a) - 1), y = R * Math.sin(a), longe = Math.hypot(x, y);
+        igual(soma(espera(foi(30), 400), longe / vel, hz, (t) => v2((x * t * vel) / longe, (y * t * vel) / longe)), `até ${ate} a ${vel} mm/s, ${hz} Hz`);
+      }
+    }
+  });
   it('ao passo, vira ao passo; de volta, vira outra vez', () => {
     const e = espera(foi(5), 300);
     mao(e, 7, 90, 180, 120);

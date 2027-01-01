@@ -37,7 +37,7 @@ const A_FRENTE_PX = 4096;
 /** Quanto tempo (ms) para trás o rastro do dedo guarda, e o intervalo entre eventos depois do qual ele recomeça: o dedo parou, ou o quadro travou. */
 const RASTRO_MS = 200, FURO_MS = 50;
 /** Quanto a volta do dedo pode sair da reta, em fração dela: mais que isto é curva. */
-const CURVA = 0.1;
+const CURVA = 0.2;
 /** Mais depressa que isto (mm/s) não é dedo: são eventos velhos que chegaram juntos, com a mesma hora. */
 const DEDO_MAX_MM_S = 3000;
 
@@ -118,7 +118,7 @@ export function criarJoystick(
    * A virada rápida: o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha, com o
    * centro posto atrás dele. A volta conta de onde ele esteve mais longe do centro; a hora é a dos eventos, e o atraso deles não a muda.
    */
-  function virar(p: Vec2, t: number): boolean {
+  function virar(p: Vec2, t: number): void {
     const { recuo_mm, mm_s, leque_graus } = cfg.joystick.virada, recuo = recuo_mm * PX_POR_MM;
     let k = 0, longe = 0, perto = rastro.length - 1;
     for (const [i, r] of rastro.entries()) {
@@ -126,24 +126,22 @@ export function criarJoystick(
       if (d >= longe) [longe, k] = [d, i];
     }
     const de = rastro[k].p, volta = sub(p, de), andou = distance(p, de);
-    if (longe <= cfg.limiares.toque_max_px || andou < recuo) return false;
-    if (dot(sub(de, centro), volta) > -longe * andou * Math.cos((leque_graus * Math.PI) / 180)) return false;
-    if (rastro.some(({ p: q }, i) => i > k && Math.abs(volta.x * (q.y - de.y) - volta.y * (q.x - de.x)) > CURVA * andou * andou)) return false;
+    if (longe <= cfg.limiares.toque_max_px || andou < recuo) return;
+    if (dot(sub(de, centro), volta) > -longe * andou * Math.cos((leque_graus * Math.PI) / 180)) return;
+    if (rastro.some(({ p: q }, i) => i > k && Math.abs(volta.x * (q.y - de.y) - volta.y * (q.x - de.x)) > CURVA * andou * andou)) return;
     while (distance(rastro[perto].p, p) < recuo / 2) perto--;
     const v = (distance(rastro[perto].p, p) / PX_POR_MM / (t - rastro[perto].t)) * 1000;
-    if (!(v >= mm_s && v <= DEDO_MAX_MM_S)) return false;
-    centro = sub(p, mul(volta, longe / andou));
-    return true;
+    if (v >= mm_s && v <= DEDO_MAX_MM_S) centro = sub(p, mul(volta, longe / andou));
   }
   /** O centro e o rastro, com o dedo em `p`. */
   function seguir(p: Vec2, t: number): void {
-    const ultimo = rastro[rastro.length - 1];
+    const ultimo = rastro[rastro.length - 1], ja = centro;
     // Não se sabe quando ele saiu dali, nem se veio reto: fica o lugar, sem a hora.
     if (t - ultimo.t > FURO_MS) rastro = [{ p: ultimo.p, t: -Infinity }];
-    const virou = anda.gestos.desenhando() && virar(p, t), ja = centro;
+    if (anda.gestos.desenhando()) virar(p, t);
     centro = puxado(centro, p, raio);
     // Com o centro noutro lugar, a volta só pode começar daqui.
-    if (virou || centro !== ja) rastro = [];
+    if (centro !== ja) rastro = [];
     while (rastro.length > 1 && t - rastro[1].t > RASTRO_MS) rastro.shift();
     rastro.push({ p: { ...p }, t });
     // Com ela andando, junto do centro: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
