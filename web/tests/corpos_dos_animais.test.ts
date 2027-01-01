@@ -87,6 +87,30 @@ describe('a bola de pelo', () => {
     }
   });
 
+  it.each(['parado', 'andar', 'correr'] as const)('%s, a sombra encosta na base: a folga do mapa não a come', (nome) => {
+    // O que `mundo_chunks.ts` dá ao sol: o `bias` vezes o fundo da câmera da sombra, e o `normalBias` (m).
+    const FOLGA = 0.0004 * 179, NORMAL = 0.04;
+    const a = nova(), raio = new THREE.Raycaster(), { malha } = a.corpo;
+    posar(a, nome, 0);
+    const geo = new THREE.BufferGeometry().setFromPoints(pele(a)), de = (side: THREE.Side): THREE.Mesh => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side }));
+    // O raio vai do chão ao sol: a face que o passe desenha de frente, ele acerta por trás.
+    const grava = (malha.material as THREE.Material).shadowSide ?? THREE.BackSide, inteira = de(THREE.DoubleSide);
+    const gravada = de(grava === THREE.FrontSide ? THREE.BackSide : grava === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
+    for (const graus of [25, 45, 65]) {
+      const e = (graus * Math.PI) / 180, sol = new THREE.Vector3(Math.cos(e), Math.sin(e), 0);
+      let sombra = 0, clara = 0;
+      for (let x = -0.5; x <= 0.2; x += 0.02) for (let z = -0.2; z <= 0.2; z += 0.02) {
+        raio.set(new THREE.Vector3(x, 0.001, z), sol);
+        if (!raio.intersectObject(inteira).length) continue;
+        sombra++;
+        raio.ray.origin.y += NORMAL;
+        if (!raio.intersectObject(gravada).some((h) => h.distance > FOLGA)) clara++;
+      }
+      expect(sombra, `${graus}`).toBeGreaterThan(50);
+      expect(clara / sombra, `${graus}`).toBeLessThan(0.25);
+    }
+  });
+
   it('as poses que se repetem são contínuas na volta do ciclo', () => {
     const a = nova();
     for (const n of ['parado', 'andar', 'correr', 'nadar', 'comer'] as const) {

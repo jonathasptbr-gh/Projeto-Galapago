@@ -52,7 +52,11 @@ export class CorpoAnimal {
   readonly triangulos: number;
   /** Onde cada junta descansa, a partir do pai (m). */
   private readonly descanso: Readonly<Record<string, readonly [number, number, number]>>;
-  private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  /**
+   * A sombra sai das faces viradas para o sol. Das de trás, que é o de sempre do three, sairia da barriga, a menos da folga do
+   * mapa (`bias`) do chão: a sombra sumiria junto ao corpo e ele pareceria no ar.
+   */
+  private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, shadowSide: THREE.FrontSide });
   private readonly realce = { value: DADOS.realce };
   private readonly semNeve = new THREE.Color('#ffffff');
   private readonly comNeve: THREE.Color;
