@@ -63,7 +63,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
 | E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir, renascer e escolher o animal; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
 | E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
-| E6j, E6k | **Desequilíbrios; começo e fim** | os primeiros que pioram se ignorados; menu com o animal dormindo, falas do pesquisador e final, em texto cru; quais e o final, a fechar com o operador |
+| E6j, E6k | **Desequilíbrios; começo e fim** | os primeiros que pioram se ignorados; o menu onde a pessoa saiu, falas do pesquisador e final, em texto cru; quais e o final, a fechar com o operador |
 
 ## Mecânicas novas — depois do teste do esqueleto
 

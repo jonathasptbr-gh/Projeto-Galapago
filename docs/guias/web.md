@@ -115,7 +115,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 ## Boot
 Arquivos: `preparo_boot.ts`, `ceder.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
-1. A [abertura](mundo.md#semente-e-abertura) decide a semente. Com a tela da semente à vista, `adiantarAbertura` já busca a flora e o lobo e pede o mundo da semente escrita nela; quem entra noutro mundo larga esse pedido.
+1. A [abertura](mundo.md#semente-e-abertura) decide a semente, e o boot começa na hora, com menu ou sem: o menu só aparece com o mundo pronto atrás dele.
 2. O Worker faz o mapa (`pedirPreparoDoBoot`), que a thread principal adota, e, com o resumo do asset da flora, os 25 chunks. Enquanto isso, ela faz `Mundo`, superfície, água, fogo e as geometrias da flora.
    O mapa e os chunks ficam guardados no aparelho (`janela_guardada`, IndexedDB, `TETO_JANELAS`): quem volta ao mesmo canto os lê, e o Worker só se aquece (`workerMs: 0`). A chave tem o hash do arquivo do Worker, semente, canto, selos e flora. É cálculo, não save: vale no ensaio; no dev, não.
 3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`); entre elas, `ceder` devolve a vez (o Chromium às vezes não dispara um `setTimeout`). O mesmo Worker segue vivo no streaming, já quente. Sem ele, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
@@ -153,14 +153,16 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 ## Painel de opções
 Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`, `limite_quadros.ts`, `sim/ritmo_quadros.ts`
 
-O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
-**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, na abertura e na faixa de girar. O computador fica com o de sempre.
+O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O menu inicial abre o mesmo painel. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
+**Jogador e desenvolvedor:** à vista ficam as três primeiras categorias e **VOLTAR AO MENU**. O resto mora em **DESENVOLVEDOR**, na base: relógio, data, lua, clima, fps e potencial, o CAMINHO e as quatro últimas categorias. Os guias escrevem só `⚙ › TELEPORTE`, sem repetir o DESENVOLVEDOR.
+**Vidro** (`.vidro` e o painel, no `style.css`): o desfoque do que está atrás (`backdrop-filter`) só existe com o menu ou as opções abertos, em poucas superfícies; jogando, nenhum. Sem suporte, o fundo fica mais opaco.
+**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no menu e na faixa de girar. O computador fica com o de sempre.
 
 | categoria | o que tem | guia |
 |---|---|---|
 | IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo; o ensaio dos testes não o mostra | [render](render.md#modo-e-resolução) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
-| CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), [o controle](criatura.md#joystick-invisível), câmera e pulo automáticos, caminho, sensibilidade | [criatura](criatura.md) e [câmera](camera.md) |
+| CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), [o controle](criatura.md#joystick-invisível), câmera e pulo automáticos, sensibilidade | [criatura](criatura.md) e [câmera](camera.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |
@@ -180,12 +182,12 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 ## Versão do jogo
 Arquivos: `versao.ts`
 
-Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, na abertura e no registro (`versao`).
+Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, no menu e no registro (`versao`).
 
 - **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar. P acima de `PATCH_MAXIMO` falha o build e a pede.
 - **P** = `patchInicial` + commits que tocam o que entra no build (`dados/` e `web/`, menos `FORA_DO_BUILD`) desde o último commit que mudou `web/versao.json`. Commit de docs, ferramenta ou teste não muda o número, nem merge.
 - Servidor de desenvolvimento, fora do git ou clone raso sem o commit da série: `0.S.dev`. O CI baixa o histórico inteiro e falha se sair `.dev`.
-- **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙ e abertura: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
+- **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙ e menu: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
 - O build publicado lê `version.json` 5 s depois de abrir, a cada 10 min e ao voltar ao app. Havendo versão mais nova, um ponto no ⚙ avisa e o painel ganha o botão **ATUALIZAR PARA …**, que recarrega.
 - **Conferir:** teste `versao`; e2e `rapido`.
 

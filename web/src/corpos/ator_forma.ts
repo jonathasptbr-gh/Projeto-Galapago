@@ -8,10 +8,10 @@ import { PX_CELULA as PX } from '../streaming_comum';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
 import type { Forma } from './forma';
-import { desvirada, misturarPoses, type Marcha, type NomePose, type NomeVoo, type Pose } from './pose';
+import { RESPIRA_S, desvirada, misturarPoses, type Marcha, type NomePose, type NomeVoo, type Pose } from './pose';
 
-/** Uma pose passa à outra neste tempo (s). */
-const TROCA_S = 0.16;
+/** Uma pose passa à outra neste tempo (s); deitar-se e levantar-se levam mais. */
+const TROCA_S = 0.16, DEITA_S = 0.9;
 /** Devagar, o passo encurta até esta fração dele. */
 const PASSO_CURTO = 0.15;
 /** Largada a corrida, o embalo dela dura enquanto ele vai acima de tantas vezes o trote dele. */
@@ -51,6 +51,8 @@ export class AtorDeForma implements Ator {
   private agora: Pose;
   /** Quanto da troca de pose já foi (0 a 1). */
   private troca = 1;
+  /** E quanto ela leva (s). */
+  private leva = TROCA_S;
   /** A altura do que ele come (m do molde). */
   private alvo = 0;
   /** Quanto andou no chão desde a última marca (m). */
@@ -89,6 +91,7 @@ export class AtorDeForma implements Ator {
     if (nome !== antes || (nome === 'comer' && this.fase >= 1)) {
       this.de = forma.rola ? desvirada(this.agora) : this.agora;
       this.troca = 0;
+      this.leva = nome === 'dormir' || antes === 'dormir' ? DEITA_S : TROCA_S;
       // Do pulo à marcha, ele entra nela pousando.
       if (!(noVoo(nome) && noVoo(antes))) this.fase = nome === 'andar' && antes === 'pular' ? 1 - marcha!.apoio / 2 : 0;
     }
@@ -100,9 +103,9 @@ export class AtorDeForma implements Ator {
     } else if (nome === 'pular') this.fase = m.salto!;
     else if (nome === 'comer') this.fase = this.faseDaBocada(m.dt, come ? faz.quanto : null);
     else if (nome === 'pousar') this.fase = Math.min(1, this.fase + m.dt / dados.tempos.pousar);
-    else this.fase = (this.fase + m.dt / (noVoo(nome) ? dados.voo![nome] : dados.tempos[nome as NoTempo])) % 1;
+    else this.fase = (this.fase + m.dt / (nome === 'dormir' ? RESPIRA_S : noVoo(nome) ? dados.voo![nome] : dados.tempos[nome as NoTempo])) % 1;
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
-    this.troca = Math.min(1, this.troca + m.dt / TROCA_S);
+    this.troca = Math.min(1, this.troca + m.dt / this.leva);
     this.agora = misturarPoses(this.de, noVoo(nome) ? forma.voo!(nome, this.fase) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo }), this.troca);
     this.corpo.aplicar(this.agora);
     if (!m.noChao) return [];
@@ -111,6 +114,7 @@ export class AtorDeForma implements Ator {
   }
 
   private qual(m: Movimento, come: boolean): NomePose | NomeVoo {
+    if (m.dorme) return 'dormir';
     if (m.salto !== null) return 'pular';
     if (m.voo && this.forma.voo) return !m.andando || m.voo.quanto < NO_VOO || !m.voo.sobe ? 'pairar' : m.corpo.correndo() ? 'rasar' : 'voar';
     if (m.nada) return 'nadar';

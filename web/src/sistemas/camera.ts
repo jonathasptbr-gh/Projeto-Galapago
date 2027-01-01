@@ -59,6 +59,15 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   let desceNoVazio = 0;
   /** A última tela (px de CSS). */
   let largura = 0, altura = 0, toque = false;
+  /** A vista se afasta ou se aproxima sozinha até esta altura; `null`: ela é de quem faz a pinça. */
+  let viagem: { readonly de: number; readonly ate: number; readonly s: number; t: number } | null = null;
+
+  function viajar(dt: number): void {
+    if (!viagem) return;
+    viagem.t = Math.min(1, viagem.t + dt / viagem.s);
+    rig.setHeight(THREE.MathUtils.lerp(viagem.de, viagem.ate, THREE.MathUtils.smootherstep(viagem.t, 0, 1)));
+    if (viagem.t === 1) viagem = null;
+  }
 
   /** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
   let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_MONTANHA;
@@ -250,6 +259,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     },
     passo({ real, dt }: Quadro, dela: VistaDela): void {
       if (dela.andou) frente.medir(dela.andou.x, dela.andou.z, dt);
+      viajar(real);
       seguir(dela, real);
       seguirOCaminho(real);
       passarPorCima(dela, real);
@@ -267,7 +277,11 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     olharPara(yaw: number): void {
       rig.yaw = yaw;
     },
-    zoom: (h: number): void => rig.setHeight(h),
+    zoom(h: number): void {
+      viagem = null;
+      rig.setHeight(h);
+    },
+    irAoZoom(ate: number, s: number): void { viagem = { de: rig.height, ate, s, t: 0 }; },
     focar: (x: number, y: number, z: number): void => rig.focusOn(x, y, z),
     chacoalhar: (): void => rig.chacoalhar(),
     fecharNoVeu: (): void => rig.fecharNoVeu(jogo.janela.origem, LARGURA_JANELA),
