@@ -37,7 +37,6 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
   - **No baque,** folhas voando, poeira e galhos miúdos. O toco tem corte redondo, em cor de madeira discreta.
   - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
-- **O fogo é lento e cresce aos poucos** (decidido pelo operador): da fagulha ao incêndio há tempo de lidar com ele, e tudo demora muito mais a queimar do que hoje.
 - **A chama tem a altura do que queima** (decidido pelo operador): baixa no capim, maior no arbusto; só a árvore chega ao máximo de hoje. **A fumaça nasce misturada ao fogo,** não atrás dele, e esconde parte do incêndio.
 - **O fogo que dura seca o que está em volta** (decidido pelo operador): a árvore verde no capim seco acaba pegando, e o fogo grande avança aos poucos pela beira úmida. Em geral vem do jogador, que o alimenta ou seca o lugar além do normal.
 - **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto.

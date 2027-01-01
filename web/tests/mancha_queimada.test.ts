@@ -27,7 +27,7 @@ function queimada(semente: number): Fogo {
   const f = new Fogo(13, 13, [semente % 50, 3], semente, fogoJson);
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('campo', null, false, fogoJson));
   f.acender({ x: 6, y: 6 }, VERDE);
-  rodar(f, 60, VERDE);
+  rodar(f, 300, VERDE);
   return f;
 }
 
@@ -166,7 +166,7 @@ describe('a moita queimada não esconde', () => {
       const sombra = malhaSombraMoitas(sombraDasMoitas(cartoes.filter((p) => p.x === m.x && p.z === m.z), () => 0))!;
       cena.add(sombra);
       const pos = sombra.geometry.getAttribute('position') as THREE.BufferAttribute, inteira = [...pos.array], versao = pos.version;
-      rodar(f, 60, VERDE);
+      rodar(f, 300, VERDE);
       const v = (): void => view.atualizar(f, 0, 1, { x: m.x, z: m.z }, () => 0);
       v();
       expect(f.capimQueimado((Math.floor(m.z) - z) * 80 + Math.floor(m.x) - x)).toBe(1);
@@ -216,7 +216,7 @@ describe('a moita queimada não esconde', () => {
       const esconde = (p: PlantaChao): boolean => abrigoDePlantasDePe(plantas, f, p.x, p.z) >= 0.5;
       expect(plantas.map(esconde)).toEqual([true, true]);
       f.acender({ x: 2, y: 6 }, VERDE);
-      rodar(f, 30, VERDE);
+      rodar(f, 100, VERDE);
       expect(plantas.map(esconde), especie).toEqual([false, true]);
       // O capim volta antes; o arbusto, só depois.
       rebrotar(f, 2);
@@ -248,7 +248,7 @@ describe('a moita queimada não esconde', () => {
     const f = new Fogo(13, 13, [s % 50, 3], s, fogoJson);
     for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('campo', null, false, fogoJson));
     f.acender({ x: 6, y: 6 }, VERDE);
-    rodar(f, 4, VERDE);
+    rodar(f, 40, VERDE);
     mostrar(f);
     const { data } = UNIFORMES_QUEIMA.tQueima.value.image as { data: Uint8Array };
     const em = (x: number, z: number): number => data[(Math.min(12, Math.max(0, z)) * 13 + Math.min(12, Math.max(0, x))) * 4] / 255;

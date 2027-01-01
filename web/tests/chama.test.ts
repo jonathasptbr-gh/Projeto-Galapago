@@ -244,6 +244,8 @@ describe('a fumaça', () => {
     const L = 80, fogo = new Fogo(L, L, [0, 0], semente, fogoJson), regra = new Fumaca(L, L, [0, 0], fogoJson), nuvens = new NuvensDeFumaca(new Rng(semente));
     for (let i = 0; i < L * L; i++) fogo.definirCelula({ x: i % L, y: Math.floor(i / L) }, { capim: i % L < ate ? 1 : 0, arbusto: 0.15, arvore: 0, umidade: 0.15 });
     for (let y = 26; y < 56; y += 3) for (let x = 14; x < ate - 2; x += 3) fogo.acender({ x, y });
+    // As fagulhas já cresceram e se juntam.
+    for (let t = 0; t < 40; t += 0.1) fogo.passo(0.1, AMBIENTE_NEUTRO);
     const campo = new CampoDaChama(L, L, [0, 0]), chao = new ChaoDaChama(L, L, [0, 0], () => 0), foco = { x: 38, z: 40 }, em = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
     const doAr: ArDaFumaca = { foco, leva: () => ({ x: vento * fogoJson.fumaca.leva_ms, y: 0 }), regra: (x, z) => regra.em(x, z) };
     const conta = { aceso: [0, 0], depois: [0, 0], espanta: [0, 0] };

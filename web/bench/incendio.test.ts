@@ -2,8 +2,9 @@
 // até apagar. Diz quantas células queimam por estação (média e pior), quantas ardem ao mesmo tempo, por quanto tempo e quanto
 // custa cada passo da regra na CPU do Node. Não mede desenho; o aparelho é ~4× mais lento que aqui.
 // Diz também quanto o pulo ao lado do fogo pequeno, no verde, o segura.
-// Rodar: `GALAPAGO_INCENDIO=1 tools/bench.sh bench/incendio.test.ts` (fora do CI, ~1 min). `=2` detalha por lugar,
+// Rodar: `GALAPAGO_INCENDIO=1 tools/bench.sh bench/incendio.test.ts` (fora do CI, minutos). `=2` detalha por lugar,
 // `GALAPAGO_INCENDIO_QUANDO=verão` mede só uma estação e `GALAPAGO_INCENDIO_VENTO=2` muda o vento do clima (0,55: dia limpo).
+// O incêndio dura até meia hora de jogo; `GALAPAGO_INCENDIO_S` muda o teto em segundos.
 import { describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
@@ -16,13 +17,13 @@ import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { Queimada } from '../src/sim/queimada';
 import { Vento } from '../src/sim/vento';
 
-const LIGADO = !!process.env.GALAPAGO_INCENDIO, DT = 1 / 30, TETO_S = Number(process.env.GALAPAGO_INCENDIO_S ?? 420);
+const LIGADO = !!process.env.GALAPAGO_INCENDIO, DT = 1 / 30, TETO_S = Number(process.env.GALAPAGO_INCENDIO_S ?? 3000);
 /** Semente e canto da janela. */
 const LUGARES: readonly (readonly [number, number, number])[] = [[42, 0, 0], [42, 320, -240], [7, -160, 96], [7, 480, 480], [1234, 0, -400], [1234, -640, 160], [99, 240, 240], [99, -320, -320], [2024, 80, 560], [2024, -480, 0], [5, 400, 80], [5, -80, -720]];
 /** Rótulo, estação e fração dela. */
 const QUANDO: readonly (readonly [string, number, number])[] = [['primavera', 0, 0.5], ['verão', 1, 0.5], ['outono, começo', 2, 0.1], ['outono, fim', 2, 0.9], ['inverno', 3, 0.5]];
 
-interface Queima { queimadas: number; terra: number; pico: number; segundos: number; msMedio: number; msPior: number; msFumaca: number; enfumacada: number; biomas: Record<string, number> }
+interface Queima { queimadas: number; terra: number; deNovo: number; pico: number; segundos: number; msMedio: number; msPior: number; msFumaca: number; enfumacada: number; biomas: Record<string, number> }
 
 function preparar([semente, ox, oz]: readonly [number, number, number]) {
   const mapa = new GerenciadorJanela(ox, oz, semente).mapa, veg = gerarVegetacaoDaJanela(mapa);
@@ -45,7 +46,7 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
   if (!aceso) return null;
   const fumaca = new Fumaca(L, fogo.altura, fogo.origem, fogoJson), noVento = (x: number, z: number): { x: number; y: number } => vento.vetor({ x, y: z });
   let pico = 0, segundos = 0, soma = 0, n = 0, msPior = 0, somaFumaca = 0, enfumacada = 0;
-  const marca = new Uint8Array(L * fogo.altura);
+  const marca = new Uint8Array(L * fogo.altura), ardia = new Uint8Array(L * fogo.altura);
   for (; segundos < TETO_S; segundos += DT) {
     vento.avancar(DT);
     const t = performance.now();
@@ -60,7 +61,12 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
     msPior = Math.max(msPior, ms);
     if (n % 15) continue;
     let q = 0;
-    for (let i = 0; i < marca.length; i++) if (fogo.calor[i] > 0) { marca[i] = 1; q++; }
+    for (let i = 0; i < marca.length; i++) {
+      const arde = Number(fogo.calor[i] > 0);
+      if (arde && !ardia[i]) marca[i] = Math.min(2, marca[i] + 1);
+      ardia[i] = arde;
+      q += arde;
+    }
     pico = Math.max(pico, q);
     enfumacada = Math.max(enfumacada, fumaca.densidade.reduce((s, d) => s + Number(d >= fogoJson.fumaca.espanta), 0) / fumaca.densidade.length);
     if (!q) break;
@@ -74,8 +80,76 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
     queimadas++;
     biomas[mapa.biomas[z][x]] = (biomas[mapa.biomas[z][x]] ?? 0) + 1;
   }
-  return { queimadas, terra, pico, segundos: Math.round(segundos), msMedio: soma / n, msPior, msFumaca: somaFumaca / n, enfumacada, biomas };
+  return { queimadas, terra, deNovo: marca.reduce((n, v) => n + Number(v > 1), 0), pico, segundos: Math.round(segundos), msMedio: soma / n, msPior, msFumaca: somaFumaca / n, enfumacada, biomas };
 }
+
+/** As larguras (m) cujo segundo se mede. */
+const LARGURAS = [2, 5, 10, 20] as const;
+interface Ritmo { bioma: string; sai: number; ate: number[]; curva: [number, number][] }
+
+/** Da fagulha em diante, no miolo mais seco de cada bioma da janela: o segundo em que o fogo passa de uma célula e de cada largura (o maior lado do que queimou ou arde), e a área e a largura a cada 5 s. */
+function crescer({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, ventoDoClima: number): Ritmo[] {
+  const L = 80, EM = 6, saida: Ritmo[] = [], [ox, oz] = mapa.origem;
+  for (const bioma of ['planicie', 'floresta', 'montanha']) {
+    const fogo = fogoDaJanela(mapa, veg, [], fogoJson), vento = new Vento(ventoJson);
+    vento.ambiente = ventoDoClima;
+    vento.semente = mapa.semente;
+    vento.centro = { x: ox + L / 2, y: oz + L / 2 };
+    vento.avancar(20);
+    const amb: AmbienteFogo = {
+      vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: securaDoTempo(1, 0.5, 0, fogoJson), crescimento: 1, dias: DT / 386,
+      neveEm: (x, z) => superficie.neveEm(ox + x + 0.5, oz + z + 0.5), ventoEm: (x, z) => vento.vetor({ x: ox + x + 0.5, y: oz + z + 0.5 }),
+    };
+    const secas = Uint8Array.from({ length: L * L }, (_, i) => Number(fogo.seca(i, amb, agua)));
+    let onde = -1, mais = 0;
+    for (let z = 16; z < L - 16; z++) for (let x = 16; x < L - 16; x++) {
+      if (!secas[z * L + x] || mapa.biomas[z][x] !== bioma) continue;
+      let n = 0;
+      for (let dz = -EM; dz <= EM; dz++) for (let dx = -EM; dx <= EM; dx++) n += secas[(z + dz) * L + x + dx];
+      if (n > mais) [onde, mais] = [z * L + x, n];
+    }
+    // Numa ilha de seco o fogo não chega a 10 m: ali não há ritmo a medir.
+    if (mais < 0.6 * (2 * EM + 1) ** 2) continue;
+    fogo.acender({ x: onde % L, y: Math.floor(onde / L) }, amb, agua);
+    let sai = Infinity;
+    const ate = LARGURAS.map(() => Infinity), curva: [number, number][] = [];
+    for (let k = 0, t = 0; t < TETO_S && ate[ate.length - 1] === Infinity; t = ++k * DT) {
+      vento.avancar(DT);
+      fogo.passo(DT, amb, agua);
+      let x0 = L, x1 = -1, z0 = L, z1 = -1, n = 0;
+      for (const i of fogo.ativos()) {
+        if (fogo.calor[i] <= 0 && fogo.queimado[i] <= 0) continue;
+        const x = i % L, z = Math.floor(i / L);
+        [x0, x1, z0, z1, n] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z), n + 1];
+      }
+      const largura = Math.max(x1 - x0, z1 - z0) + 1;
+      if (n > 1) sai = Math.min(sai, t);
+      LARGURAS.forEach((m, q) => { if (largura >= m) ate[q] = Math.min(ate[q], t); });
+      if (k % Math.round(5 / DT) === 0) curva.push([n, largura]);
+    }
+    saida.push({ bioma, sai, ate, curva });
+  }
+  return saida;
+}
+
+describe.runIf(LIGADO)('o ritmo do fogo', () => {
+  it('quantos segundos da fagulha a cada largura, no mato seco do verão', { timeout: 600_000 }, () => {
+    const segundos = (t: number[]): string => {
+      const o = t.slice().sort((a, b) => a - b), f = (v: number): string => (v === Infinity ? '—' : v.toFixed(1));
+      return `${f(o[o.length >> 1])} (${f(o[0])} a ${f(o[o.length - 1])})`;
+    };
+    const janelas = LUGARES.map(preparar);
+    for (const [nome, vento] of [['parado', 0], ['dia limpo', 0.55], ['ventania', 2]] as const) {
+      const todos = janelas.map((j) => crescer(j, vento)), r = todos.flat();
+      for (const bioma of ['planicie', 'floresta', 'montanha']) {
+        const b = r.filter((q) => q.bioma === bioma);
+        if (b.length) console.info(`[ritmo] ${nome}, ${bioma} (${b.length}): sai da célula em ${segundos(b.map((q) => q.sai))} s · ${LARGURAS.map((m, k) => `${m} m em ${segundos(b.map((q) => q.ate[k]))}`).join(' · ')}`);
+      }
+      if (process.env.GALAPAGO_INCENDIO === '2') todos.forEach((t, k) => { for (const q of t) console.info(`   ${LUGARES[k].join(',')} ${q.bioma}: a cada 5 s, células/largura ${q.curva.map((c) => c.join('/')).join(' ')}`); });
+      expect(r.length).toBeGreaterThan(6);
+    }
+  });
+});
 
 /** Células que um fogo no verde queima, com um pulo de 3 m ao lado dele `quando` s depois (`null`: sem pulo). */
 function comPulo(bioma: 'campo' | 'floresta', quando: number | null, k: number): number {
@@ -149,7 +223,7 @@ describe.runIf(LIGADO)('o incêndio de um tiro', () => {
     for (const [nome, estacao, fracao] of QUANDO.filter(([q]) => q.includes(process.env.GALAPAGO_INCENDIO_QUANDO ?? ''))) {
       const r = janelas.map((j) => queimar(j, estacao, fracao)), v = r.filter((q) => q !== null);
       const media = (f: (q: Queima) => number): number => v.reduce((s, q) => s + f(q), 0) / v.length, pior = (f: (q: Queima) => number): number => Math.max(...v.map(f));
-      console.info(`[incendio] ${nome}: ${media((q) => q.queimadas).toFixed(0)} células em média, ${pior((q) => q.queimadas)} no pior · parte da terra ${(100 * media((q) => q.queimadas / q.terra)).toFixed(0)} %, pior ${(100 * pior((q) => q.queimadas / q.terra)).toFixed(0)} % · `
+      console.info(`[incendio] ${nome}: ${media((q) => q.queimadas).toFixed(0)} células em média, ${pior((q) => q.queimadas)} no pior, até ${pior((q) => q.deNovo)} delas mais de uma vez · parte da terra ${(100 * media((q) => q.queimadas / q.terra)).toFixed(0)} %, pior ${(100 * pior((q) => q.queimadas / q.terra)).toFixed(0)} % · `
         + `ardem juntas até ${media((q) => q.pico).toFixed(0)}, pior ${pior((q) => q.pico)} · ${media((q) => q.segundos).toFixed(0)} s, pior ${pior((q) => q.segundos)} · passo ${media((q) => q.msMedio).toFixed(3)} ms, pior ${pior((q) => q.msPior).toFixed(2)} · fumaça ${media((q) => q.msFumaca).toFixed(3)} ms, até ${(100 * media((q) => q.enfumacada)).toFixed(0)} % da janela`);
       if (process.env.GALAPAGO_INCENDIO === '2') r.forEach((q, k) => console.info(`   ${LUGARES[k].join(',')}: ${q ? `${q.queimadas} de ${q.terra}, pico ${q.pico}, ${q.segundos} s, ${JSON.stringify(q.biomas)}` : 'não acendeu'}`));
     }

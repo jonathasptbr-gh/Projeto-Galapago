@@ -81,14 +81,14 @@ describe('a grade do fogo', () => {
   it.each([1, 7, 42])('na troca, o fogo aceso e a queimada seguem no mesmo lugar do mundo (semente %i)', (s) => {
     const m = comecar(s);
     m.tiro(24.5, 24.5);
-    m.passo(3);
+    m.passo(30);
     const chamas = (): string[] => { const out: string[] = []; for (let x = 16; x < 40; x++) for (let z = 8; z < 40; z++) if (m.fogo.testes.queimando(x + 0.5, z + 0.5)) out.push(`${x},${z}`); return out; };
     const antes = chamas();
     expect(antes.length).toBeGreaterThan(3);
     m.trocar(16, 8);
     expect(chamas()).toEqual(antes);
     // A queimada fria também passa.
-    m.passo(40);
+    m.passo(250);
     const grade = m.fogo.testes.grade(), marca = grade.queimado[(24 - 8) * LADO + 24 - 16];
     expect([chamas(), marca]).toEqual([[], 1]);
     m.trocar(8, 16);
@@ -189,7 +189,7 @@ describe('o quadro do fogo', () => {
     const resta = (velocidade: number): number => {
       const m = comecar();
       m.tiro(24.5, 24.5);
-      m.passo(12);
+      m.passo(70);
       m.tempo.velocidade = velocidade;
       m.passo(4, 1800);
       const g = m.fogo.testes.grade();
@@ -203,7 +203,7 @@ describe('o quadro do fogo', () => {
     const m = comecar(), todas = Array.from({ length: LADO }, (_, k) => ({ x: 20.5, z: k + 0.5, raio: 1 })) as never[];
     expect(m.fogo.copasDePe(todas, false)).toEqual({ comCopa: todas, refazerChao: false });
     m.tiro(20.5, 24.5);
-    m.passo(20);
+    m.passo(120);
     const comCopa = m.fogo.copas({ ...m.q(), dt: 1 });
     expect(comCopa!.length).toBeLessThan(LADO);
     expect(m.queimadas).toEqual([comCopa!.length]);
@@ -217,7 +217,7 @@ describe('o quadro do fogo', () => {
     m.fogo.aquecer();
     m.fogo.aquecer();
     m.tiro(20.5, 24.5);
-    m.passo(20);
+    m.passo(120);
     const copa = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
     copa.name = 'flora:copa';
     copa.userData.tipo = 'copa';
@@ -264,7 +264,7 @@ describe('a queimada que fica', () => {
   it('o que saiu da janela volta igual, mesmo passando por uma janela já preparada antes', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);
-    m.passo(60);
+    m.passo(300);
     const antes = foto(m, (n) => n);
     expect(antes.length).toBeGreaterThan(10);
     const longe = m.trocar(480, 0);
@@ -275,7 +275,7 @@ describe('a queimada que fica', () => {
     const deLonge = (): void => { Object.assign(m.janela, { origem: { x: 480, y: 0 }, mapa: longe }); m.fogo.mudou.janela(); };
     deLonge();
     m.tiro(500.5, 10.5);
-    m.passo(60);
+    m.passo(300);
     expect(foto(m, (n) => n).length).toBeGreaterThan(10);
     m.trocar(0, 0);
     m.passo(1, 86400);
@@ -286,7 +286,7 @@ describe('a queimada que fica', () => {
   it('o fogo de fora não entra no que a água de agora molha, na troca e ao abrir', () => {
     const alem = (m: ReturnType<typeof montar>, x: number): number => foto(m, (n) => n).filter((k) => Number(k.split(',')[0]) >= x).length;
     const molhada = { largura: LADO, altura: LADO, umidade: new Float32Array(LADO * LADO).fill(1), agua: new Float32Array(LADO * LADO) };
-    const naBorda = (): ReturnType<typeof montar> => { const m = comecar(); m.tempo.estacao = 1; m.trocar(-16, 0); m.tiro(27.5, 24.5); m.passo(25); return m; };
+    const naBorda = (): ReturnType<typeof montar> => { const m = comecar(); m.tempo.estacao = 1; m.trocar(-16, 0); m.tiro(27.5, 24.5); m.passo(300); return m; };
     const abrir = (texto: string, agua: unknown): number => { const n = montar(); n.tempo.estacao = 1; Object.assign(n.janela, { agua }); n.mudancas.queimadaDoSave = () => texto; n.fogo.preparar({ ...n.primeira, estatico: undefined }); return alem(n, 32); };
     const [seco, molhado] = [naBorda(), naBorda()], texto = seco.fogo.guardar();
     expect(abrir(texto, undefined)).toBeGreaterThan(20);
@@ -302,10 +302,10 @@ describe('a queimada que fica', () => {
     const m = comecar();
     m.tempo.estacao = 1;
     m.tiro(24.5, 24.5);
-    m.passo(12);
+    m.passo(120);
     m.trocar(480, 0);
     const saiu = m.fogo.testes.grade().relogio;
-    m.passo(20, 600);
+    m.passo(200, 60);
     m.trocar(0, 0);
     const g = m.fogo.testes.grade(), longe = [...g.ativos()].filter((i) => g.apagouEm[i] > saiu && g.apagouEm[i] < g.relogio - 5 && g.calor[i] <= 0);
     expect(longe.length).toBeGreaterThan(5);
@@ -316,7 +316,7 @@ describe('a queimada que fica', () => {
     const m = comecar();
     m.tempo.estacao = 1;
     m.tiro(3.5, 24.5);
-    m.passo(25);
+    m.passo(300);
     m.passo(8, 600);
     m.trocar(480, 0);
     m.trocar(-16, 0);
@@ -330,7 +330,7 @@ describe('a queimada que fica', () => {
   it('longe dela a queimada rebrota no ritmo da estação', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);
-    m.passo(60);
+    m.passo(300);
     m.trocar(480, 0);
     // 30 dias de primavera.
     m.passo(1, 86400);
@@ -342,7 +342,7 @@ describe('a queimada que fica', () => {
     const m = comecar();
     expect([montar().fogo.guardar(), m.fogo.guardar()]).toEqual(['', '']);
     m.tiro(24.5, 24.5);
-    m.passo(60);
+    m.passo(300);
     const antes = foto(m, Math.round), texto = m.fogo.guardar();
     const n = montar();
     n.mudancas.queimadaDoSave = (s) => (s === 7 ? texto : undefined);
@@ -374,7 +374,7 @@ describe('ferir e fumaça', () => {
     expect([m.fogo.fumaca(24.5, 24.5), m.fogo.temFumaca()]).toEqual([0, false]);
     m.tiro(24.5, 24.5);
     m.abalos.length = 0;
-    m.passo(8);
+    m.passo(45);
     expect(m.fogo.temFumaca()).toBe(true);
     const antes = m.fogo.fumaca(24.5, 24.5);
     expect(antes).toBeGreaterThan(0.4);
@@ -387,14 +387,14 @@ describe('ferir e fumaça', () => {
     expect(m.fogo.fumaca(24.5, 24.5)).toBe(antes);
     // E a que nasce depois fica no fogo dela, no pedaço que só a janela nova tem.
     m.tiro(56.5, 48.5);
-    m.passo(8);
+    m.passo(45);
     expect(m.fogo.fumaca(56.5, 48.5)).toBeGreaterThan(0.4);
   });
 
   it('apagado o fogo, a fumaça some e os bichos têm paz', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);
-    m.passo(120);
+    m.passo(400);
     m.abalos.length = 0;
     m.passo(5);
     expect([m.fogo.testes.grade().queimando(), m.fogo.fumaca(24.5, 24.5), m.abalos.length, m.fogo.temFumaca()]).toEqual([0, 0, 0, false]);
@@ -413,7 +413,7 @@ it('INCÊNDIO NO MATO SECO acende perto dela, fora do alcance do pé, e só se h
   const perto = m.fogo.maisPerto(20, 20, 12)!;
   expect(perto.n).toBe(1);
   expect(perto.d).toBeGreaterThan(5);
-  m.passo(20);
+  m.passo(200);
   expect(m.fogo.maisPerto(20, 20, 60)!.n).toBeGreaterThan(40);
 });
 
@@ -453,7 +453,9 @@ it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
   const m = comecar();
   m.fogo.testes.manterAceso();
   const n = m.fogo.testes.grade().queimando();
-  expect(n).toBeGreaterThan(15);
+  expect(n).toBeGreaterThan(200);
+  // Já crescido: a cena se mede nos primeiros segundos.
+  expect(m.fogo.testes.grade().calor.reduce((s, c) => s + c)).toBeGreaterThan(0.5 * n);
   for (let x = 0; x < LADO; x++) for (let z = 0; z < LADO; z++) if (m.fogo.testes.queimando(x + 0.5, z + 0.5)) expect(Math.hypot(x + 0.5 - 20, z + 0.5 - 20)).toBeGreaterThan(1);
   for (let k = 0; k < LADO; k++) m.fogo.testes.grade().acender({ x: k, y: 40 }, AMBIENTE_NEUTRO);
   const cheio = m.fogo.testes.grade().queimando();

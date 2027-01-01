@@ -15,6 +15,7 @@
  *
  * REGRA (decisões do operador):
  * - acende por `acender` (o tiro de fogo, o raio);
+ * - a célula nasce FAGULHA, e o calor dela cresce aos poucos (operador);
  * - a célula que queima AQUECE as 8 vizinhas; a vizinha acende quando o
  *   aquecimento passa o limiar dela, que sobe com a umidade e cai com a
  *   inflamabilidade (capim seco rápido, mata lenta, úmido quase nunca);
@@ -103,21 +104,23 @@ export const PADRAO = {
   campo: {
     subpasso: 0.1,
     limiar_ignicao: 1.0,
-    taxa_aquecimento: 0.8,
-    esfria_aquecimento: 0.6,
+    taxa_aquecimento: 0.13,
+    esfria_aquecimento: 0.1,
+    calor_da_fagulha: 0.1,
     recupera_calor: 0.2,
-    apaga_sem_combustivel: 1.5,
+    cresce: 0.3,
+    apaga_sem_combustivel: 0.25,
     umidade_nao_queima: 0.85,
     peso_umidade: 4.0,
     jitter_limiar: 0.35,
     diagonal: 0.7,
   },
-  vento: { a_favor: 1.6, contra: 0.15, forte: 0.7, apaga_foco_pequeno: 1.5 },
+  vento: { a_favor: 1.6, contra: 0.15, forte: 0.7, apaga_foco_pequeno: 0.2 },
   clima: { chuva_umidade: 0.8, chuva_apaga: 0.55, chuva_abafa: 1.6, neve_umidade: 0.9, neve_enfraquece: 0.5, agua_apaga: 0.02, secura_desconta: 0.5 },
   camadas: {
-    capim: { inflamavel: 1.0, calor: 0.6, queima_s: 3.0, rebrota_dias: 3.0 },
-    arbusto: { inflamavel: 0.7, calor: 0.8, queima_s: 8.0, rebrota_dias: 7.0 },
-    arvore: { inflamavel: 0.35, calor: 1.0, queima_s: 25.0, rebrota_dias: 28.0 },
+    capim: { inflamavel: 1.0, calor: 0.6, queima_s: 15.0, rebrota_dias: 3.0 },
+    arbusto: { inflamavel: 0.7, calor: 0.8, queima_s: 45.0, rebrota_dias: 7.0 },
+    arvore: { inflamavel: 0.35, calor: 1.0, queima_s: 150.0, rebrota_dias: 28.0 },
   },
   biomas: {
     campo: { capim: 1.0, arbusto: 0.15, umidade: 0.15 },
@@ -166,6 +169,10 @@ const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, f
 const LOTES_DA_REBROTA = 10, DIAS_DO_RODIZIO = 0.002;
 /** A chuva (0..1) que apaga a brasa do chão: a garoa do nublado, não. */
 const CHUVA_NA_BRASA = 0.1;
+/** Com menos que esta parte do que a célula tinha, o que sobrou ou rebrotou na cinza não pega fogo da vizinha: a árvore que arde ao lado o acenderia de novo a cada fio. */
+const PEGA_DE_NOVO = 0.2;
+/** O calor em que a chama já é crescida e pode soltar brasa. */
+const CALOR_DA_BRASA = 0.5;
 
 interface ParCamada {
   inflamavel: number;
@@ -493,6 +500,12 @@ export class Fogo {
     return this.combustivel(i) > 1e-4;
   }
 
+  /** A célula que já queimou quase não tem o que queimar de novo? */
+  private eCinza(i: number): boolean {
+    const { capim, arbusto, arvore } = this.carga;
+    return this.queimado[i] > 0 && this.combustivel(i) < PEGA_DE_NOVO * (capim[i] + arbusto[i] + arvore[i]);
+  }
+
   /** Mato SECO: a estação secou, a célula não é úmida nem verde e tem o que queimar (a terra nua não leva o fogo adiante). */
   seca(i: number, amb: Readonly<AmbienteFogo>, agua?: Agua): boolean {
     const { limiar, carga_minima } = this.cfg.seco, secura = clamp01(amb.secura);
@@ -553,8 +566,14 @@ export class Fogo {
     const pegou = this.acender({ x: i % this.largura, y: Math.floor(i / this.largura) }, { ...AMBIENTE_NEUTRO, secura: 1 });
     // A que só tinha restos não pega: já apagou, e é cinza.
     if (!pegou) this.restaurar(i, ...this.sobraDepois(i, 0));
+    else this.calor[i] = Math.min(this.calorCheio(i), this.calor[i] + this.cfg.campo.recupera_calor * this.cfg.campo.cresce * Math.max(0, this.relogio - em));
     this.ardeu(i, seca ? em : -1, this.relogio, 0);
     this._ativos.add(i);
+  }
+
+  /** O maior calor entre as camadas que ainda ardem na célula. */
+  calorCheio(i: number): number {
+    return CAMADAS.reduce((c, k, b) => (this.acesas[i] & (1 << b) ? Math.max(c, this._par[k].calor) : c), 0);
   }
 
   /** `seca` para a célula que já queima: conta o mato que havia nela, com a umidade `u` já lida. */
@@ -622,10 +641,10 @@ export class Fogo {
     });
     if (!bits) return;
     const seca = this.seca(i, amb, agua);
-    if (seca) this.soltarBrasa(i, bits);
     this.acesaEm[i] = seca ? this.relogio : -1;
     this.acesas[i] = bits;
-    this.calor[i] = calor;
+    // Nasce fagulha, e a chama cresce aos poucos.
+    this.calor[i] = Math.min(calor, this.cfg.campo.calor_da_fagulha);
     this.semBrasa[i] = 0;
     foco.refs++;
     this.aquecimento[i] = 0;
@@ -635,7 +654,7 @@ export class Fogo {
     this.versao++;
   }
 
-  /** O mato seco que pega fogo às vezes solta uma brasa: a sorte é da célula de mundo, e a árvore solta mais. */
+  /** O mato seco em que a chama cresceu às vezes solta uma brasa: a sorte é da célula de mundo, e a árvore solta mais. */
   private soltarBrasa(i: number, bits: number): void {
     const { chance_capim, chance_arbusto, chance_arvore } = this.cfg.brasa;
     const chance = bits & 4 ? chance_arvore : bits & 2 ? chance_arbusto : chance_capim;
@@ -780,22 +799,21 @@ export class Fogo {
         if (!(this.acesas[i] & (1 << b))) return;
         const p = this._par[k];
         const r = Math.max(0, this.resta[k][i] - (this.carga[k][i] / p.queima) * dt);
-        this.resta[k][i] = r;
+        this.resta[k][i] = r > 1e-4 ? r : 0;
         if (r > 1e-4) calor = Math.max(calor, p.calor);
         else this.acesas[i] &= ~(1 << b);
       });
       // O calor é estado: sobe devagar até o das camadas que restam e cai com
       // a chuva e o vento — assim a supressão acumula entre subpassos.
-      if (calor <= 0) {
-        this.calor[i] = Math.max(0, this.calor[i] - cp.apaga_sem_combustivel * dt);
-      } else {
-        // A neve caindo baixa o teto do calor: a chama fraca aquece menos as vizinhas.
-        const anda = cp.recupera_calor * dt;
-        const teto = calor * (1 - cl.neve_enfraquece * clamp01(amb.neve));
-        this.calor[i] = this.calor[i] > teto ? Math.max(teto, Math.min(calor, this.calor[i]) - anda) : Math.min(teto, this.calor[i] + anda);
-      }
-      // Chuva apaga aos poucos; vento forte apaga foco pequeno sem árvore.
-      this.calor[i] = Math.max(0, this.calor[i] - cl.chuva_apaga * clamp01(amb.chuva) * dt);
+      const c = this.calor[i], molha = cl.chuva_apaga * clamp01(amb.chuva) * dt, anda = cp.recupera_calor * dt;
+      // A neve caindo baixa o teto do calor: a chama fraca aquece menos as vizinhas.
+      const teto = calor * (1 - cl.neve_enfraquece * clamp01(amb.neve));
+      if (calor <= 0) this.calor[i] = Math.max(0, c - cp.apaga_sem_combustivel * dt - molha);
+      else if (c > teto) this.calor[i] = Math.max(0, Math.max(teto, Math.min(calor, c) - anda) - molha);
+      // A chama perde para a chuva na hora, e cresce bem mais devagar do que perde.
+      else this.calor[i] = clamp(c + (anda - molha) * (anda > molha ? cp.cresce : 1), 0, teto);
+      if (c < CALOR_DA_BRASA && this.calor[i] >= CALOR_DA_BRASA && this.acesaEm[i] >= 0) this.soltarBrasa(i, this.acesas[i]);
+      // O vento forte apaga o foco pequeno sem árvore.
       const x = i % w, z = Math.floor(i / w);
       const v = amb.ventoEm ? amb.ventoEm(x, z) : amb.vento;
       const forca = amb.ventoEm ? Math.hypot(v.x, v.y) : forcaGlobal;
@@ -822,7 +840,7 @@ export class Fogo {
         const dx = VX[k], dz = VZ[k], nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
         const j = nz * w + nx;
-        if (this.calor[j] > 0 || !this.podeQueimar(j)) continue;
+        if (this.calor[j] > 0 || !this.podeQueimar(j) || this.eCinza(j)) continue;
         const vx = ox + nx + 0.5 - foco.x, vz = oz + nz + 0.5 - foco.z;
         const dist = Math.sqrt(vx * vx + vz * vz);
         // Longe do foco o sorteio do alcance não muda nada: só o mato seco conta.

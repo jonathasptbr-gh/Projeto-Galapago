@@ -18,6 +18,8 @@ import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema, Tela } f
 
 /** O ensaio reacende o fogo em volta dela quando sobram menos células queimando que isto. */
 const FOGO_DO_ENSAIO = 24;
+/** Onde ele o reacende (m dela): na tela em pé e deitada, sem queimar o chão dela. */
+const ANEL_DO_ENSAIO = { de: 2, ate: 9 } as const;
 /** O incêndio de teste começa entre estas distâncias dela (m), no primeiro lugar com `basta` células secas no quadrado de meio lado `em`, ou no mais seco: numa ilha de seco no verde ele não andaria. */
 const INCENDIO_DE_TESTE = { de: 7, ate: 34, em: 4, basta: 55 } as const;
 
@@ -208,11 +210,11 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       },
       manterAceso(): void {
         if (daqui().queimando() >= FOGO_DO_ENSAIO) return;
-        const { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), amb = ambiente(0);
-        for (let k = 0; k < 24; k++) {
-          // Em espiral, de 2 a 9 m: na tela em pé e deitada, sem queimar o chão dela.
-          const a = k * 2.4, r = 2 + (7 * k) / 23;
-          acender(x + Math.cos(a) * r, z + Math.sin(a) * r, amb);
+        const { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), amb = ambiente(0), fogo = daqui(), { de, ate } = ANEL_DO_ENSAIO;
+        for (let dz = -ate; dz <= ate; dz++) for (let dx = -ate; dx <= ate; dx++) {
+          const r = Math.hypot(dx, dz), c = celula(x + dx, z + dz);
+          // A cena se mede logo: o fogo dela já nasce crescido, e não fagulha.
+          if (r >= de && r <= ate && fogo.acender(c, amb, jogo.janela.agua)) fogo.calor[fogo.indice(c)] = fogo.calorCheio(fogo.indice(c));
         }
       },
     },

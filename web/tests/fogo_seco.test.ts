@@ -14,7 +14,7 @@ function campo(semente: number, faixa: BiomaFogo = 'campo', de = 18, ate = 20, o
   return f;
 }
 /** Queima a partir de (6, 9) até apagar; quantas células arderam nas colunas `x0`..`x1`. */
-function queimar(f: Fogo, amb: AmbienteFogo, s = 400): (x0: number, x1: number) => number {
+function queimar(f: Fogo, amb: AmbienteFogo, s = 4000): (x0: number, x1: number) => number {
   f.acender({ x: 6, y: 9 }, amb);
   for (let t = 0; t < s && (f.queimando() || f.brasas.voando.length); t += 0.5) f.passo(0.5, amb);
   return (x0, x1) => { let n = 0; for (let i = 0; i < L * A; i++) if (i % L >= x0 && i % L <= x1 && (f.queimado[i] > 0 || f.calor[i] > 0)) n++; return n; };
@@ -33,13 +33,13 @@ describe('o mato seco', () => {
   });
 
   it('a chuva o para, e o que já queimou não queima de novo', () => {
-    const f = campo(42), n = queimar(f, VERAO, 12), antes = n(0, L - 1);
+    const f = campo(42), n = queimar(f, VERAO, 120), antes = n(0, L - 1);
     for (let t = 0; t < 60; t++) f.passo(0.5, { ...VERAO, chuva: 0.5, secura: 0.45 });
     expect(f.queimando()).toBe(0);
     expect(n(0, L - 1)).toBeLessThan(antes + 40);
     expect(n(0, L - 1)).toBeLessThan(0.7 * L * A);
     f.acender({ x: 34, y: 9 }, VERAO);
-    for (let t = 0; t < 400 && f.queimando(); t++) { f.passo(0.5, VERAO); expect(f.calor[9 * L + 6]).toBe(0); }
+    for (let t = 0; t < 8000 && f.queimando(); t++) { f.passo(0.5, VERAO); expect(f.calor[9 * L + 6]).toBe(0); }
     expect(n(0, L - 1)).toBeGreaterThan(0.9 * L * A);
   });
 
@@ -83,7 +83,7 @@ describe('o verde', () => {
       const d = (i % L) - 12 - Math.floor(i / L);
       if (d >= 0 && d <= 1) g.verdor[i] = 0.6;
     }
-    expect(queimar(f, { ...VERAO, vento: { x: 0.4, y: 0 } }, 60)(0, 17)).toBeGreaterThan(200);
+    expect(queimar(f, { ...VERAO, vento: { x: 0.4, y: 0 } }, 600)(0, 17)).toBeGreaterThan(200);
     const semBrasa = new Fogo(L, A, f.origem, s, { ...fogoJson, brasa: { ...fogoJson.brasa, chance_capim: 0, chance_arbusto: 0, chance_arvore: 0 } });
     for (const h of [f, g]) {
       for (let i = 0; i < L * A; i++) { semBrasa.definirCelula({ x: i % L, y: Math.floor(i / L) }, fichaDaCelula('campo', null, false, fogoJson)); semBrasa.verdor[i] = h.verdor[i]; semBrasa.queimado[i] = 0; }
@@ -93,11 +93,11 @@ describe('o verde', () => {
   });
 
   it('o que chamuscou não reacende a cada fio que rebrota ao lado de uma árvore em chamas', () => {
-    const f = new Fogo(9, 9, [0, 0], 3, fogoJson), amb = { ...VERAO, crescimento: 1, dias: 0.002 };
+    const f = new Fogo(9, 9, [0, 0], 3, fogoJson), amb = { ...VERAO, crescimento: 1, dias: 0.0003 };
     for (let i = 0; i < 81; i++) { f.definirCelula({ x: i % 9, y: Math.floor(i / 9) }, fichaDaCelula('campo', i % 4 === 0 ? 'mata' : null, false, fogoJson)); f.verdor[i] = i % 4 === 0 ? 0 : 0.6; }
     const vezes = new Uint8Array(81), arde = new Uint8Array(81);
     f.acender({ x: 4, y: 4 }, amb);
-    for (let t = 0; t < 900; t++) { f.passo(0.1, amb); for (let i = 0; i < 81; i++) { const a = Number(f.calor[i] > 0); if (a && !arde[i] && Math.hypot((i % 9) - 4, Math.floor(i / 9) - 4) > 4) vezes[i]++; arde[i] = a; } }
+    for (let t = 0; t < 4000; t++) { f.passo(0.1, amb); for (let i = 0; i < 81; i++) { const a = Number(f.calor[i] > 0); if (a && !arde[i] && Math.hypot((i % 9) - 4, Math.floor(i / 9) - 4) > 4) vezes[i]++; arde[i] = a; } }
     expect(Math.max(...vezes)).toBeLessThanOrEqual(2);
   });
 
@@ -139,7 +139,7 @@ describe('a brasa', () => {
   it('o mato verde não solta brasa', () => {
     const f = campo(42);
     f.acender({ x: 6, y: 9 }, PRIMAVERA);
-    for (let t = 0; t < 300; t++) { f.passo(0.1, PRIMAVERA); expect(f.brasas.voando).toEqual([]); }
+    for (let t = 0; t < 3000; t++) { f.passo(0.1, PRIMAVERA); expect(f.brasas.voando).toEqual([]); }
   });
 
   it('anda com o vento do lugar dela, cai na hora e respeita o teto', () => {
@@ -155,7 +155,7 @@ describe('a brasa', () => {
 
   it('passa a troca de janela no mesmo lugar do mundo, e o fogo segue igual ao que não trocou', () => {
     const f = campo(7), g = campo(7), voo = (h: Fogo): number[][] => h.brasas.voando.map((v) => [v.x, v.z]);
-    for (const h of [f, g]) { h.acender({ x: 6, y: 9 }, VENTANIA); for (let t = 0; t < 400 && !voo(h).length; t++) h.passo(0.1, VENTANIA); }
+    for (const h of [f, g]) { h.acender({ x: 6, y: 9 }, VENTANIA); for (let t = 0; t < 4000 && !voo(h).length; t++) h.passo(0.1, VENTANIA); }
     expect(voo(f).length).toBeGreaterThan(0);
     const nova = campo(7);
     nova.copiarSobreposicaoDe(f, 0, 0);
@@ -164,7 +164,7 @@ describe('a brasa', () => {
     const andou = new Fogo(L, L, [f.origem[0] + 3, f.origem[1] - 2], 7, fogoJson);
     andou.copiarSobreposicaoDe(f, 3, -2);
     expect(voo(andou)).toEqual(voo(f));
-    for (let t = 0; t < 200; t++) { nova.passo(0.1, VENTANIA); g.passo(0.1, VENTANIA); }
+    for (let t = 0; t < 2000; t++) { nova.passo(0.1, VENTANIA); g.passo(0.1, VENTANIA); }
     expect([...nova.queimado]).toEqual([...g.queimado]);
     expect(nova.brasas.voando.length).toBe(g.brasas.voando.length);
   });

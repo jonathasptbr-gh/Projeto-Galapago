@@ -340,7 +340,7 @@ describe('a passagem de arder para apagada', () => {
     expect(a.rebrotou[i]).toBe(0);
     b.rebrotou[i] = 0.9;
     expect(b.acender({ x: 12, y: 12 })).toBe(true);
-    for (let t = 0; t < 300; t++) b.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 0 });
+    for (let t = 0; t < 800; t++) b.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 0 });
     expect(b.calor[i]).toBe(0);
     expect(b.rebrotou[i]).toBe(0);
   });
