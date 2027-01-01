@@ -47,6 +47,7 @@ function tudo(a: AtorDeForma, olha: (oque: string) => void): void {
   const faz = (oque: string, s: number, q: (u: number) => Partial<Movimento> & Pede): void => { const n = Math.round(s / DT); for (let i = 0; i < n; i++) { quadro(a, q((i + 1) / n)); olha(oque); } };
   faz('parada', 1, () => ({}));
   faz('andar', 2, () => ({ andou: DT }));
+  faz('impulso', 0.15, (u) => ({ andou: DT, impulso: u < 0.6 ? u / 0.6 : 1 - 1.5 * ((u - 0.6) / 0.4) }));
   faz('decolar', 0.8, (u) => ({ andou: 3.4 * DT, ...voando('bate', u, 1.6) }));
   faz('voar', 2, () => ({ andou: 3.4 * DT, ...voando('bate', 1, 0.8) }));
   faz('planar', 1, () => ({ andou: 3.4 * DT, ...voando('plana', 1, -0.26) }));
@@ -126,6 +127,30 @@ describe('a garça', () => {
     }
   });
 
+  it('no impulso o corpo baixa e depois se estica, com os pés onde estavam', () => {
+    // A altura da junta do pé posto no chão (m).
+    const PISA = 0.028;
+    for (const trote of [false, true]) for (let fase = 5; fase < 60; fase += 5) {
+      const em = (impulso: number): { corpo: number; pes: THREE.Vector3[] } => {
+        const a = nova();
+        for (let i = 0; i < 60 + fase; i++) quadro(a, { andou: (trote ? 3.4 : 1) * DT, trote });
+        quadro(a, { andou: 0, andando: true, vel: trote ? 3.4 : 1, trote, impulso });
+        a.root.updateMatrixWorld(true);
+        const y = (n: string): THREE.Vector3 => a.corpo.juntas[n].getWorldPosition(new THREE.Vector3());
+        return { corpo: y('tronco').y, pes: [y('peE'), y('peD')] };
+      };
+      const sem = em(0), baixo = em(1), alto = em(-0.5);
+      expect(sem.corpo - baixo.corpo).toBeGreaterThan(0.08);
+      expect(alto.corpo - sem.corpo).toBeGreaterThan(0.04);
+      // O pé posto no chão não sai do lugar; o que a perna esticada não punha nele ainda, encosta.
+      sem.pes.forEach((p, i) => {
+        if (p.y < PISA + 0.002) expect(p.distanceTo(baixo.pes[i]), `fase ${fase}`).toBeLessThan(0.002);
+        expect(baixo.pes[i].y).toBeGreaterThan(PISA - 0.002);
+        expect(baixo.pes[i].y).toBeLessThan(p.y + 0.002);
+      });
+    }
+  });
+
   it('batendo, o corpo sobe quando a asa desce, e o contrário; planando, não balança', () => {
     const a = nova(), faixa = (jeito: JeitoDeVoar): { balanco: number; juntos: number } => {
       const corpo: number[] = [], ponta: number[] = [];
@@ -202,6 +227,28 @@ describe('o voo baixo', () => {
     const v = new Voo();
     for (let i = 0; i < 6; i++) { por(v, 1.2, pede({ dirigida: true })); v.passo(DT, V, pede({ dirigida: true, vel: 0 })); expect(v.voando).toBe(false); }
   });
+  it('antes de sair do chão ela se agacha e estica as pernas, andando e sem demora; no caminho curto e no ar, não', () => {
+    for (const vel of [0.9, 3.4, 5.8]) for (const falta of [null, 20]) {
+      const v = new Voo(), p = pede({ falta, dirigida: falta === null, vel, corre: vel > 5 }), vistos: number[] = [];
+      let andou = 0;
+      for (let t = 0; t < 12 && !v.voando; t += DT) { v.passo(DT, V, p); andou += vel * DT; if (v.impulso && !v.voando) vistos.push(v.impulso); }
+      expect(v.voando).toBe(true);
+      const topo = vistos.indexOf(Math.max(...vistos));
+      expect(vistos[topo]).toBeGreaterThan(0.95);
+      expect(vistos[vistos.length - 1]).toBeLessThan(-0.2);
+      for (let i = 1; i < vistos.length; i++) expect((vistos[i] - vistos[i - 1]) * (i <= topo ? 1 : -1)).toBeGreaterThanOrEqual(0);
+      expect(vistos.length * DT).toBeLessThan(0.2);
+      // A corridinha é a de sempre, ou o tempo do impulso, se ela o cobre antes.
+      const quer = falta === null ? V.curto_m : 0.7;
+      expect(andou).toBeLessThan(Math.max(quer, vel * 0.15) + 2.5 * vel * DT);
+      por(v, 1, p);
+      v.rasante();
+      for (let t = 0; t < 3; t += DT) { v.passo(DT, V, p); expect(v.impulso).toBe(0); }
+    }
+    const v = new Voo();
+    for (let t = 0; t < 1.5; t += DT) { v.passo(DT, V, pede({ falta: V.curto_m - 3.4 * t })); expect(v.impulso).toBe(0); }
+  });
+
   it('no caminho ela sobe batendo as asas, plana perdendo altura e repete; correndo, bate o tempo todo', () => {
     const v = new Voo(), jeitos: string[] = [];
     let caiu = 0;

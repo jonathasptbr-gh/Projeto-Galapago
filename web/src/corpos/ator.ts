@@ -31,6 +31,8 @@ export interface Movimento {
   readonly chaoEm: ((x: number, z: number) => number) | null;
   /** O voo: quanto dele ele já subiu (0 a 1), o jeito, quanto se inclina na curva (rad, positivo para a direita) e a que velocidade sobe (m/s); `null`, fora dele. */
   readonly voo: { readonly quanto: number; readonly jeito: JeitoDeVoar; readonly inclina: number; readonly sobe: number } | null;
+  /** O impulso antes de levantar voo: agacha até 1, e estica as pernas até −0,5. */
+  readonly impulso?: number;
   /** Apareceu neste lugar agora: não veio andando. */
   readonly surgiu: boolean;
   /** Do meio dele à coisa mais perto que o barra (m). */

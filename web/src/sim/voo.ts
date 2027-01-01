@@ -52,6 +52,8 @@ const PARADA = 0.3;
 const SAIU_M = 1, SAIU_VEL = 1;
 /** A corridinha (m) antes de levantar voo num caminho. */
 const TOMA_M = 0.7;
+/** O impulso da decolagem (s): ela se agacha até `BAIXA_S`, estica as pernas no resto, e sai do chão a `SALTA` (m/s). */
+const AGACHA_S = 0.15, BAIXA_S = 0.09, SALTA = 2.3;
 /** Ela toca o chão a tanto do fim (m), e anda o resto a esta velocidade (m/s). */
 const TOCA_M = 0.7, TOCA_VEL = 1.4;
 /** Pousando, um caminho tanto mais comprido que o pouso (m) a faz seguir voando. */
@@ -87,6 +89,8 @@ export class Voo {
   private d: DadosDoVoo | undefined;
   /** O que ela andou no chão sem parar (m). */
   private andou = 0;
+  /** Há quanto tempo ela se agacha para saltar (s). */
+  private agachou = 0;
   private parada = 0;
   private rente = 0;
   /** Barrada, quanto faltava do caminho (`null`, levada pela direção). */
@@ -100,6 +104,8 @@ export class Voo {
   get voando(): boolean { return this.acima > 0; }
   /** Quanto da decolagem ou do pouso ela já subiu ou ainda tem de descer: 1 no voo. */
   get quanto(): number { return this.alta && !this.pouso ? 1 : this.d ? clamp(this.acima / this.d.cruza_m[0], 0, 1) : 0; }
+  /** O impulso da decolagem, ainda no chão: de 0 a 1 ela se agacha, e daí a −0,5 estica as pernas. */
+  get impulso(): number { return smoothstep(0, BAIXA_S, this.agachou) - 1.5 * smoothstep(BAIXA_S, AGACHA_S, this.agachou); }
   get pousando(): boolean { return this.pouso !== null; }
   /** No rasante? */
   get rasa(): boolean { return this.jeito === 'empina' || this.jeito === 'mergulha'; }
@@ -131,10 +137,14 @@ export class Voo {
     const barrada = this.estaBarrada(dt, p), pode = !!d && !barrada && p.livre;
     if (!this.voando) {
       this.noChao(dt, p);
-      if (!pode || p.vento > this.d.vento[0] || (p.falta === null ? !p.dirigida || this.andou < this.d.curto_m : p.falta <= this.d.curto_m || this.andou < TOMA_M)) return;
+      // O agachar cabe no fim da corridinha: não atrasa a saída do chão.
+      const anda = this.andou + p.vel * AGACHA_S, vai = pode && p.vento <= this.d.vento[0] && p.vel > PARADA && (p.falta === null ? p.dirigida && anda >= this.d.curto_m : p.falta > this.d.curto_m && anda >= TOMA_M);
+      this.agachou = vai ? this.agachou + dt : Math.max(0, this.agachou - 2 * dt);
+      if (!vai || this.agachou < AGACHA_S) return;
+      this.agachou = 0;
       this.alta = false;
       this.jeito = 'bate';
-      this.sobe = 0;
+      this.sobe = SALTA;
       this.pouso = null;
       this.ritmo = p.vel;
     }
@@ -202,7 +212,7 @@ export class Voo {
   }
 
   private tocou(): void {
-    this.acima = this.sobe = this.gira = this.andou = this.parada = 0;
+    this.acima = this.sobe = this.gira = this.andou = this.agachou = this.parada = 0;
     this.alta = false;
     this.pouso = null;
   }

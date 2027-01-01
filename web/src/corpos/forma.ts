@@ -33,6 +33,8 @@ export interface NoVoo {
   readonly freia: number;
   /** Quanto as pernas já se recolheram para trás (0 a 1). */
   readonly pernas: number;
+  /** Quanto ainda resta do salto com que deixou o chão (1 a 0). */
+  readonly salta: number;
   /** Quanto a curva o inclina (rad, positivo para a direita), e a que velocidade sobe (m/s). */
   readonly inclina: number;
   readonly sobe: number;
@@ -51,6 +53,8 @@ export interface Forma {
   pose(nome: NomePose, f: number, momento: Momento): Pose;
   /** Só de quem voa. */
   voo?(v: NoVoo): Pose;
+  /** A pose `p` do chão, no impulso de levantar voo: os pés ficam onde estão. */
+  impulso?(p: Pose, quanto: number): Pose;
   /** Na fase `f` da marcha `nome`, ele está no chão? Ao voltar a ele, marca a lama e soa. */
   noChao(nome: 'andar' | 'correr', f: number, marcha: Marcha): boolean;
 }

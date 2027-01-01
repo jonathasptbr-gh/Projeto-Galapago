@@ -853,6 +853,11 @@ export class Corpo {
     return this.voando() ? { quanto: this._voo.quanto, jeito: this._voo.jeito, inclina: this._voo.inclina, sobe: this._voo.sobe } : null;
   }
 
+  /** O impulso de quem vai levantar voo: agachando (até 1) e esticando as pernas (até −0,5); 0, nenhum. */
+  impulso(): number {
+    return this._voo.impulso;
+  }
+
   /** Passa a ser outro animal, no lugar e no embalo em que está: o que o de antes fazia com a boca não se completa. */
   vestir(animal: Animal): void {
     if (animal === this.animal) return;
