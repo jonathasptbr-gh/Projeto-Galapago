@@ -91,7 +91,6 @@ Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele
 ## Frutos e flores das árvores
 
 Arquivos: `sim/frutos.ts`, `frutos_view.ts`
-
 Dados: `frutos.json`
 
 As seis árvores de fruto, a tília (flor e semente) e os arbustos frutificam nas âncoras da malha. Derrubar, destacar e apodrecer é da [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c).
@@ -114,12 +113,13 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 - Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
 
 ## Corte e queda
-Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
+Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/baque.ts`, `sim/balanco_baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
 Dados: `corte.json`
 
 - **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
 - **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.
 - **Baque:** quem está embaixo sai de lado no fim da queda, sem se ferir (`sairDeLado`): pedra, outro tronco, paredão e água funda barram; sem saída, fica. No toque, `baques()` vive um quadro, em que o [ar](clima.md#vento-visível), o [som](arte.md#som) e o [susto](fauna.md#reação-a-pulo-vento-e-habilidade) o leem.
+- **Balanço** (`balancoDe`; bloco `balanco`): do toque em diante a ponta repica, o tronco se curva entre os apoios e as folhas balançam uns segundos; a fina mais que a grossa. É só desenho, na malha própria: contato e ponte já são os finais. Parada, ela dá lugar à deitada.
 - **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.
-- **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `baque`, `arvore_cortada`, `sistema_corte` e o e2e `vida_e_volta`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).
+- **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `baque`, `balanco_baque`, `arvore_cortada`, `sistema_corte` e o e2e `vida_e_volta`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).

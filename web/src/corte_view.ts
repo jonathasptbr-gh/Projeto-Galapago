@@ -3,11 +3,12 @@
  *
  * - **No chão:** o toco, o tronco e a copa são itens da flora, com as malhas de `sim/arvore_cortada`, num grupo só.
  * - **Tombando:** as mesmas malhas, com os vértices numa cópia: começam na árvore de pé e, perto do chão, passam à forma
- *   deitada. No fim os dois desenhos são iguais, e um dá lugar ao outro.
+ *   deitada. Depois da batida balançam (`sim/balanco_baque`); no fim os dois desenhos são iguais, e um dá lugar ao outro.
  */
 import * as THREE from 'three';
 import { massaDaCopa } from './copa_t3_view';
 import type { CenaFlora } from './flora_detalhada';
+import { balancar, campoDaMalha, type Balanco } from './sim/balanco_baque';
 import { deitando, giroCortado, vestirEmPe, type MedidaCortada } from './sim/arvore_cortada';
 import { CORTE_DA_MADEIRA } from './sim/caidos_malha';
 import { itensDaCortada, poseNaQueda, type Desenhada, type Entalhe, type Queda } from './sim/corte';
@@ -21,8 +22,8 @@ export interface Cortada { queda: Queda; desenho: Desenhada }
 export interface Entalhada { x: number; y: number; z: number; h: number; raio: number; casca: (h: number, lado: number) => [number, number]; entalhes: readonly Entalhe[] }
 
 type Montar = (itens: readonly ItemFlora[]) => CenaFlora | null;
-/** De quanto em quanto (s) a sombra segue a árvore que tomba: a cadência do mapa. */
-const SOMBRA_S = 0.13;
+/** De quanto em quanto (s) a sombra segue a árvore que tomba: a cadência do mapa. Depois da batida, só até o tronco parar (s): a das folhas não se percebe. */
+const SOMBRA_S = 0.13, SOMBRA_ATE = 1.2;
 /** O entalhe: até onde ele vai em volta do tronco (rad, de cada lado), em quantos pedaços, quanto sai da casca e quanto acima do corte fica, livre das raízes (m). */
 const BOCA = { abre: 1.7, pedacos: 14, sai: 0.05, sobe: 0.14 } as const;
 
@@ -64,6 +65,8 @@ interface PecaCaindo { malha: THREE.InstancedMesh; passa: { nome: string; de: Fl
 export interface Tombo {
   /** Desenha-a no ponto do caminho (`girarNaQueda`). */
   por(caminho: { angulo: number; parte: number }, dt: number): void;
+  /** Já no chão, `t` s depois da batida. */
+  balancar(b: Balanco, t: number, dt: number): void;
   soltar(): void;
 }
 
@@ -131,7 +134,13 @@ export function criarCorteView(palco: THREE.Object3D) {
         if (peca) pecas.push(peca);
       }
       comum.descartar();
-      let forma = -1, espera = 0;
+      let forma = -1, espera = 0, campos: Float32Array[] | null = null;
+      /** A sombra anda com ela, na cadência do mapa. */
+      const sombra = (dt: number): void => {
+        if ((espera -= dt) > 0) return;
+        espera = SOMBRA_S;
+        invalidarSombra('corte');
+      };
       return {
         por(caminho, dt) {
           const b = deitando(caminho.parte);
@@ -150,9 +159,16 @@ export function criarCorteView(palco: THREE.Object3D) {
             }
           }
           forma = b;
-          if ((espera -= dt) > 0) return;
-          espera = SOMBRA_S;
-          invalidarSombra('corte');
+          sombra(dt);
+        },
+        balancar(b, t, dt) {
+          campos ??= pecas.map((p) => campoDaMalha(b, p.passa[0].ate, p.escala));
+          for (const [k, p] of pecas.entries()) {
+            const a = p.malha.geometry.getAttribute('position') as THREE.BufferAttribute;
+            balancar(b, t, p.passa[0].ate, campos[k], p.escala, a.array as Float32Array);
+            a.needsUpdate = true;
+          }
+          if (t < SOMBRA_ATE) sombra(dt);
         },
         soltar() {
           for (const p of pecas) {

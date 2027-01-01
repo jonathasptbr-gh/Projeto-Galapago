@@ -20,6 +20,21 @@
     "gotas": { "lado_ms": [0.4, 1.8], "sobe_ms": [1.6, 3.2] },
     "poeira": { "base": 4, "por_m": 2.2, "teto": 30, "leva": [0.5, 1.7], "sobe": [0.15, 0.6], "vida": [1.1, 2.2], "nasce": [0.16, 0.3], "abre": [0.5, 0.95], "estica": [1, 1.7], "alfa": [0.4, 0.7], "surge_s": 0.08, "freia_s": 0.4, "molhado": 0.75 }
   },
+  "balanco": {
+    "_doc": "Depois da batida (web/src/sim/balanco_baque.ts). Os pares vão da árvore grossa à fina; esbelta: o comprimento do tronco em raios dele em que ela é uma e a outra. pula e curva: partes do comprimento (o primeiro pulo da ponta; a curva do tronco). pulos: quantos, e volta: quanto cada um sobe do anterior. curva_s, galho_s: os períodos. galho: quanto anda a ponta do galho a galho_longe do tronco (os dois na escala da deitada). dura_s: até tudo parar. perde: quanto de cada movimento some por volta. desce: que parte do vão embaixo ele pode descer.",
+    "esbelta": [15, 60],
+    "pula": [0.022, 0.075],
+    "pulos": 3,
+    "volta": 0.25,
+    "curva": [0.012, 0.05],
+    "curva_s": [0.34, 0.6],
+    "galho": [0.28, 0.5],
+    "galho_longe": 1.6,
+    "galho_s": [0.55, 0.8],
+    "dura_s": [2.8, 4.2],
+    "perde": { "curva": 0.75, "galho": 0.5 },
+    "desce": 0.55
+  },
   "guarda": {
     "_doc": "Quantas árvores golpeadas e quantas células de mato cortado o save guarda; passou disso, as mais antigas voltam.",
     "arvores": 2048,
