@@ -30,7 +30,7 @@ Alta e perto do fim do caminho, desce na diagonal, freia e pousa no ponto.
 
 ## (d) Remando, de lado: só da junta para baixo
 
-A metade de cima da perna vai deitada para trás, debaixo das penas, e quase não se move. A de baixo empurra a água para trás com o pé aberto e volta com os dedos fechados, uma de cada vez. Parada (no começo e no meio do vídeo), o mesmo, bem de leve.
+A metade de cima da perna vai deitada para trás, debaixo das penas, e quase não se move. A de baixo empurra a água para trás com o pé aberto e volta com os dedos fechados, uma de cada vez. Parada (no começo do vídeo), o mesmo, bem de leve.
 
 Com a água apagada, para se ver a junta (no jogo a água está sempre lá):
 
