@@ -57,7 +57,16 @@ describe('o que a boca alcança', () => {
 
   it('na ladeira que se anda a boca chega acima e abaixo; num barranco baixo também; no muro entre os dois, não', () => {
     const a = { x: ELA.x + 1.3, z: ELA.z };
-    for (const graus of [-60, -40, 40, 60]) expect(montar(a, (x) => (x - ELA.x) * Math.tan((graus * Math.PI) / 180)).morde(), `${graus}°`).toBe(true);
+    for (const [graus, longe, pega] of [[40, 1.3, true], [48, 1.3, true], [60, 0.85, true], [60, 1.3, false]] as const) for (const s of [1, -1]) {
+      // (longe demais ladeira acima, a boca não chega)
+      expect(montar({ x: ELA.x + longe, z: ELA.z }, (x) => s * (x - ELA.x) * Math.tan((graus * Math.PI) / 180)).morde(), `${s * graus}° a ${longe} m`).toBe(pega);
+    }
+    // O paredão pego de viés sobe pouco na reta, e é paredão do mesmo jeito.
+    for (const falesia of [true, false]) {
+      const j = montar(a, (x) => (x - ELA.x) * 1.1);
+      j.mundo.falesiaEm = (p) => falesia && p.x / PX > ELA.x + 0.5 && p.x / PX < ELA.x + 0.9;
+      expect(j.morde(), `falésia ${falesia}`).toBe(!falesia);
+    }
     for (const [alto, pega] of [[1, true], [2, false]] as const) expect(montar(a, (x) => (x > ELA.x + 0.5 && x < ELA.x + 0.9 ? alto : 0)).morde(), `muro de ${alto} m`).toBe(pega);
   });
 

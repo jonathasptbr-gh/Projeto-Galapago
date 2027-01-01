@@ -13,7 +13,7 @@ Dados: `golpes.json`
 O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca estão e quem está perto: [bichos](#o-bicho-que-leva-o-golpe) e [troncos](#tronco-que-se-arrasta). Alvo é quem cumpre `AlvoDeGolpe` (`sim/alvos.ts`).
 
 - **Um toque golpeia:** no que está a até `mira_m` do ponto tocado; sem nada ali, no mais perto à frente, dentro do leque. Ela se vira para ele. Não anda até ele nem larga o caminho. Sem nada ao alcance, morde o ar, sem se virar.
-- **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (a ladeira que se anda e o barranco até `DEGRAU_M` não barram), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
+- **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (o barranco até `DEGRAU_M` não barra, nem a ladeira que se anda, até `LADEIRA_M` de desnível), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
 - **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
 - **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `maximo_kg` a cabeça dá dois puxões, e o tronco cede um palmo e volta ao lugar.
 - **Lobo:** um toque morde e segura; correndo, derruba em quem esbarra; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso. Anuaf, cobra e garça ainda não golpeiam: o toque não faz nada.

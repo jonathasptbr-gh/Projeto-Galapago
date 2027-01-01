@@ -15,8 +15,8 @@ import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
 const PASSOS_S = 60;
 /** O que barra um bicho do chão é mais alto que isto (m). */
 const BARRA_M = 0.25;
-/** A boca passa por cima do que é mais baixo que isto (m), e por um barranco até isto (m). */
-const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2;
+/** A boca passa por cima do que é mais baixo que isto (m), por um barranco até isto (m), e na ladeira não chega mais alto nem mais baixo que isto (m). */
+const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2, LADEIRA_M = 1.6;
 /** De quanto em quanto (m) ela sente o chão até o alvo. */
 const SENTE_M = 0.2;
 
@@ -45,13 +45,15 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
   }
 
   function alcanca(a: AlvoDeGolpe): boolean {
-    const { x, z } = ela, { chao } = jogo, dx = a.pos.x - x, dz = a.pos.y - z, d = Math.hypot(dx, dz);
+    const { x, z } = ela, { chao, janela: { mundo } } = jogo, dx = a.pos.x - x, dz = a.pos.y - z, d = Math.hypot(dx, dz);
     // Em cima do tronco-ponte ela está na altura dele, não na do fundo.
     const dela = Math.max(chao.comLaje(x, z), chao.apoioAlto(x, z) ?? -Infinity), dele = a.y ?? chao.comLaje(a.pos.x, a.pos.y), n = Math.ceil(d / SENTE_M) || 1;
+    if (Math.abs(dele - dela) > LADEIRA_M) return false;
     let antes = dela, maior = dela, parede = false;
     for (let k = 1; k <= n; k++) {
-      const h = k === n ? dele : chao.comLaje(x + (dx * k) / n, z + (dz * k) / n);
-      parede ||= Math.abs(h - antes) > (PAREDE * d) / n;
+      const px = x + (dx * k) / n, pz = z + (dz * k) / n, h = k === n ? dele : chao.comLaje(px, pz);
+      // De viés a reta sobe pouco: a parede é do chão (`falesiaEm`). O salto na reta é o da ponte e o do tronco.
+      parede ||= Math.abs(h - antes) > (PAREDE * d) / n || mundo.falesiaEm(chao.px(px, pz));
       maior = Math.max(maior, h);
       antes = h;
     }
