@@ -17,7 +17,7 @@ import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
 import { pesDasTrilhas } from './trilhas_montanha';
 import { hash2 } from './ruido';
-import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo } from './relevo';
+import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo, lagoDoRelevo } from './relevo';
 import type { PontoXZ } from '../saida_a_pe';
 
 /** Os biomas e regiões, na ordem dos botões. */
@@ -77,6 +77,8 @@ function aguaDaBeira(bioma: 'pantano' | 'rio' | 'corredeira' | 'lago', x: number
       continue;
     }
     const turva = (a.turvo ?? 0) > TURVA;
+    // A lagoa em que o rio se alarga também é `lago`, mas sem o fundo de um: o lugar é o lago da bacia.
+    if (bioma === 'lago' && (lagoDoRelevo(p.x, p.z, semente)?.contorno ?? 0) <= 0) continue;
     if (bioma === 'pantano' ? turva : a.tipo === bioma && !turva) return p;
   }
   return null;

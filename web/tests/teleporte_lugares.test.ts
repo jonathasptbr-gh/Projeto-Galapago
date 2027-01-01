@@ -9,7 +9,7 @@ import { mataEm } from '../src/sim/mapa/mata_zonas';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { aguaFixaEm, lagoDoRelevo } from '../src/sim/mapa/relevo';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
 import { pontoLivre, type PontoXZ } from '../src/sim/saida_a_pe';
 import { v2 } from '../src/sim/vec';
@@ -46,6 +46,18 @@ function confere(foi: { l: LugarDoBioma; p: PontoXZ }[], semente: number, quanto
 describe('cada toque, outro lugar do bioma, de onde ela anda', () => {
   const casos = [42, 7, 2024].flatMap((s) => BIOMAS_DO_TELEPORTE.filter((b) => b !== 'montanha' && b !== 'cachoeira' && b !== 'corredeira').map((b) => [b, s] as const));
   it.each(casos)('%s, semente %i', (bioma, semente) => confere(toques(bioma, semente, 2), semente, 2));
+
+  it.each([42, 7, 1234, 99, 2026])('lago, semente %i: cada toque é um lago de verdade, com o fundo dele, e não a lagoa de um rio', (semente) => {
+    const [x, z] = inicioDoMundo(semente), vistos: PontoXZ[] = [];
+    let de: PontoXZ = { x, z };
+    for (let t = 0; t < 4; t++) {
+      const l = candidatoDoBioma('lago', semente, de, vistos)!;
+      let perto = -Infinity;
+      for (let k = 0; k < 24; k++) for (const d of [2.5, 5]) perto = Math.max(perto, lagoDoRelevo(l.x + d * Math.cos(k * 0.2618), l.z + d * Math.sin(k * 0.2618), semente)?.contorno ?? -1);
+      expect(perto).toBeGreaterThan(0);
+      vistos.push((de = l));
+    }
+  });
 
   it.each([42, 7, 1, 99, 2026, 20261130])('mata, semente %i: leva ao meio de uma floresta longa, cercada de mata a 40 u para os quatro lados', (semente) => {
     const [x, z] = inicioDoMundo(semente), l = candidatoDoBioma('mata', semente, { x, z })!;
