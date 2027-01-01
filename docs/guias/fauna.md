@@ -246,6 +246,8 @@ A cobra é desenhada pelo `AtorDeFio`, sem poses por momento: o ponto do jogo é
 - **Na fresta** a onda se estreita até o que a folga deixa (`Corpo.folga`).
 - **No pulo**, na queda da cachoeira e no salto entre pedras o corpo segue o arco da cabeça, e o que ficou no ar cai sozinho (`Movimento.ar`).
 - **Por baixo do tronco caído** ela passa reto, sem pular. Sobre o tronco-ponte, anda em cima, como os outros.
+- **A cabeça** é a de uma jiboia (operador): larga atrás, focinho largo e rombudo, nuca fina.
+- **Na água** ela é mais rápida do que em terra, e do que qualquer outro (operador; `nado`), também correndo.
 - **No capim alto ela some:** o mato se abre estreito, em pontos presos ao chão ao longo do corpo, e só se fecha quando a cauda sai (`deitado`, na [passagem](clima.md#passagem-na-vegetação)).
 
 **Limite:** o apoio que muda sob a cobra parada (a cratera, a água em que ela para de correr) só leva o corpo quando ela anda.

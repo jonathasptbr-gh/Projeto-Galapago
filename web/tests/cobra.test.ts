@@ -63,15 +63,18 @@ describe('a cobra', () => {
     expect(COBRA.longo / grossa).toBeGreaterThan(25);
   });
 
-  it('a cabeça é mais larga atrás, na articulação da mandíbula, e acaba num focinho estreito', () => {
+  it('a cabeça é a da jiboia: mais larga atrás, na articulação da mandíbula, focinho largo e rombudo, e nuca fina', () => {
     const a = nova(), { skinIndex } = a.corpo.malha.geometry.attributes, ossos = a.corpo.malha.skeleton.bones;
     anda(a, 4, 1);
     for (let i = 0; i < 60; i++) quadro(a);
     const { cabeca, c1 } = a.corpo.juntas, dela = pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === cabeca).map((p) => cabeca.worldToLocal(p));
     const larga = (de: number, ate: number): number => Math.max(...dela.filter((p) => p.z >= de && p.z <= ate).map((p) => Math.abs(p.x)));
     const atras = larga(-0.1, 0.0), meio = larga(0.08, 0.13), ponta = larga(0.24, 0.29);
-    expect(atras).toBeGreaterThan(meio * 1.25);
-    expect(meio).toBeGreaterThan(ponta * 1.6);
+    expect(atras).toBeGreaterThan(meio * 1.15);
+    expect(meio).toBeGreaterThan(ponta * 1.2);
+    expect(ponta).toBeGreaterThan(atras * 0.5);
+    // Na ponta mesmo, ela ainda é larga: acaba quase reta.
+    expect(larga(0.275, 0.3)).toBeGreaterThan(atras * 0.34);
     // E é mais larga que o pescoço.
     const pescoco = Math.max(...pele(a).filter((_, i) => ossos[skinIndex.getX(i)] === c1).map((p) => Math.abs(c1.worldToLocal(p).x)));
     expect(atras).toBeGreaterThan(pescoco * 1.8);

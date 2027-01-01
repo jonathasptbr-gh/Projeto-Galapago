@@ -63,10 +63,12 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       // A superfície fala em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
       novo.terreno = {
         vento: () => jogo.clima.agora?.vento ?? 0,
-      // Na água a marcha cai com a fundura; o deslizamento atrasa o passo por um instante.
+        // Na água a marcha muda com a fundura; o deslizamento atrasa o passo por um instante.
         fatorVelocidade(px, py) {
           const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
-          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correndo() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
+          const chao = jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar), agua = fatorVau(jogo.chao.funduraSentida(x, z), novo.porte, medidasDe(novo.animal).nado);
+          // Correndo, a água não atrasa ninguém; a quem nada bem, ela apressa.
+          return agua > 1 ? Math.min(1, chao) * agua : chao * (correndo() ? 1 : agua);
         },
       };
       corpo = novo;

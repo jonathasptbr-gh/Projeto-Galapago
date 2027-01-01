@@ -10,6 +10,7 @@ import { AtorLobo } from '../src/corpos/ator_lobo';
 import { criarLeitorPatas, ritmoDoLobo, toqueDoLeitor } from '../src/patas_lobo';
 import { fatorVau } from '../src/sim/agua';
 import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
+import { ANIMAIS, medidasDe, type Animal } from '../src/sim/animal';
 import type { Laje } from '../src/sim/mapa/lajes_montanha';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, type Pegada } from '../src/sim/pegadas';
@@ -324,6 +325,26 @@ describe('o que atrasa o passo dela', () => {
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 1), 10);
     m.criatura.corpo.porte = 0.5;
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 0.5), 10);
+  });
+
+  it('a cobra nada mais depressa do que anda, e do que qualquer outro nada; na lama e na neve ela segue a regra de todos', () => {
+    const m = montar(), nadando = (animal: Animal, correndo = false): number => {
+      m.nascer();
+      const c = m.criatura.corpo;
+      c.vestir(animal);
+      if (correndo) vi.spyOn(c, 'correndo').mockReturnValue(true);
+      return Math.min(fator(m), Math.max(1, medidasDe(animal).nado ?? 1)) * c.velocidade;
+    };
+    m.lugar.fundura = 2;
+    const cobra = nadando('cobra'), ela = m.criatura.corpo;
+    expect(ela._fatorTerreno()).toBeGreaterThan(1.3);
+    expect(cobra).toBeGreaterThan(ela.velocidade * 1.3);
+    for (const a of ANIMAIS) if (a !== 'cobra') expect(cobra, a).toBeGreaterThan(2 * nadando(a));
+    expect(nadando('cobra', true)).toBeGreaterThan(1.3 * nadando('lobo', true));
+    m.lugar.fundura = 0;
+    expect(nadando('cobra')).toBe(nadando('lobo'));
+    m.lugar.neve = 0.5;
+    expect(nadando('cobra')).toBe(nadando('lobo'));
   });
 
   it('correndo, a água não a atrasa, e ela pisa na lâmina; andando, ou ao soltar a corrida, atrasa', () => {

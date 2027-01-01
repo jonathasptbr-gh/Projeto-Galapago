@@ -1349,7 +1349,7 @@ export class Corpo {
   }
 
   /**
-   * Fator de velocidade do TERRENO externo no ponto atual (0..1).
+   * Fator de velocidade do TERRENO externo no ponto atual: até 1, ou até o nado de quem nada mais depressa do que anda.
    * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
    */
   _fatorTerreno(): number {
@@ -1357,7 +1357,7 @@ export class Corpo {
     if (!regra || this.voando()) return 1;
     const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
     if (!Number.isFinite(f) || f <= 0) return 1;
-    return clamp(f, 0, 1);
+    return clamp(f, 0, Math.max(1, medidasDe(this.animal).nado ?? 1));
   }
 
   // ---------------------------------------------------------------- efeitos

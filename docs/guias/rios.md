@@ -143,7 +143,7 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 - **Rio interativo:** perto de uma edição do relevo (até `MARGEM_SOLTURA` células além do selo) as células fixas viram água comum (`soltar`), alimentadas pela borda de cima ou do mesmo nível (`alimentar`); a de baixo só sorve. O rio cai na cratera ou contorna o aterro.
 - **Riacho em diagonal:** as células dele só se tocam pelo canto. O trecho solto corre também pela quina (`ligarQuina`), e o que ficou sem fonte a montante guarda a célula mais alta como nascente (`soltarTrechos`): a cratera não o seca, ao vivo nem na recarga.
 - **Troca de janela:** `copiarSobreposicaoDe` leva a água da parte comum, na mesma ordem das células ativas. Com chuva, `preencherFaixaNova` dá à faixa nova, e só a ela, o filme e a cheia de poça típicos do resto.
-- **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` × o porte nada-se, na velocidade `FATOR_NADO`.
+- **Vau e nado:** `fatorVau` freia com a profundidade; acima de `PROF_NADO` × o porte nada-se, na velocidade `FATOR_NADO`, ou na do `nado` do animal: a cobra nada mais depressa do que anda (operador).
 - **Fio estreito:** onde a célula é seca mas a lâmina passa pelo ponto, vale a fundura pelo contorno (`fundoDoFio`).
 - **A lâmina sustenta quem nada:** falésia, encosta, altura do pulo e pouso contam da superfície, não do leito (`Mundo.agua`, `apoioEm`). Acima de meia fundura de nado já vale.
 - Este campo é local: não vai ao save. O que volta é o relevo editado ([mundo](mundo.md#edições-do-relevo-e-save)).
