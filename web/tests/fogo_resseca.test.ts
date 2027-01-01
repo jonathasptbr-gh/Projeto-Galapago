@@ -70,8 +70,28 @@ describe('o fogo que dura seca o que está em volta', () => {
     expect(arderam(capim, (x) => x > 21)).toBe(0);
     const ilha = (x: number, y: number): boolean => Math.hypot(x - 5, y - 20) < 1.6;
     expect(arderam(queimar(mundo(s, (x, y) => (ilha(x, y) ? SECO : BEIRA))).em, (x, y) => !ilha(x, y))).toBe(0);
-    const noVerde = (cfg: unknown): Float64Array => queimar(mundo(s, (x, y) => ({ ...SECO, verdor: ilha(x, y) ? 0 : 0.8 }), cfg)).em;
-    expect([...noVerde(CFG)]).toEqual([...noVerde(SEM)]);
+    // No verde ele chamusca a volta, e não passa do que o foco alcança mais uma célula.
+    const noVerde = queimar(mundo(s, (x, y) => ({ ...SECO, verdor: ilha(x, y) ? 0 : 0.8 }))).em;
+    expect(arderam(noVerde, (x, y) => Math.hypot(x - 5, y - 20) > 4)).toBe(0);
+  });
+
+  it.each(SEMENTES)('na beira do rio, verde dos dois lados, o fogo que o jogador alimenta com tiros entra; o de um tiro só, não (semente %i)', (s) => {
+    const VERDOR = 0.6, rio = (cfg: unknown, tiros: number): { entrou: number; fundo: number } => {
+      const f = mundo(s, (x) => ({ ...(x <= 20 ? SECO : BEIRA), verdor: VERDOR }), cfg), ardeu = new Set<number>();
+      for (let k = 0, t = 0; (k < tiros || f.queimando()) && t < 900; t += 0.5) {
+        // Um tiro a cada 2 s, para cá e para lá ao longo da beira.
+        if (k < tiros && t >= 2 * k) f.acender({ x: 20 - (k % 3), y: 20 + (((k++ * 5) % 13) - 6) }, VERAO);
+        f.passo(0.5, VERAO);
+        for (const i of f.quentes()) if (f.calor[i] > 0 && i % L > 20) ardeu.add(i);
+      }
+      expect(f.queimando()).toBe(0);
+      return { entrou: ardeu.size, fundo: Math.max(20, ...[...ardeu].map((i) => i % L)) - 20 };
+    };
+    const alimentado = rio(CFG, 20);
+    expect(alimentado.entrou).toBeGreaterThan(5);
+    expect(alimentado.fundo).toBeLessThan(5);
+    expect(rio(CFG, 1).entrou).toBe(0);
+    expect(rio(SEM, 20).entrou).toBe(0);
   });
 
   it.each(SEMENTES.slice(0, 4))('a mata verde e úmida não vira pavio: o fogo que entra nela acaba perto de onde entrou (semente %i)', (s) => {

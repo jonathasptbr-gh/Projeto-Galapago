@@ -34,8 +34,9 @@
  * - MATO SECO (`seca`, decisão do operador): a célula seca acende a qualquer distância do foco. O fogo segue
  *   até água, chão úmido, terra nua, mato verde ou chuva, e a brasa (`brasas.ts`) o leva por cima do que o para;
  * - o fogo que DURA seca o que está em volta (`ressecado`, operador): muito calor perto, por um tempo, tira o verdor e a
- *   umidade da célula, e ela passa a valer como mato seco. O que era verde ou úmido gasta o próprio calor secando a si
- *   mesmo e seca pouco os outros: é o que dá fim ao avanço. Some com o tempo e com a chuva;
+ *   umidade da célula, e ela passa a valer como mato seco. O verde que só arde porque o fogo o secou já gastou nisso o
+ *   calor, e seca pouco os outros: é o que dá fim ao avanço. O que o jogador acende no verde seca quase como o mato seco,
+ *   e por isso o fogo alimentado entra na beira. Some com o tempo e com a chuva;
  * - depois do fogo a célula REBROTA em sucessão — capim, depois arbusto (com
  *   o capim pela metade), depois árvore (com o arbusto pela metade) — no ritmo
  *   da estação (`crescimento`: primavera rápida, inverno parado).
@@ -145,7 +146,7 @@ export const PADRAO = {
   },
   foco: { raio_verde: 2.5, jitter_raio: 0.7, alcance_vento: 0.8 },
   seco: { limiar: 0.5, carga_minima: 0.5, chamusca: 0.45, copa: 0.55, mata: 0.34, baixada: 0.5, agua: 0.5, capim_frio: 0.34 },
-  resseca: { calor_minimo: 2.8, ritmo: 0.025, folga: 0.3, umido_gasta: 0.4, some_s: 240, chuva_s: 10 },
+  resseca: { calor_minimo: 2.8, ritmo: 0.025, folga: 0.3, umido_gasta: 0.4, verde_gasta: 0.3, some_s: 240, chuva_s: 10 },
   brasa: { chance_capim: 0.02, chance_arbusto: 0.05, chance_arvore: 0.35, vida_min_s: 1.2, vida_max_s: 3.2, limiar_vento: 0.1, leva_ms: 8, teto: 24 },
   sub_bosque_arbusto: 0.4,
   secura_por_estacao: [0.3, 0.9, 0.6, 0.1],
@@ -947,9 +948,10 @@ export class Fogo {
   /** O calor de tudo o que arde por perto, somado, seca a célula que ainda não é mato seco. Abaixo de `calor_minimo`, o fogo pequeno, nada. */
   private secarEmVolta(dt: number, amb: Readonly<AmbienteFogo>, agua?: Agua): void {
     // O ar da estação ajuda ou segura: seco, tira mais água do mato no mesmo tempo.
-    const { calor_minimo, ritmo, umido_gasta } = this.cfg.resseca, anda = ritmo * clamp01(amb.secura) ** 2 * dt, w = this.largura, h = this.altura, soma = this._dose, tocadas = this._tocadas;
+    const { calor_minimo, ritmo, umido_gasta, verde_gasta, folga } = this.cfg.resseca, anda = ritmo * clamp01(amb.secura) ** 2 * dt, w = this.largura, h = this.altura, soma = this._dose, tocadas = this._tocadas;
     for (const i of this._quentes) {
-      const forca = this.calor[i] * (1 - this.verdor[i]) * (1 - umido_gasta * this.umidadeBase[i]);
+      // O verde que o fogo secou (passou da `folga`) não o leva adiante; o que pegou do tiro ou na beira do foco, quase como o seco.
+      const forca = this.calor[i] * (1 - this.verdor[i] * (this.ressecado[i] > folga ? 1 : verde_gasta)) * (1 - umido_gasta * this.umidadeBase[i]);
       if (forca <= 0) continue;
       const x = i % w, z = Math.floor(i / w);
       for (const { dx, dz, peso } of AO_REDOR) {

@@ -1,7 +1,7 @@
 // O INCÊNDIO MEDIDO: em janelas de verdade (várias sementes e lugares), um tiro acende o mato perto do meio e o fogo corre
 // até apagar. Diz quantas células queimam por estação (média e pior), quantas ardem ao mesmo tempo, por quanto tempo e quanto
 // custa cada passo da regra na CPU do Node. Não mede desenho; o aparelho é ~4× mais lento que aqui.
-// Diz também quanto o pulo ao lado do fogo pequeno, no verde, o segura.
+// Diz também quanto o pulo ao lado do fogo pequeno, no verde, o segura, e quanto o fogo que os tiros alimentam entra na beira úmida.
 // Rodar: `GALAPAGO_INCENDIO=1 tools/bench.sh bench/incendio.test.ts` (fora do CI, minutos). `=2` detalha por lugar,
 // `GALAPAGO_INCENDIO_QUANDO=verão` mede só uma estação e `GALAPAGO_INCENDIO_VENTO=2` muda o vento do clima (0,55: dia limpo).
 // O incêndio dura até meia hora de jogo; `GALAPAGO_INCENDIO_S` muda o teto em segundos.
@@ -30,17 +30,23 @@ function preparar([semente, ox, oz]: readonly [number, number, number]) {
   return { mapa, veg, superficie: superficieDaJanela(mapa, veg), agua: campoAguaDaJanela(mapa, aguaJson) };
 }
 
-function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, estacao: number, fracao: number, ambiente = Number(process.env.GALAPAGO_INCENDIO_VENTO ?? 0.55)): Queima | null {
-  const fogo: Fogo = fogoDaJanela(mapa, veg, [], fogoJson), vento = new Vento(ventoJson), L = fogo.largura, [ox, oz] = fogo.origem;
+const VENTO_DO_CLIMA = Number(process.env.GALAPAGO_INCENDIO_VENTO ?? 0.55);
+/** A grade da janela, com o vento e o ar da estação. */
+function montar({ mapa, veg, superficie }: ReturnType<typeof preparar>, estacao: number, fracao: number, ambiente: number): { fogo: Fogo; vento: Vento; amb: AmbienteFogo } {
+  const fogo = fogoDaJanela(mapa, veg, [], fogoJson), vento = new Vento(ventoJson), L = fogo.largura, [ox, oz] = fogo.origem;
   vento.ambiente = ambiente;
   vento.semente = mapa.semente;
   vento.centro = { x: ox + L / 2, y: oz + L / 2 };
   vento.avancar(20);
-  const amb: AmbienteFogo = {
+  return { fogo, vento, amb: {
     vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: securaDoTempo(estacao, fracao, 0, fogoJson), crescimento: crescimentoDaEstacao(estacao, fogoJson), dias: DT / 386,
     neveEm: (x, z) => superficie.neveEm(ox + x + 0.5, oz + z + 0.5),
     ventoEm: (x, z) => vento.vetor({ x: ox + x + 0.5, y: oz + z + 0.5 }),
-  };
+  } };
+}
+
+function queimar(janela: ReturnType<typeof preparar>, estacao: number, fracao: number): Queima | null {
+  const { mapa, agua } = janela, { fogo, vento, amb } = montar(janela, estacao, fracao, VENTO_DO_CLIMA), L = fogo.largura;
   let aceso = false;
   for (let r = 0; r < 30 && !aceso; r++) for (let a = 0; a < 8 && !aceso; a++) aceso = fogo.acender({ x: Math.floor(40 + r * Math.cos(a)), y: Math.floor(40 + r * Math.sin(a)) }, amb, agua);
   if (!aceso) return null;
@@ -88,18 +94,10 @@ const LARGURAS = [2, 5, 10, 20] as const;
 interface Ritmo { bioma: string; sai: number; ate: number[]; curva: [number, number][] }
 
 /** Da fagulha em diante, no miolo mais seco de cada bioma da janela: o segundo em que o fogo passa de uma célula e de cada largura (o maior lado do que queimou ou arde), e a área e a largura a cada 5 s. */
-function crescer({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, ventoDoClima: number): Ritmo[] {
-  const L = 80, EM = 6, saida: Ritmo[] = [], [ox, oz] = mapa.origem;
+function crescer(janela: ReturnType<typeof preparar>, ventoDoClima: number): Ritmo[] {
+  const L = 80, EM = 6, saida: Ritmo[] = [], { mapa, agua } = janela;
   for (const bioma of ['planicie', 'floresta', 'montanha']) {
-    const fogo = fogoDaJanela(mapa, veg, [], fogoJson), vento = new Vento(ventoJson);
-    vento.ambiente = ventoDoClima;
-    vento.semente = mapa.semente;
-    vento.centro = { x: ox + L / 2, y: oz + L / 2 };
-    vento.avancar(20);
-    const amb: AmbienteFogo = {
-      vento: { x: 0, y: 0 }, chuva: 0, neve: 0, secura: securaDoTempo(1, 0.5, 0, fogoJson), crescimento: 1, dias: DT / 386,
-      neveEm: (x, z) => superficie.neveEm(ox + x + 0.5, oz + z + 0.5), ventoEm: (x, z) => vento.vetor({ x: ox + x + 0.5, y: oz + z + 0.5 }),
-    };
+    const { fogo, vento, amb } = montar(janela, 1, 0.5, ventoDoClima);
     const secas = Uint8Array.from({ length: L * L }, (_, i) => Number(fogo.seca(i, amb, agua)));
     let onde = -1, mais = 0;
     for (let z = 16; z < L - 16; z++) for (let x = 16; x < L - 16; x++) {
@@ -180,6 +178,51 @@ describe.runIf(LIGADO)('o pulo ao lado do fogo', () => {
       console.info(`[pulo] ${bioma}: sem pulo ${media(null)} células; pulo a 0,5 s ${media(0.5)}, a 2 s ${media(2)}, a 5 s ${media(5)}`);
     }
     expect(comPulo('campo', null, 0)).toBeGreaterThan(5);
+  });
+});
+
+/** Das células úmidas encostadas no que queimou, quantas queimaram também, com `tiros` (um a cada 2 s) no trecho de beira que tem mais o que queimar ao lado. `null`: janela sem beira. */
+function naBeira(janela: ReturnType<typeof preparar>, estacao: number, fracao: number, tiros: number): { encostadas: number; queimadas: number } | null {
+  const { agua } = janela, { fogo, vento, amb } = montar(janela, estacao, fracao, VENTO_DO_CLIMA), L = fogo.largura, n = L * L, ardeu = new Uint8Array(n);
+  const pega = (i: number): boolean => fogo.podeQueimar(i) && fogo.umidade(i, amb, agua) < fogoJson.campo.umidade_nao_queima, umida = Uint8Array.from({ length: n }, (_, i) => Number(fogo.podeQueimar(i) && !pega(i)));
+  const perto = (i: number, r: number, qual: (j: number) => boolean): number => { let k = 0; for (let z = Math.floor(i / L) - r; z <= Math.floor(i / L) + r; z++) for (let x = (i % L) - r; x <= (i % L) + r; x++) k += Number(x >= 0 && z >= 0 && x < L && z < L && qual(z * L + x)); return k; };
+  let alvo = -1, mais = 0;
+  for (let i = 0; i < n; i++) {
+    if (!umida[i] || Math.min(i % L, Math.floor(i / L)) < 10 || Math.max(i % L, Math.floor(i / L)) > L - 11) continue;
+    const nota = Math.min(20, perto(i, 3, (j) => umida[j] > 0)) + perto(i, 4, pega);
+    if (nota > mais) [alvo, mais] = [i, nota];
+  }
+  if (alvo < 0) return null;
+  for (let t = 0, k = 0; t < TETO_S && (k < tiros || fogo.queimando()); t += DT) {
+    if (k < tiros && t >= 2 * k) {
+      k++;
+      // O mais perto do alvo que ainda pega, longe do que já arde; a úmida que já secou vem primeiro.
+      let onde = -1, melhor = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const d = Math.hypot((i % L) - (alvo % L), Math.floor(i / L) - Math.floor(alvo / L));
+        if (d > 7 || fogo.queimado[i] > 0 || !pega(i)) continue;
+        const nota = 20 * umida[i] - d - 3 * perto(i, 1, (j) => fogo.calor[j] > 0);
+        if (nota > melhor) [onde, melhor] = [i, nota];
+      }
+      if (onde >= 0) fogo.acender({ x: onde % L, y: Math.floor(onde / L) }, amb, agua);
+    }
+    vento.avancar(DT);
+    fogo.passo(DT, amb, agua);
+    for (const i of fogo.quentes()) if (fogo.calor[i] > 0) ardeu[i] = 1;
+  }
+  let encostadas = 0, queimadas = 0;
+  for (let i = 0; i < n; i++) if (umida[i] && perto(i, 1, (j) => ardeu[j] > umida[j])) { encostadas++; queimadas += ardeu[i]; }
+  return { encostadas, queimadas };
+}
+
+describe.runIf(LIGADO)('a beira úmida', () => {
+  it('quanto o fogo entra nela, com um tiro e alimentado por 45', { timeout: 900_000 }, () => {
+    const janelas = LUGARES.map(preparar);
+    for (const [nome, estacao, fracao] of QUANDO.slice(0, 4).filter(([q]) => q.includes(process.env.GALAPAGO_INCENDIO_QUANDO ?? ''))) for (const tiros of [1, 45]) {
+      const r = janelas.map((j) => naBeira(j, estacao, fracao, tiros)).filter((q) => q !== null), soma = (f: (q: { encostadas: number; queimadas: number }) => number): number => r.reduce((s, q) => s + f(q), 0);
+      console.info(`[beira] ${nome}, ${tiros} tiro(s): queimam ${soma((q) => q.queimadas)} das ${soma((q) => q.encostadas)} células úmidas encostadas no fogo, em ${r.length} janelas`);
+      expect(r.length).toBeGreaterThan(6);
+    }
   });
 });
 
