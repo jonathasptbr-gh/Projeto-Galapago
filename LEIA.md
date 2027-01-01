@@ -7,4 +7,4 @@ Imagens tiradas do jogo, na semente 42, para conferir os corpos. O ramo só guar
 
 ## Cabeça de jiboia
 
-`cobra/cabeca-antes.png` e `cobra/cabeca-depois.png`: de cima, de três quartos e de lado.
+`cobra/cabeca-antes.png` e `cobra/cabeca-depois.png`: de cima, de três quartos, de lado e de frente. `cobra/cabeca-no-jogo.png`: no jogo.
