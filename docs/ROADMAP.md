@@ -11,7 +11,7 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - **Liberados** (operador): VF1, E6b, E6c e E6d; os outros esperam.
-- **Até 3 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
+- **Até 5 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
 
 ## Decisões pendentes
 
