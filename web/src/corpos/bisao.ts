@@ -8,9 +8,9 @@ import type { Forma } from './forma';
 
 /** O tronco, da garupa ao pescoço: z, topo, ventre, meia-largura e a junta. */
 const TRONCO: readonly (readonly [number, number, number, number, Preso])[] = [
-  [-1.1, 1.0, 0.82, 0.12, 'tronco'], [-1.02, 1.13, 0.66, 0.27, 'tronco'], [-0.8, 1.2, 0.57, 0.36, 'tronco'], [-0.42, 1.21, 0.54, 0.38, 'tronco'],
-  [-0.12, 1.28, 0.53, 0.41, ['tronco', 'peito', 0.3]], [0.1, 1.44, 0.52, 0.43, ['tronco', 'peito', 0.7]], [0.28, 1.61, 0.51, 0.44, 'peito'], [0.45, 1.69, 0.5, 0.44, 'peito'],
-  [0.63, 1.6, 0.5, 0.41, 'peito'], [0.79, 1.41, 0.48, 0.38, ['peito', 'cabeca', 0.25]], [0.94, 1.2, 0.5, 0.29, ['peito', 'cabeca', 0.6]],
+  [-1.1, 1.0, 0.82, 0.12, 'tronco'], [-1.02, 1.13, 0.66, 0.27, 'tronco'], [-0.8, 1.18, 0.57, 0.36, 'tronco'], [-0.42, 1.18, 0.54, 0.38, 'tronco'],
+  [-0.12, 1.21, 0.53, 0.41, ['tronco', 'peito', 0.3]], [0.1, 1.36, 0.52, 0.43, ['tronco', 'peito', 0.7]], [0.28, 1.55, 0.51, 0.44, 'peito'], [0.45, 1.61, 0.5, 0.44, 'peito'],
+  [0.63, 1.53, 0.5, 0.41, 'peito'], [0.79, 1.38, 0.48, 0.38, ['peito', 'cabeca', 0.25]], [0.94, 1.2, 0.5, 0.29, ['peito', 'cabeca', 0.6]],
 ];
 const ANEIS = TRONCO.map(([z, topo, ventre, w, j]): Anel => { const y = ventre + (topo - ventre) * 0.52; return { c: [0, y, z], w, cima: topo - y, baixo: y - ventre, j }; });
 /** Quanto o jarrete da perna de trás fica atrás do casco (m). */
@@ -118,7 +118,7 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
     });
     case 'correr': return marchando(f, marcha!, FASES.correr, {
       tronco: { d: [0, -0.13 + 0.035 * onda(f, 0.42), 0], g: [0.05 * onda(f, 0.12), 0, 0] }, peito: { g: [0.03 * onda(f, 0.3), 0, 0] },
-      cabeca: { d: [0, -0.02, 0.02], g: [0.16 + 0.12 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
+      cabeca: { d: [0, 0.03, 0.03], g: [-0.04 + 0.1 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
     });
     // Abaixado: o peito perto do chão, a cabeça rente a ele e as patas abertas.
     case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, 0.05, 0.04], g: [-0.3, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
