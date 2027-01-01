@@ -139,18 +139,18 @@ describe('a borda do lote', () => {
   });
 
   it('numa ilha em que a margem deixa grama e o semeio não planta, não nasce fio sozinho', () => {
-    // Gramado até x = 12 e água depois; a margem ainda deixa grama em duas ilhas, a 0,8 u e a 3 u dele.
+    // Gramado até x = 12 e água depois; a margem ainda deixa grama em duas ilhas, a 0,65 u e a 3 u dele.
     const rio = prepararCamposGrama(Array.from({ length: 48 }, () => ','.repeat(12) + '~'.repeat(12)));
     const l = instanciarGrama(rio, superficieJson, {
-      pertoDaAgua: (x) => (x < 12 || (x > 12.8 && x < 13.2) || (x > 15 && x < 15.8) ? 1 : 0), acabaPerto: (x) => x > 9, soltaNaBeira: () => true,
+      pertoDaAgua: (x) => (x < 12 || (x > 12.65 && x < 13.05) || (x > 15 && x < 15.8) ? 1 : 0), acabaPerto: (x) => x > 9, soltaNaBeira: () => true,
     });
     let perto = 0, naIlha = 0;
-    for (let o = 0; o < l.tufos * 16; o += 16) { const x = l.matrizesTufos[o + 12]; if (x > 12.95) naIlha++; else if (x > 12.15) perto++; }
+    for (let o = 0; o < l.tufos * 16; o += 16) { const x = l.matrizesTufos[o + 12]; if (x > 12.75) naIlha++; else if (x > 12.15) perto++; }
     expect(perto).toBeGreaterThan(60);
     expect(naIlha).toBe(0);
   });
 
-  it('a trilha de bicho tira o solto só da terra dela, e o painel se desfaz também na beira dela', () => {
+  it('a trilha de bicho não muda o solto fora da terra dela com o gramado por perto, e o painel se desfaz também na beira dela', () => {
     const terra = (z: number): boolean => z > 20 && z < 22, fator = (x: number): number => (x < 12 ? 1 : 0), trilha = (_x: number, z: number): number => (terra(z) ? 0 : 1);
     const sem = lote(), com = lote({ pertoDaAgua: (x, z) => fator(x) * trilha(x, z), linhaDaBeira: { fator, trilha }, soltaNaBeira: (_x, z) => !terra(z) });
     const soltos = (l: typeof sem): string[] => Array.from({ length: l.tufos }, (_, i) => [l.matrizesTufos[i * 16 + 12], l.matrizesTufos[i * 16 + 14]])
@@ -180,7 +180,7 @@ describe('a borda do lote', () => {
     };
     let fios = 0;
     // O gramado acaba a ~1 u do chunk (de x = 14 a 30): é lá que está o painel da touceira da divisa.
-    for (const linha of [13, 13.02, 13.05, 13.1, 13.5]) {
+    for (const linha of [13, 13.01, 13.02, 13.03, 13.04, 13.5]) {
       const sozinho = regiao(10, 24, linha);
       fios += sozinho.length;
       expect(sozinho, `linha em ${linha}`).toEqual(regiao(-6, 40, linha));

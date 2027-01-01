@@ -5,7 +5,7 @@
  *
  * O que os dois lados respondem diferente, de propósito: na urze o semeio tira só a cerda sob a copa que a flora plantou, e o passo
  * conta a urze como grama; o fio nasce até `PASSA_DA_CELULA` fora da célula, e o passo olha em volta dela. Os fios soltos da margem
- * soam como grama (`nasceSolto`); só o painel por perto, que o semeio ainda exige deles, o passo não confere. A parede de terra (`encosta`, em `grama_lote`) e as tiradas (`tiradas_grama`) ficam fora daqui.
+ * soam como grama (`nasceSolto`); o painel por perto e o ralo do bebedouro, que o semeio ainda cobra deles, o passo não confere. A parede de terra (`encosta`, em `grama_lote`) e as tiradas (`tiradas_grama`) ficam fora daqui.
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
