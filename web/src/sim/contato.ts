@@ -337,6 +337,14 @@ export function cortar(
   return { p: b, c: null };
 }
 
+/** A reta de `a` a `b` passa por dentro de `c` e sai do outro lado? Quem só encosta nele, do lado de `a`, não. */
+export function noMeio(a: Vec2, b: Vec2, c: Colisor): boolean {
+  const n = Math.max(1, Math.ceil(distance(a, b) / PASSO));
+  let menor = Infinity;
+  for (let i = 0; i <= n; i++) menor = Math.min(menor, distanciaAoEixo({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }, c));
+  return menor < c.raio && distanciaAoEixo(b, c) > menor + PASSO / 2;
+}
+
 /**
  * Até onde (px, a partir de `a` na direção `dir`) o raio sai do outro lado do
  * colisor inflado por `r`. `null` se o raio não o cruza.

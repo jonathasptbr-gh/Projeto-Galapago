@@ -129,6 +129,20 @@ describe('come de perto', () => {
     }
   });
 
+  it('encostada no tronco ou na pedra, o que está do outro lado não tem ícone, nem perto da boca; o que está do lado dela, sim', () => {
+    for (const tipo of ['arvore', 'pedra', 'tronco'] as const) for (const raio of [0.08, 0.15, 0.25, 0.4]) for (const rumo of [0, 0.7, 2.5]) {
+      const ve = (alem: number): boolean => {
+        const m = new Mesa(), de = m.corpo.pos, ir = (r: number, ao = 0): Vec2 => v2(de.x + (Math.cos(rumo) * r - Math.sin(rumo) * ao) * PX, de.y + (Math.sin(rumo) * r + Math.cos(rumo) * ao) * PX);
+        const meio = raio + 0.22, longo = tipo === 'tronco' ? 2 : 0;
+        colisoresDe(m.mundo).definir('flora', [{ tipo, a: ir(meio, -longo), b: ir(meio, longo), raio: raio * PX, altura: 0.6 }]);
+        return m.comandos.alcanca('comer', ir(meio + alem));
+      };
+      // Além do meio dele: por dentro da casca, encostada nela e um pouco depois.
+      for (const alem of [raio * 0.6 + 0.05, raio + 0.02, raio + 0.15, raio + 0.5]) expect(ve(alem), `${tipo} ${raio} ${rumo} ${alem}`).toBe(false);
+      expect(ve(-raio), `${tipo} ${raio} ${rumo}`).toBe(true);
+    }
+  });
+
   it('com a árvore em qualquer lugar por perto, o que ela oferece ela come, e com a boca na fruta', () => {
     let come = 0, nega = 0;
     for (const d of [0.3, 0.9, 1.3, 1.7]) for (const arvore of [-0.6, 0.5, 0.8, 1.1, 1.4, 1.7]) for (const ao of [0, 0.2, 0.4, 0.6]) {

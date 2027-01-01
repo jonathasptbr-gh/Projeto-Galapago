@@ -98,8 +98,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **Shift** andando corre. Se a corrida para com ele apertado, volta assim que puder.
 - **No teclado e no joystick não há contorno, travessia nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
-- **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
-- **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
+- **Botão direito** arrastando gira a câmera; o **esquerdo** no canvas não faz nada, nem rota nem toque. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
 
 **Conferir:** `teclado.test.ts` e `mouse.test.ts`.
@@ -143,18 +142,15 @@ Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pos
 
 Dados: `interagir.json`
 
-- **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`). Sem nada por perto não há ícone, e segurar parada não faz nada.
+- **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra; sem ele, parada, não faz nada. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`), e só esse acende.
 - **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
 - **Quando há** (`atenta`): parada, ou com pouco caminho pela frente (`rota.curto_px`); ela para sozinha para agir. No resto dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
-- **Come de perto** (B135, operador): ela se vira, dá os passos que faltam, ou recua, até a boca (`boca_m`) ficar na fruta, e só então o anel enche. O pescoço leva a boca à altura da fruta (`pose_corpo.ts`, medido no modelo; `comer_perto.test.ts`).
-  Fruta a que ela não chega andando reto (um tronco, uma pedra; operador), ou alta demais para a ladeira, não tem ícone; barrada longe dela, desiste. A que está aos pés dela sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
-- **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
+- **Come de perto** (B135, operador): ela se vira, dá os passos que faltam, ou recua, até a boca (`boca_m`) ficar na fruta, e só então o anel enche. O pescoço leva a boca à altura da fruta (`pose_corpo.ts`, medido no modelo; `comer_perto.test.ts`), somado ao clipe.
+  Não tem ícone a fruta atrás de tronco ou pedra, mesmo rente à boca (operador, `noMeio`), nem a alta demais na ladeira; barrada longe dela, desiste. A que está aos pés dela, sem nada no meio, sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
+- **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura. Um toque e dois toques são sempre ação dela, também ali.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com as teclas a levando, `E` espera ela parar.
 - **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
-- **Só o alvo do ícone acende,** um por vez (operador): nada brilha o tempo todo.
-- **Um toque e dois toques** são sempre ação dela, também perto das coisas.
-- **A pose** (cabeça baixa, a boca trabalhando) se soma ao clipe: não há clipe novo.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **FRUTOS: TODOS MADUROS**, junto de uma moita; **DEVOLVER O QUE ELA COMEU** repõe. Testes `interagir`, `sistema_interacao` e o e2e `segurar`.
 

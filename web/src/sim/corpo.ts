@@ -73,6 +73,7 @@ import {
   defsContato,
   distanciaAoEixo,
   limitesDoPorte,
+  noMeio,
   saidaDoColisor,
   tNoEixo,
 } from './contato';
@@ -1703,9 +1704,11 @@ export class Corpo {
     return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
   }
 
-  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, sempre: ela recua o que der. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, do lado de cá deles, sempre: ela recua o que der. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
   levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
-    const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px);
+    const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px), lim = this.limitesContato();
+    // A boca vai à frente do corpo: sem isto ela passaria por dentro do tronco fino em que o corpo encosta.
+    if (colisoresDe(mundo).perto(this.pos, alvo, 0).some((c) => this._raioContato(mundo, c, lim) > 0 && noMeio(this.pos, alvo, c))) return false;
     if (falta <= 0 || this._naPonte) return falta <= LONGE_OFERECE_M * px;
     const passo = mul(normalized(sub(alvo, this.pos)), falta);
     return distance(this._rente(passo, this._mundoDoPasso(mundo)), add(this.pos, passo)) <= LONGE_OFERECE_M * px;
