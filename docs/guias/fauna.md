@@ -215,6 +215,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 - **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
+- **Remo da garça:** na água funda, os pés remam um de cada vez (`remo`, `remada`): aberto, empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
 - **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
 - **Peles** (`peles`, uma cor por parte do molde): `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
@@ -225,19 +226,23 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 
 Arquivos: `sim/voo.ts`
 
-A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o caminho é o mesmo do chão, e `Corpo.foraDoChao` diz a todos que nada do chão a toca, no pulo ou no voo.
+A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o caminho é o mesmo do chão, a altitude é dela, e `Corpo.foraDoChao` diz a todos que nada do chão a toca, no pulo ou no voo.
 
-- **Nunca parada no ar** (regra do operador): sem caminho nem direção, ela segue em frente, até onde cabe (`_irPousar`), e pousa; na água funda, boia. Atira sem parar, e contra o que a barra desce na hora. Presa num canto sem saída, volta por onde veio (`_recuar`).
-- **Quando voa:** o caminho de até `curto_m` ela anda; o mais longo, voa, depois de uma corridinha. Com joystick ou teclado, anda os mesmos `curto_m` e voa, também devagar; solta, pousa sozinha. O caminho que o dedo redesenha no ar a mantém voando atrás dele.
+- **Nunca parada no ar** (regra do operador): sem caminho nem direção, ela segue em frente, até onde cabe (`_irPousar`), e pousa; na água funda, boia. Atira sem parar, e diante do que a barra desvia ou pousa. Presa num canto sem saída, volta por onde veio (`_recuar`).
+- **Quando voa:** o caminho de até `curto_m` ela anda; o mais longo, voa, depois de uma corridinha. Com joystick ou teclado, anda `curto_direto_m`, um pouco menos, e voa, também devagar; solta, pousa sozinha. O caminho que o dedo redesenha no ar a mantém voando atrás dele.
 - **Decola** (`impulso`, `ATIRA`): no fim da corridinha se agacha por 0,15 s, sem parar de andar, e se joga para cima e para a frente, com as pernas indo direto para trás.
-- **Sobe e plana** (`cruza_m`): bate as asas até o alto, plana até a altura mais baixa e repete. Correndo, bate o tempo todo, mais depressa.
+- **A altitude é dela** (regra do operador; `Voo.altitude`, no mundo, não sobre o chão): vale, barranco e margem que descem não a baixam nem a desviam. Só três coisas mudam a altura: o planeio, o fim do caminho e o relevo que sobe até ela.
+- **Sobe e plana** (`cruza_m`): bate as asas até a altura normal, plana até a mínima sobre o que há embaixo e repete. O planeio comprido, sobre um vale, desce aos poucos mais depressa. Correndo, bate o tempo todo.
+- **O que sobe ela vê antes** (`_relevoAdiante`): bate as asas a tempo e passa com a altura mínima, sem tranco; diante do muito íngreme, encurta o passo (`lenta`).
 - **Curva:** o raio cresce com a velocidade (`curva_s`), e nela ela plana e se inclina para dentro, também correndo. Aperta se o ponto a que vai cai dentro da curva ou se não há passagem.
 - **Pouso:** uma rampa de `pouso_s` da velocidade em que vem. Ela freia, toca antes do fim e anda o resto. Onde não cabe, passa rente até caber. O vento forte e a troca de animal no ar também pousam assim.
-- **Pulo no ar** (`rasante_m`): sobe batendo as asas, mergulha e passa rente, mais depressa. No pouso, não pula; no ar, não bate.
-- **Por cima do quê:** do que for mais baixo que `altura_m`, da água e do barranco dessa altura, suba ou desça o voo. Árvore e pedra alta a barram como no chão; o paredão, para cima e para baixo. Encosta, neve e mato não a atrasam.
+- **Pulo no ar** (`degrau_m`, `teto_m`; regra do operador): cada um é uma batida forte que a sobe um degrau, até pouco acima das árvores médias. Sem pulos, ela plana de volta à altura normal. No pouso, não pula; no ar, não bate.
+- **Mergulho:** alta e perto do fim do caminho, desce na diagonal (`DIAGONAL`) e freia junto ao chão. Com pouco caminho, mais fechado e mais devagar, sem parar; se o fim está quase embaixo dela, passa dele e pousa adiante.
+- **Por cima do quê:** de tudo o que desce, da água, e do que sobe até `teto_m` acima do chão do último voo normal (`alcancaAte`): a margem de lá do vale conta como a de cá. Da árvore, só se já vai acima da copa (`Colisor.copa`); a mais alta e o paredão a barram. Encosta, neve e mato não a atrasam.
+- **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe com ela, com teto de velocidade.
 - **A pose** (`voo`, em `corpos/garca.ts`) é contínua: força da batida, freio, pernas, inclinação e subida. O corpo sobe quando a asa desce. O molde descansa de peito erguido: o voo o deita, e a asa desfaz o mesmo giro, senão a parte de trás dela fica mais alta que a da frente.
 
-**Conferir:** teste `garca`.
+**Conferir:** testes `garca` e `garca_altitude`.
 
 ## Corpo comprido
 
