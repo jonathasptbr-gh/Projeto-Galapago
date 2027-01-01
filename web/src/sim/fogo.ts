@@ -179,12 +179,15 @@ const PEGA_DE_NOVO = 0.2;
 /** O calor em que a chama já é crescida e pode soltar brasa. */
 const CALOR_DA_BRASA = 0.5;
 
-/** De quantos em quantos subpassos o fogo seca o que está em volta, e até quantas células: o calor de cada uma chega dividido pela distância. */
-const SUBPASSOS_DA_SECAGEM = 10, ALCANCE = 4, LADO = 2 * ALCANCE + 1;
-const AO_REDOR = Array.from({ length: LADO * LADO }, (_, k) => {
-  const dx = (k % LADO) - ALCANCE, dz = Math.floor(k / LADO) - ALCANCE, d = Math.hypot(dx, dz);
-  return { dx, dz, peso: d > 0 && d <= ALCANCE ? 1 / d : 0 };
-}).filter(({ peso }) => peso > 0);
+/** Até quantas células o fogo seca o que está em volta: o calor de cada uma chega dividido pela distância. */
+const ALCANCE = 4, LADO = 2 * ALCANCE + 1;
+/** A secagem anda em rodízio: cada subpasso seca uma de cada tantas linhas do mundo, e o que arde alcança uma só delas por vez (por isso, mais que `LADO`). */
+const LINHAS_DA_SECAGEM = 10;
+/** O que o calor alcança em cada linha, de −`ALCANCE` a `ALCANCE`. */
+const AO_REDOR = Array.from({ length: LADO }, (_, l) => Array.from({ length: LADO }, (_, k) => {
+  const dx = k - ALCANCE, d = Math.hypot(dx, l - ALCANCE);
+  return { dx, peso: d > 0 && d <= ALCANCE ? 1 / d : 0 };
+}).filter(({ peso }) => peso > 0));
 
 interface ParCamada {
   inflamavel: number;
@@ -337,8 +340,8 @@ export class Fogo {
   /** Os dias de crescimento que cada lote da rebrota ainda não recebeu, e o lote da vez. */
   private readonly _porCrescer = new Float64Array(LOTES_DA_REBROTA);
   private _lote = 0;
-  /** Subpassos desde a última vez que o fogo secou o que está em volta. */
-  private _desdeASecagem = 0;
+  /** As linhas da vez na secagem. */
+  private _linhaDaSecagem = 0;
   /** Rascunho do subpasso, limpo no fim dele: a dose de cada vizinha, a maior de uma só (−1: nenhuma) e se é mato seco (0: por ver, 1: não, 2: sim). */
   private readonly _dose: Float64Array;
   private readonly _maiorDose: Float64Array;
@@ -937,26 +940,28 @@ export class Fogo {
     }
     for (const j of vistas) this._seca[j] = 0;
     tocadas.length = vistas.length = 0;
-    if (++this._desdeASecagem >= SUBPASSOS_DA_SECAGEM) {
-      this._desdeASecagem = 0;
-      this.secarEmVolta(SUBPASSOS_DA_SECAGEM * dt, amb, agua);
-    }
+    this.secarEmVolta(LINHAS_DA_SECAGEM * dt, amb, agua);
     if (this.crescer(dias * amb.crescimento, amb.chuva, dt, agua)) mudou = true;
     if (mudou) this.versao++;
   }
 
   /** O calor de tudo o que arde por perto, somado, seca a célula que ainda não é mato seco. Abaixo de `calor_minimo`, o fogo pequeno, nada. */
   private secarEmVolta(dt: number, amb: Readonly<AmbienteFogo>, agua?: Agua): void {
+    const vez = this._linhaDaSecagem;
+    this._linhaDaSecagem = (vez + 1) % LINHAS_DA_SECAGEM;
     // O ar da estação ajuda ou segura: seco, tira mais água do mato no mesmo tempo.
-    const { calor_minimo, ritmo, umido_gasta, verde_gasta, folga } = this.cfg.resseca, anda = ritmo * clamp01(amb.secura) ** 2 * dt, w = this.largura, h = this.altura, soma = this._dose, tocadas = this._tocadas;
+    const { calor_minimo, ritmo, umido_gasta, verde_gasta, folga } = this.cfg.resseca, anda = ritmo * clamp01(amb.secura) ** 2 * dt, w = this.largura, h = this.altura, oz = this.origem[1], soma = this._dose, tocadas = this._tocadas;
     for (const i of this._quentes) {
+      // A linha da vez ao alcance desta célula: nenhuma ou uma.
+      const z = Math.floor(i / w), l = (((vez - (oz + z) + ALCANCE) % LINHAS_DA_SECAGEM) + LINHAS_DA_SECAGEM) % LINHAS_DA_SECAGEM, nz = z + l - ALCANCE;
+      if (l >= LADO || nz < 0 || nz >= h) continue;
       // O verde que o fogo secou (passou da `folga`) não o leva adiante; o que pegou do tiro ou na beira do foco, quase como o seco.
       const forca = this.calor[i] * (1 - this.verdor[i] * (this.ressecado[i] > folga ? 1 : verde_gasta)) * (1 - umido_gasta * this.umidadeBase[i]);
       if (forca <= 0) continue;
-      const x = i % w, z = Math.floor(i / w);
-      for (const { dx, dz, peso } of AO_REDOR) {
-        const nx = x + dx, nz = z + dz, j = nz * w + nx;
-        if (nx < 0 || nz < 0 || nx >= w || nz >= h || this.calor[j] > 0) continue;
+      const x = i % w;
+      for (const { dx, peso } of AO_REDOR[l]) {
+        const nx = x + dx, j = nz * w + nx;
+        if (nx < 0 || nx >= w || this.calor[j] > 0) continue;
         if (soma[j] === 0) tocadas.push(j);
         soma[j] += forca * peso;
       }
@@ -1075,7 +1080,7 @@ export class Fogo {
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
     this.relogio = anterior.relogio;
-    this._desdeASecagem = anterior._desdeASecagem;
+    this._linhaDaSecagem = anterior._linhaDaSecagem;
     this._lote = anterior._lote;
     for (let i = 0; i < this.calor.length; i++) {
       if (this.calor[i] <= 0) continue;

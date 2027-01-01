@@ -7,7 +7,7 @@ import { Brasas } from '../src/sim/brasas';
 const SEMENTES = [42, 7, 1234, 99], L = 36, A = 18;
 const VERAO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 }, PRIMAVERA: AmbienteFogo = { ...VERAO, secura: 0.3 };
 
-/** A mesma regra sem o fogo secar o que está em volta (`fogo_resseca` prova essa parte): aqui se prova cada barreira por si. */
+/** A mesma regra sem o fogo secar o que está em volta: prova a beirada do verde por si. Que a barreira segura no jogo se prova com a regra inteira. */
 const SEM_SECAR = { ...fogoJson, resseca: { ...fogoJson.resseca, ritmo: 0 } };
 
 /** Um campo com uma faixa de outro bioma nas colunas `de`..`ate`. */
@@ -68,14 +68,19 @@ describe('o mato seco', () => {
 
 describe('o verde', () => {
   /** Mato seco com uma faixa que segura `v` nas colunas 18 a 20, e o que ela tem a mais. */
-  const comFaixa = (s: number, v: number): Fogo => { const f = campo(s, 'campo', 18, 20, undefined, SEM_SECAR); for (let i = 0; i < L * A; i++) if (i % L >= 18 && i % L <= 20) f.verdor[i] = v; return f; };
+  const comFaixa = (s: number, v: number, cfg: unknown = fogoJson): Fogo => { const f = campo(s, 'campo', 18, 20, undefined, cfg); for (let i = 0; i < L * A; i++) if (i % L >= 18 && i % L <= 20) f.verdor[i] = v; return f; };
 
   it.each(SEMENTES)('segura o fogo no mato seco: a borda dele chamusca aqui e ali, e o outro lado fica de pé (semente %i)', (s) => {
-    const n = queimar(comFaixa(s, 0.6), VERAO);
+    const n = queimar(comFaixa(s, 0.6, SEM_SECAR), VERAO);
     expect(n(0, 17)).toBeGreaterThan(0.97 * 18 * A);
     expect(n(18, 18)).toBeGreaterThan(1);
     expect(n(18, 18)).toBeLessThan(0.8 * A);
     expect(n(19, L - 1)).toBe(0);
+    // O incêndio seca a beirada da faixa e entra nela, mas três metros de verde ainda o param.
+    const noJogo = queimar(comFaixa(s, 0.6), VERAO);
+    expect(noJogo(18, 20)).toBeGreaterThan(n(18, 20));
+    expect(noJogo(18, 20)).toBeLessThan(0.8 * 3 * A);
+    expect(noJogo(21, L - 1)).toBe(0);
   });
 
   it.each(SEMENTES)('a borda chamuscada não é ponte: uma faixa verde de uma célula já segura, e a de esquinas também (semente %i)', (s) => {
@@ -127,8 +132,11 @@ describe('a brasa', () => {
     expect(passou.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('só acende onde é mato seco: o banhado do outro lado não pega', () => {
-    for (const s of SEMENTES) expect(queimar(campo(s, 'margem', 18, L - 1, undefined, SEM_SECAR), VENTANIA)(19, L - 1)).toBe(0);
+  it('só acende onde é mato seco: o banhado do outro lado não pega, nem com o fogo secando a beirada dele', () => {
+    for (const s of SEMENTES) {
+      expect(queimar(campo(s, 'margem', 18, L - 1, undefined, SEM_SECAR), VENTANIA)(18, L - 1)).toBe(0);
+      expect(queimar(campo(s, 'margem', 18, L - 1), VENTANIA)(21, L - 1)).toBe(0);
+    }
   });
 
   it('no ar parado cai onde nasceu', () => {

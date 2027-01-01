@@ -70,9 +70,9 @@ describe('o fogo que dura seca o que está em volta', () => {
     expect(arderam(capim, (x) => x > 21)).toBe(0);
     const ilha = (x: number, y: number): boolean => Math.hypot(x - 5, y - 20) < 1.6;
     expect(arderam(queimar(mundo(s, (x, y) => (ilha(x, y) ? SECO : BEIRA))).em, (x, y) => !ilha(x, y))).toBe(0);
-    // No verde ele chamusca a volta, e não passa do que o foco alcança mais uma célula.
-    const noVerde = queimar(mundo(s, (x, y) => ({ ...SECO, verdor: ilha(x, y) ? 0 : 0.8 }))).em;
-    expect(arderam(noVerde, (x, y) => Math.hypot(x - 5, y - 20) > 4)).toBe(0);
+    // No verde ele chamusca a volta, e a secagem não o leva mais que uma célula além do que o foco alcança sem ela.
+    const noVerde = (cfg: unknown): number => queimar(mundo(s, (x, y) => ({ ...SECO, verdor: ilha(x, y) ? 0 : 0.8 }), cfg)).em.reduce((longe, t, i) => (t >= 0 ? Math.max(longe, Math.hypot((i % L) - 5, Math.floor(i / L) - 20)) : longe), 0);
+    expect(noVerde(CFG)).toBeLessThanOrEqual(Math.min(4, noVerde(SEM) + 1));
   });
 
   it.each(SEMENTES)('na beira do rio, verde dos dois lados, o fogo que o jogador alimenta com tiros entra; o de um tiro só, não (semente %i)', (s) => {
@@ -162,6 +162,23 @@ describe('a secura que o fogo deixou', () => {
     for (let t = 0; t < 400; t += 0.5) { nova.passo(0.5, VERAO); g.passo(0.5, VERAO); }
     expect([...nova.ressecado]).toEqual([...g.ressecado]);
     expect([...nova.queimado]).toEqual([...g.queimado]);
+  });
+
+  it('na janela que andou, cada lugar do mundo seca no mesmo passo de antes', () => {
+    const f = mundo(7, comBeira(mata)), ANDOU = { x: 2, z: 3 }, g = new Fogo(L, L, [f.origem[0] + ANDOU.x, f.origem[1] + ANDOU.z], 7, CFG);
+    for (let i = 0; i < L * L; i++) {
+      const { bioma, arvore } = comBeira(mata)((i % L) + ANDOU.x, Math.floor(i / L) + ANDOU.z);
+      g.definirCelula({ x: i % L, y: Math.floor(i / L) }, fichaDaCelula(bioma, arvore ? 'mata' : null, bioma !== 'campo', CFG));
+    }
+    f.acender({ x: 18, y: 20 }, VERAO);
+    for (let t = 0; t < 60; t += 0.5) f.passo(0.5, VERAO);
+    g.copiarSobreposicaoDe(f, ANDOU.x, ANDOU.z);
+    for (let t = 0; t < 5; t += 0.1) {
+      for (const h of [f, g]) h.passo(0.1, VERAO);
+      // O que umedece anda noutro rodízio, pela célula da janela: pode estar um passo dele atrás ou à frente.
+      for (let z = 12; z < 29; z++) for (let x = 12; x < 29; x++) expect(Math.abs(g.ressecado[(z - ANDOU.z) * L + x - ANDOU.x] - f.ressecado[z * L + x])).toBeLessThan(1.01 / CFG.resseca.some_s);
+    }
+    expect(Math.max(...g.ressecado)).toBeGreaterThan(0.05);
   });
 
   it('a beira úmida que ardia ao fechar o jogo volta ardendo', () => {

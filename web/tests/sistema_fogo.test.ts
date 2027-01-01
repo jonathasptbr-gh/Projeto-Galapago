@@ -462,6 +462,29 @@ it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {
   expect(m.fogo.testes.grade().queimando()).toBe(cheio);
 });
 
+it('a árvore cortada enquanto o fogo a seca segue seca, na janela nova também, e no lugar dela só o capim arde', () => {
+  const m = comecar(), a = m.primeira.vegetacao.arvores[24];
+  const aqui = (): { g: ReturnType<typeof m.fogo.testes.grade>; i: number } => { const g = m.fogo.testes.grade(); return { g, i: g.indice({ x: Math.floor(a.x - g.origem[0]), y: Math.floor(a.z - g.origem[1]) }) }; };
+  m.tempo.estacao = 1;
+  // Além do que o foco alcança no verde.
+  m.tiro(a.x + 5, a.z);
+  const antes = aqui();
+  antes.g.verdor[antes.i] = 0.6;
+  for (let t = 0; t < 300 && antes.g.ressecado[antes.i] < 0.05; t++) m.passo(1);
+  const secou = antes.g.ressecado[antes.i];
+  expect(secou).toBeGreaterThan(0);
+  m.cortadas.push(a);
+  m.fogo.derrubou(a);
+  m.trocar(4, 0);
+  const { g, i } = aqui();
+  expect([g.ressecado[i], g.carga.arvore[i], g.resta.arvore[i]]).toEqual([secou, 0, 0]);
+  m.tiro(a.x, a.z);
+  for (let t = 0; t < 5; t++) { m.passo(1); expect(g.acesas[i] & 4).toBe(0); }
+  expect(g.calor[i]).toBeGreaterThan(0);
+  m.passo(60);
+  expect([g.calor[i], g.resta.capim[i]]).toEqual([0, 0]);
+});
+
 it('a árvore cortada não tem copa que arda: na hora, na grade que chega e ao abrir o jogo', () => {
   const m = comecar(), [a, b] = m.primeira.vegetacao.arvores.filter((v) => v.x > 18 && v.x < 60 && v.z > 18 && v.z < 60);
   const copa = (p: { x: number; z: number }): number => { const g = m.fogo.testes.grade(); return g.carga.arvore[g.indice({ x: Math.floor(p.x - g.origem[0]), y: Math.floor(p.z - g.origem[1]) })]; };
