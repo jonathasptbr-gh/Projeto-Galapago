@@ -158,7 +158,6 @@ export function makeGeometry(data: MeshData): THREE.BufferGeometry {
  * lado da sua própria rotação). Vale para a flora detalhada
  * (`flora_detalhada.ts`); o gerador (`world_gen.ts`) ainda desenha tronco rígido.
  */
-
 export function makeBarkMaterial(wind: WindUniforms, vento?: UniformesVentoPorte): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.name = 'casca';

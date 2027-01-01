@@ -289,6 +289,8 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
       emPe.push(new THREE.Vector3(a.x + (p[0] * c + p[2] * sn) * d.largura, d.y + p[1] * d.altura, a.z + (p[2] * c - p[0] * sn) * d.largura));
     }
     expect(longe(noMundo(copa), emPe)).toBeLessThan(0.001);
+    // O vento da deitada entra com a queda: de pé, nenhum galho anda com ele.
+    for (const m of caindo(j)) expect(Math.max(...(m.geometry.getAttribute('aSolto').array as Float32Array).map(Math.abs))).toBe(0);
     // A luz da copa em massa (ARTÍSTICO) é a de quem está de pé, girada com ela.
     const local = new THREE.BufferAttribute(Float32Array.from(emPe.flatMap((v) => [v.x, v.y, v.z])), 3), massa = copa.geometry.getAttribute('aMassaT3'), alto = massaDaCopa(local), vira = new THREE.Matrix4(), fora: number[] = [];
     copa.getMatrixAt(0, vira);
@@ -316,14 +318,22 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     derrubar(j, a = escolher(j, torta));
     for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
     // O último quadro antes da batida: a uma fração do chão, tudo já perto do que fica.
-    let ultimo: THREE.Vector3[][] = [];
+    let ultimo: THREE.Vector3[][] = [], soltos: Float32Array[] = [];
     for (let n = 0; n < 4000 && !j.cortadas.formas.length; n++) {
       ultimo = caindo(j).map(noMundo);
+      soltos = caindo(j).map((m) => (m.geometry.getAttribute('aSolto').array as Float32Array).slice());
       j.corte.passo({ ...q, dt: 1 / 400 });
     }
     assentar(j);
-    const fim = noChao(j).filter((m) => !m.name.includes('_toco')).sort((p, r) => Number(p.name.includes('Copas')) - Number(r.name.includes('Copas'))).map(noMundo);
-    for (const [k, peca] of fim.entries()) expect(longe(ultimo[k], peca)).toBeLessThan(0.12);
+    const deitadas = noChao(j).filter((m) => !m.name.includes('_toco')).sort((p, r) => Number(p.name.includes('Copas')) - Number(r.name.includes('Copas')));
+    for (const [k, peca] of deitadas.map(noMundo).entries()) expect(longe(ultimo[k], peca)).toBeLessThan(0.12);
+    for (const [k, { geometry }] of deitadas.entries()) {
+      const fica = geometry.getAttribute('aSolto'), v = soltos[k];
+      let pior = 0, maior = 0;
+      for (let i = 0; i < fica.count; i++) { pior = Math.max(pior, Math.hypot(v[i * 4] - fica.getX(i), v[i * 4 + 1] - fica.getY(i), v[i * 4 + 2] - fica.getZ(i))); maior = Math.max(maior, Math.hypot(fica.getX(i), fica.getY(i), fica.getZ(i))); }
+      expect(maior).toBeGreaterThan(0.3);
+      expect(pior).toBeLessThan(0.05 * maior);
+    }
     expect(medidaCortada(casa.asset!, d.tronco)).not.toBeNull();
     // No chão, o sorteio das folhas que o outono tira e o porte da nova, que segura a seca, seguem os da de pé.
     const noFim = noChao(j).find((m) => m.name.includes('Copas'))!.instanceMatrix.array;

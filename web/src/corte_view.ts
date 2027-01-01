@@ -86,6 +86,14 @@ export function criarCorteView(palco: THREE.Object3D) {
     const geo = new THREE.BufferGeometry(), passa: PecaCaindo['passa'] = [{ nome: 'position', de, ate }];
     // A luz da copa em massa (ARTÍSTICO) também vai da de pé à da deitada; feita sempre, porque o MODO pode trocar no meio.
     if (comum.hasAttribute('aT3')) passa.push({ nome: 'aMassaT3', de: massaDeLado(de), ate: massaDaCopa(new THREE.BufferAttribute(ate, 3)).array as Float32Array<ArrayBuffer> });
+    // O vento da deitada entra com a queda: de pé, o galho comprido pularia para o lugar dele no chão.
+    const solto = comum.getAttribute('aSolto');
+    if (solto) {
+      const fica = new Float32Array(solto.count * 4);
+      // Um a um: no formato compacto, `getComponent` do three devolve o número ainda codificado.
+      for (let i = 0; i < solto.count; i++) fica.set([solto.getX(i), solto.getY(i), solto.getZ(i), solto.getW(i)], i * 4);
+      passa.push({ nome: 'aSolto', de: new Float32Array(fica.length), ate: fica });
+    }
     const divididos = Object.keys(comum.attributes).filter((nome) => !passa.some((p) => p.nome === nome));
     geo.name = `${comum.name}:tomba`;
     for (const nome of divididos) geo.setAttribute(nome, comum.getAttribute(nome));
