@@ -142,21 +142,22 @@ O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E 
 
 ## Segurar é o mundo
 
-Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pose_corpo.ts`
+Arquivos: `sistemas/interacao.ts`, `sim/interagir.ts`, `interacao_view.ts`, `pose_corpo.ts`, `pose_erguer.ts`
 
 Dados: `interagir.json`
 
-- **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra; sem ele, parada, não faz nada. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`), e só esse acende.
-- **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
+- **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra; sem ele, parada, não faz nada. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), antes de um do alto, sem pular de um a outro parecido (`troca_m`), e só esse acende.
+- **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, se repete) e no alcance de cada animal (`corpos`), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
 - **Quando há** (`atenta`): parada, ou com pouco caminho pela frente (`rota.curto_px`); ela para sozinha para agir. No resto dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
 - **Come de perto** (B135, operador): ela se vira, dá os passos que faltam, ou recua, até a boca (`boca_m`) ficar na fruta, e só então o anel enche. O pescoço leva a boca à altura da fruta (`pose_corpo.ts`, medido no modelo; `comer_perto.test.ts`), somado ao clipe.
-  Não tem ícone a fruta atrás de tronco ou pedra, mesmo rente à boca (operador, `noMeio`), nem a alta demais na ladeira; barrada longe dela, desiste. A que está aos pés dela, sem nada no meio, sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
+  Não tem ícone a fruta atrás de tronco ou pedra, mesmo rente à boca (operador, `noMeio`), nem a que passa do alcance na ladeira; barrada longe dela, desiste. A que está aos pés dela, sem nada no meio, sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
+- **No alto** (operador): a que passa de `alto_m`, até `ate_m`, se pega com o jeito do animal (`no_alto`, em `corpos`; sem ele, não há ícone; a pose, em `NO_ALTO`). O lobo se ergue nas patas de trás (`pose_erguer.ts`), parado no lugar e sem nadar; antes de andar, desce. Soltar o desfaz.
 - **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura. Um toque e dois toques são sempre ação dela, também ali.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com as teclas a levando, `E` espera ela parar.
 - **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **FRUTOS: TODOS MADUROS**, junto de uma moita; **DEVOLVER O QUE ELA COMEU** repõe. Testes `interagir`, `sistema_interacao` e o e2e `segurar`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **FRUTOS: TODOS MADUROS**, junto de uma moita; **DEVOLVER O QUE ELA COMEU** repõe. Testes `interagir`, `sistema_interacao`, `fruta_no_alto` e o e2e `segurar`.
 
 ## Toque, tiro e bote
 
@@ -244,7 +245,6 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
 - **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
-- **Queda:** o fruto cai do galho com um quique; no chão, fica bom uns dias, depois podre, e some.
-- **Derrubados** ficam em `RegistroPorLugar`, só na sessão.
+- **Queda:** o fruto cai do galho com um quique; no chão, fica bom uns dias, depois podre, e some. Os derrubados ficam em `RegistroPorLugar`, só na sessão.
 
 **Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `frutos_derrubar.test.ts`.

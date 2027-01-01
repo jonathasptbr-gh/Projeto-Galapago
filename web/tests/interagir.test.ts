@@ -3,11 +3,11 @@ import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import { colisoresDe } from '../src/sim/contato';
 import { ESPECIES_FRUTO, FRUTOS_TESTE, PASSO_FRUTO, estadoAgora, fenologiaDe, novosBuffersFruto, pontosDoFruto, preencherFrutos, seCome } from '../src/sim/frutos';
-import { Comidos, INTERAGIR, aoAlcance, atenta, escolher, type Achado } from '../src/sim/interagir';
+import { Comidos, FAZER, aoAlcance, atenta, escolher, type Achado } from '../src/sim/interagir';
 import { v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
-const TROTE = acoesJson.mover.velocidade, COMER = INTERAGIR.fazer.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000, CURTO = acoesJson.rota.curto_px;
+const TROTE = acoesJson.mover.velocidade, COMER = FAZER.lobo.comer, BOCADA_S = COMER.dura_s, SEGURAR = gestosJson.limiares.segurar_min_ms / 1000, CURTO = acoesJson.rota.curto_px;
 const maca = fenologiaDe('macieira')!, MADURO = maca.maduro + 0.06, VERDE = (maca.verde + maca.maduro) / 2;
 const pomar = (semente: number): number[] => {
   const b: number[] = [];

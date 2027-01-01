@@ -127,7 +127,7 @@ export class CorpoView {
     const toque = toqueDoLeitor(leitor);
     const pousos = toque.amostrar(leitor.ler(this.amostras), dt, this.marcha / PX, rumo, noChao);
     // A pata no apoio fica presa na marca (a perna dobra até ela), e no chão da encosta.
-    leitor.fixar(toque.desvio, this.inclinacao.chao);
+    leitor.fixar(toque.desvio, this.inclinacao.chao, this.pose.maosNoAr);
     this.ossosFrescos = true;
     return pousosAVista(leitor, pousos);
   }
