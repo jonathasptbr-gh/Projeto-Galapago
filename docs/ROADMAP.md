@@ -45,7 +45,6 @@ Do operador e das sessões; saem quando a correção publica.
 | B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
 | B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
-| B136 | cortar a árvore não tira o verde que a sombra dela dava: o fogo trata o lugar como se a copa estivesse lá (`verdorDaJanela` lê também as cortadas) | fogo | aberto, achado na revisão da VF1 |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
@@ -59,7 +58,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
-| VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | o arbusto ralo do campo, que arde ~30 s sem chama à vista; fumaça em nuvem (R66), brasas (R65); o baque da árvore que cai e quem está no caminho (VF1e) |
+| VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | o arbusto ralo do campo, que arde ~30 s sem chama à vista; fumaça em nuvem (R66), brasas (R65); o baque da árvore que cai e quem está no caminho (VF1e); copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
