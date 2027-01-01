@@ -18,7 +18,7 @@
  */
 
 import { misturarHex } from './cor';
-import { sorteio } from './rng';
+import { clamp, sorteio } from './rng';
 import { TAU } from './vec';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
@@ -70,7 +70,6 @@ const MIOLO = '#bb8f5d';
 export const CORTE_DA_MADEIRA = { casca: '#5c3d28', cerne: '#a98660', anel: ANEL, miolo: '#94714d' } as const;
 const OCO = '#2e1d12';
 export const MUSGO = '#5c9a3a';
-const MUSGO_CLARO = '#8cc24f';
 const SECO = '#6b5543';
 export const SECO_CLARO = '#9a8370';
 const TERRA = '#4a3626';
@@ -164,41 +163,56 @@ function tampaCortada(o: Oficina, anel: V3[], centro: V3, eixo: V3): void {
   }
 }
 
-/** Ponta quebrada: lascas em dente, mais claras (madeira exposta). */
-export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number, casca = CASCA): void {
-  const k = anel.length;
-  const picos = anel.map((p) => soma(soma(centro, mul(sub(p, centro), 0.4 + 0.3 * r())), mul(eixo, alcance * (0.3 + 0.9 * r()))));
+/** O alcance (u) a partir do qual a ponta quebrada ganha a dobra da borda. */
+const PONTA_GROSSA = 0.13;
+/** Ponta quebrada: a borda arredonda para dentro numa crista torta, e a madeira exposta afunda no meio. `fina`: sem a dobra da borda, que ali não se vê. */
+export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number, casca = CASCA, fina = alcance < PONTA_GROSSA): void {
+  const k = anel.length, f1 = r() * TAU, f2 = r() * TAU;
+  const alto = anel.map((_, i) => alcance * (0.66 + 0.28 * Math.sin((i / k) * TAU + f1) + 0.14 * Math.sin((i / k) * 2 * TAU + f2)));
+  const volta = (raio: number, sobe: number): V3[] => anel.map((p, i) => soma(soma(centro, mul(sub(p, centro), raio)), mul(eixo, alto[i] * sobe)));
+  const radial = anel.map((p) => unit(sub(p, centro)));
+  const aneis = fina ? [anel, volta(0.72, 1)] : [anel, volta(0.88, 0.7), volta(0.58, 1)];
+  const cores = fina ? [casca, CERNE] : [casca, misturarHex(casca, CERNE, 0.55), CERNE];
+  const ult = aneis.length - 1;
+  const ns = (fina ? [0, 1.5] : [0, 1, 4]).map((w) => radial.map((n) => unit(soma(n, mul(eixo, w)))));
+  // Da crista para dentro a madeira desce: ali a luz vem do outro lado.
+  const dentro = radial.map((n) => unit(sub(mul(eixo, 2), n))), meio = soma(centro, mul(eixo, alcance * 0.2));
   for (let i = 0; i < k; i++) {
-    const q = (i + 1) % k;
-    const fora = unit(soma(sub(anel[i], centro), mul(eixo, 0.6)));
-    o.tri(anel[i], picos[i], anel[q], [casca, CERNE, casca], [fora, eixo, fora], fora);
-    o.tri(anel[q], picos[i], picos[q], [casca, CERNE, MIOLO], [fora, eixo, eixo], fora);
-    o.tri(picos[i], centro, picos[q], [CERNE, ANEL, CERNE], [eixo, eixo, eixo], eixo);
+    const q = (i + 1) % k, fora = unit(soma(soma(radial[i], radial[q]), eixo));
+    for (let j = 0; j < ult; j++) {
+      const a = aneis[j], b = aneis[j + 1];
+      o.tri(a[i], b[i], b[q], [cores[j], cores[j + 1], cores[j + 1]], [ns[j][i], ns[j + 1][i], ns[j + 1][q]], fora);
+      o.tri(a[i], b[q], a[q], [cores[j], cores[j + 1], cores[j]], [ns[j][i], ns[j + 1][q], ns[j][q]], fora);
+    }
+    o.tri(aneis[ult][i], meio, aneis[ult][q], [CERNE, MIOLO, CERNE], [dentro[i], eixo, dentro[q]], eixo);
   }
 }
 
-/** Tufos de musgo no alto da casca (três triângulos por tufo). */
-export function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: number): void {
+const PONTAS_MUSGO = 6;
+/** Musgo no alto da casca: almofadas baixas que abraçam o tronco e somem na cor dele (`casca`) pela borda. `raios`: os da casca desenhada. */
+export function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: number, casca = CASCA): void {
   for (let m = 0; m < n; m++) {
     const s = Math.min(centros.length - 2, Math.floor(r() * (centros.length - 1)));
     const t = r();
     const c0 = soma(mul(centros[s], 1 - t), mul(centros[s + 1], t));
     const raio = raios[s] * (1 - t) + raios[s + 1] * t;
-    const a = (r() - 0.5) * 1.6;
+    const a = (r() - 0.5) * 1.6, tam = 0.11 + 0.1 * r(), fase = r() * TAU;
     const tan = unit(sub(centros[s + 1], centros[s]));
     const [u, w] = base(tan);
-    const nrm = unit(soma(mul(u, Math.cos(a)), mul(w, Math.sin(a))));
-    const c = soma(c0, mul(nrm, raio * 1.03 + 0.01));
-    const tx = tan, ty = cruz(nrm, tx);
-    const tam = 0.06 + 0.08 * r();
-    for (let p = 0; p < 3; p++) {
-      const giro = r() * TAU;
-      const q = [0, 1, 2].map((i) => {
-        const ang = giro + (TAU * i) / 3;
-        return soma(soma(c, mul(tx, Math.cos(ang) * tam * 1.3)), mul(ty, Math.sin(ang) * tam));
-      }) as [V3, V3, V3];
-      const nn = unit(soma(nrm, [0, 0.3, 0]));
-      o.tri(q[0], q[1], q[2], [MUSGO, misturarHex(MUSGO, MUSGO_CLARO, 0.6), MUSGO_CLARO], [nn, nn, nn], nrm);
+    /** O ponto a `d` do meio da almofada no rumo `k`, `alto` acima da casca, e a normal dele. */
+    const em = (k: number, d: number, alto: number): { p: V3; n: V3 } => {
+      const g = (k / PONTAS_MUSGO) * TAU, raioG = tam * d * (1 + 0.22 * Math.sin(2 * g + fase) + 0.1 * Math.sin(3 * g - fase));
+      const volta = a + clamp((Math.sin(g) * raioG * 0.85) / raio, -1, 1);
+      const sai = soma(mul(u, Math.cos(volta)), mul(w, Math.sin(volta))), aoLongo = mul(tan, Math.cos(g) * raioG * 1.35);
+      return { p: soma(soma(c0, aoLongo), mul(sai, raio + alto)), n: unit(soma(sai, mul(aoLongo, 1.2 / tam * d * 0.5))) };
+    };
+    // O verde é do meio, e morre antes de a borda entrar na casca: senão ela recorta a almofada.
+    const meio = em(0, 0, 0.16 * tam), cores = [MUSGO, misturarHex(casca, MUSGO, 0.4), misturarHex(casca, MUSGO, 0.06)];
+    for (let k = 0; k < PONTAS_MUSGO; k++) {
+      const A = em(k, 0.6, 0.1 * tam), B = em(k + 1, 0.6, 0.1 * tam), C = em(k, 1, -0.03), D = em(k + 1, 1, -0.03);
+      o.tri(meio.p, A.p, B.p, [cores[0], cores[1], cores[1]], [meio.n, A.n, B.n], meio.n);
+      o.tri(A.p, C.p, D.p, [cores[1], cores[2], cores[2]], [A.n, C.n, D.n], A.n);
+      o.tri(A.p, D.p, B.p, [cores[1], cores[2], cores[1]], [A.n, D.n, B.n], A.n);
     }
   }
 }
@@ -222,8 +236,8 @@ const corCasca = (lados: number, escura = 0.34) => (s: number, k: number): strin
   return misturarHex(misturarHex(CASCA_ESCURA, CASCA, 1 - escura * (1 - cima)), '#a07656', 0.12 * cima + 0.05 * Math.sin(s * 2.1 + k));
 };
 
-/** Galho saindo de `de` na direção `dir`: tubo afinando, ponta fechada. */
-export function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1: number, lados: number, cor: string, corPonta: string, segs = 2): void {
+/** Galho saindo de `de` na direção `dir`: tubo afinando, ponta fechada; com `toco` (o sorteio), a ponta é a de um galho que partiu. */
+export function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1: number, lados: number, cor: string, corPonta: string, segs = 2, toco?: () => number): void {
   const d = unit(dir);
   const centros: V3[] = [];
   const raios: number[] = [];
@@ -234,6 +248,7 @@ export function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: numb
   }
   const aneis = tubo(o, { centros, raios, lados, cor: (s) => misturarHex(cor, corPonta, s / segs) });
   const fim = aneis[aneis.length - 1];
+  if (toco) { pontaQuebrada(o, fim, centros[segs], d, toco, r1 * 0.7, corPonta); return; }
   const ponta = soma(centros[segs], mul(d, r1 * 1.5));
   for (let k = 0; k < lados; k++) {
     const q = (k + 1) % lados;
@@ -261,7 +276,7 @@ function caidoComGalhos(): MalhaCaido {
     const dir: V3 = [0.5 + 0.4 * r(), Math.cos(a), Math.sin(a)];
     const longo = g === 2;
     galho(o, soma(c, mul(unit([0, Math.cos(a), Math.sin(a)]), rr * 0.6)), dir,
-      longo ? 1.25 : 0.22 + 0.25 * r(), rr * 0.4, longo ? 0.015 : rr * 0.28, 5, CASCA, longo ? SECO : CERNE, longo ? 3 : 1);
+      longo ? 1.25 : 0.22 + 0.25 * r(), rr * 0.4, longo ? 0.015 : rr * 0.28, longo ? 5 : 4, CASCA, SECO, longo ? 3 : 1, longo ? undefined : r);
   }
   musgo(o, centros, raios, r, 6);
   return o.malha();
@@ -294,25 +309,29 @@ export const MEDIDA_RAIZ = {
   resto: { comprimento: [0.18, 0.32], raio: [0.08, 0.11] },
 } as const;
 
+/** A ponta da raiz inteira (u), e quanto do raio sobra na ponta do resto. */
+const PONTA_FINA = 0.006;
+const RESTO_AFINA = 0.6;
 const SECA = '#6e5f50';
 const SECA_CLARA = '#a39280';
 
 /**
  * R6: uma raiz com o caminho que a gravidade dá — sai de `de` em `dir`, cai
  * `queda` × o comprimento (em t²) e, se `chao` vier, não desce dele (corre
- * rente ao chão, meio enterrada). Afina de `r0` a `r1`; `ponta` fina (cone) ou
- * quebrada (o resto grosso, madeira clara à mostra).
+ * rente ao chão, meio enterrada). Afina a partir de `r0`; `ponta` fina ou
+ * quebrada (o resto curto e grosso, de ponta rombuda e madeira clara à mostra).
  */
-export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
-  segs: number; lados: number; queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
+export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, opc: {
+  queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
 }): void {
-  const d = unit(dir);
+  const d = unit(dir), quebrada = opc.ponta === 'quebrada';
+  const segs = quebrada ? 1 : 4, lados = quebrada ? 5 : 4, r1 = quebrada ? r0 * RESTO_AFINA : PONTA_FINA;
   const [u, w] = base(d);
   const fase = opc.r() * TAU, amp = comp * 0.06;
   const centros: V3[] = [];
   const raios: number[] = [];
-  for (let s = 0; s <= opc.segs; s++) {
-    const t = s / opc.segs;
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs;
     const rr = r0 + (r1 - r0) * Math.pow(t, 0.7);
     let p = soma(soma(de, mul(d, comp * t)), [0, -opc.queda * comp * t * t, 0]);
     p = soma(p, mul(soma(mul(u, Math.sin(fase + t * 5) * 0.4), mul(w, Math.sin(fase * 1.7 + t * 4))), amp * t));
@@ -320,17 +339,16 @@ export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: 
     centros.push(p);
     raios.push(rr);
   }
-  const aneis = tubo(o, { centros, raios, lados: opc.lados, cor: (s) => misturarHex(opc.cor[0], opc.cor[1], s / opc.segs) });
-  const fim = aneis[opc.segs];
-  const dFim = unit(sub(centros[opc.segs], centros[opc.segs - 1]));
-  if (opc.ponta === 'quebrada') {
-    // O resto: a quebra curta e clara (toco, não espinho).
-    pontaQuebrada(o, fim, centros[opc.segs], dFim, opc.r, r1 * 0.35);
+  const aneis = tubo(o, { centros, raios, lados, cor: (s) => misturarHex(opc.cor[0], opc.cor[1], s / segs) });
+  const fim = aneis[segs];
+  const dFim = unit(sub(centros[segs], centros[segs - 1]));
+  if (quebrada) {
+    pontaQuebrada(o, fim, centros[segs], dFim, opc.r, r1 * 0.7, opc.cor[1]);
     return;
   }
-  const ponta = soma(centros[opc.segs], mul(dFim, Math.max(r1 * 3, 0.03)));
-  for (let k = 0; k < opc.lados; k++) {
-    const q = (k + 1) % opc.lados;
+  const ponta = soma(centros[segs], mul(dFim, 0.03));
+  for (let k = 0; k < lados; k++) {
+    const q = (k + 1) % lados;
     o.tri(fim[k], fim[q], ponta, [opc.cor[1], opc.cor[1], opc.cor[1]], [dFim, dFim, dFim], dFim);
   }
 }
@@ -360,13 +378,13 @@ export function raizeiraNua(o: Oficina, anel: V3[], c: V3, rt: number, r: () => 
     const de = soma(c, mul(radial, rt * 0.75));
     if (resto) {
       const m = MEDIDA_RAIZ.resto;
-      raiz(o, de, [-0.6 - 0.3 * r(), radial[1] * 0.8, radial[2] * 0.8], entre(r, m.comprimento), entre(r, m.raio), 0, {
-        segs: 1, lados: 5, queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
+      raiz(o, de, [-0.6 - 0.3 * r(), radial[1] * 0.8, radial[2] * 0.8], entre(r, m.comprimento), entre(r, m.raio), {
+        queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
       });
     } else {
       const m = MEDIDA_RAIZ.inteira;
-      raiz(o, de, [-0.3 - 0.25 * r(), radial[1] * 1.2, radial[2] * 1.2], entre(r, m.comprimento), entre(r, m.raio), 0.006, {
-        segs: 3, lados: 4, queda: 0.35, chao: 0, ponta: 'fina', cor: [SECA, SECA_CLARA], r,
+      raiz(o, de, [-0.3 - 0.25 * r(), radial[1] * 1.2, radial[2] * 1.2], entre(r, m.comprimento), entre(r, m.raio), {
+        queda: 0.35, chao: 0, ponta: 'fina', cor: [SECA, SECA_CLARA], r,
       });
     }
   }
@@ -506,16 +524,16 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
     const rad = radial(k);
     const de = daFrente ? pontoEm(k, 0.45, -1) : soma(pontoEm(k, 0.92, -1), [0.04, 0, 0]);
     const dir: V3 = daFrente ? [-1, rad[1] * 0.5, rad[2] * 0.5] : [-0.35 - 0.3 * r(), rad[1], rad[2]];
-    raiz(o, de, dir, entre(r, m.comprimento), entre(r, m.raio), 0.006, {
-      segs: 3, lados: 4, queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, de, dir, entre(r, m.comprimento), entre(r, m.raio), {
+      queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   const mr = MEDIDA_RAIZ.resto;
   for (let j = 0; j < RAIZES_RECENTE.restos; j++) {
     const k = (j * 4 + 1) % pontas;
     const rad = radial(k);
-    raiz(o, pontoEm(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, mr.comprimento), entre(r, mr.raio), 0, {
-      segs: 1, lados: 5, queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, pontoEm(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, mr.comprimento), entre(r, mr.raio), {
+      queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   for (let j = 0; j < 6; j++) {
@@ -529,22 +547,23 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
 export const RAIZ = '#5a4130';
 const RAIZ_CLARA = '#86694c';
 
-/** Torrão: pirâmide dupla torta de terra (6 triângulos), normal para fora. */
+const PONTAS_TORRAO = 5;
+/** Torrão: um bolo de terra torto e redondo, mais claro em cima. */
 export function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
-  const giro = r() * TAU;
-  const anel: V3[] = [0, 1, 2].map((i) => {
-    const a = giro + (TAU * i) / 3;
-    return soma(c, [Math.cos(a) * tam * (0.8 + 0.4 * r()), (r() - 0.5) * tam * 0.4, Math.sin(a) * tam * (0.8 + 0.4 * r())]);
-  });
-  const cima = soma(c, [(r() - 0.5) * tam * 0.3, tam * 0.75, (r() - 0.5) * tam * 0.3]);
-  const baixo = soma(c, [0, -tam * 0.6, 0]);
-  for (let i = 0; i < 3; i++) {
-    const q = (i + 1) % 3;
-    const meio = mul(soma(anel[i], anel[q]), 0.5);
-    const ns = unit(sub(meio, c));
-    const nc = unit(soma(ns, [0, 0.8, 0])), nb = unit(soma(ns, [0, -0.8, 0]));
-    o.tri(anel[i], anel[q], cima, [TERRA_CLARA, TERRA, TERRA_CLARA], [ns, ns, [0, 1, 0]], nc);
-    o.tri(anel[q], anel[i], baixo, [TERRA, TERRA, TERRA], [ns, ns, [0, -1, 0]], nb);
+  const giro = r() * TAU, estica = Array.from({ length: PONTAS_TORRAO }, () => 0.8 + 0.35 * r());
+  const em = (k: number, raio: number, y: number): V3 => {
+    const q = k % PONTAS_TORRAO, a = giro + (TAU * q) / PONTAS_TORRAO, d = tam * raio * estica[q];
+    return [Math.cos(a) * d, y * tam, Math.sin(a) * d];
+  };
+  const cima: V3 = [0, 0.62 * tam, 0], baixo: V3 = [0, -0.55 * tam, 0];
+  const face = (a: V3, b: V3, d: V3, cores: [string, string, string]): void =>
+    o.tri(soma(c, a), soma(c, b), soma(c, d), cores, [unit(a), unit(b), unit(d)], unit(soma(soma(a, b), d)));
+  for (let k = 0; k < PONTAS_TORRAO; k++) {
+    const a = em(k, 0.68, 0.42), b = em(k + 1, 0.68, 0.42), d = em(k, 0.95, -0.15), e = em(k + 1, 0.95, -0.15);
+    face(a, b, cima, [TERRA_CLARA, TERRA_CLARA, TERRA_CLARA]);
+    face(a, d, e, [TERRA_CLARA, TERRA, TERRA]);
+    face(a, e, b, [TERRA_CLARA, TERRA, TERRA_CLARA]);
+    face(d, e, baixo, [TERRA, TERRA, TERRA]);
   }
 }
 
@@ -655,8 +674,8 @@ function caidoComGalhosR6(): MalhaCaido {
   for (let k = 0; k < RAIZES_ANTIGA.restos + 1; k++) {
     const a = (k / (RAIZES_ANTIGA.restos + 1)) * TAU + 0.3;
     const radial: V3 = [0, Math.cos(a), Math.sin(a)];
-    raiz(o, soma(c, mul(radial, 0.1)), [-0.5, radial[1], radial[2]], entre(r, mr.comprimento), entre(r, mr.raio), 0, {
-      segs: 1, lados: 5, queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
+    raiz(o, soma(c, mul(radial, 0.1)), [-0.5, radial[1], radial[2]], entre(r, mr.comprimento), entre(r, mr.raio), {
+      queda: 0.15, chao: 0, ponta: 'quebrada', cor: [SECA, SECA_CLARA], r,
     });
   }
   const extra = o.malha();

@@ -149,13 +149,71 @@ describe('a árvore no mapa do fogo', () => {
   });
   it('duas crateras seguidas, com a vizinha ainda por voltar, não deixam folha do chão de antes', () => {
     for (const meio of [0, 5]) {
-      const f = new FolhagemEmChamas(80, 80, [0, 0]), novo = new FolhagemEmChamas(80, 80, [0, 0]), uma = (x: number): number => (x < 36 ? -2 : 0), duas = (x: number): number => (x < 36 ? -2 : x > 46 ? 1.5 : 0), A = 39.5, B = 43.5;
+      const f = new FolhagemEmChamas(80, 80, [0, 0]), novo = new FolhagemEmChamas(80, 80, [0, 0]), uma = (x: number): number => (x < 36 ? -2 : 0), duas = (x: number): number => (x < 36 ? -2 : x > 44 ? 1.5 : 0), A = 39.5, B = 43.5;
       posta(f, A, 40.5); posta(f, B, 40.5);
       f.relevo(uma);
       for (let i = 0; i < meio; i++) f.por(A, 40.5, uma, () => arvore(A, 40.5));
       f.relevo(duas);
       for (const g of [f, novo]) for (const x of [A, B]) while (!g.por(x, 40.5, duas, () => arvore(x, 40.5)));
       expect(f.dados, `${meio} passos`).toEqual(novo.dados);
+    }
+  });
+  it('a que ficou para trás, fora da janela, não leva junto o fogo das que ardem', () => {
+    const f = new FolhagemEmChamas(40, 40, [0, 0]), posta = (x: number, z: number): void => { while (!f.por(x, z, plano, () => arvore(x, z))); };
+    // Entrou só em parte, junto da borda norte, e a janela andou para longe dela.
+    for (let i = 0; i < 3; i++) f.por(8.5, 2.5, plano, () => arvore(8.5, 2.5));
+    f.mudar([24, 0]);
+    posta(44.5, 20.5);
+    const antes = f.dados.slice();
+    f.mudou.length = 0;
+    f.relevo(plano);
+    expect(antes.some((v) => v > 0)).toBe(true);
+    expect(f.dados).toEqual(antes);
+    expect(f.mudou).toEqual([]);
+  });
+  it('a que a borda cortou se limpa na cratera, e entra de novo no chão novo', () => {
+    const f = new FolhagemEmChamas(40, 40, [0, 0]), novo = new FolhagemEmChamas(40, 40, [16, 0]), cova = (): number => -1.5;
+    while (!f.por(18.5, 20.5, plano, () => arvore(18.5, 20.5)));
+    f.mudar([16, 0]);
+    f.relevo(cova);
+    for (const g of [f, novo]) while (!g.por(18.5, 20.5, cova, () => arvore(18.5, 20.5)));
+    expect(f.dados).toEqual(novo.dados);
+  });
+  it('a que a borda cortava entra inteira quando a janela anda até ela', () => {
+    const f = new FolhagemEmChamas(40, 40, [0, 0]), novo = new FolhagemEmChamas(40, 40, [-16, 0]);
+    while (!f.por(1.5, 20.5, plano, () => arvore(1.5, 20.5)));
+    f.mudar([-16, 0]);
+    for (const g of [f, novo]) while (!g.por(1.5, 20.5, plano, () => arvore(1.5, 20.5)));
+    expect(f.dados).toEqual(novo.dados);
+  });
+  it('andar e abrir crateras com árvores ardendo: o mapa e o chão ficam iguais aos refeitos do zero', () => {
+    for (let semente = 1; semente <= 30; semente++) {
+      const s = new Rng(semente), f = new FolhagemEmChamas(40, 40, [0, 0]), pes = Array.from({ length: 9 }, () => [s.int(-12, 52) + 0.5, s.int(-12, 52) + 0.5] as const), covas: number[][] = [];
+      let origem: [number, number] = [0, 0], solo = new ChaoDaChama(40, 40, origem, () => 0);
+      const altura = (x: number, z: number): number => covas.reduce((h, [a, b, r]) => (Math.hypot(x - a, z - b) < r ? h - 1.5 : h), Math.sin(x * 0.7) + Math.cos(z * 0.9));
+      const em = (x: number, z: number): number => solo.em(x - origem[0], z - origem[1]);
+      const dentro = (): (readonly [number, number])[] => pes.filter(([x, z]) => x > origem[0] && z > origem[1] && x < origem[0] + 40 && z < origem[1] + 40);
+      solo = new ChaoDaChama(40, 40, origem, altura);
+      for (let p = 0; p < 12; p++) {
+        const que = s.int(0, 2);
+        if (que === 0) { origem = [origem[0] + 8 * s.int(-1, 1), origem[1] + 8 * s.int(-1, 1)]; solo = new ChaoDaChama(40, 40, origem, altura); f.mudar(origem); }
+        else if (que === 1) { covas.push([s.int(-5, 45), s.int(-5, 45), s.int(1, 5)]); solo.esquecer(); f.relevo(em); }
+        // Algumas árvores entram inteiras, e uma fica no meio do caminho.
+        else for (const [x, z] of dentro()) { const n = s.int(0, 40); for (let i = 0; i < n && !f.por(x, z, em, () => arvore(x, z)); i++); f.volta(); f.volta(); }
+      }
+      const novo = new FolhagemEmChamas(40, 40, origem), limpo = new ChaoDaChama(40, 40, origem, altura), ali = dentro();
+      if (!ali.length) continue;
+      for (const g of [f, novo]) for (const [x, z] of ali) { g.volta(); g.volta(); while (!g.por(x, z, em, () => arvore(x, z))); }
+      for (let z = 0; z <= 40; z++) for (let x = 0; x <= 40; x++) expect(Math.fround(solo.canto(x, z))).toBe(Math.fround(limpo.canto(x, z)));
+      // Perto da que ficou fora da janela pode sobrar a beirada da copa dela; no resto, ponto a ponto.
+      const fora = pes.filter((p) => !ali.includes(p)), V = VOXEIS_POR_METRO;
+      let falta = 0, sobra = 0;
+      for (let i = 0; i < novo.dados.length; i++) {
+        if (f.dados[i] < novo.dados[i]) falta++;
+        const c = (i >> 1) % (f.W * f.H), x = origem[0] + (c % f.W) / V, z = origem[1] + Math.floor(c / f.W) / V;
+        if (f.dados[i] > novo.dados[i] && !fora.some(([a, b]) => Math.abs(a - x) < 16 / V && Math.abs(b - z) < 16 / V)) sobra++;
+      }
+      expect([falta, sobra], `semente ${semente}: pontos que faltam e que sobram`).toEqual([0, 0]);
     }
   });
   it('a copa larga sobe inteira à placa, com o chão dela, e se limpa quando apaga', () => {

@@ -20,6 +20,8 @@ export interface Cabeca { readonly ergue: number; readonly baixa: number; readon
 export interface FormaDeFio extends Pick<Forma, 'juntas' | 'molde'> {
   /** Da nuca à ponta da cauda (m do molde). */
   readonly longo: number;
+  /** E da nuca à ponta do focinho. */
+  readonly focinho: number;
   /** A junta a dois quintos do corpo e a da barriga logo atrás da cabeça. */
   readonly meio: string;
   readonly ventre: string;
@@ -46,8 +48,8 @@ const MATO_M = 0.24, MATO_ATE_M = 0.12;
 const BEIRA_M = 0.2;
 /** Apertada, a onda não passa disto (m) além da coisa que barra. */
 const ONDA_MINIMA_M = 0.02;
-/** A altura da boca com a cabeça no chão, e quanto ela se abre na bocada (m do molde, rad). */
-const BOCA_M = 0.06, ABRE = 0.8;
+/** A altura da boca com a cabeça no chão, o comprimento do queixo e quanto ela se abre na bocada (m do molde, rad). */
+const BOCA_M = 0.06, QUEIXO_M = 0.22, ABRE = 0.8;
 /** Do meio do corpo à ponta da cauda, em partes do comprimento. */
 const DO_MEIO = 0.6;
 const QUIETA: Cabeca = { ergue: 0, baixa: 0, vira: 0, abre: 0, lingua: 0 };
@@ -86,7 +88,7 @@ export class AtorDeFio implements Ator {
     for (const [x, y, z] of this.pontos) longe = Math.max(longe, Math.hypot(x - _p.x, y - _p.y, z - _p.z));
     return (longe + BEIRA_M) / DO_MEIO;
   }
-  adiante(): number { return 0.3 * this.dados.escala; }
+  adiante(): number { return this.forma.focinho * this.dados.escala; }
   recomecar(): void {
     this.fio.largar();
     Object.assign(this, { jeito: 'parado', cabeca: QUIETA, semMarca: 0, cabecaEm: null });
@@ -128,7 +130,8 @@ export class AtorDeFio implements Ator {
       const alto = Math.max(0, (faz.alto! - this.root.position.y) / dados.escala - BOCA_M);
       ergue += (alto - ergue) * clamp01(faz.quanto * 2);
       abre = ABRE * Math.sin(Math.PI * clamp01(faz.quanto * 1.25));
-      baixa = alto < BOCA_M ? 0.3 : 0;
+      // Perto do chão o queixo não desce: quem abre é o crânio, para cima.
+      baixa = Math.min(0, Math.atan2(alto, QUEIXO_M) - abre);
     }
     const j = 1 - Math.exp(-m.dt / JEITO_S), perto = (a: number, b: number): number => a + (b - a) * j;
     return {
@@ -161,6 +164,11 @@ export class AtorDeFio implements Ator {
   passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.jeito}`, fase: this.fio.fase - Math.floor(this.fio.fase) } : null; }
   pes(): boolean { return false; }
   deitado(): readonly PontoXZ[] { return this.noMato; }
+  /** A cabeça, que ondula com o corpo. */
+  balanco(): PontoXZ {
+    const { cabecaEm: c, root: { position: p } } = this;
+    return c ? { x: c.x - p.x, z: c.z - p.z } : { x: 0, z: 0 };
+  }
   ventre(saida: THREE.Vector3): boolean {
     this.corpo.juntas[this.forma.ventre].getWorldPosition(saida);
     return true;

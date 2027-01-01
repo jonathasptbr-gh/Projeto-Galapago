@@ -45,7 +45,7 @@ import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETID
 import { NO_QUADRADO } from './relevo_view';
 import { DECLARA_DOBRA, FECHA_DOBRA, GLSL_DOBRA } from './agua_dobra';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
-import { avancarNado, criarNado, criarRastroNaTela, rastroNaTela, suavizarBracos } from './sim/agua_rastro';
+import { avancarNado, criarNado, criarRastroNaTela, rastroNaTela, suavizarBracos, balancarBracos } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, campoDaCorDoRio, type CorDoRio, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -246,8 +246,9 @@ const rastroV = criarRastroNaTela(), nado = criarNado();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
   const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
-  // O Artístico fica com o V de sempre.
+  // No Artístico o V fica com as quinas; o balanço da cabeça vale nos dois.
   if (!aguaPlanaLigada()) suavizarBracos(rastroV);
+  balancarBracos(rastroV);
   luzAgua.uAguaEpicentrosN.value = n;
   for (let i = 0; i < n; i++) {
     luzAgua.uAguaEpicentros.value[i].fromArray(p, i * 4);

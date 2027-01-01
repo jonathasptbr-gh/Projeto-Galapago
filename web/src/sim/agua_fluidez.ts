@@ -15,6 +15,7 @@ import { formaDaCaida } from './arvore_deitada';
 import { correntezaNoObstaculo, type Capsula, type Correnteza } from './agua_esteira';
 import { LIMIAR_AFUNDADO, cortar, eixoDoTronco, formaDaPedra, pedacosDoTronco, type CorteNaAgua, type SubidaDaAgua } from './agua_corte';
 import { CHUVA_SEM_PINGO } from './chuva_agua';
+import type { PontoXZ } from './passagem';
 import { clamp01, smoothstep } from './rng';
 
 /** Velocidade mínima da correnteza (u/s): rio plano ainda escorre. */
@@ -173,6 +174,8 @@ export interface EpicentroAgua {
   correnteX?: number; correnteZ?: number;
   /** O tamanho de quem passou (1: o lobo adulto, e o que vale sem ele). */
   porte?: number;
+  /** Onde estava o que cortava a água, a partir do ponto do corpo (m). */
+  balanco?: PontoXZ;
 }
 export interface AmostraRastro {
   x: number; z: number; tempo: number; profundidade: number;
@@ -182,6 +185,8 @@ export interface AmostraRastro {
   dirX?: number; dirZ?: number;
   /** O tamanho do corpo: a largura em que o V nasce e quanto à frente do centro. */
   porte?: number;
+  /** Onde a cabeça do corpo comprido está, a partir do ponto dele (m): o V balança com ela, sem virar. */
+  balanco?: PontoXZ;
   /** Pulso de decolagem, pouso ou início de ataque; não um estado sustentado. */
   acao?: boolean;
 }
@@ -249,15 +254,16 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     const usarCorpo = distancia / dt > 0.08 && orientacao > 1e-4;
     const fx = usarCorpo ? a.dirX! / orientacao : dx / v;
     const fz = usarCorpo ? a.dirZ! / orientacao : dz / v;
-    const porte = a.porte ?? 1, frente = RASTRO_FRENTE_CORPO * porte;
+    const porte = a.porte ?? 1, frente = RASTRO_FRENTE_CORPO * porte, { balanco } = a, antes = p.balanco ?? balanco;
     for (let d = PASSO_EPICENTRO - percorrido; d <= relativa + 1e-9; d += PASSO_EPICENTRO) {
       const u = Math.min(1, d / relativa);
       epicentros.push({ x: p.x + (a.x - p.x) * u + fx * frente,
         z: p.z + (a.z - p.z) * u + fz * frente,
-        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte });
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte,
+        ...(balanco && antes ? { balanco: { x: antes.x + (balanco.x - antes.x) * u, z: antes.z + (balanco.z - antes.z) * u } } : {}) });
     }
     ponta = { x: a.x + fx * frente, z: a.z + fz * frente, t0: a.tempo,
-      forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte };
+      forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte, balanco };
     percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }

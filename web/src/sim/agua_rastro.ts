@@ -24,6 +24,8 @@ export interface RastroNaTela {
   readonly pontos: Float32Array;
   /** Força (negativa no anel; 0 no braço: não se liga ao anterior) e idade (s). */
   readonly info: Float32Array;
+  /** O quanto os braços vão com a cabeça de quem nada (x, z, em m); no anel, 0. */
+  readonly balanco: Float32Array;
   /** Entradas em uso: primeiro os anéis, depois os braços, do mais velho ao mais novo. */
   n: number;
   /** Círculo (x, z, raio) que cobre os braços com a folga do desenho; raio < 0: nenhum. */
@@ -31,7 +33,7 @@ export interface RastroNaTela {
 }
 
 export function criarRastroNaTela(): RastroNaTela {
-  return { pontos: new Float32Array(MAX_EPICENTROS_AGUA * 4), info: new Float32Array(MAX_EPICENTROS_AGUA * 2), n: 0, caixa: [0, 0, -1] };
+  return { pontos: new Float32Array(MAX_EPICENTROS_AGUA * 4), info: new Float32Array(MAX_EPICENTROS_AGUA * 2), balanco: new Float32Array(MAX_EPICENTROS_AGUA * 2), n: 0, caixa: [0, 0, -1] };
 }
 
 /** Faixa (u) em volta da linha do braço em que ainda há crista ou espuma. */
@@ -61,6 +63,17 @@ export function suavizarBracos(r: RastroNaTela): void {
       }
     }
   }
+}
+
+/** Os braços vão para o lado com a cabeça de quem nada ondulando. Depois de alisar: a onda tem só uns três pontos, e alisada sumiria. */
+export function balancarBracos(r: RastroNaTela): void {
+  let maior = 0;
+  for (let i = 0; i < r.n; i++) {
+    const x = r.balanco[i * 2], z = r.balanco[i * 2 + 1];
+    for (const c of [0, 2]) { r.pontos[i * 4 + c] += x; r.pontos[i * 4 + c + 1] += z; }
+    maior = Math.max(maior, Math.hypot(x, z));
+  }
+  if (r.caixa[2] >= 0) r.caixa[2] += maior;
 }
 
 /** O nado dela para o desenho: o rumo na água (x, z) e quanto ela nada (0..1). Um só por quadro, e muda aos poucos. */
@@ -118,19 +131,21 @@ export function rastroNaTela(
   const aneis = ultimos(epicentros.filter((e) => e.tipo === 'acao').sort((a, b) => a.t0 - b.t0), doAnel);
   // A vaga da ponta fica guardada também com ela parada: senão um passo velho voltaria.
   const doCorpo = ponta && max > 0 ? [ponta] : [], bracos = [...ultimos(passos, Math.max(0, doPasso - 1)), ...ultimos(doCorpo, 1)];
-  const { pontos, info, caixa } = saida;
+  const { pontos, info, balanco, caixa } = saida;
   // A ponta velha não se liga a ninguém (força 0): o corte acaba um epicentro antes dela.
   const limite = doPasso - 2;
   let n = 0;
   for (const e of aneis) {
     pontos.set([e.x, e.z, 0, 0], n * 4);
     info.set([-e.forca, tempo - e.t0], n * 2);
+    balanco.fill(0, n * 2, n * 2 + 2);
     n++;
   }
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   let anterior: EpicentroAgua | null = null;
   for (const [i, e] of bracos.entries()) {
     if (!(Math.hypot(e.dx, e.dz) > ANDOU_RASTRO)) continue;
+    balanco.set([e.balanco?.x ?? 0, e.balanco?.z ?? 0], n * 2);
     const idade = Math.max(0, tempo - e.t0), p = pontosDoBraco(e, idade);
     pontos.set(p, n * 4);
     const forca = e.forca * (e === ponta ? 1 : pesoNoCorte(bracos.length - 1 - i - doCorpo.length, fracao, limite));

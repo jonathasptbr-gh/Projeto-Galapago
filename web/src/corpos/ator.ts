@@ -67,6 +67,8 @@ export interface Ator {
   ventre(saida: THREE.Vector3): boolean;
   /** Os pontos em que o corpo comprido encosta no chão agora, da cabeça à cauda; sem ele, o mato se abre só no ponto do jogo. Mundo. */
   deitado?(): readonly PontoXZ[];
+  /** Onde está agora o que corta a água, a partir do ponto do jogo (m, mundo); sem ele, está nele. */
+  balanco?(): PontoXZ;
   /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1. */
   pelo(neve: number, noite: number): void;
 }
