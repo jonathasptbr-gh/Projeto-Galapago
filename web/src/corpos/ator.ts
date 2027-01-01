@@ -24,8 +24,10 @@ export interface Movimento {
   readonly nada: boolean;
   /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
   readonly salto: number | null;
-  /** Quanto o pulo o põe acima do apoio (m). */
+  /** Quanto o pulo ou a queda o põe acima do apoio (m). */
   readonly ar: number;
+  /** A altura do chão em que ele se deita, no lugar da cena (m); `null` em cima de tronco, pedra ou lâmina. */
+  readonly chaoEm: ((x: number, z: number) => number) | null;
   /** Apareceu neste lugar agora: não veio andando. */
   readonly surgiu: boolean;
   /** Do meio dele à coisa mais perto que o barra (m). */

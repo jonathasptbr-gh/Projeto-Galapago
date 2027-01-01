@@ -19,6 +19,7 @@ import { BatidaPassada } from '../src/sim/som';
 import { chaoEmVolta } from './apoio/janela_do_jogo';
 
 const D = DADOS.cobra, DT = 1 / 60, V = (): THREE.Vector3 => new THREE.Vector3();
+const GOMOS = Object.keys(COBRA.juntas).filter((n) => /^c\d/.test(n)), CAUDA = GOMOS[GOMOS.length - 1];
 const nova = (): AtorDeFio => new AtorDeFio('cobra', COBRA, D);
 
 function pele({ corpo: c }: AtorDeFio): THREE.Vector3[] {
@@ -36,7 +37,7 @@ function quadro(a: AtorDeFio, q: Partial<Movimento> & Pede = {}): PataNoChao[] {
   r.position.y = q.ar ?? 0;
   r.rotation.y = Math.PI / 2 - rumo;
   return a.mover({
-    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: !q.ar, nada: false, salto: null, ar: 0, surgiu: false, folga: () => q.aperto ?? 1,
+    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: !q.ar, nada: false, salto: null, ar: 0, surgiu: false, chaoEm: () => 0, folga: () => q.aperto ?? 1,
     em: { x: r.position.x, z: r.position.z }, rumo, chao: { acima: 0, x: 0, z: 0 } as never, ...q,
     corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), trotando: () => !!q.trote } as never,
   });
@@ -55,6 +56,11 @@ describe('a cobra', () => {
       expect(skinWeight.getX(v) + skinWeight.getY(v)).toBeCloseTo(1, 5);
       expect(Number.isFinite(color.getX(v) + color.getY(v) + color.getZ(v))).toBe(true);
     }
+  });
+
+  it('é comprida e fina: mais de vinte e cinco vezes a grossura dela', () => {
+    const a = nova(), grossa = Math.max(...GOMOS.map((c) => { const { skinIndex } = a.corpo.malha.geometry.attributes, n = a.corpo.malha.skeleton.bones.indexOf(a.corpo.juntas[c] as never); return Math.max(...pele(a).filter((_, i) => skinIndex.getX(i) === n).map((p) => a.corpo.juntas[c].worldToLocal(p).x)); })) * 2;
+    expect(COBRA.longo / grossa).toBeGreaterThan(25);
   });
 
   it('a cabeça é mais larga atrás, na articulação da mandíbula, e acaba num focinho estreito', () => {
@@ -78,9 +84,9 @@ describe('a cobra', () => {
       rastro.push(a.root.position.clone());
     }
     const larga = D.ondas[trote ? 'correr' : 'andar'].larga_m * D.escala;
-    for (let k = 0; k < 16; k++) {
-      const p = a.corpo.juntas[`c${k}`].getWorldPosition(V());
-      expect(Math.min(...rastro.map((r) => Math.hypot(r.x - p.x, r.z - p.z))), `c${k}`).toBeLessThan(larga + 0.06);
+    for (const c of GOMOS) {
+      const p = a.corpo.juntas[c].getWorldPosition(V());
+      expect(Math.min(...rastro.map((r) => Math.hypot(r.x - p.x, r.z - p.z))), c).toBeLessThan(larga + 0.06);
     }
     expect(Math.min(...pele(a).map((p) => p.y))).toBeGreaterThan(-0.02);
   });
@@ -88,14 +94,14 @@ describe('a cobra', () => {
   it('parada o corpo não escorrega; apertada, a onda se estreita; e quem surge noutro lugar já vem estendida nele', () => {
     const a = nova();
     anda(a, 5, 1);
-    const onde = (): THREE.Vector3[] => Array.from({ length: 14 }, (_, k) => a.corpo.juntas[`c${k + 2}`].getWorldPosition(V()));
+    const onde = (): THREE.Vector3[] => GOMOS.slice(2).map((c) => a.corpo.juntas[c].getWorldPosition(V()));
     for (let i = 0; i < 60; i++) quadro(a);
     const antes = onde();
     for (let i = 0; i < 120; i++) quadro(a);
     onde().forEach((p, i) => expect(p.distanceTo(antes[i])).toBeLessThan(1e-4));
     const fora = (): number => { const r = a.root.position; return Math.max(...onde().map((p) => Math.abs(p.z - r.z))); };
     expect(fora()).toBeGreaterThan(0.12);
-    anda(a, 5, 1, { aperto: 0.02 });
+    anda(a, 9, 1, { aperto: 0.02 });
     expect(fora()).toBeLessThan(0.04);
     a.root.position.x += 30;
     quadro(a, { surgiu: true });
@@ -138,6 +144,43 @@ describe('a cobra', () => {
     expect(abre).toBeGreaterThan(0.4);
   });
 
+  it('girando no lugar, e comendo o que está atrás, a cabeça não dá a volta num quadro', () => {
+    for (const sentido of [1, -1]) {
+      const a = nova(), frente = (): THREE.Vector3 => a.corpo.juntas.cabeca.getWorldDirection(V());
+      anda(a, 6, 1);
+      a.root.updateMatrixWorld(true);
+      let antes = frente();
+      for (let i = 0; i < 240; i++) {
+        a.root.userData.rumo = ((a.root.userData.rumo as number | undefined) ?? 0) + sentido * 3 * (Math.PI / 180);
+        quadro(a, i > 120 ? { come: { quanto: (i % 24) / 24, alto: 0.05 } } : {});
+        a.root.updateMatrixWorld(true);
+        const agora = frente(), rumo = a.root.userData.rumo as number;
+        expect(agora.angleTo(antes)).toBeLessThan(0.16);
+        const noPlano = Math.hypot(agora.x, agora.z);
+        expect((agora.x * Math.cos(rumo) + agora.z * Math.sin(rumo)) / noPlano).toBeGreaterThan(0.8);
+        antes = agora;
+      }
+    }
+  });
+
+  it('o que passou no ar, no pulo ou na queda da cachoeira, cai no chão atrás dela', () => {
+    const a = nova();
+    anda(a, 6, 1);
+    for (let u = 1; u > 0; u -= 0.03) quadro(a, { andou: 3.4 * DT, trote: true, salto: 1 - u, ar: 6 * u, noChao: false });
+    for (let i = 0; i < 150; i++) quadro(a);
+    expect(Math.max(...pele(a).map((p) => p.y))).toBeLessThan(0.5);
+  });
+
+  it('a 60, 30, 20 e 10 quadros por segundo o sulco é seguido', () => {
+    for (const fps of [60, 30, 20, 10]) {
+      const a = nova(), marcas: PataNoChao[] = [];
+      quadro(a);
+      for (let m = 0; m < 6; m += 5.8 / fps) marcas.push(...quadro(a, { dt: 1 / fps, andou: 5.8 / fps, trote: true }));
+      expect(marcas.length).toBeGreaterThan(50);
+      for (let i = 1; i < marcas.length; i++) expect(Math.hypot(marcas[i].x - marcas[i - 1].x, marcas[i].z - marcas[i - 1].z), `${fps}`).toBeLessThan(D.marca.tamanho_m * 0.8);
+    }
+  });
+
   it('deixa um sulco seguido na lama, nenhum no ar, e o som é o do deslizar: parada e no ar, nenhum', () => {
     const a = nova(), marcas = anda(a, 4, 1);
     for (const m of marcas) expect(m.pata).toBe(CORPO_INTEIRO);
@@ -171,15 +214,15 @@ describe('a cobra', () => {
     a.recomecar();
     a.root.position.set(50, 0, 50);
     quadro(a);
-    expect(a.corpo.juntas.c15.getWorldPosition(V()).distanceTo(a.root.position)).toBeLessThan(COBRA.longo * D.escala + 0.3);
+    expect(a.corpo.juntas[CAUDA].getWorldPosition(V()).distanceTo(a.root.position)).toBeLessThan(COBRA.longo * D.escala + 0.3);
   });
 
   it('a forma deitada numa linha reta é contínua: nenhum gomo se separa do vizinho', () => {
     const a = nova(), c: Cabeca = { ergue: 0.5, baixa: 0, vira: 0, abre: 0, lingua: 0 };
     a.corpo.aplicar(COBRA.deitar([[0, 0, 0], [0, 0, -COBRA.longo]], c));
     a.root.updateMatrixWorld(true);
-    const p = Array.from({ length: 16 }, (_, k) => a.corpo.juntas[`c${k}`].getWorldPosition(V()));
-    for (let i = 1; i < p.length; i++) expect(p[i].distanceTo(p[i - 1])).toBeLessThan((COBRA.longo / 16) * D.escala * 1.5);
+    const p = GOMOS.map((c) => a.corpo.juntas[c].getWorldPosition(V()));
+    for (let i = 1; i < p.length; i++) expect(p[i].distanceTo(p[i - 1])).toBeLessThan((COBRA.longo / GOMOS.length) * D.escala * 1.5);
   });
 });
 
@@ -192,13 +235,51 @@ describe('a passagem dela no mato', () => {
     quadros(300, DT);
     const aqui = { x: a.root.position.x, z: a.root.position.z };
     quadros(Math.round(PASSAGEM_VIDA * 3 / DT), 0);
-    for (let k = 1; k < 15; k++) { const p = a.corpo.juntas[`c${k}`].getWorldPosition(V()); expect(aberta(p.x, p.z), `c${k}`).toBe(true); }
+    for (const c of GOMOS.slice(1, -1)) { const p = a.corpo.juntas[c].getWorldPosition(V()); expect(aberta(p.x, p.z), c).toBe(true); }
     // A cabeça sai: ali o corpo ainda passa.
     quadros(90, DT);
     expect(aberta(aqui.x, aqui.z)).toBe(true);
     // A cauda também: fecha.
     quadros(300, DT);
     expect(aberta(aqui.x, aqui.z)).toBe(false);
+  });
+
+  it.each([[1, false], [3.4, true]])('a %s m/s, ao lado do corpo que passa o mato abre e fica aberto, sem piscar', (vel, trote) => {
+    const a = nova(), mato = new Passagem(), ao = Array.from({ length: 60 }, (_, i) => ({ x: 12 + i * 0.02, z: 0.06 + (i % 5) * 0.02, sobe: false, extremo: 0, vezes: 0 }));
+    for (let i = 0; i < 22 / vel / DT; i++) {
+      quadro(a, { andou: vel * DT, trote });
+      mato.atualizar(i * DT, a.root.position.x, a.root.position.z, true, D.medidas.abre, a.deitado());
+      // A cauda passou: o que balança daí em diante é a mola do mato.
+      if (a.corpo.juntas[CAUDA].getWorldPosition(V()).x > 11.8) break;
+      for (const l of ao) {
+        const k = Math.hypot(...mato.empurraoEm(l.x, l.z));
+        l.extremo = l.sobe ? Math.max(l.extremo, k) : Math.min(l.extremo, k);
+        if (Math.abs(k - l.extremo) < 0.3) continue;
+        // Virou: desce o que subia, ou abre de novo.
+        l.sobe = !l.sobe;
+        l.extremo = k;
+        if (l.sobe) l.vezes++;
+      }
+    }
+    // A cabeça abre, e o corpo logo atrás dela ainda se ajeita na onda. Daí em diante, nada mexe.
+    expect(Math.max(...ao.map((l) => l.vezes))).toBeLessThanOrEqual(2);
+    expect(ao.filter((l) => l.vezes === 1).length).toBeGreaterThan(ao.length / 2);
+  });
+
+  it('correndo, o rastro atrás da cauda que já não cabe na lista some fechado, e não aberto', () => {
+    const a = nova(), mato = new Passagem();
+    let antes: [string, number][] = [], provas = 0;
+    for (let i = 0; i < 600; i++) {
+      quadro(a, { andou: 3.4 * DT, trote: true });
+      const p = a.root.position;
+      mato.atualizar(i * DT, p.x, p.z, true, D.medidas.abre, a.deitado());
+      const d = mato.dados, agora: [string, number][] = [];
+      for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 0 && d[k + 2] > 0) agora.push([`${d[k].toFixed(3)},${d[k + 1].toFixed(3)}`, d[k + 2]]);
+      const ficou = new Set(agora.map(([onde]) => onde));
+      for (const [onde, idade] of antes) if (!ficou.has(onde)) { expect(idade).toBeGreaterThan(PASSAGEM_VIDA * 0.75); provas++; }
+      antes = agora;
+    }
+    expect(provas).toBeGreaterThan(10);
   });
 });
 

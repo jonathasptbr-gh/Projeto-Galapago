@@ -106,6 +106,8 @@ export class Passagem {
   private animal: PontoXZ | null = null;
   /** O resto do corpo no chão, de quem é comprido. */
   private corpo = SO_O_PONTO;
+  /** Quantas vezes mais depressa o mato se fecha atrás do corpo comprido. */
+  private pressa = 1;
   private largura = 1;
 
   /**
@@ -115,13 +117,15 @@ export class Passagem {
    * `corpo`: onde mais o corpo comprido encosta, da cabeça à cauda: ali o mato fica aberto até a cauda sair.
    */
   atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1, corpo = SO_O_PONTO): void {
+    const dt = Math.max(0, tempo - this.agora);
     this.agora = tempo;
     this.largura = largura;
     this.corpo = corpo;
     const aqui = noChao && Number.isFinite(x) && Number.isFinite(z), fim = corpo.length ? corpo[corpo.length - 1] : aqui ? { x, z } : null;
     if (fim) {
       const n = this.hx.length;
-      const longe = n === 0 || Math.hypot(fim.x - this.hx[n - 1], fim.z - this.hz[n - 1]) >= PASSAGEM_PASSO;
+      // Os pontos do corpo comprido não andam: a cauda passou de um, ele vira rastro.
+      const longe = n === 0 || Math.hypot(fim.x - this.hx[n - 1], fim.z - this.hz[n - 1]) >= (corpo.length ? PASSAGEM_PASSO / 2 : PASSAGEM_PASSO);
       if (longe) this.registrarEm(fim.x, fim.z, 0);
       else {
         this.ht[n - 1] = tempo;
@@ -129,7 +133,15 @@ export class Passagem {
       }
     }
     this.animal = aqui ? { x, z } : null;
+    this.apressar(dt);
     this.preencher();
+  }
+
+  /** O corpo comprido deixa pouco lugar para o rastro: o mato fecha mais depressa atrás da cauda, em vez de sumir aberto. */
+  private apressar(dt: number): void {
+    const ultima = this.corpo.length ? this.hx.length - (PASSAGEM_AMOSTRAS - 1 - this.corpo.length) : -1;
+    const ate = ultima < 0 ? 1 : Math.max(1, PASSAGEM_VIDA / Math.max(1e-3, this.agora - this.ht[Math.min(ultima, this.ht.length - 1)]));
+    this.pressa += (ate - this.pressa) * (1 - Math.exp(-dt / (ate > this.pressa ? 0.05 : 0.4)));
   }
 
   /**
@@ -208,7 +220,7 @@ export class Passagem {
     }
     const doCorpo = k;
     for (let i = this.hx.length - 1; i >= 0 && k < PASSAGEM_AMOSTRAS; i--) {
-      const idade = this.agora - this.ht[i];
+      const idade = (this.agora - this.ht[i]) * (this.corpo.length ? this.pressa : 1);
       if (idade >= PASSAGEM_VIDA) break;
       d[k * 4] = this.hx[i];
       d[k * 4 + 1] = this.hz[i];

@@ -11,7 +11,7 @@ interface Anda { readonly fio: Fio; readonly chao: (x: number, z: number) => num
 /** Uma cabeça que anda por um caminho sorteado sobre um chão ondulado. */
 function caminhante(semente: number, onda: Onda): Anda {
   const s = sorteio(semente), [a, b, c, d] = [s(), s(), s(), s()].map((v) => 0.3 + v), chao = (x: number, z: number): number => 0.4 * Math.sin(x * a + b * 5) + 0.3 * Math.cos(z * c + d * 5);
-  const fio = new Fio(LONGO), em = { x: s() * 10, z: s() * 10 }, e = 1e-3;
+  const fio = new Fio(LONGO), em = { x: s() * 10, z: s() * 10 };
   let gira = 0;
   const eu: Anda = {
     fio, chao, rumo: s() * 6, rastro: [],
@@ -22,18 +22,46 @@ function caminhante(semente: number, onda: Onda): Anda {
       em.z += Math.sin(eu.rumo) * anda;
       const onde = { ...em, y: chao(em.x, em.z), noAr };
       eu.rastro.push(onde);
-      fio.andar(onde, onda, false);
+      fio.andar(onde, onda, false, chao);
       fio.cair(DT);
     },
   };
-  const y = chao(em.x, em.z);
-  fio.estender({ ...em, y, noAr: 0 }, eu.rumo, { x: (chao(em.x + e, em.z) - y) / e, z: (chao(em.x, em.z + e) - y) / e }, onda);
+  fio.estender({ ...em, y: chao(em.x, em.z), noAr: 0 }, eu.rumo, chao, onda);
   return eu;
 }
 const aoRastro = (p: V3, rastro: readonly NoChao[]): number => Math.min(...rastro.slice(1).map((r, i) => distAoSegmento(p[0], p[2], rastro[i].x, rastro[i].z, r.x, r.z)));
 const comprimento = (l: readonly V3[]): number => l.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - l[i][0], p[1] - l[i][1], p[2] - l[i][2]), 0);
 
 describe('o fio do corpo', () => {
+  it('estendido em qualquer chão, para qualquer lado que ele olhe, encosta nele do começo ao fim; sem chão, no plano da cabeça', () => {
+    const chaos = [(x: number, z: number) => 0.4 * x - 0.5 * z, (x: number) => (x < 5 ? -3 : 0), (x: number, z: number) => Math.sin(x) * Math.cos(z)];
+    for (const chao of chaos) for (const rumo of [0, 1, 2.5, 4]) {
+      const fio = new Fio(5);
+      fio.estender({ x: 7, y: chao(7, -3) + 0.1, z: -3, noAr: 0 }, rumo, chao, SEM_ONDA);
+      const { pontos } = fio.linha();
+      for (const [x, y, z] of pontos) expect(y).toBeCloseTo(chao(x, z) + 0.1, 6);
+      const [x, , z] = pontos[pontos.length - 1];
+      expect((x - 7) * Math.cos(rumo) + (z + 3) * Math.sin(rumo)).toBeLessThan(-1.5);
+    }
+    const fio = new Fio(4);
+    fio.estender({ x: 7, y: 2, z: -3, noAr: 0 }, 1, null, ONDA);
+    for (const [, y] of fio.linha().pontos) expect(y).toBe(2);
+  });
+
+  it('atravessado na encosta, a onda não entra no chão nem flutua, e na beira do paredão não desce por ele', () => {
+    for (const rampa of [0.6, 1, 1.5]) {
+      const chao = (_x: number, z: number): number => rampa * z, fio = new Fio(5);
+      fio.estender({ x: 0, y: 0, z: 0, noAr: 0 }, 0, chao, ONDA);
+      for (let m = 0; m < 12; m += 0.02) fio.andar({ x: m, y: 0, z: 0, noAr: 0 }, ONDA, false, chao);
+      const { pontos } = fio.linha();
+      expect(Math.max(...pontos.map(([, , z]) => Math.abs(z)))).toBeGreaterThan(0.15);
+      for (const [x, y, z] of pontos) expect(Math.abs(y - chao(x, z))).toBeLessThan(0.01);
+    }
+    const paredao = (_x: number, z: number): number => (z > 0.05 ? -20 : 0), fio = new Fio(5);
+    fio.estender({ x: 0, y: 0, z: 0, noAr: 0 }, 0, paredao, ONDA);
+    for (const [, y] of fio.linha().pontos) expect(y).toBeGreaterThan(-0.35);
+  });
+
   it.each(SEMENTES)('sem onda, cada pedaço está onde a cabeça passou, na altura do chão dali (semente %i)', (semente) => {
     for (const passo of [0.01, 0.06, 0.21]) {
       const c = caminhante(semente, SEM_ONDA);
@@ -78,7 +106,7 @@ describe('o fio do corpo', () => {
   it.each(SEMENTES)('de costas, ela volta pelo próprio caminho, sem dobrar sobre si (semente %i)', (semente) => {
     const c = caminhante(semente, SEM_ONDA);
     for (let m = 0; m < 8; m += 0.04) c.passo(0.04);
-    for (let i = c.rastro.length - 2; i > c.rastro.length - 20; i--) c.fio.andar(c.rastro[i], SEM_ONDA, true);
+    for (let i = c.rastro.length - 2; i > c.rastro.length - 20; i--) c.fio.andar(c.rastro[i], SEM_ONDA, true, c.chao);
     const { pontos } = c.fio.linha();
     for (const p of pontos) expect(aoRastro(p, c.rastro)).toBeLessThan(0.05);
     for (let i = 2; i < pontos.length; i++) {

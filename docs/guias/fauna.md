@@ -220,15 +220,15 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 
 Arquivos: `sim/fio.ts`, `corpos/ator_fio.ts`, `corpos/cobra.ts`
 
-A cobra é desenhada pelo `AtorDeFio`, sem poses por momento: o ponto do jogo é a cabeça, e o resto do corpo passa por onde ela passou.
+A cobra é desenhada pelo `AtorDeFio`, sem poses por momento: o ponto do jogo é a cabeça, e o resto do corpo passa por onde ela passou. Ela tem uns 5 m, fina para o comprimento (regra do operador).
 
-- **O fio** (`Fio`) guarda o caminho da cabeça, com a altura de cada ponto: o corpo assenta na ladeira, na pedra e no degrau sem consultar o chão. De costas, ele volta pelo próprio caminho.
+- **O fio** (`Fio`) guarda o caminho da cabeça e, uma vez por ponto, a altura do chão dali e do lugar para onde a onda o leva (`chaoEm`): o corpo assenta na ladeira e no degrau. De costas, ele volta pelo próprio caminho.
 - **A onda do deslizar fica no chão.** O corpo corre por ela, e nada escorrega de lado; parada, ela fica deitada como parou, e só a cabeça se ergue, olha em volta e mostra a língua. Correndo, a onda é mais estreita e mais longa.
 - **Na fresta** a onda se estreita até o que a folga deixa (`Corpo.folga`).
-- **No pulo** o corpo segue o arco da cabeça, e o que ficou no ar cai sozinho.
+- **No pulo**, na queda da cachoeira e no salto entre pedras o corpo segue o arco da cabeça, e o que ficou no ar cai sozinho (`Movimento.ar`).
 - **Por baixo do tronco caído** ela passa reto, sem pular. Sobre o tronco-ponte, anda em cima, como os outros.
-- **No capim alto ela some:** o mato se abre estreito, da cabeça à cauda, e só se fecha quando a cauda sai (`deitado`, na [passagem](clima.md#passagem-na-vegetação)).
+- **No capim alto ela some:** o mato se abre estreito, em pontos presos ao chão ao longo do corpo, e só se fecha quando a cauda sai (`deitado`, na [passagem](clima.md#passagem-na-vegetação)).
 
-**Limite:** o chão que muda sob a cobra parada (a cratera) só leva o corpo quando ela anda.
+**Limite:** o apoio que muda sob a cobra parada (a cratera, a água em que ela para de correr) só leva o corpo quando ela anda.
 
 **Conferir:** testes `fio` e `cobra`.

@@ -118,6 +118,39 @@ describe('trocar de animal', () => {
     expect(cena.children).toHaveLength(quantos);
   });
 
+  it('quem passa por baixo do tronco é o animal de agora, e sem corpo, ninguém', () => {
+    const { criatura, nascer } = montar();
+    expect(criatura.sobTronco()).toBe(false);
+    nascer();
+    expect(criatura.sobTronco()).toBe(false);
+    virar(criatura, 'COBRA');
+    expect(criatura.sobTronco()).toBe(true);
+  });
+
+  it.each(['mergulho', 'saltoDePedra'] as const)('a cobra inteira desce atrás da cabeça no fim da queda (%s), e nada dela fica no ar', (qual) => {
+    const { criatura, janela, lugar, nascer, quadros } = montar(), corpo = nascer(), borda = janela.origem.y + 38, ALTO = qual === 'mergulho' ? 7 : 1.2;
+    // Alto ao sul da borda; ao norte, lá embaixo.
+    lugar.chao = (_x, z) => (z > borda || (qual === 'saltoDePedra' && z < borda - 2) ? ALTO : 0);
+    virar(criatura, 'COBRA');
+    quadros(30);
+    const de = { ...corpo.pos }, ate = { x: de.x, y: de.y - 5 * PX };
+    for (let u = 0; u < 1; u += 0.02) {
+      corpo[qual] = () => ({ de, ate, u });
+      corpo.pos = { x: de.x, y: de.y + (ate.y - de.y) * u };
+      quadros(1);
+    }
+    corpo[qual] = () => null;
+    corpo.pos = { ...ate };
+    quadros(180);
+    const ossos = criatura.ator().root.children[0] as THREE.SkinnedMesh;
+    // Sem o pescoço, que ela ergue; a neve do lugar a levanta 0,2 m.
+    for (const o of ossos.skeleton.bones.filter((b) => /^c\d/.test(b.name)).slice(4)) {
+      const p = o.getWorldPosition(new THREE.Vector3());
+      // Na beira o corpo dobra de um chão ao outro: ali não se mede.
+      if (Math.abs(p.z - borda) > 0.4 && Math.abs(p.z - borda + 2) > 0.4) expect(Math.abs(p.y - lugar.chao(p.x, p.z)), `${o.name}`).toBeLessThan(0.35);
+    }
+  });
+
   it('andando, correndo e pulando, a vista não salta e o passo segue', () => {
     const { criatura, nascer, quadro, quadros } = montar(), corpo = nascer();
     criatura.aquecer();

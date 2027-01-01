@@ -20,9 +20,8 @@ export interface Cabeca { readonly ergue: number; readonly baixa: number; readon
 export interface FormaDeFio extends Pick<Forma, 'juntas' | 'molde'> {
   /** Da nuca à ponta da cauda (m do molde). */
   readonly longo: number;
-  /** A junta do meio do corpo, a da ponta da cauda e a da barriga logo atrás da cabeça. */
+  /** A junta a dois quintos do corpo e a da barriga logo atrás da cabeça. */
   readonly meio: string;
-  readonly cauda: string;
   readonly ventre: string;
   /** O corpo deitado na linha (m do molde, da nuca à cauda, no apoio). */
   deitar(linha: readonly V3[], cabeca: Cabeca): Pose;
@@ -47,9 +46,11 @@ const MATO_M = 0.28, MATO_ATE_M = 0.12;
 const ONDA_MINIMA_M = 0.02;
 /** A altura da boca com a cabeça no chão, e quanto ela se abre na bocada (m do molde, rad). */
 const BOCA_M = 0.06, ABRE = 0.8;
+/** Do meio do corpo à ponta da cauda, em partes do comprimento. */
+const DO_MEIO = 0.6;
 const QUIETA: Cabeca = { ergue: 0, baixa: 0, vira: 0, abre: 0, lingua: 0 };
 
-const _inverso = new THREE.Matrix4(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _inverso = new THREE.Matrix4(), _p = new THREE.Vector3();
 
 export class AtorDeFio implements Ator {
   readonly root: THREE.Object3D;
@@ -61,8 +62,12 @@ export class AtorDeFio implements Ator {
   private cabeca = QUIETA;
   private tempo = 0;
   private semMarca = 0;
+  /** Onde a cabeça apareceu no quadro anterior. */
+  private cabecaEm: PontoXZ | null = null;
   private soa = false;
   private readonly noMato: PontoXZ[] = [];
+  /** O corpo na linha dele agora, da cabeça à cauda (m, mundo). */
+  private pontos: readonly V3[] = [];
 
   constructor(private readonly codigo: string, private readonly forma: FormaDeFio, private readonly dados: DadosDoFio) {
     this.corpo = new CorpoAnimal(codigo, forma, dados);
@@ -72,16 +77,17 @@ export class AtorDeFio implements Ator {
     this.corpo.aplicar(forma.deitar([[0, 0, 0], [0, 0, -forma.longo]], QUIETA));
   }
 
-  /** Da cabeça à cauda, em linha reta pelo meio do corpo: ondulando, ele é mais curto. */
+  /** O de um corpo reto que vai tão longe do meio quanto este: ondulando ou enrolado, é mais curto. */
   comprimento(): number {
-    const { cabeca, [this.forma.cauda]: cauda } = this.corpo.juntas;
     this.meio.getWorldPosition(_p);
-    return cabeca.getWorldPosition(_a).distanceTo(_p) + cauda.getWorldPosition(_b).distanceTo(_p);
+    let longe = 0;
+    for (const [x, y, z] of this.pontos) longe = Math.max(longe, Math.hypot(x - _p.x, y - _p.y, z - _p.z));
+    return longe / DO_MEIO;
   }
   adiante(): number { return 0.3 * this.dados.escala; }
   recomecar(): void {
     this.fio.largar();
-    Object.assign(this, { jeito: 'parado', cabeca: QUIETA, semMarca: 0 });
+    Object.assign(this, { jeito: 'parado', cabeca: QUIETA, semMarca: 0, cabecaEm: null });
   }
   soltar(): void {}
 
@@ -93,17 +99,21 @@ export class AtorDeFio implements Ator {
     const ondula: Onda = { larga: Math.min(o.larga_m * k, Math.max(ONDA_MINIMA_M, m.folga())), longa: o.longa_m * k };
     // A raiz desce o que as pernas dobrariam na ladeira: ele não as tem.
     const em = { x: root.position.x, y: root.position.y - m.ar + m.chao.acima, z: root.position.z, noAr: m.ar };
-    if (m.surgiu || !fio.estendido) fio.estender(em, m.rumo, m.chao, ondula);
-    else fio.andar(em, ondula, m.recua);
+    const de = this.cabecaEm;
+    if (m.surgiu || !fio.estendido) fio.estender(em, m.rumo, m.chaoEm, ondula);
+    else fio.andar(em, ondula, m.recua, m.chaoEm);
     fio.cair(m.dt);
     this.cabeca = this.jeitoDaCabeca(m);
-    const { pontos, noAr } = fio.linha();
+    const { pontos, noAr, em: andado } = fio.linha();
+    this.pontos = pontos;
     root.updateMatrixWorld(true);
     _inverso.copy(root.matrixWorld).invert();
     this.corpo.aplicar(this.forma.deitar(pontos.map((p): V3 => _p.fromArray(p).applyMatrix4(_inverso).toArray()), this.cabeca));
-    this.abrirOMato(pontos, noAr);
+    this.abrirOMato(pontos, noAr, andado);
     this.soa = m.andando && m.ar <= 0;
-    return m.noChao ? this.marcas(m) : [];
+    this.corpo.juntas.cabeca.getWorldPosition(_p);
+    const ate = (this.cabecaEm = { x: _p.x, z: _p.z });
+    return m.noChao && !m.surgiu ? this.marcas(m, de ?? ate, ate) : [];
   }
 
   /** Para onde a cabeça vai neste quadro. */
@@ -126,26 +136,24 @@ export class AtorDeFio implements Ator {
     };
   }
 
-  /** Os pontos do corpo que encostam no chão, da cabeça à cauda. */
-  private abrirOMato(pontos: readonly V3[], noAr: readonly number[]): void {
+  /** Os pontos do corpo que encostam no chão, da cabeça à cauda. São lugares fixos do caminho: contados da cabeça, o mato abriria e fecharia ao lado do corpo que passa. */
+  private abrirOMato(pontos: readonly V3[], noAr: readonly number[], andado: readonly number[]): void {
     this.noMato.length = 0;
-    let falta = MATO_M;
     for (let i = 1; i < pontos.length; i++) {
-      falta -= Math.hypot(pontos[i][0] - pontos[i - 1][0], pontos[i][2] - pontos[i - 1][2]);
-      if (falta > 0) continue;
-      falta += MATO_M;
+      if (Math.floor(andado[i] / MATO_M) === Math.floor(andado[i - 1] / MATO_M)) continue;
       if (noAr[i] <= MATO_ATE_M) this.noMato.push({ x: pontos[i][0], z: pontos[i][2] });
     }
   }
 
-  /** O sulco: uma marca a cada tanto, onde a cabeça passa. */
-  private marcas(m: Movimento): PataNoChao[] {
-    const { tamanho_m, cada_m } = this.dados.marca;
-    this.semMarca += m.andou;
-    if (this.semMarca < cada_m) return [];
-    this.semMarca = 0;
-    this.corpo.juntas.cabeca.getWorldPosition(_p);
-    return [{ x: _p.x, z: _p.z, rumo: m.rumo, pata: CORPO_INTEIRO, tamanho: tamanho_m }];
+  /** O sulco: uma marca a cada tanto do que a cabeça andou, de `de` a `ate`. */
+  private marcas(m: Movimento, de: PontoXZ, ate: PontoXZ): PataNoChao[] {
+    const { tamanho_m, cada_m } = this.dados.marca, marcas: PataNoChao[] = [];
+    for (let falta = cada_m - this.semMarca; falta <= m.andou; falta += cada_m) {
+      const t = falta / m.andou;
+      marcas.push({ x: de.x + (ate.x - de.x) * t, z: de.z + (ate.z - de.z) * t, rumo: m.rumo, pata: CORPO_INTEIRO, tamanho: tamanho_m });
+    }
+    this.semMarca = (this.semMarca + m.andou) % cada_m;
+    return marcas;
   }
 
   passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.jeito}`, fase: this.fio.fase - Math.floor(this.fio.fase) } : null; }

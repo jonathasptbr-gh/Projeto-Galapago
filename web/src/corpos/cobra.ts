@@ -7,7 +7,7 @@ import { bola, casca, dosDoisLados, mecha, type Anel, type Molde } from './molde
 import type { Junta, Pose } from './pose';
 import type { Osso } from './forma';
 
-const GOMOS = 16, COMPRIMENTO = 2.5, GOMO = COMPRIMENTO / GOMOS;
+const GOMOS = 30, COMPRIMENTO = 4.75, GOMO = COMPRIMENTO / GOMOS;
 /** A cabeça maior que a de verdade: de cima, é ela que diz para onde a cobra olha. */
 const CABECA: V3 = [1.02, 1.04, 1.08];
 /** O crânio, da nuca ao focinho: z, meia-largura e altura acima da boca. De cima, uma ponta de flecha de cantos redondos: o mais largo fica atrás, na articulação da mandíbula, a nuca abre depressa e o focinho acaba rombudo. De lado, alta atrás do olho e reta embaixo. */
@@ -21,7 +21,7 @@ const BOCA = -0.012;
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.04 + 0.035 * smoothstep(0, 0.8, s) - 0.07 * smoothstep(1.25, COMPRIMENTO, s);
+const raio = (s: number): number => 0.04 + 0.035 * smoothstep(0, 1, s) - 0.07 * smoothstep(0.5 * COMPRIMENTO, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];
@@ -67,8 +67,8 @@ function deitar(linha: readonly V3[], { ergue, baixa, vira, abre, lingua }: Cabe
   };
   const [cai, rumo] = deita('cabeca', 0, [0, 0, 0], 0.04);
   NOMES.forEach((n, k) => deita(n, (k + 0.5) * GOMO, [0, 0, -(k + 0.5) * GOMO], GOMO / 2));
-  // A cabeça olha para a frente: só um pouco do rumo do pescoço passa para ela.
-  juntas.cabeca = { d: juntas.cabeca.d, g: [cai * 0.15 + baixa, rumo * 0.35 + vira, 0], e: CABECA };
+  // A cabeça olha para a frente: só um pouco do rumo do pescoço passa para ela, e nada dele quando ele vem de trás.
+  juntas.cabeca = { d: juntas.cabeca.d, g: [cai * 0.15 + baixa, Math.sin(rumo) * 0.35 + vira, 0], e: CABECA };
   juntas.queixo = { g: [abre, 0, 0] };
   juntas.lingua = { d: [0, 0, -0.17 * (1 - lingua)], e: [1, 1, Math.max(0.3, lingua)] };
   return juntas;
@@ -80,5 +80,5 @@ export const COBRA: FormaDeFio = {
     ...Object.fromEntries(NOMES.map((n, k): [string, Osso] => [n, { pai: 'raiz', em: [0, 0, -(k + 0.5) * GOMO] }])),
     cabeca: { pai: 'raiz', em: [0, 0, 0] }, queixo: { pai: 'cabeca', em: [0, -0.012, -0.02] }, lingua: { pai: 'cabeca', em: [0, -0.012, 0.2] },
   },
-  molde, deitar, longo: COMPRIMENTO, meio: NOMES[6], cauda: NOMES[GOMOS - 1], ventre: NOMES[1],
+  molde, deitar, longo: COMPRIMENTO, meio: NOMES[Math.round(GOMOS * 0.4)], ventre: NOMES[1],
 };
