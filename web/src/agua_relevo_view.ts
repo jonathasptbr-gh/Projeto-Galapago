@@ -246,7 +246,7 @@ const rastroV = criarRastroNaTela(), nado = criarNado();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
   const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
-  // O Artístico fica com o V de sempre.
+  // No Artístico o V fica com as quinas; o balanço da cabeça vale nos dois.
   if (!aguaPlanaLigada()) suavizarBracos(rastroV);
   balancarBracos(rastroV);
   luzAgua.uAguaEpicentrosN.value = n;

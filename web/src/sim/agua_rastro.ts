@@ -24,7 +24,7 @@ export interface RastroNaTela {
   readonly pontos: Float32Array;
   /** Força (negativa no anel; 0 no braço: não se liga ao anterior) e idade (s). */
   readonly info: Float32Array;
-  /** O quanto cada braço vai para o lado com quem nada (x, z, em m); no anel, 0. */
+  /** O quanto os braços vão com a cabeça de quem nada (x, z, em m); no anel, 0. */
   readonly balanco: Float32Array;
   /** Entradas em uso: primeiro os anéis, depois os braços, do mais velho ao mais novo. */
   n: number;
@@ -70,7 +70,6 @@ export function balancarBracos(r: RastroNaTela): void {
   let maior = 0;
   for (let i = 0; i < r.n; i++) {
     const x = r.balanco[i * 2], z = r.balanco[i * 2 + 1];
-    if (!x && !z) continue;
     for (const c of [0, 2]) { r.pontos[i * 4 + c] += x; r.pontos[i * 4 + c + 1] += z; }
     maior = Math.max(maior, Math.hypot(x, z));
   }
@@ -145,9 +144,8 @@ export function rastroNaTela(
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   let anterior: EpicentroAgua | null = null;
   for (const [i, e] of bracos.entries()) {
-    const v = Math.hypot(e.dx, e.dz), lado = (e.balanco ?? 0) / v;
-    if (!(v > ANDOU_RASTRO)) continue;
-    balanco.set([-e.dz * lado, e.dx * lado], n * 2);
+    if (!(Math.hypot(e.dx, e.dz) > ANDOU_RASTRO)) continue;
+    balanco.set([e.balanco?.x ?? 0, e.balanco?.z ?? 0], n * 2);
     const idade = Math.max(0, tempo - e.t0), p = pontosDoBraco(e, idade);
     pontos.set(p, n * 4);
     const forca = e.forca * (e === ponta ? 1 : pesoNoCorte(bracos.length - 1 - i - doCorpo.length, fracao, limite));

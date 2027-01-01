@@ -20,6 +20,8 @@ export interface Cabeca { readonly ergue: number; readonly baixa: number; readon
 export interface FormaDeFio extends Pick<Forma, 'juntas' | 'molde'> {
   /** Da nuca à ponta da cauda (m do molde). */
   readonly longo: number;
+  /** E da nuca à ponta do focinho. */
+  readonly focinho: number;
   /** A junta a dois quintos do corpo e a da barriga logo atrás da cabeça. */
   readonly meio: string;
   readonly ventre: string;
@@ -66,7 +68,6 @@ export class AtorDeFio implements Ator {
   private semMarca = 0;
   /** Onde a cabeça apareceu no quadro anterior. */
   private cabecaEm: PontoXZ | null = null;
-  private rumo = 0;
   private soa = false;
   private readonly noMato: PontoXZ[] = [];
   /** O corpo na linha dele agora, da cabeça à cauda (m, mundo). */
@@ -87,7 +88,7 @@ export class AtorDeFio implements Ator {
     for (const [x, y, z] of this.pontos) longe = Math.max(longe, Math.hypot(x - _p.x, y - _p.y, z - _p.z));
     return (longe + BEIRA_M) / DO_MEIO;
   }
-  adiante(): number { return 0.3 * this.dados.escala; }
+  adiante(): number { return this.forma.focinho * this.dados.escala; }
   recomecar(): void {
     this.fio.largar();
     Object.assign(this, { jeito: 'parado', cabeca: QUIETA, semMarca: 0, cabecaEm: null });
@@ -98,7 +99,6 @@ export class AtorDeFio implements Ator {
     const { dados, fio, root } = this, k = dados.escala;
     this.jeito = m.ar > 0 ? 'pular' : m.nada ? 'nadar' : !m.andando ? 'parado' : m.corpo.trotando() ? 'correr' : 'andar';
     this.tempo += m.dt;
-    this.rumo = m.rumo;
     const o = dados.ondas[this.jeito === 'nadar' ? 'nadar' : m.corpo.trotando() ? 'correr' : 'andar'];
     const ondula: Onda = { larga: Math.min(o.larga_m * k, Math.max(ONDA_MINIMA_M, m.folga())), longa: o.longa_m * k };
     // A raiz desce o que as pernas dobrariam na ladeira: ele não as tem.
@@ -165,9 +165,9 @@ export class AtorDeFio implements Ator {
   pes(): boolean { return false; }
   deitado(): readonly PontoXZ[] { return this.noMato; }
   /** A cabeça, que ondula com o corpo. */
-  balanco(): number {
+  balanco(): PontoXZ {
     const { cabecaEm: c, root: { position: p } } = this;
-    return c ? Math.cos(this.rumo) * (c.z - p.z) - Math.sin(this.rumo) * (c.x - p.x) : 0;
+    return c ? { x: c.x - p.x, z: c.z - p.z } : { x: 0, z: 0 };
   }
   ventre(saida: THREE.Vector3): boolean {
     this.corpo.juntas[this.forma.ventre].getWorldPosition(saida);

@@ -91,5 +91,5 @@ export const COBRA: FormaDeFio = {
     ...Object.fromEntries(NOMES.map((n, k): [string, Osso] => [n, { pai: 'raiz', em: [0, 0, -(k + 0.5) * GOMO] }])),
     cabeca: { pai: 'raiz', em: [0, 0, 0] }, queixo: { pai: 'cabeca', em: naCabeca([0, -0.012, -0.02]) }, lingua: { pai: 'cabeca', em: naCabeca([0, -0.012, 0.2]) },
   },
-  molde, deitar, longo: COMPRIMENTO, meio: NOMES[Math.round(GOMOS * 0.4)], ventre: NOMES[1],
+  molde, deitar, longo: COMPRIMENTO, focinho: naCabeca([0, 0, 0.282])[2], meio: NOMES[Math.round(GOMOS * 0.4)], ventre: NOMES[1],
 };
