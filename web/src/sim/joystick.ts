@@ -109,6 +109,7 @@ export function criarJoystick(
     const beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, centro);
     if (anda.gestos.desenhando() && mira !== anda && longe > beira) {
       const { passo } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio - beira));
+      firme = puxado(firme, onde, FIO_PX);
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - centro.x, centro.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
@@ -143,9 +144,9 @@ export function criarJoystick(
     mover(id, p, t) {
       mover(anda, id, p, t);
       onde = { ...p };
-      // Os dois juntos: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
       centro = puxado(centro, onde, raio);
-      firme = puxado(firme, onde, FIO_PX);
+      // Com ela andando, os dois juntos: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
+      if (dirigia) firme = puxado(firme, onde, FIO_PX);
       if (anda.gestos.desenhando()) le.mundo.soltar('dedo');
     },
     soltar(id, p, sob, t) {

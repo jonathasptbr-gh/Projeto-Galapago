@@ -103,6 +103,15 @@ describe('o ângulo que a CÂMERA AUTO lê', () => {
 });
 
 describe('o centro segue o dedo', () => {
+  it('o dedo que começa em curva já dá o ângulo de onde está', () => {
+    for (const [sobe, lado] of [[14, 10], [12, 14], [10, 14]]) {
+      const m = new Dedos();
+      m.descer();
+      m.arrastar(0, -sobe, 4);
+      m.arrastar(lado, 0, 4);
+      expect(Math.abs(m.caminho.angulo()! - Math.atan2(lado, sobe)), `${sobe} ${lado}`).toBeLessThan((6 * Math.PI) / 180);
+    }
+  });
   it('o ângulo que a câmera lê é o do centro, e não se inverte no quadro lento, antes de o joystick decidir', () => {
     const m = new Dedos();
     m.descer();
