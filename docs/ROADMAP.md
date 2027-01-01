@@ -10,8 +10,7 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- **Liberados** (operador): VF1, E6b, E6c, E6d e FM2; os outros esperam.
-- **Até 5 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
+- **Até 5 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes; cada lote é pedido por ele.
 
 ## Decisões pendentes
 
@@ -38,12 +37,12 @@ Saem quando a correção publica.
 | B114 | a sombra da samambaia e dos arbustos não segue o ângulo do sol (operador): causa não provada; suspeita, a sombra alargada em volta do pé. Também não segue a planta que dobra no esbarrão (até ~0,5 u): medir o custo antes | sombra, flora | **a seguir** |
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800; 2024, (-795, 172)) | água | aberto, sem pressa |
-| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura | sombra | a olhar no aparelho |
+| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura. Raro: na troca de janela falta uma sombra (e2e `sombra_teto`), causa não provada | sombra | a olhar no aparelho |
 | B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e entra no rio antes da ponte | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
 | B141 | garça: teclado contra obstáculo a para no ar (0,85 s); dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe | criatura | aberto |
-| B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa | menu | aberto |
+| B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa; virar o aparelho arrastando salta a vista; Enter no arrasto o deixa girando | menu | aberto |
 | B136, B139, B144 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)); nenúfar sobre a pedra | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar longe; a giesta da serra queima como mato baixo; a árvore já queimada segue na conta da chama: cratera até ~370 ms | vento, água | aberto |
@@ -115,16 +114,16 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 Sem utilidade agora (operador): **Artístico**, arte plana e cortes (AE2, AC11b, [etapas](conceito/estilo.md#cortes-do-modo-artístico)); **sub-bosque novo** (DS13).
 
-O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue é ajuste dela; desejo novo espera a gerência encaixá-lo num item com o operador.
+O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue é ajuste dela; desejo novo vira item com o operador.
 
 ## Regras da lista
 
-- O operador aprova; a gerência ou a avulsa faz o lote; a sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
+- A sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
 - **Bug × retoque:** em Bugs entra só o que quebra a leitura ou a função (planta na rocha, animal preso, coisa flutuando); retoque de gosto vai para o Estacionamento. Bug que bloqueia o jogo passa na frente de tudo.
 
 ## Fora do roadmap
 
 - Cortados na revisão da lista: faixas quentes (deserto, savana, estepe), sol pela latitude, filhote e metamorfose (com o filhote órfão da história), grama com menos lâminas, um desenho por espécie na janela, `depth: false` no canvas.
-- Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25).
+- Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29).
 - Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado; menos grama por qualidade (D-L1); drone.
 - Endereço de teste separado do jogo (DS15): não. O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.
