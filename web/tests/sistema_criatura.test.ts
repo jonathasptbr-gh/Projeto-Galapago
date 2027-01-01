@@ -219,7 +219,10 @@ describe('trocar de animal', () => {
       const voava = corpo.voando();
       quadro();
       const ator = criatura.ator(), ali = ator.root.position.y + ator.foot;
-      if (k > 600 && corpo.voando()) deNovo++;
+      if (k > 600 && corpo.voando()) {
+        // Ao sair do chão, longe da beira, ela não desce.
+        if (deNovo++ < 6 && beira > 1) expect(ali - y, `k ${k}`).toBeGreaterThan(-0.01);
+      }
       if (k === 599) expect(y).toBeGreaterThan(plano + alta - 0.01);
       if (voava || k > 600) {
         if (nela) expect(ali, `k ${k}`).toBeGreaterThan(plano + alta * 0.5);

@@ -47,7 +47,7 @@ export interface QuadroDoCorpo {
 
 export class CorpoView {
   private readonly altura = new AlturaDoCorpo();
-  private naLaje = 0;
+  private naLaje: number | null = null;
   private readonly inclinacao = new InclinacaoDoCorpo();
   /** Onde ele foi desenhado no quadro anterior: a velocidade da marcha que se vê. */
   private readonly antes: Vec2 = { x: 0, y: 0 };
@@ -111,12 +111,12 @@ export class CorpoView {
     return chaoY + v.resto;
   }
 
-  /** Quanto a laje ergue quem voa a `altitude` (m): a simulação não a conhece. */
+  /** Quanto a laje ergue quem voa a `altitude` (m): a simulação não a conhece. Quem decola de cima dela já sai erguido. */
   private lajeNoVoo({ dt, corpo, chao }: QuadroDoCorpo, x: number, z: number, altitude: number | null): number {
-    if (altitude === null) return (this.naLaje = 0);
+    if (altitude === null) { this.naLaje = null; return 0; }
     const d = (this.marcha / PX) * LAJE_ANTES_S, { topo } = chao.lajes;
     const ergue = Math.max(0, topo(x, z) - altitude, topo(x + corpo.olhar.x * d, z + corpo.olhar.y * d) - altitude);
-    return (this.naLaje = ergue + (this.naLaje - ergue) * Math.exp(-Math.max(dt, 0) / LAJE_S));
+    return (this.naLaje = ergue + ((this.naLaje ?? ergue) - ergue) * Math.exp(-Math.max(dt, 0) / LAJE_S));
   }
 
   /** A altura em que ele se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). `altitude`: a de quem voa, que não depende do chão. */
