@@ -139,6 +139,11 @@ describe('flora cortada', () => {
     quadro(1.1);
     expect(TIPOS.map((_, k) => escala(k))).toEqual([0, 0, 0]);
     malhas.forEach((m, k) => expect([...m.instanceMatrix.array].slice(16)).toEqual(antes[k].slice(16)));
+    // Parado, ninguém procura na cena o que esconder.
+    quadro(1.5);
+    const procura = vi.spyOn(cena, 'traverse');
+    for (let i = 0; i < 300; i++) quadro(2 + i / 30, 1 / 30);
+    expect(procura).not.toHaveBeenCalled();
     // Parado, nada volta a subir; a malha que entra depois já nasce sem elas.
     const v = versoes(malhas);
     for (let i = 0; i < 60; i++) quadro(2 + i / 60);

@@ -17,8 +17,42 @@ const normal = (v: ArrayLike<number>, t: number): Ponto => {
 };
 const area = (n: Ponto): number => Math.hypot(...n) / 2;
 
+/** Até onde, em 24 rumos a partir do meio do fuste, a malha vai na altura `y`: 0 onde não há casca. */
+function naAltura(v: ArrayLike<number>, y: number, d: { x: number; z: number }, todos: readonly { x: number; z: number }[] = [d]): number[] {
+  const out = new Array<number>(24).fill(0);
+  for (let t = 0; t + 8 < v.length; t += 9) {
+    const ps: [number, number][] = [];
+    for (let e = 0; e < 3; e++) {
+      const a = t + e * 3, b = t + ((e + 1) % 3) * 3, ya = v[a + 1] - y, yb = v[b + 1] - y;
+      // (no corte, a casca acaba exatamente nele)
+      if (Math.abs(ya) < 1e-9 && Math.abs(yb) < 1e-9) ps.push([v[a], v[a + 2]], [v[b], v[b + 2]]);
+      else if (ya * yb < 0) ps.push([v[a] + ((v[b] - v[a]) * ya) / (ya - yb), v[a + 2] + ((v[b + 2] - v[a + 2]) * ya) / (ya - yb)]);
+    }
+    // Só a casca: a tampa, inteira na altura, não conta.
+    if (ps.length !== 2) continue;
+    // (o outro fuste não é deste)
+    const [mx, mz] = [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2];
+    if (todos.some((o) => Math.hypot(mx - o.x, mz - o.z) < Math.hypot(mx - d.x, mz - d.z) - 1e-9)) continue;
+    const [[x0, z0], [x1, z1]] = ps.map(([x, z]) => [x - d.x, z - d.z]);
+    for (let k = 0; k < 24; k++) {
+      const c = Math.cos((k * Math.PI) / 12 + 0.1), s = Math.sin((k * Math.PI) / 12 + 0.1), l0 = z0 * c - x0 * s, l1 = z1 * c - x1 * s;
+      if (l0 * l1 > 0 || l0 === l1) continue;
+      const f = l0 / (l0 - l1), r = (x0 + (x1 - x0) * f) * c + (z0 + (z1 - z0) * f) * s;
+      out[k] = Math.max(out[k], r);
+    }
+  }
+  return out;
+}
+/** O tronco acima do corte, de volta ao espaço da árvore em pé. */
+function acimaEmPe(tronco: { v: number[]; c: string[] }, m: NonNullable<ReturnType<typeof medidaCortada>>): { v: number[] } {
+  const { emPe } = malhaDoTroncoCortado(tronco, m, 0), v: number[] = [];
+  for (let i = 0; i < emPe.length; i += 3) v.push((m.pe - emPe[i + 1]) / m.k, Math.abs(emPe[i]) < 1e-6 ? m.corte : emPe[i] / m.k + m.corte, emPe[i + 2] / m.k);
+  return { v };
+}
+
 describe.each(TRONCOS)('%s cortado', (nome) => {
   const m = medidaCortada(ASSET, nome)!, tronco = ASSET.meshes[nome] as { v: number[]; c: string[] };
+  const discos = (k: number): number => m.discos.reduce((s, d) => s + Math.PI * (d.r * k) ** 2, 0);
 
   it('o toco tem em cima uma tampa redonda e inteira, virada para o céu, e nada acima do corte', () => {
     const { v, tri } = malhaDoToco(tronco, m);
@@ -30,11 +64,36 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
       const n = normal(v, t);
       if (area(n) < 1e-9) continue;
       expect(n[1], `triângulo ${t}`).toBeGreaterThan(0);
-      for (let i = 0; i < 3; i++) expect(Math.hypot(v[t * 9 + i * 3], v[t * 9 + i * 3 + 2])).toBeLessThanOrEqual(m.raio * 1.001);
+      for (let i = 0; i < 3; i++) expect(Math.min(...m.discos.map((d) => Math.hypot(v[t * 9 + i * 3] - d.x, v[t * 9 + i * 3 + 2] - d.z) / d.r))).toBeLessThanOrEqual(1.001);
       tampa += area(n);
     }
     // O disco, a menos do que os 24 lados perdem.
-    expect(tampa / (Math.PI * m.raio ** 2)).toBeGreaterThan(0.94);
+    expect(tampa / discos(1)).toBeGreaterThan(0.94);
+  });
+
+  it('a tampa casa com a casca em toda a volta, no toco e no tronco: nem no ar, nem pequena, nem em estrela', () => {
+    for (const d of m.discos) {
+      // No meio do fuste que havia ali, e da grossura dele: a maior parte da volta tem a casca da árvore perto da beira.
+      const havia = naAltura(tronco.v, m.corte, d, m.discos);
+      expect(havia.filter((r) => r > 0.75 * d.r && r < 1.3 * d.r).length, havia.map((r) => (r / d.r).toFixed(2)).join()).toBeGreaterThanOrEqual(13);
+    }
+    for (const { v } of [malhaDoToco(tronco, m), acimaEmPe(tronco, m)]) for (const d of m.discos) {
+      const casca = naAltura(v, m.corte, d, m.discos);
+      for (const r of casca) expect(r / d.r).toBeLessThan(1.02);
+      expect(Math.min(...casca) / d.r).toBeGreaterThan(0.88);
+    }
+  });
+
+  it('acima do corte o tronco segue inteiro, e a raiz não vai com ele', () => {
+    const { v } = acimaEmPe(tronco, m), r = Math.max(...m.discos.map((d) => d.r));
+    for (const alto of [0.1, 0.5, 1, 2, 3, 4, 5]) {
+      const antes = m.discos.map((d) => naAltura(tronco.v, m.corte + alto * r, d, m.discos)), depois = m.discos.map((d) => naAltura(v, m.corte + alto * r, d, m.discos));
+      for (const [i, a] of antes.entries()) {
+        // Onde havia casca em volta do fuste, há casca.
+        if (Math.min(...a) > 0) expect(Math.min(...depois[i])).toBeGreaterThan(0);
+        if (alto < 0.2) for (const x of depois[i]) expect(x / m.discos[i].r).toBeLessThan(1.35);
+      }
+    }
   });
 
   it('o tronco deitado fecha do lado do toco, guarda o tamanho e pousa na altura dele, em qualquer giro', () => {
@@ -50,8 +109,7 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
         expect(n[0]).toBeLessThan(0);
         tampa += area(n);
       }
-      // (o anel da beira anda um pouco com a casca)
-      expect(tampa / (Math.PI * (m.raio * m.k) ** 2)).toBeGreaterThan(0.85);
+      expect(tampa / discos(m.k)).toBeGreaterThan(0.94);
       // O comprimento é o que ela tinha acima do corte.
       let fim = 0, pe = 0;
       for (let i = 0; i < v.length; i += 3) { fim = Math.max(fim, v[i]); pe = Math.max(pe, emPe[i]); }

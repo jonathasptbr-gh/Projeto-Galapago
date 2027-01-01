@@ -323,17 +323,17 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
         carbonizado: fogo.copaQueimada(i),
       });
     }
-    const { versao, derrubadas, mato } = corte();
+    const { versao, derrubadas, mato } = corte(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
-    if (!alvo.size && !procurar && versao === versaoCorte && (derrubadas.size || mato.size)) return;
+    if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || mato.size)) return;
     versaoCorte = versao;
     for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, rocada: true });
     for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, derrubada: true });
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;
-    // Sem nada queimado, uma passada devolve tudo o que está em cena.
-    procurar = alvo.size > 0;
+    // Sem nada queimado, uma passada devolve tudo o que está em cena e esconde o que foi cortado.
+    procurar = haFogo;
     const { flora, sombras } = malhasQueQueimam();
     for (const inst of flora) aplicarMalha(inst, alvo);
     for (const s of sombras) aplicarSombraMoitas(s, fogo, alvo.size > 0);

@@ -602,15 +602,15 @@ export interface CenaJanela extends World, PassoDosChunks {
   /** Flora detalhada da janela (null quando o asset não veio e caiu na F6). */
   readonly flora: CenaFlora | null;
   /** A5: rochas e troncos caídos tocando a água nos chunks da janela atual. */
-  obstaculosAgua(): ObstaculoAgua[];
+  obstaculosAgua(): readonly ObstaculoAgua[];
   /** R7: pedras e troncos caídos (colisores do corpo, m) nos chunks da janela atual. */
   colisoresCorpo(): readonly ColisorMundo[];
   /** R6: as árvores caídas nos chunks da janela atual (abrigo, ponte, obstáculo do R7). */
   caidas(): readonly FormaCaida[];
   /** VF1e: os troncos caídos dos chunks da janela atual, como o plano os põe. */
   troncos(): readonly CaidaDoPlano[];
-  /** VF1e: as formas e os colisores das árvores cortadas, que entram nas listas daqui, e onde o mato foi cortado, que não abriga. */
-  porCortadas(formas: readonly FormaCaida[], colisores: readonly ColisorMundo[], rocado: (x: number, z: number) => boolean): void;
+  /** VF1e: o que as árvores cortadas somam às listas daqui, e onde o mato foi cortado, que não abriga. */
+  porCortadas(cortadas: Cortadas): void;
   /** Desenha itens soltos com as malhas e os materiais da flora; quem pede põe na cena e descarta. `null` sem o asset. */
   montarFlora(itens: readonly ItemFlora[]): CenaFlora | null;
   /** Os troncos em que se anda sobre a água: as caídas e os do fundo dos lagos (estes não abrigam nem criam larva). */
@@ -766,6 +766,9 @@ export function listaDosChunks<T>(campo: (c: ChunkCena) => readonly T[]): (chunk
     return lista;
   };
 }
+
+/** O que as árvores cortadas da janela somam ao mundo: as formas, o contato e o que a água contorna. */
+export interface Cortadas { formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[]; rocado: (x: number, z: number) => boolean }
 
 /** Junta duas listas numa, a mesma enquanto nenhuma das duas mudar. */
 export function duasListas<T>(): (a: readonly T[], b: readonly T[]) => readonly T[] {
@@ -956,7 +959,7 @@ export async function construirCenaJanela(
   const colisoresDaJanela = listaDosChunks((c) => c.colisoresCorpo);
   const troncosDaJanela = listaDosChunks((c) => c.troncos);
   /** VF1e: as árvores cortadas da janela (`sistemas/corte`), junto das caídas e dos colisores dos chunks. */
-  let cortadas: { formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; rocado?: (x: number, z: number) => boolean } = { formas: [], colisores: [] };
+  let cortadas: Omit<Cortadas, 'rocado'> & Partial<Pick<Cortadas, 'rocado'>> = { formas: [], colisores: [], naAgua: [] };
   /** As plantas de abrigo que o corte deixou: a última resposta, e de que listas saiu. */
   let abrigosAgora: { de: readonly PlantaChao[]; cortes: typeof cortadas; lista: readonly PlantaChao[] } | null = null;
   const abrigosQueFicam = (): readonly PlantaChao[] => {
@@ -965,7 +968,7 @@ export async function construirCenaJanela(
     if (abrigosAgora?.de !== de || abrigosAgora.cortes !== cortadas) abrigosAgora = { de, cortes: cortadas, lista: de.filter((p) => p.especie === ABRIGO_DE_PEDRA || !rocado(p.x, p.z)) };
     return abrigosAgora.lista;
   };
-  const caidasComCortadas = duasListas<FormaCaida>(), colisoresComCortadas = duasListas<ColisorMundo>();
+  const caidasComCortadas = duasListas<FormaCaida>(), colisoresComCortadas = duasListas<ColisorMundo>(), obstaculosComCortadas = duasListas<ObstaculoAgua>();
   const todasAsCaidas = (): readonly FormaCaida[] => caidasComCortadas(caidasDaJanela(conteudoAtual?.chunks), cortadas.formas);
   const pontesDaJanela = duasListas<FormaCaida>(), colisoresComApoios = duasListas<ColisorMundo>();
   const abrigosDaJanela = listaDosChunks((c) => c.abrigos);
@@ -1605,13 +1608,13 @@ export async function construirCenaJanela(
     },
     caidas: todasAsCaidas,
     troncos: () => troncosDaJanela(conteudoAtual?.chunks),
-    porCortadas: (formas, colisores, rocado) => { cortadas = { formas, colisores, rocado }; },
+    porCortadas: (novas) => { cortadas = novas; },
     montarFlora: (itens) => {
       const malhas = [...new Set(itens.map((it) => it.malha))].sort();
       return sistemaFlora?.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas, triangulos: 0, frutos: [] })) ?? null;
     },
     pontes: () => pontesDaJanela(todasAsCaidas(), fundoVivo.apoios().formas),
-    obstaculosAgua: () => obstaculosDaJanela(conteudoAtual?.chunks),
+    obstaculosAgua: () => obstaculosComCortadas(obstaculosDaJanela(conteudoAtual?.chunks), cortadas.naAgua),
     colisoresCorpo: () => colisoresComCortadas(colisoresComApoios(colisoresDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().colisores), cortadas.colisores),
     abrigosPlantas: abrigosQueFicam,
     get chunksGuardados(): number {

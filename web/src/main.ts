@@ -1123,7 +1123,7 @@ const aguaMicro = consultasComSelos({
   prof: jogo.chao.fundura,
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => jogo.fogo.juncoDePe(p) && (!vale || vale(p))) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => jogo.fogo.juncoDePe(p) && !jogo.corte.rocado(p.x, p.z) && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -2546,8 +2546,8 @@ const somCima = new THREE.Vector3();
 let somGrama: { mapa: MapaGerado; em: (x: number, z: number) => boolean } | null = null;
 function pisaGrama(x: number, z: number): boolean {
   const m = mapaJanela;
-  // O fundo da cratera e a laje não têm grama.
-  if (!m || lajeSob(x, z) || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))) return false;
+  // O fundo da cratera e a laje não têm grama; a cortada fica rente.
+  if (!m || lajeSob(x, z) || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z)) || jogo.corte.rocado(x, z)) return false;
   if (somGrama?.mapa !== m) somGrama = { mapa: m, em: gramaDesenhada(m, margemDaGramaEm, (px, pz) => alturaDoPonto(m, px, pz)) };
   return somGrama.em(x, z);
 }

@@ -120,6 +120,6 @@ Dados: `corte.json`
 
 - **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco, com um entalhe por golpe. A pedra não entra.
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
-- **O que fica:** o toco (`tocoCortado`), de corte redondo, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte e abriga. A copa é a dela mesma, com todas as folhas, e amassa só onde encosta no solo. Vai ao save.
+- **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem raízes (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa é a dela mesma, com todas as folhas, e amassa só onde encosta no solo; a que o fogo já levou não volta. Vai ao save.
 - **Quem lê as árvores:** o plano da flora lê a lista inteira, senão nasceria outra coisa no lugar, e o [`fogo_view`](../../web/src/fogo_view.ts) esconde a derrubada e o mato cortado; o capim fica rente pela textura da queima. Bloqueio, copas, alvos e fogo usam `jogo.corte.dePe`.
 - **Conferir:** ⚙ › MEDIÇÃO E TESTES › **GOLPE QUE CORTA, À FRENTE**; testes `corte_e_queda`, `arvore_cortada`, `sistema_corte`. [O que falta](../conceito/desafios.md#vento-e-fogo-vf1).

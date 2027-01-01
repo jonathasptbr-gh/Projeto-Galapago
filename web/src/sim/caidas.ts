@@ -96,7 +96,7 @@ export interface ItemCaida {
   inclina?: readonly [number, number, number] | number[];
   caida?: TipoCaida;
   /** RT5b: a copa deitada da espécie vista de cima (escala 1); sem ela, a medida única de `COPA_CAIDA`. */
-  copaVista?: CopaNoChao;
+  copaVista?: CopaNoChao | null;
 }
 
 /** A forma de uma caída no mundo (u). */
@@ -153,7 +153,7 @@ export function formasDeCaidas(itens: readonly ItemCaida[]): FormaCaida[] {
       x1, y1: y0 - L * Math.sin(ang), z1,
       raio, altura: 2 * raio,
     };
-    if (forma.tipo === 'recente') {
+    if (forma.tipo === 'recente' && it.copaVista !== null) {
       const [centro, a, b] = it.copaVista ?? [RECENTE.centroCopa, COPA_CAIDA.meioComprimento, COPA_CAIDA.meiaLargura];
       const c = centro * s;
       forma.copa = { x: it.x + dx * c, z: it.z + dz * c, dx, dz, a: a * s, b: b * s, folhagem: folhagemDaMalha(troncoDaRecente(it.malha) ?? '') };

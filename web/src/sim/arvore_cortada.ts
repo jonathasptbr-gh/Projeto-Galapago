@@ -27,6 +27,8 @@ const PASSO_GIRO = TAU / GIROS;
 const LADOS = 24, DENTRO = 0.985;
 /** Do corte até quanto do tronco (em raios dele) a casca passa de redonda à forma que tinha. */
 const ARREDONDA = 1.6;
+/** A altura do aro que fecha a tampa por dentro da casca (raios). */
+const ARO = 0.4;
 
 const TOCO_DA_MALHA = `${PREFIXO_CAIDO}_toco`;
 /** O nome da malha do toco de um tronco (`Troncos_<Espécie>_<n>`). */
@@ -48,33 +50,73 @@ export function giroCortado(emPe: number, deitada: number): { k: number; sobra: 
   return { k: ((n % GIROS) + GIROS) % GIROS, sobra: (g - n) * PASSO_GIRO };
 }
 
+/** Uma seção do tronco no corte (u da malha em pé): a tampa redonda vai nela. */
+export interface Disco { x: number; z: number; r: number }
 /** Onde se corta a malha em pé e quanto ela cresce no espaço da deitada. */
 export interface MedidaCortada {
   /** A altura do corte, e a escala (u da deitada por u da malha). */
   corte: number; k: number;
-  /** O raio da tampa (u da malha) e a altura do eixo no pé da deitada (u dela). */
+  /** O raio do tronco em volta do pé (u da malha) e a altura do eixo no pé da deitada (u dela). */
   raio: number; pe: number;
+  /** As tampas: uma por fuste, no meio dele, que nem sempre é o pé da árvore. */
+  discos: readonly Disco[];
+  /** Por triângulo da malha: 1, a raiz que passa do corte e não vai com o tronco. */
+  raiz: Uint8Array;
 }
 
-/** Os pontos em que a malha cruza a altura `y`, só os de fora: por dentro do tronco há peças soltas. */
-function raioNoPlano(v: ArrayLike<number>, y: number): number {
-  const rs: number[] = [];
-  for (let t = 0; t + 8 < v.length; t += 9) for (let e = 0; e < 3; e++) {
-    const a = t + e * 3, b = t + ((e + 1) % 3) * 3, ya = v[a + 1], yb = v[b + 1];
-    if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
-    const f = (y - ya) / (yb - ya);
-    rs.push(Math.hypot(v[a] + (v[b] - v[a]) * f, v[a + 2] + (v[b + 2] - v[a + 2]) * f));
+/** A peça mais fina que isto (do maior fuste) é raiz, e só se acaba a esta altura (raios dele) acima do corte. */
+const FINA = 0.85, RAIZ_ATE = 4;
+
+interface Caixa { x0: number; x1: number; z0: number; z1: number }
+const juntar = (a: Caixa, b: Caixa): Caixa => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1) });
+const grossura = (s: Caixa): number => (s.x1 - s.x0 + s.z1 - s.z0) / 4;
+
+/** O que a malha mostra na altura `y`: o raio médio em volta do pé, os fustes e as raízes. */
+function secaoNoPlano(v: ArrayLike<number>, y: number): { raio: number; discos: Disco[]; raiz: Uint8Array } {
+  const raiz = new Uint8Array(v.length / 9), pai = new Map<string, string>();
+  const nome = (i: number): string => `${Math.round(v[i * 3] * 1e3)},${Math.round(v[i * 3 + 1] * 1e3)},${Math.round(v[i * 3 + 2] * 1e3)}`;
+  const de = (c: string): string => { let p = c; while ((pai.get(p) ?? p) !== p) p = pai.get(p)!; return p; };
+  const acima = (t: number): number[] => [0, 1, 2].map((e) => t * 3 + e).filter((i) => v[i * 3 + 1] > y);
+  /** As arestas do triângulo que cruzam o corte. */
+  const cruzam = (t: number): { aresta: string; x: number; z: number }[] => [[0, 1], [1, 2], [2, 0]].flatMap(([p, q]) => {
+    const i = (t * 3 + p) * 3, j = (t * 3 + q) * 3, a = v[i + 1] - y, b = v[j + 1] - y;
+    if (a > 0 === b > 0) return [];
+    return [{ aresta: [nome(i / 3), nome(j / 3)].sort().join('|'), x: v[i] + ((v[j] - v[i]) * a) / (a - b), z: v[i + 2] + ((v[j + 2] - v[i + 2]) * a) / (a - b) }];
+  });
+  const cortes = Array.from(raiz, (_, t) => cruzam(t));
+  // A peça, como fica acima do corte; e a volta fechada de cada uma nele.
+  for (const [t, c] of cortes.entries()) {
+    const [p, ...os] = acima(t);
+    for (const o of os) pai.set(de(nome(o)), de(nome(p)));
+    if (c.length > 1) pai.set(de(c[1].aresta), de(c[0].aresta));
   }
-  if (!rs.length) return 0.1;
-  const maior = Math.max(...rs), fora = rs.filter((r) => r > 0.4 * maior);
-  return fora.reduce((s, r) => s + r, 0) / fora.length;
+  const voltas = new Map<string, Caixa & { peca: string }>(), rs: number[] = [], topos = new Map<string, number>();
+  for (const [t, c] of cortes.entries()) for (const { aresta, x, z } of c) {
+    const aqui = { x0: x, x1: x, z0: z, z1: z }, peca = de(nome(acima(t)[0])), volta = de(aresta);
+    rs.push(Math.hypot(x, z));
+    voltas.set(volta, { ...juntar(voltas.get(volta) ?? aqui, aqui), peca });
+  }
+  if (!rs.length) return { raio: 0.1, discos: [{ x: 0, z: 0, r: 0.1 }], raiz };
+  for (let i = 0; i < v.length / 3; i++) if (v[i * 3 + 1] > y) { const p = de(nome(i)); topos.set(p, Math.max(topos.get(p) ?? y, v[i * 3 + 1])); }
+  const ordem = [...voltas.values()].sort((a, b) => grossura(b) - grossura(a)), maior = grossura(ordem[0]), grossas = ordem.filter((s) => grossura(s) >= FINA * maior);
+  const fustes: Caixa[] = [];
+  for (const s of grossas) {
+    // Dois pedaços do mesmo fuste se cruzam; o outro fuste fica ao lado.
+    const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, j = fustes.findIndex((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1);
+    if (j < 0) fustes.push(s);
+    else fustes[j] = juntar(fustes[j], s);
+  }
+  const fica = new Set(grossas.map((s) => s.peca)), soltas = new Set(ordem.map((s) => s.peca).filter((p) => !fica.has(p) && topos.get(p)! < y + RAIZ_ATE * maior));
+  for (let t = 0; t < raiz.length; t++) { const [p] = acima(t); raiz[t] = Number(p !== undefined && soltas.has(de(nome(p)))); }
+  const longe = Math.max(...rs), fora = rs.filter((r) => r > 0.4 * longe);
+  return { raio: fora.reduce((s, r) => s + r, 0) / fora.length, discos: fustes.map((s) => ({ x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, r: grossura(s) })), raiz };
 }
 
 /** A medida do tronco cuja árvore vai até `topo` (u da malha) e tem o pé de altura `pe`. */
 export function medirCortada(tronco: { v: ArrayLike<number> }, topo: number, pe: number): MedidaCortada {
   const enterra = ENTERRA_PE * (pe > 0 ? pe : PE_SEM_RAIZ), k = (DEITADA.fim + TOCO) / (topo - enterra), corte = enterra + TOCO / k;
-  const raio = raioNoPlano(tronco.v, corte);
-  return { corte, k, raio, pe: TOCO + raio * k };
+  const secao = secaoNoPlano(tronco.v, corte);
+  return { corte, k, ...secao, pe: TOCO + secao.raio * k };
 }
 
 /** O eixo da deitada: nasce apoiado no toco, com a grossura que o tronco tem ali, e chega ao das caídas do mapa. */
@@ -119,15 +161,17 @@ function girar(v: ArrayLike<number>, k: number): number[] {
   return out;
 }
 
-/** O lado de cima ou de baixo do corte, com a casca redonda junto dele e a tampa. */
-function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaCortada, acima: boolean): { v: number[]; c: string[] } {
+/** O lado de cima ou de baixo do corte, com a casca redonda junto dele e as tampas (`discos`: as da malha já girada). */
+function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaCortada, acima: boolean, discos = m.discos): { v: number[]; c: string[]; daCasca: number } {
   const v: number[] = [], c: string[] = [], lado = acima ? 1 : -1;
   const fica = (i: number): boolean => (tronco.v[i * 3 + 1] - m.corte) * lado >= 0;
   const por = (p: V3, cor: string): void => {
-    const r = Math.hypot(p[0], p[2]), w = 1 - smoothstep(0, ARREDONDA * m.raio, Math.abs(p[1] - m.corte));
+    let d = discos[0], r = Infinity;
+    for (const o of discos) { const q = Math.hypot(p[0] - o.x, p[2] - o.z) / o.r; if (q < r) { d = o; r = q; } }
+    const w = 1 - smoothstep(0, ARREDONDA * d.r, Math.abs(p[1] - m.corte));
     // O galho e as peças de dentro ficam onde estão.
-    const f = w > 0 && r > 0.4 * m.raio && r < 3 * m.raio ? (r + (m.raio - r) * w) / r : 1;
-    v.push(p[0] * f, p[1], p[2] * f);
+    const f = w > 0 && r > 0.4 && r < 3 ? (r + (1 - r) * w) / r : 1;
+    v.push(d.x + (p[0] - d.x) * f, p[1], d.z + (p[2] - d.z) * f);
     c.push(cor);
   };
   const P = (i: number): V3 => [tronco.v[i * 3], tronco.v[i * 3 + 1], tronco.v[i * 3 + 2]];
@@ -137,6 +181,7 @@ function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: Medid
     return [p[0] + (q[0] - p[0]) * f, m.corte, p[2] + (q[2] - p[2]) * f];
   };
   for (let t = 0; t + 2 < tronco.c.length; t += 3) {
+    if (acima && m.raiz[t / 3]) continue;
     const poli: [V3, string][] = [];
     for (let e = 0; e < 3; e++) {
       const a = t + e, b = t + ((e + 1) % 3);
@@ -145,10 +190,9 @@ function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: Medid
     }
     for (let k = 2; k < poli.length; k++) for (const q of [0, k - 1, k]) por(...poli[q]);
   }
-  const { casca, cerne, anel, miolo } = CORTE_DA_MADEIRA;
+  const daCasca = v.length, corDaCasca = c[0] ?? CORTE_DA_MADEIRA.casca, { casca, cerne, anel, miolo } = CORTE_DA_MADEIRA;
   /** A tampa: a beira escura da casca, a madeira clara, um anel e o miolo. */
   const aros: readonly (readonly [number, string])[] = [[DENTRO, casca], [0.9, cerne], [0.55, misturarHex(cerne, anel, 0.35)], [0.5, cerne], [0.12, miolo]];
-  const no = (j: number, k: number): V3 => [Math.cos((k / LADOS) * TAU) * aros[j][0] * m.raio, m.corte, Math.sin((k / LADOS) * TAU) * aros[j][0] * m.raio];
   const tri = (ps: readonly [V3, V3, V3], cs: readonly [string, string, string]): void => {
     // Vista de fora em sentido horário, como o asset: por cima no toco, por baixo no tronco.
     const ordem = acima ? [0, 1, 2] : [0, 2, 1];
@@ -157,16 +201,21 @@ function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: Medid
       c.push(cs[q]);
     }
   };
-  for (let k = 0; k < LADOS; k++) {
+  for (const d of discos) for (let k = 0; k < LADOS; k++) {
+    const no = (j: number, q: number): V3 => [d.x + Math.cos((q / LADOS) * TAU) * aros[j][0] * d.r, m.corte, d.z + Math.sin((q / LADOS) * TAU) * aros[j][0] * d.r];
     for (let j = 0; j + 1 < aros.length; j++) {
       const [a, b] = [aros[j][1], aros[j + 1][1]];
       tri([no(j, k), no(j + 1, k), no(j, k + 1)], [a, b, a]);
       tri([no(j, k + 1), no(j + 1, k), no(j + 1, k + 1)], [a, b, b]);
     }
+    // Um aro curto por dentro da casca: onde os pedaços do tronco não se tocam, a tampa não fica no ar.
+    const aro = ([x, , z]: V3): V3 => [x, m.corte + lado * ARO * d.r, z], [a, b] = [no(0, k), no(0, k + 1)];
+    tri([a, b, aro(a)], [corDaCasca, corDaCasca, corDaCasca]);
+    tri([b, aro(b), aro(a)], [corDaCasca, corDaCasca, corDaCasca]);
     const fim = aros.length - 1;
-    tri([no(fim, k), [0, m.corte, 0], no(fim, k + 1)], [aros[fim][1], miolo, aros[fim][1]]);
+    tri([no(fim, k), [d.x, m.corte, d.z], no(fim, k + 1)], [aros[fim][1], miolo, aros[fim][1]]);
   }
-  return { v, c };
+  return { v, c, daCasca };
 }
 
 /** O toco, no espaço da árvore em pé: desenha-se com a matriz dela. */
@@ -177,8 +226,11 @@ export function malhaDoToco(tronco: { v: ArrayLike<number>; c: readonly string[]
 
 /** O tronco deitado, com os galhos, no giro `k`. */
 export function malhaDoTroncoCortado(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaCortada, k: number): PecaCortada {
-  const cima = metade({ v: girar(tronco.v, k), c: tronco.c }, m, true), { centros } = centrosDosVertices(cima.v), { ponto } = comoDeitaCortada(m);
-  const v: number[] = new Array(cima.v.length);
+  const discos = m.discos.map(({ x, z, r }) => { const [gx, , gz] = girar([x, 0, z], k); return { x: gx, z: gz, r }; });
+  const cima = metade({ v: girar(tronco.v, k), c: tronco.c }, m, true, discos), { centros } = centrosDosVertices(cima.v), { ponto } = comoDeitaCortada(m);
+  const v: number[] = new Array(cima.v.length), porTampa = (cima.v.length - cima.daCasca) / discos.length;
+  // A tampa anda inteira, pelo meio dela.
+  for (let i = cima.daCasca; i < cima.v.length; i += 3) { const d = discos[Math.floor((i - cima.daCasca) / porTampa)]; centros.set([d.x, m.corte, d.z], i); }
   for (let i = 0; i < v.length; i += 3) {
     // Cada anel anda pelo centro dele: o galho que encosta no chão continua redondo.
     const g = ponto(centros[i], centros[i + 1], centros[i + 2], DEITADA.chaoGalho);

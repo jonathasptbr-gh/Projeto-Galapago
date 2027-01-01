@@ -27,6 +27,7 @@ import type { Fazer } from '../sim/interagir';
 import type { CorpoNoFogo } from '../sim/queimadura';
 import type { PontoPerto } from '../sim/som';
 import type { EdicaoRelevo } from '../sim/mapa/edicao_relevo';
+import type { AguaFixa } from '../sim/mapa/relevo';
 import type { CopaParticula, EstaticoJanela } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
@@ -183,6 +184,8 @@ export interface FaceDoChao {
   apoioAlto(x: number, z: number): number | null;
   /** O topo da água da grade; `-Infinity` no seco. Com `correndo`, só o da que leva quem corre por cima. */
   lamina(x: number, z: number, correndo?: boolean): number;
+  /** A água que nasce com o mapa, com o nível e a correnteza, sem a da grade; `null` no seco. */
+  aguaDoMapa(x: number, z: number): AguaFixa | null;
   /** A fundura da água da grade: 0 em cima do que sustenta. */
   fundura(x: number, z: number): number;
   /** A mesma, com o fio d'água mais estreito que a célula. */
@@ -341,6 +344,8 @@ export interface FaceDoFogo {
   /** Quanto (0 a 1) as `plantas` que o fogo não levou escondem quem está no ponto. */
   abrigo(plantas: readonly PlantaChao[], x: number, z: number): number;
   juncoDePe(pe: Ponto): boolean;
+  /** O fogo levou a copa da árvore deste lugar? */
+  semCopa(arvore: Ponto): boolean;
   /** A árvore caiu cortada: a célula dela perde o combustível da copa. */
   derrubou(arvore: Ponto): void;
   /** Quanto (0 a 1) da flor ou da folhagem rasteira do ponto o fogo deixou. */

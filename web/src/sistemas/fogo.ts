@@ -171,6 +171,10 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       const f = daqui();
       return fogoMaisPerto(f.origem, f.largura, f.calor, f.quentes(), x, z, raio);
     },
+    semCopa(a) {
+      const f = daqui(), c = { x: Math.floor(a.x - f.origem[0]), y: Math.floor(a.z - f.origem[1]) };
+      return f.dentro(c) && f.copaQueimada(f.indice(c));
+    },
     derrubou: (a) => semCopa(daqui(), [a]),
     dePe: (p) => !plantaQueimada(daqui(), p),
     abrigo: (plantas, x, z) => abrigoDePlantasDePe(plantas, daqui(), x, z),

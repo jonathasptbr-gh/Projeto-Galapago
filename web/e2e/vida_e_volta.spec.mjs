@@ -170,9 +170,9 @@ test('o golpe do ⚙ derruba a árvore à frente, e ela segue no chão na janela
   /** O que há dela: derrubada, ainda de pé para quem pergunta, e as peças no chão. */
   const dela = () => page.evaluate((a) => {
     const g = window.__GALAPAGO__, tem = (L) => L.some((v) => Math.hypot(v.x - a.x, v.z - a.z) < 0.01);
-    return { caiu: tem(g.corte.derrubadas()), dePe: tem(g.corte.dePe(g.vegetacao.arvores)), noChao: g.scene.getObjectByName('corte:no-chao')?.children.length ?? 0 };
+    return { caiu: tem(g.corte.derrubadas()), dePe: tem(g.corte.dePe(g.vegetacao.arvores)), barra: !g.mundo.andavel({ x: Math.floor(a.x - g.janela.origem[0]), y: Math.floor(a.z - g.janela.origem[1]) }, 'superficie'), noChao: g.scene.getObjectByName('corte:no-chao')?.children.length ?? 0 };
   }, arvore);
-  const deitada = { caiu: true, dePe: false, noChao: 3 };
+  const deitada = { caiu: true, dePe: false, barra: false, noChao: 3 };
   await expect.poll(dela, { message: 'tomba e fica no chão: toco, tronco e copa', timeout: 180_000 }).toEqual(deitada);
   const cena = await page.evaluate(() => { const c = window.__GALAPAGO__.cenaJanela; return [c.caidas().length, c.colisoresCorpo().length]; });
   expect(cena[0]).toBe(arvore.troncos + 1);
