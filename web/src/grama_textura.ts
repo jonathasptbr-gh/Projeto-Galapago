@@ -365,10 +365,21 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   };
 
   /**
-   * A pincelada macia: curva como a do `traco`, com a largura `larg(t)`, a cor do meio (`nervo` mais clara) à beira e o
-   * alfa que desce em volta da silhueta (`MACIA_PX`), em vez de ligar e desligar. A distância à beira fica em `beira`.
+   * A pincelada macia: curva (bezier quadrática) com a largura `larg(t)`, a cor do meio (`nervo` mais clara) à beira e o
+   * alfa que desce em volta da silhueta (`MACIA_PX`), em vez de ligar e desligar. A distância à beira fica em `beira`,
+   * que é de um desenho só: `assentar` a esvazia quando a pintura passa à seguinte.
    */
   const beira = new Float32Array(L * L).fill(-Infinity), dist = new Float32Array(L * L).fill(-Infinity), onde = new Float32Array(L * L);
+  let daColuna = -1, daTela = tela;
+  /** Um texel da pincelada, a `d` px para dentro da silhueta: a de cima se funde com a de baixo num texel, sem degrau. */
+  const assentar = (col: number, x: number, y: number, d: number, tinta: Cor, luz: number): void => {
+    if (d <= -MACIA_PX) return;
+    if (daColuna !== col || daTela !== tela) { beira.fill(-Infinity); daColuna = col; daTela = tela; }
+    const k = y * L + x, o = (y * telaLargura + col * L + x) * 4, cobre = beira[k] === -Infinity ? 1 : clamp01(d + 0.5);
+    for (let e = 0; e < 3; e++) tela[o + e] = Math.round(tela[o + e] * (1 - cobre) + Math.min(255, tinta[e] * luz) * cobre);
+    beira[k] = Math.max(beira[k], d);
+    tela[o + 3] = Math.round(255 * clamp01(ALFA_BEIRA + (beira[k] * (1 - ALFA_BEIRA)) / MACIA_PX));
+  };
   const pincel = (col: number, a: [number, number], c: [number, number], b: [number, number],
     larg: (t: number) => number, cor: (t: number) => Cor, nervo: number): void => {
     let x0 = L, x1 = 0, y0 = L, y1 = 0;
@@ -389,13 +400,10 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const k = y * L + x, d = dist[k];
       dist[k] = -Infinity;
       if (d <= -MACIA_PX) continue;
-      const o = (y * largura + col * L + x) * 4, q = onde[k];
-      // A pincelada de cima se funde com a de baixo num texel, sem degrau.
-      const cobre = beira[k] === -Infinity ? 1 : clamp01(d + 0.5), meio = clamp01(d / Math.max(larg(q) / 2, 0.5));
-      const luz = (0.55 + 0.45 * Math.min(1, y / (L * 0.55))) * (1 - nervo + 2 * nervo * meio), tinta = cor(q);
-      for (let e = 0; e < 3; e++) dados[o + e] = Math.round(dados[o + e] * (1 - cobre) + Math.min(255, tinta[e] * luz) * cobre);
-      beira[k] = Math.max(beira[k], d);
-      dados[o + 3] = Math.round(255 * clamp01(ALFA_BEIRA + (beira[k] * (1 - ALFA_BEIRA)) / MACIA_PX));
+      const q = onde[k], meio = clamp01(d / Math.max(larg(q) / 2, 0.5));
+      // O pé da planta em pé é escuro; a que boia é vista de cima.
+      const pe = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
+      assentar(col, x, y, d, cor(q), pe * (1 - nervo + 2 * nervo * meio));
     }
   };
   /** A lâmina: cheia até o meio e fina no alto, com a ponta redonda. */
@@ -556,7 +564,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     for (let j = 0; j < nf; j++) {
       const a = a0 + (j / nf) * Math.PI * 2;
       const fx = ramo.cx + Math.cos(a) * rho, fy = ramo.cy + Math.sin(a) * rho;
-      traco(4, [ramo.cx, ramo.cy], [(ramo.cx + fx) / 2, (ramo.cy + fy) / 2], [fx, fy], 1.6, 1.2, peciolo, peciolo);
+      for (let i = 0, n = Math.ceil(rho * 1.5) + 2; i <= n; i++) disco(4, ramo.cx + Math.cos(a) * rho * (i / n), ramo.cy + Math.sin(a) * rho * (i / n), 0.8 - 0.2 * (i / n), peciolo);
       const t = rA();
       const cor = t < 0.3 ? misturarRgb(agriaoEscuro, agriaoVivo, rA()) : misturarRgb(agriaoVivo, agriaoClaro, rA() * 0.8);
       disco(4, fx, fy, rf, cor);
