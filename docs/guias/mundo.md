@@ -178,15 +178,24 @@ A simulação anda em px locais da janela e o campo em float64: longe da origem,
 
 ## Semente e abertura
 
-Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
+Arquivos: `abertura.ts`, `menu.ts`, `sim/lugar_de_dormir.ts`, `sim/mapa/semente.ts`
 
 Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
-- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16).
-- **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
-- **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
-Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo. **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
+- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, sem menu, no canto `?x=&z=` se houver (alinhado a 16).
+- **Sem semente** (o PWA abre assim), o jogo abre num mundo sorteado, com o [menu](#menu-inicial) por cima. `?menu=<semente>` abre o menu naquele mundo. O canto da URL é ignorado.
+- **Link com semente inválida** abre o menu com o aviso.
+Caixa e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Jogando, a URL recebe semente e canto, então recarregar volta ao mesmo mundo; no menu ela fica sem eles.
 
-**Conferir:** teste `semente`; e2e `abertura`.
+**VOLTAR AO MENU** (⚙) grava as edições e abre o menu neste mundo; **TROCAR SEMENTE** (⚙ › MUNDO E SAVE), num sorteado. Há um save por semente: trocar não apaga o de outra.
+
+### Menu inicial
+- **O fundo é o jogo** já carregado, com o animal no centro ([a câmera](camera.md#câmera)): vento, água e luz seguem, e o animal dorme. A camada do menu pega os toques: arrastar só gira a vista. O teclado do jogo não ouve (`noMenu`).
+- **Onde ele dorme** (`lugarDeDormir`): a até 20 u do meio da janela, chão quase plano e longe da água, sem nada sólido nem moita em volta nem por baixo do corpo deitado (`caudaLivre`), e a vista livre de morro e copa baixa até a câmera.
+  - Entre os que servem (`PESA`): a cara à vista por cima do capim pesa mais; depois, a janela que não precisa trocar (`SEM_TROCA`), o corpo da cobra livre, água e mata ao fundo, sol e vista aberta. Ele olha de três quartos para a câmera, do lado mais limpo. Sem lugar, dorme onde nasceu.
+- **Animal:** os que se jogam, na ordem de `corpos.json` (`ANIMAIS`); o escolhido aparece na hora, dormindo. O menu abre sempre no primeiro, o Anuaf, sem lembrar a última escolha (operador). Jogando, a URL leva `animal=`, e recarregar não o troca; link sem ele entra com o lobo.
+- **JOGAR** acorda o animal ali mesmo e abre a vista, sem recarregar. Com outra semente na caixa, carrega aquele mundo e começa nele.
+
+**Conferir:** testes `semente`, `lugar_de_dormir` e `sistema_criatura`; e2e `abertura`.
 
 ## Edições do relevo e save
 

@@ -20,7 +20,7 @@ function anda(corpo: Corpo, mundo: Mundo, rumo: number, s: number): number {
 }
 
 describe('trocar de animal', () => {
-  it.each([[118, 64, 7], [-210, 340, 21], [900, -420, 99]])('a bola encostada em tronco e pedra vira lobo, e ele sai dali (janela %i, %i, semente %i)', (x, z, semente) => {
+  it.each([[118, 64, 7], [-210, 340, 21], [900, -420, 99]])('a bola encostada em tronco e pedra vira lobo ou bisão, e ele sai dali (janela %i, %i, semente %i)', (x, z, semente) => {
     const { mundo } = chaoEmVolta(x, z, semente), col = colisoresDe(mundo), px = mundo.celulaPx;
     const meio = { x: 40 * px, y: 40 * px };
     const perto = col.perto(meio, meio, 34 * px).filter((c) => c.altura > medidasDe('bola').contato!.passaPorCima!).slice(0, 20);
@@ -33,7 +33,7 @@ describe('trocar de animal', () => {
       bola.pos = { x: c.a.x + Math.cos(a) * (c.raio + 2 * px), y: c.a.y + Math.sin(a) * (c.raio + 2 * px) };
       if (mundo.bloqueio({ x: Math.floor(bola.pos.x / px), y: Math.floor(bola.pos.y / px) }, SUPERFICIE)) continue;
       anda(bola, mundo, a + Math.PI, 1.5);
-      const sai = (animal: 'bola' | 'lobo'): number => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+      const sai = (animal: 'bola' | 'lobo' | 'bisao'): number => Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
         const q = novo();
         q.vestir('bola');
         q.pos = { ...bola.pos };
@@ -42,7 +42,7 @@ describe('trocar de animal', () => {
       }));
       if (sai('bola') < 1) continue;
       provas++;
-      expect(sai('lobo'), `em ${bola.pos.x / px}, ${bola.pos.y / px}`).toBeGreaterThan(1);
+      for (const animal of ['lobo', 'bisao'] as const) expect(sai(animal), `${animal} em ${bola.pos.x / px}, ${bola.pos.y / px}`).toBeGreaterThan(1);
     }
     expect(provas).toBeGreaterThan(10);
   });
@@ -61,9 +61,9 @@ describe('trocar de animal', () => {
     }
   });
 
-  it('sem correr, a bola anda mais devagar que o lobo, no joystick, nas teclas e no caminho; correndo, igual', () => {
-    const V = acoesJson.mover.velocidade, CORRE = V * acoesJson.sprint.fator, trote = medidasDe('bola').trote!;
-    const cheia = (animal: 'bola' | 'lobo', como: 'livre' | 'trote' | 'caminho', corre: boolean): number => {
+  it('sem correr, a bola e o bisão andam mais devagar que o lobo, no joystick, nas teclas e no caminho; correndo, igual', () => {
+    const V = acoesJson.mover.velocidade, CORRE = V * acoesJson.sprint.fator;
+    const cheia = (animal: 'bola' | 'lobo' | 'bisao', como: 'livre' | 'trote' | 'caminho', corre: boolean): number => {
       const m = new Mesa(), rumo = { x: 1, y: 0 };
       m.corpo.vestir(animal);
       let pior = 0;
@@ -78,8 +78,8 @@ describe('trocar de animal', () => {
     };
     for (const como of ['livre', 'trote', 'caminho'] as const) {
       expect(cheia('lobo', como, false), como).toBeCloseTo(V, -0.5);
-      expect(cheia('bola', como, false), como).toBeCloseTo(V * trote, -0.5);
-      for (const animal of ['lobo', 'bola'] as const) expect(cheia(animal, como, true), `${animal} ${como}`).toBeCloseTo(CORRE, -0.5);
+      for (const animal of ['bola', 'bisao'] as const) expect(cheia(animal, como, false), `${animal} ${como}`).toBeCloseTo(V * medidasDe(animal).trote!, -0.5);
+      for (const animal of ['lobo', 'bola', 'bisao'] as const) expect(cheia(animal, como, true), `${animal} ${como}`).toBeCloseTo(CORRE, -0.5);
     }
     const volta = novo();
     volta.vestir('bola');
@@ -107,7 +107,7 @@ describe('trocar de animal', () => {
 
   it('no meio do pulo, o voo acaba onde ia acabar, e ela anda', () => {
     const { mundo } = chaoEmVolta(118, 64, 7), px = mundo.celulaPx;
-    for (const [de, ate] of [['bola', 'lobo'], ['lobo', 'bola']] as const) {
+    for (const [de, ate] of [['bola', 'lobo'], ['lobo', 'bola'], ['lobo', 'bisao'], ['bisao', 'bola']] as const) {
       const pousos = [de, ate].map((no) => {
         const corpo = novo();
         corpo.vestir(de);

@@ -127,6 +127,12 @@ function bocada(f: number, alvo: number): Pose {
   return { ...forma, raiz: { d: [0, alto * 4 * u * (1 - u), 0] }, corpo: { ...forma.corpo, g: [(forma.corpo.g?.[0] ?? 0) + olha, 0, 0] } };
 }
 
+/** Dormindo ela se esparrama, com o rosto caído para a frente e as orelhas largadas, e sobe e desce devagar. */
+function dorme(f: number): Pose {
+  const p = assenta(0.27 - 0.03 * onda(f), 1.4 - 0.03 * onda(f));
+  return { ...p, corpo: { ...p.corpo, g: [0.3, 0, 0] }, orelhaE: { g: [0.5, 0, -0.85] }, orelhaD: { g: [0.5, 0, 0.85] } };
+}
+
 function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
   switch (nome) {
     case 'andar': return pulo(f, marcha!);
@@ -135,6 +141,7 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
     case 'pousar': return porChaves([[0, DESCE], [0.35, POUSO], [1, PARADA]], f);
     case 'nadar': return boia(f);
     case 'comer': return bocada(f, alvo);
+    case 'dormir': return dorme(f);
     case 'parado': return assenta(0.13 + 0.02 * onda(f), 1.24 + 0.02 * onda(f));
   }
 }

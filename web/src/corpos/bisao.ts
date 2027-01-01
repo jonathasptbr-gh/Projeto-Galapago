@@ -174,6 +174,13 @@ function bocada(f: number, alvo: number): Pose {
   return misturarPoses(QUIETO, baixa ? PASTA : ESTICA, vai * (baixa ? (BOCA - Math.max(CHAO, alvo)) / (BOCA - CHAO) : (Math.min(ALTO, alvo) - BOCA) / (ALTO - BOCA)));
 }
 
+/** Dormindo ele se deita sobre o peito, com as patas dobradas embaixo dele e a barba no chão. O dorso sobe e desce devagar. */
+const DEITA = 0.53;
+const dorme = (f: number): Pose => ({
+  ...pes((n) => (daFrente(n) ? [0, 0.04, -0.34] : [Math.sign(PES[n][0]) * 0.07, 0, 0.36]), (n) => (daFrente(n) ? 1.35 : 0.1)), ...rabo(0.02, 0.3),
+  tronco: { d: [0, -DEITA, 0], e: [1 + 0.014 * onda(f), 1 + 0.01 * onda(f), 1] }, cabeca: { d: [0, 0.01 * onda(f), 0.02], g: [-0.36, 0, 0] },
+});
+
 function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: { marcha?: Marcha; alvo?: number }): Pose {
   switch (nome) {
     case 'andar': return passo(f, marcha!);
@@ -182,6 +189,7 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: { marcha?: Marcha
     case 'pousar': return porChaves([[0, DESCE], [0.35, POUSO], [1, QUIETO]], f);
     case 'nadar': return nado(f);
     case 'comer': return bocada(f, alvo);
+    case 'dormir': return dorme(f);
     case 'parado': return parado(f);
   }
 }

@@ -134,8 +134,8 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
     };
   });
   expect(boot.seed).toBe(42);
-  // S1: o link com semente tem prioridade — a tela de abertura não aparece.
-  await expect(page.locator('#abertura')).toBeHidden();
+  // O link com semente entra direto: o menu não aparece.
+  await expect(page.locator('#menu')).toBeHidden();
   expect(boot.body).toBe(true);
   expect(boot.route).toBe(false);
   expect(boot.wolfMeshes).toBeGreaterThan(0);
@@ -163,10 +163,12 @@ test('opções abrem pela HUD real', async ({ page }) => {
   const selo = !estavel ? '' : estavel === versao ? ' · ESTÁVEL' : ` · ÚLTIMA ESTÁVEL ${estavel}`;
   await expect(page.locator('#versaoInfo')).toHaveText(`VERSÃO ${versao}${selo}`);
   await expect(page.locator('#cameraAuto')).toBeHidden();
-  for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
+  // À vista do jogador só as três dele; o resto mora no DESENVOLVEDOR, no fim.
+  await expect(page.locator('#configPanel summary:visible')).toHaveText(['IMAGEM E DESEMPENHO', 'SOM', 'CONTROLE E CÂMERA', 'DESENVOLVEDOR']);
+  for (const grupo of ['CONTROLE E CÂMERA', 'DESENVOLVEDOR', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
     await page.locator('#configPanel summary', { hasText: grupo }).click();
   }
-  await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(4);
+  await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(5);
   await expect(page.locator('#cameraAuto')).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
   await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
@@ -232,7 +234,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   expect(imagem.perdido).toBe(false);
   // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
   const caixa = await page.locator('#configPanel').boundingBox();
-  expect(caixa.x).toBeGreaterThan(12);
+  expect(caixa.x).toBeGreaterThan(6);
   await page.mouse.click(6, page.viewportSize().height / 2);
   await expect(page.locator('#configPanel')).toBeHidden();
   await expect(page.locator('#configFundo')).toBeHidden();
@@ -240,7 +242,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   // Reabrir: tudo recolhido de novo, nada guardado.
   await page.getByRole('button', { name: 'Opções', exact: true }).click();
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-  // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
+  // CAMINHO: PONTILHADO / SÓ DESTINO (no DESENVOLVEDOR).
   const modoCaminho = await page.evaluate(() => {
     const b = document.getElementById('caminhoModo');
     const r = [b.textContent];

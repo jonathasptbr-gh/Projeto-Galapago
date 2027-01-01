@@ -40,8 +40,8 @@ export interface DadosDoFio extends DadosDaForma {
   readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
 }
 
-/** A cabeça muda de jeito neste tempo (s, ~63 %). */
-const JEITO_S = 0.12;
+/** A cabeça muda de jeito neste tempo (s, ~63 %), e pousa para dormir neste. */
+const JEITO_S = 0.12, DEITA_S = 0.5;
 /** De quanto em quanto (m) o corpo abre o mato, e até que altura do chão (m). */
 const MATO_M = 0.24, MATO_ATE_M = 0.12;
 /** A cabeça e a grossura, além da linha do corpo (m). */
@@ -123,8 +123,9 @@ export class AtorDeFio implements Ator {
   /** Para onde a cabeça vai neste quadro. */
   private jeitoDaCabeca(m: Movimento): Cabeca {
     const { dados, cabeca: de } = this, faz = m.corpo.fazendo(), come = faz?.oque === 'comer' && faz.quanto > 0 && faz.alto !== null;
-    const volta = (this.tempo / dados.lingua_s) % 1, parado = this.jeito === 'parado';
-    let ergue = dados.ergue_m[this.jeito], abre = 0, baixa = 0;
+    const volta = (this.tempo / dados.lingua_s) % 1, parado = this.jeito === 'parado' && !m.dorme;
+    // Dormindo, a cabeça pousa no chão.
+    let ergue = m.dorme ? 0 : dados.ergue_m[this.jeito], abre = 0, baixa = 0;
     if (come) {
       // Ela chega à comida com a boca aberta, e a fecha no fim da bocada.
       const alto = Math.max(0, (faz.alto! - this.root.position.y) / dados.escala - BOCA_M);
@@ -133,11 +134,11 @@ export class AtorDeFio implements Ator {
       // Perto do chão o queixo não desce: quem abre é o crânio, para cima.
       baixa = Math.min(0, Math.atan2(alto, QUEIXO_M) - abre);
     }
-    const j = 1 - Math.exp(-m.dt / JEITO_S), perto = (a: number, b: number): number => a + (b - a) * j;
+    const j = m.surgiu && m.dorme ? 1 : 1 - Math.exp(-m.dt / (m.dorme ? DEITA_S : JEITO_S)), perto = (a: number, b: number): number => a + (b - a) * j;
     return {
       ergue: perto(de.ergue, ergue), abre: perto(de.abre, abre), baixa: perto(de.baixa, baixa),
       vira: perto(de.vira, parado && !come ? 0.14 * onda(volta) : 0),
-      lingua: this.jeito !== 'pular' && !come && volta > 0.6 && volta < 0.8 ? Math.abs(Math.sin((volta - 0.6) * 5 * TAU)) : 0,
+      lingua: this.jeito !== 'pular' && !m.dorme && !come && volta > 0.6 && volta < 0.8 ? Math.abs(Math.sin((volta - 0.6) * 5 * TAU)) : 0,
     };
   }
 

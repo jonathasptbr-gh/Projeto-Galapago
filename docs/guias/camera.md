@@ -4,7 +4,7 @@ O que mostra a criatura e o rumo dela. O gesto que gira, aproxima e desenha est�
 
 ## Câmera
 
-Arquivos: `sistemas/camera.ts`, `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
+Arquivos: `sistemas/camera.ts`, `controls.ts`, `enquadrar.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 
 O [sistema da câmera](../../web/src/sistemas/camera.ts) é o dono: a cada quadro segue a criatura, vira, sobe pelo morro e a segura na tela. Os outros leem `jogo.camera.rig` e pedem (`girar`, `zoom`, `focar`, `chacoalhar`).
 
@@ -36,7 +36,11 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
   Distância nova desse tipo soma também. As pegadas não somam: com ele acima de 0, o lado da área e o da textura delas dobram.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
 
-**Conferir:** `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera.test.ts` (zoom e centro), `camera_proxima.test.ts`, `camera3d.test.ts` (o caminho mais curto que a CÂMERA AUTO segue), `tela_deitada.test.ts` e o e2e `paisagem`.
+- **No [menu](mundo.md#menu-inicial)** (`camera.enquadrar`) ela fica parada no corpo inteiro, mais perto do que a pinça deixa. Só fecha a abertura, sem andar (`CameraRig.enquadrar`): a grama não chega à lente.
+  - Todos saem de tamanho parecido (`TAMANHO`), que não muda ao girar: o corpo é medido ao surgir, e animal novo não pede número. Ele fica no centro, ou o mais perto dele que os botões deixam.
+  - Arrastar fora dos botões gira a vista (`entrada.girar`), que sobe onde algo o taparia (`voltaDaCamera`). JOGAR abre a vista aos poucos, do giro em que ela está e do meio do corpo ao ponto que o jogo segue.
+
+**Conferir:** `enquadrar.test.ts`, `sistema_camera.test.ts`, `camera_vista.test.ts`, `camera.test.ts` (zoom e centro), `camera_proxima.test.ts`, `camera3d.test.ts` (o caminho mais curto que a CÂMERA AUTO segue), `tela_deitada.test.ts` e o e2e `paisagem`.
 
 **Armadilhas:**
 
@@ -67,7 +71,7 @@ O pontilhado e a marca do destino são desenhados numa cena própria **depois** 
 
 - **Começa à frente do corpo** (`inicioDoPontilhado`): `FOLGA_CORPO` vezes o comprimento dela, na escala do corpo, contado do centro do corpo. Perto do destino, o último ponto também respeita a folga.
 - **Cor:** um creme só para pontos, anel e diamante (`COR_CAMINHO`), lido na grama, na noite e na neve.
-- **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › CONTROLE E CÂMERA, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.
+- **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › DESENVOLVEDOR, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.
 
 **Conferir:** `caminho_por_cima.test.ts` e `caminho_corpo_cor.test.ts`.
 

@@ -47,6 +47,7 @@ type Curva = readonly [number, number, number, number, number];
 const S_ALTO: Curva = [52, -28, -14, 30, 4], S_BAIXO: Curva = [72, -66, -40, 62, 6], S_RECOLHIDO: Curva = [100, -56, -86, 93, 3];
 /** O pescoço armado antes de ferir, e o bico que alcança o chão e o que alcança o alto. */
 const S_ARMADO: Curva = [58, -58, -34, 66, 28];
+const S_DORME: Curva = [84, -74, -80, 96, 52];
 const S_CHAO: Curva = [104, 118, 126, 122, 58], S_COPA: Curva = [12, 2, -4, 2, -52];
 
 /** O pescoço nessa curva: cada gomo no rumo do lugar dele, e a cabeça no último. */
@@ -93,6 +94,11 @@ const boia = (f: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.
   raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: pe(PERNA_X, 0.12 - BOIA, -0.12 + 0.12 * onda(f), 0.5), peD: pe(-PERNA_X, 0.12 - BOIA, -0.12 - 0.12 * onda(f), 0.5),
 });
 
+/** Quanto ela desce para se sentar nas pernas dobradas (m do molde). */
+const SENTA = 0.53;
+/** Dormindo ela senta, recolhe o pescoço e encosta o bico no peito. */
+const dorme = (f: number): Pose => parada(S_DORME, { tronco: { d: [0, 0.006 * onda(f) - SENTA, 0] }, peE: pe(PERNA_X, PE_Y, 0.05), peD: pe(-PERNA_X, PE_Y, 0.05) });
+
 function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
   switch (nome) {
     case 'andar': return passo(f, marcha!, false);
@@ -101,6 +107,7 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
     case 'pousar': return porChaves([[0, parada(S_BAIXO, { tronco: { d: [0, -0.09, 0] } })], [1, DE_PE]], f);
     case 'nadar': return boia(f);
     case 'comer': return bocada(f, alvo);
+    case 'dormir': return dorme(f);
     case 'parado': return parada(curva((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4)), S_ALTO), { cabeca: olhando(f), tronco: { d: [0, 0.003 * onda(f), 0] } });
   }
 }

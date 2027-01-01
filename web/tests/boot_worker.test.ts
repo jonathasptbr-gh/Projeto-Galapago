@@ -8,7 +8,7 @@ import { TETO_JANELAS, lembrarInicio, novaOrdem } from '../src/janela_guardada';
 import { campoAguaDaJanela, origemDoSelo, superficieDaJanela } from '../src/mundo_chunks';
 import { estaticoNoCanto } from '../src/aquecer_troca';
 import aguaJson from '../../dados/agua.json';
-import { ID_BOOT, ID_MAPA_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type GuardaDoBoot, type MapaDoBoot, type PreparoBoot, type WorkerPreparo } from '../src/preparo_boot';
+import { ID_BOOT, ID_MAPA_BOOT, pedirPreparoDoBoot, type GuardaDoBoot, type MapaDoBoot, type WorkerPreparo } from '../src/preparo_boot';
 import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
 import { HashTeste } from './apoio/hash';
 
@@ -232,37 +232,6 @@ describe('o pedido do boot e o caminho de reserva', () => {
     pedirPreparoDoBoot({ ...pedidoBase, guarda: quebrada, criarWorker: () => w2 });
     await assentar();
     expect(w2.recebidas[0]).toMatchObject({ id: ID_MAPA_BOOT });
-  });
-
-  it('o mundo adiantado é o mesmo pedido; entrar noutro larga o primeiro', async () => {
-    const feitos: WorkerFalso[] = [];
-    const pedir = umPedidoPorVez((semente, origem, edicoes): PreparoBoot => pedirPreparoDoBoot({
-      ...pedidoBase, semente, origem, edicoes, criarWorker: () => { feitos.push(new WorkerFalso()); return feitos[feitos.length - 1]; },
-    }));
-    const a = pedir.adiantar(42, [112, -128], []);
-    expect(pedir.adiantar(42, [112, -128], [])).toBe(a);
-    const b = pedir.entrar(42, [112, -128], [cratera([112, -128])]);
-    expect(b).not.toBe(a);
-    expect(feitos.map((w) => w.encerrado)).toEqual([true, false]);
-    await expect(a.dados).resolves.toBeNull();
-
-    // O previsto já pronto também se encerra; o que falhou não se reaproveita.
-    const c = pedir.adiantar(7, [0, 0], []);
-    await assentar();
-    feitos[2].responder(ID_MAPA_BOOT, { dados: MAPA });
-    feitos[2].responder(ID_BOOT, { chunks: CHUNKS });
-    await c.dados;
-    const d = pedir.adiantar(8, [0, 0], []);
-    expect(feitos[2].encerrado).toBe(true);
-    expect(c.entregarWorker()).toBeNull();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    feitos[3].onerror?.({ message: 'quebrou' } as ErrorEvent);
-    expect(d.falhou).toBe(true);
-    const e = pedir.entrar(8, [0, 0], []);
-    expect(e).not.toBe(d);
-    // Quem entrou leva o pedido: outro igual depois é novo, e o dele segue vivo.
-    expect(pedir.adiantar(8, [0, 0], [])).not.toBe(e);
-    expect(feitos[4].encerrado).toBe(false);
   });
 
   it('o gerente só adota a janela pronta da mesma semente e do mesmo canto', () => {
