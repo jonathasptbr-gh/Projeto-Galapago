@@ -65,7 +65,7 @@ export function malhaRaiz(variante: number): MalhaRaiz {
     const raios: number[] = [];
     const fase = r() * Math.PI * 2;
     const centro = (t: number): V3 => [
-      inicio[0] + lateral * t + (Math.sin(fase + t * 5) - Math.sin(fase)) * 0.018,
+      inicio[0] + lateral * t + (Math.sin(fase + t * 5) - Math.sin(fase)) * 0.01,
       inicio[1] - comprimento * t,
       inicio[2] + lean * comprimento * t,
     ];

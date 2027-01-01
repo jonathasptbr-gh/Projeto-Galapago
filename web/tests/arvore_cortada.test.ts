@@ -81,6 +81,17 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     }
   });
 
+  it('o arredondado do corte é só da casca: a peça de dentro do tronco fica onde estava', () => {
+    const fica = new Set<string>(), { v } = malhaDoToco(tronco, m), chave = (a: ArrayLike<number>, i: number): string => [0, 1, 2].map((q) => a[i + q].toFixed(6)).join();
+    for (let i = 0; i < v.length; i += 3) fica.add(chave(v, i));
+    const andou: string[] = [];
+    for (let i = 0; i < tronco.v.length; i += 3) {
+      const r = Math.min(...m.discos.map((d) => Math.hypot(tronco.v[i] - d.x, tronco.v[i + 2] - d.z) / d.r));
+      if (tronco.v[i + 1] < m.corte && r < 0.55 && !fica.has(chave(tronco.v, i))) andou.push(`vértice ${i / 3}, a ${r.toFixed(2)} do raio`);
+    }
+    expect(andou).toEqual([]);
+  });
+
   it('a tampa casa com a casca em toda a volta, no toco e no tronco: nem no ar, nem pequena, nem em estrela', () => {
     for (const d of m.discos) {
       // No meio do fuste que havia ali, e da grossura dele: a maior parte da volta tem a casca da árvore perto da beira.

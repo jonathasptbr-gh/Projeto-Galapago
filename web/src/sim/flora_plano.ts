@@ -1900,7 +1900,7 @@ export function ancoraDaRaiz(
   for (let f = -0.3; f <= 1.5; f += 0.05) {
     const ax = x + fx * f, az = z + fz * f;
     if ((alturaChao(ax, az) - alturaChao(ax + fx * 0.1, az + fz * 0.1)) / 0.1 < RAIZ_PAREDE) continue;
-    // No meio e nas laterais do tufo (os fios se espalham ~±8 cm em X local).
+    // No meio e nas laterais do tufo (os fios se espalham até ±9 cm em X local).
     let estica = 1;
     for (const lado of [-0.08, 0, 0.08]) {
       const lx = Math.cos(giro) * lado * escala, lz = -Math.sin(giro) * lado * escala;

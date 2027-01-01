@@ -90,8 +90,6 @@ test('tília — copa contínua em domo, sem cintura entre pernadas e topo', () 
   for (const seed of [20261126, 20261227, 7, 1234]) assert.equal(cintura(tilia(seed).folhas), false, `semente ${seed}`);
 });
 
-// T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
-// meta do asset) e a bétula não; o tronco da bétula é branco e fino.
 test('a raiz do pé brota fina e a prumo dentro do fuste, corre rente ao chão e é um tubo só, sem emenda', () => {
   const o = new Oficina(), a = [0.05, 0.8, 0], b = [1.2, -0.1, 0.3], cor = [0.4, 0.3, 0.2], fim = [0.2, 0.15, 0.1];
   o.raizDoPe(a, b, 0.2, 0.03, cor, fim);
@@ -113,6 +111,8 @@ test('a raiz do pé brota fina e a prumo dentro do fuste, corre rente ao chão e
   assert.ok(new Set(c).size > lados * 3, 'a cor passa da do fuste à da ponta');
 });
 
+// T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
+// meta do asset) e a bétula não; o tronco da bétula é branco e fino.
 test('âncoras de flor da tília no asset; bétula de casca branca, sem âncora', () => {
   for (const seed of [20261126, 20261227, 7, 1234]) {
     const t = tilia(seed), b = betula(seed);
