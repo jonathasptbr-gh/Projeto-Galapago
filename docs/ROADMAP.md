@@ -44,7 +44,7 @@ Do operador e das sessões; saem quando a correção publica.
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
 | B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
-| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista | vento, água | aberto |
+| B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
