@@ -102,7 +102,7 @@ export const MEDIUMP_GRAMA: PrecisaoFragmento = {
 export const MEDIUMP_COPA: PrecisaoFragmento = {
   uniformes: ['uCopaA', 'uCopaB', 'uMistura', 'uNeveCopa', 'uTomT3'],
   varyings: [],
-  locais: ['folhaHash', 'folhaAlvo', 'folhaUp', 'folhaAlta', 'folhaNeve'],
+  locais: ['folhaUp', 'folhaAlta', 'folhaNeve'],
 };
 
 /** Chão (`chao_view` + `terreno_relevo_view`): as cores, os pesos de cor e a nuvem. */

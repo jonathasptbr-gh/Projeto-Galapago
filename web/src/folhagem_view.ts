@@ -22,18 +22,18 @@ import { ESCALA_ARVORE } from './sim/flora_plano';
  * patch de vento não é tocado — este é encadeado DEPOIS dele (`remendo.ts`),
  * em âncoras distintas:
  *
- * - `begin_vertex` (vértice): normal de MUNDO (`vFolhaNormal`), posição de
- *   mundo (`vFolhaXZ`) e ALTURA da folha sobre a base da instância (`vFolhaY`
- *   menos `vFolhaBaseY`), calculadas ANTES do vento. A neve precisa do grão
- *   preso à folha; se a posição acompanhasse o balanço, o grão escorregaria a
- *   cada rajada.
+ * - `begin_vertex` (vértice): normal de MUNDO (`vFolhaNormal`), as ondas da
+ *   cor e da neve no mundo (`vFolhaOnda`) e ALTURA da folha sobre a base da
+ *   instância (`vFolhaY` menos `vFolhaBaseY`), calculadas ANTES do vento: a
+ *   neve fica presa à folha; se acompanhasse o balanço, escorregaria a cada
+ *   rajada.
  * - `project_vertex` (vértice, só copa rígida): cada cartão cujo sorteio
  *   fica abaixo de `uQuedaT3` se compacta em `vec3(0.0)` DEPOIS do vento — o
  *   triângulo vira degenerado e a folha some (o inverno derruba a copa). Fica em
  *   `project_vertex` porque o patch de vento também ancora em `begin_vertex` e
  *   reescreve `transformed` ali; zerar antes dele não esconderia nada.
- * - `color_fragment` (fragmento): paleta da estação (A/B pelo hash da posição,
- *   como no chão da C4), escurecimento da chuva e NEVE por cima, com
+ * - `color_fragment` (fragmento): paleta da estação (A/B em ondas largas, sem
+ *   grão por pixel), escurecimento da chuva e NEVE por cima, com
  *   `smoothstep` na normal para a neve só pousar em superfície virada para cima
  *   e um segundo `smoothstep` na ALTURA: neve só cobre as folhas altas, porque
  *   a folha baixa/interna é abrigada pelo próprio galho (2026-11-30).
@@ -65,6 +65,8 @@ export interface UniformesFolhagem {
   uLuz: { value: THREE.Color };
   /** Noite sem lua (0–1): a folha de baixo escurece mais que a de cima. */
   uSemLua: { value: number };
+  /** O que a noite sem lua deixa, na média da planta, da cor da estação, que não passa pela do vértice. */
+  uPerdaMedia: { value: number };
 }
 
 /** Quanto a folha perde na noite sem lua, no pé e no topo da planta, e de que altura a que altura (u) vai a rampa. */
@@ -119,7 +121,7 @@ float quedaDaArvore(float queda, mat4 inst) {
 const VERTICE_DECL = `uniform float uSemLua;
 uniform float uQuedaT3;
 varying vec3 vFolhaNormal;
-varying vec2 vFolhaXZ;
+varying vec2 vFolhaOnda;
 varying float vFolhaY;
 varying float vFolhaBaseY;
 ${QUEDA_DECL}
@@ -143,7 +145,9 @@ const verticeCodigo = (rigido: boolean): string => `#include <begin_vertex>
         vec4 folhaMundo = modelMatrix * vec4(transformed, 1.0);
         vFolhaBaseY = modelMatrix[3].y;
       #endif
-      vFolhaXZ = folhaMundo.xz;
+      // As duas cores da estação em ondas largas e a neve em ondas curtas, no lugar de um sorteio por pixel.
+      vFolhaOnda = vec2(0.5 + 0.25 * sin(dot(folhaMundo.xz, vec2(0.8, 0.5))) + 0.25 * sin(dot(folhaMundo.zx, vec2(1.1, -0.4))),
+        0.5 + 0.5 * sin(dot(folhaMundo.xz, vec2(5.0, 3.7))));
       vFolhaY = folhaMundo.y;
       // Sem luminar a luz chega igual a toda folha, e a copa vira um recorte claro: o miolo e o pé recebem menos céu.
       #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
@@ -178,35 +182,43 @@ uniform float uMolhado;
 uniform vec3 uSolDir;
 uniform vec3 uLuz;
 varying vec3 vFolhaNormal;
-varying vec2 vFolhaXZ;
+varying vec2 vFolhaOnda;
 varying float vFolhaY;
 varying float vFolhaBaseY;
-${HASH_FOLHA}
 `;
+
+/** A luz média da folha pintada na malha: a cor da estação guarda o claro e o escuro dela em volta deste tom. */
+const LUZ_DA_FOLHA = 0.14;
+/** Quanto a folha da planta baixa fica mais viva, no tom dela: a luz do céu e o pós a deixariam acinzentada. */
+const VIVEZA = 0.25;
 
 /**
  * Depois do `color_fragment` (a cor do vértice JÁ entrou: `color_fragment` roda
  * antes, ao contrário do `map_fragment` do chão). Ordem: paleta → chuva →
- * neve. O `mix` para a paleta é 100% na copa rígida e 65% no sub-bosque/capim,
- * para a mata mudar de estação sem o chão baixo virar tinta chapada.
+ * neve. O `mix` para a paleta é 100% na copa rígida e 65% na planta baixa;
+ * nela a cor da estação guarda o claro-escuro da folha, e o lenho e a flor (o que não é mais verde que vermelho) ficam de fora.
  */
 function fragmentoCor(rigido: boolean): string {
-  const forcaPaleta = rigido ? '1.0' : '0.65';
+  const paleta = rigido
+    ? 'diffuseColor.rgb = mix(diffuseColor.rgb, mix(uCopaA, uCopaB, vFolhaOnda.x), uMistura);'
+    : `float folhaVerde = smoothstep(0.9, 1.1, diffuseColor.g / max(diffuseColor.r, 0.001));
+      float folhaLuz = mix(1.0, clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / (${LUZ_DA_FOLHA.toFixed(2)} * uPerdaMedia), 0.0, 1.3), 0.7);
+      vec3 folhaAlvo = mix(uCopaA, uCopaB, vFolhaOnda.x) * folhaLuz;
+      diffuseColor.rgb = mix(diffuseColor.rgb, folhaAlvo, uMistura * 0.65 * folhaVerde);
+      diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 1.0 + ${VIVEZA.toFixed(2)} * folhaVerde), 0.0);`;
   return `#include <color_fragment>
-      float folhaHash = hashFolha(vFolhaXZ);
-      vec3 folhaAlvo = mix(uCopaA, uCopaB, folhaHash);
-      diffuseColor.rgb = mix(diffuseColor.rgb, folhaAlvo, uMistura * ${forcaPaleta});
+      ${paleta}
       // Chuva: a água absorve, a folha escurece (o brilho vem no fim).
       diffuseColor.rgb *= 1.0 - uMolhado * ${ESCURECE.toFixed(2)};
 
-      // Neve: só onde a normal aponta para cima, com grão por folha. O teto de
+      // Neve: só onde a normal aponta para cima, mais grossa em ondas. O teto de
       // 0,92 é o mesmo do chão: nem a nevada mais forte apaga a folha.
       float folhaUp = max(0.0, normalize(vFolhaNormal).y);
       // ALTURA: 1,2 unidade acima da base da instância já branqueia; a folha
       // baixa e a interna ficam abrigadas pelo próprio galho (2026-11-30).
       float folhaAlta = smoothstep(-0.25, 0.85, (vFolhaY - vFolhaBaseY) / 1.2);
       float folhaNeve = uNeveCopa * smoothstep(0.10, 0.65, folhaUp) * folhaAlta
-        * (0.55 + 0.45 * hashFolha(vFolhaXZ * 2.3));
+        * (0.55 + 0.45 * vFolhaOnda.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), clamp(folhaNeve, 0.0, 0.92));`;
 }
 
@@ -241,6 +253,7 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
     uSolDir: { value: new THREE.Vector3(0, 1, 0) },
     uLuz: { value: new THREE.Color(1, 1, 1) },
     uSemLua: { value: 0 },
+    uPerdaMedia: { value: 1 },
   };
   CFGS.set(u, fonte);
   return u;
@@ -278,6 +291,7 @@ export function atualizarFolhagem(
   u.uSemLua.value = semLua;
   // A cor da estação entra no fragmento, depois da do vértice: leva a perda média.
   const tom = 1 - semLua * 0.5 * (FOLHA_SEM_LUA.pe + FOLHA_SEM_LUA.topo);
+  u.uPerdaMedia.value = tom;
   const data = Math.round(ano * 8192) + Math.round(semLua * 64) / 128;
   const especies = ESPECIES.get(u);
   if (especies && ESCRITAS.get(u) !== data) {
@@ -329,7 +343,7 @@ export function aplicarFolhagem(
       ['#include <begin_vertex>', verticeCodigo(rigido)],
       ...(rigido ? [['#include <project_vertex>', QUEDA_T3_CODIGO] as const] : []),
     ],
-    fragmentoDecl: FRAGMENTO_DECL,
+    fragmentoDecl: `${rigido ? '' : 'uniform float uPerdaMedia;\n'}${FRAGMENTO_DECL}`,
     fragmento: [
       ['#include <color_fragment>', fragmentoCor(rigido)],
       ['#include <opaque_fragment>', FRAGMENTO_BRILHO],

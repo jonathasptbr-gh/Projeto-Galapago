@@ -37,6 +37,8 @@ import { makeBarkMaterial, makeGeometry, makeLeafMaterial, type WindUniforms } f
 import { atributoFronde, criarUniformesPassagem, makePlantaMaterial, type FormaPlanta, type MalhaComFrondes, type UniformesPassagem } from './flora_vento';
 import { aplicarFolhagem, folhasDaEspecie, type UniformesFolhagem } from './folhagem_view';
 import { FOLHAGENS, folhagemDaMalha } from './sim/folhas_especie';
+import { aplicarFolhaRecortada, atributoFolha } from './folha_recortada';
+import { aplicarLuzDaFolha } from './luz_folha';
 import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
@@ -68,7 +70,6 @@ import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './
 import { ancorasDoAsset } from './sim/frutos';
 import { PLANTAS_F2 } from './sim/tomba_planta';
 import { aplicarCascaBetula } from './casca_betula';
-import { aplicarNervura, uvDasFolhas } from './nervura_view';
 import { ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
 
 /**
@@ -129,6 +130,8 @@ export interface MalhaFlora {
   p?: number[];
   /** O recorte da haste por vértice, só na urze (`sim/urze`). */
   h?: number[];
+  /** O lugar de cada vértice na folha recortada (`lugarNaFolha` da oficina). */
+  fo?: number[];
 }
 
 export interface FloraAsset {
@@ -282,7 +285,7 @@ export function carregarFloraF1(): Promise<FloraAsset | null> {
  * refeitos com cor e normal por vértice (E4). É buscado ao montar o sistema; até chegar, ou se falhar,
  * ficam as malhas do `flora.json`.
  */
-export const PREFIXOS_ESTILO = ['Samambaias_', 'Rochas_', 'Troncos_caidos'] as const;
+export const PREFIXOS_ESTILO = ['Samambaias_', 'Sub_bosque_', 'Rochas_', 'Troncos_caidos'] as const;
 export function estilizavel(nome: string): boolean {
   return PREFIXOS_ESTILO.some((p) => nome.startsWith(p));
 }
@@ -295,6 +298,15 @@ export function comFrondes(nome: string): boolean {
   return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || nome.startsWith(`${PREFIXO_BEIRA}_`)
     || especieDaMalhaF2(nome)?.forma === 'arbusto';
 }
+/** As malhas cujo material lê o lugar na folha (`aFolha`, `folha_recortada`). */
+function temFolhaRecortada(nome: string): boolean {
+  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || especieDaMalhaF2(nome) !== null;
+}
+/** `aFolha` na ordem da tela (`atributoT3`). */
+function folhaDaMalha(malha: MalhaFlora): THREE.BufferAttribute {
+  return atributoFolha(malha.fo && Array.from(atributoT3(malha.fo, 1).array), malha.c.length);
+}
+
 /** O `flora_estilo.json` lido: as malhas e as âncoras de fruto da F2 (`meta.ancoras`). */
 export interface EstiloLido {
   meshes: Record<string, MalhaFloraEstilo>;
@@ -631,8 +643,15 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   };
   for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva]) aplicarFolhagem(mat, opcoes.folhagem, false);
   aplicarFolhagem(f2.perene, perene, false);
+  // A moita guarda a normal da planta inteira com a frente da folha para baixo; a folha larga e a taboa, a de cada face; a fronde já olha para cima.
+  for (const mat of [...Object.values(f2), subBosque, samambaia]) aplicarFolhaRecortada(mat);
+  for (const mat of Object.values(f2)) {
+    aplicarLuzDaFolha(mat, { desfazFace: true, reflete: true, bojo: true, cima: 0.12, folga: 0.8 });
+  }
+  aplicarLuzDaFolha(subBosque, { reflete: true, bojo: true, cima: 0.2, folga: 0.5 });
+  aplicarLuzDaFolha(taboa, { reflete: true, cima: 0.7, folga: 0.4 });
+  aplicarLuzDaFolha(samambaia, { reflete: true, cima: 0.15, folga: 0.4 });
   const urze = materialDaUrze(opcoes.wind, passagem, perene);
-  aplicarNervura(subBosque);
 
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
   const sombraArvore = comFragmentoVazio(criarSombraCurva());
@@ -801,12 +820,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     return medida ? recenteInteira(asset.meshes[tronco!], medida) : null;
   };
 
-  const dePerto = (geo: THREE.BufferGeometry): void => {
-    const forma = criarFormaDePerto(geo);
-    if (!forma) return;
-    formasDePerto.set(geo, compactarGeometria(forma));
-    vestirDePerto();
-  };
   const geometria = (nome: string): THREE.BufferGeometry | null => {
     const cache = geometrias.get(nome);
     if (cache) return cache;
@@ -852,13 +865,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
     if (malha.h) geo.setAttribute('aUrze', atributoT3(malha.h, 3));
-    // R40: as nervuras da folha larga.
-    const folhas = nome.startsWith('Sub_bosque_') ? uvDasFolhas(geo.getAttribute('position').count) : null;
-    if (folhas) geo.setAttribute('uv', folhas);
+    if (temFolhaRecortada(nome)) geo.setAttribute('aFolha', folhaDaMalha(malha));
     // CM1: a casca em pé e a raiz do barranco vêm sem normal, e o `makeGeometry` deu a cada face a sua: o tronco leria como prisma.
     if (!malha.n && /^(Troncos|Raizes)_/.test(nome)) amaciarNormais([{ posicao: data.v, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
-    // A folha da moita guarda a normal que tem (refeita, ela fica pálida): de perto, só a beira se curva.
-    if (nome.startsWith('Sub_bosque_') || especieDaMalhaF2(nome)) dePerto(geo);
     // AC9: atributos compactos (a esfera já saiu do Float32).
     compactarGeometria(geo);
     geometrias.set(nome, geo);
@@ -880,6 +889,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     pendulo?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     /** L15: os grupos de frondes da samambaia (`flora_vento.atributoFronde`). */
     fronde?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    /** O lugar na folha recortada (`folha_recortada`). */
+    folha?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
     /** T3: o lugar no atlas e o billboard (canto, lado, sorteio da queda). */
     uvT3?: THREE.BufferAttribute;
     bT3?: THREE.BufferAttribute;
@@ -1059,6 +1070,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       normal: geo.getAttribute('normal'),
       ...(geo.getAttribute('aPendulo') ? { pendulo: geo.getAttribute('aPendulo') } : {}),
       ...(geo.getAttribute('aFronde') ? { fronde: geo.getAttribute('aFronde') } : {}),
+      ...(geo.getAttribute('aFolha') ? { folha: geo.getAttribute('aFolha') } : {}),
       esfera: geo.boundingSphere!.clone(),
     };
   }
@@ -1072,6 +1084,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
       if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
+      if (temFolhaRecortada(nome)) geo.setAttribute('aFolha', folhaDaMalha(malha));
       feito = atributosDe(compactarGeometria(geo));
     }
     novos.set(nome, feito);
@@ -1124,6 +1137,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (alvo.pendulo) geo.setAttribute('aPendulo', alvo.pendulo);
     else geo.deleteAttribute('aPendulo');
     if (alvo.fronde) geo.setAttribute('aFronde', alvo.fronde);
+    if (alvo.folha) geo.setAttribute('aFolha', alvo.folha);
   }
 
   /**

@@ -1,7 +1,9 @@
 /**
  * BEIRA MACIA: a folha da moita são poucos triângulos, e de perto a borda dela lê como polígono. Cada aresta de fora se
  * parte ao meio, e o meio sai um pouco para fora: a borda vira curva. É uma divisão só, e só na borda: a dobra do meio
- * da folha, a ponta e a haste ficam como são. Na folha de um triângulo só, a base (o primeiro lado, na ordem da tela) fica reta. Aresta de dentro não se parte, então nenhuma fresta se abre.
+ * da folha, a ponta e a haste ficam como são. Aresta de dentro não se parte, então nenhuma fresta se abre.
+ * A FOLHA MACIA (`folhaMacia` da oficina, a moita e o zimbro) traz a marca na ordem dos vértices e parte só as duas
+ * bordas da ponta: o pé é estreito, e a curva dele não se vê.
  */
 
 /** Quanto o meio da borda sai, em fração do comprimento dela. */
@@ -9,6 +11,24 @@ export const BOJO_DA_FOLHA = 0.1;
 /** O triângulo de folha tem mais que esta largura (u) e não passa de tantas vezes ela em comprimento: o mais fino é haste, fita ou a ponta da vara. */
 const LARGURA_MIN = 0.045;
 const COMPRIDO = 5;
+
+/** O quanto as duas diagonais da folha macia podem fugir do esquadro (cosseno): na fita e no galho elas correm quase juntas. */
+const ESQUADRO = 0.35;
+
+/**
+ * O triângulo `t` (o primeiro vértice dele) e o seguinte são uma folha macia? É a marca: os dois começam pelo pé e
+ * dividem a nervura, e a largura cruza a nervura em esquadro. Na ordem da tela: pé, lado, ponta; pé, ponta, lado.
+ */
+export function ehFolhaMacia(p: ArrayLike<number>, t: number): boolean {
+  if ((t + 6) * 3 > p.length) return false;
+  for (let e = 0; e < 3; e++) if (p[t * 3 + e] !== p[(t + 3) * 3 + e] || p[(t + 2) * 3 + e] !== p[(t + 4) * 3 + e]) return false;
+  let nn = 0, ll = 0, nl = 0;
+  for (let e = 0; e < 3; e++) {
+    const n = p[(t + 2) * 3 + e] - p[t * 3 + e], l = p[(t + 5) * 3 + e] - p[(t + 1) * 3 + e];
+    nn += n * n; ll += l * l; nl += n * l;
+  }
+  return nl * nl < ESQUADRO * ESQUADRO * nn * ll;
+}
 
 /** Os triângulos da malha dividida: cada vértice é o meio entre dois da antiga (o mesmo duas vezes, se não mudou) mais o `bojo`. */
 export interface BeiraDividida {
@@ -35,16 +55,19 @@ export function dividirBeira(p: ArrayLike<number>, bojo = BOJO_DA_FOLHA): BeiraD
   type Canto = readonly [number, number, readonly number[]];
   const cru = (v: number): Canto => [v, v, [0, 0, 0]];
   const tri = (...cs: Canto[]): void => { for (const [a, b, s] of cs) { de.push(a); ate.push(b); saem.push(...s); } };
-  let partidas = 0;
+  let partidas = 0, segunda = false;
   for (let t = 0; t < n; t += 3) {
+    /** Metade de uma folha macia: nas duas, a borda da ponta é o segundo lado. */
+    const macia: boolean = segunda || ehFolhaMacia(p, t);
+    segunda = macia && !segunda;
     const v = [t, t + 1, t + 2];
     const lados = v.map((a, k) => comprimento(p, a, v[(k + 1) % 3])), maior = lados.indexOf(Math.max(...lados));
     const fora = v.map((a, k) => saida(p, a, v[(k + 1) % 3], v[(k + 2) % 3])), largura = fora[maior].alto;
-    const folha = largura > LARGURA_MIN && lados[maior] < largura * COMPRIDO;
+    const folha = !macia && largura > LARGURA_MIN && lados[maior] < largura * COMPRIDO;
     /** O meio de cada lado (0–1, 1–2, 2–0) que é borda de folha. */
     const meio = v.map((a, k): Canto | null => {
       const b = v[(k + 1) % 3];
-      return folha && usos.get(aresta(a, b)) === 1 ? [a, b, fora[k].rumo.map((x) => x * lados[k] * bojo)] : null;
+      return (folha || (macia && k === 1)) && usos.get(aresta(a, b)) === 1 ? [a, b, fora[k].rumo.map((x) => x * lados[k] * bojo)] : null;
     });
     if (meio.every(Boolean)) meio[0] = null;
     const quantos = meio.filter(Boolean).length;
