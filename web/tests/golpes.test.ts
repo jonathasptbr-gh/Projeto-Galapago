@@ -548,7 +548,7 @@ describe('do dedo ao golpe', () => {
     expect(mede()).toBeCloseTo(solta, 5);
   });
 
-  it('o peso pego no meio da corrida a põe a passo; o leve a deixa correr', () => {
+  it('o peso pego no meio da corrida acaba com ela; o leve a deixa correr', () => {
     for (const kg of [0.3, 100]) {
       const m = new Arena();
       m.bicho.x = -50;

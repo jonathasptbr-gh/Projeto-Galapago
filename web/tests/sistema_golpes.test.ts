@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlvoDeGolpe } from '../src/sim/alvos';
 import { colisoresDe } from '../src/sim/contato';
+import { type ObjetoMapa, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { criarGolpes } from '../src/sistemas/golpes';
@@ -9,13 +10,13 @@ import type { FatosDoCorpo, Jogo, Quadro } from '../src/sistemas/tipos';
 import { DT, Mesa } from './apoio/mesa';
 
 const PX = 32;
-function montar(alvo: { x: number; z: number }, chao: (x: number, z: number) => number, tipo: 'bicho' | 'tronco' = 'bicho') {
-  const m = new Mesa(), { corpo, mundo } = m, buscas = { bicho: 0, tronco: 0 };
-  const a: AlvoDeGolpe = { id: 'a', tipo, pos: v2(alvo.x, alvo.z), raio: 0.16, kg: 0.3, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
+function montar(alvo: { x: number; z: number }, chao: (x: number, z: number) => number, tipo: 'bicho' | 'tronco' = 'bicho', { y = undefined as number | undefined, ponte = null as number | null, objetos = [] as ObjetoMapa[] } = {}) {
+  const m = new Mesa({ objetos }), { corpo, mundo } = m, buscas = { bicho: 0, tronco: 0 };
+  const a: AlvoDeGolpe = { id: 'a', tipo, pos: v2(alvo.x, alvo.z), raio: 0.16, kg: 0.3, alto: 0, y, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
   const lista = (t: typeof tipo) => (...q: unknown[]): void => { buscas[t]++; if (t === tipo) (q.at(-1) as (a: AlvoDeGolpe) => void)(a); };
   const golpes = criarGolpes({
     janela: { mundo },
-    chao: { px: (x: number, z: number) => v2(x * PX, z * PX), fundura: () => 0, comLaje: chao, cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }) },
+    chao: { px: (x: number, z: number) => v2(x * PX, z * PX), fundura: () => 0, comLaje: chao, apoioAlto: () => ponte, cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }) },
     criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5 }), ator: () => ({ adiante: () => 0.6 }) },
     fauna: { alvos: lista('bicho') }, troncos: { alvos: lista('tronco') },
   } as unknown as Jogo);
@@ -40,6 +41,33 @@ describe('o que a boca alcança', () => {
       colisoresDe(j.mundo).definir('flora', [{ tipo: 'pedra', a: c, b: c, raio: 6, altura }]);
       expect(j.morde(), `${altura} m`).toBe(pega);
     }
+  });
+
+  it.each([1, 7, 23, 42, 99])('o bicho encostado no tronco da árvore se morde, e o de trás dela não; semente %i', (s) => {
+    // A árvore fecha a célula inteira a quem anda; à boca, só o tronco fecha.
+    const r = new Rng(s), cel = { x: 7, y: 19 + r.int(0, 1) }, arv = { x: cel.x + 0.5, z: cel.y + 0.5 }, d = Math.hypot(arv.x - ELA.x, arv.z - ELA.z), u = { x: (arv.x - ELA.x) / d, z: (arv.z - ELA.z) / d };
+    for (const [alem, pega] of [[-0.28, true], [0.4, false]] as const) {
+      const j = montar({ x: arv.x + u.x * alem, z: arv.z + u.z * alem }, () => 0, 'bicho', { objetos: [{ tipo: 'arvore', celula: [cel.x, cel.y] } as ObjetoMapa] }), c = v2(arv.x * PX, arv.z * PX);
+      j.corpo.olhar = v2(u.x, u.z);
+      colisoresDe(j.mundo).definir('flora', [{ tipo: 'arvore', a: c, b: c, raio: 0.35 * PX, altura: 5 }]);
+      expect(j.mundo.caminhoLivre(v2(ELA.x * PX, ELA.z * PX), c, SUPERFICIE)).toBe(false);
+      expect(j.morde(), `${alem} m`).toBe(pega);
+    }
+  });
+
+  it('na ladeira que se anda a boca chega acima e abaixo; num barranco baixo também; no muro entre os dois, não', () => {
+    const a = { x: ELA.x + 1.3, z: ELA.z };
+    for (const graus of [-60, -40, 40, 60]) expect(montar(a, (x) => (x - ELA.x) * Math.tan((graus * Math.PI) / 180)).morde(), `${graus}°`).toBe(true);
+    for (const [alto, pega] of [[1, true], [2, false]] as const) expect(montar(a, (x) => (x > ELA.x + 0.5 && x < ELA.x + 0.9 ? alto : 0)).morde(), `muro de ${alto} m`).toBe(pega);
+  });
+
+  it('em cima do tronco-ponte ela está na altura dele: morde quem está na margem, e não quem está no fundo', () => {
+    const a = { x: ELA.x + 1.2, z: ELA.z }, vala = (fundo: number, ate: number) => (x: number): number => (x < ELA.x + ate ? fundo : 0);
+    expect(montar(a, vala(-3, 0.5), 'bicho', { ponte: 0.1 }).morde()).toBe(true);
+    expect(montar(a, () => -3, 'bicho', { ponte: 0.1 }).morde()).toBe(false);
+    // O tronco que passa por cima da vala: da margem, sim; de dentro dela, não.
+    expect(montar(a, (x) => (x > ELA.x + 0.5 ? -3 : 0), 'tronco', { y: 0.1 }).morde()).toBe(true);
+    expect(montar(a, () => -3, 'tronco', { y: 0.1 }).morde()).toBe(false);
   });
 
   it('correndo, só os bichos são procurados: os troncos ficam para a mordida', () => {

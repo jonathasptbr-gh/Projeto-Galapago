@@ -59,6 +59,8 @@ function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: nu
     for (let k = 0; k < n; k++) {
       const antes = m.eventos.length;
       m.quadro();
+      // O golpe do toque corre até o fim, sem ninguém para pegar.
+      m.corpo.golpes.passo(DT, m.corpo.animal, { x: 0, z: 0, rx: 1, rz: 0, adiante: 0.6, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 }, alcanca: () => false }, () => {});
       mirar();
       interacao.passo({ real: DT, dt: DT, tempo: m.ms / 1000, calendario: 0, agora: m.ms }, { corpo: m.corpo, eventos: m.eventos.slice(antes), impactos: [], crateras: [] });
     }
@@ -364,8 +366,10 @@ describe('a interação', () => {
     j.quadro(3);
     expect(j.m.corpo.fazendo()!.quanto).toBeGreaterThan(0.4);
     j.ateComer();
+    // O toque de antes morde o ar entre duas bocadas.
+    while (j.m.corpo.golpes.pose) j.quadro();
     j.m.descer(v2(5, 5));
-    j.rodar(0.6);
+    j.rodar(1.2);
     const antes = vezes();
     j.m.teclado.soltar('KeyE');
     j.rodar(1);

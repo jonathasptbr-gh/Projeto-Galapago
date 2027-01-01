@@ -31,7 +31,7 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
-  Object.assign(corpo, { rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
+  Object.assign(corpo, { tiroNoToque: true, rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
   const pedidos: string[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];

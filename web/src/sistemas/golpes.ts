@@ -5,9 +5,8 @@
 import * as THREE from 'three';
 import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from '../sim/alvos';
 import { colisoresDe, cortar } from '../sim/contato';
-import type { Barra } from '../sim/golpeado';
 import type { QuemGolpeia } from '../sim/golpes';
-import { SUPERFICIE } from '../sim/mundo';
+import { REGRA_RELEVO, SUPERFICIE } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
@@ -16,8 +15,10 @@ import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
 const PASSOS_S = 60;
 /** O que barra um bicho do chão é mais alto que isto (m). */
 const BARRA_M = 0.25;
-/** A boca passa por cima do que é mais baixo que isto (m), e só chega ao chão até isto (m) acima ou abaixo do dela. */
+/** A boca passa por cima do que é mais baixo que isto (m), e por um barranco até isto (m). */
 const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2;
+/** De quanto em quanto (m) ela sente o chão até o alvo, e a tangente do que já é parede, e não ladeira. */
+const SENTE_M = 0.2, PAREDE = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
 
 export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */
@@ -29,22 +30,34 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
     if (atinge.includes('tronco')) jogo.troncos.alvos(x, z, raio, visita);
   };
 
-  const barra: Barra = (ax, az, bx, bz) => barraAcimaDe(BARRA_M, ax, az, bx, bz);
-  function barraAcimaDe(alto: number, ax: number, az: number, bx: number, bz: number): boolean {
+  /** Algo mais alto que `alto` (m) no meio: árvore, pedra, tronco. Em px da sim. */
+  function coisaNoMeio(alto: number, a: Vec2, b: Vec2): boolean {
+    const perto = colisoresDe(jogo.janela.mundo).perto(a, b, PX);
+    return perto.length > 0 && !!cortar(a, b, perto, (c) => (c.altura > alto ? c.raio : 0)).c;
+  }
+  function barra(ax: number, az: number, bx: number, bz: number): boolean {
     const { mundo } = jogo.janela, a = jogo.chao.px(ax, az), b = jogo.chao.px(bx, bz);
-    if (!mundo.dentro(mundo.celulaDe(b))) return true;
-    const perto = colisoresDe(mundo).perto(a, b, PX);
-    if (perto.length && cortar(a, b, perto, (c) => (c.altura > alto ? c.raio : 0)).c) return true;
+    if (!mundo.dentro(mundo.celulaDe(b)) || coisaNoMeio(BARRA_M, a, b)) return true;
     // A água cada espécie julga; aqui, só a parede e o degrau.
     return jogo.chao.fundura(bx, bz) <= 0 && jogo.chao.fundura(ax, az) <= 0 && !mundo.caminhoLivre(a, b, SUPERFICIE);
   }
 
   function alcanca(a: AlvoDeGolpe): boolean {
-    const { x, z } = ela, dx = a.pos.x - x, dz = a.pos.y - z, d = Math.hypot(dx, dz);
-    if (Math.abs(jogo.chao.comLaje(a.pos.x, a.pos.y) - jogo.chao.comLaje(x, z)) > DEGRAU_M) return false;
+    const { x, z } = ela, { chao } = jogo, dx = a.pos.x - x, dz = a.pos.y - z, d = Math.hypot(dx, dz);
+    // Em cima do tronco-ponte ela está na altura dele, não na do fundo.
+    const dela = Math.max(chao.comLaje(x, z), chao.apoioAlto(x, z) ?? -Infinity), dele = a.y ?? chao.comLaje(a.pos.x, a.pos.y), n = Math.ceil(d / SENTE_M) || 1;
+    let antes = dela, maior = dela, parede = false;
+    for (let k = 1; k <= n; k++) {
+      const h = k === n ? dele : chao.comLaje(x + (dx * k) / n, z + (dz * k) / n);
+      parede ||= Math.abs(h - antes) > (PAREDE * d) / n;
+      maior = Math.max(maior, h);
+      antes = h;
+    }
+    // A ladeira que se anda não barra; a parede, só se passa de um barranco, no alvo ou no meio.
+    if (parede && (Math.abs(dele - dela) > DEGRAU_M || maior - dela > DEGRAU_M)) return false;
     // O tronco é ele mesmo um obstáculo, e o esquilo fica encostado no dele: conta até a beira do alvo.
-    const k = Math.max(0, d - a.raio - 0.1) / (d || 1);
-    return a.tipo === 'tronco' || k === 0 || !barraAcimaDe(BOCA_PASSA_M + ela.alto, x, z, x + dx * k, z + dz * k);
+    const ate = Math.max(0, d - a.raio - 0.1) / (d || 1);
+    return a.tipo === 'tronco' || ate === 0 || !coisaNoMeio(BOCA_PASSA_M + ela.alto, chao.px(x, z), chao.px(x + dx * ate, z + dz * ate));
   }
 
   /** A boca do último desenho, levada para onde o corpo aparece agora: o que ela segura não fica para trás. */

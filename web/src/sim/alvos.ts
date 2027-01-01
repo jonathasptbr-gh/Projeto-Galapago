@@ -108,6 +108,8 @@ export interface AlvoDeGolpe {
   readonly kg: number;
   /** Quanto está acima do chão (m). */
   readonly alto: number;
+  /** A altura em que está no mundo (m), se não é a do chão dali. */
+  readonly y?: number;
   /** Dá para segurar na boca? O que não dá é derrubado. */
   readonly segura: boolean;
   /** Pequeno demais para se mirar com outro por perto. */

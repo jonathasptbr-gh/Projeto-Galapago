@@ -2766,7 +2766,7 @@ export class Corpo {
       this.eventos.push('mira_final:perde');
     }
     this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
-    // o peso pego correndo a põe a passo
+    // o peso pego correndo acaba com a corrida
     if (this.golpes.pesa) this.cancelarSegurar();
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);

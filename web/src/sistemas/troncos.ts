@@ -53,7 +53,10 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   /** As listas da janela com cada um no lugar de agora; o da boca fica fora delas. */
   function entregar(): void {
     levados.celulas.clear();
-    for (const m of mudados.values()) levados.celulas.set(chaveDe(m.de.x, m.de.z), m === naBoca?.m || m.agora !== m.de);
+    for (const m of mudados.values()) {
+      const c = chaveDe(m.de.x, m.de.z);
+      levados.celulas.set(c, levados.celulas.get(c) || m === naBoca?.m || m.agora !== m.de);
+    }
     levados.versao++;
     const parados: CaidaDoPlano[] = [];
     for (const m of mudados.values()) {
@@ -86,6 +89,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   class Tronco implements AlvoDeGolpe {
     readonly tipo = 'tronco';
     readonly pos: Vec2 = { x: 0, y: 0 };
+    y = 0;
     readonly alto = 0;
     readonly miudo = false;
     readonly caido = false;
@@ -101,9 +105,10 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     }
     /** O ponto dele mais perto dali. */
     aqui(x: number, z: number): this {
-      const { x0, z0, x1, z1 } = this.forma, { t } = pertoDoEixo(this.forma, x, z);
+      const { x0, y0, z0, x1, y1, z1 } = this.forma, { t } = pertoDoEixo(this.forma, x, z);
       this.pos.x = x0 + (x1 - x0) * t;
       this.pos.y = z0 + (z1 - z0) * t;
+      this.y = y0 + (y1 - y0) * t;
       return this;
     }
     empurrar(): void {}
