@@ -70,7 +70,6 @@ const MIOLO = '#bb8f5d';
 export const CORTE_DA_MADEIRA = { casca: '#5c3d28', cerne: '#a98660', anel: ANEL, miolo: '#94714d' } as const;
 const OCO = '#2e1d12';
 export const MUSGO = '#5c9a3a';
-const MUSGO_CLARO = '#8cc24f';
 const SECO = '#6b5543';
 export const SECO_CLARO = '#9a8370';
 const TERRA = '#4a3626';
@@ -207,9 +206,10 @@ export function musgo(o: Oficina, centros: V3[], raios: number[], r: () => numbe
       const sai = soma(mul(u, Math.cos(volta)), mul(w, Math.sin(volta))), aoLongo = mul(tan, Math.cos(g) * raioG * 1.35);
       return { p: soma(soma(c0, aoLongo), mul(sai, raio + alto)), n: unit(soma(sai, mul(aoLongo, 1.2 / tam * d * 0.5))) };
     };
-    const meio = em(0, 0, 0.2 * tam), cores = [misturarHex(MUSGO, MUSGO_CLARO, 0.5), misturarHex(MUSGO, MUSGO_CLARO, 0.2), misturarHex(casca, MUSGO, 0.3)];
+    // O verde é do meio, e morre antes de a borda entrar na casca: senão ela recorta a almofada.
+    const meio = em(0, 0, 0.16 * tam), cores = [MUSGO, misturarHex(casca, MUSGO, 0.5), misturarHex(casca, MUSGO, 0.06)];
     for (let k = 0; k < PONTAS_MUSGO; k++) {
-      const A = em(k, 0.6, 0.12 * tam), B = em(k + 1, 0.6, 0.12 * tam), C = em(k, 1, -0.03), D = em(k + 1, 1, -0.03);
+      const A = em(k, 0.6, 0.1 * tam), B = em(k + 1, 0.6, 0.1 * tam), C = em(k, 1, -0.012), D = em(k + 1, 1, -0.012);
       o.tri(meio.p, A.p, B.p, [cores[0], cores[1], cores[1]], [meio.n, A.n, B.n], meio.n);
       o.tri(A.p, C.p, D.p, [cores[1], cores[2], cores[2]], [A.n, C.n, D.n], A.n);
       o.tri(A.p, D.p, B.p, [cores[1], cores[2], cores[1]], [A.n, D.n, B.n], A.n);

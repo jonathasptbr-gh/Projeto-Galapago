@@ -115,6 +115,22 @@ describe('a malha da antiga', () => {
     }
   });
 
+  it('a luz da ponta quebrada segue a face, na casca e na madeira de dentro, até no galhinho', () => {
+    for (const [raio, alcance] of [[0.02, 0.05], [0.05, 0.1], [0.2, 0.2]]) for (let s = 0; s < 20; s++) {
+      const o = new Oficina(), k = 6, anel = Array.from({ length: k }, (_, i): [number, number, number] => [0, raio * Math.cos((i / k) * TAU), raio * Math.sin((i / k) * TAU)]);
+      let q = s / 20;
+      pontaQuebrada(o, anel, [0, 0, 0], [1, 0, 0], () => (q = (q * 7.13 + 0.37) % 1), alcance);
+      const { v, n } = o.malha();
+      for (let i = 0; i < v.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((e) => v.slice(i + e, i + e + 3)), u = b.map((x, e) => x - a[e]), w = c.map((x, e) => x - a[e]);
+        const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], lado = Math.hypot(...face);
+        for (const e of [0, 3, 6]) expect(Math.abs(face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]) / lado, `raio ${raio}, sorteio ${s}`).toBeGreaterThan(0.02);
+        const sinal = [0, 3, 6].map((e) => Math.sign(face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]));
+        expect(new Set(sinal).size).toBe(1);
+      }
+    }
+  });
+
   it('o musgo é almofada: baixa, a borda some dentro da casca e da cor dela, e não passa da ponta do tronco', () => {
     const o = new Oficina(), raio = 0.3;
     let q = 0.31;
