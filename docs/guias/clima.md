@@ -137,7 +137,7 @@ Dados: `folhagem.json`
 
 ## Folhas no chão
 
-Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/folhas_soltas.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
+Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/folhas_soltas.ts`, `sim/lotes_vivos.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
 
 - **O que é:** folhas secas soltas e grupinhos de até quatro (`GRUPINHOS`), deitados entre a grama, que continua inteira. Tamanho, giro, tom e altura variam por peça.
 - **Onde:** cheia sob a copa que perde a folha, rareando em manchas até bem além dela (`alcanceDaFolha`), e amontoada contra o tronco e a moita (`MONTE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
