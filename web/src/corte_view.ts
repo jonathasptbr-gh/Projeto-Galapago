@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { massaDaCopa } from './copa_t3_view';
 import type { CenaFlora } from './flora_detalhada';
 import { deitando, giroCortado, vestirEmPe, type MedidaCortada } from './sim/arvore_cortada';
-import { CORTE_DA_MADEIRA, RECENTE } from './sim/caidos_malha';
+import { CORTE_DA_MADEIRA } from './sim/caidos_malha';
 import { itensDaCortada, poseNaQueda, type Desenhada, type Entalhe, type Queda } from './sim/corte';
 import { comporInclinado, type ItemFlora } from './sim/flora_plano';
 import { invalidarSombra } from './sombra_cache';
@@ -58,7 +58,7 @@ function massaDeLado(de: Float32Array): Float32Array<ArrayBuffer> {
 }
 
 /** Uma peça da que tomba: a malha própria, de onde os vértices saem e aonde chegam. */
-interface PecaCaindo { malha: THREE.InstancedMesh; passa: { nome: string; de: Float32Array<ArrayBuffer>; ate: Float32Array<ArrayBuffer> }[]; centro: number; divididos: string[] }
+interface PecaCaindo { malha: THREE.InstancedMesh; passa: { nome: string; de: Float32Array<ArrayBuffer>; ate: Float32Array<ArrayBuffer> }[]; escala: number; divididos: string[] }
 
 /** A árvore que tomba. */
 export interface Tombo {
@@ -76,14 +76,16 @@ export function criarCorteView(palco: THREE.Object3D) {
   palco.add(boca);
 
   /** A peça do item, tirada do desenho comum da flora: divide tudo com ele, menos a posição. */
-  function separar(inst: THREE.InstancedMesh, centro: number, medida: MedidaCortada, { queda, desenho }: Cortada): PecaCaindo | null {
+  function separar(inst: THREE.InstancedMesh, eCopa: boolean, medida: MedidaCortada, { queda, desenho }: Cortada): PecaCaindo | null {
     const comum = inst.geometry, emPe = comum.userData.emPe as Float32Array | undefined, p = comum.getAttribute('position');
     if (!emPe || p.count * 3 !== emPe.length) return null;
     const ate = new Float32Array(emPe.length);
     for (let i = 0; i < p.count; i++) ate.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
     const { k, sobra } = giroCortado(desenho.giro, Math.atan2(-Math.sin(queda.rumo), Math.cos(queda.rumo)));
-    const curva = desenho.curva && { ...desenho.curva, comprimento: centro ? -desenho.curva.comprimento : desenho.curva.comprimento };
-    const deitada = queda.escala * medida.k, de = vestirEmPe(emPe, medida, { largura: desenho.largura / deitada, altura: desenho.altura / deitada, sobra, curva, giro: k }, centro) as Float32Array<ArrayBuffer>;
+    const curva = desenho.curva && { ...desenho.curva, comprimento: eCopa ? -desenho.curva.comprimento : desenho.curva.comprimento };
+    const deitada = queda.escala * medida.k, de = vestirEmPe(emPe, medida, { largura: desenho.largura / deitada, altura: desenho.altura / deitada, sobra, curva, giro: k }) as Float32Array<ArrayBuffer>, escala = eCopa ? deitada : queda.escala;
+    // A malha da copa é a do tamanho de pé.
+    if (eCopa) for (let i = 0; i < de.length; i++) de[i] /= medida.k;
     const geo = new THREE.BufferGeometry(), passa: PecaCaindo['passa'] = [{ nome: 'position', de, ate }];
     // A luz da copa em massa (ARTÍSTICO) também vai da de pé à da deitada; feita sempre, porque o MODO pode trocar no meio.
     if (comum.hasAttribute('aT3')) passa.push({ nome: 'aMassaT3', de: massaDeLado(de), ate: massaDaCopa(new THREE.BufferAttribute(ate, 3)).array as Float32Array<ArrayBuffer> });
@@ -98,7 +100,7 @@ export function criarCorteView(palco: THREE.Object3D) {
     malha.castShadow = malha.receiveShadow = true;
     malha.frustumCulled = false;
     palco.add(malha);
-    return { malha, passa, centro, divididos };
+    return { malha, passa, escala, divididos };
   }
 
   return {
@@ -124,8 +126,8 @@ export function criarCorteView(palco: THREE.Object3D) {
       const [, ...itens] = itensDaCortada(c.queda, c.desenho), comum = montar(itens);
       if (!comum) return null;
       const pecas: PecaCaindo[] = [];
-      for (const [malha, centro] of itens.map((it, i) => [it.malha, i ? RECENTE.centroCopa : 0] as const)) {
-        const inst = comum.grupo.children.find((o) => o.userData.malha === malha) as THREE.InstancedMesh | undefined, peca = inst && separar(inst, centro, medida, c);
+      for (const { malha, tipo } of itens) {
+        const inst = comum.grupo.children.find((o) => o.userData.malha === malha) as THREE.InstancedMesh | undefined, peca = inst && separar(inst, tipo === 'copa_caida', medida, c);
         if (peca) pecas.push(peca);
       }
       comum.descartar();
@@ -133,10 +135,10 @@ export function criarCorteView(palco: THREE.Object3D) {
       return {
         por(caminho, dt) {
           const b = deitando(caminho.parte);
+          const { x, y, z, giro, inclina } = poseNaQueda(c.queda, c.desenho, medida, caminho), { x: px, z: pz } = c.desenho;
           for (const p of pecas) {
-            const { x, y, z, giro, inclina } = poseNaQueda(c.queda, c.desenho, medida, caminho, p.centro), e = c.queda.escala;
+            const e = p.escala;
             // A instância não sai do pé: é pelo lugar dela que o shader sorteia as folhas que o outono tira. Quem anda é a malha.
-            const { x: px, z: pz } = c.desenho;
             comporInclinado(p.malha.instanceMatrix.array as Float32Array, 0, px, 0, pz, giro, ...inclina, e, e, e);
             p.malha.instanceMatrix.needsUpdate = true;
             p.malha.position.set(x - px, y, z - pz);

@@ -219,30 +219,30 @@ export function girarNaQueda(q: Queda, t: number): { angulo: number; parte: numb
   return { angulo: parte * fim, parte };
 }
 
-/** A árvore como o plano a desenhava (`arvoreDesenhada`), com o lugar e o giro dela. */
-export interface Desenhada { x: number; z: number; giro: number; tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null }
+/** A árvore como o plano a desenhava (`arvoreDesenhada`), com o lugar e o giro dela, e o tamanho da copa sobre o do tronco (`MedidaCortada.k`). */
+export interface Desenhada { x: number; z: number; giro: number; tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null; copa: number }
 
 /** O que a cortada deixa para desenhar: o toco, o tronco e a copa deitada. */
 export function itensDaCortada(q: Queda, d: Desenhada): [toco: ItemFlora, tronco: ItemFlora] | [toco: ItemFlora, tronco: ItemFlora, copa: ItemFlora] {
-  const t = troncoCortado(q, d.tronco), { k } = giroCortado(d.giro, t.giro), meio = vetorNoMundo([RECENTE.centroCopa, 0, 0], t.giro, q.escala, t.inclina);
+  const t = troncoCortado(q, d.tronco), { k } = giroCortado(d.giro, t.giro), c = q.escala * d.copa;
   const escala: [number, number, number] = [q.escala, q.escala, q.escala], inclina = t.inclina as [number, number, number];
   const canal = (s: number): number => Math.round(((d.cor >> s) & 255) * CARVAO) << s, comum = { cor: q.queimada ? canal(16) | canal(8) | canal(0) : d.cor, sombra: true };
   const tronco: [ItemFlora, ItemFlora] = [
     { ...comum, tipo: 'tronco_caido', malha: nomeDoToco(d.tronco), x: d.x, y: d.y, z: d.z, giro: d.giro, escala: [d.largura, d.altura, d.largura] },
     { ...comum, tipo: 'tronco_caido', malha: nomeDoTroncoCortado(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala, inclina },
   ];
-  return q.queimada ? tronco : [...tronco, { ...comum, tipo: 'copa_caida', malha: nomeDaCopaCortada(d.tronco, k), x: q.x + meio[0], y: q.y + meio[1], z: q.z + meio[2], giro: t.giro, escala, inclina }];
+  return q.queimada ? tronco : [...tronco, { ...comum, tipo: 'copa_caida', malha: nomeDaCopaCortada(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala: [c, c, c], inclina }];
 }
 
 /**
- * Onde está o tronco (e a copa, `centro` adiante no eixo dele) da que tomba, na parte `parte` do caminho: gira em volta do meio do
+ * Onde estão o tronco e a copa da que tomba, na parte `parte` do caminho: gira em volta do meio do
  * corte, que sai do topo do toco e acaba onde a deitada o tem.
  */
-export function poseNaQueda(q: Queda, d: Desenhada, m: MedidaCortada, { angulo, parte }: { angulo: number; parte: number }, centro = 0): { x: number; y: number; z: number; giro: number; inclina: [number, number, number] } {
+export function poseNaQueda(q: Queda, d: Desenhada, m: MedidaCortada, { angulo, parte }: { angulo: number; parte: number }): { x: number; y: number; z: number; giro: number; inclina: [number, number, number] } {
   const { giro, inclina: fim } = troncoCortado(q, d.tronco), [, dx, dz] = fim as [number, number, number], pe: V3 = [0, m.pe, 0];
   const agora: [number, number, number] = [angulo - Math.PI / 2, dx, dz], w = Math.sin((parte * Math.PI) / 2);
-  const ate = vetorNoMundo(pe, giro, q.escala, fim as number[]), daqui = vetorNoMundo([centro, 0, 0], giro, q.escala, agora), ergue = vetorNoMundo(pe, giro, q.escala, agora);
-  const em = (de: number, para: number, i: number): number => de + (para - de) * w - ergue[i] + daqui[i];
+  const ate = vetorNoMundo(pe, giro, q.escala, fim as number[]), ergue = vetorNoMundo(pe, giro, q.escala, agora);
+  const em = (de: number, para: number, i: number): number => de + (para - de) * w - ergue[i];
   return { x: em(d.x, q.x + ate[0], 0), y: em(d.y + m.corte * d.altura, q.y + ate[1], 1), z: em(d.z, q.z + ate[2], 2), giro, inclina: agora };
 }
 

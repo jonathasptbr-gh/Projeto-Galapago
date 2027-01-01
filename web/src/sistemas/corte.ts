@@ -51,7 +51,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
 
   function cortada(a: ArvoreMapa, queda: Queda): Cortada | null {
     const asset = assetFloraAtual(), d = asset && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito);
-    return d && { queda, desenho: { ...d, x: a.x, z: a.z, giro: a.giro } };
+    return d && { queda, desenho: { ...d, x: a.x, z: a.z, giro: a.giro, copa: medidaCortada(asset, d.tronco)?.k ?? 1 } };
   }
 
   /** Um golpe numa árvore: `true` se ela caiu. */

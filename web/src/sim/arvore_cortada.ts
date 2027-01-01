@@ -140,10 +140,10 @@ export function comoDeitaCortada(m: MedidaCortada): ComoDeita {
 export interface PecaCortada { v: number[]; c: string[]; tri: number; emPe: Float32Array }
 
 /** A árvore em pé no espaço da deitada: o eixo dela é o do pé da deitada. */
-function emPeDe(v: ArrayLike<number>, m: MedidaCortada, centro: number): Float32Array {
+function emPeDe(v: ArrayLike<number>, m: MedidaCortada): Float32Array {
   const out = new Float32Array(v.length);
   for (let i = 0; i < v.length; i += 3) {
-    out[i] = (v[i + 1] - m.corte) * m.k - centro;
+    out[i] = (v[i + 1] - m.corte) * m.k;
     out[i + 1] = m.pe - v[i] * m.k;
     out[i + 2] = v[i + 2] * m.k;
   }
@@ -238,13 +238,17 @@ export function malhaDoTroncoCortado(tronco: { v: ArrayLike<number>; c: readonly
     v[i + 1] = g[1] - (cima.v[i] - centros[i]) * m.k;
     v[i + 2] = g[2] + (cima.v[i + 2] - centros[i + 2]) * m.k;
   }
-  return { v, c: cima.c, tri: cima.c.length / 3, emPe: emPeDe(cima.v, m, 0) };
+  return { v, c: cima.c, tri: cima.c.length / 3, emPe: emPeDe(cima.v, m) };
 }
 
-/** A copa deitada no giro `k`, com todas as folhas, em volta de `RECENTE.centroCopa`. */
+/**
+ * A copa deitada no giro `k`, com todas as folhas. Conta do pé do tronco e no tamanho de pé (`medida.k` a menos que o tronco): o shader
+ * sorteia a folha que cai e o porte da nova pela matriz da instância, e assim ela é a mesma de pé, caindo e no chão.
+ */
 export function copaCortada<M extends MalhaCopaDeitavel>(copa: M, m: MedidaCortada, k: number): Omit<M, 'p'> & { tri: number; emPe: Float32Array } {
   const girada = { ...copa, v: girar(copa.v, k), n: girar(copa.n, k) };
-  return { ...deitarCopa(girada, 1, null, comoDeitaCortada(m)), emPe: emPeDe(girada.v, m, RECENTE.centroCopa) };
+  const deitada = deitarCopa(girada, 1, null, comoDeitaCortada(m));
+  return { ...deitada, v: deitada.v.map((p, i) => (i % 3 ? p : p + RECENTE.centroCopa) / m.k), emPe: emPeDe(girada.v, m) };
 }
 
 /** O que falta à malha em pé para ser a da árvore que estava ali. */
@@ -254,19 +258,19 @@ export interface JeitoEmPe {
   /** A curva dela, na malha em pé, e o giro da malha deitada. */
   curva: CurvaArvore | null; giro: number;
 }
-/** Os vértices de pé (`emPe`) como a árvore os tinha, com a largura, o giro e a curva dela. `centro`: de onde a peça conta o X. */
-export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, altura, sobra, curva, giro }: JeitoEmPe, centro = 0): Float32Array {
+/** Os vértices de pé (`emPe`) como a árvore os tinha, com a largura, o giro e a curva dela. */
+export function vestirEmPe(emPe: Float32Array, m: MedidaCortada, { largura, altura, sobra, curva, giro }: JeitoEmPe): Float32Array {
   const out = new Float32Array(emPe.length), c = Math.cos(sobra), s = Math.sin(sobra), cg = Math.cos(giro * PASSO_GIRO), sg = Math.sin(giro * PASSO_GIRO);
   for (let i = 0; i < emPe.length; i += 3) {
     let X = emPe[i], x = (m.pe - emPe[i + 1]) / m.k, z = emPe[i + 2] / m.k;
     if (curva) {
       // Volta ao giro da árvore, curva e gira de novo.
-      const p = curvarPonto([x * cg - z * sg, (X + centro) / m.k + m.corte, z * cg + x * sg], curva);
+      const p = curvarPonto([x * cg - z * sg, X / m.k + m.corte, z * cg + x * sg], curva);
       x = p[0] * cg + p[2] * sg;
       z = p[2] * cg - p[0] * sg;
-      X = (p[1] - m.corte) * m.k - centro;
+      X = (p[1] - m.corte) * m.k;
     }
-    out[i] = (X + centro) * altura - centro;
+    out[i] = X * altura;
     out[i + 1] = m.pe - (x * c + z * s) * largura * m.k;
     out[i + 2] = (z * c - x * s) * largura * m.k;
   }

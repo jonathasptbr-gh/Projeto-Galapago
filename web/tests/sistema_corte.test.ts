@@ -180,6 +180,10 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     const fim = noChao(j).filter((m) => !m.name.includes('_toco')).sort((p, r) => Number(p.name.includes('Copas')) - Number(r.name.includes('Copas'))).map(noMundo);
     for (const [k, peca] of fim.entries()) expect(longe(ultimo[k], peca)).toBeLessThan(0.12);
     expect(medidaCortada(casa.asset!, d.tronco)).not.toBeNull();
+    // No chão, o sorteio das folhas que o outono tira e o porte da nova, que segura a seca, seguem os da de pé.
+    const noFim = noChao(j).find((m) => m.name.includes('Copas'))!.instanceMatrix.array;
+    expect([noFim[12], noFim[14]]).toEqual([pe[0], pe[2]]);
+    expect(Math.hypot(noFim[4], noFim[5], noFim[6]) / d.altura).toBeCloseTo(1, 1);
   });
 
   it('volta do save e da troca de janela como estava: deitada, com toco, tronco e sem tombar de novo', () => {
@@ -201,6 +205,12 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     depois.cena.vegetacao = { ...depois.cena.vegetacao, arvores: [...depois.cena.vegetacao.arvores] };
     depois.corte.passo(q);
     expect(depois.tiradas).toHaveLength(2);
+    expect(noChao(depois)).toHaveLength(3);
+    // O relevo que muda refaz o que está deitado.
+    const grupo = depois.palco.getObjectByName('corte:no-chao');
+    depois.corte.mudou.relevo();
+    depois.corte.passo(q);
+    expect(depois.palco.getObjectByName('corte:no-chao')).not.toBe(grupo);
     expect(noChao(depois)).toHaveLength(3);
     // A janela sem ela não desenha nada, e a cratera que a leva também leva o tronco e o toco.
     depois.cena.vegetacao.arvores.splice(depois.cena.vegetacao.arvores.indexOf(a), 1);

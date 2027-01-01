@@ -85,6 +85,9 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
   });
 
   it('acima do corte o tronco segue inteiro, e a raiz não vai com ele', () => {
+    // Cada triângulo de raiz que passaria do corte fica fora: nem sobra dele, nem falta de outro.
+    const sem = { ...m, raiz: m.raiz.map(() => 0) }, { c: comRaiz } = malhaDoTroncoCortado(tronco, sem, 0), { c: semRaiz } = malhaDoTroncoCortado(tronco, m, 0);
+    expect(semRaiz.length < comRaiz.length).toBe(m.raiz.some(Boolean));
     const { v } = acimaEmPe(tronco, m), r = Math.max(...m.discos.map((d) => d.r));
     for (const alto of [0.1, 0.5, 1, 2, 3, 4, 5]) {
       const antes = m.discos.map((d) => naAltura(tronco.v, m.corte + alto * r, d, m.discos)), depois = m.discos.map((d) => naAltura(v, m.corte + alto * r, d, m.discos));
@@ -92,6 +95,21 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
         // Onde havia casca em volta do fuste, há casca.
         if (Math.min(...a) > 0) expect(Math.min(...depois[i])).toBeGreaterThan(0);
         if (alto < 0.2) for (const x of depois[i]) expect(x / m.discos[i].r).toBeLessThan(1.35);
+      }
+    }
+  });
+
+  it('em qualquer giro, a tampa do tronco fica no meio da casca dele', () => {
+    for (const k of [1, 3, 6]) {
+      const { emPe } = malhaDoTroncoCortado(tronco, m, k), casca: number[] = [], tampa: number[] = [];
+      // No plano do corte, a tampa (triângulos inteiros nele) e a casca (só uma aresta) cobrem o mesmo.
+      for (let t = 0; t < emPe.length; t += 9) {
+        const no = [0, 3, 6].filter((i) => Math.abs(emPe[t + i]) < 1e-6);
+        if (no.length > 1) for (const i of no) (no.length === 3 ? tampa : casca).push(emPe[t + i + 1], emPe[t + i + 2]);
+      }
+      for (const e of [0, 1]) for (const fim of [Math.min, Math.max]) {
+        const de = (l: number[]): number => l.filter((_, i) => i % 2 === e).reduce((p, q) => fim(p, q));
+        expect(Math.abs(de(tampa) - de(casca)), `giro ${k}`).toBeLessThan(0.1 * m.discos[0].r * m.k);
       }
     }
   });
@@ -119,7 +137,7 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
 
   it('a copa deitada guarda todas as folhas e quase todo o lado de cima, e só cede no de baixo, sem furar o chão', () => {
     const copa = COPAS[nome.replace('Troncos_', 'Folhas_')] as unknown as MalhaCopaDeitavel;
-    const { v, emPe } = copaCortada(copa, m, 2);
+    const { v: daCopa, emPe } = copaCortada(copa, m, 2), v = daCopa.map((p) => p * m.k);
     expect(v).toHaveLength(copa.v.length);
     let alto = -Infinity, altoEmPe = -Infinity, fundo = Infinity;
     for (let i = 1; i < v.length; i += 3) { alto = Math.max(alto, v[i]); altoEmPe = Math.max(altoEmPe, emPe[i]); fundo = Math.min(fundo, v[i]); }
