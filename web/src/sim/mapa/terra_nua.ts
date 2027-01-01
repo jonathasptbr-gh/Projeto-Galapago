@@ -62,13 +62,13 @@ const VOLTA: readonly (readonly [number, number])[] = Array.from({ length: 49 },
 
 /** As casas já lidas da semente em uso; passando disto, recomeça. */
 const CASAS_LIDAS = 60_000;
-const lidas = { semente: NaN, tem: new Map<number, boolean>(), perto: new Map<number, boolean>() };
+const lidas = { semente: NaN, zonas: true, tem: new Map<number, boolean>(), perto: new Map<number, boolean>() };
 const chaveDaCasa = (i: number, k: number): number => i * 4194304 + k;
 /** Há terra no ponto, ou trilha que já encurte a grama? */
 const comTerra = (x: number, z: number, semente: number): boolean => (MATA_ZONAS.ligada && terraDaTrilha(x, z, semente) > ANTES_DA_TRILHA[0] / 2) || clareiraNua(x, z, semente) > 0.01;
 /** Há terra a um cartão do ponto? Lido uma vez por casa de mundo, só onde se pergunta: longe dela ninguém faz a conta da terra. */
 export function pertoDaTerra(x: number, z: number, semente: number): boolean {
-  if (lidas.semente !== semente || lidas.tem.size > CASAS_LIDAS) { lidas.semente = semente; lidas.tem.clear(); lidas.perto.clear(); }
+  if (lidas.semente !== semente || lidas.zonas !== MATA_ZONAS.ligada || lidas.tem.size > CASAS_LIDAS) { lidas.semente = semente; lidas.zonas = MATA_ZONAS.ligada; lidas.tem.clear(); lidas.perto.clear(); }
   const i = Math.floor(x / CASA), k = Math.floor(z / CASA), c = chaveDaCasa(i, k);
   let v = lidas.perto.get(c);
   if (v !== undefined) return v;
