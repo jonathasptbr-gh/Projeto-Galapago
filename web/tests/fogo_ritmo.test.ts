@@ -72,7 +72,8 @@ describe('o ritmo do fogo', () => {
       return t;
     };
     const capim = dura({ capim: 1 }), arbusto = dura({ capim: 1, arbusto: 0.5 }), arvore = dura({ capim: 1, arbusto: 0.5, arvore: 1 });
-    expect([capim > 13 && capim < 20, arbusto > 40 && arbusto < 60, arvore > 120 && arvore < 180], `${capim} ${arbusto} ${arvore}`).toEqual([true, true, true]);
+    // Os 15 s e mais uns dois até a chama baixar.
+    expect([capim > 16 && capim < 20, arbusto > 40 && arbusto < 60, arvore > 120 && arvore < 180], `${capim} ${arbusto} ${arvore}`).toEqual([true, true, true]);
   });
 
   it('o sopro curto de um pulo não apaga a fagulha no verde; o vento forte que dura, sim', () => {
