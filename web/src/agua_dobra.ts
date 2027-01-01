@@ -49,10 +49,10 @@ void aguaCaminhoJunta(float d, float idade, float porte, float f) {
  */
 export const FECHA_DOBRA = `#ifdef ${CHAVE_DO_TRACO}
       trilhaForca *= smoothstep(0.0, 0.1, tracoCorpo) * smoothstep(0.2, 0.45, tracoObjeto);
-      // Perto do animal, só do meio do corpo para trás: o passo mais novo ainda está à frente dele.
+      // Perto do animal, só do meio dele para trás, no rumo do nado: o passo mais novo ainda está à frente dele.
       if (trilhaForca > 0.0) {
         vec2 doCorpo = (vAguaXZ - uAguaCriatura.xy) / max(uAguaCriatura.w, 0.1);
-        trilhaForca *= max(1.0 - smoothstep(-0.2, 0.1, dot(doCorpo, uAguaCriaturaDir)), smoothstep(0.7, 1.1, length(doCorpo)));
+        trilhaForca *= max(1.0 - smoothstep(-0.2, 0.1, dot(doCorpo, uAguaNado.xy)), smoothstep(0.7, 1.1, length(doCorpo)));
       }
       // Rente ao corpo só a borda de fora: as de dentro se embolavam com o contorno dele.
       dobraForca *= smoothstep(0.02, 0.3, tracoObjeto) * mix(smoothstep(0.05, 0.3, tracoCorpo), 1.0, smoothstep(-0.06, 0.0, dobraN));

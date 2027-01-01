@@ -5,15 +5,15 @@ import { FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR } from '../src/agua_menor';
 import { definirAguaPlana } from '../src/agua_plana';
 import { atualizarFluidezAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
-import { avancarRastroAgua, criarRastroAgua, MAX_EPICENTROS_AGUA, RASTRO_FRENTE_CORPO, RASTRO_ONDA_MAX, type HistoricoRastro } from '../src/sim/agua_fluidez';
-import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela, suavizarBracos } from '../src/sim/agua_rastro';
+import { avancarRastroAgua, criarRastroAgua, MAX_EPICENTROS_AGUA, RASTRO_FRENTE_CORPO, RASTRO_ONDA_MAX, type EpicentroAgua, type HistoricoRastro } from '../src/sim/agua_fluidez';
+import { avancarNado, BRACO_NASCE, criarNado, criarRastroNaTela, pontosDoBraco, rastroNaTela, suavizarBracos } from '../src/sim/agua_rastro';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
 
 const LONGE = 9;
 /** Água limpa e funda, longe da margem, sem animal. */
 const BASE = {
-  uAguaCriatura: [LONGE, LONGE, 0, 1], uAguaCriaturaDir: [1, 0], uAguaPatas: [[0, 0, 0, 0], [0, 0, 0, 0]], vTurvoAgua: 0, vMargemAgua: LONGE, vProfAgua: 1, vFluxoAgua: [1, 0, 0, 0],
+  uAguaCriatura: [LONGE, LONGE, 0, 1], uAguaCriaturaDir: [1, 0], uAguaNado: [1, 0, 0], uAguaPatas: [[0, 0, 0, 0], [0, 0, 0, 0]], vTurvoAgua: 0, vMargemAgua: LONGE, vProfAgua: 1, vFluxoAgua: [1, 0, 0, 0],
 };
 /** Cada pixel começa com os valores do próprio shader. */
 const COMECA = [...DECLARA_DOBRA.matchAll(/^float (\w+ = [^;]+;)/gm)].map((m) => m[1]).join(' ');
@@ -112,23 +112,64 @@ describe('onde o rastro cai', () => {
     expect(grade.em(bx, bz, { vTintaAgua: [0, 0, 0] })[1], 'a cheia').toBeGreaterThan(0.5);
   });
 
-  it('nadando, o contorno do animal some, e ao parar volta sem encher o corpo de branco; devagar, ele fica', () => {
+  it('nadando, o contorno do animal some, e ao voltar não enche o corpo de branco', () => {
     // A parte do corpo e da volta dele que é risco (a faixa do traço) no instante dado, com ela em (0, 0).
-    const risco = (h: HistoricoRastro, tempo: number): number => {
-      const { g: a } = comRastro(h, tempo), passo = 0.03;
+    const risco = (nada: number): number => {
+      const { g: a } = comRastro(nado, 5), passo = 0.03;
       let n = 0, todos = 0;
       for (let x = -0.8; x <= 0.8; x += passo) for (let z = -0.4; z <= 0.4; z += passo) {
         todos++;
-        const d = a.por({ ...BASE, uAguaCriatura: [0, 0, 1, 1], vCorredeira: [0, 0, 0], vAguaXZ: [x, z] }).funcao<number>('contorno')();
+        const d = a.por({ ...BASE, uAguaCriatura: [0, 0, 1, 1], uAguaNado: [1, 0, nada], vCorredeira: [0, 0, 0], vAguaXZ: [x, z] }).funcao<number>('contorno')();
         if (d > 0.03 && d < 0.09) n++;
       }
       return n / todos;
     };
-    const parada = risco(nado, 5);
-    expect(parada).toBeGreaterThan(0.03);
-    expect(risco(nado, 3)).toBeLessThan(0.3 * parada);
-    for (let s = 3.05; s < 3.7; s += 0.05) expect(risco(nado, s), `${s}`).toBeLessThan(1.05 * parada);
-    expect(risco(nadar(3, 0.3), 3)).toBeGreaterThan(0.7 * parada);
+    const parada = risco(0);
+    expect([parada > 0.03, risco(1)]).toEqual([true, 0]);
+    for (let n = 0.1; n < 1; n += 0.1) expect(risco(n), `${n}`).toBeLessThan(1.05 * parada);
+  });
+
+  it('o contorno some e volta uma vez só, aos poucos: na arrancada, na freada e no pouso do pulo; devagar e no raso, fica', () => {
+    /** O nado por quadro, com `v` em cada instante; `noAr`: os instantes do pulo. */
+    const nados = (v: (t: number) => number, fim: number, fundo = 0.8, noAr = (_: number): boolean => false): number[] => {
+      let h = criarRastroAgua(), x = 0;
+      const todos: number[] = [];
+      for (let k = 0; k <= fim * 60; k++) {
+        const t = 100 + k / 60;
+        x += v(k / 60) / 60;
+        h = avancarRastroAgua(h, { x, z: 0, tempo: t, profundidade: noAr(k / 60) ? 0 : fundo, dirX: 1, dirZ: 0 });
+        atualizarFluidezAgua({ chuva: 0, criatura: { x, z: 0, aneis: h.contato.aneis, dirX: 1, dirZ: 0 }, obstaculos: [], tempo: t, epicentros: h.epicentros, ponta: h.ponta });
+        todos.push(luzAgua.uAguaNado.value.z);
+      }
+      return todos;
+    };
+    nados(() => 0, 2);
+    for (const v of [1.5, 3.44, 5.85]) for (const freio of [3, 20]) {
+      const n = nados((t) => (t < 1 ? 0 : Math.max(0, Math.min(v, v - freio * (t - 3)))), 6);
+      expect([n[59] < 0.01, n[150] > 0.95, n[360] < 0.01], `${v}`).toEqual([true, true, true]);
+      for (let i = 1; i < n.length; i++) {
+        expect(Math.abs(n[i] - n[i - 1]), `${v} ${freio} quadro ${i}`).toBeLessThan(0.25);
+        if (i > 181) expect(n[i], `${v} ${freio} quadro ${i}`).toBeLessThanOrEqual(n[i - 1] + 1e-6);
+      }
+    }
+    expect(Math.min(...nados(() => 3.44, 4, 0.8, (t) => t > 2 && t < 2.5).slice(100))).toBeGreaterThan(0.75);
+    expect(nados(() => 0.3, 3).pop()).toBeLessThan(0.1);
+    expect(nados(() => 1.5, 3, 0.1).pop()).toBeLessThan(0.1);
+  });
+
+  it('a espuma fica atrás no rumo do nado, parada ou virada para onde for, e vira junto com ele', () => {
+    const n = criarNado(), passo = (dx: number, dz: number): EpicentroAgua => ({ x: 0, z: 0, t0: 0, forca: 1, tipo: 'passo', dx, dz });
+    avancarNado(n, passo(2, 0), true, 1);
+    expect([n.x, n.z, n.quanto]).toEqual([1, 0, 1]);
+    for (let k = 1; k <= 60; k++) avancarNado(n, null, true, 1 + k / 60);
+    expect([n.x, n.z, n.quanto < 0.01]).toEqual([1, 0, true]);
+    avancarNado(n, passo(0, 2), true, 2 + 1 / 60);
+    expect(n.x > 0.5 && n.z > 0.1).toBe(true);
+    for (let k = 2; k < 40; k++) avancarNado(n, passo(0, 2), true, 2 + k / 60);
+    expect([n.x, n.z]).toEqual([expect.closeTo(0, 2), expect.closeTo(1, 2)]);
+    const perto = (rumo: number[], olhar: number[]): number => em(-0.35, 0, { uAguaCriatura: [0, 0, 0, 1], uAguaNado: rumo, uAguaCriaturaDir: olhar })[2];
+    for (const olhar of [[1, 0], [-1, 0], [0, 1]]) expect(perto([1, 0, 1], olhar)).toBeGreaterThan(0.8);
+    expect(perto([-1, 0, 1], [1, 0])).toBe(0);
   });
 
   it('a espuma nasce junto da cauda a qualquer velocidade, e nunca à frente dela', () => {
@@ -216,6 +257,16 @@ describe('o corte no pixel cheio', () => {
     expect(em(0, 1)[0]).toBeCloseTo(0);
     // Nas pontas da faixa do alvo não há mais nada, e sem força também não.
     for (const v of [em(DOBRA_FAIXA, 1), em(-DOBRA_FAIXA, 1), em(0.045, 0)]) expect(Math.max(...v.map(Math.abs))).toBe(0);
+  });
+
+  it('o vinco fraco se parte em arcos: o branco falha em pedaços, e o desvio do fundo não', () => {
+    const branco: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      const r = corte(0.045, 0.45, 0, [PX, 0], PX, [i * 0.13, i * 0.05], [1, 0, 0], 2);
+      branco.push(r[3]);
+      expect(Math.hypot(r[0], r[1])).toBeGreaterThan(0.1);
+    }
+    expect([branco.filter((b) => b < 0.01).length > 10, branco.filter((b) => b > 0.08).length > 10]).toEqual([true, true]);
   });
 
   it('onde duas cristas se cruzam (o anel no V, a curva), o filtro do alvo não risca: nem fio, nem escuro, nem desvio', () => {

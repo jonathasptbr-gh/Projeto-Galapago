@@ -6,7 +6,6 @@ import { GLSL_DOBRA } from '../src/agua_dobra';
 import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
-import { MAX_EPICENTROS_AGUA } from '../src/sim/agua_fluidez';
 import { Glsl, trecho } from './apoio/glsl';
 import { obstaculoNaAgua } from './apoio/obstaculo_agua';
 import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
@@ -79,15 +78,15 @@ describe('a conta do traço', () => {
         tracoCorpo = tracoContorno = 1.0;
         ${trecho(fragmentShader, 'vec2 rel = vAguaXZ - uAguaCriatura.xy;', 'float contato = max(curto')}
         return tracoContorno;
-      }`, ['BEIRA_VIVA', CHAVE_DO_TRACO]).por({ uAguaCriaturaDir: [1, 0], uAguaPatas: [9, 9, 9, 9, 9, 9, 9, 9], uAguaTempo: 0, uAguaEpicentrosN: 1 });
+      }`, ['BEIRA_VIVA', CHAVE_DO_TRACO]).por({ uAguaCriaturaDir: [1, 0], uAguaPatas: [9, 9, 9, 9, 9, 9, 9, 9], uAguaTempo: 0 });
     for (const [eixo, meio] of [[[0, 1], 0.22], [[1, 0], 0.5]] as const) {
-      const branco = (z: number, passo: [number, number] = [0, 9]): number => { animal.por({ uAguaCriatura: [0, 0, z, 1], uAguaEpicentrosDir: [passo, ...Array(MAX_EPICENTROS_AGUA - 1).fill([0, 0])] as number[][] }); return largura(meio, (d) => animal.por({ vAguaXZ: eixo.map((e) => e * (meio + d)) }).funcao<number>('alvo')()); };
+      const branco = (z: number, nada = 0): number => { animal.por({ uAguaCriatura: [0, 0, z, 1], uAguaNado: [1, 0, nada] }); return largura(meio, (d) => animal.por({ vAguaXZ: eixo.map((e) => e * (meio + d)) }).funcao<number>('alvo')()); };
       const fora = branco(1);
       expect(fora).toBeGreaterThan(0.02);
       for (const z of [0.95, 0.9, 0.86, 0.8, 0.5, 0.2]) expect(branco(z), `animal, z ${z}`).toBeLessThan(fora * 1.3);
-      // E quando ela para de nadar: o passo mais novo envelhece, e ele volta do meio para fora.
-      expect(branco(1, [1, 0])).toBe(0);
-      for (let idade = 0.1; idade < 0.7; idade += 0.05) expect(branco(1, [1, idade]), `parou há ${idade}`).toBeLessThan(fora * 1.3);
+      // E quando ela para de nadar, ele volta do meio para fora.
+      expect(branco(1, 1)).toBe(0);
+      for (let nada = 0.1; nada < 1; nada += 0.1) expect(branco(1, nada), `nada ${nada}`).toBeLessThan(fora * 1.3);
     }
   });
 

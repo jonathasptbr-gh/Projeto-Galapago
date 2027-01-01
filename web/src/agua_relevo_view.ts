@@ -44,7 +44,7 @@ import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETID
 import { NO_QUADRADO } from './relevo_view';
 import { DECLARA_DOBRA, FECHA_DOBRA, GLSL_DOBRA } from './agua_dobra';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
-import { criarRastroNaTela, rastroNaTela, suavizarBracos } from './sim/agua_rastro';
+import { avancarNado, criarNado, criarRastroNaTela, rastroNaTela, suavizarBracos } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, campoDaCorDoRio, type CorDoRio, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -207,6 +207,8 @@ export const luzAgua = {
   // O lugar dele, os anéis e o porte (1: o do lobo adulto), que fica depois que ele sai da água.
   uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 1) },
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
+  /** O rumo dela na água (x, z) e quanto ela nada (`avancarNado`). */
+  uAguaNado: { value: new THREE.Vector3(0, 1, 0) },
   uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
   uAguaEpicentrosN: { value: 0 },
   // (força, idade em s) de cada ponto; força negativa: o anel de uma ação.
@@ -260,7 +262,7 @@ export interface FluidezQuadro {
   patas?: readonly number[];
 }
 
-const rastroV = criarRastroNaTela();
+const rastroV = criarRastroNaTela(), nado = criarNado();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
   const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
@@ -272,6 +274,8 @@ function escreverRastro(f: FluidezQuadro): void {
     luzAgua.uAguaEpicentrosDir.value[i].set(info[i * 2] * DESTAQUE_RASTRO, info[i * 2 + 1]);
   }
   luzAgua.uAguaBracosCaixa.value.set(caixa[0], caixa[1], caixa[2]);
+  avancarNado(nado, f.ponta ?? null, (f.criatura?.aneis ?? 0) > 0, f.tempo ?? luzAgua.uAguaTempo.value);
+  luzAgua.uAguaNado.value.set(nado.x, nado.z, nado.quanto);
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
@@ -776,6 +780,7 @@ uniform float uAguaChuvaCamadas;
 uniform float uAguaMarolas;
 uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
+uniform vec3 uAguaNado;
 uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
 uniform float uAguaEpicentrosN;
 uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
@@ -1079,11 +1084,8 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
 #ifdef ${CHAVE_DO_TRACO}
         tracoCorpo = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z);
-        // A força e a idade do passo mais novo; sem rastro, ou com o anel (negativo), ela não nada.
-        vec2 passo = uAguaEpicentrosN > 0.5 ? uAguaEpicentrosDir[int(uAguaEpicentrosN) - 1] : vec2(0.0);
-        float nada = smoothstep(0.55, 0.95, passo.x) * (1.0 - smoothstep(0.1, 0.6, passo.y));
-        // Encolhe para dentro do corpo: somar distância encheria o miolo de branco ao parar.
-        tracoContorno = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z * (1.0 - nada));
+        // Nadando, encolhe para dentro do corpo: somar distância encheria o miolo de branco ao parar.
+        tracoContorno = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z * (1.0 - uAguaNado.z));
 #endif
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
