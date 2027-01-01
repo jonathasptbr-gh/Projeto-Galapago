@@ -28,11 +28,14 @@ export function configurarAguaPlana(e: Pick<EstiloArtistico, 'aguaRasa' | 'aguaM
   uniformsAguaPlana.uPlanaTurva.value.set(e.aguaTurva);
 }
 
-function chavear(m: THREE.Material): void {
-  const d = (m.defines ??= {});
-  if (CHAVE in d === ligada) return;
-  if (ligada) d[CHAVE] = '';
-  else delete d[CHAVE];
+/** Em ordem fixa: o three põe as chaves no nome do programa na ordem em que entraram, e a que sai e volta compilaria outro igual. */
+export const emOrdem = (d: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(d).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+/** Põe ou tira a chave do material da água; só recompila se mudou. */
+export function chavear(m: THREE.Material, chave: string, sim: boolean): void {
+  const d = m.defines ?? {};
+  if (chave in d === sim) return;
+  m.defines = emOrdem(sim ? { ...d, [chave]: '' } : Object.fromEntries(Object.entries(d).filter(([k]) => k !== chave)));
   m.needsUpdate = true;
 }
 
@@ -40,7 +43,7 @@ function chavear(m: THREE.Material): void {
 export function comAguaPlana(m: THREE.Material): void {
   materiais.add(m);
   m.addEventListener('dispose', () => materiais.delete(m));
-  chavear(m);
+  chavear(m, CHAVE, ligada);
 }
 
 export const aguaPlanaLigada = (): boolean => ligada;
@@ -48,7 +51,7 @@ export const aguaPlanaLigada = (): boolean => ligada;
 export function definirAguaPlana(sim: boolean): void {
   ligada = sim;
   if (sim) uniformsAguaPlana.tPlanaRisco.value ??= texturaDoRisco();
-  for (const m of materiais) chavear(m);
+  for (const m of materiais) chavear(m, CHAVE, ligada);
 }
 
 const CORES = `uniform vec3 uPlanaRasa;

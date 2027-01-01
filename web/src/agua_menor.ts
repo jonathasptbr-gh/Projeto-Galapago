@@ -9,7 +9,7 @@
  * A água plana grava outra coisa nas três primeiras, os campos dos desenhos dela, e não tem a quarta nem lê o fundo (`agua_plana`).
  */
 import * as THREE from 'three';
-import { aguaPlanaLigada, GRAVA_AGUA_PLANA } from './agua_plana';
+import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
 import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
@@ -131,20 +131,12 @@ export function tirarTraco(): () => void {
   return () => { comTraco = true; };
 }
 
-function chavear(m: THREE.Material, chave: string, sim: boolean): void {
-  const d = m.defines!;
-  if (chave in d === sim) return;
-  if (sim) d[chave] = '';
-  else delete d[chave];
-  m.needsUpdate = true;
-}
-
 /** Dá à lâmina a gêmea do alvo menor, que devolve. A malha que chega depois já nasce certa: o material é o mesmo. */
 export function comAguaMenor(material: THREE.MeshLambertMaterial): THREE.Material {
   chavear(material, CHAVE_DO_TRACO, temTraco());
   const gemea = new THREE.MeshLambertMaterial().copy(material);
   gemea.name = 'agua_menor';
-  gemea.defines = { ...material.defines, AGUA_MENOR: '' }; // O `copy` do three não os leva.
+  gemea.defines = emOrdem({ ...material.defines, AGUA_MENOR: '' }); // O `copy` do three não os leva.
   gemea.onBeforeCompile = material.onBeforeCompile;
   gemeas.set(material, gemea);
   chavear(material, 'AGUA_COMPOR', aguaMenor.fator > 0);

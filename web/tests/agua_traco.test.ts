@@ -1,7 +1,8 @@
 /** O traço branco da água: onde ele cai, o que o apaga, o que o alvo em 1/3 leva, e a etapa que o tira. */
+import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FRAGMENTO_COMPOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
-import { definirAguaPlana } from '../src/agua_plana';
+import { comAguaMenor, FRAGMENTO_COMPOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
+import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
 import { Glsl } from './apoio/glsl';
@@ -72,6 +73,22 @@ describe('o traço nos materiais', () => {
     expect(CHAVE_DO_TRACO in materialAguaRasa(undefined, { fixa }).defines!, 'o chunk que chega no Artístico').toBe(false);
     definirAguaPlana(false);
     expect(quadro()).toBe(true);
+    m.dispose();
+  });
+
+  it.each([false, true])('o MODO que vai e volta deixa as chaves na mesma ordem, na lâmina e na gêmea (o three compilaria outro programa); abre no Artístico: %s', (plana) => {
+    definirAguaPlana(plana);
+    prepararAguaMenor(720, 1280, true);
+    const m = new THREE.MeshLambertMaterial(), ordem = (): string[] => [m, gemea].map((x) => Object.keys(x.defines!).join());
+    m.defines = { BEIRA_VIVA: '' };
+    const gemea = comAguaMenor(m) as THREE.MeshLambertMaterial;
+    comAguaPlana(gemea);
+    comAguaPlana(m);
+    const ir = (sim: boolean): string[] => { definirAguaPlana(sim); prepararAguaMenor(720, 1280, true); return ordem(); };
+    const aqui = ordem(), la = ir(!plana);
+    expect(la).not.toEqual(aqui);
+    expect(ir(plana)).toEqual(aqui);
+    expect(ir(!plana)).toEqual(la);
     m.dispose();
   });
 
