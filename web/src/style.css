@@ -7,6 +7,11 @@
   --gold: #ffe066;
   --green: #7ee06a;
   --red: #ef7c6a;
+  --letra: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* O VIDRO: o brilho que corre pela placa, o fundo que segura o texto sobre céu claro ou neve, e a quina acesa. */
+  --vidro-brilho: linear-gradient(145deg, rgba(255,255,255,0.26), rgba(255,255,255,0.05) 38%, rgba(255,255,255,0.03) 62%, rgba(255,255,255,0.15));
+  --vidro-fundo: rgba(10, 24, 19, 0.36);
+  --vidro-quina: inset 0 1px 0.5px rgba(255,255,255,0.6), inset 1px 0 0.5px rgba(255,255,255,0.2), inset 0 -1px 0.5px rgba(255,255,255,0.22), inset 0 0 14px rgba(255,255,255,0.07);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1a14; }
@@ -25,36 +30,79 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
 
-.brand { font-size: 9px; letter-spacing: 0.16em; color: var(--dim); }
-/* R15b: no topo só o ⚙, à direita da barra (o espaço de `barra.topo.direita_px`). */
+/*
+ * O vidro embaça o que está atrás só no menu e no painel aberto, e uma vez por placa: durante o jogo nada usa `backdrop-filter`.
+ * Sem ele no navegador, o fundo fica mais fechado.
+ */
+.vidro, #configPanel {
+  background: var(--vidro-brilho), var(--vidro-fundo);
+  border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: var(--vidro-quina), 0 10px 28px rgba(0,0,0,0.3);
+  -webkit-backdrop-filter: blur(9px) saturate(1.5); backdrop-filter: blur(9px) saturate(1.5);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --vidro-fundo: rgba(10, 24, 19, 0.78); }
+}
+
+/* R15b: no topo só o ⚙, à direita da barra. */
 #config {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
-  width: 30px; height: 30px; padding: 0;
-  border: 1px solid var(--line); border-radius: 8px;
-  background: var(--panel); color: var(--ink); backdrop-filter: blur(5px);
-  font-size: 15px; line-height: 1; pointer-events: auto;
+  width: 36px; height: 36px; padding: 0;
+  border: 1px solid rgba(255,255,255,0.2); border-radius: 50%;
+  background: var(--vidro-brilho), rgba(10, 24, 19, 0.5); box-shadow: var(--vidro-quina);
+  color: #fff; font-size: 17px; line-height: 1; pointer-events: auto;
 }
-#config:active { background: rgba(255,224,102,0.18); }
+/* O dedo acerta o ⚙ com folga. */
+#config::before { content: ''; position: absolute; inset: -6px; }
+#config:active { background: var(--vidro-brilho), rgba(255,224,102,0.35); }
 /* Versão nova publicada: um ponto dourado no ⚙ (o ATUALIZAR fica dentro). */
 #config.desatualizada::after {
-  content: ''; position: absolute; top: -3px; right: -3px;
-  width: 7px; height: 7px; border-radius: 50%; background: #ffb36b;
+  content: ''; position: absolute; top: -1px; right: -1px;
+  width: 8px; height: 8px; border-radius: 50%; background: #ffb36b;
 }
-/* R15b: os detalhes (antes no cartão do topo) no cabeçalho de ⚙, sob OPÇÕES · VERSÃO. */
-#detalhes {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; flex: none;
-  padding: 4px 3px 6px; border-bottom: 1px solid var(--line);
-  font-size: 10px; letter-spacing: 0.02em; color: #cfe6ff;
+
+/* O MENU INICIAL: por cima do jogo já carregado. O animal fica no meio da tela; em pé, os botões embaixo; deitado, à esquerda. */
+#menu {
+  position: fixed; inset: 0; z-index: 7; pointer-events: auto; touch-action: none; user-select: none;
+  font-family: var(--letra); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.55);
+  background: linear-gradient(180deg, rgba(3,12,8,0.42), rgba(3,12,8,0) 24%, rgba(3,12,8,0) 64%, rgba(3,12,8,0.5));
 }
-#detalhes > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#version { grid-column: 1 / -1; color: #ffb36b; user-select: text; }
-#version:not(.desatualizada) { display: none; }
-#lua { color: var(--dim); }
-#fps, #fpsPotencial { color: rgba(220,245,220,0.55); }
+#menu[hidden], .noMenu #config, .noMenu #bar, .noMenu #icone, .noMenu #voltarAoMenu { display: none; }
+/* Com as opções abertas, sai: o vidro não fica sobre vidro. */
+#menu:has(~ #configPanel.on) #menuForm { visibility: hidden; }
+#menuForm {
+  position: absolute; inset: 0;
+  display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto; gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+#menuTitulo h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.15; }
+#aberturaVersao { font-size: 11px; color: rgba(255,255,255,0.8); }
+#menuSemente { width: 168px; }
+#menuSemente .vidro { display: grid; grid-template-columns: minmax(0, 1fr) 44px; border-radius: 18px; overflow: hidden; }
+#menuSemente label { grid-column: 1; padding: 6px 0 0 13px; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: rgba(255,255,255,0.82); }
+#sementeCampo {
+  grid-column: 1; min-width: 0; height: 29px; padding: 0 0 5px 13px; border: 0; background: none;
+  font: 600 16px var(--letra); font-variant-numeric: tabular-nums; color: #fff; text-shadow: inherit;
+}
+#sementeCampo:focus { outline: none; }
+#menuSemente .vidro:focus-within { border-color: var(--gold); }
+#sementeSorteio { grid-area: 1 / 2 / 3 / 3; padding: 0; border: 0; background: rgba(255,255,255,0.08); color: #fff; }
+#sementeSorteio svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#sementeAviso { padding: 5px 4px 0; font-size: 12px; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
+#sementeAviso:empty { display: none; }
+#menuBotoes { grid-area: 3 / 1 / 4 / 3; display: grid; gap: 10px; width: 100%; max-width: 380px; justify-self: center; }
+#menuBotoes button { font-family: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0.05em; color: #fff; text-shadow: inherit; }
+#menuAnimais { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 24px; }
+#menuBotoes #menuAnimais button { flex: 1 1 auto; min-height: 44px; padding: 0 9px; font-size: 13px; letter-spacing: 0.02em; white-space: nowrap; border: 0; border-radius: 20px; background: none; }
+#menuBotoes #menuAnimais button[aria-pressed='true'] { background: rgba(255,255,255,0.9); color: #10231b; text-shadow: none; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+#menuJogar, #menuOpcoes { min-height: 50px; border-radius: 26px; }
+#menuBotoes #menuJogar { min-height: 60px; border-radius: 30px; font-size: 20px; font-weight: 700; letter-spacing: 0.12em; background: var(--vidro-brilho), rgba(232, 168, 40, 0.62); }
+#menu button:active { filter: brightness(1.25); }
+#menu button:focus-visible, #configPanel button:focus-visible, .grupo > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* Painel de opções: no topo, centrado, dentro das áreas seguras e da altura
-   VISÍVEL da tela (dvh; --altura-tela vem do innerHeight pelo hud.ts). Passou
+   VISÍVEL da tela (dvh; --altura-tela vem do innerHeight pelo painel_opcoes.ts). Passou
    da altura, a lista rola por dentro — nunca cortado na base. */
 #configFundo {
   position: fixed; inset: 0; pointer-events: auto; touch-action: none;
@@ -65,90 +113,101 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #configFundo[hidden] { display: none; }
 #configPanel {
   --margem-painel: 8px;
+  --vidro-fundo: rgba(9, 21, 16, 0.6);
   position: fixed;
   top: calc(var(--margem-painel) + env(safe-area-inset-top));
   /* No meio da área segura: deitado, o recorte da câmera fica de um lado só. */
   left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2); transform: translateX(-50%);
-  width: min(calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)), 340px);
+  width: min(calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)), 380px);
   max-height: calc(var(--altura-tela, 100dvh) - 2 * var(--margem-painel)
                    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding: 6px 7px 7px;
-  background: rgba(6, 17, 12, 0.92); border: 1px solid var(--line);
-  border-radius: 11px; display: none; pointer-events: auto;
-  backdrop-filter: blur(5px); z-index: 9;
-  flex-direction: column; gap: 6px;
+  padding: 10px; border-radius: 24px;
+  font-family: var(--letra); color: #fff;
+  display: none; pointer-events: auto; z-index: 9;
+  flex-direction: column; gap: 8px;
 }
 #configPanel.on { display: flex; }
 #configTopo { display: flex; align-items: center; gap: 8px; flex: none; }
-#versaoBox { flex: 1; min-width: 0; padding-left: 3px; }
-.configTitulo { font-size: 9px; letter-spacing: 0.18em; color: var(--dim); }
+#versaoBox { flex: 1; min-width: 0; padding-left: 8px; }
+.configTitulo { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; }
 #configPanel #configFechar {
-  flex: none; width: 44px; min-height: 44px; padding: 0;
-  font-size: 15px; text-align: center; color: var(--ink);
+  flex: none; width: 44px; min-height: 44px; padding: 0; border-radius: 50%;
+  font-size: 17px; text-align: center;
 }
 #configLista {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch; touch-action: pan-y;
-  display: grid; gap: 6px; align-content: start;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y; border-radius: 16px;
+  display: grid; gap: 8px; align-content: start;
 }
-.grupo { border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,0.02); }
+.grupo { border-radius: 16px; background: rgba(255,255,255,0.09); }
 .grupo > summary {
-  list-style: none; display: flex; align-items: center; min-height: 44px;
-  padding: 0 10px; cursor: pointer; user-select: none;
-  font-size: 10px; letter-spacing: 0.14em; color: var(--ink);
+  list-style: none; display: flex; align-items: center; min-height: 48px;
+  padding: 0 14px; cursor: pointer; user-select: none; border-radius: 16px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.05em;
 }
 .grupo > summary::-webkit-details-marker { display: none; }
 .grupo > summary::after {
-  content: '▸'; margin-left: auto; font-size: 13px; color: var(--dim);
+  content: '▸'; margin-left: auto; font-size: 15px; color: rgba(255,255,255,0.7);
   transition: transform 0.15s ease;
 }
 .grupo[open] > summary { color: var(--gold); }
 .grupo[open] > summary::after { transform: rotate(90deg); color: var(--gold); }
-.grupo > summary:active { background: rgba(255,224,102,0.12); border-radius: 8px; }
-.grupoCorpo { display: grid; gap: 5px; padding: 0 7px 7px; font-size: 9px; color: var(--dim); letter-spacing: 0.04em; }
-.subgrupo { display: grid; gap: 5px; }
+.grupo > summary:active { background: rgba(255,255,255,0.12); }
+.grupoCorpo { display: grid; gap: 6px; padding: 0 8px 8px; font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.82); }
+.subgrupo { display: grid; gap: 6px; }
 .subgrupo[hidden] { display: none; }
 /* TESTES DA VERSÃO: sem botão nenhum, o título não fica solto; o próximo botão o traz de volta. */
 #testesBox:not(:has(button)) { display: none; }
-.subgrupo + .subgrupo { border-top: 1px solid var(--line); padding-top: 6px; }
-.subtitulo { font-size: 8px; letter-spacing: 0.18em; color: var(--dim); padding: 0 2px; }
+.subgrupo + .subgrupo { border-top: 1px solid rgba(255,255,255,0.16); padding-top: 8px; }
+.subtitulo { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; padding: 0 6px; }
 #configPanel button {
-  width: 100%; min-height: 40px; padding: 8px 9px;
-  font: inherit; font-size: 9px; color: var(--ink);
-  background: rgba(255,255,255,0.05); border: 1px solid var(--line);
-  border-radius: 8px; text-align: left;
+  width: 100%; min-height: 44px; padding: 9px 12px;
+  font: 500 13px/1.3 var(--letra); color: #fff;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 13px; text-align: left;
 }
 #configPanel button.on { border-color: var(--gold); color: var(--gold); }
-#configPanel button:active { background: rgba(255,224,102,0.18); }
-#configPanel button:disabled { opacity: 0.4; }
-#configPanel #record { text-align: center; color: var(--dim); }
+#configPanel button:active { background: rgba(255,224,102,0.24); }
+#configPanel button:disabled { opacity: 0.45; }
+#configPanel #record, #configPanel #voltarAoMenu { text-align: center; }
 #configPanel #versaoAtualizar { flex: none; text-align: center; border-color: var(--gold); color: var(--gold); }
 #configPanel #versaoAtualizar[hidden] { display: none; }
+/* DESENVOLVEDOR: à parte, na base. */
+#grupoDesenvolvedor { margin-top: 8px; background: rgba(0,0,0,0.24); }
+#grupoDesenvolvedor > summary { color: rgba(255,255,255,0.72); }
+#grupoDesenvolvedor .grupo > summary { min-height: 44px; font-size: 12px; }
+#detalhes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 0 6px 4px;
+  font-variant-numeric: tabular-nums;
+}
+#detalhes > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#version { grid-column: 1 / -1; color: #ffb36b; user-select: text; }
+#version:not(.desatualizada) { display: none; }
 /* Dica do teclado: só no computador (`body.teclado`, ver src/teclado.ts). */
-#tecladoDica { display: none; font-size: 9px; color: var(--dim); }
-.grupo .dica { font-size: 9px; color: var(--dim); padding: 0 2px; }
+#tecladoDica { display: none; padding: 0 6px; }
+.grupo .dica { padding: 0 6px; }
+.grupo .dica:empty { display: none; }
 body.teclado #tecladoDica { display: block; }
 
-#relevoInfo { padding: 0 2px; }
-#sementeInfo, #versaoInfo { padding: 2px 2px 0; color: var(--gold); user-select: text; }
-#versaoInfo { font-size: 11px; padding: 1px 0 0; }
-#tempoBox label, #sensTracoBox label, #somVolumeBox label { display: block; padding: 0 2px; }
+#relevoInfo { padding: 0 6px; }
+#sementeInfo { padding: 2px 6px 0; color: var(--gold); user-select: text; }
+#versaoInfo { font-size: 12px; color: rgba(255,255,255,0.8); user-select: text; }
+#tempoBox label, #sensTracoBox label, #somVolumeBox label { display: block; padding: 4px 6px 0; }
 #tempoBox b, #sensTracoBox b, #somVolumeBox b { color: var(--gold); font-weight: 600; }
 #velocidade, #sensTraco, #somVolume {
-  -webkit-appearance: none; appearance: none; width: 100%; height: 22px;
-  margin: 0; background: transparent; touch-action: pan-y;
+  -webkit-appearance: none; appearance: none; width: calc(100% - 12px); height: 34px;
+  margin: 0 6px; background: transparent; touch-action: pan-y;
 }
 #velocidade::-webkit-slider-runnable-track, #sensTraco::-webkit-slider-runnable-track, #somVolume::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.18);
+  height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28);
 }
 #velocidade::-webkit-slider-thumb, #sensTraco::-webkit-slider-thumb, #somVolume::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 17px; height: 17px; margin-top: -6.5px;
-  border-radius: 50%; border: none; background: var(--gold);
-  box-shadow: 0 0 0 3px rgba(255, 224, 102, 0.18);
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px;
+  border-radius: 50%; border: none; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.4);
 }
-#velocidade::-moz-range-track, #sensTraco::-moz-range-track, #somVolume::-moz-range-track { height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
+#velocidade::-moz-range-track, #sensTraco::-moz-range-track, #somVolume::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
 #velocidade::-moz-range-thumb, #sensTraco::-moz-range-thumb, #somVolume::-moz-range-thumb {
-  width: 17px; height: 17px; border: none; border-radius: 50%; background: var(--gold);
+  width: 24px; height: 24px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.4);
 }
 
 /* FPS NA TELA: no canto. */
@@ -180,62 +239,30 @@ body.teclado #tecladoDica { display: block; }
 #loading.err { color: #ff9a7a; }
 #cargaDenovo, #cargaAssim { display: block; margin: 16px auto 0; font: inherit; padding: 10px 16px; }
 
-/* S1: tela de abertura — o campo da semente antes de entrar no jogo. */
-#abertura {
-  position: fixed; inset: 0; z-index: 11; display: grid; place-items: center;
-  padding: 16px; background: #0e1a14;
-}
-#abertura[hidden] { display: none; }
-#aberturaForm {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
-  width: min(100%, 320px); box-sizing: border-box; padding: 14px 14px 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
-}
-#aberturaForm label { font-size: 9px; letter-spacing: 0.18em; color: var(--dim); }
-.aberturaLinha { display: flex; gap: 6px; }
-#sementeCampo {
-  flex: 1; min-width: 0; padding: 9px 10px;
-  font: inherit; font-size: 18px; color: var(--gold); letter-spacing: 0.06em;
-  background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 8px;
-}
-#sementeCampo:focus { outline: none; border-color: var(--gold); }
-#aberturaForm button {
-  font: inherit; font-size: 10px; letter-spacing: 0.06em; color: var(--ink);
-  background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 8px;
-  padding: 9px 10px;
-}
-#aberturaForm button:active { background: rgba(255,224,102,0.18); }
-#aberturaForm #sementeEntrar { border-color: var(--gold); color: var(--gold); font-size: 12px; }
-#sementeAviso { min-height: 1em; font-size: 10px; color: var(--red); overflow-wrap: anywhere; }
-#sementeAviso:empty { display: none; }
-.aberturaDica { font-size: 9px; color: var(--dim); overflow-wrap: anywhere; }
-
 /*
  * R43: o CELULAR DEITADO — largura de sobra e pouca altura. A faixa de girar fica mais baixa,
  * e os painéis trocam altura por largura. A tela larga do computador (alta) não entra aqui.
  */
 @media (orientation: landscape) and (max-height: 540px) {
   #bar { height: calc(56px + env(safe-area-inset-top)); }
-  /* O dedo acerta o ⚙ com folga até a quina. */
-  #config::before { content: ''; position: absolute; inset: -9px; }
 
   #configPanel {
     --margem-painel: 6px;
-    width: min(calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)), 720px);
-    display: none; grid-template-columns: minmax(0, 1fr) 190px; grid-template-rows: auto auto minmax(0, 1fr); gap: 6px 8px;
+    width: min(calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)), 680px);
+    grid-template: auto auto 1fr / minmax(0, 1fr) 190px;
   }
   #configPanel.on { display: grid; }
   /* O ✕ fica na quina do ⚙, sob o mesmo polegar. */
-  #configTopo, #detalhes, #versaoAtualizar { grid-column: 2; }
-  #configPanel #detalhes { grid-template-columns: 1fr; align-content: start; border-bottom: 0; }
+  #configTopo, #versaoAtualizar { grid-column: 2; }
   #configLista { grid-column: 1; grid-row: 1 / -1; }
   .grupoCorpo, .subgrupo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grupoCorpo > :not(button), .subgrupo > :not(button) { grid-column: 1 / -1; }
-
-  /* Com o teclado aberto sobra uma tira: a tela de abertura rola, e o campo fica no alto. */
-  #abertura {
-    overflow-y: auto;
-    padding: 8px calc(16px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
-  }
-  #aberturaForm { width: min(100%, 460px); gap: 6px; padding: 10px 14px; }
+}
+/* O MENU numa tela mais larga que alta, a do computador também: os botões à esquerda do animal. */
+@media (orientation: landscape) {
+  #menu { background: linear-gradient(90deg, rgba(3,12,8,0.5), rgba(3,12,8,0) 38%); }
+  #menuForm { grid-template: auto 1fr / 236px 1fr; gap: 10px 0; }
+  #menuSemente { justify-self: end; }
+  #menuBotoes { grid-area: 2 / 1 / 3 / 2; align-self: end; gap: 8px; }
+  #menuAnimais { display: grid; grid-template-columns: repeat(2, auto); }
 }

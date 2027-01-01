@@ -67,7 +67,7 @@ O pontilhado e a marca do destino são desenhados numa cena própria **depois** 
 
 - **Começa à frente do corpo** (`inicioDoPontilhado`): `FOLGA_CORPO` vezes o comprimento dela, na escala do corpo, contado do centro do corpo. Perto do destino, o último ponto também respeita a folga.
 - **Cor:** um creme só para pontos, anel e diamante (`COR_CAMINHO`), lido na grama, na noite e na neve.
-- **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › CONTROLE E CÂMERA, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.
+- **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › DESENVOLVEDOR, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.
 
 **Conferir:** `caminho_por_cima.test.ts` e `caminho_corpo_cor.test.ts`.
 

@@ -15,7 +15,7 @@ import { BatidaPassada } from '../src/sim/som';
 import { TAU } from '../src/sim/vec';
 
 const D = DADOS.bola, FASES = Array.from({ length: 48 }, (_, i) => i / 48), DT = 1 / 60;
-const POSES: NomePose[] = ['parado', 'andar', 'correr', 'pular', 'pousar', 'nadar', 'comer'];
+const POSES: NomePose[] = ['parado', 'andar', 'correr', 'pular', 'pousar', 'nadar', 'comer', 'dormir'];
 const marcha = (n: NomePose): Marcha | undefined => { const m = n === 'andar' || n === 'correr' ? D.marchas[n] : null; return m ? { passada: m.passada_m, apoio: m.apoio, alto: m.alto_m } : undefined; };
 const nova = (): AtorDeForma => new AtorDeForma('bola', BOLA, D);
 const posar = (a: AtorDeForma, n: NomePose, f: number, alvo = 0): void => a.corpo.aplicar(BOLA.pose(n, f, { marcha: marcha(n), alvo }));

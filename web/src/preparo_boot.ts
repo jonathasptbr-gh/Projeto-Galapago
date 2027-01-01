@@ -240,29 +240,3 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     },
   };
 }
-
-type FazerPreparo = (semente: number, origem: [number, number], edicoes: readonly EdicaoRelevo[]) => PreparoBoot;
-/**
- * Um mundo pedido por vez: `adiantar` faz o previsto; `entrar` devolve o que já
- * corre, se é o mesmo e não falhou, ou larga aquele e pede o certo. Depois da
- * entrada nada fica preso aqui (são dezenas de MB).
- */
-export function umPedidoPorVez(fazer: FazerPreparo): { adiantar: FazerPreparo; entrar: FazerPreparo } {
-  let atual: { chave: string; preparo: PreparoBoot } | null = null;
-  const adiantar: FazerPreparo = (semente, origem, edicoes) => {
-    const chave = JSON.stringify([semente, origem, edicoes]);
-    if (atual?.chave !== chave || atual.preparo.falhou) {
-      atual?.preparo.largar();
-      atual = { chave, preparo: fazer(semente, origem, edicoes) };
-    }
-    return atual.preparo;
-  };
-  return {
-    adiantar,
-    entrar: (...pedido) => {
-      const preparo = adiantar(...pedido);
-      atual = null;
-      return preparo;
-    },
-  };
-}

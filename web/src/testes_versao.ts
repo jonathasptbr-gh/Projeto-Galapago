@@ -11,6 +11,7 @@ import { apagarPreferencia } from './armazenamento';
  * lê, e a abertura apaga. O save (as crateras) tem outra chave.
  */
 export const CHAVES_APOSENTADAS: readonly string[] = [
+  'galapago-semente-ultima',
   'galapago-teste-nitidez', 'galapago-teste-fxaa-alta', 'galapago-teste-lamina-minima', 'galapago-teste-cartao-ajustado',
   'galapago-teste-cartao-ajustado-copas', 'galapago-teste-cartao-ajustado-copas-ac7c', 'galapago-teste-ordem-opacos', 'galapago-teste-mediump',
   'galapago-teste-atributos-compactos', 'galapago-teste-copa-caida', 'galapago-teste-sub-bosque',

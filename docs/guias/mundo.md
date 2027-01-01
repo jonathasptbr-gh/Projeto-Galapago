@@ -178,15 +178,24 @@ A simulação anda em px locais da janela e o campo em float64: longe da origem,
 
 ## Semente e abertura
 
-Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
+Arquivos: `abertura.ts`, `menu.ts`, `sim/lugar_de_dormir.ts`, `sim/mapa/semente.ts`
 
 Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
-- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16).
-- **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
-- **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
-Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo. **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
+- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, sem menu, no canto `?x=&z=` se houver (alinhado a 16).
+- **Sem semente** (o PWA abre assim), o jogo abre num mundo sorteado, com o [menu](#menu-inicial) por cima. `?menu=<semente>` abre o menu naquele mundo. O canto da URL é ignorado.
+- **Link com semente inválida** abre o menu com o aviso.
+Caixa e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Jogando, a URL recebe semente e canto, então recarregar volta ao mesmo mundo; no menu ela fica sem eles.
 
-**Conferir:** teste `semente`; e2e `abertura`.
+**VOLTAR AO MENU** (⚙) grava as edições e abre o menu neste mundo; **TROCAR SEMENTE** (⚙ › MUNDO E SAVE), num sorteado. Há um save por semente: trocar não apaga o de outra.
+
+### Menu inicial
+- **O fundo é o jogo** já carregado, na câmera mais próxima: vento, água e luz seguem, e o animal dorme. A camada do menu pega os toques, e o teclado do jogo não ouve (`noMenu`).
+- **Onde ele dorme** (`lugarDeDormir`): a até 20 u do meio da janela, chão seco e quase plano, sem nada sólido nem moita em volta, e a vista livre de morro, copa baixa e capim alto até a câmera.
+  - Prefere clareira, sol, água ou árvore ao fundo. São rodadas cada vez menos exigentes (`BUSCAS`); sem lugar, dorme onde nasceu.
+- **Animal:** os que se jogam (`ANIMAIS`), cada um com a sua pose de dormir; o escolhido aparece na hora e vale nas próximas aberturas.
+- **JOGAR** acorda o animal ali mesmo e afasta a vista, sem recarregar. Com outra semente na caixa, carrega aquele mundo e começa nele.
+
+**Conferir:** testes `semente`, `lugar_de_dormir` e `sistema_criatura`; e2e `abertura`.
 
 ## Edições do relevo e save
 

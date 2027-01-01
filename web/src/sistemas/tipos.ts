@@ -16,7 +16,7 @@ import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
-import type { Medidas } from '../sim/animal';
+import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
 import type { Gesto, Segurar } from '../sim/caminho';
@@ -222,6 +222,8 @@ export interface FaceDaCamera {
   olharPara(yaw: number): void;
   /** A altura da vista (m), nos limites da pinça. */
   zoom(altura: number): void;
+  /** Vai a essa altura em `s` segundos; a pinça a interrompe. */
+  irAoZoom(altura: number, s: number): void;
   /** Vai ao ponto da cena, sem a mola. */
   focar(x: number, y: number, z: number): void;
   /** O tranco do esbarrão. */
@@ -288,6 +290,12 @@ export interface FaceDaCriatura {
   readonly comandos: Comandos;
   /** Pula sozinha o que a rota encontra. */
   ligarPuloAuto(on: boolean): void;
+  /** O animal que o jogador quer ser: vale já, e nas próximas aberturas. */
+  escolher(animal: Animal): void;
+  /** Deita-se onde está e dorme, ou acorda e se levanta. */
+  dormir(on: boolean): void;
+  /** Como ela abre o mato: a largura, em partes da do lobo, e, se o corpo encosta em mais de um ponto, onde. */
+  noMato(): readonly [number, (readonly Ponto[])?];
   /** O desenho dela: o nó da cena, os pés, o passo que soa e o pelo. */
   ator(): Ator;
   /** O que o animal que ela é mede. */

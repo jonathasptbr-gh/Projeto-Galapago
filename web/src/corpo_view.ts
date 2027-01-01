@@ -34,6 +34,7 @@ export interface QuadroDoCorpo {
   readonly fracao: number;
   /** Corre ou voa por cima da água. */
   readonly naLamina: boolean;
+  readonly dorme?: boolean;
   /** Do meio dele à coisa mais perto que o barra (m). */
   folga(): number;
 }
@@ -83,7 +84,7 @@ export class CorpoView {
       andou: andou ? passoPx / PX : 0, vel: this.marcha / PX,
       // Recuando para pôr a boca na fruta, ele anda de costas.
       recua: corpo.fazendo() !== null && andou !== null && andou.x * corpo.olhar.x + andou.z * corpo.olhar.y < 0,
-      noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.foraDoChao() && !q.naLamina, salto: corpo.pulo(), voo: corpo.voo(), ar: visto.z / PX + this.solto, chaoEm: this.plano, surgiu: andou === null, folga: q.folga,
+      noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.foraDoChao() && !q.naLamina, dorme: q.dorme, salto: corpo.pulo(), voo: corpo.voo(), ar: visto.z / PX + this.solto, chaoEm: this.plano, surgiu: andou === null, folga: q.folga,
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
     return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + this.meio, andou, pousos };
