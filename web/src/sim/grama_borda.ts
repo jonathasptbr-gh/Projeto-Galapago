@@ -28,39 +28,28 @@ export function pesNoQuadrado(pes: ReadonlyMap<number, number>, x0: number, z0: 
 
 type Onde = (x: number, z: number) => boolean;
 
-/** Os aros (u) em volta do pé em que se procura a linha, e os pontos de cada um. */
+/** Os aros (u) em volta do pé em que se procura a linha, e os pontos de cada um: o rumo, o raio e o deslocamento. */
 const AROS = [0.14, 0.32, 0.55, 0.85, 1.2] as const, PONTOS = 12;
-const VOLTA = AROS.map((r, a) => Array.from({ length: PONTOS }, (_, i) => {
+const VOLTA = Float64Array.from(AROS.flatMap((r, a) => Array.from({ length: PONTOS }, (_, i) => {
   const t = ((i + (a % 2) / 2) * 2 * Math.PI) / PONTOS;
-  return [Math.cos(t), Math.sin(t), r] as const;
-}));
-
+  return [Math.cos(t) * r, Math.sin(t) * r, Math.cos(t) / r, Math.sin(t) / r];
+}).flat()));
 /** Os aros que dizem primeiro se há linha por perto. */
 const SONDA = [4, 2] as const;
 
-/** As casas por unidade da lembrança da linha: uma fração do menor aro, na grade do mundo, para toda região ler o mesmo. */
-const CASAS = 10;
-/** `onde` lembrado por casa na área: os aros de plantas vizinhas passam pelas mesmas casas. Fora da área, a própria conta. */
-export function lembrarOnde(onde: Onde, x0: number, z0: number, largura: number, altura: number): Onde {
-  const i0 = Math.round(x0 * CASAS), j0 = Math.round(z0 * CASAS), nx = Math.ceil(largura * CASAS) + 1, nz = Math.ceil(altura * CASAS) + 1, lido = new Uint8Array(nx * nz);
-  return (x, z) => {
-    const i = Math.round(x * CASAS), j = Math.round(z * CASAS), a = i - i0, b = j - j0;
-    if (a < 0 || b < 0 || a >= nx || b >= nz) return onde(i / CASAS, j / CASAS);
-    const q = b * nx + a;
-    return (lido[q] ||= onde(i / CASAS, j / CASAS) ? 2 : 1) === 2;
-  };
-}
-
-/** Quão perto da linha está o ponto (1 nela, 0 além do último aro), e para que lado fica o que não é `aqui` (unitário; 0, 0 sem lado). */
-export function beirada(aqui: Onde, x: number, z: number): { perto: number; dx: number; dz: number } {
-  let soma = 0, dx = 0, dz = 0;
+/** Quão perto da linha está o ponto (1 nela, 0 além do último aro), e para que lado fica o que não é `aqui` (unitário; 0, 0 sem lado). `aqui`: `onde` responde `vale`. */
+export function beirada(onde: Onde, x: number, z: number, vale = true): { perto: number; dx: number; dz: number } {
+  let soma = 0, dx = 0, dz = 0, linha = false;
   // A maioria está longe: dois aros inteiros sem linha bastam.
-  if (SONDA.every((a) => VOLTA[a].every(([c, s, r]) => aqui(x + c * r, z + s * r)))) return { perto: 0, dx, dz };
-  for (const aro of VOLTA) {
+  for (let s = 0; s < SONDA.length && !linha; s++) for (let i = SONDA[s] * PONTOS * 4, fim = i + PONTOS * 4; i < fim; i += 4) {
+    if (onde(x + VOLTA[i], z + VOLTA[i + 1]) !== vale) { linha = true; break; }
+  }
+  if (!linha) return { perto: 0, dx, dz };
+  for (let a = 0, i = 0; a < AROS.length; a++) {
     let n = 0;
-    for (const [c, s, r] of aro) {
-      if (aqui(x + c * r, z + s * r)) continue;
-      n++; dx += c / r; dz += s / r;
+    for (const fim = i + PONTOS * 4; i < fim; i += 4) {
+      if (onde(x + VOLTA[i], z + VOLTA[i + 1]) === vale) continue;
+      n++; dx += VOLTA[i + 2]; dz += VOLTA[i + 3];
     }
     soma += Math.min(1, (2 * n) / PONTOS);
   }
@@ -128,17 +117,19 @@ const DE_DENTRO = 0.68;
 const DE_FORA: readonly [number, number] = [0.85, 0.07];
 
 /**
- * As touceirinhas soltas de uma área: fios que cobrem a linha e seguem para fora dela, mais ralos, mais baixos e mais tombados. `podeCair`: o
- * ponto é de beira de gramado (`aros`: a mesma `grama`, lembrada), onde solto nasce (em terra, fora de pedra e de parede)?
+ * As touceirinhas soltas de uma área: fios que cobrem a linha e seguem para fora dela, mais ralos, mais baixos e mais tombados. `daBeira`: o
+ * ponto está onde a linha pode passar? `podeCair`: nele o solto nasce (em terra, fora de pedra e de parede)? `aros`: a mesma `grama`, lembrada.
  */
-export function* fiosSoltos(grama: Onde, aros: Onde, podeCair: Onde, x0: number, z0: number, largura: number, altura: number): Generator<Pedaco[]> {
+export function* fiosSoltos(grama: Onde, aros: Onde, daBeira: Onde, podeCair: Onde, x0: number, z0: number, largura: number, altura: number): Generator<Pedaco[]> {
   for (let j = Math.floor(z0 / CASA); j < (z0 + altura) / CASA; j++) for (let i = Math.floor(x0 / CASA); i < (x0 + largura) / CASA; i++) {
     const r = (k: number): number => hash2(i, j, SAL + 128 + k);
     const x = (i + r(0)) * CASA, z = (j + r(1)) * CASA;
-    if (x < x0 || z < z0 || x >= x0 + largura || z >= z0 + altura || !podeCair(x, z)) continue;
-    const dentro = grama(x, z), b = beirada(dentro ? aros : (u, v) => !aros(u, v), x, z), c = b.perto;
+    if (x < x0 || z < z0 || x >= x0 + largura || z >= z0 + altura || !daBeira(x, z)) continue;
+    const dentro = grama(x, z), b = beirada(aros, x, z, dentro), c = b.perto;
     const mancha = ruidoValor(x / MANCHA, z / MANCHA, SAL);
     if (r(2) > (dentro ? (c - DE_DENTRO) * 3 : smoothstep(DE_FORA[1], DE_FORA[0], c) * (0.45 + 1.1 * mancha))) continue;
+    // Por último, o que mais custa: poucas casas chegam aqui.
+    if (!podeCair(x, z)) continue;
     // De fora, a linha fica para trás.
     const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = (dentro ? 1 : 2) + Math.floor(r(3) * (dentro ? 2 : 2.8 - 1.8 * c)), fios: Pedaco[] = [];
     for (let k = 0; k < n; k++) {

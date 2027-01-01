@@ -39,7 +39,7 @@ import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
-import { chaveDoPe, fioNaBorda, fiosSoltos, lembrarOnde, painelNaBorda, type NaBorda } from './grama_borda';
+import { chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda, type NaBorda } from './grama_borda';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -388,9 +388,9 @@ const BORDA_POR_U = 8, BORDA_FOLGA = 2;
 /**
  * Nasce grama no ponto? `k`: o fator da grama já com o recorte da borda (a linha é a mesma de `gramaNaBorda`), lido uma vez por
  * ponto de uma grade do mundo (a mesma em qualquer região), só onde se pergunta: cada planta da beira pergunta dezenas de
- * vezes, quase sempre nos mesmos lugares.
+ * vezes, quase sempre nos mesmos lugares. `aros` responde pelo ponto da grade mais perto: basta a quem só procura a linha em volta.
  */
-function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [number, number], largura: number, altura: number): (x: number, z: number) => boolean {
+function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [number, number], largura: number, altura: number): { nasce: (x: number, z: number) => boolean; aros: (x: number, z: number) => boolean } {
   const nx = (largura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1, nz = (altura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1;
   const lido = new Float32Array(nx * nz).fill(NaN), ox = x0 - BORDA_FOLGA, oz = z0 - BORDA_FOLGA;
   const em = (i: number, j: number): number => {
@@ -398,11 +398,18 @@ function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [n
     if (Number.isNaN(lido[q])) lido[q] = k(ox + i / BORDA_POR_U, oz + j / BORDA_POR_U);
     return lido[q];
   };
-  return (x, z) => {
+  // 1 com grama, 2 sem: dezenas de leituras por planta, e quase todas repetidas.
+  const perto = new Uint8Array(nx * nz);
+  const aros = (x: number, z: number): boolean => {
+    const i = ((x - ox) * BORDA_POR_U + 0.5) | 0, j = ((z - oz) * BORDA_POR_U + 0.5) | 0, q = j * nx + i;
+    return (perto[q] || (perto[q] = em(i, j) >= GRAMA_SOME ? 1 : 2)) === 1;
+  };
+  const nasce = (x: number, z: number): boolean => {
     const u = Math.min(nx - 1.001, Math.max(0, (x - ox) * BORDA_POR_U)), v = Math.min(nz - 1.001, Math.max(0, (z - oz) * BORDA_POR_U));
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
     return (em(i, j) * (1 - a) + em(i + 1, j) * a) * (1 - b) + (em(i, j + 1) * (1 - a) + em(i + 1, j + 1) * a) * b >= GRAMA_SOME;
   };
+  return { nasce, aros };
 }
 
 /** Até onde (u) do lugar dele o pedaço de um painel vai: o do chunk vizinho pode cair neste. */
@@ -508,7 +515,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
   const perto = opcoes.pertoDaAgua, perdeGrama = opcoes.acabaPerto;
   const chao = opcoes.alturaChao;
   /** Nasce grama no ponto? O que a planta da beira pergunta em volta do pé. */
-  let naGrama: ((x: number, z: number) => boolean) | undefined, soltaNaBorda: typeof naGrama;
+  let naGrama: ReturnType<typeof bordaNaGrade> | undefined, soltaNaBorda: ((x: number, z: number) => boolean) | undefined;
   const peNaLama = new Map<number, number>();
   const marcarPe = (m: Float32Array, i: number, terra: number): void => { peNaLama.set(chaveDoPe(m[i * 16 + 12], m[i * 16 + 14]), terra); };
   /** O ponto cai nos chunks pedidos, ou a até `folga` u deles? */
@@ -536,6 +543,14 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     }
     return out;
   };
+  if (viz > UMA_PLANTA) {
+    // A volta só dá contexto ao semeio: o que nasce longe dos chunks pedidos não cai neles, e as contas do lugar são o caro daqui.
+    const cabe = (p: { x: number; z: number }): boolean => noMiolo(p.x, p.z, UMA_PLANTA);
+    tufos = tufos.filter(cabe);
+    cartoes = cartoes.filter(cabe);
+    flores = flores.filter(cabe);
+    yield;
+  }
   if (perto) {
     // R2 (ajuste do operador): na parede de terra perto da água (o barranco)
     // não nasce grama — a encosta do chão desenhado acima de ~45° apaga o fio
@@ -550,13 +565,19 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
           return 1 - smoothstep(0, 1, (Math.hypot(gx, gz) - 1) / 0.6);
         }
       : (): number => 1;
-    if (perdeGrama) naGrama = bordaNaGrade((x, z) => { const k = perto(x, z); return k > 0 ? recortada(k * encosta(x, z), x, z) : 0; }, origem, campos.largura, campos.altura);
+    if (perdeGrama) naGrama = bordaNaGrade((x, z) => {
+      const k = perto(x, z), v = k > 0 ? recortada(k, x, z) : 0;
+      // A encosta só tira: onde já não há grama, não se lê o chão.
+      return v < GRAMA_SOME ? v : recortada(k * encosta(x, z), x, z);
+    }, origem, campos.largura, campos.altura);
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
     // O cartão do carpete encolhido vira borrão (textura minúscula): encolhe
     // pouco (`CARPETE_BASE`); os fios levam o degradê até o limiar.
     const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): AosPoucos<T[]> => ficam(lista, (it) => {
-      const k = perto(it.x, it.z) * encosta(it.x, it.z);
+      const plano = perto(it.x, it.z);
+      if (plano < 1 && !gramaNaBorda(plano, it.x, it.z, some)) return false;
+      const k = plano * encosta(it.x, it.z);
       if (k >= 1) return true;
       // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído.
       if (!gramaNaBorda(k, it.x, it.z, some)) return false;
@@ -593,11 +614,10 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
   const crescer = opcoes.crescerNaAgua;
   const larguraCartao = g.cartao_largura * g.escala_cartao;
   if (naGrama && soltaNaBorda) {
-    const grama = naGrama, solta = soltaNaBorda, seco = opcoes.secoNaBeira ?? ((): boolean => true);
+    const { nasce: grama, aros } = naGrama, solta = soltaNaBorda, seco = opcoes.secoNaBeira ?? ((): boolean => true);
     const perdeu = (x: number, z: number): boolean => noMiolo(x, z, UMA_PLANTA) && perdeGrama!(x, z);
-    const aros = lembrarOnde(grama, origem[0], origem[1], campos.largura, campos.altura);
     // O solto segue as tiradas do semeio: a cova, a urze e o trilho do bebedouro, onde ele rareia como a cerda.
-    const nasceSolto = (x: number, z: number): boolean => perdeu(x, z) && solta(x, z) && !recentes?.tira(x, z, 0) && !sobPlanta?.(x, z)
+    const nasceSolto = (x: number, z: number): boolean => solta(x, z) && !recentes?.tira(x, z, 0) && !sobPlanta?.(x, z)
       && (!gastar || ruidoValor(x / 0.21, z / 0.21, S_GASTO) >= TRILHO_RALEIA * gastar(x, z));
     const partidos: typeof cartoes = [];
     for (let i = 0; i < cartoes.length; i++) {
@@ -615,7 +635,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     }
     const soltos: typeof tufos = [];
     const fora = Math.max(0, viz - UMA_PLANTA);
-    for (const fios of fiosSoltos(grama, aros, nasceSolto, origem[0] + fora, origem[1] + fora, campos.largura - 2 * fora, campos.altura - 2 * fora)) {
+    for (const fios of fiosSoltos(grama, aros, perdeu, nasceSolto, origem[0] + fora, origem[1] + fora, campos.largura - 2 * fora, campos.altura - 2 * fora)) {
       for (const p of fios) soltos.push({ x: p.x, z: p.z, giro: p.giro, escala: 1, orla: 1, linha: Math.floor(p.z), borda: p.em });
       if (soltos.length % PLANTAS_POR_PASSO < fios.length) yield;
     }

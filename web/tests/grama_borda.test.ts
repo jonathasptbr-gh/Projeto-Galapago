@@ -1,6 +1,6 @@
 /** A borda do gramado na beira: a grama não é cortada na água e na lama, ela se desfaz em tufos que tombam para fora. */
 import { describe, expect, it } from 'vitest';
-import { beirada, chaveDoPe, fioNaBorda, fiosSoltos, lembrarOnde, painelNaBorda } from '../src/sim/grama_borda';
+import { beirada, chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda } from '../src/sim/grama_borda';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -16,7 +16,7 @@ const SEMENTES = [42, 7, 2024];
 
 describe('a borda do gramado, num meio plano', () => {
   // Gramado em x < 0, lama além; água a partir de x = 0,9.
-  const grama = (x: number): boolean => x < 0, seco = (x: number): boolean => x < 0.9;
+  const grama = (x: number): boolean => x < 0, seco = (x: number): boolean => x < 0.9, sim = (): boolean => true;
 
   it('a borda só alcança 1,2 u, cresce até a linha e aponta para fora', () => {
     expect(beirada(grama, -1.25, 3).perto).toBe(0);
@@ -70,12 +70,12 @@ describe('a borda do gramado, num meio plano', () => {
   it('os fios soltos seguem além da linha, do denso ao ralo, menores e com o pé da cor da terra', () => {
     const faixa = [0, 0, 0, 0];
     let pende = 0, total = 0;
-    for (const fios of fiosSoltos(grama, grama, seco, -3, 0, 6, 60)) {
+    for (const fios of fiosSoltos(grama, grama, sim, seco, -3, 0, 6, 60)) {
       // Cada planta são 12 triângulos: poucas por tufo, e juntas.
       expect(fios.length).toBeLessThanOrEqual(4);
       for (const p of fios) expect(Math.hypot(p.x - fios[0].x, p.z - fios[0].z)).toBeLessThan(0.19);
     }
-    for (const fios of fiosSoltos(grama, grama, seco, -3, 0, 6, 60)) for (const p of fios) {
+    for (const fios of fiosSoltos(grama, grama, sim, seco, -3, 0, 6, 60)) for (const p of fios) {
       expect(seco(p.x)).toBe(true);
       // Nenhum no meio do gramado, onde o carpete basta.
       expect(p.x).toBeGreaterThan(-0.6);
@@ -100,14 +100,14 @@ describe('a borda do gramado, num meio plano', () => {
     expect(fioNaBorda(grama, -1.3, 2)).toBeNull();
     for (let i = 0; i < 50; i++) expect(fioNaBorda(grama, -0.1, i * 0.37)!.dx).toBeGreaterThan(0.5);
     const pode = (x: number, z: number): boolean => seco(x) && z > 20;
-    const fios = [...fiosSoltos(grama, grama, pode, -3, 0, 6, 60)].flat();
+    const fios = [...fiosSoltos(grama, grama, sim, pode, -3, 0, 6, 60)].flat();
     expect(fios.length).toBeGreaterThan(100);
     expect(fios.every((p) => pode(p.x, p.z))).toBe(true);
   });
 
   it('o mesmo fio nasce em qualquer janela', () => {
     const chaves = (x0: number, z0: number, l: number, a: number): string[] =>
-      [...fiosSoltos(grama, lembrarOnde(grama, x0, z0, l, a), seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
+      [...fiosSoltos(grama, grama, sim, seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
     const inteira = chaves(-4, 0, 8, 16);
     expect(inteira.length).toBeGreaterThan(10);
     expect(chaves(-1, 3, 2, 6)).toEqual(inteira);
