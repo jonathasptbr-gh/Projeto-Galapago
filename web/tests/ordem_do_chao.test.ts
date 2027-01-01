@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
-import { criarRelevo } from '../src/relevo_view';
+import { criarRelevo, LAMA_BEIRA_GLSL } from '../src/relevo_view';
 import { AVANCO_MAX, RECUO_MAX } from '../src/sim/beira_viva';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { ORDEM_CHAO, comBiomasRelevo, malhaTerrenoRelevo } from '../src/terreno_relevo_view';
@@ -48,7 +48,7 @@ describe('sob a água só o leito', () => {
     expect(f).toMatch(/float terraAqui = [^;]+;\s*if \(NO_QUADRADO\(terraAqui\) > 0\.0\) \{\s*vec4 pesoBase/);
     const sem = semParteDoChao(f, 'beira');
     const conta = /float terraAqui = ([^;]+);/.exec(sem)![1];
-    const terra = new Glsl(`float alvo(float vBeiraAgua, float dentroAgua, float noMonte, vec4 sp, float gramaBruta, float vTrilhaChao) { return ${conta}; }`).funcao<number>('alvo');
+    const terra = new Glsl(`${LAMA_BEIRA_GLSL} float alvo(float vBeiraAgua, float noFundo, float noMonte, vec4 sp, float gramaBruta, float vTrilhaChao) { ${trecho(f, 'float dAguaBruta =', ';')}; return ${conta}; }`).funcao<number>('alvo');
     expect(terra(1.5, 0, 0, [0, 0, 0, 0], 0, 0)).toBe(0);
     expect(terra(0.5, 0, 0, [0, 0, 0, 0], 0, 0)).toBe(1);
   });
