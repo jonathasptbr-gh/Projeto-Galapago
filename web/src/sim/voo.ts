@@ -31,6 +31,8 @@ export interface PedidoDeVoo {
   /** A altitude do chão ou da água embaixo dela, e a do fim do caminho (m). */
   readonly chao: number;
   fim(): number;
+  /** A altitude média do chão da região (m): dela conta o teto dos pulos no ar. */
+  medio(): number;
   /** O caminho que falta (m); `null`, sem caminho. */
   readonly falta: number | null;
   /** Ela é levada pela direção. */
@@ -72,8 +74,10 @@ const SEGUE_M = 2;
 const DECOLA = 1.6, SOBE = 0.85, PLANA = 0.26, DESCE = 2.6, DESCE_MAX = 2.8, EMPINA = 2.9;
 /** O planeio comprido desce mais depressa (m/s), aos poucos, entre estes tempos (s): é o tempo que conta, não o chão. */
 const PLANA_LONGO = 0.55, PLANANDO_S = [2.5, 6] as const;
-/** Cada pulo no ar dura ao menos isto (s). */
-const BATIDA_S = 0.4;
+/** Cada pulo no ar dura ao menos isto (s). Acima do teto por mais que isto (m), ele já não vale. */
+const BATIDA_S = 0.4, PASSOU_M = 0.15;
+/** Tendo subido por pulos, ela desce do que passa do teto a tanto por segundo de cada metro, sem ir mais depressa que isto (m/s). */
+const VOLTA_AO_TETO = 0.5, DESCE_AO_TETO = 1.4;
 /** O mergulho: cada metro acima do voo comum toma tantos do caminho, e ela não cai mais depressa que isto (m/s), nem que `FREIA` e mais `FREIA_POR_M` por metro até o chão: as asas a freiam. Sem caminho para tanto, vai mais devagar, até esta (m/s). */
 const DIAGONAL = 1.1, MERGULHA = 6, MERGULHO_LENTO = 0.8, FREIA = 1, FREIA_POR_M = 2.5;
 /** A parte mais íngreme da rampa do pouso, em vezes a média dela. */
@@ -123,9 +127,12 @@ export class Voo {
   private chao = 0;
   /** A altitude do chão do último voo comum: o da outra margem do vale que ela cruza planando (m). */
   private nivel = 0;
+  private medio: () => number = () => 0;
   /** O pulo no ar: até que altitude ela bate as asas com força (m), e há quanto tempo (s). */
   private ate: number | null = null;
   private bateu = 0;
+  /** Ela está no alto por ter pulado. */
+  private subiu = false;
   /** Há quanto tempo ela plana (s). */
   private planou = 0;
   /** A que parte da velocidade ela vai, para subir a tempo. */
@@ -163,12 +170,17 @@ export class Voo {
     return TOCA_M + Math.max(vel, TOCA_VEL) * d.pouso_s * (0.35 + 0.65 * clamp(alto / d.cruza_m[1], 0, 1));
   }
 
-  /** O pulo no ar: uma batida forte, que a sobe um degrau, até o teto. Devolve se ela a dá. */
+  /** Até onde os pulos no ar a levam (m): pouco acima das árvores da região. */
+  private get teto(): number { return this.medio() + this.d!.teto_m; }
+
+  /** O pulo no ar: uma batida forte, que a sobe um degrau, até o teto. Acima dele, porque o chão desceu, ela só plana. Devolve se ela a dá. */
   subir(): boolean {
     if (!this.voando || this.pouso || !this.d) return false;
-    const y = this.altitude;
-    this.ate = Math.max(y, Math.min(Math.max(this.chao, this.nivel) + this.d.teto_m, Math.max(y, this.ate ?? y) + this.d.degrau_m));
+    const y = this.altitude, { teto } = this;
+    if (y > teto + PASSOU_M) return false;
+    this.ate = Math.min(teto, Math.max(y, this.ate ?? y) + this.d.degrau_m);
     this.bateu = 0;
+    this.subiu = true;
     this.jeito = 'empina';
     return true;
   }
@@ -183,6 +195,7 @@ export class Voo {
   passo(dt: number, d: DadosDoVoo | undefined, p: PedidoDeVoo): void {
     this.d = d ?? this.d;
     this.vel = p.vel;
+    this.medio = p.medio;
     if (!this.d || dt <= 0) return;
     this.sobre(p.chao);
     // Conta o dedo, não ela: virando, o que falta do caminho não diz se ele parou.
@@ -202,6 +215,7 @@ export class Voo {
       this.sobe = SALTA;
       this.nivel = p.chao;
       this.pouso = this.ate = null;
+      this.subiu = false;
       this.lenta = 1;
       // Um empurrão ou o fim de um bote não contam como velocidade dela.
       this.ritmo = Math.min(p.vel, this.pede) + ATIRA;
@@ -229,6 +243,11 @@ export class Voo {
     this.planou = this.jeito === 'plana' ? this.planou + dt : 0;
     let sobe: number;
     if (this.ate !== null) {
+      // O teto desce com a região, e a batida, com ele.
+      const { teto } = this;
+      this.ate = y > teto + PASSOU_M ? null : Math.min(this.ate, teto);
+    }
+    if (this.ate !== null) {
       this.bateu += dt;
       sobe = clamp((this.ate - y) * 3.5, 0, EMPINA);
       if (this.bateu >= BATIDA_S && y > this.ate - 0.15) this.ate = null;
@@ -237,8 +256,10 @@ export class Voo {
       const plana = this.jeito === 'plana', nela = Math.abs(this.gira) * d.curva_s > (plana ? SAIU_DA_CURVA : NA_CURVA) && y > minima - 0.3;
       const bate = urge || (!nela && (y <= minima || (p.corre ? y < alta + (plana ? 0 : CORRE_ALTA_M) : !plana && y < alta)));
       this.jeito = bate ? 'bate' : 'plana';
+      if (this.acima <= d.cruza_m[1]) this.subiu = false;
+      const solta = PLANA + (PLANA_LONGO - PLANA) * smoothstep(...PLANANDO_S, this.planou), volta = this.subiu ? Math.min(DESCE_AO_TETO, (y - this.teto) * VOLTA_AO_TETO) : 0;
       // Na curva ela plana, mas não desce além da altura mínima.
-      sobe = bate ? (p.corre ? clamp((alta - y) * 2, -PLANA, SOBE) : SOBE) : y > minima ? -PLANA - (PLANA_LONGO - PLANA) * smoothstep(...PLANANDO_S, this.planou) : 0;
+      sobe = bate ? (p.corre ? clamp((alta - y) * 2, -PLANA, SOBE) : SOBE) : y > minima ? -Math.max(solta, volta) : 0;
     }
     if (urge) sobe = Math.max(sobe, Math.min(EMPINA, pede));
     this.lenta = Math.max(SUBINDO_MIN, Math.min(1, EMPINA / Math.max(pede, 1e-3)));
@@ -297,7 +318,7 @@ export class Voo {
   }
 
   /** Logo depois do pouso, a velocidade de que ela ainda não passa (m/s). */
-  get teto(): number { return this.ritmo ?? Infinity; }
+  get freada(): number { return this.ritmo ?? Infinity; }
 
   /**
    * O giro deste passo (rad), faltando `falta` para o rumo que ela quer. `longe`: a que distância está o ponto a que ela vai (m). O raio cresce

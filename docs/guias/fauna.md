@@ -216,7 +216,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 - **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
-- **Remo da garça:** na água funda, os pés remam um de cada vez (`remo`, `remada`): aberto, empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.
+- **Remo da garça:** na água funda, só a canela rema, uma de cada vez (`remo`, `remada`; operador), com a coxa deitada para trás sob as penas: o pé aberto empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.
 - **Pelo** (`pelo.ts`): `pelagem` cobre um `Couro` (onde a pele está) de tufos. O `tufo` recebe luz como a superfície sob ele, e por isso centenas deles leem como pelagem macia.
 - **A sombra** sai das faces viradas para o sol (`shadowSide`): das de trás, a folga do mapa a apagaria junto ao corpo, e ele pareceria no ar.
 - **Peles** (`peles`, uma cor por parte do molde): `albino` é o jogador: branco de verdade, só com olhos, focinho e orelha marcados. `pelo(neve, noite)` é o mesmo do lobo.
@@ -225,7 +225,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 
 ## Voo baixo
 
-Arquivos: `sim/voo.ts`
+Arquivos: `sim/voo.ts`, `sim/chao_medio.ts`
 
 A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o caminho é o mesmo do chão, a altitude é dela, e `Corpo.foraDoChao` diz a todos que nada do chão a toca, no pulo ou no voo.
 
@@ -237,7 +237,9 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **O que sobe ela vê antes** (`_relevoAdiante`): bate as asas a tempo e passa com a altura mínima, sem tranco; diante do muito íngreme, encurta o passo (`lenta`).
 - **Curva:** o raio cresce com a velocidade (`curva_s`), e nela ela plana e se inclina para dentro, também correndo. Aperta se o ponto a que vai cai dentro da curva ou se não há passagem.
 - **Pouso:** uma rampa de `pouso_s` da velocidade em que vem. Ela freia, toca antes do fim e anda o resto. Onde não cabe, passa rente até caber. O vento forte e a troca de animal no ar também pousam assim.
-- **Pulo no ar** (`degrau_m`, `teto_m`; regra do operador): cada um é uma batida forte que a sobe um degrau, até pouco acima das árvores médias, contado do chão do último voo normal: sobre o vale também sobe. Sem pulos, ela plana de volta à altura normal. No pouso, não pula; no ar, não bate.
+- **Pulo no ar** (`degrau_m`, `teto_m`; regra do operador): cada um é uma batida forte que a sobe um degrau, até o teto, pouco acima das árvores médias. Sem pulos, ela plana de volta à altura normal. No pouso, não pula; no ar, não bate.
+- **O teto** (regra do operador) conta do chão médio da região (`chaoMedio`, raio `REGIAO_M`), que vala e barranco quase não movem. Acima dele, porque o chão desceu, o pulo não a sobe, e ela desce suave até ele.
+- **Mais que o teto** vale a folga do que vem à frente. Ao pé do paredão, a média já conta o alto dele: pulando, ela passa o de até uns 10 m.
 - **Mergulho:** alta e perto do fim do caminho, desce na diagonal (`DIAGONAL`) e freia junto ao chão. Com pouco caminho, mais fechado e mais devagar, sem parar; se o fim está quase embaixo dela, passa dele e pousa adiante.
 - **Por cima do quê:** de tudo o que desce, da água, e do que sobe até `teto_m` acima do chão do último voo normal (`alcancaAte`): a margem de lá do vale conta como a de cá. Da árvore, só se já vai acima da copa (`Colisor.copa`); a mais alta e o paredão a barram. Encosta, neve e mato não a atrasam.
 - **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe e desce com ela, que volta ao meio da tela; a mola da câmera tira o tranco. A laje da montanha, que a simulação não conhece, a ergue aos poucos desde antes da beira (`lajeNoVoo`).

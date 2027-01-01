@@ -19,8 +19,9 @@ import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { chaoEmVolta } from './apoio/janela_do_jogo';
 import { chaoDoLugar } from './apoio/subida_barranco';
 
+const GRAU = Math.PI / 180;
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
-const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, chao: 0, fim: () => 0, relevo: () => plano(0), ...p });
+const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, chao: 0, fim: () => 0, medio: () => 0, relevo: () => plano(0), ...p });
 /** O chão liso nesta altitude, com isto de alto logo à frente. */
 const plano = (chao: number, topo = chao): Relevo => ({ minima: Math.max(chao + V.cruza_m[0], topo + 0.25), sobe: -9, topo });
 const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) v.passo(DT, V, p); };
@@ -217,13 +218,13 @@ describe('a garça', () => {
     expect(perto).toBeLessThan(0.14);
   });
 
-  it('na água funda os pés remam, um de cada vez, no ritmo dela: empurram fundo e para trás e voltam encolhidos; parada, de leve', () => {
+  it('na água funda só a parte de baixo da perna rema, uma de cada vez, no ritmo dela: empurra fundo e para trás e volta encolhida; parada, de leve', () => {
     const nada = (vel: number): { voltas: number; vai: number; corpo: number } => {
-      const a = nova(), l: { e: THREE.Vector3; d: THREE.Vector3; corpo: number }[] = [], em = (n: string): THREE.Vector3 => a.corpo.juntas[n].getWorldPosition(new THREE.Vector3()).sub(a.root.position);
+      const a = nova(), l: { e: THREE.Vector3; d: THREE.Vector3; joelho: THREE.Vector3; quadril: THREE.Vector3; corpo: number }[] = [], em = (n: string): THREE.Vector3 => a.corpo.juntas[n].getWorldPosition(new THREE.Vector3()).sub(a.root.position);
       for (let i = 0; i < 300; i++) {
         quadro(a, { andou: vel * DT, andando: vel > 0, nada: true, noChao: false });
         a.root.updateMatrixWorld(true);
-        if (i >= 60) l.push({ e: em('peE'), d: em('peD'), corpo: em('tronco').y });
+        if (i >= 60) l.push({ e: em('peE'), d: em('peD'), joelho: em('canelaE'), quadril: em('coxaE'), corpo: em('tronco').y });
       }
       let juntos = 0, voltas = 0, fundoAtras = 0, fundoFrente = 0;
       const meio = l.reduce((s, q) => s + q.e.z, 0) / l.length;
@@ -236,12 +237,19 @@ describe('a garça', () => {
       expect(juntos, `${vel} m/s`).toBeLessThan(0);
       expect(fundoAtras, `${vel} m/s`).toBeLessThan(fundoFrente);
       const faixa = (f: (q: (typeof l)[number]) => number): number => Math.max(...l.map(f)) - Math.min(...l.map(f));
+      for (const q of l) {
+        const coxa = q.joelho.clone().sub(q.quadril), canela = q.e.clone().sub(q.joelho);
+        // A coxa vai deitada para trás, e a junta nunca se estica.
+        expect(-coxa.z / coxa.length(), `${vel} m/s`).toBeGreaterThan(0.95);
+        expect(coxa.angleTo(canela) / GRAU, `${vel} m/s`).toBeGreaterThan(30);
+      }
+      expect(faixa((q) => q.joelho.z) + faixa((q) => q.joelho.y), `${vel} m/s`).toBeLessThan(0.07);
       return { voltas, vai: faixa((q) => q.e.z), corpo: faixa((q) => q.corpo) };
     };
     const parada = nada(0), devagar = nada(0.7), depressa = nada(1.5);
     expect(parada.vai).toBeGreaterThan(0.1);
     expect(parada.vai).toBeLessThan(0.3);
-    expect(depressa.vai).toBeGreaterThan(0.4);
+    expect(depressa.vai).toBeGreaterThan(0.3);
     expect(parada.voltas).toBeGreaterThan(0);
     expect(devagar.voltas).toBeGreaterThan(parada.voltas);
     expect(depressa.voltas).toBeGreaterThan(devagar.voltas);

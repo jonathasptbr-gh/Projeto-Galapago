@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import ACOES from '../../dados/acoes.json';
 import DADOS from '../../dados/corpos.json';
+import { chaoMedio } from '../src/sim/chao_medio';
 import { criarComandos } from '../src/sim/comandos';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -79,9 +80,9 @@ describe('a altitude é dela', () => {
     for (const f of noVoo(l)) { expect(Math.abs(f.z - MEIO)).toBeLessThan(0.05); expect(f.acima).toBeGreaterThan(0.5); expect(f.vel).toBeGreaterThan(1.2); }
   });
 
-  it('a parede mais alta que o voo ativo a barra, no voo comum e no teto, e ela pousa deste lado', () => {
-    for (const toques of [[0, 0], [2, 30]]) {
-      const q = nova(), l = voa(campo((x) => rampa(x, 34, 34 + V.teto_m / 3, V.teto_m * 1.5)), q, reta(8, 60), { toques });
+  it('a parede mais alta que o voo ativo a barra, e no teto, a mais alta que ele, que ao pé dela já conta o alto; ela pousa deste lado', () => {
+    for (const [alto, toques] of [[V.teto_m * 1.5, [0, 0]], [V.teto_m * 2.5, [2, 30]]] as const) {
+      const q = nova(), l = voa(campo((x) => rampa(x, 34, 34 + alto / 4.5, alto)), q, reta(8, 60), { toques });
       expect(q.z).toBe(0);
       expect(Math.max(...l.map((f) => f.x))).toBeLessThan(38);
       let parada = 0;
@@ -139,17 +140,79 @@ describe('os toques do pulo', () => {
     }
   });
 
-  it.each([0, 3, 6, 10])('sobre o vale de %i m cada pulo também a sobe: o teto conta do chão de onde ela vem', (fundo) => {
-    const q = nova(), m = campo((x) => 20 - rampa(x, 24, 26, fundo) + rampa(x, 44, 46, fundo)), c = criarComandos(() => ({ corpo: q, mundo: m, alvos: [] }));
-    c.seguir(reta(8, 66));
-    let y = 0;
-    for (let t = 0, pulou = -1; t < 20 && q.pos.x / PX < 44; t += DT) {
-      if (q.voando() && q.pos.x / PX > 27 && t - pulou > 0.45) { pulou = t; c.pular(); }
+  /** O teto dos pulos em `q` (m). */
+  const teto = (m: Mundo, q: Corpo): number => chaoMedio(m, q.pos) + V.teto_m;
+  /** Ela vai pelo caminho pulando sem parar; `olha` a vê depois de cada passo no ar, antes do pouso. */
+  function pulando(m: Mundo, q: Corpo, pontos: Vec2[], s: number, olha: (sobe: number, y: number, jeito: string) => void): void {
+    const c = criarComandos(() => ({ corpo: q, mundo: m, alvos: [] }));
+    c.seguir(pontos);
+    for (let t = 0, pulou = -1; t < s && (q.emRota() || q.voando() || t < 1); t += DT) {
+      if (q.voando() && t - pulou > 0.45) { pulou = t; c.pular(); }
       q.passo(DT, m, []);
-      y = q.altitude(1) ?? y;
+      const v = q.voo();
+      if (v && v.jeito !== 'pousa' && v.jeito !== 'mergulha') olha(v.sobe, q.altitude(1)!, v.jeito);
     }
-    expect(y - 20).toBeGreaterThan(V.teto_m - 0.6);
-    expect(y - 20).toBeLessThan(V.teto_m + 0.3);
+  }
+
+  it.each([[0.15, 1.3], [0.3, 2.5]])('descendo a encosta longa de %f, pulando sem parar ela se firma pouco acima do teto e desce com o chão, sem tranco', (cai, sobra) => {
+    const m = campo((x) => 60 - cai * x), q = nova();
+    let antes = 0, maior = 0, n = 0;
+    pulando(m, q, reta(8, 74), 17, (sobe, y, jeito) => {
+      maior = Math.max(maior, y - teto(m, q));
+      if (n++) expect(Math.abs(sobe - antes)).toBeLessThan(0.35);
+      if (jeito === 'plana') expect(sobe).toBeGreaterThan(-1.45);
+      antes = sobe;
+    });
+    expect(n).toBeGreaterThan(600);
+    expect(maior).toBeGreaterThan(0.3);
+    expect(maior).toBeLessThan(sobra);
+  });
+
+  it.each([6, 10])('sobre o vale largo de %i m os pulos não a sobem acima do teto, e ela desce suave até ele', (fundo) => {
+    const m = campo((x) => 20 - rampa(x, 24, 26, fundo)), q = nova();
+    let y = 0, acima = 0;
+    pulando(m, q, reta(8, 74), 17, (sobe, agora) => {
+      if (agora > teto(m, q) + 0.2 && q.pos.x / PX > 20) { expect(sobe).toBeLessThan(0.35); acima++; }
+      y = agora - teto(m, q);
+    });
+    expect(acima).toBeGreaterThan(100);
+    expect(Math.abs(y)).toBeLessThan(0.8);
+  });
+
+  // A terceira é quase plana: ali ela mal o passa.
+  it.each([[118, 64, 7, 30], [291, -291, 42, 30], [900, -420, 99, 0], [-210, 340, 21, 30]])('no mundo de verdade, acima do teto só o que vem à frente a sobe (janela %i, %i, semente %i)', (x, z, semente, passa) => {
+    const { mundo } = chaoEmVolta(x, z, semente);
+    let acima = 0, n = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4, q = nova(40 - 24 * Math.cos(a), 40 - 24 * Math.sin(a)), de = { ...q.pos };
+      q.olhar = { x: Math.cos(a), y: Math.sin(a) };
+      let livre = 0;
+      pulando(mundo, q, Array.from({ length: 48 }, (_, i) => ({ x: de.x + Math.cos(a) * i * PX, y: de.y + Math.sin(a) * i * PX })), 18, (sobe, y) => {
+        n++;
+        const r = q['_relevoAdiante'](mundo);
+        // Depois de tanto sem nada que a faça subir, ela não sobe mais.
+        livre = y > teto(mundo, q) + 0.2 && r.sobe < 0.8 && y > r.minima + V.cruza_m[1] - V.cruza_m[0] ? livre + DT : 0;
+        if (livre > 0.5) { expect(sobe, `rumo ${k}`).toBeLessThan(0.05); acima++; }
+      });
+    }
+    expect(n).toBeGreaterThan(1500);
+    expect(acima).toBeGreaterThanOrEqual(passa);
+  });
+
+  it('o chão médio não oscila com vala nem barranco, é contínuo, e a janela não o muda', () => {
+    const em = (m: Mundo, x: number): number => chaoMedio(m, { x: x * PX, y: MEIO * PX });
+    const vala = campo((x) => (x > 39 && x < 41 ? -2 : 0)), barranco = campo((x) => rampa(x, 40, 40.5, 6)), encosta = campo((x) => 0.3 * x);
+    for (let x = 22; x < 58; x += 0.1) {
+      expect(Math.abs(em(vala, x))).toBeLessThan(0.45);
+      expect(Math.abs(em(barranco, x + 0.1) - em(barranco, x))).toBeLessThan(0.05);
+      expect(em(encosta, x)).toBeCloseTo(0.3 * x, 1);
+    }
+    const a = chaoEmVolta(118, 64, 7).mundo, b = chaoEmVolta(134, 64, 7).mundo;
+    expect(b.origem.x).not.toBe(a.origem.x);
+    for (let x = 110; x < 140; x += 1.7) {
+      const la = (m: Mundo): number => chaoMedio(m, { x: (x - m.origem.x) * PX, y: (64.3 - m.origem.y) * PX });
+      expect(la(b)).toBeCloseTo(la(a), 2);
+    }
   });
 
   it.each(['livre', 'trote'] as const)('levada pela direção contra o que a barra, no voo comum e no teto, ela desvia ou desce: nunca para no ar (%s)', (marcha) => {

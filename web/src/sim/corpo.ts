@@ -80,6 +80,7 @@ import {
   tNoEixo,
 } from './contato';
 import { ESPERA_M, atrair } from './atracao_travessia';
+import { chaoMedio } from './chao_medio';
 import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
 import { DE_LADO_S, PROCURA_M, TRILHO_M, type Trilho, VIRA, VOLTA_MAX_M, pelaPonte, reto } from './trilho';
 import { BEIRA_MOLHADA_M, ENTRADA_M, PARTIDA_M, type Rumo, aoLongo, apoio, apoios, eMargem, pedraEm, pisa, pontoNaAgua, pousoNoApoio, rumoNaTravessia } from './travessia';
@@ -2817,6 +2818,7 @@ export class Corpo {
     this._voo.passo(dt, voo, {
       chao: this._altitudeDoApoio(mundo, this.pos),
       fim: () => this._altitudeDoApoio(mundo, this.emRota() ? this._pontoEmRota(this.totalRota) : this.pos),
+      medio: () => chaoMedio(mundo, this.pos),
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
       traco: this.dedoNoTraco ? this.totalRota / px : null,
@@ -3943,7 +3945,7 @@ export class Corpo {
     if (length(dir) < 0.01) dir = this.olhar;
     const fator = this._fatorSprint();
     // a INÉRCIA sai com a velocidade de CHEGADA
-    const v0 = Math.min(this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa(), this._voo.teto * (this._mundoReal?.celulaPx ?? 32));
+    const v0 = Math.min(this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa(), this._voo.freada * (this._mundoReal?.celulaPx ?? 32));
     let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0);
     if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
     this.rota = [];

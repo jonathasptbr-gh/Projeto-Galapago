@@ -89,17 +89,20 @@ const SALTO: Pose = { ...asas(batida(0.05, 0.7)), ...pescoco(S_BAIXO), tronco: {
 const SALTO_BAIXO: Pose = { ...SALTO, ...asas(batida(0.42, 0.7)) };
 /** Quanto ela afunda além do nado dos outros, que têm a perna mais curta (m do molde). */
 const BOIA = 0.27;
-/** A parte da volta em que o pé empurra a água, até onde ele vai à frente e atrás e quanto sobe ao voltar (m do molde), parada e depressa. */
-const EMPURRA = 0.58, REMA_FRENTE = [0.06, 0.15], REMA_ATRAS = [0.16, 0.36], REMA_SOBE = [0.06, 0.17];
-/** Um pé na remada: empurra a água para trás, aberto e fundo, e volta à frente encolhido, com os dedos fechados. */
+/** Nadando, a coxa vai deitada para trás, rente à barriga, e quase não se move: o rumo dela (rad, 0 para baixo), quanto cede ao empurrar e quanto se encosta ao corpo (m). */
+const DEITA = 1.45, CEDE = 0.1, ENCOSTA = 0.04;
+/** A parte da volta em que o pé empurra a água, e o rumo da canela à frente e atrás (rad), parada e depressa. */
+const EMPURRA = 0.58, REMA_FRENTE = [0.05, 0.65], REMA_ATRAS = [0.4, 0.65];
+/** Um pé na remada, que é da junta para baixo: a canela empurra a água para trás, com o pé aberto, e volta à frente com os dedos fechados. */
 function remada(x: number, fase: number, forca: number): Junta {
-  const f = fase - Math.floor(fase), frente = entre(REMA_FRENTE[0], REMA_FRENTE[1], forca), atras = entre(REMA_ATRAS[0], REMA_ATRAS[1], forca), empurra = f < EMPURRA, u = smoothstep(0, 1, empurra ? f / EMPURRA : (f - EMPURRA) / (1 - EMPURRA));
-  const sobe = Math.sin(Math.PI * u), z = empurra ? entre(frente, -atras, u) : entre(-atras, frente, u);
-  return pe(x, PE_Y + 0.05 - BOIA + (empurra ? 0.05 * (1 - sobe) : 0.05 + entre(REMA_SOBE[0], REMA_SOBE[1], forca) * sobe), z, empurra ? entre(0.35, 1.25, u) : entre(1.25, 0.35, u) + 0.9 * sobe);
+  const f = fase - Math.floor(fase), empurra = f < EMPURRA, u = smoothstep(0, 1, empurra ? f / EMPURRA : (1 - f) / (1 - EMPURRA)), meio = Math.sin(Math.PI * u);
+  const coxa = DEITA - (empurra ? CEDE * forca * meio : 0), canela = entre(-entre(REMA_FRENTE[0], REMA_FRENTE[1], forca), entre(REMA_ATRAS[0], REMA_ATRAS[1], forca), u), longo = QUADRIL_Y - JOELHO_Y, curto = JOELHO_Y - PE_Y;
+  return { ...pe(x, QUADRIL_Y + ENCOSTA - BOIA - Math.cos(coxa) * longo - Math.cos(canela) * curto, -Math.sin(coxa) * longo - Math.sin(canela) * curto, entre(0.5, 1.5, u) + (empurra ? 0 : 1.1 * meio)), e: [empurra ? 1 : 1 - 0.65 * meio, 1, 1] };
 }
-/** Boiando, o corpo desce até a água lhe chegar à barriga, e os pés remam por baixo, um de cada vez. */
+/** Boiando, o corpo desce até a água lhe chegar à barriga, e as canelas remam por baixo, uma de cada vez. */
 const boia = (f: number, forca: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.35) + 2 * onda(f, i * 0.1), S_ALTO), {
   raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: remada(PERNA_X, f, forca), peD: remada(-PERNA_X, f + 0.5, forca),
+  coxaE: { d: [0, ENCOSTA, 0] }, coxaD: { d: [0, ENCOSTA, 0] },
 });
 
 /** Quanto ela desce para se sentar nas pernas dobradas (m do molde). */
