@@ -48,8 +48,10 @@ Quem decide é [`sombra_tela.ts`](../../web/src/sombra_tela.ts).
   - **Quem lê:** `shadow.map` é o novo, e `MISTURA_DA_SOMBRA` traz o de antes. As leituras são as de um mapa só, repartidas: 5 no material, 1 na grama, os 4 passos dos feixes. A luz da noite, no vértice, lê os dois. O lobo se redesenha nos que pesam, sem olhar os outros projetores (`encherLista`).
   - Cada mapa traz o par dele (`parDoMapa`), criado no boot: ~204 MB nas duas faixas de zoom.
 - **Altura da sombra:** mede-se por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)); a do chunk se adianta na montagem dele (`adiantarMedida`), e a assinatura do redesenho não mede nenhuma.
+- **Remendo de algo grande:** a reserva passa de `RESERVA` a `RESERVA_MAX` na primeira vez; além disso, o mapa se refaz todo quadro. A instanciada que muda de forma mantém a própria `boundingBox`: pela esfera, o pedaço seria muito maior.
 - **Relógio acelerado:** mapa inteiro todo quadro, sem conferir. Com `sombraMisturada` desligada, também com sol baixo, uniforme andando ou sol que num quadro passa do atraso (ele se confere de novo a cada `SONDA_SOL` quadros).
-- **Quem muda a sombra avisa:** uniforme novo de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo. O vento não entra: a sombra da flora não balança.
+- **Quem muda a sombra avisa:** uniforme novo de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`.
+- **O que se mexe todo quadro** (o lobo, a árvore que tomba) leva `userData.sombraDinamica` e vai pelo remendo, cortado no mapa. O vento não entra: a sombra da flora não balança.
 - O e2e `sombra_teto.spec.mjs` compara cada mapa guardado, texel a texel, com o redesenho completo na pose dele (dentro do contorno; só falta quem está depois da vista), e na tela, de dia, se grama, material e feixes acham o mapa que pesa (a luz da noite: `noite_lua.test.ts`).
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose em que nasceu e cobre o contorno da vista com `FOLGA_MISTURA_U` em volta. Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas. Sem a mistura, com o sol lento, cresce por faixas (`FOLGA_MUNDO_U`).
 

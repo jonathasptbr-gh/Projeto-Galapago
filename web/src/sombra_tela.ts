@@ -23,6 +23,7 @@ import {
   FOLGA_MUNDO_U,
   FOLGA_RETANGULO,
   RESERVA,
+  RESERVA_MAX,
   SOL_BAIXO,
   SONDA_SOL,
   type Ret,
@@ -1385,8 +1386,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const retanguloDosDinamicos = (sol: THREE.DirectionalLight): [number, number, number, number] | null => {
     const alvo = sol.shadow.map!;
     if (!caixaDosDinamicos(_dinamicos, _caixaDin)) return null;
-    const r = retanguloNoMapa(_caixaDin, cache.vista, sol.shadow.camera.projectionMatrix, alvo.width, alvo.height, FOLGA_RETANGULO, _ret);
-    return r !== null && r[2] <= RESERVA && r[3] <= RESERVA ? r : null;
+    const r = retanguloNoMapa(_caixaDin, cache.vista, sol.shadow.camera.projectionMatrix, alvo.width, alvo.height, FOLGA_RETANGULO, _ret, cache.contorno !== null ? cache.regiao : undefined);
+    return r !== null && r[2] <= RESERVA_MAX && r[3] <= RESERVA_MAX ? r : null;
   };
 
   /** Por que redesenhar o mapa neste quadro (`''`: o remendo basta). Junta os dinâmicos. */
@@ -1533,15 +1534,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     estadoCacheSombra.copiados += w * h;
   };
 
-  /** A reserva de profundidade do remendo, no formato do mapa (a cópia exige o mesmo). */
-  const reservaPara = (alvo: THREE.RenderTarget): THREE.WebGLRenderTarget => {
+  /** A reserva de profundidade do remendo, no formato do mapa (a cópia exige o mesmo). `cabe`: o lado (texels) que vai entrar nela. */
+  const reservaPara = (alvo: THREE.RenderTarget, cabe = 0): THREE.WebGLRenderTarget => {
     const dt = alvo.depthTexture!;
     const r = cache.reserva;
-    if (r && r.depthTexture!.type === dt.type && r.depthTexture!.format === dt.format) return r;
+    if (r && r.width >= cabe && r.depthTexture!.type === dt.type && r.depthTexture!.format === dt.format) return r;
     r?.dispose();
-    const prof = new THREE.DepthTexture(RESERVA, RESERVA, dt.type);
+    const lado = cabe > RESERVA ? RESERVA_MAX : RESERVA, prof = new THREE.DepthTexture(lado, lado, dt.type);
     prof.format = dt.format;
-    const nova = new THREE.WebGLRenderTarget(RESERVA, RESERVA, { depthTexture: prof });
+    const nova = new THREE.WebGLRenderTarget(lado, lado, { depthTexture: prof });
     tirarCorDoAlvo(renderer, nova);
     cache.reserva = nova;
     return nova;
@@ -1562,7 +1563,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const alvo = sol.shadow.map!;
     cenaDinamica.layers.mask = cenaAtual!.layers.mask;
     if (ret !== null) {
-      copiar(alvo, reservaPara(alvo), ret[0], ret[1], ret[2], ret[3], 0, 0);
+      copiar(alvo, reservaPara(alvo, Math.max(ret[2], ret[3])), ret[0], ret[1], ret[2], ret[3], 0, 0);
       alvo.scissor.set(ret[0], ret[1], ret[2], ret[3]);
       alvo.scissorTest = true;
     }
@@ -1595,6 +1596,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     // AC2: preso ao mundo, sem o corte da vista (a vista vai andar): só o
     // retângulo da região, que a assinatura confere depois do desenho.
     const mundo = presaAoMundo();
+    // O topo dos dinâmicos se mede antes do corte: ele os tira do passe, e fora dele não teriam caixa.
+    juntarDinamicos();
+    const topoDin = caixaDosDinamicos(_dinamicos, _caixaDin) && !_caixaDin.isEmpty() ? _caixaDin.max.y : -Infinity;
     _dinamicos.length = 0;
     corte.folga = FOLGA_CACHE;
     corte.porRetangulo = mundo;
@@ -1612,9 +1616,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     cache.assinatura.terminar();
     // L5: o retângulo vale para os quadros do cache: a folga da região dele.
     // Os dinâmicos (o lobo) entram depois, no mesmo mapa: o topo conta com eles.
-    if (corte.medirTopo && _dinamicos.length !== 0 && caixaDosDinamicos(_dinamicos, _caixaDin)) {
-      corte.topo = Math.max(corte.topo, _caixaDin.max.y);
-    }
+    if (corte.medirTopo) corte.topo = Math.max(corte.topo, topoDin);
     let tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, mundo ? 0 : FOLGA_CACHE) : null;
     // DS19: com o sol pedindo outro redesenho logo, só o que a vista lê; sem pressa, o retângulo, que cresce por faixas.
     // A vista que acabou de sair do contorno (a câmera gira ou corre) também leva o retângulo: sairia de novo em poucos quadros.
@@ -1950,7 +1952,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /** O mapa que nasce, ou o anterior a ele, veio porque a vista saiu do guardado: ela está girando ou correndo. */
   let saiuDaVista = false;
   /** Motivos `seco` em que a luz é a mesma: só falta mapa para a vista. */
-  const DA_VISTA = new Set(['contorno', 'borda', 'vista', 'profundidade', 'faixa', 'dinamico']);
+  const DA_VISTA = new Set(['contorno', 'borda', 'vista', 'profundidade', 'faixa', 'dinamico', 'corte']);
   const _dirDaTela = new THREE.Vector3(), _dirDeAgora = new THREE.Vector3();
   /** Com o sol pedindo mapa atrás de mapa, um em cada tantos confere a cena e mede de novo a altura da sombra. */
   const MAPAS_POR_MEDIDA = 4;

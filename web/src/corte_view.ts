@@ -21,8 +21,8 @@ export interface Cortada { queda: Queda; desenho: Desenhada }
 export interface Entalhada { x: number; y: number; z: number; h: number; raio: number; casca: (h: number, lado: number) => [number, number]; entalhes: readonly Entalhe[] }
 
 type Montar = (itens: readonly ItemFlora[]) => CenaFlora | null;
-/** De quanto em quanto (s) a sombra segue a árvore que tomba: a cadência do mapa. */
-const SOMBRA_S = 0.13;
+/** Folga (m) da caixa da que tomba em volta da malha: o cartão da copa é maior na sombra que na tela. */
+const FOLGA_DA_CAIXA = 0.4;
 /** O entalhe: até onde ele vai em volta do tronco (rad, de cada lado), em quantos pedaços, quanto sai da casca e quanto acima do corte fica, livre das raízes (m). */
 const BOCA = { abre: 1.7, pedacos: 14, sai: 0.05, sobe: 0.14 } as const;
 
@@ -63,7 +63,7 @@ interface PecaCaindo { malha: THREE.InstancedMesh; passa: { nome: string; de: Fl
 /** A árvore que tomba. */
 export interface Tombo {
   /** Desenha-a no ponto do caminho (`girarNaQueda`). */
-  por(caminho: { angulo: number; parte: number }, dt: number): void;
+  por(caminho: { angulo: number; parte: number }): void;
   soltar(): void;
 }
 
@@ -99,6 +99,8 @@ export function criarCorteView(palco: THREE.Object3D) {
     if (inst.customDepthMaterial) malha.customDepthMaterial = inst.customDepthMaterial;
     malha.castShadow = malha.receiveShadow = true;
     malha.frustumCulled = false;
+    // A sombra dela se redesenha todo quadro, só no lugar dela: o mapa do sol segue no ritmo dele.
+    malha.userData.sombraDinamica = true;
     palco.add(malha);
     return { malha, passa, escala, divididos };
   }
@@ -131,9 +133,15 @@ export function criarCorteView(palco: THREE.Object3D) {
         if (peca) pecas.push(peca);
       }
       comum.descartar();
-      let forma = -1, espera = 0;
+      let forma = -1;
+      /** Onde ela está agora: é por aqui que a sombra sabe o lugar dela no mapa. */
+      const medir = (p: PecaCaindo, outraForma: boolean): void => {
+        if (outraForma) p.malha.geometry.computeBoundingBox();
+        p.malha.computeBoundingBox();
+        p.malha.boundingBox!.expandByScalar(FOLGA_DA_CAIXA);
+      };
       return {
-        por(caminho, dt) {
+        por(caminho) {
           const b = deitando(caminho.parte);
           const { x, y, z, giro, inclina } = poseNaQueda(c.queda, c.desenho, medida, caminho), { x: px, z: pz } = c.desenho;
           for (const p of pecas) {
@@ -142,17 +150,14 @@ export function criarCorteView(palco: THREE.Object3D) {
             comporInclinado(p.malha.instanceMatrix.array as Float32Array, 0, px, 0, pz, giro, ...inclina, e, e, e);
             p.malha.instanceMatrix.needsUpdate = true;
             p.malha.position.set(x - px, y, z - pz);
-            if (b === forma) continue;
-            for (const { nome, de, ate } of p.passa) {
+            if (b !== forma) for (const { nome, de, ate } of p.passa) {
               const a = p.malha.geometry.getAttribute(nome) as THREE.BufferAttribute, v = a.array as Float32Array;
               for (let i = 0; i < v.length; i++) v[i] = de[i] + (ate[i] - de[i]) * b;
               a.needsUpdate = true;
             }
+            medir(p, b !== forma);
           }
           forma = b;
-          if ((espera -= dt) > 0) return;
-          espera = SOMBRA_S;
-          invalidarSombra('corte');
         },
         soltar() {
           for (const p of pecas) {
@@ -162,7 +167,6 @@ export function criarCorteView(palco: THREE.Object3D) {
             p.malha.geometry.dispose();
             p.malha.dispose();
           }
-          invalidarSombra('corte');
         },
       };
     },

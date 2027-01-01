@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MISTURA_DA_SOMBRA } from './sombra_mistura';
 import type { CameraVista } from './camera_vista';
+import { clamp } from './sim/rng';
 import { hipot3 } from './sim/vec';
 
 /*
@@ -22,7 +23,7 @@ import { hipot3 } from './sim/vec';
  *   CACHE (o corte da tela com folga, C1); a pose da luz vira a pose do cache.
  *   Depois os dinâmicos entram por cima, como no remendo.
  * - REMENDO: o mapa fica. O retângulo onde os dinâmicos estavam volta ao
- *   estático (cópia de uma reserva de profundidade 1024²), o retângulo novo é
+ *   estático (cópia de uma reserva de profundidade), o retângulo novo é
  *   guardado na reserva e os dinâmicos são desenhados só nele (tesoura, sem
  *   limpar), na pose do cache. A matriz da sombra (receptores e feixes) é a
  *   do cache.
@@ -37,7 +38,7 @@ import { hipot3 } from './sim/vec';
  * - a vista saiu da região do cache (planos com folga, caixa do mapa) ou o
  *   chão visto desceu abaixo do chão do redesenho (L3.1);
  * - a assinatura da cena na região mudou (comparação exata, abaixo);
- * - o retângulo dos dinâmicos não cabe na reserva ou sai da caixa.
+ * - o retângulo dos dinâmicos não cabe na maior reserva ou sai da profundidade da caixa.
  */
 
 /** Folga (u) da região do cache: o corte do redesenho usa raio + MARGEM + esta folga. */
@@ -51,8 +52,11 @@ export const SONDA_SOL = 30;
  * todo quadro (amanhecer, entardecer, sol rasante). Só no caminho de um mapa.
  */
 export const SOL_BAIXO = 0.3;
-/** Lado da reserva de profundidade do remendo (texels; a cópia só toca o retângulo usado). */
-export const RESERVA = 1024;
+/**
+ * Lado da reserva de profundidade do remendo (texels; a cópia só toca o retângulo usado): a de sempre, que o lobo nunca enche,
+ * e a maior, que nasce na primeira vez em que algo grande (a árvore que tomba) passa dela.
+ */
+export const RESERVA = 1024, RESERVA_MAX = 2048;
 /** Folga (texels) em volta do retângulo dos dinâmicos. */
 export const FOLGA_RETANGULO = 3;
 /** Folga (texels) da vista até a borda da caixa do mapa (filtro PCF). */
@@ -514,7 +518,7 @@ export function escalaMaxima(m: THREE.Matrix4): number {
 /**
  * Caixa de mundo (`caixa`) que contém tudo o que os dinâmicos `raizes` podem
  * desenhar neste quadro: as esferas dos ossos (junta e raio de ligação) e as
- * esferas das malhas rígidas. Falso se algo não dá caixa (o remendo não serve).
+ * esferas das malhas rígidas, ou a caixa da instanciada que a mantém em dia. Falso se algo não dá caixa (o remendo não serve).
  */
 export function caixaDosDinamicos(raizes: readonly THREE.Object3D[], caixa: THREE.Box3): boolean {
   caixa.makeEmpty();
@@ -557,6 +561,10 @@ export function caixaDosDinamicos(raizes: readonly THREE.Object3D[], caixa: THRE
       esfera.copy(geo.boundingSphere).applyMatrix4(m.matrixWorld);
       if ((m as unknown as THREE.InstancedMesh).isInstancedMesh) {
         const inst = m as unknown as THREE.InstancedMesh;
+        if (inst.boundingBox !== null) {
+          caixa.union(_caixaOsso.copy(inst.boundingBox).applyMatrix4(m.matrixWorld));
+          return;
+        }
         if (inst.boundingSphere === null) inst.computeBoundingSphere();
         esfera.copy(inst.boundingSphere!).applyMatrix4(m.matrixWorld);
       }
@@ -572,7 +580,8 @@ const _caixaOsso = new THREE.Box3();
 /**
  * Retângulo de texels `[x, y, w, h]` do mapa `largura × altura` que cobre a
  * caixa de mundo `caixa` vista pela câmera da sombra (`vista` = matrixWorldInverse,
- * `proj` = projeção ortográfica), com `folga` texels. `null` se sai do mapa.
+ * `proj` = projeção ortográfica), com `folga` texels, cortado em `ate`
+ * (`[x0, y0, x1, y1]`; o mapa inteiro): a sombra que cai fora dali ninguém lê. `null` se sai da profundidade.
  */
 export function retanguloNoMapa(
   caixa: THREE.Box3,
@@ -582,6 +591,7 @@ export function retanguloNoMapa(
   altura: number,
   folga: number,
   saida: [number, number, number, number],
+  ate: readonly [number, number, number, number] = [0, 0, largura, altura],
 ): [number, number, number, number] | null {
   if (caixa.isEmpty()) return null;
   const p = proj.elements;
@@ -597,11 +607,10 @@ export function retanguloNoMapa(
     z0 = Math.min(z0, nz); z1 = Math.max(z1, nz);
   }
   if (!(z0 > -1 && z1 < 1)) return null;
-  const tx0 = Math.floor(((x0 + 1) / 2) * largura) - folga;
-  const tx1 = Math.ceil(((x1 + 1) / 2) * largura) + folga;
-  const ty0 = Math.floor(((y0 + 1) / 2) * altura) - folga;
-  const ty1 = Math.ceil(((y1 + 1) / 2) * altura) + folga;
-  if (tx0 < 0 || ty0 < 0 || tx1 > largura || ty1 > altura) return null;
+  const tx0 = clamp(Math.floor(((x0 + 1) / 2) * largura) - folga, ate[0], ate[2]);
+  const tx1 = clamp(Math.ceil(((x1 + 1) / 2) * largura) + folga, ate[0], ate[2]);
+  const ty0 = clamp(Math.floor(((y0 + 1) / 2) * altura) - folga, ate[1], ate[3]);
+  const ty1 = clamp(Math.ceil(((y1 + 1) / 2) * altura) + folga, ate[1], ate[3]);
   saida[0] = tx0;
   saida[1] = ty0;
   saida[2] = tx1 - tx0;

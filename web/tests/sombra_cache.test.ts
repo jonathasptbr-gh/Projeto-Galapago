@@ -268,7 +268,7 @@ describe('regras puras do cache', () => {
     expect(caixas[1].max.toArray()).toEqual(caixas[0].max.toArray());
   });
 
-  it('retângulo no mapa: texels da caixa vista pela câmera da sombra; fora do mapa é null', () => {
+  it('retângulo no mapa: texels da caixa vista pela câmera da sombra, cortados no mapa; fora da profundidade dele é null', () => {
     const cam = new THREE.OrthographicCamera(-34, 34, 46, -46, 1, 180);
     cam.position.set(0, 70, 0);
     cam.lookAt(0, 0, 0);
@@ -281,7 +281,13 @@ describe('regras puras do cache', () => {
     expect(r![2]).toBeGreaterThanOrEqual(Math.ceil((2 / 68) * 4096));
     expect(r![2]).toBeLessThanOrEqual(Math.ceil((2 / 68) * 4096) + 8);
     const longe = new THREE.Box3(new THREE.Vector3(33, 0, 0), new THREE.Vector3(36, 1, 1));
-    expect(retanguloNoMapa(longe, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)).toBeNull();
+    const naBorda = retanguloNoMapa(longe, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)!;
+    expect(naBorda[0]).toBe(Math.floor((67 / 68) * 4096) - 3);
+    expect(naBorda[0] + naBorda[2]).toBe(4096);
+    // E no pedaço do mapa que alguém lê; quem cai todo fora não tem texel.
+    expect(retanguloNoMapa(caixa, cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida, [2048, 0, 2060, 4096])!.filter((_, i) => i % 2 === 0)).toEqual([2048, 12]);
+    expect(retanguloNoMapa(longe.translate(new THREE.Vector3(9, 0, 0)), cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)![2]).toBe(0);
+    expect(retanguloNoMapa(longe.translate(new THREE.Vector3(0, 80, 0)), cam.matrixWorldInverse, cam.projectionMatrix, 4096, 4096, 3, saida)).toBeNull();
   });
 });
 
@@ -1911,6 +1917,63 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     }
     expect(comDois).toBeGreaterThan(8);
     expect(separados).toBeGreaterThan(4);
+  });
+
+  it('a árvore que tomba anda no mapa todo quadro, sem derrubar a mistura nem pedir mapa: a reserva cresce e o pedaço fora do mapa se corta', () => {
+    const { f, m, quadro } = montar(), copa = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 12, 4).translate(0, 6, 0), new THREE.MeshLambertMaterial(), 1);
+    m.sol.shadow.mapSize.set(4096, 4096);
+    copa.castShadow = true;
+    copa.userData.sombraDinamica = true;
+    copa.frustumCulled = false;
+    const por = (x: number, giro: number): void => {
+      copa.setMatrixAt(0, new THREE.Matrix4().makeRotationZ(giro).setPosition(x, 0, 0));
+      copa.computeBoundingBox();
+    };
+    por(3, 0);
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    // No quadro em que ela sai de pé o mapa se refaz na hora, com a luz em que a sombra aparecia.
+    m.cena.add(copa);
+    const medir = (x: number, quadros: number) => {
+      let mapas = 0, maior = 0;
+      const reservas = new Set<object | null>();
+      por(x, 0);
+      pedidosSombra.tudo = 'corte';
+      expect(quadro(GIRO)).toMatchObject({ motivo: 'corte', seco: true });
+      expect(m.sol.shadow.camera.getWorldDirection(new THREE.Vector3()).angleTo(m.sol.target.position.clone().sub(m.sol.position))).toBeGreaterThan(GIRO);
+      for (let i = 0; i < quadros; i++) {
+        por(x, (-i / quadros) * (Math.PI / 2));
+        f.copias.length = 0;
+        const q = quadro(GIRO), dela = q.passes.filter((p) => p.desenhados.includes(copa));
+        expect([q.motivo, q.seco, dela.length]).toEqual([q.ultimo === 'redesenho' ? 'sol' : '', false, q.peso > 0 ? 2 : 1]);
+        if (q.ultimo === 'redesenho') mapas++;
+        // A última cópia do quadro é a que guarda o estático.
+        if (i > 9) reservas.add(f.copias.at(-1)!.para);
+        for (const p of dela) {
+          expect(p.desenhados).toEqual(expect.arrayContaining([m.lobo.children[0], copa]));
+          const [x0, y0, w, h] = p.tesoura!;
+          maior = Math.max(maior, w, h);
+          expect([x0 >= 0, y0 >= 0, x0 + w <= 4096, y0 + h <= 4096]).toEqual([true, true, true, true]);
+          if (p.alvo !== q.mapa) continue;
+          // Toda a copa que cai no que o mapa desenhou está no retângulo.
+          const g = estadoCacheSombra.regiao!, v = new THREE.Vector3(), mat = new THREE.Matrix4(), pos = copa.geometry.getAttribute('position');
+          copa.getMatrixAt(0, mat);
+          for (let k = 0; k < pos.count; k++) {
+            v.fromBufferAttribute(pos, k).applyMatrix4(mat).applyMatrix4(m.sol.shadow.matrix).multiplyScalar(4096);
+            if (v.x < g[0] || v.x > g[2] || v.y < g[1] || v.y > g[3]) continue;
+            expect([v.x >= x0, v.x <= x0 + w, v.y >= y0, v.y <= y0 + h]).toEqual([true, true, true, true]);
+          }
+        }
+      }
+      return { mapas, maior, reservas };
+    };
+    const perto = medir(3, 48);
+    // Só os que o sol já pedia: um a cada 8 quadros.
+    expect(perto.mapas).toBe(6);
+    expect(perto.maior).toBeGreaterThan(600);
+    const largo = medir(16, 48);
+    expect(largo.maior).toBeGreaterThan(1024);
+    expect([...largo.reservas].filter((r) => !perto.reservas.has(r)).length).toBeGreaterThan(0);
+    expect(medir(33, 48).mapas).toBe(6);
   });
 
   it('a conferência da cena, que custa quase um mapa, roda uma vez por intervalo e longe do quadro que desenha', () => {

@@ -134,7 +134,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       if (c.tombo) {
         c.t += dt;
         const caminho = girarNaQueda(c.queda, c.t);
-        c.tombo.por(caminho, dt);
+        c.tombo.por(caminho);
         // Antes disso ninguém está ao alcance dele, nem rente ao pé.
         if (caminho.angulo > PERTO_DO_CHAO) {
           const vao = vaoDe(c, dt);
@@ -156,7 +156,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       } else {
         const asset = assetFloraAtual()!;
         c.tombo = vista.tombar(c, medidaCortada(asset, c.desenho.tronco)!, montar);
-        c.tombo?.por(girarNaQueda(c.queda, 0), 0);
+        c.tombo?.por(girarNaQueda(c.queda, 0));
         if (!c.tombo) tombando = tombando.filter((o) => o !== c);
         posto.sujo = true;
         return;
