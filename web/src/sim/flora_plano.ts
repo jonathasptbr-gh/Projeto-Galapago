@@ -536,6 +536,9 @@ export function parDaEspecie(
   return asset.meshes[par.tronco] && asset.meshes[par.copa] ? par : null;
 }
 
+/** Quantas vezes a altura média da espécie esta árvore tem. */
+export const alturaRelativa = (a: Pick<ArvoreMapa, 'altura' | 'porte'>): number => (0.78 + 0.44 * clamp01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1);
+
 /** As malhas e a escala com que uma árvore é desenhada. */
 interface EscolhaArvore {
   especie: EspecieFlora;
@@ -568,7 +571,7 @@ export function arvoreDoAsset(
     // Os mesmos fatores da mata simples (`mundo_chunks.arvoresDaCena`), para a
     // árvore detalhada não só ter a mesma altura média: a variedade fica igual.
     // T1: e o porte da árvore (`sim/mapa/porte`), da muda à anciã.
-    fatorAltura: (0.78 + 0.44 * clamp01((a.altura - 0.8) / 0.7)) * (a.porte ?? 1),
+    fatorAltura: alturaRelativa(a),
     fatorLargura: (0.9 + 0.2 * clamp01((a.raio - 0.55) / 0.4)) * (a.largura ?? 1),
   };
 }

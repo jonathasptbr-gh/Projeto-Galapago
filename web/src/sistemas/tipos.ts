@@ -324,7 +324,7 @@ export interface FaceDoClima {
 /** Pontos em metros de mundo. */
 export interface FaceDoFogo {
   /** A grade da janela, para quem a desenha: só para ler. */
-  readonly grade: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'quentes' | 'temQuentes'>;
+  readonly grade: Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'carga' | 'acesas' | 'quentes' | 'temQuentes'>;
   /** Tudo o que queimou, para o save (vazio: nada). Volta por `jogo.mudancas.queimadaDoSave`. */
   guardar(): string;
   /** O fogo queima este corpo agora? A mesma conta para todos, com a exceção de quem carrega o elemento fogo. */

@@ -2,24 +2,28 @@
 import * as THREE from 'three';
 import { criarChamaView } from '../../src/chama_view';
 import { criarChama } from '../../src/sistemas/chama';
+import type { PlantaChao } from '../../src/sim/mapa/mancha_contato';
+import type { ArvoreMapa } from '../../src/sim/mapa/vegetacao';
 import type { FaceDoFogo, Jogo, Quadro } from '../../src/sistemas/tipos';
 
 export function fogoFalso(largura = 80, altura = 80, origem: [number, number] = [0, 0]) {
   const n = largura * altura, de = (v: number): Float32Array => new Float32Array(n).fill(v);
   const f = {
     largura, altura, origem, calor: de(0), queimado: de(0),
-    carga: { capim: de(1), arbusto: de(0), arvore: de(0) }, resta: { capim: de(1), arbusto: de(0), arvore: de(0) },
+    carga: { capim: de(1), arbusto: de(0), arvore: de(0) }, resta: { capim: de(1), arbusto: de(0), arvore: de(0) }, acesas: new Uint8Array(n),
     get temQuentes(): boolean { return f.quentes().length > 0; },
     quentes: (): number[] => [...f.calor.keys()].filter((i) => f.calor[i] > 0),
-    acender: (x: number, z: number, resta = 1): void => { f.calor[z * largura + x] = 1; f.resta.capim[z * largura + x] = resta; },
-    apagar: (): void => { f.calor.fill(0); },
+    acender: (x: number, z: number, resta = 1): void => { f.calor[z * largura + x] = 1; f.resta.capim[z * largura + x] = resta; f.acesas[z * largura + x] = 7; },
+    apagar: (): void => { f.calor.fill(0); f.acesas.fill(0); },
   };
   return f;
 }
 export type FogoFalso = ReturnType<typeof fogoFalso>;
+/** Tudo o que arde tem `h` m. */
+export const plantasDe = (h: number): { medir(f: unknown, acesas: readonly number[], para: Float32Array): void } => ({ medir: (_f, acesas, para) => { for (const i of acesas) para[i] = h; } });
 
 /** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
-export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
+export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0, arvores = [], plantas = [], capim = () => 0.35 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number; arvores?: ArvoreMapa[]; plantas?: PlantaChao[]; capim?: (x: number, z: number) => number } = {}) {
   const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0, ordem: [] as [string, number][] };
   let geo: THREE.InstancedBufferGeometry | null = null;
   camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
@@ -47,7 +51,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
   };
   const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z), temFumaca: (): boolean => regra.em !== limpo }, limpo = (_x: number, _z: number): number => 0, regra = { em: limpo };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
-    palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
+    palco, pipeline, janela, cena: { vegetacao: { arvores }, abrigosPlantas: () => plantas, grama: { alturaEm: capim } }, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
   } as unknown as Jogo, vista);
   chama.tela({ modo: 'natural', largura: 720, altura: 1560, toque: true });

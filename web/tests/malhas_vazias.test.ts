@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mostrarSeTem } from '../src/malhas_vazias';
 import { aquecerJanelaInteira } from '../src/aquecer_boot';
 import { PathView } from '../src/path_view';
+import { criarChamaFacetada } from '../src/chama_facetada_view';
 import { criarFogoView } from '../src/fogo_view';
 import { criarPocas } from '../src/agua_relevo_view';
 
@@ -24,9 +25,10 @@ describe('malhas vazias fora da lista de desenho', () => {
     const cena = new THREE.Scene();
     const cima = new THREE.Scene();
     const fogo = criarFogoView(cena);
+    criarChamaFacetada(cena);
     const rota = new PathView(cima);
     const pocas = criarPocas(cena);
-    const nomes = ['caminho-pontos', 'fogo:chamas', 'pocas_relevo'];
+    const nomes = ['caminho-pontos', 'fogo:chamas', 'fogo:brasas', 'pocas_relevo'];
     const vazias = nomes.map((n) => (cena.getObjectByName(n) ?? cima.getObjectByName(n))!);
     for (const o of vazias) expect(o.visible).toBe(false);
     const desfazer = aquecerJanelaInteira(cena, cima);
