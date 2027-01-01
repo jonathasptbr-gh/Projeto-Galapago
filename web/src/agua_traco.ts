@@ -7,9 +7,9 @@
 /** A chave do material, que `agua_menor` põe: só o Natural a tem, e a medição a tira (`tirarTraco`). */
 export const CHAVE_DO_TRACO = 'AGUA_TRACO';
 
-/** A distância (u) até onde a conta do traço existe: da margem e de um objeto. Fora das duas ela não roda. */
-const DA_MARGEM = 0.55, DO_OBJETO = 0.16;
-/** O maior valor de cada distância que cabe no alvo de 8 bits (u). A da margem tem de passar de `DA_MARGEM`. */
+/** Onde o traço existe (u): a faixa de distância da margem e até quanto de um objeto. Fora das duas a conta não roda. */
+const DA_MARGEM = [0.04, 0.53] as const, DO_OBJETO = 0.16;
+/** O maior valor de cada distância que cabe no alvo de 8 bits (u). A da margem tem de passar da faixa. */
 export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.5;
 
 /** No programa que calcula a água: a distância ao objeto mais perto, que os laços do contato baixam; 1: longe. */
@@ -29,7 +29,7 @@ export const GLSL_TRACO = `float aguaTracoFino(float d, float onde, float meia, 
   return (1.0 - smoothstep(m - px, m + px, abs(d - onde))) * step(0.004, m);
 }
 float aguaTraco(float margem, float objeto, vec2 px, vec2 p, float t) {
-  if (margem > ${DA_MARGEM} && objeto > ${DO_OBJETO}) return 0.0;
+  if (objeto > ${DO_OBJETO} && (margem < ${DA_MARGEM[0]} || margem > ${DA_MARGEM[1]})) return 0.0;
   px = min(px * 0.7, vec2(0.05));
   // A quebra anda devagar ao longo da borda.
   float q = 0.5 + 0.5 * sin(p.x * 2.3 + p.y * 1.1 + 1.7 * sin(p.y * 1.9 - p.x * 0.7 + t * 0.25));

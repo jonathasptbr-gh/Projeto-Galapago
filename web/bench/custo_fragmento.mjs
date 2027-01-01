@@ -305,7 +305,9 @@ void main() { _cMain(); _cvAlu = float(_cAlu); if (_cModo == 4) { gl_Position = 
       gl.useProgram(s.p);
       gl.uniform1i(onde, 0);
       s.voltar();
-      // A cor de verdade não entra: o contador já gravou a profundidade, e nenhuma conta depende da cor.
+      // A cor de verdade só entra nos alvos menores: a lâmina lê no da água as distâncias que decidem a conta do traço.
+      // No resto, o contador já gravou a profundidade, e nenhuma conta depende da cor.
+      if (passe.startsWith('alvo ')) real[f].apply(gl, a);
     });
   }
 }

@@ -34,7 +34,10 @@ describe('a conta do traço', () => {
 
   it('é fino: some no meio da água, e a saída antecipada não corta traço nenhum', () => {
     expect(em(LONGE, LONGE).max).toBe(0);
-    for (const m of [0.52, 0.54]) expect(em(m, LONGE).max, `margem ${m}`).toBe(0);
+    // Com o maior pixel que a conta aceita (0,05 u), que é onde o fio fica mais largo.
+    const largo = (m: number): number => Math.max(...PONTOS.map(([x, z, t]) => traco(m, 0.16, [0.05 / 0.7, 0.05 / 0.7], [x, z], t)));
+    for (const m of [0.0401, 0.5299]) expect(largo(m), `margem ${m}`).toBe(0);
+    expect(largo(0.1)).toBeGreaterThan(0.5);
     for (const o of [0.14, 0.155]) expect(em(LONGE, o).max, `objeto ${o}`).toBe(0);
     // A cada ponto, a soma das larguras do traço da margem para dentro: menos de 0,15 u.
     for (const [x, z, t] of PONTOS.slice(0, 40)) {

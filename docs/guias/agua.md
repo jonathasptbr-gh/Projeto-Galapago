@@ -63,7 +63,7 @@ Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta d
 - **A linha se corta no pixel cheio:** a gêmea grava em 1/3 a distância até a margem e até o objeto mais perto, e a lâmina que compõe corta o fio por elas (`aguaTraco`). Cortado em 1/3, ele sairia borrado.
 - **Na beira** são dois: o da margem e, às vezes, um mais fraco para dentro. A quebra anda devagar ao longo deles. Em volta da pedra na água parada, ele é a linha de contato. Na corrente, a [espuma do obstáculo](#rastro-e-obstáculos) continua.
 - **Onde não entra** (`aguaTracoOnde`): na água branca, na corredeira e na poça de chuva; na água turva fica fraco. O que afunda o leva para dentro de si, até sumir.
-- **Custo:** a conta só roda a menos de 0,55 u da margem ou de 0,16 u de um objeto.
+- **Custo:** a conta só roda na faixa do fio (`DA_MARGEM`) e a menos de 0,16 u de um objeto.
 - **Campo livre:** na quarta cor, os canais g e b vão em zero. Desenho novo que precise sair nítido grava ali a distância até a borda dele.
 
 **Armadilhas:**
