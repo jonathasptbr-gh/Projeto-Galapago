@@ -296,7 +296,6 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem. Testes `arvore_vento_acumula` e `arvore_sopros_somam`.
 
 ## Vento visível
-
 Arquivos: `sistemas/no_ar.ts` (a ligação), `ar_vento_view.ts` (o desenho), `sim/vento_visivel.ts` (a força e quanto levanta), `sim/levantado.ts` (poeira, pedrinhas e respingos), `sim/ar_vento.ts` (folhas e capim), `sim/anel_pulo.ts` (o pulo)
 Dados: `vento_visivel.json`
 O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
@@ -314,6 +313,7 @@ O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
   - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio dali (`quenteEm`) e mais claras (`brilho`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
   - Caem dos dois lados da borda, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão.
+- **Baque da [árvore cortada](arvores.md#corte-e-queda):** folha quanto a copa tem na estação, graveto e, de baixo do tronco, tufos de poeira (`PoeiraDoBaque`) na cor do chão, fracos no molhado; na água, gotas. Cresce com a árvore e tem lugar próprio nos buffers.
 - **Custo fixo:** duas chamadas, com teto de fios e de peças, escondidas quando nada vive. No Artístico sai metade do que vem do chão, sem pedrinhas.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.noAr()` (quanto há de cada coisa); os quatro chãos, no TELEPORTE. Testes `vento_visivel`, `levantado`, `vento_nevoa`, `sistema_no_ar`, `pulo_anel` e `folha_do_pulo`.

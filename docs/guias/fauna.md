@@ -59,8 +59,9 @@ Arquivos: `sim/clima_fauna.ts`
 
 Arquivos: `sim/abalo.ts`
 
-Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça, cratera, a água que ela solta [correndo](criatura.md#toque-tiro-e-bote) e o vento do bote. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
+Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça, cratera, a árvore que bate no chão, a água que ela solta [correndo](criatura.md#toque-tiro-e-bote) e o vento do bote. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
 
+- **Embaixo da árvore que cai** (`abrirCaminho`), o bicho do chão e a casa dele saem de lado, sem se ferir ([regra](arvores.md#corte-e-queda)).
 - **No chão:** o bicho corre ao refúgio dele, se fica mais longe do susto que ele; senão, ao primeiro abrigo do lado de fora (`abrigoParaEsconder`); senão, para longe, à vista.
 - **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado volta: a microfauna em `volta_dias`, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
 - **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele uma vez por rajada, e só até `deriva_max_m` de casa.

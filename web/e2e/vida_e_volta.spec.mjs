@@ -147,11 +147,16 @@ test('o código que não baixou é pedido de novo sozinho, e o jogo abre', async
   expect(new URL(page.url()).searchParams.has('guardada')).toBe(false);
 });
 
-test('o golpe do ⚙ derruba a árvore à frente, e ela segue no chão na janela seguinte e na próxima visita', async ({ context }) => {
+test('o golpe do ⚙ derruba a árvore à frente, quem está embaixo sai de lado, e ela segue no chão na janela seguinte e na próxima visita', async ({ context }) => {
   await preparar(context);
   const page = await context.newPage(), erros = [];
   page.on('pageerror', (e) => erros.push(e.message));
   await abrir(page);
+  // O que o vento leva e o que salta do baque já estão compilados e ligados quando o jogo abre.
+  expect(await page.evaluate(() => {
+    const { scene, pipeline: { renderer } } = window.__GALAPAGO__, gl = renderer.getContext();
+    return ['vento-fitas', 'vento-soltas'].map((n) => gl.getProgramParameter(renderer.properties.get(scene.getObjectByName(n).material).currentProgram.program, gl.LINK_STATUS));
+  })).toEqual([true, true]);
   // A que fica a leste, para a janela seguinte ainda a ter.
   const arvore = await page.evaluate(() => {
     const g = window.__GALAPAGO__, [ox, oz] = g.janela.origem, L = g.vegetacao.arvores;
@@ -172,10 +177,36 @@ test('o golpe do ⚙ derruba a árvore à frente, e ela segue no chão na janela
     const g = window.__GALAPAGO__, tem = (L) => L.some((v) => Math.hypot(v.x - a.x, v.z - a.z) < 0.01);
     return { caiu: tem(g.corte.derrubadas()), dePe: tem(g.corte.dePe(g.vegetacao.arvores)), barra: !g.mundo.andavel({ x: Math.floor(a.x - g.janela.origem[0]), y: Math.floor(a.z - g.janela.origem[1]) }, 'superficie'), noChao: g.scene.getObjectByName('corte:no-chao')?.children.length ?? 0 };
   }, arvore);
+  // Ela embaixo do tronco que desce: no quadro em que ele bate, já saiu de lado, sem golpe; e salta folha, graveto e o que o chão solta.
+  const baque = await page.evaluate(() => new Promise((ok, falha) => {
+    const g = window.__GALAPAGO__, { corte, corpo } = g, passo = corte.passo, [x, z, , , rumo] = JSON.parse(corte.guardar()).arvores.find((v) => v.length >= 7);
+    const ex = Math.cos(rumo), ez = Math.sin(rumo), noAr = () => { const { folhasDoBaque, gravetos, poeiraDoBaque, gotas } = g.noAr(); return [folhasDoBaque, gravetos, poeiraDoBaque + gotas]; };
+    const local = (v) => [v.x - g.janela.origem[0], v.z - g.janela.origem[1]].map((c) => c * 32);
+    const deLado = () => { const [px, pz] = local({ x, z }); return Math.abs((corpo.pos.y - pz) * ex - (corpo.pos.x - px) * ez) / 32; };
+    corpo.cancelarRota();
+    const [px, pz] = local({ x: x + ex * 2.5, z: z + ez * 2.5 });
+    corpo.pos = { x: px, y: pz };
+    const r = { embaixo: deLado(), golpes: 0, antes: noAr(), baques: 0 };
+    let n = 0;
+    corte.passo = (q) => {
+      // No quadro depois do baque, as peças já estão no ar.
+      if (r.baques) { corte.passo = passo; ok({ ...r, depois: noAr() }); }
+      if (++n > 2000) { corte.passo = passo; falha(new Error('a árvore não chegou ao chão')); }
+      const v = passo(q);
+      r.golpes += corpo.eventos.filter((e) => e.startsWith('levou:')).length;
+      r.baques += corte.baques().length;
+      if (r.baques) r.saiu = deLado();
+      return v;
+    };
+  }));
+  expect(baque).toMatchObject({ golpes: 0, antes: [0, 0, 0], baques: 1 });
+  expect(baque.embaixo).toBeLessThan(0.01);
+  for (const n of baque.depois) expect(n).toBeGreaterThan(0);
   const deitada = { caiu: true, dePe: false, barra: false, noChao: 3 };
   await expect.poll(dela, { message: 'tomba e fica no chão: toco, tronco e copa', timeout: 180_000 }).toEqual(deitada);
   const cena = await page.evaluate(() => { const c = window.__GALAPAGO__.cenaJanela; return [c.caidas().length, c.colisoresCorpo().length]; });
   expect(cena[0]).toBe(arvore.troncos + 1);
+  expect(baque.saiu).toBeGreaterThan(await page.evaluate((a) => window.__GALAPAGO__.cenaJanela.caidas().find((c) => Math.hypot(c.x0 - a.x, c.z0 - a.z) < 1).raio, arvore));
   expect(cena[1]).toBeGreaterThan(arvore.colisores);
 
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));

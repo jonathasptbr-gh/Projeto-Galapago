@@ -17,7 +17,7 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 
 Arquivos: `sistemas/criatura.ts`, `sim/comandos.ts`, `sim/corpo.ts`
 
-O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo dela: faz nascer, dá o passo fixo (o mesmo em qualquer taxa de quadros), diz o que ela fez e onde aparece no quadro (`VistaDela`).
+O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo dela: faz nascer, dá o passo fixo (o mesmo em qualquer taxa de quadros), diz o que ela fez e onde aparece no quadro (`VistaDela`). Debaixo de uma árvore que cai, ela larga o que fazia e [sai de lado](arvores.md#corte-e-queda) (`abrirCaminho`).
 
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o joystick, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
