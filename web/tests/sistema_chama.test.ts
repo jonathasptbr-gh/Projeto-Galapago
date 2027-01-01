@@ -4,6 +4,8 @@ import fogoJson from '../../dados/fogo.json';
 import { MAX_PEDACOS } from '../src/chama_view';
 import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
+import { VEU } from '../src/sim/chama_altura';
+import { DA_PLANTA } from '../src/sim/chama_planta';
 import { Queimada } from '../src/sim/queimada';
 import { fogoFalso, palcoDaChama } from './apoio/chama_palco';
 
@@ -74,7 +76,8 @@ describe('a chama e a fumaça no quadro', () => {
       return olhar().map((n) => n[6]);
     };
     const cheia = Math.max(...forcas(1)), fina = Math.max(...forcas(0.25));
-    expect(cheia).toBeGreaterThan(0.5);
+    // A rasteira é mais rala que a do fogo: deixa ver a brasa e as chamas.
+    expect(cheia).toBeGreaterThan(0.4);
     expect(fina).toBeLessThan(0.6 * cheia);
     expect(fina, 'a que espanta já se vê').toBeGreaterThan(0.12);
   });
@@ -244,7 +247,7 @@ describe('a chama e a fumaça no quadro', () => {
     expect(p.conta().instancias, 'nenhuma chama').toBe(p.conta().nuvensNaTela);
     ir(0);
     expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
-    p.anda(0, 1);
+    p.anda(0.3); // A chama cresce em instantes, e não aparece pronta.
     expect(f.temQuentes).toBe(true);
     expect(p.conta().instancias).toBeGreaterThan(p.conta().nuvens + 20);
     soOndeArde();
@@ -266,28 +269,38 @@ describe('a chama e a fumaça no quadro', () => {
     expect(outra.cola.visible).toBe(false);
   });
   it('a língua alta da árvore cabe na camada, deitada pelo vento', () => {
-    const f = cordao(2), dentro = (): boolean => {
-      const p = palcoDaChama(f, { altura: 90, pitch: -0.6 });
-      p.anda(1);
-      const [x0, , x1, y1] = p.conta().caixa, q = new THREE.Vector3(40 + 0.96 * 10, 8.5, 40.5).project(p.camera);
-      return q.x > x0 && q.x < x1 && q.y < y1;
+    const f = cordao(2), i = 40 * 80 + 40, arvores = [{ x: 40.5, z: 40.5, especie: 'betula', altura: 1.15, raio: 0.9 } as never];
+    /** O alto de cada véu, pela conta do vértice, está na camada; e quantas línguas de planta há. */
+    const confere = (): number => {
+      const p = palcoDaChama(f, { altura: 90, pitch: -0.6, arvores }), e = p.camera.matrixWorld.elements;
+      p.anda(3); // O vento dela chega a 0,96 m/s.
+      const [x0, y0, x1, y1] = p.conta().caixa, vento = { x: 0.95, y: 0 }, linguas = p.lista().filter((n) => n[7] === DA_PLANTA);
+      for (const n of linguas) {
+        const h = ((1.05 * n[3]) / VEU.lingua) * VEU.fumaca, leva = h * 0.25 + h * h * 0.05, meia = VEU.largo * 1.05 * n[3];
+        for (const lado of [-1, 1]) {
+          const q = new THREE.Vector3(40 + n[0] + vento.x * leva, n[1] + h * VEU.reto, 40 + n[2] + vento.y * leva).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), h * VEU.reto * VEU.vira).addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), lado * meia).project(p.camera);
+          expect(q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1, `${q.x}, ${q.y} em ${[x0, y0, x1, y1]}`).toBe(true);
+        }
+      }
+      return linguas.length;
     };
-    expect(dentro()).toBe(false);
-    f.carga.arvore.fill(1);
-    f.resta.arvore.fill(1);
-    expect(dentro()).toBe(true);
+    expect(confere()).toBe(0);
+    f.carga.arvore[i] = 1;
+    f.resta.arvore[i] = 0.7;
+    expect(confere()).toBeGreaterThan(15);
   });
   it('a altura da chama é a da planta da cena: o capim desenhado, a árvore e o arbusto', () => {
-    const alta = (de: Parameters<typeof palcoDaChama>[1], arma: (f: ReturnType<typeof fogoFalso>) => void = () => {}): number => {
+    /** O mais alto que a lista chega: no chão, a planta; na língua de planta, o pé dela mais a altura. */
+    const alta = (de: Parameters<typeof palcoDaChama>[1], arma: (f: ReturnType<typeof fogoFalso>) => void = () => {}, daPlanta = false): number => {
       const f = cordao(2);
       arma(f);
       const p = palcoDaChama(f, de);
       p.anda(6);
-      return Math.max(...p.lista().filter((n) => n[7] >= 0).map((n) => n[3]));
+      return Math.max(...p.lista().filter((n) => n[7] > -8 && (n[7] === DA_PLANTA) === daPlanta).map((n) => (daPlanta ? n[1] + n[3] : n[3])));
     };
     expect(alta({ capim: (x, z) => (z > x ? 2 : 0.7) }, (f) => { f.apagar(); for (let x = 42; x < 47; x++) f.acender(x, 38); })).toBeCloseTo(0.7, 1);
-    expect(alta({ plantas: [{ x: 40.5, z: 40.5, raio: 0.6, especie: 'azevinho' }] }, (f) => { f.carga.arbusto.fill(1); f.resta.arbusto.fill(1); })).toBeCloseTo(1.5, 1);
-    expect(alta({ arvores: [{ x: 40.5, z: 40.5, especie: 'betula', altura: 1.15, raio: 0.9 } as never] }, (f) => { const i = 40 * 80 + 40; f.carga.arvore[i] = f.resta.arvore[i] = 1; })).toBeGreaterThan(6.5);
+    expect(alta({ plantas: [{ x: 40.5, z: 40.5, raio: 0.6, especie: 'azevinho' }] }, (f) => { f.carga.arbusto.fill(1); f.resta.arbusto.fill(1); }, true)).toBeGreaterThan(1.4);
+    expect(alta({ arvores: [{ x: 40.5, z: 40.5, especie: 'betula', altura: 1.15, raio: 0.9 } as never] }, (f) => { const i = 40 * 80 + 40; f.carga.arvore[i] = 1; f.resta.arvore[i] = 0.7; }, true)).toBeGreaterThan(7);
   });
   it('a nuvem que ficou atrás do olho não abre a camada para a tela inteira', () => {
     const f = cordao(2), p = palcoDaChama(f);

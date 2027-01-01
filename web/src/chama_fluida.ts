@@ -6,6 +6,7 @@
  * Passo: levar a velocidade e pôr o empuxo; realçar os redemoinhos; tirar o que incha ou murcha (pressão); levar o calor e a fumaça.
  */
 import * as THREE from 'three';
+import { glslHashSemSeno } from './glsl_comum';
 
 /** Células da velocidade e do calor, de lado e no alto das duas faixas juntas. */
 const VEL = [192, 128] as const, COR = [384, 256] as const;
@@ -37,8 +38,7 @@ float faixa() { return step(0.5, vU.y); }
 vec2 lugar() { return vec2(vU.x * L, fract(vU.y * 2.0)); }
 // Do lugar na faixa à textura, sem vazar para a outra.
 vec2 uvDe(vec2 p, float f, float meio) { return vec2(p.x / L, (clamp(p.y * 0.5, meio, 0.5 - meio)) + 0.5 * f); }
-float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-// Ruído de valor que dá a volta em x a cada \`n\` células.
+${glslHashSemSeno('h1')}// Ruído de valor que dá a volta em x a cada \`n\` células.
 float rv(float x, float y, float n) {
   float i = floor(x), j = floor(y), a = fract(x), b = fract(y);
   a = a * a * (3.0 - 2.0 * a); b = b * b * (3.0 - 2.0 * b);

@@ -23,6 +23,7 @@ import { queimarFrutos } from './frutos_view';
 import { UNIFORMES_QUEIMA, criarPinturaDoCapim } from './queima_grama';
 import { criarPinturaDoChao } from './queima_chao';
 import { moitaQueimada } from './sim/fogo_janela';
+import { clamp01 } from './sim/rng';
 import { mostrarSeTem } from './malhas_vazias';
 import { subirAte } from './subir_atributo';
 
@@ -203,7 +204,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     let s = 1;
     let tom = 1;
     if (tipo === 'copa') {
-      s = e.queimando ? Math.min(1, Math.max(0, (e.copa - 0.3) / 0.35)) : e.copa;
+      s = e.queimando ? clamp01((e.copa - 0.3) / 0.35) : e.copa;
       tom = e.queimando ? 0.99 - 0.9 * Math.min(1, (1 - e.copa) / 0.6) : 1;
     } else if (tipo === 'tronco') {
       s = e.derrubada ? 0 : 1;

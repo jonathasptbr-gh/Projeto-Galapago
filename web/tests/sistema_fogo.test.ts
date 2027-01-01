@@ -416,6 +416,18 @@ it('INCÊNDIO NO MATO SECO acende perto dela, fora do alcance do pé, e só se h
   expect(m.fogo.maisPerto(20, 20, 60)!.n).toBeGreaterThan(40);
 });
 
+it('ÁRVORE EM CHAMAS acende a mais perto dela, fora do pé, e a cada toque outra', () => {
+  const m = comecar(), g = m.fogo.testes.grade();
+  m.tempo.estacao = 1;
+  m.passo(0.1);
+  for (const n of [1, 2]) {
+    expect(m.fogo.testes.arvore()).toBe(true);
+    const acesas = [...g.ativos()].filter((i) => g.calor[i] > 0);
+    expect(acesas.length).toBe(n);
+    for (const i of acesas) expect([g.carga.arvore[i] > 0, Math.abs(Math.floor(i / LADO) - 20)]).toEqual([true, 5]);
+  }
+});
+
 it('a queimada de teste mostra a mesma mancha em cada idade; só a fresca tem brasa', () => {
   const m = comecar(), g = m.fogo.testes.grade(), i = 22 * LADO + 24;
   let celulas: number[] | null = null;

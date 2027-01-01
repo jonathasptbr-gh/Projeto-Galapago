@@ -14,7 +14,7 @@ import { type Rng, clamp, sementeDaCelula, smoothstep } from './rng';
 
 /** Abaixo disto a célula não tem chama nenhuma. */
 const FRIO = 0.004;
-/** O calor macio a partir do qual a célula conta como fogo; a fumaça rasteira não nasce onde a base passa disto. */
+/** O calor macio a partir do qual a célula conta como fogo, a brasa do mato miúdo também: ali a fumaça rasteira não nasce. */
 const ACESO = 0.05;
 /** De quanto a quanto de chama a célula tem base no chão: abaixo, só brasa do mato miúdo ou o pé da árvore, e o fogo não se deita ali. */
 const BASE = [0.2, 0.45] as const;
@@ -366,7 +366,7 @@ export class NuvensDeFumaca {
 
   /** A rasteira nasce onde a fumaça da regra está e nenhuma cobre, longe do fogo ou depois dele: em volta do foco, o que esconde e espanta se vê. */
   private cobrir(campo: CampoDaChama, chao: ChaoDaChama, ar: ArDaFumaca, tempo: number): void {
-    const { vivas, sorte } = this, { foco } = ar, { largura: L, altura: A, origem } = campo;
+    const { vivas, sorte } = this, { foco } = ar, { macio, largura: L, altura: A, origem } = campo;
     let rasteiras = 0;
     for (const n of vivas) if (n.rasteira) rasteiras++;
     const vao = VAO + (VAO_CHEIO - VAO) * smoothstep(...CHEIO, rasteiras);
@@ -375,7 +375,7 @@ export class NuvensDeFumaca {
       const casa = (this.vez * 173) % (CASAS * CASAS), x = 2 * (Math.floor(foco.x / 2) - CASAS / 2 + (casa % CASAS) + sorte.next()), z = 2 * (Math.floor(foco.z / 2) - CASAS / 2 + Math.floor(casa / CASAS) + sorte.next());
       this.vez = (this.vez + 1) % (CASAS * CASAS);
       const cx = Math.floor(x - origem[0]), cz = Math.floor(z - origem[1]);
-      if (vivas.length >= MAX_NUVENS || cx < 0 || cz < 0 || cx >= L || cz >= A || campo.base(cz * L + cx) > ACESO) continue;
+      if (vivas.length >= MAX_NUVENS || cx < 0 || cz < 0 || cx >= L || cz >= A || macio[cz * L + cx] > ACESO) continue;
       if (this.rasteiraEm(x, z, ar) < 0.2 || this.haOutra(x, z, true, vao, foco)) continue;
       const v = ar.leva(x, z), lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0, 0.15), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
       vivas.push({

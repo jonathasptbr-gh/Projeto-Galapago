@@ -34,7 +34,6 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. A regra do corte e a queda já [estão no jogo](../guias/arvores.md#corte-e-queda). Proposta: ela se vê pelo corte que abre.
 - **O que falta na queda da árvore** (decidido pelo operador): a rebrota do mato cortado (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
-- **Cada planta com a sua chama** (decidido pelo operador): o fogo na copa da árvore não tem o desenho do fogo no chão. Ver se capim, arbusto e árvore alta pedem versões próprias; o arbusto ralo, que hoje arde sem chama à vista, ganha uma baixa. Imagem antes.
 - **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto.
   - Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa. De longe ela avisa (operador): falta a fauna grande reagir, na E6c.
 - **Etapas** (divisão do agente):

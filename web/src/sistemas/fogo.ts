@@ -23,6 +23,9 @@ const ANEL_DO_ENSAIO = { de: 2, ate: 9 } as const;
 /** O incêndio de teste começa entre estas distâncias dela (m), no primeiro lugar com `basta` células secas no quadrado de meio lado `em`, ou no mais seco: numa ilha de seco no verde ele não andaria. */
 const INCENDIO_DE_TESTE = { de: 7, ate: 34, em: 4, basta: 55 } as const;
 
+/** A árvore de teste é a mais perto dela entre estas distâncias (m): inteira na tela, e sem queimar a criatura. */
+const ARVORE_DE_TESTE = { de: 5, ate: 30 } as const;
+
 /** O raio (m) da queimada de teste. */
 const QUEIMADA_DE_TESTE = 11;
 
@@ -206,6 +209,16 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
           if (n > mais) [onde, mais] = [c, n];
         }
         return onde !== null && fogo.acender(onde, amb, agua);
+      },
+      arvore(): boolean {
+        const amb = { ...ambiente(0), chuva: 0, neve: 0, secura: secura() }, { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), fogo = daqui(), { de, ate } = ARVORE_DE_TESTE;
+        chuvaRecente = 0;
+        const perto: { c: { x: number; y: number }; d: number }[] = [];
+        for (let dz = -ate; dz <= ate; dz++) for (let dx = -ate; dx <= ate; dx++) {
+          const c = celula(x + dx, z + dz), d = Math.hypot(dx, dz);
+          if (d >= de && d <= ate && fogo.dentro(c) && fogo.carga.arvore[fogo.indice(c)] > 0 && fogo.resta.arvore[fogo.indice(c)] > 0.9 && fogo.calor[fogo.indice(c)] <= 0) perto.push({ c, d });
+        }
+        return perto.sort((a, b) => a.d - b.d).some(({ c }) => fogo.acender(c, amb, jogo.janela.agua));
       },
       queimada(capim: number): boolean {
         const fogo = daqui(), { capim: dias, arbusto, arvore } = fogoJson.camadas, p = jogo.chao.cena(jogo.criatura.corpo.pos);

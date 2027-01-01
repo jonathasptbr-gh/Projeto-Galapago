@@ -33,7 +33,7 @@ const NUVEM = -8;
  * Por nível: véus por pedaço, que parte deles fica e quanto cada um alarga. De longe, ou com fogo demais na tela, menos e mais largos: o
  * incêndio cheio tem véu atrás de véu, e o que sai não se nota. No último o pedaço é a célula inteira (`INTEIRA`).
  */
-export const NIVEIS = [[1, 1, 1], [1, 0.84, 1.06], [1, 0.7, 1.12], [3, 0.76, 1.2]] as const;
+export const NIVEIS = [[1, 1, 1], [1, 0.84, 1.03], [1, 0.72, 1.06], [3, 0.78, 1.1]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -246,7 +246,7 @@ void main() {
   // Ferve no lugar, com veios que correm, e a beira se estende em línguas rasteiras. Mais escuro que a chama em pé, que aparece contra ele.
   vec2 w = texture(tR, vL.xy * 4.0 + vec2(uT * 0.016, uT * 0.011)).rg - 0.5;
   float n = texture(tR, vL.xy * 7.0 + w * 0.22 - vec2(uT * 0.019, uT * 0.031)).b - 0.5;
-  float a = smoothstep(0.3, 0.75, vL.w * (0.55 + 0.5 * vL.z) + (n + w.x) * 0.7) * smoothstep(0.0, 0.2, vL.w) * 0.8;
+  float a = smoothstep(0.36, 0.86, vL.w * (0.55 + 0.5 * vL.z) + (n + w.x) * 0.7) * smoothstep(0.0, 0.2, vL.w) * 0.8;
   // O corpo do fogo (RESOLVE) o junta com o das línguas: daqui vem o vermelho e o laranja do pé.
   float h = 0.2 + 0.14 * vL.z * vM.x + n * 0.34;
   oCor = vec4(h * a, 0.5 * a, 0.0, a);
@@ -272,12 +272,13 @@ void main() {
     vec2 uv = vec2(vP.z, min(mix(0.012, 0.03, vP.w) + y * 0.47, 0.496) + 0.5 * vP.w), d = mix(texture(tFluidoAntes, uv).rg, texture(tFluido, uv).rg, uFracao);
     // Quem enfraquece encolhe, e não fica transparente. O pé se abre do nada, mais devagar na folhagem, onde não há capim que o esconda.
     float n = texture(tR, vec2(vP.x * 0.16, y * 0.35 - uT * 0.05) + vD.y * 7.0).g - 0.5;
-    float quente = d.r * (0.6 + 0.5 * vD.x) * (1.12 - 0.5 * y) - 1.2 * smoothstep(0.44, 0.62, y + 0.06 * n) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.16, 2.2 * fwidth(quente));
+    bool alta = fract(vD.y * 17.0) >= 0.62;
+    float quente = d.r * (0.6 + 0.5 * vD.x) * (1.12 - 0.5 * y) - 1.2 * smoothstep(alta ? 0.6 : 0.47, alta ? ${g(VEU.fumaca)} : ${g(VEU.chama)}, y + 0.2 * n) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.16, 2.2 * fwidth(quente));
     // Beira macia: quem desenha o contorno é o corpo já somado. Em volta da língua vai um corpo mole, que a liga à do lado.
     float pe = smoothstep(0.0, mix(0.07, 0.16, solta), y - 0.04 * solta - mix(0.22, 0.34, step(vI, -2.5)) * lado * lado + 0.12 * n);
     float a = smoothstep(0.0, 0.1 + fino, quente) * pe * 0.86;
     float corpo = (1.0 - smoothstep(0.1, 1.0, lado)) * (1.0 - smoothstep(0.08, 0.5, y + 0.1 * n)) * pe * (0.35 + 0.65 * vD.x) * vD.z;
-    float f = smoothstep(0.03, 0.8, d.g) * (1.0 - smoothstep(0.35, 0.95, lado)) * smoothstep(0.2, 0.45, y) * (1.0 - smoothstep(0.5, ${g(VEU.fumaca)}, y)) * step(0.62, fract(vD.y * 17.0)) * mix(0.1, 0.24, vP.w) * vD.z * (1.0 - a);
+    float f = smoothstep(0.03, 0.8, d.g) * (1.0 - smoothstep(0.35, 0.95, lado)) * smoothstep(0.2, 0.45, y) * (1.0 - smoothstep(0.5, ${g(VEU.fumaca)}, y)) * float(alta) * mix(0.1, 0.24, vP.w) * vD.z * (1.0 - a);
     if (a + f + corpo < 0.004) discard;
     float peso = max(a, 0.3 * corpo), cobre = peso + f;
     oCor = vec4(quente * a + 0.12 * corpo * (1.0 - a), corpo * 0.55 + a * 0.5, 0.17 * f, cobre);
@@ -343,13 +344,15 @@ void main() {
     atras += v.r; soma += v.a;
   }
   perto *= 0.25; largo *= 0.25;
-  c = mix(c, m, 0.55);
+  // O contorno sai mais mole que a cor: a camada o aperta já no pixel da tela, sem a escada do quadro pequeno.
+  float beira = mix(c.r, m.r, 0.9);
+  c = mix(c, m, 0.42);
   float h = relevo(c);
   float esq = relevo(texture(tCalor, vU - vec2(2.0, -1.0) * uPasso)), dir = relevo(texture(tCalor, vU + vec2(2.0, -1.0) * uPasso));
   // Crista e vão; lado de lá e de cá; frente e trás.
   float crista = (h - perto) * 0.5 + (h - largo) * 0.42, lado = clamp(esq - dir, -0.4, 0.4) * 0.22, frente = clamp(atras / soma - fundo, -1.5, 1.5) * 0.07;
   float fumo = min(d.g, c.a), cheio = 1.0 - exp(-1.2 * c.g);
-  float a = smoothstep(0.04, 0.42, c.r * 1.1 + 0.4 * cheio * cheio);
+  float a = smoothstep(0.0, 0.55, beira * 1.1 + 0.4 * cheio * cheio);
   // Dentro do corpo o vão ainda brilha: só a beira de fora chega ao vermelho escuro.
   float t = clamp(0.1 + 0.66 * h * h + 0.1 * h + 0.08 * cheio + crista + lado + frente * a, mix(0.15, 0.24, cheio), 0.8);
   vec3 k = texture(tB, vec2(t, 0.5)).rgb;
@@ -383,22 +386,32 @@ uniform highp vec3 uOlho;
 uniform vec3 uFrente;
 uniform vec4 uGrade;
 uniform vec2 uVeu;
+uniform highp vec2 uPixel;
 uniform float uClarao, uAcende, uToma;
 uniform vec3 uArCor;   // a névoa da cena, com a exposição e o tom da tela
 uniform vec2 uAr;
 varying highp vec2 vU;
 varying highp vec4 vQ;
+// O quadro pequeno ampliado por uma curva suave: a média de dois pontos deixaria um degrau de três pixels em toda beira inclinada.
+vec4 chamaEm(highp vec2 u) {
+  highp vec2 t = u / uPixel - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
+  highp vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, g = w0 + w1;
+  highp vec2 a = (i - 0.5 + w1 / g) * uPixel, b = (i + 1.5 + w3 / (1.0 - g)) * uPixel;
+  return mix(mix(textureLod(tF, b, 0.0), textureLod(tF, vec2(a.x, b.y), 0.0), g.x), mix(textureLod(tF, vec2(b.x, a.y), 0.0), textureLod(tF, a, 0.0), g.x), g.y);
+}
 vec3 emSrgb(vec3 c) { return 1.055 * pow(max(c, vec3(0.0)) + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
 void main() {
   highp float z = texture2D(tProf, vU).r;
   highp vec4 q = vQ + uFundura * z;
   highp vec3 p = q.xyz / q.w;
   highp float fundo = dot(p - uOlho, uFrente);
-  vec4 f = textureLod(tF, vU, 0.0);
-  highp vec2 dF = textureLod(tD, vU, 0.0).rg / max(f.a, 1e-3);
+  // Longe do fogo basta a leitura larga.
+  vec4 f = textureLod(tF, vU, 1.0);
+  highp vec2 dF = textureLod(tD, vU, 1.0).rg / max(f.a, 1e-3);
+  if (f.a > 0.0) f = chamaEm(vU);
   // A cena na frente da chama a tapa, com um palmo de passagem: o tronco no meio do fogo não a corta em fio. A fumaça (dF.y) entra pelo
   // capim com mais folga: rente ao chão, a borda dele a cortaria em linha reta.
-  float a = smoothstep(0.02, 0.7, f.a) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
+  float a = mix(smoothstep(0.06, 0.46, f.a), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
   float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
   // O clarão é do ar em volta do fogo: a copa bem na frente dele fica quase sem.
   highp vec2 h = texture2D(tH, vU).rg;

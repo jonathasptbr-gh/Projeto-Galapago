@@ -42,7 +42,7 @@ export function linguaMaisAlta(h: number, animo: number): number {
   return Math.max(baixa, porteDaChama(h) * soma(sorte) * soma(pulso) * soma(calor) * (1 + peso * Math.max(0, animo - 1)));
 }
 /** O véu (o quadro em pé que mostra uma língua): que parte dele a língua ocupa, até onde ele se pinta sem e com fumaça, quanto do alto sobe reto e quanto se vira para a câmera, e a meia largura por metro de língua. */
-export const VEU = { lingua: 0.45, chama: 0.58, fumaca: 0.84, reto: 0.8, vira: 0.4, largo: 0.8 } as const;
+export const VEU = { lingua: 0.45, chama: 0.62, fumaca: 0.84, reto: 0.8, vira: 0.4, largo: 0.8 } as const;
 /** Da língua de `alto` m, até onde (m) o véu dela sobe. */
 export const topoDoVeu = (alto: number): number => (alto / VEU.lingua) * VEU.fumaca;
 

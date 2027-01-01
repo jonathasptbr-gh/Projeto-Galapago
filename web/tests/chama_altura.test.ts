@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AlturaDoQueQueima, PORTE, POR_RAIO, alturaDaArvore, alturaDaPlanta, porteDaChama, topoDaChama } from '../src/sim/chama_altura';
+import { AlturaDoQueQueima, PORTE, POR_RAIO, alturaDaArvore, alturaDaPlanta, porteDaChama } from '../src/sim/chama_altura';
 import { CampoDaChama } from '../src/sim/chama';
+import { alturaDaLamina } from '../src/chama_facetada_view';
 import { ESCALA_ARVORE, type EspecieFlora, faixaYDaMalha, parDaEspecie, variantesDaEspecie } from '../src/sim/flora_plano';
 import { ABRIGO_DE_PEDRA, type PlantaChao, RAIO_PLANTA, especieDoItem } from '../src/sim/mapa/mancha_contato';
 import { alturaDosFios } from '../src/sim/grama_estilo';
@@ -104,8 +105,8 @@ describe('a altura do que queima', () => {
     const h = medida(f, { arvores: [arvore(60.5, 60.5)], plantas: [arbusto(30.5, 30.5)], vezes: 9 }), [g, b, a] = i.map((k) => h[k]);
     expect(b).toBeCloseTo(alturaDaPlanta(arbusto(0, 0)));
     expect(a).toBeCloseTo(alturaDaArvore(arvore(0, 0)));
-    expect(topoDaChama(b)).toBeGreaterThan(1.7 * topoDaChama(g));
-    expect(topoDaChama(a)).toBeGreaterThan(1.9 * topoDaChama(b));
+    expect(alturaDaLamina(b)).toBeGreaterThan(1.7 * alturaDaLamina(g));
+    expect(alturaDaLamina(a)).toBeGreaterThan(1.5 * alturaDaLamina(b));
     expect(porteDaChama(a)).toBe(PORTE.teto);
     expect(porteDaChama(b)).toBeLessThan(0.85 * PORTE.teto);
   });
@@ -122,6 +123,16 @@ describe('a altura do que queima', () => {
     expect(em()).toBe(semArvore);
     f.resta.arbusto[i] = 0;
     expect(em()).toBeLessThan(0.7 * semArvore);
+  });
+  it('só o chão (Natural): o capim como sempre, o mato miúdo baixo, e nada da árvore nem do arbusto, que ardem no corpo deles', () => {
+    const f = fogoFalso(), i = [CAPIM, CAPIM | ARBUSTO, CAPIM | ARVORE, ARVORE].map((c, k) => celula(f, 10 + 15 * k, 40, c)), a = new AlturaDoQueQueima(GRAMADO), para = new Float32Array(L * L);
+    a.lugar(f, [arvore(40.5, 40.5), arvore(55.5, 40.5)], [arbusto(25.5, 40.5, 'azevinho', 1.2)]);
+    a.medir(f, f.quentes(), para, true);
+    expect(i.map((k) => +para[k].toFixed(2))).toEqual([0.35, 0.35, 0.35, 0]);
+    f.resta.capim[i[1]] = 0;
+    f.acesas[i[1]] = ARBUSTO;
+    a.medir(f, f.quentes(), para, true);
+    expect(para[i[1]]).toBeCloseTo(0.33);
   });
   it('a moita arde com o capim, o arbusto só quando ele pega', () => {
     const f = fogoFalso(), i = celula(f, 20, 20, CAPIM), j = celula(f, 50, 50, CAPIM), h = medida(f, { plantas: [arbusto(20.5, 20.5, 'moita_beira', 0.7), arbusto(50.5, 50.5)], vezes: 2 });
@@ -166,12 +177,12 @@ describe('a altura do que queima', () => {
 });
 
 describe('a altura da chama no tempo', () => {
-  /** A altura a cada passo de 1/20 s, com `muda` no meio do caminho. */
+  /** A altura a cada passo de 1/20 s, com `muda` no meio do caminho, como o Artístico a lê: a planta inteira. */
   const filme = (muda: (f: FogoFalso, i: number) => void): number[][] => {
     const f = fogoFalso(), i = celula(f, 40, 40, CAPIM | ARVORE), a = new AlturaDoQueQueima(GRAMADO), c = new CampoDaChama(L, L, [0, 0]), alturas: number[][] = [[], []];
     a.lugar(f, [arvore(40.5, 40.5)], []);
     for (const parte of alturas) {
-      for (let k = 0; k < 120; k++) { c.passo(f, a, 1 / 20); parte.push(c.alta[i]); }
+      for (let k = 0; k < 120; k++) { c.passo(f, a, 1 / 20, false); parte.push(c.planta[i]); }
       muda(f, i);
     }
     return alturas;
@@ -190,10 +201,11 @@ describe('a altura da chama no tempo', () => {
     celula(f, 40, 40, ARVORE);
     celula(g, 24, 40, ARVORE);
     a.lugar(f, [arvore(40.5, 40.5)], []);
-    for (let k = 0; k < 80; k++) c.passo(f, a, 1 / 20);
+    for (let k = 0; k < 80; k++) c.passo(f, a, 1 / 20, false);
     novo.herdar(c);
     a.lugar(g, [arvore(40.5, 40.5)], []);
-    novo.passo(g, a, 1 / 20);
-    expect(novo.alta[40 * L + 24]).toBeCloseTo(c.alta[40 * L + 40], 1);
+    novo.passo(g, a, 1 / 20, false);
+    expect(c.planta[40 * L + 40]).toBeGreaterThan(5);
+    expect(novo.planta[40 * L + 24]).toBeCloseTo(c.planta[40 * L + 40], 1);
   });
 });

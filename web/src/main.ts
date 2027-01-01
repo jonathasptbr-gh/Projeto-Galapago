@@ -206,7 +206,7 @@ import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
-  alvoDaVirada, apagarChavesAposentadas, IDADES_DA_QUEIMADA, rotuloIncendio, rotuloQueimada, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
+  alvoDaVirada, apagarChavesAposentadas, IDADES_DA_QUEIMADA, rotuloArvoreEmChamas, rotuloIncendio, rotuloQueimada, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
 } from './testes_versao';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
@@ -1363,6 +1363,14 @@ function ligarBotoesCenario(): void {
     ceuLimpo();
     tempo.pularPara(VERAO_SECO);
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
+    atualizarHudTempo();
+  });
+  const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
+  arvoreEmChamas?.addEventListener('click', () => {
+    if (!tempo) return;
+    ceuLimpo();
+    tempo.pularPara(VERAO_SECO);
+    arvoreEmChamas.textContent = rotuloArvoreEmChamas(jogo.fogo.testes.arvore());
     atualizarHudTempo();
   });
   const corte = document.getElementById('testeCorte');

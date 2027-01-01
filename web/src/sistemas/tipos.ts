@@ -360,7 +360,7 @@ export interface FaceDoFogo {
   copasDePe(todas: readonly CopaParticula[], cortou: boolean): { readonly comCopa: readonly CopaParticula[]; readonly refazerChao: boolean };
   /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
   copasPerdidas(janelas: number): void;
-  readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean; /** O chão em volta dela já queimou, e `capim` (0..1) dele voltou; `false` se não há mato. */ queimada(capim: number): boolean };
+  readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean; /** Acende a árvore inteira mais perto dela; `false` se nenhuma pega. */ arvore(): boolean; /** O chão em volta dela já queimou, e `capim` (0..1) dele voltou; `false` se não há mato. */ queimada(capim: number): boolean };
 }
 /** O que foi cortado no mundo. Pontos em metros de mundo. */
 export interface FaceDoCorte {
