@@ -81,7 +81,7 @@ function lados(mat: THREE.Material): { hp: ShaderFalso; mp: ShaderFalso } {
 const HIGHP = [
   'vBase', 'vChaoXZ', 'chaoUv', 'vNuvemXZ', 'vFogDepth', 'vViewPosition', 'vDirectionalShadowCoord',
   'shadowCoord', 'vMapUv', 'vUvT3', 't3Tex', 't3Px', 't3Lod', 'vOclusaoMundo', 'oclusaoDist', 'oclusaoPerp',
-  'vFolhaXZ', 'vChaoY', 'dAguaBruta', 'distTerra', 'hAgua', 'hRec', 'relevoPeso', 'topoPeso', 'pesoFino',
+  'vFolhaOnda', 'vChaoY', 'dAguaBruta', 'distTerra', 'hAgua', 'hRec', 'relevoPeso', 'topoPeso', 'pesoFino',
   'beiraRuido', 'vBeiraLado', 'normal', 'geometryPosition', 'folhaEsp', 'vLaminaLarg',
 ];
 
@@ -133,7 +133,7 @@ describe('mediump no fragmento', () => {
     expect(visto('flor').uniformes).toEqual(['uFlorA', 'uFlorB', 'uFlorC']);
     expect(visto('grama-beira').locais).toEqual(expect.arrayContaining(['beiraCor', 'beiraPalha']));
     expect(visto('copa-t3').uniformes).toEqual(['uCopaA', 'uCopaB', 'uMistura', 'uNeveCopa', 'uTomT3']);
-    expect(visto('copa-t3').locais).toEqual(expect.arrayContaining(['folhaAlvo', 'folhaNeve']));
+    expect(visto('copa-t3').locais).toEqual(expect.arrayContaining(['folhaUp', 'folhaNeve']));
     const c = visto('chao');
     expect(c.uniformes).toEqual(expect.arrayContaining(['uBiomaA', 'uTinta', 'uNuvemTinta', 'uChaoTerra']));
     expect(c.locais).toEqual(expect.arrayContaining(['cor', 'corBioma', 'corPraia', 'neveChao', 'sombraNuvem', 'dotNL', 'irradiance']));

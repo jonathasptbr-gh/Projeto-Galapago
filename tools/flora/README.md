@@ -13,7 +13,7 @@ Geradores em JavaScript, sem rede nem dependência, que fazem as malhas da flora
 
 - **Só olhar, sem mexer no asset:** `cli.mjs --species tilia --variant 1` (ou `--species all`, `--seed N`, `--out <pasta>`) e `cli-f1.mjs` sem `--pack` escrevem candidatas, pranchas SVG e relatório em `tools/flora/candidates/`, fora do git.
 - A prancha SVG não tem a luz nem o material do jogo: conferir na cena antes de publicar.
-- Os testes conferem que cada pacote se reproduz da oficina e rodam no gate (`tools/testes.sh`). No `flora.json`, só as cinco árvores: o sub-bosque em uso é material histórico, que só existe nesse arquivo, e `--pack` parte dele.
+- Os testes conferem que cada pacote se reproduz da oficina e rodam no gate (`tools/testes.sh`). No `flora.json`, só as cinco árvores: o resto é reserva histórica, que só existe nesse arquivo, e `--pack` parte dele.
 - `cli-estilo.mjs` não tem opções: regrava todos os pacotes dele de uma vez.
 
 ## Árvores da base e de fruto
@@ -36,9 +36,11 @@ O que o operador aprovou na forma, e o teste guarda em parte:
 Arquivos: `cli-estilo.mjs`, `geometry.mjs`
 
 - **Copas em cartões** (`emCartoes`, `CARTAO`): roda qualquer gerador com um triângulo por folha e normais de esfera por tufo e por copa. Fora desse modo a saída é a de sempre.
-- **Samambaia, rocha e tronco caído** (`samambaiaEstilo`, `rochaEstilo`, `troncoCaidoEstilo`): cor e normal por vértice, com quina macia (`OficinaSuave`, `SUAVE`).
-- A samambaia traz o grupo de frondes de cada triângulo (`fr`), o centro de cada grupo (`frondes`) e o `pivo`.
-- **Arbustos e plantas de chão** (`GERADORES_F2`): varas em fita e tufos em cartões, uma malha por espécie, com âncoras de fruto. Não têm versão no `flora.json`.
+- **Folha larga, samambaia, rocha e tronco caído** (`subBosqueEstilo`, `samambaiaEstilo`, `rochaEstilo`, `troncoCaidoEstilo`): cor e normal por vértice, com quina macia (`OficinaSuave`, `SUAVE`).
+- A samambaia e a folha larga trazem o grupo de cada triângulo (`fr`), o centro de cada grupo (`frondes`) e o `pivo`.
+- **Folha das plantas baixas** (`folhaMacia`, um cartão; `folhaCurva`, um arco): a malha leva em `fo` a forma e o lugar na folha, e [o jogo recorta o contorno no pixel](../../docs/guias/flora.md#arbustos-plantas-de-chão-e-cogumelos).
+- **Arbustos e plantas de chão** (`GERADORES_F2`): varas em fita e folhas presas a elas, uma malha por espécie, com âncoras de fruto. A vara só é cruzada no pé, à vista; o resto some na folhagem. Não têm versão no `flora.json`.
+- **Tronco e galho** (`ramo`): o trecho que começa onde o anterior acabou, com a mesma grossura e os mesmos lados, continua no anel dele.
 
 ## Copa T3 e atlas
 
@@ -62,8 +64,8 @@ Só os modelos: o jogo ainda não as planta nem baixa. Pôr no mapa por faixa é
 
 | malha | forma | triângulos (lenho + copa T3) |
 |---|---|---|
-| abeto | flecha estreita, copa do chão ao topo | 2 052 + ~1 790 |
-| pinheiro | fuste nu e alaranjado no alto, copa chata em pincéis | 987 + ~1 570 |
+| abeto | flecha estreita, copa do chão ao topo | 1 998 + ~1 790 |
+| pinheiro | fuste nu e alaranjado no alto, copa chata em pincéis | 931 + ~1 570 |
 | bétula-anã, salgueiro-anão | moita baixa; tapete rasteiro | 504; 198 |
 | musgo, líquen, rocha com líquen | almofadas; crosta na mesma rocha do jogo | 280; 405; 56 |
 

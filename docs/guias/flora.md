@@ -22,9 +22,9 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 
 | pacote | o que tem | baixado (gzip) |
 |---|---|---|
-| [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) |
-| [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) |
-| [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) |
+| [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; folha larga, samambaia, rocha e tronco caído de reserva | 0,82 MB (94 KB) |
+| [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,85 MB (94 KB) |
+| [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | folha larga, samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,57 MB (112 KB) |
 | [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (824 KB) |
 
 - **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
@@ -41,7 +41,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 |---|---|
 | `flora.json` | a mata simples de [`world_gen.ts`](../../web/src/world_gen.ts), sem apagar a vegetação da simulação |
 | `flora_f1.json` | cada espécie dele vira a sua espécie-base (`BASE_DA_F1`); sem arbustos, plantas de chão nem cogumelo-ostra, que entram no mesmo passo |
-| `flora_estilo.json` | samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
+| `flora_estilo.json` | folha larga, samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
 | copa T3 ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e no registro (`falhas_copa`) |
 
 Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
@@ -136,7 +136,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 ## Chão da mata
 
-Arquivos: `sim/chao_mata.ts`, `nervura_view.ts`
+Arquivos: `sim/chao_mata.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
@@ -154,7 +154,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Samambaia, folha larga, taboa e moita de vara em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 
-**Nervura da folha larga** ([`nervura_view.ts`](../../web/src/nervura_view.ts)): desenho por pixel sobre a malha, sem textura. **Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): idem, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`folhagens`).
+**Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): desenho por pixel, sem textura, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`folhagens`).
 
 **Armadilhas:**
 
@@ -164,7 +164,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 ## Arbustos, plantas de chão e cogumelos
 
-Arquivos: `sim/flora_f2.ts`, `sim/beira_macia.ts`, `folha_perto.ts`, `sim/urze.ts`, `sim/face_planta.ts`, `urze_view.ts`, `sim/mapa/lugar_planta.ts`
+Arquivos: `sim/flora_f2.ts`, `sim/lugar_folha.ts`, `folha_recortada.ts`, `luz_folha.ts`, `sim/urze.ts`, `sim/face_planta.ts`, `urze_view.ts`, `sim/mapa/lugar_planta.ts`
 
 Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
@@ -173,7 +173,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 | amora; framboesa | margem, campo, mata; mata, serra, campo | varas em arco; eretas | fruto |
 | mirtilo | serra em tapete, mata | moita baixa | fruto |
 | rosa-mosqueta | campo, margem | varas em arco, altas | fruto, no galho até o inverno |
-| azevinho; zimbro | mata; a serra | cone perene; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
+| azevinho; zimbro | mata; a serra | arbusto perene, cheio e redondo, de tronco até o alto; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
 | morango | campo, margem, mata | roseta rente ao chão | fruto |
 | cenoura-selvagem (sem a cicuta: operador) | campo, margem | hastes com umbela | a raiz (cavar), ainda sem uso |
 | boleto; mata-moscas | perto de carvalho, castanheiro, conífera; de conífera, bétula | chapéu largo; vermelho | cogumelo; **tóxico** |
@@ -189,10 +189,12 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
   - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
   - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
 - **Na [serra](mundo.md#serra):** urzal fechado (`urzeNaSerra`), em malha sem tronco nem pé de haste, que não se veem; sob ele nasce o cartão, sem a cerda (`SOB_A_COPA`). No abrigo, moitas (`moitaDoAbrigo`), como o **zimbro**, que esconde. Bosquetes nas dobras e junto da mata (`arvoreNaSerra`).
-- **Folha de perto** ([`folha_perto.ts`](../../web/src/folha_perto.ts)): com a planta grande na tela (`PERTO`), a moita e o sub-bosque desenham a beira da folha em curva: cada borda se parte uma vez (a base da folha fica reta). A sombra e o [Artístico](render.md#modo-artístico) ficam com a malha comum. A normal não se refaz: o arbusto ficaria pálido.
+- **Folha recortada** ([`folha_recortada.ts`](../../web/src/folha_recortada.ts)): em arbusto, planta de chão, samambaia e folha larga, a folha é um cartão, e o pixel desenha o contorno redondo, a nervura e o bojo. Com triângulos, a beira lê como polígono.
+  Cada vértice traz a forma e o lugar na folha (`fo`, [`lugar_folha.ts`](../../web/src/sim/lugar_folha.ts)). Na sombra, a moita é o cartão inteiro; samambaia e folha larga recortam o contorno (`aplicarFolhaNaSombra`).
+- **Luz da folha** ([`luz_folha.ts`](../../web/src/luz_folha.ts)): a normal pende para o céu e é igual na frente e no verso, e a planta lê a sombra `folga` mais perto do sol. Folha a folha, metade delas ficava preta e a planta se apagava na própria sombra.
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 
-**Conferir:** `f2_arbustos.test.ts`, `beira_macia.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
+**Conferir:** `f2_arbustos.test.ts`, `folha_recortada.test.ts`, `luz_folha.test.ts`, `lugar_planta.test.ts`, `plantio_montanha_serra.test.ts`.
 
 ## Grama
 

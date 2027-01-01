@@ -160,15 +160,17 @@ export function ancoraNaAntiga(forma: string, a: readonly number[]): V3 {
   return [x, raio * ERGUE_EIXO, (a[2] < 0 ? -1 : 1) * (raio * 0.8 + 0.01)];
 }
 
-/** As peças de cada tronco: as três formas da espécie usam as mesmas. */
-const lidos = new WeakMap<object, { pecas: Peca[]; fuste: Peca[] }>();
+/** As peças de cada tronco e a grossura do pé do fuste (o terço de baixo): as três formas da espécie usam as mesmas. */
+interface TroncoLido { pecas: Peca[]; fuste: Peca[]; grosso: number }
+const lidos = new WeakMap<object, TroncoLido>();
 
 /** Lê as peças do tronco em pé, uma vez por tronco: metade da conta da antiga, que o jogo faz num quadro antes (DO1). */
-export function lerTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }): { pecas: Peca[]; fuste: Peca[] } {
+export function lerTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }): TroncoLido {
   let lido = lidos.get(tronco);
   if (!lido) {
-    const p = pecasDoTronco(tronco);
-    lidos.set(tronco, (lido = { pecas: p, fuste: cadeiaDoFuste(p) }));
+    const pecas = pecasDoTronco(tronco), fuste = cadeiaDoFuste(pecas), pe = fuste[0].baixo[1], alto = fuste[fuste.length - 1].alto[1];
+    const raios = fuste.flatMap((g) => g.tris.flat()).filter((q) => q.p[1] < pe + 0.3 * (alto - pe)).map((q) => Math.hypot(...sub(q.p, q.c)));
+    lidos.set(tronco, (lido = { pecas, fuste, grosso: raios.reduce((s, r) => s + r, 0) / raios.length }));
   }
   return lido;
 }
@@ -178,12 +180,12 @@ export const troncoLido = (tronco: object): boolean => lidos.has(tronco);
 export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: readonly string[] }): MalhaCaido {
   const F = ANTIGAS[forma], L = COMPRIMENTO_CAIDO[forma], r = sorteio(0x7c1d50 + forma.length + F.longos);
   const o = new Oficina();
-  const { pecas, fuste } = lerTronco(tronco);
+  const { pecas, fuste, grosso: grossoDoPe } = lerTronco(tronco);
   const alto = fuste[fuste.length - 1].alto[1];
   // O pé que abre em raízes e a ponta fina ficam de fora: apodreceram.
   const y0 = Math.max(0.05 * alto + 0.1, fuste[0].baixo[1] + 0.05), y1 = y0 + 0.88 * (alto - y0);
   const X = (y: number): number => F.x0 + ((y - y0) * (L - F.x0)) / (y1 - y0);
-  const grosso = F.raio / fuste[0].grosso;
+  const grosso = F.raio / grossoDoPe;
   const raioNoEixo = (x: number): number => raioEm(forma, x);
 
   // Os galhos presos ao fuste: a base de cada um encosta nele.
@@ -196,7 +198,7 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
     if (fuste.includes(g)) return [];
     const distancia = (p: V3): number => { const c = centroDoFuste(p[1]); return Math.hypot(p[0] - c[0], p[2] - c[2]); };
     const [base, ponta] = distancia(g.baixo) <= distancia(g.alto) ? [g.baixo, g.alto] : [g.alto, g.baixo];
-    const preso = distancia(base) < 2.2 * fuste[0].grosso && base[1] > y0 + 0.06 * alto && base[1] < y1 - 0.04 * alto;
+    const preso = distancia(base) < 2.2 * grossoDoPe && base[1] > y0 + 0.06 * alto && base[1] < y1 - 0.04 * alto;
     return preso ? [{ g, base, ponta }] : [];
   });
   galhos.sort((a, b) => Math.hypot(...sub(b.ponta, b.base)) * b.g.grosso - Math.hypot(...sub(a.ponta, a.base)) * a.g.grosso);
@@ -218,7 +220,7 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
     // No fuste a altura do vértice decide o lugar dele no comprimento: um segmento encaixa no outro.
     const doFuste = !galho, c = deitarCentro(galho ? q.c : [q.c[0], q.p[1], q.c[2]], galho), d: V3 = galho ? sub(q.p, q.c) : [q.p[0] - q.c[0], 0, q.p[2] - q.c[2]], medida = Math.hypot(...d);
     // O raio do fuste é o do contato, com os sulcos da casca da espécie; o galho engrossa junto.
-    const s = doFuste ? (raioNoEixo(c[0]) * clamp(medida / fuste[0].grosso, 0.8, 1.15)) / Math.max(medida, 1e-6) : 0.75 * grosso;
+    const s = doFuste ? (raioNoEixo(c[0]) * clamp(medida / grossoDoPe, 0.8, 1.15)) / Math.max(medida, 1e-6) : 0.75 * grosso;
     return virar([c[0] + d[1] * s, Math.max(doFuste ? -0.05 : 0, c[1] - d[0] * s), c[2] + d[2] * s], depois);
   };
   const seca = (cor: string): string => misturarHex(cor, SECO_CLARO, SECOU);

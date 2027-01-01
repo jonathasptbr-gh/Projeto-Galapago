@@ -3,6 +3,7 @@ import superficieJson from '../../dados/superficie.json';
 import {
   COVA, PRATO, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
   cartoesDaTouceira, recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
+  centrosDosVertices,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
 import { RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
@@ -39,6 +40,35 @@ const recentes = (j: readonly [number, number, number]) => {
   return { chao, lista: recentesDaRegiao(mapa, vegetacao, 0.5, chao, []) };
 };
 
+describe('o centro de cada vértice', () => {
+  /** Um galho de três anéis que dobra, com a tampa na ponta. */
+  const galho = (pes: readonly (readonly [number, number, number])[], lados: number): number[] => {
+    const v: number[] = [], em = (k: number, i: number): number[] => {
+      const a = (2 * Math.PI * (i % lados)) / lados;
+      return [pes[k][0] + 0.1 * Math.cos(a), pes[k][1], pes[k][2] + 0.1 * Math.sin(a)];
+    };
+    for (let k = 0; k + 1 < pes.length; k++) for (let i = 0; i < lados; i++) v.push(...em(k, i), ...em(k + 1, i), ...em(k + 1, i + 1), ...em(k, i), ...em(k + 1, i + 1), ...em(k, i + 1));
+    for (let i = 0; i < lados; i++) v.push(...pes[pes.length - 1], ...em(pes.length - 1, i + 1), ...em(pes.length - 1, i));
+    return v;
+  };
+  const A = [[0, 2, 0], [1, 3, 0], [1.2, 5, 1]] as const, B = [[0, 2, 0], [-1, 3, 0], [-2, 3.4, 0]] as const;
+
+  it('o galho que dobra tem o centro no meio de cada anel, não na reta entre as pontas', () => {
+    const v = galho(A, 5), { centros, peca } = centrosDosVertices(v);
+    expect(new Set(peca).size).toBe(1);
+    for (let i = 0; i < v.length; i += 3) {
+      const anel = A.find((p) => Math.abs(p[1] - v[i + 1]) < 1e-6)!;
+      expect(Math.hypot(centros[i] - anel[0], centros[i + 1] - anel[1], centros[i + 2] - anel[2])).toBeLessThan(1e-5);
+    }
+  });
+
+  it('dois galhos que só dividem um canto são duas peças', () => {
+    const a = galho(A, 5), { peca } = centrosDosVertices([...a, ...galho(B, 4)]);
+    expect(new Set(peca).size).toBe(2);
+    expect(peca[0]).not.toBe(peca[a.length / 3]);
+  });
+});
+
 describe('o tronco e a copa da espécie, deitados', () => {
   it.each(TRONCOS)('%s: acima do chão, no raio do contato, no comprimento de sempre', (n) => {
     const m = medida(n), t = deitarTronco(ASSET.meshes[n], m);
@@ -54,9 +84,11 @@ describe('o tronco e a copa da espécie, deitados', () => {
     expect(y1).toBeLessThan(DEITADA.topo + 0.1);
     expect(x1).toBeGreaterThan(5);
     expect(x1).toBeLessThan(DEITADA.fim + 0.1);
-    // O fuste em x = 1: a largura do corte, perto da do contato.
+    // O fuste em x = 1, sem as raízes: a largura do corte, perto da do contato.
+    const { peca } = centrosDosVertices(ASSET.meshes[n].v);
     let z0 = Infinity, z1 = -Infinity;
     for (let i = 0; i < t.v.length; i += 9) for (let e = 0; e < 3; e++) {
+      if (peca[i / 3] !== peca[0]) continue;
       const a = i + e * 3, b = i + ((e + 1) % 3) * 3, xa = t.v[a], xb = t.v[b];
       if ((xa - 1) * (xb - 1) > 0 || xa === xb) continue;
       const z = t.v[a + 2] + ((t.v[b + 2] - t.v[a + 2]) * (1 - xa)) / (xb - xa);

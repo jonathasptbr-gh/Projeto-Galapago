@@ -6,6 +6,7 @@ import { antesDeDesenhar, comGemeaDePrepasse, defineDaChave, encadearRemendo, re
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_COR_MEDIA_GRAMA, UNIFORMES_COR_MEDIA, tingirGrama } from './cor_grama';
+import { glslFolgaNaSombra } from './luz_folha';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
 import { CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
@@ -781,12 +782,7 @@ export const FOLGA_SOMBRA_ARBUSTO = 0.4;
 
 function comFolgaNaSombraDoArbusto(mat: THREE.Material): void {
   encadearRemendo(mat, 'folga-sombra-arbusto', (shader) => remendar(shader, {
-    vertice: [['#include <shadowmap_vertex>', `#include <shadowmap_vertex>
-      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        // A 3ª linha da matriz é a profundidade da sombra por unidade de mundo (câmera ortográfica).
-        vDirectionalShadowCoord[0].z -= beiraArbusto * ${FOLGA_SOMBRA_ARBUSTO.toFixed(2)} * length(vec3(
-          directionalShadowMatrix[0][0].z, directionalShadowMatrix[0][1].z, directionalShadowMatrix[0][2].z));
-      #endif`]],
+    vertice: [['#include <shadowmap_vertex>', `#include <shadowmap_vertex>${glslFolgaNaSombra(`beiraArbusto * ${FOLGA_SOMBRA_ARBUSTO.toFixed(2)}`)}`]],
   }));
 }
 

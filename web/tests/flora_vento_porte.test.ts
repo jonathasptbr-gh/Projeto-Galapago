@@ -18,7 +18,6 @@ import { Passagem, PASSAGEM_AMOSTRAS } from '../src/sim/passagem';
 import { PORTES, balancoDaPonta } from '../src/sim/vento_porte';
 import { picoDaResposta } from './resposta_brisa';
 import floraEstilo from '../public/data/flora_estilo.json';
-import floraJson from '../public/data/flora.json';
 import { compilar } from './apoio/shader';
 
 const vento = () => ({
@@ -71,7 +70,10 @@ describe('materiais da taboa, samambaia e sub-bosque', () => {
       expect(sh.uniforms.uVentoDir).toBe(wind.dir);
       // A folhagem da estação continua (neve, paleta).
       expect(sh.fragmentShader).toContain('float folhaNeve =');
-      expect(mat.customProgramCacheKey()).toBe(`planta-${nome}|folhagem-f${nome === 'sub_bosque' ? '|nervura' : ''}`);
+      // A folha é recortada no pixel (`folha_recortada`), menos a da taboa, que é fina; a luz vem por último (`luz_folha`).
+      const partes = mat.customProgramCacheKey().split('|');
+      expect(partes.slice(0, -1)).toEqual([`planta-${nome}`, 'folhagem-f', ...(nome === 'taboa' ? [] : ['folha-recortada'])]);
+      expect(partes.at(-1)).toMatch(/^luz-folha-/);
     }
   });
 
@@ -94,9 +96,10 @@ describe('medida e porte', () => {
     const medidas: Record<string, [number, number][]> = { taboa: [], samambaia: [], sub_bosque: [] };
     for (const mb of Object.values(malhasDaBeira())) medidas.taboa.push(medida((mb as { v: number[] }).v));
     const estilo = (floraEstilo as unknown as { meshes: Record<string, { v: number[] }> }).meshes;
-    const antigo = (floraJson as unknown as { meshes: Record<string, { v: number[] }> }).meshes;
-    for (const [k, mm] of Object.entries(estilo)) if (k.startsWith('Samambaias_')) medidas.samambaia.push(medida(mm.v));
-    for (const [k, mm] of Object.entries(antigo)) if (k.startsWith('Sub_bosque_')) medidas.sub_bosque.push(medida(mm.v));
+    for (const [k, mm] of Object.entries(estilo)) {
+      if (k.startsWith('Samambaias_')) medidas.samambaia.push(medida(mm.v));
+      if (k.startsWith('Sub_bosque_')) medidas.sub_bosque.push(medida(mm.v));
+    }
     for (const [nome, lista] of Object.entries(medidas)) {
       expect(lista.length, nome).toBeGreaterThan(0);
       const forma = FORMAS_FLORA[nome as keyof typeof FORMAS_FLORA];

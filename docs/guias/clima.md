@@ -125,7 +125,7 @@ Arquivos: `sim/folhagem.ts`, `sim/folhas_especie.ts`, `folhagem_view.ts`
 
 Dados: `folhagem.json`
 
-- **Cor:** `paletaDoAno` mistura as estações na mesma virada do chão; cada árvore puxa para uma de duas cores: as da espécie, na estação em que ela tem cor própria, ou as gerais; a perene sem cor própria fica com a da malha.
+- **Cor:** `paletaDoAno` mistura as estações na virada do chão, em duas cores que se alternam em ondas largas: as da espécie ou as gerais; a perene sem cor própria fica com a da malha. A planta baixa guarda o claro-escuro da folha, e nela o galho e a flor não mudam.
 - **Queda:** as folhas brotam no começo da primavera e caem ao longo do outono, aos poucos (`desfolhaGradual`); o salgueiro é o último.
 - **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
 - **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.

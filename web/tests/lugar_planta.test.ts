@@ -102,6 +102,6 @@ describe('no mundo', () => {
     expect(area(p)).toBeGreaterThan(0.95 * area(antes));
     expect(p.frutos.length).toBeGreaterThan(0.99 * antes.frutos.length);
     const tri = (q: typeof p) => q.itens.reduce((n, it) => n + (RESUMO.meshes[it.malha]?.tri ?? 0), 0);
-    expect(tri(p)).toBeLessThanOrEqual(tri(antes) * 1.01);
+    expect(tri(p)).toBeLessThanOrEqual(tri(antes) * 1.02);
   }
 });

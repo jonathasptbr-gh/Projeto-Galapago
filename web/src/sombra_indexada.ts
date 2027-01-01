@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { tirarFolhaCaida } from './folha_caida';
-import { geometriaNaTela } from './folha_perto';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 
 /*
@@ -167,12 +166,12 @@ function ehF16(a: THREE.BufferAttribute): boolean {
   return (a as unknown as { isFloat16BufferAttribute?: boolean }).isFloat16BufferAttribute === true;
 }
 
-/** Float32 simples, ou um formato compacto do AC9 (inteiro normalizado ou f16). */
+/** Float32 simples, um formato compacto do AC9 (inteiro normalizado ou f16), ou bytes inteiros (`aFolha`). */
 function aceita(a: THREE.BufferAttribute): boolean {
   const arr = a.array;
   if (arr instanceof Float32Array) return !a.normalized;
   if (ehF16(a)) return arr instanceof Uint16Array && !a.normalized;
-  return a.normalized && (arr instanceof Uint16Array || arr instanceof Int16Array || arr instanceof Uint8Array || arr instanceof Int8Array);
+  return arr instanceof Uint8Array || (a.normalized && (arr instanceof Uint16Array || arr instanceof Int16Array || arr instanceof Int8Array));
 }
 
 /** O atributo compactado no mesmo formato da fonte (f16 continua f16; normalizado continua normalizado). */
@@ -331,8 +330,7 @@ const _ativos = new WeakMap<THREE.Material, { programas: unknown; n: number; nom
  * mesma gêmea, agora com TODOS os atributos que o programa da tela lê
  * (normal e cor incluídas). Os cartões e os billboards da copa T3 repetem
  * vértices iguais (o billboard de 6 vira 4), samambaias, salgueiro e os
- * troncos de normal macia também. A moita perto da câmera entra na forma de
- * perto (`folha_perto`). A troca é feita no `onBeforeRender` da cena (o three guarda a
+ * troncos de normal macia também. A troca é feita no `onBeforeRender` da cena (o three guarda a
  * geometria de cada desenho ao montar a lista); o passe de sombra e o fim do
  * desenho devolvem as originais.
  */
@@ -364,14 +362,14 @@ export function ligarIndexadaNaTela(
   cameraPrincipal: () => THREE.Camera | null,
   ligada: () => boolean,
 ): void {
-  const trocar = (m: THREE.Mesh, camera: THREE.Camera): void => {
+  const trocar = (m: THREE.Mesh): void => {
     if (!m.visible || Array.isArray(m.material)) return;
     // Material que mudou e ainda vai compilar: a lista é a do programa de antes, e a gêmea dela não teria o atributo novo.
     if (((renderer.properties.get(m.material) as { __version?: number }).__version ?? m.material.version) !== m.material.version) return;
     const ativos = ativosDoMaterial(renderer, m.material);
     if (ativos === null) return;
-    const daTela = geometriaNaTela(m, camera), g = gemeaDeSombra(daTela, ativos) ?? daTela;
-    if (g === m.geometry) return;
+    const g = gemeaDeSombra(m.geometry, ativos);
+    if (!g) return;
     _tela.push(m);
     _telaOriginais.push(m.geometry);
     m.geometry = g;
@@ -385,8 +383,7 @@ export function ligarIndexadaNaTela(
     antes.apply(this, args);
     restaurarGemeasDaTela();
     if (!ligada() || args[2] !== cameraPrincipal()) return;
-    const camera = args[2];
-    percorrerTipo(cena, _flora, (m) => trocar(m, camera));
+    percorrerTipo(cena, _flora, trocar);
     estadoIndexadaTela.trocadas = _tela.length;
   };
   const depois = cena.onAfterRender;

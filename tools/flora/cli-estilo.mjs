@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GERADORES_F2, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
+import { GERADORES_F2, emCartoes, rochaEstilo, samambaiaEstilo, subBosqueEstilo, troncoCaidoEstilo } from './geometry.mjs';
 import { DEFAULT_SEED } from './cli.mjs';
 import { atlasPng, binarioT3, comprimirT3, copasT3, empacotarT3 } from './t3_pack.mjs';
 import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
@@ -59,6 +59,7 @@ export function chaoEstilo(seed = DEFAULT_SEED) {
   const meshes = { Troncos_caidos: troncoCaidoEstilo(seed) };
   for (let i = 0; i < 3; i++) {
     meshes[`Samambaias_${i}`] = samambaiaEstilo(seed + i);
+    meshes[`Sub_bosque_${i}`] = subBosqueEstilo(seed + i);
     meshes[`Rochas_${i}`] = rochaEstilo(seed + i);
   }
   return meshes;

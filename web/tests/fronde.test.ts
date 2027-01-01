@@ -19,11 +19,12 @@ import {
 } from '../src/sim/fronde';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
+import { abrirLugar } from '../src/sim/lugar_folha';
 import { Passagem } from '../src/sim/passagem';
 import { dist, noMundo, planta, type Instancia } from './apoio/planta';
 import { compilar } from './apoio/shader';
 
-interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
+interface MalhaF { v: number[]; fo: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
 const estilo = floraEstilo.meshes as unknown as Record<string, MalhaF>;
 const NOMES = ['Samambaias_0', 'Samambaias_1', 'Samambaias_2'];
 
@@ -48,13 +49,13 @@ describe('a malha da samambaia em grupos de frondes', () => {
         expect(Math.abs(soma[0] / n - m.frondes[g][0])).toBeLessThan(2e-3);
         expect(Math.abs(soma[1] / n - 0.06 - m.frondes[g][1])).toBeLessThan(2e-3);
         expect(Math.abs(soma[2] / n - m.frondes[g][2])).toBeLessThan(2e-3);
-        // Vizinhas: todo vértice longe do pivô fica no setor do grupo (< 83°; o
-        // grupo do lado está a 90° e o oposto a 180°).
+        // Vizinhas: o meio da fronde, longe do pivô, fica no setor do grupo (< 83°; o
+        // grupo do lado está a 90° e o oposto a 180°). O canto do cartão passa disso, e o pixel o recorta.
         const az = Math.atan2(m.frondes[g][2], m.frondes[g][0]);
         for (const t of tris) {
           for (let k = 0; k < 3; k++) {
             const [x, , z] = vert(m, t * 3 + k);
-            if (Math.hypot(x, z) < 0.15) continue;
+            if (abrirLugar(m.fo[t * 3 + k]).lado !== 0.5 || Math.hypot(x, z) < 0.15) continue;
             const d = Math.abs(((Math.atan2(z, x) - az + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
             expect(d).toBeLessThan(1.45);
           }
@@ -100,7 +101,7 @@ describe('o shader da samambaia', () => {
     expect(vs).toContain(FRONDE_GIRO.toFixed(3));
   });
 
-  it.each([['samambaia', estilo.Samambaias_0], ['sub_bosque', (floraJson.meshes as unknown as Record<string, MalhaF>).Sub_bosque_0]] as const)('%s: na passagem do animal o grupo gira de verdade, sem esticar', (nome, malha) => {
+  it.each([['samambaia', estilo.Samambaias_0], ['sub_bosque', estilo.Sub_bosque_0]] as const)('%s: na passagem do animal o grupo gira de verdade, sem esticar', (nome, malha) => {
     const i: Instancia = { pe: [3.2, 1.7, -2.4], giro: 0.7, lado: 1, alto: 1 }, p = new Passagem(), a = atributoFronde(malha as never);
     p.atualizar(1, i.pe[0] + 0.4, i.pe[2] + 0.2, true);
     const v = planta(nome, FORMAS_FLORA[nome])({ passada: p }), pivo = noMundo([0, malha.pivo[1], 0], i);

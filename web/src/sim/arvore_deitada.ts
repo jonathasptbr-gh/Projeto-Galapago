@@ -126,33 +126,68 @@ export function pontoDeitado(m: MedidaDeitada, x: number, y: number, z: number, 
   return [X, eixo + u * achatarEm(m, eixo, u, piso), z * m.k];
 }
 
+/**
+ * O meio de cada anel da peça `is`, por ponto: o galho que dobra segue a curva dele. Anda pelas faces a partir do meio
+ * da tampa, um anel por passo. `null`: a peça não tem tampa.
+ */
+function meiosDosAneis(pontos: readonly V3[], is: readonly number[], vizinhos: readonly ReadonlySet<number>[]): Map<number, V3> | null {
+  const meio = (l: readonly number[]): V3 => mul(l.reduce<V3>((s, i) => soma(s, pontos[i]), [0, 0, 0]), 1 / l.length);
+  const longe = (a: V3, b: V3): number => Math.hypot(...sub(a, b));
+  // O meio da tampa é o ponto que está no meio dos vizinhos; 0,2 aceita o arredondamento da malha.
+  let tampa = -1, menor = 0.2;
+  for (const i of is) {
+    const em = [...vizinhos[i]], fora = longe(pontos[i], meio(em)) / Math.min(...em.map((q) => longe(pontos[q], pontos[i])));
+    if (fora < menor) { menor = fora; tampa = i; }
+  }
+  if (tampa < 0) return null;
+  const meios = new Map<number, V3>();
+  for (let anel = [tampa]; anel.length;) {
+    const c = meio(anel);
+    for (const i of anel) meios.set(i, c);
+    anel = [...new Set(anel.flatMap((i) => [...vizinhos[i]]))].filter((i) => !meios.has(i));
+  }
+  return meios;
+}
+
 const CORTES = 24;
 /**
  * O centro da peça em cada vértice: no fuste, o meio do corte naquela altura;
- * nos galhos (cada um uma peça solta da malha), o ponto mais perto na linha dele.
+ * nos galhos (cada um uma peça solta da malha), o meio do anel, ou, sem tampa, o ponto mais perto na linha dele.
  */
 export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Array; peca: Int32Array } {
   const nv = v.length / 3;
-  const pontos: V3[] = [], de = new Int32Array(nv);
-  const vistos = new Map<string, number>();
+  const lugar = new Int32Array(nv), vistos = new Map<string, number>();
   for (let i = 0; i < nv; i++) {
     const c = `${Math.round(v[i * 3] * 1e3)},${Math.round(v[i * 3 + 1] * 1e3)},${Math.round(v[i * 3 + 2] * 1e3)}`;
-    let q = vistos.get(c);
+    lugar[i] = vistos.get(c) ?? vistos.size;
+    vistos.set(c, lugar[i]);
+  }
+  // A peça são as faces ligadas por aresta: dois galhos que nascem do mesmo ponto só dividem um canto.
+  const pai = Array.from({ length: nv / 3 }, (_, f) => f), arestas = new Map<number, number>();
+  const raizDe = (f: number): number => {
+    while (pai[f] !== f) f = pai[f] = pai[pai[f]];
+    return f;
+  };
+  for (let i = 0; i < nv; i++) {
+    const f = Math.floor(i / 3), a = lugar[i], b = lugar[f * 3 + ((i + 1) % 3)];
+    const k = Math.min(a, b) * nv + Math.max(a, b), outra = arestas.get(k);
+    if (outra === undefined) arestas.set(k, f);
+    else pai[raizDe(f)] = raizDe(outra);
+  }
+  const pontos: V3[] = [], pecaDe: number[] = [], de = new Int32Array(nv), doPonto = new Map<number, number>();
+  for (let i = 0; i < nv; i++) {
+    const r = raizDe(Math.floor(i / 3)), k = r * nv + lugar[i];
+    let q = doPonto.get(k);
     if (q === undefined) {
-      vistos.set(c, (q = pontos.length));
+      doPonto.set(k, (q = pontos.length));
       pontos.push([v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]);
+      pecaDe.push(r);
     }
     de[i] = q;
   }
-  const pai = pontos.map((_, i) => i);
-  const raizDe = (i: number): number => {
-    while (pai[i] !== i) i = pai[i] = pai[pai[i]];
-    return i;
-  };
-  for (let i = 0; i < nv; i += 3) for (const k of [1, 2]) pai[raizDe(de[i + k])] = raizDe(de[i]);
   const pecas = new Map<number, { is: number[]; y0: number; y1: number }>();
   pontos.forEach((p, i) => {
-    const r = raizDe(i);
+    const r = pecaDe[i];
     let g = pecas.get(r);
     if (!g) pecas.set(r, (g = { is: [], y0: Infinity, y1: -Infinity }));
     g.is.push(i);
@@ -161,11 +196,15 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
   });
   let fuste = -1, alto = 0;
   for (const [r, g] of pecas) if (g.y0 < 0.3 && g.y1 - g.y0 > alto) { fuste = r; alto = g.y1 - g.y0; }
-  const centros: V3[] = new Array(pontos.length);
+  const centros: V3[] = new Array(pontos.length), vizinhos = pontos.map(() => new Set<number>());
+  for (let i = 0; i < nv; i++) for (const k of [1, 2]) {
+    const q = de[i - (i % 3) + ((i + k) % 3)];
+    if (q !== de[i]) vizinhos[de[i]].add(q);
+  }
   for (const [r, g] of pecas) {
     if (r === fuste) {
       const soDele: number[] = [];
-      for (let i = 0; i < nv; i += 3) if (raizDe(de[i]) === r) for (let q = 0; q < 9; q++) soDele.push(v[i * 3 + q]);
+      for (let i = 0; i < nv; i += 3) if (pecaDe[de[i]] === r) for (let q = 0; q < 9; q++) soDele.push(v[i * 3 + q]);
       // O meio em `CORTES` alturas, e a reta entre elas.
       const passo = (g.y1 - g.y0 - 0.04) / CORTES;
       const meios = Array.from({ length: CORTES + 1 }, (_, k) => {
@@ -179,6 +218,8 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
       }
       continue;
     }
+    const meios = meiosDosAneis(pontos, g.is, vizinhos);
+    if (meios) { for (const i of g.is) centros[i] = meios.get(i)!; continue; }
     const m = mul(g.is.reduce<V3>((s, i) => soma(s, pontos[i]), [0, 0, 0]), 1 / g.is.length);
     // A direção em que a peça é comprida.
     let eixo: V3 = [0, 0, 0], longe = -1;
@@ -196,7 +237,7 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
   }
   const saida = new Float32Array(nv * 3);
   for (let i = 0; i < nv; i++) saida.set(centros[de[i]], i * 3);
-  return { centros: saida, peca: de.map(raizDe) };
+  return { centros: saida, peca: de.map((q) => pecaDe[q]) };
 }
 
 /** O fuste mais grosso (u): perto do raio do contato (`RECENTE.raio`). */
