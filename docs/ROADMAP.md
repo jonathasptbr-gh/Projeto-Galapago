@@ -42,6 +42,7 @@ Do operador e das sessões; saem quando a correção publica.
 | B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`travessia_pedras.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B136 | a urze do pé das formações nasce às vezes dentro da pedra | flora | aberto, sem pressa |
+| B139 | faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)) | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
 
@@ -112,7 +113,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 Sem utilidade agora (operador): **Artístico**, arte plana e cortes (AE2, AC11b, [etapas](conceito/estilo.md#cortes-do-modo-artístico)); **sub-bosque novo** (DS13).
 
-O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue vira ajuste dentro dela; desejo novo nunca entra no meio da fila, até a gerência o encaixar num item com o operador.
+O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue é ajuste dela; desejo novo espera a gerência encaixá-lo num item com o operador.
 
 ## Regras da lista
 
