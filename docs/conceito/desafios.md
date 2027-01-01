@@ -37,7 +37,8 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
   - **No baque,** folhas voando, poeira e galhos miúdos. O toco tem corte redondo, em cor de madeira discreta.
   - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
-- **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto. Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa.
+- **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto.
+  - Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa.
 - **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
 - **Etapas** (divisão do agente):
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
