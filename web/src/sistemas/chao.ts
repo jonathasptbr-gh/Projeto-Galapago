@@ -166,7 +166,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     lamina: (p) => {
       const { x, y: z } = local(p);
       if (fundura(x, z) < LAMINA_SUSTENTA) return null;
-      const y = lamina(x, z, jogo.criatura.correSobreAgua());
+      const y = lamina(x, z, jogo.criatura.correndo());
       return y > -Infinity ? y : null;
     },
     profNado: () => (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),

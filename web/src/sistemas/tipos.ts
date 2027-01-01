@@ -274,7 +274,9 @@ export interface FaceDaCriatura {
   osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
-  /** Correndo, ela pisa na lâmina. */
+  /** A corrida está ligada, também parada no tiro ou barrada. */
+  correndo(): boolean;
+  /** Correndo, e andando de verdade, ela pisa na lâmina. */
   correSobreAgua(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;

@@ -416,6 +416,7 @@ describe('o que ela pergunta ao chão', () => {
     corpo.pos = v2(30 * PX, 50 * PX);
     corpo.porte = 0.5;
     vi.spyOn(corpo, 'correndo').mockReturnValue(true);
+    vi.spyOn(corpo, 'emDeslocamento').mockReturnValue(true);
     Object.assign(m.lugar, { laje: {} as Laje, topo: 0 });
     m.quadros(2);
     const feitas = ouvir(m), { x, z } = m.quadro();

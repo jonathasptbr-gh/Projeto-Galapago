@@ -23,7 +23,9 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
   const antes: Vec2 = { x: 0, y: 0 };
   const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos } : null));
 
-  const correSobreAgua = (): boolean => !!corpo && corpo.correndo();
+  const correndo = (): boolean => !!corpo && corpo.correndo();
+  /** Parada com a corrida ligada (no tiro, ou barrada), ela cai na água. */
+  const correSobreAgua = (): boolean => correndo() && (corpo!.emDeslocamento() || corpo!.noAr());
   function marcarAntes(): void {
     const { pos } = pronto(corpo, 'criatura');
     antes.x = pos.x;
@@ -49,7 +51,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
         // Na água a marcha cai com a fundura; o deslizamento atrasa o passo por um instante.
         fatorVelocidade(px, py) {
           const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
-          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correSobreAgua() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
+          return jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar) * (correndo() ? 1 : fatorVau(jogo.chao.funduraSentida(x, z), novo.porte));
         },
       };
       corpo = novo;
@@ -91,6 +93,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     raiz: () => jogo.cena.wolf.root,
     osso: (o, alvo) => desenho.osso(o, alvo),
     nado: () => nadoDe(corpo?.porte ?? 1),
+    correndo,
     correSobreAgua,
     /** O da nascença, na escala de agora. */
     comprimento() {

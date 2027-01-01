@@ -158,8 +158,8 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 - **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro.
   Vale onde ele está quando o toque se decide, passada a janela do duplo. Dois toques seguidos seguem sendo o bote.
 - **Água na corrida e vento no bote** (operador): sempre, até as habilidades de água e de vento.
-  - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em 10 a 20 s, apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
-  - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, cai nela e segue a vau ou a nado.
+  - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
+  - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
   - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo).
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.

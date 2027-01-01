@@ -1,5 +1,5 @@
 /** Correndo ela vai por cima da água; ao parar, cai nela e segue a pé: nos lagos e nos paredões de verdade, com o chão e o corpo do jogo. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { nadoDe } from '../src/corpo_view';
@@ -107,6 +107,24 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
     expect(Math.hypot(solta.criatura.corpo.pos.x - fim.x, solta.criatura.corpo.pos.y - fim.y)).toBeLessThan(PX);
   });
 
+  it('o tiro no meio do lago a faz cair na água enquanto ela para, e depois ela segue por cima', () => {
+    const cena = lago(), { rota, meio } = peloLago(cena);
+    let parada = 0, depoisDela = 0, atirou = false;
+    correr(cena, rota, () => {
+      const { corpo, comandos } = cena.criatura, a = apoio(cena);
+      if (!atirou && corpo.pos.x > meio) {
+        atirou = true;
+        expect(comandos.atirar(v2(corpo.pos.x, corpo.pos.y - 5 * PX))).toMatch(/^ok/);
+      } else if (atirou && a.funda && corpo.correndo()) {
+        if (corpo.emDeslocamento()) { if (parada) depoisDela++; return; }
+        expect(a.y).toBeCloseTo(Math.max(a.leito, a.lamina - nadoDe(1)), 6);
+        parada++;
+      }
+    });
+    expect(parada).toBeGreaterThan(10);
+    expect(depoisDela).toBeGreaterThan(0);
+  });
+
   it('o caminho que acaba no meio do lago acaba com ela dentro da água, e dali ela sai', () => {
     const cena = lago(), { rota, meio } = peloLago(cena);
     expect(correr(cena, rota.filter((p) => p.x <= meio), () => {})).toBeLessThan(15);
@@ -120,24 +138,33 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
   });
 });
 
-it.each([7, 2024])('a poça do rastro não a leva parede acima: contra os paredões da montanha, ela corre como no seco (semente %i)', (semente) => {
-  MONTANHA.ligada = true;
-  const m = primeiraMontanha(semente), mapa = janelaEm(m.x + 60, m.z + 40, semente), c = 40 * PX;
-  let barrada = 0;
-  for (let k = 0; k < 8; k++) {
-    const u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4), rota = Array.from({ length: 50 }, (_, i) => v2(c + u * i * PX / 2, c + v * i * PX / 2));
-    const [seca, molhada] = [0, 0.17].map((poca) => {
-      const cena = montar(mapa), { agua } = cena, andou: Vec2[] = [];
-      correr(cena, rota, (n) => {
-        // O mais que o rastro põe numa célula, em todas menos as do rio, assim que ela corre.
-        if (n === 20) agua.agua.forEach((f, i) => { if (f < poca && !agua.rios.has(i)) agua.agua[i] = poca; });
-        andou.push({ ...cena.criatura.corpo.pos });
-      }, 6);
-      return andou;
-    });
-    expect(molhada).toEqual(seca);
-    const fim = seca[seca.length - 1];
-    if (Math.hypot(fim.x - c, fim.y - c) < 20 * PX) barrada++;
-  }
-  expect(barrada).toBeGreaterThan(1);
+describe.each([7, 2024])('os paredões da montanha (semente %i)', (semente) => {
+  let mapa: ReturnType<typeof gerarJanela>;
+  beforeAll(() => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(semente);
+    mapa = janelaEm(m.x + 60, m.z + 40, semente);
+  });
+
+  it('a poça do rastro não a leva parede acima: contra eles, ela corre como no seco', () => {
+    MONTANHA.ligada = true;
+    const c = 40 * PX;
+    let barrada = 0;
+    for (let k = 0; k < 8; k++) {
+      const u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4), rota = Array.from({ length: 50 }, (_, i) => v2(c + u * i * PX / 2, c + v * i * PX / 2));
+      const [seca, molhada] = [0, 0.17].map((poca) => {
+        const cena = montar(mapa), { agua } = cena, andou: Vec2[] = [];
+        correr(cena, rota, (n) => {
+          // O mais que o rastro põe numa célula, em todas menos as do rio, assim que ela corre.
+          if (n === 20) agua.agua.forEach((f, i) => { if (f < poca && !agua.rios.has(i)) agua.agua[i] = poca; });
+          andou.push({ ...cena.criatura.corpo.pos });
+        }, 6);
+        return andou;
+      });
+      expect(molhada).toEqual(seca);
+      const fim = seca[seca.length - 1];
+      if (Math.hypot(fim.x - c, fim.y - c) < 20 * PX) barrada++;
+    }
+    expect(barrada).toBeGreaterThan(1);
+  });
 });
