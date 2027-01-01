@@ -27,6 +27,7 @@ import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, celulasLegiveis,
 import { leituraContinua, type TrocaDeJanela } from './continuidade';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
+import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { ORCAMENTO } from './ritmo_quadros';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
@@ -818,6 +819,16 @@ export class CenarioVivo {
       s.alvo = trechoParaLonge(m, s, j);
     }
     if (andar(s, s.alvo.x, s.alvo.z, this.defs.esquilo.fuga_ms * dt)) s.alvo = null;
+  }
+
+  /** VF1e: um tronco desce: o esquilo que está no chão embaixo dele sai de lado, e a casa também. */
+  abrirCaminho(v: Vao): void {
+    for (const s of this.seres.values()) {
+      if (s.der || s.sobe > 0 || s.estado === 'no_tronco') continue;
+      const ate = sairDeLado(v, { ...MIUDO, x: s.x, z: s.z }), casa = sairDeLado(v, { ...MIUDO, x: s.casaX, z: s.casaZ });
+      if (ate) Object.assign(s, ate);
+      if (casa) Object.assign(s, { casaX: casa.x, casaZ: casa.z });
+    }
   }
 
   /** R18c: o esquilo foge para o tronco: o lado da casca de onde ele está. */

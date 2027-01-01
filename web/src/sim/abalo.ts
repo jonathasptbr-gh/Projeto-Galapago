@@ -20,7 +20,7 @@ import microJson from '../../../dados/microfauna.json';
 import { LEVE, sobraDoVento } from './peso_vento';
 import type { CorpoNoFogo } from './queimadura';
 
-export type TipoAbalo = 'pouso' | 'bote' | 'fogo' | 'fumaca' | 'agua' | 'cratera' | 'vento';
+export type TipoAbalo = 'pouso' | 'bote' | 'fogo' | 'fumaca' | 'agua' | 'cratera' | 'vento' | 'baque';
 
 /** Um abalo neste quadro (m, mundo). */
 export interface Abalo {

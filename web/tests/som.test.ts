@@ -252,7 +252,7 @@ describe('sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, chao: () => chao({ campo: 0.8 }),
-    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
+    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, baques: [], clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 
@@ -261,6 +261,23 @@ describe('sons mais sutis', () => {
     const d = DEFS_SOM.passos.tipos[tipo];
     return g.volume / d.ganhos[d.cortes.indexOf(g.inicio)];
   };
+
+  it('a árvore que bate no chão soa com as três gravações, mais baixo de longe e nada além do alcance; sem folha, sem o som dela; na água, espirra', () => {
+    const { tronco, grave, folhas, distancia } = DEFS_SOM.baque, mergulho = DEFS_SOM.criatura.mergulho.arquivo;
+    const bate = (x: number, folha: number, over: Partial<EntradaSom> = {}) => {
+      const { som, golpes } = jogo(), baque = { x: x - 5, z: 0, x1: x + 5, z1: 0, raio: 0.3, copa: { x, z: 0, a: 2, b: 1, folhagem: 0, folhas: folha } };
+      som.quadro(entrada({ ...over, baques: [baque] }));
+      const nomes = [tronco, grave, folhas].map((d) => d.arquivo);
+      return { nomes: nomes.filter((n) => golpes.some((g) => g.arquivo === n)), grave: golpes.find((g) => g.arquivo === grave.arquivo)?.volume ?? 0, espirra: golpes.some((g) => g.arquivo === mergulho) };
+    };
+    const perto = bate(0, 1), longe = bate(20, 1);
+    expect(perto).toEqual({ nomes: [tronco, grave, folhas].map((d) => d.arquivo), grave: grave.volume, espirra: false });
+    expect(longe.grave).toBeGreaterThan(0);
+    expect(longe.grave).toBeLessThan(0.5 * perto.grave);
+    expect(bate(distancia.max + 1, 1).nomes).toEqual([]);
+    expect(bate(0, 0).nomes).toEqual([tronco, grave].map((d) => d.arquivo));
+    expect(bate(0, 1, { aguaEm: () => 1 }).espirra).toBe(true);
+  });
 
   it('o passo dispara uma vez por ciclo de passada do trote', () => {
     expect(B.Gallop).toHaveLength(1);
@@ -522,7 +539,8 @@ describe('sons mais sutis', () => {
       // Acabado o teste, nenhuma camada fica soando.
       for (const [id, c] of camadas) expect(c.alvo, id).toBe(0);
       const tocou = new Set([...golpes.map((g) => g.arquivo), ...lacos]);
-      expect(tocou.size, b.rotulo).toBe(1);
+      // A árvore que cai é a batida, o grave dela e a copa.
+      expect(tocou.size, b.rotulo).toBe(b.item === 'baque' ? 3 : 1);
       expect(ARQUIVOS_SOM).toContain([...tocou][0]);
     }
     // Desligar o som no meio também cala a camada; o arquivo que não vem encerra o teste com aviso, e a sequência passa por todos.

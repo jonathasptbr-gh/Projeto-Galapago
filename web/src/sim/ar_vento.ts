@@ -29,9 +29,11 @@ import { MEDIA_DO_ATLAS } from './folha_cartao';
 import { estiloCampo, estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
 import { quandoCai } from './mapa/folhas_chao';
 import { soltaFolha, type CopaDaFolha } from './folhas_queda';
+import type { Salto } from './baque';
+import corteJson from '../../../dados/corte.json';
 import dados from '../../../dados/vento_visivel.json';
 
-const S = dados.soltas;
+const S = dados.soltas, BAQUE = corteJson.baque.folhas;
 
 export type LeChao = (x: number, z: number) => AmostraChao | null;
 /** Só a altura do que se vê (chão ou lâmina); `null` fora da janela. Bem mais barata que `LeChao`. */
@@ -48,8 +50,8 @@ export function arEm(v: VentoDoQuadro, x: number, z: number, desloca = 0): { x: 
   return { x: v.dirX * vel + s.x * f, z: v.dirZ * vel + s.z * f, rajada };
 }
 
-/** O que o desenho faz da peça: a cor é a dela (a folha que cai da copa, a gota, a pedrinha) ou a do lugar de onde saiu; a forma, folha, lâmina ou redonda. */
-export const MODO_PECA = { folhaNoAr: 0, folhaDoCapim: 1, capim: 2, folhaSeca: 3, gota: 4, pedrinha: 5 } as const;
+/** O que o desenho faz da peça: a cor é a dela (a folha que cai da copa, a gota, a pedrinha) ou a do lugar de onde saiu; a forma, folha, lâmina (o graveto também) ou redonda. */
+export const MODO_PECA = { folhaNoAr: 0, folhaDoCapim: 1, capim: 2, folhaSeca: 3, gota: 4, pedrinha: 5, graveto: 6 } as const;
 
 /** O modo e, na fração, a umidade do lugar: o `forma.z` do desenho. */
 export const formaDaPeca = (modo: number, umido: number): number => modo + 0.4 * umido;
@@ -78,6 +80,9 @@ export function lugarDaPeca(x: number, z: number, estilo: ParamsEstiloGrama, umi
 
 export const FOLHA = 0;
 export const GRAMA = 1;
+/** As que a árvore cortada solta ao bater no chão (`sim/baque`), com lugar próprio: as do vento não esperam por elas. */
+export const DO_BAQUE = 2;
+export const MAX_DO_BAQUE = 2 * BAQUE.teto;
 export const MAX_SOLTAS = S.max;
 export const MAX_GRAMA = S.grama.max;
 
@@ -195,6 +200,15 @@ export class SoltasNoVento {
     const f = c.folhagem;
     if (f === undefined || !FOLHAGENS[f].seca.length) return this.coresFolha;
     return (this.coresEspecie[f] ??= this.coresFolha.map((l, e) => (e === 2 ? FOLHAGENS[f].seca : l)));
+  }
+
+  /** As folhas que saltam da copa que bateu no chão: verdes, ou no tom do outono da espécie que o tem. */
+  arrancar(saltos: readonly Salto[], folhagem: number, posicaoEstacao: number): void {
+    const [, verde] = this.coresFolha, { seca } = FOLHAGENS[folhagem], velha = seca.length ? seca : verde, cores = [verde, verde, velha, velha];
+    for (const s of saltos.slice(0, Math.max(0, MAX_DO_BAQUE - this.quantas(DO_BAQUE)))) {
+      this.por({ tipo: DO_BAQUE, modo: MODO_PECA.folhaNoAr, x: s.x, y: s.y, z: s.z, chao: s.chao, sobe: Infinity, teto: Infinity, desloca: this.deslocar(), umido: 0 }, BAQUE, corDaEstacao(cores, posicaoEstacao, this.rng.next()));
+      Object.assign(this.lista[this.lista.length - 1], { vx: s.vx, vy: s.vy, vz: s.vz });
+    }
   }
 
   /** As que estão vivas, para quem confere. */

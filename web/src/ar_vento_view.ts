@@ -3,7 +3,7 @@
  *
  * Duas chamadas, buffers fixos, sem passe de tela, escondidas quando vazias:
  * - **fitas**: viradas para a câmera, com a largura em METROS e o corpo num ruído procedural (sem textura): os
- *   tufos de vapor do pulo e os fios de poeira;
+ *   tufos de vapor do pulo, os de poeira do baque e os fios de poeira;
  * - **soltas**: `Points` do tamanho da peça em metros; o fragmento recorta a
  *   folha (amêndoa) ou a lâmina de grama, que gira e mostra a face e o fio, a gota e a pedrinha.
  *   A lâmina e o que o pulo levanta têm a cor do lugar: as contas e a luz da
@@ -17,15 +17,16 @@ import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
 import { glslRuido } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { GLSL_COR_MEDIA_GRAMA } from './cor_grama';
-import { MAX_SOLTAS, MODO_PECA, SoltasNoVento, type CoresPorEstacao } from './sim/ar_vento';
+import { MAX_DO_BAQUE, MAX_SOLTAS, MODO_PECA, SoltasNoVento, type CoresPorEstacao } from './sim/ar_vento';
 import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
 import { AnelDoPulo, MAX_ANEIS, MAX_TUFOS, PECAS_ANEL, PONTOS_TUFO } from './sim/anel_pulo';
+import { MAX_POEIRA_DO_BAQUE, PoeiraDoBaque } from './sim/baque';
 import { Levantado, MAX_FIOS, MAX_GRAOS, PONTOS_FIO } from './sim/levantado';
 import { subirAte } from './subir_atributo';
 
-/** Os buffers levam o vapor do pulo e a poeira, as folhas do ar, as do pulo e os grãos: as mesmas duas chamadas. */
-const MAX_PONTOS = MAX_TUFOS * PONTOS_TUFO + MAX_FIOS * PONTOS_FIO;
-const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL + MAX_GRAOS;
+/** Os buffers levam o vapor do pulo e a poeira, as folhas do ar, as do pulo, as do baque e os grãos: as mesmas duas chamadas. */
+const MAX_PONTOS = (MAX_TUFOS + MAX_POEIRA_DO_BAQUE) * PONTOS_TUFO + MAX_FIOS * PONTOS_FIO;
+const MAX_PECAS = MAX_SOLTAS + MAX_DO_BAQUE + MAX_ANEIS * PECAS_ANEL + MAX_GRAOS;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
   new THREE.BufferAttribute(dados, n).setUsage(THREE.DynamicDrawUsage);
@@ -48,8 +49,8 @@ export function paletaLinear(cores: readonly (readonly string[])[]): CoresPorEst
 }
 
 /**
- * O corpo (0..1) em `lado` (−1..1 da largura) da `fita`. O tufo de vapor (fase negativa) é macio, de contorno
- * irregular, e se desfaz em fiapos com a idade; a poeira (fase positiva) é grão miúdo, em falhas ao longo do fio.
+ * O corpo (0..1) em `lado` (−1..1 da largura) da `fita`. O tufo de vapor ou de poeira (fase negativa) é macio, de contorno
+ * irregular, e se desfaz em fiapos com a idade; o fio de poeira (fase positiva) é grão miúdo, em falhas ao longo do fio.
  */
 export const GLSL_CORPO_DO_AR = `${glslRuido('nevoa', 'nevoaHash')}
 float corpoDoAr(vec4 fita, float lado) {
@@ -74,6 +75,7 @@ export class ArVentoView {
   readonly fitas: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly pontos: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly anel = new AnelDoPulo();
+  readonly poeira = new PoeiraDoBaque();
   private readonly pos = new Float32Array(MAX_PONTOS * 3);
   private readonly outro = new Float32Array(MAX_PONTOS * 3);
   private readonly fita = new Float32Array(MAX_PONTOS * 4);
@@ -138,8 +140,8 @@ export class ArVentoView {
           if (a < 0.004) discard;
           // Branco do ar: só a força da luz, não a cor dela. O piso é do dia: de noite ela apaga com o chão.
           float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3 * (1.0 - uElNoite), 1.0);
-          // A poeira recebe a luz do chão, de que está rente.
-          gl_FragColor = vec4(vFita.w < 0.0 ? vec3(0.95, 0.97, 1.0) * luz : vCor * uLuzChao, a);
+          // A poeira, que tem cor, recebe a luz do chão, de que está rente.
+          gl_FragColor = vec4(vCor.r > 0.0 ? vCor * uLuzChao : vec3(0.95, 0.97, 1.0) * luz, a);
           #include <colorspace_fragment>
         }`,
     }));
@@ -179,14 +181,14 @@ export class ArVentoView {
           // forma.z: o modo (MODO_PECA) e, na fração, a umidade do lugar.
           float modo = floor(forma.z + 0.05);
           float umido = clamp((forma.z - modo) * 2.5, 0.0, 1.0);
-          vForma = vec3(forma.y, modo == ${MODO_PECA.capim.toFixed(1)} ? 1.0 : modo >= ${MODO_PECA.gota.toFixed(1)} ? modo - ${(MODO_PECA.gota - 2).toFixed(1)} : 0.0, gl_PointSize);
+          vForma = vec3(forma.y, modo == ${MODO_PECA.capim.toFixed(1)} || modo == ${MODO_PECA.graveto.toFixed(1)} ? 1.0 : modo >= ${MODO_PECA.gota.toFixed(1)} ? modo - ${(MODO_PECA.gota - 2).toFixed(1)} : 0.0, gl_PointSize);
           vec3 rgb = cor.rgb * uLuz;
           if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) {
             // cor.b: o brilho e a mancha do campo (tintaDaPeca).
             rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * corDoCampo(fract(cor.b) / 0.99) * (1.0 + floor(cor.b) * 0.01) * (1.0 - uGramaMolhado * umido) * uLuzChao;
           }
           else if (modo == ${MODO_PECA.folhaSeca.toFixed(1)}) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
-          else if (modo == ${MODO_PECA.pedrinha.toFixed(1)}) rgb = cor.rgb * uLuzChao;
+          else if (modo >= ${MODO_PECA.pedrinha.toFixed(1)}) rgb = cor.rgb * uLuzChao;
           vCor = vec4(rgb, cor.a);
         }`,
       fragmentShader: `
@@ -228,7 +230,10 @@ export class ArVentoView {
 
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena (px, e px do alvo por px de CSS). */
   atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color, lugar?: CorDoLugar): void {
-    const p0 = this.anel.preencherVapor(origem, this.pos, this.outro, this.fita) * PONTOS_TUFO;
+    const pV = this.anel.preencherVapor(origem, this.pos, this.outro, this.fita) * PONTOS_TUFO;
+    // Sem cor: o branco do ar.
+    this.cor.fill(0, 0, pV * 3);
+    const p0 = pV + this.poeira.preencher(origem, this.pos.subarray(pV * 3), this.outro.subarray(pV * 3), this.fita.subarray(pV * 4), this.cor.subarray(pV * 3)) * PONTOS_TUFO;
     const nFios = this.levantado.preencherFios(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4), this.cor.subarray(p0 * 3));
     const n = p0 + nFios * PONTOS_FIO;
     this.fitas.visible = n > 0;

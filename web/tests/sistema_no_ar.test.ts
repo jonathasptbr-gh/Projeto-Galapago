@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { criarNoAr } from '../src/sistemas/no_ar';
 import type { Jogo } from '../src/sistemas/tipos';
+import type { Baque } from '../src/sim/baque';
 import { chaoDoVento } from './apoio/chao_do_vento';
 
 const FORTE = { bandas: Float32Array.from([0, 1.6, 1e-9, 0, ...new Array(12).fill(0)]), base: 0.2, dirX: 1, dirZ: 0, sopro: new Float32Array(8) };
 
-function montar(o: { grama?: boolean; laje?: number; agua?: boolean } = {}) {
+function montar(o: { grama?: boolean; laje?: number; agua?: boolean; baques?: Baque[] } = {}) {
   const palco = new THREE.Scene();
   const noAr = criarNoAr({
     palco, camera: { rig: { focus: new THREE.Vector3() } }, cena: { grama: { quenteEm: () => 0, coberto: () => o.grama ?? false } },
@@ -14,6 +15,7 @@ function montar(o: { grama?: boolean; laje?: number; agua?: boolean } = {}) {
       materia: () => chaoDoVento({ campo: 1, agua: o.agua ?? false }), lajes: { topo: () => o.laje ?? -Infinity },
       dentro: () => true, comLaje: () => o.laje ?? 0,
     },
+    corte: { baques: () => o.baques ?? [] },
     flora: { copa: () => 0, queda: () => ({ intensidade: 0, copas: [] }) },
   } as unknown as Jogo);
   const passo = (s: number): ReturnType<typeof noAr.quantos> => {
@@ -29,6 +31,25 @@ describe('o que o vento leva do chão do jogo', () => {
     expect(montar().passo(4).fios).toBeGreaterThan(3);
     expect(montar({ grama: true }).passo(4).fios).toBe(0);
     expect(montar({ grama: true }).passo(4).capim).toBeGreaterThan(10);
+  });
+  it('o baque de uma árvore solta folhas, gravetos e poeira uma vez; no Artístico, metade; na água, gotas e nenhuma poeira', () => {
+    const baque: Baque = { x: -4, z: 0, x1: 4, z1: 0, raio: 0.3, copa: { x: 2, z: 0, a: 2, b: 1, folhagem: 0, folhas: 1 } };
+    const bate = (o: Parameters<typeof montar>[0], artistico = false) => {
+      const baques: Baque[] = [], { noAr, passo } = montar({ ...o, baques });
+      if (artistico) noAr.tela({ modo: 'artistico', largura: 1, altura: 1, toque: true });
+      passo(1 / 60);
+      baques.push(baque);
+      passo(1 / 60);
+      baques.length = 0;
+      return passo(2 / 60);
+    };
+    const cheio = bate({ grama: true }), metade = bate({ grama: true }, true);
+    for (const k of ['folhasDoBaque', 'gravetos', 'poeiraDoBaque'] as const) {
+      expect(cheio[k], k).toBeGreaterThan(8);
+      expect(metade[k] / cheio[k], k).toBeCloseTo(0.5, 1);
+    }
+    expect(bate({ agua: true })).toMatchObject({ poeiraDoBaque: 0 });
+    expect(bate({ agua: true }).gotas).toBeGreaterThan(8);
   });
   it('em cima da laje é rocha, mesmo com água por baixo', () => {
     const q = montar({ grama: true, laje: 2, agua: true }).passo(4);
