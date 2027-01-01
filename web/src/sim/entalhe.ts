@@ -32,7 +32,7 @@ export interface Teto { nx: number; nz: number; d: number; sobe: number; boca: n
 /** Quanto o teto sobe por unidade para fora, e até que parte da grossura o corte vai com a árvore de pé. */
 const ABRE = 0.55, DE_PE = 0.86;
 /** Quantas vezes se acerta o ponto que anda para o lado com a grossura do tronco na altura a que o teto o leva. */
-export const ACHA = 6;
+export const ACHA = 8;
 
 /** O teto que entra `parte` (0..1) da grossura dos fustes, com a boca virada para `(nx, nz)`. */
 export function tetoEm(fustes: readonly Fuste[], nx: number, nz: number, parte: number): Teto {
