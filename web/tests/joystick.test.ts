@@ -182,6 +182,139 @@ describe('o centro segue o dedo', () => {
   });
 });
 
+describe('a virada rápida', () => {
+  const V = J.virada, M = PX_POR_MM;
+  type Evento = { p: Vec2; t: number };
+  /** O mesmo joystick, sem ela. */
+  const SEM: typeof gestosJson = { ...gestosJson, joystick: { ...J, virada: { ...V, mm_s: Infinity } } };
+  /** O que o joystick pede a cada evento do dedo, na hora dele; `junta`: quantos chegam de uma vez. */
+  function ordens(eventos: Evento[], cfg = gestosJson, junta = 1): { dir: Vec2; quanto: number }[] {
+    const saem: { dir: Vec2; quanto: number }[] = [];
+    const comandos = { corpo: () => null, dirigir: (d: Vec2) => { const quanto = Math.hypot(d.x, d.y); saem.push({ dir: quanto ? v2(d.x / quanto, d.y / quanto) : d, quanto }); return quanto > 0; } };
+    const mesa = new Mesa(), j = criarJoystick(Object.assign(Object.create(mesa.comandos), comandos), cfg, { ...mesa.le, yaw: () => 0 });
+    j.baixar(1, eventos[0].p, eventos[0].t);
+    eventos.slice(1).forEach(({ p, t }, k) => { j.mover(1, p, t); if ((k + 1) % junta === 0 || k === eventos.length - 2) j.decidir(t); });
+    return saem;
+  }
+  const igual = (eventos: Evento[], nome: string): void => expect(ordens(eventos), nome).toEqual(ordens(eventos, SEM));
+  /** Soma ao gesto o que o dedo faz em `s` segundos: onde ele está (mm, a partir de onde estava) a cada instante; o que não muda 1 px não é evento. */
+  function soma(eventos: Evento[], s: number, hz: number, onde: (s: number) => Vec2, fase = 0): Evento[] {
+    const { p: de, t: t0 } = eventos.at(-1)!;
+    for (let k = 1; (k - 1 + fase) / hz < s; k++) {
+      const q = Math.min(s, (k + fase) / hz), o = onde(q), p = v2(de.x + o.x * M, de.y + o.y * M);
+      if (distance(p, eventos.at(-1)!.p) >= 1) eventos.push({ p, t: t0 + q * 1000 });
+    }
+    return eventos;
+  }
+  /** O dedo tocou e foi `mm` a `graus`, devagar; e parou. */
+  function foi(mm: number, graus = 0, hz = 120): Evento[] {
+    const a = (graus * Math.PI) / 180, e = soma([{ p: v2(500, 400), t: 0 }], mm / 60, hz, (s) => v2(Math.cos(a) * 60 * s, Math.sin(a) * 60 * s));
+    return e;
+  }
+  const espera = (e: Evento[], ms: number): Evento[] => (e.push({ p: { ...e.at(-1)!.p }, t: e.at(-1)!.t + ms }), e);
+  /** Como a mão faz: `mm` em `ms`, arrancando e freando. */
+  const mao = (e: Evento[], mm: number, ms: number, graus: number, hz: number, fase = 0): Evento[] => soma(e, ms / 1000, hz, (s) => {
+    const u = (s * 1000) / ms, d = mm * (10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5), a = (graus * Math.PI) / 180;
+    return v2(Math.cos(a) * d, Math.sin(a) * d);
+  }, fase);
+
+  it('voltar depressa troca o lado em poucos mm, de qualquer distância e a qualquer taxa de evento', () => {
+    for (const hz of [60, 120, 240]) for (const mm of [20, 40, 80]) for (const vel of [100, 200, 300]) {
+      const volta = new Dedos().virar(mm, vel, 180, hz);
+      // Dois eventos depois de parado, e o quadro em que ele é lido.
+      expect(volta, `${mm} mm a ${vel} mm/s e ${hz} Hz`).toBeLessThan(V.recuo_mm + (2 * vel) / hz + vel / 60);
+    }
+  });
+  it('o gesto curto da mão vira em todo rumo, no passo em que vinha, sem ir ao centro', () => {
+    for (const hz of [30, 60, 120, 240]) for (const [mm, ms] of [[7, 90], [10, 100], [10, 200], [20, 300]]) for (let k = 0; k < 8; k++) for (const torto of [-25, 0, 25]) for (const fase of [0, 0.5]) {
+      const rumo = k * 45, nome = `${mm} mm em ${ms} ms, ${hz} Hz, ${rumo} ${torto} ${fase}`, e = espera(foi(30, rumo), 400), n = e.length;
+      mao(e, mm, ms, rumo + 180 + torto, hz, fase);
+      const o = ordens(e), a = ((rumo + 180 + torto) * Math.PI) / 180, lado = (d: Vec2) => d.x * Math.cos(a) + d.y * Math.sin(a), falta = e.length - 1 - o.length;
+      const q = o.findIndex((x, i) => i >= n - 1 - falta && lado(x.dir) > 0.99);
+      expect(q, nome).toBeGreaterThan(0);
+      expect(distance(e[q + 1 + falta].p, e[n - 1].p) / M, nome).toBeLessThan(hz < 100 ? 8.5 : 6.5);
+      // Até o fim do gesto ela não perde o passo nem o rumo.
+      for (const x of o.slice(q)) { expect(x.quanto, nome).toBeGreaterThan(0.8); expect(lado(x.dir), nome).toBeGreaterThan(0.99); }
+      // e antes dele, nenhum rumo no meio
+      for (const x of o.slice(n - 1 - falta, q)) expect(lado(x.dir), nome).toBeLessThan(-0.8);
+    }
+  });
+  it('ao passo, vira ao passo; de volta, vira outra vez', () => {
+    const e = espera(foi(5), 300);
+    mao(e, 7, 90, 180, 120);
+    const passo = ordens(foi(5)).at(-1)!.quanto, o = ordens(e);
+    expect(o.at(-1)!.dir.x).toBeCloseTo(-1, 6);
+    expect(o.find((x) => x.dir.x < 0)!.quanto).toBeCloseTo(passo, 1);
+    const z = espera(foi(20), 300);
+    for (let k = 0; k < 4; k++) {
+      mao(z, 8, 110, k % 2 ? 0 : 180, 120);
+      expect(ordens(z).at(-1)!.dir.x).toBeCloseTo(k % 2 ? 1 : -1, 6);
+    }
+  });
+  it('devagar, de lado ou torto, nada muda: só o centro que segue o dedo', () => {
+    for (const hz of [60, 120, 240]) for (let k = 0; k < 8; k++) {
+      for (const [mm, ms] of [[3, 120], [8, 300], [12, 400], [15, 600], [30, 1000]]) igual(mao(espera(foi(25, k * 45), 300), mm, ms, k * 45 + 180, hz), `${mm} mm em ${ms} ms, ${hz} Hz`);
+      for (const vel of [20, 40, 60]) igual(soma(foi(25, k * 45), 0.5, hz, (s) => v2(-Math.cos(k * Math.PI / 4) * vel * s, -Math.sin(k * Math.PI / 4) * vel * s)), `${vel} mm/s, ${hz} Hz`);
+      for (const graus of [45, 90, 135, -90, -135]) igual(mao(espera(foi(25, k * 45), 300), 15, 150, k * 45 + graus, hz), `${graus} graus, ${hz} Hz`);
+    }
+  });
+  it('o dedo parado que treme não a dispara, nem o que escorrega ao sair', () => {
+    for (const hz of [60, 120, 240]) for (const longe of [4, 12, 40]) for (const treme of [1, 3, 6]) {
+      const e = foi(longe), t = soma([...e], 8, hz, (s) => v2((treme / 2 / M) * Math.sin(s * 61), (treme / 2 / M) * Math.sin(s * 47 + 1)));
+      igual(t, `${longe} mm, ${treme} px, ${hz} Hz`);
+      for (let k = 0; k < 8; k++) igual(soma(espera([...t], 20), 0.016, hz, (s) => v2(Math.cos(k * Math.PI / 4) * 150 * s, Math.sin(k * Math.PI / 4) * 150 * s)), `sai ${k}`);
+    }
+  });
+  it('a curva contínua não a dispara, até 3 voltas por segundo, com o quadro travado também', () => {
+    for (const r of [4, 8, 12, 16, 25]) for (const vel of [40, 90, 150, 220, 320, 450]) for (const hz of [10, 15, 30, 60, 120, 240]) for (const s of [1, -1]) for (const de of ['centro', 'tangente', 'volta']) {
+      if (vel / (2 * Math.PI * r) > 3) continue;
+      const e = foi(de === 'centro' ? r : 30, 0, Math.max(hz, 30)), tangente = de === 'tangente', w = (s * vel) / r;
+      soma(e, 1.2, hz, (t) => tangente ? v2(r * Math.sin(Math.abs(w) * t), s * r * (1 - Math.cos(w * t))) : v2(r * (Math.cos(w * t) - 1), r * Math.sin(w * t)));
+      igual(e, `raio ${r}, ${vel} mm/s, ${hz} Hz, ${de}`);
+    }
+  });
+  it('a hora é a dos eventos: juntos ou atrasados, dão no mesmo; sem hora que preste, nada dispara', () => {
+    for (const junta of [2, 3, 7, 20]) for (const [mm, ms] of [[10, 100], [20, 300], [7, 500]]) {
+      const e = mao(espera(foi(40), 300), mm, ms, 180, 120);
+      expect(ordens(e, gestosJson, junta).at(-1)).toEqual(ordens(e).at(-1));
+    }
+    // A fila velha demais chega toda de uma vez, com a hora de agora (`quandoFoi`), ou com uma hora que anda para trás.
+    for (const dt of [0, 0.02, -1]) {
+      const e = foi(40), n = e.length, { t } = e.at(-1)!;
+      soma(e, 1, 120, (s) => v2(-40 * s, 0));
+      for (let k = n; k < e.length; k++) e[k].t = t + (k - n + 1) * dt;
+      igual(e, `${dt} ms`);
+    }
+  });
+  it('o dedo novo não herda o rastro do que saiu; ela correndo vira correndo; o marcador da mira não muda', () => {
+    const m = new Dedos();
+    m.descer();
+    m.passar(80, 0, 30);
+    m.soltar();
+    m.descer(v2(m.dedo.x - 60, 400));
+    m.passar(40, 0, 4);
+    expect(m.pede().dir.x).toBeCloseTo(1, 6);
+    m.passar(40, 0, 16);
+    m.descerOutro();
+    m.rodar(SEGURAR);
+    m.passar(200, 180, 9);
+    m.rodar(0.4);
+    expect(m.corpo.correndo()).toBe(true);
+    expect(m.anda(0.2).dir.x).toBeLessThan(-0.99);
+    const miras = [gestosJson, SEM].map((cfg) => {
+      const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, cfg, { ...this.le, yaw: () => 0 }); })();
+      n.tocar();
+      n.rodar(DUPLO);
+      n.descer();
+      n.passar(100, 0, 25);
+      n.passar(200, 180, 10);
+      return sub(n.corpo.mira()!, n.corpo.pos);
+    });
+    expect(miras[0]).toEqual(miras[1]);
+    expect(miras[0].x).toBeGreaterThan(0);
+  });
+});
+
 describe('o primeiro dedo', () => {
   it('dá a direção a partir do centro, do passo na beira ao trote no raio, e não passa disso', () => {
     const m = new Dedos();
@@ -242,7 +375,7 @@ describe('o primeiro dedo', () => {
     expect(m.pede().quanto).toBeGreaterThan(0);
   });
   it('solto, ou de volta ao ponto em que tocou, ela para na hora', () => {
-    for (const parar of [(m: Dedos) => m.soltar(), (m: Dedos) => m.arrastar(-RAIO + 4)]) {
+    for (const parar of [(m: Dedos) => m.soltar(), (m: Dedos) => m.arrastar(-RAIO + 4, 0, 20)]) {
       const m = new Dedos().andando();
       m.rodar(1);
       parar(m);

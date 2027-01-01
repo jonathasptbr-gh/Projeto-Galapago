@@ -735,6 +735,16 @@ describe('o joystick invisível', () => {
     quadros(2);
     expect([corpo.correndo(), corpo.dirigindo()]).toEqual([false, true]);
   });
+  it('a virada rápida vale pela hora em que o dedo se mexeu, mesmo com os eventos chegando juntos', () => {
+    for (const [ms, vira] of [[10, true], [100, false]] as const) {
+      const { pagina, tela, corpo, quadro, quadros } = andando();
+      pagina.dedo(tela, 'move', 1, 300, 500);
+      quadros(40);
+      for (let k = 1; k <= 6; k++) pagina.dedo(tela, 'move', 1, 300 - k * 10, 500, { atraso: (6 - k) * ms });
+      quadro();
+      expect([corpo.dirigindo(), Math.round(corpo._direta.x)], `um evento a cada ${ms} ms`).toEqual([true, vira ? -1 : 1]);
+    }
+  });
   it('o sistema tira o segundo dedo: a corrida acaba, e o primeiro segue', () => {
     const { pagina, tela, corpo, quadros } = andando();
     pagina.dedo(tela, 'down', 2, 300, 300);

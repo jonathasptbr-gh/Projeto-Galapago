@@ -4,7 +4,7 @@ import { fatorSensibilidade, Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, typ
 import { direcaoNoChao } from './teclado';
 import { FOLGA_TOQUE_PX, toqueAtira } from './toque';
 import { passoTraco } from './trajetoria';
-import { type Vec2, add, distance, mul, sub, v2 } from './vec';
+import { type Vec2, add, distance, dot, mul, sub, v2 } from './vec';
 
 /**
  * JOYSTICK INVISÍVEL — o outro jeito de jogar com os dedos (docs/guias/criatura.md#joystick-invisível): os mesmos
@@ -18,6 +18,8 @@ export interface DefsJoystick {
   raio_mm: number;
   /** O passo, em fração do trote. */
   passo: number;
+  /** A virada rápida: quanto o dedo volta, a que velocidade e a quantos graus do contrário do rumo. */
+  virada: { recuo_mm: number; mm_s: number; leque_graus: number };
 }
 
 /** O que o joystick lê do jogo, a cada uso. */
@@ -31,6 +33,13 @@ const FIO_PX = 8;
 
 /** O tiro sem caminho sai para a frente dela, até onde ele alcança: isto (px) é mais longe que qualquer um. */
 const A_FRENTE_PX = 4096;
+
+/** Quanto tempo (ms) para trás o rastro do dedo guarda, e o intervalo entre eventos depois do qual ele recomeça: o dedo parou, ou o quadro travou. */
+const RASTRO_MS = 200, FURO_MS = 50;
+/** Quanto a volta do dedo pode sair da reta, em fração dela: mais que isto é curva. */
+const CURVA = 0.1;
+/** Mais depressa que isto (mm/s) não é dedo: são eventos velhos que chegaram juntos, com a mesma hora. */
+const DEDO_MAX_MM_S = 3000;
 
 /** `p`, puxado por um fio de `fio` px preso em `dedo`. */
 function puxado(p: Vec2, dedo: Vec2, fio: number): Vec2 {
@@ -48,6 +57,8 @@ export function criarJoystick(
   const raio = cfg.joystick.raio_mm * PX_POR_MM;
   /** Onde está o dedo que anda, e o centro do joystick: nasce onde ele tocou e o segue, a no máximo `raio`. */
   let onde: Vec2 = v2(0, 0), centro: Vec2 = v2(0, 0);
+  /** Por onde o dedo que anda passou, e quando, do mais velho ao mais novo. */
+  let rastro = [{ p: onde, t: -Infinity }];
   /** Foi este joystick que a pôs a andar, e a correr. */
   let dirigia = false, corria = false;
   /** O ponto que o dedo que anda puxa pelo fio. */
@@ -103,6 +114,42 @@ export function criarJoystick(
     tratar(dedo, dedo.gestos.soltar(id, p, t));
   }
 
+  /**
+   * A virada rápida: o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha, com o
+   * centro posto atrás dele. A volta conta de onde ele esteve mais longe do centro; a hora é a dos eventos, e o atraso deles não a muda.
+   */
+  function virar(p: Vec2, t: number): boolean {
+    const { recuo_mm, mm_s, leque_graus } = cfg.joystick.virada, recuo = recuo_mm * PX_POR_MM;
+    let k = 0, longe = 0, perto = rastro.length - 1;
+    for (const [i, r] of rastro.entries()) {
+      const d = distance(r.p, centro);
+      if (d >= longe) [longe, k] = [d, i];
+    }
+    const de = rastro[k].p, volta = sub(p, de), andou = distance(p, de);
+    if (longe <= cfg.limiares.toque_max_px || andou < recuo) return false;
+    if (dot(sub(de, centro), volta) > -longe * andou * Math.cos((leque_graus * Math.PI) / 180)) return false;
+    if (rastro.some(({ p: q }, i) => i > k && Math.abs(volta.x * (q.y - de.y) - volta.y * (q.x - de.x)) > CURVA * andou * andou)) return false;
+    while (distance(rastro[perto].p, p) < recuo / 2) perto--;
+    const v = (distance(rastro[perto].p, p) / PX_POR_MM / (t - rastro[perto].t)) * 1000;
+    if (!(v >= mm_s && v <= DEDO_MAX_MM_S)) return false;
+    centro = sub(p, mul(volta, longe / andou));
+    return true;
+  }
+  /** O centro e o rastro, com o dedo em `p`. */
+  function seguir(p: Vec2, t: number): void {
+    const ultimo = rastro[rastro.length - 1];
+    // Não se sabe quando ele saiu dali, nem se veio reto: fica o lugar, sem a hora.
+    if (t - ultimo.t > FURO_MS) rastro = [{ p: ultimo.p, t: -Infinity }];
+    const virou = anda.gestos.desenhando() && virar(p, t), ja = centro;
+    centro = puxado(centro, p, raio);
+    // Com o centro noutro lugar, a volta só pode começar daqui.
+    if (virou || centro !== ja) rastro = [];
+    while (rastro.length > 1 && t - rastro[1].t > RASTRO_MS) rastro.shift();
+    rastro.push({ p: { ...p }, t });
+    // Com ela andando, junto do centro: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
+    if (dirigia) firme = puxado(firme, p, FIO_PX);
+  }
+
   /** A direção é a da tela, na câmera de agora; de volta ao centro, ou sem dedo, ela para. */
   function dirigir(): void {
     // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
@@ -140,13 +187,12 @@ export function criarJoystick(
       if (!anda.gestos.ativo()) le.mundo.baixou(p);
       anda.gestos.iniciar(id, p, t);
       onde = firme = centro = { ...p };
+      rastro = [{ p: onde, t }];
     },
     mover(id, p, t) {
       mover(anda, id, p, t);
       onde = { ...p };
-      centro = puxado(centro, onde, raio);
-      // Com ela andando, os dois juntos: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
-      if (dirigia) firme = puxado(firme, onde, FIO_PX);
+      seguir(onde, t);
       if (anda.gestos.desenhando()) le.mundo.soltar('dedo');
     },
     soltar(id, p, sob, t) {
