@@ -175,9 +175,9 @@ function bocada(f: number, alvo: number): Pose {
 }
 
 /** Dormindo ele se deita sobre o peito, com as patas dobradas embaixo dele, a barba no chão e os olhos fechados num risco. O dorso sobe e desce devagar. */
-const DEITA = 0.53;
+const DEITA = 0.52;
 const dorme = (f: number): Pose => ({
-  ...pes((n) => (daFrente(n) ? [0, 0.04, -0.34] : [Math.sign(PES[n][0]) * 0.07, 0, 0.36]), (n) => (daFrente(n) ? 1.35 : 0.1)), ...rabo(0.02, 0.3),
+  ...pes((n) => (daFrente(n) ? [0, 0.07, -0.54] : [Math.sign(PES[n][0]) * 0.07, 0.03, 0.58]), (n) => (daFrente(n) ? 1.35 : 0.1)), ...rabo(0.02, 0.3),
   tronco: { d: [0, -DEITA, 0], e: [1 + 0.014 * onda(f), 1 + 0.01 * onda(f), 1] }, cabeca: { d: [0, 0.01 * onda(f), 0.02], g: [-0.36, 0, 0] }, olhos: { e: [1, 0.2, 1] },
 });
 
