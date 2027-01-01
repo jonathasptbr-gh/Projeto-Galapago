@@ -784,7 +784,7 @@ function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE
 }
 
 /** O `aSolto` de uma malha deitada (`solturaDe`), na ordem de vértices do `makeGeometry`. */
-const atributoSolto = (v: ArrayLike<number>, x0 = 0, k = 1, folhas?: ArrayLike<number>): THREE.BufferAttribute => atributoT3(solturaDe(v, x0, k, folhas), 4);
+const atributoSolto = (v: ArrayLike<number>, x0 = 0, k = 1, folhas = false): THREE.BufferAttribute => atributoT3(solturaDe(v, x0, k, folhas), 4);
 /** A deitada que guarda a copa: a recente do mapa e a cortada, menos o toco. */
 const comGalhos = (caida: string): boolean => typeof pecaCortada(caida) === 'number' || (pecaCortada(caida) === null && !!troncoDaRecente(caida));
 const ehBetula = (caida: string): boolean => !!troncoDaCaida(caida)?.startsWith('Troncos_Betula_');
@@ -990,7 +990,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
         bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
         // A da cortada conta do pé e no tamanho de pé; a do mapa, do meio dela.
-        solto: compactarSolto('aSolto', corte ? atributoSolto(malha.v, 0, corte.k, malha.b) : atributoSolto(malha.v, RECENTE.centroCopa, 1, malha.b)),
+        solto: compactarSolto('aSolto', corte ? atributoSolto(malha.v, 0, corte.k, true) : atributoSolto(malha.v, RECENTE.centroCopa, 1, true)),
         ...(malha.emPe ? { emPe: atributoT3(malha.emPe, 3).array as Float32Array } : {}),
       };
       feito.esfera.radius += maiorBillboard(malha) * 0.75;

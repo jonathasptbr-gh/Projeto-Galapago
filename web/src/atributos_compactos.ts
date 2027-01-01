@@ -17,7 +17,7 @@ import { clamp } from './sim/rng';
  * | `uv`, `aUvT3`       | 2 × f32    | 2 × uint16 normalizado         |
  * | `aT3`               | 4 × f32    | 4 × f16                        |
  * | `aMassaT3`          | 4 × f32    | 4 × int8 normalizado           |
- * | `aPendulo`, `aFronde`, `aLado`, `aUrze` | f32 | f16         |
+ * | `aPendulo`, `aFronde`, `aLado`, `aUrze`, `aSolto` | f32 | f16 |
  *
  * Erro: a posição local da flora vai até 14,6 u; o f16 guarda 11 bits de
  * mantissa, meio degrau de 0,004 u acima de 8 u (topo das árvores altas) e

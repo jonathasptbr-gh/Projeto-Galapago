@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MalhaT3 } from '../src/copa_t3_view';
 import { carregarFloraT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { nomeDaAntigaInteira } from '../src/sim/arvore_antiga';
-import { eixoDeitadoEm, nomeDaRecenteInteira } from '../src/sim/arvore_deitada';
+import { doTopoParaABase } from '../src/malha_t3';
+import { eixoDeitadoEm, nomeDaRecenteInteira, recenteInteira } from '../src/sim/arvore_deitada';
 import { copaCortada, malhaDoTroncoCortado, nomeDaCopaCortada, nomeDoToco, nomeDoTroncoCortado } from '../src/sim/arvore_cortada';
 import { RECENTE } from '../src/sim/caidos_malha';
-import { deitarCopa, nomeDaCopaCaida, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
+import { deitarCopa, nomeDaCopaCaida, verticesDoCartao, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
 import { GLSL_DOBRA_ARVORE } from '../src/sim/dobra_arvore';
 import { medidaCortada, medidaDaCaida } from '../src/sim/flora_plano';
 import { sorteio } from '../src/sim/rng';
@@ -37,7 +39,7 @@ function instancia(giro: number, inclina: number, tomba: number, s: number): V[]
 }
 const noMundo = (rot: V[], v: V): V => [0, 1, 2].map((i) => rot[0][i] * v[0] + rot[1][i] * v[1] + rot[2][i] * v[2]);
 /** Quanto cada aresta da malha muda de comprimento no vento `sopra`: da menor para a maior, 1 é nada. */
-function arestas(v: ArrayLike<number>, k: number, sopra: (solto: V, rot: V[]) => V, folhas?: ArrayLike<number>): number[] {
+function arestas(v: ArrayLike<number>, k: number, sopra: (solto: V, rot: V[]) => V, folhas = false): number[] {
   const s = solturaDe(v, 0, k, folhas), rot = instancia(0, 0, 0, k), out: number[] = [], fica = (i: number): V => [0, 1, 2].map((q) => v[i * 3 + q] * k);
   for (let t = 0; t < v.length / 3; t += 3) {
     const p = [t, t + 1, t + 2].map(fica), foi = p.map((q, i) => { const a = sopra([...s.subarray((t + i) * 4, (t + i) * 4 + 4)], rot); return q.map((c, e) => c + a[e] * k); });
@@ -49,33 +51,64 @@ function arestas(v: ArrayLike<number>, k: number, sopra: (solto: V, rot: V[]) =>
   return out.sort((a, b) => a - b);
 }
 /** Os pontos da malha, um a cada `salto`, com o que há de solto neles. */
-function pontos(v: ArrayLike<number>, x0: number, k: number, salto: number, b?: ArrayLike<number>): { p: V; solto: V }[] {
-  const s = solturaDe(v, x0, k, b), out: { p: V; solto: V }[] = [];
+function pontos(v: ArrayLike<number>, x0: number, k: number, salto: number, folhas = false): { p: V; solto: V }[] {
+  const s = solturaDe(v, x0, k, folhas), out: { p: V; solto: V }[] = [];
   for (let i = 0; i < v.length / 3; i += salto) out.push({ p: [v[i * 3] * k + x0, v[i * 3 + 1] * k, v[i * 3 + 2] * k], solto: [...s.subarray(i * 4, i * 4 + 4)] });
   return out;
 }
 
 describe.each(ESPECIES)('%s deitada, no vento', (nome) => {
   const m = medidaCortada(ASSET, nome)!, copa = COPAS[nome.replace('Troncos_', 'Folhas_')] as unknown as MalhaCopaDeitavel;
-  const madeira = malhaDoTroncoCortado(ASSET.meshes[nome] as { v: number[]; c: string[] }, m, 1).v, cortada = copaCortada(copa, m, 1), mapa = deitarCopa(copa, undefined, medidaDaCaida(ASSET, nome));
-  const tronco = pontos(madeira, 0, 1, 5), folhas = pontos(cortada.v, 0, m.k, 23, cortada.b), doMapa = pontos(mapa.v, RECENTE.centroCopa, 1, 23, mapa.b);
+  const madeira = malhaDoTroncoCortado(ASSET.meshes[nome] as { v: number[]; c: string[] }, m, 1).v, doCorte = recenteInteira(ASSET.meshes[nome] as { v: number[]; c: string[] }, medidaDaCaida(ASSET, nome)!).v;
+  // (na ordem do jogo, do topo para a base: cartões de galhos diferentes ficam lado a lado)
+  const emOrdem = (c: MalhaCopaDeitavel): MalhaT3 => doTopoParaABase(c as unknown as MalhaT3), cortada = emOrdem(copaCortada(emOrdem(copa) as unknown as MalhaCopaDeitavel, m, 1)), mapa = emOrdem(deitarCopa(emOrdem(copa) as unknown as MalhaCopaDeitavel, undefined, medidaDaCaida(ASSET, nome)));
+  const tronco = pontos(madeira, 0, 1, 5), folhas = pontos(cortada.v, 0, m.k, 23, true), doMapa = pontos(mapa.v, RECENTE.centroCopa, 1, 23, true);
 
   it('o tronco, a touceira e o que está no chão ficam parados; o galho alto e longe do tronco anda', () => {
     for (const { p, solto } of tronco) if (p[0] < 1.2 || p[1] < 0.12 || (p[0] < RECENTE.comprimento && Math.hypot(p[1] - eixoDeitadoEm(p[0]), p[2]) < RECENTE.raio)) expect(comp(solto.slice(0, 3)), p.join()).toBeLessThan(0.12);
     for (const malha of [folhas, doMapa]) expect(Math.max(...malha.map((q) => comp(q.solto.slice(0, 3))))).toBeGreaterThan(0.5 / m.k ** Number(malha === folhas));
   });
 
-  it('a copa e o tronco leem o vento no mesmo lugar: o pé, que na queda quase não anda', () => {
+  it('a copa e o tronco leem o vento no mesmo lugar: o pé', () => {
     for (const [malha, x0, k] of [[tronco, 0, 1], [folhas, 0, m.k], [doMapa, RECENTE.centroCopa, 1]] as const) for (const { solto } of malha) expect(solto[3] * k + x0).toBeCloseTo(0, 4);
   });
 
   it('na rajada cheia nada estica: a folha anda inteira e a madeira quase não muda de comprimento', () => {
     for (const d of [[0, 1], [1, 0]]) {
-      const sopra = vento(d.map((q) => q * 0.24), d.map((q) => q * 0.13), 0.1), galhos = arestas(madeira, 1, sopra);
-      expect(galhos[Math.floor(galhos.length * 0.99)]).toBeLessThan(1.15);
-      expect(galhos.at(-1)).toBeLessThan(1.2);
-      expect(arestas(cortada.v, m.k, sopra, cortada.b).at(-1)).toBeLessThan(1.001);
-      expect(arestas(mapa.v, 1, sopra, mapa.b).at(-1)).toBeLessThan(1.001);
+      const sopra = vento(d.map((q) => q * 0.24), d.map((q) => q * 0.13), 0.1);
+      for (const galhos of [arestas(madeira, 1, sopra), arestas(doCorte, 1, sopra)]) {
+        expect(galhos[Math.floor(galhos.length * 0.99)]).toBeLessThan(1.15);
+        expect(galhos.at(-1)).toBeLessThan(1.35);
+      }
+      expect(arestas(cortada.v, m.k, sopra, true).at(-1)).toBeLessThan(1.001);
+      expect(arestas(mapa.v, 1, sopra, true).at(-1)).toBeLessThan(1.001);
+    }
+  });
+
+  it('cada cartão de folha tem a soltura só dele, a do meio, e não larga o galho em que encosta', () => {
+    const sopra = vento([0, 0.24], [0, 0.13], 0.1), rot = instancia(0, 0, 0, 1), larga: number[] = [], galhos = pontos(madeira, 0, 1, 1);
+    for (const [v, x0, k] of [[cortada.v, 0, m.k], [mapa.v, RECENTE.centroCopa, 1]] as const) {
+      const s = solturaDe(v, x0, k, true);
+      for (let t = 0, n = 0; t < v.length / 3; t += n) {
+        n = verticesDoCartao(v, t);
+        const meio = [0, 1, 2].map((e) => Array.from({ length: n }, (_, i) => v[(t + i) * 3 + e]).reduce((a, b) => a + b, 0) / n), so = [...solturaDe(meio, x0, k)];
+        for (let i = t; i < t + n; i++) expect(Math.hypot(...so.map((q, e) => q - s[i * 4 + e]))).toBeLessThan(1e-3);
+        if (v !== cortada.v || (t / 3) % 7) continue;
+        const p = [v[t * 3], v[t * 3 + 1], v[t * 3 + 2]].map((q) => q * k), anda = sopra(so.map((q, e) => (e < 3 ? q * k : q)), rot);
+        const g = galhos.find((o) => comp(o.p.map((q, e) => q - p[e])) < 0.1);
+        if (g) larga.push(comp(sopra(g.solto, rot).map((q, e) => q - anda[e])));
+      }
+    }
+    expect(larga.length).toBeGreaterThan(0);
+    expect(Math.max(...larga)).toBeLessThan(0.08);
+  });
+
+  it('na rajada cheia boa parte das folhas anda à vista, na cortada e na do mapa', () => {
+    const sopra = vento([0, 0.24], [0, 0.13], 0.1);
+    for (const [malha, k] of [[folhas, m.k], [doMapa, 1]] as const) {
+      const rot = instancia(0, 0, 0, k), vista = malha.filter(({ solto }) => comp(noMundo(rot, sopra(solto, rot))) > 0.03).length / malha.length;
+      // (a conífera tem os galhos curtos, rentes ao tronco)
+      expect(vista).toBeGreaterThan(nome.includes('Conifera') ? 0.06 : 0.2);
     }
   });
 

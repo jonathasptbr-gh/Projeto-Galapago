@@ -1,4 +1,5 @@
 import type { ContornosT3, MalhaT3 } from './copa_t3_view';
+import { verticesDoCartao } from './sim/copa_deitada';
 
 /*
  * O que se lê de uma malha T3 cartão a cartão: a ordem em que são desenhados e, para a copa da
@@ -52,13 +53,6 @@ export function copiarVertice(
 /** O que a ordem dos cartões precisa: a copa em pé, a da sombra e a deitada (sem pêndulo) têm. */
 type MalhaEmCartoes = Omit<MalhaT3, 'tri'>;
 
-/** Os vértices do cartão que começa em `t`: 6 se os dois triângulos têm a diagonal em comum (billboard, painel de cortina), senão 3. */
-function verticesDoCartao(v: readonly number[], t: number): 3 | 6 {
-  for (let k = 0; k < 3; k++) {
-    if (v[(t + 3) * 3 + k] !== v[t * 3 + k] || v[(t + 4) * 3 + k] !== v[(t + 2) * 3 + k]) return 3;
-  }
-  return 6;
-}
 
 /**
  * A mesma copa com os cartões do mais alto para o mais baixo (DS53). A câmera e o sol olham de cima: o

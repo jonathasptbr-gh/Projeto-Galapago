@@ -119,6 +119,14 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   return out;
 }
 
+/** Os vértices do cartão que começa em `t`: 6 se os dois triângulos têm a diagonal em comum (billboard, painel de cortina), senão 3. */
+export function verticesDoCartao(v: ArrayLike<number>, t: number): 3 | 6 {
+  for (let k = 0; k < 3; k++) {
+    if (v[(t + 3) * 3 + k] !== v[t * 3 + k] || v[(t + 4) * 3 + k] !== v[(t + 2) * 3 + k]) return 3;
+  }
+  return 6;
+}
+
 /** Como um ponto da árvore em pé vai à deitada: a escala, o ponto (X do pé à ponta; nada passa do `piso`) e quanto o lado (−x) encolhe ali. */
 export interface ComoDeita {
   k: number;
