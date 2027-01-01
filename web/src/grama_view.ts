@@ -243,12 +243,14 @@ const f3 = (n: number): string => n.toFixed(3);
  * porte (`sim/vento_porte`), a passagem do animal (`sim/passagem`) e a volta
  * de um deslocamento de MUNDO para o espaço local da instância. Na encosta as
  * colunas x e z sobem com o chão (`seguirEncosta`): sem descontar a subida, a
- * planta abria e balançava menos quanto mais íngreme. Na instância tombada
- * (o eixo y fora do prumo) a coluna z é o próprio tombo, e vale inteira.
+ * planta abria e balançava menos quanto mais íngreme. Na instância tombada por
+ * giro (o eixo y fora do prumo e a coluna z mais curta no plano) a coluna z é o
+ * próprio tombo, e vale inteira; a da borda da beira só tomba o eixo y.
  */
 const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
 vec2 paraLocalXZ(mat3 rot, vec2 w) {
-  vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)), 1.0);
+  float lx = dot(rot[0].xz, rot[0].xz), lz = dot(rot[2].xz, rot[2].xz);
+  vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)) * step(1e-3 * lx, abs(lx - lz)), 1.0);
   vec3 a = rot[0] * k, b = rot[2] * k, m = vec3(w.x, 0.0, w.y);
   float aa = max(dot(a, a), 1e-6), bb = max(dot(b, b), 1e-6), ab = dot(a, b), am = dot(a, m), bm = dot(b, m);
   return vec2(am * bb - bm * ab, bm * aa - am * ab) / max(aa * bb - ab * ab, 1e-9);

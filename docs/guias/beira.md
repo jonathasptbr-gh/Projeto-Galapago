@@ -21,8 +21,8 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Mais alta perto da água:** cresce de `CRESCE_LONGE` até ~1 u da linha (`CRESCE_MAX`). Nenhum fio nasce na água.
 - **A borda se desfaz, não é aparada** (operador; `sim/grama_borda.ts`): o gramado lê como cheio, empurrando a grama para fora. Aparada, alinhada ou deitada para dentro foi recusada, e canto de painel à vista também.
   - O painel da linha vira dois menores, de tamanho, altura e giro sorteados (`painelNaBorda`); painel e cerda tombam para fora, mais quanto mais perto dela. O pé fica em terra, e a ponta pode pender sobre a água.
-  - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha nem no cascalho cheio.
-  - Sem grama no pé não há flor do cenário (`noPe`): na lama nua e no cascalho ela ficava solta.
+  - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha, no cascalho cheio, na trilha de bicho nem na cova. O passo neles soa a grama (`NOS_SOLTOS`).
+  - Na lama nua e no cascalho não nasce flor do cenário (`semGrama`): ficava solta, sem grama no pé.
 - **Bebedouro:** mancha de lama sem causa ganha um trilho de grama gasta que desce do campo até a água.
 - **Banco de cascalho:** a grama começa onde a praia pintada acaba (`meioDaPraia`), baixa na entrada.
 

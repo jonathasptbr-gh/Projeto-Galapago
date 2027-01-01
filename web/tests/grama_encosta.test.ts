@@ -128,6 +128,13 @@ describe('a planta acompanha o chão', () => {
         // A ponta anda ao longo do chão, dentro da folga da caixa.
         expect(Math.abs(a * r[0][1] + b * r[2][1])).toBeLessThanOrEqual(Math.hypot(...w) + 1e-6);
       }
+      // A da borda da beira tomba só o eixo y: na encosta, o empurrão também vale inteiro.
+      for (const [sx, sz] of [[0, 0], [0.7, 0.7], [1, -0.4]]) {
+        const giro = 0.7, c = Math.cos(giro), s = Math.sin(giro), l = 0.6, r = [[c * l, l * (sx * c - sz * s), -s * l], [0.2, 0.4, -0.15], [s * l, l * (sx * s + sz * c), c * l]];
+        const [a, b] = paraLocal(r, w);
+        expect(a * r[0][0] + b * r[2][0]).toBeCloseTo(w[0], 5);
+        expect(a * r[0][2] + b * r[2][2]).toBeCloseTo(w[1], 5);
+      }
       // Tombada (a touceira, o fio deitado na água), o empurrão segue a coluna inteira, sem estourar.
       const t = 1.5, [a, b] = paraLocal([[0.6, 0, 0], [0, 0.5 * Math.cos(t), 0.5 * Math.sin(t)], [0, -0.9 * Math.sin(t), 0.9 * Math.cos(t)]], w);
       expect(a).toBeCloseTo(w[0] / 0.6, 5);

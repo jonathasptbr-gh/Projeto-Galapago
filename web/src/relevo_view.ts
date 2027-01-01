@@ -289,10 +289,11 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
 // Quanto a lama está nua, sem o verde da grama que se desfaz por cima dela (\`sim/grama_borda\`): a faixa é mais larga que a da
-// borda, e o grão fura o verde antes de ele acabar, como na clareira de terra do gramado.
+// borda, e o grão fura o verde antes de ele acabar, como na clareira de terra do gramado. Acaba com a cor da beira (\`FIM_DA_BEIRA\`), igual no
+// chão e na casca.
 float lamaNua(sampler2D detalhe, vec2 xz, float dist, float altura, float causa, float mancha, float borda) {
   float n = smoothstep(0.26, 0.85, causa + (mancha - 0.5) * 0.3 + borda * 0.5) *
-    (1.0 - smoothstep(0.03, 0.2, altura + (mancha - 0.5) * 0.12 + borda * 0.16)) * (1.0 - smoothstep(0.5, 1.8, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
+    (1.0 - smoothstep(0.03, 0.2, altura + (mancha - 0.5) * 0.12 + borda * 0.16)) * (1.0 - smoothstep(0.5, 1.8, dist + (mancha - 0.5) * 0.8 + borda * 1.3)) * (1.0 - smoothstep(1.15, 1.75, dist));
   float torrao = texture2D(detalhe, xz * 0.9 + vec2(0.23, 0.47)).r * 0.55 + texture2D(detalhe, xz * 2.9 + vec2(0.67, 0.11)).r * 0.45;
   return smoothstep(0.03, 0.55, n + (torrao - 0.5) * 5.0 * n * (1.0 - n));
 }

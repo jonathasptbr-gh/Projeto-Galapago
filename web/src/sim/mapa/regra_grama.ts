@@ -4,7 +4,7 @@
  * para o semeio e o som do passo: a microfauna e o cenário vivo (`crescerDaGramaNaArea`) só leem a altura e a margem da água.
  *
  * O que os dois lados respondem diferente, de propósito: na urze o semeio tira só a cerda sob a copa que a flora plantou, e o passo
- * conta a urze como grama; o fio nasce até `PASSA_DA_CELULA` fora da célula, e o passo olha em volta dela. A parede de terra
+ * conta a urze como grama; na margem da água, os fios soltos além da linha (`grama_borda`) soam como grama; o fio nasce até `PASSA_DA_CELULA` fora da célula, e o passo olha em volta dela. A parede de terra
  * (`encosta`, em `grama_lote`) e as tiradas (`tiradas_grama`) ficam fora daqui.
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
@@ -171,6 +171,9 @@ const urzalPlantado = (semente: number, chao: (x: number, z: number) => number, 
   return !MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0 || coberturaDaMontanha(x, z, semente, chao).grama >= 0.35;
 };
 
+/** Quanto da grama a trilha de bicho deixa (`gramaNaTrilha`) para um fio solto ainda nascer. */
+const SOLTO_NA_TRILHA = 0.7;
+
 /** A regra do lugar para o semeio de uma região (`instanciarGramaAosPoucos`). `margem`: a da água, se ela toca a região. */
 export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto, covas?: Covas): Pick<
   OpcoesInstanciar, 'pertoDaAgua' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
@@ -182,7 +185,8 @@ export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: Marge
   return {
     pertoDaAgua: fatorDaGrama(gramaPelaCobertura(regiao, semente, chaoExato), margem?.perto, semente),
     acabaPerto: margem?.acabaPerto,
-    soltaNaBeira: margem?.solta,
+    // No miolo da trilha de bicho não nasce fio, nem solto.
+    soltaNaBeira: margem && naMata ? (x, z) => margem.solta(x, z) && gramaNaTrilha(x, z, semente) > SOLTO_NA_TRILHA : margem?.solta,
     secoNaBeira: margem?.seco,
     // LC5: o fio da beira da trilha tomba sobre a terra.
     deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
@@ -204,8 +208,8 @@ export interface CrescerDaGrama {
   crescer: (x: number, z: number) => number;
   /** SM2: `MargemDaGrama.perto`, 1 sem água na área. */
   perto: (x: number, z: number) => number;
-  /** O `crescer` no pé de uma planta: 0 onde a margem tirou a grama, para a flor da lama não subir à altura de um capim que não há. */
-  noPe: (x: number, z: number) => number;
+  /** A margem da água deixa grama no ponto? Na lama nua e no cascalho, não. */
+  temGrama: (x: number, z: number) => boolean;
   /** Quantos pontos da grade já foram lidos do mundo — medição. */
   lidos: () => number;
 }
@@ -226,7 +230,7 @@ export function crescerDaGramaNaArea(
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
   const alta = campoGramaAlta(semente), altura1 = alturaDaGrama(alta, semente);
   const longe = (x: number, z: number): number => altura1(1, x, z);
-  if (!grade) return { crescer: longe, perto: () => 1, noPe: longe, lidos: () => 0 };
+  if (!grade) return { crescer: longe, perto: () => 1, temGrama: () => true, lidos: () => 0 };
   const daqui = {
     crescer: (x: number, z: number): number => {
       // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
@@ -244,15 +248,23 @@ export function crescerDaGramaNaArea(
     },
     lidos: grade.lidos,
   };
-  return { ...daqui, noPe: (x, z) => (gramaNaBorda(daqui.perto(x, z), x, z) ? daqui.crescer(x, z) : 0) };
+  return { ...daqui, temGrama: (x, z) => gramaNaBorda(daqui.perto(x, z), x, z) };
 }
+
+/** A grama como o cenário vivo a lê (`MundoCena`): quanto cresce no ponto, e onde a margem não deixa nenhuma. `margem`: a da área do ponto. */
+export const gramaDaCena = (margem: (x: number, z: number) => CrescerDaGrama): { grama: Ponto; semGrama: (x: number, z: number) => boolean } => ({
+  grama: (x, z) => margem(x, z).crescer(x, z), semGrama: (x, z) => !margem(x, z).temGrama(x, z),
+});
 
 /** Até onde (u) do meio dela as patas pisam: a grama ao lado também é a que se vê e se ouve. */
 const PATAS = 0.4;
 /** Até onde (u) o fio nasce para fora da célula de grama dele. */
 const PASSA_DA_CELULA = 0.3;
 /** Onde se lê em volta dela: no meio, a meio caminho e na ponta, para não pular uma faixa estreita de grama. */
-const EM_VOLTA: readonly (readonly [number, number])[] = [[0, 0], ...[1, 0.5].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [r * PATAS * Math.cos((i * Math.PI) / 4), r * PATAS * Math.sin((i * Math.PI) / 4)] as const))];
+const naVolta = (r: number): (readonly [number, number])[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)] as const);
+const EM_VOLTA = [[0, 0] as const, ...naVolta(PATAS), ...naVolta(PATAS / 2)];
+/** Na margem, a grama ainda é cheia até esta distância (u) da linha dela: os fios soltos (`grama_borda`). */
+const NOS_SOLTOS = naVolta(0.75);
 
 /**
  * SM2: ela pisa grama desenhada no ponto da janela? As regras do semeio
@@ -279,5 +291,5 @@ export function gramaDesenhada(
     } else if (simboloEm(x, z) === '^' && urze(x, z)) return true;
     return gramaNaBorda(fator(x, z), x, z);
   };
-  return (x, z) => EM_VOLTA.some(([a, b]) => noPonto(x + a, z + b));
+  return (x, z) => EM_VOLTA.some(([a, b]) => noPonto(x + a, z + b)) || (!gramaNaBorda(margem(x, z).perto(x, z), x, z) && NOS_SOLTOS.some(([a, b]) => noPonto(x + a, z + b)));
 }

@@ -1,6 +1,7 @@
 /** O TOM DO LUGAR na grama (alto da montanha, monte alto, mata, serra) e a passada que põe o estilo no lote. Puro; roda no Worker e na vista. */
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { estilizarLoteAosPoucos, FIOS_POR_PASSO, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
+import { chaveDoPe } from '../grama_borda';
 import type { LoteGrama } from '../grama_lote';
 import { smoothstep } from '../rng';
 import { tomDoAlto } from './cobertura_montanha';
@@ -81,7 +82,7 @@ export function* estilizarNoLugarAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama
       if (i % (FIOS_POR_PASSO * PASSO_ESTILO) === 0) yield;
       e[i] = tom(e[i], m[j + 12], m[j + 14]);
       const naTrilha = peNaTrilha(m[j + 12], m[j + 14], lote.semente);
-      const noPe = Math.max(naTrilha, lote.peNaLama?.get(`${m[j + 12]},${m[j + 14]}`) ?? 0);
+      const noPe = Math.max(naTrilha, (lote.peNaLama?.get(chaveDoPe(m[j + 12], m[j + 14])) ?? 0));
       if (noPe > e[i + 1]) e[i + 1] = -noPe;
     }
   }

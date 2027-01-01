@@ -1,12 +1,16 @@
 /** A borda do gramado na beira: a grama não é cortada na água e na lama, ela se desfaz em tufos que tombam para fora. */
 import { describe, expect, it } from 'vitest';
-import { beirada, fiosSoltos, painelNaBorda } from '../src/sim/grama_borda';
+import { beirada, chaveDoPe, fioNaBorda, fiosSoltos, lembrarOnde, painelNaBorda } from '../src/sim/grama_borda';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { margemDaGramaNaArea, type MargemDaGrama } from '../src/sim/mapa/margem_grama';
 import { gramaNaBorda } from '../src/sim/grama_lote';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { gramaNaTrilha } from '../src/sim/mapa/mata_zonas';
+import { crescerDaGramaNaArea, gramaDaCena, gramaDesenhada, type CrescerDaGrama } from '../src/sim/mapa/regra_grama';
 
 const SEMENTES = [42, 7, 2024];
 
@@ -66,12 +70,12 @@ describe('a borda do gramado, num meio plano', () => {
   it('os fios soltos seguem além da linha, do denso ao ralo, menores e com o pé da cor da terra', () => {
     const faixa = [0, 0, 0, 0];
     let pende = 0, total = 0;
-    for (const fios of fiosSoltos(grama, seco, -3, 0, 6, 60)) {
+    for (const fios of fiosSoltos(grama, grama, seco, -3, 0, 6, 60)) {
       // Cada planta são 12 triângulos: poucas por tufo, e juntas.
       expect(fios.length).toBeLessThanOrEqual(4);
       for (const p of fios) expect(Math.hypot(p.x - fios[0].x, p.z - fios[0].z)).toBeLessThan(0.19);
     }
-    for (const fios of fiosSoltos(grama, seco, -3, 0, 6, 60)) for (const p of fios) {
+    for (const fios of fiosSoltos(grama, grama, seco, -3, 0, 6, 60)) for (const p of fios) {
       expect(seco(p.x)).toBe(true);
       // Nenhum no meio do gramado, onde o carpete basta.
       expect(p.x).toBeGreaterThan(-0.6);
@@ -92,9 +96,18 @@ describe('a borda do gramado, num meio plano', () => {
     for (let i = 1; i < 4; i++) expect(faixa[i], `faixa ${i}`).toBeLessThan(faixa[i - 1]);
   });
 
+  it('o fio do semeio só tomba perto da linha, e onde solto não pode nascer não nasce', () => {
+    expect(fioNaBorda(grama, -1.3, 2)).toBeNull();
+    for (let i = 0; i < 50; i++) expect(fioNaBorda(grama, -0.1, i * 0.37)!.dx).toBeGreaterThan(0.5);
+    const pode = (x: number, z: number): boolean => seco(x) && z > 20;
+    const fios = [...fiosSoltos(grama, grama, pode, -3, 0, 6, 60)].flat();
+    expect(fios.length).toBeGreaterThan(100);
+    expect(fios.every((p) => pode(p.x, p.z))).toBe(true);
+  });
+
   it('o mesmo fio nasce em qualquer janela', () => {
     const chaves = (x0: number, z0: number, l: number, a: number): string[] =>
-      [...fiosSoltos(grama, seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
+      [...fiosSoltos(grama, lembrarOnde(grama, x0, z0, l, a), seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
     const inteira = chaves(-4, 0, 8, 16);
     expect(inteira.length).toBeGreaterThan(10);
     expect(chaves(-1, 3, 2, 6)).toEqual(inteira);
@@ -110,7 +123,7 @@ function* naBeira(semente: number): Generator<{ x: number; z: number; alto: numb
     for (const { lote } of gramaDosChunks([[cx, cz]], semente)) for (const [t, n, cartao] of [[lote.matrizesTufos, lote.tufos, false], [lote.matrizesCartoes, lote.cartoes, true]] as const) {
       for (let o = 0; o < n * 16; o += 16) {
         const x = t[o + 12], z = t[o + 14];
-        yield { x, z, alto: Math.hypot(t[o + 4], t[o + 5], t[o + 6]), lado: [t[o + 4], t[o + 6]], pe: lote.peNaLama?.get(`${x},${z}`) ?? 0, cartao, m };
+        yield { x, z, alto: Math.hypot(t[o + 4], t[o + 5], t[o + 6]), lado: [t[o + 4], t[o + 6]], pe: lote.peNaLama?.get(chaveDoPe(x, z)) ?? 0, cartao, m };
       }
     }
   }
@@ -119,13 +132,22 @@ function* naBeira(semente: number): Generator<{ x: number; z: number; alto: numb
 describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => {
   it('o pé fica em terra, a grama da linha tomba para fora e guarda a altura, e os soltos ficam perto dela', () => {
     const borda: number[] = [], dentro: number[] = [];
-    let fora = 0, tombam = 0, soltos = 0;
+    let fora = 0, tombam = 0, soltos = 0, mudos = 0, comoAMargem = 0, area!: CrescerDaGrama, passo!: (x: number, z: number) => boolean, m: MargemDaGrama | undefined;
     for (const p of naBeira(semente)) {
+      if (m !== p.m) {
+        m = p.m;
+        const [ox, oz] = [p.x, p.z].map((v) => (Math.floor(v / TAMANHO_CHUNK) - 2) * TAMANHO_CHUNK), mapa = gerarJanela(ox, oz, semente);
+        area = crescerDaGramaNaArea(ox, oz, 80, 80, semente);
+        passo = gramaDesenhada(mapa, () => area, (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z));
+      }
       if (p.pe > 0) expect(aguaComBordaEm(p.x, p.z, semente).borda, `${p.x},${p.z}`).toBeLessThan(0);
       const nasce = (x: number, z: number): boolean => gramaNaBorda(p.m.perto(x, z), x, z), b = beirada(nasce, p.x, p.z);
       // A cor 0,8 no pé é a do fio solto sobre a lama.
       if (Math.abs(p.pe - 0.8) < 1e-6) {
         soltos++;
+        expect(gramaNaTrilha(p.x, p.z, semente), 'na trilha de bicho').toBeGreaterThan(0.7);
+        if (gramaDaCena(() => area).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;
+        if (!passo(p.x, p.z)) mudos++;
         let perto = false;
         for (let a = 0; a < 24 && !perto; a++) for (const d of [0.2, 0.5, 0.8, 1.1, 1.35]) perto ||= nasce(p.x + d * Math.cos(a * Math.PI / 12), p.z + d * Math.sin(a * Math.PI / 12));
         expect(perto, `solto perdido em ${p.x},${p.z}`).toBe(true);
@@ -136,6 +158,9 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       } else if (!p.cartao && p.pe === 0 && p.m.perto(p.x, p.z) > 0.95 && p.m.crescer(p.x, p.z) > 1.6) dentro.push(p.alto);
     }
     expect(soltos).toBeGreaterThan(40);
+    // O passo neles é o da grama; a flor do cenário segue a margem (salvo rente à linha).
+    expect(comoAMargem / soltos).toBeGreaterThan(0.97);
+    expect(mudos / soltos).toBeLessThan(0.02);
     expect(tombam).toBeGreaterThan(100);
     expect(fora / tombam).toBeGreaterThan(0.9);
     const meio = (h: number[]): number => h.sort((a, b) => a - b)[h.length >> 1];
