@@ -80,7 +80,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 **Grupo rápido:** a suíte menos os `PESADOS` (`partes.ts`), os arquivos com tempo em `web/tests/tempos.json`. Arquivo novo entra nele. `tools/estado.sh --ci` mostra o que segura o site e o completo.
 - **Não engorda:** arquivo dele que chega a 10 s no CI sai num aviso do run, sem reprovar. `node tools/e2e_partes.mjs --medir` tira a média das últimas rodadas e leva ao completo quem chega a 8 s: numa rodada lenta ele passaria de 10.
 
-**Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, fecha a trava (`tools/completo.mjs`).
+**Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, avisa, e os outros lotes seguem; quem recusa o push é só a [fila parada](../PROTOCOLO-AGENTES.md#publicar) (`tools/completo.mjs`).
 
 | spec | confere | desenha |
 |---|---|---|

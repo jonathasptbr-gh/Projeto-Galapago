@@ -9,10 +9,14 @@ import test from 'node:test';
 
 const FERRAMENTA = path.join(import.meta.dirname, 'completo.mjs');
 const FLUXOS = path.join(import.meta.dirname, '../.github/workflows');
-const RUNS = 'actions/workflows/lentos.yml/runs', WEB = 'actions/workflows/web.yml/runs';
+const RUNS = 'actions/workflows/lentos.yml/runs', WEB = 'actions/workflows/web.yml/runs', ROADMAP = 'contents/docs/ROADMAP.md';
+/** O roadmap que o GitHub serve, só no main: pedido de outro ramo é 404. */
+const roadmap = (agora, resto = '## Bugs\n\nnenhum\n') => (url) => (url.includes('ref=main') ? { encoding: 'base64', content: Buffer.from(`# Roadmap\n\n## Agora\n\n- **Ordem:** x.\n${agora}\n\n${resto}`).toString('base64') } : undefined);
+const PARADA = '- **Fila parada:** o jogo não abre (B200)';
 
-/** Roda a ferramenta; `rotas`: caminho sem query → JSON, ou função. Devolve a saída, o código e o que foi escrito (POST). */
-async function roda(rotas, args, env = {}, ferramenta = FERRAMENTA) {
+/** Roda a ferramenta; `rotas`: caminho sem query → JSON, ou função (sem `ROADMAP`, a fila anda). Devolve a saída, o código e o que foi escrito (POST). */
+async function roda(pedidas, args, env = {}, ferramenta = FERRAMENTA) {
+  const rotas = { [ROADMAP]: roadmap(''), ...pedidas };
   const escritos = [];
   const servidor = http.createServer(async (req, res) => {
     const rota = req.url.split('?')[0].replace('/repos/dono/jogo/', '');
@@ -42,36 +46,85 @@ const VERDE = { jobs: [job('vez', 'success'), job('testes (1)', 'success'), job(
 const RUBRO = { jobs: [job('vez', 'success'), job('testes (1)', 'failure'), job('versão estável', 'skipped')] };
 const CEDEU = { jobs: [job('vez', 'success'), job('testes', 'skipped'), job('e2e', 'skipped')] };
 
-test('a trava fecha com o completo do main vermelho, até um verde mais novo; a rodada que cedeu não conta', async () => {
+test('o completo do main vermelho avisa sem recusar, até um verde mais novo; a rodada que cedeu não conta', async () => {
   const base = 'b'.repeat(40), trava = (rotas, ...a) => roda(rotas, ['trava', ...a]);
   const main = (...runs) => ({
     [RUNS]: { workflow_runs: runs.map(([id, c, ev]) => run(id, base, c, ev)) },
     'actions/runs/1/jobs': VERDE, 'actions/runs/2/jobs': RUBRO, 'actions/runs/3/jobs': CEDEU, 'actions/runs/4/jobs': { jobs: [job('testes (1)', null)] },
     'actions/runs/5/jobs': { jobs: [job('testes (1)', 'failure'), job('testes (2)', null)] },
   });
-  assert.equal((await trava(main([1, 'success'], [2, 'failure']))).status, 0);
+  const livre = (r, porque) => { assert.equal(r.status, 0, r.saida); assert.equal(r.saida, 'trava: livre\n', porque); };
+  const avisa = (r, porque) => {
+    assert.equal(r.status, 0, r.saida);
+    assert.match(r.saida, /^trava: aviso — completo do main em bbbbbbb: VERMELHO \(testes \(1\)\).*\ntrava: livre\n$/, porque);
+  };
+  livre(await trava(main([1, 'success'], [2, 'failure'])));
   for (const runs of [[[2, 'failure'], [1, 'success']], [[3, 'success'], [2, 'failure']], [[4, null], [2, 'failure']], [[5, null], [1, 'success']]]) {
-    const r = await trava(main(...runs));
-    assert.equal(r.status, 1, r.saida);
-    assert.match(r.saida, /FECHADA — completo do main em .*VERMELHO \(testes \(1\)\)/);
+    avisa(await trava(main(...runs)));
   }
-  assert.equal((await trava(main([2, 'failure']), '--conserto')).status, 0);
-  const fork = await trava(main([1, 'success', 'pull_request'], [2, 'failure']));
-  assert.equal(fork.status, 1, 'o verde de um PR de fork, de ramo também chamado main, não abre');
+  avisa(await trava(main([2, 'failure']), '--conserto'), 'o --conserto não cala o aviso');
+  avisa(await trava(main([1, 'success', 'pull_request'], [2, 'failure'])), 'o verde de um PR de fork, de ramo também chamado main, não conta');
   assert.equal((await trava({})).status, 2, 'API muda não passa por livre');
   assert.equal((await trava({ [RUNS]: {} })).status, 2, 'resposta sem a lista também não');
   // Uma página inteira de pushes só de documentação na frente do vermelho.
   const docs = Array.from({ length: 100 }, () => run(3, base, 'success'));
   const paginas = { ...main(), [RUNS]: (url) => ({ workflow_runs: url.includes('page=1&') ? docs : [run(2, base, 'failure')] }) };
-  assert.equal((await trava(paginas)).status, 1, 'o vermelho na segunda página');
-  // Repetir o run vermelho não abre a trava enquanto ele corre.
+  avisa(await trava(paginas), 'o vermelho na segunda página');
+  // Repetir o run vermelho não cala o aviso enquanto ele corre.
   const repetido = { ...main(), [RUNS]: { workflow_runs: [{ ...run(4, base, null), run_attempt: 2 }, run(1, base, 'success')] }, 'actions/runs/4/attempts/1/jobs': RUBRO };
-  assert.match((await trava(repetido)).saida, /FECHADA .*VERMELHO \(testes \(1\)\) · ainda correndo/);
+  assert.match((await trava(repetido)).saida, /aviso .*VERMELHO \(testes \(1\)\) · ainda correndo/);
   const cedeu = { ...main(), [RUNS]: { workflow_runs: [{ ...run(3, base, 'success'), run_attempt: 3 }, run(1, base, 'success')] }, 'actions/runs/3/attempts/2/jobs': { jobs: [] }, 'actions/runs/3/attempts/1/jobs': RUBRO };
-  assert.equal((await trava(cedeu)).status, 1, 'a repetição que cedeu a vez, atrás de uma tentativa vazia');
+  avisa(await trava(cedeu), 'a repetição que cedeu a vez, atrás de uma tentativa vazia');
   const semSelo = { ...main([6, 'failure']), 'actions/runs/6/jobs': { jobs: [...VERDE.jobs, job('versão estável', 'failure')] } };
-  assert.equal((await trava(semSelo)).status, 0, 'só o selo falhou: os testes estão verdes');
+  livre(await trava(semSelo), 'só o selo falhou: os testes estão verdes');
   assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
+});
+
+test('a fila parada no §Agora do main recusa, mesmo com o completo verde; o --conserto dispensa só ela', async () => {
+  const main = (mapa, jobs = VERDE) => ({ [ROADMAP]: mapa, [RUNS]: { workflow_runs: [run(1, 'b'.repeat(40), jobs === VERDE ? 'success' : 'failure')] }, 'actions/runs/1/jobs': jobs });
+  const trava = (rotas, ...a) => roda(rotas, ['trava', ...a]);
+  const M = 'o jogo não abre (B200)';
+  for (const linha of [PARADA, PARADA.slice(2), `- **Fila parada**: ${M}`, `- **Fila parada (operador):** ${M}`, `- **Fila parada** (operador): ${M}`, `- **Fila parada: ${M}**`,
+    `- **Fila parada.** ${M}`, `- **Fila parada**, ${M}`, `- **Fila parada desde 0.2.70:** ${M}`, `- **Fila parada (operador, [B2](#b)):** ${M}`, `- **Fila parada** — ${M}`, `- Fila parada: ${M}`, `  - ⛔ **FILA  PARADA:** ${M}`, `1. __Fila parada:__ ${M}`, `> **Fila parada:** ${M}`, `${PARADA}\r`, `- o marcador \`<!--\` abre\n${PARADA}\n- e \`-->\` fecha`]) {
+    const r = await trava(main(roadmap(linha)));
+    assert.equal(r.status, 1, r.saida);
+    assert.match(r.saida, /^trava: FILA PARADA — o jogo não abre \(B200\);/);
+    assert.doesNotMatch(r.saida, /livre/);
+  }
+  const semMotivo = await trava(main(roadmap('**Fila parada:**')));
+  assert.equal(semMotivo.status, 1);
+  assert.match(semMotivo.saida, /sem motivo escrito/);
+  const ambos = await trava(main(roadmap(PARADA), RUBRO));
+  assert.equal(ambos.status, 1);
+  assert.match(ambos.saida, /aviso — completo do main em bbbbbbb: VERMELHO[^]*FILA PARADA/);
+  assert.doesNotMatch(ambos.saida, /seguem publicando/);
+  const semRuns = await trava({ [ROADMAP]: roadmap(PARADA) });
+  assert.equal(semRuns.status, 2);
+  assert.match(semRuns.saida, /FILA PARADA — o jogo não abre/, 'o motivo já lido não some com a outra consulta');
+  const conserto = await trava(main(roadmap(PARADA)), '--conserto');
+  assert.equal(conserto.status, 0, conserto.saida);
+  assert.match(conserto.saida, /FILA PARADA — o jogo não abre[^]*livre para o conserto/);
+
+  // Falar da linha não para a fila, nem a linha fora do §Agora.
+  for (const mapa of [
+    roadmap('- **Regra:** defeito grave põe aqui a linha `**Fila parada:** <motivo>`, e **Fila parada:** some com o conserto.\n  `**Fila parada:** x` é o formato.'),
+    roadmap('- **Fila parada** só por defeito grave: o formato está no protocolo.'),
+    roadmap('- **Regra:** quem acha o defeito escreve\n  **Fila parada:** e o motivo.'),
+    roadmap('```md\n**Fila parada:** exemplo\n```\n````md\n```\n**Fila parada:** exemplo\n```\n````\n<!--\n**Fila parada:** exemplo\n-->\n- <!-- **Fila parada:** exemplo -->\n- texto <!--\n**Fila parada:** exemplo\n-->'),
+    roadmap('', `## Bugs\n\n${PARADA}\n`),
+  ]) {
+    const r = await trava(main(mapa));
+    assert.equal(r.status, 0, r.saida);
+    assert.equal(r.saida, 'trava: livre\n');
+  }
+
+  // Roadmap que não se lê não passa por livre, nem para o conserto.
+  const semAgora = { encoding: 'base64', content: Buffer.from(`# Roadmap\n\n${PARADA}\n`).toString('base64') };
+  for (const mapa of [undefined, {}, { encoding: 'none', content: '' }, semAgora]) for (const a of [[], ['--conserto']]) {
+    const r = await trava(main(mapa), ...a);
+    assert.equal(r.status, 2, r.saida);
+    assert.doesNotMatch(r.saida, /trava: livre/);
+  }
 });
 
 /** Um clone de mentira com `origin/main`, no HEAD um lote que muda a geração do mundo, e a cópia da ferramenta que o lê. */
@@ -89,18 +142,21 @@ async function comLoteDoMundo(f) {
     const copia = path.join(dir, 'tools/completo.mjs');
     fs.mkdirSync(path.dirname(copia));
     fs.copyFileSync(FERRAMENTA, copia);
-    await f(base, (rotas) => roda(rotas, ['trava'], {}, copia));
+    await f(base, (rotas) => roda(rotas, ['trava'], {}, copia), dir);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
-test('lote que muda web/src/sim/mapa/ não pede completo no ramo: passa com o main verde, e não com ele vermelho', async () => {
-  await comLoteDoMundo(async (base, trava) => {
-    const main = (conclusion, jobs) => ({ [RUNS]: { workflow_runs: [run(1, base, conclusion)] }, 'actions/runs/1/jobs': jobs });
-    const verde = await trava(main('success', VERDE));
-    assert.equal(verde.status, 0, verde.saida);
-    const rubro = await trava(main('failure', RUBRO));
-    assert.equal(rubro.status, 1, rubro.saida);
-    assert.match(rubro.saida, /FECHADA — completo do main em/);
+test('lote que muda web/src/sim/mapa/ não pede completo no ramo; e a fila se lê do main remoto, não do clone', async () => {
+  await comLoteDoMundo(async (base, trava, dir) => {
+    const main = (mapa) => ({ [ROADMAP]: mapa, [RUNS]: { workflow_runs: [run(1, base, 'success')] }, 'actions/runs/1/jobs': VERDE });
+    const local = (agora) => fs.writeFileSync(path.join(dir, 'docs/ROADMAP.md'), `# Roadmap\n\n## Agora\n\n${agora}\n`);
+    fs.mkdirSync(path.join(dir, 'docs'));
+    local(PARADA);
+    const livre = await trava(main(roadmap('')));
+    assert.equal(livre.status, 0, livre.saida);
+    local('');
+    const parada = await trava(main(roadmap(PARADA)));
+    assert.equal(parada.status, 1, parada.saida);
   });
 });
 
