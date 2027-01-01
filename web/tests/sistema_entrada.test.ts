@@ -175,6 +175,48 @@ describe('um dedo', () => {
     expect(alcance(SENSIBILIDADE_TRACO_MAX)).toBeGreaterThan(alcance(padrao) * 1.2);
   });
 
+  it('cada controle guarda a sua sensibilidade: mudar uma não mexe na outra, e as duas voltam na próxima visita', () => {
+    const guardado = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) });
+    const { caminho } = montar();
+    caminho.mudarSensibilidade(2);
+    caminho.trocarControle();
+    expect([caminho.noJoystick(), caminho.sensibilidade()]).toEqual([true, 1]);
+    caminho.mudarSensibilidade(0.7);
+    expect([guardado.get('galapago-sens-traco'), guardado.get('galapago-sens-joystick')]).toEqual(['2', '0.7']);
+    caminho.trocarControle();
+    expect(caminho.sensibilidade()).toBe(2);
+    const volta = montar().caminho;
+    expect([volta.noJoystick(), volta.sensibilidade()]).toEqual([false, 2]);
+    volta.trocarControle();
+    expect(volta.sensibilidade()).toBe(0.7);
+    expect(montar().caminho.sensibilidade()).toBe(0.7);
+  });
+
+  it('no joystick, o slider vale no andar e no giro do segundo dedo, e andar com ele com os dedos na tela não dá salto', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+    const { pagina, tela, corpo, camera, caminho, arrastar, quadro } = montar();
+    caminho.mudarSensibilidade(3);
+    caminho.trocarControle();
+    arrastar(1, 100, 500, 28, 0);
+    const pede = (): number[] => [corpo._direta.x, corpo._direta.y, corpo._diretaQuanto], antes = pede();
+    expect(antes[2]).toBeLessThan(0.7);
+    pagina.dedo(tela, 'down', 2, 300, 300);
+    pagina.dedo(tela, 'move', 2, 340, 300);
+    const gira = (x: number): number => { const { yaw } = camera.rig; pagina.dedo(tela, 'move', 2, x, 300); return Math.abs(camera.rig.yaw - yaw); };
+    const um = gira(350), { yaw } = camera.rig;
+    caminho.mudarSensibilidade(2);
+    quadro();
+    expect(camera.rig.yaw).toBe(yaw);
+    expect(corpo._diretaQuanto).toBeCloseTo(antes[2], 9);
+    expect(gira(360) / um).toBeCloseTo(2, 6);
+    pagina.dedo(tela, 'move', 1, 134, 500);
+    quadro();
+    // Os 6 px a mais já são os do raio de agora.
+    const { joystick: J, limiares: L } = gestosJson, folga = L.toque_max_px, raio = folga + (J.em_pe.raio_mm * PX_POR_MM - folga) / 2;
+    expect(corpo._diretaQuanto - antes[2]).toBeCloseTo((6 * (1 - J.passo)) / (raio - folga + TREMOR_PX), 6);
+  });
+
   it('interrompido pelo sistema, não é soltar: o caminho se desfaz', () => {
     const { pagina, tela, corpo, caminho, quadro, arrastar, lerPedidos } = montar();
     arrastar(1, 200, 400, 150, 0);

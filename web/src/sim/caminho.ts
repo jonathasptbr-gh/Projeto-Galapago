@@ -18,7 +18,7 @@ export interface LeituraDoCaminho {
   chao(tela: Vec2): Vec2 | null;
   /** Ela, como o dedo a acerta agora. */
   animal(): Tocavel | null;
-  /** O multiplicador do jogador sobre o ganho do traço. */
+  /** A SENSIBILIDADE que o jogador escolheu para este jeito de jogar. */
   sensibilidade(): number;
   /** ms, o mesmo relógio dos gestos. */
   agora(): number;

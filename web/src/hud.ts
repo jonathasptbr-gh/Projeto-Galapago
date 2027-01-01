@@ -9,7 +9,7 @@ export interface HudCallbacks {
   onControle(): void;
   onInverterGiro(): void;
   onVelocidade(v: number): void;
-  /** Sensibilidade do traço do dedo (0,5× a 3×). */
+  /** SENSIBILIDADE do controle em uso (0,5× a 3×). */
   onSensTraco(v: number): void;
   onClimaForcado(): void;
   /** BAIXAR REGISTRO. */

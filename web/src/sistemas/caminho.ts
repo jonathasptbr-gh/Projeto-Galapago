@@ -16,7 +16,8 @@ import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
-const CHAVE_SENSIBILIDADE = 'galapago-sens-traco';
+/** A SENSIBILIDADE de cada controle. */
+const CHAVE_SENSIBILIDADE = 'galapago-sens-traco', CHAVE_SENSIBILIDADE_JOYSTICK = 'galapago-sens-joystick';
 /** Com que os dedos a levam: `joystick` ou, sem nada guardado, o caminho. */
 const CHAVE_CONTROLE = 'galapago-controle';
 /** O raio (px da sim) do toque nela. */
@@ -26,7 +27,8 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** Nasce com a cena: o dedo na tela de carregar não é gesto. */
   let gesto: Gesto | null = null;
   let joystick = lerPreferencia(CHAVE_CONTROLE) === 'joystick';
-  let sensibilidade = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE));
+  let doCaminho = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE)), doJoystick = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE_JOYSTICK));
+  const sensibilidade = (): number => (joystick ? doJoystick : doCaminho);
   /** A tela da câmera (px de CSS): no giro do aparelho, a nova só vale quando a câmera a recebe. */
   const tela = { left: 0, top: 0, width: 0, height: 0 };
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
@@ -64,7 +66,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     chao: mundoDeTela,
     // O toque nela não atira, mesmo com caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
-    sensibilidade: () => sensibilidade,
+    sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),
     yaw: () => jogo.camera.rig.yaw,
@@ -127,10 +129,11 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       gesto = null;
       nascido();
     },
-    sensibilidade: () => sensibilidade,
+    sensibilidade,
     mudarSensibilidade(valor: number): void {
-      sensibilidade = sensibilidadeTraco(valor);
-      gravarPreferencia(CHAVE_SENSIBILIDADE, String(sensibilidade));
+      if (joystick) doJoystick = sensibilidadeTraco(valor);
+      else doCaminho = sensibilidadeTraco(valor);
+      gravarPreferencia(joystick ? CHAVE_SENSIBILIDADE_JOYSTICK : CHAVE_SENSIBILIDADE, String(sensibilidade()));
     },
   } satisfies Sistema & FaceDoCaminho & Record<string, unknown>;
 }
