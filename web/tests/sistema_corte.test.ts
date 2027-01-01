@@ -537,6 +537,33 @@ it('o golpe só no mato não refaz o que está deitado, e a que tomba segue cain
   expect(j.corte.desenho().versao).toBe(versao + 1);
 });
 
+it('a entalhada que não levou golpe guarda a malha quando outra cai, o chão muda ou a janela troca, e a solta quando sai', () => {
+  const [s, x, z] = JANELAS_4_SEMENTES[0], j = jogoEm(s, x, z), dentro = j.cena.vegetacao.arvores.filter((a) => a.x > x + 12 && a.x < x + 68 && a.z > z + 12 && a.z < z + 68);
+  const grossa = dentro.find((a) => (a.faixaPorte ?? 0) >= 2)!, fina = dentro.find((a) => a.faixaPorte === 0 && Math.hypot(a.x - grossa.x, a.z - grossa.z) > 6)!;
+  j.corte.testes.golpe(golpeEm(grossa));
+  expect(j.corte.passo(q)).toBe(false);
+  const geo = (): THREE.BufferGeometry => (j.palco.children.filter((o) => o.name === 'corte:entalhada')[0].children[0] as THREE.InstancedMesh).geometry, malha = geo().getAttribute('position'), igual = (): void => expect(geo().getAttribute('position')).toBe(malha);
+  derrubar(j, fina);
+  for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
+  expect(caindo(j)).toHaveLength(2);
+  igual();
+  j.corte.mudou.relevo();
+  j.corte.passo(q);
+  igual();
+  const todas = j.cena.vegetacao.arvores;
+  j.cena.vegetacao.arvores = [...todas];
+  j.corte.passo(q);
+  igual();
+  const solta = vi.spyOn(geo(), 'dispose');
+  j.cena.vegetacao.arvores = todas.filter((a) => a !== grossa);
+  j.corte.passo(q);
+  expect(j.palco.getObjectByName('corte:entalhada')).toBeUndefined();
+  expect(solta).toHaveBeenCalled();
+  j.cena.vegetacao.arvores = todas;
+  j.corte.passo(q);
+  expect([...geo().getAttribute('position').array]).toEqual([...malha.array]);
+});
+
 it('o golpe do teste sai à frente dela, corta o mato e deixa a pedra; várias árvores caem uma por quadro', () => {
   const [s, x, z] = JANELAS_4_SEMENTES[0], j = jogoEm(s, x, z);
   j.corte.passo(q);

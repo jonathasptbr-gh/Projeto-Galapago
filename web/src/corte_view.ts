@@ -19,8 +19,8 @@ import { invalidarSombra } from './sombra_cache';
 
 /** Uma árvore derrubada: como caiu e como se desenhava; na que acaba de ser cortada, também o corte (`tetosDoEntalhe`). */
 export interface Cortada { queda: Queda; desenho: Desenhada; tetos?: readonly Teto[] }
-/** Uma de pé com o corte aberto: a célula dela, quantos golpes levou, e como se desenha com ele (`malhaEntalhada`), feito só quando muda. */
-export interface Entalhada { chave: string; golpes: number; feita: () => { desenho: Desenhada; malha: { v: number[]; c: string[] } } | null }
+/** Uma de pé com o corte aberto: a célula dela, quantos golpes levou, e como se desenha com ele. `corte`: o que decide a malha, que só se faz (`malhaEntalhada`) quando ele muda. */
+export interface Entalhada { chave: string; golpes: number; feita: () => { desenho: Desenhada; corte: string; malha: () => { v: number[]; c: string[] } } | null }
 
 type Montar = (itens: readonly ItemFlora[]) => CenaFlora | null;
 /** Folga (m) da caixa da que tomba em volta da malha: o cartão da copa é maior na sombra que na tela. */
@@ -47,25 +47,28 @@ export interface Tombo {
   soltar(): void;
 }
 
+/** Uma de pé com o corte aberto, no desenho: a malha é só dela. */
+interface DePe { golpes: number; corte: string; malha: THREE.BufferGeometry; cena: CenaFlora }
+
 export function criarCorteView(palco: THREE.Object3D) {
   let noChao: CenaFlora | null = null;
-  const entalhadas = new Map<string, { golpes: number; cena: CenaFlora }>();
+  const entalhadas = new Map<string, DePe>();
 
-  /** O tronco de pé com o corte: o item comum da flora, com a malha própria no lugar da da espécie. */
-  function entalhar({ feita }: Entalhada, montar: Montar): CenaFlora | null {
+  /** O tronco de pé com o corte: o item comum da flora, com a malha própria no lugar da da espécie. A de `antes` serve se o corte é o mesmo. */
+  function entalhar({ feita, golpes }: Entalhada, antes: DePe | undefined, montar: Montar): DePe | null {
     const f = feita(), cena = f && montar([troncoDePeDe(f.desenho)]), inst = cena?.grupo.children[0] as THREE.InstancedMesh | undefined;
     if (!f || !cena || !inst) return null;
-    const malha = geometriaDaCasca(f.malha);
+    const malha = antes?.corte === f.corte ? antes.malha : geometriaDaCasca(f.malha());
     for (const nome of ['position', 'color', 'normal'] as const) inst.geometry.setAttribute(nome, malha.getAttribute(nome));
     // O fogo a escurece como às outras; quem ele esconde é a da espécie (`fogo_view`).
     inst.userData.entalhada = true;
     cena.grupo.name = 'corte:entalhada';
     palco.add(cena.grupo);
-    return cena;
+    return { golpes, corte: f.corte, malha, cena };
   }
-  function soltarEntalhada(cena: CenaFlora): void {
-    // Antes do descarte comum, que tira da geometria os atributos da espécie: aqui eles são só desta.
-    for (const o of cena.grupo.children) (o as THREE.InstancedMesh).geometry.dispose();
+  function soltarEntalhada({ cena, malha }: DePe, serve: boolean): void {
+    // Antes do descarte comum, que tira da geometria os atributos da espécie: aqui eles são só desta, e ficam se a malha segue em uso.
+    if (!serve) { for (const o of cena.grupo.children) (o as THREE.InstancedMesh).geometry.dispose(); malha.dispose(); }
     cena.descartar();
   }
 
@@ -112,16 +115,16 @@ export function criarCorteView(palco: THREE.Object3D) {
       antes?.descartar();
       if (antes || noChao) invalidarSombra('corte');
     },
-    /** As de pé com o corte aberto: só a que levou golpe se refaz; `tudo`: o chão ou a flora são outros. */
+    /** As de pé com o corte aberto: só a que levou golpe refaz a malha; `tudo`: o chão ou a janela são outros, e o lugar delas também. */
     entalhes(lista: readonly Entalhada[], tudo: boolean, montar: Montar): void {
       const antes = new Map(entalhadas);
       entalhadas.clear();
       for (const e of lista) {
-        const tem = antes.get(e.chave), fica = !tudo && tem?.golpes === e.golpes, cena = fica ? tem!.cena : entalhar(e, montar);
+        const tem = antes.get(e.chave), fica = !tudo && tem?.golpes === e.golpes, agora = fica ? tem! : entalhar(e, tem, montar);
         if (fica) antes.delete(e.chave);
-        if (cena) entalhadas.set(e.chave, { golpes: e.golpes, cena });
+        if (agora) entalhadas.set(e.chave, agora);
       }
-      for (const { cena } of antes.values()) soltarEntalhada(cena);
+      for (const [chave, d] of antes) soltarEntalhada(d, entalhadas.get(chave)?.malha === d.malha);
     },
     /** Começa o tombo: com as malhas já prontas, sem custo à vista. `null`: a flora não está carregada. */
     tombar(c: Cortada, medida: MedidaCortada, montar: Montar): Tombo | null {

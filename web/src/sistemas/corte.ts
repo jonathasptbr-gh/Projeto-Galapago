@@ -184,7 +184,10 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
   /** O tronco de uma que levou estes golpes e segue de pé. */
   function entalhada(asset: NonNullable<ReturnType<typeof assetFloraAtual>>, a: ArvoreMapa, golpes: readonly Entalhe[]): ReturnType<Entalhada['feita']> {
     const de = [asset, a, jogo.janela.mapa.semente, jogo.chao.leito] as const, viva = troncoDePe(...de, alturaDoCorte), d = arvoreDesenhada(...de), m = d && medidaCortada(asset, d.tronco);
-    return viva && m && { desenho: { ...d, x: a.x, z: a.z, giro: a.giro, copa: m.k }, malha: malhaEntalhada(asset.meshes[d.tronco], m, tetosDoEntalhe(golpes, viva.raio, a.giro, m.discos)) };
+    return viva && m && {
+      desenho: { ...d, x: a.x, z: a.z, giro: a.giro, copa: m.k }, corte: JSON.stringify([d.tronco, viva.raio, a.giro, golpes]),
+      malha: () => malhaEntalhada(asset.meshes[d.tronco], m, tetosDoEntalhe(golpes, viva.raio, a.giro, m.discos)),
+    };
   }
 
   /** O que está deitado na janela de agora, no desenho e no contato. */

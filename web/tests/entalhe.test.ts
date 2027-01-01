@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { malhaDoToco, malhaDoTroncoCortado, malhaEntalhada, vestirEmPe } from '../src/sim/arvore_cortada';
-import { alturaDoTeto, tetosDoEntalhe, type Entalhe } from '../src/sim/entalhe';
+import { alturaDoTeto, fusteEm, tetosDoEntalhe, type Entalhe } from '../src/sim/entalhe';
 import { medidaCortada } from '../src/sim/flora_plano';
 import { Rng } from '../src/sim/rng';
 import { floraDoJogo } from './apoio/flora';
@@ -66,6 +66,32 @@ describe.each(TRONCOS)('%s entalhado', (nome) => {
       const tem = new Set(pontos(v).map((p) => p.map((q) => q.toFixed(5)).join()));
       for (const p of pontos(tronco.v)) if (p[1] > m.corte + 3 * R) expect(tem.has(p.map((q) => q.toFixed(5)).join())).toBe(true);
     }
+  });
+
+  it('a face do corte tem a grossura do tronco na altura dela, de pé e ao tombar: nenhuma aba passa da casca', () => {
+    // A casca inteira: o mais longe do meio do fuste, em cada rumo, na altura `y`.
+    const fora = (v: ArrayLike<number>, y: number, d: { x: number; z: number; r: number }): number => {
+      let r = 0;
+      for (let t = 0; t < v.length; t += 9) for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) {
+        const ya = v[t + a + 1] - y, yb = v[t + b + 1] - y;
+        if (ya > 0 === yb > 0) continue;
+        const u = ya / (ya - yb), q = Math.hypot(v[t + a] + (v[t + b] - v[t + a]) * u - d.x, v[t + a + 2] + (v[t + b + 2] - v[t + a + 2]) * u - d.z);
+        if (q < 1.4 * d.r) r = Math.max(r, q);
+      }
+      return r;
+    };
+    const d = m.discos[0], tetos = tetosDoEntalhe(golpes(0.4, 0.5), raio, 0.7, [d]), emPe = malhaEntalhada(tronco, m, tetos), deitada = malhaDoTroncoCortado(tronco, m, 0);
+    const tomba = pontos(vestirEmPe(deitada.emPe, m, { largura: 1, altura: 1, sobra: 0, curva: null, giro: 0, tetos })).map(([X, Y, Z]) => [(m.pe - Y) / m.k, X / m.k + m.corte, Z / m.k]);
+    let noTeto = 0;
+    for (const p of [...pontos(emPe.v), ...tomba]) {
+      const alto = p[1] - m.corte;
+      if (alto < 0.05 * d.r || Math.abs(alto - alturaDoTeto(tetos, p[0], p[2])) > 1e-4 || Math.hypot(p[0] - d.x, p[2] - d.z) > 1.4 * d.r) continue;
+      noTeto++;
+      const s = fusteEm(d, alto);
+      expect(Math.hypot(p[0] - s.x, p[2] - s.z)).toBeLessThan(1.05 * s.r);
+      expect(Math.hypot(p[0] - d.x, p[2] - d.z)).toBeLessThan(fora(tronco.v, p[1], d) + 0.08 * d.r);
+    }
+    expect(noTeto).toBeGreaterThan(50);
   });
 
   it('a que cai sai com o mesmo corte, e deita com a face dele virada para cima', () => {
