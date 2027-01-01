@@ -1701,7 +1701,7 @@ const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null 
  */
 function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; fundos?: readonly FundoPronto[]; ravinas?: readonly RavinaPronta[]; pedras?: PedrasProntas } | undefined): void {
   if (estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
-  // E o fundo dos lagos, que a cor das poças da beira lê: o voto dele aqui pararia o quadro.
+  // E o fundo dos lagos, que a cor das poças da beira lê: o voto dele aqui atrasaria o quadro.
   if (estatico?.fundos) receberFundos(mapa.semente, estatico.fundos);
   // DS20: e as ravinas, que o chão além da borda da janela lê (árvore caída, planta, bicho).
   if (estatico?.ravinas) instalarRavinas(mapa.semente, estatico.ravinas);

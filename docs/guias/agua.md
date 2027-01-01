@@ -95,7 +95,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 - **Um fundo por lago** (`fundoDoLago`), pelo voto da volta a 4 u da beira: serra dá pedra, mata folhas, campo plantas. Banhado só ganha com 70% (`LODO_DE`): quase todo lago tem um setor dele. Pântano é lodo; o lago do alto da montanha, que não é bacia, é pedra.
 - **Qual fundo há em cada ponto** (`fundosEm`): o peso de cada um, que some rio acima. A areia toma a foz, a praia da curva de dentro e o banco de cascalho, só na água mansa.
-- **O fundo de cada lago vem do Worker com a janela** (`fundosNaArea`, `receberFundos`): o voto lê a rocha em volta, e no pé da montanha feito no quadro ele pararia o jogo.
+- **O fundo de cada lago vem do Worker com a janela** (`fundosNaArea`, `receberFundos`): o voto lê a rocha em volta, e no pé da montanha, feito no quadro, ele engasgaria o jogo.
 - O leito e a lâmina o recebem por vértice (`CANAL_DO_FUNDO`). No leito, folhas, plantas, pedra e areia têm cor própria (`LEITO_DO_FUNDO`), e o lodo é a lama da várzea. O vértice seco encostado na água leva a média dos molhados em volta: sem isso a cor do rio entrava em cunhas pela beira.
 - **O que nasce em cada um** (`CHANCE`), em manchas, numa malha por chunk feita no Worker:
   - **lodo:** lama escura, troncos, galhos, alga, e lentilha na beira;

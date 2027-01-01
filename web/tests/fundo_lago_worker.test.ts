@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 /**
- * O FUNDO DOS LAGOS VEM DO WORKER: o voto lê a rocha em volta do lago, e no pé da montanha a primeira leitura leva até
- * segundos. A cor das poças da beira o pede na thread principal: com os fundos da janela recebidos, ela não vota nenhum.
+ * O FUNDO DOS LAGOS VEM DO WORKER: o voto lê a rocha em volta do lago, e no pé da montanha a primeira leitura passa
+ * de um quadro. A cor das poças da beira o pede na thread principal: com os fundos da janela recebidos, ela não vota nenhum.
  */
 vi.mock('../src/sim/mapa/habitat', { spy: true });
 const LADO = 80;

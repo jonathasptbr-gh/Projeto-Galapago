@@ -90,7 +90,7 @@ export function fundoDoLago(b: Bacia, semente: number): FundoDoLago {
 export interface FundoPronto { gx: number; gz: number; fundo: FundoDoLago }
 /**
  * O fundo dos lagos que `fundosEm` pode pedir no retângulo. O Worker os manda com a janela: o voto lê a rocha em volta, e no pé da
- * montanha a primeira leitura custa de 0,3 a 2 s, que a thread principal pagaria no quadro em que a chuva molha a beira do lago.
+ * montanha a thread principal o pagaria no quadro em que a chuva molha a beira do lago: 17 a 28 ms no Node com as pedras recebidas, e segundos sem elas.
  */
 export const fundosNaArea = (x0: number, z0: number, x1: number, z1: number, semente: number): FundoPronto[] =>
   baciasDoRelevo(x0, z0, x1, z1, semente)
