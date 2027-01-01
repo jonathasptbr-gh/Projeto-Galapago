@@ -41,14 +41,14 @@ function jogo() {
     },
   };
   const medida = new MedidaCpu({ pipeline: pipeline as unknown as Pipeline, cena });
-  const agora = () => [cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render, pipeline.antesDaCena], ganchos = agora();
+  const agora = () => [cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render], ganchos = agora();
   const intacto = (): void => {
     expect(agora()).toEqual(ganchos);
     expect(pipeline.medida).toBeNull();
   };
   return { medida, pipeline, intacto };
 }
-const ETAPAS = { espelho: 256, matrizes: 1, cortes: 2.5, percurso: 4, sombra: 8, cena: 33, agua: 90, pos: 136 };
+const ETAPAS = { matrizes: 257, cortes: 2.5, percurso: 4, sombra: 8, cena: 33, agua: 90, pos: 136 };
 
 it('cada parte do desenho cai na etapa dela, e o que a água desenha por dentro é da água', () => {
   const { medida, pipeline, intacto } = jogo();

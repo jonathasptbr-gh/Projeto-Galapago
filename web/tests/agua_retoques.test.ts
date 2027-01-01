@@ -35,9 +35,16 @@ describe('a espuma na correnteza', () => {
     expect(media(f, 0.5, 0.9, -0.2, 0.2)).toBeGreaterThan(0.1);
   });
 
-  it('na água parada fica a linha de contato em toda a volta', () => {
+  it('na água parada a linha de contato é a do traço: sem espuma, e a gêmea leva a distância até a pedra em toda a volta', () => {
     const f = obstaculo(frag, PEDRA, 1, 0);
-    for (const a of [0, 1.5, 3, 4.6]) expect(f(0.41 * Math.cos(a), 0.41 * Math.sin(a))[0]).toBeGreaterThan(0.6);
+    for (const a of [0, 1.5, 3, 4.6]) for (const d of [0.01, 0.2]) {
+      expect(f((0.4 + d) * Math.cos(a), (0.4 + d) * Math.sin(a))[0]).toBeLessThan(0.2);
+      expect(f.traco()).toBeCloseTo(d, 2);
+    }
+    // A pedra que afunda leva o traço junto: meio marcada, ele já está dentro dela.
+    const funda = obstaculo(frag, PEDRA, 0.5, 0);
+    funda(0.41, 0);
+    expect(funda.traco()).toBeGreaterThan(0.16);
   });
 
   it('a pedra quase submersa não marca nem entra na lista; a que aparece, sim', () => {

@@ -3,20 +3,25 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
+import { aguaMenor } from '../src/agua_menor';
 import {
-  caixaDoReflexo, CENTRO_DO_CORPO, corpoRefletido, ladoDoAlvo, projecaoEspelhada, RAIO_DO_CORPO, refletirCorpo, type CameraDaAgua,
+  caixaDoReflexo, CENTRO_DO_CORPO, corpoRefletido, FORCA_NO_LAGO, informarAnimal, ladoDoAlvo, nivelDoRioPerto, projecaoEspelhada, RAIO_DO_CORPO, type CameraDaAgua,
 } from '../src/agua_reflexo_corpo';
-import { configurarQualidadeAgua, copiarFundoAgua, criarPocas, ligarFundoAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { configurarQualidadeAgua, copiarFundoAgua, criarPocas, ligarAguaDoQuadro, ligarFundoAgua, luzAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
 import { CameraVista } from '../src/camera_vista';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import type { Pipeline } from '../src/render';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { montarLobo } from '../src/world_gen';
 import { Glsl, trecho } from './apoio/glsl';
-import { compilar } from './apoio/shader';
+import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
+
+// O passe do alvo menor tem os testes dele (`agua_menor.test.ts`).
+aguaMenor.escolha = 0;
 
 afterEach(() => {
-  refletirCorpo(null);
+  informarAnimal(null);
   ligarFundoAgua(null);
   configurarQualidadeAgua(true, true, 'cena');
 });
@@ -43,10 +48,10 @@ function montar(olho: number, longe: number) {
   const caixa = new THREE.Vector4();
   const perto = caixaDoReflexo({ raiz: new THREE.Object3D(), comprimento, nivel }, pe, agua, caixa)!;
   const p = projecaoEspelhada(cam.projectionMatrix, cam.matrixWorldInverse, nivel, caixa, agua.olho > 0 ? perto : 1, 4 * RAIO_DO_CORPO * comprimento, new THREE.Matrix4());
-  const { fragmentShader } = compilar(materialAguaRasa());
+  const { fragmentShader } = compilar(materialAguaRasa(), FONTE_MINIMO_AGUA);
   let lido: number[] = [];
   const v = (x: THREE.Vector3): number[] => x.toArray();
-  const texto = trecho(fragmentShader, '// O ponto (relativo à câmera, na base dela', '#ifdef BEIRA_VIVA');
+  const texto = trecho(fragmentShader, '// O ponto (relativo à câmera, na base dela', '#include <color_fragment>');
   const decl = 'uniform vec3 uAguaCamPos;\nuniform vec3 uAguaCamDir;\nuniform vec3 uAguaCamDireita;\nuniform vec3 uAguaCamCima;\nuniform vec2 uAguaMeiaTela;\nuniform float uAguaOlho;\n';
   // O avaliador corre em float32; perto da origem, para o teste medir a conta e não o arredondamento.
   const base = new THREE.Vector3(longe, 0, longe);
@@ -179,7 +184,7 @@ describe('o reflexo do animal do jogador', () => {
 
 describe('o passe do reflexo do animal no quadro', () => {
   /** Um quadro com o corpo, uma moita e uma lâmina (`qual`), por um renderer que anota. */
-  function quadro(qual: 'poca' | 'fixa', x = 0) {
+  function quadro(qual: 'poca' | 'fixa', x = 0, nevoa = false) {
     const w = 720, h = 1280, prof = new THREE.DepthTexture(w, h);
     const alvo = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h) });
     ligarFundoAgua({ textura: new THREE.FramebufferTexture(w, h), profundidade: prof, alvoProf: new THREE.WebGLRenderTarget(w, h, { depthTexture: prof }), copiado: false });
@@ -189,7 +194,8 @@ describe('o passe do reflexo do animal no quadro', () => {
     raiz.updateMatrixWorld(true);
     const moita = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     const lamina = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: qual === 'fixa' }));
-    const { cam } = camera(new THREE.Vector3());
+    const { cam } = camera(new THREE.Vector3()), daQueda = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    daQueda.name = NOME_NEVOA_DA_QUEDA;
     let atual = alvo, limpo = 0x123456;
     const feito: string[] = [], desenhadas: { o: THREE.Object3D; m: THREE.Material; c: THREE.Camera; alvo: THREE.WebGLRenderTarget }[] = [];
     const item = (o: THREE.Mesh) => ({ object: o, geometry: o.geometry, material: o.material as THREE.Material, group: null });
@@ -200,7 +206,7 @@ describe('o passe do reflexo do animal no quadro', () => {
       getClearColor: (c: THREE.Color) => c.setHex(limpo), getClearAlpha: () => 1,
       setClearColor: (c: THREE.ColorRepresentation) => { limpo = new THREE.Color(c).getHex(); },
       clear: (cor: boolean, p: boolean) => { if (cor && p && limpo === 0) feito.push('limpa'); },
-      renderLists: { get: () => ({ opaque: [item(moita), item(pele)], transparent: [item(lamina)] }) },
+      renderLists: { get: () => ({ opaque: [item(moita), item(pele)], transparent: [item(lamina), ...(nevoa ? [item(daQueda)] : [])] }) },
       renderBufferDirect: (c: THREE.Camera, _s: unknown, _g: unknown, m: THREE.Material, o: THREE.Object3D) => { if (o !== lamina) desenhadas.push({ o, m, c, alvo: atual }); },
     } as unknown as THREE.WebGLRenderer;
     const desenhar = (): void => { for (let k = 0; k < 2; k++) copiarFundoAgua(renderer, new THREE.Scene(), cam); };
@@ -210,7 +216,7 @@ describe('o passe do reflexo do animal no quadro', () => {
 
   it('na poça: uma vez por quadro, só as malhas do animal, com os materiais dele, e religa a cena', () => {
     const q = quadro('poca');
-    refletirCorpo({ raiz: q.raiz, comprimento: 1.2, nivel: 0.1 });
+    informarAnimal({ raiz: q.raiz, comprimento: 1.2, nivel: 0.1, naPoca: true });
     q.desenhar();
     expect(q.feito).toEqual(['cor', 'outro', 'limpa', 'cena']);
     expect(q.limpo()).toBe(0x123456);
@@ -233,7 +239,7 @@ describe('o passe do reflexo do animal no quadro', () => {
       const q = quadro(qual, x);
       configurarQualidadeAgua(true, true, modo);
       corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, -1, 1);
-      refletirCorpo(com ? { raiz: q.raiz, comprimento: 1.2, nivel: 0.1 } : null);
+      informarAnimal(com ? { raiz: q.raiz, comprimento: 1.2, nivel: 0.1, naPoca: true } : null);
       q.desenhar();
       expect(q.desenhadas.filter((d) => d.o === q.pele)).toEqual([]);
       expect(caixa()).toEqual([0, 0, 0, 0]);
@@ -242,14 +248,58 @@ describe('o passe do reflexo do animal no quadro', () => {
     expect(luzAgua.uAguaCorpoCaixa).toBe(corpoRefletido.uAguaCorpoCaixa);
   });
 
-  it('a lâmina das poças lê só o animal; a de rios e lagos, o espelho de plantas com ele', () => {
-    const reflexo = (m: THREE.Material): string => {
-      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), viva = f.indexOf('#ifdef BEIRA_VIVA', i), senao = f.indexOf('#else', viva);
-      return 'BEIRA_POCA' in m.defines! ? f.slice(senao, f.indexOf('#endif', senao)) : f.slice(viva, senao);
+  it('no seco, só a poça ao pé dele o mostra, no nível do pé; longe de toda água, nada', () => {
+    for (const naPoca of [true, false]) {
+      const q = quadro('poca');
+      informarAnimal({ raiz: q.raiz, comprimento: 1.2, nivel: null, naPoca });
+      q.desenhar();
+      expect(q.desenhadas.map((d) => d.o), `naPoca: ${naPoca}`).toEqual(naPoca ? [q.pele] : []);
+    }
+    expect(corpoRefletido.uAguaCorpoLugar.value.y).toBe(0);
+  });
+
+  it('o nível é o do rio ou lago mais perto, até 7 u da linha d\'água, e acompanha quem anda e a lâmina que troca', () => {
+    const lago = (y: number, x0: number, margens: number[]): THREE.Mesh => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(margens.flatMap((_, i) => [i, 0, 0]), 3));
+      g.setAttribute('margemAgua', new THREE.Float32BufferAttribute(margens, 1));
+      const m = new THREE.Mesh(g);
+      m.position.set(x0, y, 0);
+      m.updateMatrixWorld();
+      return m;
     };
-    expect(reflexo(materialAguaRasa())).toContain('aguaCorpoRefletido(vAguaMundo, dirRef)');
-    expect(reflexo(materialAguaRasa())).not.toContain('aguaEspelho(');
-    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('uAguaEspelhoLigado > 0.5 ? aguaEspelho(vAguaMundo, normalRef)');
+    // O alto começa na terra (a margem funda em -3 não é água) e só molha em x = 102.
+    const alto = lago(5, 100, [-3, -2, 1]), baixo = lago(2, 120, [0.5, 1]), dois = [alto, baixo];
+    const perto = (x: number, l = dois): number | null => nivelDoRioPerto(x, 0, l);
+    expect([96, 94, 110, 114, 121, 129].map((x) => perto(x))).toEqual([5, null, null, 2, 2, null]);
+    expect(perto(96)).toBe(5);
+    expect(perto(96.1, [lago(7, 100, [1, 1, 1])]), 'outra lâmina no lugar').toBe(7);
+    expect(perto(96.1, []), 'sem lâmina').toBeNull();
+  });
+
+  it('a lâmina do lago e a da poça leem o animal pela mesma conta; no lago ele é mais fraco', () => {
+    for (const fixa of [true, false]) {
+      const f = compilar(materialAguaRasa(undefined, { fixa })).fragmentShader, i = f.indexOf('vec4 animal = aguaCorpoRefletido(vAguaMundo, dirRef);');
+      expect(i).toBeGreaterThan(0);
+      expect(f.slice(f.indexOf('#ifdef BEIRA_VIVA', i), f.indexOf('#endif', i))).toContain(`animal.a *= ${FORCA_NO_LAGO};`);
+      expect(f).not.toMatch(/espelho/i);
+    }
+  });
+
+  it('a névoa da queda à vista copia também a profundidade; sem ela, a de outro quadro não fica; sem refração nem animal nada se copia', () => {
+    const q = quadro('poca', 0, true);
+    q.desenhar();
+    expect(q.feito).toEqual(['cor', 'prof', 'cena']);
+    expect(luzAgua.tAguaProf.value).not.toBeNull();
+    const r = quadro('poca'), pipeline = { antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: { copiado: false } as never };
+    ligarAguaDoQuadro(pipeline);
+    pipeline.antesDaCena!(r.cam, 720, 1280);
+    r.desenhar();
+    expect([r.feito, luzAgua.tAguaProf.value]).toEqual([['cor'], null]);
+    const s = quadro('poca');
+    configurarQualidadeAgua(false, true, 'ceu');
+    s.desenhar();
+    expect(s.feito).toEqual([]);
   });
 
   it('há água ao pé dele só com poça ao alcance, ou na cheia', () => {

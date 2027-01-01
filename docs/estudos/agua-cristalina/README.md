@@ -3,7 +3,7 @@
 Estado: aberto
 Destino: o feito vai à [água](../../guias/agua.md), e esta pasta sai com a última etapa.
 
-O operador quer uma água transparente como a de um jogo de referência. As imagens dele não entram aqui: são de outro jogo, e o repositório é público. As cores, a transparência e os cinco fundos vivos estão no [guia da água](../../guias/agua.md#corpo-e-fundo); aqui fica o que falta: o traço branco e o rastro.
+O operador quer uma água transparente como a de um jogo de referência. As imagens dele não entram aqui: são de outro jogo, e o repositório é público. As cores, a transparência, os cinco fundos vivos e o [traço branco](../../guias/agua.md#traço-branco) estão no guia da água; aqui fica o que falta: o rastro.
 
 **O que a referência tem:** água sem brilho, que vai do claro na beira ao azul-petróleo no fundo; pedras, plantas e cardume submersos, com sombra nítida; e traço branco fino e quebrado na beira.
 
@@ -11,7 +11,7 @@ Atrás de quem nada, duas dobras de água de borda clara e uma trilha de espuma 
 
 ## Decidido pelo operador
 
-- **Faltam duas etapas**: traço branco no lugar do espelho de plantas; rastro novo.
+- **Falta uma etapa**: o rastro novo.
 - **O lago comum não afunda.**
 - **O rastro novo entra**, como na [folha 9](9_rastro.jpg).
 
@@ -26,7 +26,6 @@ Semente 42, primavera, 11 h, em 720p, o mesmo lugar em cada folha: [lago](1_lago
 
 ## O que se achou
 
-- **O reflexo apaga o fundo.** Com ele baixo, o espelho das plantas [quase não se vê](7_reflexo.jpg), e continua custando o mesmo.
 - **O rastro já existe no jogo**, em V, com anel no pulo e no mergulho. Falta o desenho: a conta de onde ele passa é a mesma.
 
 ## O rastro de quem anda na água
@@ -48,16 +47,8 @@ Semente 42, primavera, 11 h, em 720p, o mesmo lugar em cada folha: [lago](1_lago
 | o mesmo, com espelho | 285 | 497 mil | +1,0% | −1% |
 | COMPLETO com o rastro, ela nadando (contra HOJE nadando) | 256 | 415 mil | +0,3% | −19% |
 
-| peça, no lago | efeito | trabalho | arquivos |
-|---|---|---|---|
-| tirar o espelho de plantas | −25 chamadas, −82 mil triângulos, −2,6% no pixel | com o traço, 1 sessão | `agua_espelho.ts`, `main.ts` |
-| traço branco | +2,5% no pixel, um alvo a mais no desenho em 1/3 | (acima) | `agua_menor.ts`, `agua_correnteza.ts` |
-| rastro novo | +2% no pixel, no mesmo alvo do traço; nenhuma chamada nem triângulo | 1 sessão | os do traço |
-
-- **O traço e o rastro contam hoje em todo pixel de água.** Limitá-los à beira e à volta do animal baixa os dois.
-- **Já medido no S24:** o espelho custa 3,4 ms no lago (14%), 6 em `pedras` e 2,8 nos vagalumes, refeito em todo quadro; andando ele se refaz em metade deles, parado em um de quatro ([tabela](../desempenho-navegador/README.md)).
-- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa, e a sombra dos troncos e das pedras do fundo.
-- **O menor teste que decide:** no commit do traço, uma peça `agua-traco` no teste de desempenho, rodada em `lago` e `pedras`, já quente, ao lado de `agua-espelho`, que já existe.
+- **O rastro novo**, no ensaio: +2% no pixel, no alvo do traço; nenhuma chamada nem triângulo. Uma sessão. Ele conta em todo pixel de água: limitá-lo à volta do animal o baixa.
+- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa (a etapa `agua-traco`, no TESTE DE LIMITES, em `e-agua` e `e-montanha`), e a sombra dos troncos e das pedras do fundo.
 
 ## Onde conflita
 
@@ -65,16 +56,17 @@ Semente 42, primavera, 11 h, em 720p, o mesmo lugar em cada folha: [lago](1_lago
 |---|---|
 | água turva e chuva | continuam turvas |
 | poças | ficam como são |
-| cachoeira e corredeira | mantêm a espuma própria; o traço não entra no branco |
+| cachoeira e corredeira | mantêm a espuma própria |
 | Artístico | a água dele fica como é, de cor sólida (operador), e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
 | tronco meio de fora | o rastro o contorna |
 
-## Etapas
+## O que o rastro encontra pronto
 
-Cada uma num merge que se reverte sozinho:
+Ele sai num merge que se reverte sozinho.
 
-2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
-3. **Rastro novo**, que usa o alvo da etapa 2.
+- **O alvo:** a quarta cor do desenho em 1/3 (`tAguaT`, [traço branco](../../guias/agua.md#traço-branco)), só no Natural. `r` é a distância ao objeto; `g` e `b` estão livres. O alfa não serve: é a cobertura.
+- **Como se grava:** a distância até a borda da dobra, não a cor. Quem corta é a lâmina que compõe, no pixel cheio.
+- **A medição:** a etapa `agua-traco` tira a quarta cor inteira; com o rastro nela, as duas peças saem juntas ou se separam.
 
 ## O ensaio
 

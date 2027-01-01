@@ -9,7 +9,6 @@ import { luzAgua } from '../src/agua_relevo_view';
 import { criarChao } from '../src/chao_view';
 import { comMediumpNoFragmento, MEDIUMP_CHAO } from '../src/fragmento_mediump';
 import { PERFIL } from '../src/qualidade';
-import { espelho } from '../src/agua_espelho';
 import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { PARTES_DO_CHAO, TesteGpuJogo, comOutroPrograma, etapasDoJogo, recusados, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
@@ -116,14 +115,13 @@ describe('o programa que o aparelho recusou', () => {
       pipeline: { renderer: { domElement: ouvinte, shadowMap: {}, info: {} }, dpr: 1, uniforms: { uBrumaForca: { value: 0 } } }, cena: new THREE.Scene(), perfil: () => PERFIL,
       sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
     } as unknown as ContextoTesteGpu);
-    const pedidas: string[][] = [], { cada, comoGirando } = espelho, guardar = GUARDAR_BLOCOS.value;
+    const pedidas: string[][] = [], guardar = GUARDAR_BLOCOS.value;
     vi.spyOn(teste.teste, 'iniciar').mockImplementation((etapas) => { pedidas.push(etapas.map((e) => e.id)); });
     try {
       teste.iniciar({}, ['passe-final', 'agua', 'nenhuma']);
       expect(com(p(chaves[0], false))).toEqual({ programas_quebrados: ['M'] });
       expect(pedidas).toEqual([['passe-final', 'agua']]);
     } finally {
-      Object.assign(espelho, { cada, comoGirando });
       GUARDAR_BLOCOS.value = guardar;
       vi.unstubAllGlobals();
     }

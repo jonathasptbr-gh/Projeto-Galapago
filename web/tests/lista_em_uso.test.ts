@@ -6,8 +6,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { aguaMenor, prepararAguaMenor } from '../src/agua_menor';
-import { refletirCorpo } from '../src/agua_reflexo_corpo';
-import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, ligarReflexoDaAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
+import { informarAnimal } from '../src/agua_reflexo_corpo';
+import { configurarQualidadeAgua, copiarFundoAgua, ligarAguaDoQuadro, ligarFundoAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
 import { criarOrdemOpacos } from '../src/ordem_opacos';
 import type { Pipeline } from '../src/render';
 import { rendererSemGpu } from './apoio/renderer_node';
@@ -16,7 +16,7 @@ const W = 90, H = 180;
 /** O contador de quadros do three nunca volta: cada renderer do teste começa depois do anterior. */
 let quadros = 0;
 afterEach(() => {
-  refletirCorpo(null);
+  informarAnimal(null);
   ligarFundoAgua(null);
   prepararAguaMenor(W, H, false);
 });
@@ -33,7 +33,7 @@ function jogo() {
   aguaMenor.escolha = 3;
   configurarQualidadeAgua(true, true, 'cena');
   const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua };
-  ligarReflexoDaAgua(pipeline);
+  ligarAguaDoQuadro(pipeline);
   const feito: { cena: string[]; menor: string[]; corpo: string[]; prof: number } = { cena: [], menor: [], corpo: [], prof: 0 };
   const direto = r.renderBufferDirect;
   r.renderBufferDirect = (c, s, g, m, o, grupo) => {
@@ -64,7 +64,7 @@ function jogo() {
     const raiz = new THREE.Group();
     malha(nome, new THREE.MeshLambertMaterial(), raiz);
     cena.add(raiz);
-    refletirCorpo({ raiz, comprimento: 1.2, nivel: 0 });
+    informarAnimal({ raiz, comprimento: 1.2, nivel: 0, naPoca: false });
     return raiz;
   };
   /** Um quadro, como `Pipeline.render`: a ordem, o que vem antes da cena e a cena no alvo dela. */
@@ -72,7 +72,7 @@ function jogo() {
     Object.assign(feito, { cena: [], menor: [], corpo: [], prof: 0 });
     fundoAgua.copiado = false;
     ordem(cena);
-    pipeline.antesDaCena!(cena, camera, W, H);
+    pipeline.antesDaCena!(camera, W, H);
     r.setRenderTarget(alvo);
     r.render(cena, camera);
     return { ...feito, cena: feito.cena.filter((n) => n === 'chao' || n === 'recortado') };

@@ -86,13 +86,3 @@ export function doTopoParaABase<M extends MalhaEmCartoes>(m: M): M {
   };
   return { ...m, v: por(m.v, 3), n: por(m.n, 3), c: por(m.c, 1), uv: por(m.uv, 2), b: por(m.b, 4), ...(m.p ? { p: por(m.p, 3) } : {}) };
 }
-
-/** O índice (`null`: `n` vértices na ordem) com os triângulos do último ao primeiro: a copa da base para o topo, para quem a olha de baixo. */
-export function doAvesso(indice: Uint16Array | Uint32Array | null, n: number): Uint16Array | Uint32Array {
-  const total = indice?.length ?? n, out = n < 65536 ? new Uint16Array(total) : new Uint32Array(total);
-  for (let i = 0; i < total; i++) {
-    const de = total - 3 - i + 2 * (i % 3);
-    out[i] = indice ? indice[de] : de;
-  }
-  return out;
-}

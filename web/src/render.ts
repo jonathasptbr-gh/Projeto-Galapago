@@ -868,8 +868,8 @@ export class Pipeline {
   /** Um desenho à parte entre a cena e o passe final, com o tamanho do alvo da cena: o quadro da chama (`chama_view`). */
   antesDoFinal: ((camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
-  /** Um desenho a mais antes da cena: o espelho de plantas (`ligarReflexoDaAgua`). */
-  antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
+  /** O que a água acerta antes da cena: o tamanho dela e a câmera (`ligarAguaDoQuadro`). */
+  antesDaCena: ((camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     this.medida?.abrir();
@@ -879,7 +879,7 @@ export class Pipeline {
     this.fundoAgua.copiado = false;
     // AC8: opacos sem `discard` antes dos recortados, dentro de cada `renderOrder`.
     this.ordemOpacos(scene);
-    this.antesDaCena?.(scene, camera, this.target.width, this.target.height);
+    this.antesDaCena?.(camera, this.target.width, this.target.height);
     this.renderer.setRenderTarget(this.target);
     // L1.8: o fundo da cena (`Color`) e o `autoClear` limpam o alvo, depois
     // do passe de sombra e com as máscaras religadas (sem `clear()` a mais).

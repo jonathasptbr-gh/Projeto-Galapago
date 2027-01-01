@@ -37,7 +37,7 @@ Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro d
 
 - **Uma etapa fora do JSON** se mede no console da página: `__GALAPAGO__.testeGpu.iniciar({}, ['id'])` e, no fim, `testeGpu.paraRegistro()`. No aparelho, ela entra no JSON.
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
-- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. Sombra e espelho de plantas se refazem a cada desenho: a parte deles é de um redesenho.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada desenho: a parte dela é de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas e blocos prontos:** os blocos de sombra que a etapa tira da vista ficam guardados até o fim (`GUARDAR_BLOCOS`), e quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, tocar outra opção, girar a tela, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
@@ -72,7 +72,7 @@ Joga no ritmo normal, com o LIMITE DE QUADROS do jogador, em cada estação (`me
 - **Segurou** (`seguraORitmo`): **sim**, com 95% dos quadros no ritmo; **quase**, só com a média nele; **não**, nem ela. A tela abre com o pior dos lugares e lista do que mais perde quadros ao que menos perde.
 - **Quadros perdidos** (`perdidos`): acima de 25 ms (45 no limite de 30; 20,8 em 60 a 120 Hz), com instante, fases e o que faltava montar. **Travada** (`travadas`): três quadros do ritmo ou mais.
 - **Culpado:** a parte que mais pesou no quadro ou, se mais da metade dele passou fora do jogo, a mensagem do Worker, a coleta de memória (também as da parada antes do quadro, `antes`) ou a GPU e o navegador.
-- **`cpu_desenho`** (só no arquivo) reparte a fase `render` em `ETAPAS_DO_DESENHO`, o reflexo das plantas em `espelho`. Os ms de CPU de duas rodadas se comparam divididos por `carga_cpu_jogo_ms`, que traz a carga ao chegar e depois.
+- **`cpu_desenho`** (só no arquivo) reparte a fase `render` em `ETAPAS_DO_DESENHO`. Os ms de CPU de duas rodadas se comparam divididos por `carga_cpu_jogo_ms`, que traz a carga ao chegar e depois.
 - **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana (45 e 1,35 no limite de 30; em tela rápida, os de `ritmo60`), somado na troca mais perto. A tela conta em `perdidos` todo quadro fora do ritmo.
 - **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`). **Ler um engasgo**, pela parte que cobre o excesso:
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.

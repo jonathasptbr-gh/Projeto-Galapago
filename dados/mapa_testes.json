@@ -163,9 +163,9 @@
     {
       "id": "e-agua",
       "lugar": "lago",
-      "rotulo": "ÁGUA E ESPELHO: LAGO NA CHEIA",
+      "rotulo": "ÁGUA: LAGO NA CHEIA",
       "cena": { "clima": "limpo", "mes": 1, "hora": 17.3, "cheia": true },
-      "por_que": "a água em mais da metade da tela, com o espelho das plantas e o sol baixo",
+      "por_que": "a água em mais da metade da tela e o sol baixo",
       "esperado": { "chamadas": 130, "triangulos": 205000 }
     },
     {
@@ -233,9 +233,9 @@
             "e-sombra": [ "sombra", "copas-tela", "sombra-copas", "grama", "plantas", "troncos", "passe-final" ],
             "e-copas": [ "copas-tela", "sombra-copas", "grama", "sombra", "plantas", "troncos", "passe-final" ],
             "e-fogo": [ "copas-tela", "sombra-copas", "grama", "sombra", "particulas", "plantas", "passe-final" ],
-            "e-agua": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ],
+            "e-agua": [ "agua", "agua-traco", "chao", "grama", "sombra", "moitas", "passe-final" ],
             "e-tudo": [ "copas-tela", "sombra-copas", "sombra", "grama", "particulas", "plantas", "passe-final" ],
-            "e-montanha": [ "agua", "chao", "sombra", "grama", "lajes", "passe-final" ],
+            "e-montanha": [ "agua", "agua-traco", "chao", "sombra", "grama", "lajes", "passe-final" ],
             "e-noite": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ]
           }
         }

@@ -120,9 +120,6 @@ const comparar = () => {
     gl.drawArrays = function (modo, de, n) { if (n !== 3 || gl.getParameter(gl.VIEWPORT)[2] === w) desenha.call(this, modo, de, n); };
     try { return f(); } finally { delete gl.drawArrays; }
   };
-  // O espelho de plantas se refaz a cada foto: refeito só na foto sem água, ele ficaria vazio nas seguintes.
-  const { cada } = g.aguaEspelho, parado = cada.parado;
-  cada.parado = 1;
   for (const id of ['agua', 'terco', null]) foto(id);
   const cheia = foto().px, sem = foto('agua').px, nivel = (a, b, i) => Math.max(...[0, 1, 2].map((k) => Math.abs(a[i * 4 + k] - b[i * 4 + k])));
   const agua = Array.from({ length: w * h }, (_, i) => nivel(cheia, sem, i) > 0);
@@ -152,7 +149,6 @@ const comparar = () => {
   v.voltou = foto().px.every((x, i) => x === cheia[i]);
   cru();
   g.aguaMenor.escolha = escolhida;
-  cada.parado = parado;
   return v;
 };
 

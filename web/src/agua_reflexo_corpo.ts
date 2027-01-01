@@ -3,9 +3,9 @@ import * as THREE from 'three';
 /**
  * DS7 — O REFLEXO DO ANIMAL DO JOGADOR (guia em `docs/guias/agua.md#reflexo`).
  *
- * Nas poças e na cheia ele é o único reflexo além do céu; no rio e no lago, soma-se ao espelho de plantas (`agua_espelho.ts`). Antes da primeira lâmina do quadro as malhas
- * dele são desenhadas de cabeça para baixo, espelhadas no nível da água, num alvo do tamanho dele na tela. A lâmina
- * lê esse alvo uma vez por pixel, só dentro do retângulo do reflexo.
+ * Ele é o único reflexo além do céu, em toda água do Natural. Antes da primeira lâmina do quadro as malhas dele são
+ * desenhadas de cabeça para baixo, espelhadas no nível da água, num alvo do tamanho dele na tela. A lâmina lê esse alvo
+ * uma vez por pixel, só dentro do retângulo do reflexo.
  *
  * O espelho entra na PROJEÇÃO, não no corpo: o corpo segue no lugar para a luz, a sombra e a névoa, e o programa é o
  * mesmo que já o desenhou no quadro. O alvo também é invertido na horizontal: sem isso o espelho viraria a face dos
@@ -18,8 +18,16 @@ export const CENTRO_DO_CORPO = 0.35;
 /** O lado do alvo anda de tanto em tanto (px), para a pinça não o refazer a cada quadro, e tem teto. */
 const DEGRAU_DO_ALVO = 64;
 const LADO_MAXIMO = 512;
+/** Até esta distância (u) do rio ou do lago ele se reflete ali, também do seco. */
+const PERTO_DA_AGUA = 7;
+/** Até esta distância (u) da linha d'água, terra adentro, a lâmina pode aparecer: a margem ondula. */
+const SECO = -0.6;
+/** O quanto (u) ele anda até o nível da água mais perto se procurar de novo. */
+const ANDOU = 0.25;
+/** A força do reflexo dele no rio e no lago; na poça e na cheia, inteira. */
+export const FORCA_NO_LAGO = 0.8;
 
-export interface CorpoNaAgua {
+interface CorpoNaAgua {
   /** O nó do modelo, com os pés na origem dele. */
   raiz: THREE.Object3D;
   /** Comprimento atual do corpo (u). */
@@ -124,14 +132,50 @@ export function projecaoEspelhada(
   return saida;
 }
 
-let corpo: CorpoNaAgua | null = null;
+/** O animal do jogador neste quadro. `nivel`: o da água em que ele está (`null`: no seco); `naPoca`: há poça ou cheia ao pé dele. */
+export interface AnimalNaAgua { raiz: THREE.Object3D; comprimento: number; nivel: number | null; naPoca: boolean }
+let animal: AnimalNaAgua | null = null;
 let alvo: THREE.WebGLRenderTarget | null = null;
 const camera = new THREE.Camera();
 const _pe = new THREE.Vector3(), _limpo = new THREE.Color();
 
-/** O animal que a água reflete neste quadro; `null` = nenhum (longe da água). */
-export function refletirCorpo(c: CorpoNaAgua | null): void {
-  corpo = c;
+/** O laço do jogo diz o animal de cada quadro. */
+export function informarAnimal(a: AnimalNaAgua | null): void {
+  animal = a;
+}
+
+const procura = { x: Infinity, z: Infinity, malhas: [] as THREE.BufferGeometry[], nivel: null as number | null };
+/** O nível do rio ou do lago à vista mais perto do ponto, até `PERTO_DA_AGUA`; `null`: nenhum. Só se procura de novo quando ele anda ou as lâminas mudam. */
+export function nivelDoRioPerto(x: number, z: number, laminas: readonly THREE.Mesh[]): number | null {
+  const perto: THREE.Mesh[] = [];
+  for (const l of laminas) {
+    if (!l.geometry.boundingSphere) l.geometry.computeBoundingSphere();
+    const { center, radius } = l.geometry.boundingSphere!;
+    _p.copy(center).applyMatrix4(l.matrixWorld);
+    if (Math.hypot(_p.x - x, _p.z - z) < radius + PERTO_DA_AGUA) perto.push(l);
+  }
+  const q = procura;
+  if (Math.hypot(x - q.x, z - q.z) < ANDOU && q.malhas.length === perto.length && perto.every((l, i) => l.geometry === q.malhas[i])) return q.nivel;
+  let menor = PERTO_DA_AGUA ** 2;
+  Object.assign(q, { x, z, malhas: perto.map((l) => l.geometry), nivel: null });
+  for (const l of perto) {
+    const pos = l.geometry.attributes.position, margem = l.geometry.attributes.margemAgua;
+    for (let i = 0; i < pos.count; i++) {
+      if (margem && margem.getX(i) < SECO) continue;
+      _p.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(l.matrixWorld);
+      const d = (_p.x - x) ** 2 + (_p.z - z) ** 2;
+      if (d < menor) { menor = d; q.nivel = _p.y; }
+    }
+  }
+  return q.nivel;
+}
+
+/** O corpo e o nível em que a água do quadro o espelha; `null`: longe de toda água. */
+function corpoDoQuadro(laminas: () => THREE.Mesh[]): CorpoNaAgua | null {
+  if (!animal) return null;
+  const { raiz, comprimento, naPoca } = animal, { x, y, z } = raiz.position;
+  const nivel = animal.nivel ?? nivelDoRioPerto(x, z, laminas()) ?? (naPoca ? y : null);
+  return nivel === null ? null : { raiz, comprimento, nivel };
 }
 
 /** O lado do alvo para um reflexo de `px` pixels. */
@@ -152,12 +196,13 @@ const eDoCorpo = (o: THREE.Object3D | null, raiz: THREE.Object3D): boolean => {
 export function desenharCorpoNaAgua(
   renderer: THREE.WebGLRenderer, cena: THREE.Scene, vista: THREE.Camera, c: CameraDaAgua, w: number, h: number,
 ): boolean {
-  const caixa = corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
+  const caixa = corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0), lista = renderer.renderLists.get(cena, 0);
+  const corpo = corpoDoQuadro(() => lista.transparent.filter(({ object }) => object.name === 'lago_rio').map(({ object }) => object as THREE.Mesh));
   if (!corpo) return false;
   const { raiz, nivel, comprimento } = corpo;
   const perto = caixaDoReflexo(corpo, _pe.setFromMatrixPosition(raiz.matrixWorld), c, caixa);
   if (perto === null) return false;
-  const malhas = renderer.renderLists.get(cena, 0).opaque.filter(({ object }) => eDoCorpo(object, raiz));
+  const malhas = lista.opaque.filter(({ object }) => eDoCorpo(object, raiz));
   if (!malhas.length) {
     caixa.set(0, 0, 0, 0);
     return false;

@@ -52,7 +52,7 @@ function comparar() {
     g.aguaMenor.escolha = 0;
     return { ...q, pintados };
   };
-  // Aquecer: o primeiro desenho de cada programa e do espelho de plantas.
+  // Aquecer: o primeiro desenho de cada programa.
   for (const id of ['agua', 'terco']) com(id);
   quadro();
   const cheia = quadro(), fotos = { cheia: cheia.png }, v = { tela: [w, h] };

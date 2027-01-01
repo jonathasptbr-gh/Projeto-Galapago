@@ -79,13 +79,13 @@ describe('a cáustica e as etapas da água', () => {
         return [];
       }
     };
-    // Sem rio nem lago na cena, ninguém lê o espelho: ficam a refração e a cópia da cena.
+    // Sem água na cena não há animal refletido nem traço: ficam a refração e a cópia da cena.
     expect(ids(PERFIL)).toEqual(['agua-sem-refracao', 'agua-copia']);
-    // Céu limpo, com um lago: entram também o reflexo e o espelho.
+    // Céu limpo, com um lago: entram também o animal refletido e o traço branco.
     const lago = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: true }));
     lago.name = 'lago_rio';
     cena.add(lago);
-    expect(ids(PERFIL)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
+    expect(ids(PERFIL)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-traco']);
     expect(ids(perfilDoModo('artistico'))).toEqual([]);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
     const pocas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
@@ -93,15 +93,15 @@ describe('a cáustica e as etapas da água', () => {
     cena = new THREE.Scene();
     cena.add(pocas, lago);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
-    // Na cheia a lâmina da grade cobre o lago, que some: as duas do espelho mediriam zero.
+    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-traco']);
+    // Na cheia a lâmina da grade cobre o lago, que some: a do reflexo mediria zero. O traço é dela também.
     definirPesoCheia(1);
-    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia', 'agua-traco']);
     definirPesoCheia(0);
-    expect(ids(PERFIL)).toContain('agua-espelho');
+    expect(ids(PERFIL)).toContain('agua-reflexo-ceu');
     expect(ids(perfilDoModo('artistico'))).toEqual(['agua-sem-pocas']);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
-    for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama', 'agua-raio', 'agua-riscos-textura', 'agua-sem-riscos'])
+    for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama', 'agua-raio', 'agua-riscos-textura', 'agua-sem-riscos', 'agua-espelho'])
       expect(etapasDoJogo(ctx(PERFIL)).map((e) => e.id)).not.toContain(fora);
   });
 });

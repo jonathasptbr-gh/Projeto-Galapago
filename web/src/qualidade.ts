@@ -8,8 +8,8 @@
  */
 
 /**
- * Reflexo da água: `cena` tem o espelho de plantas nos rios e lagos (`agua_espelho`)
- * e o animal também na poça e na cheia, com o céu pintado no resto; `ceu` só pinta o céu.
+ * Reflexo da água: `cena` tem o animal do jogador por cima do céu pintado (`agua_reflexo_corpo`);
+ * `ceu` só pinta o céu.
  */
 export type ModoReflexo = 'cena' | 'ceu';
 

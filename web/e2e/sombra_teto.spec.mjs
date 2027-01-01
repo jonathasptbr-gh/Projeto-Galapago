@@ -447,8 +447,8 @@ for (const modo of ['NATURAL', 'ARTÍSTICO']) {
       const difere = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n / a.length; };
       const soma = (a) => { let n = 0; for (let i = 0; i < a.length; i++) n += a[i]; return n; };
       try {
-        // As primeiras aquecem: até o espelho da água se refazer (parado, 1 desenho em cada `cada.parado`), ele traz o alvo vazio de antes de a tela ligar.
-        for (let i = 0; i < g.aguaEspelho.cada.parado; i++) foto(cheio, cheio, 0);
+        // A primeira aquece: a tela acabou de ligar.
+        foto(cheio, cheio, 0);
         const sombra = foto(cheio, cheio, 0), luz = foto(vazio, vazio, 0), meio = foto(cheio, vazio, 0.5);
         return {
           temSombra: difere(sombra, luz) > 0.05,

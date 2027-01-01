@@ -109,8 +109,8 @@ const BLOCOS_PARADOS = 4;
 /** Um bloco menor que esta parte do anterior: a carga ainda cai. */
 const PAROU = 0.95;
 
-/** As etapas de um desenho na CPU, em ordem; o espelho é o alvo das plantas refletidas, antes da cena; a água é a parte dela dentro da cena, e `pos` tudo o que vem depois dela. */
-export const ETAPAS_DO_DESENHO = ['espelho', 'matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos'] as const;
+/** As etapas de um desenho na CPU, em ordem; a água é a parte dela dentro da cena, e `pos` tudo o que vem depois dela. */
+export const ETAPAS_DO_DESENHO = ['matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos'] as const;
 const N_ETAPAS = ETAPAS_DO_DESENHO.length;
 /** Desenhos num mesmo regime: a mediana, a média e a média de cada etapa (somam `media_ms`). */
 export interface RegimeCpu { desenhos: number; ms: number; media_ms: number; etapas: Record<(typeof ETAPAS_DO_DESENHO)[number], number> }

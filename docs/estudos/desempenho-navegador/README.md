@@ -25,7 +25,6 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 | o que pesa | S24 Ultra | S20 FE |
 |---|---|---|
 | sombra do que projeta (`sombra-objetos`) | outono 26% (12 ms), alto 24% (10), pedras 23% (11) | 0,5 a 12 ms |
-| espelho das plantas (`agua-espelho`) | lago 14% (3,4 ms), pedras 14% (6), vagalumes 12% (2,8) | 5,5 a 7,4 ms |
 | beira: moita e junco; plantas baixas | margem 16% (4,4 ms); encosta 13% (5,1), outono 8% (3,5) | sem medida boa |
 | copas | margem 8% (2,3 ms); mata 30%, com a água cheia | mata 31% (11,6 ms) |
 | chão | não medido | vagalumes 16% (10,2 ms) |
@@ -33,6 +32,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 | processador, no quadro | 10 a 12,5 ms, no relógio baixo (abaixo) | 10 a 24 ms |
 
 - **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. Eles são de antes da mistura de dois mapas: hoje a sombra se refaz em ~1 quadro de cada 8.
+- **Já saiu do jogo**, e a tabela não o traz: o espelho das plantas, 14% no lago (3,4 ms) e em pedras (6), 12% nos vagalumes (2,8), no desenho que o refazia.
 - **Ruído:** entre rodadas, o mesmo lugar variou até 2,8 ms (mata, lago, vagalumes, outono); a margem, 0,3: serve de controle.
 - **Água:** contra a rodada quente, 1/3 poupou 1,4 a 2 ms no lago e nos vagalumes do S24; contra a anterior a essa, 0,2 a 0,3, e a mata, sem água, melhorou 1. No lago ela cai de 430 para 60 mil pontos. *Conta.*
 
@@ -47,7 +47,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 - **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
 - **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
 - **Engasgos da corrida:** os 6 são um quadro de 18 a 30 ms de trabalho no relógio baixo (desenho de 13 a 19, mais ~4,5 do preparo); um com coleta. Parada no outono, a microfauna fez um pico de 27,7 ms.
-- **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19), o espelho (DS7) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
+- **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
 - **Copas:** tirar a conta do furo rendeu 2 ms; o corte a provar é a [ordem dos cartões](../cena-e-copas/README.md#o-desperdício-achado-a-ordem-dos-cartões).
 
 ## O que aprendemos

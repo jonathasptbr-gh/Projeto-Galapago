@@ -22,7 +22,7 @@ Os lotes já feitos saíram daqui. Seis leitores varreram o código por família
 | 2 | **Guardar o pedaço de mundo pronto** em vez de pedir de novo | andando em curva, de 74 para 30 pedidos ao Worker em 35 s | médio | M |
 | 6 | **Limpeza da geração:** recorte e normais refeitos à toa | código mais simples; tempo quase igual | baixo | P |
 | 8 | **Moradores por célula** guardados, em vez de recriados a cada segundo | some um pico periódico, se ele existir: medir antes | médio | M |
-| 9 | **Peças do desenho** (cortes, remendo, texturas, espelho) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
+| 9 | **Peças do desenho** (cortes, remendo, texturas) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
 
 P: até meia sessão. M: uma sessão. O número é só o nome da proposta; a ordem é a da tabela.
 
@@ -72,7 +72,6 @@ Vale pela simplicidade: o tempo fica quase igual.
 - **Cortes da tela:** quatro sistemas se encadeiam na mão, e a ordem só existe num comentário do `main.ts`. Uma lista de etapas a garante (~50 linhas).
 - **Remendo de shader com chave viva:** escrito à mão em quatro arquivos; caberia em `remendo.ts` (~30 linhas).
 - **Texturas da janela** (`poca_grama.ts`, `queima_grama.ts`, `queima_chao.ts`): a mesma vida escrita três vezes. O cético contou: descontada a classe nova, sobram ~15 linhas.
-- **Espelho da água:** pode ler a esfera de cada planta que o recorte da flora já fez, uma conta a menos por malha nova. A sombra não pode: usa outra folga.
 - **Juntas da sombra:** `sombra_blocos.ts` e `sombra_juntas.ts` têm o mesmo gerente (~70 linhas), com risco de a sombra piscar.
 - **Cartão e lâmina da grama:** 64 linhas iguais no shader. O molde teria tantas opções para só dois usos que ler ficaria pior; juntar só o gradiente e a passagem.
 

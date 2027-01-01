@@ -128,6 +128,12 @@ export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsul
         float longeC = smoothstep(0.05, 0.6, d0);
         float quebraC = mix(1.0, smoothstep(0.26 + 0.2 * longeC, 0.6 + 0.16 * longeC, aguaQuebra(dirF, vel)), naCorrente * smoothstep(0.02, 0.12, d0));
         float aneis = aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - naCorrente);
+#ifdef AGUA_TRACO
+        // Na água parada o traço (agua_traco) é a linha de contato. Quem afunda o leva para dentro de si, até sumir.
+        tracoObjeto = min(tracoObjeto, aguaTracoContato(d0, rO, marca));
+        contato *= naCorrente;
+        aneis *= 0.4;
+#endif
         float esp = max(contato * 0.8 * quebraC, aneis) * abrigo * marca;
         // Rio acima fica só a água que se levanta contra a pedra, sem espuma.
         float bate = exp(-(d0 / 0.14) * (d0 / 0.14)) * smoothstep(0.1, 0.8, -face) * corre * marca;
