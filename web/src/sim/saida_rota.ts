@@ -30,11 +30,11 @@ const COMECO = 5;
  * O caminho mais curto de `de` ao mais perto dos `alvos` que se alcança, sem
  * `de`. Se nenhum se alcança, o caminho ao primeiro de `depois` que se alcança;
  * senão, `null`. `chao(p)` diz se o chão deixa pisar em `p` (água, falésia,
- * borda); só é perguntado aonde a busca chega.
+ * borda); só é perguntado aonde a busca chega. `volta`: o caminho mais comprido (px) que serve.
  */
 export function acharSaida(
   de: Vec2, alvos: readonly Vec2[], barreiras: readonly Barreira[], chao: (p: Vec2) => boolean,
-  depois: readonly Vec2[] = [],
+  depois: readonly Vec2[] = [], volta = Infinity,
 ): Vec2[] | null {
   // a grade se alinha às células, para o bloco cair inteiro numa delas
   const x0 = Math.floor(de.x / BLOCO_PX) * BLOCO_PX - ALCANCE_SAIDA + GRADE / 2, y0 = Math.floor(de.y / BLOCO_PX) * BLOCO_PX - ALCANCE_SAIDA + GRADE / 2;
@@ -79,6 +79,8 @@ export function acharSaida(
   // A*: a conta do que falta (até a caixa dos alvos) muda de 1 em 1, e o total
   // de um vizinho é o mesmo ou 2 a mais. Duas pilhas bastam no lugar do monte.
   const falta = (x: number, y: number): number => Math.max(0, cx0 - x, x - cx1) + Math.max(0, cy0 - y, y - cy1);
+  // em nós, pela escada da grade: a diagonal nela mede 1,42 da reta
+  const longe = (volta * Math.SQRT2) / GRADE;
   const veioDe = new Int32Array(LADO * LADO).fill(-1), custo = new Int32Array(LADO * LADO).fill(0x7fffffff), feito = new Uint8Array(LADO * LADO);
   const caminhoAte = (i: number): Vec2[] => {
     const volta: Vec2[] = [];
@@ -99,7 +101,7 @@ export function acharSaida(
         const x = i % LADO, y = (i - x) / LADO, h = falta(x, y);
         for (let k = 0; k < 4; k++) {
           const vx = x + (k === 0 ? 1 : k === 1 ? -1 : 0), vy = y + (k === 2 ? 1 : k === 3 ? -1 : 0), v = vy * LADO + vx;
-          if (vx < 0 || vy < 0 || vx >= LADO || vy >= LADO || feito[v] || custo[v] <= custo[i] + 1 || !livre(v)) continue;
+          if (vx < 0 || vy < 0 || vx >= LADO || vy >= LADO || feito[v] || custo[v] <= custo[i] + 1 || custo[i] + 1 + falta(vx, vy) > longe || !livre(v)) continue;
           custo[v] = custo[i] + 1;
           veioDe[v] = i;
           (falta(vx, vy) < h ? agora : seguintes).push(v);

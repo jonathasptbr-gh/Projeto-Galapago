@@ -50,6 +50,7 @@ const SEM_LUGAR: Record<string, string> = {
   ...Object.fromEntries(['_contatoUltimo', '_tocado', '_adereCache', '_religado'].map((k) => [k, 'colisor da `Mundo` da janela: o quadro o refaz'])),
   ...Object.fromEntries(['_esbarradas', '_deslizeC', '_naPonte', '_ponteSaida']
     .map((k) => [k, 'colisor: a troca põe no lugar uma cópia que andou, e o corpo acha o da janela nova (pedra_alta_no_caminho)'])),
+  _trilho: 'rumo e contas do trilho; os pontos dele são a `rota`',
   _arcosTracoDe: 'de que traço saíram os arcos: a troca o zera, e eles são refeitos',
   _boteRota: 'a própria `rota` de quando o bote saiu',
   rng: 'sorteio',

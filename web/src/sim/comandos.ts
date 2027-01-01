@@ -27,7 +27,7 @@ export interface Comandos {
   corpo(): FatosDoCorpo | null;
 
   /**
-   * Anda na direção (plano do mundo), sem rota; o comprimento, até 1, é quanto do trote. ~0 solta. Na
+   * Anda na direção (plano do mundo), sem caminho na tela; o comprimento, até 1, é quanto do trote. ~0 solta. Na
    * marcha livre a velocidade segue o pedido e ela para na hora. Devolve se ela está sendo dirigida.
    */
   dirigir(dir: Vec2, marcha: Marcha): boolean;

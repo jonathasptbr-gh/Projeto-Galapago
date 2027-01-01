@@ -30,7 +30,7 @@ Com caminho, o alvo é o fim dele. Sem caminho (decidido pelo operador):
 - **O toque começa a carregar.** Sem mais nada, o tiro sai para a frente dela no tempo de sempre.
 - **Pôr o dedo de novo e arrastar, enquanto carrega,** move um marcador no chão, como o destino de uma caminhada, em vez de girar a câmera. O tempo da carga deixa de valer: o tiro sai ao soltar, no marcador.
 - **Depois do disparo,** o toque simples abre o buraco, como hoje; segurar e arrastar move a mira.
-- **As mesmas ajudas do caminho:** câmera automática, desvio de obstáculo, pulo automático e travessia por pedras e troncos. O giro da câmera pode ser invertido em ⚙.
+- **Câmera automática,** como no caminho. O giro da câmera pode ser invertido em ⚙.
 
 ## Botões (proposta)
 

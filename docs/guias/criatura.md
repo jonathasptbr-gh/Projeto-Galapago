@@ -81,8 +81,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **Um já desenhando:** o segundo só gira a câmera e ela segue o primeiro. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 - **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `sistema_entrada` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `interagir` (o dedo que para com pouco caminho), `caminho`, `dois_dedos`, `toque_atira_e_bote`,
-`corrida_travada` (do toque até cada parada), `rota_acaba`, `toque_duplo_e_barra`, `gestos`, `sensibilidade_traco` e os e2e `segurar` e `dois_dedos`.
+**Conferir:** `sistema_entrada`, `interagir`, `caminho`, `dois_dedos`, `toque_atira_e_bote`, `corrida_travada`, `rota_acaba`, `toque_duplo_e_barra`, `gestos`, `sensibilidade_traco` e os e2e `segurar` e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -97,7 +96,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **Shift** andando corre. Se a corrida para com ele apertado, volta assim que puder.
-- **No teclado e no joystick não há contorno, travessia nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
+- **No teclado não há contorno, travessia nem pulo automático** de obstáculo ou degrau (no [joystick](#joystick-invisível), sim); só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera; o **esquerdo** no canvas não faz nada, nem rota nem toque. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
 
@@ -127,14 +126,18 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 ## Joystick invisível
 
-Arquivos: `sim/joystick.ts`
+Arquivos: `sim/joystick.ts`, `sim/trilho.ts`
 
-O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam. **Conferir:** `joystick.test.ts` e o e2e `joystick`.
+O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam.
+**Conferir:** `joystick`, `trilho`, `travessia_pedras` e o e2e `joystick`.
 
 - **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para; correndo, desliza um pouco. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar gira a câmera. O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
 - **Tiro:** sai para a frente dela, também com ela parada. Andar logo depois de tocar não o desfaz; correr, sim. A CÂMERA AUTO não vira a vista: segue o fim do caminho, e aqui não há um.
+- **As ajudas do caminho** (operador): a cada passo o dedo vira um caminho curto e reto no rumo dele (`Trilho`), que ela anda com as peças do [contato](#contato-e-pulo-automático-r7): contorno, pulo automático (PULO AUTO), pedras e tronco-ponte. Nada se desenha, e a batida na árvore não a para.
+- **Contorno:** ela volta ao rumo do dedo. Sem passagem, ou com uma volta maior que `VOLTA_MAX_M`, para e espera. O dedo que vira mais que `VIRA` larga o contorno.
+- **Pedras e tronco-ponte:** no rumo do rio, a atração a leva a eles. Em cima, ela os segue com o dedo mais ou menos ao longo; virá-lo a traz de volta, soltá-lo a deixa ali, e de lado ela só desce se ele fica (`DE_LADO_S`).
 
 ## Segurar é o mundo
 
@@ -222,8 +225,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
   Derrubada, a rota só volta às pedras depois de ela sair em terra; o bote volta na hora.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, correndo contra uma árvore; a travessia de pedras, no e2e `montanha.spec.mjs`.
-Testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar`, `pulo_cai_onde_mirou` e `quina_da_falesia`.
+**Conferir:** ⚙ › TELEPORTE › **MATA**, contra uma árvore; e2e `montanha`; testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar` e `quina_da_falesia`.
 
 **Armadilhas:**
 
@@ -232,7 +234,6 @@ Testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`,
 - No canto, seguir pelo vizinho sem largar o passo reto a deixa tremendo, e só virar de lado a faz ir e voltar. Por isso `_rodear` ignora o passo reto e mira o traço depois do obstáculo: o alvo comum, logo à frente, a puxa de volta ao canto.
 - A reta se confere de 4 em 4 px: a lasca de falésia mais fina não aparece nela, mas barra o passo miúdo. E virar com o traço no ar fazia a criatura passar do pouso conferido e ser puxada de volta.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
-
 
 ## Frutos em destaque e derrubar (E3c)
 
@@ -243,8 +244,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 - **Menos frutos:** nas árvores de fruto comível fica só `fracao_arvore` de cada âncora. Esvaziar uma árvore pede vários balanços.
 - **Destaque:** só o alvo do [ícone](#segurar-é-o-mundo), mais saturado, com brilho e contorno.
 - **Derrubar:** [esbarrar](#contato-e-pulo-automático-r7) correndo numa árvore de fruto, ou passar perto dela com a rajada do bote, balança a árvore e solta uns maduros. Passar correndo rente a ela, sem tocar, não solta. A mesma árvore só conta de novo depois que ela se afasta. A moita não é derrubada.
-- **Queda:** o fruto cai do galho com um quique.
-- **No chão:** fica bom uns dias, depois podre, e some.
+- **Queda:** o fruto cai do galho com um quique; no chão, fica bom uns dias, depois podre, e some.
 - **Derrubados** ficam em `RegistroPorLugar`, só na sessão.
 
 **Conferir** (⚙ › MEDIÇÃO E TESTES): **FRUTOS: TODOS MADUROS** e **APODRECER FRUTOS DO CHÃO**. ⚙ › TELEPORTE › **MATA**, junto de uma árvore com frutos. Teste `frutos_derrubar.test.ts`.
