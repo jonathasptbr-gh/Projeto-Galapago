@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
+import { ALFA_CHAO } from './agua_fundura';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import type { ChaoUniforms } from './chao_view';
@@ -638,6 +639,8 @@ export function criarMaterialRelevo(
         ['#include <clipping_planes_fragment>', FRAGMENTO_DESCARTE],
         ['#include <normal_fragment_begin>', FRAGMENTO_NORMAL],
         ['#include <color_fragment>', FRAGMENTO_COR],
+        // Sob a cheia ela é chão, como a terra ao lado.
+        ['#include <opaque_fragment>', `#include <opaque_fragment>\n  gl_FragColor.a = ${ALFA_CHAO};`],
       ],
     });
   });

@@ -10,7 +10,7 @@ import {
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { BEIRA_LADO, JUNCO_HASTE, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BOIA } from '../src/grama_view';
-import { ALFA_LEITO } from '../src/terreno_relevo_view';
+import { ALFA_LEITO } from '../src/agua_fundura';
 import { CILIAR_ATE, CILIAR_DE, chanceCiliar, gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { plantasPerto } from './apoio/margem';

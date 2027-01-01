@@ -59,11 +59,11 @@ describe('estilo pintado — água e céu', () => {
     const s = compilar(materialAguaRasa(PALETA_AGUA_INTERIOR));
     expect(s.vertexShader).toContain('vProfAgua = profAgua;');
     // A6: no pântano a absorção mistura para a turva pela turbidez do vértice.
-    expect(s.fragmentShader).toContain('exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo)');
-    expect(s.fragmentShader).toContain('texture2D(tAguaFundo');
+    expect(s.fragmentShader).toContain('vec3 absorve = mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) / ');
+    expect(s.fragmentShader).toContain('vec3 transm = exp(-absorve * (profAgua + fundaAMais));');
     // O desvio só vale onde o alfa da cena marca leito (aqui e no ponto desviado):
     // o lobo e os troncos não são puxados para a água ao lado.
-    expect(s.fragmentShader).toContain('step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5)');
+    expect(s.fragmentShader).toContain('aguaAtras(tAguaFundo, uAguaTela, uvFundo, desvio)');
     const u = s.uniforms;
     configurarEstiloAgua(ESTILO_PADRAO.agua);
     expect((u.uAguaAbsorcao.value as THREE.Vector3).toArray()).toEqual(ESTILO_PADRAO.agua.absorcao);

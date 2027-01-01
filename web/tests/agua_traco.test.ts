@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { comAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
+import { GLSL_AGUA_HASH } from '../src/beira_viva_view';
 import { GLSL_DOBRA } from '../src/agua_dobra';
-import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
+import { comAguaPlana, definirAguaPlana, FRAGMENTO_COMPOR_PLANA } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
 import { Glsl, trecho } from './apoio/glsl';
@@ -103,6 +104,65 @@ describe('a conta do traço', () => {
     expect(escalaM - somaM).toBeCloseTo(MARGEM_MAX_NO_ALVO);
     expect(pega(FRAGMENTO_COMPOR, /min\(riscos\.r, 0\.5\) \* ([\d.]+);/)).toEqual(pega(GRAVA_AGUA_MENOR, /\? tracoObjeto \/ ([\d.]+) :/));
     expect(em(MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO).max).toBe(0);
+  });
+});
+
+describe('os traços da correnteza', () => {
+  const g = new Glsl(GLSL_AGUA_HASH + GLSL_TRACO), fios = g.funcao<number>('aguaFios');
+  const RUMOS = Array.from({ length: 12 }, (_, i) => [Math.cos(i * 0.55), Math.sin(i * 0.55)] as const);
+  /** Uma grade de pontos do rio, a 0,11 u uns dos outros. */
+  const GRADE = Array.from({ length: 3600 }, (_, i) => [(i % 60) * 0.11 - 3, Math.floor(i / 60) * 0.11 + 40] as const);
+
+  it('são poucos, só onde a água corre, longe da margem e onde o traço cabe', () => {
+    let pintado = 0;
+    for (const [dx, dz] of RUMOS.slice(0, 4)) for (const p of GRADE) if (fios(1, 1, p, [dx, dz, 0.6], 3.1, PX) > 0.05) pintado++;
+    const parte = pintado / (4 * GRADE.length);
+    expect(parte).toBeGreaterThan(0.002);
+    expect(parte).toBeLessThan(0.04);
+    for (const [margem, cabe, vel] of [[0.3, 1, 0.6], [1, 0, 0.6], [1, 1, 0.1]]) for (const p of GRADE) expect(fios(margem, cabe, p, [0.8, 0.6, vel], 3.1, PX)).toBe(0);
+  });
+
+  it('a corrente que vira gira o traço sem o esticar: de ponta a ponta, menos da metade da célula, em qualquer rumo', () => {
+    const umDaCelula = g.funcao<number>('aguaFioDaCelula'), LADO = 2.4;
+    let vistos = 0;
+    for (const [dx, dz] of RUMOS) for (let c = 0; c < 6; c++) {
+      // Longe da origem do mundo, onde girar o mundo esticaria.
+      const ao: number[] = [], lado: number[] = [];
+      for (let i = 0; i < 48; i++) for (let j = 0; j < 48; j++) {
+        const q = [(i + 0.5) / 48 * LADO, (j + 0.5) / 48 * LADO];
+        if (umDaCelula([(300 + c) * LADO + q[0], -250 * LADO + q[1]], [dx, dz], 0.8, 1.3 + c, LADO, 0, 0.03) < 0.05) continue;
+        ao.push(q[0] * dx + q[1] * dz);
+        lado.push(q[1] * dx - q[0] * dz);
+      }
+      if (!ao.length) continue;
+      vistos++;
+      expect(Math.max(...ao) - Math.min(...ao)).toBeLessThan(0.5 * LADO);
+      expect(Math.max(...lado) - Math.min(...lado)).toBeLessThan(0.2);
+    }
+    expect(vistos).toBeGreaterThan(10);
+  });
+
+  it('a borda da célula não corta traço, e a saída antecipada não come nenhum', () => {
+    const umDaCelula = g.funcao<number>('aguaFioDaCelula'), inteiro = GLSL_TRACO.split('\n').filter((l) => !l.includes('abs(dot(p - (c + 0.5) * lado, perp))')).join('\n');
+    expect(inteiro.length).toBeLessThan(GLSL_TRACO.length);
+    const semSaida = new Glsl(GLSL_AGUA_HASH + inteiro).funcao<number>('aguaFioDaCelula'), LADO = 1.9;
+    let pintados = 0;
+    for (const [n, [dx, dz]] of RUMOS.entries()) for (let k = 0; k < 700; k++) {
+      const c = [k % 20, Math.floor(k / 20)], a = ((k * 0.618) % 1) * LADO, b = ((k * 0.377 + n * 0.13) % 1) * LADO, t = 0.37 * k + n, conta = (q: number[]): Parameters<typeof umDaCelula> => [q, [dx, dz], 1.4, t, LADO, 53, 0.02];
+      const p = [c[0] * LADO + a, c[1] * LADO + b], v = umDaCelula(...conta(p));
+      expect(v).toBe(semSaida(...conta(p)));
+      if (v > 0) pintados++;
+      for (const q of [[c[0] * LADO + 0.002, p[1]], [p[0], c[1] * LADO + 0.002], [(c[0] + 1) * LADO - 0.002, p[1]], [p[0], (c[1] + 1) * LADO - 0.002]]) expect(umDaCelula(...conta(q))).toBeLessThan(0.1);
+    }
+    expect(pintados).toBeGreaterThan(20);
+  });
+
+  it('o Artístico não os tem', () => {
+    const conta = (): boolean => FRAGMENTO_COMPOR.includes('aguaFios(margem, onde') && compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader.includes('aguaFios(tracoMargem, onde');
+    expect(conta()).toBe(true);
+    definirAguaPlana(true);
+    const m = materialAguaRasa(undefined, { fixa: true });
+    expect([CHAVE_DO_TRACO in m.defines!, FRAGMENTO_COMPOR_PLANA.includes('aguaFios')]).toEqual([false, false]);
   });
 });
 

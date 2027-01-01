@@ -85,9 +85,6 @@ describe('os programas', () => {
     expect(cor).not.toMatch(/tAguaFundo|tAguaCaustica|aguaReflexoAstro/);
     const risco = f.slice(f.indexOf('float planaRisco('), f.indexOf('vec3 outgoingLight ='));
     expect(risco.match(/planaLe\(p/g)).toHaveLength(4);
-    // Os riscos do NATURAL não se somam aos dela.
-    expect(f).toContain('const float riscos = 0.0;');
-    expect(f).not.toContain('float riscos = smoothstep');
   });
 
   it('a linha branca segue a borda que se vê: a margem depois de tudo o que a move', () => {

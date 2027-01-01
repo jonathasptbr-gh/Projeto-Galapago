@@ -46,6 +46,15 @@ const f = (n: number): string => {
   return s.includes('.') || s.includes('e') ? s : `${s}.0`;
 };
 
+/** O sorteio da água: o número (0..1) da célula inteira de `p`. */
+export const GLSL_AGUA_HASH = `float aguaHash(vec2 p) {
+  highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
+  highp uvec2 q = uvec2(c);
+  q = 1103515245u * ((q >> 1u) ^ q.yx);
+  highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
+  return float(n >> 8u) * (1.0 / 16777216.0);
+}
+`;
 /**
  * Declarações GLSL (uniforms e funções) da beira viva, com o hash e o ruído de
  * valor da água (`aguaHash`, `aguaRuido`; espelho: `sim/beira_viva.beiraRuido`),
@@ -61,14 +70,7 @@ const f = (n: number): string => {
 export const BEIRA_VIVA_GLSL = `
 uniform float uBeiraTempo;
 uniform float uBeiraOnda;
-float aguaHash(vec2 p) {
-  highp ivec2 c = ivec2(floor(p)) + ivec2(1048576);
-  highp uvec2 q = uvec2(c);
-  q = 1103515245u * ((q >> 1u) ^ q.yx);
-  highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
-  return float(n >> 8u) * (1.0 / 16777216.0);
-}
-// O aguaHash dos quatro cantos da célula i (inteira): (0,0), (1,0), (0,1), (1,1).
+${GLSL_AGUA_HASH}// O aguaHash dos quatro cantos da célula i (inteira): (0,0), (1,0), (0,1), (1,1).
 vec4 aguaCantos(vec2 i) {
   highp ivec2 c = ivec2(i) + ivec2(1048576);
   highp uvec4 x = uvec4(c.x, c.x + 1, c.x, c.x + 1), y = uvec4(c.y, c.y, c.y + 1, c.y + 1);

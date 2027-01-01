@@ -747,7 +747,7 @@ export const BOIA_VIES = 0.15;
 
 /**
  * B6 (lote L3): alfa que o cartão que boia grava na cena — o mesmo do leito
- * (`terreno_relevo_view.ALFA_LEITO`): a refração o trata como leito. A tela final
+ * (`agua_fundura.ALFA_LEITO`): a refração o trata como leito. A tela final
  * não usa o alfa (a composição sai com alfa 1).
  */
 export const ALFA_BOIA = 0.25;
