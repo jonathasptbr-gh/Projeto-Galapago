@@ -548,7 +548,7 @@ export const lamaEntra = (beira: number): number => 1 - smoothstep(0.05, 0.2, (b
  * e `lamaBordaBeira`) com o ruído da borda no meio (mancha 0,5, borda 0):
  * `beira` é o atributo `beiraAgua` (0 seco, 1 na linha d'água, >1 sob a
  * água), `altura` a altura acima da água e `causa` a lama com causa
- * (`margemAgua`). Conta só a lama à vista, sem o palmo que a casca passa por baixo da grama. Serve para quem chama decidir se a pata caiu na lama; a
+ * (`margemAgua`). Serve para quem chama decidir se a pata caiu na lama; a
  * borda exata (com ruído) é a casca que desenha.
  */
 export function lamaDaBeira(beira: number, altura: number, causa: number): number {

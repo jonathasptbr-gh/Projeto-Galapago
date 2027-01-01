@@ -969,9 +969,9 @@ ${GLSL_COMUM}`;
 const ESTILO_VERTICE = `
       vQuente = aEstilo.x;
       vCampo = corDoCampo(aEstilo.z);
-      // Positivo, a clareira, que encurta o fio; negativo, a beira da trilha, que só pinta o pé.
+      // Positivo, a clareira, que encurta o fio; negativo, a beira da trilha e a da água, que só pintam o pé (abaixo de −0,5, o do fio solto na lama, mais).
       float estiloTerraInst = max(aEstilo.y, 0.0);
-      vNaTerra = smoothstep(0.0, 0.5, abs(aEstilo.y));
+      vNaTerra = smoothstep(0.0, 0.5, abs(aEstilo.y)) + max(0.0, -0.5 - aEstilo.y);
       transformed.y *= uGramaAltura * (1.0 - 0.5 * estiloTerraInst);`;
 
 /**

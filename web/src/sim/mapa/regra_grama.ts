@@ -173,7 +173,7 @@ const urzalPlantado = (semente: number, chao: (x: number, z: number) => number, 
 
 /** A regra do lugar para o semeio de uma região (`instanciarGramaAosPoucos`). `margem`: a da água, se ela toca a região. */
 export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto, covas?: Covas): Pick<
-  OpcoesInstanciar, 'pertoDaAgua' | 'acabaPerto' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
+  OpcoesInstanciar, 'pertoDaAgua' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
 > {
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente);
   // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
@@ -182,6 +182,8 @@ export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: Marge
   return {
     pertoDaAgua: fatorDaGrama(gramaPelaCobertura(regiao, semente, chaoExato), margem?.perto, semente),
     acabaPerto: margem?.acabaPerto,
+    soltaNaBeira: margem?.solta,
+    secoNaBeira: margem?.seco,
     // LC5: o fio da beira da trilha tomba sobre a terra.
     deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
     crescerNaAgua,

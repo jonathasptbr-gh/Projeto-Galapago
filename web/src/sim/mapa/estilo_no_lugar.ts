@@ -81,7 +81,8 @@ export function* estilizarNoLugarAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama
       if (i % (FIOS_POR_PASSO * PASSO_ESTILO) === 0) yield;
       e[i] = tom(e[i], m[j + 12], m[j + 14]);
       const naTrilha = peNaTrilha(m[j + 12], m[j + 14], lote.semente);
-      if (naTrilha > e[i + 1]) e[i + 1] = -naTrilha;
+      const noPe = Math.max(naTrilha, lote.peNaLama?.get(`${m[j + 12]},${m[j + 14]}`) ?? 0);
+      if (noPe > e[i + 1]) e[i + 1] = -noPe;
     }
   }
   return lote;

@@ -1,114 +1,132 @@
 /**
- * O CARTÃO DA BEIRA: na linha em que a grama acaba (água, lama, cascalho, parede), os dois planos do cartão correm com ela.
+ * A BORDA DO GRAMADO NA BEIRA: onde a grama acaba na água e na lama ela não é cortada, ela se desfaz.
  *
- * O cartão do campo tem dois planos em cruz, de giro sorteado, com o topo deitado quase meia unidade para o lado: com o pé
- * rente à borda, metade dele passava por cima da água e da lama, e a margem lia como uma serra de cantos. Aqui cada plano
- * gira só o que falta para caber, contado da tangente da borda: rente a ela os dois quase se deitam nela, e a uma largura
- * dali já é o cartão do campo, sem emenda.
+ * O gramado cheio transborda: perto da linha o painel do carpete se parte em pedaços menores, de tamanho sorteado, que tombam
+ * para fora; por cima e além dela seguem touceirinhas de fios soltos, do denso ao ralo, sobre a lama. Nenhum canto de painel
+ * fica à vista, e a linha não se lê.
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
-import { CARTAO_INCLINA } from './grama_caixas';
+import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 
-/** O cartão pronto para a matriz: o pé, a largura e a direção (x, z) dos dois planos; `alto`: quanto fica da altura dele. */
-export interface CartaoNaBorda { x: number; z: number; w: number; alto: number; ax: number; az: number; bx: number; bz: number }
+/** O que a borda muda numa planta: largura e altura (fatores), o tombo (rad) e para onde (x, z), e quanto o pé leva a cor da terra (0 a 1). */
+export interface NaBorda { larg: number; alto: number; tombo: number; dx: number; dz: number; terra: number }
 
-/** Meia-largura do que o cartão pinta, na base e no topo, e quanto o topo deita (frações da largura). */
-const MEIA_BASE = 0.43, MEIA_TOPO = 0.38, DEITA = Math.sin(CARTAO_INCLINA) * 0.94;
-/** Até onde (frações da largura) o cartão alcança, do pé. */
-export const ALCANCE_DO_CARTAO = Math.hypot(MEIA_TOPO, DEITA);
-/** Quantos pontos em volta do pé dizem para que lado a grama acaba. */
-const VOLTA = 12;
-/** O quanto do ângulo com a borda cada tentativa deixa; na última os planos ainda se cruzam (`CRUZA`, rad para cada lado). */
-const TENTATIVAS = [1, 0.75, 0.5, 0.3, 0.15, 0] as const;
-const CRUZA = 0.13;
-/** O que ainda não coube recua para dentro da grama, em passos (u), e por fim encolhe. */
-const RECUA = [0, 0.03, 0.07, 0.12, 0.18, 0.26, 0.34] as const;
-const ENCOLHE = [1, 0.75, 0.5, 0.3] as const;
-/**
- * Com tanto da volta sem grama, o pé está numa ilhota (a tira estreita segue para os dois lados, e tem menos): alinhado, o
- * cartão lia como um painel em pé; ali ele é um tufo em cruz, miúdo.
- */
-const ILHOTA = VOLTA - 1, TUFO = [0.55, 0.42, 0.3] as const;
+type Onde = (x: number, z: number) => boolean;
 
-/** A grama segue do pé (x, z) até (x + dx, z + dz), sem chão nu no meio? */
-const segue = (grama: (x: number, z: number) => boolean, x: number, z: number, dx: number, dz: number): boolean =>
-  grama(x + dx, z + dz) && grama(x + dx * 0.75, z + dz * 0.75) && grama(x + dx / 2, z + dz / 2);
+/** Os aros (u) em volta do pé em que se procura a linha, e os pontos de cada um. */
+const AROS = [0.14, 0.32, 0.55, 0.85, 1.2] as const, PONTOS = 12;
+const VOLTA = AROS.map((r, a) => Array.from({ length: PONTOS }, (_, i) => {
+  const t = ((i + (a % 2) / 2) * 2 * Math.PI) / PONTOS;
+  return [Math.cos(t), Math.sin(t), r] as const;
+}));
+/** Até onde (u) a borda alcança. */
+export const ALCANCE_DA_BORDA = AROS[AROS.length - 1];
 
-/** O ângulo `a` dobrado para a reta mais perto de 0 (−π/2..π/2): um plano não tem frente. */
-const naReta = (a: number): number => a - Math.PI * Math.round(a / Math.PI);
-
-/** Os cantos do cartão estão todos na grama? `a` e `b`: as direções dos dois planos; `e`: o espelho do primeiro. */
-function cabe(grama: (x: number, z: number) => boolean, x: number, z: number, w: number, a: number, b: number, e: number): boolean {
-  const ax = Math.cos(a) * w, az = Math.sin(a) * w, bx = Math.cos(b) * w, bz = Math.sin(b) * w, d = DEITA * e;
-  for (const s of [-1, 1]) {
-    const m = s * MEIA_BASE, t = s * MEIA_TOPO;
-    if (!grama(x + ax * m, z + az * m) || !grama(x + bx * m, z + bz * m)) return false;
-    if (!grama(x + ax * t - bx * DEITA, z + az * t - bz * DEITA) || !grama(x + bx * t + ax * d, z + bz * t + az * d)) return false;
-  }
-  return true;
-}
-
-/**
- * O cartão de pé (x, z), largura `w`, giro `giro` e espelho `e` (1 ou −1), arrumado para a borda; `null` se ele já cabe como está (vale o
- * do campo). `grama`: nasce grama no ponto?
- */
-export function cartaoNaBorda(grama: (x: number, z: number) => boolean, x: number, z: number, w: number, giro: number, e: number): CartaoNaBorda | null {
-  // Os dois planos do campo: o x local aponta para (cos, −sen) do giro, e o z local, para (sen, cos).
-  if (cabe(grama, x, z, w, -giro, Math.PI / 2 - giro, e)) return null;
-  // Para que lado ela acaba: a soma dos ângulos em dobro vale também com a borda dos dois lados e na ponta de terra.
-  let c2 = 0, s2 = 0, fx = 0, fz = 0, soltos = 0;
-  const r = ALCANCE_DO_CARTAO * w;
-  for (let i = 0; i < VOLTA; i++) {
-    const t = (i * 2 * Math.PI) / VOLTA, c = Math.cos(t), s = Math.sin(t);
-    if (!segue(grama, x, z, c * r, s * r)) soltos++;
-    if (grama(x + c * r, z + s * r)) continue;
-    c2 += c * c - s * s; s2 += 2 * c * s; fx += c; fz += s;
-  }
-  const borda = Math.atan2(s2, c2) / 2 + Math.PI / 2, l = Math.hypot(fx, fz) || 1;
-  const a0 = naReta(-giro - borda), b0 = naReta(Math.PI / 2 - giro - borda), lado = a0 >= b0 ? 1 : -1;
-  // O topo de cada plano deita na direção do outro: a frente de cada um é a que o deita para dentro da grama.
-  const frente = (t: number, s: number): number => ((Math.cos(t) * fx + Math.sin(t) * fz) * s >= 0 ? t : t + Math.PI);
-  let a = 0, b = 0;
-  const monta = (x: number, z: number, k: number, alto = 1): CartaoNaBorda => ({ x, z, w: w * k, alto, ax: Math.cos(a), az: Math.sin(a), bx: Math.cos(b), bz: Math.sin(b) });
-  if (soltos >= ILHOTA) {
-    a = -giro; b = Math.PI / 2 - giro;
-    for (const k of TUFO) for (const d of RECUA) {
-      const px = x - (fx / l) * d, pz = z - (fz / l) * d;
-      if (cabe(grama, px, pz, w * k, a, b, e)) return monta(px, pz, k, k);
+/** Quão perto da linha está o ponto (1 nela, 0 a `ALCANCE_DA_BORDA`), e para que lado fica o que não é `aqui` (unitário; 0, 0 sem lado). */
+export function beirada(aqui: Onde, x: number, z: number): { perto: number; dx: number; dz: number } {
+  let soma = 0, dx = 0, dz = 0;
+  for (const aro of VOLTA) {
+    let n = 0;
+    for (const [c, s, r] of aro) {
+      if (aqui(x + c * r, z + s * r)) continue;
+      n++; dx += c / r; dz += s / r;
     }
+    soma += Math.min(1, (2 * n) / PONTOS);
   }
-  for (const g of TENTATIVAS) {
-    a = frente(borda + a0 * g + lado * CRUZA * (1 - g), -e);
-    b = frente(borda + b0 * g - lado * CRUZA * (1 - g), 1);
-    if (cabe(grama, x, z, w, a, b, e)) return monta(x, z, 1);
-  }
-  // Estreito e da altura de antes, ele lia como um painel em pé: baixa metade do que estreita.
-  for (const k of ENCOLHE) for (const d of RECUA) {
-    const px = x - (fx / l) * d, pz = z - (fz / l) * d;
-    if (cabe(grama, px, pz, w * k, a, b, e)) return monta(px, pz, k, (1 + k) / 2);
-  }
-  // O pé que o sorteio da borda deixou passar fora da linha: um tufinho.
-  return monta(x, z, ENCOLHE[ENCOLHE.length - 1], ENCOLHE[ENCOLHE.length - 1]);
+  const l = Math.hypot(dx, dz);
+  return { perto: soma / AROS.length, dx: l > 1e-6 ? dx / l : 0, dz: l > 1e-6 ? dz / l : 0 };
 }
 
-/** O fio solto fica a este tanto (u) da borda, onde os cartões já o cercam: na linha, ele lia como um "V" perdido na lama. */
-const LONGE_DA_BORDA = 0.16;
-/** A volta (u) em que o fio procura o resto da grama: sem ela, é de ilhota. */
-const VOLTA_DO_FIO = 0.6;
+/** Um número 0 a 1 do lugar: o mesmo em qualquer janela. */
+const sorte = (x: number, z: number, sal: number): number => hash2(Math.round(x * 512), Math.round(z * 512), sal);
+const SAL = 88211;
 
-/** O pé do fio (x, z) puxado para dentro da grama, e quanto fica do tamanho dele (`k`: na ilhota, miúdo); `null` se ele já está longe da borda. */
-export function fioNaBorda(grama: (x: number, z: number) => boolean, x: number, z: number): { x: number; z: number; k: number } | null {
-  let fx = 0, fz = 0, fora = 0, longe = 0;
-  for (let i = 0; i < VOLTA; i++) {
-    const t = (i * 2 * Math.PI) / VOLTA, c = Math.cos(t), s = Math.sin(t);
-    if (!segue(grama, x, z, c * VOLTA_DO_FIO, s * VOLTA_DO_FIO)) longe++;
-    if (grama(x + c * LONGE_DA_BORDA, z + s * LONGE_DA_BORDA)) continue;
-    fx += c; fz += s; fora++;
+/** Gira (dx, dz) de `a` rad. */
+const gira = (dx: number, dz: number, a: number): [number, number] => {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [dx * c - dz * s, dx * s + dz * c];
+};
+
+/** O tombo (rad) da planta na linha: o menor e o maior. */
+const TOMBA: readonly [number, number] = [0.25, 1.0];
+
+/** Um pedaço do painel: o pé, o que muda nele e o giro. */
+export interface Pedaco { x: number; z: number; giro: number; em: NaBorda }
+
+/**
+ * O painel de pé (x, z) e largura `w`, desfeito para a borda: `null` longe dela. `e`: o espelho (1 ou −1) do primeiro pedaço; o do
+ * seguinte troca. O topo de cada pedaço já pende para um lado, e o giro o põe para fora.
+ */
+export function painelNaBorda(grama: Onde, seco: Onde, x: number, z: number, w: number, giro: number): Pedaco[] | null {
+  const b = beirada(grama, x, z);
+  if (b.perto < 0.06) return null;
+  const c = b.perto, n = c > 0.3 ? 2 : 1, out: Pedaco[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = (k: number): number => sorte(x, z, SAL + i * 16 + k);
+    const larg = 1 + ((n === 1 ? 0.8 : 0.48) + 0.34 * r(0) - 1) * Math.min(1, c * 1.5);
+    // Os pedaços cobrem o lugar do painel: o primeiro no pé dele, o outro de um lado, ao longo da linha.
+    const lado = i === 0 ? 0 : (r(7) < 0.5 ? 1 : -1) * (0.26 + 0.16 * r(1)) * w, fundo = i === 0 ? 0 : (0.16 * r(2) - 0.12) * w;
+    let px = x - b.dz * lado + b.dx * fundo, pz = z + b.dx * lado + b.dz * fundo;
+    const [dx, dz] = gira(b.dx, b.dz, (r(3) - 0.5) * 1.5);
+    let k = larg;
+    // O pé fica em terra: o que não cabe recua, e por fim encolhe.
+    for (let t = 0; t < 5 && !peSeco(seco, px, pz, (w * k) / 2); t++) { px -= b.dx * 0.07; pz -= b.dz * 0.07; if (t > 1) k *= 0.75; }
+    if (!seco(px, pz)) {
+      if (i) continue;
+      px = x; pz = z;
+    }
+    out.push({
+      x: px, z: pz, giro: giro + i * 1.9 + r(4) * 0.8,
+      em: { larg: k, alto: 1 - c * (0.1 + 0.45 * r(5)), tombo: c * (TOMBA[0] + (TOMBA[1] - TOMBA[0]) * r(6)), dx, dz, terra: c * 0.3 },
+    });
   }
-  const l = Math.hypot(fx, fz);
-  if (!fora) return null;
-  const k = longe >= ILHOTA ? TUFO[0] : 1;
-  // Meia volta fora: ele está na linha, e anda a distância toda; uma ponta só: anda pouco.
-  const d = LONGE_DA_BORDA * Math.min(1, (2 * fora) / VOLTA), px = x - (fx / (l || 1)) * d, pz = z - (fz / (l || 1)) * d;
-  return l > 1e-6 && grama(px, pz) ? { x: px, z: pz, k } : { x, z, k };
+  return out;
+}
+
+/** Os quatro lados do pé, de meia largura `m`, estão em terra? */
+const peSeco = (seco: Onde, x: number, z: number, m: number): boolean =>
+  seco(x, z) && seco(x + m, z) && seco(x - m, z) && seco(x, z + m) && seco(x, z - m);
+
+/** O fio do semeio perto da borda: tomba como ela; `null` longe. */
+export function fioNaBorda(grama: Onde, x: number, z: number): NaBorda | null {
+  const b = beirada(grama, x, z);
+  if (b.perto < 0.06) return null;
+  const c = b.perto, r = (k: number): number => sorte(x, z, SAL + 64 + k), [dx, dz] = gira(b.dx, b.dz, (r(0) - 0.5) * 1.8);
+  return { larg: 1, alto: 1 - c * 0.5 * r(1), tombo: c * (TOMBA[0] + (TOMBA[1] - TOMBA[0]) * r(2)), dx, dz, terra: c * 0.3 };
+}
+
+/** O lado (u) da casa em que nasce no máximo uma touceirinha, e o tamanho das manchas em que elas se juntam. */
+const CASA = 0.21, MANCHA = 1.1;
+/** Dentro do gramado, as touceirinhas começam a esta proximidade da linha. */
+const DE_DENTRO = 0.68;
+/** Fora dele, são cheias até a primeira proximidade e somem na segunda: nenhuma fica perdida no meio da lama. */
+const DE_FORA: readonly [number, number] = [0.85, 0.07];
+
+/**
+ * As touceirinhas soltas de uma área: fios que cobrem a linha e seguem para fora dela, mais ralos, mais baixos e mais tombados. `podeCair`: o
+ * ponto é de beira de gramado, onde solto nasce (em terra, fora de pedra e de parede)?
+ */
+export function* fiosSoltos(grama: Onde, podeCair: Onde, x0: number, z0: number, largura: number, altura: number): Generator<Pedaco[]> {
+  for (let j = Math.floor(z0 / CASA); j < (z0 + altura) / CASA; j++) for (let i = Math.floor(x0 / CASA); i < (x0 + largura) / CASA; i++) {
+    const r = (k: number): number => hash2(i, j, SAL + 128 + k);
+    const x = (i + r(0)) * CASA, z = (j + r(1)) * CASA;
+    if (x < x0 || z < z0 || x >= x0 + largura || z >= z0 + altura || !podeCair(x, z)) continue;
+    const dentro = grama(x, z), b = beirada(dentro ? grama : (u, v) => !grama(u, v), x, z), c = b.perto;
+    const mancha = ruidoValor(x / MANCHA, z / MANCHA, SAL);
+    if (r(2) > (dentro ? (c - DE_DENTRO) * 3 : smoothstep(DE_FORA[1], DE_FORA[0], c) * (0.45 + 1.1 * mancha))) continue;
+    // De fora, a linha fica para trás.
+    const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = 2 + Math.floor(r(3) * (dentro ? 3 : 1 + 4 * c)), fios: Pedaco[] = [];
+    for (let k = 0; k < n; k++) {
+      const s = (q: number): number => hash2(i * 8 + k, j, SAL + 160 + q), a = ((k + s(0) * 0.8) / n) * 2 * Math.PI, raio = 0.02 + 0.07 * s(1);
+      const px = x + Math.cos(a) * raio, pz = z + Math.sin(a) * raio;
+      if (!podeCair(px, pz)) continue;
+      // A touceira abre em leque e pende para fora do gramado.
+      const ux = fx + Math.cos(a) * 0.7, uz = fz + Math.sin(a) * 0.7, l = Math.hypot(ux, uz) || 1;
+      fios.push({
+        x: px, z: pz, giro: s(2) * 2 * Math.PI,
+        em: { larg: 1 + 0.7 * s(3), alto: (0.5 + 0.6 * s(4)) * (dentro ? 1 : 0.5 + 0.5 * c), tombo: 0.25 + 0.75 * s(5), dx: ux / l, dz: uz / l, terra: dentro ? 0.4 : 0.8 },
+      });
+    }
+    if (fios.length) yield fios;
+  }
 }

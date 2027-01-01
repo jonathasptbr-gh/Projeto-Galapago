@@ -104,6 +104,9 @@ const FENDA_ALTURA = 0.5;
 /** O alcance (u) do maior cartão da grama a partir do pé dele. */
 const UM_CARTAO = 0.8;
 
+/** A esta distância (u) da linha d'água o pé de um fio solto está seco. */
+const SOLTA_SECA = 0.06;
+
 /** A rampa suave 0..1, aparada fora da faixa. */
 const suave = (t: number): number => smoothstep(0, 1, t);
 
@@ -113,6 +116,10 @@ export interface MargemDaGrama {
   perto: (x: number, z: number) => number;
   /** A grama pode acabar a um cartão do ponto? */
   acabaPerto: (x: number, z: number) => boolean;
+  /** O ponto está em terra, fora do alcance da onda? */
+  seco: (x: number, z: number) => boolean;
+  /** Um fio solto da borda pode nascer no ponto? Em terra, fora da rocha da laje e do cascalho. */
+  solta: (x: number, z: number) => boolean;
   /** 0..1: quanto o fio deita — no gramado, rente à linha d'água (só em terra). */
   deitar: (x: number, z: number) => number;
   /**
@@ -311,6 +318,11 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     return g0 + (Math.min(g0, FENDA_GRAMA * fendaDaLaje(x, z, semente)) - g0) * ro;
   };
   const acabaPerto = (x: number, z: number): boolean => lerp(dist, x, z) < b + 0.5 + UM_CARTAO + LARGURA_BANCO * lerp(casc, x, z);
+  const seco = (x: number, z: number): boolean => {
+    const di = lerp(dist, x, z), d = di < PERTO_EXATO ? exata(x, z) : di;
+    return d > SOLTA_SECA + Math.max(0, d < AVANCO_MAX + SOLTA_SECA ? ondaAlta(x, z) : 0);
+  };
+  const solta = (x: number, z: number): boolean => seco(x, z) && lerp(casc, x, z) < 0.6 && rocha(x, z, lerp(dist, x, z)) < 0.3;
   const pertoSemLaje = (x: number, z: number, di: number, cb: number): number => {
     // Chão da beira: rente à água, a distância exata; na água, nada — nem
     // no gramado (os fios deitados da R1 saíram).
@@ -418,7 +430,7 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     if (ro > 0) k += (FENDA_ALTURA - k) * ro;
     return tr > 0 ? k + (TRILHO_ALTURA - k) * tr : k;
   };
-  return { alocar, lerTudo, lidos: () => nLidos, temBeira, distancia: (x, z) => lerp(dist, x, z), margem: { perto, acabaPerto, deitar, crescer, trilho, gastar } };
+  return { alocar, lerTudo, lidos: () => nLidos, temBeira, distancia: (x, z) => lerp(dist, x, z), margem: { perto, acabaPerto, seco, solta, deitar, crescer, trilho, gastar } };
 }
 
 /**

@@ -173,6 +173,14 @@ export function* gramaDosChunksAosPoucos(
     const t = touceirasDoChunk(covas, g.cx, g.cz);
     if (t) g.lote.touceiras = t;
   }
+  if (lote.peNaLama?.size) for (const g of porChunk) {
+    const pe = new Map<string, number>();
+    for (const m of [g.lote.matrizesCartoes, g.lote.matrizesTufos]) for (let i = 12; i < m.length; i += 16) {
+      const k = `${m[i]},${m[i + 2]}`, v = lote.peNaLama.get(k);
+      if (v) pe.set(k, v);
+    }
+    if (pe.size) g.lote.peNaLama = pe;
+  }
   for (const g of porChunk) {
     g.lote.semente = semente;
     if (estilo) yield* estilizarNoLugarAosPoucos(g.lote, estilo);

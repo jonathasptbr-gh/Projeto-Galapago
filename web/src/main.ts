@@ -1254,7 +1254,8 @@ const mundoCena: MundoCenaView = {
     return c && c.peso > 0 ? c.grama : 1;
   },
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; na parede da montanha e do barranco, e na laje.
-  semPlanta: (x, z) => lajeSob(x, z) !== null || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
+  // Na lama nua e no cascalho da beira a flor ficava sem grama no pé.
+  semPlanta: (x, z) => margemDaGramaEm(x, z).noPe(x, z) === 0 || lajeSob(x, z) !== null || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || (!!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, jogo.chao.visivel)),
   // R18c: o raio do tronco em pé (o do contato), para o esquilo subir na casca.
   tronco: (x, z, raio) => troncoDoEsquilo(copasCenario, x, z, raio, (c, i) => comArvoreReal({ x: c.x, z: c.z, raio: raioDoTroncoEmPe(c.porte) }, i)),
