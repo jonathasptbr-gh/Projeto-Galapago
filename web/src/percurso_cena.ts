@@ -21,22 +21,15 @@ export interface TipoDeMalha<T> {
   readonly de: (o: THREE.Object3D) => T | null;
 }
 
-const tipos: (TipoDeMalha<unknown> | null)[] = [];
-/** Sobe quando nasce ou sai um tipo: a lista feita antes disso não vale mais. */
+const tipos: TipoDeMalha<unknown>[] = [];
+/** Sobe quando nasce um tipo: a lista feita antes disso não vale mais. */
 let geracao = 0;
 
 export function novoTipo<T>(de: (o: THREE.Object3D) => T | null): TipoDeMalha<T> {
-  const livre = tipos.indexOf(null), t = { id: livre < 0 ? tipos.length : livre, de };
-  tipos[t.id] = t;
+  const t = { id: tipos.length, de };
+  tipos.push(t);
   geracao++;
   return t;
-}
-
-/** O tipo que só serve por um tempo sai: as listas se refazem sem ele, no próximo percurso, e o lugar dele fica livre. */
-export function tirarTipo(t: TipoDeMalha<unknown>): void {
-  if (tipos[t.id] !== t) return;
-  tipos[t.id] = null;
-  geracao++;
 }
 
 interface Item {

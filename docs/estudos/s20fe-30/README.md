@@ -46,7 +46,7 @@ Segundo aparelho do jogo: Galaxy S20 FE (Adreno 650), modo Natural, 720 × 1444,
 - **Por isso esconder a laje piorou o quadro:** apareceu chão, que custa mais que ela. A conta dá +8,3, e o aparelho mediu +8,5; o ajuste não usou esse teste, mas foi por ele que o chão ganhou preço próprio. Nas moitas ela exagera: +6 na margem (medido +3,1) e +6 no alto (+2,1, sem conclusão).
 - **O recorte das copas** roda 9,9 vezes por pixel na mata, 8,4 no incêndio, 5,2 na ravina e 4,5 no outono. Quase toda a conta dele é o furo aberto nas folhas em volta dela, e no máximo um décimo desses pixels está no furo. *Contado.*
 - **O que não explica a lentidão:** camadas por pixel, leituras de textura, triângulos e a cópia do fundo da água. *Contado e conta.*
-- **Espelho das plantas:** 5,5 a 7,4 ms em cada quadro que o refaz. **Sombra:** 0,5 a 12, refeita em quase todo quadro. **Passe final:** 2,1. *Aparelho.* A conta erra nesses três; vale o medido.
+- **Espelho das plantas**, que já saiu do jogo: 5,5 a 7,4 ms em cada quadro que o refazia. **Sombra:** 0,5 a 12, refeita em quase todo quadro. **Passe final:** 2,1. *Aparelho.* A conta erra nesses três; vale o medido.
 - **"3 vezes o S24 aqui, 5 a 6 ali"** não prova nada sobre a placa do S24: o piso dele é o pior entre processador e placa e quase não varia (9 a 13 ms).
 
 **O ritmo:** a placa enche a fila; um quadro sai em 17 ms, outro em 33, até ela travar e um levar 100.
@@ -79,12 +79,11 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 
 | letra | mudança | ganho | quanto se nota |
 |---|---|---|---|
-| A | **Espelho das plantas desligado** (a água reflete o céu) | 5,5 a 7,4 no quadro que o refaz (*aparelho*); com ela parada, um quadro em quatro | bastante, no lago calmo |
 | B | **Água sem refração** | até 5 na margem, 4 nos vagalumes, 3 no lago (*conta*, com os anéis de chuva, os respingos e o contato das pedras) | o fundo raso deixa de ondular |
 | C | **Sombra em 2048** | incerto: até 4 na mata pela *conta*, que erra na sombra | a borda da sombra fica mais grossa; já recusado para o S24 |
 | D | **Sem feixes nem fundo desfocado** | até 1 (*conta*) | some o raio de sol na mata |
 
-- **Os quatro juntos, em 720p,** e sem anéis de chuva, respingos e contato de pedras na água, rendem 1 a 6 ms pela *conta*, e até ~6 a mais no quadro que refaria o espelho. Não levam a 30 nenhum dos lugares pesados com água.
+- **Os três juntos, em 720p,** e sem anéis de chuva, respingos e contato de pedras na água, rendem 1 a 6 ms pela *conta*. Não levam a 30 nenhum dos lugares pesados com água.
 - **Recusado pelo operador:** baixar a resolução, em qualquer aparelho. O lado curto fica em 720p.
 
 ## 3. Dá 30 firmes com a mesma imagem?

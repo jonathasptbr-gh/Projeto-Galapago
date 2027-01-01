@@ -6,7 +6,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import cfgJson from '../../dados/mapa_testes.json';
-import { espelho } from '../src/agua_espelho';
 import { opcoesDaGpu } from '../src/mapa_testes_view';
 import { PERFIL } from '../src/qualidade';
 import { oQuePesa, type EtapaMedida, type Peso } from '../src/sim/mapa_testes';
@@ -55,13 +54,12 @@ function medir({ tela, sombra, grama }: Custo, refeita: number | null, ids: read
     pipeline, cena, camera: () => camera, perfil: () => PERFIL, sol: () => null, lobo: () => null,
     prepararQuadro: () => {}, invalidarSombra: () => {}, estavel: () => true, aoTerminar: () => {}, dadosRegistro: () => ({}),
   } as unknown as ContextoTesteGpu);
-  const { cada, comoGirando } = espelho, guardar = GUARDAR_BLOCOS.value;
+  const guardar = GUARDAR_BLOCOS.value;
   try {
     teste.iniciar({ ...opcoesDaGpu({ teto_s: 20 }), cargas: 0 }, ids);
     for (let k = 0; k < 2000 && teste.ativo; k++) teste.quadro(agora);
     expect(teste.teste.estado).toBe('fim');
   } finally {
-    Object.assign(espelho, { cada, comoGirando });
     GUARDAR_BLOCOS.value = guardar;
   }
   expect(apagada.visible).toBe(false);

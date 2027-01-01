@@ -236,7 +236,8 @@ describe('água — a lâmina da grade no estilo dos lagos', () => {
     const mat = mesh.material as THREE.MeshLambertMaterial;
     expect(mat.name).toBe('agua_contorno');
     // R7: a poça e a cheia ficam sem maré (só o micro-contorno, BEIRA_POCA).
-    expect(mat.defines).toEqual({ BEIRA_POCA: '' });
+    // O traço é da cheia: na poça, `aguaTracoOnde` o apaga pela tinta.
+    expect(mat.defines).toEqual({ BEIRA_POCA: '', AGUA_TRACO: '' });
     expect(mesh.renderOrder).toBe(3);
     expect(mesh.onBeforeRender.name).toBe('copiarFundoAgua');
     const lago = materialAguaRasa();

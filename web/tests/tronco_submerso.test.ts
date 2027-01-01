@@ -148,7 +148,7 @@ describe('o corte é o da malha desenhada', () => {
 });
 
 describe('a água só marca o trecho de fora', () => {
-  it('espuma e ondulação na metade de fora, nada na afundada, no rio e na água parada', () => {
+  it('espuma e ondulação no rio, e traço na água parada, na metade de fora; nada na afundada', () => {
     // Atravessado no rio que corre para +x: a raiz de fora, em z = 0; a ponta afunda perto do meio.
     const it = { ...tronco('Troncos_caidos', -0.27, 0.13), giro: -Math.PI / 2, inclina: [0.13, 0, 1] };
     const [o] = obstaculosNoCorte(obstaculosNaAgua([it], lago));
@@ -157,19 +157,23 @@ describe('a água só marca o trecho de fora', () => {
     expect(fim).toBeLessThan(2.2);
     for (const v of [0, 0.7]) {
       const f = obstaculoNaAgua(FRAG, [c.ax, c.az, c.bx, c.bz, c.r], o.forca, v, [c.rb!, c.ma!, c.mb!]);
-      expect(espumaMedia(f, c.ax + c.r, c.ax + c.r + 0.15, 0.2, 0.8)).toBeGreaterThan(0.12);
+      const traco = (x: number, z: number): number => { f(x, z); return f.traco(); };
+      if (v) expect(espumaMedia(f, c.ax + c.r, c.ax + c.r + 0.15, 0.2, 0.8)).toBeGreaterThan(0.12);
+      else for (const z of [0.2, 0.5, 0.8]) expect(Math.min(...[0, 0.03, 0.06, 0.1].map((d) => traco(c.ax + c.r + d, z)))).toBeLessThan(0.08);
       // Em cima e dos dois lados do trecho afundado.
       const de = fim + 0.35;
+      for (const x of [-0.4, 0, 0.3]) for (const z of [de, 2.8, 3.5]) expect(traco(x, z)).toBeGreaterThan(0.16);
       expect(espumaMedia(f, -0.5, 0.5, de, 3.7)).toBeLessThan(0.02);
       for (const x of [-0.4, 0, 0.3]) for (const z of [de, 2.8, 3.5]) expect(Math.hypot(f(x, z)[1], f(x, z)[2])).toBeLessThan(0.02);
     }
   });
 
-  it('a espuma do lado do tronco cai aos poucos até onde ele afunda', () => {
+  it('do lado do tronco a linha de contato se afasta aos poucos até onde ele afunda', () => {
     const f = obstaculoNaAgua(FRAG, [0, 0, 0, 3, 0.2], 1, 0, [0.05, 1, 0.1]);
-    const lado = [0.3, 1, 1.5, 1.8, 2.1].map((z) => f(0.2 - 0.05 * z, z, 0)[0]);
-    for (let i = 1; i < lado.length; i++) expect(lado[i]).toBeLessThanOrEqual(lado[i - 1]);
-    expect(lado[4]).toBeLessThan(0.2 * lado[0]);
+    const lado = [0.3, 1, 1.5, 1.8, 2.1].map((z) => { f(0.2 - 0.05 * z, z, 0); return f.traco(); });
+    for (let i = 1; i < lado.length; i++) expect(lado[i]).toBeGreaterThanOrEqual(lado[i - 1]);
+    expect(lado[0]).toBeLessThan(0.06);
+    expect(lado[4]).toBeGreaterThan(0.16);
   });
 });
 

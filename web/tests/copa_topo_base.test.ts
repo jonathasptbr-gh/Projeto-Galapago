@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simplificarCopaDaSombra } from '../src/copa_sombra_simples';
 import { lerContornosT3, type MalhaT3 } from '../src/copa_t3_view';
-import { doAvesso, doTopoParaABase } from '../src/malha_t3';
+import { doTopoParaABase } from '../src/malha_t3';
 import { deitarCopa } from '../src/sim/copa_deitada';
 import { lerT3 } from './apoio/flora';
 
@@ -56,15 +56,5 @@ describe('a copa do topo para a base', () => {
     const cartao = (y: number, cor: string): Copa => ({ v: [0, y, 0, 1, y, 0, 0, y, 1], n: Array<number>(9).fill(0), c: [cor, cor, cor], uv: Array<number>(6).fill(0), b: Array<number>(12).fill(0) });
     const junta = [cartao(1, 'a'), cartao(2, 'b'), cartao(1, 'c'), cartao(2, 'd')].reduce((a, b) => ({ v: [...a.v, ...b.v], n: [...a.n, ...b.n], c: [...a.c, ...b.c], uv: [...a.uv, ...b.uv], b: [...a.b, ...b.b] }));
     expect(doTopoParaABase(junta).c.join('')).toBe('bbbdddaaaccc');
-  });
-
-  it('o avesso: os triângulos do último ao primeiro, no mesmo sentido, com e sem índice', () => {
-    expect(doAvesso(null, 9), 'o índice pequeno segue em 16 bits').toBeInstanceOf(Uint16Array);
-    expect([...doAvesso(null, 9)]).toEqual([6, 7, 8, 3, 4, 5, 0, 1, 2]);
-    expect([...doAvesso(new Uint16Array([0, 1, 2, 0, 2, 3]), 4)]).toEqual([0, 2, 3, 0, 1, 2]);
-    // A copa com mais vértices do que cabem em 16 bits não dá a volta.
-    expect(doAvesso(null, 65_538)[0]).toBe(65_535);
-    expect(doAvesso(null, 65_538).at(-1)).toBe(2);
-    expect(doAvesso(null, 65_541)[0]).toBe(65_538);
   });
 });

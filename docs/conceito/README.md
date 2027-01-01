@@ -52,7 +52,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |
 | DS3 | OT | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho |
-| DS7 | OT | **água mais barata, resto**: no espelho de plantas, junco e moita são cerca de metade dos fragmentos ou mais, e 7 em 10 deles o recorte joga fora. Falta medir a refração sozinha (`agua-sem-refracao`); a cópia da cena é barata e fica. Imagem parada igual, sem fantasma andando | água |
+| DS7 | OT | **água mais barata, resto**: falta medir a refração sozinha (`agua-sem-refracao`); a cópia da cena é barata e fica. Imagem parada igual, sem fantasma andando | água |
 | DS8 | GL5 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |
 | DS12 | GL2 | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | — | espécies novas de sub-bosque: giesta (arbusto de flor amarela, no campo) e sabugueiro (arbusto alto de margem, com fruto). A urze já foi para a MA3 | flora |

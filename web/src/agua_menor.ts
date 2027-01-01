@@ -2,13 +2,15 @@
  * O miolo da água em 1/3 do lado da tela, nos dois modos. A cor da água é
  * `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Então:
  *   1. `agua_prof`: a profundidade da cena vai a um alvo menor, a mais longe de cada bloco;
- *   2. a gêmea da lâmina (`AGUA_MENOR`) roda o programa inteiro ali e grava A, K e (desvio da refração, distância à margem);
- *   3. a lâmina (`AGUA_COMPOR`) lê os três com filtro e o fundo no alvo da cena, e recorta a margem pela distância.
+ *   2. a gêmea da lâmina (`AGUA_MENOR`) roda o programa inteiro ali e grava A, K, (desvio da refração, distância à margem) e,
+ *      na quarta cor, a distância ao que sai da água, que o traço branco lê (`agua_traco`);
+ *   3. a lâmina (`AGUA_COMPOR`) lê tudo com filtro e o fundo no alvo da cena, recorta a margem pela distância e risca o traço.
  * Pedra, planta e animal cortam a água no pixel cheio, pela profundidade da cena. O texto dos programas é de `agua_relevo_view`.
- * A água plana grava outra coisa nos três, os campos dos desenhos dela, e não lê o fundo (`agua_plana`).
+ * A água plana grava outra coisa nas três primeiras, os campos dos desenhos dela, e não tem a quarta nem lê o fundo (`agua_plana`).
  */
 import * as THREE from 'three';
-import { GRAVA_AGUA_PLANA } from './agua_plana';
+import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
+import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
 export const FATOR_DA_AGUA = 3;
@@ -25,12 +27,21 @@ export const aguaMenor = {
 const DESVIO_MAX = 0.8;
 /** K passa de 1 na cáustica. */
 const K_MAX = 1.7;
+/** A distância à margem no alvo: de -0,1 u a `MARGEM_MAX_NO_ALVO`. */
+const MARGEM_NO_ALVO = MARGEM_MAX_NO_ALVO + 0.1;
 
-export const uniformsAguaMenor = { tAguaA: { value: null as THREE.Texture | null }, tAguaK: { value: null as THREE.Texture | null }, tAguaD: { value: null as THREE.Texture | null } };
+export const uniformsAguaMenor = {
+  tAguaA: { value: null as THREE.Texture | null }, tAguaK: { value: null as THREE.Texture | null }, tAguaD: { value: null as THREE.Texture | null },
+  /** r: a distância ao que sai da água. Os outros dois canais estão livres. */
+  tAguaT: { value: null as THREE.Texture | null },
+};
 
 export const DECLARA_AGUA_MENOR = `#ifdef AGUA_MENOR
 layout(location = 1) out highp vec4 saiK;
 layout(location = 2) out highp vec4 saiD;
+#ifdef ${CHAVE_DO_TRACO}
+layout(location = 3) out highp vec4 saiT;
+#endif
 vec3 kFundo = vec3(0.0);
 vec2 desvioMenor = vec2(0.0);
 float margemMenor = 1.0;
@@ -45,7 +56,10 @@ export const GRAVA_AGUA_MENOR = `#ifdef AGUA_MENOR
   kFundo *= 1.0 - fogFactor;
 #endif
   saiK = vec4(kFundo / ${K_MAX}, gl_FragColor.a);
-  saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) * 2.0, gl_FragColor.a);
+  saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) / ${MARGEM_NO_ALVO.toFixed(2)}, gl_FragColor.a);
+#ifdef ${CHAVE_DO_TRACO}
+  saiT = vec4(tracoObjeto / ${OBJETO_MAX_NO_ALVO}, 0.0, 0.0, gl_FragColor.a);
+#endif
 #endif
 #endif`;
 
@@ -59,6 +73,20 @@ uniform float uAguaRefracaoForca;
 uniform sampler2D tAguaA;
 uniform sampler2D tAguaK;
 uniform sampler2D tAguaD;
+#ifdef ${CHAVE_DO_TRACO}
+#include <fog_pars_fragment>
+uniform sampler2D tAguaT;
+uniform vec3 uAguaLuz;
+uniform float uAguaTempo;
+varying vec2 vAguaXZ;
+varying vec4 vFluxoAgua;
+varying float vTurvoAgua;
+#ifdef BEIRA_VIVA
+varying vec3 vCorredeira;
+#else
+varying vec3 vTintaAgua;
+#endif
+${GLSL_TRACO}#endif
 void main() {
   vec2 uv = gl_FragCoord.xy / uAguaTela;
   vec4 d = texture2D(tAguaD, uv);
@@ -68,30 +96,50 @@ void main() {
   vec4 fundoDesv = texture2D(tAguaFundo, uv + desvio);
   // Só o leito desvia (o alfa da cena o marca), como na água cheia.
   vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
-  float recorte = smoothstep(-0.02, 0.05, d.b * inv * 0.5 - 0.1) * step(0.004, d.a);
-  gl_FragColor = vec4((texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv, vColor.a * opacity * recorte);
+  float margem = d.b * inv * ${MARGEM_NO_ALVO.toFixed(2)} - 0.1, recorte = smoothstep(-0.02, 0.05, margem) * step(0.004, d.a);
+  vec3 cor = (texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv;
+#ifdef ${CHAVE_DO_TRACO}
+  float objeto = texture2D(tAguaT, uv).r * inv * ${OBJETO_MAX_NO_ALVO};
+  float traco = aguaTraco(margem, objeto, fwidth(vec2(margem, objeto)), vAguaXZ, uAguaTempo);
+  if (traco > 0.0) {
+#ifdef BEIRA_VIVA
+    traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
+#else
+    traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
+#endif
+    vec3 corTraco = aguaCorDoTraco(uAguaLuz);
+#ifdef USE_FOG
+    corTraco = mix(corTraco, fogColor, smoothstep(fogNear, fogFar, vFogDepth));
+#endif
+    cor = mix(cor, corTraco, ${FORCA_DO_TRACO} * traco);
+  }
+#endif
+  gl_FragColor = vec4(cor, vColor.a * opacity * recorte);
 }`;
 
 /** Lâmina → gêmea. */
 const gemeas = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+/** Por número de cores: quatro no Natural, três no Artístico, que não tem o traço. */
 const alvos = new Map<number, THREE.WebGLRenderTarget>();
+let comTraco = true;
+const temTraco = (): boolean => comTraco && !aguaPlanaLigada();
+const cores = (): number => (temTraco() ? 4 : 3);
 
-function compor(m: THREE.Material, sim: boolean): void {
-  const d = m.defines!;
-  if ('AGUA_COMPOR' in d === sim) return;
-  if (sim) d.AGUA_COMPOR = '';
-  else delete d.AGUA_COMPOR;
-  m.needsUpdate = true;
+/** Tira o traço, o alvo e a conta dele, do próximo quadro em diante; devolve quem o põe de volta. Só para a medição. */
+export function tirarTraco(): () => void {
+  comTraco = false;
+  return () => { comTraco = true; };
 }
 
 /** Dá à lâmina a gêmea do alvo menor, que devolve. A malha que chega depois já nasce certa: o material é o mesmo. */
 export function comAguaMenor(material: THREE.MeshLambertMaterial): THREE.Material {
+  chavear(material, CHAVE_DO_TRACO, temTraco());
   const gemea = new THREE.MeshLambertMaterial().copy(material);
   gemea.name = 'agua_menor';
-  gemea.defines = { ...material.defines, AGUA_MENOR: '' }; // O `copy` do three não os leva.
+  gemea.defines = emOrdem({ ...material.defines, AGUA_MENOR: '' }); // O `copy` do three não os leva.
   gemea.onBeforeCompile = material.onBeforeCompile;
   gemeas.set(material, gemea);
-  compor(material, aguaMenor.fator > 0);
+  chavear(material, 'AGUA_COMPOR', aguaMenor.fator > 0);
   material.addEventListener('dispose', () => {
     gemea.dispose();
     gemeas.delete(material);
@@ -100,16 +148,17 @@ export function comAguaMenor(material: THREE.MeshLambertMaterial): THREE.Materia
 }
 
 /** O alvo do último quadro; nenhum com a água cheia. */
-export const alvoDaAgua = (): THREE.WebGLRenderTarget | undefined => alvos.get(aguaMenor.fator);
+export const alvoDaAgua = (): THREE.WebGLRenderTarget | undefined => (aguaMenor.fator ? alvos.get(cores()) : undefined);
 
 const lado = (tela: number, fator: number): number => Math.max(1, Math.round(tela / fator));
 
 function alvoDe(w: number, h: number, fator: number): THREE.WebGLRenderTarget {
-  let alvo = alvos.get(fator);
+  const count = cores();
+  let alvo = alvos.get(count);
   if (!alvo) {
-    alvo = new THREE.WebGLRenderTarget(lado(w, fator), lado(h, fator), { count: 3, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-    alvo.textures[2].colorSpace = THREE.NoColorSpace;
-    alvos.set(fator, alvo);
+    alvo = new THREE.WebGLRenderTarget(lado(w, fator), lado(h, fator), { count, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    for (const t of alvo.textures.slice(2)) t.colorSpace = THREE.NoColorSpace;
+    alvos.set(count, alvo);
   }
   return alvo;
 }
@@ -118,11 +167,15 @@ function alvoDe(w: number, h: number, fator: number): THREE.WebGLRenderTarget {
 export function prepararAguaMenor(w: number, h: number, cabe: boolean): void {
   aguaMenor.cabe = cabe;
   const fator = aguaMenor.fator = cabe ? aguaMenor.escolha : 0;
-  for (const m of gemeas.keys()) compor(m, fator > 0);
-  for (const [f, alvo] of alvos) {
-    if (f === fator && alvo.width === lado(w, f) && alvo.height === lado(h, f)) continue;
+  for (const [m, gemea] of gemeas) {
+    chavear(m, 'AGUA_COMPOR', fator > 0);
+    chavear(m, CHAVE_DO_TRACO, temTraco());
+    chavear(gemea, CHAVE_DO_TRACO, temTraco());
+  }
+  for (const [n, alvo] of alvos) {
+    if (fator && alvo.width === lado(w, fator) && alvo.height === lado(h, fator)) continue;
     alvo.dispose();
-    alvos.delete(f);
+    alvos.delete(n);
   }
 }
 
@@ -167,7 +220,7 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
   const alvo = alvoDe(alvoCena.width, alvoCena.height, fator), quad = passeDaProfundidade(), alfa = r.getClearAlpha();
   quad.material.uniforms.tProf.value = alvoCena.depthTexture;
   (quad.material.uniforms.uFator.value as THREE.Vector2).set(alvoCena.width / alvo.width, alvoCena.height / alvo.height);
-  [uniformsAguaMenor.tAguaA.value, uniformsAguaMenor.tAguaK.value, uniformsAguaMenor.tAguaD.value] = alvo.textures;
+  [uniformsAguaMenor.tAguaA.value, uniformsAguaMenor.tAguaK.value, uniformsAguaMenor.tAguaD.value, uniformsAguaMenor.tAguaT.value = null] = alvo.textures;
   r.setRenderTarget(alvo);
   r.getClearColor(corDeAntes);
   r.setClearColor(0, 0);

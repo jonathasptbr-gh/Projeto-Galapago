@@ -54,7 +54,7 @@ Porcentagem do desenho inteiro no processador (*contêiner*). São tetos e não 
 - **O inerente:** a folha é um desenho num cartão, e só 15 a 43% do cartão tem folha. A placa precisa ler a textura para saber se ali há folha ou vão. Uma árvore pinta de 7 a 20 vezes a própria silhueta. *Contado.*
 - **O remédio certo já está lá:** um primeiro passe acha só a folha da frente, e a cor roda uma vez por pixel visível. No S24 ele poupou 4,1 a 4,4 ms de desenho de teste. *Aparelho.*
 - **O peso sobra no primeiro passe:** na mata, 6,6 a 11,8 pixels trabalhados para cada pixel de tela, conforme o que a placa rejeita, e só 0,45 aparece. *Contado.*
-- **O vértice também conta:** as copas são 30 a 33% dos vértices do quadro nos dois casos, porque passam pelo primeiro passe, pela cor, pela sombra e, havendo água, pelo espelho. Qual dos dois manda no S24, ninguém mediu; o estudo do S20 FE aponta o pixel, e o guia da flora, o vértice.
+- **O vértice também conta:** as copas são 30 a 33% dos vértices do quadro nos dois casos, porque passam pelo primeiro passe, pela cor e pela sombra (na conta, também pelo espelho da água, que saiu). Qual manda no S24, ninguém mediu: o estudo do S20 FE aponta o pixel; o guia da flora, o vértice.
 - **A conta de cada pixel não é o gargalo:** tirar 82% dela (o furo em volta do animal) rendeu só ~2 ms. *Aparelho.*
 
 ### O desperdício achado: a ordem dos cartões
@@ -70,7 +70,6 @@ Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../to
 
 - **Imagem:** de 0 a 6 pixels diferentes em ~1 milhão. Três contagens separadas deram de 40 a 60%.
 - **No mapa de sombra,** a mesma ordem corta de 25 a 60%, e o mapa sai igual, texel a texel.
-- **No espelho da água,** que olha de baixo, ela quase dobraria o trabalho; do avesso, corta um terço.
 - **Custo:** nenhum por quadro. Ordena-se uma vez, ao montar o modelo, por cartão inteiro: por triângulo, separa os painéis da cortina do salgueiro.
 - **A dúvida que decide:** só rende se a placa rejeitar o pixel escondido *antes* de trabalhá-lo, num desenho que recorta e grava profundidade. O driver aberto da Adreno faz isso; o guia da Qualcomm diz que o recorte desliga essa rejeição. **Se desligar, o ganho é zero.**
 - **Dois avisos:** a grama de frente para trás prometia 20 a 27% e deu 0,55 ms, dentro do ruído; o furo prometia até 14 ms e deu 2. Na câmera próxima e baixa, o corte cai a 21 a 32%.

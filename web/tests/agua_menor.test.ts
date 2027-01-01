@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { alvoDaAgua, aguaMenor, FATOR_DA_AGUA, FRAGMENTO_COMPOR, prepararAguaMenor } from '../src/agua_menor';
 import { definirAguaPlana, FRAGMENTO_COMPOR_PLANA } from '../src/agua_plana';
-import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import type { Pipeline } from '../src/render';
+import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarAguaDoQuadro, ligarFundoAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { Pipeline } from '../src/render';
 import { PERFIL } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { contar } from './apoio/shader';
@@ -45,13 +45,13 @@ function jogo(laminas: THREE.Mesh[]) {
   const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua };
   ligarFundoAgua(fundoAgua);
   configurarQualidadeAgua(true, true, 'ceu');
-  ligarReflexoDaAgua(pipeline);
+  ligarAguaDoQuadro(pipeline);
   const cena = new THREE.Scene(), camera = new THREE.OrthographicCamera();
   /** Um quadro: o começo e o gancho de cada lâmina, como o three o chama. */
   const quadro = (w = W, h = H) => {
     feito.length = 0;
     fundoAgua.copiado = false;
-    pipeline.antesDaCena!(cena, camera, w, h);
+    pipeline.antesDaCena!(camera, w, h);
     r.info.render.frame = ++quadros;
     for (const _ of laminas) copiarFundoAgua(r, cena, camera);
     return feito.map((f) => [...f]);
@@ -73,7 +73,7 @@ describe('os materiais', () => {
     expect(m.version).toBeGreaterThan(antes);
     const compor = texto(m);
     expect(compor.fragmentShader).toBe(FRAGMENTO_COMPOR);
-    for (const u of ['tAguaA', 'tAguaK', 'tAguaD', 'tAguaFundo', 'uAguaTela', 'uAguaRefracaoForca']) expect(compor.uniforms, u).toHaveProperty(u);
+    for (const u of ['tAguaA', 'tAguaK', 'tAguaD', 'tAguaT', 'tAguaFundo', 'uAguaTela', 'uAguaRefracaoForca']) expect(compor.uniforms, u).toHaveProperty(u);
     // Sem `discard`, a placa rejeita o que está atrás da pedra antes de rodar.
     expect(FRAGMENTO_COMPOR).not.toContain('discard');
     // A malha que chega andando já nasce na lâmina certa.
@@ -92,6 +92,8 @@ describe('os materiais', () => {
     expect(depois.match(/^\s*outgoingLight \+?= .*$/gm)!.map((l) => l.trim().slice(0, 48))).toEqual([
       'outgoingLight = corpoAgua * (1.0 - transm);', 'outgoingLight = fundo * transm + corpoAgua * (1.', 'outgoingLight = corpoAgua + irradAgua * caustica',
       'outgoingLight = mix(outgoingLight, corEspuma, ag', 'outgoingLight = (refletido * forcaRef + outgoing', 'outgoingLight += brilho * aguaEspelha.y * semEsp',
+      // Só na água cheia: no alvo menor quem o risca é a lâmina que compõe.
+      'outgoingLight = mix(outgoingLight, aguaCorDoTrac',
     ]);
   });
 });
@@ -113,6 +115,30 @@ describe('as etapas da GPU', () => {
     j.quadro();
     expect(naLuz()).toBe(0);
     expect(luzAgua.uAguaRefracao.value).toBe(0);
+  });
+});
+
+describe('antes da cena', () => {
+  it('a câmera da água já é a do quadro: o fundo dos lagos se desenha antes da primeira lâmina', () => {
+    const pipeline = { antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: { copiado: false } as never }, camera = new THREE.OrthographicCamera();
+    ligarAguaDoQuadro(pipeline);
+    for (const x of [3, 40]) {
+      camera.position.x = x;
+      pipeline.antesDaCena!(camera, W, H);
+      expect(luzAgua.uAguaCamPos.value.toArray()).toEqual(camera.position.toArray());
+    }
+  });
+
+  it('o quadro do jogo chama o gancho antes de ligar o alvo da cena, e só quando há gancho', () => {
+    const rodar = (gancho: Pipeline['antesDaCena']): string[] => {
+      const feito: string[] = [], alvo = { width: 90, height: 160 };
+      const falso = { renderer: { info: { reset() {} }, setRenderTarget: () => { feito.push('alvo'); throw new Error('fim'); } }, fundoAgua: {}, ordemOpacos() {}, target: alvo,
+        antesDaCena: gancho && ((_k: unknown, w: number, h: number) => { feito.push(`gancho ${w}x${h}`); }) };
+      expect(() => Pipeline.prototype.render.call(falso as never, new THREE.Scene(), new THREE.OrthographicCamera())).toThrow('fim');
+      return feito;
+    };
+    expect(rodar(() => {})).toEqual(['gancho 90x160', 'alvo']);
+    expect(rodar(null)).toEqual(['alvo']);
   });
 });
 
@@ -169,7 +195,7 @@ describe('o quadro', () => {
     expect(alvoDaAgua()).toBeDefined();
     configurarQualidadeAgua(false, true, 'ceu');
     expect(j.quadro()).toEqual([]);
-    expect([alvoDaAgua(), m.material]).toEqual([undefined, expect.objectContaining({ defines: { BEIRA_VIVA: '' } })]);
+    expect([alvoDaAgua(), m.material]).toEqual([undefined, expect.objectContaining({ defines: { BEIRA_VIVA: '', AGUA_TRACO: '' } })]);
     configurarQualidadeAgua(true, true, 'ceu');
     expect(j.quadro()).toHaveLength(2);
   });

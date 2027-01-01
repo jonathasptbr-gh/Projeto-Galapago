@@ -305,17 +305,18 @@ void main() { _cMain(); _cvAlu = float(_cAlu); if (_cModo == 4) { gl_Position = 
       gl.useProgram(s.p);
       gl.uniform1i(onde, 0);
       s.voltar();
-      // A cor de verdade não entra: o contador já gravou a profundidade, e nenhuma conta depende da cor.
+      // A cor de verdade só entra nos alvos menores: a lâmina lê no da água as distâncias que decidem a conta do traço.
+      // No resto, o contador já gravou a profundidade, e nenhuma conta depende da cor.
+      if (passe.startsWith('alvo ')) real[f].apply(gl, a);
     });
   }
 }
 
-/** Na página: um quadro parado inteiro (sombra e espelho refeitos), contado. */
+/** Na página: um quadro parado inteiro (sombra refeita), contado. */
 function contarQuadro(antes) {
   const g = window.__GALAPAGO__, C = window.__custo, r = g.pipeline.renderer, gl = r.getContext();
   if (!gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('EXT_float_blend')) throw new Error('sem alvo de números com mistura');
   const desfazer = antes ? new Function('g', antes)(g) : null;
-  g.aguaEspelho.cada = { girando: 1, andando: 1, parado: 1 };
   const original = r.renderBufferDirect;
   let dono = ['tela', 'passe'], vertices = Infinity;
   r.renderBufferDirect = function (cam, cena, geo, mat, obj, grupo) {
@@ -330,7 +331,7 @@ function contarQuadro(antes) {
     const t = r.getRenderTarget(), p = g.pipeline;
     return !t ? 'tela' : t === p.target ? 'cena' : t === p.meioTarget ? 'meio' : Math.max(t.width, t.height) > 1500 ? 'sombra' : `alvo ${t.width}x${t.height}`;
   };
-  // Um quadro sem contar põe no lugar o que o de antes deixou (a cópia do fundo, o espelho).
+  // Um quadro sem contar põe no lugar o que o de antes deixou (a cópia do fundo).
   g.testeGpu.desenharParado();
   C.grupos.clear();
   C.programas.clear();

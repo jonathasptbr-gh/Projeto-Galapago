@@ -11,7 +11,7 @@ A lâmina desenha, com o mesmo material, a água fixa dos rios e lagos e a simul
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_menor.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_menor.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -21,7 +21,8 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 |---|---|---|
 | refração do leito | sim | não |
 | cáustica | sim | não |
-| reflexo | plantas, bichos, animal e céu | nenhum |
+| reflexo | o animal do jogador e o céu | nenhum |
+| [traço branco](#traço-branco) | sim | não: a linha dela é outra |
 | ondulação da margem | sim | sim |
 
 ### Em menos pixels
@@ -33,8 +34,8 @@ Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem out
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 
 1. **`agua_prof`:** a profundidade da cena vai ao alvo menor, a mais longe de cada bloco. A pedra só apaga a água onde o bloco inteiro é pedra, e a cor dela nunca entra no alvo.
-2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K e, na terceira cor, o desvio da refração e a distância à margem.
-3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
+2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K, o desvio da refração com a distância à margem e, na quarta cor (`tAguaT`), a distância ao que sai da água.
+3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê tudo com filtro, lê o fundo desviado, recorta a margem pela distância e risca o [traço](#traço-branco).
 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
 - **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela), a até 3 pixels dela: é o alcance do filtro, um pixel do alvo menor.
@@ -53,6 +54,25 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 - O desvio cabe até 0,8 de inclinação da onda (`DESVIO_MAX`), que a corredeira usa; K, até 1,7 (`K_MAX`), na cáustica.
 - O quadro se conhece pelo contador do three, não por `copiado`: a etapa `agua-copia` segura `copiado`, e a água não pode parar junto.
 
+### Traço branco
+
+Arquivos: `agua_traco.ts`
+
+Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta do que sai da água: pedra, tronco e animal (operador), não a pedrinha do fundo. Só no NATURAL.
+
+- **A linha se corta no pixel cheio:** a gêmea grava em 1/3 a distância até a margem e até o objeto mais perto, e a lâmina que compõe corta o fio por elas (`aguaTraco`). Cortado em 1/3, ele sairia borrado.
+- **Na beira** são dois: o da margem e, às vezes, um mais fraco para dentro. A quebra anda devagar ao longo deles. Em volta da pedra na água parada, ele é a linha de contato. Na corrente, a [espuma do obstáculo](#rastro-e-obstáculos) continua.
+- **Onde não entra** (`aguaTracoOnde`): na água branca, na corredeira e na poça de chuva; na água turva fica fraco. O que afunda o leva para dentro de si, até sumir.
+- **Custo:** a conta só roda na faixa do fio (`DA_MARGEM`) e a menos de 0,16 u de um objeto.
+- **Campo livre:** na quarta cor, os canais g e b vão em zero. Desenho novo que precise sair nítido grava ali a distância até a borda dele.
+
+**Armadilhas:**
+
+- **O alfa de cada cor do alvo é a cobertura**, e é por ele que a cor se mistura: não cabe dado nele.
+- A largura de um pixel (`fwidth`) se lê fora de todo `if`. A distância tem 8 bits: `MARGEM_MAX_NO_ALVO` tem de passar do alcance do fio, ou ele apareceria no meio do lago.
+
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, na beira e em volta das pedras; testes `agua_traco` e `agua_reflexo.spec.mjs`.
+
 ### Água plana
 
 Arquivos: `agua_plana.ts`
@@ -62,7 +82,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Lâmina** (`COR_DA_AGUA_PLANA`): três faixas de borda nítida pela profundidade, quase da mesma cor (operador).
   - Linha branca na margem (na linha d'água que se vê, `planaMargem`, não na da malha) e espuma de borda nítida em volta da pedra, na corredeira e atrás de quem nada.
   - A água barrenta tem cor própria. De noite escurece com o lugar.
-- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a névoa da cachoeira não se apaga perto da pedra.
+- **O que sai:** fundo refratado, cáustica, reflexo, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a névoa da cachoeira não se apaga perto da pedra.
 - **Nítida em 1/3:** cada desenho (faixas, risco, margem, espuma) é um campo, a distância até a borda dele. O alvo menor guarda os campos e a luz; a lâmina os lê com filtro, e `planaPinta` corta a borda e pinta no pixel cheio.
   - A cor pronta em 1/3 borrava as bordas (ensaio recusado). Desenho novo entra como campo, nunca como cor já cortada, e mais largo que um pixel do alvo com a câmera longe: a marola fina da margem fica de fora, porque vira pontilhado, e os anéis da chuva e das pedras são grossos.
 - **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
@@ -105,7 +125,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
   - **areia:** poucos seixos, um galho ou uma planta.
 - **Folha e seixo são cartões** que seguem o chão canto a canto; planta e pedra, formas simples. Só tronco, galho e pedra fazem sombra.
 - **O que está na água se pinta compensado** pela água de cima, na cor dela (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
-- Ele se desenha antes da lâmina: por isso a câmera da água se põe antes da cena (`ligarReflexoDaAgua`).
+- Ele se desenha antes da lâmina: por isso a câmera da água se põe antes da cena (`ligarAguaDoQuadro`).
 - **Troncos por lago** (`troncosDoLago`): no lodo, nenhum a quatro, e na mata, até dois, pelo sorteio e pelo tamanho do lago, a `ENTRE_TRONCOS` uns dos outros e de tipos diferentes: encostado, à flor d'água, toco ou afundado (este não na água turva).
 - **O que sai da água sustenta** (`troncoQueSustenta`): é [ponte](criatura.md#contato-e-pulo-automático-r7) para quem segue o tronco ou cai do pulo nele; quem o cruza nadando passa reto, na altura da água. A cheia que o cobre desfaz a ponte; toco e afundado não são. Não abriga nem cria larva.
 - **Bicho que nada** trata o tronco e a pedra como beira a pique (`bordaComBarreiras`): o peixe em fuga dá a volta e o sapo se esconde neles. O que nasceu onde depois se montou uma pedra passa para a água ao lado (`tirarDasPedras`), e dali quase sempre vai embora: o lugar dele acabou.
@@ -114,30 +134,15 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 ### Reflexo
 
-- **Rios e lagos refletem árvore, planta baixa, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.
-- **O espelho de plantas** (`agua_espelho.ts`): antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, com o vento dele, a copa simples da sombra e uma luz só.
-  - **Um alvo para todas as águas:** na câmera ortográfica, subir a água só desloca a imagem refletida. O alvo se desenha para o nível mais baixo da tela, e cada lâmina soma o deslocamento dela. Na câmera próxima vale o nível do meio, e os outros saem aproximados.
-  - O alfa guarda a altura do que reflete. A primeira leitura a estima e a onda entorta a segunda nessa medida: o pé do junco quase não balança. A força cai de 80% no pé para 40% na copa (`FORCA`, escolha do operador): inteira, o salgueiro vira mancha verde.
-  - **Não refletem** grama, o que boia (nenúfar, vitória-régia), chão, pedra, paredão, a água das quedas nem inseto (`grupoDoEspelho`).
-  - **Ritmo** (`espelho.cada`): girando, todo quadro; andando, um sim e um não; parado, um em quatro; um salto da câmera refaz já. Andando, o alvo de um quadro atrás cai no lugar certo.
-  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`), e a mesma planta de todos os chunks vai numa chamada (`Lote`), sem vértice repetido (`gemeaDeSombra`). O que cai fora do alvo sai.
-  - **A copa vai da base para o topo** (`doAvesso`), porque aqui se olha de baixo: na [ordem da tela](arvores.md#copa-de-ramos-e-billboards), quase dobraria o pixel trabalhado.
-  - **A conta dura** até a câmera girar, andar 2 u para onde ia (`ANDAR`) ou 0,25 u para outro lado (`DESVIO`); parada, a janela é a do alvo. Só se reenvia o que mudou.
-  - O animal do jogador ficaria um passo atrás no alvo: entra pelo passe dele, refeito em todo quadro.
-  - Nada tapa o reflexo: o morro não esconde o que está atrás. Por isso a planta com a base mais de `PAREDAO` acima da água não se reflete nela: estaria no alto de um paredão.
-  - Com o rio de cima e o poço na mesma tela, ela vai ao alvo com a altura da base no alfa (negativo), e cada água decide por ela. A água bem abaixo do nível de referência fica só com o céu.
-  - Os programas dele compilam no boot e com cada chunk novo (`aquecerEspelho`).
-- **O animal na poça e na cheia** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
-  - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também o que a câmera não vê (a barriga), sem planta junto.
+- **Toda água do NATURAL reflete o céu pintado e o animal do jogador**; planta (operador) e bicho do cenário, não.
+- **O animal** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
+  - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também a barriga; a pedra ou planta rente ao corpo não o tapa.
   - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
-  - Só com água ao pé dele (`aoPeDe`). Perto de rio ou lago, o mesmo alvo serve à lâmina deles.
-  - A poça mais de 0,3 u acima dele e atrás não o mostra (`POCA_ACIMA_DELE`): o raio dela sobe, e ele está embaixo.
-  - O que estiver entre ele e a água não tapa o reflexo: uma pedra ou planta rente ao corpo não aparece na frente dele.
-- **Na cheia, rios e lagos inteiros também só refletem o céu e o animal:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar, e o espelho não desenha nada. O mesmo vale para o trecho de rio em volta de uma cratera.
+  - Só com água perto: o nível é o da que ele pisa; no seco, o do rio ou lago a até 7 u (`nivelDoRioPerto`, pela malha da lâmina) ou o da poça ao pé dele (`aoPeDe`). No rio e no lago sai a 80% (`FORCA_NO_LAGO`).
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
-**Conferir:** ⚙ › TELEPORTE › **LAGO**, numa margem com árvores, e **CACHOEIRA**, no poço; teste `agua_reflexo.spec.mjs`.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, com ela na beira e a nado, e uma poça na chuva; teste `agua_reflexo.spec.mjs`.
 
 ### Acertos da água
 
@@ -154,16 +159,13 @@ As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a o
 
 - `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos.
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
-- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
-- Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
-- `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
+- `agua-reflexo-ceu` tira o animal refletido, e só entra com rio ou lago (`algumRioOuLago`); `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
+- `agua-traco` tira o traço branco e a quarta cor do alvo, que só ele usa, e a espuma fraca da beira volta no lugar; entra com qualquer água à vista.
+- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal.
 
 **Armadilhas:**
 
 - **Nunca ler a profundidade do alvo em que se desenha:** é um laço de leitura e escrita. A cópia é outro alvo, e só no NATURAL, porque copiar no meio do quadro quebra o passe em blocos do celular.
-- **A vista espelhada não passa por `updateMatrixWorld`:** o three a decompõe, e a imagem sai trocada da esquerda para a direita. Por isso o espelho parte a vista à mão.
-- A grade do alvo do espelho fica presa ao mundo (`apontarEspelho`): solta, um terço dos pixels do reflexo mudaria a cada passo.
 - Ruído de água usa hash inteiro (`aguaHash`). O hash por seno dava cortes retos no aparelho.
 - Alvo da cena com MSAA deixa a névoa da cachoeira sem a profundidade; alvo de tamanho diferente da cópia desliga a refração e o animal.
 - Não há gelo: no inverno a água segue líquida.
@@ -228,7 +230,7 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, pedra de travessia) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
 - **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos. A ação (mergulho, pouso, peixe) é um anel.
-- **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, a linha de contato e os anéis.
+- **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, o [traço](#traço-branco) e os anéis.
 - **Custo do obstáculo:** o vértice lista as pedras ao alcance do triângulo (`PEDRAS_DO_VERTICE`) e o pixel percorre só essas, não as 12. Mudou o alcance do desenho? Rever `ALCANCE_MAX_PEDRA` e `aguaAlcanceDaPedra` (`agua_pedras_perto.test.ts` cobra).
 - Tudo usa a espuma e a inclinação da própria lâmina: nenhuma malha nem chamada a mais. A pedra de escombro de cratera não conta (desenhava círculos parados).
 - **Só o que a água corta marca** (`obstaculosNoCorte`): nada em cima de pedra ou tronco submerso, ou quase (`LIMIAR_AFUNDADO`), nem sob o tronco-ponte ou a pedra do barranco que não chega à água.

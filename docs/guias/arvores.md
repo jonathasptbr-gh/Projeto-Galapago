@@ -38,7 +38,7 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 
 - **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
 - **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
-- **Ordem dos cartões** (`doTopoParaABase`, ao montar o modelo): do mais alto para o mais baixo, na tela, na sombra e na deitada. A placa que rejeita cedo o pixel escondido poupa o de baixo. Vai o cartão inteiro, não o triângulo. O [espelho](agua.md#reflexo), que olha de baixo, usa o avesso.
+- **Ordem dos cartões** (`doTopoParaABase`, ao montar o modelo): do mais alto para o mais baixo, na tela, na sombra e na deitada. A placa que rejeita cedo o pixel escondido poupa o de baixo. Vai o cartão inteiro, não o triângulo.
 - **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve, puxado para a média (`BRILHO_MEDIO`: a copa lê como massa); por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.
 - **Recorte:** o alfa cresce com o mip, para a folha não afinar de longe.
 - **Em massa, no modo Artístico** (`COPA_EM_MASSA`, `definirCopaEmMassa`): a luz e a cor são da copa inteira, não de cada folha. Topo claro, base escura, folha quase lisa, e o recorte pega mais folha para a silhueta fechar.
