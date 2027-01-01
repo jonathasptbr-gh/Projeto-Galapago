@@ -135,7 +135,7 @@ function principal(args) {
   git('branch', destino, r.ponta);
   console.log(`${destino}: ${r.ponta.slice(0, 8)}`);
   for (const m of r.merges) console.log(`  ${m.merge.slice(0, 8)} ${m.ramo}`);
-  // Só acusa: o conjunto pode esperar pronto. Quem recusa é a mesma trava, antes do push.
+  // Só diz: o conjunto pode esperar pronto. Quem recusa, e só com a fila parada, é a mesma trava, antes do push.
   const t = spawnSync(process.execPath, [fileURLToPath(new URL('completo.mjs', import.meta.url)), 'trava'], { encoding: 'utf8' });
   console.log(`${t.stdout}${t.stderr}`.trim());
 }

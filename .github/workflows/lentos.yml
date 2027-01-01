@@ -1,8 +1,8 @@
 name: Completo
 
 # A suíte inteira e os e2e demorados, no mesmo commit que o web.yml publica, num run à parte: não seguram o site.
-# No main, com tudo verde, a versão ganha a tag `estavel-0.S.P`. Vermelho no main fecha a trava
-# (`tools/completo.mjs`): nada novo entra até o dono do lote consertar ou reverter. Num ramo, roda a pedido.
+# No main, com tudo verde, a versão ganha a tag `estavel-0.S.P`. Vermelho no main é aviso (`tools/completo.mjs`):
+# a dona do lote conserta ou reverte, e os outros seguem publicando. Num ramo, roda a pedido.
 on:
   push:
     # Sem `paths`: quem decide é o job `vez`. Um commit que não disparasse este run faria o anterior ceder a ninguém.
