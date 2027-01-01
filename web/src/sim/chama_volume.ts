@@ -57,7 +57,7 @@ export class MapaDoVolume {
       baixo[p] = (chao.canto(i, j) * (1 - u) + chao.canto(i + 1, j) * u) * (1 - w) + (chao.canto(i, j + 1) * (1 - u) + chao.canto(i + 1, j + 1) * u) * w - yBase;
       const q = macio(campo.macio, cx - 0.5, cz - 0.5), base = macio(campo.base, cx - 0.5, cz - 0.5), h = macio(campo.alta, cx - 0.5, cz - 0.5);
       const porte = porteDaChama(Math.max(h, 0.3));
-      baixo[p + 1] = Math.max(0.35, porte * 1.9 * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
+      baixo[p + 1] = Math.max(0.35, porte * 1.8 * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
       baixo[p + 2] = smoothstep(0.08, 0.5, base) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
       baixo[p + 3] = base;
     }
@@ -70,7 +70,7 @@ export class MapaDoVolume {
         baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.35 + 0.65 * k));
         baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
       }
-      if (c.baixo > 0.03) this.caixa(c.x, c.z, R / POR_METRO + 0.9, c.y, c.y + c.sobe * 1.35);
+      if (c.baixo > 0.03) this.caixa(c.x, c.z, R / POR_METRO + 0.9, c.y, c.y + c.sobe * 2.1);
       if (!c.arvore || c.copa < 0.03) continue;
       this.temCopa = true;
       const Rc = (c.raio + 0.35) * POR_METRO, meia = (c.alto * 0.52) / 2, meio = y0 + c.alto * 0.68;
@@ -82,13 +82,13 @@ export class MapaDoVolume {
         copa[p + 2] = k;
         copa[p + 3] = clamp(0.16 * c.alto + 0.5, 0.8, 2);
       }
-      this.caixa(c.x, c.z, Rc / POR_METRO + 0.9, c.y + c.alto * 0.3, c.y + c.alto + clamp(0.3 * c.alto + 1, 1.5, 3.5));
+      this.caixa(c.x, c.z, Rc / POR_METRO + 0.9, c.y + c.alto * 0.3, c.y + c.alto + clamp(0.45 * c.alto + 1, 1.5, 4.5));
     }
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       const o = z * L + x;
       if (campo.macio[o] < 0.05 || !campo.pertoDaBase[o]) continue;
       const p = ((z * POR_METRO + 1) * W + x * POR_METRO + 1) * 4, y = yBase + baixo[p];
-      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 0.95, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 1.35 + 0.2);
+      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.1, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 2.1 + 0.2);
     }
     void caixas;
   }
