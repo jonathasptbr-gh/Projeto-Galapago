@@ -176,8 +176,8 @@ export class BatidaPassada {
     if (clipe === null || clipe !== antes || !Number.isFinite(fase)) return false;
     const b = batidas[clipe];
     if (!b || fase === f0) return false;
-    // O sentido é o do caminho mais curto: de costas a fase diminui; indo para a frente, só ao virar o ciclo.
-    const frente = (fase - f0 + 1) % 1 <= 0.5, [de, ate] = frente ? [f0, fase] : [fase, f0];
+    // De costas a fase diminui, e só a passo; para a frente, o galope em quadro lento anda até 0,74 do ciclo de uma vez.
+    const frente = (fase - f0 + 1) % 1 <= 0.75, [de, ate] = frente ? [f0, fase] : [fase, f0];
     return b.some((p) => (ate < de ? p > de || p <= ate : p > de && p <= ate));
   }
   zerar(): void {

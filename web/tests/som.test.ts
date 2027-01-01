@@ -269,6 +269,11 @@ describe('sons mais sutis', () => {
     // 5 ciclos do Gallop em passos de 1/30 do ciclo, com a fase dando a volta.
     for (let i = 0; i <= 150; i++) if (b.quadro('Gallop', (i / 30) % 1, B)) n++;
     expect(n).toBe(5);
+    // O galope mais rápido, a 10 quadros por segundo, não perde passo.
+    n = 0;
+    for (let i = 0; i <= 50; i++) if (b.quadro('Gallop', (i * 0.738) % 1, B)) n++;
+    expect(n).toBe(Math.round(50 * 0.738));
+    b.zerar();
     // De costas a fase diminui, e o passo é um por ciclo do mesmo jeito.
     n = 0;
     for (let i = 150; i >= 0; i--) if (b.quadro('Gallop', (i / 30) % 1, B)) n++;

@@ -1683,7 +1683,7 @@ export class Corpo {
     return 'ok: sprint';
   }
 
-  /** Ela para onde está, vira para `alvo` e começa `oque`, que leva `dura` s. Outro comando, golpe ou salto interrompe. */
+  /** Ela larga o caminho, vira para `alvo`, chega a ele e faz `oque`, no tempo e à distância de `ela`. Outro comando, golpe ou salto interrompe. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null, ela: DefsFazer): string {
     if (this.noAr() || this.segurada()) return 'recusado: ocupada';
     this.trote = false;
@@ -1703,12 +1703,20 @@ export class Corpo {
     return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
   }
 
-  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, sempre: ela recua o que der. */
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, sempre: ela recua o que der. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
   levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
     const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px);
-    if (falta <= 0) return true;
-    const fim = add(this.pos, mul(normalized(sub(alvo, this.pos)), falta));
-    return distance(this._mundoDoPasso(mundo).limitarSegmento(this.pos, fim, SUPERFICIE), fim) <= LONGE_OFERECE_M * px;
+    if (falta <= 0 || this._naPonte) return falta <= LONGE_OFERECE_M * px;
+    const passo = mul(normalized(sub(alvo, this.pos)), falta);
+    return distance(this._rente(passo, this._mundoDoPasso(mundo)), add(this.pos, passo)) <= LONGE_OFERECE_M * px;
+  }
+
+  /** Onde ela chega com esse passo, rente ao tronco: a folga dele a deixaria longe do que caiu ao pé. */
+  _rente(passo: Vec2, mundo: Mundo): Vec2 {
+    this._semFolga = true;
+    const ate = mundo.limitarSegmento(this.pos, add(this.pos, passo), SUPERFICIE);
+    this._semFolga = false;
+    return ate;
   }
 
   /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada indo, e longe dele, desiste. */
@@ -1716,8 +1724,8 @@ export class Corpo {
     const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = this._faltaAteABoca(alvo, ela, px);
     if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
     if (Math.abs(falta) <= NA_BOCA_M * px) return false;
-    const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
-    const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, Math.sign(falta) * passo)), SUPERFICIE);
+    const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = this._naPonte ? 0 : Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
+    const novo = this._rente(mul(dir, Math.sign(falta) * passo), mundo);
     const andou = distance(novo, this.pos);
     this.pos = novo;
     if (andou > passo / 2) return true;

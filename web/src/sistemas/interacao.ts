@@ -14,7 +14,7 @@ import type { FaceDaInteracao, FatosDoCorpo, Jogo, Quadro, Sistema } from './tip
 /** De quanto em quanto (s) se procura o que ela alcança. */
 const PROCURA_S = 0.1;
 /** Ladeira acima a boca recua com o corpo: a altura se conta também do chão a isto (m) da coisa, do lado dela. Medido no modelo (`comer_perto.test.ts`). */
-export const LADEIRA_M = 1.1;
+export const LADEIRA_M = 1.2;
 /** O ícone fica isto (m) acima da coisa. */
 const ACIMA_M = 0.45;
 

@@ -35,6 +35,7 @@ beforeAll(async () => {
 /** Ela come a fruta a `d` m, no rumo `rumo` do olhar dela e a `alto` m do chão: a que distância fica o focinho na bocada, e quanto andou (m). */
 function bocada(d: number, rumo: number, alto: number, subida = 0) {
   const m = new Mesa(), pose = new PoseDoCorpo(), de = { ...m.corpo.pos }, { root } = wolf;
+  wolf.mixer.setTime(0);
   const fruta = v2(de.x + Math.cos(rumo) * d * PX, de.y + Math.sin(rumo) * d * PX), chao = (x: number): number => (x - fruta.x / PX) * Math.tan(subida);
   expect(m.comandos.interagir('comer', { ...fruta, alto })).toBe('ok: comer');
   let quanto = 0;
@@ -65,6 +66,29 @@ describe('come de perto', () => {
     // `alto` é do chão da fruta, como na conta de `sistemas/interacao`.
     const longe = [0.4, 0.2, -0.2, -0.4].flatMap((s) => [0.05, 0.3, COMER.alto_m - Math.max(0, LADEIRA_M * Math.tan(s))].flatMap((alto) => [0.7, 1, 1.3].map((d) => bocada(d, 0, alto, s).boca)));
     expect(Math.max(...longe)).toBeLessThan(LONGE_M);
+  });
+
+  it('da fruta do chão para a do galho, o pescoço não salta', () => {
+    const m = new Mesa(), pose = new PoseDoCorpo(), { root } = wolf, frente = v2(m.corpo.pos.x + COMER.boca_m * PX, m.corpo.pos.y);
+    let antes: THREE.Vector3 | null = null, maior = 0;
+    for (const alto of [0.05, 0.9]) {
+      m.comandos.interagir('comer', { ...frente, alto });
+      for (let k = 0; k < 20; k += 1) {
+        pose.soltar(root, DT, m.corpo);
+        root.position.set(0, -wolf.foot, 0);
+        root.rotation.set(0, Math.PI, 0);
+        wolf.mixer.update(DT);
+        pose.aplicar(root);
+        root.updateMatrixWorld(true);
+        focinho[0].skeleton.update();
+        const agora = lugar(focinho).clone();
+        if (antes) maior = Math.max(maior, agora.distanceTo(antes));
+        antes = agora;
+        m.quadro();
+      }
+    }
+    expect(antes!.y).toBeGreaterThan(0.6);
+    expect(maior).toBeLessThan(0.2);
   });
 
   it('com a fruta já na boca ela não sai do lugar', () => {
