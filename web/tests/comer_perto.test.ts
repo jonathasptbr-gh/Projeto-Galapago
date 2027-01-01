@@ -143,6 +143,20 @@ describe('come de perto', () => {
     }
   });
 
+  it('o tronco-ponte de que ela acabou de descer também esconde; aquele em que ela está, a pedra que ela pisa e o que só passa ao lado, não', () => {
+    const ve = (meio: number, ao: number, alem: number, mais: { altura?: number; ponte?: boolean }, desceu = false, longo = 2): boolean => {
+      const m = new Mesa(), { x, y } = m.corpo.pos;
+      colisoresDe(m.mundo).definir('flora', [{ tipo: 'tronco', a: v2(x + meio * PX, y + ao * PX), b: v2(x + meio * PX, y + (ao + longo) * PX), raio: 0.25 * PX, altura: 0.5, ...mais }]);
+      if (desceu) m.corpo._ponteSaida = colisoresDe(m.mundo).perto(m.corpo.pos, m.corpo.pos, 3 * PX)[0];
+      return m.comandos.alcanca('comer', v2(x + alem * PX, y));
+    };
+    expect(ve(0.6, -1, 1.1, { ponte: true }, true)).toBe(false);
+    expect(ve(0.1, -1, 0.5, { ponte: true })).toBe(true);
+    expect(ve(0.6, -1, 1.1, { altura: 0.05 })).toBe(true);
+    // A ponta dele a 30 cm da reta: a casca fica a 5 cm.
+    expect(ve(0.3, 0.3, 0.7, {})).toBe(true);
+  });
+
   it('com a árvore em qualquer lugar por perto, o que ela oferece ela come, e com a boca na fruta', () => {
     let come = 0, nega = 0;
     for (const d of [0.3, 0.9, 1.3, 1.7]) for (const arvore of [-0.6, 0.5, 0.8, 1.1, 1.4, 1.7]) for (const ao of [0, 0.2, 0.4, 0.6]) {

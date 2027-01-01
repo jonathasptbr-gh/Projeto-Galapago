@@ -5,6 +5,8 @@ import gestosJson from '../../dados/gestos.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { nadoDe } from '../src/corpo_view';
 import { campoAguaDaJanela, mundoDaJanela } from '../src/mundo_chunks';
+import type { FormaCaida } from '../src/sim/caidas';
+import { colisorDaForma } from '../src/sim/contato';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
@@ -31,6 +33,8 @@ function noLago(semente: number) {
     },
     mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], pontes: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [],
   };
+  const troncos: FormaCaida[] = [];
+  Object.assign(j.cena, { pontes: () => troncos, colisoresCorpo: () => troncos.map((t) => colisorDaForma(t)) });
   const jogo = j as unknown as Jogo, chao = criarChao(jogo);
   Object.assign(j, { chao });
   const criatura = criarCriatura(jogo);
@@ -47,6 +51,13 @@ function noLago(semente: number) {
   corpo.olhar = v2(1, 0);
   return {
     corpo, criatura, dedo, fundura, agora: () => ms,
+    /** Um tronco do lago, de través, a `d` px à frente dela; devolve a altura do topo. */
+    tronco(d: number): number {
+      const l = chao.local(v2(corpo.pos.x + corpo.olhar.x * d, corpo.pos.y + corpo.olhar.y * d)), y = chao.lamina(l.x, l.y), { x, y: z } = corpo.olhar;
+      troncos.push({ tipo: 'antiga', x0: l.x - z * 1.5, y0: y, z0: l.y + x * 1.5, x1: l.x + z * 1.5, y1: y, z1: l.y - x * 1.5, raio: 0.25, altura: 0.1, naAgua: true });
+      return y + 0.25;
+    },
+    altura(): number { const l = chao.local(corpo.pos); return chao.doCorpo(l.x, l.y, criatura.nado()); },
     quadro(): void { ms += DT * 1000; dedo.decidir(ms); chao.passo(Q); criatura.passo(Q); },
     /** O apoio dela menos o que ele seria por cima da água, e dentro dela. */
     apoio() {
@@ -98,5 +109,27 @@ describe.each([42, 7, 3])('o joystick no lago (semente %i)', (semente) => {
     expect(corpo.pos.x).toBeLessThan(caiu.x - PX / 2);
     expect(criatura.correSobreAgua()).toBe(false);
     if (c.fundura(corpo.pos) > 0.21) expect(c.apoio().dentro).toBeCloseTo(0, 6);
+  });
+
+  it('o bote a põe em cima do tronco do lago, e o joystick a tira dali para a água', () => {
+    const c = noLago(semente), { corpo } = c;
+    for (let n = 0; n < 15 / DT && c.fundura(corpo.pos) < 0.21; n++) {
+      if (!n) { c.dedo.baixar(1, v2(100, 600), c.agora()); c.dedo.mover(1, v2(100 + RAIO, 600), c.agora()); }
+      c.quadro();
+    }
+    c.dedo.soltar(1, v2(100 + RAIO, 600), v2(100 + RAIO, 600), c.agora());
+    for (let n = 0; n < 1 / DT; n++) c.quadro();
+    const topo = c.tronco(corpo.comprimentoBote());
+    c.quadro();
+    expect(c.altura()).toBeLessThan(topo - 0.1);
+    expect(c.criatura.comandos.pular()).toBe('ok: bote');
+    for (let n = 0; n < 2 / DT; n++) c.quadro();
+    expect(c.altura()).toBeCloseTo(topo, 1);
+    const de = { ...corpo.pos };
+    c.dedo.baixar(1, v2(300, 600), c.agora());
+    c.dedo.mover(1, v2(300 - RAIO, 600), c.agora());
+    for (let n = 0; n < 1 / DT; n++) c.quadro();
+    expect(corpo.pos.x).toBeLessThan(de.x - PX);
+    expect(c.altura()).toBeLessThan(topo - 0.1);
   });
 });

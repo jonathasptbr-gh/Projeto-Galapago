@@ -1708,7 +1708,8 @@ export class Corpo {
   levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
     const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px), lim = this.limitesContato();
     // A boca vai à frente do corpo: sem isto ela passaria por dentro do tronco fino em que o corpo encosta.
-    if (colisoresDe(mundo).perto(this.pos, alvo, 0).some((c) => this._raioContato(mundo, c, lim) > 0 && noMeio(this.pos, alvo, c))) return false;
+    const barra = (c: Colisor): boolean => (c.tipo === 'arvore' ? this._raioContato(mundo, c, lim) > 0 : c.altura > lim.passaPorCima && !this._emCimaDe(c));
+    if (colisoresDe(mundo).perto(this.pos, alvo, 0).some((c) => barra(c) && noMeio(this.pos, alvo, c))) return false;
     if (falta <= 0 || this._naPonte) return falta <= LONGE_OFERECE_M * px;
     const passo = mul(normalized(sub(alvo, this.pos)), falta);
     return distance(this._rente(passo, this._mundoDoPasso(mundo)), add(this.pos, passo)) <= LONGE_OFERECE_M * px;
@@ -1897,6 +1898,11 @@ export class Corpo {
     return m;
   }
 
+  /** Ela está de pé nesta pedra da travessia ou neste tronco-ponte, suba como suba? Dele ela sai para qualquer lado. */
+  _emCimaDe(c: Colisor): boolean {
+    return c === this._naPonte || (!!(c.passo || c.ponte) && distanciaAoEixo(this.pos, c) < c.raio);
+  }
+
   /** Raio inflado (px) do colisor para ESTE corpo agora; 0 = ela passa. */
   _raioContato(mundo: Mundo, c: Colisor, lim: Limites, semFolga = this._correndo() || this._semFolga): number {
     const px = mundo.celulaPx;
@@ -1908,6 +1914,7 @@ export class Corpo {
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima) return 0;
+    if (this._emCimaDe(c)) return 0;
     if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
     if (c.ponte && this._podePonte(c, px)) return 0;

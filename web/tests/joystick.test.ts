@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import acoes from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
+import { colisoresDe } from '../src/sim/contato';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, sub, v2 } from '../src/sim/vec';
@@ -64,6 +65,20 @@ describe('o primeiro dedo', () => {
     expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
     expect(m.pedidos).not.toContain('tracar');
     expect(m.corpo.emRota()).toBe(false);
+  });
+  it('caída do bote na pedra da travessia ou no tronco-ponte, fora do meio, sai deles para qualquer lado; de fora, eles barram', () => {
+    for (const [tipo, longo] of [['pedra', 0], ['tronco', 60]] as const) for (const fora of [-7, 0, 7]) for (let k = 0; k < 8; k++) {
+      const m = new Dedos(), { x, y } = m.corpo.pos, c = v2(x + fora, y), a = (k * Math.PI) / 4;
+      colisoresDe(m.mundo).definir('flora', [{ tipo, a: v2(c.x, c.y - longo), b: v2(c.x, c.y + longo), raio: 12, altura: 0.5, ...(longo ? { ponte: true } : { passo: true }) }]);
+      m.andando(Math.cos(a) * RAIO, Math.sin(a) * RAIO);
+      m.rodar(1);
+      expect(distance(m.corpo.pos, v2(x, y)), `${tipo} ${fora} ${k}`).toBeGreaterThan(40);
+    }
+    const m = new Dedos(), { x, y } = m.corpo.pos;
+    colisoresDe(m.mundo).definir('flora', [{ tipo: 'pedra', a: v2(x + 40, y), b: v2(x + 40, y), raio: 12, altura: 0.5, passo: true }]);
+    m.andando();
+    m.rodar(1);
+    expect(m.corpo.pos.x).toBeLessThan(x + 28);
   });
   it('tremendo na beira, não liga e desliga a marcha', () => {
     const m = new Dedos().andando(L.toque_max_px + 0.6);
@@ -188,7 +203,12 @@ describe('o segundo dedo, com ela andando', () => {
     m.rodar(SEGURAR + 1);
     const corria = m.anda(1 / 60).v;
     m.soltarOutro();
-    expect(m.anda(1 / 60).v).toBeGreaterThan(corria * 0.85);
+    // O tranco viria no 2º quadro, não no 1º.
+    for (let k = 0, antes = corria; k < 4; k++) {
+      const { v } = m.anda(1 / 60);
+      expect(v).toBeGreaterThan(antes * 0.85);
+      antes = v;
+    }
     m.rodar(0.6);
     expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
   });
