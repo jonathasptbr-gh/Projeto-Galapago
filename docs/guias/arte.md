@@ -99,7 +99,7 @@ Arquivos: `sim/mapa/terra_nua.ts`, `terra_view.ts`, `sim/chao_restos.ts`, `sim/m
 - A clareira de terra e a trilha de bicho são o mesmo chão (`terraNua`): grama, peças, passo e pegada leem dali. Na margem a grama baixa, rareia e avança em moitinhas (`tufoNaTerra`), pela [borda da beira](beira.md#grama-na-beira). Na montanha a clareira segue a da [rocha](render.md).
 - **A cor é a do lugar** (`terraDoLugar`; operador): marrom seco no campo, mais escura e fofa na mata fechada, sem esconder a pedra e o graveto, acinzentada perto da rocha. Sai dos pesos do bioma e do tom no vértice, sem emenda. Na chuva escurece, e clareia ao secar.
 - **Pintado** é só o que está preso: torrão, rachadura e raiz (operador). **Solto é peça em 3D:** cascalho, pedra pequena, pedra maior meio enterrada e graveto, sorteados por célula no lote da grama; uma malha por chunk, sem sombra própria. A folha vai com as [folhas no chão](clima.md#folhas-no-chão).
-- **Reage a ela** (`TerraSolta`): a pata espalha o cascalho, rola a pedra pequena, empurra o graveto fino e parte o grosso, com estalo; o sopro do pulo e a rajada levam o miúdo. A pedra maior não se mexe nem barra. Tudo fica onde parou. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
+- **Reage a ela** (`TerraSolta`): a pata espalha o cascalho, rola a pedra pequena, empurra o graveto fino e parte o grosso, com estalo; o sopro e a rajada levam o miúdo. A pedra maior não se mexe nem barra. Tudo fica onde parou. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
 
 ## Pedras soltas
 
