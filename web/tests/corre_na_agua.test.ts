@@ -28,7 +28,7 @@ function montar(mapa: ReturnType<typeof gerarJanela>) {
       origem: { x: mapa.origem[0], y: mapa.origem[1] }, mapa, agua: campoAguaDaJanela(mapa, aguaJson),
       mundo: mundoDaJanela(mapa, terrenosJson as never, { arvores: [] } as never), superficie: { fatorVelocidade: () => 1 },
     },
-    mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [],
+    mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], pontes: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [],
   };
   const jogo = j as unknown as Jogo, chao = criarChao(jogo);
   Object.assign(j, { chao });
