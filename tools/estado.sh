@@ -81,7 +81,15 @@ if (process.env.CI === '1') {
     if (!runs.length) { console.log(`CI do HEAD ${curto(head)}: nenhum run (commit fora do remoto ou fora dos gatilhos do workflow)`); return; }
     for (const x of runs) {
       console.log(`CI do HEAD ${curto(head)}: ${x.name} #${x.run_number} ${x.status}/${x.conclusion ?? '-'} (${x.event}) — ${x.html_url}`);
-      console.log(`CI do HEAD, ${ehCompleto(x) ? 'completo' : 'segura o site'}: ${situacao(x, await jobsDe(api, x))}`);
+      const jobs = await jobsDe(api, x);
+      console.log(`CI do HEAD, ${ehCompleto(x) ? 'completo' : 'segura o site'}: ${situacao(x, jobs)}`);
+      if (ehCompleto(x)) continue;
+      // O aviso de web/tests/apoio/casos_lentos.ts: na página do run ninguém o lê.
+      for (const j of jobs.filter((j) => /^testes/.test(j.name) && j.conclusion)) {
+        for (const a of await api(`check-runs/${j.id}/annotations?per_page=50`)) {
+          if (/arquivo\(s\) do grupo rápido/.test(a.title ?? '')) console.log(`grupo rápido engordou: ${a.title} — ${a.message.replaceAll('\n', ' · ')}`);
+        }
+      }
     }
   });
   // O HEAD pode ser só documentação, ou ter cedido a vez: vale a última rodada que correu.
@@ -134,7 +142,7 @@ if (process.env.METRICAS === '1') {
 }
 if (resumo) {
   console.log = logOriginal;
-  const assuntos = /^(CI do HEAD|completo|trava|última estável|site serve|(último )?deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
+  const assuntos = /^(CI do HEAD|grupo rápido|completo|trava|última estável|site serve|(último )?deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
   for (const l of capturado.filter((x) => assuntos.test(x))) logOriginal('  ' + l);
 }
 EOF

@@ -84,7 +84,8 @@ jobs:
         run: tools/bench.sh
 
   # O grupo rápido da suíte, em pedaços de mesmo tempo (web/tests/apoio/partes.ts): arquivo
-  # novo entra nele sozinho. Os pesados rodam no completo.
+  # novo entra nele sozinho, e o que passa de 10 s sai num aviso do run, sem reprovar. Os pesados rodam no completo.
+  # Dois pedaços: num só, a suíte demoraria mais que o build com o e2e rápido, que correm ao lado.
   testes:
     needs: mudancas
     if: needs.mudancas.outputs.so_docs != 'true'

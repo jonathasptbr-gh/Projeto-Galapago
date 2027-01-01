@@ -219,7 +219,7 @@ function opcoes(argv) {
 }
 
 /** O que mudou da base (o ponto comum com o HEAD) até o que está no disco, com os arquivos novos. */
-function mudado(base) {
+export function mudado(base) {
   const de = git('merge-base', base, 'HEAD').trim();
   const linhas = linhasDoDiff(git('diff', '-U0', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', de));
   for (const f of git('ls-files', '-o', '--exclude-standard', '-z').split('\0').filter(Boolean)) {
@@ -229,11 +229,14 @@ function mudado(base) {
   return { de, linhas, nomes: [...nomes] };
 }
 
+/** O código, os testes e as ferramentas que estão no disco: nome → texto, o que o `alcance` lê. */
+export const lerTextos = () => new Map(git('ls-files', '-co', '--exclude-standard', '-z').split('\0')
+  .filter(f => (ehCodigo(f) || /^(web\/tests|tools)\/.*\.(ts|mjs)$/.test(f)) && fs.existsSync(path.join(RAIZ, f))).map(f => [f, fs.readFileSync(path.join(RAIZ, f), 'utf8')]));
+
 async function quebrar(o, pasta) {
   const linhas = o.em.length ? new Map() : mudado(o.base).linhas;
   for (const e of o.em) { const s = linhas.get(e.arquivo) ?? new Set(); for (let i = e.ini; i <= e.fim; i++) s.add(i); linhas.set(e.arquivo, s); }
-  const textos = new Map(git('ls-files', '-co', '--exclude-standard', '-z').split('\0')
-    .filter(f => (ehCodigo(f) || /^(web\/tests|tools)\/.*\.(ts|mjs)$/.test(f)) && fs.existsSync(path.join(RAIZ, f))).map(f => [f, fs.readFileSync(path.join(RAIZ, f), 'utf8')]));
+  const textos = lerTextos();
   const testesDe = alcance(textos);
   const todas = [...linhas].filter(([f]) => ehCodigo(f) && textos.has(f)).flatMap(([f, s]) => quebras(f, textos.get(f), l => s.has(l)).map(q => ({ arquivo: f, ...q })));
   if (!todas.length) return console.log('quebra: nenhuma linha de código mudada que dê para estragar');

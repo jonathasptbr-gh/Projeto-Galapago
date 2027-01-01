@@ -51,7 +51,7 @@ jobs:
       - uses: ./.github/actions/build
 
   # A suíte do Vitest inteira, sem o corte do grupo rápido, em pedaços de mesmo tempo. O arquivo mais longo
-  # (~7 min) é o piso: mais partes não encurtam.
+  # (~9 min) é o piso: mais partes não encurtam.
   testes:
     needs: vez
     if: needs.vez.outputs.vez == 'roda'

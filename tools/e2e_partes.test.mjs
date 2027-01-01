@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { TEMPO_NOVO, atualizar, conferirTotal, escolher, lerLista, lerTempos, lerTemposSuite, medias, repartir, separar } from './e2e_partes.mjs';
+import { TEMPO_NOVO, atualizar, comSuite, conferirTotal, escolher, lerLista, lerTempos, lerTemposSuite, medias, repartir, separar } from './e2e_partes.mjs';
 
 const T = (nome) => `[chromium] › ${nome}`;
 
@@ -72,6 +72,15 @@ test('medir só um grupo não apaga o tempo dos outros: sem ele, o pesado virari
   const novos = [['b.test.ts', 40], ['b.test.ts', 60], ['c.test.ts', 4], ['novo.test.ts', 12], ['de_outro_ramo.test.ts', 90]];
   const existe = (t) => !['sumiu.test.ts', 'de_outro_ramo.test.ts'].includes(t);
   assert.deepEqual(atualizar(velhos, novos, existe, 10), { 'a.test.ts': 400, 'b.test.ts': 50, 'novo.test.ts': 12 });
+});
+
+test('a medida usa as últimas rodadas que correram a suíte, e pula as de documentação', () => {
+  const jobs = { 9: [['mudancas', 'success'], ['testes', 'skipped']], 8: [['testes (1)', 'failure'], ['testes (2)', 'success']], 7: [['vez', 'success']], 6: [['testes (1)', 'success']], 5: [['testes', 'success']] };
+  const vistos = [];
+  const de = (run) => { vistos.push(run); return jobs[run].map(([name, conclusion]) => ({ name, conclusion })); };
+  assert.deepEqual(comSuite([9, 8, 7, 6, 5], de, 2), [8, 6]);
+  assert.deepEqual(vistos, [9, 8, 7, 6], 'não consulta além do que precisa');
+  assert.deepEqual(comSuite([9, 7], de, 2), []);
 });
 
 test('o completo roda todo arquivo de teste; o rápido, todos menos os de tempo medido', async () => {

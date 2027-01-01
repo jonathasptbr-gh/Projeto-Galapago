@@ -56,7 +56,11 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   const run = { id: 70, head_sha: sha, name: 'web', run_number: 7, status: 'completed', conclusion: 'success', event: 'push', html_url: 'https://exemplo.invalid/7' };
   const rotas = {
     '/actions/runs': { workflow_runs: [run] },
-    '/actions/runs/70/jobs': { jobs: [job('gate', 'success'), job('publicar', 'success')] },
+    '/actions/runs/70/jobs': { jobs: [job('gate', 'success'), { ...job('testes (1)', 'success'), id: 700 }, job('publicar', 'success')] },
+    '/check-runs/700/annotations': [
+      { title: '', annotation_level: 'warning', message: 'Node.js 20 is deprecated.' },
+      { title: '1 arquivo(s) do grupo rápido com 10 s ou mais', annotation_level: 'warning', message: 'rodar x\n12.0 s  tests/a.test.ts' },
+    ],
     '/actions/workflows/lentos.yml/runs': { workflow_runs: [lento(75, 'e', 'queued'), lento(74, 'd', 'in_progress'), lento(73, 'c', 'success'), lento(72, 'b', 'cancelled'), lento(71, 'f', 'success')] },
     '/actions/runs/75/jobs': { jobs: [] },
     '/actions/runs/74/jobs': { jobs: [job('vez', 'success'), job('e2e (1)', null)] },
@@ -70,6 +74,8 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   const r = await rodarCom(rotas, '--ci', '--resumo');
   assert.match(r.stdout, /CI do HEAD \w+: web #7 completed\/success/);
   assert.match(r.stdout, /segura o site: verde/);
+  assert.match(r.stdout, /grupo rápido engordou: 1 arquivo\(s\) .* — rodar x · 12\.0 s  tests\/a\.test\.ts/);
+  assert.doesNotMatch(r.stdout, /deprecated/);
   assert.match(r.stdout, /no main, eeeeeee: na fila/);
   assert.match(r.stdout, /no main, ddddddd: correndo/);
   assert.doesNotMatch(r.stdout, /ccccccc/, 'a que cedeu a vez não conta');

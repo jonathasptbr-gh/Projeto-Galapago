@@ -45,3 +45,5 @@ cd web
 if [ "$parte" = tudo ]; then pnpm test; fi
 if [ "$parte" = enxuto ]; then GALAPAGO_SUITE=rapidos pnpm test; fi
 pnpm build
+# Os pesados não seguram o site: quem fecha o lote roda os do assunto. Só informa.
+if [ "$parte" = enxuto ]; then node ../tools/pesados.mjs || true; fi
