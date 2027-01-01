@@ -104,15 +104,15 @@ export async function ultimaEstavel(api) {
   return tags[0] ?? null;
 }
 
-/** Item ou parágrafo que começa por "Fila parada" e dois-pontos ou travessão, com qualquer marcador e negrito: o que se escreve às pressas também para. */
-const LINHA_PARADA = /^(?:[^\S\n]*(?:[-*+>]|#+|\d+[.)])[^\S\n]+|(?!\s))[^\p{L}\p{N}`"'“«\n]*fila[^\S\n]+parada(?:[*_]|[^\S\n])*(?:\([^)\n]*\))?(?:[*_]|[^\S\n])*[:—–-](.*)$/miu;
+/** Item ou parágrafo que começa por "Fila parada" e pontuação (ou um negrito que acaba em dois-pontos), com qualquer marcador e negrito: o que se escreve às pressas também para. */
+const LINHA_PARADA = /^(?:[^\S\n]*(?:[-*+>]|#+|\d+[.)])[^\S\n]+|(?!\s))[^\p{L}\p{N}`"'“«\n]*fila[^\S\n]+parada(?:[^*\n]*:(?=\*\*)|(?:[*_]|[^\S\n])*(?:\([^)\n]*\))?(?:[*_]|[^\S\n])*[:—–.,!-])(.*)$/miu;
 
 /**
- * O motivo da fila parada, ou `null`. Só vale a linha do §Agora: a menção no meio de um texto (ou na continuação recuada
- * de um item), entre crases, em bloco de código ou em comentário, não. Roadmap sem §Agora é falha, não "livre".
+ * O motivo da fila parada, ou `null`. Só vale a linha do §Agora: a menção no meio de um texto (ou em linha recuada sem
+ * marcador, a continuação de um item), entre crases, em bloco de código ou em comentário, não. Roadmap sem §Agora é falha, não "livre".
  */
 export function filaParada(roadmap) {
-  const visivel = roadmap.replace(/\r/g, '').replace(/^ *(`{3,}|~{3,})[\s\S]*?^ *\1.*$/gm, '').replace(/^ *<!--[\s\S]*?-->/gm, '');
+  const visivel = roadmap.replace(/\r/g, '').replace(/^ *(`{3,}|~{3,})[\s\S]*?^ *\1.*$/gm, '').replace(/(?<!`)<!--[\s\S]*?-->/g, '');
   const agora = visivel.split(/^## /m).slice(1).find((s) => /^Agora *\n/.test(s));
   if (agora === undefined) throw new Error('o roadmap do main não tem a seção Agora');
   const m = agora.match(LINHA_PARADA);
