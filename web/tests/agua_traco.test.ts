@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { comAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
+import { GLSL_DOBRA } from '../src/agua_dobra';
 import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
@@ -74,15 +75,18 @@ describe('a conta do traço', () => {
     // E a do animal que entra na água, de lado e da cabeça à cauda.
     const animal = new Glsl(`${trecho(fragmentShader, '#include <common>', '#include <color_fragment>')}
       float alvo() {
-        tracoObjeto = 1.0;
+        tracoCorpo = tracoContorno = 1.0;
         ${trecho(fragmentShader, 'vec2 rel = vAguaXZ - uAguaCriatura.xy;', 'float contato = max(curto')}
-        return tracoObjeto;
+        return tracoContorno;
       }`, ['BEIRA_VIVA', CHAVE_DO_TRACO]).por({ uAguaCriaturaDir: [1, 0], uAguaPatas: [9, 9, 9, 9, 9, 9, 9, 9], uAguaTempo: 0 });
     for (const [eixo, meio] of [[[0, 1], 0.22], [[1, 0], 0.5]] as const) {
-      const branco = (z: number): number => { animal.por({ uAguaCriatura: [0, 0, z, 0] }); return largura(meio, (d) => animal.por({ vAguaXZ: eixo.map((e) => e * (meio + d)) }).funcao<number>('alvo')()); };
+      const branco = (z: number, nada = 0): number => { animal.por({ uAguaCriatura: [0, 0, z, 1], uAguaNado: [1, 0, nada] }); return largura(meio, (d) => animal.por({ vAguaXZ: eixo.map((e) => e * (meio + d)) }).funcao<number>('alvo')()); };
       const fora = branco(1);
       expect(fora).toBeGreaterThan(0.02);
       for (const z of [0.95, 0.9, 0.86, 0.8, 0.5, 0.2]) expect(branco(z), `animal, z ${z}`).toBeLessThan(fora * 1.3);
+      // E quando ela para de nadar, ele volta do meio para fora.
+      expect(branco(1, 1)).toBe(0);
+      for (let nada = 0.1; nada < 1; nada += 0.1) expect(branco(1, nada), `nada ${nada}`).toBeLessThan(fora * 1.3);
     }
   });
 
@@ -97,8 +101,7 @@ describe('a conta do traço', () => {
     const [somaM, escalaM] = pega(GRAVA_AGUA_MENOR, /\(margemMenor \+ ([\d.]+)\) \/ ([\d.]+), gl_FragColor\.a/), [voltaM, tiraM] = pega(FRAGMENTO_COMPOR, /float margem = d\.b \* inv \* ([\d.]+) - ([\d.]+)/);
     expect([voltaM, tiraM]).toEqual([escalaM, somaM]);
     expect(escalaM - somaM).toBeCloseTo(MARGEM_MAX_NO_ALVO);
-    // Os canais g e b são os livres, em zero.
-    expect(pega(FRAGMENTO_COMPOR, /tAguaT, uv\)\.r \* inv \* ([\d.]+);/)).toEqual(pega(GRAVA_AGUA_MENOR, /saiT = vec4\(tracoObjeto \/ ([\d.]+), 0\.0, 0\.0, gl_FragColor\.a\)/));
+    expect(pega(FRAGMENTO_COMPOR, /min\(riscos\.r, 0\.5\) \* ([\d.]+);/)).toEqual(pega(GRAVA_AGUA_MENOR, /\? tracoObjeto \/ ([\d.]+) :/));
     expect(em(MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO).max).toBe(0);
   });
 });
@@ -137,9 +140,15 @@ describe('o traço nos materiais', () => {
   });
 
   it('o passe que compõe lê o alvo dentro da chave, e a derivada vem antes de todo desvio', () => {
-    const i = FRAGMENTO_COMPOR.indexOf('float objeto = texture2D(tAguaT, uv)'), desvio = FRAGMENTO_COMPOR.indexOf('if (traco > 0.0)');
+    const i = FRAGMENTO_COMPOR.indexOf('vec3 riscos = texture2D(tAguaT, uv)'), main = FRAGMENTO_COMPOR.slice(FRAGMENTO_COMPOR.indexOf('void main'));
     expect(FRAGMENTO_COMPOR.lastIndexOf(`#ifdef ${CHAVE_DO_TRACO}`, i)).toBeGreaterThan(FRAGMENTO_COMPOR.indexOf('void main'));
-    expect(FRAGMENTO_COMPOR.indexOf('fwidth(')).toBeGreaterThan(i);
-    expect(FRAGMENTO_COMPOR.indexOf('fwidth(')).toBeLessThan(desvio);
+    // Nenhuma derivada dentro de chaves: nem na conta do traço e do rastro, nem num `if` do `main`.
+    expect(GLSL_TRACO + GLSL_DOBRA).not.toMatch(/fwidth|dFd[xy]/);
+    let fundo = 0;
+    for (const m of main.matchAll(/[{}]|fwidth|dFd[xy]/g)) {
+      if (m[0] === '{') fundo++;
+      else if (m[0] === '}') fundo--;
+      else expect(fundo, m[0]).toBe(1);
+    }
   });
 });

@@ -22,7 +22,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 | refração do leito | sim | não |
 | cáustica | sim | não |
 | reflexo | o animal do jogador e o céu | nenhum |
-| [traço branco](#traço-branco) | sim | não: a linha dela é outra |
+| [traço branco](#traço-branco) e [rastro](#rastro-e-obstáculos) em dobras | sim | não: a linha e a espuma dela são outras |
 | ondulação da margem | sim | sim |
 
 ### Em menos pixels
@@ -34,8 +34,8 @@ Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem out
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 
 1. **`agua_prof`:** a profundidade da cena vai ao alvo menor, a mais longe de cada bloco. A pedra só apaga a água onde o bloco inteiro é pedra, e a cor dela nunca entra no alvo.
-2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K, o desvio da refração com a distância à margem e, na quarta cor (`tAguaT`), a distância ao que sai da água.
-3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê tudo com filtro, lê o fundo desviado, recorta a margem pela distância e risca o [traço](#traço-branco).
+2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K, o desvio da refração com a distância à margem e, na quarta cor (`tAguaT`), a distância ao que sai da água e o [rastro](#rastro-e-obstáculos).
+3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê tudo com filtro, lê o fundo desviado, recorta a margem pela distância e risca o [traço](#traço-branco) e o rastro.
 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
 - **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela), a até 3 pixels dela: é o alcance do filtro, um pixel do alvo menor.
@@ -64,7 +64,6 @@ Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta d
 - **Na beira** são dois: o da margem e, às vezes, um mais fraco para dentro. A quebra anda devagar ao longo deles. Em volta da pedra na água parada, ele é a linha de contato. Na corrente, a [espuma do obstáculo](#rastro-e-obstáculos) continua.
 - **Onde não entra** (`aguaTracoOnde`): na água branca, na corredeira e na poça de chuva; na água turva fica fraco. O que afunda o leva para dentro de si, até sumir.
 - **Custo:** a conta só roda na faixa do fio (`DA_MARGEM`) e a menos de 0,16 u de um objeto.
-- **Campo livre:** na quarta cor, os canais g e b vão em zero. Desenho novo que precise sair nítido grava ali a distância até a borda dele.
 
 **Armadilhas:**
 
@@ -147,9 +146,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 ### Acertos da água
 
 - a lâmina da grade é turva no pântano (`turbidezDoRelevo`): a cratera e a faixa alagada não ficam cristalinas;
-- na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade);
-- na cheia, o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa;
-- os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
+- na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade), e o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa. Os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
 
 **Conferir:** ⚙ › TELEPORTE › **PÂNTANO** e abrir uma cratera na água; teste `agua_desenho_grade.test.ts`.
 
@@ -157,10 +154,10 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
-- `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos.
+- `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos (o rastro em dobras fica).
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - `agua-reflexo-ceu` tira o animal refletido, e só entra com rio ou lago (`algumRioOuLago`); `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
-- `agua-traco` tira o traço branco e a quarta cor do alvo, que só ele usa, e a espuma fraca da beira volta no lugar; entra com qualquer água à vista.
+- `agua-traco` tira juntos o traço branco, o rastro em dobras e a quarta cor do alvo, que só eles usam, e mede quanto ela pesa na memória da placa; a espuma fraca da beira e a do V voltam no lugar; entra com qualquer água à vista.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal.
 
 **Armadilhas:**
@@ -225,11 +222,14 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 
 ## Rastro e obstáculos
 
-Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agua_correnteza.ts`, `sim/altura_corpo.ts`
+Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agua_correnteza.ts`, `agua_dobra.ts`, `sim/altura_corpo.ts`
 
 - **Rastro:** o corpo solta um epicentro a cada `PASSO_EPICENTRO`, pela velocidade relativa à água: parado na corrente também faz V. Os peixes usam a mesma lista. O tempo é o do passo da física (`tempoDoPasso`), igual a 60, 90 ou 120 Hz.
 - **Altura dela:** na troca de apoio (chão, tronco-ponte, pedra de travessia) o corpo vai até a altura nova em ~`TROCA_APOIO_S`, sem salto (`AlturaDoCorpo`).
-- **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos. A ação (mergulho, pouso, peixe) é um anel.
+- **V do animal:** dois braços contínuos. `rastroNaTela` acha em cada epicentro o ponto em que o círculo da onda toca cada braço, e o shader liga os vizinhos, sem quina no Natural (`suavizarBracos`). A ação (mergulho, pouso, peixe) é um anel. A largura do V e a da trilha seguem o `porte` do corpo.
+- **No NATURAL, dobras e trilha** (operador; `agua_dobra`): cada braço e cada anel é vidro, de fios finos, que entorta o fundo. Domina a espuma atrás: manchas rasgadas (`aguaFitas`) que viram tufos e riscos e somem em 3 s. Nadando (`avancarNado`), o contorno some. No ARTÍSTICO, o V é espuma.
+  - **Nítidas como o traço:** a gêmea grava na quarta cor a distância até a crista (g), a força (b) e, na metade de cima do r, a trilha; `aguaRastro` corta no pixel cheio, só perto dele, sem chamada nem triângulo.
+  - **Onde some** (`FECHA_DOBRA`): em volta da pedra e do tronco, que ele contorna, na margem e na água rasa; a pata que só molha quase não o faz, e na turva é fraco. Na água branca, na corredeira e na poça fica só a espuma de sempre.
 - **Obstáculo** (`LACO_OBSTACULOS`): a espuma da pedra e do tronco quase some na face em que a corrente bate e alonga rio abaixo; dois braços do V saem dos ombros da seção. Na água parada, o [traço](#traço-branco) e os anéis.
 - **Custo do obstáculo:** o vértice lista as pedras ao alcance do triângulo (`PEDRAS_DO_VERTICE`) e o pixel percorre só essas, não as 12. Mudou o alcance do desenho? Rever `ALCANCE_MAX_PEDRA` e `aguaAlcanceDaPedra` (`agua_pedras_perto.test.ts` cobra).
 - Tudo usa a espuma e a inclinação da própria lâmina: nenhuma malha nem chamada a mais. A pedra de escombro de cratera não conta (desenhava círculos parados).
@@ -239,15 +239,15 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - `fervuraSubmersa` não tem desenho: diz qual pedra está submersa, e essa não marca a lâmina.
 - **Quantos aparecem:** até `MAX_EPICENTROS_AGUA` e `MAX_OBSTACULOS_AGUA`; a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`).
 
-**Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada. Testes `agua_rastro_fixo`, `agua_corte`, `esteira_na_agua` e `altura_corpo`.
+**Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada. Testes `agua_dobra`, `agua_rastro_fixo`, `agua_corte`, `esteira_na_agua` e `altura_corpo`.
+
+**Armadilha:** a distância à crista salta onde a mais perto troca ou acaba, e o filtro riscaria um fio falso: no fim da faixa a força já é zero (`aguaDobraJunta`); no cruzamento, quem compõe apaga o que anda mais que o mundo (`aguaRastro`; o `agua_dobra.test.ts` cobra os dois).
 
 **Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. Defeito do rastro já escapou do render por software: aprovar só no aparelho.
 
 ### Retoques da água
 
 Arquivos: `sim/boia_rastro.ts`, `poca_grama.ts`
-
-Nenhum dos dois põe malha nem chamada a mais.
 
 - **Vitória-régia reage:** nenúfar, agrião e folhas caídas, presos por um talo, tombam e afundam na borda tocada, giram um pouco e voltam balançando no lugar (`corpoNaBoia`: a mola é do lugar tocado; a folha longe dela não faz a conta). Afastar a folha inteira foi recusado.
 - **Com as ondas** elas também sobem e descem: as dos epicentros (`ondasDaBoia`), do animal, do peixe e do sapo.

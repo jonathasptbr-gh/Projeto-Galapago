@@ -10,7 +10,7 @@ export const CHAVE_DO_TRACO = 'AGUA_TRACO';
 /** Onde o traço existe (u): a faixa de distância da margem e até quanto de um objeto. Fora das duas a conta não roda. */
 const DA_MARGEM = [0.04, 0.53] as const, DO_OBJETO = 0.16;
 /** O maior valor de cada distância que cabe no alvo de 8 bits (u). A da margem tem de passar da faixa. */
-export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.5;
+export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.25;
 
 /**
  * No programa que calcula a água: a distância ao objeto mais perto, que os laços do contato baixam; 1: longe.
