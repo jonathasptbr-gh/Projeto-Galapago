@@ -1,0 +1,118 @@
+/** A borda do gramado na beira: a grama não é cortada na água e na lama, ela se desfaz em tufos que tombam para fora. */
+import { describe, expect, it } from 'vitest';
+import { beirada, fiosSoltos, painelNaBorda } from '../src/sim/grama_borda';
+import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
+import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { margemDaGramaNaArea, type MargemDaGrama } from '../src/sim/mapa/margem_grama';
+import { gramaNaBorda } from '../src/sim/grama_lote';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+
+const SEMENTES = [42, 7, 2024];
+
+describe('a borda do gramado, num meio plano', () => {
+  // Gramado em x < 0, lama além; água a partir de x = 0,9.
+  const grama = (x: number): boolean => x < 0, seco = (x: number): boolean => x < 0.9;
+
+  it('a borda só alcança 1,2 u, cresce até a linha e aponta para fora', () => {
+    expect(beirada(grama, -1.25, 3).perto).toBe(0);
+    let antes = 0;
+    for (const x of [-1, -0.7, -0.4, -0.2, -0.05]) {
+      const b = beirada(grama, x, 3);
+      expect(b.perto, `x ${x}`).toBeGreaterThan(antes);
+      expect(b.dx, `x ${x}`).toBeGreaterThan(0.95);
+      antes = b.perto;
+    }
+  });
+
+  it('longe da linha o painel é o do carpete; nela, são dois menores, desiguais, e todos tombam para fora', () => {
+    const largs: number[] = [], altos: number[] = [];
+    let tomboNaLinha = 0, tomboAntes = 0;
+    for (let i = 0; i < 200; i++) {
+      const z = i * 0.37;
+      expect(painelNaBorda(grama, seco, -1.5, z, 0.6, 1)).toBeNull();
+      const naLinha = painelNaBorda(grama, seco, -0.03, z, 0.6, 1)!, antes = painelNaBorda(grama, seco, -0.6, z, 0.6, 1)!;
+      expect(naLinha.length).toBe(2);
+      expect(antes.length).toBe(1);
+      for (const p of [...naLinha, ...antes]) expect(p.em.dx, 'para fora').toBeGreaterThan(0.6);
+      for (const p of naLinha) { largs.push(p.em.larg); altos.push(p.em.alto); tomboNaLinha += p.em.tombo / 400; expect(p.em.larg).toBeLessThan(0.9); }
+      tomboAntes += antes[0].em.tombo / 200;
+    }
+    expect(tomboNaLinha).toBeGreaterThan(1.8 * tomboAntes);
+    expect(Math.max(...largs) - Math.min(...largs)).toBeGreaterThan(0.25);
+    expect(Math.max(...altos) - Math.min(...altos)).toBeGreaterThan(0.25);
+  });
+
+  it('o painel rente à água recua o pé para a terra', () => {
+    const naAgua = (x: number): boolean => x < 0.02;
+    for (let i = 0; i < 200; i++) for (const p of painelNaBorda(grama, naAgua, -0.05, i * 0.37, 0.6, 1)!) expect(naAgua(p.x)).toBe(true);
+  });
+
+  it('os fios soltos seguem além da linha, do denso ao ralo, menores e com o pé da cor da terra', () => {
+    const faixa = [0, 0, 0, 0];
+    for (const fios of fiosSoltos(grama, seco, -3, 0, 6, 60)) for (const p of fios) {
+      expect(seco(p.x)).toBe(true);
+      // Nenhum no meio do gramado, onde o carpete basta.
+      expect(p.x).toBeGreaterThan(-0.6);
+      if (p.x < 0.1) continue;
+      faixa[Math.min(3, Math.floor((p.x - 0.1) / 0.2))]++;
+      expect(p.em.terra).toBeGreaterThan(0.5);
+      expect(p.em.larg).toBeLessThan(1);
+      expect(p.em.tombo).toBeGreaterThan(0.2);
+    }
+    expect(faixa[0]).toBeGreaterThan(60);
+    for (let i = 1; i < 4; i++) expect(faixa[i], `faixa ${i}`).toBeLessThan(faixa[i - 1]);
+  });
+
+  it('o mesmo fio nasce em qualquer janela', () => {
+    const chaves = (x0: number, z0: number, l: number, a: number): string[] =>
+      [...fiosSoltos(grama, seco, x0, z0, l, a)].flat().filter((p) => p.x > -0.5 && p.x < 0.5 && p.z > 4.3 && p.z < 7.7).map((p) => JSON.stringify(p)).sort();
+    const inteira = chaves(-4, 0, 8, 16);
+    expect(inteira.length).toBeGreaterThan(10);
+    expect(chaves(-1, 3, 2, 6)).toEqual(inteira);
+  });
+});
+
+/** As cerdas e os painéis dos chunks em que os rios da semente passam, com a margem de cada um. */
+function* naBeira(semente: number): Generator<{ x: number; z: number; alto: number; lado: [number, number]; pe: number; cartao: boolean; m: MargemDaGrama }> {
+  for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 3)) {
+    const i = Math.round((r.pontos.length / 2 - 1) * 0.5), cx = Math.floor(r.pontos[i * 2] / TAMANHO_CHUNK), cz = Math.floor(r.pontos[i * 2 + 1] / TAMANHO_CHUNK);
+    const m = margemDaGramaNaArea(cx * 16 - 2, cz * 16 - 2, 20, 20, semente);
+    if (!m) continue;
+    for (const { lote } of gramaDosChunks([[cx, cz]], semente)) for (const [t, n, cartao] of [[lote.matrizesTufos, lote.tufos, false], [lote.matrizesCartoes, lote.cartoes, true]] as const) {
+      for (let o = 0; o < n * 16; o += 16) {
+        const x = t[o + 12], z = t[o + 14];
+        yield { x, z, alto: Math.hypot(t[o + 4], t[o + 5], t[o + 6]), lado: [t[o + 4], t[o + 6]], pe: lote.peNaLama?.get(`${x},${z}`) ?? 0, cartao, m };
+      }
+    }
+  }
+}
+
+describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => {
+  it('o pé fica em terra, a grama da linha tomba para fora e guarda a altura, e os soltos ficam perto dela', () => {
+    const borda: number[] = [], dentro: number[] = [];
+    let fora = 0, tombam = 0, soltos = 0;
+    for (const p of naBeira(semente)) {
+      if (p.pe > 0) expect(aguaComBordaEm(p.x, p.z, semente).borda, `${p.x},${p.z}`).toBeLessThan(0);
+      const nasce = (x: number, z: number): boolean => gramaNaBorda(p.m.perto(x, z), x, z), b = beirada(nasce, p.x, p.z);
+      // A cor 0,8 no pé é a do fio solto sobre a lama.
+      if (Math.abs(p.pe - 0.8) < 1e-6) {
+        soltos++;
+        let perto = false;
+        for (let a = 0; a < 24 && !perto; a++) for (const d of [0.2, 0.5, 0.8, 1.1, 1.35]) perto ||= nasce(p.x + d * Math.cos(a * Math.PI / 12), p.z + d * Math.sin(a * Math.PI / 12));
+        expect(perto, `solto perdido em ${p.x},${p.z}`).toBe(true);
+      } else if (p.pe > 0 && b.perto > 0.5) {
+        tombam++;
+        if (p.lado[0] * b.dx + p.lado[1] * b.dz > 0) fora++;
+        if (!p.cartao && p.m.gastar(p.x, p.z) === 0) borda.push(p.alto);
+      } else if (!p.cartao && p.pe === 0 && p.m.perto(p.x, p.z) > 0.95 && p.m.crescer(p.x, p.z) > 1.6) dentro.push(p.alto);
+    }
+    expect(soltos).toBeGreaterThan(40);
+    expect(tombam).toBeGreaterThan(100);
+    expect(fora / tombam).toBeGreaterThan(0.9);
+    const meio = (h: number[]): number => h.sort((a, b) => a - b)[h.length >> 1];
+    expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
+    // A borda não vira um tapete ralo (recusado pelo operador).
+    expect(meio(borda) / meio(dentro)).toBeGreaterThan(0.5);
+  });
+});

@@ -6,6 +6,7 @@
  * fica à vista, e a linha não se lê.
  * Puro: sem `three`, DOM ou `Math.random`; roda no Worker.
  */
+import { direcaoLocal } from './curva_arvore';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 
 /** O que a borda muda numa planta: largura e altura (fatores), o tombo (rad) e para onde (x, z), e quanto o pé leva a cor da terra (0 a 1). */
@@ -19,10 +20,8 @@ const VOLTA = AROS.map((r, a) => Array.from({ length: PONTOS }, (_, i) => {
   const t = ((i + (a % 2) / 2) * 2 * Math.PI) / PONTOS;
   return [Math.cos(t), Math.sin(t), r] as const;
 }));
-/** Até onde (u) a borda alcança. */
-export const ALCANCE_DA_BORDA = AROS[AROS.length - 1];
 
-/** Quão perto da linha está o ponto (1 nela, 0 a `ALCANCE_DA_BORDA`), e para que lado fica o que não é `aqui` (unitário; 0, 0 sem lado). */
+/** Quão perto da linha está o ponto (1 nela, 0 além do último aro), e para que lado fica o que não é `aqui` (unitário; 0, 0 sem lado). */
 export function beirada(aqui: Onde, x: number, z: number): { perto: number; dx: number; dz: number } {
   let soma = 0, dx = 0, dz = 0;
   for (const aro of VOLTA) {
@@ -41,12 +40,6 @@ export function beirada(aqui: Onde, x: number, z: number): { perto: number; dx: 
 const sorte = (x: number, z: number, sal: number): number => hash2(Math.round(x * 512), Math.round(z * 512), sal);
 const SAL = 88211;
 
-/** Gira (dx, dz) de `a` rad. */
-const gira = (dx: number, dz: number, a: number): [number, number] => {
-  const c = Math.cos(a), s = Math.sin(a);
-  return [dx * c - dz * s, dx * s + dz * c];
-};
-
 /** O tombo (rad) da planta na linha: o menor e o maior. */
 const TOMBA: readonly [number, number] = [0.25, 1.0];
 
@@ -54,20 +47,20 @@ const TOMBA: readonly [number, number] = [0.25, 1.0];
 export interface Pedaco { x: number; z: number; giro: number; em: NaBorda }
 
 /**
- * O painel de pé (x, z) e largura `w`, desfeito para a borda: `null` longe dela. `e`: o espelho (1 ou −1) do primeiro pedaço; o do
- * seguinte troca. O topo de cada pedaço já pende para um lado, e o giro o põe para fora.
+ * O painel de pé (x, z) e largura `w`, desfeito para a borda: `null` longe dela. `seco`: o ponto está em terra? Só o que está na
+ * linha se parte em dois: um passo para dentro o carpete já tapa o pé dele.
  */
 export function painelNaBorda(grama: Onde, seco: Onde, x: number, z: number, w: number, giro: number): Pedaco[] | null {
   const b = beirada(grama, x, z);
   if (b.perto < 0.06) return null;
-  const c = b.perto, n = c > 0.3 ? 2 : 1, out: Pedaco[] = [];
+  const c = b.perto, n = c > 0.72 ? 2 : 1, out: Pedaco[] = [];
   for (let i = 0; i < n; i++) {
     const r = (k: number): number => sorte(x, z, SAL + i * 16 + k);
     const larg = 1 + ((n === 1 ? 0.8 : 0.48) + 0.34 * r(0) - 1) * Math.min(1, c * 1.5);
     // Os pedaços cobrem o lugar do painel: o primeiro no pé dele, o outro de um lado, ao longo da linha.
     const lado = i === 0 ? 0 : (r(7) < 0.5 ? 1 : -1) * (0.26 + 0.16 * r(1)) * w, fundo = i === 0 ? 0 : (0.16 * r(2) - 0.12) * w;
     let px = x - b.dz * lado + b.dx * fundo, pz = z + b.dx * lado + b.dz * fundo;
-    const [dx, dz] = gira(b.dx, b.dz, (r(3) - 0.5) * 1.5);
+    const [dx, dz] = direcaoLocal(b.dx, b.dz, (r(3) - 0.5) * 1.5);
     let k = larg;
     // O pé fica em terra: o que não cabe recua, e por fim encolhe.
     for (let t = 0; t < 5 && !peSeco(seco, px, pz, (w * k) / 2); t++) { px -= b.dx * 0.07; pz -= b.dz * 0.07; if (t > 1) k *= 0.75; }
@@ -91,7 +84,7 @@ const peSeco = (seco: Onde, x: number, z: number, m: number): boolean =>
 export function fioNaBorda(grama: Onde, x: number, z: number): NaBorda | null {
   const b = beirada(grama, x, z);
   if (b.perto < 0.06) return null;
-  const c = b.perto, r = (k: number): number => sorte(x, z, SAL + 64 + k), [dx, dz] = gira(b.dx, b.dz, (r(0) - 0.5) * 1.8);
+  const c = b.perto, r = (k: number): number => sorte(x, z, SAL + 64 + k), [dx, dz] = direcaoLocal(b.dx, b.dz, (r(0) - 0.5) * 1.8);
   return { larg: 1, alto: 1 - c * 0.5 * r(1), tombo: c * (TOMBA[0] + (TOMBA[1] - TOMBA[0]) * r(2)), dx, dz, terra: c * 0.3 };
 }
 
@@ -115,7 +108,7 @@ export function* fiosSoltos(grama: Onde, podeCair: Onde, x0: number, z0: number,
     const mancha = ruidoValor(x / MANCHA, z / MANCHA, SAL);
     if (r(2) > (dentro ? (c - DE_DENTRO) * 3 : smoothstep(DE_FORA[1], DE_FORA[0], c) * (0.45 + 1.1 * mancha))) continue;
     // De fora, a linha fica para trás.
-    const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = 2 + Math.floor(r(3) * (dentro ? 3 : 1 + 4 * c)), fios: Pedaco[] = [];
+    const fx = dentro ? b.dx : -b.dx, fz = dentro ? b.dz : -b.dz, n = (dentro ? 1 : 2) + Math.floor(r(3) * (dentro ? 2 : 2.8 - 1.8 * c)), fios: Pedaco[] = [];
     for (let k = 0; k < n; k++) {
       const s = (q: number): number => hash2(i * 8 + k, j, SAL + 160 + q), a = ((k + s(0) * 0.8) / n) * 2 * Math.PI, raio = 0.02 + 0.07 * s(1);
       const px = x + Math.cos(a) * raio, pz = z + Math.sin(a) * raio;
@@ -124,7 +117,7 @@ export function* fiosSoltos(grama: Onde, podeCair: Onde, x0: number, z0: number,
       const ux = fx + Math.cos(a) * 0.7, uz = fz + Math.sin(a) * 0.7, l = Math.hypot(ux, uz) || 1;
       fios.push({
         x: px, z: pz, giro: s(2) * 2 * Math.PI,
-        em: { larg: 1 + 0.7 * s(3), alto: (0.5 + 0.6 * s(4)) * (dentro ? 1 : 0.5 + 0.5 * c), tombo: 0.25 + 0.75 * s(5), dx: ux / l, dz: uz / l, terra: dentro ? 0.4 : 0.8 },
+        em: { larg: dentro ? 1 + 0.7 * s(3) : 0.55 + 0.4 * s(3), alto: (0.5 + 0.6 * s(4)) * (dentro ? 1 : 0.4 + 0.45 * c), tombo: 0.25 + 0.75 * s(5), dx: ux / l, dz: uz / l, terra: dentro ? 0.4 : 0.8 },
       });
     }
     if (fios.length) yield fios;

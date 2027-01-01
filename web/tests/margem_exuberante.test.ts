@@ -25,7 +25,7 @@ function chunksEm(x: number, z: number): Array<[number, number]> {
 
 describe('beira exuberante: grama alta e descidas de lama', () => {
   for (const [px, pz] of TRECHOS) {
-    it(`em ${px},${pz}: a grama cresce do campo até a beira, baixa em rampa no último palmo, e nada nasce na água`, () => {
+    it(`em ${px},${pz}: a grama cresce do campo até a beira, guarda a altura na borda, e nada nasce na água`, () => {
       // Altura média (coluna y da matriz) dos fios e cartões por faixa de distância.
       const soma = { rente: 0, alta: 0, meio: 0, longe: 0 }, n = { rente: 0, alta: 0, meio: 0, longe: 0 };
       let naAgua = 0, maisAlta = 0;
@@ -48,11 +48,10 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
       }
       const rente = soma.rente / n.rente, alta = soma.alta / n.alta, meio = soma.meio / n.meio, longe = soma.longe / n.longe;
       expect(naAgua).toBe(0);
-      // Cresce até ~1 u da água e dali baixa em rampa até perto da altura do campo, e não a um tapete ralo (recusado pelo operador).
+      // Cresce até ~1 u da água; na borda ela se desfaz (`grama_borda`), e não vira um tapete ralo (recusado pelo operador).
       expect(alta).toBeGreaterThan(1.6 * longe);
       expect(meio).toBeGreaterThan(1.1 * longe);
       expect(alta).toBeGreaterThan(meio);
-      expect(rente).toBeLessThan(0.75 * alta);
       expect(rente).toBeGreaterThan(longe);
       // A caixa do balde de desenho cobre a instância mais alta.
       expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
@@ -70,54 +69,8 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
   };
   const em = (h: number[], p: number): number => h[Math.floor((h.length - 1) * p)];
 
-  it.each([42, 7, 2024])('semente %i: na borda da lama e da água a grama baixa em rampa, sem parede de capim', (semente) => {
-    const borda: number[] = [], dentro: number[] = [];
-    for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 3)) {
-      const i = Math.round((r.pontos.length / 2 - 1) * 0.5), x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
-      const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK), m = margemDaGramaNaArea(cx * 16 - 1, cz * 16 - 1, 18, 18, semente);
-      if (!m) continue;
-      for (const { lote } of gramaDosChunks([[cx, cz]], semente)) {
-        const t = lote.matrizesTufos;
-        for (let o = 0; o < lote.tufos * 16; o += 16) {
-          // Sem o trilho do bebedouro nem a entrada do cascalho: ali a grama é baixa por outra regra.
-          const px = t[o + 12], pz = t[o + 14], k = m.perto(px, pz), lista = k < 0.65 ? borda : k > 0.95 && m.crescer(px, pz) > 1.6 ? dentro : null;
-          if (lista && m.gastar(px, pz) === 0) lista.push(Math.hypot(t[o + 4], t[o + 5], t[o + 6]));
-        }
-      }
-    }
-    borda.sort((a, b) => a - b); dentro.sort((a, b) => a - b);
-    expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
-    // Sem a rampa o último fio é tão alto quanto o de dentro (0,9 a 1); baixo demais, a borda vira tapete ralo.
-    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeLessThan(0.55);
-    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeGreaterThan(0.35);
-    expect(em(borda, 0.95) / em(dentro, 0.5)).toBeLessThan(0.8);
-  });
-
-  it.each([7, 99])('semente %i: no gramado a grama também baixa rente à água, sem virar tapete', (semente) => {
-    const borda: number[] = [], dentro: number[] = [], vistos = new Set<string>();
-    for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 4)) for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-      const i = Math.round((r.pontos.length / 2 - 1) * f), cx = Math.floor(r.pontos[i * 2] / TAMANHO_CHUNK), cz = Math.floor(r.pontos[i * 2 + 1] / TAMANHO_CHUNK);
-      if (vistos.has(`${cx},${cz}`)) continue;
-      vistos.add(`${cx},${cz}`);
-      for (const { lote } of gramaDosChunks([[cx, cz]], semente)) {
-        const t = lote.matrizesTufos;
-        for (let o = 0; o < lote.tufos * 16; o += 16) {
-          const x = t[o + 12], z = t[o + 14], d = -aguaComBordaEm(x, z, semente).borda, lista = d < 0.2 ? borda : d > 1 && d < 1.5 ? dentro : null;
-          if (!lista) continue;
-          const v = margemVivaDoRelevo(x, z, semente);
-          if (v.gramado > 0.5 && v.laje < 0.15 && v.cascalho < 0.2) lista.push(Math.hypot(t[o + 4], t[o + 5], t[o + 6]));
-        }
-      }
-    }
-    borda.sort((a, b) => a - b); dentro.sort((a, b) => a - b);
-    expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
-    // Medido: 0,42; sem a rampa 0,93, e baixa demais 0,33.
-    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeLessThan(0.65);
-    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeGreaterThan(0.37);
-  });
-
   it('o monte de grama alta tem o porte do capim da beira, em várias sementes', () => {
-    // A faixa alta da beira: fora da rampa da borda.
+    // A faixa alta da beira: fora da borda, onde a grama se desfaz.
     const margem = margemDaGramaNaArea(TRECHOS[0][0] - 32, TRECHOS[0][1] - 32, 64, 64, S)!;
     const beira = alturas(chunksEm(...TRECHOS[0]), S, (x, z) => {
       const d = -aguaComBordaEm(x, z, S).borda;
