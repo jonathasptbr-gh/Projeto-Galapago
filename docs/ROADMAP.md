@@ -44,7 +44,7 @@ Saem quando a correção publica.
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
 | B141 | garça: teclado contra obstáculo a para no ar (0,85 s); dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe | criatura | aberto |
 | B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa | menu | aberto |
-| B136, B139 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)) | flora | aberto |
+| B136, B139, B144 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)); nenúfar sobre a pedra | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar longe; a giesta da serra queima como mato baixo; a árvore já queimada segue na conta da chama: cratera até ~370 ms | vento, água | aberto |
 
