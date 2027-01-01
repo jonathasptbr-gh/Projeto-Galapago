@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { compactarGeometria } from './atributos_compactos';
 import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { GLSL_COR_DA_PEDRA, GLSL_SOLO_DA_PECA, LER_SOLO, uniformsDasPedras } from './pedra_cor_view';
 import { encadearRemendo, remendar } from './remendo';
 import { malhaDeLajes, materialDasLajes } from './lajes_view';
 import { entregarLajes } from './sim/mapa/lajes_montanha';
@@ -49,15 +50,6 @@ const ALFA = 0.45;
 /** Quanto (u) a caixa do trecho passa das posições: a meia largura do maior cartão e da maior pedra. */
 const FOLGA = 0.8;
 
-const DECL = `uniform sampler2D tSplat;
-uniform vec2 uChaoOrigem;
-uniform vec2 uChaoTam;
-varying vec3 vPedra;
-varying vec4 vPedraSolo;
-vec4 soloEm(vec2 q) { return texture2D(tSplat, (q - uChaoOrigem) / max(uChaoTam, vec2(0.001))); }
-`;
-const LER_SOLO = 'vPedraSolo = soloEm((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz);';
-
 /**
  * O RASTRO: por onde ela passou (a pisada do splat), parte do cascalho saiu e o
  * chão firme aparece. Nada desliza: cada cartão tem o seu limiar de pegada e,
@@ -67,7 +59,7 @@ const LER_SOLO = 'vPedraSolo = soloEm((modelMatrix * vec4(instanceMatrix[3].xyz,
 const LIMIAR: readonly [number, number] = [0.12, 0.75];
 const FICA = 0.35;
 
-const CARTAO_VERTICE_DECL = `${DECL}varying vec2 vPedraUv;
+const CARTAO_VERTICE_DECL = `${GLSL_SOLO_DA_PECA}varying vec2 vPedraUv;
 varying vec3 vPedraLado;
 `;
 const CARTAO_VERTICE = `#include <begin_vertex>
@@ -103,26 +95,10 @@ const CARTAO_VERTICE = `#include <begin_vertex>
       }
       #endif`;
 
-/** A cor da pedra: do escuro ao claro pelo tom, puxada para a terra, molhada e com neve por cima. */
-const FRAGMENTO_DECL = `uniform vec3 uPedraClara;
-uniform vec3 uPedraEscura;
-uniform vec3 uPedraQuente;
-uniform vec3 uPedraTerra;
-varying vec3 vPedra;
-varying vec4 vPedraSolo;
-vec3 corDaPedra(float tom, float paraCima) {
-  vec3 cor = mix(uPedraEscura, uPedraClara, clamp(tom * (0.75 + 0.5 * vPedra.y), 0.0, 1.0));
-  cor = mix(cor, cor * uPedraQuente, fract(vPedra.y * 7.31));
-  cor = mix(cor, uPedraTerra, clamp(max(vPedra.z, 0.0) * 0.75 + 0.4 * (1.0 - smoothstep(0.15, 0.5, tom)), 0.0, 0.9));
-  // Molhada: pela chuva no chão ou pela água ao lado (z negativo).
-  cor *= 1.0 - max(0.35 * vPedraSolo.g, 0.45 * clamp(-vPedra.z, 0.0, 1.0));
-  return mix(cor, vec3(0.9, 0.94, 1.0), smoothstep(0.12, 0.4, vPedraSolo.r) * smoothstep(0.2, 0.6, paraCima));
-}
-`;
 const CARTAO_FRAGMENTO_DECL = `uniform sampler2D tPedras;
 varying vec2 vPedraUv;
 varying vec3 vPedraLado;
-${FRAGMENTO_DECL}`;
+${GLSL_COR_DA_PEDRA}`;
 const CARTAO_FRAGMENTO = `vec4 pdTexel = texture2D(tPedras, vPedraUv, -0.4);
       if (pdTexel.a < ${ALFA.toFixed(2)}) discard;
       vec3 pdVista = vec3((pdTexel.r * 2.0 - 1.0) * vPedraLado.x, pdTexel.g * 2.0 - 1.0, 0.0);
@@ -135,7 +111,7 @@ const CARTAO_FRAGMENTO = `vec4 pdTexel = texture2D(tPedras, vPedraUv, -0.4);
 const CARTAO_NORMAL = `vec3 normal = normalize(pdVista);
       vec3 nonPerturbedNormal = normal;`;
 
-const MALHA_VERTICE_DECL = `${DECL}attribute float aTomPedra;
+const MALHA_VERTICE_DECL = `${GLSL_SOLO_DA_PECA}attribute float aTomPedra;
 varying float vPedraTom;
 `;
 const MALHA_VERTICE = `#include <begin_vertex>
@@ -150,7 +126,7 @@ const MALHA_VERTICE = `#include <begin_vertex>
         ${LER_SOLO}
       #endif`;
 const MALHA_FRAGMENTO_DECL = `varying float vPedraTom;
-${FRAGMENTO_DECL}`;
+${GLSL_COR_DA_PEDRA}`;
 const MALHA_FRAGMENTO = `diffuseColor.rgb = corDaPedra(vPedraTom, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));`;
 
 function texturaDasPedras(): THREE.DataTexture {
@@ -172,17 +148,6 @@ function geometriaCartaoPedra(): THREE.BufferGeometry {
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return compactarGeometria(g);
-}
-
-/** Os uniforms comuns: os vivos da grama e as cores das pedras. */
-function uniformsDasPedras(daGrama: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> {
-  const cor = (hex: string): THREE.IUniform => ({ value: new THREE.Color(hex) });
-  return {
-    tSplat: daGrama.tSplat, uChaoOrigem: daGrama.uChaoOrigem, uChaoTam: daGrama.uChaoTam,
-    // As cores das pedras de `sim/pedra_malha` e a da terra ao pé delas.
-    uPedraClara: cor('#bdb8ab'), uPedraEscura: cor('#4f4b48'), uPedraTerra: cor('#5a4a37'),
-    uPedraQuente: { value: new THREE.Vector3(1.08, 0.97, 0.84) },
-  };
 }
 
 /** O material e a geometria da pedra de malha (a do chão e a que rola). */

@@ -1498,6 +1498,9 @@ export async function construirCenaJanela(
     const folhas = sistemaGrama.folhasDeAquecer();
     grupo.add(folhas.grupo);
     soltar.push(folhas.soltar);
+    const terra = sistemaGrama.terraDeAquecer();
+    grupo.add(terra.malha);
+    soltar.push(terra.soltar);
     for (const alvo of [grupo, vestido]) {
       const fundo = fundoVivo.aquecer();
       if (alvo === vestido) marcarEsmaecivel(fundo.malha);

@@ -143,7 +143,7 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Onde:** cheia sob a copa que perde a folha, rareando em manchas até bem além dela (`alcanceDaFolha`), e amontoada contra o tronco e a moita (`MONTE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
 - **Cratera:** a árvore que ela levou não solta mais; o chunk vizinho já na tela só a perde quando é refeito.
 - **Sorteio:** a célula de mundo sorteia as suas peças, com a cor e a forma da espécie (`folhagens`).
-- **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Fora da época não há malha desenhada.
+- **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Só a da [terra nua](arte.md#terra-nua) fica o ano todo (`SEMPRE_NO_CHAO`), pouca e parda.
 - **O que a move** (`sim/folhas_soltas.ts`): cada peça por si. O corpo a levanta para o lado em que ela está dele e um pouco para trás; ela gira, às vezes vira, plana balançando e **fica onde pousou**, até o chunk ser refeito. Andando quase nada, correndo mais.
 - **Também a levantam** o sopro do pulo e a rajada. Molhada, podre ou sob a neve, quase não se mexe. No chão, o vento só treme a ponta dela; a neve cobre e o fogo queima.
 - **No ar** ela sai do lote (tamanho zero) e é desenhada numa malha só (`folhas-chao:no-ar`, até `MAX_VOANDO`); ao pousar volta. O buffer do lote só é escrito nessas duas horas.

@@ -42,6 +42,7 @@ import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type Cartao
 import { chaveDoPe, fioNaBorda, fiosSoltos, painelNaBorda, TOUCEIRA, type NaBorda } from './grama_borda';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
+import type { LoteTerra } from './mapa/terra_solta';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
 import type { LotePedras } from './mapa/chao_pedras';
 
@@ -147,6 +148,8 @@ export interface LoteGrama {
   pedras?: LotePedras;
   /** R32: as folhas que caem no chunk no outono (`sim/mapa/folhas_chao`). Ausente sem árvore que as perca. */
   folhas?: LoteFolhas;
+  /** LC5b: o que está solto na terra nua (`sim/mapa/terra_solta`). Ausente sem trilha nem clareira de terra. */
+  terra?: LoteTerra;
   baldes: BaldesGrama;
   /**
    * L2.3: o estilo estático por instância (`sim/grama_estilo`), 2 números

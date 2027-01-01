@@ -13,7 +13,7 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 ## O visual do jogo
 
-Arquivos: `estilo.ts`, `estilo_chao.ts`, `cor_grama.ts`, `sim/chao_restos.ts`
+Arquivos: `estilo.ts`, `estilo_chao.ts`, `cor_grama.ts`
 
 Dados: `estilo.json`
 
@@ -46,9 +46,6 @@ Dados: `estilo.json`
   - **O piso do gramado tem a cor da grama de cima** (operador): o chão usa a conta da lâmina (`corMediaDaGrama`) e as manchas largas do campo (`estiloCampo`), com o tom do lugar por vértice (`tomDoChunk`: bosque, monte, montanha, serra). O furo entre as lâminas não lê como terra.
   - Pedra, terra, lama, praia, barranco e leito descontam em `pisoVerde`: chão novo que não é gramado desconta também. O miolo da clareira é a terra sobre a cor do bioma, sem o verde: a cor dela acaba onde a grama acaba (`FAIXA_RALA`).
 - **O tom é vivo:** a cor vem das massas (chão, copa, água, flor), não do ruído entre lâminas. A lâmina quase não muda da base à ponta, nem de um tufo ao outro (`grama_base`, `grama_variacao`), e o cartão do carpete tem pouco tom gravado (`CARTAO_PINTADO_TOM_BASE`).
-- **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`), e a terra esfarela na borda, mais escura e úmida.
-  - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.
-  - A folha aumenta com a serapilheira do outono; a pata a varre e bate a terra. Na montanha a clareira segue a da [rocha](render.md).
 - **Outono e inverno:** a lâmina recebe só parte do matiz pintado (`grama_matiz_estacao`), para a cor da estação aparecer.
 
 **Conferir:** `?estacao=`, `?hora=` e `?clima=` ([guia web](web.md#captura-de-tela)); testes `estilo.test.ts`, `noite_lua.test.ts`, `chao_estilo.test.ts` e `agua_ceu_estilo.test.ts`.
@@ -94,6 +91,15 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - Mancha de contato em planta, flor e bicho foi feita e recusada: a moita somava as duas e ficava com a sombra forte e grande demais.
 - Sombra da moita por um domo fechado foi recusada: opaco e mais largo que a planta, ele escurecia a moita inteira e o chão em volta, até do lado do sol.
 - A camada de cima da mancha fica acima das pontas do capim. Mais baixa, a ponta, que é o que a câmera alta vê, não escurecia.
+
+## Terra nua
+
+Arquivos: `sim/mapa/terra_nua.ts`, `terra_view.ts`, `sim/chao_restos.ts`, `sim/mapa/terra_solta.ts`, `sim/terra_solta_malha.ts`, `terra_solta_view.ts`, `pedra_cor_view.ts`, `sim/pedra_rola.ts`
+
+- A clareira de terra e a trilha de bicho são o mesmo chão (`terraNua`): grama, peças, passo e pegada leem dali. Na margem a grama baixa, rareia e avança em moitinhas (`tufoNaTerra`), pela [borda da beira](beira.md#grama-na-beira). Na montanha a clareira segue a da [rocha](render.md).
+- **A cor é a do lugar** (`terraDoLugar`; operador): clara e seca no campo, escura e fofa na mata fechada, acinzentada perto da rocha. Sai dos pesos do bioma e do tom no vértice, sem emenda. Na chuva escurece, e clareia ao secar.
+- **Pintado** é só o que está preso: torrão, rachadura e raiz (operador). **Solto é peça em 3D:** cascalho, pedra pequena, pedra maior meio enterrada e graveto, sorteados por célula no lote da grama; uma malha por chunk, sem sombra própria. A folha vai com as [folhas no chão](clima.md#folhas-no-chão).
+- **Conferir:** testes `terra_solta`, `terra_exposta` e `grama_borda`.
 
 ## Pedras soltas
 

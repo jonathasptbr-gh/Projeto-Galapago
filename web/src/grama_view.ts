@@ -30,6 +30,7 @@ import { registrarRecorteGrama } from './recorte_grama';
 import type { LoteGrama } from './sim/grama_lote';
 import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
 import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
+import { criarSistemaTerra, type SistemaTerra } from './terra_solta_view';
 import { criarSistemaFolhas, type SistemaFolhas } from './folhas_chao_view';
 import {
   CARTAO_INCLINA,
@@ -1510,6 +1511,8 @@ export interface SistemaGrama {
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
   folhasDeAquecer: SistemaFolhas['aquecer'];
+  /** LC5b: uma peça degenerada da terra solta, para compilar no boot. */
+  terraDeAquecer: SistemaTerra['aquecer'];
   /** R32: a malha das folhas no ar, que a cena recebe uma vez. */
   folhasNoAr: SistemaFolhas['noAr'];
   /** Paleta da estação e flores: os uniforms são do sistema inteiro. */
@@ -1947,7 +1950,7 @@ export function criarSistemaGrama(
   let sistemaPedras: SistemaPedras | null = null;
   const pedrasDaCena = (): SistemaPedras => (sistemaPedras ??= criarSistemaPedras(uniforms, nuvens, chao as Record<string, THREE.IUniform>));
   // R32: as folhas no chão leem os mesmos uniforms.
-  const sistemaFolhas = criarSistemaFolhas(uniforms, nuvens);
+  const sistemaFolhas = criarSistemaFolhas(uniforms, nuvens), sistemaTerra = criarSistemaTerra(uniforms, nuvens);
 
   // B100: os lotes na cena, com o canto deles, para `quenteEm`; a grade de
   // cada um nasce na primeira consulta.
@@ -2230,6 +2233,8 @@ export function criarSistemaGrama(
     }
     const folhas = lote.folhas ? sistemaFolhas.malhas(lote.folhas, origemLote) : null;
     if (folhas) grupo.add(folhas.grupo);
+    const terra = lote.terra ? sistemaTerra.malhas(lote.terra, origemLote) : null;
+    if (terra) grupo.add(terra.malha);
     const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote };
     carregados.add(carregado);
     return {
@@ -2246,6 +2251,7 @@ export function criarSistemaGrama(
         sombra?.geometry.dispose();
         pedras?.soltar();
         folhas?.soltar();
+        terra?.soltar();
       },
     };
   };
@@ -2286,6 +2292,7 @@ export function criarSistemaGrama(
     alturaEm,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,
+    terraDeAquecer: sistemaTerra.aquecer,
     folhasNoAr: sistemaFolhas.noAr,
     atualizar,
     mascara: (bytes, largura, altura) => texturaMascara(bytes, largura, altura),

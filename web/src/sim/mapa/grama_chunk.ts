@@ -38,6 +38,8 @@ import { adiantarChunk, MARGEM_GRAMA_CHUNK, regiaoDaGrama, type MemoChunks } fro
 import { beiraForaDaTrilha, celulasDaGramaAosPoucos, regraDaRegiao, type ChaoDaGrama } from './regra_grama';
 import { chaoDoChunk } from './relevo_chunk';
 import { repartirAosPoucos, type GramaChunk } from './repartir_grama';
+import { terraNua } from './terra_nua';
+import { buffersDaTerra, terraDoChunkAosPoucos } from './terra_solta';
 import { covasDaRegiao, naCova, tiraDaFolha, touceirasDoChunk, type Covas, type FloraDaGrama } from './tiradas_grama';
 import { arvoresNaAreaAosPoucos } from './vegetacao';
 
@@ -199,6 +201,10 @@ export function* gramaDosChunksAosPoucos(
     const p = yield* pedrasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, crs, undefined, lajes[i]);
     if (p) g.lote.pedras = p;
     yield;
+    // LC5b: o cascalho, a pedra e o graveto da trilha e da clareira de terra, onde a grama nasceria.
+    const t = yield* terraDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, (x, z) => regiao.celulas[z - regiao.origem[1]]?.[x - regiao.origem[0]] === ',', crs, tiraDaFolha(covas, lajes[i]));
+    if (t) g.lote.terra = t;
+    yield;
   }
   if (flora?.densidadeArvores) {
     const arvores = yield* arvoresNaAreaAosPoucos(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS);
@@ -209,7 +215,7 @@ export function* gramaDosChunksAosPoucos(
     // 1 u em volta: o monte da moita vizinha entra sem corte na divisa.
     const moitas = [...longe, ...moitasDaMataDoRelevo(area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1, semente)].filter((p) => p.tipo === 'arbusto' && !p.naAgua && !naCova(covas, p));
     for (const [i, g] of porChunk.entries()) {
-      const f = yield* folhasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, arvores, crs, tiraDaFolha(covas, lajes[i]), moitas);
+      const f = yield* folhasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, arvores, crs, tiraDaFolha(covas, lajes[i]), moitas, (x, z) => terraNua(x, z, semente));
       if (f) g.lote.folhas = f;
       yield;
     }
@@ -254,5 +260,6 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     ...(lote.estiloTufos ? [lote.estiloTufos.buffer as ArrayBuffer] : []),
     ...(lote.pedras ? buffersDasPedras(lote.pedras) : []),
     ...(lote.folhas ? buffersDasFolhas(lote.folhas) : []),
+    ...(lote.terra ? buffersDaTerra(lote.terra) : []),
   ];
 }
