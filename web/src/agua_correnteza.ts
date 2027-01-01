@@ -178,11 +178,22 @@ export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsul
  * O rastro do animal. Lê a lista de `sim/agua_rastro`
  * (`rastroNaTela`): primeiro os anéis das ações; depois
  * os pontos dos braços, ligados em linha. A crista de cada braço é a do trecho
- * mais perto; o ruído da espuma é um só por pixel.
+ * mais perto; o ruído da espuma é um só por pixel. No Natural a crista é a dobra (`agua_dobra`), e a espuma de
+ * sempre só fica onde ela não cabe: na água branca e na poça.
  */
 export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
         // x: a distância à linha do braço, com sinal; y: o quadrado do que passa da ponta (< 0: longe de tudo).
         vec2 cristaE = vec2(0.0, -1.0), cristaD = cristaE;
+#ifdef AGUA_TRACO
+#ifdef BEIRA_VIVA
+        dobraCabe = aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, 0.0, 0.0);
+#else
+        dobraCabe = aguaTracoOnde(vFluxoAgua.w, 0.0, 0.0, vTintaAgua.z);
+#endif
+        float semDobra = 1.0 - dobraCabe;
+#else
+        const float semDobra = 1.0;
+#endif
         vec2 foraE = vec2(0.0), foraD = vec2(0.0);
         vec2 dadosE = vec2(0.0), dadosD = vec2(0.0);
         float pertoE = ${BRACO_FOLGA.toFixed(2)}, pertoD = pertoE;
@@ -203,16 +214,25 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
             float raio = 0.18 + ${RASTRO_ONDA_MAX.toFixed(2)} * i.y;
             float largura = 0.085 + 0.025 * i.y;
             float faixa = (d - raio) / largura;
+            float amp = vida * vida * -i.x / (1.0 + raio * 0.6);
+#ifdef AGUA_TRACO
+            aguaDobraJunta(d - raio, amp * 1.6);
+#endif
             if (abs(faixa) > 3.0) continue;
             float g = exp(-faixa * faixa);
-            float amp = vida * vida * -i.x / (1.0 + raio * 0.6);
             aguaRastroInclinacao += rel / max(d, 1e-3) * (2.0 * faixa * g / largura) * amp * 0.028;
             aguaRastroPresenca = max(aguaRastroPresenca, g * amp);
-            espumaFluxo = max(espumaFluxo, g * amp * 0.55 * smoothstep(0.65 - 0.35 * vida, 0.89 - 0.25 * vida, aguaQuebra(dirF, vel)));
+            if (semDobra > 0.004) espumaFluxo = max(espumaFluxo, semDobra * g * amp * 0.55 * smoothstep(0.65 - 0.35 * vida, 0.89 - 0.25 * vida, aguaQuebra(dirF, vel)));
             continue;
           }
           if (!naCaixa) break;
           if (i.x > 0.0 && k > 0 && dadosAntes.x >= 0.0) {
+#ifdef AGUA_TRACO
+            // O meio dos dois braços é o caminho dela.
+            vec2 meioA = 0.5 * (antes.xy + antes.zw), caminho = 0.5 * (e.xy + e.zw) - meioA, doMeio = vAguaXZ - meioA;
+            float noCaminho = clamp(dot(doMeio, caminho) / max(dot(caminho, caminho), 1e-6), 0.0, 1.0);
+            aguaTrilhaJunta(length(doMeio - caminho * noCaminho), mix(dadosAntes.y, i.y, noCaminho), uAguaCriatura.w, smoothstep(0.1, 0.6, i.x));
+#endif
             bool ultimo = float(k + 1) >= uAguaEpicentrosN || uAguaEpicentrosDir[min(k + 1, ${MAX_EPICENTROS_AGUA - 1})].x <= 0.0;
             for (int lado = 0; lado < 2; lado++) {
               vec2 a = lado == 0 ? antes.xy : antes.zw;
@@ -247,8 +267,12 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
           float amp = smoothstep(0.0, 0.7, vida) * smoothstep(0.0, 0.3, dados.x) * (0.35 + 0.65 * dados.x) * exp(-c.y / (w * w));
           aguaRastroInclinacao -= (lado == 0 ? foraE : foraD) * crista.y * w * amp * 0.16;
           aguaRastroPresenca = max(aguaRastroPresenca, crista.x * amp);
+#ifdef AGUA_TRACO
+          aguaDobraJunta(c.x, amp * smoothstep(0.1, 0.6, dados.x));
+#endif
+          if (semDobra <= 0.004) continue;
           float quebraV = smoothstep(0.55 - 0.25 * vida, 0.85 - 0.25 * vida, aguaQuebra(dirF, vel));
-          espumaFluxo = max(espumaFluxo, crista.x * amp * (0.18 + 0.6 * quebraV));
+          espumaFluxo = max(espumaFluxo, semDobra * crista.x * amp * (0.18 + 0.6 * quebraV));
         }
       }
 `;

@@ -12,7 +12,7 @@ import {
 } from './agua_fluidez';
 import { clamp01 } from './rng';
 
-/** Meia largura do corpo na água: onde os braços nascem (u). */
+/** Meia largura do corpo na água, no porte 1: onde os braços nascem (u). */
 export const BRACO_NASCE = 0.13;
 /** Dois epicentros além disto (u) ou deste intervalo (s) não são o mesmo braço. */
 const BRACO_VAO = 3 * PASSO_EPICENTRO;
@@ -41,7 +41,7 @@ export const BRACO_FOLGA = 0.75;
 export function pontosDoBraco(e: EpicentroAgua, idade: number): [number, number, number, number] {
   const v = Math.hypot(e.dx, e.dz), ux = e.dx / v, uz = e.dz / v;
   const c = velocidadeOndaRastro(v), cos = Math.min(1, c / v), sen = Math.sqrt(1 - cos * cos);
-  const raio = BRACO_NASCE + c * idade;
+  const raio = BRACO_NASCE * (e.porte ?? 1) + c * idade;
   // A água leva o rastro com a corrente do lugar em que ele nasceu.
   const x = e.x + (e.correnteX ?? 0) * idade + ux * cos * raio, z = e.z + (e.correnteZ ?? 0) * idade + uz * cos * raio;
   return [x - uz * sen * raio, z + ux * sen * raio, x + uz * sen * raio, z - ux * sen * raio];
