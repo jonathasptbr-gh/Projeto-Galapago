@@ -13,6 +13,7 @@
 import { SEP, centrosDosVertices } from './arvore_deitada';
 import { COMPRIMENTO_CAIDO, MUSGO, Oficina, RAIZES_ANTIGA, SECO_CLARO, bocaOca, musgo, pontaQuebrada, raizeiraNua, type MalhaCaido } from './caidos_malha';
 import { misturarHex } from './cor';
+import { DOBRA_DA_CASCA, amaciarNormais } from './normal_macia';
 import { clamp, smoothstep, sorteio } from './rng';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
@@ -24,7 +25,7 @@ interface FormaAntiga {
   pe: 'quebrado' | 'raizes';
   /** Onde parte em dois (fração do comprimento). */
   quebra?: number;
-  /** Quantos galhos ficam compridos (os outros viram toco) e quantos tufos de musgo. */
+  /** Quantos galhos ficam compridos (os outros viram toco) e quantas almofadas de musgo. */
   longos: number;
   musgo: number;
 }
@@ -237,17 +238,17 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
   const limo = ([x, , z]: V3, paraCima: number): number =>
     0.5 * smoothstep(0.3, 0.95, paraCima) * smoothstep(-0.3, 0.9, Math.sin(x * 3.1 + F.musgo) + 0.5 * Math.sin(x * 7.3 + z * 9));
   const por = (tris: readonly Vertice[][], depois: boolean, galho: Galho | null): void => {
-    for (const t of tris) {
-      const ps = t.map((q) => deitar(q, depois, galho)), [a, b, d] = ps, face = unit(cruz(sub(d, a), sub(b, a)));
-      t.forEach((q, i) => {
-        // A luz dá a volta no tronco: a normal sai do meio da peça.
-        const sai = sub(ps[i], virar(deitarCentro(galho ? q.c : [q.c[0], q.p[1], q.c[2]], galho), depois));
-        const n = ponto(sai, sai) > 1e-8 ? unit(sai) : face;
-        o.v.push(...ps[i]);
-        o.n.push(...n);
-        o.c.push(galho ? seca(q.cor) : misturarHex(seca(q.cor), MUSGO, limo(ps[i], n[1])));
-      });
+    const v = tris.flatMap((t) => t.flatMap((q) => deitar(q, depois, galho))), n = new Float32Array(v.length);
+    const em = (i: number): V3 => [v[i], v[i + 1], v[i + 2]];
+    for (let i = 0; i < v.length; i += 9) {
+      const face = unit(cruz(sub(em(i + 6), em(i)), sub(em(i + 3), em(i))));
+      for (const e of [0, 3, 6]) n.set(face, i + e);
     }
+    // Redondo à luz, como o tronco de pé.
+    amaciarNormais([{ posicao: v, normal: n }], DOBRA_DA_CASCA);
+    tris.flat().forEach((q, i) => o.c.push(galho ? seca(q.cor) : misturarHex(seca(q.cor), MUSGO, limo(em(i * 3), n[i * 3 + 1]))));
+    for (const p of v) o.v.push(p);
+    for (const p of n) o.n.push(p);
   };
   const bordaDeitada = (borda: readonly Vertice[], depois: boolean, eixo: V3, galho: Galho | null): Anel =>
     anelDe(borda.map((q) => deitar(q, depois, galho)), eixo);

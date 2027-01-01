@@ -64,12 +64,12 @@ import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
 import { DEFINE_MASSA, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, massaDaCopa, texturaDoAtlasT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
-import { amaciarNormais } from './sim/normal_macia';
+import { DOBRA_DA_CASCA, amaciarNormais } from './sim/normal_macia';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
 import { PLANTAS_F2 } from './sim/tomba_planta';
 import { aplicarCascaBetula } from './casca_betula';
-import { ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
+import { ANCORAS_DAS_CAIDAS, ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
 
 /**
  * F2 (item 3): as três formas das moitas — o mesmo vento por porte (com a
@@ -241,7 +241,7 @@ export function montarFloraF1(base: FloraAsset, f1Json: unknown, estilo: EstiloL
   const caidos: Record<string, number[][]> = {};
   for (const nome of Object.keys(base.meshes)) {
     if (!nome.startsWith('Troncos_caidos')) continue;
-    const a = ancorasDoCaido(estilo?.meshes[nome] ?? base.meshes[nome]);
+    const a = ANCORAS_DAS_CAIDAS[nome] ?? ancorasDoCaido(estilo?.meshes[nome] ?? base.meshes[nome]);
     if (a.length) caidos[nome] = a;
   }
   const ancoras = { ...ancorasF1, ...f2.ancoras, ...caidos };
@@ -759,8 +759,6 @@ function criarSombraArbusto(): THREE.MeshDepthMaterial {
   return mat;
 }
 
-/** Até que dobra (graus) a casca é redonda: o fuste de cinco lados e o de quatro (a conífera) somem de prisma; o raminho de três e a forquilha seguem com quina. */
-const DOBRA_DA_CASCA = 95;
 /** A da taboa: a haste fina tem três lados, e nela nenhuma quina fica. */
 const DOBRA_DA_TABOA = 130;
 

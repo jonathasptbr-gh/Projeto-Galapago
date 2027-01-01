@@ -18,6 +18,7 @@
  */
 import { MEDIDA_RAIZ, Oficina, PREFIXO_CAIDO, PREFIXO_RECENTE, RAIZ, RAIZES_RECENTE, RECENTE, entre, raiz, torrao, type MalhaCaido } from './caidos_malha';
 import { misturarHex } from './cor';
+import { DOBRA_DA_CASCA, amaciarNormais } from './normal_macia';
 import { clamp, smoothstep, sorteio } from './rng';
 import { encaixeDaMalha, pontosNoCorte } from './tronco_grosso';
 import { TAU } from './vec';
@@ -243,11 +244,11 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
 /** O fuste mais grosso (u): perto do raio do contato (`RECENTE.raio`). */
 const FUSTE_MAX = 0.28;
 
-/** O tronco da espécie deitado, com os galhos. A luz dá a volta em cada um: a normal sai do meio do anel. */
+/** O tronco da espécie deitado, com os galhos, redondo à luz como de pé. */
 export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaDeitada): MalhaCaido {
   const { centros } = centrosDosVertices(tronco.v);
   const nv = tronco.c.length;
-  const v: number[] = new Array(nv * 3), n: number[] = new Array(nv * 3);
+  const v: number[] = new Array(nv * 3), n = new Float32Array(nv * 3);
   for (let i = 0; i < nv; i++) {
     const cx = centros[i * 3], cy = centros[i * 3 + 1], cz = centros[i * 3 + 2];
     const c = pontoDeitado(m, cx, cy, cz, DEITADA.chaoGalho);
@@ -263,14 +264,10 @@ export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[
   for (let i = 0; i < nv; i += 3) {
     const P = (k: number): V3 => [v[(i + k) * 3], v[(i + k) * 3 + 1], v[(i + k) * 3 + 2]];
     const f = unit(cruz(sub(P(2), P(0)), sub(P(1), P(0))));
-    for (let k = 0; k < 3; k++) {
-      // Deitar é um quarto de volta: o lado vira a altura, e a altura o comprimento.
-      const j = (i + k) * 3, sai: V3 = [tronco.v[j + 1] - centros[j + 1], centros[j] - tronco.v[j], tronco.v[j + 2] - centros[j + 2]];
-      const normal = ponto(sai, sai) > 1e-8 ? unit(sai) : f;
-      for (let q = 0; q < 3; q++) n[j + q] = normal[q];
-    }
+    for (let k = 0; k < 3; k++) n.set(f, (i + k) * 3);
   }
-  return { v, c: tronco.c.slice(), n, tri: nv / 3 };
+  amaciarNormais([{ posicao: v, normal: n }], DOBRA_DA_CASCA);
+  return { v, c: tronco.c.slice(), n: Array.from(n), tri: nv / 3 };
 }
 
 const TERRA = '#46331f';

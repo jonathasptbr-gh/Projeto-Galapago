@@ -165,20 +165,18 @@ function tampaCortada(o: Oficina, anel: V3[], centro: V3, eixo: V3): void {
 }
 
 /** O alcance (u) a partir do qual a ponta quebrada ganha a dobra da borda. */
-const PONTA_GROSSA = 0.08;
-/** Ponta quebrada: a borda arredonda para dentro numa crista torta, e a madeira exposta afunda no meio. */
-export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number, casca = CASCA): void {
+const PONTA_GROSSA = 0.13;
+/** Ponta quebrada: a borda arredonda para dentro numa crista torta, e a madeira exposta afunda no meio. `fina`: sem a dobra da borda, que ali não se vê. */
+export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: () => number, alcance: number, casca = CASCA, fina = alcance < PONTA_GROSSA): void {
   const k = anel.length, f1 = r() * TAU, f2 = r() * TAU;
   const alto = anel.map((_, i) => alcance * (0.66 + 0.28 * Math.sin((i / k) * TAU + f1) + 0.14 * Math.sin((i / k) * 2 * TAU + f2)));
   const volta = (raio: number, sobe: number): V3[] => anel.map((p, i) => soma(soma(centro, mul(sub(p, centro), raio)), mul(eixo, alto[i] * sobe)));
   const radial = anel.map((p) => unit(sub(p, centro)));
-  // O galho fino não mostra a dobra da borda: vai direto à crista.
-  const fina = alcance < PONTA_GROSSA;
   const aneis = fina ? [anel, volta(0.72, 1)] : [anel, volta(0.88, 0.7), volta(0.58, 1)];
   const cores = fina ? [casca, CERNE] : [casca, misturarHex(casca, CERNE, 0.55), CERNE];
   const ult = aneis.length - 1;
   const ns = (fina ? [0, 1.5] : [0, 1, 4]).map((w) => radial.map((n) => unit(soma(n, mul(eixo, w)))));
-  const meio = soma(centro, mul(eixo, alcance * 0.35));
+  const meio = soma(centro, mul(eixo, alcance * 0.2));
   for (let i = 0; i < k; i++) {
     const q = (i + 1) % k, fora = unit(soma(soma(radial[i], radial[q]), eixo));
     for (let j = 0; j < ult; j++) {
@@ -190,7 +188,7 @@ export function pontaQuebrada(o: Oficina, anel: V3[], centro: V3, eixo: V3, r: (
   }
 }
 
-const PONTAS_MUSGO = 7;
+const PONTAS_MUSGO = 6;
 /** Musgo no alto da casca: almofadas baixas que abraçam o tronco e somem na cor dele (`casca`) pela borda. `raios`: os da casca desenhada. */
 export function musgo(o: Oficina, centros: V3[], raios: number[], r: () => number, n: number, casca = CASCA): void {
   for (let m = 0; m < n; m++) {
@@ -277,7 +275,7 @@ function caidoComGalhos(): MalhaCaido {
     const dir: V3 = [0.5 + 0.4 * r(), Math.cos(a), Math.sin(a)];
     const longo = g === 2;
     galho(o, soma(c, mul(unit([0, Math.cos(a), Math.sin(a)]), rr * 0.6)), dir,
-      longo ? 1.25 : 0.22 + 0.25 * r(), rr * 0.4, longo ? 0.015 : rr * 0.28, 5, CASCA, SECO, longo ? 3 : 1, longo ? undefined : r);
+      longo ? 1.25 : 0.22 + 0.25 * r(), rr * 0.4, longo ? 0.015 : rr * 0.28, longo ? 5 : 4, CASCA, SECO, longo ? 3 : 1, longo ? undefined : r);
   }
   musgo(o, centros, raios, r, 6);
   return o.malha();
@@ -326,7 +324,7 @@ export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, opc:
   queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
 }): void {
   const d = unit(dir), quebrada = opc.ponta === 'quebrada';
-  const segs = quebrada ? 2 : 4, lados = quebrada ? 6 : 4, r1 = quebrada ? r0 * RESTO_AFINA : PONTA_FINA;
+  const segs = quebrada ? 1 : 4, lados = quebrada ? 5 : 4, r1 = quebrada ? r0 * RESTO_AFINA : PONTA_FINA;
   const [u, w] = base(d);
   const fase = opc.r() * TAU, amp = comp * 0.06;
   const centros: V3[] = [];
