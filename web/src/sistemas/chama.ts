@@ -1,6 +1,6 @@
 /**
  * A CHAMA E A FUMAÇA (VF1d): onde o fogo arde, com que altura (`sim/chama_altura`), o calor que o desenho mostra e as nuvens que ele
- * solta (`sim/chama`), e quem os pinta: os grumos no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
+ * solta (`sim/chama`), e quem os pinta: os véus no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
  */
 import * as THREE from 'three';
 import fogoJson from '../../../dados/fogo.json';
@@ -12,7 +12,7 @@ import { PlantasEmChamas } from '../sim/chama_planta';
 import { Rng } from '../sim/rng';
 import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
-/** O calor anda a 20 por segundo; o movimento dos grumos, a cada quadro, na GPU. */
+/** O calor anda a 20 por segundo; o movimento da chama, a cada quadro, na GPU. */
 const PASSO_S = 1 / 20;
 /** Pedaços que cabem na lista (o desenho corta pelo teto dele). */
 const LISTA = 1800;

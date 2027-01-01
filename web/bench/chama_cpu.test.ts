@@ -1,4 +1,4 @@
-// O que a chama de grumos custa ao processador por quadro (VF1d), do foco ao incêndio que toma a tela. Rodar: `tools/bench.sh`.
+// O que a chama custa ao processador por quadro (VF1d), do foco ao incêndio que toma a tela. Rodar: `tools/bench.sh`.
 import { expect, it } from 'vitest';
 import type { PlantaChao } from '../src/sim/mapa/mancha_contato';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';

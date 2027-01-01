@@ -87,7 +87,7 @@ void main() {
   float a = texture(tV, uvDe(p + vec2(e.x, 0.0), f, m)).x - texture(tV, uvDe(p - vec2(e.x, 0.0), f, m)).x;
   float cima = texture(tV, uvDe(p + vec2(0.0, e.y), f, m)).y, baixo = p.y - e.y < 0.0 ? 0.0 : texture(tV, uvDe(p - vec2(0.0, e.y), f, m)).y;
   // O gás que queima incha: o pé empurra para os lados antes de subir.
-  float queima = texture(tD, vU).r * smoothstep(0.3, 0.0, p.y);
+  float queima = texture(tD, vU).r * (1.0 - smoothstep(0.0, 0.3, p.y));
   o = vec4(texture(tP, vU).r * 0.9, 0.5 * a / e.x + 0.5 * (cima - baixo) / e.y - 0.35 * queima, 0.0, 1.0);
 }`;
 
@@ -117,16 +117,16 @@ void main() {
   float n = mix(VAGAS.x, VAGAS.y, f), vaga = floor(p.x * n / L), larga = L / n, s = h1(vec2(vaga, 7.0 + 30.0 * f));
   float x = (fract(p.x * n / L) - 0.5) * larga + 0.05 * sin(uT * (0.9 + s) + 6.28 * s), pulso = 0.5 + 0.5 * sin(uT * (1.7 + 1.6 * s) + 20.0 * s);
   float b = rv(p.x * mix(16.0, 12.0, f), uT * 1.5 + 90.0 * f, L * mix(16.0, 12.0, f));
-  float fonte = smoothstep(0.32, 0.62, (1.0 - abs(x) / (larga * (mix(0.46, 0.34, f) + 0.11 * pulso))) * 0.75 + (b - 0.5) * 0.6 + 0.14) * smoothstep(0.07, 0.015, p.y);
+  float fonte = smoothstep(0.32, 0.62, (1.0 - abs(x) / (larga * (mix(0.46, 0.34, f) + 0.11 * pulso))) * 0.75 + (b - 0.5) * 0.6 + 0.14) * (1.0 - smoothstep(0.015, 0.07, p.y));
   // O ar entra aos pedaços: onde ele entra, o calor some antes, e a ponta rasga.
   // Entre duas vagas o fogo é baixo, mas não acaba: é o que liga uma língua à outra.
-  fonte = max(fonte, 0.3 * smoothstep(0.25, 0.6, b) * smoothstep(0.07, 0.015, p.y));
+  fonte = max(fonte, 0.3 * smoothstep(0.25, 0.6, b) * (1.0 - smoothstep(0.015, 0.07, p.y)));
   float ar = rv(p.x * 9.0, (p.y - uT * 0.9) * 6.0 + 40.0 * f, L * 9.0);
   float frio = mix(2.0, 1.8, f) * (0.2 + 1.5 * ar * ar + 1.0 * (1.0 - d.r)) * (1.0 + 2.5 * smoothstep(0.34, 0.6, p.y)), antes = d.r;
   d.r = max(0.0, d.r - uDt * frio);
   d.r = max(d.r, mix(d.r, 1.0, min(1.0, fonte * uDt * 16.0)));
   // O que esfria vira fumaça, que rareia devagar.
-  d.g = (d.g + 1.5 * (antes - d.r > 0.0 ? antes - d.r : 0.0) * smoothstep(0.55, 0.1, antes)) * exp(-uDt * (0.55 + 2.5 * smoothstep(0.7, 1.0, p.y)));
+  d.g = (d.g + 1.5 * (antes - d.r > 0.0 ? antes - d.r : 0.0) * (1.0 - smoothstep(0.1, 0.55, antes))) * exp(-uDt * (0.55 + 2.5 * smoothstep(0.7, 1.0, p.y)));
   o = vec4(d, 0.0, 1.0);
 }`;
 

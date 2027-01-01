@@ -11,17 +11,26 @@ interface Lingua { x: number; y: number; z: number; calor: number; feitio: numbe
 const arvoreEm = (x: number, z: number, mais: Partial<ArvoreMapa> = {}): ArvoreMapa => ({ x, z, especie: 'mata', altura: 1.15, raio: 1.4, ...mais }) as ArvoreMapa;
 const arbustoEm = (x: number, z: number, raio = 0.8, especie = 'azevinho'): PlantaChao => ({ x, z, raio, especie }) as PlantaChao;
 /** As línguas da planta que já queimou `foi` (0..1), com o calor cheio ou o dado. */
-function linguas({ arvores = [] as ArvoreMapa[], plantas = [] as PlantaChao[], foi = 0, calor = 1, cabem = 400, fogo = undefined as FogoFalso | undefined } = {}): Lingua[] {
+function linguas({ arvores = [] as ArvoreMapa[], plantas = [] as PlantaChao[], foi = 0, calor = 1, cabem = 400, fogo = undefined as FogoFalso | undefined, chao = (_x: number, _z: number): number => 0 } = {}): Lingua[] {
   const f = fogo ?? fogoFalso(L, L), p = new PlantasEmChamas(), para = new Float32Array(cabem * CAMPOS);
   for (const [lista, camada] of [[arvores, 'arvore'], [plantas, 'arbusto']] as const) for (const { x, z } of lista) {
     const i = (Math.floor(z) - f.origem[1]) * L + Math.floor(x) - f.origem[0];
     f.calor[i] = calor; f.acesas[i] = 7; f.carga[camada][i] = 1; f.resta[camada][i] = 1 - foi;
   }
   p.lugar(f, arvores, plantas);
-  const n = p.listar(f, new ChaoDaChama(L, L, f.origem, () => 0), [0, 0, 0], () => true, para, 0);
+  const n = p.listar(f, new ChaoDaChama(L, L, f.origem, chao), [0, 0, 0], () => true, para, 0);
   return Array.from({ length: n }, (_, k) => { const a = para.subarray(k * CAMPOS); expect(a[6]).toBe(DA_PLANTA); return { x: a[0], y: a[1], z: a[2], calor: a[4], feitio: a[5], alto: a[7] }; });
 }
 const de = (l: Lingua[], feitio: number): Lingua[] => l.filter((v) => v.feitio === feitio);
+
+it('na encosta a chama nasce no pé da planta, e não no canto da célula', () => {
+  const chao = (x: number, z: number): number => 0.8 * x - 0.5 * z;
+  for (const [x, z] of [[40.9, 40.1], [12.1, 61.9], [66.5, 20.5]]) for (const planta of [{ plantas: [arbustoEm(x, z)] }, { arvores: [arvoreEm(x, z)], foi: 0.3 }]) {
+    const plano = linguas(planta), torto = linguas({ ...planta, chao });
+    expect(torto.length).toBeGreaterThan(3);
+    torto.forEach((l, k) => expect(l.y - plano[k].y).toBeCloseTo(chao(x, z), 2));
+  }
+});
 
 describe('a chama da árvore', () => {
   it('sobe o tronco, toma a copa e acaba nos galhos', () => {

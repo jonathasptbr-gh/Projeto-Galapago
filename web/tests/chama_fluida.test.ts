@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { criarChamaFluida } from '../src/chama_fluida';
@@ -60,4 +61,11 @@ describe('o fluido da chama', () => {
     for (let i = 1; i < 6; i++) { const antes = a.f.textura.value; a.quadro(i / 30); expect(a.f.anterior.value).toBe(antes); expect(a.f.textura.value).not.toBe(antes); }
     expect(a.estado.alvo).toBe('a tela');
   });
+});
+
+it('nenhum smoothstep da chama tem as bordas invertidas: o GLSL não define o resultado, e em certas placas ela não nasceria', () => {
+  for (const arquivo of ['chama_fluida', 'chama_view', 'queima_chao']) {
+    const trocadas = [...readFileSync(new URL(`../src/${arquivo}.ts`, import.meta.url), 'utf8').matchAll(/smoothstep\((-?[\d.]+), (-?[\d.]+),/g)].filter(([, a, b]) => Number(a) >= Number(b));
+    expect(trocadas.map((m) => m[0]), arquivo).toEqual([]);
+  }
 });

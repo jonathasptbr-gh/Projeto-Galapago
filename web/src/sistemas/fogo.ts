@@ -211,8 +211,9 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         return onde !== null && fogo.acender(onde, amb, agua);
       },
       arvore(): boolean {
-        const amb = { ...ambiente(0), chuva: 0, neve: 0, secura: secura() }, { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), fogo = daqui(), { de, ate } = ARVORE_DE_TESTE;
+        const hoje = ambiente(0);
         chuvaRecente = 0;
+        const amb = { ...hoje, chuva: 0, neve: 0, secura: secura() }, { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), fogo = daqui(), { de, ate } = ARVORE_DE_TESTE;
         const perto: { c: { x: number; y: number }; d: number }[] = [];
         for (let dz = -ate; dz <= ate; dz++) for (let dx = -ate; dx <= ate; dx++) {
           const c = celula(x + dx, z + dz), d = Math.hypot(dx, dz);

@@ -42,7 +42,7 @@ export interface FogoView {
   atualizar(fogo: Fogo | null, tempo: number, dt: number, foco: { x: number; z: number }, alturaChao: AlturaChao): void;
   /** Um chunk entrou na cena com a flora inteira: a queima chega a ela no próximo `atualizar`, antes do desenho. */
   floraMudou(): void;
-  /** O chão queimado e o capim debaixo da chama facetada (o ARTÍSTICO) ou da de grumos (o NATURAL). */
+  /** O chão queimado e o capim debaixo da chama facetada (o ARTÍSTICO) ou da líquida (o NATURAL). */
   facetada(sim: boolean): void;
 }
 
@@ -65,6 +65,9 @@ interface EstadoCelula {
   arbusto: number;
   queimando: boolean;
   carbonizado: boolean;
+  /** No Natural, como a folha da copa e a do arbusto se veem; sem isto, do tamanho do que resta e verdes. */
+  folhaCopa?: Aparencia;
+  folhaArbusto?: Aparencia;
 }
 
 /** A célula sem marca de fogo. */
@@ -87,12 +90,38 @@ const TOLERANCIA_BAIXA = 1 / 1024;
 
 /** A folha que arde: amarela, torrada e preta. O tronco só escurece. */
 const TORRA: readonly (readonly [number, number, number, number])[] = [[0, 0.13, 0.11, 0.1], [0.4, 1.1, 0.26, 0.1], [0.75, 3, 0.85, 0.2], [1, 1, 1, 1]];
-function torrar(c: THREE.Color, tom: number, tipo: string): THREE.Color {
-  if (tipo === 'tronco') return c.multiplyScalar(tom);
+function torrar(c: THREE.Color, tom: number): THREE.Color {
   let k = 1;
   while (k < TORRA.length - 1 && TORRA[k][0] < tom) k++;
   const a = TORRA[k - 1], b = TORRA[k], t = (tom - a[0]) / (b[0] - a[0]), v = (j: number): number => a[j] + (b[j] - a[j]) * t;
   return c.setRGB(c.r * v(1), c.g * v(2), c.b * v(3));
+}
+
+/** A folhagem de uma camada numa célula: como se vê agora e de onde partiu quando o fogo pegou ou apagou. */
+interface Folha { vista: Aparencia; queimando: boolean; resta0: number; de: Aparencia }
+/** A folha que arde fica inteira enquanto torra e some entre estas partes do que restava; queima de todo nesta parte. */
+const MURCHA = { copa: { some: 0.3, inteira: 0.65, preta: 0.6 }, arbusto: { some: 0, inteira: 0.5, preta: 0.7 } } as const;
+/** Quanto precisa rebrotar para o verde cobrir a folha torrada que sobrou. */
+const REVERDE = 0.15;
+
+/** A folhagem com `resta` (0..1) da camada, a partir de como estava: pegar fogo, apagar no meio e rebrotar não a mudam de tamanho de uma vez. */
+export function folhaQueima(antes: Folha | undefined, resta: number, queimando: boolean, murcha: { some: number; inteira: number; preta: number }): Folha {
+  const { some, inteira, preta } = murcha;
+  // A que arde sem ninguém a ter visto antes estava inteira: a que rebrotava já tinha memória.
+  let f = antes ?? (queimando ? folhaQueima({ vista: { s: 1, tom: 1 }, queimando: false, resta0: 1, de: { s: 1, tom: 1 } }, 1, true, murcha) : undefined);
+  if (!f || f.queimando !== queimando) {
+    const de = f?.vista ?? { s: resta, tom: 1 };
+    f = { vista: de, queimando, resta0: resta, de: de.s < 0.05 && !queimando ? { s: de.s, tom: 1 } : de };
+  }
+  const { resta0, de } = f;
+  if (queimando) {
+    const r = resta0 > 0 ? resta / resta0 : 0;
+    f.vista = { s: de.s * clamp01((r - some) / (inteira - some)), tom: Math.min(de.tom, 0.99 - 0.9 * Math.min(1, (1 - r) / preta)) };
+  } else {
+    const k = resta0 < 1 ? clamp01((resta - resta0) / (1 - resta0)) : 1;
+    f.vista = { s: de.s + (1 - de.s) * k, tom: de.tom + (1 - de.tom) * clamp01((resta - resta0) / REVERDE) };
+  }
+  return f;
 }
 
 interface IndiceMalha {
@@ -204,14 +233,14 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     let s = 1;
     let tom = 1;
     if (tipo === 'copa') {
-      s = e.queimando ? clamp01((e.copa - 0.3) / 0.35) : e.copa;
-      tom = e.queimando ? 0.99 - 0.9 * Math.min(1, (1 - e.copa) / 0.6) : 1;
+      s = e.folhaCopa?.s ?? e.copa;
+      tom = e.folhaCopa?.tom ?? (e.queimando && comFacetada ? 0.35 + 0.4 * e.copa : 1);
     } else if (tipo === 'tronco') {
       s = e.derrubada ? 0 : 1;
       tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
     } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
-      s = e.queimando ? Math.min(1, e.arbusto / 0.5) : e.arbusto;
-      tom = e.queimando ? 0.99 - 0.9 * Math.min(1, (1 - e.arbusto) / 0.7) : 1;
+      s = e.folhaArbusto?.s ?? e.arbusto;
+      tom = e.folhaArbusto?.tom ?? (e.queimando && comFacetada ? 0.4 : 1);
     } else if (e.rocada && (tipo === 'beira' || tipo === 'galho')) {
       s = 0;
     } else if (tipo === 'beira' || tipo === 'galho') {
@@ -259,7 +288,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
           inst.setMatrixAt(id, m);
         }
       }
-      if (tinta) inst.setColorAt(id, a.tom === 1 ? orig.cor : torrar(cor.copy(orig.cor), a.tom, idx.tipo));
+      if (tinta) inst.setColorAt(id, a.tom === 1 ? orig.cor : comFacetada || idx.tipo === 'tronco' ? cor.copy(orig.cor).multiplyScalar(a.tom) : torrar(cor.copy(orig.cor), a.tom));
     }
   };
 
@@ -314,6 +343,8 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   /** As chaves `x,z` das células da grade de agora, feitas uma vez. */
   let chaves: string[] = [];
   let fogoDasChaves: Fogo | null = null;
+  /** A folhagem das células queimadas, por célula de mundo; só no Natural. */
+  let folhas = new Map<string, { copa: Folha; arbusto: Folha }>();
 
   const atualizarFlora = (fogo: Fogo): void => {
     const [ox, oz] = fogo.origem;
@@ -321,25 +352,29 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       fogoDasChaves = fogo;
       chaves = [];
     }
-    const alvo = new Map<string, EstadoCelula>();
+    const alvo = new Map<string, EstadoCelula>(), agora: typeof folhas = new Map();
     for (const i of fogo.ativos()) {
       const x = i % fogo.largura, z = Math.floor(i / fogo.largura);
       const queimando = fogo.calor[i] > 0;
       if (!queimando && fogo.queimado[i] <= 0) continue;
       const ca = fogo.carga.arvore[i], cb = fogo.carga.arbusto[i];
-      alvo.set((chaves[i] ??= `${ox + x},${oz + z}`), {
-        copa: ca > 0 ? fogo.resta.arvore[i] / ca : 1,
-        arbusto: cb > 0 ? fogo.resta.arbusto[i] / cb : 1,
-        queimando,
-        carbonizado: fogo.copaQueimada(i),
-      });
+      const chave = (chaves[i] ??= `${ox + x},${oz + z}`), copa = ca > 0 ? fogo.resta.arvore[i] / ca : 1, arbusto = cb > 0 ? fogo.resta.arbusto[i] / cb : 1;
+      const e: EstadoCelula = { copa, arbusto, queimando, carbonizado: fogo.copaQueimada(i) };
+      if (!comFacetada) {
+        const antes = folhas.get(chave), f = { copa: folhaQueima(antes?.copa, copa, queimando, MURCHA.copa), arbusto: folhaQueima(antes?.arbusto, arbusto, queimando, MURCHA.arbusto) };
+        agora.set(chave, f);
+        e.folhaCopa = f.copa.vista;
+        e.folhaArbusto = f.arbusto.vista;
+      }
+      alvo.set(chave, e);
     }
+    folhas = agora;
     const { versao, derrubadas, mato } = corte(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
     if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || mato.size)) return;
     versaoCorte = versao;
-    for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, rocada: true });
-    for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, derrubada: true });
+    for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, folhaArbusto: undefined, rocada: true });
+    for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, folhaCopa: undefined, derrubada: true });
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;
@@ -371,9 +406,9 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
 
   return {
     facetada(sim) {
-      if (comFacetada !== sim) versaoChao = -1; // O chão queimado e o capim têm outro desenho em cada MODO.
+      if (comFacetada !== sim) versaoChao = -1; // O chão queimado, o capim e a folha que arde têm outro desenho em cada MODO.
       comFacetada = sim;
-      tChao = tGrama = 0;
+      tChao = tGrama = tFlora = 0;
     },
     floraMudou() {
       tFlora = 0;

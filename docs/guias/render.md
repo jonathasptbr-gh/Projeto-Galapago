@@ -44,9 +44,9 @@ Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `sim/chama_altura.ts`, `sim/chama
 
 No Natural, uma chama líquida (aprovada pelo operador); no Artístico, lâminas (`MAX_CHAMAS`), sem fumaça. Só leem o [fogo](clima.md#fogo).
 - **O fluido** (`chama_fluida.ts`): um líquido pequeno, um só para todo o fogo, em duas faixas, a do fogo miúdo e a do grande. Forma-se em 10 quadros, e de novo se a GPU perde as texturas.
-- **O véu:** um quadro em pé que mostra uma vaga da faixa; capim e arbusto, a miúda; árvore, a grande. O custo cresce com a tela que eles cobrem (`VEU`), não com o fluido.
+- **O véu:** um quadro em pé que mostra uma vaga da faixa; a copa mostra a grande; o resto, a miúda, com uma ou outra grande no capim que arde forte. O custo cresce com a tela que eles cobrem (`VEU`), não com o fluido.
 - **Altura: a do que queima** (operador): baixa no gramado, maior no capim alto e no arbusto; só a árvore chega ao máximo. No Natural o campo mede só o que arde no chão; no Artístico, a planta inteira (`soChao`). Espécie nova entra em `ARVORE_M` ou `POR_RAIO`.
-- **Base no chão** (operador): contínua no capim e no arbusto, seguindo o calor do mundo (`CampoDaChama`, canal G), sem emenda entre células; no tronco e na copa não há base, e o carvão não a tem.
+- **Base no chão** (operador): contínua no capim e no arbusto, seguindo o calor do mundo (`CampoDaChama`, canal G), sem emenda entre células. O chão da mata e da charneca arde baixo, em moitas com carvão no meio, enquanto o mato fere. Tronco, copa e carvão não têm base.
 - **Árvore e arbusto** (`chama_planta.ts`): línguas agarradas ao corpo da planta. Na árvore, sobem pelo tronco, tomam a copa e se apagam uma a uma.
 - **Cor:** os véus somam calor e corpo num quadro com 1/`FATOR_DA_CHAMA` do lado da tela; o passe `RESOLVE` dá a cor e o volume à soma, e assim as línguas se fundem. O contorno sai mole dali, e a camada o amplia por curva suave e o aperta no pixel da tela. Apertado antes, a beira vira escada.
 - **A camada** vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.

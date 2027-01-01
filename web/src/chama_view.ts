@@ -1,10 +1,10 @@
 /**
- * O DESENHO DA CHAMA E DA FUMAÇA no Natural (VF1d): uma nuvem de grumos macios, com lugar no mundo e volume.
+ * O DESENHO DA CHAMA E DA FUMAÇA no Natural (VF1): uma chama líquida, feita de véus em pé que mostram trechos de um fluido só (`chama_fluida`).
  *
- * 1. **O quadro dos grumos** (1/3 do lado da tela), entre a cena e o passe final: duas chamadas, com a mesma lista. Cada instância é um
- *    pedaço de meia célula que arde ou uma nuvem de fumaça. Primeiro o leito, deitado no chão: um ladrilho por pedaço, sem emenda com o
- *    do lado. Por cima, os grumos: uma língua de pé largo, que afina até a ponta, e as bolas da fumaça. O movimento de cada grumo é conta do vértice, sem memória: o processador só diz onde arde (`sim/chama`) e ordena os
- *    pedaços, de trás para a frente. Dentro do pedaço a ordem já nasce certa: a língua vai de baixo para cima.
+ * 1. **O quadro pequeno** (1/3 do lado da tela), entre a cena e o passe final. Duas chamadas com a mesma lista, em que cada instância é um
+ *    pedaço de meia célula que arde, a língua de uma planta ou uma nuvem de fumaça: primeiro o leito, a base deitada no chão, sem emenda
+ *    entre pedaços; por cima, os véus e as bolas da fumaça. Elas só somam calor e corpo: a cor e o volume são do `RESOLVE`, num passe
+ *    seguinte. O processador diz onde arde (`sim/chama`, `sim/chama_planta`) e ordena os pedaços, de trás para a frente.
  * 2. **Por cima da tela** (`cenaPorCima`), depois do passe final, que amarelava o miolo claro: uma camada cola o quadro, apaga o que
  *    está atrás da cena pela profundidade dela, soma o clarão e acende o chão em volta pela cor que a cena já tem.
  */
@@ -20,7 +20,7 @@ import { DA_PLANTA } from './sim/chama_planta';
 import { ALCANCE_DA_LUZ, BASE_A_VISTA, CAMPOS, type CampoDaChama, LADRILHOS, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
 import { subirAte } from './subir_atributo';
 
-/** Pixels da tela por pixel do quadro dos grumos, em cada lado. */
+/** Pixels da tela por pixel do quadro pequeno, em cada lado. */
 export const FATOR_DA_CHAMA = 3;
 /** Pedaços e nuvens num quadro. */
 export const MAX_PEDACOS = 1800;
@@ -86,7 +86,7 @@ function texturaDoRuido(): THREE.DataTexture {
 /** Metros por volta do ruído que segura as falhas e a frente torta: o deslocamento da base entra nele sem emenda. */
 const VOLTA_RUIDO = 16;
 
-/** O que o leito e os grumos leem do fogo. */
+/** O que o leito e os véus leem do fogo. */
 const DO_FOGO = `
 in vec4 iA, iB, iC;
 uniform sampler2D tR, tC;
@@ -108,14 +108,14 @@ float calorEm(vec2 p, float resto) {
   float falha = textureLod(tR, q * 2.0 + vec2(uT * 0.006, -uT * 0.004), 0.0).g;
   return calorCru(p + (n.rg - 0.5) * 2.1) * mix(resto, 1.0, sv(0.2, 0.34, falha));
 }
-// O claro se junta em trechos de um a dois metros, que passeiam: grumo branco sozinho lê como bola solta.
+// O claro se junta em trechos de um a dois metros, que passeiam.
 float miolo(vec2 p) { return 0.78 + 0.5 * sv(0.42, 0.72, textureLod(tR, (p / 16.0 + uFase) * 1.0 + vec2(-uT * 0.008, uT * 0.005), 0.0).a); }
 `;
 
 const VERTICE = `${DO_FOGO}
 out vec4 vP;           // posição na bola, girada e reta
 out vec4 vD;           // calor (negativo: fumaça), sorteio, força, fundo
-out float vI;          // idade da fumaça; na chama, -1
+out float vI;          // idade da fumaça; na faísca, -1; no véu, -2; no véu de uma planta, -3
 out float vH;          // altura do ponto acima do chão (m)
 void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(0.0); vI = 0.0; vH = 1.0; }
 
@@ -163,7 +163,7 @@ void main() {
     vI = u;
     vH = textureLod(tC, c.xz * uGrade.xy + uGrade.zw, 0.0).b * (1.0 - sv(1.0, 7.0, subiu));
   } else if (iB.w < -5.0) {
-    // A língua de uma planta: iA o pé e a altura; iB meia largura, calor e feitio; iC.y o sorteio.
+    // A língua de uma planta: iA o pé e a altura; iB.y o calor e iB.z o feitio; iC.y o sorteio.
     float s = iC.y, pulso = 0.5 + 0.5 * sin(uT * (1.2 + 1.5 * fract(s * 7.3)) + 6.28 * s);
     if (k < 0.5 && fract(s * 29.0) > uNivel.y) { some(); return; }
     // A do tronco vem um palmo para o lado da câmera: a casca não a corta ao meio.
@@ -182,7 +182,7 @@ void main() {
     if (k >= uNivel.x || S(47.0, j) > uNivel.y) { some(); return; }
     vec2 p = iA.xz + (vec2(S(41.0, j), S(42.0, j)) - 0.5) * iB.xy * 1.15;
     float qs = sv(0.1, 0.62, calorEm(p, 0.12)), sa = S(48.0, j), base = sv(${g(BASE_A_VISTA + 0.04)}, 0.32, baseEm(p));
-    if (qs < 0.3 || base < 0.1 || S(46.0, j) > qs * 2.2) { some(); return; }
+    if (qs < 0.3 || base < 0.1 || S(46.0, j) > qs * 2.2 || S(43.0, j) > base * 1.6) { some(); return; }
     float porte = min(${g(PORTE.teto)}, ${g(PORTE.vezes)} * pow(max(iA.w, 1e-3), ${g(PORTE.exp)})), animo = mix(1.0, iC.x, 0.5 + 0.5 * sv(${g(PORTE.corpo[0])}, ${g(PORTE.corpo[1])}, iA.w));
     float pulso = 0.5 + 0.5 * sin(uT * (1.3 + 1.4 * S(49.0, j)) + 6.28 * S(50.0, j));
     float alt = max(${g(LINGUA.baixa)}, porte * (${g(LINGUA.sorte[0])} + ${g(LINGUA.sorte[1])} * sa * sa) * (${g(LINGUA.pulso[0])} + ${g(LINGUA.pulso[1])} * pulso) * (${g(LINGUA.calor[0])} + ${g(LINGUA.calor[1])} * qs) * mix(1.0, animo, ${g(LINGUA.animo)}));
@@ -234,7 +234,7 @@ void main() {
   gl_Position = projectionMatrix * m;
 }`;
 const FRAGMENTO_LEITO = `
-uniform sampler2D tR, tB;
+uniform sampler2D tR;
 uniform float uT;
 in vec4 vL;
 in vec2 vM;
@@ -254,7 +254,7 @@ void main() {
 }`;
 
 const FRAGMENTO = `
-uniform sampler2D tR, tB, tFluido, tFluidoAntes;
+uniform sampler2D tR, tFluido, tFluidoAntes;
 uniform float uFracao;
 uniform float uT, uNoite;
 uniform vec3 uSol;
@@ -318,6 +318,7 @@ void main() {
  * Entra: calor, corpo, brilho da fumaça e cobertura; fundo, fumaça e brasa dela. Sai o que a cola espera: cor e fundo.
  */
 const RESOLVE = `precision highp float;
+precision highp sampler2D;
 uniform sampler2D tCalor, tFundo, tB;
 uniform vec2 uPasso;
 uniform vec3 uLuz;

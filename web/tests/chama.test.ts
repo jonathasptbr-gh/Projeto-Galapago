@@ -3,7 +3,7 @@ import fogoJson from '../../dados/fogo.json';
 import { INTEIRA, NIVEIS, nivelDaChama } from '../src/chama_view';
 import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 import { FUMACA_ESCONDE, Fumaca } from '../src/sim/fumaca';
-import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, LADRILHOS, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
+import { type ArDaFumaca, BASE_A_VISTA, CAMPOS, CampoDaChama, ChaoDaChama, LADRILHOS, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
 import { linguaMaisAlta } from '../src/sim/chama_altura';
 import { Rng } from '../src/sim/rng';
 import { type FogoFalso, fogoFalso, plantasDe } from './apoio/chama_palco';
@@ -28,7 +28,7 @@ describe('quanto de chama a célula mostra', () => {
   it('o arbusto e a árvore deixam pouco no chão, mas não nada: a chama deles é no corpo; no Artístico a célula arde inteira', () => {
     for (const c of ['arbusto', 'arvore'] as const) {
       expect(so(c), c).toBeGreaterThan(0.05);
-      expect(so(c), c).toBeLessThan(0.2);
+      expect(so(c), c).toBeLessThan(0.4);
       expect(so(c, false), c).toBeGreaterThan(0.85);
     }
   });
@@ -60,13 +60,35 @@ describe('o calor macio', () => {
       arma(f, c);
       for (let i = 0; i < 60; i++) c.passo(f, ARVORE, 1 / 20);
       expect(c.calor[meio], 'a célula arde').toBeGreaterThan(0.05);
-      return c.base(meio);
+      return c.pixels[meio * 4 + 1] / 255;
     };
     const inteira = (camada: 'capim' | 'arbusto' | 'arvore') => (f: FogoFalso): void => { f.carga[camada].fill(1); f.resta[camada].fill(1); };
     expect(base(inteira('capim'))).toBeGreaterThan(0.8);
     expect(base(inteira('arvore')), 'nem no bosque que arde junto').toBe(0);
-    expect(base(inteira('arbusto')), 'o mato miúdo só tem brasa').toBe(0);
-    expect(base((f, c) => { inteira('arbusto')(f); c.sob[meio] = 1; }), 'com a planta, tem').toBeGreaterThan(0.4);
+    const mato = (carga: number) => (f: FogoFalso): void => { f.carga.arbusto.fill(carga); f.resta.arbusto.fill(carga); };
+    expect(base(mato(0.15)), 'o mato miúdo do campo só tem brasa').toBe(0);
+    expect(base((f, c) => { mato(0.15)(f); c.sob[meio] = 1; }), 'com a planta, tem').toBeGreaterThan(0.4);
+  });
+  it('o mato da charneca e da mata arde baixo enquanto fere: aos montes, com chama a dois passos de qualquer ponto', () => {
+    const L = 40;
+    for (const origem of [[0, 0], [512, -384], [-77, 1031]] as [number, number][]) for (const carga of [0.35, 0.9]) {
+      const f = fogoFalso(L, L, origem), c = new CampoDaChama(L, L, origem);
+      for (let x = 2; x < L - 2; x++) for (let z = 2; z < L - 2; z++) { f.acender(x, z, 0); f.carga.arbusto[z * L + x] = f.resta.arbusto[z * L + x] = carga; }
+      for (let i = 0; i < 60; i++) c.passo(f, ARVORE, 1 / 20);
+      const base = (x: number, z: number): number => c.pixels[(z * L + x) * 4 + 1] / 255;
+      let acesas = 0, longe = 0, todas = 0;
+      for (let x = 6; x < L - 6; x++) for (let z = 6; z < L - 6; z++) {
+        let perto = 0;
+        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) perto = Math.max(perto, base(x + a, z + b));
+        todas++;
+        acesas += Number(base(x, z) > BASE_A_VISTA);
+        longe += Number(perto <= BASE_A_VISTA);
+        expect(base(x, z), 'baixa').toBeLessThan(0.75);
+      }
+      expect(longe / todas, `${origem} ${carga}`).toBeLessThan(0.03);
+      expect(acesas / todas).toBeGreaterThan(0.35);
+      expect(acesas / todas, 'com carvão no meio').toBeLessThan(0.95);
+    }
   });
   it('o canto que se apagou esfria até o fim, mesmo com outro ainda ardendo', () => {
     const f = fogoFalso(30, 30);

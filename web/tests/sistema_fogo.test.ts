@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, fichaDaCelula, securaDoTempo } from '../src/sim/fogo';
@@ -426,6 +426,19 @@ it('ÁRVORE EM CHAMAS acende a mais perto dela, fora do pé, e a cada toque outr
     expect(acesas.length).toBe(n);
     for (const i of acesas) expect([g.carga.arvore[i] > 0, Math.abs(Math.floor(i / LADO) - 20)]).toEqual([true, 5]);
   }
+});
+
+it('ÁRVORE EM CHAMAS pega como no seco, mesmo que chovesse até o toque', () => {
+  const secura = (chuva: number): number => {
+    const m = comecar(), acender = vi.spyOn(m.fogo.testes.grade(), 'acender');
+    m.tempo.estacao = 1;
+    m.clima.agora.chuva = chuva;
+    m.passo(0.1);
+    m.fogo.testes.arvore();
+    return acender.mock.calls[0][1]!.secura;
+  };
+  expect(secura(0)).toBeGreaterThan(0.5);
+  expect(secura(1)).toBe(secura(0));
 });
 
 it('a queimada de teste mostra a mesma mancha em cada idade; só a fresca tem brasa', () => {

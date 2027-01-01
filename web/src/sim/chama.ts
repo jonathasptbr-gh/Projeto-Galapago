@@ -1,10 +1,10 @@
 /**
- * O CAMPO DA CHAMA (VF1d): o que o desenho dos grumos lê do fogo. Só conta, sem regra de jogo e sem nada do desenho:
+ * O CAMPO DA CHAMA (VF1d): o que o desenho lê do fogo. Só conta, sem regra de jogo e sem nada do desenho:
  *  - `CampoDaChama`: o calor e a altura do que queima em cada célula, macios no espaço e no tempo, e a luz que ele espalha no chão;
  *  - `listarChama`: os pedaços de meia célula que ardem à vista, com a altura do chão e a raiz puxada para o meio do calor;
  *  - `NuvensDeFumaca`: as nuvens, levadas pelo vento da fumaça da regra (`sim/fumaca`); a rasteira só se vê onde a da regra está;
  *  - `ordenarPorFundo`: de trás para a frente, por contagem.
- * O movimento de cada grumo é do vértice (`chama_view`): aqui nada anda por quadro.
+ * O movimento é do fluido e do vértice (`chama_view`): aqui nada anda por quadro.
  */
 import type { Fogo } from './fogo';
 import { FUMACA_ESCONDE } from './fumaca';
@@ -34,17 +34,27 @@ type Fonte = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'calor' | 'resta' | 'c
 
 /** De quanto a quanto do que resta a chama baixa: cheia até perto do fim, pois a fagulha leva metade da queima do capim para crescer. */
 const ACABA = [0.1, 0.45] as const;
+/** A carga de arbusto a partir da qual o mato do chão tem chama própria, mesmo sem planta desenhada na célula. */
+const MATO_BAIXO = 0.3;
+/** A chama baixa desse mato: entre quanto e quanto, conforme a moita, e o tamanho das moitas (células). Arde aos montes, com carvão no meio. */
+const MOITA = { de: 0.2, ate: 0.38, cada: 1.3 } as const;
+/** A chama baixa do chão da célula `i`, que é a mesma na janela que anda. */
+function chamaDoMato(f: Fonte, i: number): number {
+  if (!(f.carga.arbusto[i] > MATO_BAIXO)) return 0.13;
+  const x = f.origem[0] + (i % f.largura), z = f.origem[1] + Math.floor(i / f.largura);
+  return MOITA.de + (MOITA.ate - MOITA.de) * smoothstep(0.25, 0.75, ruidoValor(x / MOITA.cada, z / MOITA.cada, 53));
+}
 
 /** Quanto de chama a célula mostra: cresce com o calor, fica cheia enquanto há o que queimar e deixa um resto baixo até o combustível acabar. `soChao`: a do capim, com as plantas à parte (`chama_planta`). */
 export function forcaDaChama(f: Fonte, i: number, soChao = true): number {
   if (!(f.calor[i] > 0)) return 0;
-  // O chão só arde alto enquanto há capim: depois fica a chama baixa do mato miúdo, e quem queima é a planta (`chama_planta`).
+  // O chão só arde alto enquanto há capim: depois, no chão da mata e da charneca fica uma chama baixa, aos montes, enquanto o mato arde (e fere), no resto só brasa. Quem queima alto é a planta (`chama_planta`).
   const capim = resta(f, 'capim', i), mato = resta(f, 'arbusto', i), arvore = resta(f, 'arvore', i);
   if (!soChao) {
-    const moita = f.carga.arbusto[i] > 0.3 ? mato : 0;
+    const moita = f.carga.arbusto[i] > MATO_BAIXO ? mato : 0;
     return Math.max(smoothstep(...ACABA, capim), 0.9 * smoothstep(...ACABA, moita), smoothstep(...ACABA, arvore), 0.27 * smoothstep(0, 0.25, Math.max(capim, moita, arvore))) * Math.min(1, 0.21 + f.calor[i]);
   }
-  const cheia = smoothstep(...ACABA, capim), fim = 0.16 * smoothstep(0, 0.2, capim), baixa = 0.13 * smoothstep(0, 0.3, mato), pe = 0.1 * smoothstep(0, 0.2, arvore);
+  const cheia = smoothstep(ACABA[0], ACABA[1], capim), fim = 0.16 * smoothstep(0, 0.2, capim), baixa = mato > 0 ? chamaDoMato(f, i) * smoothstep(0, 0.3, mato) : 0, pe = 0.1 * smoothstep(0, 0.2, arvore);
   return Math.max(cheia, fim, baixa, pe) * Math.min(1, 0.21 + f.calor[i]);
 }
 
@@ -72,6 +82,10 @@ export class CampoDaChama {
   readonly acima: Float32Array;
   /** A base que o arbusto de cada célula acende no chão (0..1): arde muito depois do capim. */
   readonly sob: Float32Array;
+  /** 1 onde há base à vista na célula ou em alguma vizinha: fora dali o pedaço do chão não pintaria nada. */
+  readonly pertoDaBase: Uint8Array;
+  /** Quanto a chama de cada célula se deita no chão, antes de amaciar. */
+  private readonly deita: Float32Array;
   /** A altura que a da planta de cada célula busca. */
   private readonly busca: Float32Array;
 
@@ -87,12 +101,9 @@ export class CampoDaChama {
     this.aux = new Float32Array(n);
     this.acima = new Float32Array(n);
     this.sob = new Float32Array(n);
+    this.pertoDaBase = new Uint8Array(n);
+    this.deita = new Float32Array(n);
     this.pixels = new Uint8Array(n * 4);
-  }
-
-  /** Quanto de fogo deitado há na célula (0..1). */
-  base(i: number): number {
-    return this.pixels[i * 4 + 1] / 255;
   }
 
   get vazio(): boolean {
@@ -113,7 +124,7 @@ export class CampoDaChama {
 
   /** Um passo de `dt` s. Com `luz` (Natural), o chão e o que as plantas somam; sem (Artístico), só o que cada célula arde, planta inclusive, e a altura dela. */
   passo(fogo: Fonte, plantas: Pick<AlturaDoQueQueima, 'medir'>, dt: number, luz = true): void {
-    const { largura: L, altura: A, calor, macio, alta, brilho, planta, busca, aux: alvo, caixa } = this;
+    const { largura: L, altura: A, calor, macio, alta, brilho, planta, busca, deita, pertoDaBase, aux: alvo, caixa } = this;
     let [x0, z0, x1, z1] = caixa;
     if (x1 <= x0) { x0 = L; z0 = A; x1 = 0; z1 = 0; }
     const acesas: number[] = [];
@@ -138,6 +149,7 @@ export class CampoDaChama {
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       const i = z * L + x, v = calor[i] + (alvo[i] - calor[i]) * k;
       calor[i] = v < FRIO && alvo[i] === 0 ? 0 : v;
+      deita[i] = calor[i] ? Math.max(calor[i] * smoothstep(BASE[0], BASE[1], calor[i]), this.sob[i]) : 0;
       planta[i] = calor[i] ? planta[i] + (busca[i] - planta[i]) * (busca[i] > planta[i] ? sobe : desce) : 0;
       if (!calor[i]) continue;
       if (x < a0) a0 = x;
@@ -155,15 +167,17 @@ export class CampoDaChama {
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
         const i = o + b * L + a;
         if (!calor[i]) continue;
-        const w = (a ? 1 : 2) * (b ? 1 : 2) * calor[i];
+        const peso = (a ? 1 : 2) * (b ? 1 : 2), w = peso * calor[i];
         c += w;
-        s += (a ? 1 : 2) * (b ? 1 : 2) * Math.max(calor[i] * smoothstep(...BASE, calor[i]), this.sob[i]);
+        s += peso * deita[i];
         p += w * planta[i];
         h += w * planta[i] * planta[i];
       }
       // Um foco sozinho já arde inteiro; a massa grande não passa de 1.
       macio[o] = 1 - Math.exp(-0.15 * c);
-      this.pixels[o * 4 + 1] = (1 - Math.exp(-0.15 * s)) * 255;
+      const base = (1 - Math.exp(-0.15 * s)) * 255;
+      this.pixels[o * 4 + 1] = base;
+      if (base >= 255 * BASE_A_VISTA) for (let b = -L; b <= L; b += L) pertoDaBase.fill(1, o + b - 1, o + b + 2);
       alta[o] = p > 0 ? h / p : 0;
       this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o])) + 0.3 * this.acima[o];
     }
@@ -194,6 +208,7 @@ export class CampoDaChama {
       this.macio.fill(0, a, b);
       this.alta.fill(0, a, b);
       this.brilho.fill(0, a, b);
+      this.pertoDaBase.fill(0, a, b);
       this.pixels.fill(0, a * 4, b * 4);
     }
   }
@@ -249,11 +264,8 @@ export function listarChama(campo: CampoDaChama, chao: ChaoDaChama, tempo: numbe
   let n = 0;
   for (let z = caixa[1]; z < caixa[3]; z++) for (let x = caixa[0]; x < caixa[2]; x++) {
     const o = z * L + x, q = macio[o];
-    if (q < ACESO) continue;
     // O desenho lê a base entre os centros das células: sem ela em toda a volta, o pedaço não pintaria nada.
-    let base9 = 0;
-    for (let b = -L; b <= L; b += L) for (let a = -1; a <= 1; a++) base9 = Math.max(base9, campo.base(o + a + b));
-    if (base9 < BASE_A_VISTA) continue;
+    if (q < ACESO || !campo.pertoDaBase[o]) continue;
     const wx = ox + x, wz = oz + z, bx = wx - base[0], bz = wz - base[2];
     const h00 = chao.canto(x, z) - base[1], h10 = chao.canto(x + 1, z) - base[1], h01 = chao.canto(x, z + 1) - base[1], h11 = chao.canto(x + 1, z + 1) - base[1];
     if (!aVista(bx + 0.5, (h00 + h11) / 2, bz + 0.5)) continue;
