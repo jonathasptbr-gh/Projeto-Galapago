@@ -18,12 +18,10 @@ export class MordidaDoLobo {
   private de: THREE.Object3D | null = null;
   private mexeu = false;
   private leva = 0;
-  private antes = 0;
-  private indo = false;
   private readonly lado = new THREE.Vector3();
   private readonly giro = new THREE.Quaternion();
 
-  recomecar(): void { this.leva = this.antes = 0; }
+  recomecar(): void { this.leva = 0; }
 
   /** Antes do `mixer.update`: devolve os ossos ao clipe. */
   soltar(root: THREE.Object3D): void {
@@ -38,16 +36,15 @@ export class MordidaDoLobo {
   /** Depois do clipe. Devolve se mexeu nos ossos. */
   aplicar(root: THREE.Object3D, dt: number, golpes: Golpes): boolean {
     const pose = golpes.pose, quanto = pose?.qual === 'mordida' ? pose.quanto : 0;
-    this.indo = quanto > this.antes || (this.indo && quanto === this.antes);
-    this.antes = quanto;
+    const indo = pose?.indo ?? false;
     this.leva += ((golpes.preso ? 1 : 0) - this.leva) * (1 - Math.exp(-Math.max(dt, 0) / LEVA_S));
     if (quanto <= 0 && this.leva < 0.01) return false;
     this.mexeu = true;
     root.updateMatrixWorld(true);
     this.lado.setFromMatrixColumn(root.matrixWorld, 0).normalize();
     // Na ida a cabeça recua e só então desce; na volta, sobe direto.
-    const arma = this.indo ? Math.sin(Math.PI * Math.min(1, quanto / (2 * ARMA))) * (quanto < 2 * ARMA ? 1 : 0) : 0;
-    const bote = this.indo ? Math.max(0, (quanto - ARMA) / (1 - ARMA)) : quanto;
+    const arma = indo ? Math.sin(Math.PI * Math.min(1, quanto / (2 * ARMA))) * (quanto < 2 * ARMA ? 1 : 0) : 0;
+    const bote = indo ? Math.max(0, (quanto - ARMA) / (1 - ARMA)) : quanto;
     for (const { o, q, ...g } of this.ossos) {
       q.copy(o.quaternion);
       girar(o, this.giro.setFromAxisAngle(this.lado, g.arma * arma * (1 - bote) + g.bote * bote + g.leva * this.leva * (1 - bote)));

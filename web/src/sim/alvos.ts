@@ -112,7 +112,7 @@ export interface AlvoDeGolpe {
   readonly segura: boolean;
   /** Pequeno demais para se mirar com outro por perto. */
   readonly miudo: boolean;
-  /** Já no chão, de outro golpe. */
+  /** Já no chão, ou já soprado, de outro golpe. */
   readonly caido: boolean;
   empurrar(dir: Vec2, forca: number, zonzoS?: number): void;
   prender(): void;
@@ -123,5 +123,5 @@ export interface AlvoDeGolpe {
   /** Pesado demais: cede um pouco a quem puxa e volta. */
   ceder?(dir: Vec2): void;
 }
-/** Chama `visita` para cada um a até `raio` (m) do ponto. O alvo só vale com a `pos` de agora. */
-export type CadaAlvo = (x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void) => void;
+/** Chama `visita` para cada um dos tipos pedidos a até `raio` (m) do ponto. O alvo só vale com a `pos` de agora. */
+export type CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => void;

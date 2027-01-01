@@ -1,5 +1,5 @@
 /**
- * QUEM LEVOU O GOLPE (docs/guias/fauna.md): o bicho cai, fica zonzo, levanta e só então foge; ou vai na boca de quem o
+ * QUEM LEVOU O GOLPE (docs/guias/golpes.md): o bicho cai, fica zonzo, levanta e só então foge; ou vai na boca de quem o
  * segurou até ser solto. Ninguém morre. Aqui mora o tombo, igual para todos; para onde cada um foge, a espécie diz. Metros de mundo.
  */
 import DADOS from '../../../dados/golpes.json';
@@ -151,6 +151,10 @@ export interface ReacaoDoBicho {
   largar(): void;
   /** O pequeno demais para cair: o sopro, a partir de `de`. */
   soprar(de: { x: number; z: number }): void;
+  /** O sopro ainda o leva? */
+  soprado(): boolean;
+  /** Ainda está no mundo? O fogo e a janela o tiram. */
+  ha(): boolean;
   readonly passa: Passa;
 }
 /** O bicho como alvo: um por bicho, feito quando um golpe chega perto dele. */
@@ -169,7 +173,7 @@ export class AlvoBicho implements AlvoDeGolpe {
     this.segura = !!d && !d.escorrega;
     this.miudo = !d;
   }
-  get caido(): boolean { return this.b.golpe !== null; }
+  get caido(): boolean { return this.b.golpe !== null || this.reacao.soprado(); }
   /** Onde ele está agora. */
   aqui(alto: number): this {
     this.pos.x = this.b.x;
@@ -188,7 +192,7 @@ export class AlvoBicho implements AlvoDeGolpe {
   }
   levar(boca: { x: number; z: number }, alto: number, quanto: number): boolean {
     const g = this.b.golpe;
-    if (g?.fase !== 'preso') return false;
+    if (g?.fase !== 'preso' || !this.reacao.ha()) return false;
     this.b.x += (boca.x - this.b.x) * quanto;
     this.b.z += (boca.z - this.b.z) * quanto;
     g.alto += (alto - g.alto) * quanto;

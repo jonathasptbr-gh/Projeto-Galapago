@@ -843,6 +843,8 @@ export class CenarioVivo {
         passa: passagem(s.esp, m, barra),
         largar: () => perderArvore(s),
         soprar: (de) => s.der && empurrarDeriva(s.der, de, s.x, s.z, s.fase, DEFS_REACAO.empurrao, DEFS_REACAO.empurrao_s),
+        soprado: () => (s.der?.es ?? 0) > 0,
+        ha: () => this.seres.get(s.id) === s,
       })));
       visita(a.aqui(s.golpe?.alto ?? (s.der ? s.alto : s.sobe)));
     }

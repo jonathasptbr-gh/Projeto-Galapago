@@ -24,23 +24,28 @@ class Solto implements Atingido {
   golpe: Atingido['golpe'] = null;
   readonly alvo: AlvoBicho;
   largou = 0;
+  soprado = false;
+  ha = true;
   constructor(public x: number, public z: number, esp = 'rato', id = `${esp}:${x}:${z}`) {
-    this.alvo = new AlvoBicho(id, esp, this, { largar: () => void this.largou++, soprar: () => {}, passa: () => true });
+    this.alvo = new AlvoBicho(id, esp, this, { largar: () => void this.largou++, soprar: () => {}, passa: () => true, soprado: () => this.soprado, ha: () => this.ha });
   }
 }
 /** Ela, no campo, com os soltos em volta. */
 class Campo {
   readonly eventos: string[] = [];
   readonly golpes = new Golpes((e) => void this.eventos.push(e));
-  readonly ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0.6, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0.9, z: 0, alto: 0.5 } };
+  readonly ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0.6, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0.9, z: 0, alto: 0.5 }, alcanca: (a) => !this.longe.has(a.id) };
+  /** Os que têm um paredão no meio. */
+  readonly longe = new Set<string>();
   constructor(readonly soltos: Solto[], readonly animal: Animal = 'lobo', readonly outros: AlvoDeGolpe[] = []) {}
   quadro(n = 1, dt = DT): void {
     for (let k = 0; k < n; k++) {
       this.ela.boca.x = this.ela.x + this.ela.rx * 0.9;
       this.ela.boca.z = this.ela.z + this.ela.rz * 0.9;
-      this.golpes.passo(dt, this.animal, this.ela, (x, z, raio, visita) => {
+      this.golpes.passo(dt, this.animal, this.ela, (x, z, raio, atinge, visita) => {
+        for (const a of this.outros) if (atinge.includes(a.tipo)) visita(a);
+        if (!atinge.includes('bicho')) return;
         for (const s of this.soltos) if (s.golpe?.fase !== 'preso' && Math.hypot(s.x - x, s.z - z) <= raio) visita(s.alvo.aqui(s.golpe?.alto ?? 0));
-        for (const a of this.outros) visita(a);
       });
       for (const s of this.soltos) passoDoGolpeado(s, dt);
     }
@@ -119,6 +124,27 @@ describe('o toque', () => {
     expect(foge.golpes.preso).toBeNull();
   });
 
+  it('parada, o toque no chão vazio não a vira', () => {
+    const c = new Campo([new Solto(4, 0)]), dir = v2(0, 0);
+    c.tocar(0, 1);
+    for (let k = 0; k < ACABA; k++) {
+      c.quadro();
+      expect(c.golpes.encara(dir)).toBe(false);
+    }
+    expect(c.eventos).toEqual(['golpe:mordida', 'golpe:vazio']);
+  });
+
+  it('o que está do outro lado de um paredão não é mordido nem derrubado', () => {
+    for (const jeito of ['toque', 'corre', 'bote', 'pousou'] as const) for (const longe of [true, false]) {
+      const c = new Campo([new Solto(1, 0)]);
+      if (longe) c.longe.add(c.soltos[0].alvo.id);
+      if (jeito === 'toque') c.tocar(1, 0);
+      else c.ela[jeito] = true;
+      c.quadro(ACERTA);
+      expect(c.soltos[0].largou > 0, jeito).toBe(!longe);
+    }
+  });
+
   it('o animal sem golpe não faz nada: nem pose, nem evento, nem esbarrão', () => {
     for (const animal of ['bola', 'cobra', 'garca'] as const) {
       const c = new Campo([new Solto(0.8, 0)], animal);
@@ -187,6 +213,53 @@ describe('o que ela leva na boca', () => {
     expect(puxoes).toEqual([-1]);
     expect(c.eventos).toContain('golpe:pesado');
   });
+
+  it('no pesado demais a cabeça dá dois puxões, e só nele a pose dura mais', () => {
+    const conta = (kg: number): { puxoes: number; quadros: number } => {
+      const t: AlvoDeGolpe = { id: 't', tipo: 'tronco', pos: v2(1, 0), raio: 0.2, kg, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
+      const c = new Campo([], 'lobo', [t]), q: number[] = [];
+      c.tocar();
+      for (let k = 0; k < 120 && c.golpes.pose; k++) { q.push(c.golpes.pose.quanto); c.quadro(); }
+      return { puxoes: q.filter((v, k) => k > 0 && k < q.length - 1 && v < q[k - 1] && v < q[k + 1]).length, quadros: q.length };
+    };
+    const pesado = conta(Infinity), leve = conta(50);
+    expect([pesado.puxoes, leve.puxoes]).toEqual([2, 0]);
+    expect(pesado.quadros).toBeGreaterThan(leve.quadros + 20);
+  });
+
+  it('de boca cheia não derruba ninguém; e larga o que pesa quando salta', () => {
+    const c = new Campo([new Solto(1, 0), new Solto(3, 0)]), [b, outro] = c.soltos;
+    c.tocar(1, 0);
+    c.quadro(ACERTA);
+    c.ela.parado = false;
+    c.ela.corre = true;
+    for (let k = 0; k < 60; k++) { c.ela.x += 0.08; c.quadro(); }
+    expect([b.golpe?.fase, outro.largou]).toEqual(['preso', 0]);
+    for (const [kg, fica] of [[0.3, true], [100, false]] as const) {
+      const d = new Campo([]);
+      let solto = 0;
+      d.golpes.passo(DT, 'lobo', d.ela, () => {});
+      d.golpes.preso = { id: 't', tipo: 'tronco', pos: v2(1, 0), raio: 0.2, kg, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => void solto++ };
+      d.ela.alto = 0.5;
+      d.quadro();
+      expect([!!d.golpes.preso, solto]).toEqual([fica, fica ? 0 : 1]);
+    }
+  });
+
+  it('o que escapa é solto; o que sumiu do mundo sai da boca', () => {
+    let solto = 0;
+    const c = new Campo([]);
+    c.golpes.preso = { id: 't', tipo: 'tronco', pos: v2(1, 0), raio: 0.2, kg: 50, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => false, soltar: () => void solto++ };
+    c.quadro();
+    expect([c.golpes.preso, solto, c.eventos]).toEqual([null, 1, ['golpe:solta']]);
+    const d = new Campo([new Solto(1, 0)]);
+    d.tocar();
+    d.quadro(ACERTA);
+    expect(d.golpes.preso).not.toBeNull();
+    d.soltos[0].ha = false;
+    d.quadro();
+    expect(d.golpes.preso).toBeNull();
+  });
 });
 
 describe('a corrida e o bote', () => {
@@ -215,6 +288,13 @@ describe('a corrida e o bote', () => {
     p.ela.pousou = true;
     p.quadro();
     expect(p.soltos.map((q) => q.largou)).toEqual([1, 0]);
+  });
+  it('o que já voa com o sopro não é soprado de novo a cada quadro', () => {
+    const c = new Campo([new Solto(0.5, 0)]);
+    c.soltos[0].soprado = true;
+    c.ela.corre = true;
+    c.quadro(20);
+    expect([c.soltos[0].largou, c.eventos]).toEqual([0, []]);
   });
 });
 
@@ -342,9 +422,43 @@ describe('quem leva o golpe', () => {
     expect(vistos).toBe(0);
   });
 
+  it('o que o fogo leva, ou a lista troca, sai da boca; o refazer da lista e o susto não mexem em quem está nela', () => {
+    for (const some of ['fogo', 'troca'] as const) {
+      const { m, barra } = mundoDe(5), mf = new Microfauna(5), b = novoBicho('t:rato', 'rato', 0, 0, 1, 0, 0.5, true);
+      mf.bichos.set(b.id, b);
+      const a = pega(mf, m, barra, b);
+      a.prender();
+      for (let k = 0; k < 120; k++) {
+        mf.passo(DT, jog(0, 0), ctx, m);
+        if (k === 30) mf.abalo({ tipo: 'vento', x: 0, z: 0 }, m);
+        expect(a.levar({ x: 0.1, z: 0 }, 0.5, 1)).toBe(true);
+      }
+      expect([mf.bichos.get(b.id) === b, b.golpe?.fase, b.estado]).toEqual([true, 'preso', 'livre']);
+      if (some === 'troca') mf.bichos.set(b.id, novoBicho('t:rato', 'rato', 3, 0, 4, 0, 0.5, true));
+      else for (let k = 0; k < 120 && mf.bichos.has(b.id); k++) mf.passo(DT, jog(0, 0), ctx, { ...m, queimado: () => true });
+      expect(a.levar({ x: 0.1, z: 0 }, 0.5, 1), some).toBe(false);
+    }
+  });
+
+  it.each(SEMENTES)('o rato solto do outro lado da água não volta a casa por dentro dela: muda a toca; semente %i', (s) => {
+    const r = new Rng(s), rio = 1.2 + r.next(), mf = new Microfauna(s);
+    const m = { ...mundoDe(s).m, prof: (x: number) => (x > 1 && x < 1 + rio ? 0.3 : 0) } as MundoMicro;
+    const b = novoBicho('t:rato', 'rato', 0, 0, -0.5, 0, 0.5, true);
+    mf.bichos.set(b.id, b);
+    const a = pega(mf, m, LIVRE, b), x = 1 + rio + 0.8;
+    a.prender();
+    a.levar({ x, z: 0 }, 0.5, 1);
+    a.soltar({ x, z: 0 });
+    for (let t = 0; t < 90; t += DT) {
+      mf.passo(DT, jog(t < 3 ? x - 0.5 : 40, 0), ctx, m);
+      expect(m.prof(b.x, b.z), `aos ${t.toFixed(1)} s`).toBe(0);
+    }
+    expect(b.casaX).toBeGreaterThan(1 + rio);
+  });
+
   it('solto do outro lado de uma árvore ou sobre a água, ele parte de onde ela está', () => {
     const passa = passagem('rato', { prof: (x) => (x > 1 ? 1 : 0) }, LIVRE), b: Atingido = { x: 0, z: 0, golpe: null };
-    const a = new AlvoBicho('r', 'rato', b, { largar: () => {}, soprar: () => {}, passa });
+    const a = new AlvoBicho('r', 'rato', b, { largar: () => {}, soprar: () => {}, passa, soprado: () => false, ha: () => true });
     a.aqui(0).prender();
     a.levar({ x: 1.5, z: 0 }, 0.5, 1);
     expect(b.x).toBe(1.5);
@@ -366,7 +480,7 @@ describe('do dedo ao golpe', () => {
         const { corpo } = this, l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, { ela } = this;
         Object.assign(ela, { x: corpo.pos.x / 32, z: corpo.pos.y / 32, rx: corpo.olhar.x / l, rz: corpo.olhar.y / l, parado: !corpo.emDeslocamento(), corre: corpo.correndo() && corpo.emDeslocamento() });
         Object.assign(ela.boca, { x: ela.x + ela.rx, z: ela.z + ela.rz });
-        this.golpes?.passo(this.dt, corpo.animal, ela, (_x, _z, _r, visita) => this.bicho.golpe?.fase !== 'preso' && visita(this.bicho.alvo.aqui(this.bicho.golpe?.alto ?? 0)));
+        this.golpes?.passo(this.dt, corpo.animal, ela, (_x, _z, _r, _a, visita) => this.bicho.golpe?.fase !== 'preso' && visita(this.bicho.alvo.aqui(this.bicho.golpe?.alto ?? 0)));
         passoDoGolpeado(this.bicho, this.dt);
       }
     }
@@ -434,8 +548,47 @@ describe('do dedo ao golpe', () => {
     expect(mede()).toBeCloseTo(solta, 5);
   });
 
-  it('trocar de animal ou de lugar solta o que ela leva', () => {
-    for (const muda of [(m: Arena) => m.corpo.vestir('cobra'), (m: Arena) => m.corpo.porEm(v2(400, 400))]) {
+  it('o peso pego no meio da corrida a põe a passo; o leve a deixa correr', () => {
+    for (const kg of [0.3, 100]) {
+      const m = new Arena();
+      m.bicho.x = -50;
+      m.teclado.pressionar('KeyD');
+      m.teclado.pressionar('ShiftLeft');
+      m.rodar(1);
+      expect(m.corpo.correndo()).toBe(true);
+      m.corpo.golpes.preso = { id: 't', tipo: 'tronco', kg, pos: v2(0, 0), raio: 0.1, alto: 0, miudo: false, caido: false, segura: true, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
+      m.rodar(0.5);
+      expect(m.corpo.correndo()).toBe(kg < 1);
+    }
+  });
+
+  it('de boca cheia, ou no meio da mordida, não come', () => {
+    const m = new Arena(), come = (): string => m.comandos.interagir('comer', { ...m.corpo.pos, alto: 0.2 });
+    m.corpo.golpear(null);
+    expect(come()).toBe('recusado: boca cheia');
+    m.rodar(0.5);
+    expect(m.corpo.golpes.preso).not.toBeNull();
+    expect(come()).toBe('recusado: boca cheia');
+    m.corpo.golpear(null);
+    expect(come()).toBe('ok: comer');
+  });
+
+  it('a janela que troca entre o toque e a mordida não desvia o que o dedo apontou, no caminho e na alavanca', () => {
+    for (const nome of ['caminho', 'alavanca']) {
+      const pontos: unknown[] = [], m = new Arena();
+      m.corpo.golpear = (p) => (pontos.push(p && { ...p }), 'ok: golpe');
+      const j = nome === 'caminho' ? m.caminho : criarJoystick(m.comandos, gestosJson, { ...m.le, yaw: () => 0 });
+      j.baixar(1, v2(900, 200), m.ms);
+      m.quadro(2);
+      j.soltar(1, v2(900, 200), v2(900, 200), m.ms);
+      j.rebasear(320, -640);
+      for (let t = 0; t < DEPOIS; t += DT) { j.decidir(m.ms); m.quadro(); }
+      expect(pontos, nome).toEqual([{ x: (900 - 320) / 32, z: (200 + 640) / 32 }]);
+    }
+  });
+
+  it('trocar de animal ou de lugar, ou levar um golpe, solta o que ela leva', () => {
+    for (const muda of [(m: Arena) => m.corpo.levarGolpe(v2(1, 0), 40, 0.4), (m: Arena) => m.corpo.vestir('cobra'), (m: Arena) => m.corpo.porEm(v2(400, 400))]) {
       const m = new Arena();
       jeitos.tecla(m);
       expect(m.corpo.golpes.preso).not.toBeNull();

@@ -36,8 +36,8 @@ interface Mudado { readonly chave: string; readonly de: CaidaDoPlano; agora: Cai
 
 export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao' | 'corte' | 'criatura' | 'fauna'>) {
   const mudados = new Map<string, Mudado>();
-  /** O que o mapa não desenha mais, por célula. */
-  const levados = { versao: 0, celulas: new Set<string>() };
+  /** O que o mapa não desenha mais, por célula, e se saiu mesmo dali (o que só cede volta já). */
+  const levados = { versao: 0, celulas: new Map<string, boolean>() };
   /** O da boca: por onde, em partes do comprimento, e o que o barra. */
   let naBoca: { m: Mudado; t: number; raio: number; vara: Vara; barreiras: Barreira[]; releS: number } | null = null;
   const alvos = new WeakMap<CaidaDoPlano, Tronco>();
@@ -45,7 +45,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
 
   /** O chão em que ele se apoia: o de sempre, ou a água, que o segura. */
   const apoio = (raio: number) => (x: number, z: number): number => {
-    const chao = jogo.chao.leito(x, z), nivel = jogo.chao.visivel(x, z);
+    const chao = Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)), nivel = jogo.chao.visivel(x, z);
     return nivel > chao + 0.02 ? Math.max(chao, nivel - (2 - DE_FORA) * raio) : chao;
   };
   const raioDe = (it: CaidaDoPlano): number => formasDeCaidas([it])[0].raio;
@@ -53,7 +53,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   /** As listas da janela com cada um no lugar de agora; o da boca fica fora delas. */
   function entregar(): void {
     levados.celulas.clear();
-    for (const { de } of mudados.values()) levados.celulas.add(chaveDe(de.x, de.z));
+    for (const m of mudados.values()) levados.celulas.set(chaveDe(m.de.x, m.de.z), m === naBoca?.m || m.agora !== m.de);
     levados.versao++;
     const parados: CaidaDoPlano[] = [];
     for (const m of mudados.values()) {
@@ -108,6 +108,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     }
     empurrar(): void {}
     ceder(dir: Vec2): void {
+      // (a recente segue as raízes e a copa: nela, só quem puxa se mexe)
       const m = Number.isFinite(this.kg) ? mudar(this.it) : null;
       if (!m || m.cede) return;
       m.cede = { x: dir.x, z: dir.y, t: 0 };
@@ -159,23 +160,24 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       entregar();
     }
   }
+  /** O chão mudou debaixo dos que ficaram. */
+  function reapoiar(): void {
+    for (const m of mudados.values()) {
+      if (m === naBoca?.m || m.agora === m.de || !cabeNaJanela(varaDe(m.agora))) continue;
+      const v = varaDe(m.agora), a = apoiar(v, apoio(raioDe(m.agora)));
+      if (!a) continue;
+      m.agora = itemEm(m.de, v, a);
+      m.tela.por(m.agora);
+      m.tela.solto(false);
+    }
+    if (mudados.size) entregar();
+  }
   const cabeNaJanela = ({ x, z, dx, dz, L }: Vara): boolean => jogo.chao.dentro(x, z) && jogo.chao.dentro(x + dx * L, z + dz * L);
 
   return {
     mudou: {
       // As listas são as da janela: as de fora não entram.
-      janela: () => { if (mudados.size) entregar(); }, salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
-      relevo(): void {
-        for (const m of mudados.values()) {
-          if (m === naBoca?.m || m.agora === m.de || !cabeNaJanela(varaDe(m.agora))) continue;
-          const v = varaDe(m.agora), a = apoiar(v, apoio(raioDe(m.agora)));
-          if (!a) continue;
-          m.agora = itemEm(m.de, v, a);
-          m.tela.por(m.agora);
-          m.tela.solto(false);
-        }
-        if (mudados.size) entregar();
-      },
+      janela: () => { if (mudados.size) entregar(); }, salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: reapoiar, relevo: reapoiar,
     },
     passo({ dt }: Quadro): void {
       dtS = dt;
@@ -207,13 +209,13 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     testes: {
       aoLado(x: number, z: number) {
         const { mundo } = jogo.janela, maximoKg = golpesDe(jogo.criatura.corpo.animal).carrega?.maximo_kg ?? 0;
-        let melhor: { x: number; z: number; d: number } | null = null;
+        let melhor: { x: number; z: number; olha: Vec2; d: number } | null = null;
         for (const it of jogo.cena.troncos()) {
           const { dx, dz, L } = varaDe(it), d = Math.hypot(it.x - x, it.z - z);
           if (pesoDoTronco(it) > maximoKg || d > PERTO_M || d >= (melhor?.d ?? Infinity)) continue;
           for (const lado of [AO_LADO_M, -AO_LADO_M]) {
             const px = it.x + (dx * L) / 2 - dz * lado, pz = it.z + (dz * L) / 2 + dx * lado;
-            if (jogo.chao.dentro(px, pz) && jogo.chao.fundura(px, pz) <= 0 && mundo.andavel(mundo.celulaDe(jogo.chao.px(px, pz)), SUPERFICIE)) melhor = { x: px, z: pz, d };
+            if (jogo.chao.dentro(px, pz) && jogo.chao.fundura(px, pz) <= 0 && mundo.andavel(mundo.celulaDe(jogo.chao.px(px, pz)), SUPERFICIE)) melhor = { x: px, z: pz, olha: { x: dz * Math.sign(lado), y: -dx * Math.sign(lado) }, d };
           }
         }
         return melhor;

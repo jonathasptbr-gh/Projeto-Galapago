@@ -57,7 +57,7 @@ const CARVAO = 0.43;
 /** Um tronco caído como o plano o entrega: a recente na encosta se desenha assentada. */
 export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'> & Partial<Pick<ItemFlora, 'cor'>>;
 
-/** Os troncos caídos de um plano, só com o que a queda lê. */
+/** Os troncos caídos de um plano, só com o que a queda lê e a cor, com que o tronco levado se redesenha. */
 export const troncosNoChao = (itens: readonly ItemFlora[]): CaidaDoPlano[] => itens.filter((it) => it.tipo === 'tronco_caido')
   .map(({ tipo, malha, x, y, z, giro, escala, inclina, assenta, cor }) => ({ tipo, malha, x, y, z, giro, escala, cor, ...(inclina ? { inclina } : {}), ...(assenta ? { assenta } : {}) }));
 

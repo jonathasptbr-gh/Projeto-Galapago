@@ -49,8 +49,8 @@ export interface FogoView {
 /** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada, de árvore de pé com o tronco entalhado e de mato cortado. */
 export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; entalhadas: ReadonlySet<string>; mato: ReadonlySet<string> }
 /** As células de onde saíram os troncos caídos que alguém levou. */
-export interface LevadosNoDesenho { readonly versao: number; readonly celulas: ReadonlySet<string> }
-const SEM_LEVADOS: LevadosNoDesenho = { versao: 0, celulas: new Set() };
+export interface LevadosNoDesenho { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> }
+const SEM_LEVADOS: LevadosNoDesenho = { versao: 0, celulas: new Map() };
 const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), entalhadas: new Set(), mato: new Set() };
 
 interface Original {
@@ -179,7 +179,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   let houveFogo = false;
   /** Pode haver marca do fogo em malha da cena: a passada sem nada queimado a tira e para a procura, e o chunk que entra a retoma. */
   let procurar = false;
-  let versaoCorte = -1, versaoLevados = -1;
+  let versaoCorte = -1, versaoLevados = 0;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
@@ -388,13 +388,15 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     const { versao, derrubadas, entalhadas, mato } = corte(), { versao: vLevados, celulas: fora } = levados(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
     if (!haFogo && !procurar && versao === versaoCorte && vLevados === versaoLevados && (derrubadas.size || entalhadas.size || mato.size || fora.size)) return;
+    // O último a voltar ao lugar não deixa célula: a passada que o devolve é esta.
+    if (vLevados !== versaoLevados) procurar = true;
     versaoCorte = versao;
     versaoLevados = vLevados;
     for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, folhaArbusto: undefined, rocada: true });
     for (const c of entalhadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), entalhada: true });
     for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, folhaCopa: undefined, derrubada: true });
     // A copa da árvore da mesma célula fica: é só o que dava na casca que se perde.
-    for (const c of fora) { const e = alvo.get(c) ?? VIVA; alvo.set(c, { ...e, copa: 0, folhaCopa: e.folhaCopa ?? { s: e.copa, tom: 1 }, levado: true }); }
+    for (const [c, saiu] of fora) { const e = alvo.get(c) ?? VIVA; alvo.set(c, saiu ? { ...e, copa: 0, folhaCopa: e.folhaCopa ?? { s: e.copa, tom: 1 }, levado: true } : { ...e, levado: true }); }
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;

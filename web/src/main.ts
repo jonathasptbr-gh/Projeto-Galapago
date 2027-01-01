@@ -1365,7 +1365,10 @@ function ligarBotoesCenario(): void {
   golpes?.addEventListener('click', () => {
     if (!corpo) return;
     const aqui = jogo.chao.cena(corpo.pos), la = jogo.troncos.testes.aoLado(aqui.x, aqui.z);
-    if (la) porNoPonto(la.x, la.z);
+    if (la) {
+      porNoPonto(la.x, la.z);
+      corpo.olhar = la.olha;
+    }
     document.getElementById('chamarMicro')?.click();
     golpes.textContent = `BICHOS E TRONCO PARA OS GOLPES (TESTE)${la ? '' : ': SEM TRONCO POR PERTO, VÁ A UMA MATA'}`;
   });

@@ -3,8 +3,9 @@
  * (`sim/golpes`) decide. O que o bicho faz depois é dele (`sim/golpeado`).
  */
 import * as THREE from 'three';
-import type { AlvoDeGolpe, CadaAlvo } from '../sim/alvos';
+import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from '../sim/alvos';
 import { colisoresDe, cortar } from '../sim/contato';
+import type { Barra } from '../sim/golpeado';
 import type { QuemGolpeia } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
@@ -15,24 +16,35 @@ import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
 const PASSOS_S = 60;
 /** O que barra um bicho do chão é mais alto que isto (m). */
 const BARRA_M = 0.25;
+/** A boca passa por cima do que é mais baixo que isto (m), e só chega ao chão até isto (m) acima ou abaixo do dela. */
+const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2;
 
 export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */
-  const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 } };
+  const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 }, alcanca };
   const naBoca = new THREE.Vector3();
   const dir: Vec2 = { x: 0, y: 0 }, em = { x: 0, z: 0 };
-  const cada: CadaAlvo = (x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void) => {
-    jogo.fauna.alvos(x, z, raio, barra, visita);
-    jogo.troncos.alvos(x, z, raio, visita);
+  const cada: CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => {
+    if (atinge.includes('bicho')) jogo.fauna.alvos(x, z, raio, barra, visita);
+    if (atinge.includes('tronco')) jogo.troncos.alvos(x, z, raio, visita);
   };
 
-  function barra(ax: number, az: number, bx: number, bz: number): boolean {
+  const barra: Barra = (ax, az, bx, bz) => barraAcimaDe(BARRA_M, ax, az, bx, bz);
+  function barraAcimaDe(alto: number, ax: number, az: number, bx: number, bz: number): boolean {
     const { mundo } = jogo.janela, a = jogo.chao.px(ax, az), b = jogo.chao.px(bx, bz);
     if (!mundo.dentro(mundo.celulaDe(b))) return true;
     const perto = colisoresDe(mundo).perto(a, b, PX);
-    if (perto.length && cortar(a, b, perto, (c) => (c.altura > BARRA_M ? c.raio : 0)).c) return true;
+    if (perto.length && cortar(a, b, perto, (c) => (c.altura > alto ? c.raio : 0)).c) return true;
     // A água cada espécie julga; aqui, só a parede e o degrau.
     return jogo.chao.fundura(bx, bz) <= 0 && jogo.chao.fundura(ax, az) <= 0 && !mundo.caminhoLivre(a, b, SUPERFICIE);
+  }
+
+  function alcanca(a: AlvoDeGolpe): boolean {
+    const { x, z } = ela, dx = a.pos.x - x, dz = a.pos.y - z, d = Math.hypot(dx, dz);
+    if (Math.abs(jogo.chao.comLaje(a.pos.x, a.pos.y) - jogo.chao.comLaje(x, z)) > DEGRAU_M) return false;
+    // O tronco é ele mesmo um obstáculo, e o esquilo fica encostado no dele: conta até a beira do alvo.
+    const k = Math.max(0, d - a.raio - 0.1) / (d || 1);
+    return a.tipo === 'tronco' || k === 0 || !barraAcimaDe(BOCA_PASSA_M + ela.alto, x, z, x + dx * k, z + dz * k);
   }
 
   /** A boca do último desenho, levada para onde o corpo aparece agora: o que ela segura não fica para trás. */

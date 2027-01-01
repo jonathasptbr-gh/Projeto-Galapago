@@ -39,11 +39,13 @@ const em = (v: VentoMicro, x: number, z: number) => ({ ...v(x, z) });
 describe('o sopro do bote', () => {
   it('sai de todo bote, e só do bote', () => {
     const { vento, abalos, fatos } = montar();
-    expect(vento.bote(fatos('bote:pouso', 'pulo:on'))).toBeNull();
+    expect(vento.bote(fatos('pulo:on'))).toBeNull();
     expect(vento.sopro()).toBeNull();
-    expect(abalos).toEqual([]);
     for (let n = 1; n <= 3; n++) {
+      // O bicho só o sente no pouso: antes, ele escaparia do bote.
       expect(vento.bote(fatos('bote:on'))).not.toBeNull();
+      expect(abalos).toHaveLength(n - 1);
+      expect(vento.bote(fatos('bote:pouso'))).toBeNull();
       expect(abalos).toHaveLength(n);
     }
   });
@@ -53,6 +55,7 @@ describe('o sopro do bote', () => {
     corpo.pos = v2(41 * PX, 40 * PX);
     expect(vento.bote(fatos('bote:on'))).toEqual({ de: { x: 200, z: -280 }, ate: { x: 203, z: -280 } });
     expect(vento.sopro()).toMatchObject({ a: { x: 200, y: -280 }, b: { x: 203, y: -280 }, idade: 0, forca: 2.2 });
+    vento.bote(fatos('bote:pouso'));
     expect(abalos).toEqual([['vento', 201, -280]]);
   });
 

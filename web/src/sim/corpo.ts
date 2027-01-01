@@ -1909,7 +1909,7 @@ export class Corpo {
   /** Ela larga o caminho, vira para `alvo`, chega a ele e faz `oque`, no tempo e à distância de `ela`. Outro comando, golpe ou salto interrompe. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null, ela: DefsFazer): string {
     if (this.foraDoChao() || this.segurada()) return 'recusado: ocupada';
-    if (this.golpes.preso) return 'recusado: boca cheia';
+    if (this.golpes.ocupa) return 'recusado: boca cheia';
     this.trote = false;
     if (this._diretaAtiva) this._pararDireta();
     this.cancelarRota();
@@ -2766,6 +2766,8 @@ export class Corpo {
       this.eventos.push('mira_final:perde');
     }
     this._sprintCaudaT = Math.max(this._sprintCaudaT - dt, 0);
+    // o peso pego correndo a põe a passo
+    if (this.golpes.pesa) this.cancelarSegurar();
     // GOLPE DO INIMIGO (v0.14): o empurrão desliza e, atordoada, ela não anda
     if (length(this._empurraoExt) > 0.01) this._aplicarEmpurrao(dt, mundo);
     if (this.atordoadoT > 0) return;

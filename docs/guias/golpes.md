@@ -12,10 +12,11 @@ Dados: `golpes.json`
 
 O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca estão e quem está perto: [bichos](#o-bicho-que-leva-o-golpe) e [troncos](#tronco-que-se-arrasta). Alvo é quem cumpre `AlvoDeGolpe` (`sim/alvos.ts`).
 
-- **Um toque golpeia:** no que está a até `mira_m` do ponto tocado; sem nada ali, no mais perto à frente, dentro do leque. Ela se vira para ele. Não anda até ele nem larga o caminho. Sem nada ao alcance, morde o ar.
-- **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura.
-- **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda, vira devagar e não pula nem sozinha; acima de `maximo_kg` o tronco cede um palmo e volta ao lugar.
-- **Lobo:** um toque morde e segura; correndo, derruba em quem esbarra; o bote derruba quem está no salto e no pouso. Anuaf, cobra e garça ainda não golpeiam: o toque não faz nada.
+- **Um toque golpeia:** no que está a até `mira_m` do ponto tocado; sem nada ali, no mais perto à frente, dentro do leque. Ela se vira para ele. Não anda até ele nem larga o caminho. Sem nada ao alcance, morde o ar, sem se virar.
+- **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (`DEGRAU_M`), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
+- **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
+- **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, ela passa ao passo), vira devagar e não pula nem sozinha; acima de `maximo_kg` a cabeça dá dois puxões, e o tronco cede um palmo e volta ao lugar.
+- **Lobo:** um toque morde e segura; correndo, derruba em quem esbarra; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso. Anuaf, cobra e garça ainda não golpeiam: o toque não faz nada.
 - **O tiro** não se usa no jogo comum: volta ao toque por ⚙ › MEDIÇÃO E TESTES › **TOQUE**, até os elementos.
 
 **Golpe novo:**
@@ -26,7 +27,7 @@ O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca e
 4. Alvo de outro tipo: uma lista a mais em `cada`, no sistema.
 5. Testes em várias sementes, como em `golpes.test.ts`.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS E TRONCO PARA OS GOLPES**. Teste `golpes`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS E TRONCO PARA OS GOLPES**. Testes `golpes` e `sistema_golpes`.
 
 ## O bicho que leva o golpe
 
@@ -34,7 +35,7 @@ Arquivos: `sim/golpeado.ts`, `tombo_view.ts`
 
 Cai rolando, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpeado.ts`](../../web/src/sim/golpeado.ts)); para onde foge é da espécie (`foge`).
 
-- **Não atravessa nada:** árvore, pedra, tronco e parede o param. O da terra não cai na água; o peixe não sai dela. Solto dentro de uma parede, parte de onde ela está.
+- **Não atravessa nada:** árvore, pedra, tronco e parede o param. O da terra não cai na água; o peixe não sai dela. Solto dentro de uma parede, parte de onde ela está. Com água ou parede entre ele e a toca, muda a toca para onde está.
 - **Rato** foge para a toca, **pássaro** voa, **sapo** vai para a água, **esquilo** sobe na árvore. **Peixe** escorrega da boca: leva o empurrão e nada para longe.
 - **Só são soprados,** por pequenos demais para se ver cair: insetos, cigarra, borboleta, libélula e vagalume.
 - **O pulo do tombo passa do capim** (`JOGA_ALTO`): mais baixo, o rato caía sem se ver.
@@ -46,12 +47,12 @@ Cai rolando, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpea
 
 Arquivos: `sim/tronco_levado.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
 
-O tronco [antigo](flora.md#árvores-caídas) de até `maximo_kg` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente e a árvore [cortada](arvores.md#corte-e-queda) têm raiz ou copa e não saem do lugar.
+O tronco [antigo](flora.md#árvores-caídas) de até `maximo_kg` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente tem raiz e copa e não sai do lugar: só a cabeça dela puxa. A árvore [cortada](arvores.md#corte-e-queda) não é alvo.
 
 - **Segue a boca** pelo ponto mordido: a ponta comprida arrasta atrás, ao lado dela, sem entrar no corpo.
-- **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`). Passa por cima do que é baixo.
-- **Deita na linha mais baixa que não fura o chão.** Com as pontas nas duas margens, é ponte; na água, boia com parte de fora.
+- **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`) e fica ali. Passa por cima do que é baixo.
+- **Deita na linha mais baixa que não fura o chão** nem a laje. Com as pontas nas duas margens, é ponte; na água, boia com parte de fora.
 - **Solto, volta a ser tudo o que era:** obstáculo, ponte, abrigo, marca na água e sombra. Na boca, sai das listas da janela (`porLevados`), que só mudam ao pegar e ao soltar.
-- **O desenho é o mesmo:** a malha do item com o grupo levado. O do mapa some por célula ([`fogo_view.ts`](../../web/src/fogo_view.ts), dono das instâncias da flora), e os cogumelos da casca somem com ele.
+- **O desenho é o mesmo:** a malha do item com o grupo levado. O do mapa some por célula ([`fogo_view.ts`](../../web/src/fogo_view.ts), dono das instâncias da flora), e os cogumelos da casca somem com ele (no que só cede, ficam).
 
-**Conferir:** teste `troncos`.
+**Conferir:** testes `troncos` e `sistema_troncos`.

@@ -6,7 +6,7 @@ import { eixoDaCaida, formasDeCaidas, ponteDeCaidas } from '../src/sim/caidas';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { chaveDe, type CaidaDoPlano } from '../src/sim/corte';
 import { floraTipada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
-import { golpesDe } from '../src/sim/golpes';
+import { Golpes, golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
 import { FICAM } from '../src/sim/tronco_levado';
 import type { Levados } from '../src/mundo_chunks';
@@ -19,7 +19,7 @@ let flora: ReturnType<typeof criarFloraDeTeste>;
 beforeAll(() => { flora = criarFloraDeTeste(floraDoJogo()); });
 
 function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: number }[] = []) {
-  const palco = new THREE.Scene(), olhar = { x: 1, y: 0 }, terra = { em: (_x: number, _z: number): number => 0, agua: (_x: number, _z: number): number => -9 }, janela = { aqui: true };
+  const palco = new THREE.Scene(), olhar = { x: 1, y: 0 }, terra = { em: (_x: number, _z: number): number => 0, agua: (_x: number, _z: number): number => -9, laje: -Infinity }, janela = { aqui: true };
   let l: Levados = { fora: new Set(), itens: [], formas: [], colisores: [], naAgua: [] };
   const cena = {
     troncos: () => [...itens.filter((i) => FICAM.itens(i, l.fora)), ...l.itens],
@@ -28,7 +28,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
     vegetacao: { arvores }, porLevados: (n: Levados) => { l = n; },
     montarFlora: (lista: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...lista], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(lista.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
-  const chao = { leito: (x: number, z: number) => terra.em(x, z), visivel: (x: number, z: number) => Math.max(terra.em(x, z), terra.agua(x, z)), comLaje: (x: number, z: number) => terra.em(x, z), aguaDoMapa: () => null, dentro: () => janela.aqui, cena: () => ({ x: 900, z: 900 }) };
+  const chao = { leito: (x: number, z: number) => terra.em(x, z), visivel: (x: number, z: number) => Math.max(terra.em(x, z), terra.agua(x, z)), comLaje: (x: number, z: number) => Math.max(terra.em(x, z), terra.laje), lajes: { topo: () => terra.laje }, aguaDoMapa: () => null, dentro: () => janela.aqui, cena: () => ({ x: 900, z: 900 }) };
   const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {} } as unknown as Jogo);
   const alvo = (x: number, z: number, raio = 2): AlvoDeGolpe | null => {
     let m: AlvoDeGolpe | null = null;
@@ -47,7 +47,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
     }
     return true;
   };
-  return { troncos, cena, palco, terra, janela, alvo, puxar, grupo: () => palco.getObjectByName('tronco-levado') };
+  return { troncos, cena, olhar, palco, terra, janela, alvo, puxar, grupo: () => palco.getObjectByName('tronco-levado') };
 }
 const tronco = (r: Rng, escala = 0.8): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
 const meio = (it: CaidaDoPlano) => { const e = eixoDaCaida(it); return { x: (it.x + e.x1) / 2, z: (it.z + e.z1) / 2 }; };
@@ -60,7 +60,7 @@ describe('o tronco levado', () => {
     a.prender();
     expect(j.cena.troncos()).toEqual([outro]);
     expect(j.cena.caidas()).toHaveLength(1);
-    expect([...j.troncos.levados().celulas]).toEqual([chaveDe(it0.x, it0.z)]);
+    expect([...j.troncos.levados().celulas]).toEqual([[chaveDe(it0.x, it0.z), true]]);
     const antes = j.troncos.levados().versao, naBoca = j.cena.porLevados;
     let trocas = 0;
     j.cena.porLevados = (n) => { trocas++; naBoca(n); };
@@ -103,9 +103,24 @@ describe('o tronco levado', () => {
   it.each(SEMENTES)('a árvore no caminho o trava, e ele escapa da boca; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r), rumo = r.range(0, 6.28), boca = { x: it0.x, z: it0.z }, arv = { x: it0.x + Math.cos(rumo) * 5, z: it0.z + Math.sin(rumo) * 5, porte: 1 };
     const j = jogoCom([it0], [arv]), a = j.alvo(it0.x, it0.z)!;
-    a.prender();
-    expect(j.puxar(a, boca, rumo, 12)).toBe(false);
-    a.soltar(boca);
+    // Pelos golpes dela, como no jogo: é a regra que o solta.
+    const eventos: string[] = [], golpes = new Golpes((e) => void eventos.push(e)), ela = { x: boca.x, z: boca.z, rx: Math.cos(rumo), rz: Math.sin(rumo), adiante: 0.6, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { ...boca, alto: 0.5 }, alcanca: () => true };
+    const quadro = (): void => { j.troncos.passo(q); golpes.passo(DT, 'lobo', ela, (x, z, raio, _tipos, visita) => j.troncos.alvos(x, z, raio, visita)); };
+    golpes.pedir('lobo', null, true);
+    for (let k = 0; k < 12; k++) quadro();
+    expect(golpes.preso?.id).toBe(a.id);
+    Object.assign(j.olhar, { x: ela.rx, y: ela.rz });
+    for (let d = 0; d < 12 && golpes.preso; d += 0.02) {
+      ela.x += ela.rx * 0.02;
+      ela.z += ela.rz * 0.02;
+      Object.assign(ela.boca, { x: ela.x, z: ela.z });
+      quadro();
+    }
+    expect([golpes.preso, eventos.at(-1)]).toEqual([null, 'golpe:solta']);
+    // Solto de verdade: no chão, nas listas, e se morde de novo.
+    expect([j.cena.troncos().length, j.cena.colisoresCorpo().length > 0, j.grupo()!.children.every((o) => o.userData.sombraDinamica === false)]).toEqual([1, true, true]);
+    const n = meio(j.cena.troncos()[0]);
+    expect(j.alvo(n.x, n.z)).not.toBeNull();
     const [f] = j.cena.caidas(), t = Math.max(0, Math.min(1, ((arv.x - f.x0) * (f.x1 - f.x0) + (arv.z - f.z0) * (f.z1 - f.z0)) / ((f.x1 - f.x0) ** 2 + (f.z1 - f.z0) ** 2)));
     expect(Math.hypot(f.x0 + (f.x1 - f.x0) * t - arv.x, f.z0 + (f.z1 - f.z0) * t - arv.z)).toBeGreaterThan(f.raio + 0.1);
   });
@@ -131,10 +146,34 @@ describe('o tronco levado', () => {
     expect(b.y0 - b.raio).toBeLessThan(-0.01);
   });
 
+  it.each(SEMENTES)('deita por cima da laje, e desce quando ela sai; semente %i', (s) => {
+    const r = new Rng(s), it0 = tronco(r), j = jogoCom([it0]), boca = { x: it0.x, z: it0.z }, a = j.alvo(it0.x, it0.z)!;
+    a.prender();
+    j.puxar(a, boca, r.range(0, 6.28), 4);
+    j.terra.laje = 0.6;
+    a.soltar(boca);
+    expect(j.cena.troncos()[0].y).toBeCloseTo(0.58, 6);
+    j.terra.laje = -Infinity;
+    j.troncos.mudou.lajes();
+    expect(j.cena.troncos()[0].y).toBeCloseTo(-0.02, 6);
+  });
+
+  it.each(SEMENTES)('o que nasceu cruzado com outro ainda sai dali; semente %i', (s) => {
+    const r = new Rng(s), it0 = tronco(r), m = meio(it0), cruz = { ...tronco(r, 1.15), giro: it0.giro + Math.PI / 2 }, mc = meio(cruz);
+    cruz.x += m.x - mc.x;
+    cruz.z += m.z - mc.z;
+    const j = jogoCom([it0, cruz]), a = j.alvo(it0.x, it0.z)!, boca = { x: it0.x, z: it0.z }, rumo = Math.atan2(it0.z - m.z, it0.x - m.x);
+    a.prender();
+    expect(j.puxar(a, boca, rumo, 6)).toBe(true);
+    expect(Math.hypot(boca.x - it0.x, boca.z - it0.z)).toBeGreaterThan(5);
+  });
+
   it.each(SEMENTES)('o pesado cede e volta, e nada muda no mapa; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r, 1.15), j = jogoCom([it0]), a = j.alvo(it0.x, it0.z)!;
     expect(a.kg).toBeGreaterThan(MAXIMO);
     a.ceder!({ x: 1, y: 0 });
+    // Só cede: o que dá na casca dele fica.
+    expect([...j.troncos.levados().celulas.values()]).toEqual([false]);
     let longe = 0;
     for (let k = 0; k < 60; k++) {
       j.troncos.passo(q);

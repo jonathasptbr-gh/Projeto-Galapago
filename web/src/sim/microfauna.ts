@@ -1108,6 +1108,8 @@ export class Microfauna {
         passa: passagem(b.esp, m, barra),
         largar: () => largarTudo(b),
         soprar: (de) => b.der && empurrarDeriva(b.der, de, b.x, b.z, b.fase, DEFS_REACAO.empurrao, DEFS_REACAO.empurrao_s),
+        soprado: () => (b.der?.es ?? 0) > 0,
+        ha: () => this.bichos.get(b.id) === b,
       })));
       visita(a.aqui(acimaDoChao(b, m)));
     }
@@ -1129,16 +1131,14 @@ export class Microfauna {
     const agua = foge === 'agua' ? acharRaso(m, b.x, b.z, AGUA_DO_SAPO_M, this.defs) : null;
     const seco = foge === 'toca' && m.prof(b.x, b.z) > MOLHADO ? secoPerto(m, b.x, b.z, passa) : null;
     const ate = agua && caminhoLivreAte(b, agua, passa) ? agua : seco ?? saidaLivre(b, de, FOGE_M, passa);
-    if (d > REFUGIO_PERTO_M) {
-      // Longe de casa, ele passa a morar ali.
-      b.casaX = ate === agua ? b.x : ate.x;
-      b.casaZ = ate === agua ? b.z : ate.z;
-      b.refX = ate.x;
-      b.refZ = ate.z;
-      // (a toca nova se abre aos poucos)
-      if (b.buraco) b.alfa = TOCA_NOVA;
-      if (b.buraco || ate === agua) return;
-    }
+    // Longe de casa, ou com algo no meio (ele volta em linha reta), passa a morar ali.
+    b.casaX = ate === agua ? b.x : ate.x;
+    b.casaZ = ate === agua ? b.z : ate.z;
+    b.refX = ate.x;
+    b.refZ = ate.z;
+    // (a toca nova se abre aos poucos)
+    if (b.buraco) b.alfa = TOCA_NOVA;
+    if (b.buraco || ate === agua) return;
     b.fugaX = ate.x;
     b.fugaZ = ate.z;
     b.fugaAberta = ate !== agua;

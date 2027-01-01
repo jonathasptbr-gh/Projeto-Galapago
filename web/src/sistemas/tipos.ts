@@ -15,7 +15,7 @@ import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
-import type { Alvo, AlvoDeGolpe, CadaAlvo } from '../sim/alvos';
+import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
 import type { Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
@@ -392,10 +392,10 @@ export interface FaceDoCorte {
 /** Os troncos caídos que saíram do lugar. */
 export interface FaceDosTroncos {
   /** Os troncos caídos a até `raio` (m), como alvo de golpe. */
-  readonly alvos: CadaAlvo;
-  /** As células de onde saíram: o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
-  levados(): { readonly versao: number; readonly celulas: ReadonlySet<string> };
-  readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number } | null };
+  alvos(x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void): void;
+  /** As células de onde saíram, e se de vez (o que só cede volta já): o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
+  levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> };
+  readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */

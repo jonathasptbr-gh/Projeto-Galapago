@@ -1,5 +1,5 @@
 /**
- * O TRONCO CAÍDO QUE SE ARRASTA (docs/guias/arvores.md): quanto pesa, como segue a boca de quem o puxa, onde não passa e como se
+ * O TRONCO CAÍDO QUE SE ARRASTA (docs/guias/golpes.md): quanto pesa, como segue a boca de quem o puxa, onde não passa e como se
  * deita no chão em que fica. Só o antigo sai do lugar: a recente tem raízes e copa, e pesa demais. Metros de mundo.
  */
 import type { ObstaculoAgua } from './agua_fluidez';
@@ -53,9 +53,12 @@ function entre(v: Vara, b: Barreira): number {
   return Math.min(distAoSegmento(v.x, v.z, b.ax, b.az, b.bx, b.bz), distAoSegmento(x1, z1, b.ax, b.az, b.bx, b.bz),
     distAoSegmento(b.ax, b.az, v.x, v.z, x1, z1), distAoSegmento(b.bx, b.bz, v.x, v.z, x1, z1));
 }
-/** De `de` a `para` o tronco entra em alguma barreira? Na que já tocava, ele pode sair. */
+/** De `de` a `para` o tronco entra em alguma barreira? Da que já tocava, ele pode sair; da que já o cruzava, por onde for. */
 export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly Barreira[]): boolean =>
-  barreiras.some((b) => { const d = entre(para, b); return d < raio + b.raio && d <= entre(de, b); });
+  barreiras.some((b) => {
+    const d = entre(para, b), era = entre(de, b);
+    return d < raio + b.raio && d <= era && era > 0;
+  });
 
 /** Os pontos em que o chão se lê, da raiz à ponta; nenhum no meio. */
 const LIDOS = 10, hs = new Float64Array(LIDOS);
