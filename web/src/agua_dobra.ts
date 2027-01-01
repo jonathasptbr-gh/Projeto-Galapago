@@ -86,10 +86,10 @@ vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 c
     // Um vinco macio: puxa o fundo para a crista de um lado e do outro, claro por fora e escuro por dentro.
     r.xy = g / (gn * gn) * sin(s * 3.1416) * corpo * 0.16;
     r.z = 0.26 * corpo * (1.0 - smoothstep(-0.7, 0.2, s));
-    // O fio da crista falha ao longo dela, e no fim só sobram traços soltos.
+    // O branco falha ao longo da crista, e no fim só sobram traços e arcos soltos; o vinco segue inteiro.
     float q = 0.5 + 0.5 * sin(p.x * 2.3 + p.y * 1.1 + 1.7 * sin(p.y * 1.9 - p.x * 0.7 + t * 0.25));
-    float fio = (1.0 - smoothstep(0.006, 0.006 + 1.6 * gn, abs(n - ${FIO}))) * smoothstep(0.75 - f, 1.15 - f, q);
-    r.w = corpo * 0.16 * smoothstep(-0.3, 0.5, s) + 0.13 * fio * min(3.0 * f, 1.0);
+    float fio = 1.0 - smoothstep(0.006, 0.006 + 1.6 * gn, abs(n - ${FIO}));
+    r.w = (corpo * 0.16 * smoothstep(-0.3, 0.5, s) + 0.13 * fio * min(3.0 * f, 1.0)) * smoothstep(0.75 - f, 1.15 - f, q);
   }
   if (trilha > 0.004) {
     float fase = fract(t / 3.0);
