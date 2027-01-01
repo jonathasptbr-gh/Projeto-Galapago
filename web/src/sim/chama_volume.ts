@@ -63,8 +63,9 @@ export class MapaDoVolume {
       const p = (b * W + a) * 4, cx = (a + 0.5) / POR_METRO, cz = (b + 0.5) / POR_METRO;
       baixo[p] = alturaEm(cx, cz) - yBase;
       const q = macio(campo.macio, cx - 0.5, cz - 0.5), base = macio(campo.base, cx - 0.5, cz - 0.5), h = macio(campo.alta, cx - 0.5, cz - 0.5);
+      // Capim é palha: a chama dele não cresce tanto quanto a do mato de lenha e a da árvore.
       const porte = porteDaChama(Math.max(h, 0.3));
-      baixo[p + 1] = Math.max(0.35, porte * 1.8 * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
+      baixo[p + 1] = Math.max(0.35, porte * (1.25 + 0.65 * smoothstep(0.5, 2, h)) * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
       baixo[p + 2] = smoothstep(0.08, 0.5, base) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
       baixo[p + 3] = base;
     }
@@ -90,7 +91,7 @@ export class MapaDoVolume {
         copa[p + 1] = Math.max(copa[p + 1], c.baixo * k);
         copa[p + 2] = Math.max(copa[p + 2], c.copa * k);
       }
-      this.caixa(c.x, c.z, raio + 0.9, c.copa > 0.03 ? Math.max(c.y, de - 0.3) : c.y, c.copa > 0.03 ? ate + 2.1 : c.y + c.sobe + 1.2);
+      this.caixa(c.x, c.z, raio + 0.9, c.copa > 0.03 ? Math.max(c.y, de - 0.3) : c.y, c.copa > 0.03 ? ate + 2.5 : c.y + c.sobe + 2.4);
     }
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       const o = z * L + x;

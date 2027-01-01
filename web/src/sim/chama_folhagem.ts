@@ -9,7 +9,7 @@ import { type CurvaArvore, curvarPonto } from './curva_arvore';
 export const VOXEIS_POR_METRO = 2.5;
 export const CAMADAS = 40;
 /** Quanto a chama se estica acima da folha e da madeira (m). */
-const ESTICA = [1.9, 1.1] as const;
+const ESTICA = [1.3, 2.2] as const;
 
 export interface ArvoreDesenhada { readonly x: number; readonly z: number; readonly y: number; readonly giro: number; readonly largura: number; readonly altura: number; readonly curva: CurvaArvore | null; readonly folhas: ArrayLike<number> | undefined; readonly madeira: ArrayLike<number> }
 

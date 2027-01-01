@@ -49,6 +49,15 @@ export function partesDaArvore(foi: number): { tronco: number; copa: number } {
   return { tronco: 1 - 0.55 * smoothstep(0.55, 0.95, foi), copa: smoothstep(0.03, 0.13, foi) * (1 - 0.8 * smoothstep(0.5, 0.85, foi)) };
 }
 
+/**
+ * ENSAIO (operador): a folha é fogo de palha, a madeira é lenha. A folhagem acende depressa, arde baixo e acaba quando a folha some
+ * (`fogo_view`); o tronco e os galhos demoram a tomar corpo, ardem mais forte e mais alto, e duram até quase o fim. `ate`: que parte da árvore.
+ */
+export function materiaisDaArvore(foi: number): { folha: number; madeira: number; ate: number } {
+  const fim = 1 - smoothstep(0.86, 1, foi);
+  return { folha: smoothstep(0.03, 0.12, foi) * (1 - smoothstep(0.34, 0.62, foi)), madeira: (0.55 + 0.45 * smoothstep(0.12, 0.4, foi)) * (0.35 + 0.65 * fim), ate: (0.1 + 0.4 * smoothstep(-0.02, 0.08, foi) + 0.6 * smoothstep(0.12, 0.42, foi)) * (0.3 + 0.7 * fim) };
+}
+
 /** ENSAIO: o corpo de uma planta que arde, para o fogo com volume: o pé, a altura, e quanto ela arde embaixo (até `sobe` m) e na copa. */
 export interface CorpoEmChamas { readonly x: number; readonly y: number; readonly z: number; readonly raio: number; readonly alto: number; readonly arvore: boolean; readonly baixo: number; readonly sobe: number; readonly copa: number }
 
@@ -67,8 +76,8 @@ export class PlantasEmChamas {
           para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: false, baixo: forca, sobe: (0.5 * v.alto + 1.5 * porteDaChama(v.alto)) * (0.35 + 0.65 * forca), copa: 0 });
           continue;
         }
-        const foi = 1 - r, { tronco, copa } = partesDaArvore(foi), quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r);
-        para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: true, baixo: quente * (0.5 + 0.5 * tronco), sobe: 1 + v.alto * 0.5 * smoothstep(-0.02, 0.08, foi) * (0.03 + 0.97 * tronco ** 3), copa: copa * quente });
+        const foi = 1 - r, { folha, madeira, ate } = materiaisDaArvore(foi), quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r);
+        para.push({ x: v.x, y, z: v.z, raio: v.raio, alto: v.alto, arvore: true, baixo: quente * madeira, sobe: 0.6 + v.alto * ate, copa: folha * quente });
       }
     }
     return para;

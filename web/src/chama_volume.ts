@@ -113,7 +113,7 @@ float forma(vec3 p, out float alto) {
   if (planta) {
     // A língua sai da folha e do galho e sobe; o sorteio dela diz até onde, e a ponta afina sozinha.
     float solta = 0.86 - 0.66 * pico * c.b, folha = c.b < 0.02 ? -0.5 : v.r - solta + n * (0.25 + 0.75 * (1.0 - v.r));
-    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.62 + 0.45 * pico + n * 0.5;
+    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.4 + 0.6 * c.g) - 0.72 + 0.62 * pico * c.g + n * 0.45;
     float e = max(folha, casca);
     vapor = max(vapor, 0.7 * sv(-0.28, 0.2, e + n * 0.4) * sv(0.0, 0.2, max(v.r * c.b, v.g * c.g)));
     if (e > d) { d = e; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
