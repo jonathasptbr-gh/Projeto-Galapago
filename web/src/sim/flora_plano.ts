@@ -40,7 +40,7 @@ import { TRONCO_DO_MARCO, biomaDaMata, chaoDaZona, marcosNaArea } from './mapa/m
 import { serraPorCima } from './mapa/serra';
 import { moitaDoAbrigo } from './mapa/zonas_serra';
 import { ZIMBRO } from './zimbro';
-import { noPeDaFormacao } from './mapa/formacoes_montanha';
+import { FOLGA_NO_PE, noPeDaFormacao } from './mapa/formacoes_montanha';
 import { naLajeDaMontanha } from './mapa/lajes_montanha';
 import { ALTO_DO_DESENHO, PREFIXO_PEDRA, tintaDaPedraDaAgua, type FormaPedra } from './pedra_malha';
 import { LUGARES_DA_PEDRA, type LugarDaPedra } from './pedra_unica';
@@ -318,8 +318,6 @@ const ESPECIES: readonly EspecieFlora[] = ['mata', 'tilia', 'betula', 'arvoreta'
 const SAL_COR = 32003;
 const SAL_SUB_VARIANTE = 34019;
 const SAL_SUB_X = 35023;
-/** MA4: folga (u) do pé de uma formação em que não nasce sub-bosque. */
-const FOLGA_NO_PE = 0.5;
 const SAL_SUB_Z = 36007;
 const SAL_SUB_GIRO = 37003;
 const SAL_SUB_ESCALA = 38011;
@@ -513,6 +511,8 @@ export interface OpcoesPlanoFlora {
    * chão de antes das crateras, e nenhum selo a faz virar ponte. Ausente: `crateras`.
    */
   selosEmVolta?: readonly EdicaoRelevo[];
+  /** O ponto está na cova de uma caída recente, daqui ou do vizinho (`tiradas_grama.covasDaRegiao`)? Ausente: só as caídas do mapa dado. */
+  naCova?: (x: number, z: number, folga: number) => boolean;
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
@@ -1024,7 +1024,8 @@ export function planejarFlora(
   const noParedao = (x: number, z: number): boolean => paredaoEm(x, z, mapa.semente, opcoes.alturaChao);
   const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chao: chaoEditado, chaoSemSelos: chaoEditado && semSelos(chaoEditado, selosEmVolta) };
   const naCova = opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
-    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, selosEmVolta)).tira : null;
+    ? opcoes.naCova ?? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, selosEmVolta)).tira : null;
+  const noPe = (x: number, z: number): boolean => noPeDaFormacao(x, z, mapa.semente, FOLGA_NO_PE);
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
     if (!MONTANHA.ligada || !opcoes.alturaChao) return false;
@@ -1189,7 +1190,7 @@ export function planejarFlora(
         const qx = wx * 7 + 3, qz = wz * 7 + 5;
         const x = wx + 0.15 + hash2(qx, qz, SAL_SUB_X) * 0.7;
         const z = wz + 0.15 + hash2(qx, qz, SAL_SUB_Z) * 0.7;
-        if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0)) continue;
+        if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0) || noPe(x, z)) continue;
         if (crs.length && fundoDeCratera(crs, x, z)) continue;
         const borda = aguaComBordaEm(x, z, mapa.semente).borda;
         if (borda > -SUB_LONGE_AGUA || noParedao(x, z) || semSolo(x, z, hash2(qx, qz, SAL_SUB_COR + 2)) || noVao(x, z) || naLajeDaMontanha(x, z, mapa.semente)) continue;
@@ -1228,7 +1229,7 @@ export function planejarFlora(
       const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
-      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || naCova?.(u.x, u.z, 0) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
       if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || (!u.noPe && noParedao(u.x, u.z)) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3)) || noVao(u.x, u.z) || naLajeDaMontanha(u.x, u.z, mapa.semente)) continue;
       const malha = u.tapete && urzais.length ? urzais[u.variante % urzais.length] : urzes[u.variante % urzes.length];
       itens.push({
@@ -1378,7 +1379,7 @@ export function planejarFlora(
           }
           const x = wx + 0.08 + hash2(qx, qz, SAL_FL1 + 6) * 0.84;
           const z = wz + 0.08 + hash2(qx, qz, SAL_FL1 + 7) * 0.84;
-          if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0)) continue;
+          if (dentroDePoi(vegetacao.pois, x, z, true) || naCova?.(x, z, 0) || noPe(x, z)) continue;
           if (crs.length && fundoDeCratera(crs, x, z)) continue;
           if (aguaComBordaEm(x, z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(x, z)) continue;
           const sy = s * (ALTURA_EXTRA[0] + hash2(qx, qz, SAL_FL1 + 8) * (ALTURA_EXTRA[1] - ALTURA_EXTRA[0]));
