@@ -28,6 +28,8 @@ export interface Movimento {
   readonly ar: number;
   /** A altura do chão em que ele se deita, no lugar da cena (m); `null` em cima de tronco, pedra ou lâmina. */
   readonly chaoEm: ((x: number, z: number) => number) | null;
+  /** O voo: quanto dele ele já subiu (0 a 1), e se sobe ou se mantém; `null`, fora dele. */
+  readonly voo: { readonly quanto: number; readonly sobe: boolean } | null;
   /** Apareceu neste lugar agora: não veio andando. */
   readonly surgiu: boolean;
   /** Do meio dele à coisa mais perto que o barra (m). */

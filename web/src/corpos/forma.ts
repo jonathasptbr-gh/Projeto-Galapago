@@ -1,7 +1,7 @@
 /** O que um animal de formas simples traz para virar corpo: as juntas, o molde e as poses. Um arquivo por animal, e o índice em `atores.ts`. */
 import type { V3 } from '../sim/v3';
 import type { Molde } from './molde';
-import type { Marcha, NomePose, Pose } from './pose';
+import type { Marcha, NomePose, NomeVoo, Pose } from './pose';
 
 export interface Osso {
   readonly pai: string | null;
@@ -12,12 +12,30 @@ export interface Osso {
 /** O que a pose sabe do momento: a marcha (só as de andar) e a altura do que ele come (m do molde, do chão). */
 export interface Momento { readonly marcha?: Marcha; readonly alvo?: number }
 
+/** Uma perna de dois ossos: a pose diz onde o pé pousa (o `d` da junta `pe`, no espaço do corpo) e quanto a ponta dele baixa (o `g[0]`), e a coxa e a canela dobram até ele. */
+export interface Perna {
+  readonly coxa: string;
+  readonly canela: string;
+  readonly pe: string;
+  /** Para onde o joelho aponta: 1 à frente, −1 para trás. */
+  readonly joelho: 1 | -1;
+}
+/** Um pé que marca o chão: em que ponto do ciclo da marcha ele pousa e quanto fica de lado do meio (m do molde, a esquerda positiva). */
+export interface Pisa { readonly fase: number; readonly lado: number }
+
 export interface Forma {
   /** O pai vem sempre antes do filho. */
   readonly juntas: Readonly<Record<string, Osso>>;
+  readonly pernas?: readonly Perna[];
+  /** Quem anda com pés marca um a um; sem eles, o corpo marca inteiro. */
+  readonly pisa?: readonly Pisa[];
+  /** Ele dá voltas inteiras: a pose seguinte o apanha onde a volta está. */
+  readonly rola?: boolean;
   molde(m: Molde): void;
   /** `f` é a fase (0 a 1). */
   pose(nome: NomePose, f: number, momento: Momento): Pose;
+  /** Só de quem voa. */
+  voo?(nome: NomeVoo, f: number): Pose;
   /** Na fase `f` da marcha `nome`, ele está no chão? Ao voltar a ele, marca a lama e soa. */
   noChao(nome: 'andar' | 'correr', f: number, marcha: Marcha): boolean;
 }

@@ -139,9 +139,9 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
   }
 }
 
-export const BOLA: Forma = {
+export const BOLA = {
   juntas: { raiz: { pai: null, em: [0, 0, 0] }, corpo: { pai: 'raiz', em: C }, base: { pai: 'corpo', em: [0, 0, 0] }, orelhaE: { pai: 'corpo', em: [0.2, 0.61, 0.12] }, orelhaD: { pai: 'corpo', em: [-0.2, 0.61, 0.12] } },
-  molde, pose,
+  molde, pose, rola: true,
   // Rolando ela não deixa o chão; pulando, está nele no começo e no fim do ciclo.
   noChao: (nome, f, { apoio }) => nome === 'correr' || f <= apoio / 2 || f >= 1 - apoio / 2,
-};
+} as const satisfies Forma;
