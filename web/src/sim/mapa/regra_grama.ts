@@ -202,6 +202,8 @@ export interface CrescerDaGrama {
   crescer: (x: number, z: number) => number;
   /** SM2: `MargemDaGrama.perto`, 1 sem água na área. */
   perto: (x: number, z: number) => number;
+  /** O `crescer` no pé de uma planta: 0 onde a margem tirou a grama, para a flor da lama não subir à altura de um capim que não há. */
+  noPe: (x: number, z: number) => number;
   /** Quantos pontos da grade já foram lidos do mundo — medição. */
   lidos: () => number;
 }
@@ -221,9 +223,10 @@ export function crescerDaGramaNaArea(
 ): CrescerDaGrama {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
   const alta = campoGramaAlta(semente), altura1 = alturaDaGrama(alta, semente);
-  if (!grade) return { crescer: (x, z) => altura1(1, x, z), perto: () => 1, lidos: () => 0 };
-  return {
-    crescer: (x, z) => {
+  const longe = (x: number, z: number): number => altura1(1, x, z);
+  if (!grade) return { crescer: longe, perto: () => 1, noPe: longe, lidos: () => 0 };
+  const daqui = {
+    crescer: (x: number, z: number): number => {
       // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
       if (grade.distancia(x, z) >= LONGE_DA_BEIRA) return altura1(1, x, z);
       grade.alocar();
@@ -231,7 +234,7 @@ export function crescerDaGramaNaArea(
       // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
       return altura1(k === 1 || !grade.temBeira() ? 1 : k, x, z);
     },
-    perto: (x, z) => {
+    perto: (x: number, z: number): number => {
       if (grade.distancia(x, z) >= LONGE_DA_BEIRA) return 1;
       grade.alocar();
       const k = grade.margem.perto(x, z);
@@ -239,6 +242,7 @@ export function crescerDaGramaNaArea(
     },
     lidos: grade.lidos,
   };
+  return { ...daqui, noPe: (x, z) => (gramaNaBorda(daqui.perto(x, z), x, z) ? daqui.crescer(x, z) : 0) };
 }
 
 /** Até onde (u) do meio dela as patas pisam: a grama ao lado também é a que se vê e se ouve. */

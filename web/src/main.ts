@@ -1241,7 +1241,7 @@ const mundoCena: MundoCenaView = {
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
   altura: jogo.chao.comLaje,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
-  grama: crescerDaGramaEm,
+  grama: (x, z) => margemDaGramaEm(x, z).noPe(x, z),
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,

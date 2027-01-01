@@ -177,8 +177,8 @@ export const GRAMA_SOME = 0.45;
 export const RECORTE = 0.25;
 const S_RECORTE = 71057;
 /** A grama de altura `k` (0..1) ainda nasce neste ponto da borda? O ruído de posição leva junto o fio e o cartão vizinhos. */
-export const gramaNaBorda = (k: number, x: number, z: number, some = GRAMA_SOME): boolean =>
-  k + (ruidoValor(x / 0.6, z / 0.6, S_RECORTE) - 0.5) * RECORTE >= some;
+export const gramaNaBorda = (k: number, x: number, z: number, some = GRAMA_SOME): boolean => recortada(k, x, z) >= some;
+const recortada = (k: number, x: number, z: number): number => k + (ruidoValor(x / 0.6, z / 0.6, S_RECORTE) - 0.5) * RECORTE;
 /** CB3: fração dos fios que somem no miolo do trilho do bebedouro. */
 const TRILHO_RALEIA = 0.65;
 const S_GASTO = 71093;
@@ -378,7 +378,7 @@ function compor(
 /** Pontos por unidade da grade em que o cartão da beira procura a borda, e quanto (u) ela passa da região. */
 const BORDA_POR_U = 8, BORDA_FOLGA = 2;
 /**
- * Nasce grama no ponto? `k`, o fator da grama, lido uma vez por ponto de uma grade do mundo (a mesma em qualquer região), só onde se
+ * Nasce grama no ponto? `k`, o fator da grama já com o recorte da borda (a linha é a mesma de `gramaNaBorda`), lido uma vez por ponto de uma grade do mundo (a mesma em qualquer região), só onde se
  * pergunta: cada cartão da beira pergunta dezenas de vezes, quase sempre nos mesmos lugares.
  */
 function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [number, number], largura: number, altura: number): (x: number, z: number) => boolean {
@@ -530,7 +530,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
           return 1 - smoothstep(0, 1, (Math.hypot(gx, gz) - 1) / 0.6);
         }
       : (): number => 1;
-    if (perdeGrama) naGrama = bordaNaGrade((x, z) => { const k = perto(x, z); return k > 0 ? k * encosta(x, z) : 0; }, origem, campos.largura, campos.altura);
+    if (perdeGrama) naGrama = bordaNaGrade((x, z) => { const k = perto(x, z); return k > 0 ? recortada(k * encosta(x, z), x, z) : 0; }, origem, campos.largura, campos.altura);
     // A8b: a orla da água encolhe a grama (o mesmo `orla` da borda do
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
     // O cartão do carpete encolhido vira borrão (textura minúscula): encolhe
@@ -590,7 +590,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     const h = Math.max(0.02, alturaCartao * c.altura * orla * k);
     const b = naGrama && perdeGrama!(c.x, c.z) ? cartaoNaBorda(naGrama, c.x, c.z, Math.abs(w), c.giro, espelho) : null;
     const x = b ? b.x : c.x, z = b ? b.z : c.z;
-    compor(matrizesCartoes, i, x, plantarEm(x, z), z, c.giro, w, h, Math.abs(w));
+    compor(matrizesCartoes, i, x, plantarEm(x, z), z, c.giro, w, b ? h * b.alto : h, Math.abs(w));
     if (b) naDirecaoDaBorda(matrizesCartoes, i, b, espelho);
     if (chao) seguirEncosta(matrizesCartoes, i, subidaDoChao(chao, x, z, sub));
   }
@@ -614,9 +614,10 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     const t: Tufo = tufos[i];
     const k = crescer ? crescer(t.x, t.z) : 1;
     const orla = orlaCrescida(t.orla, k);
-    const escala = t.escala * orla * (1 + CRESCE_LARGURA * (k - 1));
+    const pe = naGrama && perdeGrama!(t.x, t.z) ? fioNaBorda(naGrama, t.x, t.z) : null;
+    const { x, z } = pe ?? t, fica = pe?.k ?? 1;
+    const escala = t.escala * orla * (1 + CRESCE_LARGURA * (k - 1)) * fica;
     const tombo = deitar ? DEITA_MAX * deitar(t.x, t.z) : 0;
-    const { x, z } = (naGrama && perdeGrama!(t.x, t.z) && fioNaBorda(naGrama, t.x, t.z)) || t;
     compor(
       matrizesTufos,
       i,
@@ -625,7 +626,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
       z,
       t.giro,
       escala,
-      Math.max(0.02, alturaDe(t) * orla * k),
+      Math.max(0.02, alturaDe(t) * orla * k * fica),
       escala,
       tombo
     );
