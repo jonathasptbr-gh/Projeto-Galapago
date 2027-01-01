@@ -160,7 +160,7 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
     expect(soltos).toBeGreaterThan(40);
     // O passo neles é o da grama (salvo um fio isolado além da trilha ou da parede); a flor do cenário segue a margem (salvo rente à linha).
     expect(comoAMargem / soltos).toBeGreaterThan(0.97);
-    expect(mudos / soltos).toBeLessThan(0.04);
+    expect(mudos / soltos).toBeLessThan(0.04); // o pior medido: 0,028
     expect(tombam).toBeGreaterThan(100);
     expect(fora / tombam).toBeGreaterThan(0.9);
     const meio = (h: number[]): number => h.sort((a, b) => a - b)[h.length >> 1];
