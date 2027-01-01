@@ -156,7 +156,7 @@ describe('o central', () => {
   });
 
   it('faz a criatura nascer na célula do começo, e a põe onde ela já está enquanto a janela de lá não chega', () => {
-    expect(corpoDe('bootJanela')).toMatch(/const celula = celulaInicial\(mapaJanela, mundo, semente\);\n {2}corpo = jogo\.criatura\.nascer\(mundo\.centro\(celula\)\);/);
+    expect(corpoDe('bootJanela')).toMatch(/const celula = celulaInicial\(mapaJanela, mundo, semente\);\n {2}corpo = jogo\.criatura\.nascer\(mundo\.centro\(celula\), animal\);/);
     expect(corpoDe('quadroDoSalto')).toMatch(/ quadrosDoSalto = 0;\n {2}jogo\.criatura\.chegou\(\);/);
     expect(corpoDe('criarCoordenador')).toContain('corpoAnterior: () => jogo.criatura.antes,');
     expect(corpoDe('togglePuloAuto')).toMatch(/ jogo\.criatura\.ligarPuloAuto\(!corpo\.puloAuto\);\n {2}hud\.setPuloAuto\(corpo\.puloAuto\);/);
