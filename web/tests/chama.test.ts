@@ -26,8 +26,9 @@ describe('quanto de chama a célula mostra', () => {
   it('fria, nada; acesa, cheia; quase consumida, um resto baixo que acaba com o combustível', () => {
     expect(forcaDaChama(fogoFalso(4, 4), 5)).toBe(0);
     expect(forca(1)).toBe(1);
-    expect(forca(0.4)).toBeGreaterThan(0.1);
-    expect(forca(0.4)).toBeLessThan(0.4);
+    expect(forca(0.5)).toBe(1);
+    expect(forca(0.2)).toBeGreaterThan(0.1);
+    expect(forca(0.2)).toBeLessThan(0.4);
     expect(forca(0)).toBe(0);
   });
 });

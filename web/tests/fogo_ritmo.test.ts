@@ -1,6 +1,7 @@
 /** O fogo é lento e cresce aos poucos (operador): a fagulha fica pequena por um tempo que se percebe, a frente anda devagar e cada combustível arde muito. */
 import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
+import { forcaDaChama } from '../src/sim/chama';
 import { AMBIENTE_NEUTRO, type AmbienteFogo, type BiomaFogo, Fogo, fichaDaCelula } from '../src/sim/fogo';
 
 const SEMENTES = [42, 7, 1234, 99], L = 41, MEIO = 20 * L + 20;
@@ -60,6 +61,19 @@ describe('o ritmo do fogo', () => {
       expect(t).toBeGreaterThan(8);
       expect(t).toBeLessThan(20);
     }
+  });
+
+  it.each(SEMENTES)('a chama que se vê cresce com a fagulha e só baixa perto do fim do capim (semente %i)', (s) => {
+    const f = aceso(s, 'campo'), vista: number[] = [];
+    f.carga.arbusto[MEIO] = f.resta.arbusto[MEIO] = 0;
+    for (let t = 0; f.calor[MEIO] > 0 && t < 60; t += 0.1) { vista.push(forcaDaChama(f, MEIO)); f.passo(0.1, VERAO); }
+    const pico = Math.max(...vista), onde = vista.indexOf(pico);
+    expect(vista[0]).toBeLessThan(0.5 * pico);
+    expect(onde).toBeGreaterThan(60);
+    for (let k = 1; k <= onde; k++) expect(vista[k]).toBeGreaterThanOrEqual(vista[k - 1] - 1e-6);
+    // Aos 10 s ainda é mais da metade da maior.
+    expect(vista[100]).toBeGreaterThan(0.5 * pico);
+    expect(vista.at(-1)).toBeLessThan(0.1);
   });
 
   it('o capim arde uns 15 s, o arbusto perto de 1 min e a árvore, 2 a 3 min', () => {
