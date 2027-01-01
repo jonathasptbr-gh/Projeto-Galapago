@@ -11,9 +11,9 @@ import { TAU } from './sim/vec';
 /** Em quanto tempo (s) ele se deita ou se levanta. */
 const DEITA_S = 1.1;
 /** Medido no modelo adulto (m): quanto o corpo desce, e quanto as costas sobem a cada respirada. */
-const DESCE = 0.28, RESPIRA = 0.012;
+const DESCE = 0.33, RESPIRA = 0.012;
 /** Para onde vai cada pata, a partir do lugar dela no clipe (m, adulto): para fora e para a frente. */
-const PATAS = [[0.0, 0.3], [0.02, 0.24], [0.07, 0.26], [0.07, 0.24]] as const;
+const PATAS = [[0.0, 0.3], [0.02, 0.24], [0.08, 0.34], [0.08, 0.32]] as const;
 /** O giro a mais de cada osso (rad): `baixa`, a frente dele para o chão; `vira`, para o lado. */
 const CURVA = [
   [CORPO, -0.08, 0], ['Torso', 0.02, -0.12], ['Neck1', 0.58, -0.14], ['Neck2', 0.3, -0.16], ['Neck3', -0.06, -0.16], ['Head', -0.5, -0.16],
@@ -58,10 +58,10 @@ export class PoseDeDeitar {
     this.guardados = [...todos].flatMap((o) => (o ? [{ o, p: new THREE.Vector3(), q: new THREE.Quaternion() }] : []));
   }
 
-  /** Depois do `mixer.update`. */
+  /** Depois do `mixer.update`. Sem `dt` finito, ele já surge deitado ou de pé. */
   aplicar(root: THREE.Object3D, dt: number, dorme: boolean, porte: number): void {
     this.foi = THREE.MathUtils.clamp(this.foi + (dorme ? dt : -dt) / DEITA_S, 0, 1);
-    this.tempo += dt;
+    if (dt < Infinity) this.tempo += dt;
     const { corpo, pernas, lado, frente, cima, v } = this, k = smoothstep(0, 1, this.foi);
     if (k <= 0 || !corpo || pernas.length < PERNAS.length) return;
     this.mexeu = true;
@@ -84,14 +84,16 @@ export class PoseDeDeitar {
     });
   }
 
-  /** O clipe balança a cauda: o gomo cuja ponta passaria de `y` para baixo se levanta até ele. */
+  /** O clipe balança a cauda: o gomo cuja ponta passaria de `y` para baixo se levanta até ele, e os seguintes pousam ali. */
   private pousarACauda(y: number): void {
     const { cauda, v, q } = this, de = new THREE.Vector3();
+    let pousa = false;
     for (let i = 0; i + 1 < cauda.length; i++) {
       cauda[i].getWorldPosition(de);
       cauda[i + 1].getWorldPosition(v).sub(de);
       const longo = v.length(), sobe = Math.asin(THREE.MathUtils.clamp((y - de.y) / longo, -1, 1)) - Math.asin(THREE.MathUtils.clamp(v.y / longo, -1, 1));
-      if (sobe > 0) girar(cauda[i], q.setFromAxisAngle(de.set(-v.z, 0, v.x).normalize(), sobe));
+      pousa ||= sobe > 0;
+      if (pousa) girar(cauda[i], q.setFromAxisAngle(de.set(-v.z, 0, v.x).normalize(), sobe));
     }
   }
 

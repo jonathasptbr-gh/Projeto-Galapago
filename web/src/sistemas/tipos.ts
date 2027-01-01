@@ -292,7 +292,7 @@ export interface FaceDaCriatura {
   ligarPuloAuto(on: boolean): void;
   /** O animal que o jogador quer ser: vale já, e nas próximas aberturas. */
   escolher(animal: Animal): void;
-  /** Deita-se onde está e dorme, ou acorda e se levanta. */
+  /** Surge dormindo onde está, ou acorda e se levanta. */
   dormir(on: boolean): void;
   /** Como ela abre o mato: a largura, em partes da do lobo, e, se o corpo encosta em mais de um ponto, onde. */
   noMato(): readonly [number, (readonly Ponto[])?];

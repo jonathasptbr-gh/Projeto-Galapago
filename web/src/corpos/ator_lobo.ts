@@ -48,7 +48,7 @@ export class AtorLobo implements Ator {
     this.pose.soltar(this.root, dt, corpo);
   }
 
-  mover({ dt, corpo, andando, vel, recua, noPlano, noChao, em, rumo, chao, dorme = false }: Movimento): PataNoChao[] {
+  mover({ dt, corpo, andando, vel, recua, noPlano, noChao, em, rumo, chao, surgiu, dorme = false }: Movimento): PataNoChao[] {
     const { lobo, pose } = this;
     const clipe = corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : andando ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle';
     lobo.setClip(clipe);
@@ -56,7 +56,7 @@ export class AtorLobo implements Ator {
     lobo.setMarcha(andando ? ritmoDoLobo(clipe, vel / noPlano) * (recua ? -1 : 1) : 1);
     lobo.mixer.update(dt);
     pose.aplicar(this.root);
-    this.sono.aplicar(this.root, dt, dorme, corpo.porte);
+    this.sono.aplicar(this.root, surgiu ? Infinity : dt, dorme, corpo.porte);
     // Deitado, as patas são da pose: não pousam nem se prendem à marca.
     if (this.sono.deitado) return [];
     // As patas logo depois do mixer: o pouso e a trava, com os ossos já presos para o render e para quem os ler depois.

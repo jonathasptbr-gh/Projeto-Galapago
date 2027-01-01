@@ -105,7 +105,8 @@ export class AtorDeForma implements Ator {
     else if (nome === 'pousar') this.fase = Math.min(1, this.fase + m.dt / dados.tempos.pousar);
     else this.fase = (this.fase + m.dt / (nome === 'dormir' ? RESPIRA_S : noVoo(nome) ? dados.voo![nome] : dados.tempos[nome as NoTempo])) % 1;
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
-    this.troca = Math.min(1, this.troca + m.dt / this.leva);
+    // Quem surge dormindo já surge deitado.
+    this.troca = m.surgiu && m.dorme ? 1 : Math.min(1, this.troca + m.dt / this.leva);
     this.agora = misturarPoses(this.de, noVoo(nome) ? forma.voo!(nome, this.fase) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo }), this.troca);
     this.corpo.aplicar(this.agora);
     if (!m.noChao) return [];

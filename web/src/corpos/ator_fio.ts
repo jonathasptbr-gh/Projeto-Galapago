@@ -134,7 +134,7 @@ export class AtorDeFio implements Ator {
       // Perto do chão o queixo não desce: quem abre é o crânio, para cima.
       baixa = Math.min(0, Math.atan2(alto, QUEIXO_M) - abre);
     }
-    const j = 1 - Math.exp(-m.dt / (m.dorme ? DEITA_S : JEITO_S)), perto = (a: number, b: number): number => a + (b - a) * j;
+    const j = m.surgiu && m.dorme ? 1 : 1 - Math.exp(-m.dt / (m.dorme ? DEITA_S : JEITO_S)), perto = (a: number, b: number): number => a + (b - a) * j;
     return {
       ergue: perto(de.ergue, ergue), abre: perto(de.abre, abre), baixa: perto(de.baixa, baixa),
       vira: perto(de.vira, parado && !come ? 0.14 * onda(volta) : 0),

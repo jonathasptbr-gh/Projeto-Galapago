@@ -38,14 +38,15 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     const de = atorDela().root;
     dela.vestir(animal);
     atorDela().recomecar();
+    surge = dorme;
     const ate = atorDela().root;
     ate.position.copy(de.position);
     ate.rotation.copy(de.rotation);
     de.visible = false;
     ate.visible = true;
   }
-  /** Deitada, dormindo. */
-  let dorme = false;
+  /** Deitada, dormindo; e se surge assim no próximo quadro. */
+  let dorme = false, surge = false;
   /** Os segundos de quadro que o passo fixo ainda não andou. */
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
@@ -113,7 +114,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo) });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo) });
+      surge = false;
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
       return vista;
@@ -132,7 +134,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       vestir(animal);
       gravarPreferencia(CHAVE_ANIMAL, animal);
     },
-    dormir(on: boolean): void { dorme = on; },
+    dormir(on: boolean): void { dorme = surge = on; },
     noMato(): readonly [number, (readonly Ponto[])?] {
       const ator = atorDela(), { animal, pos, olhar } = pronto(corpo, 'criatura'), onde = ator.deitado?.();
       if (!dorme) return [medidasDe(animal).abre, onde];
