@@ -199,6 +199,7 @@ const MACIA_PX = 2;
 /**
  * O quanto o alfa da ciperácea sobe em cada nível de mip (do último em diante, igual): a haste dela tem 3 a 4 px de
  * beira macia, e só reduzida ela cai abaixo do corte e se parte, com a flor solta no ar. A flor e o nível 0 não mudam.
+ * Vale até o nível ~2,2 (o celular inteiro); no PC com a câmera no alto (~2,7) a flor ainda se solta.
  */
 export const CIPERACEA_LONGE: readonly number[] = [1, 1.1, 1.25];
 export const SEMENTE_BEIRA = 20261213;

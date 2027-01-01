@@ -260,7 +260,7 @@ O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio.
 
 A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
 
-**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`), e o corte sai liso. De longe ele sobe (`CIPERACEA_LONGE`), senão a haste se parte. Ela é verde-azulada: a cor do gramado foi recusada.
+**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`); de longe ele sobe (`CIPERACEA_LONGE`), senão a haste se parte. Ela é verde-azulada: a cor do gramado foi recusada.
 
 **Junco:**
 

@@ -25,7 +25,7 @@ describe('a ciperácea macia', () => {
   it.each(SEMENTES)('semente %i: folha, haste e flor acabam redondas, sem bico nem fio de um texel', (semente) => {
     const t = texturaBeira(semente);
     const cheio = (x: number, y: number): boolean => t.dados[(y * t.largura + CARTAO_CIPERACEA * L + x) * 4 + 3] / 255 > ALFA_BEIRA;
-    // Bico ou fio é o que não cabe em nenhum quadrado de 2 × 2 da planta: uns 10 no encontro das folhas, 40 com ponta aguda.
+    // Bico ou fio é o que não cabe em nenhum quadrado de 2 × 2 da planta: uns 10 no encontro das folhas, de 40 em diante com ponta aguda.
     let fio = 0;
     for (let y = 1; y < L - 1; y++) for (let x = 1; x < L - 1; x++) {
       if (cheio(x, y) && ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([i, j]) =>
@@ -61,14 +61,17 @@ describe('a ciperácea macia', () => {
 
   it.each(SEMENTES)('semente %i: folha verde-azulada, que não se confunde com o capim, e flor laranja no alto', (semente) => {
     const t = texturaBeira(semente);
-    let folhas = 0, azuladas = 0, flores = 0, altas = 0;
+    let folhas = 0, azuladas = 0, flores = 0, altas = 0, alto = 0;
     for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
       const k = (y * t.largura + CARTAO_CIPERACEA * L + x) * 4, [r, g, b, a] = t.dados.subarray(k, k + 4);
       if (a / 255 <= ALFA_BEIRA) continue;
+      if (y > L * 0.55) alto++;
       if (r > 1.4 * g) { flores++; if (y > L * 0.6) altas++; } else if (y < L * 0.5) { folhas++; if (b > 1.2 * r && g > r) azuladas++; }
     }
     expect(azuladas / folhas).toBeGreaterThan(0.95);
     expect(flores).toBeGreaterThan(300);
     expect(altas / flores).toBeGreaterThan(0.95);
+    // A flor não cobre a haste nem a bráctea: cada pincelada pinta só o lugar dela.
+    expect(flores / alto).toBeLessThan(0.46);
   });
 });

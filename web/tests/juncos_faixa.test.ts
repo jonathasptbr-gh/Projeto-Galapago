@@ -64,6 +64,7 @@ describe('o mip pintado do junco', () => {
         const meu = mips[k].dados.slice(ini, fim), dele = comum.dados.slice(ini, fim);
         for (let x = 0; x < lado; x++) {
           expect(meu[x * 4 + 3]).toBeGreaterThanOrEqual(dele[x * 4 + 3]);
+          if (dele[x * 4] > dele[x * 4 + 1]) expect(meu[x * 4 + 3], 'a flor não engorda').toBe(dele[x * 4 + 3]);
           meu[x * 4 + 3] = dele[x * 4 + 3];
         }
         expect(Buffer.from(meu).equals(Buffer.from(dele))).toBe(true);
