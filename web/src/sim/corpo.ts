@@ -629,14 +629,15 @@ export class Corpo {
 
   // ---------------------------------------------------------------- consultas
 
-  /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. `noAlto`: pede o jeito dela de chegar ao alto. */
+  /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. `noAlto`: já no lugar, pede o jeito dela de chegar ao alto. */
   fazendo(): { oque: Fazer; quanto: number; alto: number | null; noAlto: boolean } | null {
     const f = this._fazendo;
     return f && { oque: f.oque, quanto: clamp(f.t / f.ela.dura_s, 0, 1), alto: f.alvo?.alto ?? null, noAlto: this._noAlto() };
   }
-  /** O que ela faz agora está acima da boca dela no chão. */
+  /** Ela está no lugar do que faz, e ele passa da boca dela no chão. */
   private _noAlto(): boolean {
-    return this._fazendo?.alvo?.noAlto !== undefined && !!this._fazendo.ela.no_alto;
+    const f = this._fazendo;
+    return f?.alvo?.noAlto !== undefined && !f.chegando && !!f.ela.no_alto;
   }
   /** Do meio dela ao que ela faz (px). */
   longeDoQueFaz(): number {
@@ -1890,7 +1891,7 @@ export class Corpo {
 
   /** No lugar de uma coisa no alto, ela se ergue; no resto do tempo, e assim que anda, volta ao chão. */
   _atualizarErguida(dt: number): void {
-    const f = this._fazendo, no = this._noAlto() && !f!.chegando ? f!.ela.no_alto! : null;
+    const f = this._fazendo, no = this._noAlto() ? f!.ela.no_alto! : null;
     this._ficaT = this.emDeslocamento() || this.noAr() || this.segurada() ? 0 : Math.max(this._ficaT - dt, 0);
     if (no) {
       this._desceS = no.desce_s;

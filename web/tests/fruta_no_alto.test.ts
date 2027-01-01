@@ -9,6 +9,7 @@ import { colisoresDe } from '../src/sim/contato';
 import { FAZER, INTERAGIR, bocaNo } from '../src/sim/interagir';
 import { v2 } from '../src/sim/vec';
 import type { FaceDoChao } from '../src/sistemas/tipos';
+import { PoseDeErguer } from '../src/pose_erguer';
 import { montarLobo } from '../src/world_gen';
 import { DT, Mesa } from './apoio/mesa';
 
@@ -109,21 +110,40 @@ describe('a fruta no alto', () => {
   it('de uma fruta do alto a outra ao lado, e dela a uma do chão, a boca não salta', () => {
     const p = palco(), perto = bocaNo(COMER, { noAlto: 1.2 });
     come(p, p.fruta(perto, 0, 1.2));
-    p.m.quadro(3);
+    p.m.quadro(2);
+    let antes = p.quadro();
     p.m.comandos.interagir('comer', p.fruta(perto + 0.05, 0.1, 1.1).alvo);
     expect(p.m.corpo.erguida).toBe(1);
-    expect(saltos(p, 30).boca).toBeLessThan(0.11);
+    expect(saltos(p, 30, antes).boca).toBeLessThan(0.11);
+    antes = p.quadro();
     p.m.comandos.interagir('comer', { ...v2(p.m.corpo.pos.x + COMER.boca_m * PX, p.m.corpo.pos.y), alto: 0.3 });
-    expect(saltos(p, 40).boca).toBeLessThan(0.13);
+    expect(saltos(p, 40, antes).boca).toBeLessThan(0.13);
     expect(p.m.corpo.erguida).toBe(0);
   });
 
   it('de uma a outra mais alta, sem descer, a boca vai aos poucos', () => {
     const p = palco(), boca = (noAlto: number): number => bocaNo(COMER, { noAlto });
     come(p, p.fruta(boca(1.06), 0, 1.06));
+    const antes = p.quadro();
     p.m.comandos.interagir('comer', p.fruta(boca(1.24), 0, 1.24).alvo);
-    expect(saltos(p, 20).boca).toBeLessThan(0.06);
+    expect(saltos(p, 20, antes).boca).toBeLessThan(0.06);
     expect(p.m.corpo.erguida).toBe(1);
+  });
+
+  it('a seguinte, longe ou de outra altura, não dá tranco no corpo que desce', () => {
+    for (const [de, d, ate] of [[1.1, 1.2, 1.1], [1.28, 1.2, 1.05], [1.05, -0.5, 1.28]] as const) {
+      const p = palco();
+      come(p, p.fruta(bocaNo(COMER, { noAlto: de }), 0, de));
+      const antes = p.quadro();
+      p.m.comandos.interagir('comer', p.fruta(d, 0, ate).alvo);
+      expect(saltos(p, 90, antes).boca, `${de} ${d} ${ate}`).toBeLessThan(0.11);
+    }
+  });
+
+  it('as mãos só deixam o chão com ela se erguendo', () => {
+    const pose = new PoseDeErguer();
+    expect([pose.maosNoAr(0), pose.maosNoAr(1)]).toEqual([0, 1]);
+    expect(pose.maosNoAr(0.1)).toBeLessThan(0.6);
   });
 
   it('a seguinte mais longe, ou do outro lado: ela desce antes de andar e de se virar, e come', () => {

@@ -70,13 +70,14 @@ export class PoseDoCorpo {
       this.noAlto = jeito && NO_ALTO[jeito]();
       this.noAlto?.soltar(root);
     }
+    const estava = this.erguida;
     this.erguida = THREE.MathUtils.smoothstep(corpo.erguida, 0, 1);
     this.porte = corpo.porte;
     const k = 1 - Math.exp(-Math.max(dt, 0) / COME_S);
     this.vai = this.come > 0 ? k : 1;
     if (faz?.noAlto) {
-      // De uma a outra lá em cima, aos poucos.
-      const vai = this.erguida > 0 ? k : 1, { cima } = this;
+      // De uma a outra lá em cima, aos poucos; a que a faz descer antes só conta quando ela chegar lá.
+      const vai = estava > 0 ? k : 1, { cima } = this;
       cima.alto += (faz.alto! - cima.alto) * vai;
       cima.longe += (corpo.longeDoQueFaz() / PX - cima.longe) * vai;
     }
