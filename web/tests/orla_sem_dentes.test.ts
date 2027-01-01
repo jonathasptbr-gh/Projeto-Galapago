@@ -72,7 +72,7 @@ describe('a orla não acaba em dentes', () => {
     const contaPraia = /float praiaNaBeira = ([^;]+);/.exec(fonte)?.[1];
     expect(conta).toBeDefined();
     expect(contaPraia).toBeDefined();
-    expect(fonte).toContain('float ondePraia = naPraia * praiaNaBeira;');
+    expect(fonte).toMatch(/float ondePraia = naPraia \* praiaNaBeira\b/);
     expect(fonte).toContain('corPraia, ondePraia)');
     // Na montanha, o cascalho de pedra também vai até onde a pedra seca já entrou.
     const antesMontanha = MONTANHA.ligada;

@@ -82,7 +82,7 @@ describe('as pedras prontas no jogo', () => {
     expect(main).toMatch(/if \(mapa\.montanha\) receberFormas\(mapa\.semente, mapa\.montanha\);\n\s+if \(estatico\?\.pedras\) instalarPedras\(mapa\.semente, LONGE_DO_RELEVO, estatico\.pedras\);/);
   });
   it('no salto, só lê a altura do destino no mapa que o cobre', () => {
-    expect(main).toMatch(/campo && dentroDoCampo\(campo, la\.x, la\.y\) \? alturaDoPonto\(pref\.mapa, la\.x, la\.y\) \+ 0\.55 : rig\.focus\.y;/);
+    expect(main).toMatch(/campo && dentroDoCampo\(campo, la\.x, la\.y\) \? alturaDoPonto\(pref\.mapa, la\.x, la\.y\) \+ jogo\.criatura\.medidas\(\)\.meio_m : rig\.focus\.y;/);
   });
   // A câmera que vira para o fim dele também: `sistema_camera.test.ts`.
   it('o caminho lê a altura só na janela', () => {
