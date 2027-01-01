@@ -28,7 +28,7 @@ type JogoDoMenu = Pick<Jogo, 'janela' | 'chao' | 'cena' | 'criatura' | 'camera'>
 export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]): void {
   const { janela, chao, cena, criatura, camera } = jogo, { corpo } = criatura, meia = LARGURA_JANELA / 2;
   const lugar = lugarDeDormir({
-    mundo: janela.mundo, animal: corpo.animal, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
+    mundo: janela.mundo, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
   }, { x: janela.origem.x + meia, z: janela.origem.y + meia });
   if (lugar) corpo.porEm(chao.px(lugar.x, lugar.z));
   const giro = lugar?.giro ?? 0;

@@ -2,11 +2,12 @@
  * ONDE O ANIMAL DORME NO MENU: o lugar mais bonito perto do início do mundo e o lado de que se olha. Seco, quase plano e de
  * grama baixa, sem nada entre ele e a câmera; no fundo, água ou mata. Puro: lê a janela pronta e não muda nada.
  */
+import { ANIMAIS, medidasDe } from './animal';
 import { naClareira } from './fogo_janela';
 import { clamp01 } from './rng';
 import { cabeDePe, type ChaoDaJanela, type PontoXZ } from './saida_a_pe';
 
-export interface ChaoDoSono extends ChaoDaJanela {
+export interface ChaoDoSono extends Omit<ChaoDaJanela, 'animal'> {
   altura(x: number, z: number): number;
   /** A altura (m) do capim desenhado ali, sem contar as clareiras de terra. */
   capim(x: number, z: number): number;
@@ -43,13 +44,15 @@ const TRONCO = 0.4, COPA_PENDE = 0.6, VISTA_ALTA = 0.45, DORSO = 0.8;
 const FUNDO = [3, 6, 9, 13, 18] as const, ABRE = 0.3;
 
 const capimEm = (c: ChaoDoSono, x: number, z: number): number => c.capim(x, z) * (1 - naClareira(x, z));
+/** O lugar serve ao maior deles: quem se escolhe depois dorme no mesmo. */
+const MAIOR = ANIMAIS.reduce((a, b) => (medidasDe(b).porte > medidasDe(a).porte ? b : a));
 /** A copa da árvore desce até a vista de quem olha para o animal deitado em (x, z), chão `y`? */
 const copaBaixa = (p: ChaoDoSono['arvores'][number], x: number, z: number, y: number): boolean =>
   p.topo - COPA_PENDE - y < DORSO + VISTA_ALTA * Math.min(ATE_A_CAMERA, Math.hypot(p.x - x, p.z - z) + p.raio);
 
 /** Só o lugar, sem o lado: serve para deitar? `sombra`: também debaixo de uma copa alta. */
 export function daParaDormir(c: ChaoDoSono, x: number, z: number, sombra = false): boolean {
-  if (!cabeDePe(c, x, z)) return false;
+  if (!cabeDePe({ ...c, animal: MAIOR }, x, z)) return false;
   const y = c.altura(x, z);
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4, px = x + CLAREIRA * Math.cos(a), pz = z + CLAREIRA * Math.sin(a);
