@@ -37,7 +37,7 @@ const ACABA = [0.1, 0.45] as const;
 /** A carga de arbusto a partir da qual o mato do chão tem chama própria, mesmo sem planta desenhada na célula. */
 const MATO_BAIXO = 0.3;
 /** A chama baixa desse mato: entre quanto e quanto, conforme a moita, e o tamanho das moitas (células). Arde aos montes, com carvão no meio. */
-const MOITA = { de: 0.2, ate: 0.38, cada: 1.3 } as const;
+const MOITA = { de: 0.2, ate: 0.325, cada: 1.3 } as const;
 /** A chama baixa do chão da célula `i`, que é a mesma na janela que anda. */
 function chamaDoMato(f: Fonte, i: number): number {
   if (!(f.carga.arbusto[i] > MATO_BAIXO)) return 0.13;
