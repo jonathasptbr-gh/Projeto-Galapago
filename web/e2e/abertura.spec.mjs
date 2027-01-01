@@ -17,7 +17,8 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
   await semDesenho(page);
   const campo = page.locator('#sementeCampo'), menu = page.locator('#menu'), aviso = page.locator('#sementeAviso');
   const jogar = page.getByRole('button', { name: 'JOGAR', exact: true });
-  const ela = () => page.evaluate(() => { const { corpo, semente } = window.__GALAPAGO__; return { semente, animal: corpo.animal, x: corpo.pos.x, y: corpo.pos.y, rota: corpo.emRota() }; });
+  /** No mundo: a janela pode trocar no meio, e a posição nela salta sem ela andar. */
+  const ela = () => page.evaluate(() => { const { corpo, semente, janela: { origem } } = window.__GALAPAGO__; return { semente, animal: corpo.animal, x: corpo.pos.x + origem[0] * 32, y: corpo.pos.y + origem[1] * 32, rota: corpo.emRota() }; });
   let semente, dormindo;
 
   await test.step('abre sozinho, com a semente do fundo na caixa e fora do link', async () => {
