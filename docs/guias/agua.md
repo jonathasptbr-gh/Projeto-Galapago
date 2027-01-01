@@ -92,7 +92,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 
 **Armadilha:** o risco num rumo fixo do mundo fica atravessado no rio (recusado pelo operador); no rumo exato de cada ponto, estica em manchas.
 
-**Conferir:** ⚙ › MODO, em TELEPORTE › **LAGO** e **CACHOEIRA**; a corredeira, como em [Correnteza e espuma](#correnteza-e-espuma); teste `agua_plana.test.ts`.
+**Conferir:** ⚙ › MODO, em TELEPORTE › **LAGO**, **CACHOEIRA** e **CORREDEIRA**; teste `agua_plana.test.ts`.
 
 ### Corpo e fundo
 
@@ -218,7 +218,7 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 - A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V.
 - Não girar o ruído pela direção da corrente: em coordenada de mundo, um grau de diferença entre vértices desloca o desenho em metros e o estica em manchas.
 
-**Conferir:** fotos de uma corredeira, com `node bench/agua_menor.mjs --ir corredeira --saida <pasta>`, em `web/` depois do `pnpm build` (em ⚙ falta o botão). Testes `corredeira` (ondas e espuma) e `agua_fluidez` (velocidade e pluma).
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORREDEIRA**; fotos dela, com `node bench/agua_menor.mjs --ir corredeira --saida <pasta>`, em `web/` depois do `pnpm build`. Testes `corredeira` (ondas e espuma) e `agua_fluidez` (velocidade e pluma).
 
 ## Rastro e obstáculos
 

@@ -5,9 +5,11 @@ import { carregarFloraT3 } from '../src/flora_detalhada';
 import { atributoT3, massaDaCopa } from '../src/copa_t3_view';
 import type { Cortadas } from '../src/mundo_chunks';
 import { doTopoParaABase } from '../src/malha_t3';
+import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim/baque';
+import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
-import type { ColisorMundo } from '../src/sim/contato';
-import type { Golpe } from '../src/sim/corte';
+import { CONTATO_DADOS, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
+import { quandoGira, type Golpe, type Queda } from '../src/sim/corte';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { arvoreDesenhada, floraTipada, medidaCortada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
@@ -44,19 +46,20 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
     alturas.set(k, h);
     return h;
   };
-  const palco = new THREE.Scene(), tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
-  const janela = { mapa, mundo: {} }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
+  const apoio = { sobe: 0 }, palco = new THREE.Scene(), pedras: ColisorMundo[] = [], sustos: unknown[] = [], funda = { em: (_x: number, _z: number): boolean => false }, embaixo = { abrir: (_v: Vao): void => {}, ela: (_v: Vao): boolean => false }, tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
+  const janela = { mapa, mundo: { bloqueio: () => '', celulaDe: () => null, falesiaEm: () => false } }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
   const cena = {
-    vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => [], troncos: () => [],
+    vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => pedras, troncos: () => [],
     porCortadas: (novas: Cortadas) => void Object.assign(cortadas, novas),
     montarFlora: (itens: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(itens.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const corte = criarCorte({
     palco, cena, janela, mudancas: { cortesDoSave: () => save }, vento: { bater: (...a: unknown[]) => void batidas.push(a) }, fogo: { derrubou: (a: ArvoreMapa) => void semCopa.push(lugar(a)), semCopa: (a: ArvoreMapa) => queimadas.has(lugar(a)) },
-    chao: { leito, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }) },
-    criatura: { corpo: { pos: { x: 0, y: 0 }, olhar: { x: 1, y: 0 } } },
+    chao: { leito, doCorpo: (px: number, pz: number) => leito(px, pz) + apoio.sobe, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
+    fauna: { abalar: (...a: unknown[]) => void sustos.push(a), abrirCaminho: (v: Vao) => embaixo.abrir(v) }, tempo: { estado: () => ({ posicaoEstacao: 1.5, estacao: 1, fracaoEstacao: 0.5 }) },
+    criatura: { corpo: { pos: { x: 0, y: 0 }, olhar: { x: 1, y: 0 } }, abrirCaminho: (v: Vao) => embaixo.ela(v) },
   } as unknown as Jogo);
-  return { corte, palco, cena, janela, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
+  return { corte, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
 }
 type Cena = ReturnType<typeof jogoEm>;
 /** Uma adulta longe da borda e das outras; `torta`: a que o plano desenha curva. */
@@ -88,6 +91,82 @@ function noMundo(m: THREE.InstancedMesh): THREE.Vector3[] {
 const longe = (a: THREE.Vector3[], b: THREE.Vector3[]): number => a.reduce((pior, v, i) => Math.max(pior, v.distanceTo(b[i])), a.length === b.length ? 0 : Infinity);
 
 describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
+  it('bate no chão uma vez só, e quem estava embaixo já saiu, fora de pedra, de outra árvore e da água funda', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), r = new Rng(s), lado = (f: Faixa, px: number, pz: number): number => (px - f.x) * (f.z1 - f.z) - (pz - f.z) * (f.x1 - f.x);
+    let corpos: Quem[] = [], faixa: Faixa | null = null, batidas = 0;
+    const solto = (o: { x: number; z: number; raio: number }): boolean => j.pedras.every((c) => Math.hypot(o.x - c.ax, o.z - c.az) >= c.raio + o.raio - 1e-6)
+      && j.corte.dePe(j.cena.vegetacao.arvores).every((t) => Math.hypot(o.x - t.x, o.z - t.z) >= raioDoTroncoEmPe(t.porte, CONTATO_DADOS.raio_arvore_m) + o.raio - 1e-6);
+    j.embaixo.abrir = (v) => {
+      if (!faixa) {
+        // Na primeira vez se sabe onde ela cai: pedras de um lado, água funda do outro e corpos embaixo.
+        faixa = v.faixa;
+        const f = v.faixa, L = Math.hypot(f.x1 - f.x, f.z1 - f.z), em = (u: number, l: number) => ({ x: f.x + (f.x1 - f.x) * u - ((f.z1 - f.z) / L) * l, z: f.z + (f.z1 - f.z) * u + ((f.x1 - f.x) / L) * l });
+        for (const u of [0.3, 0.6, 0.9]) {
+          const p = em(u, f.raio + 0.5);
+          j.pedras.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: 0.35, altura: 1 });
+        }
+        j.funda.em = (px, pz) => lado(f, px, pz) > L * (f.raio + 1);
+        corpos = Array.from({ length: 60 }, () => ({ ...em(r.next(), r.range(-1, 1) * f.raio), raio: 0.2, alto: 0.9, passa: 0.1, fundo: 0.5 })).filter(solto);
+        return;
+      }
+      for (const c of corpos) Object.assign(c, sairDeLado(v, c));
+    };
+    for (let k = 0; k < 400; k++) {
+      j.corte.passo(q);
+      if (k < 8 && !caindo(j).length && !j.semCopa.length) j.corte.testes.golpe(golpeEm(a));
+      for (const b of j.corte.baques()) {
+        batidas++;
+        expect(b.copa!.folhas).toBeGreaterThan(0.5);
+        expect(noChao(j).length).toBe(3);
+        expect(j.sustos).toHaveLength(3);
+        expect(corpos.length).toBeGreaterThan(15);
+        const presos = corpos.filter((c) => naFaixa(b, c.x, c.z, c.raio));
+        expect(presos.length).toBeLessThan(0.1 * corpos.length);
+        for (const c of corpos) {
+          expect(solto(c)).toBe(true);
+          expect(j.funda.em(c.x, c.z)).toBe(false);
+        }
+      }
+    }
+    expect(batidas).toBe(1);
+  });
+  it('duas que tombam juntas barram uma à outra até no quadro em que batem, e a criatura no ar na batida sai ao pousar', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), b = j.cena.vegetacao.arvores.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) > 12 && (o.porte ?? 1) > 0.8).sort((p, o) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(o.x - a.x, o.z - a.z))[0];
+    let vaos: Vao[] = [], voa = false;
+    j.embaixo.abrir = (v) => void vaos.push(v);
+    j.embaixo.ela = (v) => (voa && v.faixa.x === a.x) || false;
+    for (const t of [a, b]) for (let n = 0; n < 9 && !j.semCopa.includes(j.lugar(t)); n++) { j.corte.testes.golpe(golpeEm(t)); j.corte.passo({ ...q, dt: 0 }); j.corte.passo({ ...q, dt: 0 }); }
+    for (let n = 0; n < 12; n++) j.corte.passo({ ...q, dt: 0 });
+    for (let n = 0; n < 200 && vaos.length < 2; n++) { vaos = []; j.corte.passo(q); }
+    /** Cada uma, com o tronco da outra no que barra. */
+    const cruzadas = () => {
+      expect(vaos).toHaveLength(2);
+      for (const [v, outra] of [[vaos[0], vaos[1]], [vaos[1], vaos[0]]]) expect(v.barra.some((c) => c.ax === outra.faixa.x && c.az === outra.faixa.z && c.bx === outra.faixa.x1)).toBe(true);
+    };
+    cruzadas();
+    // Quem está encosta acima, ou numa ponte, é alcançado antes: conta o que o sustenta ali, não o chão do pé.
+    for (const v of vaos) for (const sobe of [0, 0.6]) {
+      j.apoio.sobe = sobe;
+      const [qx, qz, raio, escala, rumo, desce, y] = (JSON.parse(j.corte.guardar()) as { arvores: number[][] }).arvores.find((d) => d[0] === v.faixa.x && d[1] === v.faixa.z)!;
+      const em = (d: number): number => quandoGira({ x: qx, z: qz, raio, escala, rumo, desce, y } as Queda, Math.atan2(d, 0.9 + sobe + j.leito(qx + Math.cos(rumo) * d, qz + Math.sin(rumo) * d) - y));
+      expect(v.falta(4, 0.9) - v.falta(1, 0.9)).toBeCloseTo(em(4) - em(1), 6);
+    }
+    expect(vaos[0].firme(a.x, a.z)).toBe(true);
+    j.janela.mundo.falesiaEm = () => true;
+    expect(vaos[0].firme(a.x, a.z)).toBe(false);
+    expect(j.corte.baques()).toHaveLength(0);
+    // Um quadro só leva as duas ao chão.
+    vaos = [];
+    voa = true;
+    j.corte.passo({ ...q, dt: 9 });
+    expect(j.corte.baques()).toHaveLength(2);
+    cruzadas();
+    // No ar na batida: a cada quadro se pergunta de novo, até ela sair.
+    const faltas: number[] = [];
+    j.embaixo.ela = (v) => { faltas.push(v.falta(1, 1)); return faltas.length < 3; };
+    for (let n = 0; n < 6; n++) j.corte.passo(q);
+    expect(faltas).toEqual([0.1, 0.1, 0.1]);
+  });
   it('a árvore golpeada leva o entalhe, tomba e fica no chão com o toco, e quem lê as árvores não a vê mais', () => {
     const j = jogoEm(s, x, z), a = escolher(j), todas = j.cena.vegetacao.arvores;
     j.corte.passo(q);
@@ -223,17 +302,24 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
 
 it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: a que o fogo já tinha queimado cai sem copa e carbonizada, e volta assim do save', (s, x, z) => {
   const j = jogoEm(s, x, z), a = escolher(j), cor = (c: Cena): number => { const k = new THREE.Color(); noChao(c).find((m) => !m.name.includes('_toco'))!.getColorAt(0, k); return k.r + k.g + k.b; };
-  const viva = jogoEm(s, x, z);
+  const viva = jogoEm(s, x, z), copaNoBaque = new Map<Cena, boolean[]>([[viva, []], [j, []]]);
   for (const c of [viva, j]) {
     if (c === j) j.queimadas.add(j.lugar(a));
     derrubar(c, a);
-    for (let n = 0; n < 400 && !c.cortadas.formas.length; n++) { c.corte.passo(q); if (c === j) expect(caindo(c).length).toBeLessThan(2); }
+    for (let n = 0; n < 400 && !c.cortadas.formas.length; n++) {
+      c.corte.passo(q);
+      copaNoBaque.get(c)!.push(...c.corte.baques().map((b) => !!b.copa));
+      if (c === j) expect(caindo(c).length).toBeLessThan(2);
+    }
   }
   expect([noChao(viva).length, noChao(j).length]).toEqual([3, 2]);
   expect([!!viva.cortadas.formas[0].copa, !!j.cortadas.formas[0].copa]).toEqual([true, false]);
+  expect([...copaNoBaque.values()]).toEqual([[true], [false]]);
   expect(cor(j)).toBeLessThan(0.4 * cor(viva));
   const volta = jogoEm(s, x, z, j.corte.guardar());
   volta.corte.passo(q);
+  // A que veio do save já estava no chão: não bate de novo.
+  expect(volta.corte.baques()).toHaveLength(0);
   expect(noChao(volta)).toHaveLength(2);
   expect(cor(volta)).toBeCloseTo(cor(j), 5);
 });

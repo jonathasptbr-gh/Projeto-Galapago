@@ -213,11 +213,17 @@ export const tocoCortado = (q: Queda): ColisorMundo => ({ tipo: 'raizes', ax: q.
  * só pelo peso: hesita, depois acelera, e a alta demora mais.
  */
 export function girarNaQueda(q: Queda, t: number): { angulo: number; parte: number } {
-  const fim = Math.PI / 2 + q.desce, k = Math.sqrt((1.5 * 9.8) / (DEITADA.fim * q.escala));
-  const de = CORTE.queda.comeca_graus * POR_GRAU, giro = (s: number): number => 4 * Math.atan(Math.tan(de / 4) * Math.exp(k * s));
-  const parte = Math.min(1, (giro(Math.max(0, t)) - de) / (fim - de));
+  const { fim, de, k } = ritmoDaQueda(q);
+  const parte = Math.min(1, (4 * Math.atan(Math.tan(de / 4) * Math.exp(k * Math.max(0, t))) - de) / (fim - de));
   return { angulo: parte * fim, parte };
 }
+/** Quando (s) ela chega a este ângulo (rad): o inverso de `girarNaQueda`. */
+export function quandoGira(q: Queda, angulo: number): number {
+  const { fim, de, k } = ritmoDaQueda(q);
+  return Math.log(Math.tan((de + clamp01(angulo / fim) * (fim - de)) / 4) / Math.tan(de / 4)) / k;
+}
+/** Onde a queda acaba e de onde parte (rad), e o quanto ela acelera (1/s). */
+const ritmoDaQueda = (q: Queda): { fim: number; de: number; k: number } => ({ fim: Math.PI / 2 + q.desce, de: CORTE.queda.comeca_graus * POR_GRAU, k: Math.sqrt((1.5 * 9.8) / (DEITADA.fim * q.escala)) });
 
 /** A árvore como o plano a desenhava (`arvoreDesenhada`), com o lugar e o giro dela, e o tamanho da copa sobre o do tronco (`MedidaCortada.k`). */
 export interface Desenhada { x: number; z: number; giro: number; tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null; copa: number }

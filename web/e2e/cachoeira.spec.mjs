@@ -20,5 +20,10 @@ test('CACHOEIRA: o teleporte chega ao pé dela, a queda aparece e some da cena f
   await expect(page.locator('#ir_cachoeira')).toHaveText('CACHOEIRA: TOQUE DE NOVO PARA OUTRO', { timeout: 180_000 });
   await expect.poll(async () => (await quedas()).agua, { message: 'a cachoeira está à vista', timeout: 60_000 }).toBe(true);
   expect((await quedas()).triangulos).toBeLessThan(9000);
+  // B117: e o botão da corredeira a leva de lá para a beira de uma.
+  const onde = () => page.evaluate(() => String(JSON.parse(window.__GALAPAGO__.registro()).janela.origem)), antes = await onde();
+  await page.evaluate(() => document.getElementById('ir_corredeira').click());
+  await expect(page.locator('#ir_corredeira')).toHaveText('CORREDEIRA: TOQUE DE NOVO PARA OUTRO', { timeout: 180_000 });
+  await expect.poll(onde, { message: 'a janela troca para a da corredeira', timeout: 60_000 }).not.toBe(antes);
   expect(erros).toEqual([]);
 });

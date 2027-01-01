@@ -373,6 +373,164 @@ describe('dois dedos', () => {
   });
 });
 
+describe('INVERTER GIRO', () => {
+  const guardar = (): Map<string, string> => {
+    const g = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => g.get(k) ?? null, setItem: (k: string, v: string) => void g.set(k, v), removeItem: (k: string) => void g.delete(k) });
+    return g;
+  };
+  type Cena = ReturnType<typeof montar>;
+  /** Quanto cada jeito de girar vira a vista com 60 px para a direita. */
+  const jeitos: Record<string, (c: Cena) => void> = {
+    barra: ({ pagina, barra }) => { pagina.dedo(barra, 'down', 7, 100, 20); pagina.dedo(barra, 'move', 7, 160, 20); },
+    mouse: ({ pagina, tela }) => { for (const [tipo, x] of [['down', 100], ['move', 160]] as const) pagina.dedo(tela, tipo, 9, x, 400, { pointerType: 'mouse', button: 2, buttons: 2 }); },
+    'segundo dedo no caminho': ({ pagina, tela, arrastar }) => { arrastar(1, 200, 400, 150, 0); pagina.dedo(tela, 'down', 2, 100, 600); pagina.dedo(tela, 'move', 2, 160, 600); },
+    'segundo dedo no joystick': ({ pagina, tela, arrastar, caminho, corpo }) => { caminho.trocarControle(); arrastar(1, 200, 400, 60, 0); expect(corpo.dirigindo()).toBe(true); pagina.dedo(tela, 'down', 2, 100, 600); pagina.dedo(tela, 'move', 2, 160, 600); },
+    'dois juntos': ({ pagina, tela }) => { for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'down', id, x, 400); for (let k = 1; k <= 10; k++) for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'move', id, x + k * 6, 400); },
+  };
+  const gira = (jeito: string, inverte: boolean): number => {
+    vi.stubGlobal('localStorage', undefined);
+    guardar();
+    const c = montar();
+    if (inverte) c.entrada.inverterGiro();
+    const { yaw } = c.camera.rig;
+    jeitos[jeito](c);
+    return ((c.camera.rig.yaw - yaw) * 180) / Math.PI;
+  };
+  it('no joystick o deslizar sai ao contrário dos outros, e a opção troca todos, menos o dos dois dedos juntos', () => {
+    for (const jeito of Object.keys(jeitos)) {
+      const normal = gira(jeito, false), trocado = gira(jeito, true);
+      expect(normal, jeito).toBeCloseTo(jeito === 'segundo dedo no joystick' ? -21 : 21, 5);
+      expect(trocado, jeito).toBeCloseTo(jeito === 'dois juntos' ? normal : -normal, 5);
+    }
+  });
+  it('a escolha fica guardada', () => {
+    const g = guardar(), a = montar().entrada;
+    expect(a.giroInvertido()).toBe(false);
+    a.inverterGiro();
+    expect([a.giroInvertido(), g.get('galapago-inverter-giro'), montar().entrada.giroInvertido()]).toEqual([true, '1', true]);
+    a.inverterGiro();
+    expect(montar().entrada.giroInvertido()).toBe(false);
+  });
+});
+
+describe('no joystick, a câmera automática', () => {
+  it('segue a direção do dedo; o segundo dedo que toca ou corre não a para, e o que gira, sim', () => {
+    const { pagina, tela, camera, caminho, corpo, arrastar, quadros } = montar();
+    caminho.trocarControle();
+    camera.ligarAutomatica(true);
+    arrastar(1, 200, 400, 60, -60);
+    quadros(20);
+    pagina.dedo(tela, 'down', 2, 100, 600);
+    quadros(Math.ceil((SEGURAR_MS / 1000) * 60) + 2);
+    expect(corpo.correndo()).toBe(true);
+    quadros(400);
+    expect((camera.rig.yaw * 180) / Math.PI).toBeCloseTo(-45, 0);
+    pagina.dedo(tela, 'up', 2, 100, 600);
+    quadros(60);
+    pagina.dedo(tela, 'down', 3, 100, 600);
+    pagina.dedo(tela, 'move', 3, 140, 600);
+    const posta = camera.rig.yaw;
+    quadros(400);
+    expect(camera.rig.yaw).toBeCloseTo(posta, 6);
+    pagina.dedo(tela, 'up', 1, 260, 340);
+    quadros(60);
+    expect(camera.rig.yaw).toBeCloseTo(posta, 6);
+  });
+});
+
+describe('no joystick, a mira do tiro', () => {
+  /** Ela andando com o dedo 1; o 2 tocou, o tiro carrega, e o 2 volta e arrasta. */
+  const mirando = () => {
+    const c = montar(), { pagina, tela, caminho, arrastar, quadros, corpo, lerPedidos } = c;
+    caminho.trocarControle();
+    arrastar(1, 200, 500, 60, 0);
+    pagina.dedo(tela, 'down', 2, 100, 600);
+    pagina.dedo(tela, 'up', 2, 100, 600);
+    quadros(25);
+    expect(corpo.carregando()).toBe(true);
+    lerPedidos();
+    arrastar(2, 100, 600, 0, -60);
+    return { ...c, marca: () => ({ x: caminho.rota.marker.position.x, y: caminho.rota.marker.position.z }) };
+  };
+  it('o segundo dedo não gira: leva o marcador, desenhado onde o tiro vai cair, e ele some com o tiro', () => {
+    const { pagina, tela, camera, corpo, caminho, quadro, quadros, noMundo, marca } = mirando(), { marker, dots } = caminho.rota;
+    expect(camera.rig.yaw).toBe(0);
+    expect([marker.visible, dots.count]).toEqual([true, 0]);
+    const la = noMundo(corpo.mira()!), dela = noMundo(corpo.pos);
+    expect([marca().x, marca().y]).toEqual([expect.closeTo(la.x, 5), expect.closeTo(la.y, 5)]);
+    // Para cima na tela é para longe dela, e reto.
+    expect(la.y).toBeLessThan(dela.y - 1);
+    expect(la.x).toBeCloseTo(dela.x, 1);
+    pagina.dedo(tela, 'up', 2, 100, 540);
+    quadro();
+    expect(marker.visible).toBe(false);
+    for (let k = 0; k < 90 && !corpo.impactos.length; k++) quadros(1);
+    const caiu = noMundo(corpo.impactos[0]);
+    expect([caiu.x, caiu.y]).toEqual([expect.closeTo(la.x, 3), expect.closeTo(la.y, 3)]);
+  });
+  it('a câmera que gira, sozinha ou na barra, não tira o marcador do chão; daí o dedo o leva pelo rumo da tela de agora', () => {
+    const { pagina, tela, barra, camera, quadros, marca } = mirando(), la = marca();
+    camera.ligarAutomatica(true);
+    quadros(200);
+    expect(camera.rig.yaw).not.toBeCloseTo(0, 1);
+    expect(marca()).toEqual(la);
+    camera.ligarAutomatica(false);
+    pagina.dedo(barra, 'down', 7, 100, 20);
+    pagina.dedo(barra, 'move', 7, 160, 20);
+    quadros(2);
+    expect(marca()).toEqual(la);
+    camera.olharPara(Math.PI / 2);
+    quadros(200);
+    expect(marca()).toEqual(la);
+    for (let k = 1; k <= 5; k++) pagina.dedo(tela, 'move', 2, 100, 540 - k * 6);
+    quadros(1);
+    expect(la.x - marca().x).toBeGreaterThan(0.3);
+    expect(Math.abs(marca().y - la.y)).toBeLessThan(0.1);
+  });
+  it('a janela anda no meio: o marcador fica no mesmo lugar do mundo, e o dedo segue dali', () => {
+    const { pagina, tela, corpo, janela, caminho, quadro, marca } = mirando(), la = marca();
+    corpo.rebasear(16 * PX, -8 * PX);
+    caminho.rebase(16, -8);
+    janela.origem = { x: janela.origem.x + 16, y: janela.origem.y - 8 };
+    quadro();
+    expect([marca().x, marca().y]).toEqual([expect.closeTo(la.x, 5), expect.closeTo(la.y, 5)]);
+    pagina.dedo(tela, 'move', 2, 100, 534);
+    quadro();
+    expect(Math.hypot(marca().x - la.x, marca().y - la.y)).toBeLessThan(0.6);
+  });
+  it('o toque que o sistema tira, a aba escondida e a troca de CONTROLE desfazem a mira, e o tiro não sai', () => {
+    const sai: Record<string, (c: ReturnType<typeof mirando>) => void> = {
+      cancelado: ({ pagina, tela }) => pagina.dedo(tela, 'cancel', 2, 100, 540),
+      aba: ({ pagina }) => { pagina.aba('hidden'); pagina.aba('visible'); },
+      controle: ({ caminho }) => caminho.trocarControle(),
+    };
+    for (const [nome, desfaz] of Object.entries(sai)) {
+      const c = mirando();
+      desfaz(c);
+      c.pagina.dedo(c.tela, 'move', 2, 100, 500);
+      c.pagina.dedo(c.tela, 'up', 2, 100, 500);
+      c.quadros(90);
+      expect([c.corpo.mira(), c.corpo.carregando(), c.corpo._recargas.tiro ?? 0, c.caminho.rota.marker.visible], nome).toEqual([null, false, 0, false]);
+    }
+  });
+  it('dois dedos juntos na carga giram ou dão zoom, sem mira, e o tiro sai para a frente', () => {
+    const { pagina, tela, camera, caminho, corpo, quadros } = montar(), { height } = camera.rig;
+    caminho.trocarControle();
+    pagina.dedo(tela, 'down', 1, 100, 600);
+    pagina.dedo(tela, 'up', 1, 100, 600);
+    quadros(25);
+    expect(corpo.carregando()).toBe(true);
+    pagina.dedo(tela, 'down', 1, 150, 400);
+    pagina.dedo(tela, 'down', 2, 250, 400);
+    for (let k = 1; k <= 10; k++) for (const [id, x, d] of [[1, 150, -8], [2, 250, 8]]) pagina.dedo(tela, 'move', id, x + k * d, 400);
+    expect(camera.rig.height).toBeLessThan(height);
+    expect(corpo.mira()).toBeNull();
+    for (let k = 0; k < 60 && !corpo.efeitos.length; k++) quadros(1);
+    expect(corpo.efeitos[0].dir).toEqual({ x: 0, y: -1 });
+  });
+});
+
 describe('a barra, o mouse e as teclas', () => {
   it('o dedo na barra gira e não desenha; ao sair, ou se o sistema o tira, para', () => {
     for (const fim of ['up', 'cancel'] as const) {

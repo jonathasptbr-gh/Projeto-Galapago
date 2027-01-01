@@ -29,6 +29,7 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é o mundo](../guias/criatura.md#segurar-é-o-mundo)) já são do jogo. Falta o que segue.
 
 - **O jogo é um só** (decidido pelo operador): sem necessidades básicas nem opção em ⚙, e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
+- **Fruta pouco acima do animal** (decidido pelo operador): ela se pega com um movimento simples, na sequência do de ir até a fruta. O que decide é a distância até o animal, para cima ou para baixo: longe, fica inacessível. Proposta: erguer-se nas patas de trás ou um pulinho, conforme o corpo.
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.
 - **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje não faz nada.
 - **De longe,** a cor e o lugar já mostram o que se usa, e o modo foco ajuda a procurar (decidido pelo operador).

@@ -186,7 +186,7 @@ function janelaComEstado(): Janela {
   let acesas = 0;
   for (const c of terra) if (acesas < 12 && a.fogo.acender(c)) acesas++;
   expect(acesas).toBeGreaterThan(3);
-  for (let k = 0; k < 45; k++) a.fogo.passo(1 / 30, undefined, a.agua);
+  for (let k = 0; k < 480; k++) a.fogo.passo(1 / 30, undefined, a.agua);
   expect(a.fogo.nAtivos).toBeGreaterThan(0);
   expect(a.agua.retido).toBeGreaterThan(0);
   expect(a.agua.ativos().length).toBeGreaterThan(50);

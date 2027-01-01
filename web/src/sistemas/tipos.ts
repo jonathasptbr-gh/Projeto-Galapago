@@ -7,6 +7,7 @@ import type * as THREE from 'three';
 import type { Ceu } from '../ceu_view';
 import type { CameraRig } from '../controls';
 import type { Caixa } from '../coordenador_fila';
+import type { Baque, Vao } from '../sim/baque';
 import type { CenaJanela } from '../mundo_chunks';
 import type { PathView } from '../path_view';
 import type { NomeModo } from '../qualidade';
@@ -262,6 +263,9 @@ export interface FaceDaEntrada {
   decidir(agora: number, intervalo: number): void;
   /** Quanto o mundo anda por segundo real: a câmera lenta de quem desenha o caminho. */
   ritmo(): number;
+  /** INVERTER GIRO (⚙), do deslizar de um dedo, da barra e do mouse; o dos dois dedos juntos não muda. */
+  giroInvertido(): boolean;
+  inverterGiro(): void;
   /** O aparelho vai girar, com a câmera ainda na tela de antes. */
   girou(): void;
 }
@@ -291,6 +295,8 @@ export interface FaceDaCriatura {
   correSobreAgua(): boolean;
   /** Está no ar, ou andando num tronco-ponte ou numa travessia? */
   subiu(): boolean;
+  /** Um tronco desce: quem está embaixo sai de lado, sem se ferir. `true`: alguém no ar por cima dele, que ainda vai pousar. */
+  abrirCaminho(v: Vao): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
 }
@@ -311,7 +317,7 @@ export interface FaceDoVento {
 }
 export interface FaceDoNoAr {
   /** O que está no ar agora. */
-  quantos(): Readonly<Record<'fios' | 'gotas' | 'pedrinhas' | 'aneis' | 'pecasDoAnel' | 'folhas' | 'capim', number>>;
+  quantos(): Readonly<Record<'fios' | 'gotas' | 'pedrinhas' | 'aneis' | 'pecasDoAnel' | 'folhas' | 'capim' | 'gravetos' | 'folhasDoBaque' | 'poeiraDoBaque', number>>;
 }
 export interface FaceDaFlora {
   /** A cobertura de copa por cima do ponto (0 a 1). */
@@ -364,6 +370,8 @@ export interface FaceDoCorte {
   rocado(x: number, z: number): boolean;
   /** Onde estavam as derrubadas, no mundo inteiro. */
   derrubadas(): readonly Ponto[];
+  /** As árvores que bateram no chão neste quadro. */
+  baques(): readonly Baque[];
   /** O que a flora e a grama escondem, por célula de mundo (`x,z`). O objeto é o mesmo; a `versao` diz quando mudou. */
   desenho(): CorteNoDesenho;
   /** Tudo, para o save (vazio: nada). Volta por `jogo.mudancas.cortesDoSave`. */
@@ -376,6 +384,8 @@ export interface FaceDoCorte {
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
   abalar(tipo: TipoAbalo, x: number, z: number): void;
+  /** Um tronco desce: o bicho do chão que está embaixo sai de lado, sem se ferir. */
+  abrirCaminho(v: Vao): void;
 }
 
 export interface FaceDaMontanha {

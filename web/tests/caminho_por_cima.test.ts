@@ -25,4 +25,15 @@ describe('caminho por cima', () => {
     expect(v.marker.children).toHaveLength(2);
     expect(cima.getObjectByName('caminho-contorno')).toBeUndefined();
   });
+
+  it('a mira é só a marca, à altura do chão dali, e apaga o pontilhado que havia', () => {
+    const v = new PathView(new THREE.Scene());
+    v.update(traco, 0, local);
+    expect(v.dots.count).toBeGreaterThan(0);
+    v.marcar({ x: 30, y: 40 }, local, () => 2);
+    expect([v.dots.count, v.dots.visible, v.marker.visible]).toEqual([0, false, true]);
+    expect(v.marker.position.toArray()).toEqual([30, 2.1, 40]);
+    v.update([], 0, local);
+    expect(v.marker.visible).toBe(false);
+  });
 });

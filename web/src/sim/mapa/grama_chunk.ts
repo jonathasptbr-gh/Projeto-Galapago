@@ -63,7 +63,7 @@ export function* gramaDaRegiaoAosPoucos(
   yield;
   const margem = yield* margemDaGramaAosPoucos(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   yield;
-  const regra = regraDaRegiao(regiao, semente, margem, chao.exato);
+  const regra = regraDaRegiao(regiao, semente, margem, chao.exato, recentes);
   yield;
   return yield* instanciarGramaAosPoucos(campos, superficieJson, { ...regra, beira: beiraForaDaTrilha(beira, semente), recentes, alturaChao: chao.planta, chaoExato: chao.exato });
 }

@@ -96,7 +96,7 @@ describe('a copa queimada no aterro', () => {
     for (let i = 0; i < sos.length && provadas < 5; i += 7) {
       const a = sos[i];
       if (!f.acender(cel(a), VERDE)) continue;
-      for (let t = 0; t < 60; t += 0.1) f.passo(0.1, VERDE);
+      for (let t = 0; t < 300; t += 0.1) f.passo(0.1, VERDE);
       ver(f);
       if (copa(i) > 0.05) continue;
       const e: EdicaoRelevo = { x: a.x + 1, z: a.z, raio: 3, altura: 0.8 };
@@ -129,7 +129,7 @@ it.each([42, 7, 5, 9001])('aterro em cima da queimada: a moita segue queimada e 
   const f = new Fogo(13, 13, [s % 50, 3], s, fogoJson as never), VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('floresta', null, true, fogoJson as never));
   f.acender({ x: 6, y: 6 }, VERDE);
-  for (let t = 0; t < 60; t += 0.1) f.passo(0.1, VERDE);
+  for (let t = 0; t < 300; t += 0.1) f.passo(0.1, VERDE);
   const view = criarFogoView(new THREE.Group()), ver = (): void => view.atualizar(f, 0, 1, { x: 0, z: 0 }, () => 0);
   const i = 6 * 13 + 6, marca = (): number => (UNIFORMES_QUEIMA_CHAO.tQueimaChao.value.image.data as Uint8Array)[i * 4 + 3];
   ver();
@@ -150,7 +150,7 @@ it('a árvore na beira da cratera fica de pé e guarda a copa queimada', () => {
   const f = new Fogo(13, 13, [0, 0], 42, fogoJson as never), VERDE: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.3, crescimento: 0 };
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula('floresta', 'arvore', true, fogoJson as never));
   f.acender({ x: 6, y: 6 }, VERDE);
-  for (let t = 0; t < 90; t += 0.1) f.passo(0.1, VERDE);
+  for (let t = 0; t < 300; t += 0.1) f.passo(0.1, VERDE);
   const e: EdicaoRelevo = { x: 6.5, z: 6.5, ...SELO_RELEVO.cratera }, crs = crateras([e]);
   aplicarSeloAoFogo(f, e, [e]);
   let beira = 0;

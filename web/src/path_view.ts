@@ -40,7 +40,6 @@ export class PathView {
   private readonly ponto: Vec2 = { x: 0, y: 0 };
   /** O mesmo ponto na cena, onde o `local` o escreve. */
   private readonly naCena = { x: 0, z: 0 };
-  private readonly last: THREE.Vector3 = new THREE.Vector3();
 
   /**
    * B33: `cenaPorCima` (`Pipeline.cenaPorCima`) é a cena desenhada depois do
@@ -170,14 +169,24 @@ export class PathView {
 
     if (fim) {
       const l = local(fim, this.naCena);
-      this.last.set(l.x, 0, l.z);
-      this.marker.position.copy(this.last);
       // `emAltura` nunca dá NaN (o não finito vira 0): NaN aqui é "não calculada".
-      this.marker.position.y = 0.1 + (Number.isNaN(hFim) ? emAltura(l) : hFim);
-      this.marker.visible = true;
+      this.porMarca(l, Number.isNaN(hFim) ? emAltura(l) : hFim);
     } else {
       this.marker.visible = false;
     }
+  }
+
+  /** Só a marca, sem caminho até ela: a mira do tiro. */
+  marcar(ponto: Vec2, local: (q: Vec2, em: { x: number; z: number }) => { x: number; z: number }, alturaEm: (l: { x: number; z: number }) => number): void {
+    this.dots.count = 0;
+    mostrarSeTem(this.dots);
+    const l = local(ponto, this.naCena);
+    this.porMarca(l, numero(alturaEm(l), 0));
+  }
+
+  private porMarca(l: { x: number; z: number }, altura: number): void {
+    this.marker.position.set(l.x, 0.1 + altura, l.z);
+    this.marker.visible = true;
   }
 
   rotateMarker(t: number): void {

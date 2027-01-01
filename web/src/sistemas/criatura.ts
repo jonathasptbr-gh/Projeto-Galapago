@@ -4,6 +4,7 @@ import { gravarPreferencia, lerEscolhaDoJogador } from '../armazenamento';
 import { CorpoView, nadoDe } from '../corpo_view';
 import { pronto } from '../nucleo';
 import { fatorVau } from '../sim/agua';
+import { naFaixa, sairDeLado, type Vao } from '../sim/baque';
 import { criarComandos } from '../sim/comandos';
 import { Corpo, type Defs } from '../sim/corpo';
 import type { Vec2 } from '../sim/vec';
@@ -12,6 +13,8 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 
 /** O passo da física (s): o mesmo em qualquer taxa de quadros. */
 const PASSO_S = 1 / 60;
+/** A altura da adulta de pé (m). */
+const ALTURA_M = 0.9;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
 export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha'>) {
@@ -96,6 +99,16 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     correndo,
     correSobreAgua,
     subiu: () => !!corpo && (corpo.noAr() || corpo._naPonte !== null),
+    abrirCaminho(v: Vao): boolean {
+      const dela = pronto(corpo, 'criatura'), { x, z } = jogo.chao.cena(dela.pos), { raioCorpo: raio, passaPorCima: passa } = dela.limitesContato();
+      // No ar quem a leva é o pulo.
+      if (dela.noAr()) return naFaixa(v.faixa, x, z, raio);
+      const ate = sairDeLado(v, { x, z, raio, passa, alto: ALTURA_M * dela.porte, fundo: 0.9 * nadoDe(dela.porte) });
+      if (!ate) return false;
+      dela.desistir();
+      dela.pos = jogo.chao.px(ate.x, ate.z);
+      return naFaixa(v.faixa, ate.x, ate.z, raio);
+    },
     /** O da nascença, na escala de agora. */
     comprimento() {
       const { comprimento, escalaNascenca, root } = jogo.cena.wolf;

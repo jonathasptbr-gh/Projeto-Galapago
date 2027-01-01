@@ -25,19 +25,19 @@ import { compilar } from './apoio/shader';
 const SECO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 };
 const SEMENTES = [42, 7, 1234, 99];
 
-/** Uma mata em chamas há 2 s, a partir de (6, 6). */
+/** Uma mata em chamas há 20 s, a partir de (6, 6). */
 function mata(semente: number, bioma: 'floresta' | 'campo' = 'floresta'): Fogo {
   const f = new Fogo(13, 13, [semente % 50, 3], semente, fogoJson);
   for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) f.definirCelula({ x, y }, fichaDaCelula(bioma, 'mata', false, fogoJson));
   f.acender({ x: 6, y: 6 }, SECO);
-  rodar(f, 2, SECO);
+  rodar(f, 20, SECO);
   return f;
 }
 const rodar = (f: Fogo, s: number, amb: AmbienteFogo): void => { for (let t = 0; t < s; t += 0.1) f.passo(0.1, amb); };
-/** Quantos segundos até nada queimar (até 60). */
+/** Quantos segundos até nada queimar (até 400). */
 function ateApagar(f: Fogo, amb: AmbienteFogo): number {
-  for (let t = 0; t < 60; t += 0.5) { if (!f.queimando()) return t; rodar(f, 0.5, amb); }
-  return 60;
+  for (let t = 0; t < 400; t += 0.5) { if (!f.queimando()) return t; rodar(f, 0.5, amb); }
+  return 400;
 }
 
 describe('a chuva e a neve no fogo', () => {
@@ -54,7 +54,7 @@ describe('a chuva e a neve no fogo', () => {
     // Apagou antes de o fogo levar a árvore.
     const f = mata(s);
     rodar(f, 20, { ...SECO, chuva: 0.55 });
-    expect(f.resta.arvore[6 * 13 + 6]).toBeGreaterThan(0.25);
+    expect(f.resta.arvore[6 * 13 + 6]).toBeGreaterThan(0.75);
   });
 
   it.each(SEMENTES)('a neve caindo só enfraquece; a do chão apaga a célula dela (semente %i)', (s) => {
@@ -66,7 +66,7 @@ describe('a chuva e a neve no fogo', () => {
     expect(neva.calor[c]).toBeLessThan(0.7 * livre.calor[c]);
     // O chão coberto só de um lado: ali apaga, do outro segue.
     const meio = mata(s, 'campo');
-    for (let k = 0; k < 100 && !meio.ativos().some((i) => meio.calor[i] > 0 && i % 13 < 6); k++) rodar(meio, 0.1, SECO);
+    for (let k = 0; k < 600 && !meio.ativos().some((i) => meio.calor[i] > 0 && i % 13 < 6); k++) rodar(meio, 0.1, SECO);
     const antes = meio.ativos().filter((i) => meio.calor[i] > 0);
     expect(antes.some((i) => i % 13 < 6) && antes.some((i) => i % 13 >= 6)).toBe(true);
     rodar(meio, 0.3, { ...SECO, secura: 0.1, neveEm: (x) => (x < 6 ? 1 : 0) });
@@ -82,7 +82,7 @@ describe('a chuva e a neve no fogo', () => {
 
   it('no inverno a cratera leva a marca da queimada', () => {
     const f = mata(42), c = { x: 6, y: 6 };
-    rodar(f, 40, SECO);
+    rodar(f, 200, SECO);
     expect(f.estado(c)).not.toBe('viva');
     f.removerCombustivel(c, true);
     rodar(f, 1, SECO);
@@ -176,7 +176,7 @@ describe('a árvore que queima', () => {
     fogo.acender({ x: 4, y: 4 }, SECO);
     let anterior = frutos.visiveis;
     for (let k = 0; k < 14; k++) {
-      andar(1.5);
+      andar(12);
       const m = meio(copa);
       expect(m.y).toBeCloseTo(inteira.y, 4);
       expect(m.x).toBe(inteira.x);
@@ -205,7 +205,7 @@ describe('a árvore que queima', () => {
     expect(frutos.visiveis).toBe(melhor);
     expect(melhor).toBeGreaterThan(0);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(21);
+    andar(160);
     expect(frutos.visiveis).toBe(0);
     soltar();
   });
@@ -213,7 +213,7 @@ describe('a árvore que queima', () => {
   it('o chunk refeito entra já queimado, sem piscar inteiro', () => {
     const { chunk, copa, fogo, view, andar, soltar } = cena(7);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    andar(32);
+    andar(170);
     const nova = copa();
     chunk.children[0].removeFromParent();
     chunk.add(nova);
@@ -239,7 +239,7 @@ describe('a grama queimada', () => {
       const pintar = (): void => { for (let k = 0; k < 3; k++) view.atualizar(f, k, 0.3, { x: 0, z: 0 }, () => 0); };
       const lido = (i: number): number => (tQueima.value.image.data as Uint8Array)[i * 4] / 255;
       // No verde: a queimada é pequena, e o canto da grade fica de pé.
-      rodar(f, 60, { ...SECO, secura: 0.3 });
+      rodar(f, 300, { ...SECO, secura: 0.3 });
       pintar();
       expect(uQueimaCaixa.value.toArray()).toEqual([s % 50, 3, 1 / 13, 1 / 13]);
       const c = 6 * 13 + 6;
@@ -267,12 +267,12 @@ describe('a grama queimada', () => {
     const { UNIFORMES_QUEIMA: { tQueima } } = await import('../src/queima_grama');
     for (const amb of [SECO, { ...SECO, chuva: 0.55 }]) {
       const f = mata(s), view = criarFogoView(new THREE.Group());
-      for (let k = 0; k < 300; k++) {
+      for (let k = 0; k < 900; k++) {
         f.passo(1 / 30, amb);
         view.atualizar(f, k / 30, 1 / 30, { x: 0, z: 0 }, () => 0);
         if (k > 10) expect(Math.abs((tQueima.value.image.data as Uint8Array)[(6 * 13 + 6) * 4] / 255 - f.capimQueimado(6 * 13 + 6))).toBeLessThan(0.15);
       }
-      rodar(f, 60, SECO);
+      rodar(f, 300, SECO);
       for (let k = 0; k < 20; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);
       const v = tQueima.value.version;
       for (let k = 0; k < 50; k++) view.atualizar(f, k, 0.1, { x: 0, z: 0 }, () => 0);

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BIOMAS_DO_TELEPORTE } from '../src/sim/mapa/lugares_bioma';
 import {
   CHAVES_APOSENTADAS,
   apagarChavesAposentadas,
@@ -22,9 +23,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     const teleporte = corte('<details class="grupo" id="grupoTeleporte">', '<details class="grupo" id="grupoMedicao">');
     expect(teleporte).toContain('<summary>TELEPORTE</summary>');
     const ids = (trecho: string): string[] => [...trecho.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]);
-    expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
-      'ir_campo', 'ir_mata', 'ir_serra', 'ir_montanha', 'ir_cachoeira', 'ir_pantano', 'ir_rio', 'ir_lago', 'ir_colina', 'ir_ravina',
-    ]);
+    // Um botão por bioma da regra, na ordem dela: o que falta na tela não tem como ser tocado.
+    expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual(BIOMAS_DO_TELEPORTE.map((b) => `ir_${b}`));
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeCorte', 'testeIncendio', 'testeQueimada', 'testeSons',
     ]);
@@ -88,7 +88,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       "main.ts: lerPreferencia('galapago-velocidade')", 'sistemas/caminho.ts: lerPreferencia(CHAVE_SENSIBILIDADE)',
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
       // Com que dedo se joga: o ensaio a leva pelos comandos, sem dedo.
-      'sistemas/caminho.ts: lerPreferencia(CHAVE_CONTROLE)',
+      'sistemas/caminho.ts: lerPreferencia(CHAVE_CONTROLE)', 'sistemas/entrada.ts: lerPreferencia(CHAVE_GIRO)',
       // Só para gravar, e o ensaio não grava (conferido abaixo).
       'main.ts: lerPreferencia(chaveSave(gerente.semente)',
       // A posse do save entre abas: o ensaio nem a toma.

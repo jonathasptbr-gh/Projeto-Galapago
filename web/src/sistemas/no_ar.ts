@@ -1,19 +1,22 @@
 /**
  * O QUE O VENTO LEVA: as folhas e o capim (`sim/ar_vento`), a poeira, as pedrinhas e os respingos (`sim/levantado`) e o anel do
- * pulo (`sim/anel_pulo`), no desenho de `ar_vento_view`. Lê o mesmo ar que a grama; não muda nada do mundo.
+ * pulo (`sim/anel_pulo`), no desenho de `ar_vento_view`. E o que salta da árvore cortada que bate no chão (`sim/baque`). Lê o mesmo ar que a grama; não muda nada do mundo.
  */
 import estiloJson from '../../../dados/estilo.json';
 import particulasJson from '../../../dados/particulas.json';
 import { ArVentoView, paletaLinear } from '../ar_vento_view';
 import { lerEstilo } from '../estilo';
 import { folhasDoChaoAgora } from '../folhas_chao_view';
-import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from '../sim/ar_vento';
+import { DO_BAQUE, FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from '../sim/ar_vento';
+import { sortearBaque } from '../sim/baque';
+import { Rng } from '../sim/rng';
 import type { EstadoTempo } from '../sim/tempo';
 import type { AmostraChao, VentoDoQuadro } from '../sim/vento_visivel';
 import type { FaceDoNoAr, Jogo, Quadro, Sistema } from './tipos';
 
-export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao' | 'camera' | 'ceu' | 'flora'>) {
+export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao' | 'camera' | 'ceu' | 'flora' | 'corte'>) {
   const view = new ArVentoView(jogo.palco, paletaLinear(particulasJson.folhas.cores)), { chao: manchas } = lerEstilo(estiloJson);
+  const sorteio = new Rng(47);
   let simples = false;
 
   /** Reescrita a cada leitura. A laje da montanha é rocha, com o que ela cobre fora da conta. */
@@ -40,11 +43,19 @@ export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao
       view.levantado.atualizar({ dt, foco, vento, simples }, chao);
       view.anel.atualizar({ dt, sopro: vento.sopro, peca }, chao, altura);
       view.soltas.atualizar({ dt, foco, vento, posicaoEstacao, simples, lugar, ...jogo.flora.queda() }, chao, altura);
+      view.poeira.passo(dt);
+      for (const b of jogo.corte.baques()) {
+        const sai = sortearBaque(b, sorteio, chao, altura, simples ? 0.5 : 1);
+        if (b.copa) view.soltas.arrancar(sai.folhas, b.copa.folhagem, posicaoEstacao);
+        view.levantado.largar('graveto', sai.gravetos);
+        view.levantado.largar('gota', sai.gotas);
+        view.poeira.por(sai.poeira);
+      }
     },
     desenho(): void {
       const { w, h, dpr } = jogo.pipeline.getSize(), { ceu } = jogo;
       view.atualizar(jogo.camera.rig.focus, w, h, dpr, ceu.luzCena, { grama: jogo.cena.grama.uniforms, luz: ceu.luzNoChao });
     },
-    quantos: () => ({ ...view.levantado.quantos, aneis: view.anel.vivos, pecasDoAnel: view.anel.pecas, folhas: view.soltas.quantas(FOLHA), capim: view.soltas.quantas(GRAMA) }),
+    quantos: () => ({ ...view.levantado.quantos, aneis: view.anel.vivos, pecasDoAnel: view.anel.pecas, folhas: view.soltas.quantas(FOLHA), capim: view.soltas.quantas(GRAMA), folhasDoBaque: view.soltas.quantas(DO_BAQUE), poeiraDoBaque: view.poeira.quantos }),
   } satisfies Sistema & FaceDoNoAr & Record<string, unknown>;
 }

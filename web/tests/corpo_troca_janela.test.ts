@@ -25,6 +25,7 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   _tiroEm: (c, p) => { c._tiroEm = p(); },
   esbarraoEm: (c, p) => { c.esbarraoEm = { de: p(), arvore: p() }; },
   _cargaPonto: (c, p) => { c._cargaPonto = p(); },
+  _mira: (c, p) => { c._mira = p(); },
   _fazendo: (c, p) => { (c as unknown as { _fazendo: unknown })._fazendo = { oque: 'comer', alvo: p(), t: 0, dura: 1 }; },
   _tracoCorte: (c, p) => { c._tracoCorte = { n: 1, de: p() }; },
   _tracoFeito: (c, p) => { c._tracoFeito = { n: 1, fim: p() }; },
@@ -43,13 +44,14 @@ const DIRECAO = ['olhar', '_dirSuave', '_olharSuave', 'ataqueDir', '_inerciaDir'
 
 /** Os outros campos que não são número, texto nem liga/desliga, com o motivo de não andarem. */
 const SEM_LUGAR: Record<string, string> = {
-  ...Object.fromEntries(['defs', 'rotaCfg', 'terreno', '_combate', '_embalo', '_sprintCfg', '_reacaoCfg', '_contato'].map((k) => [k, 'ajuste'])),
+  ...Object.fromEntries(['defs', 'rotaCfg', 'terreno', '_combate', '_embalo', '_sprintCfg', '_reacaoCfg', '_contato', '_gestoDoTiro'].map((k) => [k, 'ajuste'])),
   ...Object.fromEntries(['_recargas', '_disparadas', 'eventos'].map((k) => [k, 'por nome'])),
   ...Object.fromEntries(['_arcosRota', '_arcosTraco'].map((k) => [k, 'comprimento ao longo do caminho'])),
   ...Object.fromEntries(['_mc', '_mundoReal'].map((k) => [k, 'a `Mundo` da janela: a nova entra no passo seguinte'])),
   ...Object.fromEntries(['_contatoUltimo', '_tocado', '_adereCache', '_religado'].map((k) => [k, 'colisor da `Mundo` da janela: o quadro o refaz'])),
   ...Object.fromEntries(['_esbarradas', '_deslizeC', '_naPonte', '_ponteSaida']
     .map((k) => [k, 'colisor: a troca põe no lugar uma cópia que andou, e o corpo acha o da janela nova (pedra_alta_no_caminho)'])),
+  _trilho: 'rumo e contas do trilho; os pontos dele são a `rota`',
   _arcosTracoDe: 'de que traço saíram os arcos: a troca o zera, e eles são refeitos',
   _boteRota: 'a própria `rota` de quando o bote saiu',
   rng: 'sorteio',

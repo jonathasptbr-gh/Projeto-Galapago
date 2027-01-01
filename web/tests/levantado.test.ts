@@ -169,7 +169,7 @@ describe('os grãos', () => {
     const { l } = rodar(3, () => VENTANIA, ROCHA);
     expect(l.quantos.fios).toBeGreaterThan(0);
     l.atualizar({ dt: 1 / 60, foco: { x: 500, z: 0 }, vento: vento(0) }, () => ROCHA);
-    expect(l.quantos).toEqual({ fios: 0, gotas: 0, pedrinhas: 0 });
+    expect(l.quantos).toEqual({ fios: 0, gotas: 0, pedrinhas: 0, gravetos: 0 });
   });
 
   it('no modo simples sai metade, sem pedrinhas; e a mesma semente dá o mesmo ar', () => {

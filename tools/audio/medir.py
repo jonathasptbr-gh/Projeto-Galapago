@@ -18,6 +18,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SR = 48000
 # O som posicional de frente vai igual aos dois lados, 3 dB abaixo do que não tem posição.
 FRENTE = np.sqrt(0.5)
+FORMA = '{:28s} {:6.1f} {:6.1f} {:6.1f} {:7.1f} {:7.0f}'
 
 
 def ler(nome):
@@ -87,6 +88,14 @@ def medir(d, volume, posicional=True):
     return niveis, max(batida), np.mean(centro)
 
 
+def medir_junto(partes):
+    """O mesmo, das `partes` que tocam ao mesmo tempo, no primeiro corte de cada uma."""
+    sons = [golpe(d, 0) * d['volume'] * FRENTE for d in partes]
+    y = ponderar_a(np.sum([np.pad(s, (0, max(map(len, sons)) - len(s))) for s in sons], axis=0))
+    alto, p = db(janela(y, 0.05).max()), np.abs(np.fft.rfft(y)) ** 2
+    return [alto], db(janela(y, 0.005).max()) - alto, (p * np.fft.rfftfreq(len(y), 1 / SR)).sum() / p.sum()
+
+
 def linhas(j):
     P, C, A, W = j['passos'], j['criatura'], j['ambiente'], j['area']
     for tipo, d in P['tipos'].items():
@@ -120,4 +129,10 @@ if __name__ == '__main__':
         if 'cortes' not in d:
             d['golpe'] = 30
         n, b, c = medir(d, volume, posicional)
-        print(f'{nome:28s} {np.mean(n):6.1f} {min(n):6.1f} {max(n):6.1f} {b:7.1f} {c:7.0f}')
+        print(FORMA.format(nome, np.mean(n), min(n), max(n), b, c))
+    # A árvore de `cheio_m` que cai ao lado dela, com a copa cheia e sem copa.
+    if 'baque' in j:
+        B = j['baque']
+        for nome, partes in (('árvore que cai', ('tronco', 'grave', 'folhas')), ('árvore que cai, sem copa', ('tronco', 'grave'))):
+            n, b, c = medir_junto([B[k] for k in partes])
+            print(FORMA.format(nome, n[0], n[0], n[0], b, c))

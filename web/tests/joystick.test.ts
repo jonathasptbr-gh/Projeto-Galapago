@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import acoes from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import { colisoresDe } from '../src/sim/contato';
+import { Corpo, type Defs } from '../src/sim/corpo';
+import { CameraAuto } from '../src/sim/camera3d';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
-import { type Vec2, distance, sub, v2 } from '../src/sim/vec';
+import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
 import { Mesa } from './apoio/mesa';
 
 const { limiares: L, joystick: J } = gestosJson;
@@ -49,6 +51,30 @@ class Dedos extends Mesa {
 }
 const pediu = (m: Mesa, nome: string): number => m.pedidos.filter((p) => p === nome).length;
 
+describe('o ângulo que a CÂMERA AUTO lê', () => {
+  it('o dedo que treme onde está, também perto de onde tocou, não dá rumo novo; o que muda de verdade, dá', () => {
+    for (const longe of [L.toque_max_px + 2, 22, 30, 60]) for (const graus of [0, 30, 60, 90, -120]) for (const treme of [3, 5]) {
+      const m = new Dedos(), a = (graus * Math.PI) / 180, auto = new CameraAuto(true);
+      m.descer();
+      m.arrastar(Math.sin(a) * longe, -Math.cos(a) * longe);
+      const no = { ...m.dedo };
+      let virou = 0, pedido: number | null = null, rumos = 0;
+      for (let k = 0; k < 900; k++) {
+        m.dedo = v2(no.x + treme * Math.sin(k * 0.31), no.y + treme * Math.sin(k * 0.23 + 1));
+        m.caminho.mover(1, m.dedo, m.ms);
+        m.quadro();
+        const yaw = auto.rumoDoDedo(1 / 60, m.caminho.angulo(), virou);
+        if (yaw !== null && yaw !== pedido) rumos++;
+        virou = pedido = yaw ?? virou;
+      }
+      expect(rumos, `${longe} ${graus} ${treme}`).toBeLessThanOrEqual(3);
+      m.arrastar(-Math.sin(a) * (longe + 40), Math.cos(a) * (longe + 40));
+      m.quadro();
+      expect(Math.abs(wrapPi(m.caminho.angulo()! - a))).toBeGreaterThan(2.5);
+    }
+  });
+});
+
 describe('o primeiro dedo', () => {
   it('dá a direção de onde tocou, do passo na beira ao trote no raio, e não passa disso', () => {
     const m = new Dedos();
@@ -66,7 +92,7 @@ describe('o primeiro dedo', () => {
     expect(m.pedidos).not.toContain('tracar');
     expect(m.corpo.emRota()).toBe(false);
   });
-  it('caída do bote na pedra da travessia ou no tronco-ponte, fora do meio, sai deles para qualquer lado; de fora, eles barram', () => {
+  it('caída do bote na pedra da travessia ou no tronco-ponte, fora do meio, sai deles para qualquer lado; de fora, não entra na pedra', () => {
     for (const [tipo, longo] of [['pedra', 0], ['tronco', 60]] as const) for (const fora of [-7, 0, 7]) for (let k = 0; k < 8; k++) {
       const m = new Dedos(), { x, y } = m.corpo.pos, c = v2(x + fora, y), a = (k * Math.PI) / 4;
       colisoresDe(m.mundo).definir('flora', [{ tipo, a: v2(c.x, c.y - longo), b: v2(c.x, c.y + longo), raio: 12, altura: 0.5, ...(longo ? { ponte: true } : { passo: true }) }]);
@@ -83,8 +109,10 @@ describe('o primeiro dedo', () => {
     const m = new Dedos(), { x, y } = m.corpo.pos;
     colisoresDe(m.mundo).definir('flora', [{ tipo: 'pedra', a: v2(x + 40, y), b: v2(x + 40, y), raio: 12, altura: 0.5, passo: true }]);
     m.andando();
-    m.rodar(1);
-    expect(m.corpo.pos.x).toBeLessThan(x + 28);
+    let perto = Infinity;
+    for (let k = 0; k < 60; k++) { m.quadro(); if (!m.corpo.noAr()) perto = Math.min(perto, distance(m.corpo.pos, v2(x + 40, y))); }
+    expect(perto).toBeGreaterThan(12);
+    expect(m.corpo.pos.x).toBeGreaterThan(x + 52);
   });
   it('tremendo na beira, não liga e desliga a marcha', () => {
     const m = new Dedos().andando(L.toque_max_px + 0.6);
@@ -173,20 +201,379 @@ describe('o toque', () => {
     m.rodar(DUPLO);
     expect(pediu(m, 'atirar')).toBe(1);
   });
-  it('tocar e logo arrastar não perde o tiro', () => {
-    const m = new Dedos();
-    m.tocar();
-    m.rodar(DUPLO);
-    expect(m.corpo.carregando()).toBe(true);
-    m.andando();
-    m.rodar(0.6);
-    expect(m.corpo.efeitos.some((e) => e.tipo === 'tiro')).toBe(true);
-  });
   it('em cima dela, não atira', () => {
     const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...this.le, animal: () => ({ pos: v2(200, 400), raio: 12 }), yaw: () => 0 }); })();
     n.tocar();
     n.rodar(DUPLO);
     expect(n.pedidos).toEqual([]);
+  });
+});
+
+describe('a mira do tiro', () => {
+  const CARGA = acoes.combate.tiro_carga_s, TIROS = acoes.tiros.fogo;
+  /** Tocou, e o tiro já carrega. */
+  const carregando = (m = new Dedos()): Dedos => {
+    m.tocar();
+    m.rodar(DUPLO);
+    expect(m.corpo.carregando()).toBe(true);
+    return m;
+  };
+  const tiros = (m: Dedos): number => m.eventos.filter((e) => e === 'tiro:disparo').length;
+  /** Onde o tiro caiu, a partir de `de`. */
+  const caiu = (m: Dedos, de: Vec2): Vec2 => {
+    for (let k = 0; k < 120 && !m.corpo.impactos.length; k++) m.quadro();
+    return sub(m.corpo.drenarImpactos()[0], de);
+  };
+  const perto = (p: Vec2 | null, x: number, y: number): void => { expect(p!.x).toBeCloseTo(x, 3); expect(p!.y).toBeCloseTo(y, 3); };
+
+  it('o dedo posto de novo leva o marcador a partir dela, a carga o espera, e o tiro sai ao soltar e cai nele', () => {
+    const m = carregando(), de = { ...m.corpo.pos };
+    m.descer();
+    m.arrastar(0, -100);
+    perto(sub(m.corpo.mira()!, de), 0, -100);
+    m.rodar(CARGA * 4);
+    expect([tiros(m), m.corpo.carregando()]).toEqual([0, true]);
+    m.soltar();
+    m.quadro();
+    expect(tiros(m)).toBe(1);
+    expect(m.corpo.mira()).toBeNull();
+    expect(m.corpo.pos).toEqual(de);
+    perto(caiu(m, de), 0, -100);
+  });
+  it('solto antes de a carga encher, sai na hora; o marcador leva até o último ponto do dedo', () => {
+    const m = carregando(), de = { ...m.corpo.pos };
+    m.descer();
+    m.arrastar(0, -60, 2);
+    expect(m.corpo.carga()).toBeLessThan(0.5);
+    m.dedo = v2(m.dedo.x, m.dedo.y - 20);
+    m.soltar();
+    m.quadro();
+    expect(tiros(m)).toBe(1);
+    perto(caiu(m, de), 0, -80);
+  });
+  it('tocar e arrastar logo, ainda na janela do duplo, já mira, sem ela dar um passo', () => {
+    const m = new Dedos(), de = { ...m.corpo.pos };
+    m.tocar();
+    m.quadro(3);
+    m.descer();
+    m.arrastar(50);
+    expect([m.corpo.carregando(), m.corpo.mira() !== null, pediu(m, 'pular')]).toEqual([true, true, 0]);
+    expect(m.corpo.pos).toEqual(de);
+    m.soltar();
+    m.rodar(DUPLO);
+    expect([tiros(m), pediu(m, 'atirar')]).toEqual([1, 1]);
+  });
+  it('sem arrastar, sai para a frente no tempo de sempre, também com o dedo na tela; o que arrasta depois só anda', () => {
+    for (const dedo of [false, true]) {
+      const m = new Dedos();
+      m.tocar();
+      for (let k = 0; k < 30 && !m.corpo.carregando(); k++) m.quadro();
+      if (dedo) m.descer();
+      m.quadro(Math.round(CARGA * 60) - 3);
+      expect(tiros(m)).toBe(0);
+      m.quadro(4);
+      expect(tiros(m)).toBe(1);
+      expect(m.corpo.efeitos[0].dir.x).toBeCloseTo(1, 6);
+      if (!dedo) continue;
+      m.rodar(0.3);
+      m.arrastar(0, RAIO);
+      expect([m.corpo.mira(), pediu(m, 'mirar')]).toEqual([null, 0]);
+      expect(m.anda().dir.y).toBeGreaterThan(0.9);
+    }
+  });
+  it('o segundo dedo, com ela andando, mira em vez de girar, e ela segue andando depois do tiro', () => {
+    const m = new Dedos().andando();
+    m.tocarOutro();
+    m.rodar(DUPLO);
+    const de = { ...m.corpo.pos };
+    m.descerOutro();
+    expect(m.arrastarOutro(-50)).toBe(false);
+    perto(sub(m.corpo.mira()!, de), -100, 0);
+    m.rodar(CARGA * 2);
+    expect(m.corpo.pos).toEqual(de);
+    expect(tiros(m)).toBe(0);
+    m.soltarOutro();
+    perto(caiu(m, de), -100, 0);
+    expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
+    // O momento passou: agora desliza e gira.
+    m.descerOutro();
+    expect(m.arrastarOutro(60)).toBe(true);
+    expect(m.corpo.mira()).toBeNull();
+  });
+  it('o primeiro dedo sai no meio: o segundo segue mirando', () => {
+    const m = new Dedos().andando();
+    m.tocarOutro();
+    m.rodar(DUPLO);
+    m.descerOutro();
+    m.arrastarOutro(-50);
+    m.soltar();
+    m.rodar(CARGA * 2);
+    expect([tiros(m), m.corpo.mira() !== null]).toEqual([0, true]);
+    m.soltarOutro();
+    m.quadro();
+    expect(tiros(m)).toBe(1);
+  });
+  it('com um dedo mirando, o outro gira a câmera, não corre e não leva o marcador', () => {
+    const m = carregando();
+    m.descer();
+    m.arrastar(0, -60);
+    const antes = m.corpo.mira();
+    m.descerOutro();
+    expect(m.arrastarOutro(60)).toBe(true);
+    m.soltarOutro();
+    m.descerOutro();
+    m.rodar(SEGURAR);
+    m.soltarOutro();
+    expect(m.corpo.mira()).toEqual(antes);
+    expect(pediu(m, 'correr')).toBe(0);
+    m.soltar();
+    m.quadro();
+    expect(tiros(m)).toBe(1);
+  });
+  it('o marcador para no alcance do tiro, e volta assim que o dedo volta', () => {
+    const m = carregando(), de = { ...m.corpo.pos }, { tiro_alcance: A, tiro_carga_alcance_x: X, tiro_carga_max_s: MAX } = acoes.combate;
+    const alcance = A * (1 + ((X - 1) * CARGA) / MAX);
+    m.descer();
+    m.arrastar(0, -900, 20);
+    perto(sub(m.corpo.mira()!, de), 0, -alcance);
+    m.arrastar(0, 50);
+    perto(sub(m.corpo.mira()!, de), 0, -alcance + 100);
+    m.arrastar(0, -900, 20);
+    m.soltar();
+    perto(caiu(m, de), 0, -alcance);
+  });
+  it('a SENSIBILIDADE DO TRAÇO vale nele, e o ponto sem chão é pulado', () => {
+    const m = new Dedos();
+    Object.assign(m.le, { sensibilidade: () => 2, chao: (p: Vec2) => (p.y < 340 ? null : { ...p }) });
+    const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...m.le, yaw: () => 0 }); })();
+    carregando(n);
+    n.descer();
+    n.arrastar(0, -50);
+    const de = { ...n.corpo.pos };
+    perto(sub(n.corpo.mira()!, de), 0, -100);
+    n.arrastar(0, -50);
+    expect(Number.isFinite(n.corpo.mira()!.y)).toBe(true);
+    expect(sub(n.corpo.mira()!, de).y).toBeGreaterThanOrEqual(-121);
+  });
+  it('no ar, solta e o tiro sai quando ela pousa, para o marcador', () => {
+    const m = carregando();
+    m.comandos.pular();
+    m.descer();
+    m.arrastar(0, -60, 4);
+    m.soltar();
+    m.quadro();
+    expect([m.corpo.noAr(), tiros(m)]).toEqual([true, 0]);
+    for (let k = 0; k < 90 && !tiros(m); k++) m.quadro();
+    expect([m.corpo.noAr(), tiros(m)]).toEqual([false, 1]);
+  });
+  it('já solto, à espera do chão ou do fim de um golpe, não se mira de novo: o dedo posto nesse meio anda, e o tiro sai', () => {
+    for (const espera of [(m: Dedos) => void m.comandos.pular(), (m: Dedos) => void m.corpo.levarGolpe(v2(1, 0), 5, 0.5)]) for (const perde of [false, true]) {
+      const m = carregando();
+      m.descer();
+      m.arrastar(0, -60, 4);
+      espera(m);
+      m.soltar();
+      m.descer();
+      m.arrastar(0, RAIO, 4);
+      expect([m.corpo.mira(), m.corpo.carregando(), tiros(m)]).toEqual([null, true, 0]);
+      if (perde) m.caminho.perder(1);
+      m.rodar(1.2);
+      expect(tiros(m)).toBe(1);
+      expect(m.anda().v > TROTE / 2).toBe(!perde);
+    }
+  });
+  it('o segundo dedo que hesita na carga ainda mira; sem arrastar, o tiro sai no tempo dele e só então ela corre', () => {
+    for (const arrasta of [true, false]) {
+      const m = new Dedos().andando();
+      m.tocarOutro();
+      for (let k = 0; k < 30 && !m.corpo.carregando(); k++) m.quadro();
+      m.descerOutro();
+      m.rodar(L.segurar_min_ms / 1000 + 0.03);
+      expect([m.corpo.carregando(), m.corpo.correndo(), tiros(m)]).toEqual([true, false, 0]);
+      if (arrasta) {
+        expect(m.arrastarOutro(-50)).toBe(false);
+        m.rodar(CARGA);
+        expect([m.corpo.mira() !== null, tiros(m), pediu(m, 'correr')]).toEqual([true, 0, 0]);
+        m.soltarOutro();
+        m.quadro();
+      } else {
+        m.rodar(CARGA);
+        expect(m.corpo.correndo()).toBe(true);
+      }
+      expect(tiros(m)).toBe(1);
+    }
+  });
+  it('interrompida, pelo sistema ou pela troca de modo, o tiro não sai, e o seguinte sai como sempre', () => {
+    for (const para of [(m: Dedos) => m.caminho.perder(1), (m: Dedos) => m.caminho.cancelar()]) {
+      const m = carregando();
+      m.descer();
+      m.arrastar(0, -60);
+      para(m);
+      m.rodar(CARGA * 3);
+      expect([tiros(m), m.corpo.carregando(), m.corpo.mira(), m.corpo.segurada()]).toEqual([0, false, null, false]);
+      m.tocar();
+      m.rodar(DUPLO + CARGA + 0.1);
+      expect(tiros(m)).toBe(1);
+      m.soltar();
+      m.rodar(1.5);
+      // O dedo seguinte volta a andar, e a mirar.
+      m.andando();
+      expect(m.anda().v).toBeGreaterThan(TROTE / 2);
+      m.soltar();
+      carregando(m);
+      m.descer();
+      m.arrastar(0, -60);
+      expect(m.corpo.mira()).not.toBeNull();
+    }
+    const m = new Dedos().andando();
+    m.tocarOutro();
+    m.rodar(DUPLO);
+    m.descerOutro();
+    m.arrastarOutro(-50);
+    m.caminho.segundo!.perder(2);
+    m.rodar(1);
+    expect([tiros(m), m.corpo.carregando()]).toEqual([0, false]);
+    expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
+  });
+  it('o dedo que ainda não arrastava, perdido ou em par com outro, não desfaz o tiro', () => {
+    const m = carregando();
+    m.descer();
+    m.caminho.cancelar();
+    m.rodar(CARGA + 0.1);
+    expect(tiros(m)).toBe(1);
+  });
+  it('um golpe no meio não a deixa presa: ao soltar, o tiro sai depois dele', () => {
+    const m = carregando();
+    m.descer();
+    m.arrastar(0, -60);
+    m.corpo.levarGolpe(v2(1, 0), 5, 0.3);
+    m.soltar();
+    m.rodar(0.6);
+    expect([tiros(m), m.corpo.carregando()]).toEqual([1, false]);
+  });
+
+  describe('o que cada tiro aceita', () => {
+    const com = (dado: Partial<typeof TIROS>): Dedos => {
+      const m = new Dedos();
+      Object.assign(m.corpo._gestoDoTiro, { mira_na_carga: false, segundo_toque: false, mira_depois: false, seguidos: 1 }, dado);
+      return m;
+    };
+    /** Atira para a frente e deixa o tiro no ar. */
+    const atirou = (m: Dedos): Dedos => {
+      carregando(m);
+      for (let k = 0; k < 60 && !tiros(m); k++) m.quadro();
+      return m;
+    };
+    it('vem do dado do tiro', () => {
+      expect(new Corpo(acoes as unknown as Defs)._gestoDoTiro).toEqual(TIROS);
+      expect(new Corpo({ tiros: { fogo: { mira_na_carga: false, seguidos: 3 } } })._gestoDoTiro).toMatchObject({ mira_na_carga: false, seguidos: 3 });
+    });
+    it('sem mira na carga, arrastar anda, e o tiro sai para a frente', () => {
+      const m = carregando(com({}));
+      m.descer();
+      m.arrastar(0, RAIO);
+      expect(m.corpo.mira()).toBeNull();
+      m.rodar(CARGA + 0.5);
+      expect(tiros(m)).toBe(1);
+      expect(m.anda().v).toBeGreaterThan(TROTE / 2);
+    });
+    it('só o segundo toque: abre a cratera; sem ele, o toque depois do tiro não faz nada', () => {
+      for (const segundo_toque of [true, false]) {
+        const m = atirou(com({ segundo_toque }));
+        m.tocar();
+        m.rodar(DUPLO);
+        expect([m.corpo.drenarCrateras().length, tiros(m)]).toEqual([segundo_toque ? 1 : 0, 1]);
+      }
+    });
+    it('mira depois do disparo: o tiro que voa vai ao marcador ao soltar; já caído, o dedo anda', () => {
+      const m = atirou(com({ mira_depois: true }));
+      m.descer();
+      m.arrastar(0, -40, 3);
+      const mira = m.corpo.mira()!;
+      expect(mira).not.toBeNull();
+      m.soltar();
+      perto(caiu(m, mira), 0, 0);
+      m.descer();
+      m.arrastar(0, RAIO);
+      m.rodar(0.3);
+      expect(m.corpo.mira()).toBeNull();
+      expect(m.anda().v).toBeGreaterThan(TROTE / 2);
+    });
+    it('mira depois do disparo não estica o tiro: o voo inteiro cabe no alcance dele', () => {
+      const m = atirou(com({ mira_depois: true }));
+      m.quadro(12);
+      m.descer();
+      m.arrastar(0, -900, 3);
+      const tiro = m.corpo.efeitos[0], ja = tiro.andado;
+      expect(ja).toBeGreaterThan(60);
+      expect(distance(m.corpo.mira()!, tiro.pos)).toBeCloseTo(tiro.alcance - ja, 3);
+      m.soltar();
+      expect(tiro.distanciaDestino).toBeCloseTo(tiro.alcance, 3);
+    });
+    it('mira depois do disparo, com o tiro caindo antes de soltar ou o dedo perdido: nada muda nele', () => {
+      for (const sai of [(m: Dedos) => m.soltar(), (m: Dedos) => m.caminho.perder(1)]) {
+        const m = atirou(com({ mira_depois: true })), de = { ...m.corpo.pos };
+        m.descer();
+        m.arrastar(0, -40, 3);
+        m.rodar(1.2);
+        sai(m);
+        m.quadro();
+        expect(caiu(m, de).y).toBeCloseTo(0, 3);
+      }
+    });
+    it('tiros seguidos: saem sem carga até o número, e aí a recarga vale; depois dela, de novo', () => {
+      const m = atirou(com({ seguidos: 3 }));
+      const tocar = (): void => { m.tocar(); m.rodar(DUPLO); };
+      tocar();
+      m.quadro();
+      expect([tiros(m), m.corpo.carregando()]).toEqual([2, false]);
+      // No ar, espera o chão.
+      m.comandos.pular();
+      m.comandos.atirar(v2(900, 640));
+      m.quadro(3);
+      expect([m.corpo.noAr(), tiros(m)]).toEqual([true, 2]);
+      for (let k = 0; k < 60 && m.corpo.noAr(); k++) m.quadro();
+      // e a pausa do tiro de antes
+      m.rodar(acoes.combate.tiro_pausa_s + 0.05);
+      expect(tiros(m)).toBe(3);
+      tocar();
+      m.quadro(2);
+      expect(tiros(m)).toBe(3);
+      m.rodar(acoes.combate.tiro_recarga_s);
+      tocar();
+      expect([tiros(m), m.corpo.carregando()]).toEqual([3, true]);
+      m.rodar(CARGA + 0.1);
+      tocar();
+      m.quadro(2);
+      expect(tiros(m)).toBe(5);
+    });
+    it('a mira que sobrou de um tiro já caído não prende o seguinte', () => {
+      const m = atirou(com({ mira_depois: true, seguidos: 3 }));
+      m.descer();
+      m.arrastar(0, -40, 3);
+      for (let k = 0; k < 90 && m.corpo.efeitos.length; k++) m.quadro();
+      m.comandos.atirar(v2(900, 640));
+      m.quadro(2);
+      expect(tiros(m)).toBe(2);
+    });
+  });
+
+  it('no caminho e no teclado não há mira: o traço feito na carga é outro caminho e desfaz o tiro, e a tecla só anda', () => {
+    const m = new Mesa();
+    m.tracoComum(300);
+    m.tocar(v2(20, 20));
+    m.rodar(DUPLO);
+    expect(m.corpo.carregando()).toBe(true);
+    m.descer();
+    m.arrastar(0, 60);
+    expect([m.corpo.carregando(), m.corpo.emRota(), m.corpo.mira()]).toEqual([false, true, null]);
+    m.soltar();
+    const t = new Mesa();
+    t.comandos.atirar(v2(400, 640));
+    t.teclado.pressionar('KeyW');
+    t.rodar(CARGA + 0.1);
+    expect(t.eventos).toContain('tiro:disparo');
+    for (const { pedidos } of [m, t]) expect(pedidos.filter((p) => /mira/i.test(p))).toEqual([]);
   });
 });
 

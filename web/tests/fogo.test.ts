@@ -99,7 +99,7 @@ describe('ignição e espalhamento', () => {
   it('campo seco: o fogo acende e se espalha', () => {
     const f = grade(20, 20, 'campo');
     expect(f.acender({ x: 10, y: 10 }, SECO)).toBe(true);
-    rodar(f, 6);
+    rodar(f, 70);
     expect(queimadas(f)).toBeGreaterThan(20);
   });
 
@@ -108,8 +108,8 @@ describe('ignição e espalhamento', () => {
     const mata = grade(30, 30, 'floresta', 'mata');
     campo.acender({ x: 15, y: 15 }, SECO);
     mata.acender({ x: 15, y: 15 }, SECO);
-    rodar(campo, 5);
-    rodar(mata, 5);
+    rodar(campo, 60);
+    rodar(mata, 60);
     expect(queimadas(campo)).toBeGreaterThan(queimadas(mata) * 1.5);
   });
 
@@ -123,7 +123,7 @@ describe('ignição e espalhamento', () => {
   it('a faixa de água (sem combustível) é aceiro: o fogo não passa', () => {
     const f = grade(30, 12, (x) => (x === 14 || x === 15 ? 'agua' : 'campo'));
     f.acender({ x: 5, y: 6 }, SECO);
-    rodar(f, 30);
+    rodar(f, 400);
     expect(queimadas(f, (x) => x < 14)).toBeGreaterThan(100);
     expect(queimadas(f, (x) => x > 15)).toBe(0);
   });
@@ -131,7 +131,7 @@ describe('ignição e espalhamento', () => {
   it('faixa de margem também barra', () => {
     const f = grade(30, 12, (x) => (x >= 13 && x <= 15 ? 'margem' : 'campo'));
     f.acender({ x: 5, y: 6 }, SECO);
-    rodar(f, 30);
+    rodar(f, 400);
     expect(queimadas(f, (x) => x > 15)).toBe(0);
   });
 
@@ -139,14 +139,14 @@ describe('ignição e espalhamento', () => {
     const f = grade(30, 12, 'campo');
     for (let z = 0; z < 12; z++) for (const x of [14, 15]) f.removerCombustivel({ x, y: z });
     f.acender({ x: 5, y: 6 }, SECO);
-    rodar(f, 20);
+    rodar(f, 300);
     expect(queimadas(f, (x) => x > 15)).toBe(0);
   });
 
   it('o vento empurra a frente: anda mais a favor que contra', () => {
     const f = grade(41, 11, 'campo');
     f.acender({ x: 20, y: 5 }, SECO);
-    rodar(f, 6, { ...SECO, vento: { x: 0.6, y: 0 } });
+    rodar(f, 60, { ...SECO, vento: { x: 0.6, y: 0 } });
     const leste = queimadas(f, (x) => x > 20), oeste = queimadas(f, (x) => x < 20);
     expect(leste).toBeGreaterThan(oeste * 2);
   });
@@ -165,7 +165,7 @@ describe('ignição e espalhamento', () => {
   it('chuva apaga e impede o espalhamento', () => {
     const f = grade(20, 20, 'campo');
     f.acender({ x: 10, y: 10 }, SECO);
-    rodar(f, 1);
+    rodar(f, 10);
     rodar(f, 6, { ...SECO, chuva: 1 });
     expect(f.queimando()).toBe(0);
     expect(queimadas(f)).toBeLessThan(25);
@@ -192,7 +192,7 @@ describe('ignição e espalhamento', () => {
     const b = grade(25, 25, 'floresta', 'arvoreta');
     for (const f of [a, b]) {
       f.acender({ x: 12, y: 12 }, SECO);
-      rodar(f, 12, { ...SECO, vento: { x: 0.3, y: -0.2 } });
+      rodar(f, 120, { ...SECO, vento: { x: 0.3, y: -0.2 } });
     }
     expect(Array.from(a.calor)).toEqual(Array.from(b.calor));
     expect(Array.from(a.queimado)).toEqual(Array.from(b.queimado));
@@ -227,7 +227,7 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
     it(`${nome}: queima uma pequena região em volta do foco e apaga`, () => {
       const f = grade(30, 30, bioma, arvore, VERDE);
       f.acender({ x: 15, y: 15 }, SECO);
-      rodar(f, 120, NO_VERDE);
+      rodar(f, 400, NO_VERDE);
       const n = queimadas(f);
       console.log(`[foco verde] ${nome}: ${n} células, mais longe ${longeDoFoco(f, 15, 15).toFixed(2)}`);
       expect(n).toBeGreaterThanOrEqual(5);
@@ -241,7 +241,7 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
   it('o vento estica o alcance a favor dele', () => {
     const f = grade(31, 15, 'campo', null, VERDE);
     f.acender({ x: 15, y: 7 }, SECO);
-    rodar(f, 60, { ...NO_VERDE, vento: { x: 0.6, y: 0 } });
+    rodar(f, 300, { ...NO_VERDE, vento: { x: 0.6, y: 0 } });
     let leste = 0, oeste = 0;
     for (let i = 0; i < f.calor.length; i++) {
       if (f.queimado[i] <= 0 && f.calor[i] <= 0) continue;
@@ -257,7 +257,7 @@ describe('vegetação verde: alcance limitado a partir do foco', () => {
     const f = grade(40, 15, 'campo', null, VERDE);
     for (let x = 5; x <= 30; x += 5) f.acender({ x, y: 7 }, SECO);
     expect(f.focosVivos()).toBe(6);
-    rodar(f, 90, NO_VERDE);
+    rodar(f, 400, NO_VERDE);
     for (let i = 0; i < f.calor.length; i++) {
       if (f.queimado[i] <= 0) continue;
       expect(Math.abs(Math.floor(i / f.largura) - 7)).toBeLessThanOrEqual(3);
@@ -272,12 +272,12 @@ describe('depois do fogo', () => {
     const c = { x: 1, y: 1 };
     f.acender(c, SECO);
     expect(f.estado(c)).toBe('queimando');
-    rodar(f, 60, { ...SECO, secura: 1 });
+    rodar(f, 200, { ...SECO, secura: 1 });
     expect(f.queimando()).toBe(0);
     expect(f.estado(c)).toBe('carbonizada');
     const campo = grade(3, 3, 'campo');
     campo.acender(c, SECO);
-    rodar(campo, 10);
+    rodar(campo, 60);
     expect(campo.estado(c)).toBe('cinza');
     // Rebrota: 1 dia de jogo a crescimento 1 → capim pela metade de volta.
     campo.passo(1, { ...AMBIENTE_NEUTRO, dias: 2, crescimento: 1 });
@@ -290,7 +290,7 @@ describe('depois do fogo', () => {
     const queimar = (): Fogo => {
       const f = grade(1, 1, 'floresta', 'mata');
       f.acender({ x: 0, y: 0 }, SECO);
-      rodar(f, 60, { ...SECO, secura: 1 });
+      rodar(f, 200, { ...SECO, secura: 1 });
       return f;
     };
     const f = queimar();
@@ -313,7 +313,7 @@ describe('depois do fogo', () => {
   it('troca de janela: fogo e queimada passam para a grade nova', () => {
     const a = grade(20, 20, 'campo');
     a.acender({ x: 18, y: 10 }, SECO);
-    rodar(a, 1.5);
+    rodar(a, 20);
     expect(a.queimando()).toBeGreaterThan(0);
     const b = new Fogo(20, 20, [16, 0], 7);
     for (let i = 0; i < 400; i++) b.definirCelula({ x: i % 20, y: Math.floor(i / 20) }, fichaDaCelula('campo'));

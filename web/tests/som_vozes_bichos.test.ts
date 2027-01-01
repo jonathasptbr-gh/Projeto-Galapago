@@ -220,7 +220,7 @@ describe('com a microfauna de verdade', () => {
 describe('o motor', () => {
   const entrada = (o: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
-    escala: 1, correndo: false, passada: null, chao: () => null, eventos: [], luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
+    escala: 1, correndo: false, passada: null, chao: () => null, eventos: [], luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, sopro: null, baques: [], clarao: 0,
     aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null, ...o,
   });
   /** Um SomJogo audível que anota as frases pedidas, os movimentos e os silêncios. */

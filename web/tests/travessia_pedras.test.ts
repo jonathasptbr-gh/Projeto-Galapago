@@ -324,18 +324,81 @@ describe('a travessia de pedras', () => {
       expect(andar(k, c).molhou, fase.nome).toBe(false);
       expect(distance(c.pos, pts.at(-1)!)).toBeLessThan(PX);
     }
+    // As teclas, para qualquer lado; o joystick, para o lado: no rumo das pedras ele segue por elas.
     for (const marcha of ['trote', 'livre'] as const) {
       const k = cena(s, 0), c = criatura(FASES[2], traco(k, false)[0]), eventos: string[] = [];
       c.tracar(traco(k, false), k.m, true, []);
       c.finalizarRota([]);
       for (let t = 0; t < 20 && !(k.pedra(c.pos) && !c.noAr()); t += DT) c.passo(DT, k.m, []);
       const onde = { ...c.pos };
-      c.dirigir(normalized(sub(k.em(...k.t.margens[1]), c.pos)), marcha);
-      for (let t = 0; t < 0.6; t += DT) { c.passo(DT, k.m, []); eventos.push(...c.drenarEventos()); }
+      const r = normalized(sub(k.em(...k.t.margens[1]), c.pos));
+      c.dirigir(marcha === 'trote' ? r : v2(-r.y, r.x), marcha);
+      for (let t = 0; t < 1.2; t += DT) { c.passo(DT, k.m, []); eventos.push(...c.drenarEventos()); }
       expect(eventos, marcha).toContain('ponte:desce');
       expect(distance(c.pos, onde), marcha).toBeGreaterThan(PX / 2);
     }
   }, 30_000);
+
+  describe('pela direção do joystick', () => {
+    /** A cena, a linha das pedras (`volta`: da outra margem), e ela 2,5 m antes dela, `lado` m fora. */
+    const posta = (s: number, i: number, fase: { porte: number }, volta: boolean, graus = 0, lado = 0) => {
+      const k = cena(s, i, fase.porte), [a, b] = (volta ? [1, 0] : [0, 1]).map((m) => k.em(...k.t.margens[m])), eixo = normalized(sub(b, a)), g = (graus * Math.PI) / 180;
+      const u = v2(eixo.x * Math.cos(g) - eixo.y * Math.sin(g), eixo.x * Math.sin(g) + eixo.y * Math.cos(g));
+      const de = v2(a.x - (u.x * 2.5 + eixo.y * lado) * PX, a.y - (u.y * 2.5 - eixo.x * lado) * PX), c = criatura(fase, de);
+      /** Anda `s` segundos com o dedo em `u` (`null`, solto), ou até `ate`; diz se molhou. */
+      const anda = (dir: Vec2 | null, seg: number, ate = (): boolean => false): boolean => {
+        let molhou = false;
+        if (!dir) c.dirigir(v2(0, 0));
+        for (let t = 0; t < seg && !ate(); t += DT) {
+          if (dir) c.dirigir(dir, 'livre');
+          c.passo(DT, k.m, []);
+          molhou ||= !c.noAr() && k.naAgua(c.pos) && k.entre(c.pos);
+        }
+        return molhou;
+      };
+      return { k, c, a, b, eixo, u, anda, dePe: (n: number) => () => !c.noAr() && k.pedra(c.pos) === n, alem: () => !c.noAr() && dot(sub(c.pos, b), eixo) > PX / 2 };
+    };
+
+    it.each(SEMENTES)('semente %i: com o dedo torto ou ao lado, ela vai às pedras e atravessa a seco', (s) => {
+      const falhas: string[] = [];
+      for (const fase of FASES) for (const volta of [false, true]) for (const [graus, lado, quanto] of [[0, 0, 1], [10, 0.5, 1], [-10, -0.5, 1], [0, 0.8, 0.5]]) {
+        const { anda, u, alem } = posta(s, 0, fase, volta, graus, lado), molhou = anda(v2(u.x * quanto, u.y * quanto), 14, alem);
+        if (molhou || !alem()) falhas.push(`${fase.nome} ${volta} ${graus} ${lado}: molhou ${molhou}, chegou ${alem()}`);
+      }
+      expect(falhas).toEqual([]);
+    }, 30_000);
+
+    it.each(SEMENTES)('semente %i: virar o dedo no meio a traz de volta; soltá-lo a deixa numa pedra; de lado, só se ele fica ali', (s) => {
+      for (const fase of FASES) {
+        const v = posta(s, 0, fase, false), para = v2(-v.u.x, -v.u.y), lado = v2(-v.u.y, v.u.x);
+        expect(v.anda(v.u, 6, v.dePe(1))).toBe(false);
+        expect(v.anda(para, 4, () => dot(sub(v.c.pos, v.a), v.eixo) < -PX / 2), 'volta').toBe(false);
+        expect(dot(sub(v.c.pos, v.a), v.eixo), 'volta').toBeLessThan(0);
+
+        const ar = posta(s, 0, fase, false);
+        ar.anda(ar.u, 6, ar.dePe(1));
+        ar.anda(ar.u, 2, () => ar.c.noAr());
+        expect(ar.anda(null, 3), 'solto no ar').toBe(false);
+        expect(ar.k.pedra(ar.c.pos) || Number(!ar.k.naAgua(ar.c.pos))).toBeGreaterThan(0);
+
+        const d = posta(s, 0, fase, false);
+        d.anda(d.u, 6, d.dePe(1));
+        d.anda(null, 1);
+        expect(d.k.pedra(d.c.pos)).toBe(1);
+        expect(d.anda(lado, 0.4), 'de passagem').toBe(false);
+        expect(d.k.pedra(d.c.pos)).toBe(1);
+        d.anda(lado, 1.5);
+        expect(d.k.pedra(d.c.pos), 'de lado').toBe(0);
+      }
+    }, 30_000);
+
+    it('com PULO AUTO desligado ela não vai às pedras', () => {
+      const { c, anda, u } = posta(42, 0, FASES[2], false, 0, 0.8);
+      c.puloAuto = false;
+      expect(anda(u, 4)).toBe(true);
+      expect(c.drenarEventos().filter((e) => /pulo|ponte/.test(e))).toEqual([]);
+    });
+  });
 
   it('se a cratera leva uma pedra com ela em cima de outra, a travessia se desfaz e ela segue a nado', () => {
     for (const s of SEMENTES) {
