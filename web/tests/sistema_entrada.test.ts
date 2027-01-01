@@ -60,7 +60,7 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
       lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [] })), nado: () => 1, ator: () => ({ comprimento: () => CORPO_PX / 32 }), medidas: () => medidasDe('lobo') },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [] })), nado: () => 1, ator: () => ({ comprimento: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64 }), medidas: () => medidasDe('lobo') },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.

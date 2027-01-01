@@ -1,5 +1,5 @@
 /**
- * O CORPO DE FORMAS SIMPLES: a forma de um animal (`bola.ts`) mais os dados dele (`dados/corpos.json`) viram uma malha só com
+ * O CORPO DE FORMAS SIMPLES: a forma de um animal (`bola.ts`, `cobra.ts`) mais os dados dele (`dados/corpos.json`) viram uma malha só com
  * juntas, uma chamada de desenho por corpo. A pose vem de fora.
  */
 import * as THREE from 'three';
@@ -15,7 +15,7 @@ import type { Pose } from './pose';
 export interface DadosDaForma {
   readonly escala: number;
   readonly dobra_macia: number;
-  readonly peles: { readonly albino: Readonly<Record<Tom | 'neve', string>> };
+  readonly peles: { readonly albino: Readonly<Partial<Record<Tom, string>> & { neve: string }> };
 }
 
 /** Quanto a cor de uma face foge da vizinha: a faceta se percebe sem virar placa. */
@@ -23,10 +23,10 @@ const FACETA = 0.035;
 const ZERO = [0, 0, 0] as const, UM = [1, 1, 1] as const;
 
 /** A geometria do corpo na cor da pele. */
-function geometria(forma: Forma, { peles: { albino: pele }, dobra_macia }: DadosDaForma, nomes: readonly string[]): THREE.BufferGeometry {
+function geometria(forma: Pick<Forma, 'molde'>, { peles: { albino: pele }, dobra_macia }: DadosDaForma, nomes: readonly string[]): THREE.BufferGeometry {
   const m = novoMolde();
   forma.molde(m);
-  const n = m.tom.length, geo = new THREE.BufferGeometry(), cores = new Map(TONS.map((t) => [t, new THREE.Color(pele[t])]));
+  const n = m.tom.length, geo = new THREE.BufferGeometry(), cores = new Map(TONS.filter((t) => pele[t]).map((t) => [t, new THREE.Color(pele[t])]));
   const cor = new Float32Array(n * 3), juntas = new Uint16Array(n * 4), pesos = new Float32Array(n * 4);
   for (let v = 0; v < n; v++) {
     const face = Math.floor(v / 3), tom = m.tom[v], k = tom === 'olho' || tom === 'brilho' ? 1 : 1 + FACETA * (((face * 0.754877) % 1) * 2 - 1), c = cores.get(tom)!;
@@ -61,7 +61,7 @@ export class CorpoAnimal {
   private readonly semNeve = new THREE.Color('#ffffff');
   private readonly comNeve: THREE.Color;
 
-  constructor(readonly codigo: string, readonly forma: Forma, dados: DadosDaForma) {
+  constructor(readonly codigo: string, forma: Pick<Forma, 'juntas' | 'molde'>, dados: DadosDaForma) {
     const nomes = Object.keys(forma.juntas), juntas: Record<string, THREE.Bone> = {};
     this.comNeve = new THREE.Color(dados.peles.albino.neve);
     this.descanso = Object.fromEntries(nomes.map((n) => {

@@ -24,5 +24,7 @@ export interface Medidas {
   readonly sobre_neve: number;
   /** A velocidade dele sem correr, em partes da do lobo; a corrida é a mesma. Sem ela, 1. */
   readonly trote?: number;
+  /** Passa por baixo do tronco caído. */
+  readonly sob_tronco?: boolean;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;

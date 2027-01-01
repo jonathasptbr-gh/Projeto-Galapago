@@ -4,9 +4,11 @@ import DADOS from '../../../dados/corpos.json';
 import type { Animal } from '../sim/animal';
 import type { WolfActor } from '../world';
 import type { Ator } from './ator';
+import { AtorDeFio } from './ator_fio';
 import { AtorDeForma } from './ator_forma';
 import { AtorLobo } from './ator_lobo';
 import { BOLA } from './bola';
+import { COBRA } from './cobra';
 
 /** O que a cena já carregou: o lobo é um modelo servido. */
 export interface Modelos { readonly wolf: WolfActor; readonly group: THREE.Object3D }
@@ -14,6 +16,7 @@ export interface Modelos { readonly wolf: WolfActor; readonly group: THREE.Objec
 const ATORES: Readonly<Record<Animal, (modelos: Modelos) => Ator>> = {
   lobo: ({ wolf }) => new AtorLobo(wolf),
   bola: () => new AtorDeForma('bola', BOLA, DADOS.bola),
+  cobra: () => new AtorDeFio('cobra', COBRA, DADOS.cobra),
 };
 
 /** O desenho do animal, já na cena: o que nasce agora entra escondido. */

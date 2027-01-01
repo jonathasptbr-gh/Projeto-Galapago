@@ -22,7 +22,7 @@ function montar(semente = 42) {
   const j = {
     janela: janelaDe(semente), mudancas: { edicoes: [] as { x: number; z: number; raio: number; altura: number }[] }, avisar: { lajes: (a: Avisos['lajes']) => void avisos.push(a) },
     cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], doLago: [] as FormaCaida[], caidas(): FormaCaida[] { return this.formas; }, pontes(): FormaCaida[] { return [...this.formas, ...this.doLago]; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
-    criatura: { corpo: { pos: { x: 0, y: 0 } }, noTronco: false, subiu(): boolean { return this.noTronco; }, nado: () => PROF_NADO, sobre: false, correndo(): boolean { return this.sobre; }, correSobreAgua(): boolean { return this.sobre; } },
+    criatura: { corpo: { pos: { x: 0, y: 0 } }, noTronco: false, subiu(): boolean { return this.noTronco; }, passaPorBaixo: false, sobTronco(): boolean { return this.passaPorBaixo; }, nado: () => PROF_NADO, sobre: false, correndo(): boolean { return this.sobre; }, correSobreAgua(): boolean { return this.sobre; } },
   };
   const { agua, origem } = j.janela;
   // Um poço de 9 células com 2 u de água, no meio da janela.
@@ -116,6 +116,18 @@ describe('o que sustenta o corpo', () => {
     j.criatura.corpo.pos = chao.px(x, z + 0.9);
     chao.passo(quadro(4));
     expect(chao.fundura(x, z)).toBe(funda);
+  });
+
+  it('quem passa por baixo do tronco caído só está em cima dele se subiu', () => {
+    const { j, chao, x, z } = montar(), t = tronco(x, z, chao.lamina(x, z));
+    Object.assign(j.cena, { caidas: () => [t], pontes: () => [t] });
+    j.criatura.corpo.pos = chao.px(x, z);
+    const emCima = (k: number): boolean => { chao.passo(quadro(k)); return chao.apoioAlto(x, z) !== null; };
+    expect(emCima(1)).toBe(true);
+    j.criatura.passaPorBaixo = true;
+    expect(emCima(2)).toBe(false);
+    j.criatura.noTronco = true;
+    expect(emCima(3)).toBe(true);
   });
 
   it('em cima da pedra da travessia ela pisa em seco; entre duas, na água', () => {

@@ -34,6 +34,8 @@ export interface QuadroDoCorpo {
   readonly fracao: number;
   /** Corre por cima da água. */
   readonly naLamina: boolean;
+  /** Do meio dele à coisa mais perto que o barra (m). */
+  folga(): number;
 }
 
 export class CorpoView {
@@ -43,6 +45,9 @@ export class CorpoView {
   private readonly antes: Vec2 = { x: 0, y: 0 };
   /** A velocidade da marcha suavizada (px/s). */
   private marcha = 0;
+  /** O chão onde ele se deita, e quanto ele está acima do apoio sem ser pelo pulo: na queda da cachoeira e no salto entre pedras (m). */
+  private plano: ((x: number, z: number) => number) | null = null;
+  private solto = 0;
   /** Quanto a neve o ergue, e a altura do meio dele, que a câmera segue (m). */
   private naNeve = 0;
   private meio: number | null = null;
@@ -78,7 +83,7 @@ export class CorpoView {
       andou: andou ? passoPx / PX : 0, vel: this.marcha / PX,
       // Recuando para pôr a boca na fruta, ele anda de costas.
       recua: corpo.fazendo() !== null && andou !== null && andou.x * corpo.olhar.x + andou.z * corpo.olhar.y < 0,
-      noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.noAr() && !q.naLamina, salto: corpo.pulo(),
+      noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.noAr() && !q.naLamina, salto: corpo.pulo(), ar: visto.z / PX + this.solto, chaoEm: this.plano, surgiu: andou === null, folga: q.folga,
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
     return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + this.meio, andou, pousos };
@@ -96,11 +101,12 @@ export class CorpoView {
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
     const cai = corpo.mergulho(), ali = chao.doCorpo(x, z, prof);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
+    this.solto = salto || cai ? Math.max(0, y - ali) : 0;
     const lamina = naLamina ? chao.lamina(x, z, true) : -Infinity;
     const laje = chao.lajes.sob(x, z);
     const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.lajes.topo(x, z) ? laje : 'chao';
     // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
-    const plano = apoio === 'ponte' || apoio === 'lamina' ? null
+    const plano = this.plano = apoio === 'ponte' || apoio === 'lamina' ? null
       : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), chao.doCorpoSemApoio(px, pz, prof));
     // Quem é leve anda por cima da neve; no que fica acima do chão e na água, não há neve sob ele.
     const { sobre_neve } = medidasDe(corpo.animal), neve = sobre_neve && apoio === 'chao' ? sobre_neve * chao.neve(x, z) : 0;
