@@ -261,6 +261,9 @@ export class Pipeline {
     this.uniforms = {
       tScene: { value: null },
       tDepth: { value: null },
+      /** ENSAIO: o ar quente em volta do fogo (`chama_view`): o quadro dele, e desvio, onda e subida do tremor. */
+      tArQuente: { value: null },
+      uArQuente: { value: new THREE.Vector3() },
       uResolution: { value: new THREE.Vector2(1, 1) },
       uNear: { value: 1 },
       uFar: { value: 200 },
@@ -460,17 +463,28 @@ export class Pipeline {
           return mix(uVeuCor, cor, uSerras);
         }
 
+        uniform sampler2D tArQuente;
+        uniform highp vec3 uArQuente;
         void main() {
           float dCru = depthAt(vUv);
           vazio = dCru >= 1.0 && uSerras > 0.0;
-          vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+          float prof = lin(dCru);
+          highp vec2 uvQ = vUv;
+          if (uArQuente.x > 0.0) {
+            vec4 ar = texture2D(tArQuente, vUv);
+            float treme = ar.b * smoothstep(ar.a - 1.6, ar.a + 0.2, prof);
+            if (treme > 0.01) {
+              highp vec2 q = vUv * vec2(uAspecto, 0.6) * uArQuente.y; q.y -= uArQuente.z;
+              uvQ += (vec2(estiloRuido(q), estiloRuido(q * 1.3 + 17.3)) + 0.5 * vec2(estiloRuido(q * 2.3 + 5.1), 0.5) - 0.75) * vec2(2.0 / uAspecto, 1.1) * uArQuente.x * treme;
+            }
+          }
+          vec3 col = uFxaa > 0.5 ? fxaa(uvQ) : texture2D(tScene, uvQ).rgb;
 
           // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
           // desfocada do passe em meia resolução; o alfa dele são os feixes.
-          float prof = lin(dCru);
           float feixe = 0.0;
           if (uMeioAtivo > 0.5) {
-            vec4 meio = texture2D(tMeio, vUv);
+            vec4 meio = texture2D(tMeio, uvQ);
             col = mix(col, meio.rgb, smoothstep(uTiltIni, uTiltFim, abs(prof - uFoco)) * uTilt);
             feixe = meio.a;
           }
