@@ -40,22 +40,22 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 
 ## Chama e fumaça
 
-Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `sim/chama_altura.ts`, `sim/chama_planta.ts`, `chama_view.ts`, `chama_fluida.ts`, `chama_facetada_view.ts`
+Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `sim/chama_altura.ts`, `sim/chama_planta.ts`, `sim/chama_folhagem.ts`, `sim/chama_volume.ts`, `sim/fogo_mostra.ts`, `chama_volume.ts`, `chama_view.ts`, `chama_facetada_view.ts`
 
-No Natural, uma chama líquida (aprovada pelo operador); no Artístico, lâminas (`MAX_CHAMAS`), sem fumaça. Só leem o [fogo](clima.md#fogo).
-- **O fluido** (`chama_fluida.ts`): um líquido pequeno, um só para todo o fogo, em duas faixas, a do fogo miúdo e a do grande. Forma-se em 10 quadros, e de novo se a GPU perde as texturas.
-- **O véu:** um quadro em pé que mostra uma vaga da faixa; a copa mostra a grande; o resto, a miúda, com uma ou outra grande no capim que arde forte. O custo cresce com a tela que eles cobrem (`VEU`), não com o fluido.
-- **Altura: a do que queima** (operador): baixa no gramado, maior no capim alto e no arbusto; só a árvore chega ao máximo. No Natural o campo mede só o que arde no chão; no Artístico, a planta inteira (`soChao`). Espécie nova entra em `ARVORE_M` ou `POR_RAIO`.
-- **Base no chão** (operador): contínua no capim e no arbusto, seguindo o calor do mundo (`CampoDaChama`, canal G), sem emenda entre células. O chão da mata e da charneca arde baixo, em moitas com carvão no meio, enquanto o mato fere. Tronco, copa e carvão não têm base.
-- **Árvore e arbusto** (`chama_planta.ts`): línguas agarradas ao corpo da planta. Na árvore, sobem pelo tronco, tomam a copa e se apagam uma a uma.
-- **Cor:** os véus somam calor e corpo num quadro com 1/`FATOR_DA_CHAMA` do lado da tela; o passe `RESOLVE` dá a cor e o volume à soma, e assim as línguas se fundem. O contorno sai mole dali, e a camada o amplia por curva suave e o aperta no pixel da tela. Apertado antes, a beira vira escada.
-- **A camada** vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.
-- **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A do fogo nasce **entre as línguas** e passa na frente de parte delas (operador); a **alta** sobe e fica depois que ele apaga.
-  A **rasteira** nasce no chão em volta do foco da câmera (`CASAS`), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`): o que esconde e espanta ali se vê. As que duram não se empilham (`LUGAR`).
-- **Teto:** quanto mais fogo à vista ou mais longe, menos véus e mais largos (`NIVEIS`), até um pedaço por célula. Nada se abre para mostrar animal nem inimigo (operador).
-- **Armadilhas:** a base vai antes de todos os véus, senão a da frente corta o pé da língua de trás. A cor entra na mistura já vezes o alfa. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
+Dados: `chama.json`
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** e **ÁRVORE EM CHAMAS**; testes `chama`, `chama_altura`, `chama_planta`, `chama_fluida`, `chama_facetada` e `sistema_chama`; bench `chama_cpu`.
+No Natural, chama com volume (aprovada pelo operador); no Artístico, lâminas (`MAX_CHAMAS`), sem fumaça. Só leem o [fogo](clima.md#fogo).
+- **O mapa do que arde** (`MapaDoVolume`): em quartos de metro, o chão, até onde a língua mais alta chega, o calor e o que é arbusto. A árvore entra num mapa 3D, folha e madeira, lida da **malha desenhada** dela (`FolhagemEmChamas`): uma por vez, aos pedaços, e à placa só sobe o que mudou.
+- **A marcha** (`chama_volume.ts`): caixas em volta do que arde dizem de onde a onde cada raio anda; fora delas não há custo. Cada raio anda em até 32 passos por um ruído que sobe, e para quando a chama fecha.
+- **Altura: a do que queima** (operador), em escada: grama baixa, grama alta, arbusto, folha, madeira. Quanto a língua passa de cada um está só em `dados/chama.json`. Espécie nova entra em `ARVORE_M` ou `POR_RAIO`.
+- **Árvore:** o fogo sobe pela casca, toma a folha em **tufos** e acaba com ela; a madeira arde até quase o fim. A copa segue copa (operador): a folha da frente tapa a chama de trás.
+- **Arbusto e mato rasteiro:** arde à vista enquanto fere (operador), também o pequeno e sozinho: uma língua certa no meio, sem vãos.
+- **Base no chão** (operador): contínua no capim, seguindo o calor do mundo (`CampoDaChama`), sem emenda entre células. Tronco, copa e carvão não têm base.
+- **A camada**, com 1/`FATOR_DA_CHAMA` do lado da tela, vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa (`nevoa`) e soma o clarão. O alvo da tela corta número negativo: escurecer é pelo alfa (`uToma`).
+- **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A do fogo nasce **entre as línguas**, rala na frente da chama; a **alta** fica depois. A **rasteira** nasce em volta do foco da câmera (`CASAS`), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`).
+- **Fogo grande:** as células se juntam em caixas maiores (`CAIXAS_DO_CHAO`), e nenhuma se perde. Nada se abre para mostrar animal nem inimigo (operador).
+
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO**, **ÁRVORE EM CHAMAS** e **FOGO EM CADA PLANTA**; testes `chama*`, `fogo_mostra` e `sistema_chama`; bench `chama_cpu`.
 
 ## Silhueta do lobo
 

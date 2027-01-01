@@ -29,7 +29,7 @@ export function hash2(x: number, z: number, salt: number): number {
 }
 
 /** Curva quíntica 6t⁵ − 15t⁴ + 10t³ (primeira e segunda derivada zero). */
-function quintico(t: number): number {
+export function quintico(t: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 

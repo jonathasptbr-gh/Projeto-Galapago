@@ -28,6 +28,6 @@ it.each([[12, 0.5], [120, 0.5], [430, 0.5], [1360, 1.2]])('%i células ardendo: 
   const media = tempos.reduce((a, b) => a + b, 0) / tempos.length;
   tempos.sort((a, b) => a - b);
   const c = p.conta();
-  console.log(`[bench] chama ${n} células: média ${media.toFixed(3)} ms, p95 ${tempos[285].toFixed(3)} ms · ${c.instancias} instâncias, nível ${c.nivel}, ${c.grumos} grumos`);
+  console.log(`[bench] chama ${n} células: média ${media.toFixed(3)} ms, p95 ${tempos[285].toFixed(3)} ms · ${c.caixas} caixas, ${c.nuvensNaTela} nuvens`);
   expect(media).toBeLessThan(limite);
 });

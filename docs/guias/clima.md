@@ -347,4 +347,4 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 
 **Armadilha:** a malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada. Mudar `queima_s` sem `taxa_aquecimento` e `longe.frente_ms` muda até onde o fogo chega (bench `incendio`).
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO**, **ÁRVORE EM CHAMAS** e **QUEIMADA EM VOLTA**. Testes `fogo*`, `sistema_fogo`, `fumaca`, `queimada*`, e `mancha_queimada`; bench `queimada_cpu`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO**, **ÁRVORE EM CHAMAS**, **FOGO EM CADA PLANTA** e **QUEIMADA EM VOLTA**. Testes `fogo*`, `sistema_fogo`, `fumaca`, `queimada*`, e `mancha_queimada`; bench `queimada_cpu`.

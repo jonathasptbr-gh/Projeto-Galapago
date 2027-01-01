@@ -1,16 +1,15 @@
 /**
  * O CAMPO DA CHAMA (VF1d): o que o desenho lê do fogo. Só conta, sem regra de jogo e sem nada do desenho:
  *  - `CampoDaChama`: o calor e a altura do que queima em cada célula, macios no espaço e no tempo, e a luz que ele espalha no chão;
- *  - `listarChama`: os pedaços de meia célula que ardem à vista, com a altura do chão e a raiz puxada para o meio do calor;
  *  - `NuvensDeFumaca`: as nuvens, levadas pelo vento da fumaça da regra (`sim/fumaca`); a rasteira só se vê onde a da regra está;
  *  - `ordenarPorFundo`: de trás para a frente, por contagem.
- * O movimento é do fluido e do vértice (`chama_view`): aqui nada anda por quadro.
+ * O movimento é do desenho (`chama_view`, `chama_volume`): aqui nada anda por quadro.
  */
 import type { Fogo } from './fogo';
 import { FUMACA_ESCONDE } from './fumaca';
 import { type AlturaDoQueQueima, porteDaChama, restaDaCamada as resta } from './chama_altura';
 import { ruidoValor } from './mapa/ruido';
-import { type Rng, clamp, sementeDaCelula, smoothstep } from './rng';
+import { type Rng, clamp, smoothstep } from './rng';
 
 /** Abaixo disto a célula não tem chama nenhuma. */
 const FRIO = 0.004;
@@ -18,7 +17,7 @@ const FRIO = 0.004;
 const ACESO = 0.05;
 /** De quanto a quanto de chama a célula tem base no chão: abaixo, só brasa do mato miúdo ou o pé da árvore, e o fogo não se deita ali. */
 const BASE = [0.2, 0.45] as const;
-/** A base macia a partir da qual o desenho pinta alguma coisa (`chama_view`): abaixo disto em toda a volta, o pedaço nem entra na lista. */
+/** A base macia a partir da qual o desenho pinta alguma coisa: abaixo disto em toda a volta, a célula nem entra no mapa do fogo (`sim/chama_volume`). */
 export const BASE_A_VISTA = 0.1;
 /** Raio, em células, de cada uma das passadas que espalham a luz. */
 const RAIO_LUZ = 3;
@@ -83,10 +82,12 @@ export class CampoDaChama {
   readonly acima: Float32Array;
   /** A base que o arbusto de cada célula acende no chão (0..1): arde muito depois do capim. */
   readonly sob: Float32Array;
-  /** 1 onde há base à vista na célula ou em alguma vizinha: fora dali o pedaço do chão não pintaria nada. */
+  /** 1 onde há base à vista na célula ou em alguma vizinha: fora dali o chão não pinta nada. */
   readonly pertoDaBase: Uint8Array;
   /** Quanto a chama de cada célula se deita no chão, antes de amaciar. */
   private readonly deita: Float32Array;
+  /** A base macia, sem passar pelos 8 bits. */
+  readonly base: Float32Array;
   /** A altura que a da planta de cada célula busca. */
   private readonly busca: Float32Array;
 
@@ -104,6 +105,7 @@ export class CampoDaChama {
     this.sob = new Float32Array(n);
     this.pertoDaBase = new Uint8Array(n);
     this.deita = new Float32Array(n);
+    this.base = new Float32Array(n);
     this.pixels = new Uint8Array(n * 4);
   }
 
@@ -178,6 +180,7 @@ export class CampoDaChama {
       macio[o] = 1 - Math.exp(-0.15 * c);
       const base = (1 - Math.exp(-0.15 * s)) * 255;
       this.pixels[o * 4 + 1] = base;
+      this.base[o] = base / 255;
       if (this.pixels[o * 4 + 1] >= 255 * BASE_A_VISTA) for (let b = -L; b <= L; b += L) pertoDaBase.fill(1, o + b - 1, o + b + 2);
       alta[o] = p > 0 ? h / p : 0;
       this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o])) + 0.3 * this.acima[o];
@@ -210,6 +213,7 @@ export class CampoDaChama {
       this.alta.fill(0, a, b);
       this.brilho.fill(0, a, b);
       this.pertoDaBase.fill(0, a, b);
+      this.base.fill(0, a, b);
       this.pixels.fill(0, a * 4, b * 4);
     }
   }
@@ -227,11 +231,6 @@ function media(de: Float32Array, para: Float32Array, inicio: number, passo: numb
   }
 }
 
-/** Números por pedaço na lista: centro (x, y, z), lados (sx, sz), inclinação do chão (gx, gz), altura da planta que arde, ânimo, semente, ladrilho, torção do chão. */
-export const CAMPOS = 12;
-/** O ladrilho num número só: a meia célula em x e em z, a partir da base, cada uma somada à metade disto (exato em 32 bits). */
-export const LADRILHOS = 2048;
-
 /** O chão das chamas: a altura nos cantos das células, lida uma vez por canto. */
 export class ChaoDaChama {
   private readonly cantos: Float32Array;
@@ -246,53 +245,11 @@ export class ChaoDaChama {
     const i = z * (this.largura + 1) + x, h = this.cantos[i];
     return h === h ? h : (this.cantos[i] = this.alturaEm(this.origem[0] + x, this.origem[1] + z));
   }
-}
-
-/**
- * Puxa a raiz para o meio do calor, num eixo: `a`, `q` e `b` são o calor da vizinha, da célula e da outra vizinha. Onde ele é uma
- * ponta (foco) ou uma crista (cordão) as raízes se juntam numa massa só, em vez de um anel. Devolve quanto aperta e quanto desloca.
- */
-export function juntaDaRaiz(a: number, q: number, b: number): { aperta: number; desloca: number } {
-  return { aperta: 0.6 * clamp((q - (a + b) / 2) * 3.2, 0, 1), desloca: clamp((b - a) * 0.9, -0.4, 0.4) };
-}
-
-/**
- * Os pedaços que ardem (meia célula de lado, ou a célula `inteira`), em metros a partir de `base`; devolve quantos couberam em `para`.
- * `aVista(x, y, z)` decide, já em metros a partir de `base`.
- */
-export function listarChama(campo: CampoDaChama, chao: ChaoDaChama, tempo: number, base: readonly [number, number, number], aVista: (x: number, y: number, z: number) => boolean, para: Float32Array, inteira = false): number {
-  const { largura: L, macio, alta, caixa } = campo, [ox, oz] = campo.origem, cabem = Math.floor(para.length / CAMPOS);
-  let n = 0;
-  for (let z = caixa[1]; z < caixa[3]; z++) for (let x = caixa[0]; x < caixa[2]; x++) {
-    const o = z * L + x, q = macio[o];
-    // O desenho lê a base entre os centros das células: sem ela em toda a volta, o pedaço não pintaria nada.
-    if (q < ACESO || !campo.pertoDaBase[o]) continue;
-    const wx = ox + x, wz = oz + z, bx = wx - base[0], bz = wz - base[2];
-    const h00 = chao.canto(x, z) - base[1], h10 = chao.canto(x + 1, z) - base[1], h01 = chao.canto(x, z + 1) - base[1], h11 = chao.canto(x + 1, z + 1) - base[1];
-    if (!aVista(bx + 0.5, (h00 + h11) / 2, bz + 0.5)) continue;
-    const jx = juntaDaRaiz(macio[o - 1], q, macio[o + 1]), jz = juntaDaRaiz(macio[o - L], q, macio[o + L]);
-    const animo = 0.4 + 1.15 * smoothstep(0.3, 0.72, ruidoValor(wx * 0.31 + tempo * 0.22, wz * 0.31 - tempo * 0.17, 13));
-    for (let k = 0; k < (inteira ? 1 : 4); k++) {
-      if (n >= cabem) return n;
-      const fx = inteira ? 0 : (k & 1) * 0.5 - 0.25, fz = inteira ? 0 : (k >> 1) * 0.5 - 0.25, lado = inteira ? 1 : 0.5;
-      const u = 0.5 + fx * (1 - jx.aperta) + jx.desloca, v = 0.5 + fz * (1 - jz.aperta) + jz.desloca, p = n++ * CAMPOS;
-      const gx = (h10 - h00) * (1 - v) + (h11 - h01) * v, gz = (h01 - h00) * (1 - u) + (h11 - h10) * u;
-      para[p] = bx + u;
-      para[p + 1] = h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v;
-      para[p + 2] = bz + v;
-      para[p + 3] = lado * (1 - jx.aperta);
-      para[p + 4] = lado * (1 - jz.aperta);
-      para[p + 5] = clamp(gx, -4, 4);
-      para[p + 6] = clamp(gz, -4, 4);
-      para[p + 7] = alta[o];
-      para[p + 8] = animo;
-      para[p + 9] = sementeDaCelula(wx * 2 + (k & 1), wz * 2 + (k >> 1), 11) / 4294967296;
-      // O leito não segue a raiz: ladrilha o chão, para ser um só de uma célula à outra.
-      para[p + 10] = (bx * 2 + (k & 1) + LADRILHOS / 2) * LADRILHOS + bz * 2 + (k >> 1) + LADRILHOS / 2;
-      para[p + 11] = h00 - h10 - h01 + h11;
-    }
+  /** O chão no ponto (x, z) da janela (m), entre os cantos da célula dele. */
+  em(x: number, z: number): number {
+    const i = Math.floor(x), j = Math.floor(z), u = x - i, w = z - j;
+    return (this.canto(i, j) * (1 - u) + this.canto(i + 1, j) * u) * (1 - w) + (this.canto(i, j + 1) * (1 - u) + this.canto(i + 1, j + 1) * u) * w;
   }
-  return n;
 }
 
 /** Uma nuvem de fumaça: onde estava no último passo e como anda. */
