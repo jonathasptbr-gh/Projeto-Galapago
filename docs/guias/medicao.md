@@ -121,7 +121,7 @@ O subgrupo **TESTES DA VERSÃO** (`testesBox` em [`index.html`](../../web/index.
 - **Conferir:** teste `testes_versao`.
 
 ## Teleporte
-Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
+Arquivos: `procura_lugar.ts`, `nomes_dos_lugares.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 

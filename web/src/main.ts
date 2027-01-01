@@ -73,7 +73,8 @@ import { mataEm } from './sim/mapa/beira_plantas';
 import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
 import { ProcuraLugar } from './procura_lugar';
 import { pontoLivre } from './sim/saida_a_pe';
-import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type ParteDaMata, type ParteDaMontanha, type ParteDaTerra, type PedidoLugar } from './sim/mapa/lugares_bioma';
+import { NOME_DO_BIOMA, nomeDaParte } from './nomes_dos_lugares';
+import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type PedidoLugar } from './sim/mapa/lugares_bioma';
 import { v2, type Vec2 } from './sim/vec';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida, type EstadoTempo } from './sim/tempo';
@@ -1610,11 +1611,6 @@ function janelaPronta(): boolean {
   return agora - filaVista.desde >= FILA_QUIETA_MS;
 }
 /** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
-const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA', cachoeira: 'CACHOEIRA',
-  pantano: 'PÂNTANO', rio: 'RIO', corredeira: 'CORREDEIRA', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS', terra: 'TRILHA DE TERRA' };
-const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
-const NOME_DA_MATA: Readonly<Record<ParteDaMata, string>> = { betulal: 'DE BÉTULAS', salgueiral: 'DE SALGUEIROS', encosta: 'DE PINHEIROS', castanhal: 'DE CASTANHEIROS', carvalhal: 'DE CARVALHOS' };
-const NOME_DA_TERRA: Readonly<Record<ParteDaTerra, string>> = { trilha_da_mata: 'NA MATA', clareira_do_campo: 'NO CAMPO' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   onde: () => (corpo ? jogo.chao.cena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
@@ -1638,9 +1634,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
       corpo.olhar = v2(...olhar);
       jogo.camera.olharPara(yawAtrasDe(olhar));
     }
-    if (!l.parte) return 'TOQUE DE NOVO PARA OUTRO';
-    if (l.bioma === 'terra') return NOME_DA_TERRA[l.parte as ParteDaTerra];
-    return l.bioma === 'mata' ? NOME_DA_MATA[l.parte as ParteDaMata] : NOME_DA_PARTE[l.parte as ParteDaMontanha];
+    return nomeDaParte(l);
   },
   cobrir: (on) => {
     cobreBusca = on;
