@@ -59,7 +59,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
-| E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
+| E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como Anuaf |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |
 | E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir, renascer e escolher o animal; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
 | E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
