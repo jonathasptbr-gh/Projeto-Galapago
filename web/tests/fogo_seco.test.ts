@@ -83,7 +83,7 @@ describe('o verde', () => {
     expect(noJogo(21, L - 1)).toBe(0);
   });
 
-  it.each(SEMENTES)('a borda chamuscada não é ponte: uma faixa verde de uma célula já segura, e a de esquinas também (semente %i)', (s) => {
+  it.each(SEMENTES)('a borda chamuscada não é ponte: sem secar, o fogo não passa nem a faixa verde de uma célula, nem a de esquinas (semente %i)', (s) => {
     const f = campo(s, 'campo', 18, 20, undefined, SEM_SECAR), g = campo(s);
     for (let i = 0; i < L * A; i++) {
       if (i % L === 18) f.verdor[i] = 0.6;
@@ -98,6 +98,12 @@ describe('o verde', () => {
       queimar(semBrasa, VERAO);
       for (let i = 0; i < L * A; i++) if ((i % L) - (h === g ? 13 + Math.floor(i / L) : 18) > 0) expect(semBrasa.queimado[i]).toBe(0);
     }
+  });
+
+  it.each(SEMENTES)('o incêndio seca e atravessa a faixa verde de um metro (semente %i)', (s) => {
+    const f = campo(s);
+    for (let i = 0; i < L * A; i++) if (i % L === 18) f.verdor[i] = 0.6;
+    expect(queimar(f, VERAO)(19, L - 1)).toBeGreaterThan(0.9 * 17 * A);
   });
 
   it('o que chamuscou não reacende a cada fio que rebrota ao lado de uma árvore em chamas', () => {
