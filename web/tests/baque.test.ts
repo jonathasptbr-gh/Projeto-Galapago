@@ -48,7 +48,7 @@ describe.each(SEMENTES)('quem está no caminho, semente %i', (s) => {
   it('sem nada em volta, é só o bastante para sair; e quem não está embaixo não se mexe', () => {
     for (const q of dentro) {
       const ate = sairDeLado(vao(), q)!;
-      expect(Math.hypot(ate.x - q.x, ate.z - q.z)).toBeLessThanOrEqual(Math.hypot(FAIXA.raio + q.raio + corteJson.baque.folga_m, Math.max(0, -q.x, q.x - FAIXA.x1)) + 1e-9);
+      expect(Math.hypot(ate.x - q.x, ate.z - q.z)).toBeCloseTo(FAIXA.raio + q.raio + corteJson.baque.folga_m - distAoSegmento(q.x, q.z, FAIXA.x, FAIXA.z, FAIXA.x1, FAIXA.z1), 9);
     }
     for (const q of quem) if (!dentro.includes(q)) expect(sairDeLado(vao(), q)).toBeNull();
   });
@@ -135,11 +135,12 @@ describe('os donos dos corpos', () => {
       return b;
     };
     const saem = [por('rato', 'r', 2), por('sapo', 's', 3), por('passaro', 'p', 4)];
-    const ficam = [Object.assign(por('rato', 'e', 5), { estado: 'escondido', casaZ: 3 }), Object.assign(por('passaro', 'c', 6), { poleiroY: 4, casaY: 4 }), por('cigarra', 'i', 7), por('peixe', 'x', 8)];
-    mf.abrirCaminho(vao({ fundura: (x) => (x > 7.5 ? 1 : 0) }));
+    const ficam = [Object.assign(por('rato', 'e', 5), { estado: 'escondido', casaZ: 3 }), Object.assign(por('passaro', 'c', 6), { poleiroY: 4, casaY: 4 }), por('cigarra', 'i', 7), por('peixe', 'x', 8), por('peixe', 'raso', 9)];
+    mf.abrirCaminho(vao({ fundura: (x, z) => (x > 8.5 ? (Math.abs(z) < 0.3 ? 0.08 : 0) : x > 7.5 ? 1 : 0) }));
     for (const b of saem) for (const [x, z] of [[b.x, b.z], [b.casaX, b.casaZ]]) expect(naFaixa(FAIXA, x, z, 0.12), b.id).toBe(false);
     for (const b of ficam) expect(b.z, b.id).toBe(0.1);
-    expect(mf.bichos.size).toBe(7);
+    for (const b of ficam.slice(3)) expect(b.casaZ, b.id).toBe(ficam[2].casaZ);
+    expect(mf.bichos.size).toBe(8);
     const cv = new CenarioVivo(3), noChao = { der: null, sobe: 0, estado: 'livre', x: 2, z: 0.1, casaX: 2, casaZ: 0.1 }, noTronco = { ...noChao, sobe: 1 };
     cv.seres.set('a', noChao as never);
     cv.seres.set('b', noTronco as never);
@@ -206,6 +207,7 @@ describe.each(SEMENTES)('o que salta no baque, semente %i', (s) => {
     const perene = FOLHAGENS.find((f) => !f.seca.length)!, caduca = FOLHAGENS.find((f) => f.seca.length)!;
     soltas.arrancar(q.folhas.slice(0, 5), perene.indice, 2);
     for (const f of soltas.todas) expect([f.r, f.g, f.b]).toEqual([0, 1, 0]);
+    expect(soltas.todas.map((f) => [f.vx, f.vy, f.vz])).toEqual(q.folhas.slice(0, 5).map((f) => [f.vx, f.vy, f.vz]));
     soltas.arrancar(q.folhas.slice(0, 5), caduca.indice, 2);
     expect(soltas.todas.slice(5).every((f) => f.g !== 1 && f.modo === MODO_PECA.folhaNoAr)).toBe(true);
     for (let i = 0; i < 9; i++) {

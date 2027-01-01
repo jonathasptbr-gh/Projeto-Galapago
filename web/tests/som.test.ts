@@ -262,6 +262,23 @@ describe('sons mais sutis', () => {
     return g.volume / d.ganhos[d.cortes.indexOf(g.inicio)];
   };
 
+  it('a árvore que bate no chão soa com as três gravações, mais baixo de longe e nada além do alcance; sem folha, sem o som dela; na água, espirra', () => {
+    const { tronco, grave, folhas, distancia } = DEFS_SOM.baque, mergulho = DEFS_SOM.criatura.mergulho.arquivo;
+    const bate = (x: number, folha: number, over: Partial<EntradaSom> = {}) => {
+      const { som, golpes } = jogo(), baque = { x: x - 5, z: 0, x1: x + 5, z1: 0, raio: 0.3, copa: { x, z: 0, a: 2, b: 1, folhagem: 0, folhas: folha } };
+      som.quadro(entrada({ ...over, baques: [baque] }));
+      const nomes = [tronco, grave, folhas].map((d) => d.arquivo);
+      return { nomes: nomes.filter((n) => golpes.some((g) => g.arquivo === n)), grave: golpes.find((g) => g.arquivo === grave.arquivo)?.volume ?? 0, espirra: golpes.some((g) => g.arquivo === mergulho) };
+    };
+    const perto = bate(0, 1), longe = bate(20, 1);
+    expect(perto).toEqual({ nomes: [tronco, grave, folhas].map((d) => d.arquivo), grave: grave.volume, espirra: false });
+    expect(longe.grave).toBeGreaterThan(0);
+    expect(longe.grave).toBeLessThan(0.5 * perto.grave);
+    expect(bate(distancia.max + 1, 1).nomes).toEqual([]);
+    expect(bate(0, 0).nomes).toEqual([tronco, grave].map((d) => d.arquivo));
+    expect(bate(0, 1, { aguaEm: () => 1 }).espirra).toBe(true);
+  });
+
   it('o passo dispara uma vez por ciclo de passada do trote', () => {
     expect(B.Gallop).toHaveLength(1);
     const b = new BatidaPassada();

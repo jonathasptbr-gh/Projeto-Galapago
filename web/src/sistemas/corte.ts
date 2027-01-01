@@ -73,14 +73,18 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
   /** O tronco que desce, para quem está embaixo; `atraso`: ele já pousou, e quem volta do ar sai em mais ou menos isto (s). */
   function vaoDe({ queda, forma, t }: Tombando, dt: number, atraso?: number): Vao {
     const { x0, z0, x1, z1, raio } = forma, { mundo } = jogo.janela, perto = (x: number, z: number, r: number): boolean => distAoSegmento(x, z, x0, z0, x1, z1) < r + EM_VOLTA;
+    const L = Math.hypot(x1 - x0, z1 - z0) || 1, ex = (x1 - x0) / L, ez = (z1 - z0) / L;
     const tronco = (f: FormaCaida): Barreira => ({ ax: f.x0, az: f.z0, bx: f.x1, bz: f.z1, raio: f.raio, altura: f.altura });
     return {
       faixa: { x: x0, z: z0, x1, z1, raio }, dt,
-      falta: (s, alto) => atraso ?? quandoGira(queda, Math.atan2(s, alto)) - t,
+      // Na encosta acima o chão dali já o aproxima do tronco.
+      falta: (s, alto) => atraso ?? quandoGira(queda, Math.atan2(s, alto + jogo.chao.leito(x0 + ex * s, z0 + ez * s) - queda.y)) - t,
       barra: [
         ...jogo.cena.colisoresCorpo().filter((c) => c.tipo !== 'travessia' && perto((c.ax + c.bx) / 2, (c.az + c.bz) / 2, c.raio + Math.hypot(c.bx - c.ax, c.bz - c.az) / 2)),
         ...dePe(jogo.cena.vegetacao.arvores).filter((a) => perto(a.x, a.z, 1)).map((a) => ({ ax: a.x, az: a.z, bx: a.x, bz: a.z, raio: raioEmPe(a), altura: Infinity })),
         ...tombando.filter((o) => o.tombo && o.forma !== forma).map((o) => tronco(o.forma)),
+        // A que bateu neste mesmo quadro ainda não está no contato.
+        ...baques.map((b) => ({ ax: b.x, az: b.z, bx: b.x1, bz: b.z1, raio: b.raio, altura: 2 * b.raio })),
       ],
       firme(x, z) {
         const p = jogo.chao.px(x, z);

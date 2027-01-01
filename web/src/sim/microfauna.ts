@@ -1093,7 +1093,7 @@ export class Microfauna {
   /** VF1e: um tronco desce. Quem está no chão embaixo dele sai de lado, e a casa também; o susto vem com o abalo. Quem está na água, no buraco, na copa ou voando fica. */
   abrirCaminho(v: Vao): void {
     for (const b of this.bichos.values()) {
-      if (b.der || b.trajeto || b.saindo || v.fundura(b.x, b.z) > MIUDO.fundo) continue;
+      if (b.der || b.trajeto || b.saindo || this.defs.especies[b.esp].captura === 'agua' || v.fundura(b.x, b.z) > MIUDO.fundo) continue;
       const ate = b.estado === 'escondido' || b.poleiroY !== null ? null : sairDeLado(v, { ...MIUDO, x: b.x, z: b.z });
       const casa = b.casaY !== null ? null : sairDeLado(v, { ...MIUDO, x: b.casaX, z: b.casaZ });
       if (ate) Object.assign(b, { ...ate, salto: null, passo: null });

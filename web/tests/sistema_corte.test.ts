@@ -9,7 +9,7 @@ import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim
 import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
 import { CONTATO_DADOS, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
-import type { Golpe } from '../src/sim/corte';
+import { quandoGira, type Golpe, type Queda } from '../src/sim/corte';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { arvoreDesenhada, floraTipada, medidaCortada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
@@ -129,6 +129,42 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
       }
     }
     expect(batidas).toBe(1);
+  });
+  it('duas que tombam juntas barram uma à outra até no quadro em que batem, e a criatura no ar na batida sai ao pousar', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), b = j.cena.vegetacao.arvores.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) > 12 && (o.porte ?? 1) > 0.8).sort((p, o) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(o.x - a.x, o.z - a.z))[0];
+    let vaos: Vao[] = [], voa = false;
+    j.embaixo.abrir = (v) => void vaos.push(v);
+    j.embaixo.ela = (v) => (voa && v.faixa.x === a.x) || false;
+    for (const t of [a, b]) for (let n = 0; n < 9 && !j.semCopa.includes(j.lugar(t)); n++) { j.corte.testes.golpe(golpeEm(t)); j.corte.passo({ ...q, dt: 0 }); j.corte.passo({ ...q, dt: 0 }); }
+    for (let n = 0; n < 12; n++) j.corte.passo({ ...q, dt: 0 });
+    for (let n = 0; n < 200 && vaos.length < 2; n++) { vaos = []; j.corte.passo(q); }
+    /** Cada uma, com o tronco da outra no que barra. */
+    const cruzadas = () => {
+      expect(vaos).toHaveLength(2);
+      for (const [v, outra] of [[vaos[0], vaos[1]], [vaos[1], vaos[0]]]) expect(v.barra.some((c) => c.ax === outra.faixa.x && c.az === outra.faixa.z && c.bx === outra.faixa.x1)).toBe(true);
+    };
+    cruzadas();
+    // Quem está encosta acima é alcançado antes: conta o chão dali, não o do pé.
+    for (const v of vaos) {
+      const [qx, qz, raio, escala, rumo, desce, y] = (JSON.parse(j.corte.guardar()) as { arvores: number[][] }).arvores.find((d) => d[0] === v.faixa.x && d[1] === v.faixa.z)!;
+      const em = (d: number): number => quandoGira({ x: qx, z: qz, raio, escala, rumo, desce, y } as Queda, Math.atan2(d, 0.9 + j.leito(qx + Math.cos(rumo) * d, qz + Math.sin(rumo) * d) - y));
+      expect(v.falta(4, 0.9) - v.falta(1, 0.9)).toBeCloseTo(em(4) - em(1), 6);
+    }
+    expect(vaos[0].firme(a.x, a.z)).toBe(true);
+    j.janela.mundo.falesiaEm = () => true;
+    expect(vaos[0].firme(a.x, a.z)).toBe(false);
+    expect(j.corte.baques()).toHaveLength(0);
+    // Um quadro só leva as duas ao chão.
+    vaos = [];
+    voa = true;
+    j.corte.passo({ ...q, dt: 9 });
+    expect(j.corte.baques()).toHaveLength(2);
+    cruzadas();
+    // No ar na batida: a cada quadro se pergunta de novo, até ela sair.
+    const faltas: number[] = [];
+    j.embaixo.ela = (v) => { faltas.push(v.falta(1, 1)); return faltas.length < 3; };
+    for (let n = 0; n < 6; n++) j.corte.passo(q);
+    expect(faltas).toEqual([0.1, 0.1, 0.1]);
   });
   it('a árvore golpeada leva o entalhe, tomba e fica no chão com o toco, e quem lê as árvores não a vê mais', () => {
     const j = jogoEm(s, x, z), a = escolher(j), todas = j.cena.vegetacao.arvores;
@@ -265,17 +301,24 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
 
 it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: a que o fogo já tinha queimado cai sem copa e carbonizada, e volta assim do save', (s, x, z) => {
   const j = jogoEm(s, x, z), a = escolher(j), cor = (c: Cena): number => { const k = new THREE.Color(); noChao(c).find((m) => !m.name.includes('_toco'))!.getColorAt(0, k); return k.r + k.g + k.b; };
-  const viva = jogoEm(s, x, z);
+  const viva = jogoEm(s, x, z), copaNoBaque = new Map<Cena, boolean[]>([[viva, []], [j, []]]);
   for (const c of [viva, j]) {
     if (c === j) j.queimadas.add(j.lugar(a));
     derrubar(c, a);
-    for (let n = 0; n < 400 && !c.cortadas.formas.length; n++) { c.corte.passo(q); if (c === j) expect(caindo(c).length).toBeLessThan(2); }
+    for (let n = 0; n < 400 && !c.cortadas.formas.length; n++) {
+      c.corte.passo(q);
+      copaNoBaque.get(c)!.push(...c.corte.baques().map((b) => !!b.copa));
+      if (c === j) expect(caindo(c).length).toBeLessThan(2);
+    }
   }
   expect([noChao(viva).length, noChao(j).length]).toEqual([3, 2]);
   expect([!!viva.cortadas.formas[0].copa, !!j.cortadas.formas[0].copa]).toEqual([true, false]);
+  expect([...copaNoBaque.values()]).toEqual([[true], [false]]);
   expect(cor(j)).toBeLessThan(0.4 * cor(viva));
   const volta = jogoEm(s, x, z, j.corte.guardar());
   volta.corte.passo(q);
+  // A que veio do save já estava no chão: não bate de novo.
+  expect(volta.corte.baques()).toHaveLength(0);
   expect(noChao(volta)).toHaveLength(2);
   expect(cor(volta)).toBeCloseTo(cor(j), 5);
 });

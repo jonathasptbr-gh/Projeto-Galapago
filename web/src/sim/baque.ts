@@ -66,6 +66,9 @@ export function sairDeLado(v: Vao, q: Quem): { x: number; z: number } | null {
     const x = f.x + ex * (s + a) - ez * lado * (fora + m), z = f.z + ez * (s + a) + ex * lado * (fora + m), d = Math.hypot(x - q.x, z - q.z);
     if (d <= B.sai_ate_m) saidas.push({ x, z, d });
   }
+  // Atrás do pé ou além da ponta, o mais perto é reto para fora.
+  const px = f.x + ex * s, pz = f.z + ez * s, d = Math.hypot(q.x - px, q.z - pz);
+  if (d > 1e-6) saidas.push({ x: px + ((q.x - px) / d) * fora, z: pz + ((q.z - pz) / d) * fora, d: fora - d });
   const melhor = saidas.sort((a, b) => a.d - b.d).find((p) => chega(p.x, p.z, p.d));
   if (!melhor) return null;
   const k = falta <= v.dt ? 1 : v.dt / falta;
