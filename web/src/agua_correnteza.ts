@@ -226,6 +226,9 @@ export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
             continue;
           }
           if (!naCaixa) break;
+#ifdef AGUA_TRACO
+          tracoAnda = i.x * (1.0 - smoothstep(0.2, 0.6, i.y));
+#endif
           if (i.x > 0.0 && k > 0 && dadosAntes.x >= 0.0) {
 #ifdef AGUA_TRACO
             // O meio dos dois braços é o caminho dela (na curva, um pouco para fora).

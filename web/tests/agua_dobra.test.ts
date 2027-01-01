@@ -1,12 +1,11 @@
 /** O rastro novo: onde caem as dobras e a trilha, o que as apaga, o que o alvo em 1/3 leva, e o corte no pixel cheio. */
 import { describe, expect, it } from 'vitest';
-import { DECLARA_DOBRA, DOBRA_DENTRO, DOBRA_FORA, FECHA_DOBRA, GLSL_DOBRA } from '../src/agua_dobra';
+import { DECLARA_DOBRA, DOBRA_FAIXA, FECHA_DOBRA, GLSL_DOBRA } from '../src/agua_dobra';
 import { FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
-import { CAUSTICA_LADO, pixelsCaustica } from '../src/agua_caustica';
 import { CHAVE_DO_TRACO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
 import { avancarRastroAgua, criarRastroAgua, MAX_EPICENTROS_AGUA, RASTRO_FRENTE_CORPO, RASTRO_ONDA_MAX, type HistoricoRastro } from '../src/sim/agua_fluidez';
-import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
+import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela, suavizarBracos } from '../src/sim/agua_rastro';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
 
@@ -36,7 +35,8 @@ function rastroNaAgua(fixa: boolean): { g: Glsl; em: (x: number, z: number, mais
       ${trecho(f, 'if (uAguaEpicentrosN > 0.5) {', 'if (uAguaCriatura.z > 0.0)')}
       ${FECHA_DOBRA}
       return vec4(dobraN, dobraForca, trilhaForca, espumaFluxo);
-    }`, [CHAVE_DO_TRACO, ...(fixa ? ['BEIRA_VIVA'] : [])]).por({ uAguaTempo: 3 });
+    }
+    float contorno() { alvo(1.0, 0.0); return tracoObjeto; }`, [CHAVE_DO_TRACO, ...(fixa ? ['BEIRA_VIVA'] : [])]).por({ uAguaTempo: 3 });
   const em = (x: number, z: number, { objeto = 1, corpo = 1, ...resto }: Record<string, number | number[]> = {}): number[] =>
     g.por({ ...base, vAguaXZ: [x, z], ...resto }).funcao<number[]>('alvo')(objeto, corpo);
   return { g, em };
@@ -72,7 +72,7 @@ describe('onde o rastro cai', () => {
   it('onde a crista escolhida troca ou acaba, a força é zero: o filtro do alvo não risca fio falso', () => {
     const passo = 0.005;
     for (const x of [-0.8, -1.4, -2.2, -2.8]) for (let z = -1.6; z < 1.6; z += passo) {
-      const a = em(x, z), b = em(x, z + passo), corta = (v: number): number => Math.min(DOBRA_FORA, Math.max(-DOBRA_DENTRO, v));
+      const a = em(x, z), b = em(x, z + passo), corta = (v: number): number => Math.min(DOBRA_FAIXA, Math.max(-DOBRA_FAIXA, v));
       if (Math.abs(corta(a[0]) - corta(b[0])) > 4 * passo) expect(Math.max(a[1], b[1]), `${x}, ${z}`).toBeLessThan(0.02);
     }
   });
@@ -110,6 +110,36 @@ describe('onde o rastro cai', () => {
     expect(grade.em(bx, bz, { vTintaAgua: [0, 0, 0] })[1], 'a cheia').toBeGreaterThan(0.5);
   });
 
+  it('nadando, o contorno do animal some; parada, ele volta', () => {
+    const contorno = (tempo: number): number => {
+      const { g: a } = comRastro(nado, tempo);
+      return a.por({ uAguaCriatura: [LONGE, LONGE, 0, 1], vTurvoAgua: 0, vMargemAgua: LONGE, vProfAgua: 1, vFluxoAgua: [1, 0, 0, 0], vCorredeira: [0, 0, 0], vAguaXZ: [0.1, 0.2] }).funcao<number>('contorno')();
+    };
+    expect(contorno(3)).toBeGreaterThan(0.2);
+    expect(contorno(4)).toBe(0);
+  });
+
+  it('os braços não fazem quina: alisados, a curva dobra menos em cada ponto, e as pontas e os anéis ficam', () => {
+    let h = criarRastroAgua();
+    for (let k = 0; k <= 180; k++) {
+      const s = (k / 60 - 2) * 1.5;
+      h = avancarRastroAgua(h, { x: Math.min(s, 0), z: Math.max(s, 0), tempo: k / 60, profundidade: 0.8, dirX: s < 0 ? 1 : 0, dirZ: s < 0 ? 0 : 1, acao: k === 60 });
+    }
+    const v = rastroNaTela(h.epicentros, h.ponta ?? null, 3, MAX_EPICENTROS_AGUA, criarRastroNaTela()), antes = [...v.pontos];
+    // O braço de fora da curva; o de dentro se cruza.
+    const quina = (p: ArrayLike<number>): number => {
+      let m = 0;
+      for (let i = 2; i < v.n - 1; i++) {
+        const [a, b, c] = [-4, 0, 4].map((d) => [p[i * 4 + d + 2], p[i * 4 + d + 3]]), r = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+        m = Math.max(m, Math.abs(Math.atan2(Math.sin(r), Math.cos(r))));
+      }
+      return m;
+    };
+    suavizarBracos(v);
+    expect(quina(v.pontos)).toBeLessThan(0.65 * quina(antes));
+    for (const i of [0, 1, v.n - 1]) expect([...v.pontos.slice(i * 4, i * 4 + 4)]).toEqual(antes.slice(i * 4, i * 4 + 4));
+  });
+
   it('o anel do pulo, do mergulho e do peixe tem a mesma dobra, e morre com a idade', () => {
     const { g, em: no } = rastroNaAgua(true), zeros = (n: number): number[] => Array(n).fill(0) as number[];
     const anel = (x: number, idade: number, forca = 1): number[] => {
@@ -138,23 +168,18 @@ describe('onde o rastro cai', () => {
 });
 
 describe('o corte no pixel cheio', () => {
-  const px = pixelsCaustica(), texel = (v: number): number => ((Math.floor(v * CAUSTICA_LADO) % CAUSTICA_LADO) + CAUSTICA_LADO) % CAUSTICA_LADO;
-  const le = (u: number, v: number): number[] => { const c = px[texel(v) * CAUSTICA_LADO + texel(u)] / 255; return [c, c, c, 1]; };
-  const g = new Glsl(`uniform sampler2D tAguaCaustica;\n${GLSL_DOBRA}`).por({ tAguaCaustica: { ler: le, em: le } as never });
+  const g = new Glsl(GLSL_DOBRA);
   const corte = g.funcao<number[]>('aguaRastro'), PX = 0.0125;
   const em = (n: number, f: number, trilha = 0, p = [3, 4], t = 2, corre = [1, 0, 0]): number[] => corte(n, f, trilha, [PX, 0], PX, p, corre, t);
 
-  it('um fio claro em cada borda, escuro entre eles, e o fundo puxado para a crista dos dois lados', () => {
-    const fora = em(0.11, 1), dentro = em(-0.11, 1), meio = em(-0.05, 1);
-    expect(fora[3]).toBeGreaterThan(0.45);
-    expect(dentro[3]).toBeGreaterThan(0.25);
-    expect(meio[3]).toBe(0);
-    expect(meio[2]).toBeGreaterThan(0.25);
-    expect(em(0.05, 1)[2]).toBeGreaterThan(0.1);
+  it('um vinco macio: claro por fora, escuro por dentro, quase transparente, e o fundo puxado para a crista dos dois lados', () => {
+    const fora = em(0.045, 1), dentro = em(-0.045, 1);
+    expect([fora[3] > 0.08, fora[2] < 0.02, dentro[3] < 0.03, dentro[2] > 0.1]).toEqual([true, true, true, true]);
+    for (let n = -0.2; n <= 0.2; n += 0.01) for (let x = 0; x < 6; x += 0.3) expect(em(n, 1, 0, [x, 4])[3]).toBeLessThan(0.35);
     expect([em(0.05, 1)[0] > 1, em(-0.05, 1)[0] < -1]).toEqual([true, true]);
     expect(em(0, 1)[0]).toBeCloseTo(0);
     // Nas pontas da faixa do alvo não há mais nada, e sem força também não.
-    for (const v of [em(DOBRA_FORA, 1), em(-DOBRA_DENTRO, 1), em(0.11, 0)]) expect(Math.max(...v.map(Math.abs))).toBe(0);
+    for (const v of [em(DOBRA_FAIXA, 1), em(-DOBRA_FAIXA, 1), em(0.045, 0)]) expect(Math.max(...v.map(Math.abs))).toBe(0);
   });
 
   it('onde duas cristas se cruzam (o anel no V, a curva), o filtro do alvo não risca: nem fio, nem escuro, nem desvio', () => {
@@ -170,7 +195,7 @@ describe('o corte no pixel cheio', () => {
       for (let k = 0; k < N; k++) {
         let a = alvo(-1.8, k * T - 1);
         for (let i = 1; i < N; i++) {
-          const b = alvo(i * T - 1.8, k * T - 1), corta = (v: number): number => Math.min(DOBRA_FORA, Math.max(-DOBRA_DENTRO, v));
+          const b = alvo(i * T - 1.8, k * T - 1), corta = (v: number): number => Math.min(DOBRA_FAIXA, Math.max(-DOBRA_FAIXA, v));
           const [n0, n1] = [corta(a[0]), corta(b[0])], salto = n1 - n0;
           for (const t of [0.2, 0.5, 0.8]) {
             const r = corte(n0 + salto * t, a[1] + (b[1] - a[1]) * t, 0, [salto / 3, 0], PX, [3, 4], [1, 0, 0], 2), soma = Math.max(...r.map(Math.abs));
@@ -195,14 +220,14 @@ describe('o corte no pixel cheio', () => {
     }
   });
 
-  it('a trilha: quase cheia com ela inteira, cacos pela metade, e nada no fim; na corrente também', () => {
+  it('a espuma: quase cheia com a trilha inteira, fitas soltas pela metade, e nada no fim; na corrente também', () => {
     const parte = (trilha: number, corre: number[]): number => {
       let s = 0;
       for (let i = 0; i < 60; i++) for (let k = 0; k < 60; k++) s += em(0.2, 0, trilha, [i * 0.11, k * 0.11], 2 + (i % 7), corre)[3];
       return s / 3600;
     };
     for (const corre of [[1, 0, 0], [0.8, 0.6, 0.6]]) {
-      expect(parte(1, corre)).toBeGreaterThan(0.7);
+      expect(parte(1, corre)).toBeGreaterThan(0.6);
       expect(parte(1, corre)).toBeLessThan(0.99);
       expect(parte(0.5, corre)).toBeGreaterThan(0.05);
       expect(parte(0.5, corre)).toBeLessThan(0.4);
@@ -224,8 +249,8 @@ describe('o que o alvo em 1/3 leva', () => {
     const volta = (...v: number[]): number[] => le(grava(...v));
     const perto = (a: number[], b: number[]): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 4));
     perto(volta(1, 0.6, 0.1, 0.8), [OBJETO_MAX_NO_ALVO, 0.6, 0.1, 0.8]);
-    perto(volta(0.1, 0.6, -0.3, 0.5), [0.1, 0, -0.3, 0.5]);
-    perto(volta(1, 0, -9, 0), [OBJETO_MAX_NO_ALVO, 0, -DOBRA_DENTRO, 0]);
-    perto(volta(1, 1, 9, 1), [OBJETO_MAX_NO_ALVO, 1, DOBRA_FORA, 1]);
+    perto(volta(0.1, 0.6, -0.2, 0.5), [0.1, 0, -0.2, 0.5]);
+    perto(volta(1, 0, -9, 0), [OBJETO_MAX_NO_ALVO, 0, -DOBRA_FAIXA, 0]);
+    perto(volta(1, 1, 9, 1), [OBJETO_MAX_NO_ALVO, 1, DOBRA_FAIXA, 1]);
   });
 });

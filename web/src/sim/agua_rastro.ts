@@ -47,6 +47,22 @@ export function pontosDoBraco(e: EpicentroAgua, idade: number): [number, number,
   return [x - uz * sen * raio, z + ux * sen * raio, x + uz * sen * raio, z - ux * sen * raio];
 }
 
+/** Tira as quinas dos braços: cada ponto do meio vai à média dele com os vizinhos, duas vezes. As pontas ficam. */
+export function suavizarBracos(r: RastroNaTela): void {
+  for (let vez = 0; vez < 2; vez++) {
+    const antes = [0, 0, 0, 0];
+    for (let i = 0; i < r.n; i++) {
+      // Ligado ao anterior e com o seguinte ligado a ele.
+      const meio = r.info[i * 2] > 0 && i + 1 < r.n && r.info[i * 2 + 2] > 0;
+      for (let c = 0; c < 4; c++) {
+        const k = i * 4 + c, v = r.pontos[k];
+        if (meio) r.pontos[k] = 0.25 * antes[c] + 0.5 * v + 0.25 * r.pontos[k + 4];
+        antes[c] = v;
+      }
+    }
+  }
+}
+
 /** Quantos passos de rastro o corte da lista leva para apagar o mais velho. */
 const CORTE_PASSOS = 3;
 /** Quanto do caminho até o próximo epicentro já foi andado (0..1), pelo mais novo da lista. */

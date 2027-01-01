@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
-import { DOBRA_DENTRO, DOBRA_FORA, GLSL_DOBRA } from './agua_dobra';
+import { DOBRA_FAIXA, GLSL_DOBRA } from './agua_dobra';
 import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
@@ -28,8 +28,8 @@ export const aguaMenor = {
 const DESVIO_MAX = 0.8;
 /** K passa de 1 na cáustica. */
 const K_MAX = 1.7;
-/** A distância à crista no alvo: de -`DOBRA_DENTRO` a `DOBRA_FORA`. */
-const DOBRA_NO_ALVO = (DOBRA_DENTRO + DOBRA_FORA).toFixed(2);
+/** A distância à crista no alvo: de -`DOBRA_FAIXA` a `DOBRA_FAIXA`. */
+const DOBRA_NO_ALVO = (2 * DOBRA_FAIXA).toFixed(2);
 /** A distância à margem no alvo: de -0,1 u a `MARGEM_MAX_NO_ALVO`. */
 const MARGEM_NO_ALVO = MARGEM_MAX_NO_ALVO + 0.1;
 
@@ -61,7 +61,7 @@ export const GRAVA_AGUA_MENOR = `#ifdef AGUA_MENOR
   saiK = vec4(kFundo / ${K_MAX}, gl_FragColor.a);
   saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) / ${MARGEM_NO_ALVO.toFixed(2)}, gl_FragColor.a);
 #ifdef ${CHAVE_DO_TRACO}
-  saiT = vec4(tracoObjeto < ${OBJETO_MAX_NO_ALVO} ? tracoObjeto / ${2 * OBJETO_MAX_NO_ALVO} : 0.5 + 0.5 * trilhaForca * smoothstep(${OBJETO_MAX_NO_ALVO}, ${OBJETO_MAX_NO_ALVO + 0.1}, tracoObjeto), (dobraN + ${DOBRA_DENTRO}) / ${DOBRA_NO_ALVO}, dobraForca, gl_FragColor.a);
+  saiT = vec4(tracoObjeto < ${OBJETO_MAX_NO_ALVO} ? tracoObjeto / ${2 * OBJETO_MAX_NO_ALVO} : 0.5 + 0.5 * trilhaForca * smoothstep(${OBJETO_MAX_NO_ALVO}, ${OBJETO_MAX_NO_ALVO + 0.1}, tracoObjeto), (dobraN + ${DOBRA_FAIXA}) / ${DOBRA_NO_ALVO}, dobraForca, gl_FragColor.a);
 #endif
 #endif
 #endif`;
@@ -79,7 +79,6 @@ uniform sampler2D tAguaD;
 #ifdef ${CHAVE_DO_TRACO}
 #include <fog_pars_fragment>
 uniform sampler2D tAguaT;
-uniform sampler2D tAguaCaustica;
 uniform vec3 uAguaLuz;
 uniform float uAguaTempo;
 varying vec2 vAguaXZ;
@@ -98,7 +97,7 @@ void main() {
   vec2 desvio = (d.rg * inv - 0.5) * ${2 * DESVIO_MAX} * uAguaRefracaoForca;
 #ifdef ${CHAVE_DO_TRACO}
   vec3 riscos = texture2D(tAguaT, uv).rgb * inv;
-  float dobra = riscos.g * ${DOBRA_NO_ALVO} - ${DOBRA_DENTRO};
+  float dobra = riscos.g * ${DOBRA_NO_ALVO} - ${DOBRA_FAIXA};
   vec2 andaN = vec2(dFdx(dobra), dFdy(dobra)), andaP = fwidth(vAguaXZ);
   vec4 rastro = vec4(0.0);
   if (riscos.b > 0.004 || riscos.r > 0.502) {
