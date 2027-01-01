@@ -180,7 +180,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * Aqui a cor é PINTADA (não neutra como a da grama): as duas plantas têm de
  * se separar do capim pela cor, pedido do operador depois da N3.
  *
- * - **Junco**: 8 hastes (B23) quase retas, espaçadas na largura do
+ * - **Junco** (macio, pelo `pincel`): 8 hastes (B23) quase retas, espaçadas na largura do
  *   cartão com vão entre elas (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
  * - **Ciperácea** (`pincel`, de alfa macio): folhas arqueadas verde-azuladas escuras
@@ -248,8 +248,8 @@ interface HasteJunco {
   /** Espessura na base (px). */
   w: number;
   ponta: Cor;
-  /** Os discos do tufo de flor (x, y, raio), se a haste tem. */
-  tufo: [number, number, number][];
+  /** O pé e a ponta do tufo de flor (x, y), se a haste tem. */
+  tufo: [number, number][];
 }
 /**
  * R62: o tufo da moita no atlas (px de 128): um círculo de folhas pontudas que
@@ -336,7 +336,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
    * repintar o junco dos níveis de longe (`JUNCO_LONGE`).
    */
   let tela = dados, telaLargura = largura;
-  /** Pinta um disco (alfa 255) na coluna `col`, com o sombreado da altura (não no nenúfar, visto de cima). */
+  /** Pinta um disco (alfa 255) na coluna `col` do atlas: a flor miúda da moita. */
   const disco = (col: number, cx: number, cy: number, raio: number, cor: Cor): void => {
     const y0 = Math.max(0, Math.floor(cy - raio)), y1 = Math.min(L - 1, Math.ceil(cy + raio));
     const x0 = Math.max(1, Math.floor(cx - raio)), x1 = Math.min(L - 2, Math.ceil(cx + raio));
@@ -344,28 +344,10 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       for (let x = x0; x <= x1; x++) {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
         if (dx * dx + dy * dy > raio * raio) continue;
-        // A base escurece (o molho fechado faz sombra em si mesmo).
-        const sombra = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
-        const k = (y * telaLargura + col * L + x) * 4;
-        tela[k] = Math.round(Math.min(255, cor[0] * sombra));
-        tela[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
-        tela[k + 2] = Math.round(Math.min(255, cor[2] * sombra));
-        tela[k + 3] = 255;
+        dados.set([cor[0], cor[1], cor[2], 255], (y * largura + col * L + x) * 4);
       }
     }
   };
-  /** Traço curvo (bezier quadrática) que afila de `w0` a `w1`. */
-  const traco = (col: number, a: [number, number], c: [number, number], b: [number, number],
-    w0: number, w1: number, cor0: Cor, cor1: Cor): void => {
-    const passos = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5) + 2;
-    for (let i = 0; i <= passos; i++) {
-      const t = i / passos, u = 1 - t;
-      const x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0];
-      const y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1];
-      disco(col, x, y, Math.max(0.55, (w0 + (w1 - w0) * t) / 2), misturarRgb(cor0, cor1, t));
-    }
-  };
-
   /**
    * A pincelada macia: curva (bezier quadrática) com a largura `larg(t)`, a cor do meio (`nervo` mais clara) à beira e o
    * alfa que desce em volta da silhueta (`MACIA_PX`), em vez de ligar e desligar. A distância à beira fica em `beira`,
@@ -441,7 +423,9 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
       const t = 0.72 + 0.12 * r();
       const fx = bx + (tx - bx) * t * t + (r() < 0.5 ? -2.5 : 2.5);
       const fy = alto * t;
-      for (let j = 0; j < 4; j++) h.tufo.push([fx + (r() - 0.5) * 2, fy + j * 2.2, 2.4 - j * 0.3]);
+      // Quatro sorteios, e só o primeiro e o último valem: a conta das plantas seguintes depende de quantos foram.
+      const lado = Array.from({ length: 4 }, () => fx + (r() - 0.5) * 2);
+      h.tufo.push([lado[0], fy], [lado[3], fy + 6.6]);
     }
     hastesJ.push(h);
   }
@@ -449,8 +433,13 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   const pintarJunco = (idx: readonly number[], grossura: number): void => {
     for (const i of idx) {
       const h = hastesJ[i];
-      traco(0, [h.bx, 0], [h.bx + h.abre * 0.2, h.alto * 0.5], [h.tx, h.alto], h.w * grossura, JUNCO_PONTA * grossura, juncoBase, h.ponta);
-      for (const [x, y, raio] of h.tufo) disco(0, x, y, raio * Math.sqrt(grossura), tufo);
+      // Afila devagar, do pé à ponta redonda.
+      pincel(0, [h.bx, 0], [h.bx + h.abre * 0.2, h.alto * 0.5], [h.tx, h.alto], (q) => (JUNCO_PONTA + (h.w - JUNCO_PONTA) * (1 - Math.pow(q, 1.1))) * grossura,
+        (q) => misturarRgb(juncoBase, h.ponta, q), 0.14);
+      if (!h.tufo.length) continue;
+      // O tufo de flor: uma gota que sai da haste.
+      const [[x0, y0], [x1, y1]] = h.tufo, g = Math.sqrt(grossura);
+      pincel(0, [x0, y0 - 1.5], [(x0 + x1) / 2, (y0 + y1) / 2], [x1, y1], (q) => (1.8 + 3.2 * Math.sin(Math.PI * 0.8 * q)) * g, () => tufo, 0.12);
     }
   };
   pintarJunco(hastesJ.map((_h, i) => i), 1);

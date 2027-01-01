@@ -265,7 +265,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Junco:**
 
-- Hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
+- Pincelada macia, redonda e de ponta redonda (teste `junco_macio`): hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
 - O pé fica enterrado (`JUNCO_ENTERRA`), com a base inclinada pela encosta: o corte reto do cartão some no solo.
 - Os molhos vizinhos pendem para o mesmo lado, o rumo da região (`rumoDoJunco`).
 - **De lado** o cartão se apaga num pontilhado entre `LADO_ATE` e `LADO_DE`: de perfil ele era uma risca que desenhava um X.

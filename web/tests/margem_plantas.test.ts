@@ -8,7 +8,7 @@ import {
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { BEIRA_LADO, JUNCO_HASTE, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
+import { ALFA_BEIRA, BEIRA_LADO, JUNCO_HASTE, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BOIA } from '../src/grama_view';
 import { ALFA_LEITO } from '../src/agua_fundura';
 import { CILIAR_ATE, CILIAR_DE, chanceCiliar, gerarVegetacao } from '../src/sim/mapa/vegetacao';
@@ -66,7 +66,7 @@ describe('arbustos, plantas finas e mata ciliar', () => {
   it('atlas: o tufo da moita é cheio no miolo e solto na margem, e as hastes do junco são mais grossas', () => {
     const t = texturaBeira();
     const L = BEIRA_LADO;
-    const opaco = (col: number, x: number, y: number): boolean => t.dados[(y * t.largura + col * L + x) * 4 + 3] > 0;
+    const opaco = (col: number, x: number, y: number): boolean => t.dados[(y * t.largura + col * L + x) * 4 + 3] > ALFA_BEIRA * 255;
     // Junco: a largura média de cada traço entre 15% e 60% da altura (era ~3 px).
     let trechos = 0, soma = 0;
     for (let y = Math.floor(L * 0.15); y < L * 0.6; y++) {
