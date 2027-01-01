@@ -40,8 +40,7 @@ Dados: `clima.json`
 
 - **Plano do dia:** 1 ou 2 trechos longos, cada um com um estado (limpo, ensolarado, nublado, chuva, tempestade, ventania, neblina) sorteado pelos pesos da estação. Repetir o estado anterior pesa menos.
 - **Canais contínuos:** nuvens, precipitação, vento, neblina e temperatura andam em rampa entre os trechos; todos menos a temperatura têm também um ruído lento. O rótulo do cartão sai dos canais (`rotuloDe`); o nome do estado só importa ao raio que acende [fogo](#fogo).
-- **Neve** é precipitação com frio (`neve.limiar_c`), não um estado.
-- O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
+- **Neve** é precipitação com frio (`neve.limiar_c`), não um estado. O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
 - **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia.
 - **Conferir:** teste `clima`.
 
@@ -331,9 +330,10 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 - **No mato verde** espalha pelo calor às vizinhas até perto de `foco.raio_verde` do ponto em que começou, mais longe a favor do vento, e para. O **vento forte** apaga ali o foco pequeno sem árvore.
 - **No mato seco** (`Fogo.seca`) segue até água, chão úmido, terra nua ou chuva (operador). É seco onde secura × (1 − umidade) × (1 − verdor) chega a `seco.limiar` e há o que queimar: no verão e no fim do outono; no começo dele, só o aberto. Chuva recente desconta.
   - **O verde o segura** (operador; `verdorDaJanela`): sombra da copa, mata fechada, baixada, água perto e mancha fria do capim; só a borda chamusca. No verão um tiro queima ~30 % da terra da janela: pouco na mata, até ~90 % no campo raso (`bench/incendio.test.ts`).
-  - **`Fogo.podeQueimar`**, a pergunta única de lugar: o recanto (E6h), onde o fogo nunca entra (operador), responde não ali.
+  - **O que dura seca em volta** (operador; `Fogo.ressecado`): o calor somado até 4 m, acima de `calor_minimo`, tira verdor e umidade. A árvore verde no capim seco acaba pegando, e o fogo grande entra na beira úmida; o foco de ~3 m, não. O que era verde seca pouco os outros: é o fim do avanço.
+  - Some em ~4 min, ou logo na chuva, e com a célula que sai da janela. **`Fogo.podeQueimar`** é a pergunta única de lugar: o recanto (E6h), onde o fogo nunca entra (operador), responde não ali.
 - **Brasa** ([`brasas.ts`](../../web/src/sim/brasas.ts)): a chama crescida do mato seco às vezes solta uma, a árvore mais. Ela voa com o vento do lugar, o do pulo também, e acende onde cai se ali for mato seco: pula o riacho.
-- **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
+- **Não pega** no que está úmido: margem e banhado são barreira, até o fogo grande ao lado os secar. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador; rápida na primavera, parada no inverno. A malha fora de cena guarda o que o fogo escreveu nela e se acerta quando volta (`floraMudou`).
 - **Quem ele fere** (`jogo.fogo.fere`, em [`queimadura.ts`](../../web/src/sim/queimadura.ts)): quem está na chama ou perto do impacto do tiro, menos no alto ou com o elemento fogo. Os bichos queimam por essa conta; a criatura ainda não perde nada.
@@ -347,4 +347,4 @@ Uma grade de fogo por janela, que só o [sistema do fogo](../../web/src/sistemas
 
 **Armadilha:** a malha da flora só sobe à GPU quando uma célula muda. Escrever todo quadro derruba a sombra guardada. Mudar `queima_s` sem `taxa_aquecimento` e `longe.frente_ms` muda até onde o fogo chega (bench `incendio`).
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** e **QUEIMADA EM VOLTA**. Testes `fogo_ritmo`, `queimada_natural`, `sistema_fogo`, `fogo_seco`, `fumaca`, `queimada`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`; bench `queimada_cpu`.
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **INCÊNDIO NO MATO SECO** e **QUEIMADA EM VOLTA**. Testes `fogo_resseca`, `fogo_ritmo`, `queimada_natural`, `sistema_fogo`, `fogo_seco`, `fumaca`, `queimada`, `fogo`, `fogo_janela`, `fogo_view`, `fogo_chuva_cratera` e `mancha_queimada`; bench `queimada_cpu`.

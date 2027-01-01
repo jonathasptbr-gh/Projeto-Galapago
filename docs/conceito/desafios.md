@@ -37,7 +37,6 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
   - **No baque,** folhas voando, poeira e galhos miúdos. O toco tem corte redondo, em cor de madeira discreta.
   - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g.
-- **O fogo que dura seca o que está em volta** (decidido pelo operador): a árvore verde no capim seco acaba pegando, e o fogo grande avança aos poucos pela beira úmida. Em geral vem do jogador, que o alimenta ou seca o lugar além do normal.
 - **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto.
   - Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa. De longe ela avisa (operador): falta a fauna grande reagir, na E6c.
 - **Etapas** (divisão do agente):

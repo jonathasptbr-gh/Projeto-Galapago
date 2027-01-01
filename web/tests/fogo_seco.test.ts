@@ -7,9 +7,12 @@ import { Brasas } from '../src/sim/brasas';
 const SEMENTES = [42, 7, 1234, 99], L = 36, A = 18;
 const VERAO: AmbienteFogo = { ...AMBIENTE_NEUTRO, secura: 0.9, crescimento: 0 }, PRIMAVERA: AmbienteFogo = { ...VERAO, secura: 0.3 };
 
+/** A mesma regra sem o fogo secar o que está em volta (`fogo_resseca` prova essa parte): aqui se prova cada barreira por si. */
+const SEM_SECAR = { ...fogoJson, resseca: { ...fogoJson.resseca, ritmo: 0 } };
+
 /** Um campo com uma faixa de outro bioma nas colunas `de`..`ate`. */
-function campo(semente: number, faixa: BiomaFogo = 'campo', de = 18, ate = 20, origem: [number, number] = [semente % 50, -3]): Fogo {
-  const f = new Fogo(L, A, origem, semente, fogoJson);
+function campo(semente: number, faixa: BiomaFogo = 'campo', de = 18, ate = 20, origem: [number, number] = [semente % 50, -3], cfg: unknown = fogoJson): Fogo {
+  const f = new Fogo(L, A, origem, semente, cfg);
   for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) f.definirCelula({ x, y }, fichaDaCelula(x >= de && x <= ate ? faixa : 'campo', null, false, fogoJson));
   return f;
 }
@@ -65,7 +68,7 @@ describe('o mato seco', () => {
 
 describe('o verde', () => {
   /** Mato seco com uma faixa que segura `v` nas colunas 18 a 20, e o que ela tem a mais. */
-  const comFaixa = (s: number, v: number): Fogo => { const f = campo(s); for (let i = 0; i < L * A; i++) if (i % L >= 18 && i % L <= 20) f.verdor[i] = v; return f; };
+  const comFaixa = (s: number, v: number): Fogo => { const f = campo(s, 'campo', 18, 20, undefined, SEM_SECAR); for (let i = 0; i < L * A; i++) if (i % L >= 18 && i % L <= 20) f.verdor[i] = v; return f; };
 
   it.each(SEMENTES)('segura o fogo no mato seco: a borda dele chamusca aqui e ali, e o outro lado fica de pé (semente %i)', (s) => {
     const n = queimar(comFaixa(s, 0.6), VERAO);
@@ -76,7 +79,7 @@ describe('o verde', () => {
   });
 
   it.each(SEMENTES)('a borda chamuscada não é ponte: uma faixa verde de uma célula já segura, e a de esquinas também (semente %i)', (s) => {
-    const f = campo(s), g = campo(s);
+    const f = campo(s, 'campo', 18, 20, undefined, SEM_SECAR), g = campo(s);
     for (let i = 0; i < L * A; i++) {
       if (i % L === 18) f.verdor[i] = 0.6;
       // Em degraus, duas por linha: não há quina por onde o fogo passe de seco a seco.
@@ -84,7 +87,7 @@ describe('o verde', () => {
       if (d >= 0 && d <= 1) g.verdor[i] = 0.6;
     }
     expect(queimar(f, { ...VERAO, vento: { x: 0.4, y: 0 } }, 600)(0, 17)).toBeGreaterThan(200);
-    const semBrasa = new Fogo(L, A, f.origem, s, { ...fogoJson, brasa: { ...fogoJson.brasa, chance_capim: 0, chance_arbusto: 0, chance_arvore: 0 } });
+    const semBrasa = new Fogo(L, A, f.origem, s, { ...SEM_SECAR, brasa: { ...fogoJson.brasa, chance_capim: 0, chance_arbusto: 0, chance_arvore: 0 } });
     for (const h of [f, g]) {
       for (let i = 0; i < L * A; i++) { semBrasa.definirCelula({ x: i % L, y: Math.floor(i / L) }, fichaDaCelula('campo', null, false, fogoJson)); semBrasa.verdor[i] = h.verdor[i]; semBrasa.queimado[i] = 0; }
       queimar(semBrasa, VERAO);
@@ -125,7 +128,7 @@ describe('a brasa', () => {
   });
 
   it('só acende onde é mato seco: o banhado do outro lado não pega', () => {
-    for (const s of SEMENTES) expect(queimar(campo(s, 'margem', 18, L - 1), VENTANIA)(19, L - 1)).toBe(0);
+    for (const s of SEMENTES) expect(queimar(campo(s, 'margem', 18, L - 1, undefined, SEM_SECAR), VENTANIA)(19, L - 1)).toBe(0);
   });
 
   it('no ar parado cai onde nasceu', () => {
