@@ -4,6 +4,9 @@
  * ângulo: a dobra mais fechada que isso (orelha, garra, forquilha de galho) continua quina.
  */
 
+/** Até que dobra (graus) a casca é redonda: o fuste de cinco lados e o de quatro (a conífera) somem de prisma; o raminho de três e a forquilha seguem com quina. */
+export const DOBRA_DA_CASCA = 95;
+
 /** Uma peça da malha. `normal` é a plana de cada face, e é o que muda. */
 export interface PecaFacetada {
   readonly posicao: ArrayLike<number>;

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ANTIGAS, ancoraNaAntiga, antigaInteira, cadeiaDoFuste, nomeDaAntigaInteira, pecasDoTronco } from '../src/sim/arvore_antiga';
-import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
+import { deitarTronco, formaDaCaida, medirDeitada, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { RAIO_CAIDO } from '../src/sim/caidas';
-import { COMPRIMENTO_CAIDO, type MalhaCaido } from '../src/sim/caidos_malha';
+import { COMPRIMENTO_CAIDO, Oficina, musgo, pontaQuebrada, type MalhaCaido } from '../src/sim/caidos_malha';
 import { COGUMELOS_F2 } from '../src/sim/flora_f2';
 import { ESCALA_CAIDO, resumoDaFlora } from '../src/sim/flora_plano';
 import { PASSO_FRUTO, indiceDaEspecie } from '../src/sim/frutos';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
+import { TAU } from '../src/sim/vec';
 import { floraDoJogo } from './apoio/flora';
 
 /** RT5b — as caídas antigas com o tronco da espécie; a do corte de serra fica como é. */
@@ -58,6 +59,91 @@ describe('a malha da antiga', () => {
       return fora > 1.6 * R ? [`${t}: ${(fora / R).toFixed(2)}`] : [];
     });
     expect(sobra).toEqual([]);
+  });
+
+  it.each(FORMAS)('%s: a luz dá a volta na casca, sem face chapada de prisma', (f) => {
+    for (const t of TRONCOS) {
+      const { v, n } = antiga(f, t);
+      let chapadas = 0;
+      for (let i = 0; i < v.length; i += 9) chapadas += Number([3, 6].every((q) => Math.hypot(n[i] - n[i + q], n[i + 1] - n[i + q + 1], n[i + 2] - n[i + q + 2]) < 1e-3));
+      expect(chapadas / (v.length / 9), t).toBeLessThan(0.1);
+    }
+  });
+
+  it('nenhuma normal fica contra a face, na antiga e na recente', () => {
+    const contra = (v: ArrayLike<number>, n: ArrayLike<number>): number => {
+      let pior = 1;
+      for (let i = 0; i < v.length; i += 9) {
+        const u = [0, 1, 2].map((q) => v[i + 6 + q] - v[i + q]), w = [0, 1, 2].map((q) => v[i + 3 + q] - v[i + q]), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...f);
+        // (o miolo da ponta de um galhinho, que nem se vê, fica de fora)
+        if (l / 2 < 1e-3) continue;
+        for (const e of [0, 3, 6]) pior = Math.min(pior, (f[0] * n[i + e] + f[1] * n[i + e + 1] + f[2] * n[i + e + 2]) / l);
+      }
+      return pior;
+    };
+    for (const t of TRONCOS) {
+      const tronco = ASSET.meshes[t], copa = ASSET.meshes[t.replace('Troncos_', 'Folhas_')] as unknown as { y0?: number; y1?: number };
+      const { v, n } = deitarTronco(tronco, medirDeitada(tronco, copa));
+      expect(contra(v, n), `recente ${t}`).toBeGreaterThan(-0.2);
+      for (const f of FORMAS) expect(contra(antiga(f, t).v, antiga(f, t).n), `${f} ${t}`).toBeGreaterThan(-0.2);
+    }
+  });
+
+  it('o limo fica no alto do fuste, e não embaixo', () => {
+    const { v, n, c } = antiga('Troncos_caidos', TRONCOS[0]), verde = (i: number): number => parseInt(c[i].slice(3, 5), 16) - parseInt(c[i].slice(1, 3), 16);
+    // As cores da almofada de musgo se repetem, e as do limo não: ficam fora da conta.
+    const vezes = new Map<string, number>();
+    c.forEach((h, i) => { if (verde(i) > 0) vezes.set(h, (vezes.get(h) ?? 0) + 1); });
+    const almofada = new Set([...vezes].filter(([, q]) => q >= 24).map(([h]) => h));
+    const do_ = (lado: number): number => Math.max(...c.map((h, i) => (v[i * 3] > 0.3 && n[i * 3 + 1] * lado > 0.5 && !almofada.has(h) ? verde(i) : -99)));
+    expect(do_(1)).toBeGreaterThan(do_(-1) + 5);
+  });
+
+  it('a ponta quebrada é uma crista que ondula, sem dente nem bico', () => {
+    for (const alcance of [0.05, 0.2]) for (let s = 0; s < 20; s++) {
+      const o = new Oficina(), k = 8, anel = Array.from({ length: k }, (_, i): [number, number, number] => [0, 0.2 * Math.cos((i / k) * TAU), 0.2 * Math.sin((i / k) * TAU)]);
+      let q = s / 20;
+      pontaQuebrada(o, anel, [0, 0, 0], [1, 0, 0], () => (q = (q * 7.13 + 0.37) % 1), alcance);
+      const { v } = o.malha(), pontos = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)), alto = Math.max(...pontos.map((p) => p[0]));
+      // O mais alto fica na borda, e não no meio: nada termina em bico.
+      expect(alto).toBeLessThan(1.15 * alcance);
+      for (const p of pontos) if (p[0] > 0.95 * alto) expect(Math.hypot(p[1], p[2])).toBeGreaterThan(0.1);
+      // De um ponto da crista ao vizinho, menos que meio alcance.
+      const crista = new Array<number>(k).fill(0);
+      for (const p of pontos) if (Math.hypot(p[1], p[2]) > 0.01) { const i = (Math.round((Math.atan2(p[2], p[1]) / TAU) * k) + k) % k; crista[i] = Math.max(crista[i], p[0]); }
+      crista.forEach((c, i) => expect(Math.abs(c - crista[(i + 1) % k])).toBeLessThan(0.5 * alcance));
+    }
+  });
+
+  it('a luz da ponta quebrada segue a face, na casca e na madeira de dentro, até no galhinho', () => {
+    for (const [raio, alcance] of [[0.02, 0.05], [0.05, 0.1], [0.2, 0.2]]) for (let s = 0; s < 20; s++) {
+      const o = new Oficina(), k = 6, anel = Array.from({ length: k }, (_, i): [number, number, number] => [0, raio * Math.cos((i / k) * TAU), raio * Math.sin((i / k) * TAU)]);
+      let q = s / 20;
+      pontaQuebrada(o, anel, [0, 0, 0], [1, 0, 0], () => (q = (q * 7.13 + 0.37) % 1), alcance);
+      const { v, n } = o.malha();
+      for (let i = 0; i < v.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((e) => v.slice(i + e, i + e + 3)), u = c.map((x, e) => x - a[e]), w = b.map((x, e) => x - a[e]);
+        const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], lado = Math.hypot(...face);
+        for (const e of [0, 3, 6]) expect((face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]) / lado, `raio ${raio}, sorteio ${s}`).toBeGreaterThan(0.02);
+      }
+    }
+  });
+
+  it('o musgo é almofada: baixa, a borda some dentro da casca e da cor dela, e não passa da ponta do tronco', () => {
+    const o = new Oficina(), raio = 0.3;
+    let q = 0.31;
+    musgo(o, [[0, 0, 0], [1, 0, 0], [2, 0, 0]], [raio, raio, raio], () => (q = (q * 7.13 + 0.37) % 1), 12, '#806040');
+    const { v, c } = o.malha(), sobe = Array.from({ length: v.length / 3 }, (_, i) => Math.hypot(v[i * 3 + 1], v[i * 3 + 2]) - raio);
+    expect(Math.max(...sobe)).toBeLessThan(0.06);
+    const borda = sobe.map((s, i) => ({ s, cor: c[i] })).filter((p) => p.s < 0);
+    expect(borda.length).toBeGreaterThan(0);
+    // A borda é quase só casca (-32 de verde menos vermelho): com mais musgo, ela recorta a almofada.
+    for (const { cor } of borda) expect(parseInt(cor.slice(3, 5), 16) - parseInt(cor.slice(1, 3), 16)).toBeLessThan(-15);
+    for (const f of FORMAS) for (const t of TRONCOS) {
+      // O musgo é a última peça da malha.
+      const m = antiga(f, t), daAlmofada = v.length / 3 / 12;
+      for (let i = m.c.length - ANTIGAS[f].musgo * daAlmofada; i < m.c.length; i++) { expect(m.v[i * 3], t).toBeGreaterThan(ANTIGAS[f].x0); expect(m.v[i * 3], t).toBeLessThan(COMPRIMENTO_CAIDO[f]); }
+    }
   });
 
   it.each(FORMAS)('%s: em toda espécie, no comprimento e no raio do contato, no chão e sem peça solta', (f) => {

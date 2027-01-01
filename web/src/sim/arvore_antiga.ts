@@ -13,7 +13,8 @@
 import { SEP, centrosDosVertices } from './arvore_deitada';
 import { COMPRIMENTO_CAIDO, MUSGO, Oficina, RAIZES_ANTIGA, SECO_CLARO, bocaOca, musgo, pontaQuebrada, raizeiraNua, type MalhaCaido } from './caidos_malha';
 import { misturarHex } from './cor';
-import { clamp, sorteio } from './rng';
+import { DOBRA_DA_CASCA, amaciarNormais } from './normal_macia';
+import { clamp, smoothstep, sorteio } from './rng';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 /** O que cada forma antiga guarda (u, escala 1 da malha). */
@@ -24,7 +25,7 @@ interface FormaAntiga {
   pe: 'quebrado' | 'raizes';
   /** Onde parte em dois (fração do comprimento). */
   quebra?: number;
-  /** Quantos galhos ficam compridos (os outros viram toco) e quantos tufos de musgo. */
+  /** Quantos galhos ficam compridos (os outros viram toco) e quantas almofadas de musgo. */
   longos: number;
   musgo: number;
 }
@@ -114,12 +115,19 @@ function cortar(tris: readonly Vertice[][], d: V3, corte: number): { tris: Verti
 interface Anel { anel: V3[]; centro: V3 }
 /** Um galho preso ao fuste: a base (na árvore em pé) e quanto a altura dele vira comprimento. */
 interface Galho { base: V3; passo: number }
-/** Os pontos do corte já deitados, em volta do centro deles, sem repetir. */
+/** O ponto do meio de uma face cortada: dobra menos que isto (rad) e não faz quina. */
+const RETO = 0.12;
+/** Os pontos do corte já deitados, em volta do centro deles, sem repetir nem sobrar no meio de uma face. */
 function anelDe(pontos: readonly V3[], eixo: V3): Anel {
   const centro = mul(pontos.reduce<V3>((s, p) => soma(s, p), [0, 0, 0]), 1 / pontos.length);
   const u = unit(cruz(eixo, Math.abs(eixo[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cruz(eixo, u);
   const em = pontos.map((p) => ({ p, a: Math.atan2(ponto(sub(p, centro), w), ponto(sub(p, centro), u)) })).sort((a, b) => a.a - b.a);
-  return { anel: em.filter((q, i) => i === 0 || q.a - em[i - 1].a > 0.12).map((q) => q.p), centro };
+  const anel = em.filter((q, i) => i === 0 || q.a - em[i - 1].a > 0.12).map((q) => q.p);
+  for (let i = anel.length - 1; i >= 0 && anel.length > 5; i--) {
+    const antes = unit(sub(anel[i], anel.at(i - 1)!)), depois = unit(sub(anel[(i + 1) % anel.length], anel[i]));
+    if (ponto(antes, depois) > Math.cos(RETO)) anel.splice(i, 1);
+  }
+  return { anel, centro };
 }
 
 /** Quanto a casca secou (clara, para o tronco se ver no capim), e a altura (u, malha) que os galhos alcançam e onde encostam. */
@@ -226,16 +234,21 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
   };
   const seca = (cor: string): string => misturarHex(cor, SECO_CLARO, SECOU);
   const casca = seca(tronco.c[0]);
+  /** O limo no alto do fuste, em manchas que se espalham sem borda. */
+  const limo = ([x, , z]: V3, paraCima: number): number =>
+    0.5 * smoothstep(0.3, 0.95, paraCima) * smoothstep(-0.3, 0.9, Math.sin(x * 3.1 + F.musgo) + 0.5 * Math.sin(x * 7.3 + z * 9));
   const por = (tris: readonly Vertice[][], depois: boolean, galho: Galho | null): void => {
-    for (const t of tris) {
-      const [a, b, d] = t.map((q) => deitar(q, depois, galho));
-      const n = unit(cruz(sub(d, a), sub(b, a)));
-      const verde = n[1] > 0.45 && !galho && r() < 0.3 ? 0.25 + 0.4 * r() : 0;
-      const cor = (q: Vertice): string => (verde ? misturarHex(seca(q.cor), MUSGO, verde) : seca(q.cor));
-      o.v.push(...a, ...b, ...d);
-      o.n.push(...n, ...n, ...n);
-      o.c.push(cor(t[0]), cor(t[1]), cor(t[2]));
+    const v = tris.flatMap((t) => t.flatMap((q) => deitar(q, depois, galho))), n = new Float32Array(v.length);
+    const em = (i: number): V3 => [v[i], v[i + 1], v[i + 2]];
+    for (let i = 0; i < v.length; i += 9) {
+      const face = unit(cruz(sub(em(i + 6), em(i)), sub(em(i + 3), em(i))));
+      for (const e of [0, 3, 6]) n.set(face, i + e);
     }
+    // Redondo à luz, como o tronco de pé.
+    amaciarNormais([{ posicao: v, normal: n }], DOBRA_DA_CASCA);
+    tris.flat().forEach((q, i) => o.c.push(galho ? seca(q.cor) : misturarHex(seca(q.cor), MUSGO, limo(em(i * 3), n[i * 3 + 1]))));
+    for (const p of v) o.v.push(p);
+    for (const p of n) o.n.push(p);
   };
   const bordaDeitada = (borda: readonly Vertice[], depois: boolean, eixo: V3, galho: Galho | null): Anel =>
     anelDe(borda.map((q) => deitar(q, depois, galho)), eixo);
@@ -273,7 +286,8 @@ export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: 
     const rumo = unit(sub(ate, de)), { anel, centro } = bordaDeitada(borda, depois, rumo, galho);
     if (anel.length >= 3) pontaQuebrada(o, anel, centro, rumo, r, 0.05, casca);
   });
-  const eixo = [0, 1, 2, 3, 4, 5].map((s) => (s / 5) * (F.quebra ? xq : L) * 0.94 + 0.05);
-  musgo(o, eixo.map((x): V3 => [x, raioNoEixo(x) * ERGUE_EIXO, 0]), eixo.map((x) => raioNoEixo(x) * 0.9), r, F.musgo);
+  // A almofada inteira cabe na casca: nem no pé nem na quebra ela passa da ponta.
+  const fimDoMusgo = (F.quebra ? xq : L) - 0.3, eixo = [0, 1, 2, 3, 4, 5].map((s) => F.x0 + 0.3 + (s / 5) * (fimDoMusgo - F.x0 - 0.3));
+  musgo(o, eixo.map((x): V3 => [x, raioNoEixo(x) * ERGUE_EIXO, 0]), eixo.map((x) => raioNoEixo(x) * enche(x / L)), r, F.musgo, casca);
   return o.malha();
 }

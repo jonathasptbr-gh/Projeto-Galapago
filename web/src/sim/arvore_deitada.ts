@@ -18,6 +18,7 @@
  */
 import { MEDIDA_RAIZ, Oficina, PREFIXO_CAIDO, PREFIXO_RECENTE, RAIZ, RAIZES_RECENTE, RECENTE, entre, raiz, torrao, type MalhaCaido } from './caidos_malha';
 import { misturarHex } from './cor';
+import { DOBRA_DA_CASCA, amaciarNormais } from './normal_macia';
 import { clamp, smoothstep, sorteio } from './rng';
 import { encaixeDaMalha, pontosNoCorte } from './tronco_grosso';
 import { TAU } from './vec';
@@ -243,11 +244,11 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
 /** O fuste mais grosso (u): perto do raio do contato (`RECENTE.raio`). */
 const FUSTE_MAX = 0.28;
 
-/** O tronco da espécie deitado, com os galhos, de face lisa como o de pé. */
+/** O tronco da espécie deitado, com os galhos, redondo à luz como de pé. */
 export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaDeitada): MalhaCaido {
   const { centros } = centrosDosVertices(tronco.v);
   const nv = tronco.c.length;
-  const v: number[] = new Array(nv * 3), n: number[] = new Array(nv * 3);
+  const v: number[] = new Array(nv * 3), n = new Float32Array(nv * 3);
   for (let i = 0; i < nv; i++) {
     const cx = centros[i * 3], cy = centros[i * 3 + 1], cz = centros[i * 3 + 2];
     const c = pontoDeitado(m, cx, cy, cz, DEITADA.chaoGalho);
@@ -263,9 +264,10 @@ export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[
   for (let i = 0; i < nv; i += 3) {
     const P = (k: number): V3 => [v[(i + k) * 3], v[(i + k) * 3 + 1], v[(i + k) * 3 + 2]];
     const f = unit(cruz(sub(P(2), P(0)), sub(P(1), P(0))));
-    for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) n[(i + k) * 3 + q] = f[q];
+    for (let k = 0; k < 3; k++) n.set(f, (i + k) * 3);
   }
-  return { v, c: tronco.c.slice(), n, tri: nv / 3 };
+  amaciarNormais([{ posicao: v, normal: n }], DOBRA_DA_CASCA);
+  return { v, c: tronco.c.slice(), n: Array.from(n), tri: nv / 3 };
 }
 
 const TERRA = '#46331f';
@@ -358,14 +360,14 @@ function touceira(o: Oficina): { tufos: TufoTouceira[]; cartoes: CartaoTouceira[
     const rad = prato.radial(k);
     const de = daFrente ? prato.em(k, 0.4, -1) : soma(prato.em(k, 0.9, -1), [0.04, 0, 0]);
     const dir: V3 = daFrente ? [-1, rad[1] * 0.6, rad[2] * 0.6] : [-0.4 - 0.35 * r(), rad[1], rad[2]];
-    raiz(o, de, dir, entre(r, inteira.comprimento) * (daFrente ? 0.6 : 0.8), entre(r, inteira.raio), 0.006, {
-      segs: 3, lados: 4, queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, de, dir, entre(r, inteira.comprimento) * (daFrente ? 0.6 : 0.8), entre(r, inteira.raio), {
+      queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   for (let j = 0; j < RAIZES_RECENTE.restos + 1; j++) {
     const k = (j * 4 + 1) % pontas, rad = prato.radial(k);
-    raiz(o, prato.em(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, resto.comprimento), entre(r, resto.raio) * 0.8, 0, {
-      segs: 1, lados: 5, queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, prato.em(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, resto.comprimento), entre(r, resto.raio) * 0.8, {
+      queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   for (let j = 0; j < 7; j++) {
