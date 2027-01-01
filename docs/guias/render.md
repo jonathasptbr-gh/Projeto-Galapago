@@ -48,7 +48,7 @@ Só no Natural: grumos macios que se mesclam, com volume, sem memória de um qua
 - **Chama:** o **leito** é um ladrilho por pedaço de célula, deitado nos cantos do chão e pintado pelo calor do mundo, sem emenda com o do lado.
   Dele sobe a **língua**, de altura sorteada: o pé se abre até a do lado, e cada grumo se estica até o de cima, no rumo em que o vento a deita. Sem leito embaixo não há língua. Do chão para baixo o grumo não pinta (`vH`).
 - **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A comum some logo acima do fogo, e a **alta** sobe e fica depois que ele apaga.
-  A **rasteira** não sai do fogo: nasce no chão em volta da câmera (na próxima, à frente dela), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`). O que esconde e espanta ali se vê, no fogo de qualquer tamanho e depois dele.
+  A **rasteira** não sai do fogo: nasce no chão em volta do foco da câmera (`CASAS`), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`). O que esconde e espanta ali se vê, no fogo de qualquer tamanho e depois dele.
   As que duram guardam lugar (`LUGAR`): o ar parado não as empilha.
 - **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, em duas chamadas com a mesma lista: o leito e, por cima, os grumos.
   A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.

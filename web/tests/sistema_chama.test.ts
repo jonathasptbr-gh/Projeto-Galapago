@@ -78,15 +78,37 @@ describe('a chama e a fumaça no quadro', () => {
     expect(fina).toBeLessThan(0.6 * cheia);
     expect(fina, 'a que espanta já se vê').toBeGreaterThan(0.12);
   });
-  it('na câmera próxima a rasteira cobre até longe para a frente; na de cima, só em volta', () => {
-    const nuvens = (deCima: boolean): number => {
-      const p = palcoDaChama(fogoFalso(), { foco: [40, 0, 60], pitch: -0.3 });
-      (p.camera as { isOrthographicCamera?: boolean }).isOrthographicCamera = deCima;
-      p.regra.em = (_, z) => (z < 31 && z > 28 ? 1 : 0);
-      p.anda(0.9);
-      return p.conta().nuvens;
-    };
-    expect([nuvens(false) > 3, nuvens(true)]).toEqual([true, 0]);
+  it('quem chega depois de o fogo apagar e das nuvens acabarem ainda vê a fumaça que ficou', () => {
+    const f = cordao(), p = palcoDaChama(f);
+    p.regra.em = (x) => (x > 68 ? 1 : 0);
+    p.anda(2);
+    f.apagar();
+    p.anda(26);
+    expect(p.conta().nuvens).toBe(0);
+    for (const o of [p.focus, p.camera.position]) o.x += 32;
+    p.camera.updateMatrixWorld();
+    p.anda(1);
+    expect(p.conta().nuvens).toBeGreaterThan(10);
+    expect(p.cola.visible).toBe(true);
+  });
+  it('a lista leva cada nuvem com o que é dela, do mais longe ao mais perto, e só as que aparecem', () => {
+    const p = palcoDaChama(cordao());
+    p.regra.em = () => 1;
+    p.anda(8);
+    const { nuvens, nuvensNaTela, instancias } = p.conta(), lista = p.lista(), feitios = new Map<number, number>();
+    expect(nuvensNaTela).toBeLessThan(0.8 * nuvens);
+    expect(lista).toHaveLength(instancias);
+    const fundos = lista.map(([x, y, z]) => new THREE.Vector3(x + 40, y, z + 40).applyMatrix4(p.camera.matrixWorldInverse).z), folga = (Math.max(...fundos) - Math.min(...fundos)) / 500;
+    for (let i = 1; i < fundos.length; i++) expect(fundos[i]).toBeGreaterThan(fundos[i - 1] - folga);
+    for (const [, y, , , , , , bolas, , vx, vy, vz] of lista) {
+      if (bolas > -8) continue;
+      feitios.set(bolas, (feitios.get(bolas) ?? 0) + 1);
+      expect(y < 2.6 && vy < 0.3, `rente ao chão: ${y}, ${vy}`).toBe(bolas === -10 || y < 2.6 && vy < 0.3);
+      if (bolas !== -10) continue;
+      expect(vx, 'o vento é de oeste').toBeGreaterThan(2);
+      expect(Math.abs(vz)).toBeLessThan(0.3);
+    }
+    expect([...feitios.keys()].sort()).toEqual([-10, -11, -12]);
   });
   it('do fogo saem a comum, de quatro bolas, e a alta, de três', () => {
     const p = palcoDaChama(cordao());

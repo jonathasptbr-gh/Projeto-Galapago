@@ -319,6 +319,8 @@ export interface FaceDoFogo {
   fere(corpo: CorpoNoFogo): boolean;
   /** Quanta fumaça há ali (0 a 1). Os bichos ela já espanta por conta própria. */
   fumaca(x: number, z: number): number;
+  /** Resta alguma na janela, com fogo ou depois dele. */
+  temFumaca(): boolean;
   /** A chama mais perto e quantas há até `raio` (m). */
   maisPerto(x: number, z: number, raio: number): (PontoPerto & { n: number }) | null;
   /** O fogo não levou a planta. */

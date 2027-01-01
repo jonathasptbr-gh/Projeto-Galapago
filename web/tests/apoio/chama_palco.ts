@@ -45,7 +45,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z) }, regra = { em: (_x: number, _z: number): number => 0 };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z), temFumaca: (): boolean => regra.em !== limpo }, limpo = (_x: number, _z: number): number => 0, regra = { em: limpo };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
     palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },

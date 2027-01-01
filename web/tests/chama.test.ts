@@ -210,6 +210,12 @@ describe('a fumaça', () => {
     expect(comuns.length, 'a cortina em cima do fogo').toBeGreaterThan(30);
     for (const n of comuns) expect(n.vida, 'a comum some logo').toBeLessThanOrEqual(5);
   });
+  it('com fumaça por toda a volta, a rasteira se espaça: não passa de uma a cada 11 m²', () => {
+    const nuvens = new NuvensDeFumaca(new Rng(5)), frio = campoDe(fogoFalso()), chao = chaoDe(fogoFalso());
+    for (let i = 0; i < 8 * 20; i++) nuvens.passo(frio, chao, ar(0), i / 20, 1 / 20);
+    expect(nuvens.vivas.length).toBeGreaterThan(100);
+    expect(nuvens.vivas.length).toBeLessThan((48 * 48) / 11);
+  });
   it('entre um passo e outro ela anda sem salto, e vira com o vento', () => {
     const f = fogoFalso();
     f.acender(40, 40);

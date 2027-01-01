@@ -17,20 +17,16 @@ const LISTA = 1800;
 const MARGEM = 4;
 /** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
-/** Na câmera próxima, a que distância dela para a frente fica o meio do chão que a rasteira cobre (m). */
-const A_FRENTE = 13;
-/** Ligado o Natural, por quanto tempo se procura a fumaça que ficou (s). */
-const PROCURA_S = 1;
 
 export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
   const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
-  const foco = { x: 0, z: 0 }, ar: ArDaFumaca = {
-    foco,
+  const ar: ArDaFumaca = {
+    get foco() { return jogo.camera.rig.focus; },
     leva: (x, z) => { const v = jogo.vento.em(x, z); return { x: v.x * fogoJson.fumaca.leva_ms, y: v.y * fogoJson.fumaca.leva_ms }; },
     regra: (x, z) => jogo.fogo.fumaca(x, z),
   };
-  let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true, procura = 0;
+  let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
 
   /** O campo da janela de agora, com o calor que a anterior tinha. */
   function daqui(): CampoDaChama {
@@ -53,8 +49,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     },
     tela({ modo }: Tela): void {
       ligada = modo === 'natural';
-      // Na volta, a fumaça da regra pode ainda estar no chão, sem fogo: dá tempo de ela aparecer.
-      if (ligada) { procura = PROCURA_S; return; }
+      if (ligada) return;
       // O que ardia agora pode estar apagado na volta: nada fica guardado.
       campo = chao = null;
       nuvens.vivas.length = 0;
@@ -63,21 +58,16 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     /** Depois da câmera, do céu e do vento deste quadro. */
     passo({ dt, tempo }: Quadro): void {
       const { grade } = jogo.fogo, { rig } = jogo.camera, f = rig.focus;
-      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length && procura <= 0)) {
+      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length && !jogo.fogo.temFumaca())) {
         vista.mostrar(null);
         return;
       }
       const c = daqui();
-      procura -= dt;
       sobra = Math.min(sobra + dt, 4 * PASSO_S);
       if (sobra >= PASSO_S) {
         const v = jogo.vento.em(f.x, f.z), k = 1 - Math.exp(-sobra * 2);
         vento.x += (v.x * VENTO_MS - vento.x) * k;
         vento.y += (v.y * VENTO_MS - vento.y) * k;
-        // Na câmera próxima se vê longe só para a frente: a rasteira cobre o chão dali.
-        const { elements: m } = rig.camera.matrixWorld, frente = (rig.camera as Partial<THREE.OrthographicCamera>).isOrthographicCamera ? 0 : -A_FRENTE / Math.max(0.1, Math.hypot(m[8], m[10]));
-        foco.x = f.x + m[8] * frente;
-        foco.z = f.z + m[10] * frente;
         c.passo(grade, sobra);
         nuvens.passo(c, chao!, ar, tempo, sobra);
         vista.calorMudou();

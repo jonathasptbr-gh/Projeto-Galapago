@@ -30,7 +30,9 @@ describe('a fumaça do fogo', () => {
   it.each([1, 7, 42])('nasce das chamas, e o fogo pequeno já esconde quem está em cima dele (semente %i)', (s) => {
     const { fumaca, correr } = comFogo([-64, 16], s);
     expect(fumaca.em(-64 + 24.5, 16 + 24.5)).toBe(0);
+    expect(fumaca.tem).toBe(false);
     correr(8);
+    expect(fumaca.tem).toBe(true);
     expect(fumaca.em(-64 + 24.5, 16 + 24.5)).toBeGreaterThan(0.5);
     expect(fumaca.em(-64 + 4, 16 + 4)).toBe(0);
   });
@@ -43,7 +45,7 @@ describe('a fumaça do fogo', () => {
     correr(9);
     expect(total(fumaca) / antes).toBeCloseTo(Math.exp(-1), 1);
     correr(90);
-    expect([total(fumaca), fumaca.em(24.5, 24.5)]).toEqual([0, 0]);
+    expect([total(fumaca), fumaca.em(24.5, 24.5), fumaca.tem]).toEqual([0, 0, false]);
   });
 
   it('o vento a leva para o lado dele, sem criar nem perder no caminho', () => {

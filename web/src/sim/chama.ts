@@ -261,13 +261,13 @@ export interface ArDaFumaca {
 }
 /** A subida perde força com a altura (por segundo). */
 const CANSA = 0.16;
-export const MAX_NUVENS = 300;
+export const MAX_NUVENS = 340;
 /** O chão que uma nuvem que dura guarda só para si (raio, m). */
 const LUGAR = 2.3;
 /** A rasteira nasce onde não há outra a menos disto (m): com poucas no ar e, no incêndio que enche a tela, com muitas. */
 const VAO = 2.6, VAO_CHEIO = 3.1, CHEIO = [60, 140] as const;
 /** Em volta do foco, o chão que ela cobre: o lado do quadrado, em casas de 2 m, e quantas olha por passo (todas, em dez passos). */
-const CASAS = 20, OLHA = 40;
+const CASAS = 24, OLHA = 58;
 /** O lado da grade em que se procura a vizinha. */
 const LADO_CASAS = 16;
 /** A partir desta parte da vida a que dura se desfaz e já não guarda o lugar. */
@@ -322,7 +322,7 @@ export class NuvensDeFumaca {
     for (const n of vivas) if (n.rasteira) rasteiras++;
     const vao = VAO + (VAO_CHEIO - VAO) * smoothstep(...CHEIO, rasteiras);
     for (let k = 0; k < OLHA; k++) {
-      // Aos saltos (173 não divide as casas), para não nascer em fila.
+      // Aos saltos (173 não tem divisor comum com as casas), para não nascer em fila.
       const casa = (this.vez * 173) % (CASAS * CASAS), x = 2 * (Math.floor(foco.x / 2) - CASAS / 2 + (casa % CASAS) + sorte.next()), z = 2 * (Math.floor(foco.z / 2) - CASAS / 2 + Math.floor(casa / CASAS) + sorte.next());
       this.vez = (this.vez + 1) % (CASAS * CASAS);
       const cx = Math.floor(x - origem[0]), cz = Math.floor(z - origem[1]);
