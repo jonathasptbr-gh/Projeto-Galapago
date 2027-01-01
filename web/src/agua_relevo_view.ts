@@ -91,6 +91,13 @@ export const ESPUMA_BRANCA = 0.7;
  * cor dela sobe (× a luz que a acende), sem mudar forma, cobertura nem movimento.
  */
 export const ESPUMA_BRILHO = 1.18;
+/**
+ * B45d: os riscos orgânicos da correnteza (as linhas que mudam o tempo todo)
+ * vão este tanto da cor da espuma para a da água no pixel — o meio-termo, um
+ * pouco mais suave. Só onde o risco é a espuma do pixel (a da beira, das
+ * pedras e da corredeira fica inteira).
+ */
+export const RISCOS_SUAVE = 0.35;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -750,6 +757,8 @@ uniform float uAguaBrilho;
 uniform float uAguaRaioSol;
 uniform float uAguaRaioLua;
 float aguaEspumaLinha = 0.0;
+// B45d: a parte da espuma que é o risco da correnteza (a cor dele é suavizada).
+float aguaRiscosLinha = 0.0;
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
@@ -1018,14 +1027,29 @@ ${GLSL_CORPO_REFLETIDO}`,
 #else
       const float brava = 0.0;
 #endif
-      // Água branca onde o nível cai rápido (declive na malha); na correnteza mansa, nada.
+      // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
       // R48: na corredeira cheia quem faz a espuma são as cristas.
-      float corr = vFluxoAgua.w;
-      if (rio > 0.001 && corr > 0.01 && brava < 0.999) {
+      if (rio > 0.001 && brava < 0.999) {
+        // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
+        // com a água, mais vivas quanto mais rápida.
+        float corr = vFluxoAgua.w;
+#ifdef AGUA_PLANA
+        // Os riscos dela são outros (COR_DA_AGUA_PLANA); daqui, só a água branca.
+        float r1 = corr > 0.01 ? aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0) : 0.5;
+        const float riscos = 0.0;
+#else
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
-        float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
-        float branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
-        espumaFluxo = branca * rio * (1.0 - 0.55 * brava);
+        float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
+                       (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
+#endif
+        // Corredeira: água branca onde o nível cai rápido (declive na malha).
+        float branca = 0.0;
+        if (corr > 0.01) {
+          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
+          branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
+        }
+        espumaFluxo = max(riscos, branca) * rio * (1.0 - 0.55 * brava);
+        aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
@@ -1150,8 +1174,13 @@ ${LUZ_DA_CORREDEIRA}#endif
     // clara (ESPUMA_BRILHO); a forma e a cobertura não mudam.
     vec3 corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
       * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)}) * ${ESPUMA_BRILHO.toFixed(2)};
+    // B45d: o risco orgânico da correnteza (onde ele é a espuma do pixel)
+    // vai para o meio-termo entre a espuma e a água (RISCOS_SUAVE).
+    float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
+    soRisco *= soRisco;
+    corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
 #ifdef AGUA_MENOR
-    kFundo *= 1.0 - aguaEspumaLinha;
+    kFundo *= mix(1.0, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco, aguaEspumaLinha);
 #endif
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);

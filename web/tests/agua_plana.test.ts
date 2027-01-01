@@ -79,12 +79,15 @@ describe('os programas', () => {
     }
   });
 
-  it('a lâmina plana não lê o fundo nem a cáustica, e o risco custa quatro leituras', () => {
+  it('a lâmina plana não lê o fundo, o espelho nem a cáustica, e o risco custa quatro leituras', () => {
     const f = ramo(compilar(materialAguaRasa()).fragmentShader, true), cor = f.slice(f.indexOf('vec3 outgoingLight ='));
     expect(cor).toContain('planaPinta(planaCampos, planaMargem, aguaEspumaLinha, vTurvoAgua, irr)');
-    expect(cor).not.toMatch(/tAguaFundo|tAguaCaustica|aguaReflexoAstro/);
+    expect(cor).not.toMatch(/tAguaFundo|tAguaCaustica|tEspelho|aguaReflexoAstro/);
     const risco = f.slice(f.indexOf('float planaRisco('), f.indexOf('vec3 outgoingLight ='));
     expect(risco.match(/planaLe\(p/g)).toHaveLength(4);
+    // Os riscos do NATURAL não se somam aos dela.
+    expect(f).toContain('const float riscos = 0.0;');
+    expect(f).not.toContain('float riscos = smoothstep');
   });
 
   it('a linha branca segue a borda que se vê: a margem depois de tudo o que a move', () => {
