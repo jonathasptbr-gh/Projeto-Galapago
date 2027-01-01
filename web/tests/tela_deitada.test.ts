@@ -200,7 +200,7 @@ describe('pinça e giro da tela', () => {
     dedos.baixar(1, { x: 100, y: 500 }, false, 10);
     dedos.baixar(2, { x: 200, y: 500 }, false, 10);
     expect(dedos.soltarPar()).toBe(true);
-    expect(dedos.mover(2, { x: 700, y: 100 })).toEqual({ girarPx: 0, altura: null, doGesto: false });
+    expect(dedos.mover(2, { x: 700, y: 100 })).toEqual({ girarPx: 0, altura: null, doGesto: false, doSegundo: false });
     dedos.soltar(1);
     expect(dedos.soltarPar()).toBe(false);
   });

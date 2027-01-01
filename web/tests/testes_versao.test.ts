@@ -87,6 +87,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')",
       "main.ts: lerPreferencia('galapago-velocidade')", 'sistemas/caminho.ts: lerPreferencia(CHAVE_SENSIBILIDADE)',
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
+      // Com que dedo se joga: o ensaio a leva pelos comandos, sem dedo.
+      'sistemas/caminho.ts: lerPreferencia(CHAVE_CONTROLE)',
       // Só para gravar, e o ensaio não grava (conferido abaixo).
       'main.ts: lerPreferencia(chaveSave(gerente.semente)',
       // A posse do save entre abas: o ensaio nem a toma.
