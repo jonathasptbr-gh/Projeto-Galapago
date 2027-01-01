@@ -242,6 +242,8 @@ export class ChaoDaChama {
     this.cantos.fill(NaN);
   }
   canto(x: number, z: number): number {
+    // Fora da janela não há casa para guardar: a conta cairia na de outra coluna.
+    if (x < 0 || z < 0 || x > this.largura || z * (this.largura + 1) >= this.cantos.length) return this.alturaEm(this.origem[0] + x, this.origem[1] + z);
     const i = z * (this.largura + 1) + x, h = this.cantos[i];
     return h === h ? h : (this.cantos[i] = this.alturaEm(this.origem[0] + x, this.origem[1] + z));
   }
