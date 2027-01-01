@@ -136,8 +136,8 @@ export function comoDeitaCortada(m: MedidaCortada): ComoDeita {
   };
 }
 
-/** Uma peça da cortada: a malha deitada e, na mesma ordem, cada vértice com a árvore ainda de pé (`emPe`, no espaço da deitada). */
-export interface PecaCortada { v: number[]; c: string[]; tri: number; emPe: Float32Array }
+/** Uma peça da cortada: a malha deitada e, na mesma ordem, cada vértice com a árvore ainda de pé (`emPe`, no espaço da deitada; `casca`, no da malha do asset, de onde o desenho da casca sai). */
+export interface PecaCortada { v: number[]; c: string[]; tri: number; emPe: Float32Array; casca: number[] }
 
 /** A árvore em pé no espaço da deitada: o eixo dela é o do pé da deitada. */
 function emPeDe(v: ArrayLike<number>, m: MedidaCortada): Float32Array {
@@ -221,7 +221,7 @@ function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: Medid
 /** O toco, no espaço da árvore em pé: desenha-se com a matriz dela. */
 export function malhaDoToco(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaCortada): Omit<PecaCortada, 'emPe'> {
   const { v, c } = metade(tronco, m, false);
-  return { v, c, tri: c.length / 3 };
+  return { v, c, tri: c.length / 3, casca: v };
 }
 
 /** O tronco deitado, com os galhos, no giro `k`. */
@@ -238,7 +238,7 @@ export function malhaDoTroncoCortado(tronco: { v: ArrayLike<number>; c: readonly
     v[i + 1] = g[1] - (cima.v[i] - centros[i]) * m.k;
     v[i + 2] = g[2] + (cima.v[i + 2] - centros[i + 2]) * m.k;
   }
-  return { v, c: cima.c, tri: cima.c.length / 3, emPe: emPeDe(cima.v, m) };
+  return { v, c: cima.c, tri: cima.c.length / 3, emPe: emPeDe(cima.v, m), casca: girar(cima.v, GIROS - k) };
 }
 
 /**

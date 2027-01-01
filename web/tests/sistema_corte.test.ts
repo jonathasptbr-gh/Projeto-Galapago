@@ -238,6 +238,26 @@ it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: a que o fogo já tinha qu
   expect(cor(volta)).toBeCloseTo(cor(j), 5);
 });
 
+it('a bétula guarda o desenho da casca branca no toco, na queda e no chão; as outras não levam nada a mais', () => {
+  let betulas = 0;
+  for (const [s, x, z] of JANELAS_4_SEMENTES) {
+    const j = jogoEm(s, x, z), dentro = j.cena.vegetacao.arvores.filter((a) => a.x > x + 12 && a.x < x + 68 && a.z > z + 12 && a.z < z + 68), de = (a: ArvoreMapa): string => arvoreDesenhada(casa.asset!, a, s, j.leito)!.tronco;
+    for (const a of [dentro.find((o) => de(o).startsWith('Troncos_Betula')), dentro.find((o) => !de(o).startsWith('Troncos_Betula'))]) {
+      if (!a) continue;
+      const branca = de(a).startsWith('Troncos_Betula');
+      betulas += Number(branca);
+      derrubar(j, a);
+      for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
+      const tem = (m: THREE.Mesh): boolean => m.geometry.hasAttribute('aCasca');
+      expect(tem(caindo(j).find((m) => m.name.includes('Troncos_'))!)).toBe(branca);
+      for (let n = 0; n < 400 && caindo(j).length; n++) j.corte.passo(q);
+      const dela = noChao(j).filter((o) => String(o.userData.malha).endsWith(de(a)));
+      expect(dela.map(tem)).toEqual([branca, branca]);
+    }
+  }
+  expect(betulas).toBeGreaterThan(0);
+});
+
 it('a que deita na água entra no que a correnteza contorna', () => {
   let testadas = 0;
   for (const [s, x, z] of JANELAS_4_SEMENTES) {

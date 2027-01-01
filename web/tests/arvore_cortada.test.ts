@@ -114,6 +114,20 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     }
   });
 
+  it('cada ponto da casca sabe onde estava na malha de pé, em qualquer giro', () => {
+    const de = (v: ArrayLike<number>, i: number): string => [v[i], v[i + 1], v[i + 2]].map((p) => Math.round(p * 1e3) + 0).join(), malha = new Set<string>();
+    for (let i = 0; i < tronco.v.length; i += 3) malha.add(de(tronco.v, i));
+    // (perto do corte a casca se arredonda)
+    const alto = m.corte + 2 * Math.max(...m.discos.map((d) => d.r));
+    for (const k of [0, 3, 7]) {
+      const { casca, v } = malhaDoTroncoCortado(tronco, m, k);
+      expect(casca).toHaveLength(v.length);
+      let n = 0, dela = 0;
+      for (let i = 0; i < casca.length; i += 3) if (casca[i + 1] > alto) { n++; dela += Number(malha.has(de(casca, i))); }
+      expect(dela / n, `giro ${k}`).toBeGreaterThan(0.98);
+    }
+  });
+
   it('o tronco deitado fecha do lado do toco, guarda o tamanho e pousa na altura dele, em qualquer giro', () => {
     for (let k = 0; k < GIROS; k += 3) {
       const { v, tri, emPe } = malhaDoTroncoCortado(tronco, m, k);

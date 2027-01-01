@@ -16,11 +16,16 @@ import { encadearRemendo, remendar } from './remendo';
 /** Faixa do menor canal (linear) da cor do vértice em que a casca é a branca. */
 export const CLARO: readonly [number, number] = [0.22, 0.28];
 
-/** `deitada`: a árvore caída (R37), com o comprimento do tronco em x. */
-export function aplicarCascaBetula(mat: THREE.Material, deitada = false): void {
-  encadearRemendo(mat, deitada ? 'casca-betula-deitada' : 'casca-betula', (shader) => remendar(shader, {
-    verticeDecl: 'varying vec3 vCascaPos;\n',
-    vertice: [['#include <begin_vertex>', `#include <begin_vertex>\n      vCascaPos = position${deitada ? '.yxz' : ''};`]],
+/**
+ * De onde sai o lugar na casca: a posição, na de pé; na caída do mapa (R37), o comprimento do tronco está em x; a cortada e o toco
+ * dela trazem em `aCasca` o lugar que o vértice tinha de pé, e o desenho não muda quando ela tomba.
+ */
+const LUGAR = { emPe: 'position', caida: 'position.yxz', cortada: 'aCasca' } as const;
+
+export function aplicarCascaBetula(mat: THREE.Material, qual: keyof typeof LUGAR = 'emPe'): void {
+  encadearRemendo(mat, qual === 'emPe' ? 'casca-betula' : `casca-betula-${qual}`, (shader) => remendar(shader, {
+    verticeDecl: `${qual === 'cortada' ? 'attribute vec3 aCasca;\n' : ''}varying vec3 vCascaPos;\n`,
+    vertice: [['#include <begin_vertex>', `#include <begin_vertex>\n      vCascaPos = ${LUGAR[qual]};`]],
     fragmentoDecl: `varying vec3 vCascaPos;
 ${glslRuido('ruidoCasca', 'hashCasca')}
 `,
