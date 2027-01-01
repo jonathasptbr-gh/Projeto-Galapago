@@ -42,8 +42,9 @@ import { aguaMenor, aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenhar
 import { CHAVE_DO_TRACO, DECLARA_TRACO, FORCA_DO_FIO, FORCA_DO_TRACO, GLSL_TRACO } from './agua_traco';
 import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
+import { DECLARA_DOBRA, FECHA_DOBRA, GLSL_DOBRA } from './agua_dobra';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
-import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
+import { avancarNado, criarNado, criarRastroNaTela, rastroNaTela, suavizarBracos } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, campoDaCorDoRio, type CorDoRio, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -201,8 +202,11 @@ export const luzAgua = {
   uAguaSplatNeve: { value: new THREE.Vector2(0.18, 0.55) },
   uAguaChuvaCamadas: { value: 2 },
   uAguaMarolas: { value: 1 },
-  uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // O lugar dele, os anéis e o porte (1: o do lobo adulto), que fica depois que ele sai da água.
+  uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 1) },
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
+  /** O rumo dela na água (x, z) e quanto ela nada (`avancarNado`). */
+  uAguaNado: { value: new THREE.Vector3(0, 1, 0) },
   uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
   uAguaEpicentrosN: { value: 0 },
   // (força, idade em s) de cada ponto; força negativa: o anel de uma ação.
@@ -246,7 +250,7 @@ let causticasLigadas = true;
  */
 export interface FluidezQuadro {
   chuva: number;
-  criatura: { x: number; z: number; aneis: number; dirX: number; dirZ: number } | null;
+  criatura: { x: number; z: number; aneis: number; dirX: number; dirZ: number; porte?: number } | null;
   obstaculos: readonly ObstaculoNoCorte[];
   epicentros?: readonly EpicentroAgua[];
   /** A ponta do rastro (o corpo agora) e o relógio da água. */
@@ -256,23 +260,27 @@ export interface FluidezQuadro {
   patas?: readonly number[];
 }
 
-const rastroV = criarRastroNaTela();
+const rastroV = criarRastroNaTela(), nado = criarNado();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
   const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
+  // O Artístico fica com o V de sempre.
+  if (!aguaPlanaLigada()) suavizarBracos(rastroV);
   luzAgua.uAguaEpicentrosN.value = n;
   for (let i = 0; i < n; i++) {
     luzAgua.uAguaEpicentros.value[i].fromArray(p, i * 4);
     luzAgua.uAguaEpicentrosDir.value[i].set(info[i * 2] * DESTAQUE_RASTRO, info[i * 2 + 1]);
   }
   luzAgua.uAguaBracosCaixa.value.set(caixa[0], caixa[1], caixa[2]);
+  avancarNado(nado, f.ponta ?? null, (f.criatura?.aneis ?? 0) > 0, f.tempo ?? luzAgua.uAguaTempo.value);
+  luzAgua.uAguaNado.value.set(nado.x, nado.z, nado.quanto);
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
   luzAgua.uAguaChuva.value = clamp01(f.chuva);
   const c = f.criatura;
   if (c) {
-    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, 0);
+    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, c.porte ?? 1);
     const l = Math.hypot(c.dirX, c.dirZ);
     if (l > 1e-4) luzAgua.uAguaCriaturaDir.value.set(c.dirX / l, c.dirZ / l);
     // As patas só valem com anéis (o shader as lê dentro de `uAguaCriatura.z > 0`).
@@ -705,7 +713,7 @@ ${VERTICE_CORREDEIRA}#endif
       .replace(
         '#include <common>',
         `#include <common>
-${NO_QUADRADO}${DECLARA_AGUA_MENOR}${DECLARA_TRACO}varying vec2 vAguaXZ;
+${NO_QUADRADO}${DECLARA_AGUA_MENOR}${DECLARA_TRACO}${DECLARA_DOBRA}varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
 #ifdef BEIRA_VIVA
@@ -768,6 +776,7 @@ uniform float uAguaChuvaCamadas;
 uniform float uAguaMarolas;
 uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
+uniform vec3 uAguaNado;
 uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
 uniform float uAguaEpicentrosN;
 uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
@@ -832,9 +841,10 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
 #endif
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
 }
-${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}#ifndef AGUA_MENOR
-#ifdef ${CHAVE_DO_TRACO}
-${GLSL_TRACO}#endif
+${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}#ifdef ${CHAVE_DO_TRACO}
+${GLSL_TRACO}#ifndef AGUA_MENOR
+${GLSL_DOBRA}vec4 rastroNovo = vec4(0.0);
+#endif
 #endif
 uniform vec3 uAguaBracosCaixa;
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
@@ -1053,13 +1063,15 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         // quatro patas (ossos do modelo), discretos; no Natural o traço contorna o corpo.
         vec2 rel = vAguaXZ - uAguaCriatura.xy;
         vec2 p = vec2(dot(rel, uAguaCriaturaDir), dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
-        float borda = (length(p / vec2(0.5, 0.22)) - 1.0) * 0.22;
+        float porte = uAguaCriatura.w, borda = (length(p / (vec2(0.5, 0.22) * porte)) - 1.0) * 0.22 * porte;
         float patas = min(min(length(vAguaXZ - uAguaPatas[0].xy), length(vAguaXZ - uAguaPatas[0].zw)),
                           min(length(vAguaXZ - uAguaPatas[1].xy), length(vAguaXZ - uAguaPatas[1].zw))) - 0.06;
         float curto = max(aguaAneisContato(borda, uAguaTempo, 1.0, 0.16), aguaAneisContato(patas, uAguaTempo, 1.2, 0.14));
         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
 #ifdef ${CHAVE_DO_TRACO}
-        tracoObjeto = min(tracoObjeto, aguaTracoContato(borda, 0.22, uAguaCriatura.z));
+        tracoCorpo = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z);
+        // Nadando, encolhe para dentro do corpo: somar distância encheria o miolo de branco ao parar.
+        tracoContorno = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z * (1.0 - uAguaNado.z));
 #endif
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
@@ -1074,7 +1086,7 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
 ${PEDRA_NA_CORREDEIRA}#endif
 ${LACO_OBSTACULOS}#ifdef BEIRA_VIVA
 ${ESPUMA_DA_CORREDEIRA}#endif
-      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+${FECHA_DOBRA}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
   }`,
       )
@@ -1135,6 +1147,12 @@ ${LUZ_DA_CORREDEIRA}#endif
     kFundo = transm * (1.0 + caustica * 0.65);
     outgoingLight = corpoAgua * (1.0 - transm);
 #else
+#ifdef ${CHAVE_DO_TRACO}
+    {
+      vec2 andaN = vec2(dFdx(dobraN), dFdy(dobraN)), andaP = fwidth(vAguaXZ);
+      rastroNovo = aguaRastro(dobraN, dobraForca, trilhaForca, andaN, max(andaP.x, andaP.y), vAguaXZ, vFluxoAgua.xyz, uAguaTempo);
+    }
+#endif
     if (uAguaRefracao > 0.5) {
       // Refração: o leito (a cena opaca, copiada antes da 1ª lâmina) visto
       // através da superfície ondulada; o desvio cresce com a profundidade.
@@ -1144,6 +1162,9 @@ ${LUZ_DA_CORREDEIRA}#endif
       // água ao lado, um vulto ondulando no contorno dele.
       vec2 desvio = normalAgua.xz * uAguaRefracaoForca * clamp(profAgua * 5.0, 0.0, 1.0);
       vec2 uvFundo = gl_FragCoord.xy / uAguaTela;
+#ifdef ${CHAVE_DO_TRACO}
+      desvio += rastroNovo.xy / uAguaTela;
+#endif
       vec4 fundoAqui = texture2D(tAguaFundo, uvFundo);
       vec4 fundoDesv = texture2D(tAguaFundo, uvFundo + desvio);
       vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
@@ -1234,7 +1255,7 @@ ${LUZ_DA_CORREDEIRA}#endif
 #else
     traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
 #endif
-    outgoingLight = mix(outgoingLight, aguaCorDoTraco(uAguaLuz), ${FORCA_DO_TRACO} * traco);
+    outgoingLight = mix(outgoingLight * (1.0 - rastroNovo.z), aguaCorDoTraco(uAguaLuz), ${FORCA_DO_TRACO} * max(traco, rastroNovo.w));
   }
 #endif
 #endif

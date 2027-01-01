@@ -12,7 +12,7 @@ const DA_MARGEM = [0.04, 0.53] as const, DO_OBJETO = 0.16;
 /** Os traços da correnteza: o lado (u) das duas grades em que nascem, a parte das células com um, a meia largura (u) e a vida (s). */
 const FIO = { lado: ['2.4', '1.9'], parte: '0.42', meia: '0.02', vida: 2.6 } as const;
 /** O maior valor de cada distância que cabe no alvo de 8 bits (u). A da margem tem de passar da faixa. */
-export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.5;
+export const MARGEM_MAX_NO_ALVO = 0.6, OBJETO_MAX_NO_ALVO = 0.25;
 
 /**
  * No programa que calcula a água: a distância ao objeto mais perto, que os laços do contato baixam; 1: longe.

@@ -19,6 +19,7 @@ export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7, pont
     }`, ['BEIRA_VIVA', CHAVE_DO_TRACO]).por({
     uAguaObstSeg: [...seg.slice(0, 4), ...zeros((MAX_OBSTACULOS_AGUA - 1) * 4)],
     uAguaObstFlu: [forca, 0, v, seg[4], ...zeros((MAX_OBSTACULOS_AGUA - 1) * 4)],
+    vTurvoAgua: 0, vMargemAgua: 9, vProfAgua: 9,
     uAguaObstPonta: [...ponta, ...zeros((MAX_OBSTACULOS_AGUA - 1) * 3)],
   });
   const ponto = (x: number, z: number, t = 3): number[] => g.por({ vAguaXZ: [x, z], uAguaTempo: t }).funcao<number[]>('alvo')([1, 0], v > 0 ? 1 : 0, v);

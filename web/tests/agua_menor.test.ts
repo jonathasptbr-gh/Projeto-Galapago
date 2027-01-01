@@ -93,7 +93,7 @@ describe('os materiais', () => {
       'outgoingLight = corpoAgua * (1.0 - transm);', 'outgoingLight = fundo * transm + corpoAgua * (1.', 'outgoingLight = corpoAgua + irradAgua * caustica',
       'outgoingLight = mix(outgoingLight, corEspuma, ag', 'outgoingLight = (refletido * forcaRef + outgoing', 'outgoingLight += brilho * aguaEspelha.y * semEsp',
       // Só na água cheia: no alvo menor quem o risca é a lâmina que compõe.
-      'outgoingLight = mix(outgoingLight, aguaCorDoTrac',
+      'outgoingLight = mix(outgoingLight * (1.0 - rastr',
     ]);
   });
 });

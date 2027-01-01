@@ -348,9 +348,9 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
     {
-      // Sai a conta dele e a quarta cor do alvo em 1/3, que só ele usa: é o que ela pesa na memória da placa.
+      // Sai a conta deles e a quarta cor do alvo em 1/3, que só eles usam: é o que ela pesa na memória da placa.
       id: 'agua-traco',
-      rotulo: 'água: o traço branco da beira e a cor a mais do alvo dele',
+      rotulo: 'água: o traço branco, o rastro novo e a cor a mais do alvo deles',
       aplicar: tirarTraco,
     },
   ];
