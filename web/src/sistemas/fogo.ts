@@ -153,6 +153,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     guardar: () => (grade ? queimada.texto(grade) : ''),
     fere: (corpo) => queimadura.fere(corpo, queimando),
     fumaca: (x: number, z: number) => fumaca?.em(x, z) ?? 0,
+    temFumaca: () => fumaca?.tem ?? false,
     maisPerto(x: number, z: number, raio: number) {
       const f = daqui();
       return fogoMaisPerto(f.origem, f.largura, f.calor, f.quentes(), x, z, raio);

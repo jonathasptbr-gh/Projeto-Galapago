@@ -103,6 +103,11 @@ export class Fumaca {
     return c >= 0 && l >= 0 && c < this.colunas && l < this.linhas ? this.densidade[l * this.colunas + c] : 0;
   }
 
+  /** Resta alguma na janela. */
+  get tem(): boolean {
+    return this.ha;
+  }
+
   /** Quanta fumaça há no ponto de mundo (0: ar limpo; 1: não se vê nada dentro). */
   em(x: number, z: number): number {
     if (!this.ha) return 0;

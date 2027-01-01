@@ -44,10 +44,16 @@ Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `chama_view.ts`
 
 Só no Natural: grumos macios que se mesclam, com volume, sem memória de um quadro ao outro. Só leem o [fogo](clima.md#fogo).
 
-- **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), onde nasceu cada nuvem e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo. O pedaço de célula tem leito, línguas de alturas sorteadas e soltos; um ruído abre as falhas e entorta a frente.
-- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, numa chamada só. A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.
-- **Teto:** quanto mais fogo à vista ou mais longe, menos grumos e maiores (`NIVEIS`), até um pedaço por célula. A fumaça abre onde taparia o fogo, e o grumo colado à câmera some.
-- **Armadilhas:** a cor entra na mistura já vezes o alfa, senão a borda escurece. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
+- **Processador:** onde arde (`CampoDaChama`, `PASSO_S`), as nuvens e a ordem, de trás para a frente. **Vértice:** o movimento de cada grumo; um ruído abre as falhas e entorta a frente.
+- **Chama:** o **leito** é um ladrilho por pedaço de célula, deitado nos cantos do chão e pintado pelo calor do mundo, sem emenda com o do lado.
+  Dele sobe a **língua**, de altura sorteada: o pé se abre até a do lado, e cada grumo se estica até o de cima, no rumo em que o vento a deita. Sem leito embaixo não há língua. Do chão para baixo o grumo não pinta (`vH`).
+- **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A comum some logo acima do fogo, e a **alta** sobe e fica depois que ele apaga.
+  A **rasteira** não sai do fogo: nasce no chão em volta do foco da câmera (`CASAS`), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`). O que esconde e espanta ali se vê, no fogo de qualquer tamanho e depois dele.
+  As que duram guardam lugar (`LUGAR`): o ar parado não as empilha.
+- **Quadro à parte,** com 1/`FATOR_DA_CHAMA` do lado da tela, em duas chamadas com a mesma lista: o leito e, por cima, os grumos.
+  A camada que o cola vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa dela (`nevoa`) e soma o clarão e a luz no chão.
+- **Teto:** quanto mais fogo à vista ou mais longe, menos grumos e maiores (`NIVEIS`), até um pedaço por célula. A fumaça abre onde taparia o fogo, e o grumo colado à câmera some. Nada se abre para mostrar animal nem inimigo (decidido pelo operador).
+- **Armadilhas:** o leito vai antes de todos os grumos, senão o ladrilho da frente corta o pé da língua de trás. A cor entra na mistura já vezes o alfa, senão a borda escurece. O alvo da tela corta número negativo: escurecer ali é pelo alfa (`uToma`).
 
 **Conferir:** testes `chama` e `sistema_chama`; o tempo de processador, no bench `chama_cpu`.
 

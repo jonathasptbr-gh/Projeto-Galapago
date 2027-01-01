@@ -31,13 +31,102 @@ describe('a chama e a fumaça no quadro', () => {
     expect(p.conta().instancias).toBeGreaterThan(4 * 12);
     expect(p.conta().nuvens).toBeGreaterThan(0);
     f.apagar();
-    p.anda(1);
-    expect(p.cola.visible).toBe(true);
-    p.anda(6);
+    p.anda(8);
+    expect(p.conta().nuvens, 'a do alto fica').toBeGreaterThan(0);
+    p.anda(17);
+    expect(p.conta().nuvens).toBe(0);
     expect(p.cola.visible).toBe(false);
     const parou = p.pintou.vezes;
     p.anda(1);
     expect(p.pintou.vezes).toBe(parou);
+  });
+  it('o leito vai antes dos grumos, com um ladrilho para cada pedaço da lista', () => {
+    const p = palcoDaChama(cordao());
+    p.anda(2);
+    const n = p.conta().instancias;
+    expect(n).toBeGreaterThan(40);
+    expect(p.pintou.ordem).toEqual([['chama-leito', n], ['chama-grumos', n]]);
+  });
+  it('a fumaça da regra se vê no lugar dela, mesmo longe do fogo e sem ele, e tão cheia quanto ela é', () => {
+    const forcas = (quanta: number): number[] => {
+      const p = palcoDaChama(fogoFalso(160, 80, [1000, -500]), { foco: [1040, 0, -460] }), onde = { x: 1043, z: -466 };
+      p.anda(3);
+      expect(p.cola.visible).toBe(false);
+      // Ela ficou no chão, sem fogo, enquanto o Artístico estava na tela.
+      p.chama.tela({ modo: 'artistico', largura: 1, altura: 1, toque: true });
+      p.regra.em = (x, z) => (Math.hypot(x - onde.x, z - onde.z) < 3.5 ? quanta : 0);
+      p.chama.tela({ modo: 'natural', largura: 1, altura: 1, toque: true });
+      const olhar = (): number[][] => {
+        p.anda(3);
+        const nuvens = p.lista();
+        expect(nuvens.length).toBeGreaterThan(1);
+        for (const [x, y, z, , , , , bolas] of nuvens) {
+          expect(bolas, 'duas bolas a menos que a comum').toBe(-10);
+          expect(y).toBeLessThan(2);
+          expect(Math.hypot(x + Math.round(p.focus.x) - onde.x, z - 460 - onde.z)).toBeLessThan(3.5 + 3);
+        }
+        return nuvens;
+      };
+      olhar();
+      // A câmera anda, e a fumaça de lá também aparece.
+      for (const o of [onde, p.focus, p.camera.position]) o.x += 60;
+      p.camera.updateMatrixWorld();
+      return olhar().map((n) => n[6]);
+    };
+    const cheia = Math.max(...forcas(1)), fina = Math.max(...forcas(0.25));
+    expect(cheia).toBeGreaterThan(0.5);
+    expect(fina).toBeLessThan(0.6 * cheia);
+    expect(fina, 'a que espanta já se vê').toBeGreaterThan(0.12);
+  });
+  it('quem chega depois de o fogo apagar e das nuvens acabarem ainda vê a fumaça que ficou', () => {
+    const f = cordao(), p = palcoDaChama(f);
+    p.regra.em = (x) => (x > 68 ? 1 : 0);
+    p.anda(2);
+    f.apagar();
+    p.anda(26);
+    expect(p.conta().nuvens).toBe(0);
+    for (const o of [p.focus, p.camera.position]) o.x += 32;
+    p.camera.updateMatrixWorld();
+    p.anda(1);
+    expect(p.conta().nuvens).toBeGreaterThan(10);
+    expect(p.cola.visible).toBe(true);
+  });
+  it('a rasteira cobre por igual os quatro lados do foco', () => {
+    const nuvens = [[0, 20], [0, -20], [20, 0], [-20, 0]].map(([dx, dz]) => {
+      const p = palcoDaChama(fogoFalso());
+      p.regra.em = (x, z) => (Math.hypot(x - 40 - dx, z - 40 - dz) < 4 ? 1 : 0);
+      p.anda(2);
+      return p.conta().nuvens;
+    });
+    expect(Math.min(...nuvens)).toBeGreaterThan(2);
+  });
+  it('a lista leva cada nuvem com o que é dela, do mais longe ao mais perto, e só as que aparecem', () => {
+    const p = palcoDaChama(cordao());
+    // De lado: a ordem depende de x e de z.
+    p.camera.position.x += 11;
+    p.camera.lookAt(p.focus);
+    p.camera.updateMatrixWorld();
+    p.regra.em = () => 1;
+    p.anda(8);
+    const { nuvens, nuvensNaTela, instancias } = p.conta(), lista = p.lista(), feitios = new Map<number, number>();
+    expect(nuvensNaTela).toBeLessThan(0.8 * nuvens);
+    expect(lista).toHaveLength(instancias);
+    const fundos = lista.map(([x, y, z]) => new THREE.Vector3(x + 40, y, z + 40).applyMatrix4(p.camera.matrixWorldInverse).z), folga = (Math.max(...fundos) - Math.min(...fundos)) / 500;
+    for (let i = 1; i < fundos.length; i++) expect(fundos[i]).toBeGreaterThan(fundos[i - 1] - folga);
+    for (const [, y, , , , , , bolas, , vx, vy, vz] of lista) {
+      if (bolas > -8) continue;
+      feitios.set(bolas, (feitios.get(bolas) ?? 0) + 1);
+      expect(y < 2.6 && vy < 0.3, `rente ao chão: ${y}, ${vy}`).toBe(bolas === -10 || y < 2.6 && vy < 0.3);
+      if (bolas !== -10) continue;
+      expect(vx, 'o vento é de oeste').toBeGreaterThan(2);
+      expect(Math.abs(vz)).toBeLessThan(0.3);
+    }
+    expect([...feitios.keys()].sort()).toEqual([-10, -11, -12]);
+  });
+  it('do fogo saem a comum, de quatro bolas, e a alta, de três', () => {
+    const p = palcoDaChama(cordao());
+    p.anda(4);
+    expect([...new Set(p.lista().map((n) => n[7]).filter((w) => w < -8))].sort()).toEqual([-11, -12]);
   });
   it('no Artístico não aparece, nem com o fogo aceso, e volta com o Natural', () => {
     const p = palcoDaChama(cordao());
@@ -89,7 +178,7 @@ describe('a chama e a fumaça no quadro', () => {
     f.acender(4, 4);
     const longe = palcoDaChama(f, { foco: [60, 0, 60] });
     longe.anda(0.2);
-    expect(longe.conta().instancias).toBe(longe.conta().nuvens);
+    expect(longe.conta().instancias).toBe(longe.conta().nuvensNaTela);
     const perto = palcoDaChama(cordao(2));
     perto.anda(0.5);
     const [x0, y0, x1, y1] = perto.conta().caixa;
@@ -118,7 +207,7 @@ describe('a chama e a fumaça no quadro', () => {
       f.acender(49, 40);
       const p = palcoDaChama(f);
       p.anda(0.2);
-      expect(p.conta().instancias).toBe(0);
+      expect(p.conta().instancias, 'só a fumaça').toBe(p.conta().nuvensNaTela);
       expect(p.cola.visible).toBe(true);
       const g = cordao(2), so = palcoDaChama(g, { altura: 45 });
       so.anda(2);
@@ -149,10 +238,10 @@ describe('a chama e a fumaça no quadro', () => {
     f.acender({ x: 24, y: 24 }, VERAO);
     corre(6);
     expect(p.conta().instancias).toBeGreaterThan(20);
-    // Longe, a fumaça que estava no ar acaba; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
+    // Longe, só a fumaça alta que estava no ar ainda dura; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
     ir(640);
     corre(8);
-    expect(p.cola.visible).toBe(false);
+    expect(p.conta().instancias, 'nenhuma chama').toBe(p.conta().nuvensNaTela);
     ir(0);
     expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
     p.anda(0, 1);
@@ -179,7 +268,7 @@ describe('a chama e a fumaça no quadro', () => {
   it('a língua alta da árvore cabe na camada, deitada pelo vento', () => {
     const f = cordao(2), dentro = (): boolean => {
       const p = palcoDaChama(f, { altura: 90, pitch: -0.6 });
-      p.anda(3);
+      p.anda(1);
       const [x0, , x1, y1] = p.conta().caixa, q = new THREE.Vector3(40 + 0.96 * 10, 8.5, 40.5).project(p.camera);
       return q.x > x0 && q.x < x1 && q.y < y1;
     };

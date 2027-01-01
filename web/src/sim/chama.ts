@@ -2,11 +2,12 @@
  * O CAMPO DA CHAMA (VF1d): o que o desenho dos grumos lê do fogo. Só conta, sem regra de jogo e sem nada do desenho:
  *  - `CampoDaChama`: o calor de cada célula, macio no espaço e no tempo, e a luz que ele espalha no chão;
  *  - `listarChama`: os pedaços de meia célula que ardem à vista, com a altura do chão e a raiz puxada para o meio do calor;
- *  - `NuvensDeFumaca`: onde cada nuvem nasceu; o lugar dela em qualquer instante é conta pura;
+ *  - `NuvensDeFumaca`: as nuvens, levadas pelo vento da fumaça da regra (`sim/fumaca`); a rasteira só se vê onde a da regra está;
  *  - `ordenarPorFundo`: de trás para a frente, por contagem.
  * O movimento de cada grumo é do vértice (`chama_view`): aqui nada anda por quadro.
  */
 import type { Fogo } from './fogo';
+import { FUMACA_ESCONDE } from './fumaca';
 import { ruidoValor } from './mapa/ruido';
 import { type Rng, clamp, sementeDaCelula, smoothstep } from './rng';
 
@@ -165,8 +166,10 @@ function media(de: Float32Array, para: Float32Array, inicio: number, passo: numb
   }
 }
 
-/** Números por pedaço na lista: centro (x, y, z), lados (sx, sz), inclinação do chão (gx, gz), porte, ânimo, semente. */
-export const CAMPOS = 10;
+/** Números por pedaço na lista: centro (x, y, z), lados (sx, sz), inclinação do chão (gx, gz), porte, ânimo, semente, ladrilho, torção do chão. */
+export const CAMPOS = 12;
+/** O ladrilho num número só: a meia célula em x e em z, a partir da base, cada uma somada à metade disto (exato em 32 bits). */
+export const LADRILHOS = 2048;
 
 /** O chão das chamas: a altura nos cantos das células, lida uma vez por canto. */
 export class ChaoDaChama {
@@ -222,38 +225,145 @@ export function listarChama(campo: CampoDaChama, chao: ChaoDaChama, tempo: numbe
       para[p + 7] = porte[o];
       para[p + 8] = animo;
       para[p + 9] = sementeDaCelula(wx * 2 + (k & 1), wz * 2 + (k >> 1), 11) / 4294967296;
+      // O leito não segue a raiz: ladrilha o chão, para ser um só de uma célula à outra.
+      para[p + 10] = (bx * 2 + (k & 1) + LADRILHOS / 2) * LADRILHOS + bz * 2 + (k >> 1) + LADRILHOS / 2;
+      para[p + 11] = h00 - h10 - h01 + h11;
     }
   }
   return n;
 }
 
-/** Uma nuvem de fumaça: onde nasceu e como anda. */
+/** Uma nuvem de fumaça: onde estava no último passo e como anda. */
 export interface Nuvem {
-  readonly x: number; readonly y: number; readonly z: number;
-  /** Quando nasceu, no relógio de quem as guarda. */
+  x: number; readonly y: number; z: number;
+  /** Quando nasceu e o último passo dela, no relógio de quem as guarda. */
   readonly em: number;
+  visto: number;
   readonly vida: number;
-  readonly vx: number; readonly vy: number; readonly vz: number;
+  vx: number; readonly vy: number; vz: number;
+  /** Quanto do vento a leva e para que lado se abre (m/s). */
+  readonly leva: number; readonly abreX: number; readonly abreZ: number;
   readonly r0: number; readonly r1: number;
   readonly forca: number;
   readonly semente: number;
+  /** A que fica rente ao chão: só se vê onde a fumaça da regra está. */
+  readonly rasteira: boolean;
+  /** A rasteira e a alta: ficam no ar muito depois da comum. */
+  readonly dura: boolean;
+  /** Quanto dela se vê (0..1). */
+  densa: number;
+}
+/** O ar em que a fumaça anda: em volta de que ponto a rasteira cobre o chão, para onde ela vai (m/s) e quanta a da regra tem no ponto (0..1). */
+export interface ArDaFumaca {
+  readonly foco: { readonly x: number; readonly z: number };
+  leva(x: number, z: number): { readonly x: number; readonly y: number };
+  regra(x: number, z: number): number;
 }
 /** A subida perde força com a altura (por segundo). */
-const CANSA = 0.2;
-export const MAX_NUVENS = 220;
+const CANSA = 0.16;
+export const MAX_NUVENS = 340;
+/** O chão que uma nuvem que dura guarda só para si (raio, m). */
+const LUGAR = 2.3;
+/** A rasteira nasce onde não há outra a menos disto (m): com poucas no ar e, no incêndio que enche a tela, com muitas. */
+const VAO = 2.6, VAO_CHEIO = 3.1, CHEIO = [60, 140] as const;
+/** Em volta do foco, o chão que ela cobre: o lado do quadrado, em casas de 2 m, e quantas olha por passo (todas, em dez passos). */
+const CASAS = 24, OLHA = 58;
+/** O lado da grade em que se procura a vizinha. */
+const LADO_CASAS = 16;
+/** A partir desta parte da vida a que dura se desfaz e já não guarda o lugar. */
+const VELHA = 0.7;
+/** Da fumaça da regra, quanto a rasteira começa a mostrar e com quanto aparece inteira: antes de ela espantar, e onde esconde. */
+const REGRA_VISTA = [0.08, FUMACA_ESCONDE] as const;
 
 export class NuvensDeFumaca {
   readonly vivas: Nuvem[] = [];
   private sobra = 0;
+  private vez = 0;
+  /** A primeira nuvem de cada casa de `VAO_CHEIO` m em volta do foco e a seguinte de cada uma, contadas de 1 (0: acabou). */
+  private readonly casas = new Uint16Array(LADO_CASAS * LADO_CASAS);
+  private readonly seguinte = new Uint16Array(MAX_NUVENS + 1);
   constructor(private readonly sorte: Rng) {}
 
-  /** Solta as nuvens de `dt` s sobre o campo que arde e tira as que acabaram. */
-  passo(campo: CampoDaChama, chao: ChaoDaChama, vento: { x: number; y: number }, tempo: number, dt: number): void {
-    const { vivas, sorte } = this;
-    for (let i = vivas.length - 1; i >= 0; i--) if (tempo - vivas[i].em >= vivas[i].vida) vivas.splice(i, 1);
+  /** A casa do ponto na linha ou na coluna; quem passa da borda conta na última. */
+  private casaDe(v: number, foco: number): number {
+    return clamp(Math.floor((v - foco) / VAO_CHEIO) + LADO_CASAS / 2, 0, LADO_CASAS - 1);
+  }
+
+  /** Há uma do mesmo feitio, das que duram e já entraram nas casas, a menos de `perto` m (até `VAO_CHEIO`): o ar parado não empilha fumaça. */
+  private haOutra(x: number, z: number, rasteira: boolean, perto: number, foco: ArDaFumaca['foco']): boolean {
+    const a = this.casaDe(x, foco.x), b = this.casaDe(z, foco.z);
+    for (let l = Math.max(0, b - 1); l <= Math.min(LADO_CASAS - 1, b + 1); l++) for (let c = Math.max(0, a - 1); c <= Math.min(LADO_CASAS - 1, a + 1); c++) {
+      for (let k = this.casas[l * LADO_CASAS + c]; k; k = this.seguinte[k]) {
+        const o = this.vivas[k - 1];
+        if (o.rasteira === rasteira && (o.x - x) ** 2 + (o.z - z) ** 2 < perto * perto) return true;
+      }
+    }
+    return false;
+  }
+
+  /** A `i` entra na casa dela, se é das que guardam o lugar. */
+  private guardar(i: number, tempo: number, foco: ArDaFumaca['foco']): void {
+    const n = this.vivas[i];
+    if (!n.dura || tempo - n.em >= VELHA * n.vida) return;
+    const casa = this.casaDe(n.z, foco.z) * LADO_CASAS + this.casaDe(n.x, foco.x);
+    this.seguinte[i + 1] = this.casas[casa];
+    this.casas[casa] = i + 1;
+  }
+
+  /** Quanto a rasteira se vê no ponto: tanto quanto a da regra, e nada longe do foco, onde só ocuparia lugar. */
+  private rasteiraEm(x: number, z: number, { foco, regra }: ArDaFumaca): number {
+    return Math.max(Math.abs(x - foco.x), Math.abs(z - foco.z)) > CASAS + 3 ? 0 : smoothstep(...REGRA_VISTA, regra(x, z));
+  }
+
+  /** A rasteira nasce onde a fumaça da regra está e nenhuma cobre, longe do fogo ou depois dele: em volta do foco, o que esconde e espanta se vê. */
+  private cobrir(campo: CampoDaChama, chao: ChaoDaChama, ar: ArDaFumaca, tempo: number): void {
+    const { vivas, sorte } = this, { foco } = ar, { macio, largura: L, altura: A, origem } = campo;
+    let rasteiras = 0;
+    for (const n of vivas) if (n.rasteira) rasteiras++;
+    const vao = VAO + (VAO_CHEIO - VAO) * smoothstep(...CHEIO, rasteiras);
+    for (let k = 0; k < OLHA; k++) {
+      // Aos saltos (173 não tem divisor comum com as casas), para não nascer em fila.
+      const casa = (this.vez * 173) % (CASAS * CASAS), x = 2 * (Math.floor(foco.x / 2) - CASAS / 2 + (casa % CASAS) + sorte.next()), z = 2 * (Math.floor(foco.z / 2) - CASAS / 2 + Math.floor(casa / CASAS) + sorte.next());
+      this.vez = (this.vez + 1) % (CASAS * CASAS);
+      const cx = Math.floor(x - origem[0]), cz = Math.floor(z - origem[1]);
+      if (vivas.length >= MAX_NUVENS || cx < 0 || cz < 0 || cx >= L || cz >= A || macio[cz * L + cx] > ACESO) continue;
+      if (this.rasteiraEm(x, z, ar) < 0.2 || this.haOutra(x, z, true, vao, foco)) continue;
+      const v = ar.leva(x, z), lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0, 0.15), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
+      vivas.push({
+        x, z, y: chao.canto(cx, cz) + sorte.range(0.4, 0.9), em: tempo, visto: tempo, vida: sorte.range(11, 17), vx: v.x + abreX, vz: v.y + abreZ, vy: sorte.range(0.08, 0.26), leva: 1, abreX, abreZ,
+        r0: sorte.range(0.6, 0.9), r1: sorte.range(1.9, 2.5), forca: sorte.range(0.6, 0.85), semente: sorte.next(), rasteira: true, dura: true, densa: 0,
+      });
+      this.guardar(vivas.length - 1, tempo, foco);
+    }
+  }
+
+  /** Leva as nuvens por `dt` s, tira as que acabaram e solta as novas sobre o campo que arde. */
+  passo(campo: CampoDaChama, chao: ChaoDaChama, ar: ArDaFumaca, tempo: number, dt: number): void {
+    const { vivas, sorte } = this, segue = 1 - Math.exp(-dt * 1.5), mostra = 1 - Math.exp(-dt * 2.5);
+    this.casas.fill(0);
+    // Da mais velha à mais nova: cada uma só acha as que chegaram antes dela, e é ela que cede.
+    let ficam = 0;
+    for (const n of vivas) {
+      const quanto = n.dura && this.haOutra(n.x, n.z, n.rasteira, LUGAR, ar.foco) ? 0 : n.rasteira ? this.rasteiraEm(n.x, n.z, ar) : 1;
+      if (tempo - n.em >= n.vida || (quanto === 0 && n.densa < 0.02)) continue;
+      n.x += n.vx * (tempo - n.visto);
+      n.z += n.vz * (tempo - n.visto);
+      n.visto = tempo;
+      const v = ar.leva(n.x, n.z);
+      n.vx += (v.x * n.leva + n.abreX - n.vx) * segue;
+      n.vz += (v.y * n.leva + n.abreZ - n.vz) * segue;
+      n.densa += (quanto - n.densa) * mostra;
+      vivas[ficam] = n;
+      this.guardar(ficam++, tempo, ar.foco);
+    }
+    vivas.length = ficam;
+    this.cobrir(campo, chao, ar, tempo);
     if (campo.vazio || campo.total <= 0) { this.sobra = 0; return; }
     const { total, macio, porte, largura: L, caixa, origem } = campo;
-    this.sobra += dt * Math.min(48, 5 + total * 0.8) * Math.min(1, total * 0.8);
+    // No vento a alta se espalha por mais céu: sai mais, para não virar tufo solto.
+    const sopro = ar.leva(origem[0] + (caixa[0] + caixa[2]) / 2, origem[1] + (caixa[1] + caixa[3]) / 2), ralo = 1 + Math.min(1, Math.hypot(sopro.x, sopro.y) / 6);
+    const comuns = Math.min(21, 4 + total * 0.5), altas = Math.min(3, 1 + total * 0.08) * ralo;
+    this.sobra += dt * (comuns + altas) * Math.min(1, total * 0.8);
     for (; this.sobra >= 1; this.sobra--) {
       if (vivas.length >= MAX_NUVENS) continue;
       // A célula sai pelo peso do calor dela.
@@ -267,25 +377,31 @@ export class NuvensDeFumaca {
       // Aos golpes, e não uma cortina: há trechos do fogo que não fumegam.
       const golpe = ruidoValor(x * 0.4 + tempo * 0.35, z * 0.4, 29);
       if (golpe < 0.34) continue;
-      const leva = Math.max(0.35, Math.hypot(vento.x, vento.y)), rumo = Math.atan2(vento.y, vento.x) + sorte.range(-0.25, 0.25);
+      // Do fogo saem duas: a que some logo acima dele e a alta, que fica no céu.
+      const alta = sorte.next() * (comuns + altas) < altas, lado = sorte.range(0, 2 * Math.PI), abre = sorte.range(0.1, 0.4);
+      // A que some logo se segura no calor; a alta anda com a da regra.
+      const leva = alta ? sorte.range(0.85, 1.15) : sorte.range(0.4, 0.6), nx = x + sorte.next(), nz = z + sorte.next(), v = ar.leva(nx, nz), abreX = Math.cos(lado) * abre, abreZ = Math.sin(lado) * abre;
       vivas.push({
-        x: x + sorte.next(), z: z + sorte.next(), y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, vida: sorte.range(3.2, 5),
-        vx: Math.cos(rumo) * leva * sorte.range(0.7, 1.25), vz: Math.sin(rumo) * leva * sorte.range(0.7, 1.25), vy: sorte.range(1.25, 1.95),
-        r0: sorte.range(0.3, 0.45), r1: sorte.range(1.2, 1.95) * (0.85 + 0.4 * porte[em]),
-        forca: (0.55 + 0.5 * porte[em]) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(),
+        x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.35, 0.8), em: tempo, visto: tempo, vida: alta ? sorte.range(16, 24) : sorte.range(3.2, 5),
+        // Ela nasce devagar, no calor, e o vento a pega em seguida.
+        vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: alta ? sorte.range(1.5, 2.1) : sorte.range(1.25, 1.95), leva, abreX, abreZ,
+        r0: sorte.range(0.3, 0.45), r1: (alta ? sorte.range(1.9, 2.6) : sorte.range(1.2, 1.95)) * (0.85 + 0.4 * porte[em]),
+        forca: (0.55 + 0.5 * porte[em]) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira: false, dura: alta, densa: 1,
       });
     }
   }
 }
 
-/** Onde a nuvem está no instante `tempo`, em metros de mundo, e o raio dela. */
+/** Onde a nuvem está no instante `tempo`, em metros de mundo, o raio e quanto ela já se desfez (`idade`, 0..1). */
 export function nuvemEm(n: Nuvem, tempo: number, em: { x: number; y: number; z: number; r: number; idade: number }): void {
-  const t = tempo - n.em, u = clamp(t / n.vida, 0, 1);
-  em.x = n.x + n.vx * t;
-  em.z = n.z + n.vz * t;
+  const t = tempo - n.em, u = clamp(t / n.vida, 0, 1), desde = tempo - n.visto;
+  em.x = n.x + n.vx * desde;
+  em.z = n.z + n.vz * desde;
   em.y = n.y + (n.vy * (1 - Math.exp(-CANSA * t))) / CANSA;
-  em.r = n.r0 + (n.r1 - n.r0) * (1 - (1 - u) * (1 - u));
-  em.idade = u;
+  // O tamanho vem com o tempo no ar, e não com a parte da vida: perto do fogo a que dura é igual à que some.
+  em.r = n.r0 + (n.r1 - n.r0) * (1 - Math.exp(-0.6 * t));
+  // A que dura se abre como a comum, para no meio do caminho e só no fim se desfaz.
+  em.idade = n.dura ? Math.max(Math.min(t / 4, 0.28), u * u) : u;
 }
 
 const FAIXAS = 512, conta = new Uint32Array(FAIXAS + 1);

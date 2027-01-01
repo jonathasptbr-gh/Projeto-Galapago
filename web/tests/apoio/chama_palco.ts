@@ -20,7 +20,7 @@ export type FogoFalso = ReturnType<typeof fogoFalso>;
 
 /** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
 export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number } = {}) {
-  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0 };
+  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0, ordem: [] as [string, number][] };
   let geo: THREE.InstancedBufferGeometry | null = null;
   camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
   camera.lookAt(focus);
@@ -35,16 +35,17 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
       getRenderTarget: () => estado.alvo, setRenderTarget: (a: unknown) => { estado.alvo = a; },
       getClearAlpha: () => estado.alfa, getClearColor: (c: THREE.Color) => c.copy(estado.cor), setClearColor: (c: THREE.ColorRepresentation, a: number) => { estado.cor.set(c); estado.alfa = a; },
       render: (cena: THREE.Scene) => {
-        const [malha] = cena.children as THREE.Mesh[];
-        if ((malha.material as THREE.Material).name !== 'chama-grumos') return;
+        const malha = (cena.children as THREE.Mesh[]).find((m) => (m.material as THREE.Material).name === 'chama-grumos');
+        if (!malha) return;
         pintou.vezes++;
+        pintou.ordem = [...cena.children as THREE.Mesh[]].sort((a, b) => a.renderOrder - b.renderOrder || a.id - b.id).map((m) => [(m.material as THREE.Material).name, (m.geometry as THREE.InstancedBufferGeometry).instanceCount]);
         geo = malha.geometry as THREE.InstancedBufferGeometry;
       },
     },
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z), temFumaca: (): boolean => regra.em !== limpo }, limpo = (_x: number, _z: number): number => 0, regra = { em: limpo };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
     palco, pipeline, janela, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
@@ -53,7 +54,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, camera, cola, pintou, janela, estado, palco,
+    chama, conta: vista.conta, regra, camera, focus, cola, pintou, janela, estado, palco,
     /** A janela trocou, com o fogo dela. */
     trocar(f: FaceDoFogo['grade']): void {
       face.grade = f;
@@ -67,6 +68,8 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
       const a = geo!.getAttribute('iA'), b = geo!.getAttribute('iB');
       return Array.from({ length: geo!.instanceCount }, (_, i) => i).filter((i) => b.getW(i) > -8).map((i) => a.getY(i));
     },
+    /** A lista do último quadro: os três atributos de cada instância. */
+    lista: (): number[][] => Array.from({ length: geo!.instanceCount }, (_, i) => ['iA', 'iB', 'iC'].flatMap((n) => [...geo!.getAttribute(n).array.slice(i * 4, i * 4 + 4)])),
     /** `s` segundos a 60 quadros por segundo. */
     anda(s: number, quadros = Math.round(s * 60)): void {
       for (let i = 0; i < quadros; i++) {

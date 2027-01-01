@@ -1,10 +1,10 @@
 /**
  * O DESENHO DA CHAMA E DA FUMAÇA no Natural (VF1d): uma nuvem de grumos macios, com lugar no mundo e volume.
  *
- * 1. **O quadro dos grumos** (1/3 do lado da tela), entre a cena e o passe final: uma chamada só. Cada instância é um pedaço de meia
- *    célula que arde (um leito que ferve, uma língua que sobe, afina e se parte, e soltos) ou uma nuvem de fumaça. O movimento de cada
- *    grumo é conta do vértice, sem memória: o processador só diz onde arde (`sim/chama`) e ordena os pedaços, de trás para a frente.
- *    Dentro do pedaço a ordem já nasce certa: o leito vai pelo canto mais longe, e a língua, de baixo para cima.
+ * 1. **O quadro dos grumos** (1/3 do lado da tela), entre a cena e o passe final: duas chamadas, com a mesma lista. Cada instância é um
+ *    pedaço de meia célula que arde ou uma nuvem de fumaça. Primeiro o leito, deitado no chão: um ladrilho por pedaço, sem emenda com o
+ *    do lado. Por cima, os grumos: uma língua de pé largo, que afina até a ponta, e as bolas da fumaça. O movimento de cada grumo é conta do vértice, sem memória: o processador só diz onde arde (`sim/chama`) e ordena os
+ *    pedaços, de trás para a frente. Dentro do pedaço a ordem já nasce certa: a língua vai de baixo para cima.
  * 2. **Por cima da tela** (`cenaPorCima`), depois do passe final, que amarelava o miolo claro: uma camada cola o quadro, apaga o que
  *    está atrás da cena pela profundidade dela, soma o clarão e acende o chão em volta pela cor que a cena já tem.
  */
@@ -13,21 +13,23 @@ import { glslHashSemSeno } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { ruidoPeriodico } from './nuvens';
 import type { Pipeline } from './render';
-import { ALCANCE_DA_LUZ, CAMPOS, type CampoDaChama, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
+import { ALCANCE_DA_LUZ, CAMPOS, type CampoDaChama, LADRILHOS, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
 import { subirAte } from './subir_atributo';
 
 /** Pixels da tela por pixel do quadro dos grumos, em cada lado. */
 export const FATOR_DA_CHAMA = 3;
 /** Pedaços e nuvens num quadro. */
 export const MAX_PEDACOS = 1800;
-/** Bolas por nuvem de fumaça. */
+/** Bolas por nuvem de fumaça; a alta, maior, tem uma a menos, e a rasteira, que se junta à do lado, duas. */
 const BOLAS = 4;
+/** A inclinação do chão nunca chega aqui: abaixo disto a instância é uma nuvem, e o que falta é quantas bolas ela tem. */
+const NUVEM = -8;
 
 /**
- * Quantos grumos por pedaço, e de que tamanho: [leito, língua, soltos, corpo]. De longe, ou com fogo demais na tela, menos e maiores: a
- * área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
+ * Quantos grumos na língua do pedaço, quantos soltos e de que tamanho: [língua, soltos, corpo]. De longe, ou com fogo demais na tela,
+ * menos e maiores: a área pintada muda pouco, e o corpo fica. No último o pedaço é a célula inteira (`INTEIRA`), com duas línguas.
  */
-export const NIVEIS = [[4, 13, 2, 0.96], [4, 9, 1, 1.18], [2, 6, 1, 1.85], [4, 18, 1, 1.95]] as const;
+export const NIVEIS = [[9, 1, 1], [7, 0, 1.12], [6, 0, 1.25], [12, 0, 1.4]] as const;
 /** O nível em que a lista traz um pedaço por célula, e não quatro. */
 export const INTEIRA = 3;
 /** Pixels por metro abaixo dos quais o nível seguinte basta. */
@@ -47,6 +49,8 @@ export function nivelDaChama(antes: number, pxPorMetro: number, celulas: number)
   return n;
 }
 
+/** O leito fica este tanto acima do chão (m), entre o capim já curto, e a cena à frente dele até esta folga (m) não o tapa. */
+const ALTO_DO_LEITO = 0.08, FOLGA_DO_LEITO = 0.35;
 const LADO_RUIDO = 128;
 /** Quatro ruídos que se repetem: duas nuvens, uma crista e uma nuvem fina. */
 function texturaDoRuido(): THREE.DataTexture {
@@ -74,40 +78,48 @@ function texturaDoRuido(): THREE.DataTexture {
 /** Metros por volta do ruído que segura as falhas e a frente torta: o deslocamento da base entra nele sem emenda. */
 const VOLTA_RUIDO = 16;
 
-const VERTICE = `
+/** O que o leito e os grumos leem do fogo. */
+const DO_FOGO = `
 in vec4 iA, iB, iC;
 uniform sampler2D tR, tC;
 uniform vec4 uGrade;   // da base local ao texel do calor
 uniform vec2 uFase;    // da base local ao ruído do mundo
 uniform vec2 uVento;
 uniform vec3 uOlhar;   // do chão ao olho
-uniform vec4 uNivel;   // leito, língua, soltos, corpo
+uniform vec3 uNivel;   // língua, soltos, corpo
 uniform float uLinguas; // por pedaço
 uniform float uT;
-out vec4 vP;           // posição na bola, girada e reta
-out vec4 vD;           // calor (negativo: fumaça), sorteio, força, fundo
-out float vI;          // idade da fumaça
 ${glslHashSemSeno('h1')}float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float calorCru(vec2 p) { return textureLod(tC, p * uGrade.xy + uGrade.zw, 0.0).r; }
-// O calor num ponto: a frente entra torta pelo ruído, e há falhas por dentro que abrem e fecham devagar.
-float calorEm(vec2 p) {
+// O calor num ponto: a frente entra torta pelo ruído, e há falhas por dentro que abrem e fecham devagar, até sobrar o resto.
+float calorEm(vec2 p, float resto) {
   vec2 q = p / ${VOLTA_RUIDO.toFixed(1)} + uFase;
   vec4 n = textureLod(tR, q, 0.0);
   float falha = textureLod(tR, q * 2.0 + vec2(uT * 0.006, -uT * 0.004), 0.0).g;
-  return calorCru(p + (n.rg - 0.5) * 2.1) * mix(0.1, 1.0, sv(0.2, 0.34, falha));
+  return calorCru(p + (n.rg - 0.5) * 2.1) * mix(resto, 1.0, sv(0.2, 0.34, falha));
 }
 // O claro se junta em trechos de um a dois metros, que passeiam: grumo branco sozinho lê como bola solta.
 float miolo(vec2 p) { return 0.78 + 0.5 * sv(0.42, 0.72, textureLod(tR, (p / 16.0 + uFase) * 1.0 + vec2(-uT * 0.008, uT * 0.005), 0.0).a); }
-void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(0.0); vI = 0.0; }
+`;
+
+const VERTICE = `${DO_FOGO}
+out vec4 vP;           // posição na bola, girada e reta
+out vec4 vD;           // calor (negativo: fumaça), sorteio, força, fundo
+out float vI;          // idade da fumaça; na chama, -1
+out float vH;          // altura do ponto acima do chão (m)
+void some() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vP = vec4(0.0); vD = vec4(0.0); vI = 0.0; vH = 1.0; }
 
 void main() {
   float k = position.z, forca = 1.0, calor, sorte, r;
   vec2 lado = vec2(1.0), eixo = vec2(1.0, 0.0);
   vec3 c;
   vI = -1.0;
-  if (iB.w < -8.0) {
-    // Uma nuvem: bolas em volta do centro, que se esticam no rumo em que ela anda. iA: centro e raio; iB: idade, sorteio, força.
-    if (k >= ${BOLAS.toFixed(1)}) { some(); return; }
+  vH = 1.0;
+  vec2 pisa = vec2(0.0); // quanto o ponto da bola sobe do chão por metro para o lado e para cima na tela
+  float alto = 0.0;
+  if (iB.w < ${NUVEM.toFixed(1)}) {
+    // Uma nuvem: bolas em volta do centro, que se esticam no rumo em que ela anda. iA: centro e raio; iB: idade, sorteio, força, bolas.
+    if (k >= ${NUVEM.toFixed(1)} - iB.w) { some(); return; }
     float u = iB.x, s = iB.y, a = 6.2832 * (s + k * 0.27) + u * (s - 0.5) * 3.0, e = 0.3 + 0.4 * h1(vec2(s * 91.0, k));
     c = iA.xyz + iA.w * vec3(cos(a) * e, (h1(vec2(s * 57.0, k)) - 0.4) * 0.8, sin(a) * e);
     r = iA.w * (0.62 + 0.34 * h1(vec2(s * 33.0, k)));
@@ -119,40 +131,16 @@ void main() {
     float desce = uOlhar.y > 0.3 ? max(0.0, c.y - iC.x - 0.5) / uOlhar.y : 0.0;
     float tapa = uOlhar.y > 0.3 ? sv(0.1, 0.55, calorCru(c.xz - uOlhar.xz * desce)) : 0.0;
     forca = iB.z * (1.0 - 0.93 * tapa);
-    if (forca < 0.07) { some(); return; }
+    if (forca < 0.1) { some(); return; }
     calor = -(0.01 + 0.99 * (1.0 - sv(0.0, 0.3, u)) * min(1.0, iB.z));
     vI = u;
   } else {
     // iA: centro e porte; iB: lados e inclinação do chão; iC: ânimo, sorteio.
     float semente = iC.y * 977.0, porte = 0.62 + 1.13 * iA.w, animo = iC.x;
     #define S(i, n) h1(vec2(semente + (i) * 1.37, (n) + 0.5))
-    float nL = uNivel.x, nK = uNivel.y;
-    if (k < nL) {
-      // O leito: baixo e largo, ferve no lugar. O canto mais longe do olho vai primeiro.
-      vec2 longe = step(0.0, -uOlhar.xz), q;
-      bool emX = abs(uOlhar.x) > abs(uOlhar.z);
-      if (nL > 3.5) {
-        vec2 meio = emX ? vec2(longe.x, 1.0 - longe.y) : vec2(1.0 - longe.x, longe.y);
-        q = k < 0.5 ? longe : k < 1.5 ? meio : k < 2.5 ? 1.0 - meio : 1.0 - longe;
-        q = q * 0.5 + 0.25;
-      } else {
-        float outro = step(0.5, S(9.0, 77.0)), a = emX ? longe.x : longe.y, b = k < 0.5 ? a : 1.0 - a;
-        q = (emX ? vec2(b, abs(b - outro)) : vec2(abs(b - outro), b)) * 0.5 + 0.25;
-      }
-      float id = floor(q.x * 4.0) + 5.0 * floor(q.y * 4.0), v = 0.6 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = floor(u), t = u - g, gm = mod(g, 512.0);
-      vec2 p = q + (vec2(S(id, gm + 3.0), S(id, gm + 31.0)) - 0.5) * (nL > 3.5 ? 0.62 : 0.8);
-      p = iA.xz + (p - 0.5) * iB.xy;
-      float qs = sv(0.15, 0.64, calorEm(p));
-      if (S(id, 8.0) > qs * 1.8) { some(); return; }
-      c = vec3(p.x, 0.06 + (0.12 + 0.42 * porte * animo * qs) * t * (0.5 + S(id, gm + 7.0)), p.y);
-      r = (0.17 + 0.09 * S(id, 5.0)) * sin(3.14 * sqrt(max(t, 0.0))) * (0.5 + 0.5 * qs);
-      calor = (0.2 + 0.58 * qs) * miolo(p) * (1.0 - 0.35 * t) * (0.8 + 0.26 * S(id, 6.0));
-      sorte = S(id, gm + 9.0);
-      forca = 0.85;
-      lado.y = 1.25;
-    } else if (k < nL + nK) {
-      // A língua: uma coluna redonda. O lugar na fila é a altura (o grumo de baixo é sempre o primeiro); o grumo sobe trocando de lugar.
-      k -= nL;
+    float nK = uNivel.x;
+    if (k < nK) {
+      // A língua: uma coluna redonda, de pé largo. O lugar na fila é a altura (o grumo de baixo é sempre o primeiro); o grumo sobe trocando de lugar.
       nK /= uLinguas;
       float j = floor(k / nK);
       k -= j * nK;
@@ -164,43 +152,56 @@ void main() {
         p = abs(uOlhar.x) > abs(uOlhar.z) ? vec2(0.5 * (p.x + metade.x), p.y) : vec2(p.x, 0.5 * (p.y + metade.y));
       }
       p = iA.xz + (p - 0.5) * iB.xy;
-      float qs = sv(0.15, 0.64, calorEm(p)), hs = S(46.0, 0.0);
-      if (hs > qs * 1.25 + 0.05) { some(); return; }
+      float qs = sv(0.15, 0.64, calorEm(p, 0.1)), hs = S(46.0, 0.0);
+      // Sem leito embaixo não há língua: sozinha, na borda que se apaga, ela seria uma pétala solta.
+      float leito = sv(0.2, 0.34, calorCru(p));
+      if (hs > qs * 1.4 + 0.1 || leito < 0.02) { some(); return; }
       // Alturas bem diferentes: quase todas baixas, algumas o dobro, uma ou outra bem acima, e cada uma respira no seu tempo.
       float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
-      float alto = porte * animo * (0.32 + 0.7 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.25 + 0.8 * qs);
+      float sobe = porte * animo * (0.4 + 0.75 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
       float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs);
       float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
-      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (1.05 - 0.8 * t), tn = uT - t * v;
+      // O pé se abre até o da língua ao lado, o corpo segue cheio até passar do meio e só então fecha até a ponta.
+      float corpo = pow(max(1.0 - t, 0.0), 0.85) * (1.0 + 0.45 * sin(3.14 * min(t * 1.5, 1.0))), pe = 1.0 - sv(0.0, 0.3, t);
+      float an = 6.283 * S(i, 3.0), ra = sqrt(max(S(i, 5.0), 0.0)), R = R0 * (0.06 + 0.95 * corpo + 0.35 * pe), tn = uT - t * v;
       vec2 d = vec2(cos(an), sin(an)) * ra * R, bal = 0.2 * t * vec2(sin(tn * 3.3 + S(44.0, 0.0) * 6.28), cos(tn * 2.7 + S(45.0, 0.0) * 6.28));
       // Frio na volta da coluna vista daqui, e não na frente dela: o miolo aparece claro de qualquer lado.
       float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
-      c = vec3(p.x + d.x + bal.x, 0.05 + alto * t * (0.85 + 0.3 * S(i, 4.0)), p.y + d.y + bal.y);
-      r = (0.125 + 0.055 * S(i, 6.0)) * pow(max(1.0 - t, 0.0), 0.6) * sv(-0.1, 0.12, t) * (1.0 - sv(0.45, 1.0, t) * 1.5 * S(i, 8.0)) * (0.7 + 0.3 * qs);
+      alto = 0.05 + sobe * t * (0.92 + 0.16 * S(i, 4.0));
+      c = vec3(p.x + d.x + bal.x, alto, p.y + d.y + bal.y);
+      r = (0.03 + (0.15 + 0.06 * S(i, 6.0)) * corpo + 0.02 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs);
       calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
       sorte = S(i, 9.0);
-      // De cima, a ponta escura cairia bem no meio da base clara, como um olho: ali ela rareia.
-      forca = (0.8 - 0.1 * t) * (1.0 - 0.75 * max(uOlhar.y, 0.0) * sv(0.45, 0.95, t));
-      lado.y = 1.5 + 0.6 * t;
-    } else if (k < nL + uNivel.y + uNivel.z) {
-      // Os soltos: pedaços que se desprendem, sobem e somem.
+      // De cima, a ponta escura cairia no meio da base clara, como um olho: ali ela rareia.
+      forca = leito * (0.85 - 0.1 * t) * (1.0 - 0.75 * sv(0.75, 1.0, uOlhar.y) * sv(0.45, 0.95, t));
+      // Cada grumo se estica até o de cima, no rumo em que a língua anda na tela, deitada ou não pelo vento: a ponta é uma linha só, e não
+      // gotas em fila.
+      vec2 sobeTela = (viewMatrix * vec4(uVento.x * (0.25 + 0.24 * alto), 1.0, uVento.y * (0.25 + 0.24 * alto), 0.0)).xy;
+      float anda = length(sobeTela);
+      eixo = vec2(sobeTela.y, -sobeTela.x) / max(anda, 1e-3);
+      lado = vec2(1.0 + 0.6 * pe + 0.15 * corpo, clamp(sobe / nK * 1.6 * anda / max(r * uNivel.z, 0.02), 1.2 - 0.3 * pe, 10.0));
+    } else if (k < nK + uNivel.y) {
+      // O solto: um fiapo que se desprende da ponta, sobe e some.
       float id = 300.0 + k, v = 0.7 + 0.6 * S(id, 1.0), u = uT / v + S(id, 2.0), g = mod(floor(u), 512.0), t = fract(u);
       vec2 p = iA.xz + (vec2(S(id, g + 5.0), S(id, g + 6.0)) - 0.5) * iB.xy;
-      float qs = sv(0.1, 0.62, calorEm(p));
-      if (S(id, g + 3.0) > 0.1 + 0.5 * qs) { some(); return; }
-      c = vec3(p.x + 0.1 * sin(uT * 5.0 + id), 0.1 + porte * animo * (0.35 + 0.35 * S(id, g + 4.0)) * (0.6 + 1.7 * t), p.y);
-      r = (0.05 + 0.055 * S(id, g + 14.0)) * (1.0 - t);
+      float qs = sv(0.1, 0.62, calorEm(p, 0.1));
+      if (S(id, g + 3.0) > 0.4 * qs) { some(); return; }
+      alto = 0.3 + porte * animo * (0.35 + 0.35 * S(id, g + 4.0)) * (0.9 + 1.4 * t);
+      c = vec3(p.x + 0.1 * sin(uT * 5.0 + id), alto, p.y);
+      r = (0.04 + 0.03 * S(id, g + 14.0)) * (1.0 - t);
       calor = 0.58 - 0.24 * t;
       sorte = S(id, g + 9.0);
       forca = 0.95 * sv(0.05, 0.35, t);
-      lado.y = 1.2;
+      lado.y = 2.2;
     } else { some(); return; }
-    if (r < 0.034) { some(); return; }
-    r *= uNivel.w;
+    if (r < 0.02) { some(); return; }
+    r *= uNivel.z;
     calor = min(calor, 0.84);
     vec2 longe = c.xz - iA.xz;
     c.xz += uVento * (c.y * 0.25 + c.y * c.y * 0.12);
     c.y += iA.y + dot(longe, iB.zw);
+    vec3 dir = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cima = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    pisa = vec2(dir.y - dot(dir.xz, iB.zw), cima.y - dot(cima.xz, iB.zw)) * r;
   }
   vec4 m = viewMatrix * vec4(c, 1.0);
   // Colado à câmera o grumo sozinho taparia a tela: ele some antes de chegar lá.
@@ -209,6 +210,7 @@ void main() {
   vec2 q = position.xy * lado;
   vP = vec4(position.xy, eixo * q.x + vec2(-eixo.y, eixo.x) * q.y);
   vD = vec4(calor, sorte, forca, -m.z);
+  if (vI < 0.0) vH = alto + dot(vP.zw, pisa);
   m.xy += vP.zw * r;
   gl_Position = projectionMatrix * m;
 }`;
@@ -229,6 +231,42 @@ function texturaDaBrasa(): THREE.DataTexture {
   return t;
 }
 
+/** O leito: o ladrilho inteiro deitado no chão. O calor é o dos quatro cantos, que o ladrilho do lado também lê. */
+const VERTICE_LEITO = `${DO_FOGO}
+out vec4 vL;           // o ponto no ruído do mundo, calor e borda
+out vec2 vM;           // miolo e fundo
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vL = vec4(0.0);
+  vM = vec2(0.0);
+  if (iB.w < ${NUVEM.toFixed(1)}) return;
+  float cz = mod(iC.z, ${LADRILHOS.toFixed(1)}), lado = uLinguas > 1.5 ? 1.0 : 0.5;
+  vec2 p = (vec2((iC.z - cz) / ${LADRILHOS.toFixed(1)}, cz) - ${(LADRILHOS / 2).toFixed(1)}) * 0.5 + position.xy * lado, d = p - iA.xz;
+  vec4 m = viewMatrix * vec4(p.x, iA.y + ${ALTO_DO_LEITO} + dot(d, iB.zw) + iC.w * d.x * d.y, p.y, 1.0);
+  // Fora do que a lista traz não há ladrilho: a borda acaba antes, pelo calor cru.
+  vL = vec4(p / ${VOLTA_RUIDO.toFixed(1)} + uFase, sv(0.12, 0.6, calorEm(p, 0.45)), sv(0.225, 0.46, calorCru(p)) * sv(1.4, 4.0, -m.z));
+  vM = vec2(miolo(p), -m.z);
+  gl_Position = projectionMatrix * m;
+}`;
+const FRAGMENTO_LEITO = `
+uniform sampler2D tR, tB;
+uniform float uT;
+in vec4 vL;
+in vec2 vM;
+layout(location = 0) out vec4 oCor;
+layout(location = 1) out vec4 oFundo;
+void main() {
+  oCor = oFundo = vec4(0.0);
+  if (vL.w < 0.004) return;
+  // Ferve no lugar, com veios que correm; na borda só sobram as manchas mais quentes. Mais escuro que a língua, que aparece contra ele.
+  vec2 w = texture(tR, vL.xy * 3.0 + vec2(uT * 0.011, uT * 0.007)).rg - 0.5;
+  float n = texture(tR, vL.xy * 5.0 + w * 0.16 - vec2(uT * 0.013, uT * 0.021)).b - 0.5;
+  float a = smoothstep(0.1, 0.5, vL.z * vL.w * 1.5 + (n + w.x) * 0.45) * smoothstep(0.0, 0.25, vL.w) * 0.94;
+  vec3 c = texture(tB, vec2(0.08 + 0.3 * vL.z * vM.x + n * 0.24 + w.y * 0.12, 0.5)).rgb;
+  oCor = vec4(c * c * a, a);
+  oFundo = vec4((vM.y - ${FOLGA_DO_LEITO}) * a, 0.0, 0.0, a);
+}`;
+
 const FRAGMENTO = `
 uniform sampler2D tR, tB;
 uniform float uT, uNoite;
@@ -236,11 +274,12 @@ uniform vec3 uSol, uLuz;
 in vec4 vP;
 in vec4 vD;
 in float vI;
+in float vH;
 layout(location = 0) out vec4 oCor;
 layout(location = 1) out vec4 oFundo;
 void main() {
-  float longe = dot(vP.xy, vP.xy);
   oCor = oFundo = vec4(0.0);
+  float longe = dot(vP.xy, vP.xy);
   if (longe >= 1.0) return; // O canto do quadrado: nada a somar.
   if (vI >= 0.0) {
     // Fumaça: a bola entra torcida e comida pelo ruído, cada vez mais, até sobrar fiapo; clara do lado da luz.
@@ -259,7 +298,8 @@ void main() {
   }
   // Cada grumo é uma bola macia de beira irregular: quente no meio e embaixo, mais fria na volta, o que deixa ver um por um.
   float d = 1.0 - longe, n = texture(tR, vP.xy * 0.2 + vD.y * 7.0 + vec2(0.0, uT * 0.12)).g - 0.5;
-  float a = smoothstep(0.0, 0.95, d + n * 1.1 * (1.15 - d)) * vD.z;
+  // Do chão para baixo não há chama: sem isto o pé de cada grumo seria redondo, como o de uma gota no ar.
+  float a = smoothstep(0.0, 0.95, d + n * 1.1 * (1.15 - d)) * vD.z * smoothstep(-0.04, 0.1, vH + n * 0.1);
   vec3 c = texture(tB, vec2(vD.x * (0.64 + 0.44 * d) + n * 0.22 - 0.09 * vP.y, 0.5)).rgb;
   oCor = vec4(c * c * a, a * 0.86);
   oFundo = vec4(vD.w * a * 0.86, 0.0, 0.0, a * 0.86);
@@ -338,7 +378,7 @@ export interface QuadroDaChama {
 }
 
 export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCima' | 'uniforms' | 'antesDoFinal'>) {
-  const r = pipeline.renderer, nQuads = Math.max(...NIVEIS.map(([a, b, c]) => a + b + c));
+  const r = pipeline.renderer, nQuads = Math.max(BOLAS, ...NIVEIS.map(([lingua, soltos]) => lingua + soltos));
   const geo = new THREE.InstancedBufferGeometry(), cantos = new Float32Array(nQuads * 12), indices = new Uint16Array(nQuads * 6);
   for (let k = 0; k < nQuads; k++) {
     [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k].forEach((v, i) => { cantos[k * 12 + i] = v; });
@@ -356,14 +396,21 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   tCalor.minFilter = tCalor.magFilter = THREE.LinearFilter;
   const U = {
     tR: { value: texturaDoRuido() }, tB: { value: texturaDaBrasa() }, tC: { value: tCalor }, uGrade: { value: new THREE.Vector4() }, uFase: { value: new THREE.Vector2() },
-    uVento: { value: new THREE.Vector2() }, uOlhar: { value: new THREE.Vector3(0, 1, 0) }, uNivel: { value: new THREE.Vector4(...NIVEIS[0]) }, uLinguas: { value: 1 }, uT: { value: 0 },
+    uVento: { value: new THREE.Vector2() }, uOlhar: { value: new THREE.Vector3(0, 1, 0) }, uNivel: { value: new THREE.Vector3(...NIVEIS[0]) }, uLinguas: { value: 1 }, uT: { value: 0 },
     uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuz: { value: new THREE.Color(1, 1, 1) }, uNoite: LUZ_DOS_ELEMENTOS.uElNoite,
   };
   const mistura = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
   const grumos = new THREE.Mesh(geo, new THREE.ShaderMaterial({ name: 'chama-grumos', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERTICE, fragmentShader: FRAGMENTO, ...mistura }));
-  grumos.frustumCulled = false;
+  // O leito desce antes de todos: assim o ladrilho da frente não corta o pé da língua de trás. A lista é a mesma.
+  const geoLeito = new THREE.InstancedBufferGeometry();
+  geoLeito.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0], 3));
+  geoLeito.setIndex([0, 1, 2, 0, 2, 3]);
+  for (const nome of ['iA', 'iB', 'iC']) geoLeito.setAttribute(nome, geo.getAttribute(nome));
+  const leito = new THREE.Mesh(geoLeito, new THREE.ShaderMaterial({ name: 'chama-leito', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERTICE_LEITO, fragmentShader: FRAGMENTO_LEITO, ...mistura }));
+  leito.renderOrder = -1;
+  grumos.frustumCulled = leito.frustumCulled = false;
   const cenaF = new THREE.Scene(), camF = new THREE.Camera();
-  cenaF.add(grumos);
+  cenaF.add(leito, grumos);
   camF.matrixAutoUpdate = camF.matrixWorldAutoUpdate = false;
 
   let alvo: THREE.WebGLRenderTarget | null = null;
@@ -402,10 +449,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   cola.renderOrder = -10; // Embaixo do pontilhado do caminho.
   pipeline.cenaPorCima.add(cola);
 
-  const fundo = new Float32Array(MAX_PEDACOS), ordem = new Uint32Array(MAX_PEDACOS), nuvem = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
+  const fundo = new Float32Array(MAX_PEDACOS), ordem = new Uint32Array(MAX_PEDACOS), aVista: Nuvem[] = [], ondeNuvem = new Float32Array(MAX_PEDACOS * 5), nuvem = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
   const PV = new THREE.Matrix4(), ponto = new THREE.Vector4(), corAntes = new THREE.Color(), olhar = new THREE.Vector3();
   const caixa = [1, 1, -1, -1];
-  let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false;
+  let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false, desenhadas = 0;
 
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
@@ -417,6 +464,11 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     caixa[1] = Math.max(-1, Math.min(caixa[1], ny - ry));
     caixa[2] = Math.min(1, Math.max(caixa[2], nx + rx));
     caixa[3] = Math.min(1, Math.max(caixa[3], ny + ry));
+  };
+
+  const foraDaTela = (x: number, y: number, z: number, raio: number): boolean => {
+    const { x: px, y: py, w } = ponto.set(x, y, z, 1).applyMatrix4(PV), e = camF.projectionMatrix.elements;
+    return w <= -raio || (w > 0.05 && (Math.abs(px) - raio * e[0] > w || Math.abs(py) - raio * e[5] > w));
   };
 
   const alvoDe = (w: number, h: number): THREE.WebGLRenderTarget => {
@@ -433,7 +485,19 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   /** Junta os pedaços e as nuvens numa lista só, ordenada, e abre a `caixa` para o que se vê deles. */
   function encher(q: QuadroDaChama): void {
     const { pedacos: P, base } = q, vista = camF.matrixWorldInverse.elements, a = A.array, b = B.array, c = C.array;
-    const nN = Math.min(q.nuvens.length, MAX_PEDACOS), nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
+    // A nuvem inteira fora da tela não entra: a rasteira cobre o chão em volta, e quase toda ela está ali.
+    let nN = 0;
+    for (const v of q.nuvens) {
+      if (nN >= MAX_PEDACOS) break;
+      nuvemEm(v, q.tempo, nuvem);
+      const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2];
+      if (foraDaTela(x, y, z, nuvem.r * 2.5)) continue;
+      aVista[nN] = v;
+      const p = nN++ * 5;
+      ondeNuvem[p] = x; ondeNuvem[p + 1] = y; ondeNuvem[p + 2] = z; ondeNuvem[p + 3] = nuvem.r; ondeNuvem[p + 4] = nuvem.idade;
+    }
+    desenhadas = nN;
+    const nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
     for (let i = 0; i < nP; i++) {
       const p = i * CAMPOS;
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
@@ -449,8 +513,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       for (const x of [x0, x1]) for (const z of [z0, z1]) abrir(x + ox - base[0], 0, z + oz - base[2], ALCANCE_DA_LUZ);
     }
     for (let i = 0; i < nN; i++) {
-      nuvemEm(q.nuvens[i], q.tempo, nuvem);
-      fundo[nP + i] = vista[2] * (nuvem.x - base[0]) + vista[6] * (nuvem.y - base[1]) + vista[10] * (nuvem.z - base[2]);
+      const p = i * 5;
+      fundo[nP + i] = vista[2] * ondeNuvem[p] + vista[6] * ondeNuvem[p + 1] + vista[10] * ondeNuvem[p + 2];
     }
     ordenarPorFundo(fundo, n, ordem);
     for (let k = 0; k < n; k++) {
@@ -459,22 +523,20 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
         const p = i * CAMPOS;
         a[o] = P[p]; a[o + 1] = P[p + 1]; a[o + 2] = P[p + 2]; a[o + 3] = P[p + 7];
         b[o] = P[p + 3]; b[o + 1] = P[p + 4]; b[o + 2] = P[p + 5]; b[o + 3] = P[p + 6];
-        c[o] = P[p + 8]; c[o + 1] = P[p + 9]; c[o + 2] = 0; c[o + 3] = 0;
+        c[o] = P[p + 8]; c[o + 1] = P[p + 9]; c[o + 2] = P[p + 10]; c[o + 3] = P[p + 11];
         continue;
       }
-      const v = q.nuvens[i - nP];
-      nuvemEm(v, q.tempo, nuvem);
-      const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2], u = nuvem.idade, sv = THREE.MathUtils.smoothstep;
-      a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nuvem.r;
-      b[o] = u; b[o + 1] = v.semente; b[o + 3] = -9;
-      b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25);
+      const v = aVista[i - nP], p = (i - nP) * 5, x = ondeNuvem[p], y = ondeNuvem[p + 1], z = ondeNuvem[p + 2], raio = ondeNuvem[p + 3], u = ondeNuvem[p + 4], sv = THREE.MathUtils.smoothstep;
+      a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = raio;
+      b[o] = u; b[o + 1] = v.semente; b[o + 3] = NUVEM - (v.rasteira ? BOLAS - 2 : v.dura ? BOLAS - 1 : BOLAS);
+      b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25) * v.densa;
       c[o] = v.y - base[1] - 0.5; c[o + 1] = v.vx; c[o + 2] = v.vy; c[o + 3] = v.vz;
-      abrir(x, y, z, nuvem.r * 3);
+      abrir(x, y, z, raio * 3);
     }
     subirAte(A, n);
     subirAte(B, n);
     subirAte(C, n);
-    geo.instanceCount = n;
+    geo.instanceCount = geoLeito.instanceCount = n;
   }
 
   function pintar(camera: THREE.Camera, w: number, h: number): void {
@@ -507,10 +569,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       UC.uToma.value = 1.9 * noite;
       if (q.nevoa instanceof THREE.Fog) porAr(q.nevoa);
       const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
-      const [leito, lingua, soltos, corpo] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.nPedacos / (nivel === INTEIRA ? 1 : 4));
-      U.uNivel.value.set(leito, lingua, soltos, corpo);
+      const [lingua, soltos, corpo] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.nPedacos / (nivel === INTEIRA ? 1 : 4));
+      U.uNivel.value.set(lingua, soltos, corpo);
       U.uLinguas.value = nivel === INTEIRA ? 2 : 1;
-      geo.setDrawRange(0, Math.max(BOLAS, leito + lingua + soltos) * 6);
+      geo.setDrawRange(0, Math.max(BOLAS, lingua + soltos) * 6);
       encher(q);
       cola.visible = caixa[2] > caixa[0] && caixa[3] > caixa[1];
       UC.uCaixa.value.fromArray(caixa);
@@ -519,7 +581,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       if (!cola.visible) return;
     } else {
       // No aquecimento: compila tudo e cria os alvos, sem fogo nenhum; a camada, fora da tela.
-      geo.instanceCount = 1;
+      geo.instanceCount = geoLeito.instanceCount = 1;
       UC.uCaixa.value.setScalar(3);
       cola.visible = true;
     }
@@ -557,6 +619,6 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       tCalor.needsUpdate = true;
     },
     /** Para os testes e a bancada. */
-    conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1] + NIVEIS[nivel][2]) + agora.nuvens.length * BOLAS : 0, caixa: [...caixa] }),
+    conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nuvensNaTela: agora ? desenhadas : 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1]) + desenhadas * BOLAS : 0, caixa: [...caixa] }),
   };
 }

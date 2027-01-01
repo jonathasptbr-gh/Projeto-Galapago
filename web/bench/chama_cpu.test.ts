@@ -13,6 +13,7 @@ function mancha(n: number): ReturnType<typeof fogoFalso> {
 
 it.each([[12, 0.5], [120, 0.5], [430, 0.5], [1360, 1.2]])('%i células ardendo: menos de %f ms por quadro', (n, limite) => {
   const p = palcoDaChama(mancha(n)), tempos: number[] = [];
+  p.regra.em = () => 1; // Fumaça da regra por toda a volta: a rasteira no máximo.
   p.anda(6);
   for (let i = 0; i < 300; i++) { const t0 = performance.now(); p.anda(0, 1); tempos.push(performance.now() - t0); }
   // A média, e não a mediana: a lista só se refaz num quadro em cada três, e a mediana a esconderia.

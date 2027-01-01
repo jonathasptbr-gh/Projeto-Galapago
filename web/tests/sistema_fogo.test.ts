@@ -342,10 +342,11 @@ describe('ferir e fumaça', () => {
 
   it.each([1, 7])('a fumaça aparece no fogo, espanta os bichos dali e segue no lugar na troca de janela (semente %i)', (s) => {
     const m = comecar(s);
-    expect(m.fogo.fumaca(24.5, 24.5)).toBe(0);
+    expect([m.fogo.fumaca(24.5, 24.5), m.fogo.temFumaca()]).toEqual([0, false]);
     m.tiro(24.5, 24.5);
     m.abalos.length = 0;
     m.passo(8);
+    expect(m.fogo.temFumaca()).toBe(true);
     const antes = m.fogo.fumaca(24.5, 24.5);
     expect(antes).toBeGreaterThan(0.4);
     expect(m.abalos.length).toBeGreaterThan(0);
@@ -367,7 +368,7 @@ describe('ferir e fumaça', () => {
     m.passo(120);
     m.abalos.length = 0;
     m.passo(5);
-    expect([m.fogo.testes.grade().queimando(), m.fogo.fumaca(24.5, 24.5), m.abalos.length]).toEqual([0, 0, 0]);
+    expect([m.fogo.testes.grade().queimando(), m.fogo.fumaca(24.5, 24.5), m.abalos.length, m.fogo.temFumaca()]).toEqual([0, 0, 0, false]);
   });
 });
 
