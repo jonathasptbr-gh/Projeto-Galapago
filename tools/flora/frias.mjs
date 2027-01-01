@@ -37,11 +37,13 @@ function noEixo(eixo, y) {
 }
 
 /** Pé aberto: 4 raízes curtas (o `peDaMalha` do jogo mede o pé por elas). */
-function raizes(madeira, r, raio, cor) {
+function raizes(madeira, r, fuste, cor) {
+  const pontas = [];
   for (let i = 0; i < 4; i++) {
     const a = TAU * i / 4 + r.range(-0.3, 0.3), d = P(Math.cos(a), 0, Math.sin(a));
-    madeira.raizDoPe(add(scale(d, 0.04), P(0, 0.5, 0)), sub(scale(d, r.range(0.45, 0.65)), P(0, 0.08, 0)), raio * 0.55, 0.03, cor);
+    pontas.push([add(scale(d, 0.04), P(0, 0.5, 0)), sub(scale(d, r.range(0.45, 0.65)), P(0, 0.08, 0))]);
   }
+  madeira.pe(pontas, fuste.raio * 0.42, fuste, cor);
 }
 
 /**
@@ -60,7 +62,7 @@ export function abeto(spec, seed) {
     eixo.push(P(Math.sin(seed + t * 3) * 0.04, h * 0.95 * t, Math.cos(seed + t * 2) * 0.04));
     madeira.ramo(eixo[i - 1], eixo[i], R * (1 - 0.9 * (i - 1) / nSeg), R * (1 - 0.9 * i / nSeg), casca, i < 4 ? 7 : 5);
   }
-  raizes(madeira, r, R, casca);
+  raizes(madeira, r, { eixo, raio: R, perde: 0.9 / nSeg }, casca);
   const niveis = spec.ramos, base = 0.07 * h;
   for (let lv = 0; lv < niveis; lv++) {
     const t = lv / (niveis - 1);
@@ -139,7 +141,7 @@ export function pinheiro(spec, seed) {
     const cor = mix(cascaBaixa, cascaAlta, Math.max(0, Math.min(1, (t - 0.4) / 0.25)));
     madeira.ramo(eixo[i - 1], eixo[i], R * (1 - 0.78 * (i - 1) / nSeg), R * (1 - 0.78 * i / nSeg), cor, i < 5 ? 7 : 5);
   }
-  raizes(madeira, r, R, cascaBaixa);
+  raizes(madeira, r, { eixo, raio: R, perde: 0.78 / nSeg }, cascaBaixa);
   // Tocos secos no fuste (a desrama natural do pinheiro).
   for (let k = 0; k < 4; k++) {
     const y = h * r.range(0.22, 0.55), a = r.range(0, TAU), c = noEixo(eixo, y);

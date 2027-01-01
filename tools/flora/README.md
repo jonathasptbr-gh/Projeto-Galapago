@@ -40,7 +40,8 @@ Arquivos: `cli-estilo.mjs`, `geometry.mjs`
 - A samambaia e a folha larga trazem o grupo de cada triângulo (`fr`), o centro de cada grupo (`frondes`) e o `pivo`.
 - **Folha das plantas baixas** (`folhaMacia`, um cartão; `folhaCurva`, um arco): a malha leva em `fo` a forma e o lugar na folha, e [o jogo recorta o contorno no pixel](../../docs/guias/flora.md#arbustos-plantas-de-chão-e-cogumelos).
 - **Arbustos e plantas de chão** (`GERADORES_F2`): varas em fita e folhas presas a elas, uma malha por espécie, com âncoras de fruto. A vara só é cruzada no pé, à vista; o resto some na folhagem. Não têm versão no `flora.json`.
-- **Tronco e galho** (`ramo`): o trecho que começa onde o anterior acabou, com a mesma grossura e os mesmos lados, continua no anel dele. A raiz do pé (`raizDoPe`) é uma cadeia deles em curva, e no esqueleto conta como um galho só.
+- **Tronco e galho** (`ramo`): o trecho que começa onde o anterior acabou, com a mesma grossura e os mesmos lados, continua no anel dele.
+- **Pé** (`pe`): as raízes do tronco numa pele só em volta do fuste, uma crista por raiz; no esqueleto, cada raiz é um galho.
 
 ## Copa T3 e atlas
 

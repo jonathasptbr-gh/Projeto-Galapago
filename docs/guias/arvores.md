@@ -14,7 +14,7 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 
 **Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam. Os trechos dividem o anel, sem degrau, e a luz corre redonda até a dobra `DOBRA_DA_CASCA`, também na raiz do barranco.
 
-- **Raiz** (`raizDoPe`, da [oficina](../../tools/flora/README.md)): brota fina do fuste, desce rente a ele, corre meio à vista e mergulha. Reta, lia como cone espetado.
+- **Pé** (`pe`, da [oficina](../../tools/flora/README.md)): uma pele só que nasce por dentro da casca e abre numa crista por raiz. Raiz em tubo lê como peça espetada, e a que corre baixa some no capim.
 - **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
 
 **Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](beira.md#plantas-da-beira)), em duas metades:
@@ -53,13 +53,13 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 | espécie | tronco | copa T3 |
 |---|---|---|
 | arvoreta | 206 | 388 |
-| bétula | 726 | 976 |
-| macieira, cerejeira, pereira | 818–879 | 1 065–1 246 |
-| carvalho, castanheiro | 940 | 1 414–1 434 |
-| tília | 991 | 1 571–1 579 |
+| bétula | 690 | 976 |
+| macieira, cerejeira, pereira | 773–834 | 1 065–1 246 |
+| carvalho, castanheiro | 895 | 1 414–1 434 |
+| tília | 937 | 1 571–1 579 |
 | conífera | 1 253 | 1 223–1 243 |
-| mata | 1 806 | 1 685 |
-| salgueiro | 801 | 4 958 |
+| mata | 1 752 | 1 685 |
+| salgueiro | 756 | 4 958 |
 
 **Conferir:** `t3_folhagem.test.ts` (o jogo), `copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 

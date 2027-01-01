@@ -90,25 +90,26 @@ test('tília — copa contínua em domo, sem cintura entre pernadas e topo', () 
   for (const seed of [20261126, 20261227, 7, 1234]) assert.equal(cintura(tilia(seed).folhas), false, `semente ${seed}`);
 });
 
-test('a raiz do pé brota fina e a prumo dentro do fuste, corre rente ao chão e é um tubo só, sem emenda', () => {
-  const o = new Oficina(), a = [0.05, 0.8, 0], b = [1.2, -0.1, 0.3], cor = [0.4, 0.3, 0.2], fim = [0.2, 0.15, 0.1];
-  o.raizDoPe(a, b, 0.2, 0.03, cor, fim);
-  const { v, c } = o.mesh(), lados = 5, trechos = (v.length / 9 - lados) / (2 * lados);
-  assert.ok(Number.isInteger(trechos) && trechos >= 4, `${trechos} trechos`);
-  // O anel do começo de cada trecho: os cantos 'pe' dos triângulos dele; o de um é o do fim do anterior.
-  const aneis = Array.from({ length: trechos }, (_, t) => new Set(Array.from({ length: 2 * lados * 3 }, (_, k) => v.slice((t * 2 * lados * 3 + k) * 3, (t * 2 * lados * 3 + k) * 3 + 3).join())));
-  for (let t = 1; t < trechos; t++) assert.equal([...aneis[t]].filter(p => aneis[t - 1].has(p)).length, lados, `emenda ${t}`);
-  const meio = ps => ps.reduce((s, p) => s.map((x, i) => x + p[i] / ps.length), [0, 0, 0]), pontos = s => [...s].map(p => p.split(',').map(Number));
-  const juntas = aneis.slice(1).map((s, t) => pontos(s).filter(p => aneis[t].has(p.join()))), centros = [a, ...juntas.map(meio), b];
-  const queda = (p, q) => (p[1] - q[1]) / Math.hypot(q[0] - p[0], q[2] - p[2]);
-  assert.ok(queda(centros[0], centros[1]) > 1.3, 'sai a prumo');
-  for (const [i, q] of centros.slice(3).entries()) assert.ok(queda(centros[i + 2], q) < 0.8 * queda(a, b), 'na metade de fora corre mais deitada que a reta');
-  // Mais grossa na 1ª junta que no começo, e fina na ponta.
-  const raio = (ps, q) => Math.max(...ps.map(p => Math.hypot(...p.map((x, i) => x - q[i]))));
-  const comeco = pontos(aneis[0]).filter(p => !aneis[1].has(p.join()));
-  assert.ok(raio(comeco, a) < raio(juntas[0], centros[1]));
-  assert.equal(o.segmentos.length, 1);
-  assert.ok(new Set(c).size > lados * 3, 'a cor passa da do fuste à da ponta');
+test('o pé é uma pele só: nasce por dentro da casca, abre em uma crista por raiz até a ponta dela e não tem aresta solta', () => {
+  const o = new Oficina(), cor = [0.4, 0.3, 0.2], R = 0.24, longes = [0.7, 0.55, 0.9, 0.6];
+  const raizes = longes.map((l, i) => [[0, 0.7, 0], [Math.cos(i * 1.57) * l, -0.1, Math.sin(i * 1.57) * l]]), eixo = [[0, 0, 0], [0.2, 1, 0], [0, 2, 0]];
+  o.pe(raizes, 0.1, { eixo, raio: R, perde: 0.1 }, cor, [0.2, 0.15, 0.1]);
+  const { v, c } = o.mesh(), P = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)), alto = Math.max(...P.map(p => p[1]));
+  // Cada aresta é de dois triângulos, menos as da boca de cima, que fica dentro do fuste.
+  const arestas = new Map();
+  for (let t = 0; t < P.length; t += 3) for (let k = 0; k < 3; k++) {
+    const e = [P[t + k], P[t + (k + 1) % 3]].map(p => p.join()).sort().join('|');
+    arestas.set(e, (arestas.get(e) ?? 0) + 1);
+  }
+  for (const [e, n] of arestas) assert.equal(n, e.split('|').every(p => Number(p.split(',')[1]) === alto) ? 1 : 2, e);
+  const doFuste = p => Math.hypot(p[0] - 0.2 * Math.max(0, p[1]), p[2]);
+  for (const p of P.filter(p => p[1] === alto)) assert.ok(doFuste(p) < R * (1 - 0.1 * alto), 'a boca fura a casca');
+  for (const [, b] of raizes) assert.ok(P.some(p => Math.hypot(p[0] - b[0], p[2] - b[2]) < 0.1 && Math.abs(p[1] - b[1]) < 1e-3), 'a raiz chega à ponta');
+  // A um palmo do chão (o que o capim deixa ver) a crista já abriu; no alto, ainda rente à casca.
+  const abre = y => Math.max(...P.filter(p => Math.abs(p[1] - y) < 0.12).map(doFuste));
+  assert.ok(abre(0.3) > 1.6 * R && abre(0.65) < 1.35 * R, `${abre(0.3)} ${abre(0.65)}`);
+  assert.equal(o.segmentos.length, raizes.length);
+  assert.ok(new Set(c).size > 12, 'a cor passa da do fuste à da ponta');
 });
 
 // T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no

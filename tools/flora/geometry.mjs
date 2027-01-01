@@ -85,8 +85,8 @@ export function folhaCurva(tri, { P, lado, meia, cai, trechos, cores, forma }) {
   }
 }
 
-/** Em quantos trechos a raiz do pé faz a curva. */
-const TRECHOS_DA_RAIZ = 4;
+/** Os anéis do pé, do alto (0) à ponta das raízes (1). */
+const ALTURAS_DO_PE = [0, 0.25, 0.48, 0.72, 1];
 
 export class Oficina {
   constructor() {
@@ -116,9 +116,9 @@ export class Oficina {
   /**
    * Um trecho de tronco ou de galho. O que começa onde o anterior acabou, com a mesma grossura e os mesmos lados,
    * continua no anel dele, sem degrau nem tampa no meio; a cor varia em volta, de canto a canto. `tampa: false`: sem
-   * a ponta fechada. `corFim`: a cor na ponta, se não é a do começo.
+   * a ponta fechada.
    */
-  ramo(a, b, ra, rb, cor, lados = 7, { tampa = true, corFim = cor } = {}) {
+  ramo(a, b, ra, rb, cor, lados = 7, { tampa = true } = {}) {
     this.segmentos.push([a, b]);
     const eixo = norm(sub(b, a)), volta = Array.from({ length: lados }, (_, i) => TAU * i / lados);
     let u = norm(cross(eixo, V(0, 0, -1)));
@@ -132,8 +132,7 @@ export class Oficina {
     }
     const v = norm(cross(eixo, u)), raios = volta.map(x => add(mul(u, Math.cos(x)), mul(v, Math.sin(x))));
     const pe = segue ? fim.anel : raios.map(p => add(a, mul(p, ra))), anel = raios.map(p => add(b, mul(p, rb)));
-    const tonsDe = c => volta.map(x => html(c.map(y => y * (0.89 + 0.06 * Math.sin(x) + 0.04 * Math.sin(2 * x + 1)))));
-    const tons = tonsDe(cor), noFim = tonsDe(corFim);
+    const tons = volta.map(x => html(cor.map(y => y * (0.89 + 0.06 * Math.sin(x) + 0.04 * Math.sin(2 * x + 1)))));
     const lado = (pontos, n, cs) => {
       const i0 = this.vertices.length;
       this.tri(...pontos, cor, n);
@@ -141,35 +140,52 @@ export class Oficina {
     };
     for (let i = 0; i < lados; i++) {
       const j = (i + 1) % lados, n = norm(add(raios[i], raios[j]));
-      lado([pe[i], anel[i], anel[j]], n, [tons[i], noFim[i], noFim[j]]);
-      lado([pe[i], anel[j], pe[j]], n, [tons[i], noFim[j], tons[j]]);
+      lado([pe[i], anel[i], anel[j]], n, [tons[i], tons[i], tons[j]]);
+      lado([pe[i], anel[j], pe[j]], n, [tons[i], tons[j], tons[j]]);
     }
     const de = this.vertices.length;
-    if (tampa) for (let i = 0; i < lados; i++) this.tri(b, anel[(i + 1) % lados], anel[i], corFim, eixo);
+    if (tampa) for (let i = 0; i < lados; i++) this.tri(b, anel[(i + 1) % lados], anel[i], cor, eixo);
     this.fimDoRamo = { b, r: rb, lados, raios, anel, de, ate: this.vertices.length };
   }
   /**
-   * RAIZ DO PÉ: sai de dentro do fuste (`a`) quase a prumo, rente à casca, vira para fora, corre meio à vista e só na
-   * ponta (`b`) entra no chão. Reta, lia como um cone espetado no tronco; correndo mais baixa, a metade do pé que o jogo
-   * enterra a esconde. `cor` é a do fuste, `corFim` a da ponta.
+   * O PÉ: uma pele só em volta do fuste, que nasce por dentro da casca e abre em cristas arredondadas, uma por raiz, até
+   * a ponta delas no chão. Raiz em tubo lê como peça espetada no tronco. `raizes`: `[de, ponta]` de cada uma, em volta do
+   * tronco; `grosso`: a meia largura da crista; `eixo`: os primeiros nós do fuste, que começa com `raio` e perde `perde`
+   * dele por nó; `corFim`: a cor na ponta.
    */
-  raizDoPe(a, b, ra, rb, cor, corFim = cor) {
-    const n = this.segmentos.length, desvio = mul(norm(cross(sub(b, a), UP)), 0.05 * Math.sin(b[0] * 9 + b[2] * 7));
-    const no = (q, y) => V(a[0] + q * (b[0] - a[0]), y * a[1], a[2] + q * (b[2] - a[2])), c1 = no(0.15, 0.38), c2 = no(0.62, 0.28);
-    const em = t => {
-      const u = 1 - t, soma = [[a, u * u * u], [c1, 3 * u * u * t], [c2, 3 * u * t * t], [b, t * t * t]].reduce((p, [q, k]) => add(p, mul(q, k)), V());
-      return add(soma, mul(desvio, Math.sin(Math.PI * t)));
+  pe(raizes, grosso, { eixo, raio, perde }, cor, corFim = cor) {
+    const alto = 0.2 + 0.9 * Math.max(...raizes.map(([a]) => a[1])), baixo = Math.min(-0.05, ...raizes.map(([, b]) => b[1]));
+    const noFuste = y => {
+      const f = Math.max(0, y) / eixo[1][1], i = Math.min(eixo.length - 2, Math.floor(f));
+      return { c: mix(eixo[i], eixo[i + 1], f - i), r: raio * (1 - perde * f) };
     };
-    // O começo é mais fino: fica dentro do fuste, e ela brota da casca sem degrau.
-    const r = t => (ra + (rb - ra) * t) * (1 - 0.45 * Math.max(0, 1 - 4 * t)), c = t => mix(cor, corFim, Math.min(1, 1.6 * t));
-    // A tampa da ponta fica: é por ela que a árvore caída acha o meio de cada anel (`centrosDosVertices`).
-    for (let i = 0; i < TRECHOS_DA_RAIZ; i++) {
-      const [t, s] = [i / TRECHOS_DA_RAIZ, (i + 1) / TRECHOS_DA_RAIZ];
-      this.ramo(em(t), em(s), r(t), r(s), c(t), 5, { corFim: c(s) });
-    }
-    // No esqueleto ela é um galho só.
-    this.segmentos.length = n;
-    this.segmentos.push([a, b]);
+    const voltas = raizes.map(([, b]) => ({ rumo: Math.atan2(b[2], b[0]), longe: Math.hypot(b[0], b[2]), fundo: b[1], torce: Math.sin(b[0] * 9 + b[2] * 7) }))
+      .sort((p, q) => p.rumo - q.rumo);
+    const aneis = ALTURAS_DO_PE.map(h => {
+      const y = alto + (baixo - alto) * h, { c, r } = noFuste(y), por = (a, d, tom) => ({ p: V(c[0] + Math.cos(a) * d, y, c[2] + Math.sin(a) * d), cor: html(mix(cor, corFim, h).map(x => x * tom)) });
+      return voltas.flatMap(({ rumo, longe, fundo, torce }, i) => {
+        // A crista descola da casca devagar e abre mais depressa embaixo, cada raiz no seu passo.
+        const s = (alto - y) / (alto - fundo), crista = 0.9 * r + ((longe - 0.9 * r) * s * s) / (s * s + (0.58 + 0.15 * torce) * (1 - s)), meia = grosso * (1.05 - 0.5 * h);
+        const ombro = Math.max(crista - 0.55 * meia, Math.sqrt(Math.max(0, (0.93 * r) ** 2 - meia * meia))), abre = Math.atan2(meia, ombro), d = Math.hypot(meia, ombro);
+        const seguinte = voltas[(i + 1) % voltas.length].rumo + (i + 1 === voltas.length ? TAU : 0), gira = rumo + 0.12 * torce * h;
+        return [por(gira - abre, d, 0.89), por(gira, crista, 0.95), por(gira + abre, d, 0.89), por((rumo + seguinte) / 2, r * (0.88 + 0.17 * h * h), 0.78)];
+      });
+    });
+    const face = (...q) => {
+      const i0 = this.vertices.length, m = mul(q.reduce((s, x) => add(s, x.p), V()), 1 / 3), { c } = noFuste(m[1]);
+      this.tri(...q.map(x => x.p), cor, norm(V(m[0] - c[0], 0.01, m[2] - c[2])));
+      for (let k = i0; k < i0 + 3; k++) this.cores[k] = q.find(x => x.p === this.vertices[k]).cor;
+    };
+    for (let j = 0; j + 1 < aneis.length; j++) aneis[j].forEach((_, i) => {
+      const k = (i + 1) % aneis[j].length, [A, B, C, D] = [aneis[j][i], aneis[j + 1][i], aneis[j + 1][k], aneis[j][k]];
+      face(A, B, C);
+      face(A, C, D);
+    });
+    // A tampa de baixo, na terra: é por ela que a árvore caída acha o meio de cada anel (`centrosDosVertices`).
+    const fim = aneis.at(-1).map(x => x.p), meio = mul(fim.reduce((s, p) => add(s, p), V()), 1 / fim.length);
+    fim.forEach((p, i) => this.tri(meio, p, fim[(i + 1) % fim.length], corFim, V(0, -1, 0)));
+    // No esqueleto, cada raiz é um galho.
+    this.segmentos.push(...raizes);
   }
   /** Tira da malha os vértices de `n` em diante (a tampa do ramo que continua). */
   encolher(n) {
@@ -325,10 +341,12 @@ export function arvore(seed, simples = false) {
     pontos.push(V(Math.sin(i * 0.66 + seed) * 0.30, altura * i / 7, Math.cos(i * 0.81 + seed) * 0.23));
     lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.125), raio * (1 - i * 0.125), casca, 9);
   }
+  const raizes = [];
   for (let i = 0; i < 6; i++) {
     const a = TAU * i / 6 + r.range(-0.2, 0.2), pe = V(Math.cos(a), 0, Math.sin(a));
-    lenho.raizDoPe(add(mul(pe, 0.08), V(0, 0.65)), sub(mul(pe, r.range(0.8, 1.4)), V(0, 0.15)), raio * 0.72, 0.025, casca, dark(casca, 0.14));
+    raizes.push([add(mul(pe, 0.08), V(0, 0.65)), sub(mul(pe, r.range(0.8, 1.4)), V(0, 0.15))]);
   }
+  lenho.pe(raizes, raio * 0.5, { eixo: pontos, raio, perde: 0.125 }, casca, dark(casca, 0.14));
   for (let i = 0; i < 13; i++) {
     const a = i * 2.399 + r.range(-0.25, 0.25), nivel = 2 + i % 5;
     const inicio = lerp(pontos[nivel], pontos[nivel + 1], r.range(0.05, 0.80));
@@ -403,11 +421,13 @@ export function tilia(seed) {
     pontos.push(V(Math.sin(t * 2.1 + seed) * 0.12, fuste * t, Math.cos(t * 1.6 + seed) * 0.10));
     lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.06), raio * (1 - i * 0.06), casca, 8);
   }
+  const raizes = [];
   for (let i = 0; i < 6; i++) {
     const a = TAU * i / 6 + r.range(-0.2, 0.2), pe = V(Math.cos(a), 0, Math.sin(a));
     const sobe = V(Math.sin(a * 0.8) * 0.08, r.range(0.8, 1.2), Math.cos(a * 0.9) * 0.08);
-    lenho.raizDoPe(sobe, add(mul(pe, r.range(1.1, 1.6)), V(0, 0.02)), raio * 0.58, 0.04, casca, dark(casca, 0.12));
+    raizes.push([sobe, add(mul(pe, r.range(1.1, 1.6)), V(0, 0.02))]);
   }
+  lenho.pe(raizes, raio * 0.42, { eixo: pontos, raio, perde: 0.06 }, casca, dark(casca, 0.12));
   // Ponto da casca do domo pela direção (azimute, elevação): a copa é um
   // semi-elipsoide largo que desce abaixo do centro nas bordas.
   const casco = (az, el) => V(Math.cos(az) * Math.cos(el) * largura, centroY + Math.sin(el) * (el > 0 ? alto : alto * 0.9), Math.sin(az) * Math.cos(el) * largura);
@@ -469,10 +489,12 @@ export function betula(seed) {
     if (pontos[i][1] >= 1.1 && r.randf() >= 0.35) r.range(0, 0.05);
     lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.055), raio * (1 - i * 0.055), branca, 6);
   }
+  const raizes = [];
   for (let i = 0; i < 4; i++) {
     const a = TAU * i / 4 + r.range(-0.3, 0.3), dir = V(Math.cos(a), 0, Math.sin(a));
-    lenho.raizDoPe(add(mul(dir, 0.04), V(0, 0.45)), sub(mul(dir, r.range(0.5, 0.75)), V(0, 0.1)), raio * 0.6, 0.025, branca, pe);
+    raizes.push([add(mul(dir, 0.04), V(0, 0.45)), sub(mul(dir, r.range(0.5, 0.75)), V(0, 0.1))]);
   }
+  lenho.pe(raizes, raio * 0.45, { eixo: pontos, raio, perde: 0.055 }, branca, pe);
   const nGalhos = 12;
   for (let g = 0; g < nGalhos; g++) {
     const t = g / (nGalhos - 1), a = g * 2.399 + r.range(-0.3, 0.3), radial = V(Math.cos(a), 0, Math.sin(a));
@@ -558,10 +580,12 @@ export function salgueiro(seed) {
     pontos.push(V(Math.sin(t * 2.1 + seed) * 0.10, fuste * t, Math.cos(t * 1.7 + seed) * 0.08));
     lenho.ramo(pontos[i - 1], pontos[i], raio * (1 - (i - 1) * 0.07), raio * (1 - i * 0.07), casca, 8);
   }
+  const raizes = [];
   for (let i = 0; i < 5; i++) {
     const a = TAU * i / 5 + r.range(-0.25, 0.25), pe = V(Math.cos(a), 0, Math.sin(a));
-    lenho.raizDoPe(add(mul(pe, 0.06), V(0, 0.45)), sub(mul(pe, r.range(0.55, 0.85)), V(0, 0.12)), raio * 0.6, 0.03, casca, dark(casca, 0.14));
+    raizes.push([add(mul(pe, 0.06), V(0, 0.45)), sub(mul(pe, r.range(0.55, 0.85)), V(0, 0.12))]);
   }
+  lenho.pe(raizes, raio * 0.45, { eixo: pontos, raio, perde: 0.07 }, casca, dark(casca, 0.14));
   const topoFuste = pontos.at(-1), nPernadas = r.integer(3, 4);
   const raminho = mix(dark(casca, 0.1), verde, 0.35);
   let nCortinas = 0;
