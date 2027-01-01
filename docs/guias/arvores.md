@@ -112,3 +112,14 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 - As datas de `frutos.json` ficam dentro das estações de `flora_especies.json`; as exatas são plausíveis, não medidas.
 - O fruto entra no recorte da vista com folga própria (`FOLGA_RECORTE_FRUTO`): movimento novo pede rever a folga.
 - Os atributos da geometria do fruto são compartilhados: ao soltar um chunk, desligar os comuns antes.
+
+## Corte e queda
+Arquivos: `sim/corte.ts`
+
+Dados: `corte.json`
+
+- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, pela grossura do tronco (`golpesQueAguenta`), com um entalhe por golpe. A pedra não entra.
+- **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
+- **O que fica:** o toco (`tocoCortado`) e uma [caída](flora.md#árvores-caídas) recente sem raízes (`troncoCortado`). `Cortes` guarda tudo em metros do mundo, com texto para o save.
+- **Tirar a árvore:** só o plano da flora lê a lista inteira, com a opção `cortada` (`Cortes.caiu`): fora dela, nasceria outra coisa no lugar. Bloqueio, copas, alvos e fogo leem a lista sem as cortadas (`Cortes.dePe`).
+- Nada no jogo chama a regra ([o que falta](../conceito/desafios.md#vento-e-fogo-vf1)). **Conferir:** `corte_e_queda`. **Armadilha:** a forma cortada só tem medida nas tabelas das caídas com as duas linhas que o teste acrescenta.

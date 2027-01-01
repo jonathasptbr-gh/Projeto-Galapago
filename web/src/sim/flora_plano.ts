@@ -57,6 +57,7 @@ import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { ancoraNaAntiga, nomeDaAntigaInteira } from './arvore_antiga';
+import type { ArvoreDePe } from './corte';
 import { MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
@@ -514,6 +515,11 @@ export interface OpcoesPlanoFlora {
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
+   * VF1e: a árvore foi derrubada (`sim/corte`)? Ela perde o tronco, a copa, os frutos e os cogumelos do pé, e segue na lista da
+   * vegetação: o lugar dela continua ocupado, e nada em volta muda.
+   */
+  cortada?: (a: ArvoreMapa) => boolean;
+  /**
    * FL1: o fator do chão da mata (1 = o de antes; 2 e 3 somam a camada a
    * mais 1 e 2 vezes). Ausente: o vigente (`CHAO_MATA.fator`).
    */
@@ -661,6 +667,24 @@ export function galhoDaArvore(asset: AssetPlanoFlora, a: ArvoreMapa): number | n
   const sy = esc.base * esc.fatorAltura;
   const pe = peDoTronco(malha);
   return Math.max(0, enc * sy - (pe ? ENTERRA_PE * pe.altura * sy : 0) - 0.02);
+}
+
+/**
+ * VF1e: a árvore como o corte a lê (`sim/corte`): a altura até o topo e o raio do tronco na altura `corteEm(altura)`, o lado mais
+ * fino dele. `null`: o asset não a desenha, ou só traz o resumo.
+ */
+export function troncoDePe(
+  asset: AssetPlanoFlora, a: ArvoreMapa, semente: number, chaoEm: (x: number, z: number) => number, corteEm: (altura: number) => number,
+): ArvoreDePe | null {
+  const esc = escolhaDaArvore(asset, a), casca = cascaDaArvore(asset, a, semente, chaoEm);
+  if (!esc || !casca) return null;
+  const topo = Math.max(faixaYDaMalha(asset.meshes[esc.par.tronco])?.[1] ?? 0, faixaYDaMalha(asset.meshes[esc.par.copa])?.[1] ?? 0);
+  const altura = topo * esc.base * esc.fatorAltura + baseDoTronco(asset, esc, a, chaoEm) - chaoEm(a.x, a.z), h = corteEm(altura);
+  const meia = (lado: number): number => {
+    const [ax, az] = casca(h, lado), [bx, bz] = casca(h, lado + Math.PI);
+    return Math.hypot(ax - bx, az - bz) / 2;
+  };
+  return { x: a.x, z: a.z, altura, raio: Math.min(...[0, 1, 2, 3].map((k) => meia((k * Math.PI) / 4))) };
 }
 
 /** Variantes que o asset traz para a espécie (`Troncos_Mata_0/1` → 2). */
@@ -919,6 +943,7 @@ export function planejarFlora(
         contagens.raiz++;
       }
     }
+    if (opcoes.cortada?.(a)) continue;
     itens.push({
       tipo: 'tronco',
       malha: par.tronco,
