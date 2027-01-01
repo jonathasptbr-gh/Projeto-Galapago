@@ -54,6 +54,8 @@ const MESMA_MATA = 16;
 /** Da água (u): longe dela, no campo, na mata e na serra; e até onde é a beira, no rio, no lago e no pântano. */
 const LONGE_DA_AGUA = 4;
 const DA_BEIRA = 5;
+/** Além disto (u) do contorno do lago, a beira dele não é ali. */
+const PERTO_DO_LAGO = 8;
 /** R48: a força das ondas e a água (u) de cada lado do ponto que fazem uma corredeira de se ver. */
 const CORREDEIRA_FORTE = 0.6;
 const CORREDEIRA_LARGA = 0.75;
@@ -66,6 +68,8 @@ const longe = (p: PontoXZ, vistos: readonly PontoXZ[]): boolean => vistos.every(
 
 /** A água que serve ao bioma da beira, a até `DA_BEIRA` u do ponto seco. */
 function aguaDaBeira(bioma: 'pantano' | 'rio' | 'corredeira' | 'lago', x: number, z: number, semente: number): PontoXZ | null {
+  // O lago da bacia se procura pelo contorno dele, que é barato de ler.
+  if (bioma === 'lago' && (lagoDoRelevo(x, z, semente)?.contorno ?? -Infinity) < -PERTO_DO_LAGO) return null;
   if (aguaFixaEm(x, z, semente) || distanciaDaAguaDoRelevo(x, z, DA_BEIRA, semente) >= DA_BEIRA) return null;
   for (const d of [2.5, DA_BEIRA]) for (let k = 0; k < 12; k++) {
     const p = { x: x + d * Math.cos((k * Math.PI) / 6), z: z + d * Math.sin((k * Math.PI) / 6) }, a = aguaFixaEm(p.x, p.z, semente);

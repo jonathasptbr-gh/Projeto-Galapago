@@ -626,6 +626,7 @@ export class Fogo {
     this.acesaEm[i] = seca ? this.relogio : -1;
     this.acesas[i] = bits;
     this.calor[i] = calor;
+    this.semBrasa[i] = 0;
     foco.refs++;
     this.aquecimento[i] = 0;
     this.queimado[i] = Math.max(this.queimado[i], 0.01);
@@ -879,22 +880,13 @@ export class Fogo {
     }
     for (const j of vistas) this._seca[j] = 0;
     tocadas.length = vistas.length = 0;
-    this.esfriarBrasas(amb.chuva, agua);
-    if (this.crescer(dias * amb.crescimento)) mudou = true;
+    if (this.crescer(dias * amb.crescimento, amb.chuva, agua)) mudou = true;
     if (mudou) this.versao++;
   }
 
-  /** A brasa do chão morre na célula apagada em que há água, ou em todas, na chuva; só outro fogo a acende de novo. */
-  private esfriarBrasas(chuva: number, agua?: Agua): void {
+  /** A rebrota do lote da vez, com os dias que ele esperou; a célula que voltou inteira sai das ativas. A brasa do chão morre onde há água, ou em todo lugar na chuva. */
+  private crescer(dias: number, chuva: number, agua?: Agua): boolean {
     const chove = chuva > CHUVA_NA_BRASA, { agua_apaga } = this.cfg.clima, poca = agua?.largura === this.largura && agua.altura === this.altura ? agua.agua : null;
-    for (const i of this._ativos) {
-      if (this.calor[i] > 0) this.semBrasa[i] = 0;
-      else if (chove || (poca && poca[i] > agua_apaga)) this.semBrasa[i] = 1;
-    }
-  }
-
-  /** A rebrota do lote da vez, com os dias que ele esperou; a célula que voltou inteira sai das ativas. */
-  private crescer(dias: number): boolean {
     if (dias > 0) for (let k = 0; k < LOTES_DA_REBROTA; k++) this._porCrescer[k] += dias;
     const todos = dias > DIAS_DO_RODIZIO, lote = this._lote;
     this._lote = (lote + 1) % LOTES_DA_REBROTA;
@@ -902,6 +894,7 @@ export class Fogo {
     for (const i of this._ativos) {
       const l = i % LOTES_DA_REBROTA;
       if ((l !== lote && !todos) || this.calor[i] > 0) continue;
+      if (chove || (poca && poca[i] > agua_apaga)) this.semBrasa[i] = 1;
       const espera = this._porCrescer[l];
       if (espera > 0) mudou = this.rebrotar(i, espera) || mudou;
       if (!this._quentes.has(i) && !this.emRebrota(i)) this._ativos.delete(i);

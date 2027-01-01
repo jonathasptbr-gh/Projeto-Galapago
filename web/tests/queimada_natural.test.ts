@@ -150,7 +150,7 @@ describe('o chão queimado do Natural', () => {
   });
 
   it('a água do rastro ou a chuva apaga a brasa do chão, e ela não volta quando a poça seca; outro fogo a acende de novo', () => {
-    const i = (DE + 3) * LADO + DE + 3, outra = i + 4, passo = (f: Fogo, chuva: number, agua?: Agua): void => f.passo(0.5, { ...AMBIENTE_NEUTRO, chuva }, agua);
+    const i = (DE + 3) * LADO + DE + 3, outra = i + 4, passo = (f: Fogo, chuva: number, agua?: Agua): void => f.passo(1.1, { ...AMBIENTE_NEUTRO, chuva }, agua);
     const nova = (): Fogo => { const f = comIdade(campo(42), 0); f.relogio = 100; apagarAgora(f); return f; };
     const f = nova(), agua = new Agua(LADO, LADO);
     agua.agua[i] = 0.1;
@@ -159,8 +159,9 @@ describe('o chão queimado do Natural', () => {
     agua.agua[i] = 0;
     passo(f, 0, agua);
     expect(brasaDoChao(f, i)).toBe(0);
-    f.calor[i] = 1;
-    passo(f, 0);
+    f.restaurar(i, 1, 1, 1);
+    expect(f.acender({ x: i % LADO, y: Math.floor(i / LADO) })).toBe(true);
+    expect(brasaDoChao(f, i)).toBe(1);
     f.calor[i] = 0;
     f.apagouEm[i] = f.relogio;
     expect(brasaDoChao(f, i)).toBe(1);

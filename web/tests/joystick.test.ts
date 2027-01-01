@@ -74,6 +74,12 @@ describe('o primeiro dedo', () => {
       m.rodar(1);
       expect(distance(m.corpo.pos, v2(x, y)), `${tipo} ${fora} ${k}`).toBeGreaterThan(40);
     }
+    // Sem a travessia inteira, a pedra não é apoio: o bote não a deixa dentro dela.
+    const b = new Dedos(), L = b.corpo.comprimentoBote(), pedra = v2(b.corpo.pos.x + L + 5, b.corpo.pos.y);
+    colisoresDe(b.mundo).definir('flora', [{ tipo: 'pedra', a: pedra, b: pedra, raio: 18, altura: 0.5, passo: true }]);
+    expect(b.comandos.pular()).toBe('ok: bote');
+    b.rodar(1.5);
+    expect(distance(b.corpo.pos, pedra)).toBeGreaterThan(18);
     const m = new Dedos(), { x, y } = m.corpo.pos;
     colisoresDe(m.mundo).definir('flora', [{ tipo: 'pedra', a: v2(x + 40, y), b: v2(x + 40, y), raio: 12, altura: 0.5, passo: true }]);
     m.andando();

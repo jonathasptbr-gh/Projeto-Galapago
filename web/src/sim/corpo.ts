@@ -1565,7 +1565,9 @@ export class Corpo {
     const cabe = (p: Vec2): boolean =>
       !!this._pedraSob(p) || mundo.andavel(mundo.celulaDe(p), SUPERFICIE) &&
       !colisoresDe(real).perto(p, p, 2 * mundo.celulaPx).some((c) => {
-        const r = c.ponte ? 0 : this._raioContato(real, c, lim, true);
+        // A pedra de travessia sem apoio (a cratera a desfez, ou é o flanco dela) está sob ela, mas não é chão.
+        const flanco = c.passo && c.altura > lim.passaPorCima && !this._pedraDoCaminho(real, c);
+        const r = c.ponte ? 0 : flanco ? c.raio + lim.raioCorpo * mundo.celulaPx : this._raioContato(real, c, lim, true);
         return r > 0 && distanciaAoEixo(p, c) < r;
       });
     if (!cabe(this.pos)) {
