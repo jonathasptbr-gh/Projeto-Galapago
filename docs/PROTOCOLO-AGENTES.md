@@ -142,7 +142,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
   - **De publicação** (conjunto): sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
-- **Pedido novo só a sessão nova** (operador) se a antiga passou da metade do contexto ou de 25 pontos, se o operador recusou o que ela fez, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega e longe disso, volta a quem fez.
+- **Correção que o operador pede vai a sessão nova** (operador), nunca a uma carregada; pedido novo também, se a antiga passou da metade do contexto ou de 25 pontos, ou se o erro voltou. Só o retoque pequeno, logo depois da entrega, volta a quem fez.
 
 ### Rotina da gerência
 
