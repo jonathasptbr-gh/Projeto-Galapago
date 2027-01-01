@@ -3,12 +3,13 @@
  * marcha é a distância andada, então o que toca o chão não desliza. O que há de um animal só está na forma e nos dados dele.
  */
 import * as THREE from 'three';
+import { smoothstep } from '../sim/rng';
 import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
-import type { Forma } from './forma';
-import { desvirada, misturarPoses, type Marcha, type NomePose, type NomeVoo, type Pose } from './pose';
+import type { Forma, NoVoo } from './forma';
+import { desvirada, misturarPoses, type Marcha, type NomePose, type Pose } from './pose';
 
 /** Uma pose passa à outra neste tempo (s). */
 const TROCA_S = 0.16;
@@ -20,24 +21,28 @@ const AINDA_EMBALADO = 1.15;
 const NA_BOCA = 0.5, QUASE_NA_BOCA = 0.4;
 
 type Andar = 'andar' | 'correr';
+type Nome = NomePose | 'voar';
 type NoTempo = 'parado' | 'pousar' | 'nadar' | 'comer';
 export interface DadosDoAtor extends DadosDaForma {
   /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. `so_na_corrida`: no trote ele ainda anda. */
   readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number; readonly so_na_corrida?: boolean }>>;
   /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
   readonly tempos: Readonly<Record<NoTempo, number>>;
-  /** E os das poses do voo. */
-  readonly voo?: Readonly<Record<NomeVoo, number>>;
+  /** E os da batida das asas: no caminho, correndo (e na subida do rasante) e no pouso. */
+  readonly voo?: Readonly<Record<'bate' | 'corre' | 'freia', number>>;
   /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
   readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
 }
 
-/** Até aqui da altura do voo, ela ainda sobe, ou já pousa: de pé no ar. */
-const NO_VOO = 0.6;
-const noVoo = (n: NomePose | NomeVoo): n is NomeVoo => n === 'pairar' || n === 'voar' || n === 'rasar';
+/** O que muda no voo leva este tempo (s). */
+const NO_VOO_S = 0.17;
+/** Parada a batida, ela recomeça deste ponto, com a asa a subir. */
+const RETOMA = 0.55;
+/** Como ele deixa o chão. */
+const PARTE: NoVoo = { f: RETOMA, bate: 0.6, freia: 0.6, pernas: 0, inclina: 0, sobe: 0 };
 /** A parte da volta em que `f` está (0 a 1). */
 const volta = (f: number): number => f - Math.floor(f);
-const naMarcha = (n: NomePose | NomeVoo): n is Andar => n === 'andar' || n === 'correr';
+const naMarcha = (n: Nome): n is Andar => n === 'andar' || n === 'correr';
 
 export class AtorDeForma implements Ator {
   readonly root: THREE.Object3D;
@@ -45,7 +50,7 @@ export class AtorDeForma implements Ator {
   readonly foot = 0;
   readonly corpo: CorpoAnimal;
   readonly meio: THREE.Object3D;
-  nome: NomePose | NomeVoo = 'parado';
+  nome: Nome = 'parado';
   fase = 0;
   private de: Pose;
   private agora: Pose;
@@ -57,6 +62,7 @@ export class AtorDeForma implements Ator {
   private semMarca = 0;
   /** Corre, ou ainda vai no embalo da corrida. O embalo de um bote não é dela. */
   private embalado = false;
+  private ar: NoVoo = PARTE;
   /** Ele anda ou nada: o ciclo de agora se ouve. */
   private soa = false;
   private readonly longo: number;
@@ -90,7 +96,8 @@ export class AtorDeForma implements Ator {
       this.de = forma.rola ? desvirada(this.agora) : this.agora;
       this.troca = 0;
       // Do pulo à marcha, ele entra nela pousando.
-      if (!(noVoo(nome) && noVoo(antes))) this.fase = nome === 'andar' && antes === 'pular' ? 1 - marcha!.apoio / 2 : 0;
+      this.fase = nome === 'andar' && antes === 'pular' ? 1 - marcha!.apoio / 2 : 0;
+      this.ar = PARTE;
     }
     this.nome = nome;
     this.soa = !!marcha || (nome === 'nadar' && m.andando);
@@ -100,19 +107,32 @@ export class AtorDeForma implements Ator {
     } else if (nome === 'pular') this.fase = m.salto!;
     else if (nome === 'comer') this.fase = this.faseDaBocada(m.dt, come ? faz.quanto : null);
     else if (nome === 'pousar') this.fase = Math.min(1, this.fase + m.dt / dados.tempos.pousar);
-    else this.fase = (this.fase + m.dt / (noVoo(nome) ? dados.voo![nome] : dados.tempos[nome as NoTempo])) % 1;
+    else if (nome === 'voar') this.ar = this.noAr(m, m.voo!);
+    else this.fase = (this.fase + m.dt / dados.tempos[nome as NoTempo]) % 1;
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
     this.troca = Math.min(1, this.troca + m.dt / TROCA_S);
-    this.agora = misturarPoses(this.de, noVoo(nome) ? forma.voo!(nome, this.fase) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo }), this.troca);
+    this.agora = misturarPoses(this.de, nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo }), this.troca);
     this.corpo.aplicar(this.agora);
     if (!m.noChao) return [];
     if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => volta(this.fase - fase) < volta(faseAntes - fase)).map(({ lado }) => this.marca(m, lado * dados.escala));
     return this.pousou(m, antes, faseAntes, marcha) ? [this.marca(m)] : [];
   }
 
-  private qual(m: Movimento, come: boolean): NomePose | NomeVoo {
+  /** O voo deste quadro: bate, plana ou freia, e passa de um a outro aos poucos. */
+  private noAr({ dt, corpo }: Movimento, { quanto, jeito, inclina, sobe }: NonNullable<Movimento['voo']>): NoVoo {
+    const v = this.ar, { voo } = this.dados, k = 1 - Math.exp(-dt / NO_VOO_S), vai = (de: number, a: number): number => de + (a - de) * k;
+    const pousa = jeito === 'pousa', freia = pousa ? smoothstep(0.8, 0.25, quanto) : 0.6 * (1 - quanto), forte = jeito === 'empina' || corpo.correndo();
+    const bate = jeito === 'plana' || jeito === 'mergulha' ? 0 : pousa ? 0.75 * freia : forte ? 1.25 : 1;
+    const ciclo = pousa ? voo!.freia : forte || quanto < 1 ? voo!.corre : voo!.bate;
+    return {
+      f: v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, bate: vai(v.bate, bate), freia: vai(v.freia, freia),
+      pernas: vai(v.pernas, smoothstep(0.3, 0.85, quanto)), inclina: vai(v.inclina, inclina), sobe: vai(v.sobe, sobe),
+    };
+  }
+
+  private qual(m: Movimento, come: boolean): Nome {
     if (m.salto !== null) return 'pular';
-    if (m.voo && this.forma.voo) return !m.andando || m.voo.quanto < NO_VOO || !m.voo.sobe ? 'pairar' : m.corpo.correndo() ? 'rasar' : 'voar';
+    if (m.voo && this.forma.voo) return 'voar';
     if (m.nada) return 'nadar';
     if (m.andando) return (this.dados.marchas.correr.so_na_corrida ? this.embalado : m.corpo.trotando()) ? 'correr' : 'andar';
     if (come || (this.nome === 'comer' && this.fase > QUASE_NA_BOCA && this.fase < 1)) return 'comer';
@@ -133,7 +153,7 @@ export class AtorDeForma implements Ator {
   }
 
   /** Neste quadro ele tocou o chão: no pouso do pulo, no do passo e, para quem não sai dele, a cada tanto andado. */
-  private pousou(m: Movimento, antes: NomePose | NomeVoo, faseAntes: number, marcha?: Marcha): boolean {
+  private pousou(m: Movimento, antes: Nome, faseAntes: number, marcha?: Marcha): boolean {
     if (antes === 'pular' && this.nome !== 'pular') return true;
     if (!marcha || !naMarcha(this.nome) || antes !== this.nome) return false;
     const { nome } = this;

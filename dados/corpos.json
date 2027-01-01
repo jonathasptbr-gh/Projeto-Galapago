@@ -41,7 +41,7 @@
       "nome": "GARÇA", "porte": 0.8,
       "contato": { "raioCorpo": 0.16, "raioCorrendo": 0.1, "passaPorCima": 0.15, "sobe": 0.6, "desce": 1.2, "contorna": 0.35, "folgaArvore": 0.25 },
       "alto_m": 1.2, "meio_m": 0.6, "toque_m": 0.55, "abre": 0.45, "sobre_neve": 0.3,
-      "voo": { "altura_m": 1.05, "sobe_s": 0.45, "desce_s": 0.5, "curto_m": 3, "vento": [1.4, 1.7] }
+      "voo": { "altura_m": 1.05, "cruza_m": [1.25, 1.85], "rasante_m": [2.6, 0.5], "curto_m": 5.8, "pouso_s": 1.2, "curva_s": 0.35, "vento": [1.4, 1.7] }
     },
     "escala": 0.92, "dobra_macia": 50,
     "peles": {
@@ -52,7 +52,7 @@
       "correr": { "passada_m": 1.5, "apoio": 0.42, "alto_m": 0.24 }
     },
     "tempos": { "parado": 3.8, "pousar": 0.3, "nadar": 1.8, "comer": 0.5 },
-    "voo": { "pairar": 0.5, "voar": 0.85, "rasar": 0.55 },
+    "voo": { "bate": 0.66, "corre": 0.46, "freia": 0.42 },
     "marca": { "tamanho_m": 0.12, "cada_m": 0.3 }
   }
 }

@@ -227,11 +227,14 @@ Arquivos: `sim/voo.ts`
 
 A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o caminho é o mesmo do chão, e `Corpo.foraDoChao` diz a todos que nada do chão a toca, no pulo ou no voo.
 
-- **Quando voa:** o caminho de até `curto_m` ela anda; o mais longo, voa. Com joystick ou teclado não há caminho: no passo ela anda, e depressa voa. Correr é voar depressa.
-- **Por cima do quê:** do que for mais baixo que o voo, da água e do barranco da altura dele. Árvore e pedra alta a barram como no chão; o paredão, para cima e para baixo. Encosta, neve e mato não a atrasam.
-- **No fim** ela pousa; sobre água funda, pedra, tronco ou beira de paredão, paira até sair dali. Barrada no meio do caminho (`BARRADA_S`), pousa também.
-- **Vento forte** (`vento`: o de levantar e o de aguentar) a põe no chão, e ela vai a pé.
-- **No ar** ela não pula, não bate, não come e não sobe em ponte nem pedra. Quem troca de animal no ar desce aos poucos.
+- **Nunca parada no ar** (regra do operador): sem caminho nem direção, ela segue em frente, pelo caminho que o corpo faz até onde cabe (`_irPousar`), e pousa. A água funda é lugar: nela boia. Presa num canto sem saída, volta por onde veio (`_recuar`).
+- **Quando voa:** o caminho de até `curto_m` ela anda; o mais longo, voa, depois de uma corridinha. Com joystick ou teclado, anda os mesmos `curto_m` e voa, também devagar; solta, pousa sozinha.
+- **Sobe e plana** (`cruza_m`): bate as asas até o alto, plana até a altura mais baixa e repete. Correndo, bate o tempo todo, mais depressa.
+- **Curva:** o raio cresce com a velocidade (`curva_s`), e nela ela plana e se inclina para dentro, também correndo. Aperta se o ponto a que vai cai dentro da curva ou se não há passagem.
+- **Pouso:** uma rampa de `pouso_s` da velocidade em que vem. Ela freia, toca antes do fim e anda o resto. Onde não cabe, passa rente até caber. O vento forte e a troca de animal no ar também pousam assim.
+- **Pulo no ar** (`rasante_m`): sobe batendo as asas, mergulha e passa rente, mais depressa. No pouso, não pula; no ar, não bate.
+- **Por cima do quê:** do que for mais baixo que `altura_m`, da água e do barranco dessa altura, suba ou desça o voo. Árvore e pedra alta a barram como no chão; o paredão, para cima e para baixo. Encosta, neve e mato não a atrasam.
+- **A pose** (`voo`, em `corpos/garca.ts`) é contínua: força da batida, freio, pernas, inclinação e subida. O corpo sobe quando a asa desce. O molde descansa de peito erguido: o voo o deita, e a asa desfaz o mesmo giro, senão a parte de trás dela fica mais alta que a da frente.
 
 **Conferir:** teste `garca`.
 

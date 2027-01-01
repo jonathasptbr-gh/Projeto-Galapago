@@ -1,7 +1,7 @@
 /** O que um animal de formas simples traz para virar corpo: as juntas, o molde e as poses. Um arquivo por animal, e o índice em `atores.ts`. */
 import type { V3 } from '../sim/v3';
 import type { Molde } from './molde';
-import type { Marcha, NomePose, NomeVoo, Pose } from './pose';
+import type { Marcha, NomePose, Pose } from './pose';
 
 export interface Osso {
   readonly pai: string | null;
@@ -23,6 +23,21 @@ export interface Perna {
 /** Um pé que marca o chão: em que ponto do ciclo da marcha ele pousa e quanto fica de lado do meio (m do molde, a esquerda positiva). */
 export interface Pisa { readonly fase: number; readonly lado: number }
 
+/** Como ele vai no ar, tudo já macio de um quadro ao outro. */
+export interface NoVoo {
+  /** O ponto da batida (0 a 1, do alto ao alto). */
+  readonly f: number;
+  /** A força da batida: 0 plana. */
+  readonly bate: number;
+  /** Quanto ele se ergue para deixar o chão ou freia para pousar (0 a 1). */
+  readonly freia: number;
+  /** Quanto as pernas já se recolheram para trás (0 a 1). */
+  readonly pernas: number;
+  /** Quanto a curva o inclina (rad, positivo para a direita), e a que velocidade sobe (m/s). */
+  readonly inclina: number;
+  readonly sobe: number;
+}
+
 export interface Forma {
   /** O pai vem sempre antes do filho. */
   readonly juntas: Readonly<Record<string, Osso>>;
@@ -35,7 +50,7 @@ export interface Forma {
   /** `f` é a fase (0 a 1). */
   pose(nome: NomePose, f: number, momento: Momento): Pose;
   /** Só de quem voa. */
-  voo?(nome: NomeVoo, f: number): Pose;
+  voo?(v: NoVoo): Pose;
   /** Na fase `f` da marcha `nome`, ele está no chão? Ao voltar a ele, marca a lama e soa. */
   noChao(nome: 'andar' | 'correr', f: number, marcha: Marcha): boolean;
 }

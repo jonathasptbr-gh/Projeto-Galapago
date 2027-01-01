@@ -2,10 +2,10 @@
 import { clamp01, smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
 import { GRAU } from '../sim/vec';
-import { altoDaBatida, asas, ASA_FECHADA, batida, juntasDaAsa, moldeDaAsa } from './asa';
-import type { Forma, Momento, Osso } from './forma';
+import { altoDaBatida, asas, ASA_FECHADA, batida, juntasDaAsa, misturarAsas, moldeDaAsa, type Asa } from './asa';
+import type { Forma, Momento, NoVoo, Osso } from './forma';
 import { bola, casca, dosDoisLados, mecha, pena, type Anel, type Molde, type Preso } from './molde';
-import { cadeia, entre, misturarPoses, onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type NomeVoo, type Pose } from './pose';
+import { cadeia, entre, misturarPoses, onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 
 /** O pescoço é uma fila de gomos curtos, e a curva dele, cinco rumos da base à cabeça: a dobra se reparte por igual entre os gomos, e nenhuma vira quina. */
 const GOMOS = 18, LONGO = 0.54, GOMO = LONGO / GOMOS;
@@ -39,12 +39,12 @@ function molde(m: Molde): void {
   });
   moldeDaAsa(m, OMBRO);
   // As escapulares: a capa curta que cobre a raiz da asa, aberta ou fechada.
-  dosDoisLados((s) => { for (const [x, longo] of [[0.075, 0.3], [0.035, 0.34]] as const) pena(m, [s * x, 0.862 + 0.01 * (0.075 - x) * 20, 0.15], [s * x * 0.75, 0.85, 0.15 - longo], 0.1, [s * 0.35, 1, 0], 'tronco', 'dorso', 'dorso'); });
+  dosDoisLados((s) => { for (const [x, longo] of [[0.075, 0.3], [0.035, 0.34]] as const) pena(m, [s * x, 0.862 + 0.01 * (0.075 - x) * 20, 0.15], [s * x * 0.75, 0.85, 0.15 - longo], 0.1, [s * 0.35, 1, 0], 'capa', 'dorso', 'dorso'); });
 }
 
 /** Os cinco rumos do pescoço (graus com o corpo), da base à cabeça. */
 type Curva = readonly [number, number, number, number, number];
-const S_ALTO: Curva = [52, -28, -14, 30, 4], S_BAIXO: Curva = [72, -66, -40, 62, 6], S_RECOLHIDO: Curva = [90, -70, -78, 92, 10];
+const S_ALTO: Curva = [52, -28, -14, 30, 4], S_BAIXO: Curva = [72, -66, -40, 62, 6], S_RECOLHIDO: Curva = [100, -56, -86, 93, 3];
 /** O pescoço armado antes de ferir, e o bico que alcança o chão e o que alcança o alto. */
 const S_ARMADO: Curva = [58, -58, -34, 66, 28];
 const S_CHAO: Curva = [104, 118, 126, 122, 58], S_COPA: Curva = [12, 2, -4, 2, -52];
@@ -107,20 +107,48 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
 /** A cabeça parada, de um lado ao outro. */
 const olhando = (f: number): Junta => ({ g: [-26 * GRAU + 0.05 * onda(f), 0.28 * onda(f, 0.1), 0] });
 
-/** O voo: a batida da asa, que o corpo acompanha um pouco depois. No caminho, o pescoço se recolhe e as pernas se esticam para trás; no lugar, o corpo se ergue e as pernas pendem. */
-function voo(nome: NomeVoo, f: number): Pose {
-  const forca = { pairar: 0.72, voar: 0.62, rasar: 0.8 }[nome], inclina = { pairar: -0.42, voar: 0, rasar: 0.16 }[nome], no = clamp01(-inclina / 0.42);
-  const rumos = curva((g, i) => entre(g, S_BAIXO[i], no) - (inclina / GRAU + 12 * (1 - no)) * (i === 4 ? 1 : 0.2), S_RECOLHIDO);
-  const perna = (x: number, y: number, z: number): Junta => pe(entre(x * 0.6, x, no), entre(y, PE_Y + 0.02, no), entre(z, -0.04, no), entre(1.35, 0.35, no));
+/** No molde o corpo descansa de peito erguido: isto (rad) o põe na horizontal. */
+const NIVEL = 0.27;
+/** O plano da asa: a frente um pouco acima de trás (rad). */
+const ATAQUE = 0.07;
+/** A asa aberta do planeio, o braço erguido e a ponta caindo um nada. */
+const PLANANDO: Asa = { ergue: [0.13, 0.05, -0.02], dobra: [0.04, 0.05, 0.08], leque: 0.04, torce: 0, verga: 0.12 };
+/** O quadril e o eixo do corpo no molde, e a perna esticada (m). */
+const EIXO_Y = 0.72, PERNA = QUADRIL_Y - PE_Y;
+/** Esticada para trás, a coxa entra na barriga (m). */
+const COXA: V3 = [0, 0.05, -0.09];
+/** Quanto o corpo sobe e desce contra a asa (m). */
+const BALANCO = 0.1;
+
+/**
+ * O voo: o corpo deitado, o pescoço recolhido em S e as pernas para trás no alinhamento dele. Batendo, ele sobe quando a asa desce; na curva,
+ * deita para dentro; ao deixar o chão e ao pousar, ergue o peito, estica o pescoço e põe as pernas à frente.
+ */
+function voo({ f, bate, freia, pernas, inclina, sobe }: NoVoo): Pose {
+  const aponta = Math.max(-0.22, Math.min(0.34, -0.1 * sobe)) * (1 - freia) - 0.55 * freia, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
+  const rumos = curva((g, i) => entre(g, S_BAIXO[i], 0.75 * freia) - (corpo / GRAU) * (i === 4 ? 1 : 0.7), S_RECOLHIDO);
+  const y = -BALANCO * bate * altoDaBatida(f - 0.07);
+  // A curva gira em volta do corpo, e não dos pés.
+  const raiz: V3 = [Math.sin(inclina) * EIXO_Y, EIXO_Y * (1 - Math.cos(inclina)) + y, 0];
+  // Uma perna vai um pouco depois da outra.
+  const atras = clamp01(pernas * 1.15 - 0.15 * (1 - pernas));
+  const asa = misturarAsas(PLANANDO, batida(f, 0.72), bate);
+  const perna = (x: number, p: number): Junta => {
+    // Do chão para trás ela dobra o joelho no meio do caminho.
+    const giro = entre(-0.5 * freia, Math.PI / 2 - 0.05 - aponta * 0.8, p), longo = PERNA * (1 - 0.3 * Math.sin(Math.PI * p) - 0.12 * freia * (1 - p));
+    const s = Math.sin(corpo), c = Math.cos(corpo), hy = QUADRIL_Y + COXA[1] * p - EIXO_Y, hz = COXA[2] * p, qy = EIXO_Y + hy * c - hz * s, qz = hy * s + hz * c;
+    const px = entre(x, x * 0.45, p), py = qy - Math.cos(giro) * longo, pz = qz - Math.sin(giro) * longo, si = Math.sin(inclina), co = Math.cos(inclina);
+    return pe(raiz[0] + px * co - py * si, raiz[1] + px * si + py * co, pz, entre(0.25 * (1 - freia), 2.5, p));
+  };
   return {
-    ...asas(batida(f, forca)), ...pescoco(rumos),
-    raiz: { d: [0, -0.05 * forca * altoDaBatida(f - 0.07) * (1 - 0.5 * no), 0] }, tronco: { g: [0.2 * (1 - no) + inclina + 0.03 * altoDaBatida(f - 0.1), 0, 0] }, cauda: { g: [-0.15 + 0.5 * no, 0, 0], e: [1.35, 1, 1] },
-    peE: perna(PERNA_X, 0.66, -0.58), peD: perna(-PERNA_X, 0.63, -0.6),
+    ...asas({ ...asa, torce: (asa.torce ?? 0) - ATAQUE - NIVEL - 0.1 * freia }), ...pescoco(rumos),
+    raiz: { d: raiz, g: [0, 0, inclina] }, tronco: { g: [corpo, 0, 0] }, capa: { g: [-0.8 * NIVEL, 0, 0] }, cauda: { g: [-0.1 - 0.45 * freia, 0, 0], e: [1 + 0.5 * Math.max(freia, 0.35), 1, 1] },
+    ...Object.fromEntries(([['E', PERNA_X, pernas], ['D', -PERNA_X, atras]] as const).flatMap(([l, x, p]) => [[`pe${l}`, perna(x, p)], [`coxa${l}`, { d: [0, COXA[1] * p, COXA[2] * p] }]])),
   };
 }
 
 function esqueleto(): Record<string, Osso> {
-  const juntas: Record<string, Osso> = { raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.72, 0] }, cauda: { pai: 'tronco', em: [0, 0.69, -0.28] } };
+  const juntas: Record<string, Osso> = { raiz: { pai: null, em: [0, 0, 0] }, tronco: { pai: 'raiz', em: [0, 0.72, 0] }, cauda: { pai: 'tronco', em: [0, 0.69, -0.28] }, capa: { pai: 'tronco', em: [0, 0.86, 0.12] } };
   PESCOCO.forEach((n, k) => { juntas[n] = { pai: k ? PESCOCO[k - 1] : 'tronco', em: [0, NUCA[1] + k * GOMO, NUCA[2]] }; });
   juntas.bico = { pai: 'cabeca', em: [0, TOPO - 0.01, 0.29] };
   dosDoisLados((s, l) => {
