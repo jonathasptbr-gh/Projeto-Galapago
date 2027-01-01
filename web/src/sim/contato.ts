@@ -56,6 +56,8 @@ export interface Colisor {
   b: Vec2;
   raio: number;
   altura: number;
+  /** Árvore: a altura da copa (m); quem voa acima dela passa. */
+  copa?: number;
   /** Tronco erguido: a altura do topo (m) em pontos iguais de `a` a `b`. */
   topos?: readonly number[];
   /** Raízes: o pé (`a`) do tronco delas. */
@@ -579,8 +581,9 @@ export function colisoresDasArvores(
   origem: { x: number; y: number },
   pxPorM: number,
   raioArvoreM: number,
+  copas?: readonly number[],
 ): Colisor[] {
-  return arvores.map((a) => {
+  return arvores.map((a, i) => {
     const p = { x: (a.x - origem.x) * pxPorM, y: (a.z - origem.y) * pxPorM };
     const raio = raioDoTroncoEmPe(a.porte, raioArvoreM) * pxPorM;
     return {
@@ -589,6 +592,7 @@ export function colisoresDasArvores(
       b: { ...p },
       raio,
       altura: 99,
+      copa: copas?.[i],
       celula: { x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) },
     };
   });

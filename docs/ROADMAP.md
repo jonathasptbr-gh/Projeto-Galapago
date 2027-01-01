@@ -41,7 +41,7 @@ Saem quando a correção publica.
 | B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e entra no rio antes da ponte | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
-| B141 | garça: teclado contra obstáculo a para no ar (0,85 s); dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe | criatura | aberto |
+| B141 | garça: dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe | criatura | aberto |
 | B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa; virar o aparelho arrastando salta a vista; Enter no arrasto o deixa girando | menu | aberto |
 | B136, B139, B144 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)); nenúfar sobre a pedra | flora | aberto |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |

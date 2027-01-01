@@ -43,11 +43,11 @@ export function criarSilhueta(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 
     mudou: { janela: 'relê a cada uso', salto: 'não o afeta', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
     aquecer: () => void nascida(),
     /** Depois da câmera: é a linha dela, já no lugar, que o relevo tapa. */
-    passo({ real }: Quadro, { x, z, chao, meio }: VistaDela): void {
+    passo({ real }: Quadro, { x, z, chao, acima, meio }: VistaDela): void {
       const { rig } = jogo.camera, { corpo } = jogo.criatura, v = rig.vistaProxima();
       const linha = v ? linhaDaVista({ x, y: meio, z }, rig.focus, v) : { yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
       const ate = v ? Math.hypot(rig.camera.position.x - x, rig.camera.position.z - z) : Infinity;
-      nascida().atualizar(jogo.chao.raio.chao, pedrasPerto(corpo.pos), x, chao, z, corpo.olhar, linha.yaw, linha.pitch, corpo.porte, real, ate);
+      nascida().atualizar(jogo.chao.raio.chao, pedrasPerto(corpo.pos), x, chao + acima, z, corpo.olhar, linha.yaw, linha.pitch, corpo.porte, real, ate);
     },
     /** 0 a 1. */
     acesa: () => nascida().acesa,

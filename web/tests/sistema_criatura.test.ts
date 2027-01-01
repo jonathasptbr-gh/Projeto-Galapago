@@ -55,7 +55,7 @@ function montar() {
   /** O chão, a água e o que o jogo faz dele agora. */
   const lugar = {
     chao: (_x: number, _z: number) => 0, semApoio: null as null | ((x: number, z: number) => number), fundura: 0, lamina: -Infinity, ponte: null as number | null,
-    laje: null as Laje | null, topo: -Infinity, passo: 1, neve: 1, lama: 0, chuva: 0, queima: false,
+    laje: null as Laje | null, topo: -Infinity, topoEm: null as null | ((x: number, z: number) => number), passo: 1, neve: 1, lama: 0, chuva: 0, queima: false,
   };
   const janela = { origem: { x: 160, y: -320 }, mundo, superficie: { fatorVelocidade: () => lugar.neve, amostrar: () => ({ umidade: lugar.lama, neve: 0 }) } };
   const renderer = { domElement: new EventTarget() } as unknown as THREE.WebGLRenderer;
@@ -68,7 +68,7 @@ function montar() {
     chao: {
       doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
       neve: () => 0.2, funduraSentida: () => lugar.fundura, lamina: () => lugar.lamina, apoioAlto: () => lugar.ponte,
-      lajes: { topo: () => lugar.topo, sob: () => lugar.laje },
+      lajes: { topo: (x: number, z: number) => lugar.topoEm?.(x, z) ?? lugar.topo, sob: () => lugar.laje },
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       cena: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }),
     },
@@ -205,7 +205,9 @@ describe('trocar de animal', () => {
   });
 
   it('andando, correndo e pulando, a vista não salta e o passo segue', () => {
-    const { criatura, nascer, quadro, quadros } = montar(), corpo = nascer();
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
+    // Quem voa tira a altura do mundo: o chão desenhado é o mesmo.
+    lugar.chao = () => plano;
     criatura.aquecer();
     criatura.comandos.seguir(rota(30));
     let antes = quadros(30).at(-1)!;
@@ -221,6 +223,107 @@ describe('trocar de animal', () => {
       antes = agora;
     }
     expect(corpo.pos.y).toBeLessThan((40 - 6) * PX);
+  });
+
+  it.each(['GARÇA', 'LOBO'])('no alto a vista sobe com a garça e a acompanha até o chão, sem salto, e ela se desenha na altitude dela (pousa como %s)', (pousa) => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
+    lugar.chao = () => plano;
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(30));
+    let antes = quadro(), maisAlta = 0, vista = 0, y = criatura.ator().root.position.y + criatura.ator().foot;
+    const comum = antes.meio;
+    for (let k = 0; k < 900; k++) {
+      if (corpo.voando() && k < 240 && k % 30 === 0) criatura.comandos.pular();
+      if (k === 270 && pousa !== 'GARÇA') virar(criatura, pousa);
+      const agora = quadro(), ator = criatura.ator(), ali = ator.root.position.y + ator.foot, alt = corpo.altitude(1);
+      // Trocar de animal muda o pé e o meio do corpo: ali só a vista se mede.
+      if (k !== 270) expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.12);
+      // A neve do lugar (0,2 m) a ergue só rente ao chão.
+      if (alt !== null && alt - plano > 1.2) expect(Math.abs(ali - alt), `k ${k}`).toBeLessThan(0.1);
+      expect(Math.abs(agora.meio - antes.meio), `k ${k}`).toBeLessThan(0.085);
+      y = ali; antes = agora;
+      maisAlta = Math.max(maisAlta, (alt ?? plano) - plano);
+      vista = Math.max(vista, agora.meio - comum);
+    }
+    expect(maisAlta).toBeGreaterThan(5.5);
+    // No alto ela volta ao meio da tela: a vista fica a menos de 1 m dela.
+    expect(vista).toBeGreaterThan(maisAlta - 1);
+    expect(corpo.voando()).toBe(false);
+    expect(Math.abs(antes.chao - plano)).toBeLessThan(0.01);
+  });
+
+  it.each([0, 0.3, 0.7, 0.9, 1.1, 1.3, 1.5, 2, 3, 4].flatMap((b) => [[b, 0.35], [b, 0.8]]))('pousando na laje da montanha e decolando dela, a garça não salta nem afunda (a beira a %f m do fim, laje de %f m)', (beira, alta) => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos), fim = 40 - 16, LAJE = {} as Laje;
+    lugar.chao = () => plano;
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(16));
+    lugar.topoEm = (_x, z) => ((z - janela.origem.y) < fim + beira + 0.01 ? plano + alta : -Infinity);
+    let y = NaN, pousou = false, deNovo = 0;
+    for (let k = 0; k < 1000; k++) {
+      // Pousada nela, torna a voar, de volta para fora.
+      if (k === 600) criatura.comandos.seguir(rota(14).map((p) => v2(p.x, corpo.pos.y + 40 * PX - p.y)));
+      // A simulação não a conhece: só o desenho.
+      const nela = corpo.pos.y / PX < fim + beira + 0.01;
+      Object.assign(lugar, nela ? { laje: LAJE } : { laje: null });
+      lugar.chao = () => (nela ? plano + alta : plano);
+      const voava = corpo.voando();
+      quadro();
+      const ator = criatura.ator(), ali = ator.root.position.y + ator.foot;
+      if (k > 600 && corpo.voando()) {
+        // Ao sair do chão, longe da beira, ela não desce.
+        if (deNovo++ < 6 && beira > 1) expect(ali - y, `k ${k}`).toBeGreaterThan(-0.01);
+      }
+      if (k === 599) expect(y).toBeGreaterThan(plano + alta - 0.01);
+      if (voava || k > 600) {
+        if (nela) expect(ali, `k ${k}`).toBeGreaterThan(plano + alta * 0.5);
+        expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.15);
+        pousou ||= !corpo.voando();
+      }
+      y = ali;
+    }
+    expect(pousou).toBe(true);
+    expect(deNovo).toBeGreaterThan(60);
+  });
+
+  it('levada para longe enquanto voa alto, a vista já chega no chão dela', () => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
+    lugar.chao = () => plano;
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    const comum = quadro().meio;
+    criatura.comandos.seguir(rota(30));
+    for (let k = 0; k < 200; k++) { if (corpo.voando() && k % 30 === 0) criatura.comandos.pular(); quadro(); }
+    expect(quadro().meio - comum).toBeGreaterThan(3);
+    corpo.porEm(v2(60 * PX, 60 * PX));
+    expect(Math.abs(quadro().meio - comum)).toBeLessThan(0.05);
+  });
+
+  it('o barranco que passa embaixo da garça não a faz pular na tela, em qualquer taxa de quadros', () => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), { mundo, origem } = janela;
+    // O chão desce 4 m de uma vez e torna a subir, para a simulação e para o desenho.
+    const alto = (z: number): number => (z < 32 && z > 24 ? 0 : 4);
+    mundo.alturaEm = (p) => alto(p.y / PX);
+    lugar.chao = (_x, z) => alto(z - origem.y);
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(30));
+    let y = NaN, fundo = 0, vista = NaN;
+    for (let k = 0; k < 600; k++) {
+      const dela = quadro(1 / 100), ator = criatura.ator(), ali = ator.root.position.y + ator.foot, acima = ali - dela.chao;
+      if (corpo.voando() && corpo.z / PX > 1) {
+        expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.06);
+        expect(Math.abs(dela.meio - vista), `k ${k}`).toBeLessThan(0.1);
+        fundo = Math.max(fundo, acima);
+      }
+      y = ali; vista = dela.meio;
+    }
+    expect(fundo).toBeGreaterThan(4.5);
   });
 
   it('quem passa longe como outro animal e volta a ser lobo não deixa pata presa nem marca longe dela', () => {
