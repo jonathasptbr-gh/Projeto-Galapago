@@ -2599,7 +2599,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
-    sopro: jogo.vento.sopro(),
+    sopro: jogo.vento.sopro(), baques: jogo.corte.baques(),
     clarao: ceu?.relampago ?? 0,
     aguaEm: jogo.chao.fundura,
     aguaSom: aguaSomEm,
@@ -2670,7 +2670,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
-    fauna: { abalar },
+    fauna: { abalar, abrirCaminho: (v) => { microfauna?.sim.abrirCaminho(v); cenarioVivo?.sim.abrirCaminho(v); } },
     flora: {
       copa: (x, z) => particulas?.mataEm(x, z) ?? 0,
       queda: () => particulas?.folhasAgora ?? { intensidade: 0, copas: [] },

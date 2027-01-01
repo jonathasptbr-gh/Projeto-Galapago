@@ -5,6 +5,7 @@
  *   só onde o chão está nu e seco: o caminho é lido ao nascer, e ele se apaga antes da grama, da água e do úmido.
  * - **Pedrinhas:** só da rocha; saltam baixo no rumo do vento e param.
  * - **Respingos:** só da água; saem aos punhados da lâmina e o vento os leva até caírem.
+ * - **Gravetos:** só da árvore cortada que bate no chão (`sim/baque`), que os `larga`; quicam como a pedrinha.
  *
  * Quanto sai é uma conta só, a de `quantoLevanta` (`sim/vento_visivel`), com a rajada ou com o sopro do pulo. O que
  * também é a parte do pool que se enche: a rajada fraca não toma o lugar do pulo. O que
@@ -14,11 +15,13 @@
  * Números: `dados/vento_visivel.json` (`poeira`, `graos`).
  */
 import { MODO_PECA, type LeChao } from './ar_vento';
+import type { Salto } from './baque';
 import { Rng, clamp, smoothstep } from './rng';
 import { velocidadeDoSopro } from './sopro';
 import {
   FORCA_QUE_LEVANTA, pontoDoVento, quantoLevanta, tipoDoChao, ventoNoPonto, type AmostraChao, type Materia, type TipoChao, type VentoDoQuadro, type VentoNoPonto,
 } from './vento_visivel';
+import corteJson from '../../../dados/corte.json';
 import dados from '../../../dados/vento_visivel.json';
 
 const L = dados.levantado;
@@ -27,7 +30,13 @@ const G = dados.graos;
 export const MAX_FIOS = P.max;
 /** Pontos por fio, da cabeça (0) ao rabo. */
 export const PONTOS_FIO = 6;
-export const MAX_GRAOS = G.gota.max + G.pedrinha.max;
+type TipoGrao = 'gota' | 'pedrinha' | 'graveto';
+const V = corteJson.baque.gravetos;
+/** O que cada grão tem de seu. */
+const DO_TIPO = {
+  gota: { ...G.gota, alfa: G.gota.alfa, repouso_s: 0 }, pedrinha: { ...G.pedrinha, alfa: 1 }, graveto: { ...V, max: 2 * V.teto, gravidade: G.pedrinha.gravidade, alfa: 1 },
+} as const satisfies Record<TipoGrao, { max: number; tamanho: readonly number[]; gravidade: number; alfa: number; repouso_s: number; cor: readonly number[] }>;
+export const MAX_GRAOS = DO_TIPO.gota.max + DO_TIPO.pedrinha.max + DO_TIPO.graveto.max;
 
 interface Fio {
   x: number; z: number; dx: number; dz: number;
@@ -38,7 +47,7 @@ interface Fio {
   cor: readonly number[];
 }
 interface Grao {
-  gota: boolean;
+  tipo: TipoGrao;
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   chao: number; leitura: number; tam: number; giro: number; tom: number;
   idade: number;
@@ -65,13 +74,17 @@ export class Levantado {
     this.rng = new Rng(semente);
   }
 
-  get quantos(): { fios: number; gotas: number; pedrinhas: number } {
-    const gotas = this.quantosGraos(true);
-    return { fios: this.fios.length, gotas, pedrinhas: this.graos.length - gotas };
+  get quantos(): { fios: number; gotas: number; pedrinhas: number; gravetos: number } {
+    return { fios: this.fios.length, gotas: this.quantosGraos('gota'), pedrinhas: this.quantosGraos('pedrinha'), gravetos: this.quantosGraos('graveto') };
   }
 
-  private quantosGraos(gota: boolean): number {
-    return this.graos.reduce((n, g) => n + (g.gota === gota ? 1 : 0), 0);
+  private quantosGraos(tipo: TipoGrao): number {
+    return this.graos.reduce((n, g) => n + (g.tipo === tipo ? 1 : 0), 0);
+  }
+
+  /** O que saltou do baque de uma árvore (`sim/baque`). */
+  largar(tipo: 'graveto' | 'gota', saltos: readonly Salto[]): void {
+    for (const s of saltos) this.por(tipo, s.x, s.y, s.z, s.vx, s.vy, s.vz, s.chao);
   }
 
   limpar(): void {
@@ -104,9 +117,9 @@ export class Levantado {
       return sorte < quanto && vivos < teto * quanto * (simples ? 0.5 : 1);
     };
     if (tipo === 'agua') {
-      if (levanta('respingo', this.quantosGraos(true), G.gota.max)) this.espirrar(x, c.y, z, v, vento);
+      if (levanta('respingo', this.quantosGraos('gota'), G.gota.max)) this.espirrar(x, c.y, z, v, vento);
     } else if (tipo === 'rocha' && pedra) {
-      if (!simples && levanta('pedrinha', this.quantosGraos(false), G.pedrinha.max)) this.rolar(x, c.y, z, v, vento);
+      if (!simples && levanta('pedrinha', this.quantosGraos('pedrinha'), G.pedrinha.max)) this.rolar(x, c.y, z, v, vento);
     } else if ((tipo === 'rocha' || tipo === 'seco') && levanta('poeira', this.fios.length, MAX_FIOS)) this.fiar(x, c.y, z, tipo, v, vento, chao);
   }
 
@@ -143,35 +156,35 @@ export class Levantado {
     const ar = v.sopro ? velocidadeDoSopro(vento.sopro[4]) : L.vento_ms * v.forca;
     for (let i = 0; i < n; i++) {
       const vel = ar * r.range(D.leva[0], D.leva[1]), lado = r.range(-D.abre, D.abre) * vel;
-      this.por(true, x + r.range(-0.12, 0.12), y + 0.02, z + r.range(-0.12, 0.12), v.dx * vel - v.dz * lado, r.range(D.sobe_ms[0], D.sobe_ms[1]), v.dz * vel + v.dx * lado, D.tamanho);
+      this.por('gota', x + r.range(-0.12, 0.12), y + 0.02, z + r.range(-0.12, 0.12), v.dx * vel - v.dz * lado, r.range(D.sobe_ms[0], D.sobe_ms[1]), v.dz * vel + v.dx * lado, y);
     }
   }
 
   private rolar(x: number, y: number, z: number, v: VentoNoPonto, vento: VentoDoQuadro): void {
     const r = this.rng, D = G.pedrinha;
     const vel = (v.sopro ? velocidadeDoSopro(vento.sopro[4]) : L.vento_ms * v.forca) * r.range(D.leva[0], D.leva[1]), lado = r.range(-D.abre, D.abre) * vel;
-    this.por(false, x, y + 0.02, z, v.dx * vel - v.dz * lado, r.range(D.salto_ms[0], D.salto_ms[1]), v.dz * vel + v.dx * lado, D.tamanho);
+    this.por('pedrinha', x, y + 0.02, z, v.dx * vel - v.dz * lado, r.range(D.salto_ms[0], D.salto_ms[1]), v.dz * vel + v.dx * lado, y);
   }
 
-  private por(gota: boolean, x: number, y: number, z: number, vx: number, vy: number, vz: number, tamanho: readonly number[]): void {
-    if (this.quantosGraos(gota) >= (gota ? G.gota.max : G.pedrinha.max)) return;
-    const r = this.rng;
-    this.graos.push({ gota, x, y, z, vx, vy, vz, chao: y - 0.02, leitura: 0, tam: r.range(tamanho[0], tamanho[1]), giro: r.range(0, 6.28), tom: r.range(0.8, 1.1), idade: 0, parou: -1 });
+  private por(tipo: TipoGrao, x: number, y: number, z: number, vx: number, vy: number, vz: number, chao: number): void {
+    const r = this.rng, { max, tamanho } = DO_TIPO[tipo];
+    if (this.quantosGraos(tipo) >= max) return;
+    this.graos.push({ tipo, x, y, z, vx, vy, vz, chao, leitura: 0, tam: r.range(tamanho[0], tamanho[1]), giro: r.range(0, 6.28), tom: r.range(0.8, 1.1), idade: 0, parou: -1 });
   }
 
   private andar(dt: number, chao: LeChao): void {
     const D = G.pedrinha;
     for (let i = this.graos.length - 1; i >= 0; i--) {
-      const g = this.graos[i];
+      const g = this.graos[i], gota = g.tipo === 'gota';
       g.idade += dt;
       if (g.parou >= 0) g.parou += dt;
       else {
-        g.vy -= (g.gota ? G.gota.gravidade : D.gravidade) * dt;
+        g.vy -= DO_TIPO[g.tipo].gravidade * dt;
         g.x += g.vx * dt;
         g.y += g.vy * dt;
         g.z += g.vz * dt;
         // A gota cai na lâmina de onde saiu; a pedrinha lê o chão no caminho.
-        if (!g.gota && (g.leitura += dt) >= D.reler_chao) {
+        if (!gota && (g.leitura += dt) >= D.reler_chao) {
           g.leitura = 0;
           const c = chao(g.x, g.z);
           // Fora da janela e na água ela some; no pé do paredão, para.
@@ -179,11 +192,11 @@ export class Levantado {
           else if (c.y > g.y + D.degrau) g.vx = g.vz = 0;
           else g.chao = c.y;
         }
-        if (!g.gota) g.giro += D.giro * Math.hypot(g.vx, g.vz) * dt;
+        if (!gota) g.giro += D.giro * Math.hypot(g.vx, g.vz) * dt;
         if (g.y <= g.chao && g.vy < 0) {
           g.y = g.chao + 0.01;
           // Cada salto é mais baixo e mais curto que o anterior.
-          if (g.gota || -g.vy < D.para_ms) g.parou = 0;
+          if (gota || -g.vy < D.para_ms) g.parou = 0;
           else {
             g.vy *= -D.quica;
             g.vx *= D.quica;
@@ -191,7 +204,7 @@ export class Levantado {
           }
         }
       }
-      if (g.idade > G.vida_max || g.parou > (g.gota ? 0 : D.repouso_s) || !Number.isFinite(g.chao)) this.graos.splice(i, 1);
+      if (g.idade > G.vida_max || g.parou > DO_TIPO[g.tipo].repouso_s || !Number.isFinite(g.chao)) this.graos.splice(i, 1);
     }
   }
 
@@ -227,18 +240,18 @@ export class Levantado {
     return this.fios.length;
   }
 
-  /** As gotas e as pedrinhas, no formato de `SoltasNoVento.preencher`. Devolve quantas. */
+  /** As gotas, as pedrinhas e os gravetos, no formato de `SoltasNoVento.preencher`. Devolve quantas. */
   preencherGraos(origem: { x: number; y: number; z: number }, pos: Float32Array, cor: Float32Array, forma: Float32Array): number {
     this.graos.forEach((g, n) => {
       pos[n * 3] = g.x - origem.x;
       pos[n * 3 + 1] = g.y - origem.y;
       pos[n * 3 + 2] = g.z - origem.z;
-      const c = g.gota ? G.gota.cor : G.pedrinha.cor;
+      const { cor: c, alfa, repouso_s } = DO_TIPO[g.tipo];
       for (let e = 0; e < 3; e++) cor[n * 4 + e] = c[e] * g.tom;
-      cor[n * 4 + 3] = (g.gota ? G.gota.alfa : 1) * (g.parou > 0 ? 1 - smoothstep(0.4, 1, g.parou / G.pedrinha.repouso_s) : 1);
+      cor[n * 4 + 3] = alfa * (g.parou > 0 ? 1 - smoothstep(0.4, 1, g.parou / repouso_s) : 1);
       forma[n * 3] = g.tam;
       forma[n * 3 + 1] = g.giro;
-      forma[n * 3 + 2] = g.gota ? MODO_PECA.gota : MODO_PECA.pedrinha;
+      forma[n * 3 + 2] = MODO_PECA[g.tipo];
     });
     return this.graos.length;
   }
