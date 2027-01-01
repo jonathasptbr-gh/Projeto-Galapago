@@ -16,9 +16,9 @@
         padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
         background: linear-gradient(180deg, #1b3a2b, #12271d 45%, #0a1610); transition: opacity 0.5s ease;
       }
-      #loading.off { opacity: 0; pointer-events: none; }
+      #loading.off { opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s 0.5s; pointer-events: none; }
       /* O jogo já começou atrás da tela; ela só desvanece no 2º quadro. */
-      #loading.off.segura { opacity: 1; }
+      #loading.off.segura { opacity: 1; visibility: visible; transition: none; }
       #carga { width: 100%; max-width: 380px; align-self: center; display: grid; gap: 10px; color: rgba(255,255,255,0.78); font: 500 13px/1.4 var(--letra); letter-spacing: 0.03em; }
       #cargaTexto { margin: 0; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; }
       /* A barra anda por etapas do boot que terminaram (--cheia); o brilho que passa diz que segue vivo, e é só ele quando não há etapas. */
@@ -27,17 +27,18 @@
       #cargaBarra::before { background: #e8b43c; transform: scaleX(var(--cheia, 0)); transform-origin: left; transition: transform 0.5s ease-out; }
       #cargaBarra::after { width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: cargaPassa 1.8s linear infinite; }
       @keyframes cargaPassa { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-      #loading.err #cargaBarra { display: none; }
+      #loading.off:not(.segura) #cargaBarra::after { animation: none; }
+      #loading.indo #cargaBarra::before, #loading.err #cargaBarra { display: none; }
       #loading.err #carga { color: #fff; font-size: 15px; }
       #cargaBotoes { display: grid; gap: 10px; }
       #cargaBotoes:empty { display: none; }
       #cargaBotoes button {
         min-height: 50px; padding: 0 16px; border-radius: 26px; border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.1);
-        font: 600 15px var(--letra); letter-spacing: 0.05em; color: #fff; pointer-events: auto;
+        font: 600 15px var(--letra); letter-spacing: 0.05em; color: #fff;
       }
       #loading.err #cargaDenovo { background: rgba(232, 168, 40, 0.62); }
       @media (prefers-reduced-motion: reduce) {
-        #loading, #cargaBarra::before { transition: none; }
+        #loading, #loading.off, #cargaBarra::before { transition: none; }
         #cargaBarra::after { animation: none; display: none; }
       }
     </style>
@@ -75,12 +76,22 @@
         };
         /** As etapas do boot, na ordem, e quanto da espera (0 a 1) já passou quando cada uma acaba. */
         const ETAPAS = { codigo: 0.1, asset: 0.15, esperaMapa: 0.27, mapa: 0.27, sim: 0.28, aquecerTroca: 0.28, esperaWorker: 0.7, cena: 0.82, desenho: 1 };
-        const etapa = (nome) => document.getElementById('cargaBarra')?.style.setProperty('--cheia', ETAPAS[nome] ?? 0);
-        /** Só o texto, sem botão nem etapas: o jogo que já abriu e espera um lugar. */
+        const etapa = (nome) => {
+          document.getElementById('cargaBarra')?.style.setProperty('--cheia', ETAPAS[nome]);
+          // O jogo abriu: o aviso de demora e o botão dele não ficam por cima.
+          if (nome === 'desenho') dizer('');
+        };
+        /** Só o texto, sem aviso nem botão. */
         const dizer = (texto) => {
-          etapa('');
-          document.getElementById('cargaBotoes').textContent = '';
+          clearTimeout(relogio);
+          document.getElementById('loading').classList.remove('err');
+          document.getElementById('cargaBotoes').replaceChildren();
           document.getElementById('cargaTexto').textContent = texto;
+        };
+        /** O jogo já aberto espera um lugar: sem etapas. */
+        const indo = (texto) => {
+          document.getElementById('loading').classList.add('indo');
+          dizer(texto);
         };
         const mostrar = (texto, erro) => {
           const el = document.getElementById('loading');
@@ -92,7 +103,7 @@
           if (el.classList.contains('off')) return;
           el.classList.toggle('err', erro);
           const botoes = document.getElementById('cargaBotoes'), b = document.createElement('button');
-          botoes.textContent = '';
+          botoes.replaceChildren();
           document.getElementById('cargaTexto').textContent = texto;
           b.id = 'cargaDenovo';
           b.textContent = 'TENTAR DE NOVO';
@@ -117,9 +128,7 @@
           b.addEventListener('click', () => {
             caiu = false; // a rede que volta não recarrega mais: a partida segue
             escolhendo = false;
-            document.getElementById('loading').classList.remove('err');
-            botoes.textContent = '';
-            document.getElementById('cargaTexto').textContent = 'carregando a mata…';
+            dizer('carregando a mata…');
             esperar();
             entrar();
           });
@@ -139,7 +148,7 @@
         window.galapagoCarga = {
           erros,
           etapa,
-          dizer,
+          indo,
           esperar,
           falhou,
           semRede,

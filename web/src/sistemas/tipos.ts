@@ -213,7 +213,7 @@ export interface FaceDoChao {
 }
 export interface FaceDaCamera {
   /** Só para ler. */
-  readonly rig: Readonly<Pick<CameraRig, 'camera' | 'focus' | 'yaw' | 'pitch' | 'ajustePitch' | 'height' | 'aspect' | 'escala' | 'distance' | 'fimDoVeu' | 'vistaProxima' | 'rumoDoOlhar' | 'folgaDoPonto' | 'screenToGround'>>;
+  readonly rig: Readonly<Pick<CameraRig, 'camera' | 'focus' | 'ela' | 'yaw' | 'pitch' | 'ajustePitch' | 'height' | 'aspect' | 'escala' | 'distance' | 'fimDoVeu' | 'vistaProxima' | 'rumoDoOlhar' | 'folgaDoPonto' | 'screenToGround'>>;
   /** O chão que ela vê, com folga e com a sombra que entra vinda do `sol` (rumo do chão a ele), em células de mundo; `null` se ela não olha para o chão. */
   pegada(sol: THREE.Vector3): Caixa | null;
   /** A da última `pegada`, sem a folga nem o sol. */

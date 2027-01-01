@@ -1,5 +1,6 @@
 /** O lugar em que o animal dorme no menu: a regra acha um em toda semente, e nele dá para vê-lo. */
 import { describe, expect, it } from 'vitest';
+import { deitarNoMenu } from '../src/menu';
 import { origemDoSelo } from '../src/mundo_chunks';
 import { capimTapa, caraEm, caudaLivre, inclinaNoGiro, INCLINA_MAX, lugarDeDormir, type ChaoDoSono } from '../src/sim/lugar_de_dormir';
 import { colisoresDe, distanciaAoEixo } from '../src/sim/contato';
@@ -30,6 +31,24 @@ export function chaoDoSono(semente: number): { c: ChaoDoSono; meio: { x: number;
 }
 
 describe('onde o animal dorme no menu', () => {
+  it('o menu escolhe já com as pedras e os troncos da cena no mundo', () => {
+    const { c, meio } = chaoDoSono(42), certo = lugarDeDormir(c, meio)!, pedras = colisoresDe(c.mundo).perto({ x: 0, y: 0 }, { x: LARGURA_JANELA * 32, y: LARGURA_JANELA * 32 }, 0);
+    colisoresDe(c.mundo).definir('flora', []);
+    let onde = { x: 0, z: 0 };
+    const nada = (): void => undefined, origem = { x: meio.x - LARGURA_JANELA / 2, y: meio.z - LARGURA_JANELA / 2 };
+    deitarNoMenu({
+      janela: { mundo: c.mundo, origem },
+      chao: { contato: () => colisoresDe(c.mundo).definir('flora', pedras), fundura: c.agua, visivel: c.altura, px: (x: number, z: number) => ({ x, z }) },
+      cena: { abrigosPlantas: () => c.plantas, grama: { alturaEm: c.capim } },
+      criatura: { corpo: { porEm: (p: typeof onde) => { onde = p; } }, dormir: nada },
+      camera: { olharPara: nada, zoom: nada, enquadrar: nada },
+    } as never, c.arvores as never);
+    expect(onde).toEqual({ x: certo.x, z: certo.z });
+    // Sem elas, seria outro: é o que este teste prende.
+    colisoresDe(c.mundo).definir('flora', []);
+    expect(lugarDeDormir(c, meio)).not.toEqual(certo);
+  });
+
   it('a pedra debaixo do corpo do lobo recusa o lugar; a que só a cauda da cobra alcança, não', () => {
     const { c, meio } = chaoDoSono(909090), l = lugarDeDormir(c, meio)!;
     const comMoita = (longe: number): ChaoDoSono => ({ ...c, plantas: [{ x: l.x - Math.sin(l.rumo) * longe, z: l.z - Math.cos(l.rumo) * longe, raio: 0.4 }] as never });

@@ -34,6 +34,8 @@ function vagaDoMenu(): Vaga {
 /** Deita o animal e põe a câmera próxima de frente para ele. Sem lugar bom, dorme onde nasceu. */
 export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]): void {
   const { janela, chao, cena, criatura, camera } = jogo, { corpo } = criatura, meia = LARGURA_JANELA / 2;
+  // As pedras e os troncos da cena só entram no mundo no primeiro quadro, e o lugar se escolhe antes dele.
+  chao.contato();
   const lugar = lugarDeDormir({
     mundo: janela.mundo, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
   }, { x: janela.origem.x + meia, z: janela.origem.y + meia });
@@ -58,8 +60,8 @@ export interface MeiosDoMenu {
   comecou(): void;
 }
 
-/** Arrastar fora dos botões gira a vista, um dedo (ou o mouse) por vez. */
-function girarNoMenu(menu: HTMLElement, girar: (px: number) => void): void {
+/** Arrastar fora dos botões gira a vista, um dedo (ou o mouse, com qualquer botão) por vez. Devolve o que solta o dedo. */
+function girarNoMenu(menu: HTMLElement, girar: (px: number) => void): () => void {
   let dedo: number | null = null, x = 0;
   menu.addEventListener('pointerdown', (e) => {
     if (dedo !== null || (e.target as HTMLElement).closest('button, input, label')) return;
@@ -67,13 +69,17 @@ function girarNoMenu(menu: HTMLElement, girar: (px: number) => void): void {
     ({ pointerId: dedo, clientX: x } = e);
     menu.setPointerCapture(dedo);
   });
+  menu.addEventListener('contextmenu', (e) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault(); });
   menu.addEventListener('pointermove', (e) => {
     if (e.pointerId !== dedo) return;
+    // O mouse foi solto fora do nosso alcance.
+    if (e.buttons === 0) return void (dedo = null);
     girar(e.clientX - x);
     x = e.clientX;
   });
   const soltar = (e: PointerEvent): void => { if (e.pointerId === dedo) dedo = null; };
   for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) menu.addEventListener(fim, soltar);
+  return () => { dedo = null; };
 }
 
 /** O botão aceso é o do animal que está na tela, também quando quem o trocou foi o teste das opções. */
@@ -111,7 +117,11 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     campo.value = String(sementeDaFracao(Math.random()));
     mudouASemente();
   });
-  pelo('menuOpcoes').addEventListener('click', abrirOpcoes);
+  const pararDeGirar = girarNoMenu(menu, jogo.entrada.girar);
+  pelo('menuOpcoes').addEventListener('click', () => {
+    pararDeGirar();
+    abrirOpcoes();
+  });
   pelo<HTMLFormElement>('menuForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const pedida = normalizarSemente(campo.value);
@@ -135,7 +145,6 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     jogar.textContent = 'JOGAR';
   });
 
-  girarNoMenu(menu, jogo.entrada.girar);
   document.body.classList.add('noMenu');
   menu.hidden = false;
   if (document.body.classList.contains('teclado')) jogar.focus({ preventScroll: true });

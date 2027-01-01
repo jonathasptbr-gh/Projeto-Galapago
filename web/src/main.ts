@@ -1643,7 +1643,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   cobrir: (on) => {
     cobreBusca = on;
     const tela = document.getElementById('loading');
-    if (on) window.galapagoCarga?.dizer('indo para lá…');
+    if (on) window.galapagoCarga?.indo('indo para lá…');
     if (on || (!esperandoSalto && !telaCobrindo)) tela?.classList.toggle('off', !on);
   },
   depois: (f, ms) => void setTimeout(f, ms),
@@ -2482,13 +2482,14 @@ function seguirFaixaSombra(): void {
 }
 
 /** Os uniforms da clareira que se abre na mata em volta dela. */
-function abrirAClareira({ x, z, chao }: VistaDela): void {
+function abrirAClareira({ chao }: VistaDela): void {
   const { oclusao } = world!;
   // CONE DE OCLUSÃO (2026-12-01): a câmera e o animal definem o eixo; o cone
   // vai até a câmera em qualquer zoom (um sistema só, sem máscara, textura ou
   // upload). A posição vem depois do `elasticFollow`/giro para o quadro usar a
   // câmera que vai desenhar.
-  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(x, chao + 0.5, z));
+  // No ponto dela que a vista segue: no menu, o meio do corpo, que na cobra fica longe da cabeça.
+  atualizarOclusao(oclusao, rig.camera.position, oclusaoAlvo.set(rig.ela.x, chao + 0.5, rig.ela.z));
   oclusao.uOclusaoSome.value.set(...faixaDoSumico(aproximacao(rig.height), rig.vistaProxima(), rig.pitch));
 }
 
@@ -2618,7 +2619,7 @@ function quadroDoSalto(): boolean {
   if (!esperandoSalto) {
     esperandoSalto = true;
     if (tela) {
-      window.galapagoCarga?.dizer('indo para lá…');
+      window.galapagoCarga?.indo('indo para lá…');
       tela.classList.remove('off');
     }
   }
