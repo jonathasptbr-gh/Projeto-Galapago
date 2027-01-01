@@ -149,6 +149,8 @@ export class Voo {
   /** O mais alto que o voo ativo a leva acima do chão (m), e a altitude a que ele a leva do chão do último voo comum. */
   get alcanca(): number { return this.d?.teto_m ?? 0; }
   get alcancaAte(): number { return this.nivel + this.alcanca; }
+  /** Ela vai acima da altura normal? */
+  get noAlto(): boolean { return this.acima > (this.d?.cruza_m[1] ?? Infinity); }
   /** Quanto a curva a inclina (rad): positivo para o lado em que o ângulo cresce. */
   get inclina(): number { return this.voando ? clamp(Math.atan((this.vel * this.gira) / PESO), -INCLINA, INCLINA) : 0; }
 

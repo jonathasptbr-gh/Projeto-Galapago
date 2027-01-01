@@ -2829,7 +2829,7 @@ export class Corpo {
     if (this._naPonte) this._largarTravessia(false);
     const cabe = this._daPouso(mundo, this.pos);
     // No alto, contra o paredão ou a árvore em que o caminho bate, ela não cai a pique: pousa para outro lado.
-    const presa = this._voo.presa > 0 && (!cabe || (!this._diretaAtiva && this.z > medidasDe('garca').voo!.cruza_m[1] * px));
+    const presa = this._voo.presa > 0 && (!cabe || (!this._diretaAtiva && this._voo.noAlto));
     if (cabe) this._ondeCabe = { ...this.pos };
     if (this._recua) return;
     if (presa && this._voo.presa > RECUA_S) {

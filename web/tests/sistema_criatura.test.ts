@@ -171,6 +171,34 @@ describe('trocar de animal', () => {
     expect(corpo.pos.y).toBeLessThan((40 - 6) * PX);
   });
 
+  it.each(['GARÇA', 'LOBO'])('no alto a vista sobe com a garça e a acompanha até o chão, sem salto, e ela se desenha na altitude dela (pousa como %s)', (pousa) => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
+    lugar.chao = () => plano;
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(30));
+    let antes = quadro(), maisAlta = 0, vista = 0, y = criatura.ator().root.position.y + criatura.ator().foot;
+    const comum = antes.meio;
+    for (let k = 0; k < 900; k++) {
+      if (corpo.voando() && k < 240 && k % 30 === 0) criatura.comandos.pular();
+      if (k === 270 && pousa !== 'GARÇA') virar(criatura, pousa);
+      const agora = quadro(), ator = criatura.ator(), ali = ator.root.position.y + ator.foot, alt = corpo.altitude(1);
+      // Trocar de animal muda o pé e o meio do corpo: ali só a vista se mede.
+      if (k !== 270) expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.12);
+      // A neve do lugar (0,2 m) a ergue só rente ao chão.
+      if (alt !== null && alt - plano > 1.2) expect(Math.abs(ali - alt), `k ${k}`).toBeLessThan(0.1);
+      expect(Math.abs(agora.meio - antes.meio), `k ${k}`).toBeLessThan(0.085);
+      y = ali; antes = agora;
+      maisAlta = Math.max(maisAlta, (alt ?? plano) - plano);
+      vista = Math.max(vista, agora.meio - comum);
+    }
+    expect(maisAlta).toBeGreaterThan(5.5);
+    expect(vista).toBeGreaterThan(maisAlta - 2.5);
+    expect(corpo.voando()).toBe(false);
+    expect(Math.abs(antes.chao - plano)).toBeLessThan(0.01);
+  });
+
   it('quem passa longe como outro animal e volta a ser lobo não deixa pata presa nem marca longe dela', () => {
     const { criatura, lugar, nascer, quadro, quadros } = montar();
     nascer();
