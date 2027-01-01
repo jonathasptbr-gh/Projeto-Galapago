@@ -5,6 +5,7 @@
  *  2. `MARCHA`: os passos. A forma vem do mapa (`sim/chama_volume`) torcida por um ruído em três dimensões que sobe.
  */
 import * as THREE from 'three';
+import { CAMADAS, VOXEIS_POR_METRO } from './sim/chama_folhagem';
 import { CAMPOS_DA_CAIXA, type MapaDoVolume, POR_METRO } from './sim/chama_volume';
 
 const LADO = 32;
@@ -56,7 +57,8 @@ precision highp float;
 precision highp sampler2D;
 precision highp sampler3D;
 uniform sampler2D tI, tB, tC, tFumo, tFumoF, tProf, tM, tN;
-uniform sampler3D t3;
+uniform sampler3D t3, tF3;
+uniform float uAlto;
 uniform vec4 uMapa;      // da base ao mapa
 uniform vec3 uOlho, uFrente, uLuz;
 uniform vec2 uVento, uPasso;
@@ -77,7 +79,7 @@ float forma(vec3 p, out float alto) {
   float sobe = uT * 1.7;
   vec4 w = texture(t3, vec3(p.x, p.y * 0.55 - sobe * 0.55, p.z) / 3.6);
   float y = max(p.y - chao, 0.0);
-  vec2 torto = (w.rg - 0.5) * (0.5 + 0.5 * min(y, 1.6)) - uVento * (y * 0.25 + y * y * 0.05);
+  vec2 torto = (w.rg - 0.5) * (0.4 + 0.35 * min(y, 1.6)) - uVento * (y * 0.25 + y * y * 0.05);
   vec2 q = p.xz + torto, uv = q * uMapa.xy + uMapa.zw;
   vec4 m = textureLod(tM, uv, 0.0);
   chao = m.r + uYMapa;
@@ -89,13 +91,16 @@ float forma(vec3 p, out float alto) {
   alto = vapor = 0.0;
   bool embaixo = m.b > 0.02 && y < m.g * 2.3;
   vec4 c = uTemCopa > 0.5 ? textureLod(tN, uv, 0.0) : vec4(0.0);
-  pula = c.b < 0.02 ? max(0.0, m.b > 0.02 ? y - m.g * 1.5 : 0.3) : 0.0;
-  if (!embaixo && c.b < 0.02) return -0.5;
+  // A folhagem e a madeira desta coluna (menos torta: a chama fica presa ao que arde).
+  vec2 v = c.g + c.b > 0.02 ? textureLod(tF3, vec3((p.xz + torto * 0.5) * uMapa.xy + uMapa.zw, y * uAlto), 0.0).rg : vec2(0.0);
+  bool planta = v.r * c.b > 0.01 || v.g * c.g > 0.01;
+  pula = planta ? 0.0 : c.g + c.b > 0.02 ? 0.12 : max(0.0, m.b > 0.02 ? y - m.g * 2.3 : 0.3);
+  if (!embaixo && !planta) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
-  vec4 l = texture(t3, vec3(q.x, uT * 0.6, q.y) / 3.3 + vec3(0.37, 0.0, 0.11));
-  float pico = sv(0.3, 0.8, l.b * 0.72 + l.a * 0.28);
-  float H = m.g * (0.2 + 1.9 * pico * pico);
-  float n = texture(t3, vec3(q.x, p.y * 0.4 - sobe * 0.75, q.y) / 1.9 + w.brg * 0.2).a - 0.5;
+  vec4 l = texture(t3, vec3(q.x, uT * 0.55, q.y) / 2.3 + vec3(0.37, 0.0, 0.11));
+  float pico = sv(0.32, 0.8, l.b * 0.62 + l.a * 0.38);
+  float H = m.g * (0.22 + 2.1 * pico * pico);
+  float n = texture(t3, vec3(q.x, p.y * 0.26 - sobe * 0.6, q.y) / 1.9 + w.brg * 0.2).a - 0.5;
   dobra = n * 0.75 + (w.b - 0.5) * 0.45;
   alto = y / H;
   float sobeN = clamp(alto, 0.0, 1.0), d = m.b * (1.0 - alto * (0.7 + 0.3 * alto)) - 0.14 + n * (0.55 + 0.95 * sobeN) * m.b;
@@ -105,15 +110,13 @@ float forma(vec3 p, out float alto) {
     float av = y / (H * 1.45 + 0.25);
     vapor = sv(0.0, 0.55, solto * 1.35 * (1.0 - av * av) - 0.1 + (n * 1.7 + (w.a - 0.5) * 0.9) * (0.35 + 0.65 * min(av, 1.0)) * solto) * sv(-0.1, 0.15, y);
   }
-  if (c.b > 0.02) {
-    float v = (p.y - uYMapa - c.r) / max(c.g, 0.1);
-    // Em volta da copa: fecha embaixo, e em cima sobe em línguas.
-    // Aos ramos, e não num balão: entre um e outro aparece a folhagem.
-    float ramo = texture(t3, vec3(q.x, p.y * 0.7 - sobe * 0.35, q.y) / 4.4 + vec3(0.1, 0.6, 0.3)).g;
-    float a = v > 0.0 ? max(0.0, (p.y - uYMapa - c.r) - c.g * 0.4) / (c.a * (0.35 + 1.9 * pico)) : -v * 0.8;
-    float e = c.b * ((1.05 - a) * mix(0.35, 1.0, sv(0.3, 0.62, ramo)) + n * 1.15) - 0.4;
-    vapor = max(vapor, 0.8 * sv(-0.3, 0.25, e + n * 0.5));
-    if (e > d) { d = e; alto = clamp(0.35 + 0.35 * v, 0.0, 1.0); }
+  if (planta) {
+    // A língua sai da folha e do galho e sobe; o sorteio dela diz até onde, e a ponta afina sozinha.
+    float solta = 0.86 - 0.66 * pico * c.b, folha = c.b < 0.02 ? -0.5 : v.r - solta + n * (0.25 + 0.75 * (1.0 - v.r));
+    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.62 + 0.45 * pico + n * 0.5;
+    float e = max(folha, casca);
+    vapor = max(vapor, 0.7 * sv(-0.28, 0.2, e + n * 0.4) * sv(0.0, 0.2, max(v.r * c.b, v.g * c.g)));
+    if (e > d) { d = e; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
   }
   return d;
 }
@@ -184,10 +187,14 @@ export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<s
   const cenaI = new THREE.Scene();
   cenaI.add(intervalo);
   const alvoI = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const semFolha = new THREE.Data3DTexture(new Uint8Array(2), 1, 1, 1);
+  semFolha.format = THREE.RGFormat;
+  semFolha.needsUpdate = true;
+  let tF3: THREE.Data3DTexture | null = null, de: object | null = null, vezF = -1;
   let tM: THREE.DataTexture | null = null, tN: THREE.DataTexture | null = null, vez = -1;
   const UV = {
     tI: { value: alvoI.texture }, tB: U.tB, tC: U.tC, tFumo: { value: null as THREE.Texture | null }, tFumoF: { value: null as THREE.Texture | null }, tProf: UC.tProf, tM: { value: null as THREE.Texture | null }, tN: { value: null as THREE.Texture | null },
-    t3: { value: ruido3d() }, uMapa: { value: new THREE.Vector4() }, uOlho: UC.uOlho, uFrente: UC.uFrente, uLuz: U.uLuz, uVento: U.uVento, uPasso: { value: new THREE.Vector2() }, uT: U.uT, uYMapa: { value: 0 }, uTemCopa: { value: 0 }, uFundura: UC.uFundura, uVolta: UC.uVolta, uCaixa: UC.uCaixa,
+    t3: { value: ruido3d() }, tF3: { value: semFolha }, uAlto: { value: VOXEIS_POR_METRO / CAMADAS }, uMapa: { value: new THREE.Vector4() }, uOlho: UC.uOlho, uFrente: UC.uFrente, uLuz: U.uLuz, uVento: U.uVento, uPasso: { value: new THREE.Vector2() }, uT: U.uT, uYMapa: { value: 0 }, uTemCopa: { value: 0 }, uFundura: UC.uFundura, uVolta: UC.uVolta, uCaixa: UC.uCaixa,
   };
   const quad = new THREE.BufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
@@ -213,6 +220,17 @@ export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<s
         vez = mapa.vez;
         tM.image.data = meia(mapa.baixo) as never; tM.needsUpdate = true;
         if (mapa.temCopa || UV.uTemCopa.value) { tN.image.data = meia(mapa.copa) as never; tN.needsUpdate = true; }
+      }
+      if (mapa.temCopa && (de !== mapa.folhagem || vezF !== mapa.folhagem.vez)) {
+        const { folhagem: F } = mapa;
+        if (!tF3 || de !== F) {
+          tF3?.dispose();
+          tF3 = new THREE.Data3DTexture(F.dados as never, F.W, F.H, CAMADAS);
+          tF3.format = THREE.RGFormat;
+          tF3.minFilter = tF3.magFilter = THREE.LinearFilter;
+          UV.tF3.value = tF3;
+        }
+        de = F; vezF = F.vez; tF3.needsUpdate = true;
       }
       UV.tM.value = tM; UV.tN.value = tN;
       UV.uTemCopa.value = mapa.temCopa ? 1 : 0;

@@ -4,6 +4,10 @@
  */
 import * as THREE from 'three';
 import fogoJson from '../../../dados/fogo.json';
+import { carregarFloraT3 } from '../flora_detalhada';
+import { assetFloraAtual } from '../mundo_chunks';
+import { arvoreDesenhada } from '../sim/flora_plano';
+import type { ArvoreDesenhada } from '../sim/chama_folhagem';
 import { criarChamaFacetada } from '../chama_facetada_view';
 import { INTEIRA, criarChamaView } from '../chama_view';
 import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
@@ -48,6 +52,14 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     return campo;
   }
 
+  let copas: ((nome: string) => ArrayLike<number> | undefined) | null = null;
+  /** A malha da árvore em pé neste ponto, como o plano a desenha. */
+  function desenhada(x: number, z: number): ArvoreDesenhada | null {
+    if (!copas) { void carregarFloraT3().then((t) => { const feitas = new Map<string, ArrayLike<number> | undefined>(); copas = (nome) => { if (!feitas.has(nome)) feitas.set(nome, t?.flora.malha(nome)?.v); return feitas.get(nome); }; }); return null; }
+    const asset = assetFloraAtual(), a = asset && jogo.cena.vegetacao.arvores.find((q) => q.x === x && q.z === z), d = a && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito);
+    return d ? { ...d, x, z, giro: a.giro, folhas: copas(d.tronco.replace('Troncos_', 'Folhas_')), madeira: asset.meshes[d.tronco].v } : null;
+  }
+
   /** O campo anda com o que passou (`sobra`). */
   function andar(c: CampoDaChama, luz: boolean): void {
     const { grade } = jogo.fogo;
@@ -58,7 +70,8 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     c.passo(grade, plantas, sobra, luz);
     if (!luz || !chao) return;
     if (!mapa || mapa.origem[0] !== c.origem[0] || mapa.origem[1] !== c.origem[1]) mapa = new MapaDoVolume(c.largura, c.altura, c.origem, Math.round(jogo.camera.rig.focus.y));
-    mapa.encher(c, chao, emChamas.corpos(grade, chao));
+    mapa.encher(c, chao, emChamas.corpos(grade, chao), desenhada);
+    (globalThis as { __mapaDoFogo?: unknown }).__mapaDoFogo = { mapa, desenhada }; // ENSAIO: para a bancada medir.
   }
 
   return {
