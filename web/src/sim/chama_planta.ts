@@ -88,7 +88,7 @@ export class PlantasEmChamas {
           // Em volta da copa, de baixo para cima: a de baixo pega antes.
           const h = (k + 0.5) / quantas, a = 2.4 * k + 6.28 * s(8), d = v.raio * 1.05 * Math.sqrt(Math.max(0.08, 1 - (1.7 * h - 0.7) ** 2)) * (0.55 + 0.45 * s(k + 80));
           const pega = copa * smoothstep(h * 0.12, 0.05 + h * 0.15, foi);
-          lingua(v.x + d * Math.cos(a), y0 + v.alto * (0.4 + 0.46 * h), v.z + d * Math.sin(a), (0.3 + 0.24 * s(k + 100)) * (0.6 + 0.25 * v.raio), v.alto * (0.11 + 0.15 * s(k + 120)) * (0.45 + 0.55 * pega), quente * pega, FEITIO.copa, s(k + 140));
+          lingua(v.x + d * Math.cos(a), y0 + v.alto * (0.4 + 0.46 * h), v.z + d * Math.sin(a), (0.3 + 0.24 * s(k + 100)) * (0.6 + 0.25 * v.raio), v.alto * (0.14 + 0.15 * s(k + 120)) * (1.1 - 0.45 * h) * (0.45 + 0.55 * pega), quente * pega, FEITIO.copa, s(k + 140));
         }
       }
     }
