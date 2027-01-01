@@ -10,7 +10,7 @@
   --letra: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* O VIDRO: o brilho que corre pela placa, o fundo que segura o texto sobre céu claro ou neve, e a quina acesa. */
   --vidro-brilho: linear-gradient(145deg, rgba(255,255,255,0.26), rgba(255,255,255,0.05) 38%, rgba(255,255,255,0.03) 62%, rgba(255,255,255,0.15));
-  --vidro-fundo: rgba(10, 24, 19, 0.36);
+  --vidro-fundo: rgba(10, 24, 19, 0.44);
   --vidro-quina: inset 0 1px 0.5px rgba(255,255,255,0.6), inset 1px 0 0.5px rgba(255,255,255,0.2), inset 0 -1px 0.5px rgba(255,255,255,0.22), inset 0 0 14px rgba(255,255,255,0.07);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -66,7 +66,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
 #menu {
   position: fixed; inset: 0; z-index: 7; pointer-events: auto; touch-action: none; user-select: none;
   font-family: var(--letra); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.55);
-  background: linear-gradient(180deg, rgba(3,12,8,0.42), rgba(3,12,8,0) 24%, rgba(3,12,8,0) 64%, rgba(3,12,8,0.5));
+  background: linear-gradient(180deg, rgba(3,12,8,0.5), rgba(3,12,8,0) 24%, rgba(3,12,8,0) 64%, rgba(3,12,8,0.5));
 }
 #menu[hidden], .noMenu #config, .noMenu #bar, .noMenu #icone, .noMenu #voltarAoMenu { display: none; }
 /* Com as opções abertas, sai: o vidro não fica sobre vidro. */
@@ -77,7 +77,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; co
   padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 #menuTitulo h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.15; }
-#aberturaVersao { font-size: 11px; color: rgba(255,255,255,0.8); }
+#aberturaVersao { font-size: 11px; color: rgba(255,255,255,0.9); text-shadow: 0 0 2px rgba(0,0,0,0.7), 0 1px 4px rgba(0,0,0,0.7); }
 #menuSemente { width: 168px; }
 #menuSemente .vidro { display: grid; grid-template-columns: minmax(0, 1fr) 44px; border-radius: 18px; overflow: hidden; }
 #menuSemente label { grid-column: 1; padding: 6px 0 0 13px; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: rgba(255,255,255,0.82); }

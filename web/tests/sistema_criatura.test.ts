@@ -124,11 +124,16 @@ describe('dormir e escolher o animal', () => {
     quadros(30);
     const dePe = alturas(criatura.ator().root), abre = criatura.noMato()[0];
     criatura.dormir(true);
+    quadros(1);
+    const surgiu = alturas(criatura.ator().root)[1];
     expect(quadros(120).flatMap((d) => d.pousos)).toEqual([]);
     const deitado = alturas(criatura.ator().root);
-    expect(deitado[0]).toBeGreaterThan(-0.06);
+    // O peso afunda a barriga e a coxa um pouco, sob o capim.
+    expect(deitado[0]).toBeGreaterThan(-0.12);
     // A cobra já vive no chão, e a bola só assenta: quem tem pernas é que desce.
     expect(deitado[1]).toBeLessThan((animal === 'lobo' || animal === 'garca' ? 0.7 : 1.02) * dePe[1]);
+    // Já no primeiro quadro: o menu abre com ele dormindo, e não se deitando.
+    expect(Math.abs(surgiu - deitado[1])).toBeLessThan(0.04);
     const [largura, onde] = criatura.noMato();
     expect(largura).toBeGreaterThan(abre);
     expect(onde!.length).toBeGreaterThan(1);
