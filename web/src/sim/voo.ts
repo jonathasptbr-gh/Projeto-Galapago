@@ -8,7 +8,7 @@ import { clamp, smoothstep } from './rng';
 export interface DadosDoVoo {
   /** A que altura do que há embaixo ela vai (m): bate as asas até a mais alta e plana até a mais baixa, a mínima. */
   readonly cruza_m: readonly number[];
-  /** Até que altura do chão os toques do pulo a levam (m), e quanto cada um a sobe. O relevo mais alto que isto a barra. */
+  /** Até que altura do chão médio da região os toques do pulo a levam (m), e quanto cada um a sobe. O relevo mais alto que isto a barra. */
   readonly teto_m: number;
   readonly degrau_m: number;
   /** O caminho que falta até aqui (m) se faz a pé. */
@@ -177,7 +177,10 @@ export class Voo {
   subir(): boolean {
     if (!this.voando || this.pouso || !this.d) return false;
     const y = this.altitude, { teto } = this;
-    if (y > teto + PASSOU_M) return false;
+    if (y > teto + PASSOU_M) {
+      this.subiu = true;
+      return false;
+    }
     this.ate = Math.min(teto, Math.max(y, this.ate ?? y) + this.d.degrau_m);
     this.bateu = 0;
     this.subiu = true;

@@ -179,6 +179,24 @@ describe('os toques do pulo', () => {
     expect(Math.abs(y)).toBeLessThan(0.8);
   });
 
+  it.each([false, true])('no penhasco de 20 m, pulando sem parar ela desce para o teto de baixo sempre no mesmo passo, sem cair (rente a uma crista antes dele: %s)', (crista) => {
+    const m = campo((x) => 40 - rampa(x, 30, 33, 20) + (crista ? rampa(x, 26, 29.5, 6) - rampa(x, 29.5, 30, 6) : 0)), q = nova();
+    let menor = 0, n = 0;
+    pulando(m, q, reta(8, 74), 17, (v) => {
+      menor = Math.min(menor, v);
+      if (q.pos.x / PX > 36) { expect(v).toBeLessThan(-1.2); n++; }
+    });
+    expect(menor).toBeGreaterThan(-1.45);
+    expect(n).toBeGreaterThan(200);
+  });
+
+  it('a água conta pela lâmina, não pelo fundo', () => {
+    const m = campo((x) => (x > 30 ? -6 : 0)), p = { x: 50 * PX, y: MEIO * PX };
+    expect(chaoMedio(m, p)).toBeCloseTo(-6, 1);
+    m.agua = { lamina: (q: Vec2) => (q.x > 30 * PX ? -0.5 : null) } as unknown as Mundo['agua'];
+    expect(chaoMedio(m, p)).toBeCloseTo(-0.5, 1);
+  });
+
   // A terceira é quase plana: ali ela mal o passa.
   it.each([[118, 64, 7, 30], [291, -291, 42, 30], [900, -420, 99, 0], [-210, 340, 21, 30]])('no mundo de verdade, acima do teto só o que vem à frente a sobe (janela %i, %i, semente %i)', (x, z, semente, passa) => {
     const { mundo } = chaoEmVolta(x, z, semente);
