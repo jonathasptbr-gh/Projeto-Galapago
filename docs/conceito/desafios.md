@@ -38,7 +38,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
   - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g. No chão queimado, carvão e cinza em pó, como na [imagem da chama](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), com poucas brasas, macias (operador).
 - **A chama nasce de uma base larga, grudada no chão e unida de uma à outra** (decidido pelo operador), com as pontas de cima mais finas: nada de chama que flutua. Ela não se abre para mostrar o animal nem o inimigo.
-- **A fumaça se vê até onde ela age** (decidido pelo operador), sobe mais e fica no ar por mais tempo depois do fogo. O jeito dela fica.
+- **A fumaça se vê até onde ela age** (decidido pelo operador), sobe mais e fica no ar por mais tempo depois do fogo. O jeito dela fica. Com a fumaça menor junto do chão (R66), a área em que ela esconde e espanta encolhe junto.
 - **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo. Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa.
 - **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
 - **Etapas** (divisão do agente):
