@@ -1,11 +1,15 @@
+import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import type { FloraTipada } from '../src/sim/flora_plano';
 import { atributoFronde, FORMAS_FLORA } from '../src/flora_vento';
 import { comFrondes } from '../src/flora_detalhada';
 import { raioDeRecorte } from '../src/recorte_flora';
 import { malhasDaBeira } from '../src/sim/beira_malha';
+import { FORMAS_DA_FOLHA, abrirLugar } from '../src/sim/lugar_folha';
 import { JUNCO_HASTE } from '../src/grama_textura';
 import { CARTAO_JUNCO, JUNCO_LARGURA, cartoesDaBeira } from '../src/sim/mapa/beira_plantas';
 import { Passagem } from '../src/sim/passagem';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { plantasPerto } from './apoio/margem';
 import { dist, noMundo, planta, type Empurra, type Instancia, type V3 } from './apoio/planta';
 
@@ -72,6 +76,63 @@ describe('a folha', () => {
   });
 });
 
+/** O maior ângulo (graus) entre um trecho e o seguinte de uma linha de pontos. */
+function maiorQuina(linha: readonly V3[]): number {
+  let pior = 0;
+  for (let i = 1; i + 1 < linha.length; i++) {
+    const a = linha[i].map((x, e) => x - linha[i - 1][e]), b = linha[i + 1].map((x, e) => x - linha[i][e]);
+    pior = Math.max(pior, (Math.acos(Math.min(1, a.reduce((t, x, e) => t + x * b[e], 0) / (Math.hypot(...a) * Math.hypot(...b)))) * 180) / Math.PI);
+  }
+  return pior;
+}
+
+describe('o desenho macio', () => {
+  it('a folha verga em arco, sem cotovelo, e o pixel corta o contorno dela', () => {
+    for (const [nome, m] of MALHAS) for (let g = 0; g < m.frondes.length; g++) {
+      const tris = m.fr.flatMap((x, k) => (x === g ? [k] : []));
+      if (tris.some((k) => m.c[k * 3] === '#4a3020')) continue;
+      // Um ponto por altura: o meio das duas beiras.
+      const juntas = new Map<number, V3[]>();
+      for (const k of tris) for (let v = k * 3; v < k * 3 + 3; v++) {
+        const { forma, t } = abrirLugar(m.fo[v]);
+        expect(FORMAS_DA_FOLHA[forma - 1], nome).toBe('fita');
+        juntas.set(t, [...(juntas.get(t) ?? []), [m.v[v * 3], m.v[v * 3 + 1], m.v[v * 3 + 2]]]);
+      }
+      expect([Math.min(...juntas.keys()), Math.max(...juntas.keys())]).toEqual([0, 1]);
+      const linha = [...juntas].sort((a, b) => a[0] - b[0]).map(([, ps]): V3 => {
+        const soma = (e: number): number => (Math.min(...ps.map((p) => p[e])) + Math.max(...ps.map((p) => p[e]))) / 2;
+        return [soma(0), soma(1), soma(2)];
+      });
+      expect(maiorQuina(linha), `${nome} folha ${g}`).toBeLessThan(13);
+    }
+  });
+
+  it('a espiga é redonda no corpo, no topo e no pé, e a haste leva a cor da folha', () => {
+    const sistema = criarFloraDeTeste(floraDoJogo());
+    const cena = sistema.montarPreparada({
+      grupos: MALHAS.map(([malha], inicio) => ({ malha, tipo: 'beira' as const, sombra: false, inicio, quantidade: 1 })),
+      matrizes: new Float32Array(MALHAS.length * 16), cores: new Float32Array(MALHAS.length * 3), curvas: new Float32Array(MALHAS.length * 4), frutos: new Float32Array(0),
+      arvores: 0, subBosque: 0, contagens: {} as FloraTipada['contagens'], malhas: MALHAS.map(([nome]) => nome), triangulos: 0,
+    });
+    for (const [nome, m] of MALHAS) {
+      const geo = (cena.grupo.children as THREE.Mesh[]).find((x) => x.name.endsWith(nome))!.geometry, n = geo.getAttribute('normal'), p = geo.getAttribute('position');
+      // A tela troca o 2.º e o 3.º vértice de cada triângulo: a peça inteira é `fo` zero e marrom-escura.
+      const daEspiga = m.c.flatMap((c, k) => (c === '#4a3020' || c === '#5a3a26' ? [k] : []));
+      expect(daEspiga.every((k) => m.fo[k] === 0), nome).toBe(true);
+      expect(m.c.every((c, k) => c !== '#6d7f45' || abrirLugar(m.fo[k]).forma > 0), nome).toBe(true);
+      // Vértices no mesmo lugar têm a mesma normal: a luz não mostra faceta.
+      const lugar = new Map<string, number>();
+      for (const k of daEspiga) {
+        const chave = [p.getX(k), p.getY(k), p.getZ(k)].map((x) => x.toFixed(4)).join();
+        const outro = lugar.get(chave) ?? k;
+        lugar.set(chave, outro);
+        expect(n.getX(k) * n.getX(outro) + n.getY(k) * n.getY(outro) + n.getZ(k) * n.getZ(outro), nome).toBeGreaterThan(0.98);
+      }
+    }
+    sistema.descartar();
+  });
+});
+
 describe('a taboa se afasta por haste, sem deformar', () => {
   it('cada folha e cada haste com a espiga é um grupo, e a flora manda o grupo ao shader', () => {
     for (const [nome, m] of MALHAS) {
@@ -82,14 +143,17 @@ describe('a taboa se afasta por haste, sem deformar', () => {
       const espigas = new Set(m.fr.filter((_, t) => m.c[t * 3] === '#4a3020'));
       expect(espigas.size).toBeGreaterThan(0);
       for (const g of grupos) {
-        // Uma folha (7 triângulos) ou uma haste com a espiga e a ponta (28), nunca duas juntas.
-        expect(m.fr.filter((x) => x === g).length, `${nome} grupo ${g}`).toBe(espigas.has(g) ? 28 : 7);
+        // Uma folha (10 triângulos) ou uma haste com a espiga e a ponta (63), nunca duas juntas.
+        expect(m.fr.filter((x) => x === g).length, `${nome} grupo ${g}`).toBe(espigas.has(g) ? 63 : 10);
         const deste = pontos(m).filter((q) => q.g === g), ys = deste.map((q) => q.p[1]);
         // O centro que vai ao shader é a média dos vértices do grupo.
         for (let e = 0; e < 3; e++) expect(deste.reduce((s, q) => s + q.p[e], 0) / deste.length).toBeCloseTo(m.frondes[g][e], 5);
-        // A ponta fina sai do alto da espiga, sem vão.
+        // A ponta fina nasce por dentro do alto da espiga, e a haste acaba por dentro do pé dela: sem vão.
         const cor = (c: string): number[] => m.c.flatMap((x, k) => (x === c && m.fr[Math.floor(k / 3)] === g ? [m.v[k * 3 + 1]] : []));
-        if (espigas.has(g)) expect(Math.min(...cor('#7a6a48'))).toBeCloseTo(Math.max(...cor('#4a3020')), 5);
+        if (espigas.has(g)) {
+          expect(Math.min(...cor('#7a6a48'))).toBeLessThan(Math.max(...cor('#5a3a26')) - 0.005);
+          expect(Math.max(...cor('#6d7f45'))).toBeGreaterThan(Math.min(...cor('#4a3020')) + 0.005);
+        }
         // Todo grupo nasce no chão e sobe: nem folha partida, nem espiga solta.
         expect(Math.min(...ys)).toBeLessThan(0.01);
         expect(Math.max(...ys)).toBeGreaterThan(0.6);

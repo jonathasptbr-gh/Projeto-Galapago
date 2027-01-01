@@ -299,7 +299,7 @@ export function comFrondes(nome: string): boolean {
 }
 /** As malhas cujo material lê o lugar na folha (`aFolha`, `folha_recortada`). */
 function temFolhaRecortada(nome: string): boolean {
-  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || especieDaMalhaF2(nome) !== null;
+  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || nome.startsWith(`${PREFIXO_BEIRA}_`) || especieDaMalhaF2(nome) !== null;
 }
 /** `aFolha` na ordem da tela (`atributoT3`). */
 function folhaDaMalha(malha: MalhaFlora): THREE.BufferAttribute {
@@ -644,12 +644,12 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva]) aplicarFolhagem(mat, opcoes.folhagem, false);
   aplicarFolhagem(f2.perene, perene, false);
   // A moita guarda a normal da planta inteira com a frente da folha para baixo; a folha larga e a taboa, a de cada face; a fronde já olha para cima.
-  for (const mat of [...Object.values(f2), subBosque, samambaia]) aplicarFolhaRecortada(mat);
+  for (const mat of [...Object.values(f2), subBosque, samambaia, taboa]) aplicarFolhaRecortada(mat);
   for (const mat of Object.values(f2)) {
     aplicarLuzDaFolha(mat, { desfazFace: true, reflete: true, bojo: true, cima: 0.12, folga: 0.8 });
   }
   aplicarLuzDaFolha(subBosque, { reflete: true, bojo: true, cima: 0.2, folga: 0.5 });
-  aplicarLuzDaFolha(taboa, { reflete: true, cima: 0.7, folga: 0.4 });
+  aplicarLuzDaFolha(taboa, { reflete: true, bojo: true, cima: 0.45, folga: 0.4 });
   aplicarLuzDaFolha(samambaia, { reflete: true, cima: 0.15, folga: 0.4 });
   const urze = materialDaUrze(opcoes.wind, passagem, perene);
 
@@ -864,8 +864,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
     if (malha.h) geo.setAttribute('aUrze', atributoT3(malha.h, 3));
     if (temFolhaRecortada(nome)) geo.setAttribute('aFolha', folhaDaMalha(malha));
-    // CM1: a casca em pé e a raiz do barranco vêm sem normal, e o `makeGeometry` deu a cada face a sua: o tronco leria como prisma.
-    if (!malha.n && /^(Troncos|Raizes)_/.test(nome)) amaciarNormais([{ posicao: data.v, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
+    // CM1: a casca em pé, a raiz do barranco e a taboa vêm sem normal, e o `makeGeometry` deu a cada face a sua: o tronco leria como prisma.
+    if (!malha.n && /^(Troncos|Raizes|Beira)_/.test(nome)) amaciarNormais([{ posicao: data.v, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
     // AC9: atributos compactos (a esfera já saiu do Float32).
     compactarGeometria(geo);
     geometrias.set(nome, geo);

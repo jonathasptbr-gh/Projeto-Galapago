@@ -70,9 +70,9 @@ describe('materiais da taboa, samambaia e sub-bosque', () => {
       expect(sh.uniforms.uVentoDir).toBe(wind.dir);
       // A folhagem da estação continua (neve, paleta).
       expect(sh.fragmentShader).toContain('float folhaNeve =');
-      // A folha é recortada no pixel (`folha_recortada`), menos a da taboa, que é fina; a luz vem por último (`luz_folha`).
+      // A folha é recortada no pixel (`folha_recortada`); a luz vem por último (`luz_folha`).
       const partes = mat.customProgramCacheKey().split('|');
-      expect(partes.slice(0, -1)).toEqual([`planta-${nome}`, 'folhagem-f', ...(nome === 'taboa' ? [] : ['folha-recortada'])]);
+      expect(partes.slice(0, -1)).toEqual([`planta-${nome}`, 'folhagem-f', 'folha-recortada']);
       expect(partes.at(-1)).toMatch(/^luz-folha-/);
     }
   });
