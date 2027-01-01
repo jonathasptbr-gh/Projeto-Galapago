@@ -46,8 +46,8 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
     // O segundo desliza para a esquerda: no joystick a vista vai ao contrário do arraste, que levaria o yaw para menos.
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
-    await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
-    for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
+    // Sem esperar um evento pelo outro: parado, ele correria.
+    await Promise.all([toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]), ...[1, 2, 3, 4, 5, 6].map((k) => toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]))]);
     await expect.poll(async () => voltas((await ler(page)).yaw - andando.yaw)).toBeGreaterThan(40 * 0.35 * GRAU);
     expect((await ler(page)).dirigindo).toBe(true);
     // Volta o giro e dá meia-volta: por onde ela veio não há nada que a pare.

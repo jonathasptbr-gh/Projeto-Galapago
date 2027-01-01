@@ -205,6 +205,20 @@ describe('o primeiro dedo', () => {
     for (let k = 0; k < 30; k++) m.arrastar(k % 2 ? 1.2 : -1.2, 0, 1);
     expect(m.eventos.filter((e) => e.startsWith('direta'))).toEqual([]);
   });
+  it('parada no centro, só volta a andar fora da beira inteira, e o ângulo só existe com ela andando', () => {
+    const m = new Dedos();
+    m.descer();
+    m.quadro();
+    expect(m.caminho.angulo()).toBeNull();
+    m.arrastar(30);
+    expect(m.caminho.angulo()).toBeCloseTo(Math.PI / 2, 6);
+    m.arrastar(-28);
+    expect([m.pede().quanto, m.caminho.angulo()]).toEqual([0, null]);
+    m.arrastar(L.toque_max_px - 3.5);
+    expect(m.pede().quanto).toBe(0);
+    m.arrastar(3);
+    expect(m.pede().quanto).toBeGreaterThan(0);
+  });
   it('solto, ou de volta ao ponto em que tocou, ela para na hora', () => {
     for (const parar of [(m: Dedos) => m.soltar(), (m: Dedos) => m.arrastar(-RAIO + 4)]) {
       const m = new Dedos().andando();
