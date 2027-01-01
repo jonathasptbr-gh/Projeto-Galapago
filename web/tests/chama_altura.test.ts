@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AlturaDoQueQueima, PORTE, POR_RAIO, alturaDaArvore, alturaDaPlanta, porteDaChama, topoDaChama } from '../src/sim/chama_altura';
 import { CampoDaChama } from '../src/sim/chama';
 import { ESCALA_ARVORE, type EspecieFlora, faixaYDaMalha, parDaEspecie, variantesDaEspecie } from '../src/sim/flora_plano';
-import { type PlantaChao, RAIO_PLANTA, especieDoItem } from '../src/sim/mapa/mancha_contato';
+import { ABRIGO_DE_PEDRA, type PlantaChao, RAIO_PLANTA, especieDoItem } from '../src/sim/mapa/mancha_contato';
 import { alturaDosFios } from '../src/sim/grama_estilo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
@@ -80,6 +80,20 @@ describe('a altura do que queima', () => {
     a.lugar(f, [], []);
     expect(em()).toBe(0.5);
   });
+  it('com as mesmas listas e a mesma janela não relê nada; a janela que anda num eixo só relê', () => {
+    const f = fogoFalso(), i = celula(f, 40, 40, CAPIM), para = new Float32Array(L * L), arvores: ArvoreMapa[] = [], plantas: PlantaChao[] = [];
+    let lidas = 0;
+    const a = new AlturaDoQueQueima(() => { lidas++; return 0.4; }), passo = (): number => { a.lugar(f, arvores, plantas); a.medir(f, [i], para); return lidas; };
+    expect([passo(), passo(), passo()]).toEqual([1, 1, 1]);
+    f.origem = [0, 8];
+    expect(passo()).toBe(2);
+    f.origem = [8, 8];
+    expect(passo()).toBe(3);
+  });
+  it('o abrigo de pedra não é planta que queima', () => {
+    const f = fogoFalso(), i = celula(f, 40, 40, ARBUSTO);
+    expect(medida(f, { plantas: [arbusto(40.5, 40.5, ABRIGO_DE_PEDRA, 2)] })[i]).toBe(medida(f)[i]);
+  });
   it('a célula sem cerda tem a altura dos cartões dela', () => {
     const fio = (x: number, alto: number): Float32Array => { const m = new Float32Array(16); m[5] = alto; m[12] = x; m[14] = 2.5; return m; };
     const h = alturaDosFios({ matrizesTufos: fio(1.5, 0.4), matrizesCartoes: Float32Array.from([...fio(1.5, 0.1), ...fio(3.5, 0.2)]) }, 0, 0, 16);
@@ -123,6 +137,19 @@ describe('a altura do que queima', () => {
     expect(em(42)).toBeLessThan(em(41));
     expect(em(44)).toBeLessThan(1);
     expect(em(39)).toBe(0);
+  });
+  it('vale até a beira da janela, em qualquer lugar do mundo, e a planta que sai da lista sai da altura', () => {
+    const f = fogoFalso(L, L, [-30, 20]), para = new Float32Array(L * L), a = new AlturaDoQueQueima(GRAMADO), copas = [[0, 0], [L - 1, L - 1], [0, 40]].map(([x, z]) => celula(f, x, z, ARVORE)), ao_lado = [celula(f, 0, 1, CAPIM), celula(f, 1, 0, CAPIM), celula(f, L - 1, L - 2, CAPIM)], pes = [celula(f, 20, 0, ARBUSTO), celula(f, 0, 20, ARBUSTO), celula(f, 20, L - 1, ARBUSTO)];
+    const grandes = [[-30, 20], [49, 99], [-30, 60]].map(([x, z]) => arvore(x + 0.5, z + 0.5, { altura: 2.3, raio: 2 })), moitas = [[-10, 20], [-30, 40], [-10, 99]].map(([x, z]) => arbusto(x + 0.5, z + 0.5));
+    // As de fora da janela não caem na linha de cima nem na de baixo.
+    a.lugar(f, [...grandes, arvore(-30.5, 61.5, { altura: 0.2 }), arvore(50.5, 59.5, { altura: 0.2 })], moitas);
+    a.medir(f, f.quentes(), para);
+    for (const i of copas) expect(para[i]).toBeCloseTo(alturaDaArvore(grandes[0]), 4);
+    for (const i of ao_lado) expect(para[i]).toBeGreaterThan(0.5 * alturaDaArvore(grandes[0]));
+    for (const i of pes) expect(para[i]).toBeCloseTo(alturaDaPlanta(moitas[0]), 4);
+    a.lugar(f, [], []);
+    a.medir(f, f.quentes(), para);
+    for (const i of copas) expect(para[i]).toBeLessThan(0.9 * alturaDaArvore(grandes[0]));
   });
   it('a janela que anda lê as plantas dela, no mesmo lugar do mundo', () => {
     const a = new AlturaDoQueQueima(GRAMADO), lista = [arvore(40.5, 40.5)];
