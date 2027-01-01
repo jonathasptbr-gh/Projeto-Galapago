@@ -2669,7 +2669,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
-    fauna: { abalar, abrirCaminho: (v) => { microfauna?.sim.abrirCaminho(v); cenarioVivo?.sim.abrirCaminho(v); } },
+    fauna: { abalar, abrirCaminho: (v) => { microfauna?.sim.abrirCaminho(v); cenarioVivo?.sim.abrirCaminho(v); }, alvos: (x, z, raio, barra, visita) => { microfauna?.sim.alvos(x, z, raio, mundoMicro, barra, visita); cenarioVivo?.sim.alvos(x, z, raio, mundoCena, barra, visita); } },
     flora: {
       copa: (x, z) => particulas?.mataEm(x, z) ?? 0,
       queda: () => particulas?.folhasAgora ?? { intensidade: 0, copas: [] },

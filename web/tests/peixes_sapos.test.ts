@@ -22,7 +22,7 @@ const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 const parada = { x: 26, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
 
 const novoPeixe = (): PeixeDesenhado => ({
-  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, faseB: 0.3, real: 0.3, sup: 0, desce: 0,
+  x: 0, z: 0, vx: 0, vz: 0, rumo: 0, giro: 0, fase: 0, amp: NADO.ampBase, curva: 0, alfa: 0, flanco: 0, faseB: 0.3, real: 0.3, sup: 0, desce: 0, rola: 0,
 });
 
 describe('o nado sem cortes', () => {

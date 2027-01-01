@@ -13,6 +13,7 @@ import { GLSL_BICHO_ANIMA, anel, desenharRato, facesDoIcosaedro, novaMalhaBicho,
 import { clamp01, smoothstep } from './sim/rng';
 import { virarPara } from './sim/angulos';
 import type { V3 } from './sim/v3';
+import { rolaNoTombo, sobeNoTombo } from './tombo_view';
 
 /**
  * MICROFAUNA (E3d): o desenho e a ligação. A regra é `sim/microfauna.ts`.
@@ -191,6 +192,8 @@ export interface PeixeDesenhado {
   sup: number;
   /** R25: quanto (m) desceu da superfície rumo ao fundo. */
   desce: number;
+  /** Quanto rolou de lado (rad), do golpe. */
+  rola: number;
 }
 
 /**
@@ -1040,9 +1043,9 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   /** Quantas formas o quadro já pôs (zerada no começo do `quadroDentro`). */
   let nf = 0;
   /** Uma instância das formas (desenho, pose e cores); escala por eixo. */
-  const forma = (x: number, y: number, z: number, rumo: number, sx: number, sy: number, sz: number): number => {
+  const forma = (x: number, y: number, z: number, rumo: number, sx: number, sy: number, sz: number, rola = 0): number => {
     o.position.set(x, y, z);
-    o.rotation.set(0, -rumo, 0);
+    o.rotation.set(rola, -rumo, 0);
     o.scale.set(sx, sy, sz);
     o.updateMatrix();
     formas.setMatrixAt(nf, o.matrix);
@@ -1079,6 +1082,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     dadosAgua.setXYZW(na++, TIPO.sombra, AGUA_MICRO.alfaSombra * a, v.flanco, v.faseB);
     // O corpo logo abaixo da superfície (o dorso a ~1 cm dela); some descendo.
     o.position.set(v.x, v.sup - (AGUA_MICRO.fundo + AGUA_MICRO.dorso * L) - v.desce - (1 - a) * NADO.fundoSai, v.z);
+    o.rotation.x = v.rola;
     o.scale.set(L, L, L);
     o.updateMatrix();
     aguaMicro.setMatrixAt(na, o.matrix);
@@ -1175,7 +1179,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const fuga = b.estado === 'fugindo' || (b.estado === 'escondido' && falta > NADO.dentroM && falta < Infinity);
           // B51d: na corrente forte do rio ele fica parado no lugar, de frente para ela.
           const contra = b.corrente && b.corrente.v >= forteMs ? b.corrente : null;
-          if (fuga) flanco = 0.8;
+          if (fuga || b.golpe) flanco = 0.8;
           else if (b.estado === 'livre' && contra && !b.rota) {
             // Mantém o lugar: só um balanço lento de lado e de leve para trás e para a frente; o arranque
             // é uma arrancada curta contra a corrente (o flanco acende) e a água o devolve devagar.
@@ -1201,11 +1205,12 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
             const real = AGUA_MICRO.peixeMin + AGUA_MICRO.peixeVar * b.fase;
             v = {
               x: px, z: pz, vx: 0, vz: 0, rumo: b.fase * Math.PI * 2, giro: 0, fase: b.fase * 6.28, amp: NADO.ampBase, curva: 0,
-              alfa: 0, flanco: 0, faseB: b.fase, real, sup: 0, desce: 0,
+              alfa: 0, flanco: 0, faseB: b.fase, real, sup: 0, desce: 0, rola: 0,
             };
             peixes.set(b.id, v);
           }
           // (o que surge noutro lugar, sem caminho pela água, não o atravessa: nem apagado, nem pelo seco de onde a água saiu)
+          v.rola = rolaNoTombo(b.golpe, t);
           const seco = m.prof(v.x, v.z) <= 0.03, salta = Math.hypot(px - v.x, pz - v.z) > 1.5 && (v.alfa <= 0 || (seco && b.estado === 'livre'));
           if (salta && v.alfa > 0) {
             // (à vista no seco: apaga-se ali antes)
@@ -1247,7 +1252,8 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           }
           continue;
         }
-        let x = b.x, z = b.z, y = chao + f.alto + b.voo;
+        const rola = rolaNoTombo(b.golpe, t);
+        let x = b.x, z = b.z, y = chao + f.alto + b.voo + sobeNoTombo(b.golpe);
         if (b.esp === 'passaro') {
           // R18c: no voo, o arco entre a altura de partida e a de pouso (copa ou chão); parado, o poleiro
           // ou o chão; saltitando, o pulinho. Uma trava (8 m/s) só contra salto de teleporte.
@@ -1262,7 +1268,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const L = s * COMPRIMENTO_MALHA.passaro;
           const g = chao + f.alto;
           const voando = b.trajeto !== null;
-          let alvo = b.trajeto ? alturaNoVoo(b.trajeto, g) : (b.poleiroY ?? g);
+          let alvo = b.trajeto ? alturaNoVoo(b.trajeto, g) : (b.poleiroY ?? g + sobeNoTombo(b.golpe));
           if (b.salto) alvo += Math.sin(Math.PI * b.salto.u) * L * (b.salto.asa ? 0.4 : 0.22);
           let a = aveDesenho.get(b.id);
           if (!a) {
@@ -1287,7 +1293,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           o.position.set(x, y + arfa, z);
           // R18d: na bicada o corpo inclina para a frente (em volta dos pés) e a cabeça desce no pescoço.
           const bic = divisaoDaBicada(p.bica);
-          o.rotation.set(0, -a.rumo, a.incl + inclBate - bic.corpo);
+          o.rotation.set(rola, -a.rumo, a.incl + inclBate - bic.corpo);
           o.scale.set(s, s, s);
           o.updateMatrix();
           formas.setMatrixAt(nf, o.matrix);
@@ -1307,7 +1313,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           if (b.estado === 'fugindo') {
             salto = Math.abs(Math.sin(t * 7));
             y += salto * 0.14;
-          } else {
+          } else if (!b.golpe) {
             const pl = pulinhoDoSapo(t, b.fase);
             if (pl.u >= 0) {
               salto = Math.sin(pl.u * Math.PI);
@@ -1318,7 +1324,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const rumo = Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x) + (b.estado === 'fugindo' ? 0 : 0.5 * (b.fase - 0.5));
           const sp = SAPOS[b.fase < 0.6 ? 0 : 1];
           const s = (tamanhoDeLeitura(sp.tam, PISO_LEITURA.sapo) / COMPRIMENTO_MALHA.sapo) * b.alfa;
-          const i = forma(x, y, z, rumo, s, s, s);
+          const i = forma(x, y, z, rumo, s, s, s, rola);
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, sp.dorso);
           rgb(instCorA, i, sp.ventre, 0);
           rgb(instCorB, i, sp.pernas);
@@ -1339,13 +1345,13 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           if (fuga) y += Math.abs(Math.sin(t * 14)) * 0.06;
           const anda = fuga || !!b.passo;
           // Parado, fica virado para onde andou por último, com um balanço leve.
-          const alvo = fuga ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x)
+          const alvo = b.golpe ? b.rumo : fuga ? Math.atan2((b.fugaZ ?? b.refZ) - b.z, (b.fugaX ?? b.refX) - b.x)
             : b.rumo + (b.passo ? 0 : 0.3 * Math.sin(t * 0.4));
           const rumo = virarPara(rumoRato.get(b.id) ?? alvo, alvo, dt, 0.12);
           rumoRato.set(b.id, rumo);
           const s = tamanhoDeLeitura(RATO.real, PISO_LEITURA.rato) / COMPRIMENTO_BICHO.rato;
           const p = poseDoBicho(t, b.fase, anda, fuga ? 4.2 : 2.2);
-          const i = forma(x, y - f.alto, z, rumo, s, s, s);
+          const i = forma(x, y - f.alto, z, rumo, s, s, s, rola);
           rgb(formas.instanceColor as THREE.InstancedBufferAttribute, i, RATO.dorso);
           rgb(instCorA, i, RATO.ventre, 0);
           rgb(instCorB, i, RATO.pele);

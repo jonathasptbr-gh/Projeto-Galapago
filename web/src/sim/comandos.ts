@@ -18,10 +18,12 @@ export interface Comandado {
   corpo: Corpo;
   mundo: Mundo;
   alvos: readonly Alvo[];
+  /** Um ponto da janela (px) em metros de mundo; sem ela, o golpe não sabe o que o dedo apontou. */
+  naCena?(p: Vec2): { x: number; z: number };
 }
 
 /** O que quem pede pode perguntar ao corpo. */
-export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'olhar' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto' | 'carregando' | 'miraDe' | 'mira'>>;
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'olhar' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto' | 'tiroNoToque' | 'carregando' | 'miraDe' | 'mira'>>;
 
 export interface Comandos {
   corpo(): FatosDoCorpo | null;
@@ -54,6 +56,8 @@ export interface Comandos {
   desistir(): void;
   /** O bote. */
   pular(): string;
+  /** O golpe do corpo, no que está no `ponto` (px) ou no mais perto à frente dela; com algo na boca, ela o solta. */
+  golpear(ponto: Vec2 | null): string;
   /** O tiro, no ponto. */
   atirar(destino: Vec2): string;
   /** O marcador do tiro vai ao ponto (px), até onde ele alcança, e a carga espera o `dispararNaMira`. */
@@ -115,6 +119,10 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     },
     desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),
+    golpear(ponto) {
+      const q = quem();
+      return q ? q.corpo.golpear((ponto && q.naCena?.(ponto)) ?? null) : SEM_CORPO;
+    },
     atirar: (destino) => pedir('tiro', { destino }),
     mirar: (ponto) => quem()?.corpo.mirar(ponto) ?? SEM_CORPO,
     dispararNaMira: () => quem()?.corpo.dispararNaMira() ?? SEM_CORPO,

@@ -8,12 +8,12 @@ import { CameraAuto } from '../src/sim/camera3d';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
-import { Mesa } from './apoio/mesa';
+import { Mesa, MesaDoTiro } from './apoio/mesa';
 
 const { limiares: L, joystick: J } = gestosJson;
 const RAIO = J.raio_mm * PX_POR_MM, TROTE = acoes.mover.velocidade, SEGURAR = L.segurar_min_ms / 1000 + 0.05, DUPLO = L.toque_duplo_janela_ms / 1000 + 0.05;
 
-class Dedos extends Mesa {
+class Dedos extends MesaDoTiro {
   yaw = 0;
   readonly noMundo: string[] = [];
   oferece = false;
@@ -846,7 +846,7 @@ describe('a mira do tiro', () => {
   });
 
   it('no caminho e no teclado não há mira: o traço feito na carga é outro caminho e desfaz o tiro, e a tecla só anda', () => {
-    const m = new Mesa();
+    const m = new MesaDoTiro();
     m.tracoComum(300);
     m.tocar(v2(20, 20));
     m.rodar(DUPLO);

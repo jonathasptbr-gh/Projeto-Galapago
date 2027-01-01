@@ -1,0 +1,78 @@
+/**
+ * OS GOLPES DO CORPO no jogo: põe no quadro onde ela está, onde a boca dela ficou e quem está perto (os bichos), e a regra
+ * (`sim/golpes`) decide. O que o bicho faz depois é dele (`sim/golpeado`).
+ */
+import * as THREE from 'three';
+import type { AlvoDeGolpe, CadaAlvo } from '../sim/alvos';
+import { colisoresDe, cortar } from '../sim/contato';
+import type { QuemGolpeia } from '../sim/golpes';
+import { SUPERFICIE } from '../sim/mundo';
+import type { Vec2 } from '../sim/vec';
+import { PX_CELULA as PX } from '../streaming_comum';
+import type { FatosDoCorpo, Jogo, Quadro, Sistema } from './tipos';
+
+/** Os passos da física por segundo. */
+const PASSOS_S = 60;
+/** O que barra um bicho do chão é mais alto que isto (m). */
+const BARRA_M = 0.25;
+
+export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna'>) {
+  /** Reescrita a cada quadro. */
+  const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 } };
+  const naBoca = new THREE.Vector3();
+  const dir: Vec2 = { x: 0, y: 0 }, em = { x: 0, z: 0 };
+  const cada: CadaAlvo = (x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void) => jogo.fauna.alvos(x, z, raio, barra, visita);
+
+  function barra(ax: number, az: number, bx: number, bz: number): boolean {
+    const { mundo } = jogo.janela, a = jogo.chao.px(ax, az), b = jogo.chao.px(bx, bz);
+    if (!mundo.dentro(mundo.celulaDe(b))) return true;
+    const perto = colisoresDe(mundo).perto(a, b, PX);
+    if (perto.length && cortar(a, b, perto, (c) => (c.altura > BARRA_M ? c.raio : 0)).c) return true;
+    // A água cada espécie julga; aqui, só a parede e o degrau.
+    return jogo.chao.fundura(bx, bz) <= 0 && jogo.chao.fundura(ax, az) <= 0 && !mundo.caminhoLivre(a, b, SUPERFICIE);
+  }
+
+  /** A boca do último desenho, levada para onde o corpo aparece agora: o que ela segura não fica para trás. */
+  function porABoca(): void {
+    const { corpo } = jogo.criatura, ator = jogo.criatura.ator(), { boca } = ela;
+    const visto = corpo.vista(jogo.criatura.sobra() * PASSOS_S);
+    jogo.chao.cena(visto, em);
+    if (ator.boca?.(naBoca)) {
+      const { position: raiz, rotation: { y: giro } } = ator.root;
+      const dx = naBoca.x - raiz.x, dz = naBoca.z - raiz.z;
+      // A raiz olha para +z com o giro em 0.
+      const s = Math.sin(giro), c = Math.cos(giro), frente = dx * s + dz * c, lado = dx * c - dz * s;
+      boca.x = em.x + ela.rx * frente + ela.rz * lado;
+      boca.z = em.z + ela.rz * frente - ela.rx * lado;
+    } else {
+      naBoca.y = NaN;
+      boca.x = em.x + ela.rx * ela.adiante;
+      boca.z = em.z + ela.rz * ela.adiante;
+    }
+    const chao = jogo.chao.comLaje(boca.x, boca.z);
+    boca.alto = Math.max(0, Number.isNaN(naBoca.y) ? ela.alto + jogo.criatura.medidas().meio_m : naBoca.y - chao);
+  }
+
+  return {
+    // Tudo em metros de mundo, lido a cada uso.
+    mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso' },
+    passo({ dt }: Quadro, { corpo, eventos }: FatosDoCorpo): void {
+      const { golpes } = corpo;
+      jogo.chao.cena(corpo.pos, em);
+      ela.x = em.x;
+      ela.z = em.z;
+      const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
+      ela.rx = corpo.olhar.x / l;
+      ela.rz = corpo.olhar.y / l;
+      ela.adiante = jogo.criatura.ator().adiante();
+      ela.alto = corpo.z / PX;
+      ela.parado = !corpo.emDeslocamento() && !corpo.noAr();
+      ela.corre = corpo.correndo() && corpo.emDeslocamento();
+      ela.bote = corpo.noBote();
+      ela.pousou = eventos.includes('bote:pouso');
+      if (golpes.preso || golpes.pose) porABoca();
+      golpes.passo(dt, corpo.animal, ela, cada);
+      if (golpes.encara(dir)) corpo.encarar(dir, dt);
+    },
+  } satisfies Sistema & Record<string, unknown>;
+}

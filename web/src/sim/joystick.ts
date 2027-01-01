@@ -11,7 +11,7 @@ import { type Vec2, add, distance, dot, mul, sub, v2 } from './vec';
  * gestos do caminho (`Gestos`) e os mesmos comandos, com o traço trocado pela direção. O primeiro dedo anda; o
  * segundo, com ela andando, toca, corre ou gira a câmera. O que começa a arrastar com o tiro carregando o mira. Qual dedo é qual, `sim/dois_dedos` diz.
  *
- * Pontos de tela em px de CSS. Nada aqui é ponto do mundo: a janela pode andar.
+ * Pontos de tela em px de CSS. Do mundo, só o do toque que ainda não se decidiu (`rebasear`).
  */
 export interface DefsJoystick {
   /** Do centro até isto (mm de tela), do passo ao trote. O dedo que passa disso puxa o centro. */
@@ -51,7 +51,7 @@ export function criarJoystick(
   comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string>; joystick: DefsJoystick }, le: LeituraDoJoystick
 ): Gesto {
   /** Cada dedo com o gesto dele, e o que ele tocou ao sair: o toque só se decide depois da janela do duplo. */
-  const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false } });
+  const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false, ponto: null as Vec2 | null } });
   type Dedo = ReturnType<typeof novo>;
   const anda = novo(), outro = novo();
   const raio = cfg.joystick.raio_mm * PX_POR_MM;
@@ -74,7 +74,8 @@ export function criarJoystick(
     for (const ev of eventos) {
       if (ev.gesto === 'toque') {
         const alvo = frente();
-        if (dedo.solto.segundo) comandos.segundoToque();
+        if (!comandos.corpo()?.tiroNoToque) comandos.golpear(dedo.solto.ponto);
+        else if (dedo.solto.segundo) comandos.segundoToque();
         else if (alvo && !dedo.solto.nela) comandos.atirar(alvo);
       } else if (acaoDoGesto(ev.gesto, cfg.mapa) === 'pular') comandos.pular();
     }
@@ -104,7 +105,8 @@ export function criarJoystick(
     // o toque anterior, vencido, sai com o retrato dele
     tratar(dedo, dedo.gestos.tick(t, true));
     if (dedo.gestos.ativo() && !dedo.gestos.desenhando() && !dedo.gestos.segurando()) {
-      dedo.solto = { nela: !toqueAtira(le.chao(sob), le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
+      const ponto = le.chao(sob);
+      dedo.solto = { ponto, nela: !toqueAtira(ponto, le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
     }
     if (mira === dedo) {
       levarMira(p);
@@ -225,7 +227,13 @@ export function criarJoystick(
     },
     desenhar: () => undefined,
     fixar: () => undefined,
-    rebasear: () => undefined,
+    rebasear(dx, dy) {
+      for (const { solto: { ponto } } of [anda, outro]) {
+        if (!ponto) continue;
+        ponto.x -= dx;
+        ponto.y -= dy;
+      }
+    },
 
     // ------------------------------------------------- as perguntas
     desenhando: () => false,

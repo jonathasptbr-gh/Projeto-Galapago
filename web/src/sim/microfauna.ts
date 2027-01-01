@@ -32,6 +32,8 @@ import { aguaVizinha, alcancada, cortaACaminho, disparar, escolherFuga, mapaDeFu
 import { ORCAMENTO } from './ritmo_quadros';
 import { LEVE, sobraDoVento } from './peso_vento';
 import type { CorpoNoFogo } from './queimadura';
+import type { AlvoDeGolpe } from './alvos';
+import { AlvoBicho, caminhoLivreAte, defsDoBicho, passagem, passoDoGolpeado, saidaLivre, type Barra, type Golpeado, type Passa } from './golpeado';
 import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
@@ -298,6 +300,8 @@ export interface Bicho {
   /** Quantos sustos o peixe já levou (muda um pouco a fuga de cada vez) e quanto (s) falta para ele reagir a este. */
   sustos: number;
   reageS: number;
+  /** Levou um golpe, ou está na boca de alguém: até levantar, nada mais vale para ele. */
+  golpe: Golpeado | null;
 }
 
 /** O habitat de um ponto: na água rasa, na beira, nas pedras, na mata ou no campo; `null` sem lugar (fundo, mar). */
@@ -593,7 +597,7 @@ export class Microfauna {
         continue;
       }
       // O que está fugindo termina a fuga; o resto sai se a regra não o quer mais (com o anel inteiro lido).
-      if (!completo || b.saindo || b.estado === 'fugindo') continue;
+      if (!completo || b.saindo || b.golpe || b.estado === 'fugindo') continue;
       if (b.esp === 'peixe' && this.aVista(b.x, b.z) && m.prof(b.x, b.z) > MOLHADO) {
         // (poucos por vez; o recém-escondido acaba de se apagar no esconderijo)
         if (b.estado === 'escondido') b.saindo = true;
@@ -697,7 +701,7 @@ export class Microfauna {
   private mudarDeLugar(desejados: ReadonlyArray<{ b: Bicho }>, m: MundoMicro): void {
     for (const { b: novo } of desejados) {
       const b = this.bichos.get(novo.id);
-      if (!b || b === novo || b.teste || !this.relidas.has(celulaDoId(novo.id))) continue;
+      if (!b || b === novo || b.teste || b.golpe || !this.relidas.has(celulaDoId(novo.id))) continue;
       if (b.esp === 'peixe') {
         // (o que passou a morar longe da célula não volta a ela)
         if (Math.hypot(novo.casaX - b.casaX, novo.casaZ - b.casaZ) > 2 * this.defs.populacao.celula_m && m.prof(b.casaX, b.casaZ) > MOLHADO) continue;
@@ -885,6 +889,11 @@ export class Microfauna {
     const queimados = this.passoDoFogo(dt, m);
     for (const b of this.bichos.values()) {
       if (queimados.includes(b.id)) continue;
+      if (b.golpe) {
+        const { passa } = b.golpe;
+        if (passoDoGolpeado(b, dt)) this.levantou(b, j, m, passa);
+        continue;
+      }
       const d = this.defs.especies[b.esp];
       // R18: o vento leva o voador (a nuvem se desfaz) e, sem vento, ele volta para casa.
       let forte = 0;
@@ -1054,7 +1063,7 @@ export class Microfauna {
     const raio = raioDoAbalo(a, R);
     for (const b of this.bichos.values()) {
       const dist = Math.hypot(b.x - a.x, b.z - a.z);
-      if (dist > raio) continue;
+      if (dist > raio || b.golpe) continue;
       const d = this.defs.especies[b.esp];
       if (a.tipo === 'fumaca' && d.captura === 'agua') continue;
       if (b.der) {
@@ -1088,6 +1097,51 @@ export class Microfauna {
       b.fugaZ = f.z;
       b.fugaAberta = !f.abrigo;
     }
+  }
+
+  /** Os bichos à vista a até `raio` (m), como alvo de golpe. */
+  alvos(x: number, z: number, raio: number, m: MundoMicro, barra: Barra, visita: (a: AlvoDeGolpe) => void): void {
+    for (const b of this.bichos.values()) {
+      if (b.estado === 'escondido' || b.alfa < 0.3 || b.golpe?.fase === 'preso' || Math.hypot(b.x - x, b.z - z) > raio) continue;
+      let a = this.comoAlvo.get(b);
+      if (!a) this.comoAlvo.set(b, (a = new AlvoBicho(b.id, b.esp, b, {
+        passa: passagem(b.esp, m, barra),
+        largar: () => largarTudo(b),
+        soprar: (de) => b.der && empurrarDeriva(b.der, de, b.x, b.z, b.fase, DEFS_REACAO.empurrao, DEFS_REACAO.empurrao_s),
+      })));
+      visita(a.aqui(acimaDoChao(b, m)));
+    }
+  }
+  private readonly comoAlvo = new WeakMap<Bicho, AlvoBicho>();
+
+  /** De pé depois do golpe, ele foge: o que voa, voando; o que nada, pela água; o do chão, para o refúgio dele, se está perto e o caminho é livre, senão para onde há saída. */
+  private levantou(b: Bicho, de: { x: number; z: number }, m: MundoMicro, passa: Passa): void {
+    const foge = defsDoBicho(b.esp)?.foge;
+    if (foge === 'voa') return this.voar(b, de.x, de.z, m);
+    if (foge === 'nada') {
+      this.assustarPeixe(b);
+      b.estado = 'fugindo';
+      return this.fugaDoPeixe(b, de, m);
+    }
+    b.estado = 'fugindo';
+    const d = Math.hypot(b.refX - b.x, b.refZ - b.z);
+    if (d <= REFUGIO_PERTO_M && caminhoLivreAte(b, { x: b.refX, z: b.refZ }, passa)) return;
+    const agua = foge === 'agua' ? acharRaso(m, b.x, b.z, AGUA_DO_SAPO_M, this.defs) : null;
+    const seco = foge === 'toca' && m.prof(b.x, b.z) > MOLHADO ? secoPerto(m, b.x, b.z, passa) : null;
+    const ate = agua && caminhoLivreAte(b, agua, passa) ? agua : seco ?? saidaLivre(b, de, FOGE_M, passa);
+    if (d > REFUGIO_PERTO_M) {
+      // Longe de casa, ele passa a morar ali.
+      b.casaX = ate === agua ? b.x : ate.x;
+      b.casaZ = ate === agua ? b.z : ate.z;
+      b.refX = ate.x;
+      b.refZ = ate.z;
+      // (a toca nova se abre aos poucos)
+      if (b.buraco) b.alfa = TOCA_NOVA;
+      if (b.buraco || ate === agua) return;
+    }
+    b.fugaX = ate.x;
+    b.fugaZ = ate.z;
+    b.fugaAberta = ate !== agua;
   }
 
   /** VF1e: um tronco desce. Quem está no chão embaixo dele sai de lado, e a casa também; o susto vem com o abalo. Quem está na água, no buraco, na copa ou voando fica. */
@@ -1747,6 +1801,36 @@ export class Microfauna {
 /** Quem vai embora ou chega se apaga e acende em tanto (s), e o pássaro que voou com a rajada se segura até ela parar por tanto (s). */
 const APAGA_S = 2.5, ENTRE_RAJADAS_S = 3;
 
+/** O refúgio a mais que isto (m) já não é o dele; até onde o do chão corre sem ele, até onde o sapo procura a água, e a toca que começa a se abrir. */
+const REFUGIO_PERTO_M = 6, FOGE_M = 4, AGUA_DO_SAPO_M = 10, TOCA_NOVA = 0.03;
+
+/** O golpe chegou: o que ele fazia acaba. */
+function largarTudo(b: Bicho): void {
+  b.estado = 'livre';
+  b.trajeto = b.salto = b.passo = b.rota = b.poleiroY = b.fugaX = b.fugaZ = null;
+  b.fugaAberta = b.pensa = false;
+  b.voo = b.passos = b.seguroS = b.confiaS = 0;
+}
+/** A altura (m) dele acima do chão: voando, no poleiro ou no tombo. */
+function acimaDoChao(b: Bicho, m: MundoMicro): number {
+  if (b.golpe) return b.golpe.alto;
+  const noAlto = b.poleiroY !== null || b.trajeto?.deY != null || b.trajeto?.paraY != null;
+  if (!noAlto) return b.trajeto ? alturaNoVoo(b.trajeto, 0) : b.voo;
+  const chao = m.altura?.(b.x, b.z);
+  if (chao === undefined) return Infinity;
+  return Math.max(0, (b.trajeto ? alturaNoVoo(b.trajeto, chao) : b.poleiroY!) - chao);
+}
+/** O seco mais perto, até 16 m: para o rato solto na água. */
+function secoPerto(m: MundoMicro, x: number, z: number, passa: Passa): { x: number; z: number } | null {
+  for (let r = 0.5; r <= 16; r += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (m.prof(px, pz) <= MOLHADO && passa(px, pz, px, pz)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+
 /** A célula de um id (`i,k:espécie:n`). */
 export const celulaDoId = (id: string): string => id.slice(0, id.indexOf(':'));
 
@@ -1775,7 +1859,7 @@ export function novoBicho(id: string, esp: EspecieMicro, x: number, z: number, r
     der: esp === 'insetos' || esp === 'cigarra' ? novaDeriva() : null, poleiroY: null, fugaX: null, fugaZ: null, fugaAberta: false,
     rumo: fase * Math.PI * 2, fora: false, confiaS: 0, pausaS: 0, passo: null,
     casaY: null, arvore: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
-    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, saindo: false, rajadaS: 0, corrente: null, rota: null, medo: null, pensa: false, onde: null, porta: null, desviaS: 0, desvios: 0, sustos: 0, reageS: 0,
+    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, saindo: false, rajadaS: 0, corrente: null, rota: null, medo: null, pensa: false, onde: null, porta: null, desviaS: 0, desvios: 0, sustos: 0, reageS: 0, golpe: null,
   };
 }
 

@@ -68,6 +68,8 @@ export interface Ator {
   pes(saida: readonly THREE.Vector3[]): boolean;
   /** A parte de baixo do corpo, em `saida`; `false`, sem ela. Mundo. */
   ventre(saida: THREE.Vector3): boolean;
+  /** Onde está a boca, em `saida`; sem ela, o que ele segura fica à frente do corpo. Mundo. */
+  boca?(saida: THREE.Vector3): boolean;
   /** Os pontos em que o corpo comprido encosta no chão agora, da cabeça à cauda; sem ele, o mato se abre só no ponto do jogo. Mundo. */
   deitado?(): readonly PontoXZ[];
   /** Onde está agora o que corta a água, a partir do ponto do jogo (m, mundo); sem ele, está nele. */

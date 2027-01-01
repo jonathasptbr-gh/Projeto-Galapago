@@ -6,6 +6,7 @@ import type { Corpo } from '../sim/corpo';
 import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, Passada, type AmostraPata, type PataNoChao } from '../sim/pegadas';
 import type { WolfActor } from '../world';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
+import { MordidaDoLobo } from './mordida_lobo';
 
 /** Os pés no `Lobo.glb`, e o osso do peito. O GLTFLoader tira os pontos dos nomes (`FF.L`). */
 const OSSOS_DOS_PES = ['FFL', 'FFR', 'FFBL', 'FFBR'], PEITO = 'Torso3';
@@ -15,6 +16,7 @@ const PEITO_ALTO = 0.14;
 export class AtorLobo implements Ator {
   readonly root: THREE.Object3D;
   private readonly pose = new PoseDoCorpo();
+  private readonly mordida = new MordidaDoLobo();
   /** A reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
   private readonly passada = new Passada();
   private readonly amostras: AmostraPata[] = [];
@@ -38,10 +40,14 @@ export class AtorLobo implements Ator {
 
   adiante(): number { return this.comprimento() / 2; }
 
-  recomecar(): void { this.pose.recomecar(); }
+  recomecar(): void {
+    this.pose.recomecar();
+    this.mordida.recomecar();
+  }
   soltar(dt: number, corpo: Corpo): void {
     this.ossosFrescos = false;
     this.lobo.patas?.soltar();
+    this.mordida.soltar(this.root);
     this.pose.soltar(this.root, dt, corpo);
   }
 
@@ -53,6 +59,7 @@ export class AtorLobo implements Ator {
     lobo.setMarcha(andando ? ritmoDoLobo(clipe, vel / noPlano) * (recua ? -1 : 1) : 1);
     lobo.mixer.update(dt);
     pose.aplicar(this.root);
+    this.mordida.aplicar(this.root, dt, corpo.golpes);
     // As patas logo depois do mixer: o pouso e a trava, com os ossos já presos para o render e para quem os ler depois.
     const leitor = lobo.patas;
     if (!leitor) return this.passada.avancar(em.x, em.z, rumo, corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO, noChao);
@@ -79,5 +86,6 @@ export class AtorLobo implements Ator {
     this.osso(this.peito, saida).y -= PEITO_ALTO;
     return true;
   }
+  boca(saida: THREE.Vector3): boolean { return this.mordida.onde(saida); }
   pelo(neve: number, noite: number): void { this.lobo.pelo?.(neve, noite); }
 }

@@ -60,6 +60,7 @@ import {
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
 import { medidasDe, type Animal } from './animal';
 import { Voo, type JeitoDeVoar } from './voo';
+import { Golpes } from './golpes';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
@@ -518,8 +519,10 @@ export class Corpo {
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
   _rampaT = 0;
-  /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga; R7: nasce ligado (`pular.auto_padrao`). */
-  puloAuto = false;
+  /** PULO AUTOMÁTICO (v0.13): a HUD liga/desliga; R7: nasce ligado (`pular.auto_padrao`). Com peso na boca ela não pula. */
+  private _puloAuto = false;
+  get puloAuto(): boolean { return this._puloAuto && !this.golpes.pesa; }
+  set puloAuto(on: boolean) { this._puloAuto = on; }
   /** R7: o porte (a escala do corpo; 1 = adulta) mede os limites. */
   porte = 1;
   _contato: Required<DefsContato>;
@@ -630,6 +633,10 @@ export class Corpo {
   _reacaoCfg: ReacaoDef = {};
 
   eventos: string[] = [];
+  /** Os golpes do corpo dela, e o que ela leva na boca. */
+  readonly golpes = new Golpes((evento) => void this.eventos.push(evento));
+  /** O toque atira em vez de golpear: só pelo botão de ⚙, até os elementos chegarem. */
+  tiroNoToque = false;
 
   constructor(definicoes: Defs = {}) {
     this.defs = definicoes;
@@ -864,6 +871,7 @@ export class Corpo {
   vestir(animal: Animal): void {
     if (animal === this.animal) return;
     this.desistir();
+    this.golpes.parar();
     this.erguida = 0;
     this.animal = animal;
     this.porte = medidasDe(animal).porte;
@@ -873,6 +881,7 @@ export class Corpo {
   /** Posta noutro lugar (TELEPORTE): o caminho, o voo e o que ela fazia acabam aqui, senão o salto a puxaria de volta. */
   porEm(p: Vec2): void {
     this.cancelarRota();
+    this.golpes.parar();
     this._puloT = this.z = this._puloFilaT = 0;
     this._voo.parar();
     this._bote = false;
@@ -1029,6 +1038,7 @@ export class Corpo {
     // o susto corta o sprint (a rota continua guardada)
     this._sprint = false;
     this._sprintCaudaT = 0;
+    this.golpes.largar();
     // o golpe no meio do pulo automático desfaz a mira: ela cai de onde estiver
     this._puloAte = null;
     this.eventos.push('levou:golpe');
@@ -1374,15 +1384,15 @@ export class Corpo {
   }
 
   /**
-   * Fator de velocidade do TERRENO externo no ponto atual: até 1, ou até o nado de quem nada mais depressa do que anda.
+   * Fator de velocidade do que ela leva na boca e do TERRENO externo no ponto atual: até 1, ou até o nado de quem nada mais depressa do que anda.
    * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
    */
   _fatorTerreno(): number {
-    const regra = this.terreno;
-    if (!regra || this.voando()) return 1;
+    const regra = this.terreno, leva = this.golpes.passoCom;
+    if (!regra || this.voando()) return leva;
     const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
-    if (!Number.isFinite(f) || f <= 0) return 1;
-    return clamp(f, 0, Math.max(1, medidasDe(this.animal).nado ?? 1));
+    if (!Number.isFinite(f) || f <= 0) return leva;
+    return leva * clamp(f, 0, Math.max(1, medidasDe(this.animal).nado ?? 1));
   }
 
   // ---------------------------------------------------------------- efeitos
@@ -1546,6 +1556,20 @@ export class Corpo {
     return this._cmdGolpe('ataque', para);
   }
 
+  /** O golpe do toque, no que está em `ponto` (m de mundo) ou no mais perto à frente; com algo na boca, solta. */
+  golpear(ponto: { x: number; z: number } | null): string {
+    if (this.atordoado()) return 'recusado: atordoado';
+    return this.golpes.pedir(this.animal, ponto, !this.foraDoChao() && !this.segurada() && !this._fazendo);
+  }
+  /** Parada, ela se vira para o que golpeia (`dir`), no ritmo de sempre. */
+  encarar(dir: Vec2, dt: number): void {
+    this._virarPara(dir, dt);
+  }
+  /** Este salto é o bote dela, e não a passada de uma pedra a outra. */
+  noBote(): boolean {
+    return this._bote && this._saltoPedra === null;
+  }
+
   /** Golpe genérico (ataque físico ou batida): mesma máquina de fases e recarga. */
   _cmdGolpe(nome: string, dir: Vec2): string {
     if (!this._temDef(nome)) return `recusado: sem ${nome} definido`;
@@ -1564,6 +1588,7 @@ export class Corpo {
 
   _cmdPular(): string {
     if (this.voando()) return this._voo.rasante() ? 'ok: rasante' : 'recusado: voando';
+    if (this.golpes.pesa) return 'recusado: peso na boca';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
       // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
@@ -1869,6 +1894,7 @@ export class Corpo {
   _cmdSegurar(): string {
     if (!this._diretaAtiva && (!this.emRota() || this.quaseNoFim())) return 'recusado: parada';
     if (this._cargaAtiva) this._zerarCarga();
+    if (this.golpes.pesa) return 'recusado: peso na boca';
     if (this._sprint) return 'ok: já em sprint';
     if (!this.trote) {
       // corrida acelerada não existe a passo
@@ -1883,6 +1909,7 @@ export class Corpo {
   /** Ela larga o caminho, vira para `alvo`, chega a ele e faz `oque`, no tempo e à distância de `ela`. Outro comando, golpe ou salto interrompe. */
   interagir(oque: Fazer, alvo: AlvoDeFazer | null, ela: DefsFazer): string {
     if (this.foraDoChao() || this.segurada()) return 'recusado: ocupada';
+    if (this.golpes.preso) return 'recusado: boca cheia';
     this.trote = false;
     if (this._diretaAtiva) this._pararDireta();
     this.cancelarRota();
@@ -2979,7 +3006,7 @@ export class Corpo {
     // Chegou à continuação do traço depois do obstáculo: o avanço passa para lá.
     // Sem isso ele fica preso antes da ponta de um vaivém, e ela gira em volta
     // da mira (o raio é o da curva mais fechada que ela faz nesta velocidade).
-    const giroRad = degToRad(Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 1));
+    const giroRad = degToRad(Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 1)) * this.golpes.giroCom;
     const raioCurva = Math.max(this.rotaCfg.chegada_px ?? 12, (passo / Math.max(dt, 1e-6) / giroRad) * 1.2);
     if (alvo.contorno && alvo.s > this.rotaT && distance(base, this._pontoEmRota(alvo.s)) <= raioCurva) {
       this.rotaT = alvo.s;
@@ -3350,12 +3377,12 @@ export class Corpo {
     maxGrausS: number
   ): Vec2 {
     if (length(alvo) < 0.01) return atual;
-    const destino = normalized(alvo);
+    const destino = normalized(alvo), { giroCom } = this.golpes;
     if (length(atual) < 0.01) return destino;
     const ang = angle(atual);
     const delta = wrapPi(angle(destino) - ang);
-    let passo = delta * clamp(dt * Math.max(suavidade, 0), 0, 1);
-    const maxp = degToRad(Math.max(maxGrausS, 0)) * dt;
+    let passo = delta * clamp(dt * Math.max(suavidade, 0) * giroCom, 0, 1);
+    const maxp = degToRad(Math.max(maxGrausS, 0)) * dt * giroCom;
     if (maxp > 0) passo = clamp(passo, -maxp, maxp);
     return fromAngle(ang + passo);
   }

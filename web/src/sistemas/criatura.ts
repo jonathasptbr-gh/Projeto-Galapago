@@ -33,7 +33,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
   const antes: Vec2 = { x: 0, y: 0 };
-  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos } : null));
+  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos, naCena: jogo.chao.cena } : null));
 
   const correndo = (): boolean => !!corpo && corpo.correndo();
   /** Parada com a corrida ligada (no tiro, ou barrada), ela cai na água. */

@@ -30,6 +30,8 @@ import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaD
 import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { ORCAMENTO } from './ritmo_quadros';
+import type { AlvoDeGolpe } from './alvos';
+import { AlvoBicho, passoDoGolpeado, passagem, type Barra, type Golpeado } from './golpeado';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
 /**
@@ -216,6 +218,8 @@ export interface Ser {
   abrigo: boolean;
   limiar: number;
   alfa: number;
+  /** Levou um golpe, ou está na boca de alguém (só o esquilo). */
+  golpe: Golpeado | null;
 }
 
 export interface Planta {
@@ -616,6 +620,7 @@ export class CenarioVivo {
     const ficam = new Set<string>();
     for (const { s } of desejados.slice(0, teto)) ficam.add(s.id);
     for (const [id, s] of this.seres) {
+      if (s.golpe) continue;
       // Sem a árvore, ele foge até sair da vista.
       if (s.estado === 'sem_arvore' && !aVista(s.x, s.z)) {
         this.seres.delete(id);
@@ -689,6 +694,12 @@ export class CenarioVivo {
       if (abr !== s.abrigo) {
         s.abrigo = abr;
         if (abr && s.esp === 'esquilo' && s.estado === 'livre') this.fugirAoTronco(s);
+      }
+      if (s.golpe) {
+        // (no tombo ele é o sem árvore que cai: de pé, corre para a mais perto)
+        passoDoGolpeado(s, dt);
+        s.sobe = (s.golpe as Golpeado | null)?.alto ?? 0;
+        continue;
       }
       if (s.der) {
         s.alfa = s.abrigo || s.embora ? Math.max(0, s.alfa - dt / 2.5) : Math.min(1, s.alfa + dt / 2.5);
@@ -823,6 +834,21 @@ export class CenarioVivo {
     if (andar(s, s.alvo.x, s.alvo.z, this.defs.esquilo.fuga_ms * dt)) s.alvo = null;
   }
 
+  /** Os seres à vista a até `raio` (m), como alvo de golpe. */
+  alvos(x: number, z: number, raio: number, m: MundoCena, barra: Barra, visita: (a: AlvoDeGolpe) => void): void {
+    for (const s of this.seres.values()) {
+      if (s.alfa < 0.3 || s.toca > 0 || s.golpe?.fase === 'preso' || Math.hypot(s.x - x, s.z - z) > raio) continue;
+      let a = this.comoAlvo.get(s);
+      if (!a) this.comoAlvo.set(s, (a = new AlvoBicho(s.id, s.esp, s, {
+        passa: passagem(s.esp, m, barra),
+        largar: () => perderArvore(s),
+        soprar: (de) => s.der && empurrarDeriva(s.der, de, s.x, s.z, s.fase, DEFS_REACAO.empurrao, DEFS_REACAO.empurrao_s),
+      })));
+      visita(a.aqui(s.golpe?.alto ?? (s.der ? s.alto : s.sobe)));
+    }
+  }
+  private readonly comoAlvo = new WeakMap<Ser, AlvoBicho>();
+
   /** VF1e: um tronco desce: o esquilo que está no chão embaixo dele sai de lado, e a casa também. */
   abrirCaminho(v: Vao): void {
     for (const s of this.seres.values()) {
@@ -953,7 +979,7 @@ function novoSer(id: string, esp: EspecieCena, x: number, z: number, alto: numbe
     id, esp, casaX: x, casaZ: z, x, z, alto, sobe: 0, cai: 0, estado: 'livre', trX, trZ, seguroS: 0, fase, teste, der: esp === 'esquilo' ? null : novaDeriva(),
     trR: DEFS_CENA.esquilo.raio_tronco_m, casca: null, ang: Math.atan2(z - trZ, x - trX) || fase * Math.PI * 2, pausaS: 0, alvo: null, n: 0,
     trG: alturaDoBuraco(DEFS_CENA.esquilo.galho_m), toca: 0, buraco: 0, saindo: false, recua: false, flor: null, dentroS: 0,
-    embora: false, abrigo: false, limiar: limiarDoBicho(fase), alfa: 1,
+    embora: false, abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, golpe: null,
   };
 }
 

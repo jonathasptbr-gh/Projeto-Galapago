@@ -56,6 +56,7 @@ const SEM_LUGAR: Record<string, string> = {
   _trilho: 'rumo e contas do trilho; os pontos dele são a `rota`',
   _arcosTracoDe: 'de que traço saíram os arcos: a troca o zera, e eles são refeitos',
   _boteRota: 'a própria `rota` de quando o bote saiu',
+  golpes: 'metros de mundo, que não andam com a janela',
   rng: 'sorteio',
   _voo: 'tempo, altura, giro e caminho que falta do voo',
   _beira: 'altura do chão',

@@ -99,3 +99,11 @@ export class Mesa {
     this.rodar(gestosJson.limiares.segurar_min_ms / 1000 + 2 * this.dt);
   }
 }
+
+/** Com o tiro ligado em ⚙: o toque atira em vez de golpear. */
+export class MesaDoTiro extends Mesa {
+  constructor(...a: ConstructorParameters<typeof Mesa>) {
+    super(...a);
+    this.corpo.tiroNoToque = true;
+  }
+}

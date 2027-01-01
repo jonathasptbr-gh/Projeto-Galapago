@@ -151,13 +151,14 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     const corpo = comandos.corpo();
     return { ponto, animal: le.animal(), destino: corpo?.destinoDoTraco() ?? null, segundo: corpo?.tiroSolto() ?? false, t: le.agora() };
   };
-  /** O TOQUE: no meio de um traço, atira para o destino dele; nela e no vazio, nada. Com o tiro já solto, em qualquer lugar, abre a cratera nele. */
+  /** O TOQUE: o golpe do corpo, no que está sob o dedo. Com o tiro ligado, no meio de um traço, atira para o destino dele; nela e no vazio, nada. Com o tiro já solto, em qualquer lugar, abre a cratera nele. */
   function tocar(noChao: Vec2 | null): void {
     // o retrato do instante em que o dedo saiu, senão o de agora
     const solto = toqueSolto && le.agora() - toqueSolto.t < RETRATO_MS ? toqueSolto : null;
     toqueSolto = null;
     const { ponto, animal, destino, segundo } = solto ?? retrato(noChao);
-    if (segundo) comandos.segundoToque();
+    if (!comandos.corpo()?.tiroNoToque) comandos.golpear(ponto);
+    else if (segundo) comandos.segundoToque();
     else if (toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino)) comandos.atirar(destino);
   }
 

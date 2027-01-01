@@ -15,7 +15,7 @@ import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
-import type { Alvo } from '../sim/alvos';
+import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
 import type { Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
@@ -24,6 +24,7 @@ import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Golpe } from '../sim/corte';
+import type { Barra } from '../sim/golpeado';
 import type { CorteNoDesenho } from '../fogo_view';
 import type { Fogo } from '../sim/fogo';
 import type { Combustivel } from '../sim/fogo_mostra';
@@ -393,6 +394,8 @@ export interface FaceDaFauna {
   abalar(tipo: TipoAbalo, x: number, z: number): void;
   /** Um tronco desce: o bicho do chão que está embaixo sai de lado, sem se ferir. */
   abrirCaminho(v: Vao): void;
+  /** Os bichos à vista a até `raio` (m), como alvo de golpe. `barra`: sempre a mesma função, que o que cai consulta depois. */
+  alvos(x: number, z: number, raio: number, barra: Barra, visita: (a: AlvoDeGolpe) => void): void;
 }
 
 export interface FaceDaMontanha {
