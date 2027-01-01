@@ -53,7 +53,7 @@ vec3 ventoNaCaida(vec4 cSolto, mat3 cRot, vec3 cBase) {
   float cL = length(cG);
   if (cL < 0.01) return vec3(0.0);
   vec4 cArv = dobraDaArvoreK(cBase, 1.0);
-  // O galho gira na base: a dobra, que cresce com o quadrado da altura, aqui cresce com o comprimento. O curto também anda, e o comprido não estica.
+  // O galho gira na base: a dobra, que cresce com o quadrado da altura, aqui cresce com o comprimento. O curto também anda, e o comprido estica pouco.
   vec3 cM = dobraNoMundo(sqrt(max(cL, 0.0) * ${f4(1 / GALHO_CHEIO)}) * ${f4(DOBRA_ALTURA)}, cL * ${f4(PONTA_RAIO / GALHO_CHEIO)}, cArv);
   // O galho não estica nem encolhe: anda só de través ao rumo dele, e a ponta desce o que o arco pede.
   vec3 cU = cG / cL;

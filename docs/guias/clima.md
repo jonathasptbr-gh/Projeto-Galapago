@@ -264,7 +264,7 @@ Todo bote solta uma onda que sai da linha do pulo e empurra para fora dela, até
 
 Arquivos: `sim/vento_arvores.ts`, `sim/dobra_arvore.ts`, `sim/vento_caida.ts`, `sim/vento_copa.ts`, `vento_arvores_view.ts`
 
-A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho mais longe ainda. Tronco, copa, frutos e o pé das cortinas usam a mesma dobra e nunca se separam. Na [deitada](flora.md#árvores-caídas), cada galho é uma árvore presa no tronco.
+A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho mais longe ainda. Tronco, copa, frutos e o pé das cortinas usam a mesma dobra e nunca se separam. Na [deitada](flora.md#árvores-caídas), cada galho gira na base, preso no tronco: anda conforme o comprimento, sem a parábola, que o esticaria.
 
 - **Campo por árvore:** a CPU calcula o vento uma vez por célula de 2 u, numa grade em volta do animal, e manda uma textura (`uCampoArvores`). O vértice só aplica pesos. A batida vai à parte, por árvore, na última linha da textura (`BATIDAS_VAGAS_CAMPO`): numa célula cabem duas árvores.
 - **Acúmulo:** a força entra devagar (`ACUMULO.carga`) e solta depressa, por uma mola que passa um pouco do repouso. O empurrão vem sem tranco e a volta é elástica.

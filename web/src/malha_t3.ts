@@ -53,7 +53,6 @@ export function copiarVertice(
 /** O que a ordem dos cartões precisa: a copa em pé, a da sombra e a deitada (sem pêndulo) têm. */
 type MalhaEmCartoes = Omit<MalhaT3, 'tri'>;
 
-
 /**
  * A mesma copa com os cartões do mais alto para o mais baixo (DS53). A câmera e o sol olham de cima: o
  * cartão que cobre grava a profundidade antes, e a placa que rejeita o pixel escondido não trabalha o de
