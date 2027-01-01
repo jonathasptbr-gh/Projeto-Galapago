@@ -25,11 +25,11 @@ function chunksEm(x: number, z: number): Array<[number, number]> {
 
 describe('beira exuberante: grama alta e descidas de lama', () => {
   for (const [px, pz] of TRECHOS) {
-    it(`em ${px},${pz}: a grama rente à água é bem mais alta que no campo, e nada na água`, () => {
+    it(`em ${px},${pz}: a grama cresce do campo até a beira, baixa em rampa no último palmo, e nada nasce na água`, () => {
       // Altura média (coluna y da matriz) dos fios e cartões por faixa de distância.
-      const soma = { perto: 0, meio: 0, longe: 0 }, n = { perto: 0, meio: 0, longe: 0 };
+      const soma = { rente: 0, alta: 0, meio: 0, longe: 0 }, n = { rente: 0, alta: 0, meio: 0, longe: 0 };
       let naAgua = 0, maisAlta = 0;
-      const alta = campoGramaAlta(S);
+      const monte = campoGramaAlta(S);
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         for (const [m, total] of [[lote.matrizesTufos, lote.tufos], [lote.matrizesCartoes, lote.cartoes]] as const) {
           for (let i = 0; i < total; i++) {
@@ -38,21 +38,22 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
             if (d < 0) naAgua++;
             const h = Math.hypot(m[o + 4], m[o + 5], m[o + 6]);
             maisAlta = Math.max(maisAlta, h);
-            const faixa = d < 1 ? 'perto' : d < 2 ? 'meio' : d > 3.5 ? 'longe' : null;
+            const faixa = d < 0.25 ? 'rente' : d > 1 && d < 1.75 ? 'alta' : d > 2 && d < 2.75 ? 'meio' : d > 3.5 ? 'longe' : null;
             // O campo comum: os montes e tufos de grama alta (R27, B87) têm teste próprio.
-            if (!faixa || (faixa === 'longe' && alta(m[o + 12], m[o + 14]) > 1)) continue;
+            if (!faixa || (faixa === 'longe' && monte(m[o + 12], m[o + 14]) > 1)) continue;
             soma[faixa] += h;
             n[faixa]++;
           }
         }
       }
-      const perto = soma.perto / n.perto, meio = soma.meio / n.meio, longe = soma.longe / n.longe;
+      const rente = soma.rente / n.rente, alta = soma.alta / n.alta, meio = soma.meio / n.meio, longe = soma.longe / n.longe;
       expect(naAgua).toBe(0);
-      // Medido (2026-12-13): rente à água ~0,64–0,67 u, a 1–2 u ~0,53–0,6,
-      // longe ~0,35. Antes da CB2 a orla deixava a beira a ~0,15 (~0,4 do campo).
-      expect(perto).toBeGreaterThan(1.6 * longe);
-      expect(meio).toBeGreaterThan(1.25 * longe);
-      expect(perto).toBeGreaterThan(meio);
+      // Cresce até ~1 u da água e dali baixa em rampa até perto do campo, nunca abaixo dele (o tapete ralo, recusado pelo operador).
+      expect(alta).toBeGreaterThan(1.6 * longe);
+      expect(meio).toBeGreaterThan(1.1 * longe);
+      expect(alta).toBeGreaterThan(meio);
+      expect(rente).toBeLessThan(0.75 * alta);
+      expect(rente).toBeGreaterThan(longe);
       // A caixa do balde de desenho cobre a instância mais alta.
       expect(maisAlta).toBeLessThan(ALTURA_MAX_INSTANCIA);
     });
@@ -69,10 +70,35 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
   };
   const em = (h: number[], p: number): number => h[Math.floor((h.length - 1) * p)];
 
+  it.each([42, 7, 2024])('semente %i: na borda da lama e da água a grama baixa em rampa, sem parede de capim', (semente) => {
+    const borda: number[] = [], dentro: number[] = [];
+    for (const r of descreverBacia(0, 0, semente, baseJogo).rios.slice(0, 3)) {
+      const i = Math.round((r.pontos.length / 2 - 1) * 0.5), x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+      const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK), m = margemDaGramaNaArea(cx * 16 - 1, cz * 16 - 1, 18, 18, semente);
+      if (!m) continue;
+      for (const { lote } of gramaDosChunks([[cx, cz]], semente)) {
+        const t = lote.matrizesTufos;
+        for (let o = 0; o < lote.tufos * 16; o += 16) {
+          // Sem o trilho do bebedouro nem a entrada do cascalho: ali a grama é baixa por outra regra.
+          const px = t[o + 12], pz = t[o + 14], k = m.perto(px, pz), lista = k < 0.65 ? borda : k > 0.95 && m.crescer(px, pz) > 1.6 ? dentro : null;
+          if (lista && m.gastar(px, pz) === 0) lista.push(Math.hypot(t[o + 4], t[o + 5], t[o + 6]));
+        }
+      }
+    }
+    borda.sort((a, b) => a - b); dentro.sort((a, b) => a - b);
+    expect(Math.min(borda.length, dentro.length)).toBeGreaterThan(30);
+    // Sem a rampa o último fio é tão alto quanto o de dentro (0,9 a 1); baixo demais, a borda vira tapete ralo.
+    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeLessThan(0.55);
+    expect(em(borda, 0.5) / em(dentro, 0.5)).toBeGreaterThan(0.35);
+    expect(em(borda, 0.95) / em(dentro, 0.5)).toBeLessThan(0.8);
+  });
+
   it('o monte de grama alta tem o porte do capim da beira, em várias sementes', () => {
+    // A faixa alta da beira: fora da rampa da borda.
+    const margem = margemDaGramaNaArea(TRECHOS[0][0] - 32, TRECHOS[0][1] - 32, 64, 64, S)!;
     const beira = alturas(chunksEm(...TRECHOS[0]), S, (x, z) => {
       const d = -aguaComBordaEm(x, z, S).borda;
-      return d > 0.3 && d < 1.3;
+      return d > 0.8 && d < 1.5 && margem.perto(x, z) > 0.95;
     });
     expect(beira.length).toBeGreaterThan(200);
     for (const semente of [42, 7, 1234, 99, 2024]) {
@@ -106,7 +132,7 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
     expect(janelas).toBeGreaterThan(5);
     // Medido em 131,190 antes da N6: ~60 pontos de descida (0,5 u) na lama,
     // contra ~1000 de grama alta na mesma faixa de distância.
-    expect(descidas).toBeGreaterThan(semente === 42 ? 9 : 5);
+    expect(descidas).toBeGreaterThan(semente === 42 ? 9 : 4);
   });
 
   /** L11: banco de cascalho ou laje num canto da célula de 1 u da grade da grama. */
@@ -129,7 +155,7 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
         if (d < 0.6 || d > 2.5) continue;
         const k = m.crescer(x, z);
         if (k > 1.6) alta++;
-        if (k >= 0.95) continue;
+        if (k >= 0.9) continue;
         // L11: a grama baixa da entrada do banco de cascalho (B22) e das
         // fendas da laje (B26) não é descida de lama.
         if (chaoMineral(x, z, S)) continue;

@@ -48,10 +48,16 @@ const GRAMA_RENTE = 0.55;
  * CB2 (operador, 2026-12-13: "a grama fica gradualmente maior conforme se
  * aproxima do rio"; o tapete baixo da CB leu como grama rasa): a altura da
  * grama cresce de ×1 a `CRESCE_LONGE` u da linha d'água até ×`CRESCE_MAX` a
- * `CRESCE_PERTO` u dela (rente à água a orla da N1 ainda a encurta um pouco).
+ * `CRESCE_PERTO` u dela; no último trecho baixa em rampa até a borda (`BORDA_BAIXA`, `RENTE_A_AGUA`).
  */
 export const CRESCE_PERTO = 0.5;
 export const CRESCE_LONGE = 3.2;
+/** O fator da orla (`perto`) em que a grama da beira está na altura da borda e aquele em que está na dela inteira. */
+const BORDA_BAIXA: readonly [number, number] = [0.5, 1];
+/** O crescimento que sobra na borda: devolve o que a `orla` tira do fio, e a grama fica perto da altura do campo, não um tapete ralo. No gramado a `orla` tira pouco. */
+const NA_BORDA = 1.45, NO_GRAMADO = 1.1;
+/** Da linha d'água até onde (u) a grama alta da beira ganha a altura dela. */
+const RENTE_A_AGUA = 0.8;
 /**
  * CB3 (operador, 2026-12-14; refina a descida da CB2): a mancha de lama SEM
  * causa hídrica (`MargemViva.causaHidrica` < `BEBEDOURO_CAUSA` no trecho
@@ -403,6 +409,10 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     const banco = LARGURA_BANCO * lerp(casc, x, z);
     const t = suave((di - banco + r * 0.8 - CRESCE_PERTO) / (CRESCE_LONGE - CRESCE_PERTO));
     let k = CRESCE_MAX + (1 - CRESCE_MAX) * t;
+    // Onde a margem encurta o fio (a linha d'água, a mancha de lama), o crescimento também se desfaz: a grama baixa em rampa.
+    // Rente à água ele se desfaz também pela distância: no gramado a margem encurta pouco, e o fio comprido deitava dentro dela.
+    const borda = k > 1 ? NA_BORDA + (NO_GRAMADO - NA_BORDA) * lerp(gram, x, z) : k;
+    if (k > borda) k = borda + (k - borda) * Math.min(suave((perto(x, z) - BORDA_BAIXA[0]) / (BORDA_BAIXA[1] - BORDA_BAIXA[0])), suave((di < PERTO_EXATO ? exata(x, z) : di) / RENTE_A_AGUA));
     // B22: do banco largo para o campo, a grama baixa do trilho (no lugar da
     // alta da margem), crescendo até a do campo.
     const [w, e] = entrada(x, z, di);
