@@ -57,7 +57,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
   - **A toca muda com o lugar:** barranco no vale, raízes na mata, laje no campo e na pedra. É um bom lugar para fazer um ninho, não o ninho de outro animal: sem palha, só terra limpa e umas folhas soltas. No vale ela precisa ler melhor de cima.
 - **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme ([código que serve](nucleo.md#tempo)).
 - **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e ele acorda na toca, estações depois, no animal que o jogador escolher.
-- **Menu do jogo** (decidido pelo operador, para o futuro): o fundo é o próprio animal dormindo ali mesmo, onde a pessoa saiu, em recanto ou não. Iniciar não troca de tela: as opções se fecham, e ele acorda.
+- **Menu do jogo** (decidido pelo operador, para o futuro): no [menu](../guias/mundo.md#menu-inicial), o animal dorme onde a pessoa saiu, em recanto ou não.
 - **O mapa é a memória dele** e continua depois da morte. Começa vazio e desenha só o que foi visto: rios, montanhas, marcos, onde vive cada animal e onde nasce cada planta de elemento. Do alto se vê mais longe.
 - **Abrir** (decidido pelo operador): afastar a câmera com dois dedos além do limite; o mundo vira mapa, no mesmo rumo da tela, e o jogo espera.
 - **Rumo:** um toque no mapa marca o ponto, um por vez. Uma marca na borda da tela mostra a direção ao parar ou virar, e some. Sem número de distância.

@@ -7,7 +7,9 @@ import { mul, soma, sub, type V3 } from '../sim/v3';
 import { GRAU, TAU } from '../sim/vec';
 
 /** As poses que o jogo pede. `pular` vai da saída do chão ao pouso, e `pousar`, do pouso ao repouso: não se repetem. */
-export type NomePose = 'parado' | 'andar' | 'correr' | 'pular' | 'pousar' | 'nadar' | 'comer';
+export type NomePose = 'parado' | 'andar' | 'correr' | 'pular' | 'pousar' | 'nadar' | 'comer' | 'dormir';
+/** Uma respirada de quem dorme (s). */
+export const RESPIRA_S = 4.2;
 /** No voo: no lugar (também subindo e pousando), no caminho e correndo. */
 export type NomeVoo = 'pairar' | 'voar' | 'rasar';
 

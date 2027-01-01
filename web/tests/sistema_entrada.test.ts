@@ -582,7 +582,6 @@ describe('a barra, o mouse e as teclas', () => {
 
   it('E segurada pede o do ícone, e solta larga', () => {
     const { pagina, quadros, doIcone } = montar();
-    pagina.elemento('abertura').hidden = true;
     pagina.tecla('down', 'KeyE');
     quadros(2);
     pagina.tecla('up', 'KeyE');
@@ -590,13 +589,13 @@ describe('a barra, o mouse e as teclas', () => {
     expect(doIcone.filter((q) => q.endsWith('tecla'))).toEqual(['tecla', 'tecla', 'soltou tecla']);
   });
 
-  it('as teclas andam no rumo da câmera, e não com a abertura na frente', () => {
+  it('as teclas andam no rumo da câmera, e não com o menu na frente', () => {
     const { pagina, corpo, camera, quadros } = montar();
-    pagina.elemento('abertura').hidden = false;
+    document.body.classList.toggle('noMenu', true);
     pagina.tecla('down', 'KeyW');
     quadros(20);
     expect(corpo.pos).toEqual(v2(40 * PX, 40 * PX));
-    pagina.elemento('abertura').hidden = true;
+    document.body.classList.toggle('noMenu', false);
     camera.olharPara(Math.PI / 2);
     pagina.tecla('down', 'KeyW');
     // Primeiro ela faz a curva; depois o rumo é o da câmera.

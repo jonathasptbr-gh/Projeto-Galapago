@@ -100,6 +100,55 @@ const noChao = (): readonly Pegada[] => desenhos[0].atualizar.mock.lastCall![1];
 /** O botão ANIMAL, até chegar a este. */
 const virar = (c: ReturnType<typeof montar>['criatura'], nome: string): string => { for (let k = 0; k < 9; k++) if (c.testes.trocarAnimal() === nome) return nome; return ''; };
 
+/** O ponto mais baixo e o mais alto da pele à vista, acima do chão em 0 (m). */
+function alturas(root: THREE.Object3D): [number, number] {
+  let baixo = Infinity, alto = -Infinity;
+  const v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverseVisible((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (let i = 0; i < o.geometry.attributes.position.count; i++) {
+      const { y } = o.localToWorld(o.getVertexPosition(i, v));
+      baixo = Math.min(baixo, y);
+      alto = Math.max(alto, y);
+    }
+  });
+  return [baixo, alto];
+}
+
+describe('dormir e escolher o animal', () => {
+  it.each(ANIMAIS)('%s: deita-se baixo, sem entrar no chão nem marcar nele, amassa o mato em volta e se levanta como era', (animal) => {
+    const { criatura, nascer, quadros } = montar(), corpo = nascer(), de = { ...corpo.pos };
+    criatura.escolher(animal);
+    criatura.aquecer();
+    quadros(30);
+    const dePe = alturas(criatura.ator().root), abre = criatura.noMato()[0];
+    criatura.dormir(true);
+    expect(quadros(120).flatMap((d) => d.pousos)).toEqual([]);
+    const deitado = alturas(criatura.ator().root);
+    expect(deitado[0]).toBeGreaterThan(-0.06);
+    // A cobra já vive no chão, e a bola só assenta: quem tem pernas é que desce.
+    expect(deitado[1]).toBeLessThan((animal === 'lobo' || animal === 'garca' ? 0.7 : 1.02) * dePe[1]);
+    const [largura, onde] = criatura.noMato();
+    expect(largura).toBeGreaterThan(abre);
+    expect(onde!.length).toBeGreaterThan(1);
+    expect(corpo.pos).toEqual(de);
+    criatura.dormir(false);
+    quadros(150);
+    expect(Math.abs(alturas(criatura.ator().root)[1] - dePe[1])).toBeLessThan(0.06);
+    expect(criatura.noMato()[0]).toBe(abre);
+  });
+
+  it('o escolhido volta na próxima abertura; o do botão de teste, não', () => {
+    const { criatura, nascer } = montar();
+    nascer();
+    criatura.escolher('garca');
+    expect(nascer().animal).toBe('garca');
+    virar(criatura, 'COBRA');
+    expect(nascer().animal).toBe('garca');
+  });
+});
+
 describe('trocar de animal', () => {
   it('só o desenho de agora aparece, no lugar do outro, e cada um nasce uma vez', () => {
     const { criatura, wolf, nascer, quadros } = montar();

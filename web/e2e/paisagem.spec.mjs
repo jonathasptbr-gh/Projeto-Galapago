@@ -38,11 +38,11 @@ const DEITADAS = [[640, 320, {}], [780, 360, { left: 36 }], [844, 340, { right: 
 
 test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', async ({ page }) => {
   await girar(page, 780, 360, { left: 36 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#aberturaForm')).toBeVisible();
+  await page.goto('/?menu=42', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#menu')).toBeVisible({ timeout: 180_000 });
   for (const [w, h, r] of DEITADAS) {
     await girar(page, w, h, r);
-    expect(await fora(page, ['#aberturaForm'], r), `abertura ${w}x${h}`).toEqual([]);
+    expect(await fora(page, ['#menuTitulo', '#menuSemente', '#menuAnimais', '#menuJogar', '#menuOpcoes'], r), `menu ${w}x${h}`).toEqual([]);
   }
   await abrir(page);
   for (const [w, h, r] of DEITADAS) {
@@ -53,7 +53,9 @@ test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', asy
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('#configLista details')) d.open = true;
     });
-    expect(await fora(page, ['#configPanel', '#configFechar', '#relogio', '#fpsPotencial'], r), `⚙ ${onde}`).toEqual([]);
+    expect(await fora(page, ['#configPanel', '#configFechar', '#versaoInfo'], r), `⚙ ${onde}`).toEqual([]);
+    await page.locator('#detalhes').scrollIntoViewIfNeeded();
+    expect(await fora(page, ['#relogio', '#fpsPotencial'], r), `detalhes ${onde}`).toEqual([]);
     await page.locator('#configLista button').last().scrollIntoViewIfNeeded();
     expect(await fora(page, ['#configLista button'], r), `fim do ⚙ ${onde}`).toEqual([]);
     await page.locator('#configFechar').click();

@@ -116,10 +116,9 @@ describe('CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador)', () => {
     expect(CHAVE_CAMINHO_SO_DESTINO).toMatch(/^galapago-/);
   });
 
-  it('o botão está em CONTROLE E CÂMERA com o rótulo do padrão', () => {
+  it('o botão está no DESENVOLVEDOR com o rótulo do padrão', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const grupo = html.slice(html.indexOf('<summary>CONTROLE E CÂMERA</summary>'), html.indexOf('</details>', html.indexOf('<summary>CONTROLE E CÂMERA</summary>')));
-    expect(grupo).toContain('<button id="caminhoModo">CAMINHO: PONTILHADO</button>');
+    expect(html.slice(html.indexOf('<summary>DESENVOLVEDOR</summary>'))).toContain('<button id="caminhoModo">CAMINHO: PONTILHADO</button>');
   });
 
   it('SÓ DESTINO oculta o pontilhado e mantém o marcador; volta na hora', () => {
