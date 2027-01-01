@@ -82,7 +82,7 @@ export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: r
   beira: {
     rotulo: 'a beira inteira (lama, praia, musgo e leito)',
     // O leito sai sem que a terra entre no lugar dele: senão a etapa mediria a troca de um pelo outro.
-    cortes: [[/bool haBeira = [^;]+;/, 'bool haBeira = false;'], [/float terraAqui = [^+;]+/, 'float terraAqui = 1.0 - smoothstep(1.02, 1.22, vBeiraAgua)']],
+    cortes: [[/bool haBeira = [^;]+;/, 'bool haBeira = false;'], [/float terraAqui = [^+;]+/, 'float terraAqui = 1.0 - leitoNoFundo(dAguaBruta, 0.5, 0.5)']],
   },
 };
 
