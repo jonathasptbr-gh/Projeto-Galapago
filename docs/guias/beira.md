@@ -12,12 +12,17 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`); a areia cede a ela onde a casca aparece (`areiaCede`), e à da chuva só rente à água. Rente à água, a do banhado e a da chuva têm a cor da beira.
 - Entre a grama, a casca tem a cor do piso molhada (`corDoPiso`): marrom só na beira, na clareira, na trilha e onde a pata bateu, e mais terrosa no alto da montanha.
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
-- **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente e o limo sob a água.
+- **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente, o limo sob a água e a faixa abaixo.
+- **Onde a grama se desfaz na lama,** o verde do chão se quebra em torrões (`lamaNua`), como na clareira de terra: degradê com fio por cima, não mancha lisa (operador).
 - **Laje:** placas e fendas, mais escura onde molha. O capim nasce só nas fendas.
 
 ### Grama na beira
 
-- **Mais alta perto da água:** cresce de `CRESCE_LONGE` até ~1 u da linha (`CRESCE_MAX`). Dali à água e à lama baixa em rampa até perto da altura do campo (`NA_BORDA`, `RENTE_A_AGUA`): nem parede de capim, nem fio comprido na água, nem tapete ralo (operador). Nenhum fio nasce na água.
+- **Mais alta perto da água:** cresce de `CRESCE_LONGE` até ~1 u da linha (`CRESCE_MAX`). Nenhum fio nasce na água.
+- **A borda se desfaz, não é aparada** (operador; `sim/grama_borda.ts`): o gramado lê como cheio, empurrando a grama para fora. Aparada, alinhada ou deitada para dentro foi recusada, e canto de painel à vista também.
+  - O painel da linha vira dois menores, de tamanho, altura e giro sorteados (`painelNaBorda`); painel e cerda tombam para fora, mais quanto mais perto dela. O pé fica em terra, e a ponta pode pender sobre a água.
+  - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha, na da serra, no cascalho cheio, na trilha de bicho, sob a urze nem na cova. O passo neles soa a grama (`NOS_SOLTOS`).
+  - Na lama nua e no cascalho não nasce flor do cenário (`semGrama`): ficava solta, sem grama no pé.
 - **Bebedouro:** mancha de lama sem causa ganha um trilho de grama gasta que desce do campo até a água.
 - **Banco de cascalho:** a grama começa onde a praia pintada acaba (`meioDaPraia`), baixa na entrada.
 

@@ -253,6 +253,8 @@ export const PADRAO_FLOR: FlorResolvida = {
 export interface Tufo {
   x: number;
   z: number;
+  /** A linha (z) da célula que o semeou, a ordem da lista: o pé pode cair na célula ao lado. */
+  linha?: number;
   /** Giro em Y, 0..2π. */
   giro: number;
   /** Escala do tufo (0,8..1,25) vinda da moita. */
@@ -1105,7 +1107,7 @@ export function* semearTufosAosPoucos(mascara: Uint8Array, largura: number, altu
         !bloqueado(extras.bloqueio, largura, altura, Math.floor(cx + jx), Math.floor(cy + jz))
       ) {
         // A orla encolhe o tufo: a fronteira termina em fios pequenos e muitos.
-        out.push({ x, z, giro, escala, orla: fatorOrla(interiorEm(interior, x, z)) });
+        out.push({ x, z, giro, escala, orla: fatorOrla(interiorEm(interior, x, z)), linha: wz });
       }
     }
   }
