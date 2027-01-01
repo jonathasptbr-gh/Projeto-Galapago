@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { ESCALA_ARVORE, faixaYDaMalha, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
+import { centrosDosVertices } from '../src/sim/arvore_deitada';
 import { ENTERRA_PE, PE_SEM_RAIZ, encaixeDaMalha, peDaMalha } from '../src/sim/tronco_grosso';
 import { CURVA_FATOR, curvarPonto, type CurvaArvore } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
@@ -104,8 +105,12 @@ describe('tília e bétula no lugar da figueira e da emergente', () => {
     const tronco = MESHES.Troncos_Betula_0, folhas = pontos(MESHES.Folhas_Betula_0);
     const fy = faixaYDaMalha(tronco)!;
     expect(fy[1]).toBeGreaterThan(13);
-    // Fino: no meio do fuste (2–4 u), raio bem menor que o da tília.
-    const raioEm = (m: Malha, a: number, b: number) => quantil(pontos(m).filter((p) => p[0] > a && p[0] < b).map((p) => p[1]), 0.5);
+    // Fino: no meio do fuste (2–4 u), raio (até o meio do próprio anel) bem menor que o da tília.
+    const raioEm = (m: Malha, a: number, b: number) => {
+      const { centros } = centrosDosVertices(m.v), raios: number[] = [];
+      for (let i = 0; i < m.v.length; i += 3) if (m.v[i + 1] > a && m.v[i + 1] < b) raios.push(Math.hypot(m.v[i] - centros[i], m.v[i + 2] - centros[i + 2]));
+      return quantil(raios, 0.5);
+    };
     expect(raioEm(tronco, 2, 4)).toBeLessThan(0.22);
     expect(raioEm(tronco, 2, 4)).toBeLessThan(0.7 * raioEm(MESHES.Troncos_Tilia_0, 1.2, 2.2));
     // Branco: a casca do fuste é clara e de uma cor só (R21: os riscos são por pixel, em `casca_betula`).
