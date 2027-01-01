@@ -134,7 +134,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 ### Reflexo
 
-- **Toda água do NATURAL reflete o céu pintado e o animal do jogador**; planta e bicho do cenário, não (operador).
+- **Toda água do NATURAL reflete o céu pintado e o animal do jogador**; planta (operador) e bicho do cenário, não.
 - **O animal** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
   - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também a barriga; a pedra ou planta rente ao corpo não o tapa.
   - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
