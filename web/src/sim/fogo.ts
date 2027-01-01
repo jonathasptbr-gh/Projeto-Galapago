@@ -164,6 +164,8 @@ const GRADE = { campo: PADRAO.campo, vento: PADRAO.vento, clima: PADRAO.clima, f
  * (mais que isto, em dias de crescimento, por subpasso), todos os lotes vão juntos.
  */
 const LOTES_DA_REBROTA = 10, DIAS_DO_RODIZIO = 0.002;
+/** A chuva (0..1) que apaga a brasa do chão: a garoa do nublado, não. */
+const CHUVA_NA_BRASA = 0.1;
 
 interface ParCamada {
   inflamavel: number;
@@ -297,6 +299,8 @@ export class Fogo {
   /** O relógio (`relogio`) em que a célula pegou fogo sendo mato seco (−1: não foi), e aquele em que ela apagou. */
   readonly acesaEm: Float64Array;
   readonly apagouEm: Float64Array;
+  /** 1: a água ou a chuva chegou à célula apagada, e a brasa dela morreu. */
+  readonly semBrasa: Uint8Array;
   /** Quanto do capim (em cargas) a rebrota já devolveu à célula desde que ela apagou: só cresce, e o desenho da queimada o acompanha. */
   readonly rebrotou: Float32Array;
   /** Segundos de fogo desde o começo do mundo: segue na troca de janela e no save. */
@@ -347,6 +351,7 @@ export class Fogo {
     this.foco = new Int32Array(n).fill(-1);
     this.acesaEm = new Float64Array(n).fill(-1);
     this.apagouEm = new Float64Array(n);
+    this.semBrasa = new Uint8Array(n);
     this.rebrotou = new Float32Array(n);
     this._dose = new Float64Array(n);
     this._maiorDose = new Float64Array(n).fill(-1);
@@ -874,8 +879,18 @@ export class Fogo {
     }
     for (const j of vistas) this._seca[j] = 0;
     tocadas.length = vistas.length = 0;
+    this.esfriarBrasas(amb.chuva, agua);
     if (this.crescer(dias * amb.crescimento)) mudou = true;
     if (mudou) this.versao++;
+  }
+
+  /** A brasa do chão morre na célula apagada em que há água, ou em todas, na chuva; só outro fogo a acende de novo. */
+  private esfriarBrasas(chuva: number, agua?: Agua): void {
+    const chove = chuva > CHUVA_NA_BRASA, { agua_apaga } = this.cfg.clima, poca = agua?.largura === this.largura && agua.altura === this.altura ? agua.agua : null;
+    for (const i of this._ativos) {
+      if (this.calor[i] > 0) this.semBrasa[i] = 0;
+      else if (chove || (poca && poca[i] > agua_apaga)) this.semBrasa[i] = 1;
+    }
   }
 
   /** A rebrota do lote da vez, com os dias que ele esperou; a célula que voltou inteira sai das ativas. */
@@ -968,6 +983,7 @@ export class Fogo {
         this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
         this.acesaEm.set(anterior.acesaEm.subarray(a0, a0 + w), i0);
         this.apagouEm.set(anterior.apagouEm.subarray(a0, a0 + w), i0);
+        this.semBrasa.set(anterior.semBrasa.subarray(a0, a0 + w), i0);
         this.rebrotou.set(anterior.rebrotou.subarray(a0, a0 + w), i0);
       }
       n = w * (y1 - y0);

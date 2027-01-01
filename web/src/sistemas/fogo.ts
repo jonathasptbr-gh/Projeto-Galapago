@@ -201,6 +201,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
           // A mesma idade em dias, camada por camada.
           fogo.restaurar(i, capim, (capim * dias.rebrota_dias) / arbusto.rebrota_dias, (capim * dias.rebrota_dias) / arvore.rebrota_dias);
           fogo.apagouEm[i] = capim > 0 ? 0 : Math.max(1e-3, fogo.relogio);
+          fogo.semBrasa[i] = 0;
           n++;
         }
         return n > 0;

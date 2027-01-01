@@ -7,6 +7,7 @@ import { BRASA_S, GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '.
 import { GLSL_QUEIMA, GLSL_QUEIMA_COR, UNIFORMES_QUEIMA, VIRADA_S, rebrotaVista } from '../src/queima_grama';
 import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
+import { Agua } from '../src/sim/agua';
 import { miudaDePe } from '../src/sim/fogo_janela';
 import superficieJson from '../../dados/superficie.json';
 import { criarSistemaGrama } from '../src/grama_view';
@@ -146,6 +147,30 @@ describe('o chão queimado do Natural', () => {
     expect(brasaDoChao(f, i)).toBeCloseTo(0.5, 1);
     f.relogio += BRASA_S;
     expect(brasaDoChao(f, i)).toBe(0);
+  });
+
+  it('a água do rastro ou a chuva apaga a brasa do chão, e ela não volta quando a poça seca; outro fogo a acende de novo', () => {
+    const i = (DE + 3) * LADO + DE + 3, outra = i + 4, passo = (f: Fogo, chuva: number, agua?: Agua): void => f.passo(0.5, { ...AMBIENTE_NEUTRO, chuva }, agua);
+    const nova = (): Fogo => { const f = comIdade(campo(42), 0); f.relogio = 100; apagarAgora(f); return f; };
+    const f = nova(), agua = new Agua(LADO, LADO);
+    agua.agua[i] = 0.1;
+    passo(f, 0.05, agua);
+    expect([brasaDoChao(f, i), brasaDoChao(f, outra)]).toEqual([0, 1]);
+    agua.agua[i] = 0;
+    passo(f, 0, agua);
+    expect(brasaDoChao(f, i)).toBe(0);
+    f.calor[i] = 1;
+    passo(f, 0);
+    f.calor[i] = 0;
+    f.apagouEm[i] = f.relogio;
+    expect(brasaDoChao(f, i)).toBe(1);
+    const g = nova();
+    passo(g, 0.5);
+    expect([brasaDoChao(g, i), brasaDoChao(g, outra)]).toEqual([0, 0]);
+    const h = new Fogo(LADO, LADO, [g.origem[0] + 2, g.origem[1]], 42, fogoJson);
+    for (let y = 0; y < LADO; y++) for (let x = 0; x < LADO; x++) h.definirCelula({ x, y }, fichaDaCelula('campo', null, false, fogoJson));
+    h.copiarSobreposicaoDe(g, 2, 0);
+    expect(brasaDoChao(h, i)).toBe(0);
   });
 });
 
