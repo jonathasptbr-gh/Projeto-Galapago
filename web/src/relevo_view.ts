@@ -289,7 +289,7 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
 // Quanto a areia cede à lama: só onde a casca dela aparece, e um pouco antes, para o chão ter a mesma cor onde ela acaba.
-// A da chuva (umidade, o G do splat) cobre tudo, e a areia cede a ela só rente à água, onde a casca para.
+// A da chuva (umidade, o G do splat) cobre também a praia, e a areia cede a ela só rente à água, onde a casca para.
 float areiaCede(float dist, float altura, float causa, float umidade, float mancha, float borda) {
   return max(smoothstep(0.25, 0.45, umidade) * (1.0 - smoothstep(0.0, 0.5, dist)),
     smoothstep(0.0, 0.1, causa) * smoothstep(0.3, 0.46, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda));
