@@ -137,7 +137,7 @@ Dados: `interagir.json`
 - **Quando há** (`atenta`): parada, ou com pouco caminho pela frente (`rota.curto_px`); ela para sozinha para agir. No resto dele, na corrida e no embalo dela, no ar, levada pelas teclas e com o dedo desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
 - **Come de perto** (B135, operador): ela se vira, dá os passos que faltam, ou recua, até a boca (`boca_m`) ficar na fruta, e só então o anel enche. O pescoço leva a boca à altura da fruta (`pose_corpo.ts`, medido no modelo; `comer_perto.test.ts`).
-  Fruta a que ela não chega andando reto (um tronco, uma pedra), ou alta demais para a ladeira, não tem ícone; barrada longe dela, desiste. A que está aos pés dela sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
+  Fruta a que ela não chega andando reto (um tronco, uma pedra; operador), ou alta demais para a ladeira, não tem ícone; barrada longe dela, desiste. A que está aos pés dela sempre tem: ela recua o que der. Da travessia de pedras ela não desce para comer.
 - **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com as teclas a levando, `E` espera ela parar.
 - **O comido some da planta** e volta no ciclo seguinte dela, também longe da tela (`COMIDOS`, só na sessão).
