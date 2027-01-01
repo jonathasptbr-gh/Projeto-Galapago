@@ -125,6 +125,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       gesto.cancelar();
       jogo.criatura.comandos.desfazerCaminho();
       gesto = null;
+      nascido();
     },
     sensibilidade: () => sensibilidade,
     mudarSensibilidade(valor: number): void {

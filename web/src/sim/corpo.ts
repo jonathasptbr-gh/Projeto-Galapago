@@ -648,7 +648,7 @@ export class Corpo {
     if (!this.trote) this._sprintCaudaT = 0;
     // e o que ela já trazia (do caminho, até de um bote) cai aos poucos
     if (!this.trote && (comecou || trotava)) {
-      this._velLivre = Math.min(this._vel, this.velocidade);
+      this._velLivre = this._vel;
       this._depressa = false;
     }
     if (this.trote && !this._sprint && (comecou || !trotava)) this._rampaT = this._rampaDe(this._vel);
@@ -2495,10 +2495,10 @@ export class Corpo {
       else this._checarMarcas(alvos);
       return;
     }
-    // PT1: a trote direto e atrás de um alvo não há travessia; parada ou na marcha livre numa pedra dela, ela espera o caminho
+    // PT1: na direção direta e atrás de um alvo não há travessia; parada numa pedra dela, ela espera o caminho
     // (a cratera que leva uma das pedras desfaz a travessia)
     if (this._naPonte?.passos && !this._naPonte.ponte && !this.noAr()) this._largarTravessia(true);
-    if (this._diretaAtiva || this._perseguindo) { if (this._naPonte?.passos && !this._naPedraLivre()) this._largarTravessia(false); }
+    if (this._diretaAtiva || this._perseguindo) { if (this._naPonte?.passos) this._largarTravessia(false); }
     else if (!this._naPonte && !this.noAr()) this._subirNaPedra(this._pedraSob(this.pos));
     if (this._diretaAtiva) this._avancarDireta(dt, mundo);
     else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
@@ -2506,12 +2506,6 @@ export class Corpo {
     else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
     else this._ficar();
     this._checarMarcas(alvos);
-  }
-
-  /** Com a direção livre numa pedra da travessia: ela só se vira, e não desce para a água. */
-  _naPedraLivre(): boolean {
-    const t = this._naPonte;
-    return this._diretaAtiva && !this.trote && !!t?.passos && !eMargem(t, this._apoioPedra);
   }
 
   /** O alvo `id` ainda existe? O bicho que some segue na lista, com a última posição. */
@@ -3566,12 +3560,6 @@ export class Corpo {
    * rota não há "continuação" a procurar — o pulo é o Espaço.
    */
   _avancarDireta(dt: number, mundo: Mundo): void {
-    if (this._naPedraLivre()) {
-      this._barrado = true;
-      this._virarPara(this._direta, dt);
-      this._dirSuave = this._olharSuave = this.olhar;
-      return;
-    }
     const base = { ...this.pos };
     this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
     const fatorSprint = this._fatorSprint();

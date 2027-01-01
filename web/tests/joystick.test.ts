@@ -65,6 +65,12 @@ describe('o primeiro dedo', () => {
     expect(m.pedidos).not.toContain('tracar');
     expect(m.corpo.emRota()).toBe(false);
   });
+  it('tremendo na beira, não liga e desliga a marcha', () => {
+    const m = new Dedos().andando(L.toque_max_px + 0.6);
+    m.eventos.length = 0;
+    for (let k = 0; k < 30; k++) m.arrastar(k % 2 ? 1.2 : -1.2, 0, 1);
+    expect(m.eventos.filter((e) => e.startsWith('direta'))).toEqual([]);
+  });
   it('solto, ou de volta ao ponto em que tocou, ela para na hora', () => {
     for (const parar of [(m: Dedos) => m.soltar(), (m: Dedos) => m.arrastar(-RAIO + 4)]) {
       const m = new Dedos().andando();
@@ -176,6 +182,28 @@ describe('o segundo dedo, com ela andando', () => {
     expect(m.corpo.correndo()).toBe(false);
     expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
   });
+  it('ao soltar a corrida, a velocidade cai aos poucos, sem tranco', () => {
+    const m = new Dedos().andando();
+    m.descerOutro();
+    m.rodar(SEGURAR + 1);
+    const corria = m.anda(1 / 60).v;
+    m.soltarOutro();
+    expect(m.anda(1 / 60).v).toBeGreaterThan(corria * 0.85);
+    m.rodar(0.6);
+    expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
+  });
+  it('um golpe corta a corrida, e ela volta com o dedo ainda ali; a corrida do Shift não é dele', () => {
+    const m = new Dedos().andando();
+    m.descerOutro();
+    m.rodar(SEGURAR);
+    m.corpo.levarGolpe(v2(0, 1), 5, 0.3);
+    m.rodar(1);
+    expect(m.corpo.correndo()).toBe(true);
+    const n = new Dedos().andando();
+    n.comandos.correr();
+    n.quadro(5);
+    expect(n.corpo.correndo()).toBe(true);
+  });
   it('desliza e gira a câmera; parado depois, não corre', () => {
     const m = new Dedos().andando();
     m.descerOutro();
@@ -220,6 +248,23 @@ describe('interrompido', () => {
     m.rodar(0.6);
     expect(m.anda(1).v).toBeLessThan(1);
     expect(m.pedidos.filter((p) => p === 'atirar' || p === 'pular')).toEqual([]);
+  });
+  it('o toque do segundo dedo que esperava não sai depois', () => {
+    const m = new Dedos().andando();
+    m.tocarOutro();
+    m.caminho.cancelar();
+    m.rodar(DUPLO);
+    expect(pediu(m, 'atirar')).toBe(0);
+  });
+  it('comendo, tirar o dedo ou perdê-lo larga o do ícone', () => {
+    for (const sai of [(m: Dedos) => m.soltar(), (m: Dedos) => m.caminho.perder(1)]) {
+      const m = new Dedos();
+      m.oferece = true;
+      m.segurar();
+      sai(m);
+      m.quadro(3);
+      expect(m.noMundo.at(-1)).toBe('soltou dedo');
+    }
   });
   it('o segundo dedo perdido larga só a corrida', () => {
     const m = new Dedos().andando();

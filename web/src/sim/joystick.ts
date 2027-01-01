@@ -1,6 +1,6 @@
 import { acaoDoGesto, type Gesto, type LeituraDoCaminho } from './caminho';
 import type { Comandos } from './comandos';
-import { Gestos, PX_POR_MM, type EventoGesto, type Limiares } from './gestos';
+import { Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, type Limiares } from './gestos';
 import { direcaoNoChao } from './teclado';
 import { FOLGA_TOQUE_PX, toqueAtira } from './toque';
 import { type Vec2, add, distance, mul, v2 } from './vec';
@@ -64,7 +64,8 @@ export function criarJoystick(
 
   /** A direção é a da tela, na câmera de agora; de volta ao ponto em que tocou, ou sem dedo, ela para. */
   function dirigir(): void {
-    const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px, longe = distance(onde, de);
+    // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
+    const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
     if (anda.gestos.desenhando() && longe > beira) {
       const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
