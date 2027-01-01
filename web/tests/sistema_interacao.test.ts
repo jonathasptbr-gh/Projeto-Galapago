@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import gestosJson from '../../dados/gestos.json';
 import { atualizarFrutos, comidaAoAlcance, criarCamadasFruto, devolverComidos } from '../src/frutos_view';
 import { colisoresDe } from '../src/sim/contato';
 import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
 import { INTERAGIR } from '../src/sim/interagir';
+import { criarJoystick } from '../src/sim/joystick';
 import { v2 } from '../src/sim/vec';
 import { criarInteracao } from '../src/sistemas/interacao';
 import type { Jogo } from '../src/sistemas/tipos';
@@ -17,9 +19,11 @@ afterEach(() => {
 });
 
 /** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
-function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false } = {}) {
+function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false } = {}) {
   abrirPagina();
-  const m = new Mesa(), origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
+  const m = new Mesa();
+  if (joystick) Object.assign(m, { caminho: criarJoystick(m.comandos, gestosJson, Object.assign(m.le, { yaw: () => 0 })) });
+  const origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
   const pontos: number[] = [];
   const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);
   pontosDoFruto({ especie: 'macieira', ancoras, x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
@@ -119,6 +123,19 @@ describe('a interação', () => {
     j.m.soltar();
     j.rodar(2);
     expect(j.emVolta()).toHaveLength(havia - 2);
+    j.soltar();
+  });
+
+  it('no joystick, o dedo parado junto da fruta a faz chegar e comer; arrastado, ela larga e anda, sem ícone', () => {
+    const j = montar({ joystick: true });
+    expect(j.interacao.oferta()).toBe('comer');
+    j.m.descer();
+    j.ateComer(2);
+    j.m.arrastar(-60);
+    j.quadro(8);
+    expect([j.m.corpo.fazendo(), j.m.corpo.dirigindo(), j.interacao.oferta()]).toEqual([null, true, null]);
+    j.rodar(1);
+    expect(j.bocadas()).toBe(2);
     j.soltar();
   });
 
