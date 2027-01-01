@@ -47,8 +47,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar; pescoço da garça sem quinas; cabeça da cobra mais larga atrás | criatura |
-| R65 | VF1 | **brasas da queimada** (operador): irregulares e juntas perto da cinza, em vez de pontos redondos espalhados por igual | clima, desenho |
-| R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas; junto com o R65 | clima, desenho, sombra |
+| R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
 | R67 | OT | **`smoothstep` com as bordas invertidas** em `quedas_view.ts` (respingo) e `rocha_montanha_view.ts` (veio): o GLSL não define o resultado; sem defeito relatado. Conserto: `1.0 - smoothstep` na ordem certa, com a mesma imagem | desenho |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |

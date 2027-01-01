@@ -62,6 +62,10 @@ export function rotuloIncendio(aceso?: boolean): string {
   return aceso === undefined ? 'INCÊNDIO NO MATO SECO' : aceso ? 'INCÊNDIO: ACESO PERTO DELA' : 'INCÊNDIO: SEM MATO SECO AQUI (VÁ AO CAMPO)';
 }
 
+export function rotuloArvoreEmChamas(acesa: boolean): string {
+  return acesa ? 'ÁRVORE EM CHAMAS: ACESA PERTO DELA' : 'ÁRVORE EM CHAMAS: NENHUMA AQUI (VÁ À MATA)';
+}
+
 /** QUEIMADA EM VOLTA: a cada toque, a idade seguinte da mesma queimada; `capim` é quanto dele já voltou (0..1). */
 export const IDADES_DA_QUEIMADA = [
   { nome: 'FRESCA, COM BRASA', capim: 0 }, { nome: 'A CINZA SOME', capim: 0.34 }, { nome: 'OS BROTOS VOLTAM', capim: 0.56 }, { nome: 'QUASE VERDE', capim: 0.76 },

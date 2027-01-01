@@ -1,6 +1,6 @@
 /**
  * A CHAMA E A FUMAÇA (VF1d): onde o fogo arde, com que altura (`sim/chama_altura`), o calor que o desenho mostra e as nuvens que ele
- * solta (`sim/chama`), e quem os pinta: os grumos no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
+ * solta (`sim/chama`), e quem os pinta: os véus no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
  */
 import * as THREE from 'three';
 import fogoJson from '../../../dados/fogo.json';
@@ -8,10 +8,11 @@ import { criarChamaFacetada } from '../chama_facetada_view';
 import { INTEIRA, criarChamaView } from '../chama_view';
 import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
 import { AlturaDoQueQueima } from '../sim/chama_altura';
+import { PlantasEmChamas } from '../sim/chama_planta';
 import { Rng } from '../sim/rng';
 import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
-/** O calor anda a 20 por segundo; o movimento dos grumos, a cada quadro, na GPU. */
+/** O calor anda a 20 por segundo; o movimento da chama, a cada quadro, na GPU. */
 const PASSO_S = 1 / 20;
 /** Pedaços que cabem na lista (o desenho corta pelo teto dele). */
 const LISTA = 1800;
@@ -23,6 +24,7 @@ const VENTO_MS = 1.6;
 export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo' | 'corte'>, vista = criarChamaView(jogo.pipeline)) {
   const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
   const plantas = new AlturaDoQueQueima((x, z) => jogo.cena.grama.alturaEm(x, z));
+  const emChamas = new PlantasEmChamas();
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
   const ar: ArDaFumaca = {
     get foco() { return jogo.camera.rig.focus; },
@@ -47,7 +49,10 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
   /** O campo anda com o que passou (`sobra`). */
   function andar(c: CampoDaChama, luz: boolean): void {
     const { grade } = jogo.fogo;
-    plantas.lugar(grade, jogo.corte.dePe(jogo.cena.vegetacao.arvores), jogo.cena.abrigosPlantas());
+    const arvores = jogo.corte.dePe(jogo.cena.vegetacao.arvores), moitas = jogo.cena.abrigosPlantas();
+    plantas.lugar(grade, arvores, moitas);
+    emChamas.lugar(grade, arvores, moitas);
+    emChamas.brilho(grade, c.acima, c.sob);
     c.passo(grade, plantas, sobra, luz);
   }
 
@@ -98,11 +103,12 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
       }
       const base = [Math.round(f.x), Math.round(f.y), Math.round(f.z)] as const, e = PV.multiplyMatrices(rig.camera.projectionMatrix, rig.camera.matrixWorldInverse).elements;
       const folga = Math.max(Math.hypot(e[0], e[4], e[8]), Math.hypot(e[1], e[5], e[9])) * MARGEM;
-      const n = listarChama(c, chao!, tempo, base, (x, y, z) => {
+      const aVista = (x: number, y: number, z: number): boolean => {
         v4.set(x + base[0], y + base[1], z + base[2], 1).applyMatrix4(PV);
         return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
-      }, pedacos, vista.nivel() === INTEIRA);
-      vista.mostrar({ pedacos, nPedacos: n, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
+      };
+      const noChao = listarChama(c, chao!, tempo, base, aVista, pedacos, vista.nivel() === INTEIRA), n = emChamas.listar(grade, chao!, base, aVista, pedacos, noChao);
+      vista.mostrar({ pedacos, nPedacos: n, noChao, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
     },
   } satisfies Sistema & Record<string, unknown>;
 }

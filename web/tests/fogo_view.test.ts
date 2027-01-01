@@ -122,10 +122,11 @@ describe('chão queimado na GPU', () => {
 
 describe('flora cortada', () => {
   const cortado = { versao: 1, derrubadas: new Set<string>(), mato: new Set<string>() };
-  it('a derrubada some inteira e o mato cortado também, no quadro em que o corte muda, sem fogo; o resto fica, e o fogo não os traz de volta', () => {
+  it.each([['Artístico', true], ['Natural', false]] as const)('no %s, a derrubada some inteira e o mato cortado também, no quadro em que o corte muda, sem fogo; o resto fica, e o fogo não os traz de volta', (_modo, facetada) => {
     const cena = new THREE.Scene(), malhas = plantar(cena), antes = malhas.map((m) => [...m.instanceMatrix.array]), fogo = new Fogo(9, 9, [0, 0], 5);
     fogo.definirCelula({ x: 4, y: 4 }, { capim: 1, arbusto: 0.5, arvore: 0, umidade: 0 });
     const corte = { ...cortado, derrubadas: new Set<string>(), mato: new Set<string>() }, view = criarFogoView(cena, () => corte);
+    view.facetada(facetada);
     const quadro = (t: number, dt = 1 / 60): void => view.atualizar(fogo, t, dt, { x: 4, z: 4 }, () => 0);
     const escala = (k: number): number => new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().fromArray(malhas[k].instanceMatrix.array), 0).length();
     for (let i = 0; i < 40; i++) quadro(i / 60);
@@ -153,8 +154,7 @@ describe('flora cortada', () => {
     quadro(4);
     expect(new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().fromArray(novas[0].instanceMatrix.array), 0).length()).toBe(0);
     fogo.acender({ x: 4, y: 4 }, SECO);
-    for (let i = 0; i < 200; i++) { fogo.passo(1 / 3, { ...SECO, crescimento: 1, dias: 1 }); quadro(5 + i, 1 / 3); }
-    expect(TIPOS.map((_, k) => escala(k))).toEqual([0, 0, 0]);
+    for (let i = 0; i < 200; i++) { fogo.passo(1 / 3, { ...SECO, crescimento: 1, dias: 1 }); quadro(5 + i, 1 / 3); expect(TIPOS.map((_, k) => escala(k))).toEqual([0, 0, 0]); }
   });
 });
 
@@ -258,5 +258,70 @@ describe('flora queimada na GPU (sobe só o que mudou)', () => {
     expect(lida()).toEqual(inteira);
     andar(30);
     expect(passadas).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a folha que arde', () => {
+  /** A escala da copa e do arbusto da célula e o vermelho da cor deles, sobre os originais, a cada refresco. */
+  const correr = (natural: boolean, prepara: (f: Fogo) => void, passos: (c: ReturnType<typeof cenario>, le: () => void) => void): number[][] => {
+    const c = cenario(), lidos: number[][] = [], m = new THREE.Matrix4(), cor = new THREE.Color();
+    c.view.facetada(!natural);
+    prepara(c.fogo);
+    passos(c, () => lidos.push([c.malhas[0], c.malhas[2]].flatMap((i) => { i.getMatrixAt(0, m); i.getColorAt(0, cor); return [m.getMaxScaleOnAxis() / 1.3, cor.r / 0.3, cor.g / 0.6]; })));
+    return lidos;
+  };
+  const resta = (f: Fogo): [number, number] => { const i = f.indice({ x: 4, y: 4 }); return [f.resta.arvore[i], f.resta.arbusto[i] / 0.5]; };
+
+  it('no Artístico segue como era: encolhe com o que resta e só escurece', () => {
+    const vistos: [number, number][] = [];
+    const lidos = correr(false, (f) => void f.acender({ x: 4, y: 4 }, SECO), (c, le) => { for (let k = 0; k < 20; k++) { c.andar(3); le(); vistos.push(resta(c.fogo)); } });
+    lidos.forEach(([s, r, g], k) => { expect(s).toBeCloseTo(vistos[k][0], 1); expect(r).toBeCloseTo(0.35 + 0.4 * s, 1); expect(g).toBeCloseTo(r, 3); });
+  });
+
+  it('no Natural amarela inteira antes de sumir', () => {
+    const lidos = correr(true, (f) => void f.acender({ x: 4, y: 4 }, SECO), (c, le) => { for (let k = 0; k < 150; k++) { c.andar(3); le(); } });
+    expect(lidos.some(([s, r, g]) => s > 0.99 && r > 2 && g < r / 2)).toBe(true);
+    expect(lidos.at(-1)![0]).toBeLessThan(0.05);
+  });
+
+  it('apagada no meio, a folha volta ao verde cedo e por inteiro, e a cor sobe aos buffers poucas vezes', () => {
+    for (const quando of [6, 30, 60]) {
+      const c = cenario(), cor = new THREE.Color(), i = c.fogo.indice({ x: 4, y: 4 });
+      c.view.facetada(false);
+      c.fogo.acender({ x: 4, y: 4 }, SECO);
+      c.andar(quando);
+      c.andar(60, { ...SECO, chuva: 1 });
+      expect(c.fogo.calor[i]).toBe(0);
+      const antes = versoes(c.malhas)[4];
+      while (c.fogo.resta.arbusto[i] < 0.5 - 1e-6) c.andar(1, { ...SECO, crescimento: 1, dias: 0.001 });
+      c.andar(3);
+      c.malhas[2].getColorAt(0, cor);
+      expect([cor.r, cor.g, cor.b].map((v) => Number(v.toFixed(4))), `apagada em ${quando}`).toEqual([0.3, 0.6, 0.2]);
+      expect(versoes(c.malhas)[5] - antes).toBeLessThan(150);
+    }
+  });
+
+  it('o que some sem arder encolhe na hora', () => {
+    const c = cenario(), i = c.fogo.indice({ x: 4, y: 4 }), m = new THREE.Matrix4();
+    c.view.facetada(false);
+    c.fogo.restaurar(i, 1, 0.43, 0.11);
+    c.andar(3);
+    c.fogo.restaurar(i, 0, 0, 0);
+    c.andar(3);
+    for (const k of [0, 2]) { c.malhas[k].getMatrixAt(0, m); expect(m.getMaxScaleOnAxis()).toBeLessThan(0.02); }
+  });
+
+  it('pegar fogo na rebrota e apagar no meio não mudam o tamanho de uma vez', () => {
+    for (const quanto of [0.25, 0.5, 0.8]) {
+      const lidos = correr(true, (f) => f.restaurar(f.indice({ x: 4, y: 4 }), 1, quanto, quanto), (c, le) => {
+        c.andar(3); le();
+        c.fogo.acender({ x: 4, y: 4 }, SECO);
+        for (let k = 0; k < 60; k++) { c.andar(1); le(); }
+        // A tempestade apaga.
+        for (let k = 0; k < 60; k++) { c.andar(1, { ...SECO, chuva: 1 }); le(); }
+        expect(c.fogo.calor[c.fogo.indice({ x: 4, y: 4 })]).toBe(0);
+      });
+      for (let k = 1; k < lidos.length; k++) for (const camada of [0, 3]) expect(Math.abs(lidos[k][camada] - lidos[k - 1][camada]), `${quanto} ${k}`).toBeLessThan(0.08);
+    }
   });
 });

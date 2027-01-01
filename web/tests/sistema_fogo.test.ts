@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, fichaDaCelula, securaDoTempo } from '../src/sim/fogo';
@@ -67,7 +67,7 @@ describe('a grade do fogo', () => {
     m.tiro(20.5, 20.5);
     m.passo(2);
     expect(m.fogo.testes.grade().queimando()).toBeGreaterThan(0);
-    // Debaixo dos grumos o chão em chamas é carvão, não o vermelho da facetada.
+    // Debaixo da chama líquida o chão em chamas é carvão, não o vermelho da facetada.
     expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoPo.value).toBe(Number(!sim));
   });
 
@@ -414,6 +414,31 @@ it('INCÊNDIO NO MATO SECO acende perto dela, fora do alcance do pé, e só se h
   expect(perto.d).toBeGreaterThan(5);
   m.passo(200);
   expect(m.fogo.maisPerto(20, 20, 60)!.n).toBeGreaterThan(40);
+});
+
+it('ÁRVORE EM CHAMAS acende a mais perto dela, fora do pé, e a cada toque outra', () => {
+  const m = comecar(), g = m.fogo.testes.grade();
+  m.tempo.estacao = 1;
+  m.passo(0.1);
+  for (const n of [1, 2]) {
+    expect(m.fogo.testes.arvore()).toBe(true);
+    const acesas = [...g.ativos()].filter((i) => g.calor[i] > 0);
+    expect(acesas.length).toBe(n);
+    for (const i of acesas) expect([g.carga.arvore[i] > 0, Math.abs(Math.floor(i / LADO) - 20)]).toEqual([true, 5]);
+  }
+});
+
+it('ÁRVORE EM CHAMAS pega como no seco, mesmo que chovesse até o toque', () => {
+  const secura = (chuva: number): number => {
+    const m = comecar(), acender = vi.spyOn(m.fogo.testes.grade(), 'acender');
+    m.tempo.estacao = 1;
+    m.clima.agora.chuva = chuva;
+    m.passo(0.1);
+    m.fogo.testes.arvore();
+    return acender.mock.calls[0][1]!.secura;
+  };
+  expect(secura(0)).toBeGreaterThan(0.5);
+  expect(secura(1)).toBe(secura(0));
 });
 
 it('a queimada de teste mostra a mesma mancha em cada idade; só a fresca tem brasa', () => {

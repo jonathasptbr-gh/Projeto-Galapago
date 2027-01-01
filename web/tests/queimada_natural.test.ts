@@ -133,7 +133,8 @@ describe('o chão queimado do Natural', () => {
     em = chao();
     const acesas = P.filter(([x, z]) => em(x, z).brasa > 0.1).length / P.length;
     expect(acesas).toBeGreaterThan(0.001);
-    expect(acesas).toBeLessThan(0.03);
+    // Os pontos e os fios dos talos: o resto é carvão.
+    expect(acesas).toBeLessThan(0.06);
     // Ela esfria na tela sozinha, sem o fogo mudar.
     const quente = (): number => (UNIFORMES_QUEIMA_CHAO.tQueimaChao.value.image.data as Uint8Array).reduce((a, b, k) => (k % 4 ? a : Math.max(a, b)), 0);
     expect(quente()).toBe(255);
@@ -448,7 +449,7 @@ describe('a borda não tem a forma da célula', () => {
 
   it('nenhum ruído do pó segue os eixos do mapa', () => {
     const giros = [...GLSL_QUEIMA_CHAO.matchAll(/mat2\(([^)]+)\)/g)].map((m) => m[1].split(',').map(Number)).filter((m) => m.length === 4 && m.every(Number.isFinite));
-    expect(giros.length).toBe(5);
+    expect(giros.length).toBe(7);
     for (const [a, b, c, d] of giros) for (const [u, w] of [[a, c], [b, d]]) expect(Math.min(Math.abs(u), Math.abs(w)) / Math.hypot(u, w)).toBeGreaterThan(0.25);
   });
 

@@ -26,7 +26,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // Um botão por bioma da regra, na ordem dela: o que falta na tela não tem como ser tocado.
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual(BIOMAS_DO_TELEPORTE.map((b) => `ir_${b}`));
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
-      'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeCorte', 'testeIncendio', 'testeQueimada', 'testeSons',
+      'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeCorte', 'testeIncendio', 'testeArvoreEmChamas', 'testeQueimada', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="fpsTela"'))).toEqual(['testeAnimal', 'frutosMaduros', 'frutosApodrecer', 'frutosDevolver', 'chamarMicro']);
