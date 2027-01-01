@@ -54,5 +54,24 @@
     "tempos": { "parado": 3.8, "pousar": 0.3, "nadar": 1.8, "comer": 0.5 },
     "voo": { "bate": 0.66, "corre": 0.46, "freia": 0.42 },
     "marca": { "tamanho_m": 0.12, "cada_m": 0.3 }
+  },
+  "bisao": {
+    "medidas": {
+      "nome": "BISÃO", "porte": 1.7, "trote": 0.8, "vira": 0.5, "pulo": { "alto": 0.6, "longo": 0.7 },
+      "contato": { "sobe": 0.4, "desce": 0.8 },
+      "alto_m": 1.55, "meio_m": 0.85, "toque_m": 0.8, "abre": 1.6, "sobre_neve": 0,
+      "apoios_m": { "frente": 0.13, "tras": 1.05, "lado": 0.22 }
+    },
+    "escala": 0.94, "recuo_m": 0.32, "dobra_macia": 46,
+    "peles": {
+      "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "ventre": "#ebe4e0", "manta": "#f1ece8", "mancha": "#f7f3f0", "ponta": "#e2d8d3", "pele": "#e6dcd7", "focinho": "#6e4248", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#6d4a4e", "boca": "#8a4a50", "neve": "#fdfdff" }
+    },
+    "marchas": {
+      "andar": { "passada_m": 0.84, "apoio": 0.62, "alto_m": 0.12, "ciclo_s": 1.4 },
+      "correr": { "passada_m": 1.8, "apoio": 0.3, "alto_m": 0.24 }
+    },
+    "tempos": { "parado": 3.6, "pousar": 0.45, "nadar": 1.5, "comer": 0.7 },
+    "passo": { "taxa": 0.68, "ganho": 1.5 },
+    "marca": { "tamanho_m": 0.17, "cada_m": 0.3 }
   }
 }

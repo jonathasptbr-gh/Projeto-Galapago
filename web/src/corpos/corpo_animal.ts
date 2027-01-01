@@ -15,6 +15,8 @@ import type { Pose } from './pose';
 /** O que os dados trazem de quem tem a forma simples. */
 export interface DadosDaForma {
   readonly escala: number;
+  /** Quanto o molde recua do ponto do jogo (m do molde): o pesado gira em volta do peito, e a cabeça dele não entra no que o barra. */
+  readonly recuo_m?: number;
   readonly dobra_macia: number;
   readonly peles: { readonly albino: Readonly<Partial<Record<Tom, string>> & { neve: string }> };
 }
@@ -95,6 +97,7 @@ export class CorpoAnimal {
     this.malha.castShadow = this.malha.receiveShadow = true;
     this.malha.frustumCulled = false;
     this.malha.add(juntas[nomes[0]]);
+    this.malha.position.z = -(dados.recuo_m ?? 0);
     this.malha.bind(new THREE.Skeleton(nomes.map((n) => juntas[n])));
     this.root.name = `animal-${codigo}`;
     this.root.scale.setScalar(dados.escala);

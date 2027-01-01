@@ -1344,6 +1344,12 @@ export class Corpo {
     return medidasDe(this.animal).trote ?? 1;
   }
 
+  /** Até quanto o animal de agora vira num segundo (graus), e em que ritmo o rumo dele chega ao pedido (por segundo). */
+  _giro(): { maximo: number; ritmo: number } {
+    const vira = medidasDe(this.animal).vira ?? 1;
+    return { maximo: Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0) * vira, ritmo: Math.max(this.rotaCfg.giro_suavidade ?? 10, 0) * vira };
+  }
+
   /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. Quem trota devagar acelera mais: a corrida é a mesma. */
   _fatorSprint(): number {
     const cheio = Math.max((this._sprintCfg.fator ?? 1.7) / this._trote(), 1);
@@ -1588,7 +1594,7 @@ export class Corpo {
     const f = fasesDe(d, [0.06, 0.42, 0.06]);
     this._puloDur = Math.max(f[1], 0.1);
     this._puloT = this._puloDur;
-    this._puloAltura = d.altura ?? 26;
+    this._puloAltura = (d.altura ?? 26) * (medidasDe(this.animal).pulo?.alto ?? 1);
     this._puloDecolagem = { ...this.pos };
     this._bote = false;
     this._mergulha = false;
@@ -1603,7 +1609,7 @@ export class Corpo {
   /** Comprimento do bote agora: base × embalo da corrida. */
   comprimentoBote(): number {
     const d = this.defs.pular;
-    const base = d?.bote?.distancia_px ?? 0;
+    const base = (d?.bote?.distancia_px ?? 0) * (medidasDe(this.animal).pulo?.longo ?? 1);
     const correndo = this._fatorSprint() > 1.001;
     return base * (correndo ? Math.max(d?.sprint_fator ?? 1, 1) : 1);
   }
@@ -2618,7 +2624,8 @@ export class Corpo {
     if (passo < 0.001) return base;
     this._dirSuave = normalized(v);
     const novo = add(base, mul(this._dirSuave, passo));
-    this._olharSuave = this._suavizarDirecao(length(this._olharSuave) < 0.01 ? this._dirSuave : this._olharSuave, this._dirSuave, dt, Math.max(this.rotaCfg.giro_suavidade ?? 10, 0), Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0));
+    const { ritmo, maximo } = this._giro();
+    this._olharSuave = this._suavizarDirecao(length(this._olharSuave) < 0.01 ? this._dirSuave : this._olharSuave, this._dirSuave, dt, ritmo, maximo);
     this.olhar = this._olharSuave;
     this._contornoPos = novo;
     this._contornoPx = 0;
@@ -2979,7 +2986,7 @@ export class Corpo {
     // Chegou à continuação do traço depois do obstáculo: o avanço passa para lá.
     // Sem isso ele fica preso antes da ponta de um vaivém, e ela gira em volta
     // da mira (o raio é o da curva mais fechada que ela faz nesta velocidade).
-    const giroRad = degToRad(Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 1));
+    const giroRad = degToRad(Math.max(this._giro().maximo, 1));
     const raioCurva = Math.max(this.rotaCfg.chegada_px ?? 12, (passo / Math.max(dt, 1e-6) / giroRad) * 1.2);
     if (alvo.contorno && alvo.s > this.rotaT && distance(base, this._pontoEmRota(alvo.s)) <= raioCurva) {
       this.rotaT = alvo.s;
@@ -3017,8 +3024,7 @@ export class Corpo {
     if (length(para) < 0.01) para = tang;
     const desejado = normalized(para);
     // DIREÇÃO ESTÁVEL: filtra o alvo e limita o giro por quadro
-    const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
-    const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
+    const { ritmo: suavidade, maximo: giroMax } = this._giro();
     if (length(this._dirSuave) < 0.01) this._dirSuave = desejado;
     this._dirSuave = this.voando() ? this._virarNoVoo(desejado, distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade, giroMax);
     if (length(this._olharSuave) < 0.01) {
@@ -4058,8 +4064,7 @@ export class Corpo {
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
     const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo));
-    const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
-    const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
+    const { ritmo: suavidade, maximo: giroMax } = this._giro();
     this._dirSuave = this.voando() ? this._virarNoVoo(this._direta, Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
     if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
       this.pos = this._voarPulo(dt, mundo);
@@ -4157,11 +4162,8 @@ export class Corpo {
 
   /** Vira o olhar para `dir` no ritmo do giro da rota (sem rota: a perseguição). */
   _virarPara(dir: Vec2, dt: number): void {
-    this.olhar = this._suavizarDirecao(
-      this.olhar, dir, dt,
-      Math.max(this.rotaCfg.giro_suavidade ?? 10, 0),
-      Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0)
-    );
+    const { ritmo, maximo } = this._giro();
+    this.olhar = this._suavizarDirecao(this.olhar, dir, dt, ritmo, maximo);
   }
 
   /** Sem comando, ela fica onde está. */

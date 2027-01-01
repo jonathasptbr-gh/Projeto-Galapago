@@ -3,18 +3,23 @@
  * marcha é a distância andada, então o que toca o chão não desliza. O que há de um animal só está na forma e nos dados dele.
  */
 import * as THREE from 'three';
-import { smoothstep } from '../sim/rng';
+import { clamp, smoothstep } from '../sim/rng';
+import type { PontoXZ } from '../sim/passagem';
 import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
-import type { Forma, NoVoo } from './forma';
-import { desvirada, misturarPoses, type Marcha, type NomePose, type Pose } from './pose';
+import type { Forma, NoVoo, Pisa } from './forma';
+import { desvirada, misturarPoses, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 
 /** Uma pose passa à outra neste tempo (s). */
 const TROCA_S = 0.16;
 /** Devagar, o passo encurta até esta fração dele. */
 const PASSO_CURTO = 0.15;
+/** O mais que uma pata sobe ou desce para achar o chão dela (m do molde). */
+const PATA_ALCANCA = 0.3;
+/** Em cima do tronco, quanto do afastamento de lado as patas perdem. */
+const NO_TRONCO = 0.6;
 /** Largada a corrida, o embalo dela dura enquanto ele vai acima de tantas vezes o trote dele. */
 const AINDA_EMBALADO = 1.15;
 /** A bocada: a boca chega na metade do ciclo, e daí ele volta ao chão. Passada esta fase, quem parou já comeu. */
@@ -30,6 +35,8 @@ export interface DadosDoAtor extends DadosDaForma {
   readonly tempos: Readonly<Record<NoTempo, number>>;
   /** E os da batida das asas: no caminho, correndo (e na subida do rasante) e no pouso. */
   readonly voo?: Readonly<Record<'bate' | 'corre' | 'freia', number>>;
+  /** O som do passo ao lado do dos outros: abaixo de 1, mais grave; e quantas vezes mais alto. */
+  readonly passo?: { readonly taxa: number; readonly ganho: number };
   /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
   readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
 }
@@ -44,6 +51,7 @@ const RETOMA = 0.55;
 const PARTE: NoVoo = { f: RETOMA, bate: 0.6, freia: 0, pernas: 0, salta: 1, inclina: 0, sobe: 0 };
 /** A parte da volta em que `f` está (0 a 1). */
 const volta = (f: number): number => f - Math.floor(f);
+const _p = new THREE.Vector3();
 const naMarcha = (n: Nome): n is Andar => n === 'andar' || n === 'correr';
 
 export class AtorDeForma implements Ator {
@@ -60,6 +68,10 @@ export class AtorDeForma implements Ator {
   private troca = 1;
   /** A altura do que ele come (m do molde). */
   private alvo = 0;
+  /** A de agora, com as patas no chão. */
+  private posta: Pose;
+  /** Quanto as patas já vão em linha, em cima do tronco (0 a 1). */
+  private emLinha = 0;
   /** Quanto andou no chão desde a última marca (m). */
   private semMarca = 0;
   /** Corre, ou ainda vai no embalo da corrida. O embalo de um bote não é dela. */
@@ -67,6 +79,10 @@ export class AtorDeForma implements Ator {
   private ar: NoVoo = PARTE;
   /** Ele anda ou nada: o ciclo de agora se ouve. */
   private soa = false;
+  private readonly recuo: number;
+  private readonly mato: { x: number; z: number }[] = [];
+  /** O corpo comprido mantém o mato aberto em todo o comprimento dele; quem é curto, só no ponto do jogo. */
+  readonly deitado?: () => readonly PontoXZ[];
   private readonly longo: number;
   private readonly largo: number;
 
@@ -74,7 +90,9 @@ export class AtorDeForma implements Ator {
     this.corpo = new CorpoAnimal(codigo, forma, dados);
     this.root = this.corpo.root;
     this.meio = this.corpo.juntas.raiz;
-    this.de = this.agora = forma.pose('parado', 0, {});
+    this.recuo = dados.recuo_m ?? 0;
+    if (forma.quatro) this.deitado = () => this.mato;
+    this.de = this.agora = this.posta = forma.pose('parado', 0, {});
     this.corpo.aplicar(this.agora);
     const geo = this.corpo.malha.geometry;
     geo.computeBoundingBox();
@@ -85,7 +103,7 @@ export class AtorDeForma implements Ator {
   /** De asa aberta, a envergadura. */
   comprimento(): number { return this.largo; }
   recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, agora: this.forma.pose('parado', 0, {}) }); }
-  adiante(): number { return this.longo / 2; }
+  adiante(): number { return this.longo / 2 - this.recuo * this.dados.escala; }
   soltar(): void {}
 
   mover(m: Movimento): PataNoChao[] {
@@ -115,10 +133,34 @@ export class AtorDeForma implements Ator {
     this.troca = Math.min(1, this.troca + m.dt / (nome === 'voar' && antes !== 'pular' && this.ar.salta > 0.3 ? SALTOU_S : TROCA_S));
     const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
-    this.corpo.aplicar(this.agora);
+    this.posta = this.noChaoDelas(m);
+    this.corpo.aplicar(this.posta);
+    this.abrirMato(m);
     if (!m.noChao) return [];
-    if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => volta(this.fase - fase) < volta(faseAntes - fase)).map(({ lado }) => this.marca(m, lado * dados.escala));
+    if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => { const f = typeof fase === 'number' ? fase : fase[nome as Andar]; return volta(this.fase - f) < volta(faseAntes - f); }).map((p) => this.marcaDoPe(m, p));
     return this.pousou(m, antes, faseAntes, marcha) ? [this.marca(m)] : [];
+  }
+
+  /** A pose de agora com cada pata no chão que tem embaixo: o corpo se deita no plano das quatro, e o chão não é plano. Em cima do tronco, elas vão quase em linha. */
+  private noChaoDelas({ dt, chaoEm, ar, nada }: Movimento): Pose {
+    const { agora, forma, recuo, root, dados: { escala } } = this;
+    if (!forma.quatro) return agora;
+    this.emLinha = clamp(this.emLinha + (chaoEm || nada ? -dt : dt) / TROCA_S, 0, 1);
+    const pisam = !!chaoEm && !nada && ar <= 0;
+    if (!pisam && !this.emLinha) return agora;
+    root.updateMatrixWorld(true);
+    const patas = forma.pernas!.map(({ pe }): [string, Junta] => {
+      const { d = [0, 0, 0], g } = agora[pe] ?? {}, lado = d[0] * (1 - NO_TRONCO * this.emLinha), { x, y, z } = root.localToWorld(_p.set(lado, 0, d[2] - recuo));
+      return [pe, { g, d: [lado, d[1] + (pisam ? clamp((chaoEm(x, z) - y) / escala, -PATA_ALCANCA, PATA_ALCANCA) : 0), d[2]] }];
+    });
+    return { ...agora, ...Object.fromEntries(patas) };
+  }
+
+  private abrirMato({ noChao, em, rumo }: Movimento): void {
+    const { mato, recuo, dados: { escala } } = this, { noMato } = this.forma.quatro ?? {};
+    if (!noMato) return;
+    mato.length = 0;
+    if (noChao) for (const z of noMato) { const d = (z - recuo) * escala; mato.push({ x: em.x + Math.cos(rumo) * d, z: em.z + Math.sin(rumo) * d }); }
   }
 
   /** O voo deste quadro: bate, plana ou freia, e passa de um a outro aos poucos. */
@@ -168,16 +210,28 @@ export class AtorDeForma implements Ator {
     this.semMarca = 0;
     return true;
   }
-  /** `lado`: quanto à esquerda do meio (m). */
-  private marca({ em, rumo }: Movimento, lado = 0): PataNoChao {
-    const z = (this.agora.raiz?.d?.[2] ?? 0) * this.dados.escala;
+  private marcaDoPe(m: Movimento, p: Pisa): PataNoChao {
+    const { escala } = this.dados;
+    if (p.pe === undefined) return this.marca(m, p.lado * escala);
+    const [x, , z] = this.posta[p.pe]!.d!;
+    return this.marca(m, x * escala, (z - this.recuo) * escala);
+  }
+  /** `lado`: quanto à esquerda do meio; `z`: quanto à frente do ponto do jogo (m). */
+  private marca({ em, rumo }: Movimento, lado = 0, z = (this.agora.raiz?.d?.[2] ?? 0) * this.dados.escala): PataNoChao {
     return { x: em.x + Math.cos(rumo) * z + Math.sin(rumo) * lado, z: em.z + Math.sin(rumo) * z - Math.cos(rumo) * lado, rumo, pata: CORPO_INTEIRO, tamanho: this.dados.marca.tamanho_m };
   }
 
-  passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.nome}`, fase: this.fase } : null; }
-  pes(): boolean { return false; }
+  passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.nome}`, fase: this.fase, ...this.dados.passo } : null; }
+  pes(saida: readonly THREE.Vector3[]): boolean {
+    const { forma: { quatro, pernas }, corpo: { juntas } } = this;
+    if (!quatro) return false;
+    pernas!.forEach(({ pe }, i) => juntas[pe].localToWorld(saida[i].set(0, -quatro.sola, 0)));
+    return true;
+  }
   ventre(saida: THREE.Vector3): boolean {
-    this.meio.getWorldPosition(saida);
+    const { quatro } = this.forma;
+    if (quatro) this.corpo.juntas[quatro.barriga[0]].localToWorld(saida.set(0, -quatro.barriga[1], 0));
+    else this.meio.getWorldPosition(saida);
     return true;
   }
   pelo(neve: number, noite: number): void { this.corpo.pelo(neve, noite); }
