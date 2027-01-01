@@ -26,8 +26,8 @@ float trilhaForca = 0.0;
 float dobraCabe = 0.0;
 // O contorno do animal, à parte do das pedras: a trilha nasce encostada nele.
 float tracoCorpo = 1.0;
-// A força do passo mais novo: nadando, o contorno do animal dá lugar à espuma e às dobras.
-float tracoAnda = 0.0;
+// O que sobra dele para riscar: nadando, dá lugar à espuma e às dobras; devagar, na corrente mansa ou no raso, fica.
+float tracoContorno = 1.0;
 void aguaDobraJunta(float n, float f) {
   f = min(f, 1.0) * (1.0 - smoothstep(${(DOBRA_FAIXA - 0.05).toFixed(2)}, ${DOBRA_FAIXA}, abs(n)));
   float nota = (f + 0.001) * (1.0 - 2.0 * abs(n));
@@ -38,8 +38,7 @@ void aguaDobraJunta(float n, float f) {
 }
 void aguaCaminhoJunta(float d, float idade, float porte, float f) {
   float meia = (${TRILHA.meia} + ${TRILHA.abre} * idade) * porte;
-  // Nasce do meio do corpo para trás: o passo mais novo ainda está à frente dela.
-  trilhaForca = max(trilhaForca, f * smoothstep(0.15, 0.35, idade) * clamp((${TRILHA.some.toFixed(1)} - idade) / ${(TRILHA.some - TRILHA.cheia).toFixed(1)}, 0.0, 1.0) * (1.0 - smoothstep(0.35, 1.0, d / meia)));
+  trilhaForca = max(trilhaForca, f * clamp((${TRILHA.some.toFixed(1)} - idade) / ${(TRILHA.some - TRILHA.cheia).toFixed(1)}, 0.0, 1.0) * (1.0 - smoothstep(0.35, 1.0, d / meia)));
 }
 #endif
 `;
@@ -50,12 +49,15 @@ void aguaCaminhoJunta(float d, float idade, float porte, float f) {
  */
 export const FECHA_DOBRA = `#ifdef ${CHAVE_DO_TRACO}
       trilhaForca *= smoothstep(0.0, 0.1, tracoCorpo) * smoothstep(0.2, 0.45, tracoObjeto);
+      // Perto do animal, só do meio do corpo para trás: o passo mais novo ainda está à frente dele.
+      vec2 doCorpo = (vAguaXZ - uAguaCriatura.xy) / max(uAguaCriatura.w, 0.1);
+      trilhaForca *= max(1.0 - smoothstep(-0.2, 0.1, dot(doCorpo, uAguaCriaturaDir)), smoothstep(0.7, 1.1, length(doCorpo)));
       // Rente ao corpo só a borda de fora: as de dentro se embolavam com o contorno dele.
       dobraForca *= smoothstep(0.02, 0.3, tracoObjeto) * mix(smoothstep(0.05, 0.3, tracoCorpo), 1.0, smoothstep(-0.06, 0.0, dobraN));
       float dobraFim = dobraCabe * (1.0 - 0.6 * vTurvoAgua) * smoothstep(0.05, 0.35, vMargemAgua) * smoothstep(0.05, 0.24, vProfAgua);
       trilhaForca *= dobraFim;
       dobraForca *= dobraFim;
-      tracoObjeto = min(tracoObjeto, tracoCorpo + trilhaForca + 0.3 * tracoAnda);
+      tracoObjeto = min(tracoObjeto, tracoContorno + trilhaForca);
 #endif
 `;
 
@@ -69,7 +71,7 @@ float aguaFitas(vec2 p, float trilha, float px) {
   vec2 q = p + 0.16 * sin(p.yx * vec2(6.1, 5.3) + 1.8 * sin(p * vec2(2.7, 3.1)));
   vec2 rede = sin(q * vec2(12.5, 14.5) + 1.7 * sin(q.yx * vec2(5.1, 4.3)));
   vec2 tufo = sin(p * vec2(4.3, 5.1) + 1.5 * sin(p.yx * vec2(2.9, 3.5))), rasgo = sin(p * vec2(9.7, 10.3) + 2.0 * sin(p.yx * vec2(6.1, 5.3)));
-  float velha = 1.05 - trilha, limiar = 1.12 - 0.7 * trilha + velha * (0.4 * rasgo.x * rasgo.y - 0.55 * tufo.x * tufo.y), m = 0.03 + 6.0 * px;
+  float velha = 1.05 - trilha, limiar = max(1.16 - 0.72 * trilha + velha * (0.35 * rasgo.x * rasgo.y - 0.5 * clamp(3.0 * tufo.x * tufo.y, -1.0, 1.0)), 0.42), m = 0.03 + 6.0 * px;
   return smoothstep(limiar - m, limiar + m, 1.0 - abs(rede.x * rede.y)) * smoothstep(0.0, 0.3, trilha);
 }
 vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 corre, float t) {

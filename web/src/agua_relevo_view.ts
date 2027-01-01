@@ -1079,6 +1079,11 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
 #ifdef ${CHAVE_DO_TRACO}
         tracoCorpo = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z);
+        // A força e a idade do passo mais novo; sem rastro, ou com o anel (negativo), ela não nada.
+        vec2 passo = uAguaEpicentrosN > 0.5 ? uAguaEpicentrosDir[int(uAguaEpicentrosN) - 1] : vec2(0.0);
+        float nada = smoothstep(0.55, 0.95, passo.x) * (1.0 - smoothstep(0.1, 0.6, passo.y));
+        // Encolhe para dentro do corpo: somar distância encheria o miolo de branco ao parar.
+        tracoContorno = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z * (1.0 - nada));
 #endif
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
