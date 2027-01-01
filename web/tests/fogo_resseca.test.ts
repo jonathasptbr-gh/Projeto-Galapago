@@ -39,7 +39,7 @@ const coluna = (em: Float64Array, x: number): number[] => Array.from({ length: L
 const arderam = (em: Float64Array, qual: (x: number, y: number) => boolean): number => em.reduce((n, t, i) => n + Number(t >= 0 && qual(i % L, Math.floor(i / L))), 0);
 /** Uma árvore de copa verde no meio do capim seco. */
 const naCopa = (x: number, y: number): boolean => Math.hypot(x - 20, y - 20) < 2.3;
-const isolada = (x: number, y: number): Lugar => ({ bioma: 'campo', arvore: x === 20 && y === 20, verdor: naCopa(x, y) ? 0.7 : 0 });
+const isolada = (x: number, y: number): Lugar => ({ bioma: 'campo', arvore: x === 20 && y === 20, verdor: naCopa(x, y) ? 0.6 : 0 });
 /** O lado esquerdo queima; o direito é a beira. */
 const comBeira = (lado: (x: number, y: number) => Lugar, beira = BEIRA) => (x: number, y: number): Lugar => (x <= 20 ? lado(x, y) : beira);
 const mata = (x: number, y: number): Lugar => ((x + y) % 2 ? MATA : { bioma: 'floresta' });
