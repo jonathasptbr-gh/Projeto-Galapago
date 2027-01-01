@@ -34,6 +34,13 @@
     "mergulho": { "arquivo": "mergulho", "cortes": [0, 1.1, 2.2], "golpe": 1.05, "volume": 0.3, "prof": 0.25 },
     "vento_pulo": { "arquivo": "vento_pulo", "cortes": [0, 2, 4], "golpe": 2, "volume": 0.35, "forca_cheia": 2.2, "metros_cheio": 4.5, "piso": 0.35 }
   },
+  "_leia_baque": "VF1e: a árvore cortada que bate no chão, com gravações que o jogo já tem. 'tronco': o passo na terra bem mais lento, o corpo da batida; 'grave': o começo do trovão, curto e abafado; 'folhas': a copa que amassa. O volume cheio é o da árvore de 'cheio_m' de comprimento, e cai com a distância.",
+  "baque": {
+    "cheio_m": 9, "piso": 0.35, "distancia": { "ref": 6, "max": 44, "queda": 1 },
+    "tronco": { "arquivo": "passo_terra", "cortes": [0, 0.16, 0.32, 0.48, 0.64], "golpe": 0.15, "taxa": 0.42, "corte_hz": 1600, "ganhos": [0.63, 0.56, 0.63, 0.62, 0.6], "volume": 0.9 },
+    "grave": { "arquivo": "trovao", "cortes": [0], "golpe": 1.1, "taxa": 1.5, "corte_hz": 700, "volume": 0.35 },
+    "folhas": { "arquivo": "passo_folhas", "cortes": [0, 0.9, 1.8], "golpe": 0.9, "taxa": 0.7, "corte_hz": 3000, "ataque_s": 0.02, "volume": 0.5 }
+  },
   "ambiente": {
     "vento": { "arquivo": "vento", "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
     "chuva": { "arquivo": "chuva", "volume": 0.6 },

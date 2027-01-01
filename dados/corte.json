@@ -10,6 +10,16 @@
     "inclina_max_graus": 35,
     "comeca_graus": 2
   },
+  "baque": {
+    "_doc": "A árvore chega ao chão. antes_s: quanto antes do tronco quem está embaixo começa a sair. folga_m: quanto sobra entre ele e o tronco. sai_ate_m: a saída mais longe que se procura. folhas, gravetos e poeira: quantos saltam (base + por_m × comprimento da árvore, até teto), com a velocidade para o lado e para cima (m/s). A folha conta ainda quanto a copa tem na estação. poeira: leva e sobe (m), vida (s), meia largura ao nascer e ao sumir (m); molhado: quanto o chão molhado tira dela. gotas: o que salta da água.",
+    "antes_s": 0.22,
+    "folga_m": 0.06,
+    "sai_ate_m": 3.2,
+    "folhas": { "base": 6, "por_m": 9, "teto": 110, "lado_ms": [0.6, 4], "sobe_ms": [1, 4.2], "tamanho": [0.12, 0.2], "queda": [0.6, 1.1] },
+    "gravetos": { "base": 2, "por_m": 1.6, "teto": 22, "lado_ms": [0.6, 2.6], "sobe_ms": [1.4, 3.4], "tamanho": [0.16, 0.34], "cor": [0.2, 0.13, 0.08], "repouso_s": 2.2 },
+    "gotas": { "lado_ms": [0.4, 1.8], "sobe_ms": [1.6, 3.2] },
+    "poeira": { "base": 4, "por_m": 2.2, "teto": 30, "leva": [0.5, 1.7], "sobe": [0.15, 0.6], "vida": [1.1, 2.2], "nasce": [0.16, 0.3], "abre": [0.5, 0.95], "estica": [1, 1.7], "alfa": [0.4, 0.7], "surge_s": 0.08, "freia_s": 0.4, "molhado": 0.75 }
+  },
   "guarda": {
     "_doc": "Quantas árvores golpeadas e quantas células de mato cortado o save guarda; passou disso, as mais antigas voltam.",
     "arvores": 2048,

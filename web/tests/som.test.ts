@@ -252,7 +252,7 @@ describe('sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, chao: () => chao({ campo: 0.8 }),
-    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
+    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, baques: [], clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 

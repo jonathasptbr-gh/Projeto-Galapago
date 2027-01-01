@@ -32,6 +32,7 @@ import { aguaVizinha, alcancada, cortaACaminho, disparar, escolherFuga, mapaDeFu
 import { ORCAMENTO } from './ritmo_quadros';
 import { LEVE, sobraDoVento } from './peso_vento';
 import type { CorpoNoFogo } from './queimadura';
+import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -1086,6 +1087,17 @@ export class Microfauna {
       b.fugaX = f.x;
       b.fugaZ = f.z;
       b.fugaAberta = !f.abrigo;
+    }
+  }
+
+  /** VF1e: um tronco desce. Quem está no chão embaixo dele sai de lado, e a casa também; o susto vem com o abalo. Quem está na água, no buraco, na copa ou voando fica. */
+  abrirCaminho(v: Vao): void {
+    for (const b of this.bichos.values()) {
+      if (b.der || b.trajeto || b.saindo || v.fundura(b.x, b.z) > MIUDO.fundo) continue;
+      const ate = b.estado === 'escondido' || b.poleiroY !== null ? null : sairDeLado(v, { ...MIUDO, x: b.x, z: b.z });
+      const casa = b.casaY !== null ? null : sairDeLado(v, { ...MIUDO, x: b.casaX, z: b.casaZ });
+      if (ate) Object.assign(b, { ...ate, salto: null, passo: null });
+      if (casa) Object.assign(b, { casaX: casa.x, casaZ: casa.z });
     }
   }
 
