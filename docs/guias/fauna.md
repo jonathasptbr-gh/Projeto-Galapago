@@ -1,6 +1,6 @@
 # Fauna — bichos e cenário vivo
 
-Tudo o que se mexe sozinho além da criatura. O que falta está no [ecossistema](../conceito/ecossistema.md). São dois grupos: a [microfauna](#microfauna-e3d), que foge dela, e o [cenário vivo](#cenário-vivo-e3e).
+Tudo o que se mexe sozinho além da criatura, e o [corpo de cada animal](#o-corpo-de-cada-animal), o dela também. O que falta está no [ecossistema](../conceito/ecossistema.md). São dois grupos: a [microfauna](#microfauna-e3d), que foge dela, e o [cenário vivo](#cenário-vivo-e3e).
 
 **Nenhum bicho ataca nem é comido.** As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
 
@@ -182,3 +182,17 @@ Testes `cenario_vivo`, `flores_no_lugar`, `borboletas`, `esquilo_corrida`, `esqu
 - O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
 - Quem muda a lista de árvores avisa (`troncosMudaram`): sem isso o esquilo sobe na que a cratera tirou.
 
+
+## O corpo de cada animal
+
+Arquivos: `corpos/ator.ts`, `corpos/atores.ts`, `corpos/ator_lobo.ts`, `sim/animal.ts`
+
+Dados: `corpos.json`
+
+Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados. Contato, câmera, toque, água, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
+
+- **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue e o que o dedo toca. O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
+- **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.
+- **Animal novo:** um bloco em `corpos.json`, o alcance em `interagir.json` e a linha em `ATORES`. O compilador cobra os que faltarem.
+
+**Conferir:** testes `animal` e `sistema_criatura`.

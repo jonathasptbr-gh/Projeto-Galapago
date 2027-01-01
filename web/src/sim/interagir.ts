@@ -6,6 +6,7 @@
  * ciclo. É memória da sessão: nada vai ao save.
  */
 import interagirJson from '../../../dados/interagir.json';
+import type { Animal } from './animal';
 import type { Corpo } from './corpo';
 import { FORMAS_COGUMELO, PASSO_FRUTO, estadoAgora, fenologiaDe, foiComOGalho, seCome, type FaseFruto, type GalhoQueimado, type RegistroQuedas } from './frutos';
 import { RegistroPorLugar } from './registro_lugar';
@@ -14,8 +15,6 @@ import { clamp, type Vec2 } from './vec';
 
 /** O que segurar faz, pelo que há por perto. Coisa nova é uma entrada nos dados, o desenho dela e quem a procura (`sistemas/interacao`). */
 export type Fazer = keyof typeof interagirJson.fazer;
-/** De quem é o corpo. */
-export type Animal = keyof typeof interagirJson.corpos;
 /** O movimento com que um corpo chega ao que está pouco acima dele; a pose de cada um é de `pose_corpo`. */
 export type Jeito = 'patas_de_tras';
 

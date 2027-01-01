@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import terrenosJson from '../../dados/terrenos.json';
+import { medidasDe } from '../src/sim/animal';
 import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
@@ -59,7 +60,7 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
       lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [] })), nado: () => 1, comprimento: () => CORPO_PX },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [] })), nado: () => 1, ator: () => ({ comprimento: () => CORPO_PX / 32 }), medidas: () => medidasDe('lobo') },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.

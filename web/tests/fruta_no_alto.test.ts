@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CorpoView } from '../src/corpo_view';
+import { AtorLobo } from '../src/corpos/ator_lobo';
 import { colisoresDe } from '../src/sim/contato';
 import { FAZER, INTERAGIR, bocaNo } from '../src/sim/interagir';
 import { v2 } from '../src/sim/vec';
@@ -25,7 +26,7 @@ type Solo = (x: number, z: number) => number;
 /** Ela no jogo: o corpo, o desenho dele por cima de `solo` (m, a partir de onde ela nasce) e o que se vê a cada quadro. */
 function palco(solo: Solo = () => 0) {
   const { wolf } = montarLobo(new THREE.Scene(), { ...lobo, scene: clone(lobo.scene) as THREE.Group }, 0, 0, 0);
-  const m = new Mesa(), vista = new CorpoView(), de = { x: m.corpo.pos.x / PX, z: m.corpo.pos.y / PX }, chao = (x: number, z: number): number => solo(x - de.x, z - de.z);
+  const m = new Mesa(), vista = new CorpoView(), ator = new AtorLobo(wolf), de = { x: m.corpo.pos.x / PX, z: m.corpo.pos.y / PX }, chao = (x: number, z: number): number => solo(x - de.x, z - de.z);
   const face = {
     local: (p: { x: number; y: number }) => v2(p.x / PX, p.y / PX), cena: (p: { x: number; y: number }) => ({ x: p.x / PX, z: p.y / PX }),
     doCorpo: chao, doCorpoSemApoio: chao, apoioAlto: () => null, lamina: () => -Infinity, funduraSentida: () => 0, lajes: { sob: () => null, topo: () => -Infinity },
@@ -33,7 +34,7 @@ function palco(solo: Solo = () => 0) {
   const osso = (n: string): THREE.Vector3 => wolf.root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
   function quadro() {
     m.quadro();
-    vista.quadro({ dt: DT, corpo: m.corpo, ator: wolf, chao: face, fracao: 1, naLamina: false });
+    vista.quadro({ dt: DT, corpo: m.corpo, ator, chao: face, fracao: 1, naLamina: false });
     wolf.root.updateMatrixWorld(true);
     return { boca: osso('Head_end'), pes: PES.map(osso), cauda: Math.min(...[3, 5, 8].map((n) => { const c = osso(`Tail${n}`); return c.y - chao(c.x, c.z); })) };
   }

@@ -5,7 +5,7 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 | assunto | guia |
 |---|---|
 | câmera e caminho desenhado | [câmera](camera.md) |
-| bichos | [fauna](fauna.md) |
+| bichos, e o corpo de cada animal | [fauna](fauna.md#o-corpo-de-cada-animal) |
 | modelo do lobo, pelo e som | [arte](arte.md) |
 | neve e lama | [clima](clima.md#superfície-do-chão) |
 | vau e nado | [rios](rios.md#água-simulada) |
@@ -103,7 +103,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 Arquivos: `corpo_view.ts`, `patas_lobo.ts`, `sim/inclina_corpo.ts`
 
-A pata que pousou fica parada no chão até subir. A cada quadro, `CorpoView` ([`corpo_view.ts`](../../web/src/corpo_view.ts)) faz ritmo, `soltar`, `mixer.update`, trava e perna, nesta ordem:
+A pata que pousou fica parada no chão até subir. A cada quadro, `CorpoView` ([`corpo_view.ts`](../../web/src/corpo_view.ts)) põe o corpo no lugar, e o [desenho do animal](fauna.md#o-corpo-de-cada-animal) (`AtorLobo`) faz ritmo, `soltar`, `mixer.update`, trava e perna, nesta ordem:
 
 - **Ritmo do clipe** (`ritmoDoLobo`): o clipe toca na velocidade real do corpo dividida pela natural dele (`natural` em `CLIPE_LOBO_PASSO` e `CLIPE_LOBO_GALOPE`), entre `RITMO_MIN` e `RITMO_MAX`. Vale na neve, na rampa, na inércia e na corrida.
 - **Trava** (`ToquePatas`, em [`pegadas.ts`](../../web/src/sim/pegadas.ts)): do pouso até a pata subir, `desvio` guarda quanto falta para ela ficar na marca. Ao subir volta a zero, já no ar; longe demais (`trava_max`: giro no lugar, tranco) também solta.

@@ -164,9 +164,9 @@ describe('o central', () => {
 
   it('leva ao resto do jogo o que é da criatura', () => {
     expect(corpoDe('atualizarFluidez')).toContain('tempo: tempoDoPasso(time, jogo.criatura.sobra()),');
-    expect(corpoDe('atualizarFluidez')).toContain('comprimento: jogo.criatura.comprimento() / PX,');
-    expect(corpoDe('atualizarFluidez')).toContain('jogo.criatura.osso(peitoLobo, pataMundo);');
-    expect(corpoDe('patasDoLobo')).toContain('jogo.criatura.osso(patasLobo[i], pataMundo);');
+    expect(corpoDe('atualizarFluidez')).toContain('{ raiz: ator.root, comprimento: ator.comprimento(),');
+    expect(corpoDe('atualizarFluidez')).toContain('jogo.criatura.ator().ventre(ventreMundo);');
+    expect(corpoDe('pesDela')).toContain('jogo.criatura.ator().pes(pesMundo)');
     expect(corpoDe('rastroDeAgua')).toContain('|| !jogo.criatura.correSobreAgua() ||');
     expect(corpoDe('linhasDoCentral')).toMatch(/ pedras\(\{ dt \}, \{ pousos \}\) \{[\s\S]* patas: pousos \}, chaoDasPedras\);/);
     expect(corpoDe('partesDoCentral')).toContain('montanha: { fatorPasso: () => pedrasSoltas?.sim.fatorPasso() ?? 1 },');

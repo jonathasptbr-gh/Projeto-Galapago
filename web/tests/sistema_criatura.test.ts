@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import terrenosJson from '../../dados/terrenos.json';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
 import { CorpoView, nadoDe } from '../src/corpo_view';
+import { AtorLobo } from '../src/corpos/ator_lobo';
 import { criarLeitorPatas, ritmoDoLobo, toqueDoLeitor } from '../src/patas_lobo';
 import { fatorVau } from '../src/sim/agua';
 import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
@@ -661,21 +662,25 @@ describe('o clipe e as patas dela', () => {
     expect(quadros(120).flatMap((d) => d.pousos).length).toBeGreaterThan(0);
   });
 
-  it('o osso lido depois do quadro está onde o modelo o põe, com ou sem o atalho das matrizes', () => {
+  it('o peito e os pés lidos depois do quadro estão onde o modelo os põe, com ou sem o atalho das matrizes', () => {
     const { criatura, wolf, nascer, quadro, quadros } = montar();
     nascer();
     criatura.comandos.seguir(rota(12));
     quadros(20);
-    const peito = wolf.root.getObjectByName('Torso3')!, certo = new THREE.Vector3(), lido = new THREE.Vector3();
+    const peito = wolf.root.getObjectByName('Torso3')!, certo = new THREE.Vector3(), lido = new THREE.Vector3(), ator = criatura.ator();
+    const embaixo = (): THREE.Vector3 => peito.getWorldPosition(certo).sub(new THREE.Vector3(0, 0.14, 0));
     // As matrizes já estão em dia: ler não refaz a cadeia de cima.
     const refaz = vi.spyOn(peito, 'getWorldPosition');
-    criatura.osso(peito, lido);
+    expect(ator.ventre(lido)).toBe(true);
     expect(refaz).not.toHaveBeenCalled();
-    expect(lido.distanceTo(peito.getWorldPosition(certo))).toBeLessThan(1e-9);
+    expect(lido.distanceTo(embaixo())).toBeLessThan(1e-9);
+    const pes = Array.from({ length: 4 }, () => new THREE.Vector3());
+    expect(ator.pes(pes)).toBe(true);
+    ['FFL', 'FFR', 'FFBL', 'FFBR'].forEach((n, i) => expect(pes[i].distanceTo(wolf.root.getObjectByName(n)!.getWorldPosition(certo))).toBeLessThan(1e-9));
     wolf.patas = null;
     quadro();
-    criatura.osso(peito, lido);
-    expect(lido.distanceTo(peito.getWorldPosition(certo))).toBeLessThan(1e-9);
+    ator.ventre(lido);
+    expect(lido.distanceTo(embaixo())).toBeLessThan(1e-9);
   });
 });
 
@@ -683,11 +688,11 @@ describe('dois corpos', () => {
   it('cada um guarda o próprio quadro anterior: um parado não muda a marcha do que anda', () => {
     const sozinho = montar(), junto = montar(), outro = montar();
     const corpos = [sozinho, junto, outro].map((m) => m.nascer());
-    const views = { sozinho: new CorpoView(), junto: new CorpoView(), outro: new CorpoView() };
+    const views = { sozinho: new CorpoView(), junto: new CorpoView(), outro: new CorpoView() }, atores = new Map([sozinho, junto, outro].map((m) => [m, new AtorLobo(m.wolf)]));
     for (const m of [sozinho, junto]) m.criatura.comandos.seguir(rota(12));
     const ver = (v: CorpoView, m: typeof sozinho, k: number): VistaDela => {
       corpos[k].passo(QUADRO, m.janela.mundo as never, []);
-      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: m.wolf, chao: m.jogo.chao as never, fracao: 0, naLamina: false });
+      return v.quadro({ dt: QUADRO, corpo: corpos[k], ator: atores.get(m)!, chao: m.jogo.chao as never, fracao: 0, naLamina: false });
     };
     for (let n = 0; n < 90; n++) {
       const a = ver(views.sozinho, sozinho, 0), b = ver(views.junto, junto, 1), c = ver(views.outro, outro, 2);
@@ -713,13 +718,14 @@ describe('o que os outros perguntam dela', () => {
 
   it('o comprimento segue a escala de agora, e o nado o porte', () => {
     const { criatura, wolf, nascer } = montar(), corpo = nascer();
-    expect(criatura.raiz()).toBe(wolf.root);
-    const inteiro = criatura.comprimento();
-    expect(inteiro).toBeCloseTo(wolf.comprimento! * PX, 8);
+    const ator = criatura.ator();
+    expect(ator.root).toBe(wolf.root);
+    const inteiro = ator.comprimento();
+    expect(inteiro).toBeCloseTo(wolf.comprimento!, 8);
     wolf.root.scale.multiplyScalar(0.5);
-    expect(criatura.comprimento()).toBeCloseTo(inteiro / 2, 8);
+    expect(ator.comprimento()).toBeCloseTo(inteiro / 2, 8);
     wolf.comprimento = undefined;
-    expect(criatura.comprimento()).toBe(0);
+    expect(ator.comprimento()).toBe(0);
     corpo.porte = 0.5;
     expect(criatura.nado()).toBeCloseTo(nadoDe(1) / 2, 10);
   });

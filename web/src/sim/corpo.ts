@@ -58,7 +58,8 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
-import { bocaNo, type AlvoDeFazer, type Animal, type DefsFazer, type Fazer } from './interagir';
+import type { Animal } from './animal';
+import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
   type Colisor,
@@ -628,6 +629,11 @@ export class Corpo {
   }
 
   // ---------------------------------------------------------------- consultas
+
+  /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
+  pulo(): number | null {
+    return this.noAr() ? clamp(1 - this._puloT / Math.max(this._puloDur, 0.001), 0, 1) : null;
+  }
 
   /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. `noAlto`: já no lugar, pede o jeito dela de chegar ao alto. */
   fazendo(): { oque: Fazer; quanto: number; alto: number | null; noAlto: boolean } | null {

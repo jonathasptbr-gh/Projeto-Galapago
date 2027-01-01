@@ -1,0 +1,52 @@
+/** O DESENHO de um animal, como os sistemas o veem: um por corpo, feito das peças dele (`atores.ts`). Quem o lê não sabe de que animal é. */
+import type * as THREE from 'three';
+import type { Corpo } from '../sim/corpo';
+import type { ChaoDasPatas } from '../sim/inclina_corpo';
+import type { PataNoChao } from '../sim/pegadas';
+
+/** O que o corpo fez neste quadro, com a raiz já no lugar. */
+export interface Movimento {
+  readonly dt: number;
+  readonly corpo: Corpo;
+  /** Ele se desloca com as próprias pernas. */
+  readonly andando: boolean;
+  /** Quanto andou neste quadro (m), e a velocidade amaciada (m/s), no plano do mapa. */
+  readonly andou: number;
+  readonly vel: number;
+  /** Anda de costas. */
+  readonly recua: boolean;
+  /** Quanto do comprimento andado aparece no plano (1: sem inclinação). */
+  readonly noPlano: number;
+  /** Dá pé, e não está no ar: o que pousa marca. */
+  readonly noChao: boolean;
+  /** Boia. */
+  readonly nada: boolean;
+  /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
+  readonly salto: number | null;
+  /** Onde a simulação o põe (m, cena), para onde olha (rad) e o chão sob ele. */
+  readonly em: { readonly x: number; readonly z: number };
+  readonly rumo: number;
+  readonly chao: ChaoDasPatas;
+}
+
+/** O passo que se ouve: o ciclo da marcha (`batidas`, em `audio.json`) e a fase dele (0 a 1). */
+export interface PassoQueSoa { readonly clipe: string; readonly fase: number }
+
+export interface Ator {
+  readonly root: THREE.Object3D;
+  /** Do ponto mais baixo dele à raiz (m). */
+  readonly foot: number;
+  /** O comprimento do corpo agora (m). */
+  comprimento(): number;
+  /** Antes de a raiz ir ao lugar do quadro. */
+  soltar(dt: number, corpo: Corpo): void;
+  /** Depois dela no lugar: a pose do quadro. Devolve o que pousou no chão. */
+  mover(m: Movimento): PataNoChao[];
+  passo(): PassoQueSoa | null;
+  /** Os quatro pés, em `saida`; `false`, sem eles. Mundo. */
+  pes(saida: readonly THREE.Vector3[]): boolean;
+  /** A parte de baixo do corpo, em `saida`; `false`, sem ela. Mundo. */
+  ventre(saida: THREE.Vector3): boolean;
+  /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1. */
+  pelo(neve: number, noite: number): void;
+}

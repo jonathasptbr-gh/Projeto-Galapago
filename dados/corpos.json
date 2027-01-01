@@ -1,0 +1,6 @@
+{
+  "_leia": "Os animais que um corpo pode ser (docs/guias/fauna.md#o-corpo-de-cada-animal). Animal novo é um bloco aqui, o alcance dele em interagir.json e a peça do desenho em web/src/corpos/atores.ts. MEDIDAS: o que os sistemas perguntam de qualquer corpo. `porte` (1: o lobo adulto) multiplica os limites do contato e do pulo (acoes.json), a fundura do nado, as pernas na encosta e o rastro na água; `alto_m`, `meio_m` e `toque_m` vão do chão ao alto dele, ao ponto que a câmera segue e ao que o dedo toca.",
+  "lobo": {
+    "medidas": { "porte": 1, "alto_m": 0.9, "meio_m": 0.55, "toque_m": 0.45 }
+  }
+}

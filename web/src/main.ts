@@ -973,11 +973,7 @@ function correnteVisualEm(x: number, z: number): [number, number] {
   const g = fluxoVisualGrade(f.x, f.y, agua.agua[i]);
   return [g[0] * g[2], g[1] * g[2]];
 }
-// GLTFLoader sanitiza os pontos dos nomes originais FF.L / FFB.L para FFL / FFBL.
-const OSSOS_PATAS = ['FFL', 'FFR', 'FFBL', 'FFBR'];
-let patasLobo: THREE.Object3D[] | null = null;
-let peitoLobo: THREE.Object3D | undefined;
-const pataMundo = new THREE.Vector3();
+const pesMundo = Array.from({ length: 4 }, () => new THREE.Vector3()), ventreMundo = new THREE.Vector3();
 const patasXZ = new Array<number>(8).fill(0);
 const contatosPatas: ContatoRespingo[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, nivel: null, leito: 0 }));
 const contatoCorpo: ContatoRespingo = { x: 0, y: 0, z: 0, nivel: null, leito: 0 };
@@ -1009,18 +1005,15 @@ function superficieRespingo(c: ContatoRespingo): void {
 /** As crateras da sessão para as consultas por ponto (som, flores). */
 const craterasAtuais = criarCraterasMemo();
 
-/** Pés do lobo após o mixer, em mundo; os mesmos x/z continuam no rastro A5b. */
-function patasDoLobo(): number[] | undefined {
-  if (!world) return undefined;
-  patasLobo ??= OSSOS_PATAS.map((n) => world!.wolf.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
-  if (patasLobo.length !== 4) return undefined;
-  for (let i = 0; i < 4; i++) {
-    jogo.criatura.osso(patasLobo[i], pataMundo);
-    patasXZ[i * 2] = pataMundo.x; patasXZ[i * 2 + 1] = pataMundo.z;
+/** Os pés dela na pose do quadro, em mundo; os mesmos x/z continuam no rastro A5b. */
+function pesDela(): number[] | undefined {
+  if (!world || !jogo.criatura.ator().pes(pesMundo)) return undefined;
+  pesMundo.forEach(({ x, y, z }, i) => {
+    patasXZ[i * 2] = x; patasXZ[i * 2 + 1] = z;
     const c = contatosPatas[i];
-    c.x = pataMundo.x; c.y = pataMundo.y; c.z = pataMundo.z;
+    c.x = x; c.y = y; c.z = z;
     superficieRespingo(c);
-  }
+  });
   return patasXZ;
 }
 /** N1: os obstáculos mais perto, refeitos só quando a lista ou o ponto mudam. */
@@ -1068,25 +1061,22 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
     atacavaNaAgua = !!corpo.ataque;
     const r = historicoAgua.contato;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y, porte: corpo.porte };
-    const pes = patasDoLobo();
+    const pes = pesDela();
     if (r.aneis > 0) patas = pes;
-    peitoLobo ??= world?.wolf.root.getObjectByName('Torso3');
-    if (peitoLobo) {
-      jogo.criatura.osso(peitoLobo, pataMundo);
-      contatoCorpo.x = pataMundo.x; contatoCorpo.z = pataMundo.z;
-      // Torso3 é o eixo do peito (~0,42 u); a parte inferior fica 0,14 u abaixo.
-      contatoCorpo.y = pataMundo.y - 0.14;
+    const ventre = !!world && jogo.criatura.ator().ventre(ventreMundo);
+    if (ventre) {
+      contatoCorpo.x = ventreMundo.x; contatoCorpo.y = ventreMundo.y; contatoCorpo.z = ventreMundo.z;
       superficieRespingo(contatoCorpo);
     }
     respingosAgua.simulacao.atualizar({ tempo: time, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
-      contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined });
+      contatos: pes ? contatosPatas : [], corpo: ventre ? contatoCorpo : undefined });
     if (cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z);
   }
-  const lobo = world?.wolf.root;
-  informarAnimal(lobo && criatura
-    ? { raiz: lobo, comprimento: jogo.criatura.comprimento() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
+  const ator = world && criatura ? jogo.criatura.ator() : null;
+  informarAnimal(ator && criatura
+    ? { raiz: ator.root, comprimento: ator.comprimento(), nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista; o corte no teto é de `rastroNaTela`, aos poucos.
@@ -2303,7 +2293,7 @@ function atualizarEstiloDoQuadro(): void {
   q.semLua = ceu.semLuaAgora;
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
   const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
-  world.wolf.pelo?.(ceu.neve, ceu.noiteAgora);
+  if (corpo) jogo.criatura.ator().pelo(ceu.neve, ceu.noiteAgora);
   q.dourado = hora.dourado;
   q.neve = ceu.neve;
   q.feixes
@@ -2563,15 +2553,15 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
   somCima.set(e[4], e[5], e[6]).normalize();
   // O ouvinte fica à distância da ortográfica: o lado de cada som não muda com a CÂMERA PRÓXIMA.
   somPos.copy(cam.position).addScaledVector(somFrente, rig.distance - DISTANCIA_LONGE);
-  const r = world.wolf.root.position;
+  const dela = jogo.criatura.ator(), r = dela.root.position;
   som.quadro({
     dt, eventos,
     camera: { pos: somPos, frente: somFrente, cima: somCima },
     criatura: r,
     escala: 1,
     correndo: corpo.correndo() && corpo.emDeslocamento(),
-    // AU1b: o passo do som segue a fase do clipe de marcha (a passada do corpo).
-    passada: world.wolf.faseMarcha?.() ?? undefined,
+    // AU1b: o passo do som segue a fase da marcha (a passada do corpo).
+    passada: dela.passo() ?? undefined,
     chao: () => {
       const a = jogo.chao.materia(r.x, r.z);
       if (!a) return null;

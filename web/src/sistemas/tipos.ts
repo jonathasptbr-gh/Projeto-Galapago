@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import type { Ceu } from '../ceu_view';
 import type { CameraRig } from '../controls';
+import type { Ator } from '../corpos/ator';
 import type { Caixa } from '../coordenador_fila';
 import type { Baque, Vao } from '../sim/baque';
 import type { CenaJanela } from '../mundo_chunks';
@@ -15,6 +16,7 @@ import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
+import type { Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
 import type { Gesto, Segurar } from '../sim/caminho';
@@ -283,10 +285,10 @@ export interface FaceDaCriatura {
   readonly comandos: Comandos;
   /** Pula sozinha o que a rota encontra. */
   ligarPuloAuto(on: boolean): void;
-  /** O nó da cena que a leva. */
-  raiz(): THREE.Object3D;
-  /** Onde o osso dela está no mundo, em `alvo`. */
-  osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
+  /** O desenho dela: o nó da cena, os pés, o passo que soa e o pelo. */
+  ator(): Ator;
+  /** O que o animal que ela é mede. */
+  medidas(): Medidas;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
   /** A corrida está ligada, também parada no tiro ou barrada. */
@@ -297,8 +299,6 @@ export interface FaceDaCriatura {
   subiu(): boolean;
   /** Um tronco desce: quem está embaixo sai de lado, sem se ferir. `true`: alguém no ar por cima dele, que ainda vai pousar. */
   abrirCaminho(v: Vao): boolean;
-  /** O comprimento dela agora, em px da simulação. */
-  comprimento(): number;
 }
 export interface FaceDasPegadas {
   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */

@@ -19,8 +19,6 @@ import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 const CHAVE_SENSIBILIDADE = 'galapago-sens-traco';
 /** Com que os dedos a levam: `joystick` ou, sem nada guardado, o caminho. */
 const CHAVE_CONTROLE = 'galapago-controle';
-/** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
-const MEIO_CORPO_M = 0.45;
 /** O raio (px da sim) do toque nela. */
 const RAIO_DELA = 12;
 
@@ -56,7 +54,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** O pé (px da sim), onde o meio do corpo aparece no plano em que o dedo é lido, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
   function vistoEm(pos: Vec2, raio: number): Tocavel {
     const { rig } = jogo.camera, { x, z } = jogo.chao.cena(pos), chao = planoDela();
-    const meio = jogo.chao.doCorpo(x, z, jogo.criatura.nado()) + MEIO_CORPO_M;
+    const meio = jogo.chao.doCorpo(x, z, jogo.criatura.nado()) + jogo.criatura.medidas().toque_m;
     rig.rumoDoOlhar(x, meio, z, rumo);
     // A folga do dedo, fixa no chão, vale `k` vezes mais.
     const k = rig.folgaDoPonto(x, meio, z);
@@ -105,7 +103,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       const { corpo } = jogo.criatura, { cena } = jogo.chao, mira = corpo.mira();
       nascido().desenhar();
       if (mira) rota.marcar(mira, cena, altura);
-      else if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, jogo.criatura.comprimento(), corpo.totalTraco());
+      else if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, jogo.criatura.ator().comprimento() * PX, corpo.totalTraco());
       else rota.update([], 0, cena, altura);
     },
     marcas({ tempo }: Quadro, dela: VistaDela): void {

@@ -2,8 +2,11 @@
 import acoesJson from '../../../dados/acoes.json';
 import { gravarPreferencia, lerEscolhaDoJogador } from '../armazenamento';
 import { CorpoView, nadoDe } from '../corpo_view';
+import type { Ator } from '../corpos/ator';
+import { ATORES } from '../corpos/atores';
 import { pronto } from '../nucleo';
 import { fatorVau } from '../sim/agua';
+import { medidasDe } from '../sim/animal';
 import { naFaixa, sairDeLado, type Vao } from '../sim/baque';
 import { criarComandos } from '../sim/comandos';
 import { Corpo, type Defs } from '../sim/corpo';
@@ -13,13 +16,13 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 
 /** O passo da física (s): o mesmo em qualquer taxa de quadros. */
 const PASSO_S = 1 / 60;
-/** A altura da adulta de pé (m). */
-const ALTURA_M = 0.9;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
 export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
+  let ator: Ator | null = null;
+  const atorDela = (): Ator => (ator ??= ATORES[pronto(corpo, 'criatura').animal](jogo.cena));
   /** Os segundos de quadro que o passo fixo ainda não andou. */
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
@@ -78,7 +81,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: jogo.cena.wolf, chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() });
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
       return vista;
@@ -93,8 +96,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       pronto(corpo, 'criatura').puloAuto = on;
       gravarPreferencia(CHAVE_PULO_AUTO, on ? '1' : '0');
     },
-    raiz: () => jogo.cena.wolf.root,
-    osso: (o, alvo) => desenho.osso(o, alvo),
+    ator: atorDela,
+    medidas: () => medidasDe(pronto(corpo, 'criatura').animal),
     nado: () => nadoDe(corpo?.porte ?? 1),
     correndo,
     correSobreAgua,
@@ -103,16 +106,11 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       const dela = pronto(corpo, 'criatura'), { x, z } = jogo.chao.cena(dela.pos), { raioCorpo: raio, passaPorCima: passa } = dela.limitesContato();
       // No ar quem a leva é o pulo.
       if (dela.noAr()) return naFaixa(v.faixa, x, z, raio);
-      const ate = sairDeLado(v, { x, z, raio, passa, alto: ALTURA_M * dela.porte, fundo: 0.9 * nadoDe(dela.porte) });
+      const m = medidasDe(dela.animal), ate = sairDeLado(v, { x, z, raio, passa, alto: m.alto_m * (dela.porte / m.porte), fundo: 0.9 * nadoDe(dela.porte) });
       if (!ate) return false;
       dela.desistir();
       dela.pos = jogo.chao.px(ate.x, ate.z);
       return naFaixa(v.faixa, ate.x, ate.z, raio);
-    },
-    /** O da nascença, na escala de agora. */
-    comprimento() {
-      const { comprimento, escalaNascenca, root } = jogo.cena.wolf;
-      return comprimento && escalaNascenca ? comprimento * (root.scale.x / escalaNascenca) * PX : 0;
     },
   } satisfies Sistema & FaceDaCriatura & Record<string, unknown>;
 }

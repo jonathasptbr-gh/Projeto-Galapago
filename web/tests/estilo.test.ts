@@ -235,7 +235,7 @@ describe('estilo visual', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/if \(superficie && l\) \{[^}]*ceu\.neve = neveDaVista\.passo\([^}]*real\);\s*\}\s*ceu\.atualizar\(/);
     expect(readFileSync(new URL('../src/mundo_chunks.ts', import.meta.url), 'utf8')).toContain('wolf.pelo = criarEstiloCriatura(');
-    expect(main).toContain('world.wolf.pelo?.(ceu.neve, ceu.noiteAgora);');
+    expect(main).toContain('jogo.criatura.ator().pelo(ceu.neve, ceu.noiteAgora);');
     expect(main).toMatch(/q\.dourado = hora\.dourado;\s*q\.neve = ceu\.neve;/);
   });
 

@@ -5,6 +5,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import { criarCamera } from '../src/sistemas/camera';
 import { criarSilhueta } from '../src/sistemas/silhueta';
 import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
+import { medidasDe } from '../src/sim/animal';
 import { type Colisor, colisoresDe, distanciaAoEixo } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
@@ -32,7 +33,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
       dentro: (x: number, z: number) => x >= ORIGEM.x && z >= ORIGEM.y && x <= ORIGEM.x + LADO && z <= ORIGEM.y + LADO,
       raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, raiz: () => raiz },
+    criatura: { corpo, ator: () => ({ root: raiz }), medidas: () => medidasDe('lobo') },
     caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo }) },
   };
   const camera = criarCamera(jogo as unknown as Jogo);

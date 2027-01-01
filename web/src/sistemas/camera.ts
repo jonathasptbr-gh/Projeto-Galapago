@@ -19,8 +19,6 @@ import { VISTA_LARGA } from '../sim/vista_larga';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDaCamera, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
-/** A altura (m) do meio dela acima do chão, que a vista segue também mais à frente no caminho. */
-const MEIO_DELA = 0.55;
 /** Um ponto (px) no rumo do dedo, longe o bastante para a CÂMERA AUTO girar em qualquer zoom. */
 const LONGE_PX = 1000;
 /** O ritmo (1/s) com que a vista baixa para achar chão. */
@@ -132,7 +130,8 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
         const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
         if (ahead) {
           const al = jogo.chao.local(ahead);
-          const ah = jogo.chao.visivel(al.x, al.y) + MEIO_DELA;
+          // O meio dela, que a vista segue também mais à frente no caminho.
+          const ah = jogo.chao.visivel(al.x, al.y) + jogo.criatura.medidas().meio_m;
           fx = x + (al.x - x) * ADIANTO_CAMINHO;
           fz = z + (al.y - z) * ADIANTO_CAMINHO;
           fy = fy + (ah - fy) * ADIANTO_CAMINHO;

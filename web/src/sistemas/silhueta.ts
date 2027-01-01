@@ -31,7 +31,7 @@ export function criarSilhueta(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 
     }
     return out.concat(daMontanha.pedras);
   }
-  const nascida = (): SilhuetaDoLobo => (desenho ??= desenharNoLobo(jogo.criatura.raiz()));
+  const nascida = (): SilhuetaDoLobo => (desenho ??= desenharNoLobo(jogo.criatura.ator().root));
 
   return {
     mudou: { janela: 'relê a cada uso', salto: 'não o afeta', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
