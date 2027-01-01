@@ -72,7 +72,8 @@ describe('a orla não acaba em dentes', () => {
     const contaPraia = /float praiaNaBeira = ([^;]+);/.exec(fonte)?.[1];
     expect(conta).toBeDefined();
     expect(contaPraia).toBeDefined();
-    expect(fonte).toContain('float ondePraia = naPraia * praiaNaBeira;');
+    // A praia só perde peso para a lama (`areiaCede`): que sem lama ela é 0, prova `fundo_da_margem.test.ts`.
+    expect(fonte).toContain('float ondePraia = naPraia * praiaNaBeira * (1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, sp.g, mancha, lamaBorda));');
     expect(fonte).toContain('corPraia, ondePraia)');
     // Na montanha, o cascalho de pedra também vai até onde a pedra seca já entrou.
     const antesMontanha = MONTANHA.ligada;
