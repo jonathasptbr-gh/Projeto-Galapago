@@ -119,6 +119,16 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   return out;
 }
 
+/** Como um ponto da árvore em pé vai à deitada: a escala, o ponto (X do pé à ponta; nada passa do `piso`) e quanto o lado (−x) encolhe ali. */
+export interface ComoDeita {
+  k: number;
+  ponto(x: number, y: number, z: number, piso: number): V3;
+  achata(x: number, X: number, piso: number): number;
+}
+const pelaMedida = (m: MedidaDeitada): ComoDeita => ({
+  k: m.k, ponto: (x, y, z, piso) => pontoDeitado(m, x, y, z, piso), achata: (x, X, piso) => achatarEm(m, eixoDeitadoEm(X), -x, piso),
+});
+
 /** A cortina do salgueiro na árvore deitada (u da deitada, escala 1). */
 export const CORTINA_DEITADA = {
   /** O trecho deitado encolhe (a mecha amontoa) e não passa disto. */
@@ -154,7 +164,7 @@ interface Cordao {
  * deitada: caem a prumo do galho, viram perto do chão e deitam em curva, em
  * volta da copa.
  */
-function cordoesDeitados(em: MalhaCopaDeitavel, medida: MedidaDeitada): Map<number, Cordao> {
+function cordoesDeitados(em: MalhaCopaDeitavel, como: ComoDeita): Map<number, Cordao> {
   const p = em.p!, de = new Map<number, number[]>(), sai = new Map<number, Cordao>();
   for (let i = 0; i < em.c.length; i++) {
     if (p[i * 3 + 1] <= 0) continue;
@@ -170,13 +180,13 @@ function cordoesDeitados(em: MalhaCopaDeitavel, medida: MedidaDeitada): Map<numb
     for (const i of is) { const d = p[i * 3] - q; qq += d * d; qx += d * (em.v[i * 3] - x); qz += d * (em.v[i * 3 + 2] - z); }
     const kx = qx / Math.max(qq, 1e-6), kz = qz / Math.max(qq, 1e-6);
     const meio = (d: number): [number, number] => [x + kx * (d - q), z + kz * (d - q)];
-    const [ox, oz] = meio(0), g = pontoDeitado(medida, ox, topo, oz, COPA_DEITADA.base);
+    const [ox, oz] = meio(0), g = como.ponto(ox, topo, oz, COPA_DEITADA.base);
     const r = sorteio(Math.round(fase * 1e4) + 0x5a19);
     const cama = COPA_DEITADA.chao + C.camada * r();
     // Para fora do meio da copa, com desvio, e virando sempre para o mesmo lado.
     let rumo = Math.atan2(g[2], g[0] - RECENTE.centroCopa) + (r() - 0.5) * 2 * C.desvio;
     const enrola = (r() < 0.5 ? -1 : 1) * C.enrola * (0.5 + r());
-    const comprido = p[is[0] * 3 + 1] * medida.k * 1.1, prumo = Math.max(0, g[1] - cama);
+    const comprido = p[is[0] * 3 + 1] * como.k * 1.1, prumo = Math.max(0, g[1] - cama);
     const sobra = Math.max(comprido - prumo, 0), deita = Math.min(C.sobraMax * (0.75 + 0.25 * r()), sobra * C.amontoa);
     const n = Math.max(2, Math.ceil(comprido / C.passo)), passo = comprido / n;
     // Cada cordão pega a luz de um jeito: sem isso, deitados, leem como um tapete só.
@@ -213,9 +223,10 @@ function naCortina(c: Cordao, k: number, x: number, z: number, q: number, qFolha
 
 /**
  * A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com a fração `folhas` das folhas, B49c/RT2) e `tri`.
- * R37: com a `medida`, ela segue os galhos da árvore deitada inteira (`sim/arvore_deitada`) e guarda a abertura da de pé.
+ * R37: com a `medida`, ela segue os galhos da árvore deitada inteira (`sim/arvore_deitada`) e guarda a abertura da de pé. `como`: outra
+ * maneira de deitar (a da árvore cortada).
  */
-export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number = COPA_DEITADA.folhas, medida: MedidaDeitada | null = null): Omit<M, 'p'> & { tri: number } {
+export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number = COPA_DEITADA.folhas, medida: MedidaDeitada | null = null, como = medida && pelaMedida(medida)): Omit<M, 'p'> & { tri: number } {
   // A faixa da copa em pé (a inteira: a medida e a compressão não mudam com o B49c):
   // a altura pelo galho (a cortina conta de onde pende) e o raio.
   let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, r = 0;
@@ -232,19 +243,19 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
   const queda = (i: number): number => (m.p ? Math.max(0, m.p[i * 3]) : 0);
   const { meioComprimento: A, meiaLargura: B, base, topo, escala, chao } = COPA_DEITADA;
   const presa = (s: number): number => Math.min(escala[1], Math.max(escala[0], s));
-  const sX = medida ? medida.k : presa(A / Math.max((y1 - y0) / 2, 1e-3));
-  const sZ = medida ? medida.k : presa(B / Math.max(r, 1e-3));
+  const sX = como ? como.k : presa(A / Math.max((y1 - y0) / 2, 1e-3));
+  const sZ = como ? como.k : presa(B / Math.max(r, 1e-3));
   const sY = (topo - base) / Math.max(x1 - x0, 1e-3);
   const yMeio = (y0 + y1) / 2;
   /** Em pé → deitada: X = altura, Y = lado (−x) espremido, Z = z. */
   const deitar = (x: number, y: number, z: number): [number, number, number] => {
-    if (!medida) return [(y - yMeio) * sX, base + (x1 - x) * sY, z * sZ];
-    const g = pontoDeitado(medida, x, y, z, base);
+    if (!como) return [(y - yMeio) * sX, base + (x1 - x) * sY, z * sZ];
+    const g = como.ponto(x, y, z, base);
     return [g[0] - RECENTE.centroCopa, g[1], g[2]];
   };
   const v: number[] = new Array(nv * 3);
   const n: number[] = new Array(nv * 3);
-  const cordoes = medida && emPe.p ? cordoesDeitados(emPe, medida) : null;
+  const cordoes = como && emPe.p ? cordoesDeitados(emPe, como) : null;
   for (let i = 0; i < nv; i++) {
     const x = m.v[i * 3], y = m.v[i * 3 + 1], z = m.v[i * 3 + 2];
     const q = queda(i);
@@ -253,7 +264,7 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
       const t = i - (i % 3), qs = [queda(t), queda(t + 1), queda(t + 2)], q0 = Math.min(...qs);
       // A fita do raminho é um triângulo só, do galho à ponta: não dobra, e some no galho.
       const fita = Math.max(...qs) - q0 > 0.5 * m.p![i * 3 + 1];
-      const g = naCortina(cordao, medida!.k, x, z, fita ? q0 : q, q0);
+      const g = naCortina(cordao, como!.k, x, z, fita ? q0 : q, q0);
       v.splice(i * 3, 3, ...g.p);
       n.splice(i * 3, 3, ...g.n);
       continue;
@@ -275,7 +286,7 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
     v[i * 3 + 1] = p[1];
     v[i * 3 + 2] = p[2];
     // A normal pela inversa transposta (rotação × escala): (n.y/sX, −n.x/sY, n.z/sZ).
-    const s = medida ? medida.k * achatarEm(medida, eixoDeitadoEm(p[0] + RECENTE.centroCopa), -x, base) : sY;
+    const s = como ? como.k * como.achata(x, p[0] + RECENTE.centroCopa, base) : sY;
     const nx = m.n[i * 3 + 1] / sX, ny = -m.n[i * 3] / s, nz = m.n[i * 3 + 2] / sZ;
     const nl = Math.hypot(nx, ny, nz) || 1;
     n[i * 3] = nx / nl;

@@ -8,6 +8,7 @@ import { criarCaminho } from './caminho';
 import { criarCamera } from './camera';
 import { criarChama } from './chama';
 import { criarChao } from './chao';
+import { criarCorte } from './corte';
 import { criarCriatura } from './criatura';
 import { criarEntrada } from './entrada';
 import { criarFogo } from './fogo';
@@ -29,11 +30,12 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const pegadas = criarPegadas(jogo);
   const vento = criarVento(jogo);
   const fogo = criarFogo(jogo);
+  const corte = criarCorte(jogo);
   const noAr = criarNoAr(jogo);
   const chama = criarChama(jogo);
-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, noAr };
+  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, noAr, chama];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -66,6 +68,8 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.vida);
     r.relevo.cratera(q, fatos);
     fogo.impactos(fatos);
+    const caiu = corte.passo(q);
+    r.copas.cortadas(caiu);
     fase(F.acoes);
     r.agua.corrida(q);
     r.agua.passo(q);

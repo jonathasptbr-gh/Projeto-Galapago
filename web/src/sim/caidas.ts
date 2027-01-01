@@ -17,7 +17,7 @@
  *   chão some embaixo dele) é chão: ela anda por cima.
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).
  */
-import { COMPRIMENTO_CAIDO, COPA_CAIDA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
+import { COMPRIMENTO_CAIDO, COPA_CAIDA, FORMA_CORTADA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { PRATO, eixoDeitadoEm, formaDaCaida, troncoDaRecente, type CopaNoChao } from './arvore_deitada';
 import { PORTE_NOVA, coberturaDaFolha, folhagemDaMalha, type FolhagemDaEspecie } from './folhas_especie';
 import { clamp01, hash2 } from './mapa/ruido';
@@ -65,6 +65,7 @@ export const RAIO_CAIDO: Readonly<Record<string, number>> = {
   Troncos_caidos_2: 0.14,
   Troncos_caidos_3: 0.16,
   [`${PREFIXO_RECENTE}_0`]: (RECENTE.raio + RECENTE.ponta) / 2,
+  [FORMA_CORTADA]: (RECENTE.raio + RECENTE.ponta) / 2,
 };
 
 /**

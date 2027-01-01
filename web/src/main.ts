@@ -1246,7 +1246,7 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
 /** E3e: as copas da janela (m, mundo), para o tronco do esquilo; as mesmas das partículas. */
-let copasCenario: readonly { x: number; z: number; raio: number; topo?: number; porte?: number }[] = [];
+let copasCenario: readonly CopaParticula[] = [];
 const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
@@ -1278,18 +1278,19 @@ const mundoCena: MundoCenaView = {
  */
 function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
   const asset = assetFloraAtual();
-  const arvores = cenaJanela?.vegetacao.arvores;
+  const arvores = cenaJanela && jogo.corte.dePe(cenaJanela.vegetacao.arvores);
   if (!asset || !arvores || !mapaJanela) return t;
   const a = arvores[i] && arvores[i].x === t.x && arvores[i].z === t.z ? arvores[i] : arvores.find((v) => v.x === t.x && v.z === t.z);
   if (!a) return t;
   return { ...t, galho: galhoDaArvore(asset, a) ?? undefined, casca: cascaDaArvore(asset, a, mapaJanela.semente, mundoCena.altura) };
 }
-function definirCopasJunto(lista: readonly CopaParticula[], cortou = false, troca?: TrocaDeJanela): void {
+function definirCopasJunto(todas: readonly CopaParticula[], cortou = false, troca?: TrocaDeJanela): void {
+  const lista = jogo.corte.dePe(todas);
   copasCenario = lista;
   cenarioVivo?.troncosMudaram(troca);
   microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
-  const { comCopa, refazerChao } = jogo.fogo.copasDePe(lista, cortou);
+  const { comCopa, refazerChao } = jogo.fogo.copasDePe(lista, cortou || lista !== todas);
   particulas?.definirCopas(comCopa);
   // A neve cai cheia onde a copa queimou ou a árvore saiu com a cratera (a janela nova já nasce com todas).
   if (refazerChao) superficie?.definirCopas(copasDoChao(comCopa));
@@ -1365,6 +1366,11 @@ function ligarBotoesCenario(): void {
     tempo.pularPara(VERAO_SECO);
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
     atualizarHudTempo();
+  });
+  const corte = document.getElementById('testeCorte');
+  corte?.addEventListener('click', () => {
+    const n = jogo.corte.testes.golpe();
+    corte.textContent = `GOLPE QUE CORTA, À FRENTE: ${n ? `PEGOU ${n} ${n === 1 ? 'ÁRVORE' : 'ÁRVORES'}` : 'SÓ O MATO'}`;
   });
   const queimada = document.getElementById('testeQueimada');
   let idade = -1;
@@ -1729,7 +1735,7 @@ const quedaFrutos = criarQuedaDeFrutos({
 function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
   if (!corpo || !mundo) return;
   alvos = montarAlvos(
-    alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
+    alvosDaJanela(nova.origem, { ...vegetacao, arvores: [...jogo.corte.dePe(vegetacao.arvores)] }, nova.largura, nova.altura),
     [],
     mundo
   );
@@ -1762,14 +1768,14 @@ function carregarEdicoesRelevo(semente: number): EdicaoRelevo[] {
   return leitura.relevo;
 }
 
-/** Grava os selos e a queimada; sem nada a guardar nem a apagar ou com o save protegido (B18), não grava. */
+/** Grava os selos, a queimada e os cortes; sem nada a guardar nem a apagar ou com o save protegido (B18), não grava. */
 function salvarEdicoesRelevo(): void {
   if (!gerente || !corpo || saveProtegido || donoDoSave.perdeu()) return;
-  const queimada = jogo.fogo.guardar();
-  if (!edicoesRelevo.length && !queimada && !lerPreferencia(chaveSave(gerente.semente))) return;
+  const queimada = jogo.fogo.guardar(), cortes = jogo.corte.guardar();
+  if (!edicoesRelevo.length && !queimada && !cortes && !lerPreferencia(chaveSave(gerente.semente))) return;
   const posicao: [number, number] = [origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX];
   try {
-    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo, queimada);
+    const save = criarSave(gerente.semente, posicao, {}, VERSAO_GERADOR, edicoesRelevo, queimada, cortes);
     if (!gravarPreferencia(chaveSave(gerente.semente), serializarSave(save))) {
       console.warn('GALAPAGO_SAVE_ERRO', 'armazenamento recusou a gravação');
     }
@@ -1883,11 +1889,11 @@ function trocarSemente(): void {
 /** Apaga as edições desta semente e recarrega (o campo volta a ser o procedural). */
 function apagarEdicoesRelevo(): void {
   if (!gerente) return;
-  if (!edicoesRelevo.length && !jogo.fogo.guardar()) {
+  if (!edicoesRelevo.length && !jogo.fogo.guardar() && !jogo.corte.guardar()) {
     hud.setRelevo(textoRelevo());
     return;
   }
-  if (!confirm('Apagar as crateras, os aterros e as queimadas desta semente? O jogo vai recarregar.')) return;
+  if (!confirm('Apagar as crateras, os aterros, as queimadas e os cortes desta semente? O jogo vai recarregar.')) return;
   apagarPreferencia(chaveSave(gerente.semente));
   // A página que sai não regrava o que acabou de apagar.
   saveProtegido = true;
@@ -2654,7 +2660,11 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
       get agua() { return pronto(agua, 'janela'); },
     },
     get cena() { return pronto(cenaJanela, 'cena'); },
-    mudancas: { get edicoes() { return edicoesRelevo; }, queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada) },
+    mudancas: {
+      get edicoes() { return edicoesRelevo; },
+      queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada),
+      cortesDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).cortes),
+    },
     get alvos() { return alvos; },
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
@@ -2754,6 +2764,11 @@ function linhasDoCentral(): Restos {
         if (!comCopa) return;
         particulas?.definirCopas(comCopa);
         superficie?.definirCopas(copasDoChao(comCopa));
+      },
+      cortadas(caiu) {
+        if (!caiu || !mapaJanela || !cenaJanela) return;
+        refazerAlvos(mapaJanela, cenaJanela.vegetacao);
+        definirCopasJunto(copasCenario);
       },
     },
     // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
@@ -3274,6 +3289,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     get vegetacao() {
       return cenaJanela?.vegetacao ?? null;
     },
+    // VF1e: as capturas e o e2e golpeiam sem depender do botão.
+    corte: jogo.corte,
     // E8: as capturas acendem fogo sem depender do tiro.
     get fogo() {
       return jogo.fogo.testes.grade();
@@ -3417,11 +3434,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo = jogo.criatura.nascer(mundo.centro(celula));
 
-  alvos = montarAlvos(
-    alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
-    [],
-    mundo
-  );
+  refazerAlvos(mapaJanela, vegetacao);
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson, feito?.estatico);
   marcarBoot('sim');

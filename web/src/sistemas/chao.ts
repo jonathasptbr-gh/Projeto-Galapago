@@ -17,7 +17,7 @@ import type { AguaDoCorpo } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 import { PX_CELULA as PX } from '../streaming_comum';
-import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
+import type { FaceDoChao, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
@@ -211,6 +211,10 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       verTronco();
     },
     contato,
+    tirarArvores(arvores: readonly Ponto[]): void {
+      const { mundo, origem } = jogo.janela;
+      if (arvores.length) mundo.removerArvores(arvores.map((a) => ({ x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) })));
+    },
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
     visivel, comLaje, leito, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;

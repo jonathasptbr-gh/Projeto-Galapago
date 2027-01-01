@@ -4,7 +4,7 @@ import { RAIO_CAIDO, formasDeCaidas, ponteDeCaidas } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO, RECENTE } from '../src/sim/caidos_malha';
 import { colisoresDaFlora, type ColisorMundo } from '../src/sim/contato';
 import {
-  CORTE, Cortes, FORMA_CORTADA, alturaDoCorte, arvoresNoGolpe, cair, celulasNoGolpe, girarNaQueda, golpesQueAguenta, pousar, tocoCortado, troncoCortado,
+  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, cair, celulasNoGolpe, girarNaQueda, golpesQueAguenta, pousar, tocoCortado, troncoCortado,
   type ArvoreDePe, type EmVolta, type Golpe, type Queda,
 } from '../src/sim/corte';
 import { copaCaidaDoTronco, faixaYDaMalha, planejarFlora, resumoDaFlora, troncoDePe } from '../src/sim/flora_plano';
@@ -17,9 +17,6 @@ import { floraDoJogo } from './apoio/flora';
 import { JANELAS_4_SEMENTES, janelaComVegetacao } from './apoio/janelas_flora';
 
 // VF1e (docs/guias/arvores.md#corte-e-queda): cortar, tombar e guardar.
-// As duas linhas que a forma cortada precisa nas tabelas das caídas: as medidas da recente.
-Object.assign(COMPRIMENTO_CAIDO, { [FORMA_CORTADA]: RECENTE.comprimento });
-Object.assign(RAIO_CAIDO, { [FORMA_CORTADA]: (RECENTE.raio + RECENTE.ponta) / 2 });
 
 const ASSET = floraDoJogo();
 const GRAU = Math.PI / 180;
@@ -404,34 +401,21 @@ describe('o que fica', () => {
     expect(pontes / naBeira).toBeGreaterThan(0.8);
   });
 
-  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: some da lista e leva o tronco, a copa, o fruto e o combustível; as outras ficam', (s, x, z) => {
-    const { veg, mapa, dePe, emVolta, itens } = mata(s, x, z), cortes = new Cortes(), i = veg.arvores.findIndex((v) => v.especieF1 && itens.frutos.length && v.x > x + 10 && v.x < x + 70 && v.z > z + 10 && v.z < z + 70), a = dePe[i];
+  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: some da lista e leva o combustível; as outras ficam', (s, x, z) => {
+    const { veg, mapa, dePe, emVolta } = mata(s, x, z), cortes = new Cortes(), i = veg.arvores.findIndex((v) => v.especieF1 && v.x > x + 10 && v.x < x + 70 && v.z > z + 10 && v.z < z + 70), a = dePe[i];
     for (let k = golpesQueAguenta(a.raio); k > 1; k--) {
       cortes.golpear(a, golpeEm(a, 1), emVolta);
       expect(cortes.dePe(veg.arvores)).toEqual(veg.arvores);
     }
     cortes.golpear(a, golpeEm(a, 1), emVolta);
-    const dePois = { ...veg, arvores: cortes.dePe(veg.arvores) };
+    const dePois = { ...veg, arvores: [...cortes.dePe(veg.arvores)] };
     expect(dePois.arvores).toEqual(veg.arvores.filter((_, k) => k !== i));
-    const depois = planejarFlora(mapa, veg, ASSET, { alturaChao: emVolta.chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, cortada: (v) => cortes.caiu(v.x, v.z) });
-    // Some o tronco e a copa dela, e mais nada muda nem nasce no lugar.
-    expect(depois.itens).toEqual(itens.itens.filter((it) => it.arvore !== i));
-    expect(depois.itens).toHaveLength(itens.itens.length - 2);
     const arde = (v: typeof veg): number => {
       const f = fogoDaJanela(mapa, v);
       return f.carga.arvore[f.indice({ x: Math.floor(a.x) - mapa.origem[0], y: Math.floor(a.z) - mapa.origem[1] })];
     };
     expect(arde(veg)).toBeGreaterThan(0);
     expect(arde(dePois)).toBe(0);
-  });
-
-  it.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i: derrubada a mata inteira, os frutos delas vão junto, e o resto da flora é o mesmo', (s, x, z) => {
-    const { veg, mapa, emVolta, itens } = mata(s, x, z);
-    const depois = planejarFlora(mapa, veg, ASSET, { alturaChao: emVolta.chao, densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, cortada: () => true });
-    expect(depois.itens).toEqual(itens.itens.filter((it) => it.arvore === undefined));
-    // Os da árvore e os cogumelos do pé vêm antes, na lista, dos que nascem no chão.
-    expect(depois.frutos.length).toBeLessThan(itens.frutos.length);
-    expect(depois.frutos).toEqual(itens.frutos.slice(itens.frutos.length - depois.frutos.length));
   });
 
   it('nenhuma copa é mais larga do que a folga com que se procuram as quedas da janela', () => {

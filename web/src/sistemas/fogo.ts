@@ -14,7 +14,7 @@ import { Queimada } from '../sim/queimada';
 import { Queimadura } from '../sim/queimadura';
 import { Rng } from '../sim/rng';
 import { fogoMaisPerto } from '../sim/som';
-import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema, Tela } from './tipos';
+import type { FaceDoFogo, FatosDoCorpo, Jogo, Ponto, Preparo, Quadro, Sistema, Tela } from './tipos';
 
 /** O ensaio reacende o fogo em volta dela quando sobram menos células queimando que isto. */
 const FOGO_DO_ENSAIO = 24;
@@ -32,7 +32,7 @@ interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
   readonly fogo: Fogo;
 }
 
-export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'avisar'>) {
+export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'corte' | 'avisar'>) {
   let grade: Fogo | null = null, fumaca: Fumaca | null = null;
   const queimadura = new Queimadura(fogoJson), queimada = new Queimada(fogoJson);
   const prontas = new WeakMap<MapaGerado, Pronta>();
@@ -40,7 +40,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
   let chuvaRecente = 0;
   const sorte = new Rng(0x5eed1234);
   const copas = new CopasDoFogo<CopaParticula>();
-  const vista = criarFogoView(jogo.palco);
+  const vista = criarFogoView(jogo.palco, () => jogo.corte.desenho());
   let ouvindo = false;
 
   const daqui = (): Fogo => {
@@ -53,6 +53,14 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
   };
   const montar = (mapa: MapaGerado, { vegetacao, serra, verdor }: Pick<Pronta, 'vegetacao' | 'serra' | 'verdor'>, comSelos = true): Fogo =>
     fogoDaJanela(mapa, vegetacao, comSelos ? jogo.mudancas.edicoes : [], fogoJson, serra, verdor);
+
+  /** A árvore cortada não tem copa que arda. */
+  function semCopa(fogo: Fogo, arvores: readonly Ponto[]): void {
+    for (const a of arvores) {
+      const c = { x: Math.floor(a.x - fogo.origem[0]), y: Math.floor(a.z - fogo.origem[1]) };
+      if (fogo.dentro(c)) fogo.carga.arvore[fogo.indice(c)] = fogo.resta.arvore[fogo.indice(c)] = 0;
+    }
+  }
 
   /** Os dias de rebrota deste quadro (0 com o tempo voltando). */
   function avancarChuva(calendario: number): number {
@@ -89,6 +97,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         grade = pronta?.selos === jogo.mudancas.edicoes.length ? pronta.fogo : montar(mapa, { vegetacao: pronta?.vegetacao ?? jogo.cena.vegetacao, serra: pronta?.serra, verdor: pronta?.verdor });
         // A janela que voltar a ser esta não herda a grade já usada.
         if (pronta) prontas.set(mapa, { ...pronta, selos: -1 });
+        semCopa(grade, jogo.corte.derrubadas());
         grade.copiarSobreposicaoDe(antes, grade.origem[0] - antes.origem[0], grade.origem[1] - antes.origem[1]);
         queimada.sair(antes, grade);
         queimada.entrar(grade, antes, jogo.janela.agua);
@@ -103,6 +112,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       prontas.set(mapa, { ...de, selos: jogo.mudancas.edicoes.length, fogo });
       if (grade) return;
       grade = fogo;
+      semCopa(fogo, jogo.corte.derrubadas());
       queimada.ler(jogo.mudancas.queimadaDoSave(mapa.semente), fogo);
       queimada.entrar(fogo, null, jogo.janela.agua);
       fumaca = new Fumaca(fogo.largura, fogo.altura, fogo.origem, fogoJson);
@@ -161,6 +171,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       const f = daqui();
       return fogoMaisPerto(f.origem, f.largura, f.calor, f.quentes(), x, z, raio);
     },
+    derrubou: (a) => semCopa(daqui(), [a]),
     dePe: (p) => !plantaQueimada(daqui(), p),
     abrigo: (plantas, x, z) => abrigoDePlantasDePe(plantas, daqui(), x, z),
     juncoDePe: (pe) => juncoDePe(pe, daqui()) !== null,

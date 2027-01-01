@@ -6,16 +6,18 @@
  * - **Queda:** para onde o golpe ia, virando o mínimo para fugir de tronco de pé, de rampa forte ou do que lhe erga o pé. O tronco pousa no que houver embaixo:
  *   chão, pedra, barranco, outra caída ou as duas margens de um rio.
  * - **O que fica:** o toco e o tronco deitado, no formato das caídas do mapa (`sim/caidas`), que é o que o contato, a ponte e o abrigo
- *   leem. A árvore não se desenha mais (`OpcoesPlanoFlora.cortada`, com `Cortes.caiu`): vão com ela o tronco, a copa, o fruto e a
- *   sombra. Só o plano da flora continua a receber a lista inteira, porque é por ela que decide o que nasce em volta; todo o resto
- *   que lê as árvores (bloqueio, copas, alvos, fogo) recebe a lista sem as cortadas (`Cortes.dePe`).
+ *   leem. O plano da flora continua a receber a lista inteira, porque é por ela que decide o que nasce em volta, e quem desenha
+ *   esconde a derrubada (`fogo_view`); todo o resto que lê as árvores (bloqueio, copas, alvos, fogo) recebe a lista sem as cortadas
+ *   (`Cortes.dePe`).
  */
 import corteJson from '../../../dados/corte.json';
+import { TOCO, giroCortado, nomeDaCopaCortada, nomeDoToco, nomeDoTroncoCortado, type MedidaCortada } from './arvore_cortada';
 import { DEITADA, SEP, eixoDeitadoEm, vetorNoMundo } from './arvore_deitada';
 import { TOPOS_RECENTE, eixoDaCaida, type ItemCaida } from './caidas';
-import { PREFIXO_RECENTE, RECENTE } from './caidos_malha';
+import { FORMA_CORTADA, PREFIXO_RECENTE, RECENTE } from './caidos_malha';
 import { finito, numerosDe } from './cfg';
 import type { ColisorMundo } from './contato';
+import type { CurvaArvore } from './curva_arvore';
 import type { ItemFlora } from './flora_plano';
 import { hash2 } from './mapa/ruido';
 import { clamp01, distAoSegmento } from './rng';
@@ -50,6 +52,10 @@ export interface Queda {
 
 /** Um tronco caído como o plano o entrega: a recente na encosta se desenha assentada. */
 export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'>;
+
+/** Os troncos caídos de um plano, só com o que a queda lê. */
+export const troncosNoChao = (itens: readonly ItemFlora[]): CaidaDoPlano[] => itens.filter((it) => it.tipo === 'tronco_caido')
+  .map(({ tipo, malha, x, y, z, giro, escala, inclina, assenta }) => ({ tipo, malha, x, y, z, giro, escala, ...(inclina ? { inclina } : {}), ...(assenta ? { assenta } : {}) }));
 
 /** O que há em volta da árvore que cai. */
 export interface EmVolta {
@@ -88,8 +94,6 @@ export function celulasNoGolpe(g: Golpe): [number, number][] {
   return out;
 }
 
-/** A altura do toco (u, escala 1): o pé da deitada pousa nele, na altura em que o eixo dela já nasce. */
-const TOCO = DEITADA.eixo.pe - RECENTE.raio;
 /** A escala do tronco deitado de uma árvore desta altura: o que ela tinha acima do toco. */
 const escalaDaDeitada = (altura: number): number => altura / (DEITADA.fim + TOCO);
 /** A altura (u) em que se corta uma árvore desta altura. */
@@ -198,12 +202,6 @@ export function troncoCortado(q: Queda, tronco: string, copaVista?: ItemCaida['c
     escala: [q.escala, q.escala, q.escala], inclina: [q.desce, dx, dz], ...(copaVista ? { copaVista } : {}),
   };
 }
-/**
- * A forma da cortada nas tabelas das caídas. Falta pôr as linhas dela, com as medidas da recente, em `COMPRIMENTO_CAIDO` e
- * `RAIO_CAIDO` (sem linha em `RAIZES_CAIDO`): sem elas o contato e a ponte leem um tronco mais curto.
- */
-export const FORMA_CORTADA = `${PREFIXO_RECENTE}_1`;
-
 /** O toco para o contato: redondo e baixo, no lugar das raízes do tronco, para ela subir por ele na ponte. */
 export const tocoCortado = (q: Queda): ColisorMundo => ({ tipo: 'raizes', ax: q.x, az: q.z, bx: q.x, bz: q.z, raio: q.raio, altura: TOCO * q.escala, pe: { x: q.x, z: q.z } });
 
@@ -218,8 +216,36 @@ export function girarNaQueda(q: Queda, t: number): { angulo: number; parte: numb
   return { angulo: parte * fim, parte };
 }
 
+/** A árvore como o plano a desenhava (`arvoreDesenhada`), com o lugar e o giro dela. */
+export interface Desenhada { x: number; z: number; giro: number; tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null }
+
+/** O que a cortada deixa para desenhar: o toco, o tronco e a copa deitada. */
+export function itensDaCortada(q: Queda, d: Desenhada): [toco: ItemFlora, tronco: ItemFlora, copa: ItemFlora] {
+  const t = troncoCortado(q, d.tronco), { k } = giroCortado(d.giro, t.giro), meio = vetorNoMundo([RECENTE.centroCopa, 0, 0], t.giro, q.escala, t.inclina);
+  const escala: [number, number, number] = [q.escala, q.escala, q.escala], inclina = t.inclina as [number, number, number];
+  const comum = { cor: d.cor, sombra: true };
+  return [
+    { ...comum, tipo: 'tronco_caido', malha: nomeDoToco(d.tronco), x: d.x, y: d.y, z: d.z, giro: d.giro, escala: [d.largura, d.altura, d.largura] },
+    { ...comum, tipo: 'tronco_caido', malha: nomeDoTroncoCortado(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala, inclina },
+    { ...comum, tipo: 'copa_caida', malha: nomeDaCopaCortada(d.tronco, k), x: q.x + meio[0], y: q.y + meio[1], z: q.z + meio[2], giro: t.giro, escala, inclina },
+  ];
+}
+
+/**
+ * Onde está o tronco (e a copa, `centro` adiante no eixo dele) da que tomba, na parte `parte` do caminho: gira em volta do meio do
+ * corte, que sai do topo do toco e acaba onde a deitada o tem.
+ */
+export function poseNaQueda(q: Queda, d: Desenhada, m: MedidaCortada, { angulo, parte }: { angulo: number; parte: number }, centro = 0): { x: number; y: number; z: number; giro: number; inclina: [number, number, number] } {
+  const { giro, inclina: fim } = troncoCortado(q, d.tronco), [, dx, dz] = fim as [number, number, number], pe: V3 = [0, m.pe, 0];
+  const agora: [number, number, number] = [angulo - Math.PI / 2, dx, dz], w = Math.sin((parte * Math.PI) / 2);
+  const ate = vetorNoMundo(pe, giro, q.escala, fim as number[]), daqui = vetorNoMundo([centro, 0, 0], giro, q.escala, agora), ergue = vetorNoMundo(pe, giro, q.escala, agora);
+  const em = (de: number, para: number, i: number): number => de + (para - de) * w - ergue[i] + daqui[i];
+  return { x: em(d.x, q.x + ate[0], 0), y: em(d.y + m.corte * d.altura, q.y + ate[1], 1), z: em(d.z, q.z + ate[2], 2), giro, inclina: agora };
+}
+
 interface Golpeada { x: number; z: number; entalhes: Entalhe[]; queda: Queda | null }
-const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor(x), y: Math.floor(z) });
+/** A célula de mundo (`x,z`) da árvore ou do mato. */
+export const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor(x), y: Math.floor(z) });
 
 /** O QUE JÁ FOI CORTADO NO MUNDO, em metros dele: não muda na troca de janela e vai ao save como texto. Uma árvore por célula. */
 export class Cortes {
@@ -273,9 +299,29 @@ export class Cortes {
     return !!this.arvores.get(chaveDe(x, z))?.queda;
   }
 
-  /** As que continuam de pé: a lista para tudo que lê as árvores, menos o plano da flora. */
-  dePe<T extends { x: number; z: number }>(arvores: readonly T[]): T[] {
-    return arvores.filter((a) => !this.caiu(a.x, a.z));
+  /** Como caiu a árvore deste lugar; `null` se está de pé. */
+  quedaDe(x: number, z: number): Queda | null {
+    return this.arvores.get(chaveDe(x, z))?.queda ?? null;
+  }
+
+  /** As árvores golpeadas que seguem de pé, com os entalhes. */
+  entalhadas(): { x: number; z: number; entalhes: readonly Entalhe[] }[] {
+    return [...this.arvores.values()].filter((a) => !a.queda);
+  }
+
+  /** Onde estavam as que caíram. */
+  derrubadas(): { x: number; z: number }[] {
+    return [...this.arvores.values()].filter((a) => a.queda);
+  }
+
+  /** As células (`x,z`) de mato cortado. */
+  matoCortadoEm(): ReadonlySet<string> {
+    return this.mato;
+  }
+
+  /** As que continuam de pé: a lista para tudo que lê as árvores, menos o plano da flora. A mesma lista, se nenhuma caiu. */
+  dePe<T extends { x: number; z: number }>(arvores: readonly T[]): readonly T[] {
+    return arvores.some((a) => this.caiu(a.x, a.z)) ? arvores.filter((a) => !this.caiu(a.x, a.z)) : arvores;
   }
 
   /** As quedas que podem tocar o retângulo, com a copa: também a que nasceu fora dele e deitou para dentro. */

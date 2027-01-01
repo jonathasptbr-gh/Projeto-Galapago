@@ -11,12 +11,17 @@ import { clamp01, smoothstep } from './sim/rng';
  * - **Natural:** a lâmina e o cartão somem e voltam por sorteio, cada um no seu
  *   ponto da queima; o que fica na beira está tostado, e o que volta é broto.
  * - **Artístico:** encurtam todos juntos e afundam.
+ *
+ * O capim cortado (`sistemas/corte`) vai na mesma textura: nos dois modos a
+ * lâmina fica rente, verde, e a flor some.
  */
 
 /** O que sobra de altura no capim queimado. */
 const TOCO = 0.06;
 /** Quanto a raiz do capim todo queimado desce (altura local), no Artístico: o toco some no chão, e o carpete não pinta de verde a mancha (`queima_chao`). */
 const AFUNDA = 0.08;
+/** O que sobra de altura no capim cortado. */
+const RENTE = 0.22;
 /** A que distância (m) da raiz a lâmina lê a marca: a beira da queimada não tem a forma da célula. */
 const ESPALHA = 0.75;
 /** A rebrota não anda por igual: manchas largas (por metro) vêm antes, até este tanto. */
@@ -69,8 +74,9 @@ const vazia = (): THREE.DataTexture => {
 /**
  * Os uniformes de `GLSL_QUEIMA`; em `uQueimaCaixa`, a origem (xz) e 1/tamanho
  * da janela (0: sem fogo). O texel: R, quanto do capim o fogo levou
- * (`Fogo.capimQueimado`); G, quanto falta às lâminas do Natural; B, o tostado;
- * A, se há queima ao alcance da lâmina: longe dela, uma leitura basta.
+ * (`Fogo.capimQueimado`); G, quanto falta às lâminas do Natural; B, o tostado,
+ * que nunca passa de G: o que passa é o corte; A, se há queima ou corte ao
+ * alcance da lâmina: longe deles, uma leitura basta.
  */
 export const UNIFORMES_QUEIMA = {
   tQueima: { value: vazia() },
@@ -95,11 +101,16 @@ vec4 queimaEm(vec2 p) {
   if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return vec4(0.0);
   return texture2D(tQueima, q);
 }
-float sobraDaQueima(vec2 p) { return 1.0 - ${(1 - TOCO).toFixed(3)} * queimaEm(p).r; }
+float renteNoCorte(vec4 q) { return 1.0 - ${(1 - RENTE).toFixed(3)} * smoothstep(0.3, 0.7, q.b - q.g); }
+float sobraDaQueima(vec2 p) {
+  vec4 q = queimaEm(p);
+  return (1.0 - ${(1 - TOCO).toFixed(3)} * q.r) * renteNoCorte(q);
+}
 float afundaNaQueima(float sobra) { return ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
 float queimaSorte(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float florNaQueima(vec2 p) {
-  float q = queimaEm(p).r, sorte = 0.6 * queimaSorte(p);
+  vec4 t = queimaEm(p);
+  float q = max(t.r, t.b - t.g), sorte = 0.6 * queimaSorte(p);
   return q <= 0.0 ? 1.0 : smoothstep(sorte + 0.1, sorte + 0.4, 1.0 - q);
 }
 vec4 laminaNaQueima(vec2 p, out vec2 tom) {
@@ -112,14 +123,15 @@ vec4 laminaNaQueima(vec2 p, out vec2 tom) {
   if (queimaEm(p).a <= 0.0) return vec4(1.0, 1.0, 0.0, 1.0);
   float a = 6.2832 * queimaSorte(p + 3.7), sorte = queimaSorte(p);
   vec4 q = queimaEm(p + vec2(cos(a), sin(a)) * ${ESPALHA.toFixed(2)} * queimaSorte(p.yx));
-  if (q.g <= 0.0) return vec4(1.0, 1.0, 0.0, 1.0);
+  float rente = renteNoCorte(q);
+  if (q.g <= 0.0) return vec4(1.0, rente, 0.0, rente);
   float viva = 1.0 - q.g;
-  tom = vec2(q.g, q.b / q.g);
+  tom = vec2(q.g, min(1.0, q.b / q.g));
   if (sorte >= viva * 1.04 - 0.02) return vec4(0.0);
   // A que acaba de brotar é miúda, e a de beira tostada, mais baixa.
   float porte = mix(0.2, 1.0, smoothstep(sorte, sorte + 0.6, viva)) * mix(0.55, 1.0, smoothstep(0.55, 0.95, viva));
   porte = viva >= 0.98 ? 1.0 : porte;
-  return vec4(porte * mix(0.5, 1.0, porte), porte, 0.0, porte);
+  return vec4(porte * mix(0.5, 1.0, porte), porte * rente, 0.0, porte * rente);
 }
 `;
 
@@ -134,18 +146,23 @@ export const GLSL_QUEIMA_COR = `vec3 capimNaQueima(vec3 cor, vec2 tom, float alt
 `;
 
 /** Quem leva o estado do fogo à textura do capim. Só sobe quando um byte muda: a queimada fria passa dias parada. `sorteia`: o capim é o do Natural. */
-export function criarPinturaDoCapim(): (fogo: Fogo | null, sorteia?: boolean) => void {
+export function criarPinturaDoCapim(): (fogo: Fogo | null, sorteia?: boolean, corte?: { readonly versao: number; readonly mato: ReadonlySet<string> }) => void {
   /** Os bytes da pintura de agora, antes de ir à textura. */
   let rascunho = new Uint8Array(4), linhas = new Uint8Array(1);
-  return (fogo, sorteia = false) => {
+  /** A última pintura sem nada queimado: o capim cortado passa dias igual. */
+  let fria: { fogo: Fogo; versao: number } | null = null;
+  return (fogo, sorteia = false, corte) => {
     const caixa = UNIFORMES_QUEIMA.uQueimaCaixa.value;
     UNIFORMES_QUEIMA.uQueimaSorteia.value = Number(sorteia);
+    const mato = corte?.mato.size ? corte.mato : null;
+    if (fogo && mato && !fogo.nAtivos && fria?.fogo === fogo && fria.versao === corte!.versao) return;
+    fria = fogo && mato && !fogo.nAtivos ? { fogo, versao: corte!.versao } : null;
     let marcas = 0;
-    if (fogo?.nAtivos) {
+    if (fogo && (fogo.nAtivos || mato)) {
       const n = fogo.largura * fogo.altura;
       if (linhas.length !== n) [rascunho, linhas] = [new Uint8Array(n * 4), new Uint8Array(n)];
       rascunho.fill(0);
-      for (let i = 0; i < n; i++) {
+      if (fogo.nAtivos) for (let i = 0; i < n; i++) {
         const q = fogo.capimQueimado(i);
         if (q <= 0) continue;
         marcas++;
@@ -154,6 +171,13 @@ export function criarPinturaDoCapim(): (fogo: Fogo | null, sorteia?: boolean) =>
         rascunho[o] = Math.round(q * 255);
         rascunho[o + 1] = Math.round(falta * 255);
         rascunho[o + 2] = Math.round(falta * (1 - v * smoothstep(0, TOSTA, r)) * 255);
+        rascunho[o + 3] = rascunho[o];
+      }
+      for (const c of mato ?? []) {
+        const [x, z] = c.split(',').map(Number), i = { x: x - fogo.origem[0], y: z - fogo.origem[1] };
+        if (!fogo.dentro(i)) continue;
+        marcas++;
+        rascunho.fill(255, fogo.indice(i) * 4 + 2, fogo.indice(i) * 4 + 4);
       }
     }
     if (!fogo || !marcas) {
@@ -170,10 +194,10 @@ export function criarPinturaDoCapim(): (fogo: Fogo | null, sorteia?: boolean) =>
     }
     const dados = t.image.data as Uint8Array;
     let mudou = false;
-    // (o A sai do R: só se refaz com ele)
+    // (o A sai do R e do corte: só se refaz com eles)
     for (let i = 0; i < dados.length && !mudou; i++) mudou = (i & 3) < 3 && dados[i] !== rascunho[i];
     if (mudou) {
-      alargarMarca(rascunho, linhas, L, A, 0, 3, ALCANCE);
+      alargarMarca(rascunho, linhas, L, A, 3, 3, ALCANCE);
       dados.set(rascunho);
       t.needsUpdate = true;
     }

@@ -52,7 +52,8 @@ import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
-import { CURVA_FATOR, curvarPonto, direcaoLocal } from './curva_arvore';
+import { medirCortada, type MedidaCortada } from './arvore_cortada';
+import { CURVA_FATOR, curvarPonto, direcaoLocal, type CurvaArvore } from './curva_arvore';
 import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
@@ -515,11 +516,6 @@ export interface OpcoesPlanoFlora {
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
-   * VF1e: a árvore foi derrubada (`sim/corte`)? Ela perde o tronco, a copa, os frutos e os cogumelos do pé, e segue na lista da
-   * vegetação: o lugar dela continua ocupado, e nada em volta muda.
-   */
-  cortada?: (a: ArvoreMapa) => boolean;
-  /**
    * FL1: o fator do chão da mata (1 = o de antes; 2 e 3 somam a camada a
    * mais 1 e 2 vezes). Ausente: o vigente (`CHAO_MATA.fator`).
    */
@@ -685,6 +681,28 @@ export function troncoDePe(
     return Math.hypot(ax - bx, az - bz) / 2;
   };
   return { x: a.x, z: a.z, altura, raio: Math.min(...[0, 1, 2, 3].map((k) => meia((k * Math.PI) / 4))) };
+}
+
+const cortadasMedidas = new WeakMap<object, MedidaCortada>();
+/** VF1e: onde se corta a malha da espécie (`Troncos_<Espécie>_<n>`) e como ela deita; `null` sem os vértices. */
+export function medidaCortada(asset: AssetPlanoFlora, tronco: string): MedidaCortada | null {
+  const malha = asset.meshes[tronco];
+  if (!malha?.v || malha.v.length < 9) return null;
+  let m = cortadasMedidas.get(malha);
+  if (!m) cortadasMedidas.set(malha, (m = medirCortada({ v: malha.v }, Math.max(faixaYDaMalha(malha)?.[1] ?? 0, faixaYDaMalha(asset.meshes[tronco.replace('Troncos_', 'Folhas_')])?.[1] ?? 0), peDoTronco(malha)?.altura ?? 0)));
+  return m;
+}
+
+/** VF1e: como o plano desenha a árvore: as malhas, a altura da base, a escala (largura, altura), a cor e a curva do tronco. */
+export function arvoreDesenhada(asset: AssetPlanoFlora, a: ArvoreMapa, semente: number, chaoEm: (x: number, z: number) => number): { tronco: string; y: number; largura: number; altura: number; cor: number; curva: CurvaArvore | null } | null {
+  const esc = escolhaDaArvore(asset, a);
+  if (!esc) return null;
+  const inc = inclinacaoDaArvore((x, z) => aguaComBordaEm(x, z, semente), a.x, a.z) ?? tortaPeloVento(a.x, a.z, semente);
+  const c = inc && curvaDoTronco(asset, esc.par, inc, a.giro);
+  return {
+    tronco: esc.par.tronco, y: baseDoTronco(asset, esc, a, chaoEm), largura: esc.base * esc.fatorLargura, altura: esc.base * esc.fatorAltura,
+    cor: corDaArvore(a, Math.floor(a.x), Math.floor(a.z)), curva: c && { dx: c[0], dz: c[1], angulo: c[2], comprimento: c[3] },
+  };
 }
 
 /** Variantes que o asset traz para a espécie (`Troncos_Mata_0/1` → 2). */
@@ -943,7 +961,6 @@ export function planejarFlora(
         contagens.raiz++;
       }
     }
-    if (opcoes.cortada?.(a)) continue;
     itens.push({
       tipo: 'tronco',
       malha: par.tronco,
