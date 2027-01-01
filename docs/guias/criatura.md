@@ -225,7 +225,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
   Derrubada, a rota só volta às pedras depois de ela sair em terra; o bote volta na hora.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › **MATA**, contra uma árvore; e2e `montanha`; testes `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar` e `quina_da_falesia`.
+**Conferir:** ⚙ › TELEPORTE › **MATA**; e2e `montanha`; `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar`, `pulo_cai_onde_mirou` e `quina_da_falesia`.
 
 **Armadilhas:**
 

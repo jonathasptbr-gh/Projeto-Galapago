@@ -3,7 +3,7 @@ import type { Comandos } from './comandos';
 import { Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, type Limiares } from './gestos';
 import { direcaoNoChao } from './teclado';
 import { FOLGA_TOQUE_PX, toqueAtira } from './toque';
-import { type Vec2, add, distance, mul, v2 } from './vec';
+import { type Vec2, add, distance, mul, sub, v2 } from './vec';
 
 /**
  * JOYSTICK INVISÍVEL — o outro jeito de jogar com os dedos (docs/guias/criatura.md#joystick-invisível): os mesmos
@@ -25,6 +25,9 @@ export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'agor
   yaw(): number;
 };
 
+/** O `angulo` lê um ponto que o dedo puxa por um fio deste comprimento (px): o tremor dele, perto de onde tocou, não é um rumo novo. */
+const FIO_PX = 8;
+
 /** O tiro sem caminho sai para a frente dela, até onde ele alcança: isto (px) é mais longe que qualquer um. */
 const A_FRENTE_PX = 4096;
 
@@ -39,8 +42,8 @@ export function criarJoystick(
   let onde: Vec2 = v2(0, 0);
   /** Foi este joystick que a pôs a andar, e a correr. */
   let dirigia = false, corria = false;
-  /** O ângulo do dedo que anda com o "para cima" da tela, à direita positivo. */
-  let angulo = 0;
+  /** O ponto que o dedo que anda puxa pelo fio. */
+  let firme: Vec2 = v2(0, 0);
 
   const frente = (): Vec2 | null => {
     const corpo = comandos.corpo();
@@ -70,7 +73,8 @@ export function criarJoystick(
     const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
     if (anda.gestos.desenhando() && longe > beira) {
       const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
-      angulo = Math.atan2(onde.x - de.x, de.y - onde.y);
+      const puxa = distance(onde, firme);
+      if (puxa > FIO_PX) firme = add(onde, mul(sub(firme, onde), FIO_PX / puxa));
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - de.x, de.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
@@ -95,7 +99,7 @@ export function criarJoystick(
     baixar(id, p, t) {
       if (!anda.gestos.ativo()) le.mundo.baixou(p);
       anda.gestos.iniciar(id, p, t);
-      onde = { ...p };
+      onde = firme = { ...p };
     },
     mover(id, p, t) {
       anda.gestos.mover(id, p, t);
@@ -141,7 +145,11 @@ export function criarJoystick(
     conduz: () => anda.gestos.desenhando(),
     planejando: () => false,
     fim: () => null,
-    angulo: () => (dirigia ? angulo : null),
+    /** O do dedo que anda com o "para cima" da tela, à direita positivo; parado o tremor. */
+    angulo() {
+      const de = anda.gestos.inicio();
+      return dirigia ? Math.atan2(firme.x - de.x, de.y - firme.y) : null;
+    },
     perdidos: () => 0,
   };
 }

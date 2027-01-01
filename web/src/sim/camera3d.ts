@@ -46,6 +46,8 @@ export const GIRO_NA_MAO_PX = 6;
 export const MAO_ESPERA_S = 3;
 /** Quanto o dedo do joystick muda de ângulo na tela para a vista ter um rumo novo a buscar. */
 export const DEDO_MUDA = (15 * Math.PI) / 180;
+/** Parada por menos que isto (s), o dedo é o mesmo: o que treme na beira do ponto em que tocou liga e desliga a marcha. */
+const DEDO_PAROU_S = 0.5;
 /** Até este ângulo com o "para cima" a vista busca o rumo inteiro; daí a `DEDO_ATRAS`, cada vez menos, e dali para trás, nada. */
 const DEDO_LADO = (60 * Math.PI) / 180;
 const DEDO_ATRAS = (120 * Math.PI) / 180;
@@ -92,6 +94,8 @@ export class CameraAuto {
   /** O ângulo do dedo do joystick que deu o rumo em curso, e o yaw que ele pede. */
   private dedo: number | null = null;
   private yawDoDedo = 0;
+  /** Há quanto tempo (s) o dedo não a leva. */
+  private paradoS = 0;
   /** A mão acabou de girar a vista: o dedo como está já tem o rumo dele. */
   private dedoDeAgora = false;
 
@@ -137,7 +141,9 @@ export class CameraAuto {
     if (this.naMao && (this.maoS -= dt) <= 0) this.tracoNovo();
     const agora = this.dedoDeAgora;
     this.dedoDeAgora = false;
-    if (angulo === null) return (this.dedo = null);
+    this.paradoS = angulo === null ? this.paradoS + dt : 0;
+    if (this.paradoS > DEDO_PAROU_S) this.dedo = null;
+    if (angulo === null) return null;
     if (this.dedo === null) this.esperar();
     if (agora) {
       this.dedo = angulo;

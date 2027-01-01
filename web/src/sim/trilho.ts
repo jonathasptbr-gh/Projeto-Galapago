@@ -17,9 +17,6 @@ export interface Trilho {
   deLado: number;
   /** Quanto (px) ela ainda anda antes de procurar outra ponte. */
   falta: number;
-  /** Quanto (px) ela andaria desde que avançou pela última vez, e até onde tinha ido. */
-  sem: number;
-  ate: number;
 }
 
 /** Até onde (m) o trilho vai: a margem de lá do rio que se atravessa. */
@@ -28,11 +25,14 @@ export const TRILHO_M = 16;
 export const VIRA = Math.cos((25 * Math.PI) / 180);
 /** A volta mais comprida (m) que ela dá sozinha; além dela, para e espera o dedo. */
 export const VOLTA_MAX_M = 10;
-/** Quanto (m) ela anda entre uma procura de ponte e outra, e depois de largar a que não alcançou. */
+/** Quanto (m) ela anda entre uma procura de ponte e outra. */
 export const PROCURA_M = 0.25;
-export const LARGOU_M = 4;
-/** Em cima da ponte: o cosseno (60°) até onde o dedo ainda segue ao longo dela, e quanto tempo (s) ele aponta para fora até ela descer. */
+/**
+ * Em cima da ponte: o cosseno (60°) até onde o dedo a leva ao longo dela, e o de onde ele a deixa de levar (72°): o que treme
+ * entre os dois não liga e desliga a marcha. `DE_LADO_S`: quanto tempo (s) ele aponta para fora até ela descer.
+ */
 const AO_LONGO = 0.5;
+const AO_LONGO_FICA = Math.cos((72 * Math.PI) / 180);
 export const DE_LADO_S = 0.6;
 /** Quanto (m) o trilho passa da ponta da ponte. */
 const ALEM_M = 2;
@@ -42,10 +42,10 @@ export function reto(p: Vec2, u: Vec2, atras: number, adiante: number): Vec2[] {
   return [sub(p, mul(u, atras)), add(p, mul(u, adiante))];
 }
 
-/** De pé na ponte `t` (na de pedras, no apoio `k`), o trilho por ela para o lado do dedo; `null` se ele aponta para fora. */
-export function pelaPonte(t: Colisor, k: number, p: Vec2, u: Vec2, pxPorM: number): Vec2[] | null {
+/** De pé na ponte `t` (na de pedras, no apoio `k`), o trilho por ela para o lado do dedo; `null` se ele aponta para fora. `vinha`: já ia por ela. */
+export function pelaPonte(t: Colisor, k: number, p: Vec2, u: Vec2, pxPorM: number, vinha: boolean): Vec2[] | null {
   const eixo = normalized(sub(t.b, t.a)), ao = dot(u, eixo), vai = ao < 0 ? -1 : 1;
-  if (Math.abs(ao) < AO_LONGO) return null;
+  if (Math.abs(ao) < (vinha ? AO_LONGO_FICA : AO_LONGO)) return null;
   const por: Vec2[] = [];
   if (t.passos) for (let j = k + vai; j >= 0 && j < apoios(t); j += vai) por.push({ ...apoio(t, j) });
   else por.push({ ...(vai < 0 ? t.a : t.b) });

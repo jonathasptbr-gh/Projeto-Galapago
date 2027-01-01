@@ -85,7 +85,8 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
     if (caminho.noJoystick()) {
       const yaw = auto.rumoDoDedo(dt, caminho.gesto()?.angulo() ?? null, rig.yaw);
-      virar(yaw === null ? auto.assentar(dt, perto, calma)
+      // A caminho de tronco ou pedra, e em cima, a vista espera: virá-la viraria o rumo do dedo, e a poria na água.
+      virar(yaw === null || corpo.emTravessia() ? auto.assentar(dt, perto, calma)
         : auto.giro(dt, { dx: -Math.sin(yaw) * LONGE_PX, dz: -Math.cos(yaw) * LONGE_PX, ndcX: 0, desenhando: false, altura: rig.height, yaw: rig.yaw, perto, calma }));
       return;
     }

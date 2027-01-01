@@ -79,7 +79,7 @@ import {
 } from './contato';
 import { ESPERA_M, atrair } from './atracao_travessia';
 import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
-import { DE_LADO_S, LARGOU_M, PROCURA_M, TRILHO_M, type Trilho, VIRA, VOLTA_MAX_M, pelaPonte, reto } from './trilho';
+import { DE_LADO_S, PROCURA_M, TRILHO_M, type Trilho, VIRA, VOLTA_MAX_M, pelaPonte, reto } from './trilho';
 import { BEIRA_MOLHADA_M, ENTRADA_M, PARTIDA_M, type Rumo, aoLongo, apoio, apoios, eMargem, pedraEm, pisa, pontoNaAgua, pousoNoApoio, rumoNaTravessia } from './travessia';
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
@@ -659,7 +659,7 @@ export class Corpo {
     if (comecou) this._comecarDireta();
     this.trote = marcha === 'trote' || this._sprint;
     if (marcha === 'trote') this._largarTrilho();
-    else this._trilho ??= { rumo: ZERO(), preso: false, subiu: false, deLado: 0, falta: 0, sem: 0, ate: 0 };
+    else this._trilho ??= { rumo: ZERO(), preso: false, subiu: false, deLado: 0, falta: 0 };
     // na livre não há embalo de corrida: ela não esbarra nem desliza ao parar
     if (!this.trote) this._sprintCaudaT = 0;
     // e o que ela já trazia (do caminho, até de um bote) cai aos poucos
@@ -2105,7 +2105,8 @@ export class Corpo {
       if (!k.ponte || k.tipo !== 'tronco' || k === this._ponteSaida) continue;
       const t = tNoEixo(novo, k);
       if (t <= 0 || t >= 1) continue;
-      if (distanciaAoEixo(novo, k) > Math.max(k.raio + lim.raioCorpo * px, dist)) continue;
+      // No trilho, só já cabendo em cima: de mais longe ela desceria no passo seguinte.
+      if (distanciaAoEixo(novo, k) > Math.max(k.raio + lim.raioCorpo * px, this._trilho ? 0 : dist)) continue;
       if (!this._podePonte(k, px)) continue;
       this._naPonte = k;
       this.eventos.push('ponte:sobe');
@@ -3607,6 +3608,11 @@ export class Corpo {
     this.pos = novo;
   }
 
+  /** Ela está em cima de um tronco-ponte ou de uma travessia, ou a direção a leva a um? */
+  emTravessia(): boolean {
+    return this._naPonte !== null || !!this._trilho?.preso;
+  }
+
   /**
    * Um passo da marcha LIVRE (o joystick): a velocidade e a direção são as do dedo, e ela as anda como se anda um
    * caminho, pelo trilho. Não há contorno, pulo nem ponte escritos aqui: são os de `_avancarRota`.
@@ -3648,7 +3654,7 @@ export class Corpo {
     if (!this._temTrilha() || dot(u, t.rumo) < VIRA) {
       t.rumo = u;
       t.preso = false;
-      t.falta = t.sem = t.ate = 0;
+      t.falta = 0;
       this._largarDesvio();
       this._largarSaida();
       this._deslizeC = null;
@@ -3659,7 +3665,7 @@ export class Corpo {
     if (this.noAr()) return true;
     const ponte = this._naPonte;
     if (ponte) {
-      const k = ponte.passos ? this._apoioPedra : 0, por = pelaPonte(ponte, k, base, u, px);
+      const k = ponte.passos ? this._apoioPedra : 0, por = pelaPonte(ponte, k, base, u, px, t.deLado === 0);
       t.deLado = por ? 0 : t.deLado + dt;
       // O dedo que passa de lado não a joga na água; o que fica, sim.
       if (!por && t.deLado < DE_LADO_S && !(ponte.passos && eMargem(ponte, k))) {
@@ -3678,7 +3684,7 @@ export class Corpo {
       const perdeu = (this._barrado && !this._deslizeC) || this._saida?.length === 0;
       if (!t.subiu && !perdeu && this.totalRota - this.rotaT > 2 * px) return true;
       t.preso = false;
-      t.falta = t.subiu ? 0 : LARGOU_M * px;
+      t.falta = 0;
       this._largarSaida();
       this._porTrilho(reto(base, u, 0, longe));
     }
@@ -3686,12 +3692,8 @@ export class Corpo {
     const contorna = this._deslizeC !== null || this._desvios > 0;
     const s = dot(sub(base, this.rota[0]), normalized(sub(this.rota[1], this.rota[0])));
     const segue = contorna || s < this.rotaT - 1;
-    // Sem avançar no rumo o que andaria em `rodeia_m`, ela procura a saída.
-    t.sem = segue && this.rotaT <= t.ate + 1 ? t.sem + this._marchaGuiada * dt : 0;
-    if (!t.sem) t.ate = segue ? this.rotaT : 0;
     if (!segue) t.rumo = u;
     this._porTrilho(reto(base, u, segue ? s : 0, longe), segue);
-    this._contornoPx = Math.max(this._contornoPx, t.sem);
     t.falta -= this._vel * dt;
     if (contorna || t.falta > 0) return true;
     t.falta = PROCURA_M * px;

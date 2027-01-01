@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import acoes from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import { colisoresDe } from '../src/sim/contato';
+import { CameraAuto } from '../src/sim/camera3d';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
-import { type Vec2, distance, sub, v2 } from '../src/sim/vec';
+import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
 import { Mesa } from './apoio/mesa';
 
 const { limiares: L, joystick: J } = gestosJson;
@@ -48,6 +49,30 @@ class Dedos extends Mesa {
   andando(dx = RAIO, dy = 0): this { this.descer(); this.arrastar(dx, dy); return this; }
 }
 const pediu = (m: Mesa, nome: string): number => m.pedidos.filter((p) => p === nome).length;
+
+describe('o ângulo que a CÂMERA AUTO lê', () => {
+  it('o dedo que treme onde está, também perto de onde tocou, não dá rumo novo; o que muda de verdade, dá', () => {
+    for (const longe of [L.toque_max_px + 2, 22, 30, 60]) for (const graus of [0, 30, 60, 90, -120]) for (const treme of [3, 5]) {
+      const m = new Dedos(), a = (graus * Math.PI) / 180, auto = new CameraAuto(true);
+      m.descer();
+      m.arrastar(Math.sin(a) * longe, -Math.cos(a) * longe);
+      const no = { ...m.dedo };
+      let virou = 0, pedido: number | null = null, rumos = 0;
+      for (let k = 0; k < 900; k++) {
+        m.dedo = v2(no.x + treme * Math.sin(k * 0.31), no.y + treme * Math.sin(k * 0.23 + 1));
+        m.caminho.mover(1, m.dedo, m.ms);
+        m.quadro();
+        const yaw = auto.rumoDoDedo(1 / 60, m.caminho.angulo(), virou);
+        if (yaw !== null && yaw !== pedido) rumos++;
+        virou = pedido = yaw ?? virou;
+      }
+      expect(rumos, `${longe} ${graus} ${treme}`).toBeLessThanOrEqual(3);
+      m.arrastar(-Math.sin(a) * (longe + 40), Math.cos(a) * (longe + 40));
+      m.quadro();
+      expect(Math.abs(wrapPi(m.caminho.angulo()! - a))).toBeGreaterThan(2.5);
+    }
+  });
+});
 
 describe('o primeiro dedo', () => {
   it('dá a direção de onde tocou, do passo na beira ao trote no raio, e não passa disso', () => {

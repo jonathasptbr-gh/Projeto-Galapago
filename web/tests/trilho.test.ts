@@ -96,8 +96,31 @@ describe('o contorno', () => {
     const parada = { ...c.pos };
     levar(c, mundo, LESTE, 5);
     expect(distance(c.pos, parada)).toBeLessThan(2);
+    // virá-lo um pouco já recomeça a procura
+    const d = corpo(parada);
+    levar(d, mundo, LESTE, 5);
+    const ali = { ...d.pos };
+    levar(d, mundo, rumo(40), 3);
+    expect(distance(d.pos, ali)).toBeGreaterThan(PX);
     levar(c, mundo, v2(-1, 0), 2);
     expect(parada.x - c.pos.x).toBeGreaterThan(3 * PX);
+  });
+  it('correndo, a batida na árvore a balança e não a para: ela contorna e segue', () => {
+    for (const fora of [-0.1, 0, 0.1]) {
+      const mundo = plano([arvore(16, 20 + fora)]), c = corpo(m(10, 20));
+      levar(c, mundo, LESTE, 0.5);
+      c.comandar({ acao: 'segurar' }, mundo, []);
+      const r = levar(c, mundo, LESTE, 6, () => c.pos.x > 22 * PX);
+      expect([r.eventos.some((e) => e.startsWith('esbarrao')), c.correndo(), r.parada < 0.3, r.inverteu], `${fora}`).toEqual([true, true, true, 0]);
+      // (a batida no traço a deixa a um terço da marcha por um instante)
+      let menor = Infinity;
+      const g = corpo(m(10, 20));
+      levar(g, mundo, LESTE, 0.5);
+      g.comandar({ acao: 'segurar' }, mundo, []);
+      while (g.pos.x < 20 * PX) { const de = { ...g.pos }; levar(g, mundo, LESTE, 0.1); menor = Math.min(menor, distance(g.pos, de)); }
+      expect(menor).toBeGreaterThan(0.1 * acoesJson.mover.velocidade);
+      expect(r.fim.x / PX).toBeGreaterThan(21.9);
+    }
   });
   it('soltar no meio do contorno a para na hora, e o dedo que gira é seguido', () => {
     const mundo = plano([arvore(14, 20)]), c = corpo(m(12, 20));
@@ -150,11 +173,12 @@ describe('o tronco-ponte', () => {
   const tronco: Colisor = { tipo: 'tronco', a: m(18, 20), b: m(26, 20), raio: 0.2 * PX, altura: 0.4, ponte: true };
   const cena = (): Mundo => plano([tronco], [19.5, 24.5]);
   it('com o dedo torto, ao lado ou devagar, ela sobe e atravessa a seco, nos dois sentidos', () => {
-    for (const volta of [false, true]) for (const graus of [-10, 0, 10]) for (const fora of [-0.6, 0, 0.6]) for (const quanto of [0.4, 1]) {
+    for (const volta of [false, true]) for (const graus of [-15, -10, 0, 10, 15]) for (const fora of [-0.6, 0, 0.6]) for (const quanto of [0.4, 0.7, 1]) {
       const c = corpo(m(volta ? 29 : 15, 20 + fora)), g = rumo(volta ? 180 + graus : graus), r = levar(c, cena(), v2(g.x * quanto, g.y * quanto), 14, () => (volta ? c.pos.x < 17 * PX : c.pos.x > 27 * PX));
       const q = `${volta} ${graus} ${fora} ${quanto}`;
       expect(volta ? 17 * PX - c.pos.x : c.pos.x - 27 * PX, q).toBeGreaterThan(0);
-      expect([r.molhou, r.eventos.includes('ponte:sobe')], q).toEqual([false, true]);
+      // Uma subida só: quem entra torta não desce no meio do pulo nem atravessa sem estar em cima.
+      expect([r.molhou, r.eventos.filter((v) => v.startsWith('ponte'))], q).toEqual([false, ['ponte:sobe', 'ponte:desce']]);
     }
   });
   it('em cima dele, voltar o dedo a traz de volta; de passagem para o lado ela fica; de lado de vez, ela desce', () => {
@@ -163,6 +187,8 @@ describe('o tronco-ponte', () => {
     expect([volta.molhou, a.pos.x < 17 * PX]).toEqual([false, true]);
     const [b, wb] = noMeio();
     expect(levar(b, wb, v2(0, 1), 0.4).molhou).toBe(false);
+    // de lado outra vez, depois de voltar ao eixo: a conta recomeça
+    expect(levar(b, wb, LESTE, 0.1).molhou || levar(b, wb, v2(0, 1), 0.4).molhou).toBe(false);
     expect(levar(b, wb, LESTE, 5, () => b.pos.x > 27 * PX).molhou).toBe(false);
     const [d, wd] = noMeio();
     expect(levar(d, wd, v2(0, 1), 2).molhou).toBe(true);
@@ -170,6 +196,22 @@ describe('o tronco-ponte', () => {
     e.dirigir(v2(0, 0));
     for (let t = 0; t < 2; t += DT) e.passo(DT, we, []);
     expect(e._naPonte).not.toBeNull();
+  });
+  it('em cima dele, o dedo que treme no limite do "ao longo" não a faz andar aos soluços', () => {
+    for (const [meio, treme] of [[60, 3], [58, 6], [62, 6]]) {
+      const c = corpo(m(15, 20)), w = cena();
+      levar(c, w, LESTE, 6, () => c.pos.x > 20.5 * PX);
+      let trocas = 0, andava = true;
+      for (let t = 0; t < 3 && c.pos.x < 24 * PX; t += DT) {
+        const x = c.pos.x;
+        c.dirigir(rumo(meio + treme * Math.sin(t * 15)), 'livre');
+        c.passo(DT, w, []);
+        const anda = Math.abs(c.pos.x - x) > 0.1;
+        if (anda !== andava) trocas++;
+        andava = anda;
+      }
+      expect(trocas, `${meio}`).toBeLessThan(3);
+    }
   });
   it('quem segue a margem, ou nada longe dele, não é puxado', () => {
     for (const [x, y, u] of [[18.5, 14, v2(0, 1)], [15, 32, LESTE]] as const) {
@@ -186,7 +228,7 @@ describe('no mundo de verdade', () => {
   const livre = (w: Mundo, p: Vec2): boolean => w.bloqueio(w.celulaDe(p), SUPERFICIE) === '' && !w.falesiaEm(p) && !colisoresDe(w).perto(p, p, 64).some((c) => distanciaAoEixo(p, c) < c.raio + 0.5 * PX);
   const encosta = (s: number): [number, number] => { const c = primeiraMontanha(s); return [c.x + RAIO_MACICO / 2, c.z]; };
   // Com a direção sem ajuda, ela parava em mais da metade das idas da mata, e em 5 de cada 6 da montanha.
-  it.each([['mata', 42, 0], ['mata', 7, 0], ['barranco', 42, 0.1], ['barranco', 7, 0.1], ['montanha', 7, 0.2]] as const)('%s, semente %i: para pouco e não treme', (onde, s, para) => {
+  it.each([['mata', 42, 0], ['mata', 7, 0], ['barranco', 42, 0.1], ['barranco', 7, 0.1], ['montanha', 7, 0.2], ['montanha', 42, 0.2]] as const)('%s, semente %i: para pouco e não treme', (onde, s, para) => {
     MONTANHA.ligada = true;
     const [x, z] = onde === 'montanha' ? encosta(s) : onde === 'mata' ? [120, 150] : lugares('barranco', s, 1)[0];
     const { mundo } = chaoEmVolta(x, z, s), r = new Rng(s);
