@@ -32,7 +32,7 @@ describe('sob a água só o leito', () => {
 
   it('a terra se calcula onde o leito não cobre tudo e onde a pisada, a clareira ou a trilha da montanha a leem', () => {
     const conta = /float terraAqui = ([^;]+);/.exec(f)![1];
-    const g = new Glsl(`float alvo(float dentroAgua, float noMonte, vec4 sp, float gramaBruta, float vTrilhaChao) { return ${conta}; }`);
+    const g = new Glsl(`float alvo(float noFundo, float noMonte, vec4 sp, float gramaBruta, float vTrilhaChao) { return ${conta}; }`);
     const terra = (dentro: number, monte: number, pisada = 0, grama = 0, trilha = 0): number =>
       g.funcao<number>('alvo')(dentro, monte, [0, 0, 0, pisada], grama, trilha);
     for (const monte of [0, 0.5, 1]) {

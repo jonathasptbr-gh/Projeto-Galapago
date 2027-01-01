@@ -980,6 +980,10 @@ ${GLSL_CORPO_REFLETIDO}`,
       tracoMargem = dMargem;
 #endif
 #endif
+#ifndef AGUA_PLANA
+      // Rente à margem a lâmina é um filme: quase não espelha o céu, e o chão de fora segue nela com a mesma cor.
+      aguaEspelha.x *= mix(smoothstep(-0.1, 0.5, dMargem), 1.0, aguaDeSempre);
+#endif
       // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
       float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
       float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);

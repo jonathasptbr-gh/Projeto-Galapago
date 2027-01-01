@@ -370,7 +370,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 corBioma = vec3(0.0);
         // O que a terra da beira e o leito dividem. No chão seco (vBeiraAgua = 0) nada disto pesa.
         bool haBeira = NO_QUADRADO(vBeiraAgua) > 0.001;
-        float distTerra = ${MARGEM_MAX.toFixed(1)}, naBeira = 0.0, bvMicro = 0.0, bvMedio = 0.0, dentroAgua = 0.0;
+        float distTerra = ${MARGEM_MAX.toFixed(1)}, naBeira = 0.0, bvMicro = 0.0, bvMedio = 0.0, dentroAgua = 0.0, noFundo = 0.0;
         float seixo = 0.0, praia = 0.0, barranco = 0.0, nascente = 0.0, varzea = 0.0;
         float laje = 0.0, lajeT1 = 0.5, lajeT2 = 0.5, fenda = 0.0;
         float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
@@ -391,6 +391,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         }
         dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + bvMedio / ${MARGEM_MAX.toFixed(1)} + (rb2 - 0.5) * 0.08);
         seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
+        // O chão da margem segue água adentro e vira o fundo aos poucos: a beira e o fundo são um terreno só.
+        noFundo = leitoNoFundo(dAguaBruta + bvMedio, rb1, rb2);
         // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
         // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
         // L6 (B11): a curva vem por vértice e muda devagar ao longo do rio —
@@ -409,7 +411,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         }
         }
         // DS25: sob a água o leito cobre a cor inteira, e a terra só se calcula onde aparece.
-        float terraAqui = 1.0 - dentroAgua;
+        float terraAqui = 1.0 - noFundo;
         if (NO_QUADRADO(terraAqui) > 0.0) {
         vec4 pesoBase = vPesosBioma / max(dot(vPesosBioma, vec4(1.0)), 1e-4);
         // Rocha pela encosta: a normal suave do chão (a do vértice) decide;
@@ -513,7 +515,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // CB2: a praia entra numa faixa de ao menos ~0,45 u (antes, na praia
         // estreita, ~0,16 u: um degrau do cascalho claro para a terra úmida).
         float naPraia = (1.0 - smoothstep(largPraia * mix(0.45, 0.7, cascalho), largPraia + 0.25, distTerra + (rb2 - 0.5) * 0.5 + lamaBorda * 0.5)) * praiaPeso;
-        float ondePraia = naPraia * praiaNaBeira;
+        // Onde há lama a areia cede: a casca de lama acaba no chão da mesma cor.
+        float ondePraia = naPraia * praiaNaBeira * (1.0 - areiaCede(distTerra, hAgua, vMargemAgua.y, mancha, lamaBorda));
         if (NO_QUADRADO(ondePraia) > 0.0) {
         vec3 corPraia = uPraia * (0.8 + 0.34 * smoothstep(0.3, 0.75, seixo)) * luzBioma;
         // L6 (B11): grão e areia úmida em manchas — a praia lia chapada.
@@ -580,7 +583,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
         // escurecer pela profundidade são da lâmina (absorção), não daqui.
-        if (NO_QUADRADO(dentroAgua) > 0.0) {
+        if (NO_QUADRADO(noFundo) > 0.0) {
         float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
         limo = max(limo, nascente * 0.8);
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
@@ -593,9 +596,9 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         vec3 corLajeLeito = mix(uLajeEscura, uLaje, 0.25 + 0.4 * lajeT2) * (1.0 - 0.35 * fenda) * luzBioma;
         corLajeLeito = mix(corLajeLeito, uLeitoLimo * 0.8 * luzBioma, limo * 0.3);
         corLeito = mix(corLeito, corLajeLeito, laje * 0.85);
-        corBioma = mix(corBioma, corLeito, dentroAgua);
-        pisoVerde *= 1.0 - dentroAgua;
+        corBioma = mix(corBioma, corLeito, noFundo);
         }
+        pisoVerde *= 1.0 - dentroAgua;
         leitoMarca = mix(${ALFA_CHAO}, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma;
       }`;
@@ -725,8 +728,8 @@ const PISADA_NA_MONTANHA = [
 ] as const;
 /** DS25: na montanha a pisada, a clareira e a trilha levam a cor do chão de lá (`mtCascalho`, `mtClareira`), também dentro da água: onde há uma delas, a terra se calcula. */
 const PISADA_NO_LEITO = [
-  'float terraAqui = 1.0 - dentroAgua;',
-  'float terraAqui = 1.0 - dentroAgua + noMonte * (step(0.1, sp.a) + gramaBruta + vTrilhaChao);',
+  'float terraAqui = 1.0 - noFundo;',
+  'float terraAqui = 1.0 - noFundo + noMonte * (step(0.1, sp.a) + gramaBruta + vTrilhaChao);',
 ] as const;
 /** O relevo das placas na luz: a normal inclina, o chão continua plano, e a neve o cobre. */
 const NORMAL_DA_LAJE = `#include <normal_fragment_begin>

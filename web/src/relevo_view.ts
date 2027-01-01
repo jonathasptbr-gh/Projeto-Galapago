@@ -253,6 +253,9 @@ const BORDA_RUIDO = 0.2;
  */
 const BORDA_CASCA_CLARA = 1.12;
 
+/** Da linha d'água para dentro (u), onde o chão da margem começa a virar o fundo e onde já é só fundo. */
+export const LEITO_ENTRA = [0.06, 0.95] as const;
+
 /**
  * A8c: lama da beira dos rios com corpo. A casca lê também a beira do chão
  * do relevo (`beiraAgua`, 0 seco, 1 na linha d'água, acima de 1 sob a água)
@@ -275,18 +278,29 @@ float lamaBordaRuido(sampler2D detalhe, vec2 xz) {
   return (texture2D(detalhe, xz * 0.47 + vec2(0.17, 0.83)).r - 0.5) * 0.7 +
     (texture2D(detalhe, xz * 1.37 + vec2(0.59, 0.31)).r - 0.5) * 0.3;
 }
-float lamaBordaBeira(float dist, float altura, float causa, float mancha, float borda) {
-  float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
-  if (c <= 0.0) return 0.0;
+float lamaFaixa(float dist, float altura, float mancha, float borda) {
   // A faixa em que o nível oscila (até a cheia), recortada.
   float zona = 1.0 - smoothstep(0.04, 0.12, altura + (mancha - 0.5) * 0.12 + borda * 0.16);
   // No plano, some antes dos 2 u que o chão lê, recortada (sem linha paralela).
-  return c * zona * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
+  return zona * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
 }
-// Toda lama entra na água só até ~0,35 u, recortada, sem faixa limpa na beira:
-// 1 em terra, 0 dali para dentro. O fundo é do leito.
+float lamaBordaBeira(float dist, float altura, float causa, float mancha, float borda) {
+  float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
+  return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
+}
+// Quanto a areia cede à lama: começa antes da lama aparecer, e onde a casca dela acaba o chão já tem a mesma cor.
+float areiaCede(float dist, float altura, float causa, float mancha, float borda) {
+  return smoothstep(0.0, 0.1, causa) * smoothstep(0.0, 0.42, causa + (mancha - 0.5) * 0.3 + borda * 0.4) * lamaFaixa(dist, altura, mancha, borda);
+}
+// A casca acaba logo depois da linha d'água, onde o chão ainda tem a cor da margem (leitoNoFundo): o corte dela não se vê.
+// 1 em terra, 0 dali para dentro.
 float relevoLamaEntra(float beira, float mancha) {
-  return 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, (beira - 1.0) * 2.0);
+  return 1.0 - smoothstep(0.02 + 0.06 * mancha, 0.2, (beira - 1.0) * 2.0);
+}
+// Quanto do chão sob a água já é o fundo: 0 na linha d'água, onde ele ainda é o chão da margem, e 1 no fundo. dentro é a
+// distância (u) água adentro; os dois ruídos entortam a passagem, e nenhuma linha acompanha a margem.
+float leitoNoFundo(float dentro, float largo, float fino) {
+  return smoothstep(${LEITO_ENTRA[0].toFixed(2)}, ${LEITO_ENTRA[1].toFixed(2)}, dentro + (largo - 0.5) * 0.5 * smoothstep(0.1, 0.5, dentro) + (fino - 0.5) * 0.12);
 }
 float relevoLamaBeira(float beira, float altura, float causa, float mancha, float borda) {
   if (beira < 0.001 || beira > 1.2) return 0.0;
@@ -531,14 +545,16 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // nessa cor e escurece para o miolo, em vez de um degrau de ~20%.
       float relevoMiolo = smoothstep(0.3, 0.8, relevoBeiraL);
       relevoCorBeira *= mix(${BORDA_CASCA_CLARA.toFixed(2)}, 1.0, relevoMiolo);
-      vec3 relevoCorLama = mix(uRelevoCorLama, relevoCorBeira, smoothstep(0.0, 0.25, relevoBeiraL)) * (0.8 + 0.4 * relevoGrao);
+      // Rente à água toda lama, a do banhado e a da chuva também, é a terra da beira, que segue no fundo.
+      float relevoRente = 1.0 - smoothstep(0.0, 0.5, relevoDistBeira);
+      vec3 relevoCorLama = mix(uRelevoCorLama, relevoCorBeira, max(relevoRente, smoothstep(0.0, 0.25, relevoBeiraL))) * (0.8 + 0.4 * relevoGrao);
       // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta),
       // só no miolo (CB2: na borda o escurecido lia como contorno).
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
       // Sob o gramado a lama tem a cor do piso, molhada: entre as lâminas ela não lê como terra exposta. Fica marrom na
       // beira, na clareira, na trilha e onde a pata bateu, e chega ao verde em degradê.
       float relevoGramado = vRelevoPiso.z * smoothstep(0.15, 0.8, texture2D(tMascaraGrama, relevoUv).r + (relevoGrao - 0.5) * 0.3)
-        * (1.0 - smoothstep(0.0, 0.25, relevoBeiraL)) * (1.0 - 0.7 * smoothstep(0.1, 0.55, relevoSp.a));
+        * (1.0 - relevoRente) * (1.0 - smoothstep(0.0, 0.25, relevoBeiraL)) * (1.0 - 0.7 * smoothstep(0.1, 0.55, relevoSp.a));
       if (relevoGramado > 0.0 && relevoCobreL > 0.0) {
         relevoGramado *= 1.0 - estiloTerraFaixas(vRelevoXZ).y * vRelevoPiso.w;
         float relevoQuente = estiloQuente(vRelevoXZ) * (1.0 + vRelevoPiso.x) + vRelevoPiso.y * ${TOM_MAXIMO.toFixed(1)};

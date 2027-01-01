@@ -104,7 +104,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
   - **A poça** tem a dela, mais azul e com mais reflexo: rasa demais, a clara não se veria. A água turva usa outra curva.
   - **A cheia**, e a cratera ao lado da água, levam a cor do rio ou do lago mais perto, que passa à da poça de 1 a 4 u da beira (`campoDaCorDoRio`).
 - **Refração:** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar. A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`).
-- **O fundo é o leito:** a lama do banhado e a da chuva, como a da beira, param até ~0,35 u água adentro (`relevoLamaEntra`). Mais fundo, apareciam em manchas de borda reta e escureciam o lago.
+- **O fundo é o mesmo terreno da margem** (operador): o chão de fora segue água adentro e vira o fundo aos poucos, até ~1 u (`leitoNoFundo`). A casca de lama acaba logo após a linha (`relevoLamaEntra`), já na cor do chão. Rente à margem a lâmina quase não espelha o céu.
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo. **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz fraca só no raso da beira (na poça, também no fundo), mais fraca junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 - **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `agua_menor` (a refração e a cor que o fundo atravessa) e `agua_medicao` (a cáustica).

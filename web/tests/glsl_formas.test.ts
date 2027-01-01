@@ -56,18 +56,18 @@ describe('a lama e a casca do chão', () => {
 
     it('em terra, longe e rente, ela é a de sempre; do raso ao meio do lago, o fundo é o leito', () => {
       for (const mancha of [0, 0.5, 1]) {
-        for (const beira of [0, 0.0005, 0.001, 0.3, 0.9, 1, 1.03]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(1);
-        for (const beira of [1.19, 1.2, 1.21, 1.6, 2, 40]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(0);
+        for (const beira of [0, 0.0005, 0.001, 0.3, 0.9, 1, 1.01]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(1);
+        for (const beira of [1.1, 1.19, 1.2, 1.21, 1.6, 2, 40]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(0);
       }
     });
 
-    it('a da beira, com causa, segue por baixo da linha até onde ia', () => {
-      expect(umidade(1.05, 0.5, 1, 0)).toBeCloseTo(0.85, 6);
-      expect(umidade(1.05, 0.5, 1, 1)).toBe(1);
+    it('a da beira, com causa, passa inteira pela linha da água', () => {
+      expect(umidade(1.02, 0.5, 1, 0)).toBeCloseTo(0.85, 6);
+      expect(umidade(1.02, 0.5, 1, 1)).toBe(1);
     });
 
     it('a pata lê o mesmo corte', () => {
-      conferir(grade([0, 0.5, 1, 1.08, 1.1, 1.13, 1.17, 1.19, 1.3, 2]), (beira) => umidade(beira, 0.5), lamaEntra, 1e-6);
+      conferir(grade([0, 0.5, 1, 1.03, 1.05, 1.08, 1.1, 1.13, 1.17, 1.19, 1.3, 2]), (beira) => umidade(beira, 0.5), lamaEntra, 1e-6);
     });
   });
 

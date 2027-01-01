@@ -541,7 +541,7 @@ export class Pegadas {
  * Quanto a lama, a da beira ou a do splat, ainda entra na água no ponto (1 em terra, 0 dali para dentro): a
  * `relevo_view.relevoLamaEntra` com a mancha 0,5. `beira` é o atributo `beiraAgua`.
  */
-export const lamaEntra = (beira: number): number => 1 - smoothstep(0.18, 0.38, (beira - 1) * 2);
+export const lamaEntra = (beira: number): number => 1 - smoothstep(0.05, 0.2, (beira - 1) * 2);
 
 /**
  * Lama da beira num ponto, a MESMA conta da casca (`relevo_view.relevoLamaBeira`
