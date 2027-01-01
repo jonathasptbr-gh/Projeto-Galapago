@@ -4,6 +4,7 @@ import aguaJson from '../../dados/agua.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { nadoDe } from '../src/corpo_view';
 import { campoAguaDaJanela, mundoDaJanela } from '../src/mundo_chunks';
+import { type Colisor, colisoresDe } from '../src/sim/contato';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
@@ -123,6 +124,23 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
     });
     expect(parada).toBeGreaterThan(10);
     expect(depoisDela).toBeGreaterThan(0);
+  });
+
+  it('barrada no lago com a corrida ligada, cercada de pedras, ela fica dentro da água', () => {
+    const cena = lago(), { rota, meio } = peloLago(cena), { y } = rota[0];
+    // No grupo das árvores: o da flora o chão refaz.
+    colisoresDe(cena.mundo).definir('arvores', Array.from({ length: 24 }, (_, k): Colisor => {
+      const p = v2(meio + Math.cos(k * Math.PI / 12) * 1.9 * PX, y + Math.sin(k * Math.PI / 12) * 1.9 * PX);
+      return { tipo: 'pedra', a: p, b: { ...p }, raio: 0.5 * PX, altura: 3 };
+    }));
+    let presa = 0;
+    correr(cena, [v2(meio, y), ...rota.filter((p) => p.x > meio + PX)], () => {
+      const { corpo } = cena.criatura, a = apoio(cena);
+      if (!corpo.correndo() || !corpo.barrado()) return;
+      expect(a.y).toBeCloseTo(Math.max(a.leito, a.lamina - nadoDe(1)), 6);
+      if (a.funda) presa++;
+    }, 6);
+    expect(presa).toBeGreaterThan(30);
   });
 
   it('o caminho que acaba no meio do lago acaba com ela dentro da água, e dali ela sai', () => {

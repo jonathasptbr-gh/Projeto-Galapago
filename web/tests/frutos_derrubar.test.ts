@@ -101,6 +101,15 @@ describe('derrubar', () => {
     expect(arvoresNaRajada(a, b, 3, arv, ja).map((x) => x.chave)).toEqual(['meio']);
     expect(arvoresNaRajada(a, b, 9, arv, ja)).toEqual([]);
   });
+
+  it('a distância se conta da linha do bote, longe da origem e na diagonal', () => {
+    // A linha vai de (10, 20) a (13, 24): `s` m ao longo dela e `r` m para o lado.
+    const a = { x: 10, z: 20 }, b = { x: 13, z: 24 }, em = (s: number, r: number) => ({ chave: `${s} ${r}`, x: a.x + 0.6 * s - 0.8 * r, z: a.z + 0.8 * s + 0.6 * r });
+    for (const [s, r, d] of [[0, 1, 1], [2.5, -2, 2], [5, 2, 2], [6.5, 0, 1.5], [-2, 0, 2]]) {
+      expect(arvoresNaRajada(a, b, d - 0.05, [em(s, r)], new Set()), `${s} ${r}`).toEqual([]);
+      expect(arvoresNaRajada(a, b, d + 0.05, [em(s, r)], new Set()), `${s} ${r}`).toHaveLength(1);
+    }
+  });
 });
 
 describe('no chão, bom e podre', () => {

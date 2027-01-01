@@ -157,6 +157,8 @@ describe('o corpo no chão', () => {
       else poca.agua[meio] = f;
       expect(agua!.lamina(chao.px(x, z)) !== null, `${f} ${rio}`).toBe(leva);
       expect(chao.lamina(x, z, true) > -Infinity, `${f} ${rio}`).toBe(leva);
+      // Quem só quer saber onde está a água a vê sempre.
+      expect(chao.lamina(x, z)).toBeGreaterThan(-Infinity);
     }
     // A película da poça não leva o peso dela.
     const grade = j.janela.agua;
