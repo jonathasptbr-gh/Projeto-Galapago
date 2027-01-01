@@ -243,7 +243,7 @@ export function centrosDosVertices(v: ArrayLike<number>): { centros: Float32Arra
 /** O fuste mais grosso (u): perto do raio do contato (`RECENTE.raio`). */
 const FUSTE_MAX = 0.28;
 
-/** O tronco da espécie deitado, com os galhos, de face lisa como o de pé. */
+/** O tronco da espécie deitado, com os galhos. A luz dá a volta em cada um: a normal sai do meio do anel. */
 export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: MedidaDeitada): MalhaCaido {
   const { centros } = centrosDosVertices(tronco.v);
   const nv = tronco.c.length;
@@ -263,7 +263,12 @@ export function deitarTronco(tronco: { v: ArrayLike<number>; c: readonly string[
   for (let i = 0; i < nv; i += 3) {
     const P = (k: number): V3 => [v[(i + k) * 3], v[(i + k) * 3 + 1], v[(i + k) * 3 + 2]];
     const f = unit(cruz(sub(P(2), P(0)), sub(P(1), P(0))));
-    for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) n[(i + k) * 3 + q] = f[q];
+    for (let k = 0; k < 3; k++) {
+      // Deitar é um quarto de volta: o lado vira a altura, e a altura o comprimento.
+      const j = (i + k) * 3, sai: V3 = [tronco.v[j + 1] - centros[j + 1], centros[j] - tronco.v[j], tronco.v[j + 2] - centros[j + 2]];
+      const normal = ponto(sai, sai) > 1e-8 ? unit(sai) : f;
+      for (let q = 0; q < 3; q++) n[j + q] = normal[q];
+    }
   }
   return { v, c: tronco.c.slice(), n, tri: nv / 3 };
 }
@@ -358,14 +363,14 @@ function touceira(o: Oficina): { tufos: TufoTouceira[]; cartoes: CartaoTouceira[
     const rad = prato.radial(k);
     const de = daFrente ? prato.em(k, 0.4, -1) : soma(prato.em(k, 0.9, -1), [0.04, 0, 0]);
     const dir: V3 = daFrente ? [-1, rad[1] * 0.6, rad[2] * 0.6] : [-0.4 - 0.35 * r(), rad[1], rad[2]];
-    raiz(o, de, dir, entre(r, inteira.comprimento) * (daFrente ? 0.6 : 0.8), entre(r, inteira.raio), 0.006, {
-      segs: 3, lados: 4, queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, de, dir, entre(r, inteira.comprimento) * (daFrente ? 0.6 : 0.8), entre(r, inteira.raio), {
+      queda: 0.5, chao: 0, ponta: 'fina', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   for (let j = 0; j < RAIZES_RECENTE.restos + 1; j++) {
     const k = (j * 4 + 1) % pontas, rad = prato.radial(k);
-    raiz(o, prato.em(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, resto.comprimento), entre(r, resto.raio) * 0.8, 0, {
-      segs: 1, lados: 5, queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
+    raiz(o, prato.em(k, 0.6, -1), [-1, rad[1] * 0.4, rad[2] * 0.4], entre(r, resto.comprimento), entre(r, resto.raio) * 0.8, {
+      queda: 0.2, ponta: 'quebrada', cor: [RAIZ, RAIZ_CLARA], r,
     });
   }
   for (let j = 0; j < 7; j++) {
