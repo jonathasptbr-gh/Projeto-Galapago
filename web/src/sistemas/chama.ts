@@ -9,6 +9,7 @@ import { INTEIRA, criarChamaView } from '../chama_view';
 import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
 import { AlturaDoQueQueima } from '../sim/chama_altura';
 import { PlantasEmChamas } from '../sim/chama_planta';
+import { MapaDoVolume } from '../sim/chama_volume';
 import { Rng } from '../sim/rng';
 import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
@@ -31,6 +32,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     leva: (x, z) => { const v = jogo.vento.em(x, z); return { x: v.x * fogoJson.fumaca.leva_ms, y: v.y * fogoJson.fumaca.leva_ms }; },
     regra: (x, z) => jogo.fogo.fumaca(x, z),
   };
+  let mapa: MapaDoVolume | null = null;
   let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
 
   /** O campo da janela de agora, com o calor que a anterior tinha. */
@@ -54,6 +56,9 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     emChamas.lugar(grade, arvores, moitas);
     emChamas.brilho(grade, c.acima, c.sob);
     c.passo(grade, plantas, sobra, luz);
+    if (!luz || !chao) return;
+    if (!mapa || mapa.origem[0] !== c.origem[0] || mapa.origem[1] !== c.origem[1]) mapa = new MapaDoVolume(c.largura, c.altura, c.origem, Math.round(jogo.camera.rig.focus.y));
+    mapa.encher(c, chao, emChamas.corpos(grade, chao));
   }
 
   return {
@@ -108,7 +113,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
         return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
       };
       const noChao = listarChama(c, chao!, tempo, base, aVista, pedacos, vista.nivel() === INTEIRA), n = emChamas.listar(grade, chao!, base, aVista, pedacos, noChao);
-      vista.mostrar({ pedacos, nPedacos: n, noChao, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
+      vista.mostrar({ volume: mapa, pedacos, nPedacos: n, noChao, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
     },
   } satisfies Sistema & Record<string, unknown>;
 }

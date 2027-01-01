@@ -18,7 +18,12 @@ import type { Pipeline } from './render';
 import { PORTE, VEU, linguaMaisAlta, topoDoVeu } from './sim/chama_altura';
 import { DA_PLANTA } from './sim/chama_planta';
 import { ALCANCE_DA_LUZ, BASE_A_VISTA, CAMPOS, type CampoDaChama, LADRILHOS, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
+import { criarChamaVolume } from './chama_volume';
+import type { MapaDoVolume } from './sim/chama_volume';
 import { subirAte } from './subir_atributo';
+
+/** ENSAIO: que chama se desenha: `atual` (véus), `volume` (o raio percorre o fogo). */
+const ensaio = (): string => (globalThis as { __chama?: string }).__chama ?? 'volume';
 
 /** Pixels da tela por pixel do quadro pequeno, em cada lado. */
 export const FATOR_DA_CHAMA = 3;
@@ -434,6 +439,7 @@ export interface QuadroDaChama {
   /** O que `listarChama` devolveu, a partir de `base`: a célula inteira ou em quatro, como o `nivel()` pede. */
   readonly pedacos: Float32Array;
   readonly nPedacos: number;
+  readonly volume?: MapaDoVolume | null;
   /** Quantos deles são do chão; os outros são línguas de planta. */
   readonly noChao: number;
   readonly nuvens: readonly Nuvem[];
@@ -538,6 +544,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
 
   /** A caixa já é a tela inteira. */
   const toda = (): boolean => caixa[0] === -1 && caixa[1] === -1 && caixa[2] === 1 && caixa[3] === 1;
+  const volume = criarChamaVolume(U, UC);
+  (globalThis as { __volume?: unknown }).__volume = volume;
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
     ponto.set(x, y, z, 1).applyMatrix4(PV);
@@ -585,7 +593,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       ondeNuvem[p] = x; ondeNuvem[p + 1] = y; ondeNuvem[p + 2] = z; ondeNuvem[p + 3] = nuvem.r; ondeNuvem[p + 4] = nuvem.idade;
     }
     desenhadas = nN;
-    const nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
+    // ENSAIO: no volume só as nuvens vão para a lista; os pedaços abrem a caixa.
+    const soFumo = ensaio() !== 'atual', nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = soFumo ? nN : nP + nN;
     const largo = NIVEIS[nivel][2];
     let planta = NaN, animo = NaN, lingua = 0;
     for (let i = 0; i < nP; i++) {
@@ -609,9 +618,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       const p = i * 5;
       fundo[nP + i] = vista[2] * ondeNuvem[p] + vista[6] * ondeNuvem[p + 1] + vista[10] * ondeNuvem[p + 2];
     }
+    if (soFumo) for (let i = 0; i < nN; i++) fundo[i] = fundo[nP + i];
     ordenarPorFundo(fundo, n, ordem);
     for (let k = 0; k < n; k++) {
-      const i = ordem[k], o = k * 4;
+      const i = ordem[k] + (soFumo ? nP : 0), o = k * 4;
       if (i < nP) {
         const p = i * CAMPOS;
         a[o] = P[p]; a[o + 1] = P[p + 1]; a[o + 2] = P[p + 2]; a[o + 3] = P[p + 7];
@@ -685,12 +695,16 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     r.getClearColor(corAntes);
     r.setClearColor(0, 0);
     r.autoClear = true;
-    fluido.andar(q ? q.tempo : 0);
+    const emVolume = q?.volume && ensaio() === 'volume';
+    if (!emVolume) fluido.andar(q ? q.tempo : 0);
     const pronto = alvoDe(w, h);
     r.setRenderTarget(cru);
     r.render(cenaF, camF);
-    r.setRenderTarget(pronto);
-    r.render(cenaR, camF);
+    if (emVolume) volume.pintar(r, camF, q.volume!, q.base, cru!, pronto);
+    else {
+      r.setRenderTarget(pronto);
+      r.render(cenaR, camF);
+    }
     r.setRenderTarget(alvoH);
     r.render(cenaH, camF);
     r.setRenderTarget(antes);

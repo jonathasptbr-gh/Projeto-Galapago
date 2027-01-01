@@ -87,6 +87,8 @@ export class CampoDaChama {
   readonly pertoDaBase: Uint8Array;
   /** Quanto a chama de cada célula se deita no chão, antes de amaciar. */
   private readonly deita: Float32Array;
+  /** ENSAIO: a base macia, sem passar pelos 8 bits. */
+  readonly base: Float32Array;
   /** A altura que a da planta de cada célula busca. */
   private readonly busca: Float32Array;
 
@@ -104,6 +106,7 @@ export class CampoDaChama {
     this.sob = new Float32Array(n);
     this.pertoDaBase = new Uint8Array(n);
     this.deita = new Float32Array(n);
+    this.base = new Float32Array(n);
     this.pixels = new Uint8Array(n * 4);
   }
 
@@ -178,6 +181,7 @@ export class CampoDaChama {
       macio[o] = 1 - Math.exp(-0.15 * c);
       const base = (1 - Math.exp(-0.15 * s)) * 255;
       this.pixels[o * 4 + 1] = base;
+      this.base[o] = base / 255;
       if (this.pixels[o * 4 + 1] >= 255 * BASE_A_VISTA) for (let b = -L; b <= L; b += L) pertoDaBase.fill(1, o + b - 1, o + b + 2);
       alta[o] = p > 0 ? h / p : 0;
       this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o])) + 0.3 * this.acima[o];
@@ -210,6 +214,7 @@ export class CampoDaChama {
       this.alta.fill(0, a, b);
       this.brilho.fill(0, a, b);
       this.pertoDaBase.fill(0, a, b);
+      this.base.fill(0, a, b);
       this.pixels.fill(0, a * 4, b * 4);
     }
   }
