@@ -17,6 +17,7 @@ import type { Vec2 } from '../src/sim/vec';
 import { Voo, type JeitoDeVoar, type PedidoDeVoo } from '../src/sim/voo';
 import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { chaoEmVolta } from './apoio/janela_do_jogo';
+import { Mesa } from './apoio/mesa';
 import { chaoDoLugar } from './apoio/subida_barranco';
 
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
@@ -637,12 +638,73 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
       for (let t = 0; t < 8; t += DT) {
         const vel = v.velocidade(DT, 3.44, falta);
         falta += (dedo - vel) * DT;
-        v.passo(DT, V, pede({ falta, traco: traco += dedo * DT, vel }));
+        v.passo(DT, V, pede({ falta, traco: { x: traco += dedo * DT, y: 0 }, vel }));
         expect(v.pousando, `dedo a ${dedo} m/s, ${t.toFixed(2)} s`).toBe(false);
       }
-      for (let t = 0; t < 1 && !v.pousando; t += DT) v.passo(DT, V, pede({ falta: falta -= 3.44 * DT, traco }));
+      for (let t = 0; t < 1 && !v.pousando; t += DT) v.passo(DT, V, pede({ falta: falta -= 3.44 * DT, traco: { x: traco, y: 0 } }));
       expect(v.pousando).toBe(true);
     }
+  });
+
+  /** O dedo de verdade, a 2 cm de chão por px: desenha 1,2 s para o lado de `ang` (rad), e depois `volta`. */
+  const desenha = (ang: number, volta: (m: Mesa, vai: (x: number, y: number) => void) => void = () => {}): { m: Mesa; treme: (px: number, t: number) => void; longe: () => number } => {
+    const k = 0.02 * 32, m = new Mesa({ le: { chao: (p) => ({ x: p.x * k, y: p.y * k }) } });
+    m.corpo.vestir('garca');
+    m.corpo.pos = { x: 900, y: 640 };
+    m.descer({ x: 200, y: 400 });
+    const vai = (x: number, y: number): void => { m.dedo = { x, y }; m.caminho.mover(1, m.dedo, m.ms); m.quadro(); };
+    for (let n = 1; n <= 72; n++) vai(200 + Math.cos(ang) * n * 5, 400 + Math.sin(ang) * n * 5);
+    volta(m, vai);
+    const de = { ...m.dedo }, fim = { ...m.caminho.fim()! };
+    return { m, treme: (px, n) => { if (n % 4 === 0) { const l = n % 8 ? px : -px; m.caminho.mover(1, { x: de.x + l, y: de.y + l }, m.ms); } m.quadro(); }, longe: () => Math.hypot(m.corpo.pos.x - fim.x, m.corpo.pos.y - fim.y) / 32 };
+  };
+
+  it.each([0, 0.8, 1.6, 2.4, 3.1])('o dedo que treme parado não a leva além do fim do caminho: ela pousa onde pousaria sem tremor (%s rad)', (ang) => {
+    const onde = (px: number): { toca: number; fim: number } => {
+      const { m, treme, longe } = desenha(ang);
+      expect(m.corpo.voando()).toBe(true);
+      let toca = -1;
+      for (let n = 0; n < 10 / DT; n++) { treme(px, n); if (toca < 0 && !m.corpo.voando()) toca = longe(); }
+      return { toca, fim: longe() };
+    };
+    const firme = onde(0), tremendo = onde(1);
+    expect(firme.toca).toBeGreaterThan(0);
+    expect(Math.abs(tremendo.toca - firme.toca)).toBeLessThan(0.2);
+    expect(tremendo.fim).toBeLessThan(0.6);
+  });
+
+  it('parado o dedo depois de um rabisco junto de uma pedra, ela não desiste do pouso', () => {
+    for (const raio of [10, 14]) for (const altura of [0.2, 0.6, 1.1]) for (let ang = 0; ang < 6; ang += 1.05) {
+      const { m, treme } = desenha(ang, ({ caminho, mundo, dedo: { x, y } }, vai) => {
+        const f = caminho.fim()!, a = { x: f.x + 16 * Math.cos(ang + 1), y: f.y + 16 * Math.sin(ang + 1) };
+        colisoresDe(mundo).definir('flora', [{ tipo: 'pedra', a, b: a, raio: 0.4 * 32, altura }]);
+        for (let g = 0; g < 3 * Math.PI; g += 8 * DT) vai(x + raio * Math.sin(g), y + raio * (1 - Math.cos(g)));
+      });
+      let pousava = false, voou = m.corpo.voando();
+      for (let n = 0; n < 9 / DT; n++) {
+        treme(0, n);
+        voou ||= m.corpo.voando();
+        if (pousava && m.corpo.voando()) expect(m.corpo['_voo'].pousando, `raio ${raio}, pedra de ${altura} m, ${ang} rad, ${(n * DT).toFixed(2)} s`).toBe(true);
+        pousava = m.corpo.voando() && m.corpo['_voo'].pousando;
+      }
+      expect([voou, m.corpo.voando()]).toEqual([true, false]);
+    }
+  });
+
+  it('a troca de janela com o dedo parado não atrasa o pouso', () => {
+    const pousa = (troca: boolean): number => {
+      // Devagar no fim: ela o alcança, e só o dedo parado a faz pousar.
+      const { m, treme } = desenha(0, ({ dedo: { x, y } }, vai) => { for (let n = 1; n < 480; n++) vai(x + n * 1.05, y); });
+      for (let n = 0; n < 10 / DT; n++) {
+        if (troca && n === 9) { m.corpo.rebasear(16 * 32, -16 * 32); m.caminho.rebasear(16 * 32, -16 * 32); }
+        treme(0, n);
+        if (m.corpo['_voo'].pousando) return n;
+      }
+      return -1;
+    };
+    expect(pousa(false)).toBeGreaterThan(9);
+    expect(pousa(false)).toBeLessThan(0.4 / DT);
+    expect(pousa(true)).toBe(pousa(false));
   });
 
   it('o caminho que o dedo desenha de novo no ar a mantém voando, atrás dele; parado o dedo, ela pousa', () => {

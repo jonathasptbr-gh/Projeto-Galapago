@@ -926,6 +926,8 @@ export class Corpo {
     mexer(this.pos);
     mexer(this._antes);
     for (const p of this.traco) mexer(p);
+    const px = this._mundoReal?.celulaPx ?? 32;
+    this._voo.rebasear(dxPx / px, dzPx / px);
     // Os pontos andaram no lugar: os arcos são refeitos com as contas da origem nova.
     this._arcosTracoDe = null;
     for (const p of this.rota) mexer(p);
@@ -2798,7 +2800,7 @@ export class Corpo {
     this._voo.passo(dt, voo, {
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
-      traco: this.dedoNoTraco ? this.totalRota / px : null,
+      traco: this.dedoNoTraco && this.traco.length ? mul(this.traco[this.traco.length - 1], 1 / px) : null,
       corre: this._correndo(),
       vel: this._vel / px,
       vento: this.terreno?.vento?.() ?? 0,

@@ -4,6 +4,7 @@
  * frente: nunca paira. Lógica pura.
  */
 import { clamp, smoothstep } from './rng';
+import { distance, type Vec2 } from './vec';
 
 export interface DadosDoVoo {
   /** Por cima do que for mais baixo que isto (m), e do barranco desta altura, ela passa. */
@@ -28,8 +29,8 @@ export interface PedidoDeVoo {
   readonly falta: number | null;
   /** Ela é levada pela direção. */
   readonly dirigida: boolean;
-  /** O comprimento do caminho que o dedo ainda desenha (m); `null`, sem dedo. */
-  readonly traco: number | null;
+  /** O último ponto do caminho que o dedo ainda desenha (m); `null`, sem dedo. */
+  readonly traco: Readonly<Vec2> | null;
   /** Correndo, ela bate as asas o tempo todo. */
   readonly corre: boolean;
   /** A velocidade dela (m/s). */
@@ -60,6 +61,8 @@ const AGACHA_S = 0.15, BAIXA_S = 0.09, SALTA = 2.3, ATIRA = 1.3;
 const TOCA_M = 0.7, TOCA_VEL = 1.4;
 /** O caminho que cresce sob o dedo a mantém no ar, até isto depois do último ponto (s); nele ela não o alcança: vai a tanto do que falta (1/s), ou a esta parte da velocidade. */
 const CRESCE_S = 0.25, SEGUE_DEDO = 2, SEGUE_MIN = 0.6;
+/** Até esta distância de onde parou (m), o dedo que treme está parado. */
+const TREME_M = 0.2;
 /** Pousando, um caminho tanto mais comprido que o pouso (m) a faz seguir voando. */
 const SEGUE_M = 2;
 /** As velocidades de subir e de descer (m/s): a decolagem, a batida que a devolve ao alto, o planeio, o pouso no lugar e o rasante. */
@@ -93,8 +96,8 @@ export class Voo {
   private d: DadosDoVoo | undefined;
   /** O que ela andou no chão sem parar (m). */
   private andou = 0;
-  /** O `traco` do passo de antes, e há quanto tempo o dedo não o aumenta (s). */
-  private traco: number | null = null;
+  /** Onde o dedo andou por último (m), e há quanto tempo não sai dali (s). */
+  private traco: Vec2 | null = null;
   private parado = 0;
   /** A velocidade que a marcha pede (m/s). */
   private pede = Infinity;
@@ -143,9 +146,12 @@ export class Voo {
     this.d = d ?? this.d;
     this.vel = p.vel;
     if (!this.d || dt <= 0) return;
-    // Conta o dedo, não ela: virando, o que falta do caminho não diz se ele parou.
-    this.parado = p.traco !== null && this.traco !== null && p.traco <= this.traco ? this.parado + dt : 0;
-    this.traco = p.traco;
+    // Conta o dedo, não ela nem o comprimento do caminho: o dedo que treme parado o estica.
+    if (p.traco && this.traco && distance(p.traco, this.traco) <= TREME_M) this.parado += dt;
+    else {
+      this.parado = 0;
+      this.traco = p.traco && { ...p.traco };
+    }
     const barrada = this.estaBarrada(dt, p), pode = !!d && !barrada && p.livre;
     if (!this.voando) {
       this.noChao(dt, p);
@@ -272,6 +278,11 @@ export class Voo {
   }
   /** Há quanto tempo algo a barra no ar (s); 0, livre. */
   get presa(): number { return this.voando ? Math.max(0, this.parada - BARRADA_S) : 0; }
+
+  /** A janela andou (m): o ponto do dedo anda junto. */
+  rebasear(dx: number, dy: number): void {
+    if (this.traco) this.traco = { x: this.traco.x - dx, y: this.traco.y - dy };
+  }
 
   parar(): void {
     this.tocou();
