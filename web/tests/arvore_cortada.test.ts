@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GIROS, deitando, giroCortado, malhaDoToco, malhaDoTroncoCortado, copaCortada, vestirEmPe } from '../src/sim/arvore_cortada';
 import { COPA_DEITADA, type MalhaCopaDeitavel } from '../src/sim/copa_deitada';
+import { fusteEm, tetoEm } from '../src/sim/entalhe';
 import { medidaCortada } from '../src/sim/flora_plano';
 import { floraDoJogo, lerT3 } from './apoio/flora';
 
@@ -134,7 +135,7 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
 
   it('deitado, a casca do corte anda com a tampa: o resto do pé aberto não descola dela', () => {
     for (let k = 0; k < GIROS; k++) {
-      const { v, emPe } = malhaDoTroncoCortado(tronco, m, k), andou = (i: number): number[] => [0, 1, 2].map((q) => v[i + q] - emPe[i + q]);
+      const { v, emPe } = malhaDoTroncoCortado(tronco, m, k), vao = (p: ArrayLike<number>, i: number, j: number): number => Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2]);
       const tampa: number[] = [], casca: number[] = [];
       for (let t = 0; t < v.length; t += 9) {
         const no = [0, 3, 6].filter((i) => Math.abs(emPe[t + i]) < 1e-6);
@@ -142,8 +143,8 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
       }
       let pior = 0;
       for (const i of casca) {
-        const j = tampa.reduce((a, b) => (Math.hypot(emPe[b + 1] - emPe[i + 1], emPe[b + 2] - emPe[i + 2]) < Math.hypot(emPe[a + 1] - emPe[i + 1], emPe[a + 2] - emPe[i + 2]) ? b : a)), [a, b] = [andou(i), andou(j)];
-        pior = Math.max(pior, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+        const j = tampa.reduce((a, b) => (Math.hypot(emPe[b + 1] - emPe[i + 1], emPe[b + 2] - emPe[i + 2]) < Math.hypot(emPe[a + 1] - emPe[i + 1], emPe[a + 2] - emPe[i + 2]) ? b : a));
+        pior = Math.max(pior, vao(v, i, j) - vao(emPe, i, j));
       }
       expect(pior, `giro ${k}`).toBeLessThan(0.02);
     }
@@ -176,7 +177,14 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
         expect(n[0]).toBeLessThan(0);
         tampa += area(n);
       }
-      expect(tampa / discos(m.k)).toBeGreaterThan(0.94);
+      // A face sobe inclinada, e o tronco afina com a altura: cabe nela o que há de tronco em cada tira.
+      const c = Math.cos((k * Math.PI) / 4), s = Math.sin((k * Math.PI) / 4), face = tetoEm(m.discos.map((d) => ({ ...d, x: d.x * c + d.z * s, z: d.z * c - d.x * s })), -1, 0, 1);
+      let cabe = 0;
+      for (let n = 0; n < 400; n++) for (const d of m.discos) {
+        const alto = ((n + 0.5) / 400) * face.boca, f = fusteEm(d, alto), x = -face.d - alto / face.sobe - (f.x * c + f.z * s);
+        if (Math.abs(x) < f.r) cabe += (2 * Math.sqrt(f.r ** 2 - x ** 2) * face.boca) / face.sobe / 400;
+      }
+      expect(tampa / (cabe * m.k ** 2)).toBeGreaterThan(0.94);
       // O comprimento é o que ela tinha acima do corte.
       let fim = 0, pe = 0;
       for (let i = 0; i < v.length; i += 3) { fim = Math.max(fim, v[i]); pe = Math.max(pe, emPe[i]); }
