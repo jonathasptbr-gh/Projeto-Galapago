@@ -52,7 +52,7 @@ export interface WolfActor {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   setClip(name: string): void;
-  /** Velocidade do clipe de marcha ATUAL (1 = passada do clipe na velocidade nominal). */
+  /** Velocidade do clipe de marcha ATUAL (1 = passada do clipe na velocidade nominal; negativa, de costas). */
   setMarcha(fator: number): void;
   /** AU1b: o clipe que toca e a fase (0..1) do ciclo dele (o passo do som segue a passada). */
   faseMarcha?(): { clipe: string; fase: number } | null;

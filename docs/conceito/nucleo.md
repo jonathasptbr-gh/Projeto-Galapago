@@ -32,7 +32,7 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 - **Mexer nas coisas** (decidido pelo operador) também é segurar, com o ícone de cada uma.
 - **Segurar parado, sem ícone,** [abaixa o animal](combate.md#abaixar-se-decidido-pelo-operador) (decidido pelo operador): deita ou fica sorrateiro. Hoje não faz nada.
 - **De longe,** a cor e o lugar já mostram o que se usa, e o modo foco ajuda a procurar (decidido pelo operador).
-- **Em perigo** não há ícone. Com tronco ou pedra entre ela e a fruta, também não: só come o que a boca alcança (decidido pelo operador).
+- **Em perigo** não há ícone.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é o fim do caminho ([sem caminho](controles.md#mira), a mira), sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.

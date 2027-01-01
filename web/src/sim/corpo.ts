@@ -58,7 +58,7 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
-import type { Fazer } from './interagir';
+import type { AlvoDeFazer, DefsFazer, Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
   type Colisor,
@@ -107,6 +107,12 @@ const SAIDAS_BARRADAS_MAX = 4;
 const LIVRE_AMACIA_S = 0.1;
 /** Na marcha livre, a quantos passos normais ela larga o passo pelo trote, e até quantos fica nele: na divisa, não troca sem parar. */
 const DEPRESSA_X = 1.5, DEPRESSA_FICA = 1.25;
+/** Só anda até o que vai fazer já virada para ele (cosseno do ângulo): de lado, ela escorregaria. */
+const DE_FRENTE = 0.98;
+/** A esta distância da boca (m), o alvo já está nela. */
+const NA_BOCA_M = 0.1;
+/** Com algo na frente, ainda se faz dali com o alvo até isto (m) da boca; e até quanto se oferece, com folga para o passo a passo parar mais cedo. */
+const LONGE_DA_BOCA_M = 0.3, LONGE_OFERECE_M = 0.2;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
@@ -449,7 +455,7 @@ export class Corpo {
   // SPRINT (v0.11): segurar DURANTE um caminho acelera, sem limite.
   _sprint = false;
   /** O que segurar pediu, em curso. */
-  private _fazendo: { oque: Fazer; alvo: Vec2 | null; t: number; dura: number } | null = null;
+  private _fazendo: { oque: Fazer; alvo: AlvoDeFazer | null; t: number; ela: DefsFazer; chegando: boolean } | null = null;
   _sprintCfg: SprintDef = {};
   /** RAMPA (v0.18): tempo desde o começo da rota ATUAL. */
   _rampaT = 0;
@@ -582,10 +588,10 @@ export class Corpo {
 
   // ---------------------------------------------------------------- consultas
 
-  /** Quanto do que segurar pediu já foi feito (0 a 1); `null` sem nada em curso. */
-  fazendo(): { oque: Fazer; quanto: number } | null {
+  /** Quanto do que segurar pediu já foi feito (0 a 1, e 0 enquanto ela chega ao alvo) e a altura dele no mundo (m); `null` sem nada em curso. */
+  fazendo(): { oque: Fazer; quanto: number; alto: number | null } | null {
     const f = this._fazendo;
-    return f && { oque: f.oque, quanto: clamp(f.t / f.dura, 0, 1) };
+    return f && { oque: f.oque, quanto: clamp(f.t / f.ela.dura_s, 0, 1), alto: f.alvo?.alto ?? null };
   }
 
   /** Quanto do trote dela neste chão ela anda agora (1, o trote inteiro). */
@@ -691,7 +697,7 @@ export class Corpo {
   emDeslocamento(): boolean {
     if (this.segurada()) return false;
     if (this._diretaAtiva || this.emRota()) return !this._barrado;
-    if (this.emInercia()) return true;
+    if (this.emInercia() || this._fazendo?.chegando) return true;
     return this._perseguindo && !this._barrado;
   }
 
@@ -1677,13 +1683,13 @@ export class Corpo {
     return 'ok: sprint';
   }
 
-  /** Ela para onde está, vira para `alvo` e começa `oque`, que leva `dura` s. Outro comando, golpe ou salto interrompe. */
-  interagir(oque: Fazer, alvo: Vec2 | null, dura: number): string {
+  /** Ela larga o caminho, vira para `alvo`, chega a ele e faz `oque`, no tempo e à distância de `ela`. Outro comando, golpe ou salto interrompe. */
+  interagir(oque: Fazer, alvo: AlvoDeFazer | null, ela: DefsFazer): string {
     if (this.noAr() || this.segurada()) return 'recusado: ocupada';
     this.trote = false;
     if (this._diretaAtiva) this._pararDireta();
     this.cancelarRota();
-    this._fazendo = { oque, alvo, t: 0, dura: Math.max(dura, 0.01) };
+    this._fazendo = { oque, alvo, t: 0, ela, chegando: !!alvo };
     return `ok: ${oque}`;
   }
 
@@ -1692,7 +1698,42 @@ export class Corpo {
     this._fazendo = null;
   }
 
-  _avancarFazer(dt: number): void {
+  /** Quanto ela anda (px) até a boca ficar no alvo; negativo, recua. */
+  _faltaAteABoca(alvo: Vec2, ela: DefsFazer, px: number): number {
+    return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
+  }
+
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? O que está aos pés dela, sempre: ela recua o que der. Da pedra da travessia, e do tronco-ponte, ela não sai para isso. */
+  levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
+    const px = mundo.celulaPx, falta = this._faltaAteABoca(alvo, ela, px);
+    if (falta <= 0 || this._naPonte) return falta <= LONGE_OFERECE_M * px;
+    const passo = mul(normalized(sub(alvo, this.pos)), falta);
+    return distance(this._rente(passo, this._mundoDoPasso(mundo)), add(this.pos, passo)) <= LONGE_OFERECE_M * px;
+  }
+
+  /** Onde ela chega com esse passo, rente ao tronco: a folga dele a deixaria longe do que caiu ao pé. */
+  _rente(passo: Vec2, mundo: Mundo): Vec2 {
+    this._semFolga = true;
+    const ate = mundo.limitarSegmento(this.pos, add(this.pos, passo), SUPERFICIE);
+    this._semFolga = false;
+    return ate;
+  }
+
+  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada indo, e longe dele, desiste. */
+  _chegar(alvo: Vec2, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
+    const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = this._faltaAteABoca(alvo, ela, px);
+    if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
+    if (Math.abs(falta) <= NA_BOCA_M * px) return false;
+    const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = this._naPonte ? 0 : Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
+    const novo = this._rente(mul(dir, Math.sign(falta) * passo), mundo);
+    const andou = distance(novo, this.pos);
+    this.pos = novo;
+    if (andou > passo / 2) return true;
+    if (falta > LONGE_DA_BOCA_M * px) this._fazendo = null;
+    return false;
+  }
+
+  _avancarFazer(dt: number, mundo: Mundo): void {
     const f = this._fazendo;
     if (!f) return;
     if (this.emRota() || this._diretaAtiva || this._perseguindo || this.noAr() || this.segurada()) {
@@ -1703,8 +1744,9 @@ export class Corpo {
       this._virarPara(sub(f.alvo, this.pos), dt);
       this._dirSuave = this._olharSuave = this.olhar;
     }
+    if (f.chegando && ((f.chegando = this._chegar(f.alvo!, f.ela, dt, mundo)) || !this._fazendo)) return;
     f.t += dt;
-    if (f.t < f.dura) return;
+    if (f.t < f.ela.dura_s) return;
     this._fazendo = null;
     this.eventos.push(`fez:${f.oque}`);
   }
@@ -2439,7 +2481,7 @@ export class Corpo {
     this._atualizarPulo(dt, mundo, alvos);
     this._atualizarAtaque(dt);
     this._atualizarEfeitos(dt, alvos);
-    this._avancarFazer(dt);
+    this._avancarFazer(dt, mundo);
     this._turboT = Math.max(this._turboT - dt, 0);
     // o bicho mirado pelo fim do traço foi embora ou morreu: a mira sai, e ela não o persegue
     if (this.miraFinalId !== '' && !this._vivo(alvos, this.miraFinalId)) {
