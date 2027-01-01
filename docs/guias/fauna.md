@@ -239,7 +239,7 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **Pulo no ar** (`degrau_m`, `teto_m`; regra do operador): cada um é uma batida forte que a sobe um degrau, até pouco acima das árvores médias, contado do chão do último voo normal: sobre o vale também sobe. Sem pulos, ela plana de volta à altura normal. No pouso, não pula; no ar, não bate.
 - **Mergulho:** alta e perto do fim do caminho, desce na diagonal (`DIAGONAL`) e freia junto ao chão. Com pouco caminho, mais fechado e mais devagar, sem parar; se o fim está quase embaixo dela, passa dele e pousa adiante.
 - **Por cima do quê:** de tudo o que desce, da água, e do que sobe até `teto_m` acima do chão do último voo normal (`alcancaAte`): a margem de lá do vale conta como a de cá. Da árvore, só se já vai acima da copa (`Colisor.copa`); a mais alta e o paredão a barram. Encosta, neve e mato não a atrasam.
-- **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe e desce com ela, que volta ao meio da tela; a mola da câmera tira o tranco.
+- **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe e desce com ela, que volta ao meio da tela; a mola da câmera tira o tranco. A laje da montanha, que a simulação não conhece, a ergue aos poucos desde antes da beira (`lajeNoVoo`).
 - **A pose** (`voo`, em `corpos/garca.ts`) é contínua: força da batida, freio, pernas, inclinação e subida. O corpo sobe quando a asa desce. O molde descansa de peito erguido: o voo o deita, e a asa desfaz o mesmo giro, senão a parte de trás dela fica mais alta que a da frente.
 
 **Conferir:** testes `garca` e `garca_altitude`.
