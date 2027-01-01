@@ -90,7 +90,7 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     if (pedida !== semente) {
       jogar.disabled = true;
       jogar.textContent = 'CARREGANDO…';
-      return location.assign(urlDoMundo(location.href, pedida));
+      return location.assign(urlDoMundo(location.href, pedida, jogo.criatura.corpo.animal));
     }
     menu.hidden = true;
     document.body.classList.remove('noMenu');

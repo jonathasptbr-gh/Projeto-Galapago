@@ -1656,9 +1656,9 @@ for (const bioma of BIOMAS_DO_TELEPORTE) {
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
 
-/** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
+/** Escreve semente, animal e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
-  if (gerente && !noMenu()) history.replaceState(null, '', urlDoMundo(location.href, gerente.semente, gerente.origem));
+  if (gerente && !noMenu()) history.replaceState(null, '', urlDoMundo(location.href, gerente.semente, jogo.criatura.corpo.animal, gerente.origem));
 }
 
 /**
@@ -3366,7 +3366,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
  * semente vem do link ou do menu (`abertura.ts`), o canto só do link; o selo
  * mundial escolhe o início e o resto é a janela + `Mundo` + cena.
  */
-async function bootJanela({ semente, origem: origemUrl, menu }: Abertura): Promise<void> {
+async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura): Promise<void> {
   hud.setSemente(semente);
   // A aba aberta em segundo plano só entra no mundo ao ser vista: não toma o save de quem está jogando.
   if (!ENSAIO) await esperarAVista();
@@ -3412,7 +3412,7 @@ async function bootJanela({ semente, origem: origemUrl, menu }: Abertura): Promi
   superficieDoJogoNovo(superficie, calendarioJson as never);
   if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   const celula = celulaInicial(mapaJanela, mundo, semente);
-  corpo = jogo.criatura.nascer(mundo.centro(celula));
+  corpo = jogo.criatura.nascer(mundo.centro(celula), animal);
 
   refazerAlvos(mapaJanela, vegetacao);
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
@@ -3513,7 +3513,7 @@ async function boot(): Promise<void> {
   anteciparLobo();
   try {
     // AC21: o ensaio entra direto no mundo do mapa.
-    await bootJanela(ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z), menu: null } : decidirAbertura(location.search, Math.random()));
+    await bootJanela(ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z), animal: null, menu: null } : decidirAbertura(location.search, Math.random()));
   } catch (err) {
     console.error(err);
     if (err instanceof FalhaAoBaixar) window.galapagoCarga?.semRede();

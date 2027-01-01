@@ -144,13 +144,11 @@ describe('dormir e escolher o animal', () => {
     expect(criatura.noMato()[0]).toBe(abre);
   });
 
-  it('o escolhido volta na próxima abertura; o do botão de teste, não', () => {
-    const { criatura, nascer } = montar();
-    nascer();
-    criatura.escolher('garca');
-    expect(nascer().animal).toBe('garca');
-    virar(criatura, 'COBRA');
-    expect(nascer().animal).toBe('garca');
+  it('nasce com o animal pedido, e sem pedido com o lobo, também depois de outro ter sido escolhido', () => {
+    const { criatura } = montar(), meio = v2(40 * PX, 40 * PX);
+    expect(criatura.nascer(meio, 'garca').animal).toBe('garca');
+    criatura.escolher('cobra');
+    expect(criatura.nascer(meio).animal).toBe('lobo');
   });
 });
 
@@ -162,7 +160,7 @@ describe('trocar de animal', () => {
     quadros(2);
     const cena = wolf.root.parent!, quantos = cena.children.length, lobo = criatura.ator(), visiveis = () => cena.children.filter((o) => o.visible);
     expect(visiveis()).toEqual([wolf.root]);
-    expect(criatura.testes.trocarAnimal()).toBe('BOLA DE PELO');
+    expect(virar(criatura, 'ANUAF')).toBe('ANUAF');
     const bola = criatura.ator();
     expect(bola).not.toBe(lobo);
     expect(visiveis()).toEqual([bola.root]);
@@ -230,7 +228,7 @@ describe('trocar de animal', () => {
     lugar.lama = 1;
     criatura.comandos.seguir(rota(30));
     quadros(60);
-    virar(criatura, 'BOLA DE PELO');
+    virar(criatura, 'ANUAF');
     quadros(90);
     virar(criatura, 'LOBO');
     for (let k = 0; k < 60; k++) {
@@ -243,21 +241,21 @@ describe('trocar de animal', () => {
     const { criatura, lugar, nascer, quadros } = montar(), corpo = nascer();
     criatura.aquecer();
     lugar.lama = 1;
-    virar(criatura, 'BOLA DE PELO');
+    virar(criatura, 'ANUAF');
     criatura.comandos.pular();
     quadros(12);
     expect(corpo.noAr()).toBe(true);
     virar(criatura, 'LOBO');
     quadros(90);
     const cabeca = (): number => (criatura.ator().root.updateMatrixWorld(true), criatura.ator().root.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y), dePe = cabeca();
-    virar(criatura, 'BOLA DE PELO');
+    virar(criatura, 'ANUAF');
     expect(quadros(40).flatMap((v) => v.pousos)).toEqual([]);
     virar(criatura, 'LOBO');
     quadros(40);
     expect(criatura.comandos.interagir('comer', { x: corpo.pos.x, y: corpo.pos.y - 0.6 * PX, alto: 0 })).toBe('ok: comer');
     for (let k = 0; k < 120 && (corpo.fazendo()?.quanto ?? 0) < 0.8; k++) quadros(1);
     expect(cabeca()).toBeLessThan(dePe - 0.08);
-    virar(criatura, 'BOLA DE PELO');
+    virar(criatura, 'ANUAF');
     quadros(90);
     virar(criatura, 'LOBO');
     quadros(1);
@@ -269,7 +267,7 @@ describe('trocar de animal', () => {
     nascer();
     quadros(60);
     const noLobo = criatura.ator().root.position.y + criatura.ator().foot;
-    virar(criatura, 'BOLA DE PELO');
+    virar(criatura, 'ANUAF');
     quadros(60);
     expect(noLobo).toBeCloseTo(0, 5);
     expect(criatura.ator().root.position.y).toBeCloseTo(0.2 * criatura.medidas().sobre_neve, 2);

@@ -192,7 +192,7 @@ Caixa e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX
 - **O fundo é o jogo** já carregado, na câmera mais próxima: vento, água e luz seguem, e o animal dorme. A camada do menu pega os toques, e o teclado do jogo não ouve (`noMenu`).
 - **Onde ele dorme** (`lugarDeDormir`): a até 20 u do meio da janela, chão seco e quase plano, sem nada sólido nem moita em volta, e a vista livre de morro, copa baixa e capim alto até a câmera.
   - Prefere clareira, sol, água ou árvore ao fundo. São rodadas cada vez menos exigentes (`BUSCAS`); sem lugar, dorme onde nasceu.
-- **Animal:** os que se jogam (`ANIMAIS`), cada um com a sua pose de dormir; o escolhido aparece na hora e vale nas próximas aberturas.
+- **Animal:** os que se jogam, na ordem de `corpos.json` (`ANIMAIS`); o escolhido aparece na hora, dormindo. O menu abre sempre no primeiro, o Anuaf, sem lembrar a última escolha (operador). Jogando, a URL leva `animal=`, e recarregar não o troca; link sem ele entra com o lobo.
 - **JOGAR** acorda o animal ali mesmo e afasta a vista, sem recarregar. Com outra semente na caixa, carrega aquele mundo e começa nele.
 
 **Conferir:** testes `semente`, `lugar_de_dormir` e `sistema_criatura`; e2e `abertura`.
