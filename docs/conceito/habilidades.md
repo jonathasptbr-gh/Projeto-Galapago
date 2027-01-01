@@ -11,7 +11,6 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 - **As três habilidades do mesmo elemento no mesmo animal se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
 - **O toque mira sempre o fim do caminho;** sem caminho, vale a [mira do joystick e do mouse](controles.md#mira). Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **Andar não ativa habilidade nem gasta carga** (operador), com ou sem elemento: é o corpo puro do animal. O poder começa ao segurar.
-- **A garça voa como quem anda** (decidido pelo operador): o traço curto anda no chão, e o caminho voa baixo, sem passar de copa, paredão ou vento forte. No ar não empurra nem interage; no fim do caminho pousa, ou paira sobre água funda.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
 - **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.

@@ -7,7 +7,8 @@ import DADOS from '../../../dados/corpos.json';
 import { LUZ_DOS_ELEMENTOS } from '../luz_dos_elementos';
 import { encadearRemendo } from '../remendo';
 import { amaciarNormais } from '../sim/normal_macia';
-import type { Forma } from './forma';
+import type { V3 } from '../sim/v3';
+import type { Forma, Perna } from './forma';
 import { novoMolde, TONS, type Tom } from './molde';
 import type { Pose } from './pose';
 
@@ -45,6 +46,9 @@ function geometria(forma: Pick<Forma, 'molde'>, { peles: { albino: pele }, dobra
   return geo;
 }
 
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _polo = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const _dobra = new THREE.Vector3(), _fim = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _pai = new THREE.Quaternion(), _e = new THREE.Euler();
+
 export class CorpoAnimal {
   readonly root = new THREE.Group();
   readonly malha: THREE.SkinnedMesh;
@@ -58,10 +62,12 @@ export class CorpoAnimal {
    */
   private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, shadowSide: THREE.FrontSide });
   private readonly realce = { value: DADOS.realce };
+  private readonly pernas: readonly Perna[];
   private readonly semNeve = new THREE.Color('#ffffff');
   private readonly comNeve: THREE.Color;
 
-  constructor(readonly codigo: string, forma: Pick<Forma, 'juntas' | 'molde'>, dados: DadosDaForma) {
+  constructor(readonly codigo: string, forma: Pick<Forma, 'juntas' | 'molde' | 'pernas'>, dados: DadosDaForma) {
+    this.pernas = forma.pernas ?? [];
     const nomes = Object.keys(forma.juntas), juntas: Record<string, THREE.Bone> = {};
     this.comNeve = new THREE.Color(dados.peles.albino.neve);
     this.descanso = Object.fromEntries(nomes.map((n) => {
@@ -104,6 +110,44 @@ export class CorpoAnimal {
       o.rotation.set(g[0], g[1], g[2]);
       o.scale.set(e[0], e[1], e[2]);
     }
+    if (!this.pernas.length) return;
+    this.root.updateMatrixWorld(true);
+    for (const perna of this.pernas) this.pisar(perna, p[perna.pe]?.d ?? ZERO, p[perna.pe]?.g?.[0] ?? 0);
+  }
+
+  /** A coxa e a canela dobram até o pé chegar a `em` (espaço do corpo). Longe demais, a perna estica e aponta para lá. */
+  private pisar({ coxa, canela, pe, joelho }: Perna, em: V3 | typeof ZERO, giro: number): void {
+    const { descanso } = this, c = this.juntas[coxa], pai = c.parent!, base = this.malha.matrixWorld;
+    const cima = Math.hypot(...descanso[canela]), baixo = Math.hypot(...descanso[pe]);
+    this.juntas[canela].position.fromArray(descanso[canela]);
+    this.juntas[pe].position.fromArray(descanso[pe]);
+    // Tudo no espaço da malha, onde a pose manda.
+    _m.copy(base).invert().multiply(pai.matrixWorld);
+    _a.copy(c.position).applyMatrix4(_m);
+    _b.set(em[0], em[1], em[2]).sub(_a);
+    const longe = Math.min(_b.length(), (cima + baixo) * 0.999), eixo = _b.normalize();
+    const cosseno = THREE.MathUtils.clamp((cima * cima + longe * longe - baixo * baixo) / (2 * cima * longe), -1, 1), seno = Math.sqrt(1 - cosseno * cosseno);
+    // O joelho sai para a frente ou para trás do eixo da perna, sem abrir para o lado.
+    _polo.set(0, 0, joelho).addScaledVector(eixo, -eixo.z * joelho).normalize();
+    const dobra = _dobra.copy(eixo).multiplyScalar(cosseno * cima).addScaledVector(_polo, seno * cima);
+    const fim = _fim.copy(eixo).multiplyScalar(longe).sub(dobra).normalize();
+    _pai.setFromRotationMatrix(_m2.extractRotation(_m));
+    this.apontar(c, _pai, dobra.normalize(), this.juntas[canela].position);
+    _pai.multiply(c.quaternion);
+    this.apontar(this.juntas[canela], _pai, fim, this.juntas[pe].position);
+    _pai.multiply(this.juntas[canela].quaternion);
+    // O pé fica no plano do chão, mais o giro da pose.
+    this.juntas[pe].quaternion.copy(_pai.invert()).multiply(_q.setFromEuler(_e.set(giro, 0, 0)));
+  }
+
+  /** A junta leva a seguinte, que no descanso está em `filha`, para o rumo `dir` (espaço da malha), com o z o mais à frente que der. */
+  private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3, filha: THREE.Vector3): void {
+    _y.copy(dir).negate();
+    _z.set(0, 0, 1).addScaledVector(_y, -_y.z).normalize();
+    _x.crossVectors(_y, _z);
+    _q.setFromRotationMatrix(_m2.makeBasis(_x, _y, _z));
+    // Num molde já dobrado (o jarrete), a filha não está a prumo da junta.
+    o.quaternion.copy(pai).invert().multiply(_q).multiply(_q.setFromUnitVectors(_x.copy(filha).normalize(), _y.set(0, -1, 0)));
   }
 
   /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1, como o do lobo. */

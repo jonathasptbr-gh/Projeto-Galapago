@@ -5,7 +5,7 @@
  * Unidades: metros. O focinho aponta para +z, y para cima, +x é a esquerda do animal, e os pés pousam em y = 0.
  */
 import { viradoParaFora } from '../bichos_forma';
-import { cruz, soma, sub, unit, type V3 } from '../sim/v3';
+import { cruz, mul, soma, sub, unit, type V3 } from '../sim/v3';
 
 /** Os tons que um corpo usa; a cor de cada um é da pele (`dados/corpos.json`). */
 export const TONS = ['corpo', 'dorso', 'ventre', 'manta', 'mancha', 'ponta', 'pele', 'focinho', 'olho', 'brilho', 'casco', 'boca'] as const;
@@ -50,19 +50,19 @@ function tri(m: Molde, a: Vertice, b: Vertice, c: Vertice, dentro: V3): void {
 const LADO: V3 = [1, 0, 0];
 
 /** Para onde fica o alto e o lado do anel `k`. */
-function eixosDoAnel(aneis: readonly Anel[], k: number): { cima: V3; larg: V3 } {
+function eixosDoAnel(aneis: readonly Anel[], k: number, lado: V3): { cima: V3; larg: V3 } {
   const t = unit(sub(aneis[Math.min(aneis.length - 1, k + 1)].c, aneis[Math.max(0, k - 1)].c));
-  let cima = unit(cruz(t, LADO));
+  let cima = unit(cruz(t, lado));
   // O alto do anel é o alto do mundo, vá a casca para onde for; na perna, que desce a prumo, é a frente.
   if (Math.abs(cima[1]) > Math.abs(cima[2]) ? cima[1] < 0 : cima[2] < 0) cima = [-cima[0], -cima[1], -cima[2]];
   return { cima, larg: unit(cruz(cima, t)) };
 }
 
-/** A casca que passa pelos anéis, com a largura em x, fechada nas pontas. Com `bico`, a última fecha nesse ponto. */
-export function casca(m: Molde, aneis: readonly Anel[], lados: number, tom: TomDaCasca, bico?: V3): void {
+/** A casca que passa pelos anéis, fechada nas pontas. Com `bico`, a última fecha nesse ponto. `lado` é a direção da largura: x no tronco e na perna, z na asa. */
+export function casca(m: Molde, aneis: readonly Anel[], lados: number, tom: TomDaCasca, bico?: V3, lado = LADO): void {
   const n = aneis.length, tomEm = typeof tom === 'string' ? (): Tom => tom : tom;
   const voltas = aneis.map((a, k) => {
-    const { cima, larg } = eixosDoAnel(aneis, k);
+    const { cima, larg } = eixosDoAnel(aneis, k, lado);
     return Array.from({ length: lados }, (_, i): Vertice => {
       const ang = ((i + 0.5) / lados) * Math.PI * 2, s = Math.sin(ang), w = Math.cos(ang) * a.w, h = s * (s > 0 ? a.cima : a.baixo ?? a.cima);
       const p: V3 = [a.c[0] + larg[0] * w + cima[0] * h, a.c[1] + larg[1] * w + cima[1] * h, a.c[2] + larg[2] * w + cima[2] * h];
@@ -125,6 +125,24 @@ export function tufo(m: Molde, base: V3, ate: V3, larg: number, fora: V3, dentro
   const lado = unit(cruz(sub(ate, base), fora)), de = (l: number, h: number): V3 => [0, 1, 2].map((e) => base[e] + lado[e] * l + fora[e] * h) as V3;
   const luz = (l: number): V3 => unit([0, 1, 2].map((e) => fora[e] + lado[e] * l) as V3);
   for (const s of [-1, 1]) tri(m, { p: de((s * larg) / 2, 0), j: jBase, t: tom, n: luz(s * 0.3) }, { p: de(0, larg * 0.16), j: jBase, t: tom, n: luz(s * 0.1) }, { p: ate, j: jAte, t: ponta, n: luz(s * 0.2) }, dentro);
+}
+
+/** O contorno de uma pena: a que parte do comprimento, e que parte da largura. Cheia até perto do fim, com a ponta redonda. */
+const CONTORNO = [[0, 0.5], [0.28, 1], [0.8, 0.94], [0.94, 0.56]] as const;
+
+/** Uma pena: lâmina fina da raiz `de` à ponta `ate`. A luz dobra de leve de uma beira à outra, e as vizinhas leem como penas, não como placa. `soCima` deixa sem avesso a que tem outra por baixo. */
+export function pena(m: Molde, de: V3, ate: V3, larg: number, fora: V3, j: Preso, tom: Tom, ponta: Tom, soCima = false): void {
+  const eixo = sub(ate, de), lado = unit(cruz(eixo, fora)), em = (t: number, l: number, h: number): V3 => soma(soma(de, mul(eixo, t)), soma(mul(lado, l), mul(fora, h)));
+  for (const s of soCima ? [1] : [1, -1]) {
+    const luz = (l: number): V3 => unit(soma(mul(fora, s), mul(lado, l * 0.35)));
+    const beira = CONTORNO.map(([t, w], k) => [-1, 1].map((l): Vertice => ({ p: em(t, (l * w * larg) / 2, s * 0.0015), j, t: k > 2 ? ponta : tom, n: luz(l) })));
+    const fim: Vertice = { p: ate, j, t: ponta, n: luz(0) }, dentro = em(0.5, 0, -s);
+    for (let k = 0; k + 1 < beira.length; k++) {
+      tri(m, beira[k][0], beira[k][1], beira[k + 1][1], dentro);
+      tri(m, beira[k][0], beira[k + 1][1], beira[k + 1][0], dentro);
+    }
+    tri(m, beira[beira.length - 1][0], beira[beira.length - 1][1], fim, dentro);
+  }
 }
 
 /** O mesmo pedaço dos dois lados: `f` recebe +1 (esquerda) e −1 (direita), e o sufixo da junta. */

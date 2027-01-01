@@ -4,6 +4,7 @@
  */
 import DADOS from '../../../dados/corpos.json';
 import type { Limites } from './contato';
+import type { DadosDoVoo } from './voo';
 
 export type Animal = Exclude<keyof typeof DADOS, '_leia' | 'realce'>;
 export const ANIMAIS: readonly Animal[] = (Object.keys(DADOS) as (keyof typeof DADOS)[]).filter((k): k is Animal => k !== '_leia' && k !== 'realce');
@@ -26,5 +27,7 @@ export interface Medidas {
   readonly trote?: number;
   /** Passa por baixo do tronco caído. */
   readonly sob_tronco?: boolean;
+  /** Voa baixo no caminho longo e depressa. */
+  readonly voo?: DadosDoVoo;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;

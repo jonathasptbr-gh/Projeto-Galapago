@@ -162,13 +162,13 @@ export function escolher<T extends { d: number }>(itens: readonly T[], eraEste: 
 /** Mais depressa do que isto (do trote), ela ainda traz o embalo da corrida. */
 const FOLGA_DO_TROTE = 1.05;
 /** O que a regra lê do corpo. */
-export type Andar = Pick<Corpo, 'dirigindo' | 'emRota' | 'correndo' | 'noAr' | 'segurada' | 'quaseNoFim' | 'quantoDoTrote'>;
+export type Andar = Pick<Corpo, 'dirigindo' | 'emRota' | 'correndo' | 'foraDoChao' | 'segurada' | 'quaseNoFim' | 'quantoDoTrote'>;
 
 /**
  * Ela pode dar atenção ao mundo? Parada, ou com pouco caminho pela frente. Na direção direta, na corrida e no embalo dela, no
  * ar ou presa, não.
  */
 export function atenta(corpo: Andar): boolean {
-  if (corpo.correndo() || corpo.quantoDoTrote() > FOLGA_DO_TROTE || corpo.noAr() || corpo.segurada() || corpo.dirigindo()) return false;
+  if (corpo.correndo() || corpo.quantoDoTrote() > FOLGA_DO_TROTE || corpo.foraDoChao() || corpo.segurada() || corpo.dirigindo()) return false;
   return !corpo.emRota() || corpo.quaseNoFim();
 }

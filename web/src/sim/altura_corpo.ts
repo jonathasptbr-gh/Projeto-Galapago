@@ -9,8 +9,8 @@
 
 import type { Laje } from './mapa/lajes_montanha';
 
-/** Onde o corpo se apoia; cada laje da montanha é um apoio. */
-export type Apoio = 'chao' | 'lamina' | 'ponte' | Laje;
+/** Onde o corpo se apoia; cada laje da montanha é um apoio, e no voo ele segue o que passa embaixo aos poucos. */
+export type Apoio = 'chao' | 'lamina' | 'ponte' | 'voo' | Laje;
 
 /** Tempo (s) em que a diferença da troca cai a ~37 %. */
 export const TROCA_APOIO_S = 0.1;
@@ -28,7 +28,7 @@ export class AlturaDoCorpo {
     const a = this.antes;
     if (!a || Math.hypot(x - a.x, z - a.z) > SALTO_U) this.resto = 0;
     else {
-      if (a.apoio !== apoio || (apoio === 'lamina' && Math.abs(a.y - y) > DEGRAU_DA_LAMINA)) this.resto += a.y - y;
+      if (a.apoio !== apoio || apoio === 'voo' || (apoio === 'lamina' && Math.abs(a.y - y) > DEGRAU_DA_LAMINA)) this.resto += a.y - y;
       this.resto *= Math.exp(-Math.max(0, dt) / TROCA_APOIO_S);
       if (Math.abs(this.resto) < 1e-3) this.resto = 0;
     }

@@ -37,7 +37,7 @@ function quadro(a: AtorDeFio, q: Partial<Movimento> & Pede = {}): PataNoChao[] {
   r.position.y = q.ar ?? 0;
   r.rotation.y = Math.PI / 2 - rumo;
   return a.mover({
-    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: !q.ar, nada: false, salto: null, ar: 0, surgiu: false, chaoEm: () => 0, folga: () => q.aperto ?? 1,
+    dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: !q.ar, nada: false, salto: null, voo: null, ar: 0, surgiu: false, chaoEm: () => 0, folga: () => q.aperto ?? 1,
     em: { x: r.position.x, z: r.position.z }, rumo, chao: { acima: 0, x: 0, z: 0 } as never, ...q,
     corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), trotando: () => !!q.trote } as never,
   });

@@ -35,5 +35,24 @@
     "ergue_m": { "parado": 0.17, "andar": 0.09, "correr": 0.03, "pular": 0, "nadar": 0.1 },
     "lingua_s": 3.2,
     "marca": { "tamanho_m": 0.17, "cada_m": 0.08 }
+  },
+  "garca": {
+    "medidas": {
+      "nome": "GARÇA", "porte": 0.8,
+      "contato": { "raioCorpo": 0.16, "raioCorrendo": 0.1, "passaPorCima": 0.15, "sobe": 0.6, "desce": 1.2, "contorna": 0.35, "folgaArvore": 0.25 },
+      "alto_m": 1.2, "meio_m": 0.7, "toque_m": 0.6, "abre": 0.45, "sobre_neve": 0.3,
+      "voo": { "altura_m": 1.05, "sobe_s": 0.45, "desce_s": 0.5, "curto_m": 3, "vento": [1.4, 1.7] }
+    },
+    "escala": 0.92, "dobra_macia": 50,
+    "peles": {
+      "albino": { "corpo": "#fbf9f7", "dorso": "#ffffff", "ventre": "#efeae7", "manta": "#f8f4f1", "mancha": "#dcd0cb", "ponta": "#d9d0cc", "focinho": "#cc625c", "olho": "#8c1024", "brilho": "#ffffff", "casco": "#c67f7a", "boca": "#cc625c", "neve": "#fdfdff" }
+    },
+    "marchas": {
+      "andar": { "passada_m": 0.95, "apoio": 0.62, "alto_m": 0.2, "ciclo_s": 1.1 },
+      "correr": { "passada_m": 1.5, "apoio": 0.42, "alto_m": 0.24 }
+    },
+    "tempos": { "parado": 3.8, "pousar": 0.3, "nadar": 1.8, "comer": 0.5 },
+    "voo": { "pairar": 0.5, "voar": 0.85, "rasar": 0.55 },
+    "marca": { "tamanho_m": 0.12, "cada_m": 0.3 }
   }
 }

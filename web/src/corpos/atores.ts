@@ -9,6 +9,7 @@ import { AtorDeForma } from './ator_forma';
 import { AtorLobo } from './ator_lobo';
 import { BOLA } from './bola';
 import { COBRA } from './cobra';
+import { GARCA } from './garca';
 
 /** O que a cena já carregou: o lobo é um modelo servido. */
 export interface Modelos { readonly wolf: WolfActor; readonly group: THREE.Object3D }
@@ -17,6 +18,7 @@ const ATORES: Readonly<Record<Animal, (modelos: Modelos) => Ator>> = {
   lobo: ({ wolf }) => new AtorLobo(wolf),
   bola: () => new AtorDeForma('bola', BOLA, DADOS.bola),
   cobra: () => new AtorDeFio('cobra', COBRA, DADOS.cobra),
+  garca: () => new AtorDeForma('garca', GARCA, DADOS.garca),
 };
 
 /** O desenho do animal, já na cena: o que nasce agora entra escondido. */
