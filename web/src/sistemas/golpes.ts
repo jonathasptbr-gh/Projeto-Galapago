@@ -17,13 +17,15 @@ const PASSOS_S = 60;
 const BARRA_M = 0.25;
 /** A boca passa por cima do que é mais baixo que isto (m), e por um barranco até isto (m). */
 const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2;
-/** De quanto em quanto (m) ela sente o chão até o alvo, e a tangente do que já é parede, e não ladeira. */
-const SENTE_M = 0.2, PAREDE = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
+/** De quanto em quanto (m) ela sente o chão até o alvo. */
+const SENTE_M = 0.2;
 
 export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */
   const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 }, alcanca };
   const naBoca = new THREE.Vector3();
+  /** A tangente do que já é parede, e não ladeira. */
+  const PAREDE = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
   const dir: Vec2 = { x: 0, y: 0 }, em = { x: 0, z: 0 };
   const cada: CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => {
     if (atinge.includes('bicho')) jogo.fauna.alvos(x, z, raio, barra, visita);
