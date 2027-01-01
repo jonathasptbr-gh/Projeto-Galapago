@@ -129,7 +129,7 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 Arquivos: `sim/joystick.ts`, `sim/trilho.ts`
 
 O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam.
-**Conferir:** `joystick`, `trilho`, `travessia_pedras` e o e2e `joystick`.
+**Conferir:** `joystick`, `trilho`, `trilho_montanha`, `travessia_pedras` e o e2e `joystick`.
 
 - **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para; correndo, desliza um pouco. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
