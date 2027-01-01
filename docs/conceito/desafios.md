@@ -33,6 +33,9 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **O vento do clima é de escala pequena e muito difuso** (decidido pelo operador): só leva o que é pequeno e leve. Empurrar bicho é do vento das habilidades. **Vento não se desenha com linha,** nem o das habilidades: mostra-se pelo ambiente e, se preciso, por vapor esparso, como fumaça.
 - **O vento em lâmina corta** (decidido pelo operador), bicho ou coisa: é o objetivo dela, com poder de corte fraco. O fino (capim alto, cipó, galho, árvore fina) sai num golpe, e a árvore grande, em dois ou mais; pedra fica inteira. Proposta: ela se vê pelo corte que abre.
 - **A árvore cortada tomba para o lado do golpe** e fica no chão como tronco (decidido pelo operador); queda simples primeiro, acabamento depois.
+  - **No chão** (decidido pelo operador, [imagens](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1e-imagens/LEIA.md)): a copa guarda quase todo o volume do lado do céu e amassa só onde encosta no solo.
+  - **No baque,** folhas voando, poeira e galhos miúdos. O toco tem corte redondo, em cor de madeira discreta.
+  - **Quem está no caminho** é empurrado de lado, só o bastante para sair do tronco; não se fere por enquanto. O mato cortado fica cortado até a rebrota (item 20).
 - **O fogo fere todos,** menos quem está com o elemento fogo: a conta já existe, e a criatura perde vida por ela na E6g. No chão queimado, carvão e cinza em pó, como na [imagem da chama](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/vf1-grao/ensaio-vf1-grao/LEIA.md), com poucas brasas, macias (operador).
 - **A chama nasce de uma base larga, grudada no chão e unida de uma à outra** (decidido pelo operador), com as pontas de cima mais finas: nada de chama que flutua. Ela não se abre para mostrar o animal nem o inimigo.
 - **A fumaça se vê até onde ela age** (decidido pelo operador), sobe mais e fica no ar por mais tempo depois do fogo. O jeito dela fica.
