@@ -449,10 +449,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   cola.renderOrder = -10; // Embaixo do pontilhado do caminho.
   pipeline.cenaPorCima.add(cola);
 
-  const fundo = new Float32Array(MAX_PEDACOS), ordem = new Uint32Array(MAX_PEDACOS), nuvem = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
+  const fundo = new Float32Array(MAX_PEDACOS), ordem = new Uint32Array(MAX_PEDACOS), aVista: Nuvem[] = [], ondeNuvem = new Float32Array(MAX_PEDACOS * 5), nuvem = { x: 0, y: 0, z: 0, r: 0, idade: 0 };
   const PV = new THREE.Matrix4(), ponto = new THREE.Vector4(), corAntes = new THREE.Color(), olhar = new THREE.Vector3();
   const caixa = [1, 1, -1, -1];
-  let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false;
+  let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false, desenhadas = 0;
 
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
@@ -464,6 +464,11 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     caixa[1] = Math.max(-1, Math.min(caixa[1], ny - ry));
     caixa[2] = Math.min(1, Math.max(caixa[2], nx + rx));
     caixa[3] = Math.min(1, Math.max(caixa[3], ny + ry));
+  };
+
+  const foraDaTela = (x: number, y: number, z: number, raio: number): boolean => {
+    const { x: px, y: py, w } = ponto.set(x, y, z, 1).applyMatrix4(PV), e = camF.projectionMatrix.elements;
+    return w <= -raio || (w > 0.05 && (Math.abs(px) - raio * e[0] > w || Math.abs(py) - raio * e[5] > w));
   };
 
   const alvoDe = (w: number, h: number): THREE.WebGLRenderTarget => {
@@ -480,7 +485,19 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   /** Junta os pedaços e as nuvens numa lista só, ordenada, e abre a `caixa` para o que se vê deles. */
   function encher(q: QuadroDaChama): void {
     const { pedacos: P, base } = q, vista = camF.matrixWorldInverse.elements, a = A.array, b = B.array, c = C.array;
-    const nN = Math.min(q.nuvens.length, MAX_PEDACOS), nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
+    // A nuvem inteira fora da tela não entra: a rasteira cobre o chão em volta, e quase toda ela está ali.
+    let nN = 0;
+    for (const v of q.nuvens) {
+      if (nN >= MAX_PEDACOS) break;
+      nuvemEm(v, q.tempo, nuvem);
+      const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2];
+      if (foraDaTela(x, y, z, nuvem.r * 2.5)) continue;
+      aVista[nN] = v;
+      const p = nN++ * 5;
+      ondeNuvem[p] = x; ondeNuvem[p + 1] = y; ondeNuvem[p + 2] = z; ondeNuvem[p + 3] = nuvem.r; ondeNuvem[p + 4] = nuvem.idade;
+    }
+    desenhadas = nN;
+    const nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
     for (let i = 0; i < nP; i++) {
       const p = i * CAMPOS;
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
@@ -496,8 +513,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       for (const x of [x0, x1]) for (const z of [z0, z1]) abrir(x + ox - base[0], 0, z + oz - base[2], ALCANCE_DA_LUZ);
     }
     for (let i = 0; i < nN; i++) {
-      nuvemEm(q.nuvens[i], q.tempo, nuvem);
-      fundo[nP + i] = vista[2] * (nuvem.x - base[0]) + vista[6] * (nuvem.y - base[1]) + vista[10] * (nuvem.z - base[2]);
+      const p = i * 5;
+      fundo[nP + i] = vista[2] * ondeNuvem[p] + vista[6] * ondeNuvem[p + 1] + vista[10] * ondeNuvem[p + 2];
     }
     ordenarPorFundo(fundo, n, ordem);
     for (let k = 0; k < n; k++) {
@@ -509,14 +526,12 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
         c[o] = P[p + 8]; c[o + 1] = P[p + 9]; c[o + 2] = P[p + 10]; c[o + 3] = P[p + 11];
         continue;
       }
-      const v = q.nuvens[i - nP];
-      nuvemEm(v, q.tempo, nuvem);
-      const x = nuvem.x - base[0], y = nuvem.y - base[1], z = nuvem.z - base[2], u = nuvem.idade, sv = THREE.MathUtils.smoothstep;
-      a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nuvem.r;
+      const v = aVista[i - nP], p = (i - nP) * 5, x = ondeNuvem[p], y = ondeNuvem[p + 1], z = ondeNuvem[p + 2], raio = ondeNuvem[p + 3], u = ondeNuvem[p + 4], sv = THREE.MathUtils.smoothstep;
+      a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = raio;
       b[o] = u; b[o + 1] = v.semente; b[o + 3] = NUVEM - (v.rasteira ? BOLAS - 2 : v.dura ? BOLAS - 1 : BOLAS);
       b[o + 2] = 0.9 * (0.2 + 0.8 * sv(u, 0.06, 0.28)) * Math.min(1, u / 0.05) * (1 - sv(u, 0.45, 1)) * Math.min(1, v.forca * 1.25) * v.densa;
       c[o] = v.y - base[1] - 0.5; c[o + 1] = v.vx; c[o + 2] = v.vy; c[o + 3] = v.vz;
-      abrir(x, y, z, nuvem.r * 3);
+      abrir(x, y, z, raio * 3);
     }
     subirAte(A, n);
     subirAte(B, n);
@@ -604,6 +619,6 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       tCalor.needsUpdate = true;
     },
     /** Para os testes e a bancada. */
-    conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1]) + agora.nuvens.length * BOLAS : 0, caixa: [...caixa] }),
+    conta: () => ({ instancias: geo.instanceCount, nuvens: agora?.nuvens.length ?? 0, nuvensNaTela: agora ? desenhadas : 0, nivel, grumos: agora ? agora.nPedacos * (NIVEIS[nivel][0] + NIVEIS[nivel][1]) + desenhadas * BOLAS : 0, caixa: [...caixa] }),
   };
 }

@@ -173,6 +173,7 @@ describe('a fumaça', () => {
     expect(pouco).toBeGreaterThan(0);
     expect(muito).toBeGreaterThan(3 * pouco);
     expect(muito).toBeLessThanOrEqual(MAX_NUVENS);
+    expect(soltar(muitos, 12).vivas.length, 'nem com a rasteira').toBeLessThanOrEqual(MAX_NUVENS);
   });
   it('sobe do chão, cresce e anda com o vento; sem fogo as que há acabam', () => {
     const f = fogoFalso();
@@ -186,6 +187,8 @@ describe('a fumaça', () => {
     expect(b.x).toBeGreaterThan(a.x + 1);
     nuvemEm({ ...n, em: 0, vida: 20, dura: true }, 8, b);
     expect(b.idade, 'a que dura para no meio do caminho').toBeCloseTo(0.28);
+    nuvemEm({ ...n, em: 0, vida: 20, dura: true }, 19.8, b);
+    expect(b.idade, 'e no fim se desfaz').toBeGreaterThan(0.95);
     nuvemEm({ ...n, vz: 2 }, n.visto + 3, b);
     expect(b.z, 'e o vento de z também a leva').toBeCloseTo(n.z + 6);
     f.apagar();
@@ -204,7 +207,7 @@ describe('a fumaça', () => {
     for (const [i, a] of firmes.entries()) for (const b of firmes.slice(i + 1)) if (a.rasteira === b.rasteira) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2.2);
     expect(altas(vento)).toBeGreaterThan(1.4 * altas(parado));
     const comuns = parado.vivas.filter((n) => !n.dura);
-    expect(comuns.length).toBeGreaterThan(10);
+    expect(comuns.length, 'a cortina em cima do fogo').toBeGreaterThan(30);
     for (const n of comuns) expect(n.vida, 'a comum some logo').toBeLessThanOrEqual(5);
   });
   it('entre um passo e outro ela anda sem salto, e vira com o vento', () => {
@@ -245,6 +248,7 @@ describe('a fumaça', () => {
       regra.passo(1 / 20, fogo, () => ({ x: vento, y: 0 }));
       campo.passo(fogo, 1 / 20);
       nuvens.passo(campo, chao, doAr, s, 1 / 20);
+      for (const n of nuvens.vivas) if (n.rasteira && n.em === s) expect(campo.macio[Math.floor(n.z) * L + Math.floor(n.x)], 'não nasce na chama').toBeLessThan(0.1);
       if (s < 6 || i % 10) continue;
       const vistas = nuvens.vivas.filter((n) => n.rasteira && n.densa * n.forca > 0.12).map((n) => {
         nuvemEm(n, s, em);
@@ -263,7 +267,7 @@ describe('a fumaça', () => {
     }
     for (const [quando, [cobertas, todas]] of Object.entries(conta)) {
       expect(todas, quando).toBeGreaterThan(40);
-      expect(cobertas / todas, quando).toBeGreaterThan(quando === 'espanta' ? 0.7 : 0.85);
+      expect(cobertas / todas, quando).toBeGreaterThan({ aceso: 0.8, depois: 0.88, espanta: 0.7 }[quando]!);
     }
   });
 });

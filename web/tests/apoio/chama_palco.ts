@@ -54,7 +54,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
   let tempo = 0;
   const cola = pipeline.cenaPorCima.getObjectByName('fogo:chama')!;
   return {
-    chama, conta: vista.conta, regra, camera, cola, pintou, janela, estado, palco,
+    chama, conta: vista.conta, regra, camera, focus, cola, pintou, janela, estado, palco,
     /** A janela trocou, com o fogo dela. */
     trocar(f: FaceDoFogo['grade']): void {
       face.grade = f;
