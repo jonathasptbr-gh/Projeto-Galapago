@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { MAX_CHAMAS, criarFogoView } from '../src/fogo_view';
+import { criarFogoView } from '../src/fogo_view';
 import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 
@@ -65,96 +65,32 @@ function sombraDeMoita(): { sombra: THREE.Mesh; lida: () => number[] } {
   return { sombra, lida: () => [...sombra.geometry.getAttribute('position').array] };
 }
 
-describe('chamas na troca de janela', () => {
-  it.each([[3, 0], [-2, 4], [0, -3]])('a janela anda (%i, %i): no mesmo quadro as chamas estão nas células que queimam', (dx, dz) => {
-    const cena = new THREE.Scene();
-    const view = criarFogoView(cena);
-    const chamas = cena.getObjectByName('fogo:chamas') as THREE.InstancedMesh;
-    /** As células de mundo com chama desenhada. */
-    const acesas = (): string[] => {
-      const m = new THREE.Matrix4();
-      return Array.from({ length: chamas.count }, (_, i) => {
-        chamas.getMatrixAt(i, m);
-        return `${Math.floor(m.elements[12])},${Math.floor(m.elements[14])}`;
-      }).sort();
+describe('as brasas no ar', () => {
+  it('cada uma aparece onde está, acima do chão, nos dois MODOS, no máximo 24, e some quando cai', () => {
+    const cena = new THREE.Scene(), view = criarFogoView(cena), brasas = cena.getObjectByName('fogo:brasas') as THREE.InstancedMesh, m = new THREE.Matrix4(), f = new Fogo(20, 20, [100, 200], 5), parado = (): { x: number; y: number } => ({ x: 0, y: 0 });
+    f.definirCelula({ x: 5, y: 5 }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
+    f.acender({ x: 5, y: 5 }, SECO);
+    const ver = (): THREE.Vector3[] => {
+      view.atualizar(f, 0, 1 / 60, { x: 105, z: 205 }, () => 3);
+      expect(brasas.visible).toBe(brasas.count > 0);
+      return Array.from({ length: brasas.count }, (_, i) => (brasas.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m)));
     };
-    const velho = new Fogo(12, 12, [100, 200], 5);
-    const novo = new Fogo(12, 12, [100 + dx, 200 + dz], 5);
-    const queimam = [[5, 5], [6, 5], [5, 7]];
-    for (const [x, z] of queimam) {
-      velho.definirCelula({ x, y: z }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
-      novo.definirCelula({ x: x - dx, y: z - dz }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
-      velho.acender({ x, y: z }, SECO);
-    }
-    view.atualizar(velho, 0, 1 / 60, { x: 105, z: 205 }, () => 0);
-    const esperado = queimam.map(([x, z]) => `${100 + x},${200 + z}`).sort();
-    expect(acesas()).toEqual(esperado);
-    novo.copiarSobreposicaoDe(velho, dx, dz);
-    view.atualizar(novo, 1 / 60, 1 / 60, { x: 105, z: 205 }, () => 0);
-    expect(acesas()).toEqual(esperado);
-  });
-});
-
-describe('o que o incêndio desenha', () => {
-  const campo = (lado: number): Fogo => {
-    const f = new Fogo(lado, lado, [100, 200], 5);
-    for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) f.definirCelula({ x, y }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
-    return f;
-  };
-  const vista = (): { chamas: THREE.InstancedMesh; facetada: (sim: boolean) => void; ver: (f: Fogo, foco?: { x: number; z: number }) => THREE.Vector3[] } => {
-    const cena = new THREE.Scene(), view = criarFogoView(cena), chamas = cena.getObjectByName('fogo:chamas') as THREE.InstancedMesh, m = new THREE.Matrix4();
-    return { chamas, facetada: view.facetada, ver: (f, foco = { x: 105, z: 205 }) => {
-      view.atualizar(f, 0, 1 / 60, foco, () => 3);
-      return Array.from({ length: chamas.count }, (_, i) => (chamas.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m)));
-    } };
-  };
-
-  it('nunca passa do teto de chamas, e fica com as mais perto do foco', () => {
-    const f = campo(20), { ver } = vista();
-    for (let k = 0; k < 400; k++) f.acender({ x: k % 20, y: Math.floor(k / 20) }, SECO);
-    // As brasas que o mato solta ficam mais altas que o pé das chamas.
-    const p = ver(f).filter((c) => c.y < 3);
-    expect(p).toHaveLength(MAX_CHAMAS);
-    for (const c of p) expect(Math.hypot(c.x - 105, c.z - 205)).toBeLessThan(7);
-  });
-
-  it('a brasa no ar aparece onde está, acima do chão, e some quando cai', () => {
-    const f = campo(12), { ver, chamas } = vista();
-    f.acender({ x: 5, y: 5 }, SECO);
-    const so = ver(f).length;
+    expect(ver(), 'a chama é de outro desenho').toHaveLength(0);
     f.brasas.soltar(109, 208, 0.5);
-    f.brasas.passo(0.4, () => ({ x: 0, y: 0 }));
-    const p = ver(f), brasa = p.find((c) => c.x === 109 && c.z === 208)!;
-    expect(p).toHaveLength(so + 1);
-    expect(brasa.y).toBeGreaterThan(3.5);
-    f.brasas.passo(60, () => ({ x: 0, y: 0 }));
-    expect(ver(f)).toHaveLength(so);
-    expect(chamas.visible).toBe(true);
-  });
-
-  it('no Natural a chama facetada não se desenha, mas a brasa no ar sim; de volta ao Artístico, as duas', () => {
-    const f = campo(12), { ver, facetada, chamas } = vista();
-    f.acender({ x: 5, y: 5 }, SECO);
-    const so = ver(f).length;
-    expect(so).toBeGreaterThan(0);
-    facetada(false);
-    expect(ver(f)).toHaveLength(0);
-    expect(chamas.visible).toBe(false);
-    f.brasas.soltar(109, 208, 0.5);
-    f.brasas.passo(0.4, () => ({ x: 0, y: 0 }));
-    expect(ver(f).map((p) => [p.x, p.z])).toEqual([[109, 208]]);
-    facetada(true);
-    expect(ver(f)).toHaveLength(so + 1);
-  });
-
-  it('a esfera do recorte segue o fogo: contém todas as chamas e não chega longe delas', () => {
-    const f = campo(20), { ver, chamas } = vista();
-    for (const c of [{ x: 2, y: 2 }, { x: 16, y: 14 }]) {
-      f.acender(c, SECO);
-      const p = ver(f);
-      for (const ponto of p) expect(chamas.boundingSphere!.containsPoint(ponto)).toBe(true);
-      expect(chamas.boundingSphere!.containsPoint(new THREE.Vector3(160, 3, 260))).toBe(false);
+    f.brasas.passo(0.4, parado);
+    for (const modo of [true, false]) {
+      view.facetada(modo);
+      const p = ver();
+      expect(p.map((b) => [b.x, b.z])).toEqual([[109, 208]]);
+      expect(p[0].y).toBeGreaterThan(3.5);
+      expect(brasas.boundingSphere!.containsPoint(p[0])).toBe(true);
+      expect(brasas.boundingSphere!.containsPoint(new THREE.Vector3(160, 3, 260))).toBe(false);
     }
+    for (let k = 0; k < 60; k++) f.brasas.soltar(105, 205, 0.5);
+    f.brasas.passo(0.1, parado);
+    expect(ver().length).toBeLessThanOrEqual(24);
+    f.brasas.passo(60, parado);
+    expect(ver()).toHaveLength(0);
   });
 });
 
