@@ -58,7 +58,7 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 
 Arquivos: `agua_traco.ts`
 
-Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta do que sai da água: pedra, tronco e animal (operador). Só no NATURAL.
+Um fio branco, fino e quebrado, na beira do rio, do lago e da cheia e em volta do que sai da água: pedra, tronco e animal (operador), não a pedrinha do fundo. Só no NATURAL.
 
 - **A linha se corta no pixel cheio:** a gêmea grava em 1/3 a distância até a margem e até o objeto mais perto, e a lâmina que compõe corta o fio por elas (`aguaTraco`). Cortado em 1/3, ele sairia borrado.
 - **Na beira** são dois: o da margem e, às vezes, um mais fraco para dentro. A quebra anda devagar ao longo deles. Em volta da pedra na água parada, ele é a linha de contato. Na corrente, a [espuma do obstáculo](#rastro-e-obstáculos) continua.
@@ -160,7 +160,7 @@ As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a o
 - `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos.
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - `agua-reflexo-ceu` tira o animal refletido, e só entra com rio ou lago (`algumRioOuLago`); `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
-- `agua-traco` tira o traço branco e a quarta cor do alvo, que só ele usa; entra com qualquer água à vista.
+- `agua-traco` tira o traço branco e a quarta cor do alvo, que só ele usa, e a espuma fraca da beira volta no lugar; entra com qualquer água à vista.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal.
 
 **Armadilhas:**

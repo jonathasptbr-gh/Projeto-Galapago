@@ -103,7 +103,7 @@ const FORCA_REFRACAO = 0.12;
 
 /**
  * DS30: distância à margem (u) a partir da qual nem o recorte nem a espuma da beira existem: a espuma
- * acaba a ~0,45 u da linha, e a linha recua no máximo `RECUO_MAX` mais 0,06 do ruído.
+ * acaba a ~0,45 u da linha (o traço, a ~0,5), e a linha recua no máximo `RECUO_MAX` mais 0,06 do ruído.
  */
 const LONGE_DA_MARGEM = 0.75;
 
@@ -1064,7 +1064,7 @@ ${GLSL_CORPO_REFLETIDO}`,
       }
 ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         // Parado: anéis curtos no formato do corpo (elipse orientada) e das
-        // quatro patas (ossos do modelo); nenhum anel forte acompanha o corpo.
+        // quatro patas (ossos do modelo), discretos; no Natural o traço contorna o corpo.
         vec2 rel = vAguaXZ - uAguaCriatura.xy;
         vec2 p = vec2(dot(rel, uAguaCriaturaDir), dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
         float borda = (length(p / vec2(0.5, 0.22)) - 1.0) * 0.22;
@@ -1073,7 +1073,7 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float curto = max(aguaAneisContato(borda, uAguaTempo, 1.0, 0.16), aguaAneisContato(patas, uAguaTempo, 1.2, 0.14));
         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
 #ifdef ${CHAVE_DO_TRACO}
-        tracoObjeto = min(tracoObjeto, max(borda, 0.0) + 0.5 * (1.0 - uAguaCriatura.z));
+        tracoObjeto = min(tracoObjeto, aguaTracoContato(borda, 0.22, uAguaCriatura.z));
 #endif
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);

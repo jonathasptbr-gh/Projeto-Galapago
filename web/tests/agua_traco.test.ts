@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { comAguaMenor, FRAGMENTO_COMPOR, prepararAguaMenor, tirarTraco } from '../src/agua_menor';
 import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
-import { CHAVE_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
+import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
 import { Glsl } from './apoio/glsl';
+import { obstaculoNaAgua } from './apoio/obstaculo_agua';
+import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
 
 afterEach(() => {
   definirAguaPlana(false);
@@ -45,6 +47,28 @@ describe('a conta do traço', () => {
       let largura = 0;
       for (let m = 0; m < 0.6; m += 0.005) largura += 0.005 * traco(m, LONGE, [PX, PX], [x, z], t);
       expect(largura).toBeLessThan(0.15);
+    }
+  });
+
+  it('o que afunda aos poucos leva o anel para dentro, sempre fino, até sumir: nunca enche de branco', () => {
+    const contato = new Glsl(DECLARA_TRACO, [CHAVE_DO_TRACO]).funcao<number>('aguaTracoContato');
+    // A largura do branco do meio do objeto para fora, no ponto em que a quebra deixa o traço inteiro.
+    const largura = (raio: number, distancia: (d: number) => number): number => {
+      let s = 0;
+      for (let d = -raio; d < 0.3; d += 0.005) s += 0.005 * Math.max(...PONTOS.slice(0, 40).map(([x, z, t]) => traco(LONGE, distancia(d), [PX, PX], [x, z], t)));
+      return s;
+    };
+    const inteiro = largura(0.5, (d) => contato(d, 0.5, 1));
+    expect(inteiro).toBeGreaterThan(0.03);
+    for (const raio of [0.22, 0.5, 1]) {
+      for (let marca = 0.02; marca <= 1; marca += 0.02) expect(largura(raio, (d) => contato(d, raio, marca)), `raio ${raio}, marca ${marca}`).toBeLessThan(inteiro * 1.1);
+      expect(largura(raio, (d) => contato(d, raio, 0))).toBe(0);
+    }
+    // E é esta a conta do laço das pedras, com a força de quem está quase afundado.
+    const { fragmentShader } = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA);
+    for (const forca of [0.4, 0.5, 0.54, 0.56, 0.58, 1]) {
+      const f = obstaculoNaAgua(fragmentShader, [0, 0, 0, 0, 0.5], forca, 0);
+      expect(largura(0.5, (d) => { f(0.5 + d, 0); return f.traco(); }), `força ${forca}`).toBeLessThan(inteiro * 1.1);
     }
   });
 

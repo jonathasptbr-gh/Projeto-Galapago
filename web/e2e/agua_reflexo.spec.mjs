@@ -8,7 +8,10 @@ import { semDesenho } from './sem_desenho.mjs';
 
 const { estacoes } = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
 
-/** O quadro com e sem o traço: quantos pixels clareiam e escurecem mais de 4 níveis. */
+/**
+ * O quadro com e sem o traço: quantos pixels clareiam e escurecem mais de 20 níveis por canal. Sem ele volta a espuma
+ * larga e fraca da beira, que fica abaixo disso.
+ */
 const tracoNoLago = () => {
   const G = window.__GALAPAGO__, r = G.pipeline.renderer, g = r.getContext(), P = WebGL2RenderingContext.prototype;
   const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
@@ -34,8 +37,8 @@ const tracoNoLago = () => {
   const n = { claro: 0, escuro: 0, voltou: 0 };
   for (let i = 0; i < com.length; i += 4) {
     const d = com[i] + com[i + 1] + com[i + 2] - sem[i] - sem[i + 1] - sem[i + 2];
-    if (d > 12) n.claro++;
-    if (d < -12) n.escuro++;
+    if (d > 60) n.claro++;
+    if (d < -60) n.escuro++;
     if ([0, 1, 2].some((k) => com[i + k] !== deVolta[i + k])) n.voltou++;
   }
   return { ...n, cores, coresSem, tela: w * h };
@@ -53,7 +56,7 @@ test('ÁGUA: o traço branco risca a beira do lago, fino, e a etapa que o tira d
   expect([r.cores, r.coresSem]).toEqual([4, 3]);
   expect(r.claro / r.tela, 'o traço aparece').toBeGreaterThan(0.0005);
   expect(r.claro / r.tela, 'e é fino').toBeLessThan(0.03);
-  expect(r.escuro / r.claro, 'só clareia').toBeLessThan(0.05);
+  expect(r.escuro / r.claro, 'o branco forte é o traço, e não a espuma da beira').toBeLessThan(0.15);
   expect(r.voltou).toBe(0);
   expect(erros).toEqual([]);
 });

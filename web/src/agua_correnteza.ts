@@ -130,7 +130,7 @@ export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsul
         float aneis = aguaAneisContato(d0, uAguaTempo, 1.6, 0.9) * 0.45 * (1.0 - naCorrente);
 #ifdef AGUA_TRACO
         // Na água parada o traço (agua_traco) é a linha de contato. Quem afunda o leva para dentro de si, até sumir.
-        tracoObjeto = min(tracoObjeto, max(d0, 0.0) + 0.5 * (1.0 - marca));
+        tracoObjeto = min(tracoObjeto, aguaTracoContato(d0, rO, marca));
         contato *= naCorrente;
         aneis *= 0.4;
 #endif
