@@ -22,7 +22,7 @@ afterEach(() => {
 function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false, joystick = false, alta = 0, fundura = (_dx: number): number => 0 } = {}) {
   abrirPagina();
   const m = new Mesa();
-  if (joystick) Object.assign(m, { caminho: criarJoystick(m.comandos, gestosJson, Object.assign(m.le, { yaw: () => 0 })) });
+  if (joystick) Object.assign(m, { caminho: criarJoystick(m.comandos, gestosJson, Object.assign(m.le, { yaw: () => 0, emPe: () => false })) });
   const origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
   const pontos: number[] = [];
   const ancoras = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 2.4) * 0.5, alta + 0.5 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.5]);

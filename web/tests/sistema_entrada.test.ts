@@ -7,7 +7,7 @@ import { medidasDe } from '../src/sim/animal';
 import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
-import { SENSIBILIDADE_TRACO_MAX } from '../src/sim/gestos';
+import { PX_POR_MM, SENSIBILIDADE_TRACO_MAX, TREMOR_PX } from '../src/sim/gestos';
 import { Rng } from '../src/sim/rng';
 import { FOLGA_TOQUE_PX } from '../src/sim/toque';
 import { type Vec2, v2 } from '../src/sim/vec';
@@ -388,9 +388,10 @@ describe('INVERTER GIRO', () => {
     'segundo dedo': ({ pagina, tela, arrastar, caminho, corpo }) => { arrastar(1, 200, 400, 60, 0); expect([caminho.desenhando(), corpo.dirigindo()]).toEqual(caminho.noJoystick() ? [false, true] : [true, false]); pagina.dedo(tela, 'down', 2, 100, 600); pagina.dedo(tela, 'move', 2, 160, 600); },
     'dois juntos': ({ pagina, tela }) => { for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'down', id, x, 400); for (let k = 1; k <= 10; k++) for (const [id, x] of [[1, 100], [2, 250]]) pagina.dedo(tela, 'move', id, x + k * 6, 400); },
   };
-  const gira = (jeito: string, joystick: boolean, inverte: boolean): number => {
+  const gira = (jeito: string, joystick: boolean, inverte: boolean, deitado = false): number => {
     guardar();
     const c = montar();
+    if (deitado) c.caber(800, 400);
     if (joystick) c.caminho.trocarControle();
     if (inverte) c.entrada.inverterGiro();
     const { yaw } = c.camera.rig;
@@ -399,8 +400,12 @@ describe('INVERTER GIRO', () => {
   };
   for (const jeito of Object.keys(jeitos)) {
     it(`${jeito}: no caminho a vista acompanha o arraste, no joystick vai ao contrário, e a opção troca os dois`, () => {
-      const lados = [[false, false], [false, true], [true, false], [true, true]].map(([joystick, inverte]) => Math.round(gira(jeito, joystick, inverte) * 1e5) / 1e5);
-      expect(lados).toEqual([21, -21, -21, 21]);
+      for (const deitado of [false, true]) {
+        const lados = [[false, false], [false, true], [true, false], [true, true]].map(([joystick, inverte]) => Math.round(gira(jeito, joystick, inverte, deitado) * 1e5) / 1e5);
+        // O segundo dedo do joystick, em pé, rende mais; o caminho, a barra e o mouse, nunca.
+        const no = jeito === 'segundo dedo' && !deitado ? 31.5 : 21;
+        expect(lados, deitado ? 'deitado' : 'em pé').toEqual([21, -21, -no, no]);
+      }
     });
   }
   it('trocar a opção ou o controle vale na hora, também com o dedo na barra', () => {
@@ -740,9 +745,38 @@ describe('o joystick invisível', () => {
       const { pagina, tela, corpo, quadro, quadros } = andando();
       pagina.dedo(tela, 'move', 1, 300, 500);
       quadros(40);
-      for (let k = 1; k <= 6; k++) pagina.dedo(tela, 'move', 1, 300 - k * 10, 500, { atraso: (6 - k) * ms });
+      for (let k = 1; k <= 6; k++) pagina.dedo(tela, 'move', 1, 300 - k * 5, 500, { atraso: (6 - k) * ms });
       quadro();
       expect([corpo.dirigindo(), Math.round(corpo._direta.x)], `um evento a cada ${ms} ms`).toEqual([true, vira ? -1 : 1]);
+    }
+  });
+  it('a tela quadrada conta como em pé', () => {
+    const { corpo, caminho, caber, arrastar } = montar();
+    caber(600, 600);
+    caminho.trocarControle();
+    arrastar(1, 100, 300, gestosJson.joystick.em_pe.raio_mm * PX_POR_MM + 1, 0);
+    expect(corpo._diretaQuanto).toBeCloseTo(1, 6);
+  });
+  it('o aparelho gira com o dedo na tela: ela segue no rumo e no passo em que ia, e dali valem as medidas da tela nova', () => {
+    for (const deEmPe of [true, false]) {
+      const { pagina, tela, corpo, caminho, entrada, caber, quadro, arrastar } = montar();
+      const girar = (emPe: boolean): void => { entrada.girou(); caber(emPe ? 400 : 800, emPe ? 800 : 400); };
+      caber(deEmPe ? 400 : 800, deEmPe ? 800 : 400);
+      caminho.trocarControle();
+      arrastar(1, 100, 300, 30, 0);
+      const pede = (): number[] => [corpo._direta.x, corpo._direta.y, corpo._diretaQuanto], antes = pede();
+      expect(antes[2]).toBeLessThan(0.7);
+      girar(!deEmPe);
+      quadro();
+      expect(pede()).toEqual(antes.map((v) => expect.closeTo(v, 9)));
+      // O mesmo dedo, parado, tem outras coordenadas na tela nova.
+      pagina.dedo(tela, 'move', 1, 300, 130);
+      quadro();
+      expect(pede()).toEqual(antes.map((v) => expect.closeTo(v, 9)));
+      pagina.dedo(tela, 'move', 1, 306, 130);
+      quadro();
+      const { passo, em_pe, deitado } = gestosJson.joystick, raio = (deEmPe ? deitado : em_pe).raio_mm * PX_POR_MM, beira = gestosJson.limiares.toque_max_px - TREMOR_PX;
+      expect(pede()[2] - antes[2]).toBeCloseTo((6 * (1 - passo)) / (raio - beira), 6);
     }
   });
   it('o sistema tira o segundo dedo: a corrida acaba, e o primeiro segue', () => {

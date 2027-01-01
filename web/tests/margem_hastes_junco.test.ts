@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEIRA_LADO, JUNCO_HASTE, JUNCO_VAO, texturaBeira } from '../src/grama_textura';
+import { ALFA_BEIRA, BEIRA_LADO, JUNCO_HASTE, JUNCO_VAO, texturaBeira } from '../src/grama_textura';
 
 /**
  * Lote L12 (B23): o cartão do junco engrossado na R6b enchia a imagem (14
@@ -9,7 +9,8 @@ import { BEIRA_LADO, JUNCO_HASTE, JUNCO_VAO, texturaBeira } from '../src/grama_t
  */
 const L = BEIRA_LADO;
 const t = texturaBeira();
-const opaco = (x: number, y: number): boolean => t.dados[(y * t.largura + x) * 4 + 3] > 0;
+// O que o jogo desenha: a beira macia abaixo do corte não aparece.
+const opaco = (x: number, y: number): boolean => t.dados[(y * t.largura + x) * 4 + 3] > ALFA_BEIRA * 255;
 /** As faixas opacas da linha `y` da coluna do junco, como [início, fim]. */
 function trechos(y: number): [number, number][] {
   const out: [number, number][] = [];

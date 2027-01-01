@@ -10,7 +10,7 @@ import {
   type CartaoBeira,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
-import { BEIRA_LADO, BOIA_RAIO_PX, BOIA_VAO, SEMENTE_BEIRA, texturaBeira } from '../src/grama_textura';
+import { ALFA_BEIRA, BEIRA_LADO, BOIA_RAIO_PX, BOIA_VAO, SEMENTE_BEIRA, texturaBeira } from '../src/grama_textura';
 import { plantasPerto } from './apoio/margem';
 
 /**
@@ -28,7 +28,8 @@ function pecas(t: ReturnType<typeof texturaBeira>, col: number): [number, number
   const L = BEIRA_LADO;
   const marca = new Int32Array(L * L).fill(-1);
   const out: [number, number][][] = [];
-  const opaco = (x: number, y: number): boolean => t.dados[(y * t.largura + col * L + x) * 4 + 3] > 0;
+  // O que o jogo desenha: a beira macia abaixo do corte não aparece.
+  const opaco = (x: number, y: number): boolean => t.dados[(y * t.largura + col * L + x) * 4 + 3] > ALFA_BEIRA * 255;
   for (let y = 0; y < L; y++) {
     for (let x = 0; x < L; x++) {
       if (!opaco(x, y) || marca[y * L + x] >= 0) continue;
