@@ -1,6 +1,6 @@
 /** O rastro novo: onde caem as dobras e a trilha, o que as apaga, o que o alvo em 1/3 leva, e o corte no pixel cheio. */
 import { describe, expect, it } from 'vitest';
-import { DOBRA_DENTRO, DOBRA_FORA, FECHA_DOBRA, GLSL_DOBRA } from '../src/agua_dobra';
+import { DECLARA_DOBRA, DOBRA_DENTRO, DOBRA_FORA, FECHA_DOBRA, GLSL_DOBRA } from '../src/agua_dobra';
 import { FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CAUSTICA_LADO, pixelsCaustica } from '../src/agua_caustica';
@@ -11,10 +11,12 @@ import { Glsl, trecho } from './apoio/glsl';
 import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
 
 const LONGE = 9;
+/** Cada pixel começa com os valores do próprio shader. */
+const COMECA = [...DECLARA_DOBRA.matchAll(/^float (\w+ = [^;]+;)/gm)].map((m) => m[1]).join(' ');
 /** Ela andando em +x por `s` segundos, parando em x = 0. */
-function nadar(s: number, v = 1.5, profundidade = 0.8, porte?: number): HistoricoRastro {
+function nadar(s: number, v = 1.5, profundidade = 0.8, porte?: number, acaoEm = -1): HistoricoRastro {
   let h = criarRastroAgua();
-  for (let k = 0; k <= s * 60; k++) h = avancarRastroAgua(h, { x: (k / 60 - s) * v, z: 0, tempo: k / 60, profundidade, dirX: 1, dirZ: 0, porte });
+  for (let k = 0; k <= s * 60; k++) h = avancarRastroAgua(h, { x: (k / 60 - s) * v, z: 0, tempo: k / 60, profundidade, dirX: 1, dirZ: 0, porte, acao: k === Math.round(acaoEm * 60) });
   return h;
 }
 
@@ -29,7 +31,7 @@ function rastroNaAgua(fixa: boolean): { g: Glsl; em: (x: number, z: number, mais
     vec4 alvo(float objeto, float corpo) {
       vec2 dirF = vec2(1.0, 0.0); float vel = 0.0, espumaFluxo = 0.0;
       aguaRastroInclinacao = vec2(0.0); aguaRastroPresenca = 0.0; aguaQuebraGuardada = -1.0;
-      dobraN = -${DOBRA_DENTRO}; dobraForca = 0.0; dobraNota = 0.0; trilhaForca = 0.0; dobraCabe = 0.0;
+      ${COMECA}
       tracoObjeto = objeto; tracoCorpo = corpo;
       ${trecho(f, 'if (uAguaEpicentrosN > 0.5) {', 'if (uAguaCriatura.z > 0.0)')}
       ${FECHA_DOBRA}
@@ -153,6 +155,44 @@ describe('o corte no pixel cheio', () => {
     expect(em(0, 1)[0]).toBeCloseTo(0);
     // Nas pontas da faixa do alvo não há mais nada, e sem força também não.
     for (const v of [em(DOBRA_FORA, 1), em(-DOBRA_DENTRO, 1), em(0.11, 0)]) expect(Math.max(...v.map(Math.abs))).toBe(0);
+  });
+
+  it('onde duas cristas se cruzam (o anel no V, a curva), o filtro do alvo não risca: nem fio, nem escuro, nem desvio', () => {
+    let curva = criarRastroAgua();
+    for (let k = 0; k <= 180; k++) {
+      const s = (k / 60 - 2) * 1.5;
+      curva = avancarRastroAgua(curva, { x: Math.min(s, 0) - 0.5, z: Math.max(s, 0) - 0.75, tempo: k / 60, profundidade: 0.8, dirX: s < 0 ? 1 : 0, dirZ: s < 0 ? 0 : 1 });
+    }
+    const T = 3 * PX, N = 54;
+    for (const [nome, h] of [['anel', nadar(3, 1.5, 0.8, undefined, 2.3)], ['curva', curva]] as const) {
+      const { em: alvo } = comRastro(h, 3);
+      let cruza = 0, risca = 0;
+      for (let k = 0; k < N; k++) {
+        let a = alvo(-1.8, k * T - 1);
+        for (let i = 1; i < N; i++) {
+          const b = alvo(i * T - 1.8, k * T - 1), corta = (v: number): number => Math.min(DOBRA_FORA, Math.max(-DOBRA_DENTRO, v));
+          const [n0, n1] = [corta(a[0]), corta(b[0])], salto = n1 - n0;
+          for (const t of [0.2, 0.5, 0.8]) {
+            const r = corte(n0 + salto * t, a[1] + (b[1] - a[1]) * t, 0, [salto / 3, 0], PX, [3, 4], [1, 0, 0], 2), soma = Math.max(...r.map(Math.abs));
+            // Um salto é mais que o dobro do que a distância anda entre dois pontos do alvo.
+            if (Math.abs(salto) > 2.3 * T && Math.min(a[1], b[1]) > 0.05) { cruza++; expect(soma, `${nome} ${i} ${k}`).toBe(0); } else risca += r[3];
+          }
+          a = b;
+        }
+      }
+      expect([cruza > 20, risca > 50], nome).toEqual([true, true]);
+    }
+  });
+
+  it('a cor: o escuro da dobra baixa a água sem apagá-la, e o fio a clareia, no alvo menor e na água cheia', () => {
+    const cheia = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA).fragmentShader;
+    for (const [onde, linha] of [['cor', trecho(FRAGMENTO_COMPOR, 'cor = mix(cor * (1.0', '\n')], ['outgoingLight', trecho(cheia, 'outgoingLight = mix(outgoingLight * (1.0', '\n')]]) {
+      const pinta = new Glsl(`uniform vec3 uAguaLuz; vec3 aguaCorDoTraco(vec3 l) { return l; }
+        float pinta(float escuro, float fio) { vec4 rastro = vec4(0.0, 0.0, escuro, fio), rastroNovo = rastro; float traco = 0.0; vec3 corTraco = vec3(1.0), ${onde} = vec3(0.5); ${linha} return ${onde}.r; }`)
+        .por({ uAguaLuz: [1, 1, 1] }).funcao<number>('pinta');
+      expect([pinta(0, 0), pinta(0.3, 0)], onde).toEqual([expect.closeTo(0.5), expect.closeTo(0.35)]);
+      expect(pinta(0, 0.8), onde).toBeGreaterThan(0.7);
+    }
   });
 
   it('a trilha: quase cheia com ela inteira, cacos pela metade, e nada no fim; na corrente também', () => {

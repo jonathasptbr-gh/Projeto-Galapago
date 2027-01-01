@@ -74,11 +74,13 @@ float aguaCacos(vec2 p, float lod) {
 vec4 aguaRastro(float n, float f, float trilha, vec2 g, float px, vec2 p, vec3 corre, float t) {
   vec4 r = vec4(0.0);
   if (f > 0.004) {
-    float gn = clamp(length(g), 0.002, 0.05), b = 1.6 * gn;
+    float anda = length(g), gn = clamp(anda, 0.002, 0.05), b = 1.6 * gn;
+    // n é distância: não anda mais que o mundo. Se anda, é o filtro do alvo entre duas cristas que se cruzam, e ali não há fio.
+    f *= 1.0 - smoothstep(1.5 * px, 2.2 * px, anda);
     float na = f * (1.0 - smoothstep(${MEIA} - gn, ${MEIA} + gn, abs(n)));
     // Um tubo d'água: puxa o fundo para a crista de um lado e do outro.
     r.xy = g / (gn * gn) * sin(clamp(n / ${MEIA}, -1.0, 1.0) * 3.1416) * na * 0.1;
-    r.z = na * (0.16 + 0.2 * smoothstep(0.02, -0.06, n));
+    r.z = na * (0.16 + 0.2 * (1.0 - smoothstep(-0.06, 0.02, n)));
     // O fio de fora é o mais vivo; o de dentro e o da segunda dobra falham ao longo dela.
     float q = 0.5 + 0.5 * sin(p.x * 2.3 + p.y * 1.1 + 1.7 * sin(p.y * 1.9 - p.x * 0.7 + t * 0.25));
     float fora = 1.0 - smoothstep(0.012, 0.012 + b, abs(n - ${MEIA}));

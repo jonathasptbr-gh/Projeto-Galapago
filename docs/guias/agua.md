@@ -146,7 +146,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 ### Acertos da água
 
 - a lâmina da grade é turva no pântano (`turbidezDoRelevo`): a cratera e a faixa alagada não ficam cristalinas;
-- na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade), e o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa; Os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
+- na cheia, a corrente da foz segue no lago (as bocas entram no fluxo da grade), e o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa. Os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
 
 **Conferir:** ⚙ › TELEPORTE › **PÂNTANO** e abrir uma cratera na água; teste `agua_desenho_grade.test.ts`.
 
@@ -154,7 +154,7 @@ Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.t
 
 As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
-- `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos.
+- `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos (o rastro em dobras fica).
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - `agua-reflexo-ceu` tira o animal refletido, e só entra com rio ou lago (`algumRioOuLago`); `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
 - `agua-traco` tira juntos o traço branco, o rastro em dobras e a quarta cor do alvo, que só eles usam, e mede quanto ela pesa na memória da placa; a espuma fraca da beira e a do V voltam no lugar; entra com qualquer água à vista.
@@ -241,7 +241,7 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 
 **Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada. Testes `agua_dobra`, `agua_rastro_fixo`, `agua_corte`, `esteira_na_agua` e `altura_corpo`.
 
-**Armadilha:** a distância à crista salta onde a mais perto troca ou acaba, e o filtro do alvo riscaria ali um fio falso: a força tem de chegar a zero antes (`aguaDobraJunta`; o `agua_dobra.test.ts` cobra).
+**Armadilha:** a distância à crista salta onde a mais perto troca ou acaba, e o filtro riscaria um fio falso: no fim da faixa a força já é zero (`aguaDobraJunta`); no cruzamento, quem compõe apaga o que anda mais que o mundo (`aguaRastro`; o `agua_dobra.test.ts` cobra os dois).
 
 **Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. Defeito do rastro já escapou do render por software: aprovar só no aparelho.
 
