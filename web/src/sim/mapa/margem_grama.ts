@@ -329,7 +329,7 @@ export function gradeDaMargem(x0: number, z0: number, largura: number, altura: n
     const di = lerp(dist, x, z);
     return sobra(di < PERTO_EXATO ? exata(x, z) : di, ondaAlta, x, z) > 0;
   };
-  /** `seco` para o fio solto, que nasce na lama, onde a grade erra mais que a folga: a distância é a exata e, rente à crista, a onda também. */
+  /** `seco` para o fio solto, que nasce na lama, onde a grade erra mais que a folga: a distância é a exata e, rente à crista, a onda também (longe da água pela grade, nem se pergunta). */
   const alemDaCrista = (x: number, z: number): boolean => {
     if (lerp(dist, x, z) > PERTO_EXATO + 1) return true;
     const d = -aguaComBordaEm(x, z, semente).borda, g = sobra(d, ondaAlta, x, z);
