@@ -29,7 +29,7 @@ export interface Medidas {
   readonly sob_tronco?: boolean;
   /** O que lhe resta da marcha a nado (acima de 1, ele nada mais depressa do que anda); sem ele, o de todos. */
   readonly nado?: number;
-  /** Voa baixo no caminho longo e depressa. */
+  /** Quem voa, baixo e pelo caminho do chão (`voo.ts`). */
   readonly voo?: DadosDoVoo;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;
