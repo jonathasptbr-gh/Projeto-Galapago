@@ -13,6 +13,8 @@ export const LADO_RESTOS = 256;
 export const RESTOS_U = 6.4;
 /** O valor de R que não escurece nem clareia a terra. */
 export const TOM_TERRA = 0.6;
+/** Quanto (px) o contorno do torrão entorta. */
+const TORTO = 5;
 /** Quantas raízes no ladrilho. */
 const RAIZES = 9;
 /** Quanto (rad) a raiz entorta no comprimento dela. */
@@ -53,9 +55,11 @@ export function ladrilhoDosRestos(): Uint8Array {
   const grandes = torroes(9, S_RESTOS), miudos = torroes(27, S_RESTOS + 10);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     // Torrão grande com rachadura só entre alguns, e o farelo miúdo por cima.
-    const g = grandes(x, y), m = miudos(x, y);
+    // O contorno deles anda um pouco para lá e para cá: reto, o torrão lia como ladrilho.
+    const t = (k: number, f: number): number => TORTO * Math.sin((2 * Math.PI * k) / n + f), a = x + t(5 * y, 0) + t(11 * y + 3 * x, 1.7) / 2, b = y + t(4 * x, 2.1) + t(13 * x - 2 * y, 0.6) / 2;
+    const g = grandes((a + n) % n, (b + n) % n), m = miudos((a + n) % n, (b + n) % n);
     const racha = g.qual > 0.45 ? 0.32 * (1 - clamp01(g.fresta / 0.12)) : 0;
-    luz[y * n + x] = TOM_TERRA + (g.qual - 0.5) * 0.2 - racha + (m.qual - 0.5) * 0.46 - 0.4 * clamp01(m.perto - 0.3) + (hash2(x, y, S_RESTOS + 20) - 0.5) * 0.07;
+    luz[y * n + x] = TOM_TERRA + (g.qual - 0.5) * 0.1 - racha + (m.qual - 0.5) * 0.3 - 0.4 * clamp01(m.perto - 0.3) + (hash2(x, y, S_RESTOS + 20) - 0.5) * 0.07;
   }
   /** Pinta um pedaço de raiz: `forma(dx, dy)` (px) devolve a cobertura, a luz e a sombra dela no chão. */
   const pedaco = (cx: number, cy: number, raio: number, forma: (dx: number, dy: number) => { cobre: number; luz: number; sombra: number }): void => {
