@@ -79,15 +79,11 @@ describe('região e grama por chunk', () => {
 });
 
 describe('grama de vários chunks numa região só', () => {
-  it('dá os mesmos lotes que um chunk por vez', () => {
-    const lista: Array<[number, number]> = [
-      [-3, -2],
-      [-2, -2],
-      [-1, -2],
-    ];
-    const juntos = gramaDosChunks(lista, SEMENTE);
+  it.each([[SEMENTE, [[-3, -2], [-2, -2], [-1, -2]]], [7, [[2, 5], [3, 5], [3, 6]]], [42, [[7, 11], [8, 11], [8, 12]]]] as Array<[number, Array<[number, number]>]>)('semente %i: dá os mesmos lotes que um chunk por vez, também na beira da água', (semente, lista) => {
+    const juntos = gramaDosChunks(lista, semente);
+    expect(juntos.some((g) => g.lote.peNaLama)).toBe(true);
     for (const { cx, cz, lote } of juntos) {
-      const sozinho = gramaDoChunk(cx, cz, SEMENTE);
+      const sozinho = gramaDoChunk(cx, cz, semente);
       expect(lote.tufos).toBe(sozinho.tufos);
       expect(lote.cartoes).toBe(sozinho.cartoes);
       expect(lote.flores).toBe(sozinho.flores);

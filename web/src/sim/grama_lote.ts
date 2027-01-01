@@ -203,7 +203,7 @@ export interface OpcoesInstanciar {
    * grama encolhe aos poucos até a beira em vez de parar num degrau.
    */
   pertoDaAgua?: (x: number, z: number) => number;
-  /** A grama pode acabar a um cartão deste ponto, pela água, pela lama ou pela praia? Só ali o cartão se alinha à borda (`grama_borda`). */
+  /** A grama pode acabar a um cartão deste ponto, pela água, pela lama ou pela praia? Só ali se procura a borda (`grama_borda`). */
   acabaPerto?: (x: number, z: number) => boolean;
   /** A borda da beira se desfaz em fio solto: pode nascer um no ponto? */
   soltaNaBeira?: (x: number, z: number) => boolean;
@@ -381,11 +381,12 @@ function compor(
   out[o + 15] = 1;
 }
 
-/** Pontos por unidade da grade em que o cartão da beira procura a borda, e quanto (u) ela passa da região. */
+/** Pontos por unidade da grade em que a planta da beira procura a borda, e quanto (u) ela passa da região. */
 const BORDA_POR_U = 8, BORDA_FOLGA = 2;
 /**
- * Nasce grama no ponto? `k`, o fator da grama já com o recorte da borda (a linha é a mesma de `gramaNaBorda`), lido uma vez por ponto de uma grade do mundo (a mesma em qualquer região), só onde se
- * pergunta: cada cartão da beira pergunta dezenas de vezes, quase sempre nos mesmos lugares.
+ * Nasce grama no ponto? `k`: o fator da grama já com o recorte da borda (a linha é a mesma de `gramaNaBorda`), lido uma vez por
+ * ponto de uma grade do mundo (a mesma em qualquer região), só onde se pergunta: cada planta da beira pergunta dezenas de
+ * vezes, quase sempre nos mesmos lugares.
  */
 function bordaNaGrade(k: (x: number, z: number) => number, [x0, z0]: readonly [number, number], largura: number, altura: number): (x: number, z: number) => boolean {
   const nx = (largura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1, nz = (altura + 2 * BORDA_FOLGA) * BORDA_POR_U + 1;
@@ -501,7 +502,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
 
   const perto = opcoes.pertoDaAgua, perdeGrama = opcoes.acabaPerto;
   const chao = opcoes.alturaChao;
-  /** Nasce grama no ponto? O que o cartão da beira pergunta em volta do pé dele. */
+  /** Nasce grama no ponto? O que a planta da beira pergunta em volta do pé. */
   let naGrama: ((x: number, z: number) => boolean) | undefined, soltaNaBorda: typeof naGrama;
   const peNaLama = new Map<string, number>();
   const marcarPe = (m: Float32Array, i: number, terra: number): void => { peNaLama.set(`${m[i * 16 + 12]},${m[i * 16 + 14]}`, terra); };
@@ -597,11 +598,12 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     }
     const soltos: typeof tufos = [];
     for (const fios of fiosSoltos(grama, (x, z) => perdeu(x, z) && solta(x, z), origem[0], origem[1], campos.largura, campos.altura)) {
-      for (const p of fios) soltos.push({ x: p.x, z: p.z, giro: p.giro, escala: 1, orla: 1, borda: p.em });
+      for (const p of fios) soltos.push({ x: p.x, z: p.z, giro: p.giro, escala: 1, orla: 1, linha: Math.floor(p.z), borda: p.em });
       if (soltos.length % PLANTAS_POR_PASSO < fios.length) yield;
     }
-    // Linha a linha, como o semeio: o trecho do chunk é um pedaço seguido da lista.
-    tufos = [...tufos, ...soltos].sort((p, q) => Math.floor(p.z) - Math.floor(q.z));
+    // Linha a linha, como o semeio: o trecho do chunk é um pedaço seguido da lista. A linha é a da célula, não a do pé: a ordem
+    // dos que já estavam não muda, e é a mesma em qualquer região.
+    if (soltos.length) tufos = [...tufos, ...soltos].sort((p, q) => p.linha! - q.linha!);
   }
   // --- carpete -------------------------------------------------------------
   const alturaCartao = g.cartao_altura * g.escala_cartao;

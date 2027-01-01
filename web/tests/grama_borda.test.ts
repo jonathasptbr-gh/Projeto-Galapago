@@ -34,7 +34,18 @@ describe('a borda do gramado, num meio plano', () => {
       const naLinha = painelNaBorda(grama, seco, -0.03, z, 0.6, 1)!, antes = painelNaBorda(grama, seco, -0.6, z, 0.6, 1)!;
       expect(naLinha.length).toBe(2);
       expect(antes.length).toBe(1);
-      for (const p of [...naLinha, ...antes]) expect(p.em.dx, 'para fora').toBeGreaterThan(0.6);
+      for (const p of [...naLinha, ...antes]) {
+        expect(p.em.dx, 'para fora').toBeGreaterThan(0.6);
+        expect(Math.hypot(p.em.dx, p.em.dz)).toBeCloseTo(1, 6);
+        expect(p.em.tombo).toBeLessThanOrEqual(1);
+        expect(p.em.alto).toBeGreaterThan(0.44);
+        expect(p.em.alto).toBeLessThanOrEqual(1);
+      }
+      // Os dois cobrem o lugar do painel: o primeiro fica, o outro vai para um lado, ao longo da linha.
+      expect(Math.abs(naLinha[0].z - z)).toBeLessThan(0.05);
+      const ao = Math.abs(naLinha[1].z - naLinha[0].z);
+      expect(ao).toBeGreaterThan(0.12);
+      expect(ao).toBeLessThan(0.3);
       for (const p of naLinha) { largs.push(p.em.larg); altos.push(p.em.alto); tomboNaLinha += p.em.tombo / 400; expect(p.em.larg).toBeLessThan(0.9); }
       tomboAntes += antes[0].em.tombo / 200;
     }
@@ -45,11 +56,21 @@ describe('a borda do gramado, num meio plano', () => {
 
   it('o painel rente à água recua o pé para a terra', () => {
     const naAgua = (x: number): boolean => x < 0.02;
-    for (let i = 0; i < 200; i++) for (const p of painelNaBorda(grama, naAgua, -0.05, i * 0.37, 0.6, 1)!) expect(naAgua(p.x)).toBe(true);
+    for (let i = 0; i < 200; i++) for (const p of painelNaBorda(grama, naAgua, -0.05, i * 0.37, 0.6, 1)!) {
+      expect(naAgua(p.x)).toBe(true);
+      // Nem a lateral do pé entra na água.
+      expect(naAgua(p.x + 0.3 * p.em.larg)).toBe(true);
+    }
   });
 
   it('os fios soltos seguem além da linha, do denso ao ralo, menores e com o pé da cor da terra', () => {
     const faixa = [0, 0, 0, 0];
+    let pende = 0, total = 0;
+    for (const fios of fiosSoltos(grama, seco, -3, 0, 6, 60)) {
+      // Cada planta são 12 triângulos: poucas por tufo, e juntas.
+      expect(fios.length).toBeLessThanOrEqual(4);
+      for (const p of fios) expect(Math.hypot(p.x - fios[0].x, p.z - fios[0].z)).toBeLessThan(0.19);
+    }
     for (const fios of fiosSoltos(grama, seco, -3, 0, 6, 60)) for (const p of fios) {
       expect(seco(p.x)).toBe(true);
       // Nenhum no meio do gramado, onde o carpete basta.
@@ -58,8 +79,15 @@ describe('a borda do gramado, num meio plano', () => {
       faixa[Math.min(3, Math.floor((p.x - 0.1) / 0.2))]++;
       expect(p.em.terra).toBeGreaterThan(0.5);
       expect(p.em.larg).toBeLessThan(1);
+      expect(p.em.larg).toBeGreaterThan(0.5);
+      expect(p.em.alto).toBeGreaterThan(0.18);
+      expect(p.em.alto).toBeLessThan(1);
       expect(p.em.tombo).toBeGreaterThan(0.2);
+      expect(p.em.tombo).toBeLessThanOrEqual(1);
+      pende += p.em.dx; total++;
     }
+    // O tufo abre em leque, mas pende para fora do gramado.
+    expect(pende / total).toBeGreaterThan(0.5);
     expect(faixa[0]).toBeGreaterThan(60);
     for (let i = 1; i < 4; i++) expect(faixa[i], `faixa ${i}`).toBeLessThan(faixa[i - 1]);
   });
