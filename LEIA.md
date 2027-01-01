@@ -15,3 +15,5 @@ Tiradas no jogo, do ramo `claude/bisao-jogavel`. O corpo do jogador é sempre al
 A onda de água atrás dele na corrida é a habilidade de água que já existe.
 
 A `01` já está sem o risco claro na anca, retoque pedido pelo operador. As outras são de antes dele.
+
+- `11` a anca de perto, dos dois lados, depois do retoque
