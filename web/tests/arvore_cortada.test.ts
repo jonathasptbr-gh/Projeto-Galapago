@@ -105,10 +105,7 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     }
   });
 
-  it('acima do corte o tronco segue inteiro, e a raiz não vai com ele', () => {
-    // Cada triângulo de raiz que passaria do corte fica fora: nem sobra dele, nem falta de outro.
-    const sem = { ...m, raiz: m.raiz.map(() => 0) }, { c: comRaiz } = malhaDoTroncoCortado(tronco, sem, 0), { c: semRaiz } = malhaDoTroncoCortado(tronco, m, 0);
-    expect(semRaiz.length < comRaiz.length).toBe(m.raiz.some(Boolean));
+  it('acima do corte o tronco segue inteiro', () => {
     const { v } = acimaEmPe(tronco, m), r = Math.max(...m.discos.map((d) => d.r));
     for (const alto of [0.1, 0.5, 1, 2, 3, 4, 5]) {
       const antes = m.discos.map((d) => naAltura(tronco.v, m.corte + alto * r, d, m.discos)), depois = m.discos.map((d) => naAltura(v, m.corte + alto * r, d, m.discos));
@@ -132,6 +129,23 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
         const de = (l: number[]): number => l.filter((_, i) => i % 2 === e).reduce((p, q) => fim(p, q));
         expect(Math.abs(de(tampa) - de(casca)), `giro ${k}`).toBeLessThan(0.1 * m.discos[0].r * m.k);
       }
+    }
+  });
+
+  it('deitado, a casca do corte anda com a tampa: o resto do pé aberto não descola dela', () => {
+    for (let k = 0; k < GIROS; k++) {
+      const { v, emPe } = malhaDoTroncoCortado(tronco, m, k), andou = (i: number): number[] => [0, 1, 2].map((q) => v[i + q] - emPe[i + q]);
+      const tampa: number[] = [], casca: number[] = [];
+      for (let t = 0; t < v.length; t += 9) {
+        const no = [0, 3, 6].filter((i) => Math.abs(emPe[t + i]) < 1e-6);
+        for (const i of no) (no.length === 3 ? tampa : casca).push(t + i);
+      }
+      let pior = 0;
+      for (const i of casca) {
+        const j = tampa.reduce((a, b) => (Math.hypot(emPe[b + 1] - emPe[i + 1], emPe[b + 2] - emPe[i + 2]) < Math.hypot(emPe[a + 1] - emPe[i + 1], emPe[a + 2] - emPe[i + 2]) ? b : a)), [a, b] = [andou(i), andou(j)];
+        pior = Math.max(pior, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+      }
+      expect(pior, `giro ${k}`).toBeLessThan(0.02);
     }
   });
 

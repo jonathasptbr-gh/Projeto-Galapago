@@ -23,7 +23,7 @@ function latifolia(spec, seed) {
     madeira.ramo(eixo[i - 1], next, 0.23 * (1 - 0.7 * (i - 1) / 7), 0.23 * (1 - 0.7 * i / 7), bark, 7);
     eixo.push(next);
   }
-  const raizes = [0.7, 0.58, 0.67, 0.55, 0.64].map((l, i) => [P(0, 0.85, 0), P(Math.cos(i * TAU / 5) * l, 0.02, Math.sin(i * TAU / 5) * l)]);
+  const raizes = [0.7, 0.58, 0.67, 0.55, 0.64].map((l, i) => [P(0, 0.7, 0), P(Math.cos(i * TAU / 5) * l, 0.02, Math.sin(i * TAU / 5) * l)]);
   madeira.pe(raizes, 0.1, { eixo, raio: 0.23, perde: 0.1 }, bark);
   // O contorno da copa difere por espécie: copa baixa da macieira, leve da
   // cerejeira, maciça do carvalho, alta e aberta do castanheiro.

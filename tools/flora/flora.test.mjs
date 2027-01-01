@@ -90,18 +90,39 @@ test('tília — copa contínua em domo, sem cintura entre pernadas e topo', () 
   for (const seed of [20261126, 20261227, 7, 1234]) assert.equal(cintura(tilia(seed).folhas), false, `semente ${seed}`);
 });
 
+/** As arestas que não aparecem uma vez em cada sentido, fora as que estão na altura `boca`: buraco, dobra ou face virada. */
+function arestasTortas(v, boca) {
+  const P = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)), arestas = new Set(), tortas = [];
+  for (let t = 0; t < P.length; t += 3) for (let k = 0; k < 3; k++) {
+    const e = `${P[t + k]}|${P[t + (k + 1) % 3]}`;
+    if (arestas.has(e)) tortas.push(e);
+    arestas.add(e);
+  }
+  for (const e of arestas) { const [a, b] = e.split('|'); if (!arestas.has(`${b}|${a}`) && ![a, b].every(p => Number(p.split(',')[1]) === boca)) tortas.push(e); }
+  return tortas;
+}
+
+test('o pé das árvores de verdade fecha sem dobra, e a boca fica por dentro da face plana do fuste', () => {
+  const pe = Oficina.prototype.pe, feitos = [];
+  Oficina.prototype.pe = function (...a) { const i0 = this.vertices.length; pe.apply(this, a); feitos.push([this.vertices.slice(i0).flat(), a[2]]); };
+  try {
+    for (const seed of [20261126, 20261227, 7, 1234]) for (const faz of [arvore, tilia, betula, salgueiro]) faz(seed);
+  } finally { Oficina.prototype.pe = pe; }
+  assert.equal(feitos.length, 16);
+  for (const [i, [v, { eixo, raio, perde }]] of feitos.entries()) {
+    const alto = Math.max(...v.filter((_, k) => k % 3 === 1)), f = alto / eixo[1][1], n = Math.min(eixo.length - 2, Math.floor(f)), c = [0, 2].map(q => eixo[n][q] + (eixo[n + 1][q] - eixo[n][q]) * (f - n));
+    assert.deepEqual(arestasTortas(v, alto), [], `pé ${i}`);
+    for (let k = 0; k < v.length; k += 3) if (v[k + 1] === alto) assert.ok(Math.hypot(v[k] - c[0], v[k + 2] - c[1]) < raio * (1 - perde * f) * Math.cos(Math.PI / 6), `boca do pé ${i}`);
+  }
+});
+
 test('o pé é uma pele só: nasce por dentro da casca, abre em uma crista por raiz até a ponta dela e não tem aresta solta', () => {
   const o = new Oficina(), cor = [0.4, 0.3, 0.2], R = 0.24, longes = [0.7, 0.55, 0.9, 0.6];
   const raizes = longes.map((l, i) => [[0, 0.7, 0], [Math.cos(i * 1.57) * l, -0.1, Math.sin(i * 1.57) * l]]), eixo = [[0, 0, 0], [0.2, 1, 0], [0, 2, 0]];
   o.pe(raizes, 0.1, { eixo, raio: R, perde: 0.1 }, cor, [0.2, 0.15, 0.1]);
   const { v, c } = o.mesh(), P = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)), alto = Math.max(...P.map(p => p[1]));
-  // Cada aresta é de dois triângulos, menos as da boca de cima, que fica dentro do fuste.
-  const arestas = new Map();
-  for (let t = 0; t < P.length; t += 3) for (let k = 0; k < 3; k++) {
-    const e = [P[t + k], P[t + (k + 1) % 3]].map(p => p.join()).sort().join('|');
-    arestas.set(e, (arestas.get(e) ?? 0) + 1);
-  }
-  for (const [e, n] of arestas) assert.equal(n, e.split('|').every(p => Number(p.split(',')[1]) === alto) ? 1 : 2, e);
+  // Cada aresta é de dois triângulos, uma vez em cada sentido, menos as da boca de cima, que fica dentro do fuste.
+  assert.deepEqual(arestasTortas(v, alto), []);
   const doFuste = p => Math.hypot(p[0] - 0.2 * Math.max(0, p[1]), p[2]);
   for (const p of P.filter(p => p[1] === alto)) assert.ok(doFuste(p) < R * (1 - 0.1 * alto), 'a boca fura a casca');
   for (const [, b] of raizes) assert.ok(P.some(p => Math.hypot(p[0] - b[0], p[2] - b[2]) < 0.1 && Math.abs(p[1] - b[1]) < 1e-3), 'a raiz chega à ponta');

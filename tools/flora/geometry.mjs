@@ -85,6 +85,8 @@ export function folhaCurva(tri, { P, lado, meia, cai, trechos, cores, forma }) {
   }
 }
 
+/** Onde o pé nasce (do raio do fuste): por dentro da face plana dele, de 6 lados ou mais. */
+const DENTRO_DA_CASCA = 0.84;
 /** Os anéis do pé, do alto (0) à ponta das raízes (1). */
 const ALTURAS_DO_PE = [0, 0.25, 0.48, 0.72, 1];
 
@@ -154,7 +156,7 @@ export class Oficina {
    * dele por nó; `corFim`: a cor na ponta.
    */
   pe(raizes, grosso, { eixo, raio, perde }, cor, corFim = cor) {
-    const alto = 0.2 + 0.9 * Math.max(...raizes.map(([a]) => a[1])), baixo = Math.min(-0.05, ...raizes.map(([, b]) => b[1]));
+    const alto = Math.min(1.05, 0.2 + 0.9 * Math.max(...raizes.map(([a]) => a[1]))), baixo = Math.min(-0.05, ...raizes.map(([, b]) => b[1]));
     const noFuste = y => {
       const f = Math.max(0, y) / eixo[1][1], i = Math.min(eixo.length - 2, Math.floor(f));
       return { c: mix(eixo[i], eixo[i + 1], f - i), r: raio * (1 - perde * f) };
@@ -165,15 +167,18 @@ export class Oficina {
       const y = alto + (baixo - alto) * h, { c, r } = noFuste(y), por = (a, d, tom) => ({ p: V(c[0] + Math.cos(a) * d, y, c[2] + Math.sin(a) * d), cor: html(mix(cor, corFim, h).map(x => x * tom)) });
       return voltas.flatMap(({ rumo, longe, fundo, torce }, i) => {
         // A crista descola da casca devagar e abre mais depressa embaixo, cada raiz no seu passo.
-        const s = (alto - y) / (alto - fundo), crista = 0.9 * r + ((longe - 0.9 * r) * s * s) / (s * s + (0.58 + 0.15 * torce) * (1 - s)), meia = grosso * (1.05 - 0.5 * h);
-        const ombro = Math.max(crista - 0.55 * meia, Math.sqrt(Math.max(0, (0.93 * r) ** 2 - meia * meia))), abre = Math.atan2(meia, ombro), d = Math.hypot(meia, ombro);
-        const seguinte = voltas[(i + 1) % voltas.length].rumo + (i + 1 === voltas.length ? TAU : 0), gira = rumo + 0.12 * torce * h;
-        return [por(gira - abre, d, 0.89), por(gira, crista, 0.95), por(gira + abre, d, 0.89), por((rumo + seguinte) / 2, r * (0.88 + 0.17 * h * h), 0.78)];
+        const s = (alto - y) / (alto - fundo), crista = DENTRO_DA_CASCA * r + ((longe - DENTRO_DA_CASCA * r) * s * s) / (s * s + (0.58 + 0.15 * torce) * (1 - s)), meia = grosso * (1.05 - 0.5 * h);
+        const ombro = Math.max(crista - 0.55 * meia, Math.sqrt(Math.max(0, (DENTRO_DA_CASCA * r) ** 2 - meia * meia))), d = Math.hypot(meia, ombro), n = voltas.length;
+        // O ombro para antes do meio do vão: passando dele, as cristas vizinhas se cruzariam.
+        const [vem, vai] = [i ? voltas[i - 1].rumo : voltas[n - 1].rumo - TAU, i + 1 < n ? voltas[i + 1].rumo : voltas[0].rumo + TAU].map(v => 0.42 * Math.abs(v - rumo));
+        const gira = rumo + 0.12 * torce * h * h, abre = Math.atan2(meia, ombro), meio = (rumo + (i + 1 < n ? voltas[i + 1].rumo : voltas[0].rumo + TAU)) / 2;
+        return [por(gira - Math.min(abre, vem), d, 0.89), por(gira, crista, 0.95), por(gira + Math.min(abre, vai), d, 0.89), por(meio, r * (DENTRO_DA_CASCA + 0.2 * h * h), 0.78)];
       });
     });
     const face = (...q) => {
-      const i0 = this.vertices.length, m = mul(q.reduce((s, x) => add(s, x.p), V()), 1 / 3), { c } = noFuste(m[1]);
-      this.tri(...q.map(x => x.p), cor, norm(V(m[0] - c[0], 0.01, m[2] - c[2])));
+      // Para fora é o lado que a ordem da volta diz: no flanco da crista, a direção do fuste não decide.
+      const i0 = this.vertices.length, [a, b, c] = q.map(x => x.p);
+      this.tri(a, b, c, cor, norm(cross(sub(c, a), sub(b, a))));
       for (let k = i0; k < i0 + 3; k++) this.cores[k] = q.find(x => x.p === this.vertices[k]).cor;
     };
     for (let j = 0; j + 1 < aneis.length; j++) aneis[j].forEach((_, i) => {
@@ -183,7 +188,7 @@ export class Oficina {
     });
     // A tampa de baixo, na terra: é por ela que a árvore caída acha o meio de cada anel (`centrosDosVertices`).
     const fim = aneis.at(-1).map(x => x.p), meio = mul(fim.reduce((s, p) => add(s, p), V()), 1 / fim.length);
-    fim.forEach((p, i) => this.tri(meio, p, fim[(i + 1) % fim.length], corFim, V(0, -1, 0)));
+    fim.forEach((p, i) => { const q = fim[(i + 1) % fim.length]; this.tri(meio, p, q, corFim, norm(cross(sub(p, meio), sub(q, meio)))); });
     // No esqueleto, cada raiz é um galho.
     this.segmentos.push(...raizes);
   }
