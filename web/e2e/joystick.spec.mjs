@@ -42,6 +42,8 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await toque('touchStart', [[x, y, 1]]);
     for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + k * 10, y, 1]]);
     await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
+    // Com a tela em pé, 60 px já são o trote; deitada, ainda não.
+    expect(await page.evaluate(() => window.__GALAPAGO__.corpo._diretaQuanto > 0.99)).toBe(a > l);
     const andando = await ler(page);
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
     // O segundo desliza para a esquerda: no joystick a vista vai ao contrário do arraste, que levaria o yaw para menos.

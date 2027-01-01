@@ -84,7 +84,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     const p = pontoDoDedo(e), mov = dedos.mover(e.pointerId, p);
     if (mov.altura !== null) jogo.camera.zoom(mov.altura);
     // No joystick, o segundo dedo também toca e corre: só gira se for isso que ele faz.
-    if (!mov.doSegundo || !gesto.segundo || gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girar(mov.girarPx);
+    girar(mov.girarPx * (mov.doSegundo && gesto.segundo ? gesto.segundo.mover(e.pointerId, p, quandoFoi(e)) : 1));
     if (mov.doGesto) gesto.mover(e.pointerId, p, quandoFoi(e));
   });
   jogoNaTela.addEventListener('pointerup', (e) => {

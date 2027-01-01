@@ -10,7 +10,7 @@ import { PathView } from '../path_view';
 import { AlturaDaRota } from '../sim/altura_da_rota';
 import { criarCaminho as criarGesto, type Gesto, type LeituraDoCaminho } from '../sim/caminho';
 import { sensibilidadeTraco } from '../sim/gestos';
-import { criarJoystick } from '../sim/joystick';
+import { criarJoystick, type LeituraDoJoystick } from '../sim/joystick';
 import { FOLGA_TOQUE_PX, pontoVisto, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
@@ -60,7 +60,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     const k = rig.folgaDoPonto(x, meio, z);
     return { pos, visto: pontoVisto(pos, meio - chao, rumo, PX), raio: (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX };
   }
-  const le: LeituraDoCaminho & { yaw(): number } = {
+  const le: LeituraDoCaminho & LeituraDoJoystick = {
     chao: mundoDeTela,
     // O toque nela não atira, mesmo com caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
@@ -68,6 +68,7 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),
     yaw: () => jogo.camera.rig.yaw,
+    emPe: () => tela.height >= tela.width,
     mundo: { baixou: (dedo) => jogo.interacao.baixou(dedo), segurar: (quem) => jogo.interacao.segurar(quem), soltar: (quem) => jogo.interacao.soltar(quem) },
   };
   const nascido = (): Gesto => (gesto ??= (joystick ? criarJoystick : criarGesto)(jogo.criatura.comandos, gestosJson, le));
