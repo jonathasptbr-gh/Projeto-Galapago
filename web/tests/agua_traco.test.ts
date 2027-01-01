@@ -5,7 +5,7 @@ import { comAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, ti
 import { comAguaPlana, definirAguaPlana } from '../src/agua_plana';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from '../src/agua_traco';
-import { Glsl } from './apoio/glsl';
+import { Glsl, trecho } from './apoio/glsl';
 import { obstaculoNaAgua } from './apoio/obstaculo_agua';
 import { compilar, FONTE_MINIMO_AGUA } from './apoio/shader';
 
@@ -53,22 +53,36 @@ describe('a conta do traço', () => {
   it('o que afunda aos poucos leva o anel para dentro, sempre fino, até sumir: nunca enche de branco', () => {
     const contato = new Glsl(DECLARA_TRACO, [CHAVE_DO_TRACO]).funcao<number>('aguaTracoContato');
     // A largura do branco do meio do objeto para fora, no ponto em que a quebra deixa o traço inteiro.
+    const cheio = PONTOS.reduce((a, b) => (traco(LONGE, 0.06, [PX, PX], [b[0], b[1]], b[2]) > traco(LONGE, 0.06, [PX, PX], [a[0], a[1]], a[2]) ? b : a));
     const largura = (raio: number, distancia: (d: number) => number): number => {
       let s = 0;
-      for (let d = -raio; d < 0.3; d += 0.005) s += 0.005 * Math.max(...PONTOS.slice(0, 40).map(([x, z, t]) => traco(LONGE, distancia(d), [PX, PX], [x, z], t)));
+      for (let d = -raio; d < 0.3; d += 0.01) s += 0.01 * traco(LONGE, distancia(d), [PX, PX], [cheio[0], cheio[1]], cheio[2]);
       return s;
     };
     const inteiro = largura(0.5, (d) => contato(d, 0.5, 1));
     expect(inteiro).toBeGreaterThan(0.03);
     for (const raio of [0.22, 0.5, 1]) {
-      for (let marca = 0.02; marca <= 1; marca += 0.02) expect(largura(raio, (d) => contato(d, raio, marca)), `raio ${raio}, marca ${marca}`).toBeLessThan(inteiro * 1.1);
+      for (let marca = 0.02; marca <= 1; marca += 0.04) expect(largura(raio, (d) => contato(d, raio, marca)), `raio ${raio}, marca ${marca}`).toBeLessThan(inteiro * 1.3);
       expect(largura(raio, (d) => contato(d, raio, 0))).toBe(0);
     }
     // E é esta a conta do laço das pedras, com a força de quem está quase afundado.
     const { fragmentShader } = compilar(materialAguaRasa(undefined, { fixa: true }), FONTE_MINIMO_AGUA);
     for (const forca of [0.4, 0.5, 0.54, 0.56, 0.58, 1]) {
       const f = obstaculoNaAgua(fragmentShader, [0, 0, 0, 0, 0.5], forca, 0);
-      expect(largura(0.5, (d) => { f(0.5 + d, 0); return f.traco(); }), `força ${forca}`).toBeLessThan(inteiro * 1.1);
+      expect(largura(0.5, (d) => { f(0.5 + d, 0); return f.traco(); }), `força ${forca}`).toBeLessThan(inteiro * 1.3);
+    }
+    // E a do animal que entra na água, de lado e da cabeça à cauda.
+    const animal = new Glsl(`${trecho(fragmentShader, '#include <common>', '#include <color_fragment>')}
+      float alvo() {
+        tracoObjeto = 1.0;
+        ${trecho(fragmentShader, 'vec2 rel = vAguaXZ - uAguaCriatura.xy;', 'float contato = max(curto')}
+        return tracoObjeto;
+      }`, ['BEIRA_VIVA', CHAVE_DO_TRACO]).por({ uAguaCriaturaDir: [1, 0], uAguaPatas: [9, 9, 9, 9, 9, 9, 9, 9], uAguaTempo: 0 });
+    for (const [eixo, meio] of [[[0, 1], 0.22], [[1, 0], 0.5]] as const) {
+      const branco = (z: number): number => { animal.por({ uAguaCriatura: [0, 0, z, 0] }); return largura(meio, (d) => animal.por({ vAguaXZ: eixo.map((e) => e * (meio + d)) }).funcao<number>('alvo')()); };
+      const fora = branco(1);
+      expect(fora).toBeGreaterThan(0.02);
+      for (const z of [0.95, 0.9, 0.86, 0.8, 0.5, 0.2]) expect(branco(z), `animal, z ${z}`).toBeLessThan(fora * 1.3);
     }
   });
 

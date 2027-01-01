@@ -48,7 +48,7 @@ Semente 42, primavera, 11 h, em 720p, o mesmo lugar em cada folha: [lago](1_lago
 | COMPLETO com o rastro, ela nadando (contra HOJE nadando) | 256 | 415 mil | +0,3% | −19% |
 
 - **O rastro novo**, no ensaio: +2% no pixel, no alvo do traço; nenhuma chamada nem triângulo. Uma sessão. Ele conta em todo pixel de água: limitá-lo à volta do animal o baixa.
-- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa (a etapa `agua-traco`, em `lago` e `pedras`, já quente), e a sombra dos troncos e das pedras do fundo.
+- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa (a etapa `agua-traco`, no TESTE DE LIMITES, em `e-agua` e `e-montanha`), e a sombra dos troncos e das pedras do fundo.
 
 ## Onde conflita
 
