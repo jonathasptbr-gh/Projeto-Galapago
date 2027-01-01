@@ -30,12 +30,12 @@ function cena(cor: readonly number[], alfa: number): Textura {
   return { ler, em: (u) => { const x = u * LADO - 0.5, i = Math.floor(x), f = x - i, [a, b] = [ler(i), ler(i + 1)]; return a.map((n, e) => n + (b[e] - n) * f); } };
 }
 const igual = (t: number[]): Textura => ({ em: () => t, ler: () => t });
-interface Ponto { x: number; desvio?: number; turvo?: number; poca?: number; defines?: string[] }
+interface Ponto { a?: number[]; k?: number[]; x: number; desvio?: number; turvo?: number; poca?: number; defines?: string[] }
 
 /** O passe que compõe, inteiro, no pixel `x`: a gêmea gravou a água sem refletir nada. */
-function compoe(t: Textura, { x, desvio = 0, turvo = 0, poca = 0, defines = ['BEIRA_VIVA'] }: Ponto): number[] {
+function compoe(t: Textura, { a = corpo.map((n, e) => n * (1 - toda[e])), k = toda, x, desvio = 0, turvo = 0, poca = 0, defines = ['BEIRA_VIVA'] }: Ponto): number[] {
   const g = new Glsl(FRAGMENTO_COMPOR.replace(/^#include.*$/gm, '').replace('void main() {', 'uniform vec4 gl_FragCoord; uniform vec4 vColor; vec4 gl_FragColor;\nvoid main() {'), defines).por({
-    ...cores, opacity: 1, tAguaFundo: t, uAguaTela: [LADO, LADO], uAguaRefracaoForca: 1, tAguaA: igual([...corpo.map((n, e) => n * (1 - toda[e])), 1]), tAguaK: igual([...toda.map((n) => n / 1.7), 1]),
+    ...cores, opacity: 1, tAguaFundo: t, uAguaTela: [LADO, LADO], uAguaRefracaoForca: 1, tAguaA: igual([...a, 1]), tAguaK: igual([...k.map((n) => n / 1.7), 1]),
     tAguaD: igual([desvio / LADO / 1.6 + 0.5, 0.5, 1, 1]), uAguaLuz: [1, 1, 1], uAguaTurva: [0, 0, 0], uAguaAbsorcaoTurva: A.absorcaoTurva, uAguaCamPos: [0, 9, 0], uAguaCamDir: [0, -1, 0], uAguaOlho: 0, ...(defines.includes('BEIRA_POCA') && { uAguaPoca: luzAgua.uAguaPoca.value.elements }),
     vAguaMundo: [FUNDO[0], 0, FUNDO[1]], vAguaXZ: FUNDO, vProfAgua: PROF, vTurvoAgua: turvo, vTintaAgua: [0, 0, poca], gl_FragCoord: [x + 0.5, 20.5, 0, 1], vColor: [1, 1, 1, 1],
   });
@@ -76,6 +76,13 @@ describe.each([['em menos pixels', compoe], ['na água cheia', cheia]] as const)
 
 it('a água turva e a poça não descontam nada: a fundura delas é a de verdade', () => {
   for (const p of [{ turvo: 1 }, { poca: 1, defines: ['BEIRA_POCA'] }]) confere(compoe(cena(COISA, 1), { x: 60, ...p }), sob(COISA, toda));
+});
+
+it('na passagem da cheia à poça, o que não é chão se vê pela água misturada das duas', () => {
+  const clara = agua.funcao<number[][]>('aguaCores')([0, 0]).flat(), poca = luzAgua.uAguaPoca.value.elements, meio = clara.map((n, i) => 0.5 * (n + poca[i]));
+  const fundura = PROF + 0.5 * TANTO, cor = agua.funcao<number[]>('aguaCorpoAceso')([0, 3, 6].map((i) => meio.slice(i, i + 3)), fundura, [0, 0, 0], 0, [1, 1, 1]);
+  const deixa = (y: number): number[] => meio.slice(6).map((n) => Math.exp(-n * y)), k = deixa(fundura), vista = deixa(PROF);
+  confere(compoe(cena(COISA, 1), { x: 60, poca: 0.5, defines: ['BEIRA_POCA'], a: cor.map((n, e) => n * (1 - k[e])), k }), COISA.map((n, e) => n * vista[e] + cor[e] * (1 - vista[e])));
 });
 
 it('a onda, a marola e a cáustica da turva e da poça são as curtas, e as do resto, as largas', () => {
