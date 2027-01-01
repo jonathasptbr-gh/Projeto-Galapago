@@ -28,13 +28,16 @@ function pele({ corpo: c }: AtorDeForma): THREE.Vector3[] {
 }
 const baixo = (a: AtorDeForma): number => Math.min(...pele(a).map((p) => p.y));
 
-interface Pede { trote?: boolean; come?: { quanto: number; alto: number } }
+/** O trote dela e a corrida (m/s). */
+const TROTE = (ACOES.mover.velocidade / 32) * D.medidas.trote, CORRIDA = (ACOES.mover.velocidade / 32) * ACOES.sprint.fator;
+
+interface Pede { corre?: boolean; come?: { quanto: number; alto: number } }
 /** Um quadro do corpo, como o sistema o conta ao desenho; `z` é quanto ele andou ao todo. */
 function quadro(a: AtorDeForma, q: Partial<Movimento> & Pede = {}): PataNoChao[] {
   const andou = q.andou ?? 0, z = (a.root.position.z += andou);
   return a.mover({
     dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, noChao: true, nada: false, salto: null, em: { x: 0, z }, rumo: Math.PI / 2, chao: null as never,
-    ...q, corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), trotando: () => !!q.trote } as never,
+    ...q, corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => !!q.corre, velocidade: TROTE * 32 } as never,
   });
 }
 const anda = (a: AtorDeForma, metros: number, vel: number, q: Pede = {}): PataNoChao[] => Array.from({ length: Math.round(metros / vel / DT) }, () => quadro(a, { ...q, andou: vel * DT })).flat();
@@ -123,13 +126,13 @@ describe('a bola de pelo', () => {
   });
 
   it('andando, assentada ela fica onde pousou, e marca a lama uma vez por salto, onde caiu', () => {
-    const a = nova(), vel = 0.875, ciclo = D.marchas.andar.passada_m * D.escala;
+    const a = nova(), vel = TROTE, ciclo = D.marchas.andar.passada_m * D.escala, meio = D.marchas.andar.apoio / 2 - 0.01;
     anda(a, 1, vel);
     const parada: number[] = [];
     let antes: number | null = null;
     for (let i = 0; i < 200; i++) {
       quadro(a, { andou: vel * DT });
-      const f = a.fase, z = a.corpo.juntas.raiz.getWorldPosition(new THREE.Vector3()).z, noChao = f < 0.19 || f > 0.81;
+      const f = a.fase, z = a.corpo.juntas.raiz.getWorldPosition(new THREE.Vector3()).z, noChao = f < meio || f > 1 - meio;
       if (noChao && antes !== null) parada.push(Math.abs(z - antes));
       antes = noChao ? z : null;
     }
@@ -149,10 +152,10 @@ describe('a bola de pelo', () => {
   });
 
   it('correndo ela rola, deixa um rastro seguido, e ao parar não desvira as voltas', () => {
-    const a = nova(), marcas = anda(a, 6, 3.44, { trote: true });
+    const a = nova(), marcas = anda(a, 6, CORRIDA, { corre: true });
     expect(a.nome).toBe('correr');
     expect(marcas.length).toBeGreaterThan(6 / (D.marca.cada_m * 1.4));
-    while (a.fase < 0.45 || a.fase > 0.9) quadro(a, { andou: 3.44 * DT, trote: true });
+    while (a.fase < 0.45 || a.fase > 0.9) quadro(a, { andou: CORRIDA * DT, corre: true });
     let g = a.corpo.juntas.corpo.rotation.x % TAU, total = 0;
     for (let i = 0; i < 15; i++) { quadro(a); let d = (a.corpo.juntas.corpo.rotation.x - g) % TAU; if (d < -Math.PI) d += TAU; total += d; g = a.corpo.juntas.corpo.rotation.x; }
     expect(total).toBeGreaterThan(0);
@@ -206,6 +209,54 @@ describe('a bola de pelo', () => {
     expect(pior).toBeLessThan(0.1);
   });
 
+  it('a trote e no embalo de um bote ela pula; só a corrida rola, e ao largá-la ela volta a pular', () => {
+    const a = nova(), nomes: string[] = [];
+    const vai = (vel: number, s: number, corre = false): void => { for (let i = 0; i < s / DT; i++) { quadro(a, { andou: vel * DT, corre }); if (nomes.at(-1) !== a.nome) nomes.push(a.nome); } };
+    vai(0.875, 1);
+    vai(TROTE, 2);
+    // O bote voa mais depressa que a corrida, e ela pousa nesse embalo.
+    for (let u = 0; u < 1; u += 0.04) quadro(a, { andou: 7 * DT, salto: u, noChao: false });
+    for (let v = 7; v > TROTE; v -= 0.2) vai(v, DT);
+    expect(nomes).toEqual(['andar']);
+    vai(CORRIDA, 1, true);
+    // A cauda: a velocidade cai da corrida ao trote.
+    const cauda = (de: number, ate: number): void => { for (let u = de; u < ate; u += DT / 0.6) vai(CORRIDA + (TROTE - CORRIDA) * u, DT); };
+    cauda(0, 0.6);
+    expect(nomes).toEqual(['andar', 'correr']);
+    cauda(0.6, 1);
+    vai(TROTE, 2);
+    expect(nomes).toEqual(['andar', 'correr', 'andar']);
+    // Na neve funda a corrida é mais lenta que o trote, e ainda é corrida.
+    vai(TROTE * 0.6, 1, true);
+    expect(a.nome).toBe('correr');
+  });
+
+  it('entre pular e rolar o meio dela não dá salto, em qualquer ponto do pulo ou da volta', () => {
+    const meio = new THREE.Vector3();
+    let pior = 0, doPulo = 0;
+    for (let k = 0; k < 12; k++) {
+      const a = nova();
+      let antes: THREE.Vector3 | null = null;
+      const vai = (vel: number, n: number, corre: boolean): void => {
+        for (let i = 0; i < n; i++) {
+          quadro(a, { andou: vel * DT, corre });
+          a.corpo.juntas.corpo.getWorldPosition(meio).z -= a.root.position.z;
+          if (antes) pior = Math.max(pior, antes.distanceTo(meio));
+          antes = meio.clone();
+        }
+      };
+      const trocas = pior;
+      pior = 0;
+      vai(TROTE, 60 + k * 2, false);
+      doPulo = Math.max(doPulo, pior);
+      pior = trocas;
+      vai(CORRIDA, 40 + k, true);
+      vai(TROTE, 60, false);
+      vai(0, 20, false);
+    }
+    expect(pior).toBeLessThan(doPulo * 1.05);
+  });
+
   it('os passos que se ouvem: um por salto e por volta, o da água ao nadar; parada, boiando parada e no ar, nenhum', () => {
     const ouve = (segundos: number, q: (u: number) => Parameters<typeof quadro>[1]): number => {
       const a = nova(), batida = new BatidaPassada(), n = Math.round(segundos / DT);
@@ -214,11 +265,11 @@ describe('a bola de pelo', () => {
       return passos;
     };
     const { andar, correr } = D.marchas, perto = (n: number, metros: number): void => expect(Math.abs(n - metros / D.escala)).toBeLessThanOrEqual(1);
-    perto(ouve(6, () => ({ andou: 1 * DT })), 6 / andar.passada_m);
-    perto(ouve(6, () => ({ andou: 3 * DT, trote: true })), 18 / correr.passada_m);
+    perto(ouve(6, () => ({ andou: TROTE * DT })), (6 * TROTE) / andar.passada_m);
+    perto(ouve(6, () => ({ andou: 3 * DT, corre: true })), 18 / correr.passada_m);
     expect(ouve(5, () => ({ andou: 1 * DT, nada: true, noChao: false }))).toBe(3);
     for (const q of [{}, { nada: true, noChao: false }]) expect(ouve(5, () => q)).toBe(0);
-    expect(ouve(0.6, (u) => ({ andou: 3.4 * DT, trote: true, salto: u, noChao: false }))).toBe(0);
+    expect(ouve(0.6, (u) => ({ andou: 3.4 * DT, corre: true, salto: u, noChao: false }))).toBe(0);
   });
 
   it('o reflexo na água a contém em toda pose: acompanha o salto do passo e o da bocada', () => {
