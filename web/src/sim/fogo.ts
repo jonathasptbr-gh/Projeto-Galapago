@@ -531,17 +531,24 @@ export class Fogo {
     return CAMADAS.reduce((s, k) => (this.carga[k][i] > 0 ? Math.max(s, this._par[k].queima) : s), 0);
   }
 
+  /** Que parte do mato da célula falta agora (0: inteira). */
+  faltaNa(i: number): number {
+    let falta = 0, total = 0;
+    for (const k of CAMADAS) {
+      falta += this.carga[k][i] - this.resta[k][i];
+      total += this.carga[k][i];
+    }
+    return total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+  }
+
   /** A célula que já queimou, com a fração que resta de cada camada (1: inteira). */
   restaurar(i: number, capim: number, arbusto: number, arvore: number): void {
     const fr = [capim, arbusto, arvore];
-    let falta = 0, total = 0;
     CAMADAS.forEach((k, c) => {
       const carga = this.carga[k][i];
       this.resta[k][i] = Math.min(carga, carga * fr[c]);
-      falta += carga - this.resta[k][i];
-      total += carga;
     });
-    this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.queimado[i] = this.faltaNa(i);
     this.rebrotou[i] = 0;
     if (this.queimado[i] > 0) this._ativos.add(i);
     this.versao++;
@@ -931,7 +938,8 @@ export class Fogo {
     this.aquecimento[i] = 0;
     this.apagouEm[i] = this.relogio;
     this.rebrotou[i] = 0;
-    this.queimado[i] = 1;
+    // Apagada cedo, só o que queimou.
+    this.queimado[i] = Math.max(1e-3, this.faltaNa(i));
   }
 
   private emRebrota(i: number): boolean {
@@ -954,12 +962,7 @@ export class Fogo {
     if (metade('capim')) cresce('arbusto');
     if (metade('capim') && metade('arbusto')) cresce('arvore');
     // A marca some quando tudo voltou.
-    let falta = 0, total = 0;
-    for (const k of CAMADAS) {
-      falta += this.carga[k][i] - this.resta[k][i];
-      total += this.carga[k][i];
-    }
-    this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.queimado[i] = this.faltaNa(i);
     return this.queimado[i] !== antes;
   }
 

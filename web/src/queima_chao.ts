@@ -150,9 +150,10 @@ export function brasaDoChao(fogo: Fogo, i: number): number {
   return Math.ceil(clamp01(1 - (fogo.relogio - fogo.apagouEm[i]) / BRASA_S) * DEGRAUS_DA_BRASA) / DEGRAUS_DA_BRASA;
 }
 
-/** Quanto da marca a chama abriu na célula (0..1): a fagulha quase não marca o chão. Apagada, é o que ela queimou, conte ou não o que já voltou. */
+/** Quanto da marca a chama abriu na célula (0..1), pelo capim que levou: a fagulha quase não marca o chão. Apagada, conta também o que já voltou. */
 function marcaDaChama(fogo: Fogo, i: number): number {
-  return Math.min(1, Math.max(fogo.capimQueimado(i) + (fogo.calor[i] > 0 ? 0 : fogo.rebrotou[i]), fogo.queimado[i]) / MARCA_PEGA);
+  const capim = fogo.capimQueimado(i) + (fogo.calor[i] > 0 ? 0 : fogo.rebrotou[i]);
+  return Math.min(1, Math.max(0.01, fogo.carga.capim[i] > 0 ? capim : fogo.faltaNa(i)) / MARCA_PEGA);
 }
 
 /** Os quatro números (0..1) do texel da célula com marca. */
