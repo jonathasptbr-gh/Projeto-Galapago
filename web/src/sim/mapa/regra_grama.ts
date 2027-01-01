@@ -86,13 +86,17 @@ export function* celulasDaGramaAosPoucos(celulas: string[], origem: readonly [nu
   return celulasComCapimDaSerra(naAgua, origem, semente);
 }
 
+/** O fator da grama pela cobertura da montanha e da serra e pela margem da água, sem a trilha de bicho. */
+const semTrilha = (monte: Ponto | undefined, perto: Ponto | undefined): Ponto | undefined =>
+  // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
+  monte && perto ? (x, z) => monte(x, z) * perto(x, z) : monte ?? perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+
 /**
  * O fator 0..1 da grama no ponto: a cobertura da montanha e da serra (`gramaPelaCobertura`), a margem da água e, LC5, a trilha de
  * bicho da mata, onde não nasce fio. `undefined`: nada o muda na área.
  */
 function fatorDaGrama(monte: Ponto | undefined, perto: Ponto | undefined, semente: number): Ponto | undefined {
-  // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
-  const doLugar = monte && perto ? (x: number, z: number): number => monte(x, z) * perto(x, z) : monte ?? perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+  const doLugar = semTrilha(monte, perto);
   return MATA_ZONAS.ligada ? (x, z) => (doLugar ? doLugar(x, z) : 1) * gramaNaTrilha(x, z, semente) : doLugar;
 }
 
@@ -179,7 +183,7 @@ const nasceSolto = (solta: (x: number, z: number) => boolean, cobre: Ponto | und
 
 /** A regra do lugar para o semeio de uma região (`instanciarGramaAosPoucos`). `margem`: a da água, se ela toca a região. */
 export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: MargemDaGrama | undefined, chaoExato: Ponto, covas?: Covas): Pick<
-  OpcoesInstanciar, 'pertoDaAgua' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
+  OpcoesInstanciar, 'pertoDaAgua' | 'linhaDaBeira' | 'acabaPerto' | 'soltaNaBeira' | 'secoNaBeira' | 'deitarNaAgua' | 'crescerNaAgua' | 'gastarNaAgua' | 'sobPlanta' | 'florir'
 > {
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente);
   // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
@@ -187,6 +191,7 @@ export function regraDaRegiao(regiao: MapaGerado, semente: number, margem: Marge
   const naMata = MATA_ZONAS.ligada, cobre = gramaPelaCobertura(regiao, semente, chaoExato);
   return {
     pertoDaAgua: fatorDaGrama(cobre, margem?.perto, semente),
+    linhaDaBeira: semTrilha(cobre, margem?.perto),
     acabaPerto: margem?.acabaPerto,
     soltaNaBeira: margem && nasceSolto(margem.solta, cobre, semente),
     secoNaBeira: margem?.seco,

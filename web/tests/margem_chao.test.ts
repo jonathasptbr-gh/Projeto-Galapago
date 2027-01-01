@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { aguaComBordaEm, baseJogo, decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
+import { chaveDoPe } from '../src/sim/grama_borda';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
@@ -49,8 +50,8 @@ const TRECHOS: Array<[number, number, number]> = [[141, 203, S], pontoDeRio(7, 0
 
 describe('chão da beira — grama, lama e tufos', () => {
   for (const [px, pz, S] of TRECHOS) {
-    it(`em ${px.toFixed(0)},${pz.toFixed(0)} (semente ${S}): nenhum fio nem cartão na água, e nenhum fio sem tapete em volta`, () => {
-      let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0;
+    it(`em ${px.toFixed(0)},${pz.toFixed(0)} (semente ${S}): nenhum fio nem cartão na água, e fio sem tapete em volta só o solto, na lama rente ao gramado`, () => {
+      let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0, soltos = 0;
       for (const { lote } of gramaDosChunks(chunksEm(px, pz), S)) {
         const cartoes = posicoes(lote.matrizesCartoes, lote.cartoes);
         const grade = new Map<string, number[]>();
@@ -70,13 +71,22 @@ describe('chão da beira — grama, lama e tufos', () => {
           fios++;
           // Fio da beira: tem de haver cartão do tapete a até 0,6 u (o cartão
           // tem ~1 u de largura). Antes, ~16% dos fios da beira ficavam soltos
-          // sobre o solo nu (o cartão sumia em 0,8 e o fio só em 0,3).
-          let perto = false;
-          for (let dx = -1; dx <= 1 && !perto; dx++) for (let dz = -1; dz <= 1 && !perto; dz++) {
+          // sobre o solo nu (o cartão sumia em 0,8 e o fio só em 0,3). A exceção é
+          // desenho (operador): o gramado se desfaz em fios soltos (`grama_borda`),
+          // com o pé da cor da lama, a até 1,2 u da linha (o pior medido: 1,21 do tapete).
+          const solto = Math.abs((lote.peNaLama?.get(chaveDoPe(x, z)) ?? 0) - 0.8) < 1e-6;
+          const alcance = solto ? 1.3 : 0.6;
+          let perto = false, tapete = false;
+          for (let dx = -2; dx <= 2 && !tapete; dx++) for (let dz = -2; dz <= 2 && !tapete; dz++) {
             const l = grade.get(`${Math.floor(x) + dx},${Math.floor(z) + dz}`) ?? [];
-            for (let j = 0; j < l.length; j += 2) if (Math.hypot(l[j] - x, l[j + 1] - z) < 0.6) { perto = true; break; }
+            for (let j = 0; j < l.length; j += 2) {
+              const d = Math.hypot(l[j] - x, l[j + 1] - z);
+              perto ||= d < alcance;
+              if (d < 0.6) { tapete = true; break; }
+            }
           }
           if (!perto) isolados++;
+          if (perto && !tapete) soltos++;
         }
       }
       // Há beira com grama (a água está nesses chunks)...
@@ -85,6 +95,7 @@ describe('chão da beira — grama, lama e tufos', () => {
       // ...e nada dela dentro d'água (antes: 390–550 fios por janela 5×5).
       expect(naAgua).toBe(0);
       expect(isolados).toBe(0);
+      expect(soltos, 'o gramado se desfaz na lama').toBeGreaterThan(10);
     });
   }
 

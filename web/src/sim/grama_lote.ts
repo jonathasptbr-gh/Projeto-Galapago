@@ -207,6 +207,8 @@ export interface OpcoesInstanciar {
   acabaPerto?: (x: number, z: number) => boolean;
   /** A borda da beira se desfaz em fio solto: pode nascer um no ponto? */
   soltaNaBeira?: (x: number, z: number) => boolean;
+  /** O fator da grama em que se procura a linha da borda: o de `pertoDaAgua` sem a trilha de bicho, que não desfaz o gramado. Sem ele, `pertoDaAgua`. */
+  linhaDaBeira?: (x: number, z: number) => number;
   /** As células da região, em volta dos chunks pedidos, que são só vizinhança: a planta que nasce nelas sai depois, e a borda não a trata. */
   vizinhanca?: number;
   /** O ponto está em terra, fora do alcance da onda? */
@@ -565,8 +567,9 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
           return 1 - smoothstep(0, 1, (Math.hypot(gx, gz) - 1) / 0.6);
         }
       : (): number => 1;
+    const linha = opcoes.linhaDaBeira ?? perto;
     if (perdeGrama) naGrama = bordaNaGrade((x, z) => {
-      const k = perto(x, z), v = k > 0 ? recortada(k, x, z) : 0;
+      const k = linha(x, z), v = k > 0 ? recortada(k, x, z) : 0;
       // A encosta só tira: onde já não há grama, não se lê o chão.
       return v < GRAMA_SOME ? v : recortada(k * encosta(x, z), x, z);
     }, origem, campos.largura, campos.altura);
