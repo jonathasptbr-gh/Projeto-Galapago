@@ -770,6 +770,7 @@ export class Fogo {
       // Água de grade em cima, neve funda no chão ou molhado demais: apaga.
       if (u >= 0.999) {
         this.apagar(i);
+        this.semBrasa[i] = 1;
         mudou = true;
         continue;
       }

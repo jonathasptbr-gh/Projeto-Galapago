@@ -162,7 +162,12 @@ describe('o chão queimado do Natural', () => {
     f.restaurar(i, 1, 1, 1);
     expect(f.acender({ x: i % LADO, y: Math.floor(i / LADO) })).toBe(true);
     expect(brasaDoChao(f, i)).toBe(1);
-    f.calor[i] = 0;
+    // A água que só passa correndo também a apaga, sem esperar a vez da célula no rodízio.
+    for (const j of [i, i + 1, i + 2]) { f.restaurar(j, 1, 1, 1); f.acender({ x: j % LADO, y: Math.floor(j / LADO) }); agua.agua[j] = 0.1; }
+    f.passo(0.11, AMBIENTE_NEUTRO, agua);
+    expect([0, 1, 2].map((k) => [f.calor[i + k], brasaDoChao(f, i + k)])).toEqual([[0, 0], [0, 0], [0, 0]]);
+    agua.agua.fill(0);
+    f.semBrasa[i] = 0;
     f.apagouEm[i] = f.relogio;
     expect(brasaDoChao(f, i)).toBe(1);
     const g = nova();
