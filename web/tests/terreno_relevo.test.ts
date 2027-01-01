@@ -300,7 +300,8 @@ describe('água — distância à margem nos chunks (semente 42, lago do início
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     comBiomasRelevo(mat);
-    const f = compilar(mat).fragmentShader;
+    const { fragmentShader: f, vertexShader } = compilar(mat);
+    expect(vertexShader).toContain('vFundoLago = fundoLago;');
     const cor = f.slice(f.indexOf('float leitoMarca'), f.indexOf('diffuseColor.rgb = corBioma;'));
     const { fora, blocos } = semOsCondicionais(cor);
     // O que a beira e o leito dividem, a parede de terra, a montanha, a beira e o leito.

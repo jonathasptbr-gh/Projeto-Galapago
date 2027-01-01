@@ -431,6 +431,11 @@ export class Glsl {
       if (!ehMat(a.t)) return { t: a.t, js: `R.vecMat(${a.js}, ${b.js})` };
       return { t: a.t, js: `${b.js}.map((c, _i, m) => R.matVec(${a.js}, c))` };
     }
+    // Matriz com número, ou duas do mesmo tamanho em + e −: coluna a coluna.
+    if ((ehMat(a.t) || ehMat(b.t)) && (tam(a.t) === 1 || tam(b.t) === 1 || a.t === b.t)) {
+      const coluna = (n: No): No => (ehMat(n.t) ? { t: `vec${tam(n.t)}`, js: `(${n.js})[k]` } : n), t = ehMat(a.t) ? a.t : b.t;
+      return { t, js: `[${Array.from({ length: tam(t) }, (_, k) => `((k) => ${this.binaria(op, coluna(a), coluna(b)).js})(${k})`).join()}]` };
+    }
     if (ehMat(a.t) || ehMat(b.t) || (tam(a.t) > 1 && tam(b.t) > 1 && tam(a.t) !== tam(b.t))) this.erro(`${a.t} ${op} ${b.t}`);
     const conta = e === 'float'
       ? (/[-+*/]/.test(op) ? `R.f(x ${op} y)` : this.erro(`float ${op}`))

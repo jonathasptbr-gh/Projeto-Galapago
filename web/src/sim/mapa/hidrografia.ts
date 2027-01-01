@@ -4858,6 +4858,17 @@ export function bocasNaArea(
   return out;
 }
 
+/** O lago mais perto do ponto, até onde o banhado dele vai, e a distância (u) à beira dele: > 0 na água. */
+export function lagoNoPonto(x: number, z: number, semente: number, base: BaseRelevo): { bacia: Bacia; contorno: number } | null {
+  let achado: { bacia: Bacia; contorno: number } | null = null;
+  for (const b of baciasNoPonto(x, z, semente, base)) {
+    if (hipot(x - b.lagoX, z - b.lagoZ) > alcanceDoBanhado(b)) continue;
+    const contorno = contornoDoLago(b, x, z, semente);
+    if (!achado || contorno > achado.contorno) achado = { bacia: b, contorno };
+  }
+  return achado;
+}
+
 /** Rejeição barata: nenhuma bacia altera esta área (sem amostrar o relevo). */
 export function aguaPodeTocar(
   x0: number, z0: number, largura: number, altura: number, semente: number, base: BaseRelevo,

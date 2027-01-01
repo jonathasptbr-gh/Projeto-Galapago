@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChunkCena } from '../src/montagem_chunk';
-import { listaDosChunks } from '../src/mundo_chunks';
+import { duasListas, listaDosChunks } from '../src/mundo_chunks';
+
+it('duasListas: junta as duas, e devolve a mesma lista enquanto nenhuma muda', () => {
+  const juntar = duasListas<number>(), a = [1], b = [2];
+  expect(juntar(a, [])).toBe(a);
+  expect(juntar(a, b)).toEqual([1, 2]);
+  expect(juntar(a, b)).toBe(juntar(a, b));
+  expect(juntar([3], b)).toEqual([3, 2]);
+});
 
 type Falso = { colisoresCorpo: number[] };
 const chunk = (...n: number[]): Falso => ({ colisoresCorpo: n });

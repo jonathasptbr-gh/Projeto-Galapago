@@ -31,7 +31,7 @@ import { indiceNivel, normaisDaFileira } from './sim/niveis';
 import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { CANAIS_VIVA, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { CANAIS_VIVA, CANAL_DO_FUNDO, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { blocosAosPoucos } from './sim/mapa/relevo';
@@ -238,6 +238,8 @@ export function* terrenoAosPoucos(c: ChunkRelevo): AosPoucos<THREE.BufferGeometr
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(intercalado, 4, 9));
   // R7c: ondulação da margem (cos/sen ao longo da corrente e o ritmo).
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(intercalado, 3, 13));
+  // O fundo do lago: folhas, plantas, pedra e areia (o lodo vem na várzea).
+  geo.setAttribute('fundoLago', new THREE.InterleavedBufferAttribute(intercalado, 4, CANAL_DO_FUNDO + 1));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   yield;
   limitarGeometria(geo);
@@ -280,6 +282,8 @@ attribute vec2 margemAgua;
 attribute float margemLaje;
 attribute vec4 beiraViva;
 attribute vec3 beiraOnda;
+attribute vec4 fundoLago;
+varying vec4 vFundoLago;
 varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
 varying vec4 vPesosBioma;
@@ -304,6 +308,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
       vMargemLaje = margemLaje;
       vBeiraViva = beiraViva;
       vBeiraOnda = beiraOnda;
+      vFundoLago = fundoLago;
       vChaoY = (modelMatrix * vec4(transformed, 1.0)).y;
 `;
 
@@ -311,6 +316,7 @@ const FRAGMENTO_DECL = `${LAMA_BEIRA_GLSL}
 ${BEIRA_VIVA_GLSL}
 varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
+varying vec4 vFundoLago;
 uniform vec3 uBiomaA[4];
 uniform vec3 uBiomaB[4];
 uniform vec2 uBordaEscala;
@@ -337,6 +343,17 @@ varying vec2 vMargemAgua;
 varying float vMargemLaje;
 varying float vChaoY;
 `;
+
+/** O leito de cada fundo do lago, por cima do cascalho do rio. A laje rachada da pedra e a lama do lodo entram depois, com a laje e a várzea. */
+const LEITO_DO_FUNDO = `if (NO_QUADRADO(vFundoLago.x + vFundoLago.y + vFundoLago.z + vFundoLago.w) > 0.0) {
+          vec3 leitoFundo = mix(vec3(0.09, 0.06, 0.03), vec3(0.24, 0.17, 0.08), smoothstep(0.3, 0.7, rb1)) * (0.75 + 0.5 * seixo) * vFundoLago.x;
+          leitoFundo += mix(vec3(0.42, 0.37, 0.22), vec3(0.16, 0.2, 0.08), smoothstep(0.42, 0.62, rb1)) * (0.85 + 0.25 * seixo) * vFundoLago.y;
+          leitoFundo += mix(vec3(0.3, 0.3, 0.26), vec3(0.4, 0.38, 0.3), seixo) * vFundoLago.z;
+          // A areia faz ondas miúdas.
+          float dunas = sin(vChaoXZ.x * 9.0 + vChaoXZ.y * 14.0 + 5.0 * rb1 + 3.0 * rb2);
+          leitoFundo += vec3(0.62, 0.53, 0.34) * (0.9 + 0.1 * smoothstep(-0.4, 0.6, dunas) + 0.12 * (rb1 - 0.5)) * vFundoLago.w;
+          corLeito = mix(corLeito, vec3(0.0), min(1.0, vFundoLago.x + vFundoLago.y + vFundoLago.z + vFundoLago.w)) + leitoFundo * luzBioma;
+        }`;
 
 /**
  * Entra logo depois do \`map_fragment\`, ANTES do código do \`chao_view\` (que
@@ -574,6 +591,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         limo = max(limo, nascente * 0.8);
         vec3 corLeito = mix(uLeito, uLeitoLimo, limo * 0.35) *
           (0.78 + 0.42 * smoothstep(0.25, 0.75, seixo)) * luzBioma;
+        ${LEITO_DO_FUNDO}
         corLeito = mix(corLeito, uPraia * (0.85 + 0.3 * seixo) * luzBioma, praia * 0.45);
         // R3: sob os dedos e as poças da várzea o fundo é lama escura com limo.
         corLeito = mix(corLeito, mix(uTerraMolhada * (0.5 + 0.3 * seixo), uLeitoLimo * 0.7, limo * 0.6) * luzBioma, varzea * 0.75);
@@ -909,6 +927,7 @@ export function geometriaDaLamina(
   const viva = new THREE.InterleavedBuffer(vivaChunk ? inteiro(vivaChunk, CANAIS_VIVA) : new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(viva, 3, 13));
+  geo.setAttribute('tintaAgua', new THREE.InterleavedBufferAttribute(viva, 2, CANAL_DO_FUNDO));
   geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
   // R7: teto do recuo pela meia largura do fio (o gargalo não se parte).
   const teto = tetoChunk === null ? new Float32Array(total).fill(RECUO_MAX) : inteiro(tetoChunk ?? tetoDoRecuo(margemChunk, l.lado, trelica));

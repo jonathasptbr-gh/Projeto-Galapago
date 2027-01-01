@@ -170,7 +170,7 @@ describe('água — o brilho capilar (ligação sem GPU, não prova imagem/FPS)'
     const brilhoGlsl = fs.slice(fs.indexOf('vec2 aguaOnda('), fs.indexOf('vec3 aguaNaTela('));
     expect(brilhoGlsl.length).toBeGreaterThan(100);
     expect(brilhoGlsl).not.toContain('pow(');
-    expect(fs).toContain('uAguaBrilho * semEspuma');
+    expect(fs).toContain('aguaEspelha = vec2(uAguaReflexo, uAguaBrilho);');
     expect(shader.vertexShader).not.toContain('uAguaBrilho');
     expect(lerEstilo({ agua: { brilho: 9 } }).agua.brilho).toBe(3);
     expect(lerEstilo({ agua: { brilho: -1 } }).agua.brilho).toBe(0);

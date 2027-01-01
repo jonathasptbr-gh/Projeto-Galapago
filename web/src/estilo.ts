@@ -159,21 +159,29 @@ export interface EstiloCeu {
   nuvemSombra: string;
 }
 
-/** Água (E6, `agua_relevo_view.ts`). */
-export interface EstiloAgua {
+/** O corpo de uma água. */
+export interface CoresDaAgua {
   /** Cor da água rasa e da funda (a profundidade escolhe entre elas). */
   rasa: string;
   funda: string;
-  /** Faixa clara na margem (contato com terra e pedra), cor e força 0–1. */
-  espuma: string;
-  espumaForca: number;
-  /** Multiplica o reflexo da água (céu e cena; 1 = o padrão do Fresnel de `agua_relevo_view`). */
-  reflexo: number;
   /**
    * Transparência (A2): absorção por unidade de caminho na água, por canal
    * (r, g, b). Maior = água mais turva; o vermelho alto deixa o raso verde-água.
    */
   absorcao: [number, number, number];
+}
+/** Água (E6, `agua_relevo_view.ts`); as cores de cima são as da água clara. */
+export interface EstiloAgua extends CoresDaAgua {
+  /** A água sobre o fundo de lodo e a cor de chá sobre o de folhas; nos outros fundos e no rio, a clara. */
+  lodo: CoresDaAgua;
+  folhas: CoresDaAgua;
+  /** A poça de chuva, com o reflexo e o brilho dela: rasa demais, a água clara não se veria. */
+  poca: CoresDaAgua & { reflexo: number; brilho: number };
+  /** Faixa clara na margem (contato com terra e pedra), cor e força 0–1. */
+  espuma: string;
+  espumaForca: number;
+  /** Multiplica o reflexo da água (céu e cena; 1 = o padrão do Fresnel de `agua_relevo_view`). */
+  reflexo: number;
   /** Refração do leito pela onda (0 = sem desvio, 1 = padrão). */
   refracao: number;
   /** Força das cáusticas no leito raso (0 = sem). */
@@ -381,16 +389,19 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     nuvemSombra: '#7f99a6',
   },
   agua: {
-    rasa: '#5cc0d0',
-    funda: '#2a6a96',
+    rasa: '#43aaa6',
+    funda: '#0a3750',
+    lodo: { rasa: '#6d7a3a', funda: '#2b3418', absorcao: [1.5, 1.3, 3.2] },
+    folhas: { rasa: '#7f8a4c', funda: '#33401f', absorcao: [1.5, 1, 2.4] },
+    poca: { rasa: '#5cc0d0', funda: '#2a6a96', absorcao: [5.5, 1.5, 0.7], reflexo: 0.6, brilho: 0.45 },
     espuma: '#eaf4dc',
     espumaForca: 0.45,
-    reflexo: 0.6,
-    absorcao: [5.5, 1.5, 0.7],
+    reflexo: 0.1,
+    absorcao: [2.2, 0.75, 0.55],
     refracao: 1,
     causticas: 1,
     reflexoNitidez: 0.8,
-    brilho: 0.45,
+    brilho: 0.3,
     turva: '#3a4024',
     absorcaoTurva: [7, 8, 11],
   },
@@ -434,6 +445,12 @@ function hex(v: unknown, padrao: string): string {
   return typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : padrao;
 }
 
+/** Três absorções; número que falta cai no da reserva. */
+const absorve = (v: unknown, padrao: CoresDaAgua['absorcao']): CoresDaAgua['absorcao'] =>
+  padrao.map((p, i) => num(Array.isArray(v) ? v[i] : undefined, p, 0, 40)) as CoresDaAgua['absorcao'];
+const coresDaAgua = (s: Record<string, unknown>, padrao: CoresDaAgua): CoresDaAgua =>
+  ({ rasa: hex(s.rasa, padrao.rasa), funda: hex(s.funda, padrao.funda), absorcao: absorve(s.absorcao, padrao.absorcao) });
+
 /** Lê `dados/estilo.json`; chave ausente ou inválida cai no padrão. */
 export function lerEstilo(json: unknown): ConfigEstilo {
   const l = secao(json, 'luz');
@@ -447,7 +464,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const ce = secao(json, 'ceu');
   const CE = ESTILO_PADRAO.ceu;
   const ag = secao(json, 'agua');
-  const AG = ESTILO_PADRAO.agua;
+  const AG = ESTILO_PADRAO.agua, poca = secao(ag, 'poca');
   const cr = secao(json, 'criatura');
   const CR = ESTILO_PADRAO.criatura;
   const ar = secao(json, 'artistico');
@@ -559,20 +576,23 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       nuvemSombra: hex(ce.nuvem_sombra, CE.nuvemSombra),
     },
     agua: {
-      rasa: hex(ag.rasa, AG.rasa),
-      funda: hex(ag.funda, AG.funda),
+      ...coresDaAgua(ag, AG),
+      lodo: coresDaAgua(secao(ag, 'lodo'), AG.lodo),
+      folhas: coresDaAgua(secao(ag, 'folhas'), AG.folhas),
+      poca: {
+        ...coresDaAgua(poca, AG.poca),
+        reflexo: num(poca.reflexo, AG.poca.reflexo, 0, 2),
+        brilho: num(poca.brilho, AG.poca.brilho, 0, 3),
+      },
       espuma: hex(ag.espuma, AG.espuma),
       espumaForca: num(ag.espuma_forca, AG.espumaForca, 0, 1),
       reflexo: num(ag.reflexo, AG.reflexo, 0, 2),
-      absorcao: [0, 1, 2].map((i) =>
-        num(Array.isArray(ag.absorcao) ? ag.absorcao[i] : undefined, AG.absorcao[i], 0, 40)) as [number, number, number],
       refracao: num(ag.refracao, AG.refracao, 0, 3),
       causticas: num(ag.causticas, AG.causticas, 0, 3),
       reflexoNitidez: num(ag.reflexo_nitidez, AG.reflexoNitidez, 0, 1),
       brilho: num(ag.brilho, AG.brilho, 0, 3),
       turva: hex(ag.turva, AG.turva),
-      absorcaoTurva: [0, 1, 2].map((i) =>
-        num(Array.isArray(ag.absorcao_turva) ? ag.absorcao_turva[i] : undefined, AG.absorcaoTurva[i], 0, 40)) as [number, number, number],
+      absorcaoTurva: absorve(ag.absorcao_turva, AG.absorcaoTurva),
     },
     criatura: {
       escuro: hex(cr.escuro, CR.escuro),

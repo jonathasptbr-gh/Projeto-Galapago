@@ -174,6 +174,78 @@ export function zonaDaCheia(
   return zona;
 }
 
+/** Até onde (u) da beira a água que saiu do rio ou do lago ainda tem a cor deles; dali em diante, a da poça. */
+export const COR_DO_RIO_NA_TERRA: readonly [number, number] = [1, 4];
+
+/** Quanto (u) além da célula de rio mais perto as outras ainda entram na cor da terra: só com a mais perto, ela trocava de cor inteira de uma célula à vizinha. */
+const JUNTA_CORES = 1.5;
+
+/** A cor (lodo, folhas) da água num ponto da grade e quanto (0..1) ela vale contra a da poça. */
+export interface CorDoRio { tinta: readonly [lodo: number, folhas: number]; peso: number }
+
+/**
+ * A cor da água do rio e do lago na grade `largura × altura`, também onde ela sai do leito e cobre a terra: na célula de rio
+ * (`ehRio`), a dela (`corDe`); na de terra, a das de rio mais perto; no ponto, a mistura das células em volta. Cada célula
+ * se conta uma vez, quando alguém a lê.
+ */
+export function campoDaCorDoRio(
+  ehRio: (x: number, z: number) => boolean, largura: number, altura: number, corDe: (x: number, z: number) => readonly [number, number],
+): { em(x: number, z: number): CorDoRio } {
+  const [cheia, fim] = COR_DO_RIO_NA_TERRA, raio = fim + 0.5, n = Math.ceil(raio + JUNTA_CORES);
+  const rio = new Uint8Array(largura * altura), pesos = new Float32Array(largura * altura).fill(-1), cores = new Float32Array(2 * largura * altura), pronta = new Uint8Array(largura * altura);
+  for (let z = 0; z < altura; z++) for (let x = 0; x < largura; x++) rio[z * largura + x] = ehRio(x, z) ? 1 : 0;
+  const doRio = (i: number): void => {
+    if (pronta[i]) return;
+    pronta[i] = 1;
+    cores.set(corDe(i % largura, Math.floor(i / largura)), 2 * i);
+  };
+  const celula = (i: number): void => {
+    if (rio[i]) {
+      pesos[i] = 1;
+      return doRio(i);
+    }
+    const cx = i % largura, cz = Math.floor(i / largura), achadas: [i: number, d: number][] = [];
+    let perto = raio;
+    for (let z = Math.max(0, cz - n); z <= Math.min(altura - 1, cz + n); z++) for (let x = Math.max(0, cx - n); x <= Math.min(largura - 1, cx + n); x++) {
+      if (!rio[z * largura + x]) continue;
+      const d = Math.hypot(x - cx, z - cz);
+      if (d >= perto + JUNTA_CORES) continue;
+      achadas.push([z * largura + x, d]);
+      perto = Math.min(perto, d);
+    }
+    // Do centro da célula à beira dela vai meia unidade.
+    pesos[i] = 1 - smoothstep(cheia, fim, perto - 0.5);
+    if (!(pesos[i] > 0)) return;
+    let soma = 0, lodo = 0, folhas = 0;
+    for (const [k, d] of achadas) {
+      const w = Math.max(0, perto + JUNTA_CORES - d) ** 2;
+      if (!(w > 0)) continue;
+      doRio(k);
+      lodo += w * cores[2 * k];
+      folhas += w * cores[2 * k + 1];
+      soma += w;
+    }
+    cores[2 * i] = lodo / soma;
+    cores[2 * i + 1] = folhas / soma;
+  };
+  return {
+    em(x: number, z: number): CorDoRio {
+      const fx = Math.min(largura - 1, Math.max(0, x - 0.5)), fz = Math.min(altura - 1, Math.max(0, z - 0.5)), x0 = Math.floor(fx), z0 = Math.floor(fz);
+      let peso = 0, lodo = 0, folhas = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = (k & 1 ? fx - x0 : 1 - fx + x0) * (k >> 1 ? fz - z0 : 1 - fz + z0);
+        if (!(w > 0)) continue;
+        const i = (z0 + (k >> 1)) * largura + x0 + (k & 1);
+        if (pesos[i] < 0) celula(i);
+        peso += w * pesos[i];
+        lodo += w * pesos[i] * cores[2 * i];
+        folhas += w * pesos[i] * cores[2 * i + 1];
+      }
+      return { tinta: peso > 0 ? [lodo / peso, folhas / peso] : [0, 0], peso };
+    },
+  };
+}
+
 /** A7f: a célula com nível `nivel` é água da cheia na zona de nível máximo `nivelZona`? */
 export function celulaDaCheia(nivel: number, nivelZona: number): boolean {
   return Number.isFinite(nivelZona) && nivel <= nivelZona + TOLERANCIA_NIVEL_CHEIA;

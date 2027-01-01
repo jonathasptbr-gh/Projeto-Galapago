@@ -221,6 +221,7 @@ import { uMassaT3 } from './copa_t3_view';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
+import { comBarreiras } from './sim/mapa/fundo_vivo';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -1137,7 +1138,7 @@ const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
-  ...aguaMicro,
+  ...comBarreiras(aguaMicro, () => cenaJanela?.fundoVivo),
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   rocha: (x, z) => esperaBacias.rocha(x, z, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
@@ -2221,6 +2222,7 @@ function aplicarResolucaoESombra(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
+  cenaJanela?.fundoVivo.ligar(modo !== 'artistico');
   avisarTela();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
   // A água do modo novo e, na volta ao NATURAL, o espelho, que o ARTÍSTICO não usa, compilam aqui.
@@ -3452,6 +3454,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
+  cenaJanela.fundoVivo.ligar(modo !== 'artistico');
   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
   const cenaChao = cenaJanela;
   definirChaoDaSombra(() => cenaChao.chaoDaSombra());

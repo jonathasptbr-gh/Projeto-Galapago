@@ -21,8 +21,8 @@ function montar(semente = 42) {
   const avisos: Avisos['lajes'][] = [];
   const j = {
     janela: janelaDe(semente), mudancas: { edicoes: [] as { x: number; z: number; raio: number; altura: number }[] }, avisar: { lajes: (a: Avisos['lajes']) => void avisos.push(a) },
-    cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], caidas(): FormaCaida[] { return this.formas; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
-    criatura: { nado: () => PROF_NADO, sobre: false, correndo(): boolean { return this.sobre; }, correSobreAgua(): boolean { return this.sobre; } },
+    cena: { formas: [] as FormaCaida[], colisores: [] as ColisorMundo[], doLago: [] as FormaCaida[], caidas(): FormaCaida[] { return this.formas; }, pontes(): FormaCaida[] { return [...this.formas, ...this.doLago]; }, colisoresCorpo(): ColisorMundo[] { return this.colisores; } },
+    criatura: { corpo: { pos: { x: 0, y: 0 } }, noTronco: false, subiu(): boolean { return this.noTronco; }, nado: () => PROF_NADO, sobre: false, correndo(): boolean { return this.sobre; }, correSobreAgua(): boolean { return this.sobre; } },
   };
   const { agua, origem } = j.janela;
   // Um poço de 9 células com 2 u de água, no meio da janela.
@@ -97,6 +97,25 @@ describe('o que sustenta o corpo', () => {
     expect(chao.doCorpoSemApoio(x, z, PROF_NADO)).toBeLessThan(topo);
     tirar();
     expect(chao.comLaje(x, z)).toBe(chao.visivel(x, z));
+  });
+
+  it('o tronco do lago sustenta quem subiu nele, até sair; quem o cruza nadando segue na água', () => {
+    const { j, chao, x, z } = montar(), nada = chao.doCorpo(x, z, 0.2), funda = chao.fundura(x, z);
+    j.cena.doLago = [{ ...tronco(x, z, chao.lamina(x, z)), naAgua: true }];
+    j.criatura.corpo.pos = chao.px(x, z);
+    chao.passo(quadro(1));
+    expect([chao.apoioAlto(x, z), chao.doCorpo(x, z, 0.2), chao.fundura(x, z)]).toEqual([null, nada, funda]);
+    j.criatura.noTronco = true;
+    chao.passo(quadro(2));
+    expect(chao.doCorpo(x, z, 0.2)).toBeGreaterThan(chao.lamina(x, z));
+    expect(chao.fundura(x, z)).toBe(0);
+    // O traço acabou ali: ela continua em cima.
+    j.criatura.noTronco = false;
+    chao.passo(quadro(3));
+    expect(chao.fundura(x, z)).toBe(0);
+    j.criatura.corpo.pos = chao.px(x, z + 0.9);
+    chao.passo(quadro(4));
+    expect(chao.fundura(x, z)).toBe(funda);
   });
 
   it('em cima da pedra da travessia ela pisa em seco; entre duas, na água', () => {

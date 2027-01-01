@@ -42,9 +42,10 @@ export const VERSAO_SAVE = 3;
  * 17 (2026-12-28): as trilhas da montanha são uma trama; a pedra e as formações em volta mudam com elas.
  * 18 (2026-12-31): na coroa da montanha o chão ao lado do rio sobe até ele; o fundo entre duas lagoas é o da que dá a água.
  * 19 (2026-12-31): a laje da soleira da cachoeira acaba rente à borda, e o leito aparece antes dela.
+ * 20 (2026-12-31): o fundo vivo dos lagos; o tronco que sai da água sustenta, e o peixe e o sapo contornam tronco e pedra.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 19;
+export const VERSAO_GERADOR = 20;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

@@ -95,6 +95,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     nado: () => nadoDe(corpo?.porte ?? 1),
     correndo,
     correSobreAgua,
+    subiu: () => !!corpo && (corpo.noAr() || corpo._naPonte !== null),
     /** O da nascença, na escala de agora. */
     comprimento() {
       const { comprimento, escalaNascenca, root } = jogo.cena.wolf;
