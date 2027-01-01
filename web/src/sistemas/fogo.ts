@@ -9,6 +9,7 @@ import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, se
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, miudaDePe, plantaQueimada, raioDaTempestade } from '../sim/fogo_janela';
 import type { CopaParticula } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
+import { COMBUSTIVEIS, type Combustivel, lugaresDeCadaPlanta } from '../sim/fogo_mostra';
 import { Fumaca } from '../sim/fumaca';
 import { Queimada } from '../sim/queimada';
 import { Queimadura } from '../sim/queimadura';
@@ -220,6 +221,13 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
           if (d >= de && d <= ate && fogo.dentro(c) && fogo.carga.arvore[fogo.indice(c)] > 0 && fogo.resta.arvore[fogo.indice(c)] > 0.9 && fogo.calor[fogo.indice(c)] <= 0) perto.push({ c, d });
         }
         return perto.sort((a, b) => a.d - b.d).some(({ c }) => fogo.acender(c, amb, jogo.janela.agua));
+      },
+      cadaPlanta(): readonly Combustivel[] {
+        const hoje = ambiente(0);
+        chuvaRecente = 0;
+        const amb = { ...hoje, chuva: 0, neve: 0, secura: secura() }, fogo = daqui(), { grama, abrigosPlantas } = jogo.cena;
+        const onde = lugaresDeCadaPlanta(fogo, jogo.chao.cena(jogo.criatura.corpo.pos), abrigosPlantas(), (x, z) => grama.alturaEm(x, z));
+        return COMBUSTIVEIS.filter((c) => onde.get(c)?.filter((p) => fogo.acender(celula(p.x, p.z), amb, jogo.janela.agua)).length);
       },
       queimada(capim: number): boolean {
         const fogo = daqui(), { capim: dias, arbusto, arvore } = fogoJson.camadas, p = jogo.chao.cena(jogo.criatura.corpo.pos);

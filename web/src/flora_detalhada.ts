@@ -762,6 +762,15 @@ function criarSombraArbusto(): THREE.MeshDepthMaterial {
 /** Até que dobra (graus) a casca é redonda: o fuste de cinco lados e o de quatro (a conífera) somem de prisma; o raminho de três e a forquilha seguem com quina. */
 const DOBRA_DA_CASCA = 95;
 
+/** A malha da casca vem sem normal, e o `makeGeometry` dá a cada face a sua: o tronco leria como prisma. */
+const amaciarCasca = (geo: THREE.BufferGeometry): void => amaciarNormais([{ posicao: geo.getAttribute('position').array, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
+/** A geometria de um tronco feito na hora, como as do asset. */
+export function geometriaDaCasca({ v, c }: { v: number[]; c: string[] }): THREE.BufferGeometry {
+  const geo = makeGeometry({ v, n: [], c, i: [], tri: c.length / 3 });
+  amaciarCasca(geo);
+  return compactarGeometria(geo);
+}
+
 /** Todos os materiais guardados em `v` (objetos, listas e mapas aninhados: `f2`, `copas`, `t3`), cada um uma vez. */
 function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE.Material> {
   if (v instanceof THREE.Material) achados.add(v);
@@ -864,8 +873,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
     if (malha.h) geo.setAttribute('aUrze', atributoT3(malha.h, 3));
     if (temFolhaRecortada(nome)) geo.setAttribute('aFolha', folhaDaMalha(malha));
-    // CM1: a casca em pé e a raiz do barranco vêm sem normal, e o `makeGeometry` deu a cada face a sua: o tronco leria como prisma.
-    if (!malha.n && /^(Troncos|Raizes)_/.test(nome)) amaciarNormais([{ posicao: data.v, normal: geo.getAttribute('normal').array as Float32Array }], DOBRA_DA_CASCA);
+    if (!malha.n && /^(Troncos|Raizes)_/.test(nome)) amaciarCasca(geo);
     // AC9: atributos compactos (a esfera já saiu do Float32).
     compactarGeometria(geo);
     geometrias.set(nome, geo);
