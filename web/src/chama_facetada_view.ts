@@ -1,6 +1,6 @@
 /**
  * A CHAMA DO ARTÍSTICO: duas lâminas cruzadas que tremulam, nas células que ardem mais perto do foco da câmera (até `MAX_CHAMAS`). A
- * altura é a do que queima, na mesma proporção dos grumos do Natural (`porteDaChama`); o resto do incêndio é cor no chão (`queima_chao`).
+ * altura é a do que queima, na mesma proporção da chama do Natural (`porteDaChama`); o resto do incêndio é cor no chão (`queima_chao`).
  */
 import * as THREE from 'three';
 import { mostrarSeTem } from './malhas_vazias';
@@ -11,7 +11,7 @@ import { subirAte } from './subir_atributo';
 
 export const MAX_CHAMAS = 48;
 const REFRESCO_S = 1 / 6;
-/** A lâmina cheia da planta de `h` m: o porte dos grumos, e a da árvore ainda acima, como a língua rara deles. */
+/** A lâmina cheia da planta de `h` m: o porte da chama do Natural, e a da árvore ainda acima, como a língua rara dela. */
 export const alturaDaLamina = (h: number): number => porteDaChama(h) * (0.75 + 0.3 * smoothstep(...PORTE.rara, h));
 /** Menos calor que isto não dá lâmina. */
 const FRIA = 0.05;

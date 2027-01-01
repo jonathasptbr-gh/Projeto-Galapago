@@ -101,8 +101,8 @@ function torrar(c: THREE.Color, tom: number): THREE.Color {
 interface Folha { vista: Aparencia; queimando: boolean; resta0: number; de: Aparencia }
 /** A folha que arde fica inteira enquanto torra e some entre estas partes do que restava; queima de todo nesta parte. */
 const MURCHA = { copa: { some: 0.3, inteira: 0.65, preta: 0.6 }, arbusto: { some: 0, inteira: 0.5, preta: 0.7 } } as const;
-/** Quanto precisa rebrotar para o verde cobrir a folha torrada que sobrou. */
-const REVERDE = 0.15;
+/** Quanto precisa rebrotar para o verde cobrir a folha torrada que sobrou, e em quantos passos de cor: cada um sobe os buffers. */
+const REVERDE = 0.15, TONS = 64;
 
 /** A folhagem com `resta` (0..1) da camada, a partir de como estava: pegar fogo, apagar no meio e rebrotar não a mudam de tamanho de uma vez. */
 export function folhaQueima(antes: Folha | undefined, resta: number, queimando: boolean, murcha: { some: number; inteira: number; preta: number }): Folha {
@@ -113,13 +113,16 @@ export function folhaQueima(antes: Folha | undefined, resta: number, queimando: 
     const de = f?.vista ?? { s: resta, tom: 1 };
     f = { vista: de, queimando, resta0: resta, de: de.s < 0.05 && !queimando ? { s: de.s, tom: 1 } : de };
   }
+  // Sumiu sem arder (a queimada de teste, o combustível tirado): vale só o que resta.
+  if (!queimando && resta < f.resta0) f = { vista: f.vista, queimando, resta0: resta, de: { s: resta, tom: 1 } };
   const { resta0, de } = f;
   if (queimando) {
     const r = resta0 > 0 ? resta / resta0 : 0;
     f.vista = { s: de.s * clamp01((r - some) / (inteira - some)), tom: Math.min(de.tom, 0.99 - 0.9 * Math.min(1, (1 - r) / preta)) };
   } else {
     const k = resta0 < 1 ? clamp01((resta - resta0) / (1 - resta0)) : 1;
-    f.vista = { s: de.s + (1 - de.s) * k, tom: de.tom + (1 - de.tom) * clamp01((resta - resta0) / REVERDE) };
+    const verde = resta0 < 1 ? clamp01((resta - resta0) / Math.min(REVERDE, 1 - resta0)) : 1;
+    f.vista = { s: de.s + (1 - de.s) * k, tom: Math.round((de.tom + (1 - de.tom) * verde) * TONS) / TONS };
   }
   return f;
 }

@@ -67,7 +67,7 @@ describe('a grade do fogo', () => {
     m.tiro(20.5, 20.5);
     m.passo(2);
     expect(m.fogo.testes.grade().queimando()).toBeGreaterThan(0);
-    // Debaixo dos grumos o chão em chamas é carvão, não o vermelho da facetada.
+    // Debaixo da chama líquida o chão em chamas é carvão, não o vermelho da facetada.
     expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoPo.value).toBe(Number(!sim));
   });
 

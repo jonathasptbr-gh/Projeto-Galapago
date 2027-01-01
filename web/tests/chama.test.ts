@@ -90,6 +90,46 @@ describe('o calor macio', () => {
       expect(acesas / todas, 'com carvão no meio').toBeLessThan(0.95);
     }
   });
+  it('e arde assim até o fogo de verdade acabar: enquanto fere, há chama por perto', () => {
+    const L = 30;
+    for (const [capim, arbusto] of [[0.7, 0.35], [0.5, 0.5], [0.8, 0.7]]) {
+      const f = new Fogo(L, L, [64, -32], 7, fogoJson), c = new CampoDaChama(L, L, [64, -32]), seco = { ...AMBIENTE_NEUTRO, secura: 1 };
+      for (let x = 2; x < L - 2; x++) for (let y = 2; y < L - 2; y++) { f.definirCelula({ x, y }, { capim, arbusto, arvore: 0, umidade: 0 }); f.acender({ x, y }, seco); }
+      let semCapim = 0;
+      for (let t = 0; f.queimando() > 0 && t < 300; t++) {
+        for (let k = 0; k < 20; k++) { if (k % 5 === 0) f.passo(0.25, seco); c.passo(f, ARVORE, 1 / 20); }
+        let fere = 0, longe = 0;
+        for (let x = 6; x < L - 6; x++) for (let z = 6; z < L - 6; z++) {
+          // No último segundo ela já se recolhe.
+          if (f.estado({ x, y: z }) !== 'queimando' || f.resta.arbusto[z * L + x] < 0.025 * arbusto) continue;
+          fere++;
+          let perto = 0;
+          for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) perto = Math.max(perto, c.pixels[((z + b) * L + x + a) * 4 + 1] / 255);
+          longe += Number(perto <= BASE_A_VISTA);
+        }
+        if (fere < 200 || t < 4) continue;
+        semCapim += Number(f.resta.capim[15 * L + 15] === 0);
+        expect(longe / fere, `arbusto ${arbusto}, aos ${t} s`).toBeLessThan(0.1);
+      }
+      expect(semCapim, 'passou pelo mato sozinho').toBeGreaterThan(5);
+    }
+  });
+  it('a marca de que há base por perto segue o fogo que anda, sem rastro', () => {
+    const L = 30, f = fogoFalso(L, L), c = new CampoDaChama(L, L, [0, 0]);
+    let marcadas = 0;
+    for (let k = 0; k < 20; k++) {
+      f.apagar();
+      f.acender(5 + k, 15);
+      for (let i = 0; i < 20; i++) c.passo(f, ARVORE, 1 / 20);
+      for (let x = 1; x < L - 1; x++) for (let z = 1; z < L - 1; z++) {
+        let tem = false;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) tem ||= c.pixels[((z + b) * L + x + a) * 4 + 1] >= 255 * BASE_A_VISTA;
+        expect(c.pertoDaBase[z * L + x] === 1, `${k}: ${x},${z}`).toBe(tem);
+        marcadas += Number(tem);
+      }
+    }
+    expect(marcadas).toBeGreaterThan(100);
+  });
   it('o canto que se apagou esfria até o fim, mesmo com outro ainda ardendo', () => {
     const f = fogoFalso(30, 30);
     f.acender(4, 4);

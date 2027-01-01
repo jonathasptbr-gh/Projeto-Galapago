@@ -75,6 +75,11 @@ describe('a chama da árvore', () => {
 });
 
 describe('a chama do arbusto', () => {
+  it('duas plantas na mesma célula não ardem iguais', () => {
+    const l = linguas({ plantas: [arbustoEm(40.3, 40.3), arbustoEm(40.7, 40.7)] }), n = l.length / 2;
+    expect(n).toBeGreaterThan(3);
+    expect(l.slice(0, n).some((v, k) => Math.abs(v.alto - l[n + k].alto) > 0.02)).toBe(true);
+  });
   it('arde no corpo dele, e mingua junta: as línguas que enfraquecem vão para o meio', () => {
     const p = [arbustoEm(40.5, 40.5)], cheia = linguas({ plantas: p }), fim = linguas({ plantas: p, foi: 0.92 }), longe = (l: Lingua[]): number => Math.max(...l.map((v) => Math.hypot(v.x - 40.5, v.z - 40.5)));
     expect(cheia.length).toBeGreaterThan(5);

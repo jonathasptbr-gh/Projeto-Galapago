@@ -39,10 +39,11 @@ const MATO_BAIXO = 0.3;
 /** A chama baixa desse mato: entre quanto e quanto, conforme a moita, e o tamanho das moitas (células). Arde aos montes, com carvão no meio. */
 const MOITA = { de: 0.2, ate: 0.325, cada: 1.3 } as const;
 /** A chama baixa do chão da célula `i`, que é a mesma na janela que anda. */
-function chamaDoMato(f: Fonte, i: number): number {
-  if (!(f.carga.arbusto[i] > MATO_BAIXO)) return 0.13;
+function chamaDoMato(f: Fonte, i: number, resta: number): number {
+  if (!(f.carga.arbusto[i] > MATO_BAIXO)) return 0.13 * smoothstep(0, 0.3, resta);
   const x = f.origem[0] + (i % f.largura), z = f.origem[1] + Math.floor(i / f.largura);
-  return MOITA.de + (MOITA.ate - MOITA.de) * smoothstep(0.25, 0.75, ruidoValor(x / MOITA.cada, z / MOITA.cada, 53));
+  // Até o último segundo, pois ele fere enquanto arde.
+  return (MOITA.de + (MOITA.ate - MOITA.de) * smoothstep(0.25, 0.75, ruidoValor(x / MOITA.cada, z / MOITA.cada, 53))) * smoothstep(0, 0.02, resta);
 }
 
 /** Quanto de chama a célula mostra: cresce com o calor, fica cheia enquanto há o que queimar e deixa um resto baixo até o combustível acabar. `soChao`: a do capim, com as plantas à parte (`chama_planta`). */
@@ -54,7 +55,7 @@ export function forcaDaChama(f: Fonte, i: number, soChao = true): number {
     const moita = f.carga.arbusto[i] > MATO_BAIXO ? mato : 0;
     return Math.max(smoothstep(...ACABA, capim), 0.9 * smoothstep(...ACABA, moita), smoothstep(...ACABA, arvore), 0.27 * smoothstep(0, 0.25, Math.max(capim, moita, arvore))) * Math.min(1, 0.21 + f.calor[i]);
   }
-  const cheia = smoothstep(ACABA[0], ACABA[1], capim), fim = 0.16 * smoothstep(0, 0.2, capim), baixa = mato > 0 ? chamaDoMato(f, i) * smoothstep(0, 0.3, mato) : 0, pe = 0.1 * smoothstep(0, 0.2, arvore);
+  const cheia = smoothstep(ACABA[0], ACABA[1], capim), fim = 0.16 * smoothstep(0, 0.2, capim), baixa = mato > 0 ? chamaDoMato(f, i, mato) : 0, pe = 0.1 * smoothstep(0, 0.2, arvore);
   return Math.max(cheia, fim, baixa, pe) * Math.min(1, 0.21 + f.calor[i]);
 }
 
@@ -177,7 +178,7 @@ export class CampoDaChama {
       macio[o] = 1 - Math.exp(-0.15 * c);
       const base = (1 - Math.exp(-0.15 * s)) * 255;
       this.pixels[o * 4 + 1] = base;
-      if (base >= 255 * BASE_A_VISTA) for (let b = -L; b <= L; b += L) pertoDaBase.fill(1, o + b - 1, o + b + 2);
+      if (this.pixels[o * 4 + 1] >= 255 * BASE_A_VISTA) for (let b = -L; b <= L; b += L) pertoDaBase.fill(1, o + b - 1, o + b + 2);
       alta[o] = p > 0 ? h / p : 0;
       this.total += brilho[o] = macio[o] * (0.6 + forteDe(alta[o])) + 0.3 * this.acima[o];
     }

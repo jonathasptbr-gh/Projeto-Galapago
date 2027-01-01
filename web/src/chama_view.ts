@@ -190,7 +190,7 @@ void main() {
     return;
   }
   vec4 m = viewMatrix * vec4(c, 1.0);
-  // Colado à câmera o grumo sozinho taparia a tela: ele some antes de chegar lá.
+  // Colada à câmera, a bola sozinha taparia a tela: ela some antes de chegar lá.
   forca *= sv(1.4, 4.0, -m.z);
   if (forca < 0.02) { some(); return; }
   vec2 q = position.xy * lado;
