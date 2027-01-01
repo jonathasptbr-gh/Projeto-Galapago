@@ -15,7 +15,7 @@ import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
-import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
+import type { Alvo, AlvoDeGolpe, CadaAlvo } from '../sim/alvos';
 import type { Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
@@ -389,6 +389,14 @@ export interface FaceDoCorte {
     golpe(g?: Golpe): number;
   };
 }
+/** Os troncos caídos que saíram do lugar. */
+export interface FaceDosTroncos {
+  /** Os troncos caídos a até `raio` (m), como alvo de golpe. */
+  readonly alvos: CadaAlvo;
+  /** As células de onde saíram: o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
+  levados(): { readonly versao: number; readonly celulas: ReadonlySet<string> };
+  readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number } | null };
+}
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
   abalar(tipo: TipoAbalo, x: number, z: number): void;
@@ -417,6 +425,7 @@ export interface Nascidos {
   readonly vento: FaceDoVento;
   readonly fogo: FaceDoFogo;
   readonly corte: FaceDoCorte;
+  readonly troncos: FaceDosTroncos;
   readonly noAr: FaceDoNoAr;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */

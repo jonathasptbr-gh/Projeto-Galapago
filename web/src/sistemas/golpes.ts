@@ -16,12 +16,15 @@ const PASSOS_S = 60;
 /** O que barra um bicho do chão é mais alto que isto (m). */
 const BARRA_M = 0.25;
 
-export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna'>) {
+export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */
   const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 } };
   const naBoca = new THREE.Vector3();
   const dir: Vec2 = { x: 0, y: 0 }, em = { x: 0, z: 0 };
-  const cada: CadaAlvo = (x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void) => jogo.fauna.alvos(x, z, raio, barra, visita);
+  const cada: CadaAlvo = (x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void) => {
+    jogo.fauna.alvos(x, z, raio, barra, visita);
+    jogo.troncos.alvos(x, z, raio, visita);
+  };
 
   function barra(ax: number, az: number, bx: number, bz: number): boolean {
     const { mundo } = jogo.janela, a = jogo.chao.px(ax, az), b = jogo.chao.px(bx, bz);

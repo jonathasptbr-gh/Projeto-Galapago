@@ -31,11 +31,10 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 | bisão | defensivo | terra | pesado, não sobe: a terra o ergue |
 | garça | evasivo | vento | voa baixo: o vento a leva acima de tudo |
 
-**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam:
+**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam (os do lobo já estão [no jogo](../guias/golpes.md)):
 
 | animal | andar (sempre) | segurar correndo | um toque | dois toques |
 |---|---|---|---|---|
-| lobo | trote longo, o mais rápido no campo aberto | dispara e derruba quem esbarrar | mordida que segura um bicho ou arrasta tronco; outro toque solta | bote que derruba o alvo |
 | cobra | desliza por fresta e por baixo de tronco; no capim alto, some | dispara rente ao chão e surpreende quem não a viu | bote curto, que deixa o alvo lento por um tempo | enrola-se: prende um bicho ou sobe por tronco e pedra |
 | bisão | passo pesado: abre o mato e firma-se na correnteza | cabeça baixa, empurra tronco e pedra | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
 | garça | voa baixo, sobre água, vala e capim; no traço curto, anda | voa depressa, ainda baixo | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, mergulha |

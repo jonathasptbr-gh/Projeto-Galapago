@@ -1253,7 +1253,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           continue;
         }
         const rola = rolaNoTombo(b.golpe, t);
-        let x = b.x, z = b.z, y = chao + f.alto + b.voo + sobeNoTombo(b.golpe);
+        let x = b.x, z = b.z, y = chao + f.alto + b.voo + sobeNoTombo(b.golpe, f.alto);
         if (b.esp === 'passaro') {
           // R18c: no voo, o arco entre a altura de partida e a de pouso (copa ou chão); parado, o poleiro
           // ou o chão; saltitando, o pulinho. Uma trava (8 m/s) só contra salto de teleporte.
@@ -1268,7 +1268,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           const L = s * COMPRIMENTO_MALHA.passaro;
           const g = chao + f.alto;
           const voando = b.trajeto !== null;
-          let alvo = b.trajeto ? alturaNoVoo(b.trajeto, g) : (b.poleiroY ?? g + sobeNoTombo(b.golpe));
+          let alvo = b.trajeto ? alturaNoVoo(b.trajeto, g) : (b.poleiroY ?? g + sobeNoTombo(b.golpe, f.alto));
           if (b.salto) alvo += Math.sin(Math.PI * b.salto.u) * L * (b.salto.asa ? 0.4 : 0.22);
           let a = aveDesenho.get(b.id);
           if (!a) {

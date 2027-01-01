@@ -34,6 +34,8 @@ export interface Golpeado {
   zonzoS: number;
   /** Acabou de sair da boca de quem estava aqui: dentro de uma parede ou por cima da água, é daqui que ele parte. */
   solto: { x: number; z: number } | null;
+  /** `alto` vem da boca que o segura ou o soltou: conta do chão, não de onde ele pousa. */
+  daBoca: boolean;
   /** Por onde ele passa enquanto o golpe dura. */
   readonly passa: Passa;
 }
@@ -52,12 +54,12 @@ export function passagem(esp: string, m: Aguas, barra: Barra): Passa {
 }
 
 const QUEDA_M_S2 = 9.8;
-/** Para cima, em partes do empurrão; o que volta do chão; e em quanto tempo (s) ele para de deslizar (~63 %). */
-const SOBE = 0.55, QUICA = 0.28, FREIA_S = 0.16;
+/** Para cima, em partes do empurrão (ele passa por cima do capim, e se vê); o que volta do chão; e em quanto tempo (s) ele para de deslizar (~63 %). */
+const JOGA_ALTO = 0.85, QUICA = 0.28, FREIA_S = 0.16;
 /** Em quanto tempo (s) ele tomba e se levanta, e o zonzo de quem só foi solto. */
 const TOMBA_S = 0.14, LEVANTA_S = 0.28, SOLTO_ZONZO_S = 0.25;
 
-const novo = (fase: FaseDoGolpe, alto: number, passa: Passa): Golpeado => ({ fase, t: 0, vx: 0, vz: 0, vy: 0, alto, tomba: 0, zonzoS: 0, solto: null, passa });
+const novo = (fase: FaseDoGolpe, alto: number, passa: Passa): Golpeado => ({ fase, t: 0, vx: 0, vz: 0, vy: 0, alto, tomba: 0, zonzoS: 0, solto: null, daBoca: fase === 'preso', passa });
 
 /** Sai voando no rumo `dir`, a `forca` (m/s), e fica `zonzoS` no chão. */
 export function derrubar(b: Atingido, dir: Vec2, forca: number, zonzoS: number, alto: number, passa: Passa): void {
@@ -65,7 +67,7 @@ export function derrubar(b: Atingido, dir: Vec2, forca: number, zonzoS: number, 
   const l = Math.hypot(dir.x, dir.y) || 1;
   g.vx = (dir.x / l) * forca;
   g.vz = (dir.y / l) * forca;
-  g.vy = forca * SOBE;
+  g.vy = forca * JOGA_ALTO;
   g.zonzoS = zonzoS;
 }
 export function prender(b: Atingido, alto: number, passa: Passa): void {

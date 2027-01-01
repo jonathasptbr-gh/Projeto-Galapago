@@ -1357,6 +1357,18 @@ function ligarBotoesCenario(): void {
   });
   const animal = document.getElementById('testeAnimal');
   animal?.addEventListener('click', () => { animal.textContent = `ANIMAL: ${jogo.criatura.testes.trocarAnimal()} (TESTE)`; });
+  const toque = document.getElementById('testeToque');
+  toque?.addEventListener('click', () => {
+    if (corpo) toque.textContent = `TOQUE: ${(corpo.tiroNoToque = !corpo.tiroNoToque) ? 'TIRO DE FOGO' : 'GOLPE DO CORPO'} (TESTE)`;
+  });
+  const golpes = document.getElementById('testeGolpes');
+  golpes?.addEventListener('click', () => {
+    if (!corpo) return;
+    const aqui = jogo.chao.cena(corpo.pos), la = jogo.troncos.testes.aoLado(aqui.x, aqui.z);
+    if (la) porNoPonto(la.x, la.z);
+    document.getElementById('chamarMicro')?.click();
+    golpes.textContent = `BICHOS E TRONCO PARA OS GOLPES (TESTE)${la ? '' : ': SEM TRONCO POR PERTO, VÁ A UMA MATA'}`;
+  });
   const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
   arvoreEmChamas?.addEventListener('click', () => {
     if (!tempo) return;

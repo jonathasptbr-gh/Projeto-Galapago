@@ -38,7 +38,7 @@ interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
   readonly fogo: Fogo;
 }
 
-export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'corte' | 'avisar'>) {
+export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'corte' | 'troncos' | 'avisar'>) {
   let grade: Fogo | null = null, fumaca: Fumaca | null = null;
   const queimadura = new Queimadura(fogoJson), queimada = new Queimada(fogoJson);
   const prontas = new WeakMap<MapaGerado, Pronta>();
@@ -46,7 +46,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
   let chuvaRecente = 0;
   const sorte = new Rng(0x5eed1234);
   const copas = new CopasDoFogo<CopaParticula>();
-  const vista = criarFogoView(jogo.palco, () => jogo.corte.desenho());
+  const vista = criarFogoView(jogo.palco, () => jogo.corte.desenho(), () => jogo.troncos.levados());
   let ouvindo = false;
 
   const daqui = (): Fogo => {

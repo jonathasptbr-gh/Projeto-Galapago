@@ -2351,8 +2351,8 @@ export class Corpo {
       if (!k.ponte || k.tipo !== 'tronco' || k === this._ponteSaida) continue;
       const t = tNoEixo(novo, k);
       if (t <= 0 || t >= 1) continue;
-      // No trilho, só já cabendo em cima: de mais longe ela desceria no passo seguinte.
-      if (distanciaAoEixo(novo, k) > Math.max(k.raio + lim.raioCorpo * px, this._trilho ? 0 : dist)) continue;
+      // Só já cabendo em cima: de mais longe ela desceria no passo seguinte.
+      if (distanciaAoEixo(novo, k) > k.raio + lim.raioCorpo * px) continue;
       if (!this._podePonte(k, px)) continue;
       this._naPonte = k;
       this.eventos.push('ponte:sobe');

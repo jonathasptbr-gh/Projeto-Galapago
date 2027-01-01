@@ -2,7 +2,7 @@
 
 Tudo o que se mexe sozinho além da criatura, e o [corpo de cada animal](#o-corpo-de-cada-animal), o dela também. O que falta está no [ecossistema](../conceito/ecossistema.md). São dois grupos: a [microfauna](#microfauna-e3d), que foge dela, e o [cenário vivo](#cenário-vivo-e3e).
 
-**Nenhum bicho ataca nem é comido.** As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
+**Nenhum bicho ataca nem é comido;** o que ela derruba ou segura [levanta e foge](golpes.md#o-bicho-que-leva-o-golpe). As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
 
 ## Microfauna (E3d)
 
