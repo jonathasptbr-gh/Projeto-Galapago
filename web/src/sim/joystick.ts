@@ -1,14 +1,15 @@
 import { acaoDoGesto, type Gesto, type LeituraDoCaminho } from './caminho';
 import type { Comandos } from './comandos';
-import { Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, type Limiares } from './gestos';
+import { fatorSensibilidade, Gestos, PX_POR_MM, TREMOR_PX, type EventoGesto, type Limiares } from './gestos';
 import { direcaoNoChao } from './teclado';
 import { FOLGA_TOQUE_PX, toqueAtira } from './toque';
+import { passoTraco } from './trajetoria';
 import { type Vec2, add, distance, mul, sub, v2 } from './vec';
 
 /**
  * JOYSTICK INVISÍVEL — o outro jeito de jogar com os dedos (docs/guias/criatura.md#joystick-invisível): os mesmos
  * gestos do caminho (`Gestos`) e os mesmos comandos, com o traço trocado pela direção. O primeiro dedo anda; o
- * segundo, com ela andando, toca, corre ou gira a câmera. Qual dedo é qual, `sim/dois_dedos` diz.
+ * segundo, com ela andando, toca, corre ou gira a câmera. O que começa a arrastar com o tiro carregando o mira. Qual dedo é qual, `sim/dois_dedos` diz.
  *
  * Pontos de tela em px de CSS. Nada aqui é ponto do mundo: a janela pode andar.
  */
@@ -20,7 +21,7 @@ export interface DefsJoystick {
 }
 
 /** O que o joystick lê do jogo, a cada uso. */
-export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'agora' | 'mundo'> & {
+export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'sensibilidade' | 'agora' | 'mundo'> & {
   /** O giro da câmera: a direção é a da tela. */
   yaw(): number;
 };
@@ -44,6 +45,8 @@ export function criarJoystick(
   let dirigia = false, corria = false;
   /** O ponto que o dedo que anda puxa pelo fio. */
   let firme: Vec2 = v2(0, 0);
+  /** O dedo que leva o marcador do tiro, até sair, e o ponto da tela de onde ele ainda não o levou. */
+  let mira: Dedo | null = null, miraDe: Vec2 = v2(0, 0);
 
   const frente = (): Vec2 | null => {
     const corpo = comandos.corpo();
@@ -58,11 +61,37 @@ export function criarJoystick(
       } else if (acaoDoGesto(ev.gesto, cfg.mapa) === 'pular') comandos.pular();
     }
   }
+  /** O dedo leva o marcador como desenharia um caminho: a partir dela, e pelo que anda no chão. Assim a câmera que gira não o arrasta. */
+  function levarMira(p: Vec2): void {
+    const corpo = comandos.corpo(), a = le.chao(miraDe), b = le.chao(p), de = corpo?.mira() ?? corpo?.miraDe()?.de;
+    const ate = a && b && de && passoTraco(de, a, b, fatorSensibilidade(p.x - miraDe.x, p.y - miraDe.y) * le.sensibilidade());
+    if (ate) comandos.mirar(ate);
+    miraDe = { ...p };
+  }
+  function mover(dedo: Dedo, id: number, p: Vec2, t: number): void {
+    const { gestos } = dedo, arrastava = gestos.desenhando();
+    gestos.mover(id, p, t);
+    if (!arrastava && gestos.desenhando()) {
+      // Quem arrasta não vai tocar: o toque de antes já vale, e o tiro dele carrega com este dedo mirando.
+      for (const d of [anda, outro]) tratar(d, d.gestos.adiantar());
+      // O segundo dedo que já corre segue correndo.
+      if (!mira && !(dedo === outro && gestos.segurando()) && comandos.corpo()?.miraDe()) {
+        mira = dedo;
+        miraDe = gestos.inicio();
+      }
+    }
+    if (mira === dedo) levarMira(p);
+  }
   function soltar(dedo: Dedo, id: number, p: Vec2, sob: Vec2, t: number): void {
     // o toque anterior, vencido, sai com o retrato dele
     tratar(dedo, dedo.gestos.tick(t, true));
     if (dedo.gestos.ativo() && !dedo.gestos.desenhando() && !dedo.gestos.segurando()) {
       dedo.solto = { nela: !toqueAtira(le.chao(sob), le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
+    }
+    if (mira === dedo) {
+      levarMira(p);
+      comandos.dispararNaMira();
+      mira = null;
     }
     tratar(dedo, dedo.gestos.soltar(id, p, t));
   }
@@ -71,7 +100,7 @@ export function criarJoystick(
   function dirigir(): void {
     // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
     const de = anda.gestos.inicio(), beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, de);
-    if (anda.gestos.desenhando() && longe > beira) {
+    if (anda.gestos.desenhando() && mira !== anda && longe > beira) {
       const { passo, raio_mm } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio_mm * PX_POR_MM - beira));
       const puxa = distance(onde, firme);
       if (puxa > FIO_PX) firme = add(onde, mul(sub(firme, onde), FIO_PX / puxa));
@@ -87,6 +116,10 @@ export function criarJoystick(
   }
   function anular(dedo: Dedo): void {
     dedo.gestos.cancelarTudo(le.agora());
+    if (mira === dedo) {
+      comandos.largarMira();
+      mira = null;
+    }
     if (corria) comandos.interromper();
     corria = false;
     if (dedo !== anda) return;
@@ -102,7 +135,7 @@ export function criarJoystick(
       onde = firme = { ...p };
     },
     mover(id, p, t) {
-      anda.gestos.mover(id, p, t);
+      mover(anda, id, p, t);
       onde = { ...p };
       if (anda.gestos.desenhando()) le.mundo.soltar('dedo');
     },
@@ -121,8 +154,8 @@ export function criarJoystick(
       baixar: (id, p, t) => void outro.gestos.iniciar(id, p, t),
       /** Devolve se ele gira a câmera. O que ele faz se decide uma vez: quem segurou corre até sair, mesmo que deslize. */
       mover(id, p, t) {
-        outro.gestos.mover(id, p, t);
-        return !outro.gestos.ativo() || outro.gestos.desenhando() && !outro.gestos.segurando();
+        mover(outro, id, p, t);
+        return mira !== outro && (!outro.gestos.ativo() || outro.gestos.desenhando() && !outro.gestos.segurando());
       },
       soltar: (id, p, sob, t) => soltar(outro, id, p, sob, t),
       perder: () => anular(outro),

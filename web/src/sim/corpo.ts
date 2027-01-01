@@ -223,6 +223,21 @@ export interface CombateDef {
   [chave: string]: number | boolean | undefined;
 }
 
+/** O que o gesto pode com um tipo de tiro (`tiros` de `acoes.json`). */
+export interface GestoDoTiro {
+  /** Arrastar enquanto carrega leva o marcador; o tiro sai ao soltar. */
+  mira_na_carga: boolean;
+  /** O toque depois do disparo abre a cratera. */
+  segundo_toque: boolean;
+  /** Arrastar depois do disparo leva o marcador; ao soltar, o tiro que voa vai a ele. */
+  mira_depois: boolean;
+  /** Quantos saem antes de a recarga valer. */
+  seguidos: number;
+}
+/** O tiro dela: o único que há. */
+const TIRO_DELA = 'fogo';
+const GESTO_DO_TIRO: GestoDoTiro = { mira_na_carga: true, segundo_toque: true, mira_depois: false, seguidos: 1 };
+
 export interface ReacaoDef {
   invencivel_s?: number;
   empurrao_velocidade?: number;
@@ -244,6 +259,7 @@ export interface Defs {
   mover?: MoverDef;
   rota?: RotaDef;
   combate?: CombateDef;
+  tiros?: { [tipo in typeof TIRO_DELA]?: Partial<GestoDoTiro> };
   embalo?: EmbaloDef;
   sprint?: SprintDef;
   reacao?: ReacaoDef;
@@ -454,6 +470,11 @@ export class Corpo {
   _cargaT = 0;
   _cargaMaxS = 0.5; // `cargaTiroS` travado no começo da carga
   _cargaPonto: Vec2 | null = null; // R42: o ponto do tiro (destino do caminho)
+  /** O marcador que o dedo arrasta: enquanto ele existe, a carga espera. */
+  _mira: Vec2 | null = null;
+  readonly _gestoDoTiro: GestoDoTiro;
+  /** Quantos já saíram desde que a recarga não valia. */
+  _tirosSeguidos = 0;
   // SPRINT (v0.11): segurar DURANTE um caminho acelera, sem limite.
   _sprint = false;
   /** O que segurar pediu, em curso. */
@@ -582,6 +603,7 @@ export class Corpo {
     this.rotaCfg = definicoes.rota ?? {};
     this._combate = definicoes.combate ?? {};
     this.cargaTiroS = Math.max(this._combate.tiro_carga_s ?? 0.5, 0);
+    this._gestoDoTiro = { ...GESTO_DO_TIRO, ...definicoes.tiros?.[TIRO_DELA] };
     this._embalo = definicoes.embalo ?? {};
     this._sprintCfg = definicoes.sprint ?? {};
     this._reacaoCfg = definicoes.reacao ?? {};
@@ -832,6 +854,7 @@ export class Corpo {
     for (const p of [...this.impactos, ...this.crateras]) mexer(p);
     if (this._tiroEm) mexer(this._tiroEm);
     if (this._cargaPonto) mexer(this._cargaPonto);
+    if (this._mira) mexer(this._mira);
     if (this._fazendo?.alvo) mexer(this._fazendo.alvo);
     // B37: o bote em voo e a decolagem do pulo também são posições locais.
     // Sem isso, a troca de janela no meio do voo puxava o corpo de volta para
@@ -1113,9 +1136,7 @@ export class Corpo {
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
       if (!this._sprint) this._sprintCaudaT = 0;
       // rota nova joga fora a CARGA
-      this._cargaAtiva = false;
-      this._cargaT = 0;
-      this._cargaPonto = null;
+      this._zerarCarga();
       // e parte da velocidade em que ela está: parada, do zero; a passo ou trotando, sem tranco
       if (!this._sprint) this._rampaT = this._rampaDe(this._vel);
       this.marcas = [];
@@ -1625,11 +1646,13 @@ export class Corpo {
    */
   _cmdTiro(cmd: Comando): string {
     if (this._cargaAtiva) return 'ok: carregando';
-    if ((this._recargas['tiro'] ?? 0) > 0) return 'recusado: recarga';
+    const seguido = (this._recargas['tiro'] ?? 0) > 0;
+    if (!seguido) this._tirosSeguidos = 0;
+    else if (this._tirosSeguidos >= this._gestoDoTiro.seguidos) return 'recusado: recarga';
     if (!cmd.destino) return 'recusado: sem alvo';
     this._cargaPonto = { ...cmd.destino };
     // v0.19: TEMPO 0 = INSTANTÂNEO (tiro base sai agora, sem estado de carga)
-    if (this.cargaTiroS <= 0.001) {
+    if (seguido || this.cargaTiroS <= 0.001) {
       this._dispararCarga();
       return 'ok: tiro';
     }
@@ -1637,9 +1660,53 @@ export class Corpo {
     return 'ok: carregando';
   }
 
-  /** O tiro saiu há menos que a recarga dele e ainda não teve o segundo toque. */
+  /** De onde a mira parte e até onde vai (px): dela, enquanto carrega, ou do tiro que ainda voa; `null` se o tiro não a aceita agora. */
+  miraDe(): { de: Vec2; ate: number } | null {
+    if (this._cargaAtiva) return this._gestoDoTiro.mira_na_carga ? { de: this.pos, ate: this._alcanceDoTiro(this._forcaDaCarga()) } : null;
+    const tiro = this._gestoDoTiro.mira_depois ? this.efeitos.at(-1) : undefined;
+    return tiro ? { de: tiro.pos, ate: tiro.alcance - tiro.andado } : null;
+  }
+
+  /** O marcador no chão, nunca além do alcance de agora; `null` sem mira. */
+  mira(): Vec2 | null {
+    const m = this._mira && this.miraDe();
+    if (!m) return null;
+    const d = sub(this._mira!, m.de), longe = length(d);
+    return longe > m.ate ? add(m.de, mul(d, m.ate / longe)) : { ...this._mira! };
+  }
+
+  /** Põe o marcador em `ponto`. A carga passa a esperar `dispararNaMira`. */
+  mirar(ponto: Vec2): string {
+    if (!this.miraDe()) return 'recusado: sem tiro';
+    this._mira = { ...ponto };
+    return 'ok: mira';
+  }
+
+  /** O tiro sai agora para o marcador, sem esperar o resto da carga (no ar, ao pousar); o que já voa muda de rumo. */
+  dispararNaMira(): string {
+    const ponto = this.mira();
+    this._mira = null;
+    if (!ponto) return 'recusado: sem mira';
+    if (this._cargaAtiva) {
+      this._cargaPonto = ponto;
+      this._cargaT = this._cargaMaxS;
+    } else {
+      const tiro = this.efeitos.at(-1)!, d = sub(ponto, tiro.pos);
+      if (length(d) > 0.5) tiro.dir = normalized(d);
+      tiro.distanciaDestino = tiro.andado + length(d);
+    }
+    return 'ok: tiro';
+  }
+
+  /** A mira deixa de valer, e o tiro que a esperava não sai. */
+  largarMira(): void {
+    if (this._mira && this._cargaAtiva) this._zerarCarga();
+    this._mira = null;
+  }
+
+  /** O tiro saiu há menos que a recarga dele, aceita o segundo toque e ainda não o teve. */
   tiroSolto(): boolean {
-    return this._tiroEm !== null && (this._recargas['tiro'] ?? 0) > 0;
+    return this._gestoDoTiro.segundo_toque && this._tiroEm !== null && (this._recargas['tiro'] ?? 0) > 0;
   }
 
   /** SEGUNDO TOQUE: o tiro acaba onde está, no ar ou já caído, e ali abre a cratera. Um por tiro. */
@@ -1658,12 +1725,12 @@ export class Corpo {
    */
   _atirar(dir: Vec2, carga = 0, distancia = -1): void {
     const c = clamp(carga, 0, 1);
-    const alcance = (this._combate.tiro_alcance ?? 280) * this._escalaCarga(c, 'tiro_carga_alcance_x');
+    const alcance = this._alcanceDoTiro(c);
     const e: EfeitoTiro = {
       tipo: 'tiro',
       pos: { ...this.pos },
       dir: { ...dir },
-      elemento: 'fogo', // E2b: tiro = fogo (acende onde cai)
+      elemento: TIRO_DELA, // E2b: tiro = fogo (acende onde cai)
       raio: (this._combate.tiro_raio ?? 9) * this._escalaCarga(c, 'tiro_carga_raio_x'),
       andado: 0,
       alcance,
@@ -1674,6 +1741,15 @@ export class Corpo {
     if (distancia >= 0) e.distanciaDestino = distancia;
     this.efeitos.push(e);
     this._tiroEm = { ...e.pos };
+  }
+
+  _alcanceDoTiro(carga: number): number {
+    return (this._combate.tiro_alcance ?? 280) * this._escalaCarga(carga, 'tiro_carga_alcance_x');
+  }
+
+  /** O TAMANHO do tiro (0..1), do tempo de carga, e não de quanto dele já passou. */
+  _forcaDaCarga(): number {
+    return clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1);
   }
 
   /** Quanto uma grandeza do tiro cresce com a carga: `1 + (x - 1) * carga`. */
@@ -1795,6 +1871,7 @@ export class Corpo {
     this._cargaAtiva = false;
     this._cargaT = 0;
     this._cargaPonto = null;
+    this._mira = null;
   }
 
   /**
@@ -1811,7 +1888,8 @@ export class Corpo {
     if (length(dir) < 0.5) dir = this.olhar;
     if (length(dir) < 0.01) dir = RIGHT();
     dir = normalized(dir);
-    this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
+    this._atirar(dir, this._forcaDaCarga(), distancia);
+    this._tirosSeguidos++;
     this.olhar = dir;
     this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
     this._pausaT = Math.max(this._pausaT, this._combate.tiro_pausa_s ?? 0.25);
@@ -2541,7 +2619,7 @@ export class Corpo {
     // CARGA do tiro do TOQUE: o animal PARA enquanto carrega
     if (this._cargaAtiva && !this.noAr()) {
       this._cargaT = Math.min(this._cargaT + dt, this._cargaMaxS);
-      if (this._cargaT >= this._cargaMaxS - 0.0001) this._dispararCarga();
+      if (!this._mira && this._cargaT >= this._cargaMaxS - 0.0001) this._dispararCarga();
       else this._checarMarcas(alvos);
       return;
     }

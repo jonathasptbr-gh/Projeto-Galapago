@@ -25,12 +25,7 @@ Com caminho, o alvo é o fim dele. Sem caminho (decidido pelo operador):
 - **Segurar e arrastar o botão:** a mira aparece no chão, e a habilidade sai ao soltar.
 - **No computador:** a mira é o ponto do chão sob o mouse.
 
-**No joystick invisível** (decidido pelo operador):
-
-- **O toque começa a carregar.** Sem mais nada, o tiro sai para a frente dela no tempo de sempre.
-- **Pôr o dedo de novo e arrastar, enquanto carrega,** move um marcador no chão, como o destino de uma caminhada, em vez de girar a câmera. O tempo da carga deixa de valer: o tiro sai ao soltar, no marcador.
-- **Depois do disparo,** o toque simples abre o buraco, como hoje; segurar e arrastar só gira a câmera, porque o momento do tiro passou.
-- **Esse gesto é um coringa,** conforme o tipo de tiro: uns aceitam só o segundo toque, outros a mira depois do disparo, outros tiros seguidos. Cada tiro diz o que aceita.
+O joystick invisível já tem a [mira dele](../guias/criatura.md#joystick-invisível).
 
 ## Botões (proposta)
 

@@ -63,6 +63,10 @@
   "mira_final_raio": 34,
   "mira_final_empurrao": 44
  },
+ "tiros": {
+  "_leia": "O que o gesto do joystick pode com cada tipo de tiro (docs/guias/criatura.md#joystick-invisível). mira_na_carga: arrastar o dedo enquanto carrega leva o marcador, e o tiro sai ao soltar. segundo_toque: depois do disparo, o toque abre a cratera (vale também no caminho). mira_depois: depois do disparo, arrastar leva o marcador, e ao soltar o tiro que ainda voa vai a ele. seguidos: quantos tiros saem antes de a recarga valer; do segundo em diante, sem carga.",
+  "fogo": {"mira_na_carga": true, "segundo_toque": true, "mira_depois": false, "seguidos": 1}
+ },
  "reacao": {"invencivel_s": 0.8, "empurrao_velocidade": 420},
  "rota": {
   "simplificar_px": 10,
