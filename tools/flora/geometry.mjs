@@ -1,6 +1,8 @@
 // Port of c9be619^:jogo/mundo3d/natureza/malhas.gd. Units: metres, Y up.
 // The PRNG follows PCG32's seeding/step, but Godot's float conversion, colour
 // rounding and 32-bit intermediate arithmetic are not guaranteed byte-identical.
+import { lugarNaFolha } from '../../web/src/sim/lugar_folha.ts';
+
 const TAU = 2 * Math.PI;
 const V = (x = 0, y = 0, z = 0) => [x, y, z];
 const add = (a, b) => V(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
@@ -67,6 +69,22 @@ export function emCartoes(fn) {
   try { return fn(); } finally { modoCartoes = antes; }
 }
 
+/**
+ * FOLHA CURVA: o cartão da folha em `trechos` pelo comprimento e duas metades, que segue a linha `P(t)` e cai `cai`
+ * nas beiras. Chama `tri(pontos, cores, lugares)` por triângulo, com a face de cima horária vista de cima.
+ */
+export function folhaCurva(tri, { P, lado, meia, cai, trechos, cores, forma }) {
+  const aneis = Array.from({ length: trechos + 1 }, (_, i) => {
+    const t = i / trechos, c = P(t), l = mul(lado, meia), b = V(0, -cai, 0);
+    return { p: [sub(add(c, b), l), c, add(add(c, b), l)], f: [0, 0.5, 1].map(v => lugarNaFolha(forma, t, v)), cor: cores(t) };
+  });
+  for (let i = 0; i < trechos; i++) for (let k = 0; k < 2; k++) {
+    const a = aneis[i], b = aneis[i + 1];
+    tri([a.p[k], b.p[k], b.p[k + 1]], [a.cor, b.cor, b.cor], [a.f[k], b.f[k], b.f[k + 1]]);
+    tri([a.p[k], b.p[k + 1], a.p[k + 1]], [a.cor, b.cor, a.cor], [a.f[k], b.f[k + 1], a.f[k + 1]]);
+  }
+}
+
 export class Oficina {
   constructor() {
     this.vertices = []; this.cores = []; this.cartoes = modoCartoes; this.grupos = []; this.nCartoes = 0;
@@ -75,6 +93,8 @@ export class Oficina {
     // ligado; e os eixos de cada `ramo` (o esqueleto, para os testes).
     this.pend = []; this.pendulo = null; this.segmentos = [];
     this.ramos = modoRamos; this.regs = []; this.emFolha = false; this.emFita = false;
+    /** O lugar na folha de cada vértice de `folhaMacia` (esparso: o resto não é folha). */
+    this.fo = [];
   }
   /** Fecha um tufo de folhas (vértices desde `inicio`): o centro das normais esféricas. */
   agrupar(inicio) { if (this.cartoes && this.vertices.length > inicio) this.grupos.push([inicio, this.vertices.length]); }
@@ -90,20 +110,82 @@ export class Oficina {
       this.pend.push(q ? [Math.max(0, q.topo - p[1]), q.comprimento, q.fase] : null);
     }
   }
-  ramo(a, b, ra, rb, cor, lados = 7) {
+  /**
+   * Um trecho de tronco ou de galho. O que começa onde o anterior acabou, com a mesma grossura e os mesmos lados,
+   * continua no anel dele, sem degrau nem tampa no meio; a cor varia em volta, de canto a canto. `tampa: false`: sem
+   * a ponta fechada.
+   */
+  ramo(a, b, ra, rb, cor, lados = 7, { tampa = true } = {}) {
     this.segmentos.push([a, b]);
-    const eixo = norm(sub(b, a));
+    const eixo = norm(sub(b, a)), volta = Array.from({ length: lados }, (_, i) => TAU * i / lados);
     let u = norm(cross(eixo, V(0, 0, -1)));
     if (dot(u, u) < 0.1) u = norm(cross(eixo, V(1, 0, 0)));
-    const v = norm(cross(eixo, u));
+    const fim = this.fimDoRamo, segue = fim && fim.lados === lados && Math.abs(fim.r - ra) < 1e-6 && dot(sub(fim.b, a), sub(fim.b, a)) < 1e-12;
+    if (segue) {
+      // O primeiro canto sai do primeiro do anel anterior: o trecho não torce.
+      const d = sub(fim.raios[0], mul(eixo, dot(fim.raios[0], eixo)));
+      if (dot(d, d) > 0.01) u = norm(d);
+      if (fim.ate === this.vertices.length) this.encolher(fim.de);
+    }
+    const v = norm(cross(eixo, u)), raios = volta.map(x => add(mul(u, Math.cos(x)), mul(v, Math.sin(x))));
+    const pe = segue ? fim.anel : raios.map(p => add(a, mul(p, ra))), anel = raios.map(p => add(b, mul(p, rb)));
+    const tons = volta.map(x => html(cor.map(y => y * (0.89 + 0.06 * Math.sin(x) + 0.04 * Math.sin(2 * x + 1)))));
+    const lado = (pontos, n, cs) => {
+      const i0 = this.vertices.length;
+      this.tri(...pontos, cor, n);
+      for (let k = i0; k < i0 + 3; k++) this.cores[k] = cs[pontos.indexOf(this.vertices[k])];
+    };
     for (let i = 0; i < lados; i++) {
-      const p = add(mul(u, Math.cos(TAU * i / lados)), mul(v, Math.sin(TAU * i / lados)));
-      const q = add(mul(u, Math.cos(TAU * (i + 1) / lados)), mul(v, Math.sin(TAU * (i + 1) / lados)));
-      const ca = cor.map(x => x * (0.88 + 0.12 * Math.sin(i * 2.4)));
-      const n = norm(add(p, q));
-      this.tri(add(a, mul(p, ra)), add(b, mul(p, rb)), add(b, mul(q, rb)), ca, n);
-      this.tri(add(a, mul(p, ra)), add(b, mul(q, rb)), add(a, mul(q, ra)), ca, n);
-      this.tri(b, add(b, mul(q, rb)), add(b, mul(p, rb)), cor, eixo);
+      const j = (i + 1) % lados, n = norm(add(raios[i], raios[j]));
+      lado([pe[i], anel[i], anel[j]], n, [tons[i], tons[i], tons[j]]);
+      lado([pe[i], anel[j], pe[j]], n, [tons[i], tons[j], tons[j]]);
+    }
+    const de = this.vertices.length;
+    if (tampa) for (let i = 0; i < lados; i++) this.tri(b, anel[(i + 1) % lados], anel[i], cor, eixo);
+    this.fimDoRamo = { b, r: rb, lados, raios, anel, de, ate: this.vertices.length };
+  }
+  /** Tira da malha os vértices de `n` em diante (a tampa do ramo que continua). */
+  encolher(n) {
+    for (const l of [this.vertices, this.cores, this.pend]) l.length = n;
+    while (this.regs.length && this.regs.at(-1).i0 >= n) this.regs.pop();
+  }
+  /** Um triângulo com uma cor por canto, na ordem dada (horária vista de fora), e o lugar de cada canto na folha (`lugarNaFolha`). Só nas plantas baixas: a copa T3 não o lê. */
+  triCores(pontos, cores, folha = [0, 0, 0]) {
+    for (let k = 0; k < 3; k++) { this.vertices.push(pontos[k]); this.cores.push(html(cores[k])); this.pend.push(null); this.fo[this.vertices.length - 1] = folha[k]; }
+  }
+  /**
+   * FOLHA MACIA: um cartão do tamanho da folha, com a cor do pé (escuro) à ponta (clara). O contorno, a nervura e o
+   * bojo quem desenha é o jogo, no pixel (`web/src/folha_recortada.ts`), pela `forma`. `giro` vira a folha em volta do
+   * eixo dela.
+   */
+  folhaMacia(base, ponta, meia, cor, { giro = 0, pe = 0.3, clara = 0.13, forma = 'oval' } = {}) {
+    const eixo = sub(ponta, base);
+    let lado = norm(cross(eixo, UP));
+    if (dot(lado, lado) < 1e-6) lado = V(1, 0, 0);
+    lado = add(mul(lado, Math.cos(giro)), mul(norm(cross(lado, eixo)), Math.sin(giro)));
+    const l = mul(lado, meia), escura = dark(cor, pe), viva = light(cor, clara), na = (t, v) => lugarNaFolha(forma, t, v);
+    this.triCores([sub(base, l), add(ponta, l), add(base, l)], [escura, viva, escura], [na(0, 0), na(1, 1), na(0, 1)]);
+    this.triCores([sub(base, l), sub(ponta, l), add(ponta, l)], [escura, viva, viva], [na(0, 0), na(1, 0), na(1, 1)]);
+    this.nCartoes++;
+  }
+  /**
+   * VARA em fita por `pontos`, com a meia largura e a cor de cada um. Os primeiros `cruzados` trechos levam uma segunda
+   * fita atravessada, para a vara não sumir de canto.
+   */
+  fitaX(pontos, meias, cores, frente, cruzados = pontos.length - 1) {
+    const juntas = pontos.map((p, i) => {
+      const eixo = norm(sub(pontos[Math.min(i + 1, pontos.length - 1)], pontos[Math.max(i - 1, 0)]));
+      let u = norm(cross(eixo, frente));
+      if (dot(u, u) < 1e-6) u = V(1, 0, 0);
+      return [u, norm(cross(eixo, u))].map(l => [add(p, mul(l, meias[i])), sub(p, mul(l, meias[i]))]);
+    });
+    for (let s = 0; s + 1 < pontos.length; s++) {
+      this.segmentos.push([pontos[s], pontos[s + 1]]);
+      for (let k = 0; k < (s < cruzados ? 2 : 1); k++) {
+        const [a, b] = juntas[s][k], [c, d] = juntas[s + 1][k], pe = cores[s], fim = cores[s + 1];
+        this.triCores([a, b, d], [pe, pe, fim]);
+        this.triCores([d, c, a], [fim, fim, pe]);
+      }
     }
   }
   /** T2b: raminho fino como fita de dois triângulos (de frente para `frente`, no plano xz). */
@@ -142,6 +224,7 @@ export class Oficina {
   mesh(galhos = []) {
     const m = { v: this.vertices.flatMap(p => p.map(round)), c: this.cores, tri: this.cores.length / 3 };
     const normais = this.cartoes && this.nCartoes > 0 ? this.normaisEsfericas() : null;
+    if (this.fo.length) m.fo = this.vertices.map((_, i) => this.fo[i] ?? 0);
     if (normais) m.n = normais.flatMap(p => p.map(x => Math.round(x * 1000) / 1000 || 0));
     if (this.pend.some(Boolean)) m.p = this.pend.flatMap(q => (q ?? [0, 0, 0]).map(round));
     if (this.ramos && this.regs.length) {
@@ -587,6 +670,38 @@ function subBosqueMalha(seed) {
   }
   return o.mesh();
 }
+/** A mesma planta no estilo novo: os pecíolos e as folhas nos mesmos lugares, cada folha um arco inteiro (`folhaCurva`). */
+export function subBosqueEstilo(seed) {
+  const r = new RNG(seed), o = new OficinaSuave(), talo = color('#5f7a3c'), cupula = p => norm(V(p[0] * 0.9, 1, p[2] * 0.9));
+  for (let i = 0; i < SUB_BOSQUE_HASTES; i++) {
+    const a = TAU * i / 7 + r.range(-0.3, 0.3), altura = r.range(0.45, 1.2), dir = V(Math.cos(a), 0, Math.sin(a)), lado = V(-Math.sin(a), 0, Math.cos(a));
+    const p = V(dir[0] * 0.15, altura * 0.72, dir[2] * 0.15);
+    for (let k = 0; k < 3; k++) {
+      const u = [0, 1].map(n => TAU * (k + n) / 3 + a), c = u.map(x => V(Math.cos(x), 0, Math.sin(x))), fora = norm(add(c[0], c[1]));
+      const [b0, b1, t0, t1] = [mul(c[0], 0.013), mul(c[1], 0.013), add(p, mul(c[0], 0.007)), add(p, mul(c[1], 0.007))], pe = dark(talo, 0.2), ns = q => q.map(x => c[x]);
+      o.tri(b0, t0, t1, [pe, talo, talo], fora, ns([0, 0, 1]));
+      o.tri(b0, t1, b1, [pe, talo, pe], fora, ns([0, 1, 1]));
+    }
+    for (const [pe, ponta, meia, cor] of [
+      [mul(p, 0.55), add(p, V(dir[0] * 0.53, altura * 0.2, dir[2] * 0.53)), 0.15, light(color('#2f8a42'), r.range(0, 0.12))],
+      [mul(p, 0.8), add(p, V(lado[0] * 0.4, -0.1, lado[2] * 0.4)), 0.13, color('#3f9140')],
+    ]) {
+      const eixo = sub(ponta, pe), l = norm(cross(eixo, UP)), comp = Math.hypot(...eixo);
+      // Sobe e depois verga: o arco passa por cima da reta do pé à ponta.
+      const P = t => add(add(pe, mul(eixo, t)), V(0, comp * 0.34 * (Math.sin(Math.PI * Math.pow(t, 0.8)) - 0.35 * t), 0));
+      folhaCurva(([x, y, z], cores, lugares) => {
+        let f = norm(cross(sub(y, x), sub(z, x)));
+        if (f[1] < 0) f = mul(f, -1);
+        // A normal é a da curva em cada ponto, não a da face: a folha não dobra como papel.
+        o.tri(x, y, z, cores, f, [x, y, z].map((q, n) => {
+          const t = Math.floor((lugares[n] % 64) / 3) / 12, c = norm(cross(l, sub(P(Math.min(t + 0.04, 1)), P(Math.max(t - 0.04, 0)))));
+          return norm(lerp(cupula(q), c[1] < 0 ? mul(c, -1) : c, 0.6));
+        }), lugares);
+      }, { P, lado: l, meia, cai: meia * 0.3, trechos: 3, forma: 'larga', cores: t => mix(dark(cor, 0.3), light(cor, 0.1), t) });
+    }
+  }
+  return emHastes({ ...o.mesh(), fo: Array.from(o.vertices, (_, i) => o.fo[i] ?? 0) }, SUB_BOSQUE_HASTES, SUB_BOSQUE_PIVO);
+}
 export function capim(seed) {
   const r = new RNG(seed), o = new Oficina();
   for (let i = 0; i < 11; i++) {
@@ -644,19 +759,20 @@ export const especies = Object.freeze({ Mata: arvore, Tilia: tilia, Betula: betu
  */
 export const SUAVE = Object.freeze({ vinco: 62, facetas: 0.28 });
 export class OficinaSuave {
-  constructor() { this.vertices = []; this.cores = []; this.normais = []; }
+  constructor() { this.vertices = []; this.cores = []; this.normais = []; this.fo = []; }
   /**
    * `cores`: uma cor ou três (por vértice). `fora`: o lado da frente (mesma
    * convenção da `Oficina`: horário visto de fora; o jogo inverte).
    * `normais`: três normais prontas, ou nada para `suavizar` calcular.
    */
-  tri(a, b, c, cores, fora, normais = null) {
+  tri(a, b, c, cores, fora, normais = null, folha = null) {
     const ordem = dot(cross(sub(b, a), sub(c, a)), fora) > 0 ? [0, 2, 1] : [0, 1, 2];
     const pts = [a, b, c], cs = Array.isArray(cores[0]) ? cores : [cores, cores, cores];
     for (const k of ordem) {
       this.vertices.push(pts[k]);
       this.cores.push(html(cs[k]));
       this.normais.push(normais ? norm(normais[k]) : null);
+      if (folha) this.fo[this.vertices.length - 1] = folha[k];
     }
   }
   /**
@@ -717,9 +833,9 @@ export const SAMAMBAIA_GRUPOS = 4;
 export const SAMAMBAIA_PIVO = [0, 0.06, 0];
 export function samambaiaEstilo(seed) {
   const r = new RNG(seed), o = new OficinaSuave();
-  const escuro = color('#2c7432'), claro = color('#93c556'), haste = color('#456f2c');
+  const escuro = color('#2f6a2f'), claro = color('#7fa64e');
   const cupula = p => norm(V(p[0] * 0.65, 1, p[2] * 0.65));
-  const nFrondes = 8, segmentos = 11, porGrupo = nFrondes / SAMAMBAIA_GRUPOS;
+  const nFrondes = 8, porGrupo = nFrondes / SAMAMBAIA_GRUPOS;
   const fr = [];
   for (let i = 0; i < nFrondes; i++) {
     const antes = o.vertices.length / 3;
@@ -727,28 +843,15 @@ export function samambaiaEstilo(seed) {
     const radial = V(Math.cos(ang), 0, Math.sin(ang)), lateral = V(-Math.sin(ang), 0, Math.cos(ang));
     const L = r.range(0.8, 1.3), sobe = r.range(0.45, 0.58), tom = r.range(-0.05, 0.05);
     const P = t => add(mul(radial, L * t), V(0, 0.06 + Math.sin(t * 2.4) * L * sobe - t * t * L * 0.1));
-    const folha = (a, b, c, cores) => {
+    const folha = ([a, b, c], cores, lugares) => {
       let f = norm(cross(sub(b, a), sub(c, a)));
       if (f[1] < 0) f = mul(f, -1);
-      o.tri(a, b, c, cores, f, [a, b, c].map(p => lerp(cupula(p), f, 0.25)));
+      o.tri(a, b, c, cores, f, [a, b, c].map(p => lerp(cupula(p), f, 0.25)), lugares);
     };
-    for (let j = 1; j <= segmentos; j++) {
-      const t0 = (j - 1) / segmentos, t = j / segmentos, a = P(t0), p = P(t);
-      const w0 = 0.013 * (1.1 - t0), w = 0.013 * (1.1 - t);
-      const ch = [light(haste, t0 * 0.2), light(haste, t * 0.2)];
-      folha(sub(a, mul(lateral, w0)), sub(p, mul(lateral, w)), add(p, mul(lateral, w)), [ch[0], ch[1], ch[1]]);
-      folha(sub(a, mul(lateral, w0)), add(p, mul(lateral, w)), add(a, mul(lateral, w0)), [ch[0], ch[1], ch[0]]);
-      const tam = Math.sin(Math.min(1, t * 1.12) * Math.PI) * L * 0.23 + 0.03;
-      const base = mix(escuro, claro, Math.max(0, t * 0.35 + tom)), ponta = mix(escuro, claro, Math.min(1, 0.55 + t * 0.45 + tom));
-      for (const lado of [-1, 1]) {
-        const b0 = lerp(a, p, 0.08), b1 = lerp(a, p, 0.95);
-        const dest = add(add(add(lerp(a, p, 0.8), mul(lateral, lado * tam)), mul(radial, tam * 0.42)), V(0, -tam * 0.22));
-        folha(b0, b1, dest, [base, base, ponta]);
-      }
-    }
+    folhaCurva(folha, { P, lado: lateral, meia: L * 0.27, cai: L * 0.07, trechos: 6, forma: 'fronde', cores: t => mix(escuro, claro, Math.max(0, Math.min(1, 0.12 + t * 0.7 + tom))) });
     for (let k = antes; k < o.vertices.length / 3; k++) fr.push(Math.floor(i / porGrupo));
   }
-  const malha = o.mesh();
+  const malha = { ...o.mesh(), fo: Array.from(o.vertices, (_, i) => o.fo[i] ?? 0) };
   // O centro de cada grupo: a média dos vértices (já arredondados), menos o pivô.
   const frondes = Array.from({ length: SAMAMBAIA_GRUPOS }, (_, g) => {
     const soma = [0, 0, 0];
@@ -892,7 +995,7 @@ export function troncoCaidoEstilo(seed) {
 
 /*
  * F2 (item 3) — arbustos e plantas de chão no estilo novo: hastes finas em
- * fita (2 triângulos por trecho) e folhas em CARTÕES com normais esféricas
+ * fita cruzada (`fitaX`) e folhas macias (`folhaMacia`) com normais esféricas
  * por tufo (`emCartoes`), como as copas do E3. Cada malha devolve também as
  * `ancoras` de fruto (espaço da malha, na casca da moita), que o jogo usa com
  * a camada de fruto do item 2 (`web/src/sim/frutos.ts`). Uma malha por
@@ -909,6 +1012,11 @@ export function troncoCaidoEstilo(seed) {
  * R53: com `porVara`, cada vara com as folhas dela é um grupo (`emHastes`),
  * que o jogo dobra inteiro, e a âncora leva também o centro do grupo da vara
  * dela (x, y, z, Mx, My, Mz), para o fruto dobrar junto.
+ *
+ * Com `macia`, a vara é uma fita contínua, da cor da haste no pé à da folha na
+ * ponta, cruzada só no primeiro trecho (o resto some na folhagem), e as `folhas` (macias) se alternam ao longo
+ * dela, mais escuras embaixo e menores no alto; sem ele (a bétula-anã das espécies
+ * frias), fitas soltas e tufos de cartões.
  */
 export function moitaF2(seed, p) {
   const r = new RNG(seed), o = new Oficina(), ancoras = [];
@@ -924,11 +1032,12 @@ export function moitaF2(seed, p) {
     const pe = mul(radial, r.range(0.02, 0.07));
     const P = t => add(add(pe, mul(radial, alc * Math.pow(t, 1.15))), V(0, h * perfil(t) / pico, 0));
     const trechos = p.trechos ?? 4;
-    for (let s = 0; s < trechos; s++) {
+    if (p.macia) varaMacia(o, r, p, P, radial, haste, folha, trechos);
+    else for (let s = 0; s < trechos; s++) {
       const a = P(s / trechos), b = P((s + 1) / trechos);
       o.fita(a, b, p.grossura * (1 - 0.5 * s / trechos), light(haste, 0.05 * s), radial);
     }
-    for (let k = 0; k < p.tufos; k++) {
+    for (let k = 0; k < (p.macia ? 0 : p.tufos); k++) {
       const t = 0.35 + 0.62 * (k + r.range(0.2, 0.8)) / p.tufos, c = P(t);
       const inicio = o.vertices.length;
       for (let f = 0; f < p.folhas; f++) {
@@ -951,70 +1060,104 @@ export function moitaF2(seed, p) {
   return { ...malha, ancoras: ancoras.map((a, k) => [...a, ...malha.frondes[varaDaAncora[k]]]) };
 }
 
+/** Folhas por grupo de normal da vara macia. */
+const FOLHAS_POR_GRUPO = 5;
+
+/** A vara e as folhas dela, no desenho macio (`macia`: folha de pé no lugar `de` da vara, meia largura `meia` do comprimento). */
+function varaMacia(o, r, p, P, radial, haste, folha, trechos) {
+  const ts = Array.from({ length: trechos + 1 }, (_, s) => s / trechos);
+  const { de, meia, cruza } = p.macia;
+  o.fitaX(ts.map(P), ts.map(t => p.grossura * (1 - 0.6 * t)), ts.map(t => mix(haste, dark(folha, 0.1), 0.15 + 0.6 * t)), radial, cruza ? 1 : 0);
+  const giro0 = r.range(0, TAU);
+  let inicio = o.vertices.length;
+  for (let k = 0; k < p.folhas; k++) {
+    const fim = k === p.folhas - 1, t = fim ? 0.99 : de + (0.97 - de) * (k + r.range(0.15, 0.85)) / (p.folhas - 1), c = P(t);
+    const fa = giro0 + k * 2.39996 + r.range(-0.4, 0.4);
+    const dir = fim ? norm(add(sub(P(1), P(0.85)), mul(radial, 0.04))) : norm(add(mul(radial, 0.4), V(Math.cos(fa), r.range(-0.2, 0.45), Math.sin(fa))));
+    const tam = r.range(p.tamFolha[0], p.tamFolha[1]) * (1.1 - 0.3 * t * t);
+    const tom = light(dark(folha, 0.42 * (1 - t)), r.range(0, 0.08));
+    o.folhaMacia(c, add(c, mul(dir, tam)), tam * meia, tom, { giro: r.range(-0.5, 0.5), forma: p.macia.forma });
+    if ((k + 1) % FOLHAS_POR_GRUPO === 0 || fim) { o.agrupar(inicio); inicio = o.vertices.length; }
+  }
+}
+
 /** Amora (Rubus): varas arqueadas avermelhadas que voltam ao chão, folha escura. */
 export function amoraEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
-    hastes: 7, altura: [0.85, 1.1], alcance: [0.95, 1.3], arco: 0.72, trechos: 4, grossura: 0.022,
-    corHaste: '#7a3d4a', corFolha: '#3c7434', tufos: 5, folhas: 5, tamFolha: [0.12, 0.18], largura: 0.42,
+    hastes: 7, altura: [0.85, 1.1], alcance: [0.95, 1.3], arco: 0.72, trechos: 3, grossura: 0.014,
+    corHaste: '#70443c', corFolha: '#2f5f28', folhas: 24, tamFolha: [0.15, 0.21], macia: { de: 0.2, meia: 0.36, cruza: true, forma: 'serrilha' },
     ancoras: 6, ancoraDe: [0.45, 0.8], fora: 0.08, porVara: true,
   }));
 }
 /** Framboesa (Rubus idaeus): varas eretas, folha mais clara. */
 export function framboesaEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
-    hastes: 8, altura: [1.0, 1.35], alcance: [0.22, 0.45], arco: 0.12, trechos: 4, grossura: 0.02,
-    corHaste: '#8a6a4c', corFolha: '#5a9645', tufos: 4, folhas: 5, tamFolha: [0.11, 0.16], largura: 0.45,
+    hastes: 8, altura: [1.0, 1.35], alcance: [0.22, 0.45], arco: 0.12, trechos: 3, grossura: 0.012,
+    corHaste: '#6f6a3c', corFolha: '#40733a', folhas: 19, tamFolha: [0.14, 0.2], macia: { de: 0.26, meia: 0.36, cruza: true, forma: 'serrilha' },
     ancoras: 6, ancoraDe: [0.55, 0.92], fora: 0.07, porVara: true,
   }));
 }
 /** Mirtilo (Vaccinium): moita baixa e densa de raminhos verdes, folha miúda. */
 export function mirtiloEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
-    hastes: 9, altura: [0.24, 0.4], alcance: [0.12, 0.3], arco: 0.25, trechos: 2, grossura: 0.008,
-    corHaste: '#5f8a3a', corFolha: '#4f9a40', tufos: 2, folhas: 4, tamFolha: [0.05, 0.08], largura: 0.5,
+    hastes: 9, altura: [0.24, 0.4], alcance: [0.12, 0.3], arco: 0.25, trechos: 2, grossura: 0.007,
+    corHaste: '#5f7a34', corFolha: '#3a6c38', folhas: 8, tamFolha: [0.07, 0.095], macia: { de: 0.2, meia: 0.34, cruza: false },
     ancoras: 3, ancoraDe: [0.5, 0.9], fora: 0.03,
   }));
 }
 /** Rosa-mosqueta (Rosa canina): varas longas em arco aberto, folíolos pequenos. */
 export function rosaMosquetaEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
-    hastes: 6, altura: [1.2, 1.55], alcance: [0.6, 0.95], arco: 0.48, trechos: 4, grossura: 0.02,
-    corHaste: '#5e6a3a', corFolha: '#4e8a3d', tufos: 5, folhas: 6, tamFolha: [0.07, 0.11], largura: 0.5,
+    hastes: 6, altura: [1.2, 1.55], alcance: [0.6, 0.95], arco: 0.48, trechos: 3, grossura: 0.012,
+    corHaste: '#5e6a3a', corFolha: '#3d6a2a', folhas: 27, tamFolha: [0.12, 0.17], macia: { de: 0.22, meia: 0.33, cruza: true, forma: 'serrilha' },
     ancoras: 6, ancoraDe: [0.6, 0.98], fora: 0.06, porVara: true,
   }));
 }
 
 /**
- * Azevinho (Ilex): arbusto perene em cone — um pé curto e tufos de folha
- * escura e lustrosa numa casca cônica; as âncoras na casca do cone.
+ * Azevinho (Ilex): arbusto perene, denso e arredondado, de folha escura. O
+ * tronco vai do chão até perto do alto; cada tufo da casca tem o raminho dele,
+ * com folhas maiores e mais escuras no meio do caminho, que enchem o miolo. As
+ * âncoras ficam na casca.
  */
 export function azevinhoEstilo(seed) {
   return emCartoes(() => {
     const r = new RNG(seed), o = new Oficina(), ancoras = [];
-    const folha = color('#24502a'), madeira = color('#6a6250');
-    const H = r.range(1.65, 1.9), base = 0.28, R = r.range(0.6, 0.72);
-    o.ramo(V(0, 0, 0), V(0.02, base + 0.25, 0), 0.05, 0.035, madeira, 4);
-    const raio = y => R * Math.pow(Math.max(0, 1 - (y - base) / (H - base)), 0.85) + 0.06;
-    const tufos = 22;
+    const folha = color('#316720'), madeira = color('#5f5340');
+    const H = r.range(1.55, 1.7), base = 0.16, R = r.range(0.67, 0.72);
+    const meio = V(0.02, H * 0.5, 0.01);
+    o.ramo(V(0, 0, 0), meio, 0.045, 0.03, madeira, 4, { tampa: false });
+    o.ramo(meio, V(0, H * 0.9, 0), 0.03, 0.01, mix(madeira, folha, 0.3), 4, { tampa: false });
+    // Ovo de pé: mais largo no terço de baixo, redondo no alto.
+    const raio = y => R * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, (y - base) / (H + 0.06 - base))), 0.72)), 0.6);
+    const tufos = 32;
     for (let k = 0; k < tufos; k++) {
-      const y = base + (H - base) * Math.pow((k + r.range(0.1, 0.9)) / tufos, 0.9);
-      const ang = k * 2.39996 + r.range(-0.3, 0.3);
-      const c = V(Math.cos(ang) * raio(y) * 0.8, y, Math.sin(ang) * raio(y) * 0.8);
-      const fora = norm(V(Math.cos(ang), 0.35, Math.sin(ang)));
+      const y = base + 0.08 + (H - base - 0.16) * (k + r.range(0.3, 0.7)) / tufos;
+      const ang = k * 2.39996 + r.range(-0.2, 0.2), rr = raio(y) * 0.78;
+      const c = V(Math.cos(ang) * rr, y, Math.sin(ang) * rr), nasce = V(0.01, Math.max(0.06, y - 0.1 - rr * 0.35), 0);
+      const fora = norm(V(Math.cos(ang), 0.1 + 1.5 * Math.pow(y / H, 3), Math.sin(ang)));
+      // De frente para cima: é como a câmera o vê, de qualquer giro.
+      o.fitaX([nasce, c], [0.013, 0.008], [madeira, mix(madeira, folha, 0.6)], UP, 0);
       const inicio = o.vertices.length;
-      for (let f = 0; f < 6; f++) {
-        const fa = r.range(0, TAU);
-        const dir = norm(add(mul(fora, 0.8), V(Math.cos(fa), r.range(-0.4, 0.5), Math.sin(fa))));
-        const tam = r.range(0.1, 0.14);
-        o.folha(c, add(c, mul(dir, tam)), tam * 0.42, light(folha, r.range(-0.03, 0.1)), 0.02);
+      for (let f = 0; f < 2; f++) {
+        const de = lerp(nasce, c, 0.35 + 0.35 * f), fa = ang + (f ? -1 : 1) * r.range(0.5, 1.1);
+        const dir = norm(V(Math.cos(fa), r.range(0, 0.5), Math.sin(fa))), tam = r.range(0.26, 0.32);
+        o.folhaMacia(de, add(de, mul(dir, tam)), tam * 0.42, dark(folha, 0.38), { giro: r.range(-0.6, 0.6), forma: 'espinho' });
+      }
+      const giro0 = r.range(0, TAU);
+      for (let f = 0; f < 7; f++) {
+        const fa = giro0 + f * 2.39996 + r.range(-0.3, 0.3);
+        const dir = norm(add(mul(fora, 0.75), V(Math.cos(fa), r.range(-0.55, 0.45), Math.sin(fa))));
+        const tam = r.range(0.17, 0.22), pe = sub(c, mul(fora, 0.05));
+        const tom = light(dark(folha, 0.2 * (1 - y / H)), r.range(0, 0.09));
+        o.folhaMacia(pe, add(pe, mul(dir, tam)), tam * 0.34, tom, { giro: r.range(-0.5, 0.5), clara: 0.1, forma: 'espinho' });
       }
       o.agrupar(inicio);
     }
     for (let k = 0; k < 8; k++) {
-      const y = base + 0.1 + (H - base - 0.35) * (k + 0.5) / 8;
-      const ang = k * 2.39996 * 1.7 + 0.6;
-      const rr = raio(y) * 0.85 + 0.04;
-      ancoras.push(V(Math.cos(ang) * rr, y - 0.03, Math.sin(ang) * rr).map(round));
+      const y = base + 0.2 + (H - base - 0.45) * (k + 0.5) / 8;
+      const ang = k * 2.39996 * 1.7 + 0.6, rr = raio(y) * 0.95 + 0.03;
+      ancoras.push(V(Math.cos(ang) * rr, y, Math.sin(ang) * rr).map(round));
     }
     return { ...o.mesh(), ancoras };
   });
@@ -1033,30 +1176,30 @@ export const GERADORES_F2 = Object.freeze({
 
 /**
  * Morango silvestre (Fragaria vesca): roseta rente ao chão — pecíolos em fita
- * que sobem e se abrem, cada um com três folíolos (cartões). As âncoras ficam
- * baixas, entre os pecíolos (o fruto pende quase no chão).
+ * que sobem acima do capim baixo e se abrem, cada um com três folíolos. As
+ * âncoras ficam baixas, entre os pecíolos.
  */
 export function morangoEstilo(seed) {
   return emCartoes(() => {
     const r = new RNG(seed), o = new Oficina(), ancoras = [];
-    const haste = color('#6f8a3a'), folha = color('#4a8f3a');
+    const haste = color('#647c32'), folha = color('#447e2a');
     const n = 6;
     for (let i = 0; i < n; i++) {
       const ang = TAU * i / n + r.range(-0.25, 0.25);
       const radial = V(Math.cos(ang), 0, Math.sin(ang)), lado = V(-Math.sin(ang), 0, Math.cos(ang));
-      const alc = r.range(0.09, 0.15), h = r.range(0.1, 0.16);
+      const alc = r.range(0.14, 0.2), h = r.range(0.2, 0.3);
       const topo = add(mul(radial, alc), V(0, h, 0));
-      o.fita(V(0, 0, 0), topo, 0.006, haste, radial);
+      o.fitaX([V(0, 0, 0), topo], [0.006, 0.005], [haste, mix(haste, folha, 0.5)], radial, 0);
       const inicio = o.vertices.length;
       for (const d of [-1, 0, 1]) {
-        const dir = norm(add(add(mul(radial, 1), mul(lado, d * 0.9)), V(0, 0.15, 0)));
-        const tam = r.range(0.06, 0.08);
-        o.folha(topo, add(topo, mul(dir, tam)), tam * 0.55, light(folha, r.range(-0.03, 0.1)), 0.01);
+        const dir = norm(add(add(mul(radial, 1), mul(lado, d * 0.9)), V(0, 0.1, 0)));
+        const tam = r.range(0.1, 0.13);
+        o.folhaMacia(topo, add(topo, mul(dir, tam)), tam * 0.44, light(folha, r.range(0, 0.1)), { giro: r.range(-0.3, 0.3), forma: 'serrilha' });
       }
       o.agrupar(inicio);
       if (i % 2 === 0) {
         const a = ang + TAU / n / 2;
-        ancoras.push(V(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12).map(round));
+        ancoras.push(V(Math.cos(a) * 0.15, 0.12, Math.sin(a) * 0.15).map(round));
       }
     }
     return { ...o.mesh(), ancoras };
@@ -1064,31 +1207,39 @@ export function morangoEstilo(seed) {
 }
 
 /**
- * Cenoura-selvagem (Daucus carota): roseta de folhas recortadas no pé e 3–4
- * hastes finas e altas; a âncora é o topo de cada haste, onde a camada de
+ * Cenoura-selvagem (Daucus carota): folhas finas e recortadas que sobem do pé
+ * entre o capim e 3–4 hastes altas, com um botão verde na ponta; a âncora é o topo de cada haste, onde a camada de
  * fruto põe a umbela (branca no verão, seca e marrom depois).
  */
 export function cenouraEstilo(seed) {
   return emCartoes(() => {
     const r = new RNG(seed), o = new Oficina(), ancoras = [];
-    const haste = color('#7d9a4a'), folha = color('#5a9244');
+    const haste = color('#62843a'), folha = color('#4e8030');
     const hastes = r.integer(3, 4);
     for (let i = 0; i < hastes; i++) {
       const ang = TAU * i / hastes + r.range(-0.4, 0.4);
       const radial = V(Math.cos(ang), 0, Math.sin(ang));
       const h = r.range(0.7, 0.95), sai = r.range(0.05, 0.16);
       const P = t => add(mul(radial, sai * t * t), V(0, h * t, 0));
-      for (let s = 0; s < 3; s++) o.fita(P(s / 3), P((s + 1) / 3), 0.008 * (1 - 0.25 * s), light(haste, 0.04 * s), radial);
+      o.fitaX([P(0), P(0.5), P(1)], [0.011, 0.009, 0.006], [dark(haste, 0.15), haste, light(haste, 0.08)], radial);
       ancoras.push(P(1).map(round));
+      const inicio = o.vertices.length;
+      for (let f = 0; f < 3; f++) {
+        const fa = ang + TAU * f / 3, pe = P(0.97), dir = norm(V(Math.cos(fa), 0.45, Math.sin(fa)));
+        o.folhaMacia(pe, add(pe, mul(dir, 0.055)), 0.013, light(haste, 0.05));
+      }
+      o.agrupar(inicio);
     }
     const inicio = o.vertices.length;
-    for (let k = 0; k < 9; k++) {
-      const ang = TAU * k / 9 + r.range(-0.2, 0.2);
-      const dir = norm(V(Math.cos(ang), r.range(0.5, 0.9), Math.sin(ang)));
-      const tam = r.range(0.16, 0.24), base = V(0, 0.02, 0);
-      const meio = add(base, mul(dir, tam * 0.5));
-      o.folha(base, meio, tam * 0.18, folha, 0.01);
-      o.folha(meio, add(meio, mul(dir, tam * 0.5)), tam * 0.22, light(folha, 0.08), 0.01);
+    for (let k = 0; k < 6; k++) {
+      const ang = TAU * k / 6 + r.range(-0.25, 0.25), radial = V(Math.cos(ang), 0, Math.sin(ang)), lado = V(-Math.sin(ang), 0, Math.cos(ang));
+      const tam = r.range(0.34, 0.44), eixo = norm(add(radial, V(0, r.range(1.3, 1.9), 0))), E = t => mul(eixo, tam * t);
+      o.fitaX([V(), E(0.8)], [0.006, 0.004], [dark(folha, 0.25), folha], radial, 0);
+      for (const [t, d] of [[0.42, 1], [0.58, -1], [0.74, 1]]) {
+        const c = E(t), dir = norm(add(mul(lado, d), mul(eixo, 0.9)));
+        o.folhaMacia(c, add(c, mul(dir, tam * 0.36)), tam * 0.085, folha);
+      }
+      o.folhaMacia(E(0.7), E(1), tam * 0.08, light(folha, 0.05));
     }
     o.agrupar(inicio);
     return { ...o.mesh(), ancoras };

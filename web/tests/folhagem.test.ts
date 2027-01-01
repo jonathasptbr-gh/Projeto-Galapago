@@ -11,14 +11,14 @@ import {
 import { aplicarFolhagem, atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import folhagemJson from '../../dados/folhagem.json';
 import superficieJson from '../../dados/superficie.json';
+import { Glsl, trecho } from './apoio/glsl';
 import { compilar, contar } from './apoio/shader';
 
 /**
  * Folhagem: a REGRA (paleta, neve, molhado) é provada pelos números; o desenho
  * é um PATCH de shader, então as últimas provas checam a INJEÇÃO no fonte real
- * do three (`THREE.ShaderLib.lambert`), sem executar GLSL — o WebGL local perde
- * contexto na cena inteira (a compilação de material isolado foi provada à
- * parte, com SwiftShader).
+ * do three (`THREE.ShaderLib.lambert`), sem compilar na GPU; a conta da cor roda
+ * no avaliador de GLSL (`apoio/glsl`).
  */
 
 const BASE = folhagemJson as unknown as FolhagemCfg;
@@ -192,13 +192,15 @@ describe('folhagem (patch de shader)', () => {
     // Vértice: normal/posição de mundo, ALTURA sobre a base da instância e a
     // queda da copa rígida.
     expect(sh.vertexShader).toContain('varying vec3 vFolhaNormal');
-    expect(sh.vertexShader).toContain('varying vec2 vFolhaXZ');
+    expect(sh.vertexShader).toContain('varying vec2 vFolhaOnda');
     expect(sh.vertexShader).toContain('varying float vFolhaY');
     expect(sh.vertexShader).toContain('varying float vFolhaBaseY');
     expect(sh.vertexShader).toContain('vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix)');
     expect(sh.vertexShader).toContain('vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0)');
     expect(sh.vertexShader).toContain('vFolhaBaseY = (modelMatrix * instanceMatrix[3]).y + min(0.0, instanceMatrix[0].y * transformed.x);');
-    expect(sh.vertexShader).toContain('vFolhaXZ = folhaMundo.xz');
+    // As duas cores e a neve variam em ondas, sem sorteio por pixel.
+    expect(sh.vertexShader).toContain('vFolhaOnda = vec2(');
+    expect(sh.fragmentShader).not.toContain('hashFolha');
     expect(sh.vertexShader).toContain('vFolhaY = folhaMundo.y');
     expect(sh.vertexShader).toContain('transformed = vec3(0.0)');
 
@@ -232,16 +234,36 @@ describe('folhagem (patch de shader)', () => {
     expect(mat.customProgramCacheKey()).toBe('leaf-teste|folhagem-r-t3');
   });
 
-  it('a copa flexível não esconde instância e usa 65% da paleta', () => {
+  it('a copa flexível não esconde instância e usa metade da paleta', () => {
     const mat = new THREE.MeshLambertMaterial();
     aplicarFolhagem(mat, criarFolhagem(BASE), false);
     const sh = compilar(mat);
 
     expect(sh.vertexShader).not.toContain('transformed = vec3(0.0)');
-    expect(sh.fragmentShader).toContain('uMistura * 0.65');
+    expect(sh.fragmentShader).toContain('uMistura * 0.50');
     // Sem chave anterior própria, o three devolve o fonte do `onBeforeCompile`
     // (default do Material); o que importa é o sufixo da folhagem.
     expect(mat.customProgramCacheKey().endsWith('|folhagem-f')).toBe(true);
+  });
+
+  it('a planta baixa muda de cor sem perder o claro-escuro da folha, e o galho e a flor ficam como são', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    aplicarFolhagem(mat, criarFolhagem(BASE), false);
+    const fs = compilar(mat).fragmentShader, cor = trecho(fs, '#include <color_fragment>', '#include <alphamap_fragment>').replace('#include <color_fragment>', '');
+    const g = new Glsl(`${fs.slice(0, fs.indexOf('#define LAMBERT'))}\nvec3 pinta(vec3 c) { vec4 diffuseColor = vec4(c, 1.0); ${cor}\n return diffuseColor.rgb; }`);
+    const ferrugem = [0.5, 0.18, 0.05], em = (perda: number) => {
+      g.por({ uCopaA: ferrugem, uCopaB: ferrugem, uMistura: 1, uNeveCopa: 0, uMolhado: 0, uPerdaMedia: perda, vFolhaOnda: [0.5, 0.5], vFolhaNormal: [0, 1, 0], vFolhaY: 1, vFolhaBaseY: 0 });
+      return (c: number[]): number[] => g.funcao<number[]>('pinta')(c);
+    };
+    const luz = (c: number[]): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const pe = em(1)([0.03, 0.09, 0.02]), ponta = em(1)([0.08, 0.2, 0.05]);
+    for (const c of [pe, ponta]) expect(c[0]).toBeGreaterThan(c[1]);
+    expect(luz(ponta) / luz(pe)).toBeGreaterThan(1.5);
+    for (const c of [[0.3, 0.2, 0.12], [0.8, 0.7, 0.75]]) em(1)(c).forEach((x, i) => expect(x).toBeCloseTo(c[i], 5));
+    // Na noite sem luar a cor do vértice e a da estação já vêm mais escuras: a folha escurece uma vez só.
+    g.por({ uPerdaMedia: 0.5, uCopaA: ferrugem.map((x) => x * 0.5), uCopaB: ferrugem.map((x) => x * 0.5) });
+    const noite = g.funcao<number[]>('pinta')([0.04, 0.1, 0.025]);
+    noite.forEach((x, i) => expect(x).toBeCloseTo(ponta[i] * 0.5, 2));
   });
 
   it('atualizarFolhagem escreve a paleta, a neve e o molhado sem recriar o material', () => {

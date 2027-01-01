@@ -1,13 +1,9 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import floraJson from '../public/data/flora.json';
 import { geometriaRasteira, GLSL_RASTEIRA_VENTO } from '../src/rasteira_view';
-import { TRI_GRUPO, TRI_HASTE, uvDasFolhas } from '../src/nervura_view';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { GLSL_PASSAGEM, Passagem } from '../src/sim/passagem';
 import { fasesNoTempo } from '../src/sim/vento_forte';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, RAJADAS_MAX } from '../src/sim/vento_porte';
-import { makeGeometry } from '../src/world';
 import { Glsl, trecho } from './apoio/glsl';
 
 type V3 = [number, number, number];
@@ -45,40 +41,5 @@ describe('o caule da flor rasteira', () => {
         expect(Math.hypot(x - eixo[0], z - eixo[2])).toBeGreaterThan(0.005);
       }
     }
-  });
-});
-
-describe('o uv das folhas largas', () => {
-  const malhas = Object.entries((floraJson as unknown as { meshes: Record<string, { v: number[]; c: string[] }> }).meshes).filter(([n]) => n.startsWith('Sub_bosque_'));
-
-  it('segue a malha: u cresce do pecíolo à ponta, e a borda fica nos lados', () => {
-    expect(malhas.length).toBeGreaterThanOrEqual(3);
-    for (const [nome, m] of malhas) {
-      const p = makeGeometry({ v: m.v.slice(), n: [], c: m.c.slice(), i: [], tri: m.c.length / 3 }).getAttribute('position');
-      const uv = uvDasFolhas(p.count)!;
-      const ponto = (i: number): THREE.Vector3 => new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i));
-      for (let g = 0; g < p.count; g += TRI_GRUPO * 3) {
-        for (let i = g; i < g + TRI_HASTE * 3; i++) expect(uv.getX(i), nome).toBe(0);
-        for (let f = g + TRI_HASTE * 3; f < g + TRI_GRUPO * 3; f += 12) {
-          // O mesmo ponto da malha leva sempre o mesmo uv, e pontos diferentes, uv diferentes.
-          for (let a = f; a < f + 12; a++) for (let b = a + 1; b < f + 12; b++) {
-            const junto = ponto(a).distanceTo(ponto(b)) < 1e-3;
-            expect(uv.getX(a) === uv.getX(b) && uv.getY(a) === uv.getY(b), `${nome} ${a} ${b}`).toBe(junto);
-          }
-          const de = (u: number): THREE.Vector3 => ponto(Array.from({ length: 12 }, (_, k) => f + k).find((i) => Math.abs(uv.getX(i) - u) < 1e-6)!);
-          const base = de(0), ponta = de(1), comprido = base.distanceTo(ponta);
-          for (let i = f; i < f + 12; i++) {
-            const ao = ponto(i).sub(base).dot(ponta.clone().sub(base)) / comprido ** 2;
-            // O meio é erguido (a dobra da folha), então a projeção dele anda um pouco.
-            expect(Math.abs(ao - uv.getX(i)), nome).toBeLessThan(0.09);
-          }
-        }
-      }
-    }
-  });
-
-  it('malha de outra ordem fica sem o desenho', () => {
-    expect(uvDasFolhas(10)).toBeNull();
-    expect(uvDasFolhas(0)).toBeNull();
   });
 });

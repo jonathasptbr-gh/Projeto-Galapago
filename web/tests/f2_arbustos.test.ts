@@ -81,7 +81,8 @@ describe('espécies F2 (dados e malhas)', () => {
       const m = ASSET.meshes[nome] as { v: number[]; n?: number[]; tri?: number };
       expect(m, nome).toBeTruthy();
       expect(m.n?.length, nome).toBe(m.v.length);
-      expect(m.tri!, nome).toBeLessThanOrEqual(260);
+      // Dois triângulos por folha, e a vara. O azevinho é o arbusto fechado, com folha até no miolo.
+      expect(m.tri!, nome).toBeLessThanOrEqual(e.chave === 'azevinho' ? 660 : 400);
       expect(especieDaMalhaF2(nome)).toBe(e);
       expect(fenologiaDe(e.chave), e.chave).toBeTruthy();
       // As âncoras ficam dentro da moita (na altura e no alcance dela).

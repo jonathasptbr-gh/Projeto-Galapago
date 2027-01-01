@@ -29,7 +29,6 @@ Do operador e das sessões; saem quando a correção publica.
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo e a haste do sub-bosque trocam de lado. A taboa (`macio`) só salta na decolagem e no pouso | passagem | a olhar no aparelho |
-| B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
 | B84 | sobram pontos raros de rio em crista na coroa da montanha: rente a uma lagoa, que corta a subida do chão, até 0,5 u (semente 64, em (-1075, 612)); e de 455 a 480 u do cume, onde a correção ainda está entrando, até 1,2 u (semente 30, em (920, 983)); causas lidas | água, relevo | aberto, sem pressa |
 | B108 | água até 0,8 u no ar onde dois rios de alturas diferentes se encostam (semente 42, em (-654, -105); 14, em (-833, 443)): o teto do nível não sabe da beira. O conserto óbvio faz degrau de até 0,5 u dentro da água e pede `margemFirme` lendo mais perto da beira | água | aberto, sem pressa |
 | B132 | em cerca de 1 em 30 cachoeiras a pedra da soleira fura a lâmina na quina, onde a água dobra para cair (54 em 1557 quedas; semente 2024, em (-755, 64)): a curva da água ali desce mais que a pedra | água | aberto, sem pressa |
@@ -96,6 +95,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
 | RT8b | **Barrancos com volume** | imagem antes |
 | LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
+| FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: raiz, toco e tronco caído; junco, taboa e planta da beira; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
 | R45, R61 | **Bichos** | corpo deitado na encosta; peixe que faz a curva com o corpo |
 | 5b | **Neve e inverno** | revisão com capturas, a chuva como referência; inverno sem neve (DS16) |
 | 21 | **Calibragem final** | passada única sobre luz, paleta, neblina, partículas, UI e som (interface e música, que faltam) |

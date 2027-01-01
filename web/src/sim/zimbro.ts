@@ -9,8 +9,15 @@ import registro from '../../../dados/flora_especies.json';
 import { misturarHex } from './cor';
 import { facePlanta, type MalhaPlanta } from './face_planta';
 import type { EspecieF2, FormaF2 } from './flora_f2';
+import { lugarNaFolha } from './lugar_folha';
 import { sorteio } from './rng';
-import { cruz, sub, unit, type V3 } from './v3';
+import { cruz, mul, soma, sub, unit, type V3 } from './v3';
+
+/** O quanto do pé à ponta e o lado de um canto do raminho; e os dois triângulos do cartão dele. */
+type Lugar = readonly [number, number];
+const CARTAO: readonly (readonly [Lugar, Lugar, Lugar])[] = [[[0, 0], [1, 1], [0, 1]], [[0, 0], [1, 0], [1, 1]]];
+/** A malha com o lugar de cada vértice na folha recortada. */
+type MalhaZimbro = MalhaPlanta & { fo: number[] };
 
 const DADOS = registro.serra.zimbro;
 export const ZIMBRO: EspecieF2 = { ...DADOS, chave: 'zimbro', forma: DADOS.forma as FormaF2, escala: [DADOS.escala[0], DADOS.escala[1]] };
@@ -23,17 +30,18 @@ const ALCANCE = 1.02;
 const COR_PE = '#26352c', COR_RAMO = '#466457', COR_PONTA = '#7f9f93';
 
 /** A moita e as âncoras do fruto: ramos que saem do pé, deitam e levantam a ponta, cobertos de raminhos. */
-function fazer(): { malha: MalhaPlanta; ancoras: number[][] } {
-  const r = sorteio(0x21b0), m: MalhaPlanta = { v: [], c: [], n: [], tri: 0 }, ancoras: number[][] = [];
+function fazer(): { malha: MalhaZimbro; ancoras: number[][] } {
+  const r = sorteio(0x21b0), m: MalhaZimbro = { v: [], c: [], n: [], tri: 0, fo: [] }, ancoras: number[][] = [];
+  // O raminho é um cartão; o contorno é o pixel que recorta (`folha_recortada`).
   const folha = (pe: V3, ponta: V3, meia: number, giro: number, corPe: string, corPonta: string): void => {
-    const eixo = unit(sub(ponta, pe)), lado = unit(cruz(eixo, unit([Math.cos(giro), 0.9, Math.sin(giro)])));
-    const meio: V3 = [pe[0] + (ponta[0] - pe[0]) * 0.45, pe[1] + (ponta[1] - pe[1]) * 0.45, pe[2] + (ponta[2] - pe[2]) * 0.45];
-    const a: V3 = [meio[0] + lado[0] * meia, meio[1] + lado[1] * meia, meio[2] + lado[2] * meia];
-    const b: V3 = [meio[0] - lado[0] * meia, meio[1] - lado[1] * meia, meio[2] - lado[2] * meia];
-    const corMeio = misturarHex(corPe, corPonta, 0.5);
-    for (const [q, cores] of [[[pe, a, ponta], [corPe, corMeio, corPonta]], [[pe, ponta, b], [corPe, corPonta, corMeio]]] as Array<[[V3, V3, V3], [string, string, string]]>) {
-      const cheia: V3 = unit([(q[0][0] + q[1][0] + q[2][0]) / 3, 0.75, (q[0][2] + q[1][2] + q[2][2]) / 3]);
-      facePlanta(m, q, cores, cheia);
+    const eixo = unit(sub(ponta, pe)), l = mul(unit(cruz(eixo, unit([Math.cos(giro), 0.9, Math.sin(giro)]))), meia);
+    const canto = ([t, lado]: Lugar): V3 => soma(t ? ponta : pe, mul(l, lado * 2 - 1));
+    const corEm = ([t]: Lugar): string => (t ? corPonta : corPe);
+    for (const q of CARTAO) {
+      const p: [V3, V3, V3] = [canto(q[0]), canto(q[1]), canto(q[2])];
+      const cheia: V3 = unit([(p[0][0] + p[1][0] + p[2][0]) / 3, 0.75, (p[0][2] + p[1][2] + p[2][2]) / 3]);
+      const ordem = facePlanta(m, p, [corEm(q[0]), corEm(q[1]), corEm(q[2])], cheia);
+      for (const o of ordem) m.fo.push(lugarNaFolha('lanca', ...q[o]));
     }
   };
   for (let i = 0; i < RAMOS; i++) {
@@ -51,7 +59,7 @@ function fazer(): { malha: MalhaPlanta; ancoras: number[][] } {
 }
 
 /** A malha com o nome do asset. */
-export function malhaDoZimbro(): Record<string, MalhaPlanta> {
+export function malhaDoZimbro(): Record<string, MalhaZimbro> {
   return { [MALHA_ZIMBRO]: fazer().malha };
 }
 /** As âncoras de fruto dela. */
