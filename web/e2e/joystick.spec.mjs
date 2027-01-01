@@ -64,6 +64,28 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
   });
 }
 
+test('com o tiro carregando, o dedo posto de novo leva o marcador, e o tiro sai ao soltar', async ({ page }) => {
+  await abrir(page, 360, 780, 'joystick');
+  // A carga é longa para a máquina lenta: o tiro que sair saiu por soltar.
+  const estado = () => page.evaluate(() => {
+    const { corpo: c } = window.__GALAPAGO__, m = c.mira();
+    return { carregando: c.carregando(), dirigindo: c.dirigindo(), longe: m && Math.hypot(m.x - c.pos.x, m.y - c.pos.y), recarga: c._recargas.tiro ?? 0 };
+  });
+  await page.evaluate(() => { window.__GALAPAGO__.corpo.cargaTiroS = 600; });
+  // Na máquina lenta o dedo pode demorar a sair, e aí não foi toque: toca de novo.
+  await expect(async () => {
+    await toque('touchStart', [[60, 600, 1]]);
+    await toque('touchEnd', []);
+    await expect.poll(async () => (await estado()).carregando, { timeout: 3_000 }).toBe(true);
+  }).toPass({ timeout: 120_000 });
+  await toque('touchStart', [[180, 600, 1]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[180, 600 - k * 10, 1]]);
+  await expect.poll(async () => (await estado()).longe ?? 0).toBeGreaterThan(32);
+  expect(await estado()).toMatchObject({ carregando: true, dirigindo: false, recarga: 0 });
+  await toque('touchEnd', []);
+  await expect.poll(async () => { const e = await estado(); return [e.carregando, e.longe, e.recarga > 0]; }).toEqual([false, null, true]);
+});
+
 test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', async ({ page }) => {
   await abrir(page, 360, 780, null);
   const botao = page.locator('#controleModo'), trocar = () => page.evaluate(() => document.getElementById('controleModo').click());
