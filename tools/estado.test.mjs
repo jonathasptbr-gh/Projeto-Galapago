@@ -43,6 +43,8 @@ async function rodarScriptCom(script, rotas, ...args) {
 /** Um run do completo: `fim` é o estado, ou a conclusão de quem acabou. */
 const lento = (id, letra, fim) => ({ id, name: 'Completo', path: '.github/workflows/lentos.yml', run_number: id, event: 'push', head_sha: letra.repeat(40), ...(/^(queued|in_progress)$/.test(fim) ? { status: fim, conclusion: null } : { status: 'completed', conclusion: fim }) });
 const job = (name, conclusion) => ({ name, conclusion, status: conclusion ? 'completed' : 'in_progress' });
+const ROADMAP = '/contents/docs/ROADMAP.md';
+const roadmap = (agora) => ({ encoding: 'base64', content: Buffer.from(`# Roadmap\n\n## Agora\n\n${agora}\n\n## Bugs\n`).toString('base64') });
 
 test('--ci --resumo mostra o site desconhecido e sai com erro', () => {
   const r = rodar('--ci', '--resumo');
@@ -55,6 +57,7 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   const sha = 'a'.repeat(40);
   const run = { id: 70, head_sha: sha, name: 'web', run_number: 7, status: 'completed', conclusion: 'success', event: 'push', html_url: 'https://exemplo.invalid/7' };
   const rotas = {
+    [ROADMAP]: roadmap('- a linha `**Fila parada:** <motivo>` para a fila'),
     '/actions/runs': { workflow_runs: [run] },
     '/actions/runs/70/jobs': { jobs: [job('gate', 'success'), job('publicar', 'success')] },
     '/actions/workflows/lentos.yml/runs': { workflow_runs: [lento(75, 'e', 'queued'), lento(74, 'd', 'in_progress'), lento(73, 'c', 'success'), lento(72, 'b', 'cancelled'), lento(71, 'f', 'success')] },
@@ -75,13 +78,25 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   assert.doesNotMatch(r.stdout, /ccccccc/, 'a que cedeu a vez não conta');
   assert.match(r.stdout, /no main, bbbbbbb: VERMELHO \(e2e \(8\): interrompido ou sem tempo\)/, 'a última que acabou aparece atrás da que corre');
   assert.doesNotMatch(r.stdout, /fffffff/);
-  assert.match(r.stdout, /trava: FECHADA — completo do main em bbbbbbb: VERMELHO \(e2e \(8\)/, 'o verde ainda não veio');
+  assert.match(r.stdout, /trava: aviso — completo do main em bbbbbbb: VERMELHO \(e2e \(8\).*\n +trava: livre\n/, 'o verde ainda não veio, e os outros lotes seguem');
+  assert.doesNotMatch(r.stdout, /FECHADA|FILA PARADA/);
   assert.match(r.stdout, /última estável: 0\.1\.10 · 9999999/);
   assert.match(r.stdout, /deploy do Pages: aaaaaaa em 2026-01-02T03:04:05Z — success/);
   assert.match(r.stdout, /site serve: versão 0\.1\.9 · aaaaaaa/);
   assert.equal(r.status, 0, r.stdout);
   const vazio = await rodarCom({ ...rotas, '/deployments': [] }, '--ci', '--resumo');
   assert.match(vazio.stdout, /deploy do Pages: nenhum registrado/);
+  for (const opcoes of [['--ci'], ['--ci', '--resumo']]) {
+    const parada = await rodarCom({ ...rotas, [ROADMAP]: roadmap('- **Fila parada:** o jogo não abre') }, ...opcoes);
+    assert.match(parada.stdout, /trava: FILA PARADA — o jogo não abre/);
+    assert.doesNotMatch(parada.stdout, /trava: livre/);
+    assert.equal(parada.status, 0, 'consulta que respondeu não é falha');
+    const mudo = await rodarCom({ ...rotas, [ROADMAP]: undefined }, ...opcoes);
+    assert.match(mudo.stdout, /trava: desconhecido/);
+    assert.match(mudo.stdout, /completo no main, bbbbbbb: VERMELHO/);
+    assert.doesNotMatch(mudo.stdout, /trava: livre/);
+    assert.equal(mudo.status, 1);
+  }
 });
 
 test('--ci: o site no último commit de código serve o jogo do HEAD que só mudou documentação', async () => {
