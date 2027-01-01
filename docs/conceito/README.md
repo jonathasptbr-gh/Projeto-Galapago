@@ -50,7 +50,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar | criatura |
 | R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
 | R68 | FM2 | **emenda do pé da árvore** (operador): na árvore grande aparece uma linha onde o tronco encontra a parte alargada; tirar só a linha, junto das copas, sem mexer nas raízes | flora |
-| R69 | LC5b | **canto dos painéis de grama nas trilhas** (operador): levar para lá o conserto da beira da água, depois que ela estiver no ar | flora |
+| R69, R72 | LC5b | **canto dos painéis de grama nas trilhas** (operador): levar para lá o conserto da beira da água, depois que ela estiver no ar. **R72:** no PC, com a câmera no alto, a haste da ciperácea some: pintar o mip, como o do junco | flora |
 | R70 | FM2 | **moita de esconder macia** (operador): cada uma, uma massa só, com a luz suave de tufo a tufo; as vizinhas se juntam em touceira contínua, sem bolas lado a lado; e o desenho dos outros arbustos e das copas. Imagem antes; depois da grama da beira | flora |
 | R67 | OT | **`smoothstep` com as bordas invertidas** em `quedas_view.ts` (respingo) e `rocha_montanha_view.ts` (veio): o GLSL não define o resultado; sem defeito relatado. Conserto: `1.0 - smoothstep` na ordem certa, com a mesma imagem | desenho |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |

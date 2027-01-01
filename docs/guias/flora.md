@@ -260,6 +260,8 @@ O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio.
 
 A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
 
+**Ciperácea:** pincelada macia (`pincel`): folha e haste em curva, mais claras no meio, e a flor em leque de gotas de ponta redonda. O alfa desce em volta da silhueta (`MACIA_PX`); de longe ele sobe (`CIPERACEA_LONGE`), senão a haste se parte. Ela é verde-azulada: a cor do gramado foi recusada.
+
 **Junco:**
 
 - Hastes separadas por vão (`JUNCO_VAO`), com o pé escuro (`JUNCO_PE_ESCURO`): claro, a parte sob a água lia como mancha pálida.
@@ -276,7 +278,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
-**Conferir:** testes `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
+**Conferir:** testes `ciperacea_macia`, `juncos_faixa`, `margem_beira_junco`, `margem_hastes_junco`, `margem_folhas_separadas`, `margem_boia_molhos` e `moita_tufos`.
 
 **Armadilhas:**
 
