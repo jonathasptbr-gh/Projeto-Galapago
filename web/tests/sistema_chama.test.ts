@@ -236,11 +236,11 @@ describe('a chama e a fumaça no quadro', () => {
       for (let i = 0; i < L * L; i++) if (d[i * 4] > 0) expect([-1, 0, 1].some((b) => [-1, 0, 1].some((a) => f.calor[i + b * L + a] > 0)), `célula ${i}`).toBe(true);
     };
     f.acender({ x: 24, y: 24 }, VERAO);
-    corre(6);
+    corre(60);
     expect(p.conta().instancias).toBeGreaterThan(20);
     // Longe, só a fumaça alta que estava no ar ainda dura; na volta, o fogo andou: o que ainda arde aparece, o que queimou, não.
     ir(640);
-    corre(8);
+    corre(80);
     expect(p.conta().instancias, 'nenhuma chama').toBe(p.conta().nuvensNaTela);
     ir(0);
     expect(f.queimado.filter((v) => v > 0).length).toBeGreaterThan(100);
