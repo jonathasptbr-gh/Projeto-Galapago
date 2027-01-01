@@ -128,7 +128,7 @@ Arquivos: `sim/joystick.ts`, `sim/trilho.ts`
 O outro jeito de jogar com os dedos (operador): CONTROLE, em ⚙ › CONTROLE E CÂMERA (`galapago-controle`), ao lado do caminho, que é o padrão: os mesmos gestos e comandos, com o traço trocado pela direção. Trocar larga o que os dedos faziam.
 **Conferir:** `joystick`, `trilho`, `trilho_montanha`, `travessia_pedras` e o e2e `joystick`.
 
-- **Primeiro dedo:** arrastado, dá a direção da tela a partir de onde tocou, do passo (`passo`) ao trote (`raio_mm`). A câmera que gira vira a direção junto. Solto, ela para; correndo, desliza um pouco. Parado no lugar, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
+- **Primeiro dedo:** dá a direção da tela a partir do centro, do passo (`passo`) ao trote (`raio_mm`), e vira com a câmera. O centro nasce onde ele tocou e o segue, a no máximo `raio_mm` (operador). Solto, ela para; correndo, desliza um pouco. Parado, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
 - **Tiro:** o toque começa a carga, e ele sai para a frente dela no tempo de sempre, também com ela parada. O segundo dedo que segura só corre depois dele.

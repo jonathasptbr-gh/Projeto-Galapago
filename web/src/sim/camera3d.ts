@@ -46,7 +46,7 @@ export const GIRO_NA_MAO_PX = 6;
 export const MAO_ESPERA_S = 3;
 /** Quanto o dedo do joystick muda de ângulo na tela para a vista ter um rumo novo a buscar. */
 export const DEDO_MUDA = (15 * Math.PI) / 180;
-/** Parada por menos que isto (s), o dedo é o mesmo: o que treme na beira do ponto em que tocou liga e desliga a marcha. */
+/** Parada por menos que isto (s), o dedo é o mesmo: o que treme na beira do centro liga e desliga a marcha. */
 const DEDO_PAROU_S = 0.5;
 /** Até este ângulo com o "para cima" a vista busca o rumo inteiro; daí a `DEDO_ATRAS`, cada vez menos, e dali para trás, nada. */
 const DEDO_LADO = (60 * Math.PI) / 180;

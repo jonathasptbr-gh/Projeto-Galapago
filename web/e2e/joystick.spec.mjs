@@ -30,7 +30,7 @@ async function abrir(page, width, height, controle) {
 /** No mundo: a janela pode trocar no meio, e a posição nela salta sem ela andar. */
 const ler = (page) => page.evaluate(() => {
   const { corpo: c, janela: { origem }, rig } = window.__GALAPAGO__;
-  return { dirigindo: c.dirigindo(), correndo: c.correndo(), emRota: c.emRota(), traco: c.traco.length, x: c.pos.x + origem[0] * 32, y: c.pos.y + origem[1] * 32, yaw: rig.yaw };
+  return { dirigindo: c.dirigindo(), correndo: c.correndo(), emRota: c.emRota(), traco: c.traco.length, olhar: c.olhar.x, x: c.pos.x + origem[0] * 32, y: c.pos.y + origem[1] * 32, yaw: rig.yaw };
 });
 
 test.afterEach(() => expect(errors).toEqual([]));
@@ -46,16 +46,18 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
     // O segundo desliza para a esquerda: no joystick a vista vai ao contrário do arraste, que levaria o yaw para menos.
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
-    await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
-    for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
+    // Sem esperar um evento pelo outro: parado, ele correria.
+    await Promise.all([toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]), ...[1, 2, 3, 4, 5, 6].map((k) => toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]))]);
     await expect.poll(async () => voltas((await ler(page)).yaw - andando.yaw)).toBeGreaterThan(40 * 0.35 * GRAU);
     expect((await ler(page)).dirigindo).toBe(true);
     // Volta o giro e dá meia-volta: por onde ela veio não há nada que a pare.
     await toque('touchMove', [[x + 60, y, 1], [x2, y2, 2]]);
     await toque('touchEnd', [[x2, y2, 2]]);
-    await toque('touchMove', [[x - 60, y, 1]]);
+    // O dedo foi longe e o centro o seguiu: volta pouco, sem chegar ao ponto em que tocou, e ela já vai para lá.
+    for (const dx of [100, 170, 100, 40]) await toque('touchMove', [[x + dx, y, 1]]);
+    await expect.poll(async () => { const d = await ler(page); return d.dirigindo && d.olhar; }, { message: 'ela dá meia-volta' }).toBeLessThan(-0.7);
     // Outro segura: corre até soltar.
-    await toque('touchStart', [[x - 60, y, 1], [x2, y2, 3]]);
+    await toque('touchStart', [[x + 40, y, 1], [x2, y2, 3]]);
     await expect.poll(async () => (await ler(page)).correndo, { message: 'o segundo dedo que segura corre' }).toBe(true);
     await toque('touchEnd', [[x2, y2, 3]]);
     await expect.poll(async () => (await ler(page)).correndo).toBe(false);
