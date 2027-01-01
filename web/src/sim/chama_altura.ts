@@ -1,8 +1,9 @@
 /**
  * A ALTURA DO QUE QUEIMA (VF1, operador): a chama é baixa no gramado, maior no arbusto, e só a da árvore chega ao máximo. Daqui sai
  * a altura (m) da planta que arde em cada célula, a de verdade naquele lugar: o capim, a moita, o arbusto e a árvore. A camada que
- * acaba deixa a altura cair até a da que ainda arde. Só lê o fogo; `porteDaChama` diz a chama que cada altura dá.
+ * acaba deixa a altura cair até a da que ainda arde. Só lê o fogo; `passaDaChama` diz a chama que cada altura dá.
  */
+import chamaJson from '../../../dados/chama.json';
 import { COPA_NO_AR } from './cobertura_copa';
 import { alturaRelativa } from './flora_plano';
 import type { Camada, Fogo } from './fogo';
@@ -29,22 +30,14 @@ export const alturaDaArvore = (a: ArvoreMapa): number => (ARVORE_M[a.especieF1 ?
 export const alturaDaPlanta = (p: Pick<PlantaChao, 'raio' | 'especie'>): number => p.raio * (POR_RAIO[p.especie] ?? 1.5);
 
 /**
- * O tamanho da chama pela altura do que queima: `vezes` × alturaᵉˣᵖ, até o `teto` da árvore. `corpo` e `rara`: entre que alturas (m) ela
- * encorpa, do capim ao arbusto, e a lâmina bem acima das outras aparece, do arbusto à árvore. `lingua`, a do chão: a mais baixa (m), quanto
- * o sorteio, o pulso, o calor e o ânimo do lugar a mudam.
+ * O tamanho do fogo pela altura do que queima: `vezes` × alturaᵉˣᵖ, até o `teto` da árvore. É a lâmina do Artístico e a fumaça dos dois. `rara`:
+ * entre que alturas (m), do arbusto à árvore, a lâmina bem acima das outras aparece.
  */
-export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, corpo: [0.4, 1.5], rara: [1, 4.5], lingua: { baixa: 0.38, sorte: [0.7, 1.3], pulso: [0.85, 0.25], calor: [0.28, 1.3], animo: 0.35 } } as const;
-/** O tamanho da chama da planta de `h` m: 0,5 no gramado, 1 no arbusto, 1,75 (o máximo) na árvore adulta. */
+export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, rara: [1, 4.5] } as const;
+/** O porte do fogo da planta de `h` m: 0,5 no gramado, 1 no arbusto, 1,75 (o máximo) na árvore adulta. */
 export const porteDaChama = (h: number): number => Math.min(PORTE.teto, PORTE.vezes * h ** PORTE.exp);
-/** A língua do chão mais alta que a planta de `h` m dá, com o ânimo do lugar: a conta do vértice (`chama_view`), tudo no máximo. */
-export function linguaMaisAlta(h: number, animo: number): number {
-  const { baixa, sorte, pulso, calor, animo: peso } = PORTE.lingua, soma = ([a, b]: readonly [number, number]): number => a + b;
-  return Math.max(baixa, porteDaChama(h) * soma(sorte) * soma(pulso) * soma(calor) * (1 + peso * Math.max(0, animo - 1)));
-}
-/** O véu (o quadro em pé que mostra uma língua): que parte dele a língua ocupa, até onde ele se pinta sem e com fumaça, quanto do alto sobe reto e quanto se vira para a câmera, e a meia largura por metro de língua. */
-export const VEU = { lingua: 0.45, chama: 0.62, fumaca: 0.84, reto: 0.8, vira: 0.4, largo: 0.8 } as const;
-/** Da língua de `alto` m, até onde (m) o véu dela sobe. */
-export const topoDoVeu = (alto: number): number => (alto / VEU.lingua) * VEU.fumaca;
+/** Quanto a língua mais alta do Natural passa da planta de `h` m (m), em `dados/chama.json`: a grama baixa arde rente, e cada combustível passa do anterior. */
+export const passaDaChama = (de: 'grama' | 'arbusto', h: number): number => chamaJson.passa_m[de].fixo + chamaJson.passa_m[de].por_metro * h;
 
 /** O fogo que a altura lê. */
 export type FonteDaAltura = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'resta' | 'carga' | 'acesas'>;
