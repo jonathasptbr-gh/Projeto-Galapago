@@ -27,9 +27,9 @@ export interface Medidas {
   readonly sobre_neve: number;
   /** A velocidade dele sem correr, em partes da do lobo; a corrida é a mesma. Sem ela, 1. */
   readonly trote?: number;
-  /** O ritmo com que ele vira, e a altura e o comprimento do pulo, em partes dos do lobo. Sem eles, 1. */
+  /** O ritmo com que ele vira, e a altura e o comprimento do pulo, em partes dos do lobo. Sem eles, 1. Com `so_andando`, os dois toques parado não o fazem pular. */
   readonly vira?: number;
-  readonly pulo?: { readonly alto: number; readonly longo: number };
+  readonly pulo?: { readonly alto: number; readonly longo: number; readonly so_andando?: boolean };
   /** Do ponto do jogo às patas da frente, às de trás e às de lado (m), de quem não as tem onde o porte diz. */
   readonly apoios_m?: Apoios;
   /** Passa por baixo do tronco caído. */

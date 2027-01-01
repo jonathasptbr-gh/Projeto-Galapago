@@ -1568,8 +1568,14 @@ export class Corpo {
     return `ok: ${nome === 'ataque' ? 'atacando' : 'batendo'}`;
   }
 
+  /** Parado, o pesado não pula: só no embalo de um caminho, de uma direção ou do fim deles. */
+  _temEmbaloDePular(): boolean {
+    return !medidasDe(this.animal).pulo?.so_andando || this.emRota() || this._diretaAtiva || this._inerciaT > 0;
+  }
+
   _cmdPular(): string {
     if (this.voando()) return this._voo.rasante() ? 'ok: rasante' : 'recusado: voando';
+    if (!this._temEmbaloDePular()) return 'recusado: parado';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
       // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
@@ -4200,7 +4206,7 @@ export class Corpo {
       // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo bote)
       if (this._puloFilaT > 0) {
         this._puloFilaT = 0;
-        this._iniciarPulo(true);
+        if (this._temEmbaloDePular()) this._iniciarPulo(true);
       }
     }
   }

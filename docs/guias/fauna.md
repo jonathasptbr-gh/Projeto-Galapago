@@ -192,7 +192,9 @@ Dados: `corpos.json`
 Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: a bola de pelo (na tela, **Anuaf**), o lobo, a cobra, a garça e o bisão. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
 - **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola e o bisão andam mais devagar e correm igual.
-- **Peso:** `vira` diz com que pressa ele muda de rumo, e `pulo`, quanto o dele é mais baixo e mais curto, em partes do do lobo. O porte maior perde o pé mais fundo e se atrasa menos na mesma água: é o que o firma no rio, que não empurra ninguém.
+- **Peso:** `vira` diz com que pressa ele muda de rumo, e `pulo`, quanto o dele é mais baixo e mais curto, em partes do do lobo.
+  - Com `so_andando`, os dois toques só o fazem pular em movimento: parado, não fazem nada (operador).
+  - O porte maior perde o pé mais fundo e se atrasa menos na mesma água: é o que o firma no rio, que não empurra ninguém.
 - **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola e a cobra andam por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
 - **Por onde passa:** `contato` muda os limites dele contra tronco, pedra e degrau; com `sob_tronco`, o tronco caído não barra; com `voo`, ele [voa baixo](#voo-baixo).
 - **Desenho** (`Ator`): recebe o que o corpo fez no quadro (`Movimento`) e devolve o que pousou no chão; diz também o passo que soa, os pés e o ventre na água, e toma a cor do pelo. `criatura.ator()` é o de agora.

@@ -112,6 +112,8 @@ describe('trocar de animal', () => {
         const corpo = novo();
         corpo.vestir(de);
         corpo.pos = { x: 40 * px, y: 40 * px };
+        // No embalo: parado, o bisão não pula.
+        anda(corpo, mundo, 0, 0.3);
         comandosDe(corpo, mundo).pular();
         for (let i = 0; i < 8; i++) corpo.passo(DT, mundo, []);
         expect(corpo.noAr()).toBe(true);

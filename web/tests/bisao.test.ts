@@ -220,7 +220,7 @@ describe('o peso', () => {
   const cheia = (animal: Animal, corre: boolean): number => { const m = mesa(animal); let v = 0; for (let i = 0; i < 90; i++) { m.comandos.dirigir({ x: 1, y: 0 }, 'trote'); if (corre && i === 20) m.comandos.correr(); m.corpo.passo(DT, m.mundo, []); v = Math.max(v, m.corpo._vel); } return v; };
   /** Os segundos até ele olhar para trás, na direção direta. */
   const vira = (animal: Animal): number => { const m = mesa(animal); for (let i = 0; i < 30; i++) { m.comandos.dirigir({ x: 1, y: 0 }, 'trote'); m.corpo.passo(DT, m.mundo, []); } let t = 0; for (; m.corpo.olhar.x > -0.9 && t < 5; t += DT) { m.comandos.dirigir({ x: -1, y: 0.05 }, 'trote'); m.corpo.passo(DT, m.mundo, []); } return t; };
-  const pula = (animal: Animal): { longe: number; alto: number } => { const m = mesa(animal), de = { ...m.corpo.pos }; let alto = 0; m.comandos.pular(); for (let i = 0; i < 60; i++) { m.corpo.passo(DT, m.mundo, []); alto = Math.max(alto, m.corpo.z); } return { longe: Math.hypot(m.corpo.pos.x - de.x, m.corpo.pos.y - de.y), alto }; };
+  const pula = (animal: Animal): { longe: number; alto: number } => { const m = mesa(animal), anda = (): void => void m.comandos.dirigir({ x: 1, y: 0 }, 'trote'); for (let i = 0; i < 40; i++) { anda(); m.corpo.passo(DT, m.mundo, []); } const de = { ...m.corpo.pos }; let alto = 0; expect(m.comandos.pular()).toMatch(/^ok/); while (m.corpo.noAr()) { anda(); m.corpo.passo(DT, m.mundo, []); alto = Math.max(alto, m.corpo.z); } return { longe: Math.hypot(m.corpo.pos.x - de.x, m.corpo.pos.y - de.y), alto }; };
 
   it('trota mais devagar que o lobo, e correndo vai igual', () => {
     expect(cheia('bisao', false) / cheia('lobo', false)).toBeCloseTo(M.trote!, 1);
@@ -234,6 +234,28 @@ describe('o peso', () => {
     const b = pula('bisao'), l = pula('lobo');
     expect(b.alto / l.alto).toBeCloseTo(M.pulo!.alto, 2);
     expect(b.longe / l.longe).toBeCloseTo(M.pulo!.longo, 2);
+  });
+  it('dois toques parado não fazem nada; andando, correndo ou num caminho, ele pula', () => {
+    const p = mesa('bisao');
+    expect(p.comandos.pular()).toBe('recusado: parado');
+    expect(p.corpo.noAr()).toBe(false);
+    expect(mesa('lobo').comandos.pular()).toMatch(/^ok/);
+    for (const como of ['anda', 'corre', 'caminho'] as const) {
+      const m = mesa('bisao'), de = { ...m.corpo.pos };
+      if (como === 'caminho') m.comandos.seguir([de, { x: de.x + 200, y: de.y }]);
+      for (let i = 0; i < 30; i++) { if (como !== 'caminho') m.comandos.dirigir({ x: 1, y: 0 }, 'trote'); if (como === 'corre' && i === 10) m.comandos.correr(); m.corpo.passo(DT, m.mundo, []); }
+      expect(m.comandos.pular(), como).toMatch(/^ok/);
+      expect(m.corpo.noAr(), como).toBe(true);
+    }
+    // O pedido no ar, com ele já sem rumo ao pousar, também não vale.
+    const m = mesa('bisao');
+    for (let i = 0; i < 30; i++) { m.comandos.dirigir({ x: 1, y: 0 }, 'livre'); m.corpo.passo(DT, m.mundo, []); }
+    m.comandos.pular();
+    for (let i = 0; i < 12; i++) m.corpo.passo(DT, m.mundo, []);
+    expect(m.comandos.pular()).toBe('ok: pulo na fila');
+    m.comandos.dirigir({ x: 0, y: 0 }, 'livre');
+    for (let i = 0; i < 90; i++) m.corpo.passo(DT, m.mundo, []);
+    expect(m.corpo.drenarEventos().filter((e) => e === 'pulo:on')).toHaveLength(1);
   });
   it('tem pé onde o lobo já nada, e a mesma água o freia menos', () => {
     expect(nadoDe(M.porte)).toBeGreaterThan(1.5 * nadoDe(1));

@@ -45,7 +45,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | arrastar um dedo | desenha o caminho no chão, desde o toque |
 | um toque, no meio de um traço | [tiro](#toque-tiro-e-bote) no destino |
 | outro toque, com o tiro já solto | [cratera](#toque-tiro-e-bote) onde ele está |
-| dois toques | bote |
+| dois toques | bote; o bisão, só em movimento |
 | segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
 | segurar com caminho pela frente, sem ícone | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
@@ -212,7 +212,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
   - O pouso se escolhe na decolagem (`_mirarPouso`), e ela voa reto até ele, na velocidade que tinha: ao lugar mais longe que alcança e em que cabe, virando para o traço (`PULO_VIRA`). Se só cabe perto, o arco encurta. Traço e tiro pedidos no ar esperam o chão.
 - **Pulo da encosta** (`_tentarPuloEncosta`, `pular.encosta`): correndo barranco acima, ela sobe em saltos curtos, só onde são mais rápidos que a corrida que a [encosta](mundo.md#andar-no-relevo) freia (acima de ~43°). Vale no teclado. A quina ao lado de um traço livre se contorna (`aoLado`).
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira. Andando, passa um pouco longe da árvore; em vão estreito, rente. Água, rocha e desnível usam o leque (`desvio_angulos`).
-- **Quina** (`_acharQuina`): barrada, sem contorno nem pulo, se há reta livre até o traço logo adiante, com o traço livre depois, ela vai reto a esse ponto e segue. Sem reta livre, para ali.
+- **Quina** (`_acharQuina`): barrada, sem contorno nem pulo, se há reta livre até o traço logo adiante, com o traço livre depois (ou até onde o corpo cabe, se uma pedra cobre o fim), ela vai reto a esse ponto e segue. Sem reta livre, para ali.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede do mesmo lado (só troca se água ou falésia o fecha), passando ao vizinho no canto, até ver o traço depois do obstáculo.
   Numa cunha onde nenhum passo cabe, começa na hora.
 - **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
