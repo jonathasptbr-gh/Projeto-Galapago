@@ -17,7 +17,7 @@ const CABECA: V3 = [1.02, 1.04, 1.08];
 const NOMES = Array.from({ length: GOMOS }, (_, i) => `c${i}`);
 
 /** O raio do corpo a `s` metros da nuca. */
-const raio = (s: number): number => 0.037 + 0.039 * smoothstep(0.05, 0.8, s) - 0.07 * smoothstep(1.25, COMPRIMENTO, s);
+const raio = (s: number): number => 0.04 + 0.035 * smoothstep(0, 0.8, s) - 0.07 * smoothstep(1.25, COMPRIMENTO, s);
 
 function molde(m: Molde): void {
   const passos = GOMOS * 2, aneis: Anel[] = [];

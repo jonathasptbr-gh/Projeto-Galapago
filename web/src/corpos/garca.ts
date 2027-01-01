@@ -1,5 +1,6 @@
 /** A GARÇA: pernas finas, pescoço em S, bico comprido e a asa de três segmentos (`asa.ts`), que dobra em Z junto ao corpo. */
 import type { V3 } from '../sim/v3';
+import { GRAU } from '../sim/vec';
 import { altoDaBatida, asas, ASA_FECHADA, batida, juntasDaAsa, moldeDaAsa } from './asa';
 import { bola, casca, dosDoisLados, mecha, pena, type Anel, type Molde, type Preso } from './molde';
 import { cadeia, misturarPoses, onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type Pe, type Pose } from './pose';
@@ -52,7 +53,7 @@ function voo(f: number, forca: number, inclina: number): Pose {
   const sobe = -0.05 * forca * altoDaBatida(f - 0.07);
   return {
     juntas: {
-      ...asas(batida(f, forca)), ...cadeia(PESCOCO, S_RECOLHIDO.map((g, i) => g - (inclina * 180 / Math.PI + 12) * (i === 4 ? 1 : 0.2))),
+      ...asas(batida(f, forca)), ...cadeia(PESCOCO, S_RECOLHIDO.map((g, i) => g - (inclina / GRAU + 12) * (i === 4 ? 1 : 0.2))),
       raiz: { d: [0, sobe, 0] }, tronco: { g: [0.2 + inclina + 0.03 * altoDaBatida(f - 0.1), 0, 0] }, cauda: { g: [-0.15, 0, 0], e: [1.35, 1, 1] },
     },
     pes: { E: { em: [PERNA_X * 0.6, 0.66, -0.58], giro: 1.35 }, D: { em: [-PERNA_X * 0.6, 0.63, -0.6], giro: 1.35 } },
@@ -77,7 +78,7 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
       const fere = parada([104, 118, 126, 122, 58], { tronco: { d: [0, -0.05, 0.05], g: [0.3, 0, 0] }, bico: { g: [0.22, 0, 0] } });
       return porChaves([[0, pe], [0.38, arma], [0.52, fere], [0.64, misturarPoses(fere, pe, 0.06)], [1, pe]], f);
     }
-    default: return parada(S_ALTO.map((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4))), { cabeca: { g: [(-26 * Math.PI) / 180 + 0.05 * onda(f), 0.28 * onda(f, 0.1), 0] }, tronco: { d: [0, 0.003 * onda(f), 0] } });
+    default: return parada(S_ALTO.map((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4))), { cabeca: { g: [-26 * GRAU + 0.05 * onda(f), 0.28 * onda(f, 0.1), 0] }, tronco: { d: [0, 0.003 * onda(f), 0] } });
   }
 }
 

@@ -121,13 +121,13 @@ function pose(nome: NomePose, f: number, marcha: Marcha | null): Pose {
       cabeca: { d: [0, 0.03, 0.03], g: [-0.04 + 0.1 * onda(f, 0.5), 0, 0] }, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
     });
     // Abaixado: o peito perto do chão, a cabeça rente a ele e as patas abertas.
-    case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, 0.05, 0.04], g: [-0.3, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
+    case 'abaixado': return { juntas: { tronco: { d: [0, -0.36 + 0.006 * onda(f), 0], g: [0.03, 0, 0] }, peito: { g: [0.05, 0, 0] }, cabeca: { d: [0, 0.05, 0.08], g: [-0.34, 0, 0] }, ...rabo(-0.05, 0.03 * onda(f)) }, pes: FIRME };
     // A cabeçada: recolhe o peso, enterra a cabeça, sobe com tudo e volta.
     case 'golpe': {
       const pe: Pose = { juntas: { tronco: {}, peito: {}, cabeca: {}, ...rabo(0, 0) }, pes: ASSENTADOS };
       return porChaves([[0, pe],
-        [0.36, { juntas: { tronco: { d: [0, -0.1, -0.2], g: [0.06, 0, 0] }, peito: { g: [0.12, 0, 0] }, cabeca: { d: [0, -0.06, 0.02], g: [0.45, 0, 0] }, ...rabo(0.5, 0) }, pes: FIRME }],
-        [0.5, { juntas: { tronco: { d: [0, -0.02, 0.24], g: [-0.02, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.02, 0.1], g: [0.35, 0, 0] }, ...rabo(1.1, 0) }, pes: FIRME }],
+        [0.36, { juntas: { tronco: { d: [0, -0.1, -0.12], g: [0.06, 0, 0] }, peito: { g: [0.08, 0, 0] }, cabeca: { d: [0, -0.02, 0.09], g: [0.2, 0, 0] }, ...rabo(0.5, 0) }, pes: FIRME }],
+        [0.5, { juntas: { tronco: { d: [0, -0.02, 0.24], g: [-0.02, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.01, 0.12], g: [0.22, 0, 0] }, ...rabo(1.1, 0) }, pes: FIRME }],
         [0.62, { juntas: { tronco: { d: [0, -0.05, 0.22], g: [-0.06, 0, 0] }, peito: { g: [-0.08, 0, 0] }, cabeca: { d: [0, 0.06, 0.08], g: [-0.42, 0, 0] }, ...rabo(1.3, 0) }, pes: FIRME }], [1, pe]], f);
     }
     // Parado, o tronco não desce: a perna da frente fica reta, a prumo, e a de trás com o jarrete do molde. Ele respira para os lados.

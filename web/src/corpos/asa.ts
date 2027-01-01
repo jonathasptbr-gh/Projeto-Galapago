@@ -50,20 +50,23 @@ export function juntasDaAsa(pai: string, ombro: V3): Record<string, Osso> {
   return juntas;
 }
 
+/** A meia-largura do braço em cada nó (m): cheio no ombro e fino na mão. */
+const GROSSO = [0.052, 0.043, 0.032, 0.012] as const;
+
 export function moldeDaAsa(m: Molde, ombro: V3): void {
   dosDoisLados((s, l) => {
-    const em = noMolde(ombro, s), cima: V3 = [0, 1, 0];
+    const em = noMolde(ombro, s), cima: V3 = [0, 1, 0], carne = (i: number, t: number): number => mistura(GROSSO[i], GROSSO[i + 1], t);
     for (const { nome, seg, t, longo, larg, aberta, pilha, tom } of PENAS) {
       const raiz = noSegmento(seg, t), rumo: V3 = [Math.cos(aberta * GRAU), 0, Math.sin(aberta * GRAU)], ao = (d: number, y: number): V3 => em([raiz[0] + rumo[0] * d, y, raiz[2] + rumo[2] * d]);
-      pena(m, ao(0.05, pilha - 0.02), ao(longo, pilha - 0.028), larg, cima, nome + l, tom, 'ponta');
+      pena(m, ao(carne(seg, t) * 0.7, pilha * 0.3 - 0.012), ao(longo, pilha - 0.028), larg, cima, nome + l, tom, 'ponta');
       // As coberteiras: duas fileiras por cima da raiz de cada pena, na mesma junta. Vão com ela no leque, e a asa nunca abre vão.
-      pena(m, ao(0, pilha + 0.004), ao(longo * 0.6, pilha - 0.014), larg * 1.12, cima, nome + l, 'corpo', 'corpo', true);
-      pena(m, ao(-0.02, pilha + 0.016), ao(longo * 0.34, pilha - 0.002), larg * 1.15, cima, nome + l, 'dorso', 'dorso', true);
+      // Todas nascem dentro do braço: vista de frente, a asa não deixa o fundo passar entre as penas e ele.
+      pena(m, ao(0, carne(seg, t) * 0.3 + pilha * 0.2), ao(longo * 0.6, pilha - 0.014), larg * 1.12, cima, nome + l, 'corpo', 'corpo', true);
+      pena(m, ao(-0.01, carne(seg, t) * 0.5 + pilha * 0.1), ao(longo * 0.34, pilha - 0.002), larg * 1.15, cima, nome + l, 'dorso', 'dorso', true);
     }
-    // O braço de carne na borda da frente, cheio no ombro e fino na mão.
-    const grosso = [0.052, 0.043, 0.032, 0.012];
+    // O braço de carne na borda da frente.
     SEGMENTOS.forEach(({ nome }, i) => {
-      const anel = (t: number, j: Preso, k = 1): Anel => { const c = noSegmento(i, t), r = mistura(grosso[i], grosso[i + 1], t); return { c: em([c[0], c[1] - 0.002 * i, c[2]]), w: r * k, cima: r * 0.62 * k, j }; };
+      const anel = (t: number, j: Preso, k = 1): Anel => { const c = noSegmento(i, t), r = carne(i, t); return { c: em([c[0], c[1] - 0.002 * i, c[2]]), w: r * k, cima: r * 0.62 * k, j }; };
       casca(m, [anel(-0.1, nome + l, 0.5), anel(0.06, nome + l), anel(0.94, nome + l), anel(1.09, nome + l, 0.45)], 6, 'dorso', { lado: [0, 0, 1] });
     });
   });

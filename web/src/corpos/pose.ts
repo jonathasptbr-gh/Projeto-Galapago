@@ -4,7 +4,7 @@
  */
 import { smoothstep } from '../sim/rng';
 import type { V3 } from '../sim/v3';
-import { TAU } from '../sim/vec';
+import { GRAU, TAU } from '../sim/vec';
 
 /** As poses que o jogo pede. Quem voa tem também `voar`; `golpe` é o gesto principal do animal. */
 export type NomePose = 'parado' | 'andar' | 'correr' | 'abaixado' | 'golpe' | 'voar';
@@ -63,7 +63,7 @@ export function porChaves(chaves: readonly (readonly [number, Pose])[], fase: nu
 
 /** Os giros de uma cadeia de juntas (de `nomes[0]` à ponta) a partir do ângulo (graus) de cada uma com o corpo. */
 export function cadeia(nomes: readonly string[], graus: readonly number[]): Record<string, Junta> {
-  return Object.fromEntries(nomes.map((n, i): [string, Junta] => [n, { g: [((graus[i] - (i > 0 ? graus[i - 1] : 0)) * Math.PI) / 180, 0, 0] }]));
+  return Object.fromEntries(nomes.map((n, i): [string, Junta] => [n, { g: [(graus[i] - (i > 0 ? graus[i - 1] : 0)) * GRAU, 0, 0] }]));
 }
 
 /** A marcha de um pé: `apoio` é a parte do ciclo no chão, `passada` o que o corpo anda num ciclo (m). */

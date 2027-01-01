@@ -265,13 +265,52 @@ describe('a asa da garça', () => {
   });
 });
 
-it('o bisão parado tem as pernas da frente retas e a prumo', () => {
+it('a garça voa com as pernas esticadas para trás, na altura do corpo, e pousa de qualquer ponto da batida sem furar o chão', () => {
+  const c = new CorpoAnimal('garca'), porte = dadosDoCorpo('garca').porte;
+  c.root.position.set(0, 0, 0);
+  for (const f of FASES) {
+    c.posar('voar', f);
+    for (const l of ['E', 'D']) {
+      const pe = noMundo(c, `pe${l}`), corpo = noMundo(c, 'tronco');
+      expect(corpo.z - pe.z, `${f} ${l}`).toBeGreaterThan(0.35 * porte);
+      expect(Math.abs(corpo.y - pe.y), `${f} ${l}`).toBeLessThan(0.3 * porte);
+    }
+    for (const t of [0.25, 0.5, 0.75]) {
+      c.aplicar(misturarPoses(poseDe('garca', 'voar', f), poseDe('garca', 'parado', 0), t));
+      expect(Math.min(...pele(c).map((p) => p.y)), `${f} ${t}`).toBeGreaterThan(-0.01);
+    }
+  }
+});
+
+it('o bisão parado tem as pernas da frente grossas, retas e a prumo', () => {
   const c = new CorpoAnimal('bisao');
   for (const f of FASES) for (const l of ['FE', 'FD']) {
     c.root.position.set(0, 0, 0);
     c.posar('parado', f);
     const [ombro, joelho, pe] = ['coxa', 'canela', 'pe'].map((n) => noMundo(c, n + l));
     for (const p of [joelho, pe]) expect(Math.hypot(p.x - ombro.x, p.z - ombro.z), `${l} ${f}`).toBeLessThan(0.02);
+  }
+  // Medida na frente, no joelho e no meio do braço.
+  c.posar('parado', 0);
+  const p = pele(c), { skinIndex } = c.malha.geometry.attributes, nomes = c.malha.skeleton.bones.map((b) => b.name), porte = dadosDoCorpo('bisao').porte;
+  const grossura = (de: number, ate: number): number => { const z = p.filter((v, i) => /^(coxa|canela)FE$/.test(nomes[skinIndex.getX(i)]) && v.y > de * porte && v.y < ate * porte).map((v) => v.z / porte); return Math.max(...z) - Math.min(...z); };
+  expect(grossura(0.35, 0.5)).toBeGreaterThan(0.15);
+  expect(grossura(0.5, 0.75)).toBeGreaterThan(0.24);
+});
+
+it('a cabeça do bisão não entra nas pernas da frente, em pose nenhuma', () => {
+  const c = new CorpoAnimal('bisao'), { skinIndex } = c.malha.geometry.attributes, nomes = c.malha.skeleton.bones.map((b) => b.name);
+  const daCabeca = Array.from({ length: c.triangulos * 3 }, (_, i) => i).filter((i) => nomes[skinIndex.getX(i)] === 'cabeca');
+  const perto = new THREE.Vector3(), canela = new THREE.Line3();
+  for (const nome of POSES) for (const f of FASES) {
+    c.root.position.set(0, 0, 0);
+    c.posar(nome, f);
+    const p = pele(c);
+    for (const l of ['FE', 'FD']) {
+      canela.set(noMundo(c, `canela${l}`), noMundo(c, `pe${l}`));
+      const folga = Math.min(...daCabeca.map((i) => canela.closestPointToPoint(p[i], true, perto).distanceTo(p[i])));
+      expect.soft(folga, `${nome} ${f} ${l}`).toBeGreaterThan(0.07);
+    }
   }
 });
 
