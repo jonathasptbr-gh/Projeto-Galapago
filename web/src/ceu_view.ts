@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import type { World } from './world';
 import { direcaoDoLuminar, type EstadoTempo } from './sim/tempo';
-import type { EstadoClima } from './sim/clima';
+import { nevoaNoAr, type EstadoClima } from './sim/clima';
+import { nevoaDoPantano } from './sim/pantano';
 import { numero, texto } from './sim/cfg';
 import { clamp01, passoLcg, smoothstep, sorteio } from './sim/rng';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { DISTANCIA_LONGE } from './controls';
-import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
+import { alcanceDaNevoa, alivioNevoa, empurraCenaComClima } from './nevoa_perto';
 import { atualizarLuzDosElementos } from './luz_dos_elementos';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
@@ -281,6 +282,11 @@ export class Ceu {
   tardeAgora = false;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): empurra a névoa da cena (`nevoa_perto.ts`). */
   aproximacao = 0;
+  /** Lama do banhado onde ela está (0–1): a névoa dele entra e sai em uns 3 s, nunca de estalo. */
+  lama = 0;
+  nevoaDoBanhado = 0;
+  /** Quanto há de névoa no ar (0–1), do clima ou do banhado: sem ela não há névoa da cena, bruma nem névoa baixa. */
+  nevoaAgora = 0;
   /** Quanto a vista está nevada (0–1, `neveNaVista`): o sol e o céu de dia perdem o quente, senão a neve sai creme. */
   neve = 0;
   /** Da câmera ao foco: a névoa da cena é medida para `DISTANCIA_LONGE` e anda com ela. */
@@ -462,6 +468,11 @@ export class Ceu {
     this.atualizarClarao(clima, dt);
     // Neblina e chuva fecham a vista: a névoa do cenário encurta.
     const bruma = Math.max(clima.neblina, clima.precipitacao * 0.45);
+    const banhado = nevoaDoPantano(this.lama, estado, clima);
+    this.nevoaDoBanhado += (banhado - this.nevoaDoBanhado) * Math.min(1, dt / 3);
+    // O fim da saída não se vê, e com ele o passe final faria a conta da névoa à toa.
+    if (banhado === 0 && this.nevoaDoBanhado < 0.004) this.nevoaDoBanhado = 0;
+    this.nevoaAgora = Math.max(nevoaNoAr(clima), this.nevoaDoBanhado);
     // Crepúsculo: uma faixa em volta do horizonte, com pico perto de +2°.
     const crepusculo = clamp01(1 - Math.abs(elev - 2) / 10) * 0.85;
 
@@ -639,11 +650,11 @@ export class Ceu {
       .add(this.corAux.copy(this.corLuz).multiplyScalar(intensidade * Math.max(0.25, this.dirLuminar.y)))
       .multiplyScalar(ESCALA_LUZ_GOTAS);
 
-    // Névoa e fundo acompanham o horizonte; chuva e neblina encurtam a vista.
+    // Névoa e fundo acompanham o horizonte; chuva e neblina encurtam a vista, e sem névoa no ar ela não aparece.
     if (this.cena.fog instanceof THREE.Fog) {
       this.cena.fog.color.copy(this.corHorizonte);
       this.cena.fog.near = pal.nevoaPerto + (38 - pal.nevoaPerto) * bruma;
-      this.cena.fog.far = pal.nevoaLonge + (95 - pal.nevoaLonge) * bruma;
+      this.cena.fog.far = this.cena.fog.near + alcanceDaNevoa(pal.nevoaLonge + (95 - pal.nevoaLonge) * bruma - this.cena.fog.near, this.nevoaAgora);
       // Câmera próxima: a névoa começa mais longe (menos quanto mais o clima fecha).
       const empurra = empurraCenaComClima(alivioNevoa(this.aproximacao).empurraCena, bruma);
       const recuo = this.distanciaFoco - DISTANCIA_LONGE;

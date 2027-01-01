@@ -59,8 +59,9 @@ Arquivos: `sim/clima_fauna.ts`
 
 Arquivos: `sim/abalo.ts`
 
-Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça, cratera, a água que ela solta [correndo](criatura.md#toque-tiro-e-bote) e o vento do bote. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
+Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, fumaça, cratera, a árvore que bate no chão, a água que ela solta [correndo](criatura.md#toque-tiro-e-bote) e o vento do bote. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
 
+- **Embaixo da árvore que cai** (`abrirCaminho`), o bicho do chão e a casa dele saem de lado, sem se ferir ([regra](arvores.md#corte-e-queda)).
 - **No chão:** o bicho corre ao refúgio dele, se fica mais longe do susto que ele; senão, ao primeiro abrigo do lado de fora (`abrigoParaEsconder`); senão, para longe, à vista.
 - **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado volta: a microfauna em `volta_dias`, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
 - **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele uma vez por rajada, e só até `deriva_max_m` de casa.
@@ -124,7 +125,7 @@ Arquivos: `microfauna_view.ts`, `bichos_forma.ts`, `sim/angulos.ts`
 Quatro chamadas no máximo: pontos, formas, buracos e água.
 
 - **Formas:** uma malha só tem todos os desenhos (`geometriaDasFormas`); a instância escolhe o dela em `aPose.x` e o resto colapsa num ponto. Pose e cor vêm por instância; patas e cauda se mexem no vértice, pelo osso (`aOsso`, `GLSL_BICHO_ANIMA`).
-- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada logo abaixo e ao lado dele, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua. No ARTÍSTICO é uma silhueta lisa na [cor da água](agua.md#água-plana).
+- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada logo abaixo e ao lado dele, depois da lâmina. De dia é mais claro que a água; de noite, uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua. No ARTÍSTICO é uma silhueta lisa na [cor da água](agua.md#água-plana).
 - **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos (de noite, clara sobre o capim) e, de longe, a cigarra.
 
 **Conferir:** etapa `microfauna` das [etapas da GPU](medicao.md#etapas-da-gpu). Testes `bichos_forma_e_lugar.test.ts` e `esquilo_rato.test.ts`.

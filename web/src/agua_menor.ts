@@ -3,13 +3,16 @@
  * `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Então:
  *   1. `agua_prof`: a profundidade da cena vai a um alvo menor, a mais longe de cada bloco;
  *   2. a gêmea da lâmina (`AGUA_MENOR`) roda o programa inteiro ali e grava A, K, (desvio da refração, distância à margem) e,
- *      na quarta cor, a distância ao que sai da água, que o traço branco lê (`agua_traco`);
- *   3. a lâmina (`AGUA_COMPOR`) lê tudo com filtro e o fundo no alvo da cena, recorta a margem pela distância e risca o traço.
+ *      na quarta cor, a distância ao que sai da água, que o traço branco lê (`agua_traco`), e o rastro (`agua_dobra`);
+ *   3. a lâmina (`AGUA_COMPOR`) lê tudo com filtro e o fundo no alvo da cena, recorta a margem pela distância e risca os dois.
  * Pedra, planta e animal cortam a água no pixel cheio, pela profundidade da cena. O texto dos programas é de `agua_relevo_view`.
  * A água plana grava outra coisa nas três primeiras, os campos dos desenhos dela, e não tem a quarta nem lê o fundo (`agua_plana`).
  */
 import * as THREE from 'three';
 import { aguaPlanaLigada, chavear, emOrdem, GRAVA_AGUA_PLANA } from './agua_plana';
+import { ACIMA_MINIMO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
+import { GLSL_AGUA_HASH } from './beira_viva_view';
+import { DOBRA_FAIXA, GLSL_DOBRA } from './agua_dobra';
 import { CHAVE_DO_TRACO, FORCA_DO_TRACO, GLSL_TRACO, MARGEM_MAX_NO_ALVO, OBJETO_MAX_NO_ALVO } from './agua_traco';
 
 /** Pixels da tela por pixel da água, em cada lado. */
@@ -27,12 +30,14 @@ export const aguaMenor = {
 const DESVIO_MAX = 0.8;
 /** K passa de 1 na cáustica. */
 const K_MAX = 1.7;
+/** A distância à crista no alvo: de -`DOBRA_FAIXA` a `DOBRA_FAIXA`. */
+const DOBRA_NO_ALVO = (2 * DOBRA_FAIXA).toFixed(2);
 /** A distância à margem no alvo: de -0,1 u a `MARGEM_MAX_NO_ALVO`. */
 const MARGEM_NO_ALVO = MARGEM_MAX_NO_ALVO + 0.1;
 
 export const uniformsAguaMenor = {
   tAguaA: { value: null as THREE.Texture | null }, tAguaK: { value: null as THREE.Texture | null }, tAguaD: { value: null as THREE.Texture | null },
-  /** r: a distância ao que sai da água. Os outros dois canais estão livres. */
+  /** r: até 0,5, a distância ao que sai da água; daí para cima, longe de tudo, a trilha de espuma. g: a distância à crista da dobra. b: a força dela. */
   tAguaT: { value: null as THREE.Texture | null },
 };
 
@@ -58,7 +63,7 @@ export const GRAVA_AGUA_MENOR = `#ifdef AGUA_MENOR
   saiK = vec4(kFundo / ${K_MAX}, gl_FragColor.a);
   saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) / ${MARGEM_NO_ALVO.toFixed(2)}, gl_FragColor.a);
 #ifdef ${CHAVE_DO_TRACO}
-  saiT = vec4(tracoObjeto / ${OBJETO_MAX_NO_ALVO}, 0.0, 0.0, gl_FragColor.a);
+  saiT = vec4(tracoObjeto < ${OBJETO_MAX_NO_ALVO} ? tracoObjeto / ${2 * OBJETO_MAX_NO_ALVO} : 0.5 + 0.5 * trilhaForca * smoothstep(${OBJETO_MAX_NO_ALVO}, ${OBJETO_MAX_NO_ALVO + 0.1}, tracoObjeto), (dobraN + ${DOBRA_FAIXA}) / ${DOBRA_NO_ALVO}, dobraForca, gl_FragColor.a);
 #endif
 #endif
 #endif`;
@@ -73,45 +78,77 @@ uniform float uAguaRefracaoForca;
 uniform sampler2D tAguaA;
 uniform sampler2D tAguaK;
 uniform sampler2D tAguaD;
-#ifdef ${CHAVE_DO_TRACO}
+uniform vec3 uAguaLuz;
+uniform vec3 uAguaTurva;
+uniform vec3 uAguaAbsorcaoTurva;
+uniform vec3 uAguaCamPos;
+uniform vec3 uAguaCamDir;
+uniform float uAguaOlho;
+varying vec3 vAguaMundo;
+varying vec2 vAguaXZ;
+varying float vProfAgua;
+varying float vTurvoAgua;
+varying vec3 vTintaAgua;
+#ifdef BEIRA_POCA
+uniform mat3 uAguaPoca;
+#endif
+${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}#ifdef ${CHAVE_DO_TRACO}
 #include <fog_pars_fragment>
 uniform sampler2D tAguaT;
-uniform vec3 uAguaLuz;
 uniform float uAguaTempo;
-varying vec2 vAguaXZ;
 varying vec4 vFluxoAgua;
-varying float vTurvoAgua;
 #ifdef BEIRA_VIVA
 varying vec3 vCorredeira;
-#else
-varying vec3 vTintaAgua;
 #endif
-${GLSL_TRACO}#endif
+${GLSL_AGUA_HASH}${GLSL_TRACO}${GLSL_DOBRA}#endif
 void main() {
   vec2 uv = gl_FragCoord.xy / uAguaTela;
   vec4 d = texture2D(tAguaD, uv);
   float inv = 1.0 / max(d.a, 0.004);
   vec2 desvio = (d.rg * inv - 0.5) * ${2 * DESVIO_MAX} * uAguaRefracaoForca;
-  vec4 fundoAqui = texture2D(tAguaFundo, uv);
-  vec4 fundoDesv = texture2D(tAguaFundo, uv + desvio);
+#ifdef ${CHAVE_DO_TRACO}
+  vec3 riscos = texture2D(tAguaT, uv).rgb * inv;
+  float dobra = riscos.g * ${DOBRA_NO_ALVO} - ${DOBRA_FAIXA};
+  vec2 andaN = vec2(dFdx(dobra), dFdy(dobra)), andaP = fwidth(vAguaXZ);
+  vec4 rastro = vec4(0.0);
+  if (riscos.b > 0.004 || riscos.r > 0.502) {
+    rastro = aguaRastro(dobra, riscos.b, riscos.r * 2.0 - 1.0, andaN, max(andaP.x, andaP.y), vAguaXZ, vFluxoAgua.xyz, uAguaTempo);
+    desvio += rastro.xy / uAguaTela * step(0.001, uAguaRefracaoForca);
+  }
+#endif
   // Só o leito desvia (o alfa da cena o marca), como na água cheia.
-  vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+  vec4 atras = aguaAtras(tAguaFundo, uAguaTela, uv, desvio);
+  vec3 fundo = atras.rgb;
+  float acima = aguaAcima(atras.a), turvo = clamp(vTurvoAgua, 0.0, 1.0), soTurva = turvo;
+#ifdef BEIRA_POCA
+  soTurva = max(soTurva, vTintaAgua.z);
+#endif
+  // No leito, que é quase tudo, a conta não roda.
+  if (acima > ${ACIMA_MINIMO} && soTurva < 1.0) {
+    mat3 cores = aguaCores(vTintaAgua.xy);
+#ifdef BEIRA_POCA
+    cores = cores * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
+#endif
+    float prof = max(vProfAgua, 0.0), aMais = (1.0 - soTurva) * aguaAMais(prof, vAguaXZ), vista = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo).y : -uAguaCamDir.y;
+    fundo = aguaAcimaDoLeito(fundo, acima, mix(cores[2], uAguaAbsorcaoTurva, turvo) * (aMais / max(0.35, vista)), aguaCorpoAceso(cores, prof + aMais, uAguaTurva, turvo, uAguaLuz));
+  }
   float margem = d.b * inv * ${MARGEM_NO_ALVO.toFixed(2)} - 0.1, recorte = smoothstep(-0.02, 0.05, margem) * step(0.004, d.a);
   vec3 cor = (texture2D(tAguaA, uv).rgb + texture2D(tAguaK, uv).rgb * ${K_MAX} * fundo) * inv;
 #ifdef ${CHAVE_DO_TRACO}
-  float objeto = texture2D(tAguaT, uv).r * inv * ${OBJETO_MAX_NO_ALVO};
+  float objeto = min(riscos.r, 0.5) * ${2 * OBJETO_MAX_NO_ALVO};
   float traco = aguaTraco(margem, objeto, fwidth(vec2(margem, objeto)), vAguaXZ, uAguaTempo);
-  if (traco > 0.0) {
 #ifdef BEIRA_VIVA
-    traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
+  float onde = aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
 #else
-    traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
+  float onde = aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
 #endif
+  traco = max(traco, aguaFios(margem, onde, vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y))) * onde;
+  if (traco > 0.0 || rastro.z + rastro.w > 0.0) {
     vec3 corTraco = aguaCorDoTraco(uAguaLuz);
 #ifdef USE_FOG
     corTraco = mix(corTraco, fogColor, smoothstep(fogNear, fogFar, vFogDepth));
 #endif
-    cor = mix(cor, corTraco, ${FORCA_DO_TRACO} * traco);
+    cor = mix(cor * (1.0 - rastro.z), corTraco, ${FORCA_DO_TRACO} * max(traco, rastro.w));
   }
 #endif
   gl_FragColor = vec4(cor, vColor.a * opacity * recorte);
@@ -125,7 +162,7 @@ let comTraco = true;
 const temTraco = (): boolean => comTraco && !aguaPlanaLigada();
 const cores = (): number => (temTraco() ? 4 : 3);
 
-/** Tira o traço, o alvo e a conta dele, do próximo quadro em diante; devolve quem o põe de volta. Só para a medição. */
+/** Tira o traço e o rastro novo, o alvo e a conta deles (volta a espuma de sempre), do próximo quadro em diante; devolve quem o põe de volta. Só para a medição. */
 export function tirarTraco(): () => void {
   comTraco = false;
   return () => { comTraco = true; };

@@ -4,13 +4,13 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 
 ## Agora
 
-- **Ordem (operador):** CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
+- **Ordem (operador):** o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
 - **A organização rendeu?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`: de 77 consertos, 27 de esquecimento ou dois donos (meta: metade) e 16 de pergunta repetida (meta: 1 em 20).
-- **CM2, [água cristalina](estudos/agua-cristalina/README.md)** (operador): falta o rastro novo.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
+- **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- **Liberados** (operador): CM2, VF1 e E6b; os outros esperam.
+- **Liberados** (operador): VF1, E6b, E6c e E6d; os outros esperam.
 - **Até 3 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
 
 ## Decisões pendentes
@@ -42,8 +42,7 @@ Do operador e das sessões; saem quando a correção publica.
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
 | B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`travessia_pedras.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
-| B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
-| B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
+| B136 | a urze do pé das formações nasce às vezes dentro da pedra (achado da B133, sem contagem) | flora | aberto, sem pressa |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar fora da vista; a giesta da serra queima como mato baixo | vento, água | aberto |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
@@ -58,7 +57,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | IN1 | **[Fruta no alto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador)** | pegar a pouco acima |
-| VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | chama própria do capim, arbusto e árvore alta, imagem antes; fumaça em nuvem (R66), brasas (R65); o baque da árvore que cai e quem está no caminho (VF1e); copa cortada conta verde |
+| VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | chama própria do capim, arbusto e árvore alta, imagem antes; fumaça em nuvem (R66), brasas (R65); copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
 | LU1 | **[Combate e builds](conceito/combate.md)** | luta de leitura com o tempo lento; a build de um elemento montada no recanto; antes, as [perguntas](conceito/combate.md#perguntas-abertas) com o operador |

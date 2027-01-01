@@ -33,7 +33,8 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **BAIXA
 ## Etapas da GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
-Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro de GPU. Rodam dentro do [TESTE DE LIMITES](#teste-de-limites), com a lista do JSON. A completa é `etapasDoJogo`; só entram as que o perfil e a cena usam (as das poças, só com poças na tela). `zoom-perto` e `camera-proxima` só comparam a vista.
+Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro de GPU. Rodam dentro do [TESTE DE LIMITES](#teste-de-limites), com a lista do JSON. A completa é `etapasDoJogo`; só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
+No tempo limpo, a da névoa mede zero. `zoom-perto` e `camera-proxima` só comparam a vista.
 
 - **Uma etapa fora do JSON** se mede no console da página: `__GALAPAGO__.testeGpu.iniciar({}, ['id'])` e, no fim, `testeGpu.paraRegistro()`. No aparelho, ela entra no JSON.
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
@@ -124,7 +125,7 @@ Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
-- **LUGARES** tem um botão por bioma ou região (`BIOMAS_DO_TELEPORTE`; o da corredeira falta na tela). Cada toque leva a **outro** lugar dele, com o candidato a `OUTRO_LUGAR` u ou mais dos já visitados; vistos todos, começa outra volta.
+- **LUGARES** tem um botão por bioma ou região (`BIOMAS_DO_TELEPORTE`). Cada toque leva a **outro** lugar dele, com o candidato a `OUTRO_LUGAR` u ou mais dos já visitados; vistos todos, começa outra volta.
   - A **MONTANHA** alterna pé, encosta, trilha e cume, e repete o mais antigo da parte que acabou; a **MATA**, bétulas, salgueiros, pinheiros, castanheiros e carvalhos.
 - **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela; na montanha, o primeiro do plano ainda não visto, e na cachoeira, a média mais perto e a coluna, por vez. O rótulo diz PROCURANDO.
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.

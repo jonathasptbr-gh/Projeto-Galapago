@@ -94,6 +94,8 @@ const LONGE_DA_CLAREIRA = 5;
 const ENTERRA = 0.5;
 /** Folga (u) em volta do pé em que não nasce outra pedra que barre, nem árvore. */
 export const VAO_DA_FORMACAO = 1.35;
+/** Folga (u) em volta do pé em que não nasce planta de chão nem moita. */
+export const FOLGA_NO_PE = 0.5;
 
 const S_PINACULO = 60013;
 const S_ARCO = 60029;

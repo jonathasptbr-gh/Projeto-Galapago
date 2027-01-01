@@ -39,7 +39,9 @@ export interface QuadroEstilo extends EstadoDaCor {
   nuvens: NuvensUniforms;
   /** Quanto o céu tem nuvem que corta o sol (0–1): nuvens bloqueiam os feixes. */
   nublado: number;
-  /** Fração da névoa baixa pela hora do sol (0–1): cheia só na hora dourada. */
+  /** Quanto há de névoa no ar (0–1, `Ceu.nevoaAgora`): sem ela não há bruma. */
+  ar: number;
+  /** Fração da névoa baixa (0–1): a da hora do sol, a do clima ou a do pântano; zero sem névoa no ar. */
   nevoa: number;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): alivia a bruma e firma o piso da névoa baixa (`nevoa_perto.ts`). */
   aproximacao: number;
@@ -716,7 +718,7 @@ export class Pipeline {
     const u = this.uniforms;
     // Câmera próxima: a bruma alivia com a aproximação (`nevoa_perto.ts`).
     const alivio = alivioNevoa(q.aproximacao);
-    u.uBrumaForca.value = p.brumaForca * alivio.bruma;
+    u.uBrumaForca.value = p.brumaForca * alivio.bruma * q.ar;
     u.uBrumaIni.value = q.distanciaFoco + p.brumaInicio;
     u.uBrumaFim.value = q.distanciaFoco + Math.max(p.brumaFim, p.brumaInicio + 0.5);
     (u.uBrumaCor.value as THREE.Color).copy(this.corBruma).multiply(q.luz);

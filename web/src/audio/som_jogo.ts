@@ -2,7 +2,7 @@
  * AU1 — o som do jogo: lê o estado (o `main` entrega um retrato curto por
  * quadro), decide com `sim/som.ts` e manda o `MotorSom` tocar.
  *
- * Criatura: passos por terreno, ganido de dor, a queda na água e o vento do
+ * Criatura: passos por terreno, ganido de dor, a queda na água, a árvore que cai e o vento do
  * pulo (comer, beber, ofego e dormir só tocam no TESTAR SONS). Ambiente: vento, chuva,
  * trovão, água de queda rápida (`sim/som_ambiente`), a voz de cada bicho
  * em volta (`sim/som_bichos`) e o fogo.
@@ -18,6 +18,7 @@ import {
 } from '../sim/som';
 import { AmbienteDaArea, SALTO_M, type AguaEm } from '../sim/som_ambiente';
 import type { BichoQueSoa, DefVoz, TipoVoz, VozDeBicho } from '../sim/som_bichos';
+import { tamanhoDoBaque, type Baque } from '../sim/baque';
 import type { VozDaQueda } from '../sim/mapa/traco_queda';
 import type { SoproDoBote } from '../sim/sopro';
 import { MotorSom, type GolpeVivo, type Ponto3 } from './motor_som';
@@ -45,6 +46,8 @@ export interface EntradaSom {
   neve: number;
   /** O sopro do pulo no ar (`sim/sopro`), ou nada. */
   sopro: Readonly<SoproDoBote> | null;
+  /** As árvores que bateram no chão neste quadro. */
+  baques: readonly Baque[];
   /** O brilho (0..1) do relâmpago. */
   clarao: number;
   aguaEm: (x: number, z: number) => number;
@@ -234,6 +237,14 @@ export class SomJogo {
     this.golpe(v, pos, v.volume * forca, 0.05);
   }
 
+  /** A árvore que bate no chão, com a força dela (0..1) e quanta folha a copa tem; na água, espirra. */
+  private baquear(pos: Ponto3, forca: number, folhas: number, naAgua: boolean): void {
+    const { tronco, grave, folhas: copa } = DEFS_SOM.baque;
+    if (naAgua) this.golpe(DEFS_SOM.criatura.mergulho, pos, 2 * DEFS_SOM.criatura.mergulho.volume * forca, 0.08);
+    for (const d of [tronco, grave]) this.golpe(d, pos, d.volume * forca, 0.06);
+    if (folhas > 0.1) this.golpe(copa, pos, copa.volume * forca * folhas, 0.08);
+  }
+
   /** O trovão vem de todo lado: sem posição. */
   private trovejar(volume: number): void {
     const v = DEFS_SOM.ambiente.trovao;
@@ -298,6 +309,10 @@ export class SomJogo {
     const sopro = this.ventoDoPulo.quadro(e.sopro);
     if (sopro > 0) this.soprar(cri, sopro);
     if (caiuNaAgua(e.eventos, () => e.aguaEm(cri.x, cri.z), C.mergulho.prof)) this.mergulho(cri);
+    for (const b of e.baques) {
+      const D = DEFS_SOM.baque, x = (b.x + b.x1) / 2, z = (b.z + b.z1) / 2, longe = ganhoPorDistancia(Math.hypot(x - cri.x, z - cri.z), D.distancia);
+      if (longe > 0) this.baquear({ x, y: e.chaoEm(x, z), z }, longe * Math.min(1, Math.max(D.piso, tamanhoDoBaque(b) / D.cheio_m)), b.copa?.folhas ?? 0, e.aguaEm(x, z) >= C.mergulho.prof);
+    }
     const trovao = this.trovao.quadro(e.dt, e.clarao, () => this.rnd());
     if (trovao > 0) this.trovejar(trovao);
     // --- fogo mais perto (procura espaçada; no teleporte, já no lugar novo).
@@ -354,6 +369,7 @@ export class SomJogo {
       case 'ganido': return golpe(C.ganido, () => this.ganido(lado));
       case 'mergulho': return golpe(C.mergulho, () => this.mergulho(lado));
       case 'vento_pulo': return golpe(C.vento_pulo, () => this.soprar(lado, 1));
+      case 'baque': return golpe(DEFS_SOM.baque.tronco, () => this.baquear(lado, 1, 1, false));
       case 'trovao': return golpe(A.trovao, () => this.trovejar(1));
       case 'respiracao': return laco('respiracao', C.respiracao, C.respiracao.volume);
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);

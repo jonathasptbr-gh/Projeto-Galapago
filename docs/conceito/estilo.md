@@ -10,9 +10,8 @@ Low poly pintado, com luz de ilustração. É guia de direção, não molde.
 
 - **Formas low poly legíveis:** copas em cartões de folha, samambaias facetadas, troncos e pedras chanfrados; o sombreamento entre facetas é macio, nada de vidro lapidado.
 - **Chão pintado:** grama em pinceladas, variação quente/fria, manchas de terra; nem cor chapada nem granulado.
-- **Luz quente de um lado**, com feixes e bruma leve; massas claras e escuras bem definidas.
+- **Luz quente de um lado**, com feixes; massas claras e escuras bem definidas.
 - **Sombras macias e coloridas** (verde/azulado), nunca pretas. Quem projeta sombra do sol fica só com ela; planta baixa, flor e bicho ficam sem mancha de contato, que resta só nos cogumelos.
-- **Tilt-shift leve**, quase imperceptível, só nas bordas da tela e mais fraco em retrato.
 - **Acentos pontuais:** flores em tufos, pedras soltas, troncos com musgo.
 - **Descartado:** contorno e luz em faixas de desenho animado (no Natural), iluminação global fiel, textura pintada à mão nos objetos, mundo curvo.
 

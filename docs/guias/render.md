@@ -76,7 +76,7 @@ Arquivos: `nevoa_perto.ts`
 **Regra do operador:** aproximar deixa a imagem mais nítida, nunca mais enevoada. Na altura de partida nada muda.
 
 - O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa. A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
-- A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. Só o véu fraco de todo dia (`NEBLINA_FRACA_ATE`) alivia.
+- A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. No tempo limpo [não há névoa](arte.md#atmosfera); o véu da câmera próxima, que esconde o fim do mapa, fica sempre.
 
 **Conferir:** teste `nevoa_perto`.
 

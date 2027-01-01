@@ -171,6 +171,8 @@ export interface EpicentroAgua {
   dx: number; dz: number;
   /** A corrente (u/s) onde ele nasceu; ausente = água parada. Só o V do rastro a lê. */
   correnteX?: number; correnteZ?: number;
+  /** O tamanho de quem passou (1: o lobo adulto, e o que vale sem ele). */
+  porte?: number;
 }
 export interface AmostraRastro {
   x: number; z: number; tempo: number; profundidade: number;
@@ -178,6 +180,8 @@ export interface AmostraRastro {
   correnteX?: number; correnteZ?: number;
   /** Orientação do corpo, independente do deslocamento. */
   dirX?: number; dirZ?: number;
+  /** O tamanho do corpo: a largura em que o V nasce e quanto à frente do centro. */
+  porte?: number;
   /** Pulso de decolagem, pouso ou início de ataque; não um estado sustentado. */
   acao?: boolean;
 }
@@ -245,14 +249,15 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
     const usarCorpo = distancia / dt > 0.08 && orientacao > 1e-4;
     const fx = usarCorpo ? a.dirX! / orientacao : dx / v;
     const fz = usarCorpo ? a.dirZ! / orientacao : dz / v;
+    const porte = a.porte ?? 1, frente = RASTRO_FRENTE_CORPO * porte;
     for (let d = PASSO_EPICENTRO - percorrido; d <= relativa + 1e-9; d += PASSO_EPICENTRO) {
       const u = Math.min(1, d / relativa);
-      epicentros.push({ x: p.x + (a.x - p.x) * u + fx * RASTRO_FRENTE_CORPO,
-        z: p.z + (a.z - p.z) * u + fz * RASTRO_FRENTE_CORPO,
-        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ });
+      epicentros.push({ x: p.x + (a.x - p.x) * u + fx * frente,
+        z: p.z + (a.z - p.z) * u + fz * frente,
+        t0: p.tempo + dt * u, forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte });
     }
-    ponta = { x: a.x + fx * RASTRO_FRENTE_CORPO, z: a.z + fz * RASTRO_FRENTE_CORPO, t0: a.tempo,
-      forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ };
+    ponta = { x: a.x + fx * frente, z: a.z + fz * frente, t0: a.tempo,
+      forca: contato.aneis * (0.4 + 0.6 * contato.esteira), tipo: 'passo', dx, dz, correnteX, correnteZ, porte };
     percorrido = (percorrido + relativa) % PASSO_EPICENTRO;
     if (percorrido < 1e-9 || PASSO_EPICENTRO - percorrido < 1e-9) percorrido = 0;
   }

@@ -138,7 +138,7 @@ export interface EstiloAtmosfera {
   feixesSuperficie: number;
   /**
    * Neblina do clima (E6): a névoa baixa sobe até esta fração da força
-   * cheia com a neblina do clima (0 = só a hora do sol decide).
+   * cheia com a neblina do clima (0 = só a hora do sol decide). Sem névoa no ar (`nevoaNoAr`), nenhuma das duas.
    */
   nevoaClima: number;
 }
@@ -389,14 +389,14 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     nuvemSombra: '#7f99a6',
   },
   agua: {
-    rasa: '#43aaa6',
-    funda: '#0a3750',
-    lodo: { rasa: '#6d7a3a', funda: '#2b3418', absorcao: [1.5, 1.3, 3.2] },
-    folhas: { rasa: '#7f8a4c', funda: '#33401f', absorcao: [1.5, 1, 2.4] },
+    rasa: '#2eaa9c',
+    funda: '#0c3d56',
+    lodo: { rasa: '#4f8a4e', funda: '#16352c', absorcao: [1.7, 0.95, 1.7] },
+    folhas: { rasa: '#3d8f70', funda: '#123a3a', absorcao: [1.9, 0.9, 1.1] },
     poca: { rasa: '#5cc0d0', funda: '#2a6a96', absorcao: [5.5, 1.5, 0.7], reflexo: 0.6, brilho: 0.45 },
     espuma: '#eaf4dc',
     espumaForca: 0.45,
-    reflexo: 0.1,
+    reflexo: 0.08,
     absorcao: [2.2, 0.75, 0.55],
     refracao: 1,
     causticas: 1,
@@ -626,7 +626,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
  * `dourado` (0–1) diz quanto da cor vem da manhã/tarde em vez de `feixesCor`.
  * Abaixo do horizonte o feixe some (o resto da força já cai com a luz).
  * A névoa baixa segue a mesma hora: `nevoa` (0–1) multiplica `nevoaForca`,
- * cheia na hora dourada e `nevoaMeioDia` com sol alto ou à noite.
+ * cheia na hora dourada e `nevoaMeioDia` com sol alto ou à noite; só se vê com névoa no ar (`nevoaBaixa`).
  */
 export function feixesDoHorario(
   elevacaoSol: number,

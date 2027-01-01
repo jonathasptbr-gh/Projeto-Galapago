@@ -93,7 +93,7 @@ describe('a voz da cachoeira', () => {
     chunks.add(new THREE.Group(), g);
     for (let i = 0; i < 900; i++) som.quadro({
       dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
-      escala: 1, correndo: false, passada: null, chao: () => null, eventos: [], luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
+      escala: 1, correndo: false, passada: null, chao: () => null, eventos: [], luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0, sopro: null, baques: [], clarao: 0,
       aguaEm: () => 0, aguaSom: () => ({ v: 1.6, branca: 0.6, queda: 0 }), quedas: () => QuedasView.vozes(chunks), chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     });
     expect(vol.get('queda')!.at(-1)).toBeGreaterThan(0.2);

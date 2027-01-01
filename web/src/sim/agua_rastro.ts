@@ -10,9 +10,9 @@
 import {
   ANDOU_RASTRO, MAX_EPICENTROS_AGUA, PASSO_EPICENTRO, VIDA_EPICENTRO, velocidadeOndaRastro, type EpicentroAgua,
 } from './agua_fluidez';
-import { clamp01 } from './rng';
+import { clamp01, smoothstep } from './rng';
 
-/** Meia largura do corpo na água: onde os braços nascem (u). */
+/** Meia largura do corpo na água, no porte 1: onde os braços nascem (u). */
 export const BRACO_NASCE = 0.13;
 /** Dois epicentros além disto (u) ou deste intervalo (s) não são o mesmo braço. */
 const BRACO_VAO = 3 * PASSO_EPICENTRO;
@@ -41,10 +41,46 @@ export const BRACO_FOLGA = 0.75;
 export function pontosDoBraco(e: EpicentroAgua, idade: number): [number, number, number, number] {
   const v = Math.hypot(e.dx, e.dz), ux = e.dx / v, uz = e.dz / v;
   const c = velocidadeOndaRastro(v), cos = Math.min(1, c / v), sen = Math.sqrt(1 - cos * cos);
-  const raio = BRACO_NASCE + c * idade;
+  const raio = BRACO_NASCE * (e.porte ?? 1) + c * idade;
   // A água leva o rastro com a corrente do lugar em que ele nasceu.
   const x = e.x + (e.correnteX ?? 0) * idade + ux * cos * raio, z = e.z + (e.correnteZ ?? 0) * idade + uz * cos * raio;
   return [x - uz * sen * raio, z + ux * sen * raio, x + uz * sen * raio, z - ux * sen * raio];
+}
+
+/** Tira as quinas dos braços: cada ponto do meio vai à média dele com os vizinhos, duas vezes. As pontas ficam. */
+export function suavizarBracos(r: RastroNaTela): void {
+  for (let vez = 0; vez < 2; vez++) {
+    const antes = [0, 0, 0, 0];
+    for (let i = 0; i < r.n; i++) {
+      // Ligado ao anterior e com o seguinte ligado a ele.
+      const meio = r.info[i * 2] > 0 && i + 1 < r.n && r.info[i * 2 + 2] > 0;
+      for (let c = 0; c < 4; c++) {
+        const k = i * 4 + c, v = r.pontos[k];
+        if (meio) r.pontos[k] = 0.25 * antes[c] + 0.5 * v + 0.25 * r.pontos[k + 4];
+        antes[c] = v;
+      }
+    }
+  }
+}
+
+/** O nado dela para o desenho: o rumo na água (x, z) e quanto ela nada (0..1). Um só por quadro, e muda aos poucos. */
+export interface Nado { x: number; z: number; quanto: number; tempo: number }
+export const criarNado = (): Nado => ({ x: 0, z: 1, quanto: 0, tempo: 0 });
+/** Em quanto tempo (s) o nado chega perto do de agora. */
+const NADO_MUDA = 0.07;
+/**
+ * Leva `n` ao nado do instante `tempo`. Sem ponta ela parou: `quanto` baixa e o rumo fica, que a espuma ainda está atrás.
+ * Com a força da ponta, e não a do último epicentro, frear não a faz nadar de novo. Fora da água (`molhada`), no meio do
+ * pulo, ele espera: o contorno não pisca no pouso.
+ */
+export function avancarNado(n: Nado, ponta: EpicentroAgua | null, molhada: boolean, tempo: number): void {
+  const dt = tempo - n.tempo, k = dt < 0 || dt > 0.5 ? 1 : 1 - Math.exp(-dt / NADO_MUDA), v = ponta ? Math.hypot(ponta.dx, ponta.dz) : 0;
+  n.tempo = tempo;
+  if (!molhada) return;
+  n.quanto += ((ponta ? smoothstep(0.48, 0.83, ponta.forca) : 0) - n.quanto) * k;
+  if (!ponta || v < 1e-4) return;
+  n.x += (ponta.dx / v - n.x) * k;
+  n.z += (ponta.dz / v - n.z) * k;
 }
 
 /** Quantos passos de rastro o corte da lista leva para apagar o mais velho. */

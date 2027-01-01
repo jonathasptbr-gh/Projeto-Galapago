@@ -57,6 +57,7 @@
   "fila_integracao.test.ts": 27,
   "fila_por_chunk.test.ts": 14,
   "flora_aos_poucos.test.ts": 12,
+  "flora_cova_pe.test.ts": 40,
   "flora_detalhada.test.ts": 9,
   "flora_fallback.test.ts": 13,
   "flora_sombra_grupo.test.ts": 11,

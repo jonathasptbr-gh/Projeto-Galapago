@@ -1,5 +1,5 @@
 import { PITCH_LONGE_GRAUS } from './controls';
-import { clamp01, smoothstep } from './sim/rng';
+import { clamp01 } from './sim/rng';
 
 /**
  * NÉVOA DE PERTO (operador, 2026-12-16): com a câmera próxima a imagem fica
@@ -16,9 +16,9 @@ import { clamp01, smoothstep } from './sim/rng';
  *
  * Na altura de partida (`aproximacao` = 0) nada muda. A neblina do CLIMA
  * (chuva, tempestade, neblina) e a do pântano não são atenuadas: continuam de
- * perto, só sem o excesso do ângulo (o piso vale para elas também); só o véu
- * fraco de todo dia alivia (`neblinaClimaDePerto`), e a névoa da cena
- * empurra menos quanto mais o clima encurta a vista.
+ * perto, só sem o excesso do ângulo (o piso vale para elas também), e a névoa
+ * da cena empurra menos quanto mais o clima encurta a vista. Com o tempo
+ * limpo não há névoa nenhuma para aliviar (`nevoaNoAr`, `sim/clima.ts`).
  */
 
 /**
@@ -59,19 +59,30 @@ export function alivioNevoa(aproximacao: number): Readonly<AlivioNevoa> {
   return ultimoAlivio;
 }
 
-/**
- * Abaixo de `NEBLINA_FRACA_ATE` a neblina do clima é o véu de fundo de todo dia
- * (limpo 0,05, nublado 0,1, ventania 0,08): só tinge, não é neblina, e de perto
- * alivia como a névoa da hora. De `NEBLINA_CHEIA_DESDE` para cima (chuva 0,25,
- * tempestade, neblina) ela vale inteira de perto.
- */
-export const NEBLINA_FRACA_ATE = 0.12;
-export const NEBLINA_CHEIA_DESDE = 0.25;
+/** Sem névoa no ar, a da cena termina isto (u) além de onde começa: até o fundo da tela, menos de um tom de cor. */
+const ALCANCE_SEM_NEVOA = 2e4;
 
-/** A neblina do clima (0–1) que vale com o alívio `resta` (`AlivioNevoa.nevoaHora`). */
-export function neblinaClimaDePerto(neblina: number, resta: number): number {
-  const cheia = smoothstep(NEBLINA_FRACA_ATE, NEBLINA_CHEIA_DESDE, neblina);
-  return neblina * (resta + (1 - resta) * cheia);
+/** O alcance (de near a far) da névoa da cena com `ar` (0–1, `nevoaNoAr`): a força dela em cada ponto cai na proporção de `ar`. */
+export function alcanceDaNevoa(alcance: number, ar: number): number {
+  return Math.min(ALCANCE_SEM_NEVOA, alcance / Math.sqrt(ar));
+}
+
+/** De onde vem a névoa baixa de um quadro, cada parte de 0 a 1. */
+export interface PartesDaNevoa {
+  /** Quanto há de névoa no ar (`Ceu.nevoaAgora`) e quanto dela é do banhado. */
+  ar: number;
+  banhado: number;
+  /** A da hora do sol (`feixesDoHorario`) e a neblina do clima, já na fração do estilo. */
+  hora: number;
+  neblina: number;
+}
+
+/**
+ * A névoa baixa do quadro (0–1). A da hora, que alivia de perto, e a da neblina só existem com névoa no ar: no tempo
+ * limpo é zero a qualquer hora, também na dourada. A do banhado vale por si.
+ */
+export function nevoaBaixa({ ar, banhado, hora, neblina }: PartesDaNevoa, aproximacao: number): number {
+  return Math.max(ar * Math.max(hora * alivioNevoa(aproximacao).nevoaHora, neblina), banhado);
 }
 
 /** Quanto a névoa da cena empurra com o clima: some conforme chuva/neblina encurtam a vista (`bruma` 0–1). */

@@ -25,6 +25,7 @@
  */
 
 import * as THREE from 'three';
+import { ALFA_CHAO, ALFA_LEITO } from './agua_fundura';
 import { limitarGeometria } from './limites_geometria';
 import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
 import { indiceNivel, normaisDaFileira } from './sim/niveis';
@@ -118,15 +119,6 @@ export function vivaDoChunk(c: ChunkRelevo): Float32Array | null {
  * de cratera (2026-12-04).
  */
 export const SIMBOLOS_PESO = [':', '^', ',', ','] as const;
-
-/**
- * Alfa que o chão grava na cena onde há LEITO sob a água (todo o resto grava 1).
- * A refração da lâmina (`agua_relevo_view`) lê esse alfa da cópia da cena: só
- * desvia o leito; o lobo, troncos e margem, que estão acima da água, ficam onde
- * estão — sem isso a onda puxava pixels deles para a água ao lado (um vulto
- * ondulando no contorno). A lâmina aceita alfa abaixo de 0,5.
- */
-export const ALFA_LEITO = 0.25;
 
 
 /**
@@ -355,13 +347,15 @@ const LEITO_DO_FUNDO = `if (NO_QUADRADO(vFundoLago.x + vFundoLago.y + vFundoLago
           corLeito = mix(corLeito, vec3(0.0), min(1.0, vFundoLago.x + vFundoLago.y + vFundoLago.z + vFundoLago.w)) + leitoFundo * luzBioma;
         }`;
 
+/** O alfa do chão na cena, até se saber que ele é leito. */
+const MARCA = `float leitoMarca = ${ALFA_CHAO};`;
 /**
  * Entra logo depois do \`map_fragment\`, ANTES do código do \`chao_view\` (que
  * começa por \`cor = diffuseColor.rgb\`): escreve a cor de base, de onde partem
  * detalhe, umidade, neve, pegada, tinta e nuvem.
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
-      float leitoMarca = 1.0;
+      ${MARCA}
       // Quanto do ponto é chão de gramado: a rocha, a terra, a lama, a areia e o leito descontam.
       float pisoVerde = 1.0;
       // Uma conta só de cada: o chao_view, mais adiante, usa as quatro (JA_LIDOS).
@@ -602,7 +596,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma = mix(corBioma, corLeito, dentroAgua);
         pisoVerde *= 1.0 - dentroAgua;
         }
-        leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
+        leitoMarca = mix(${ALFA_CHAO}, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
         diffuseColor.rgb = corBioma;
       }`;
 
@@ -717,7 +711,7 @@ const CLAREIRA_NA_SERRA = [
   'float pesoTerra = grama * faceUp * uChaoTerraForca;',
   'float pesoTerra = grama * faceUp * uChaoTerraForca * (1.0 - serraMarca);',
 ] as const;
-const MARCA_NO_CHAO = ['float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float serraMarca = ${NA_SERRA('vPesosBioma')};`] as const;
+const MARCA_NO_CHAO = [MARCA, `${MARCA}\n      float serraMarca = ${NA_SERRA('vPesosBioma')};`] as const;
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, terraMiolo, terraPeso);',
@@ -778,7 +772,7 @@ function fragmentoDoChao(): string {
     ? base.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : base;
   if (!MONTANHA.ligada) return codigo.replaceAll(' FORA_DA_MONTANHA', '');
   return codigo.replaceAll('FORA_DA_MONTANHA', '* (1.0 - noMonte)')
-    .replace('float leitoMarca = 1.0;', `float leitoMarca = 1.0;\n      float noMonte = ${NO_MONTE('vPesosBioma')};
+    .replace(MARCA, `${MARCA}\n      float noMonte = ${NO_MONTE('vPesosBioma')};
       float mtVerde = 1.0, mtQueda = 0.0;
       vec3 mtQuedaCor = vec3(0.0);
       vec2 mtRelevo = vec2(0.0);

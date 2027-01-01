@@ -341,7 +341,7 @@ export function rotuloVolume(volume: number): string {
 /** Os sons do TESTAR SONS (⚙ › TELEPORTE), na ordem em que tocam em sequência. */
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
-  'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'mergulho', 'vento_pulo',
+  'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'mergulho', 'vento_pulo', 'baque',
   'vento', 'chuva', 'trovao', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'cigarra', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
@@ -351,7 +351,7 @@ export const NOME_TESTE: Record<ItemTeste, string> = {
   'passo:grama': 'PASSO NA GRAMA', 'passo:terra': 'PASSO NA TERRA', 'passo:pedra': 'PASSO NA PEDRA',
   'passo:folhas': 'PASSO NAS FOLHAS', 'passo:neve': 'PASSO NA NEVE', 'passo:agua': 'PASSO NA ÁGUA',
   'passo:lama': 'PASSO NA LAMA', rocar: 'ROÇAR NO MATO', comer: 'COMER', beber: 'BEBER', respiracao: 'OFEGO',
-  ganido: 'GANIDO', dormir: 'DORMIR', mergulho: 'QUEDA NA ÁGUA', vento_pulo: 'VENTO DO PULO', vento: 'VENTO',
+  ganido: 'GANIDO', dormir: 'DORMIR', mergulho: 'QUEDA NA ÁGUA', vento_pulo: 'VENTO DO PULO', baque: 'ÁRVORE QUE CAI', vento: 'VENTO',
   chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', cachoeira: 'CACHOEIRA', coluna: 'CACHOEIRA EM COLUNA', passaros: 'PÁSSAROS', insetos: 'INSETOS', cigarra: 'CIGARRA', sapos: 'SAPO', fogo: 'FOGO',
 };
 
@@ -363,6 +363,7 @@ export function compassoDoTeste(item: ItemTeste): { vao: number; vezes: number; 
   if (item === 'ganido') return { vao: 2, vezes: 1, dur: 1.8 };
   if (item === 'mergulho') return { vao: 1.2, vezes: 2, dur: 2.4 };
   if (item === 'vento_pulo') return { vao: 2.2, vezes: 2, dur: 4.4 };
+  if (item === 'baque') return { vao: 2, vezes: 2, dur: 3.6 };
   if (item === 'trovao') return { vao: 9, vezes: 1, dur: 9 };
   if (item === 'passaros') return { vao: 3.2, vezes: 3, dur: 8.6 };
   if (item === 'insetos' || item === 'cigarra') return { vao: 2.2, vezes: 2, dur: 3.8 };

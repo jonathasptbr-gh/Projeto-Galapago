@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Clima, opcoesDeForcar, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
+import { Clima, nevoaNoAr, opcoesDeForcar, rotuloDe, type ClimaConfig, type EstadoClima } from '../src/sim/clima';
 import { Tempo, type CalendarioConfig } from '../src/sim/tempo';
 import { Vento } from '../src/sim/vento';
 import calendarioJson from '../../dados/calendario.json';
@@ -139,6 +139,44 @@ describe('canais contínuos', () => {
         expect(e.neve + e.chuva).toBeCloseTo(e.precipitacao, 6);
       }
     }
+  });
+});
+
+describe('névoa no ar', () => {
+  it('zero exato no limpo, ensolarado, nublado e ventania, em qualquer hora e dia; inteira na chuva, na neve, na tempestade e na neblina', () => {
+    const clima = new Clima(cfg);
+    for (const op of opcoesDeForcar(cfg)) {
+      clima.forcar(op.estado, op.frioC);
+      // 40 dias a cada 47 min: o ruído dos canais passa pelos dois extremos.
+      let min = Infinity, max = -Infinity;
+      for (let h = 0; h < 40 * 24; h += 0.79) {
+        const n = nevoaNoAr(amostra(clima, 0, h));
+        min = Math.min(min, n);
+        max = Math.max(max, n);
+      }
+      if (['limpo', 'ensolarado', 'nublado', 'ventania'].includes(op.estado)) expect(max, op.id).toBe(0);
+      else if (op.estado === 'garoa') expect(min, op.id).toBeGreaterThan(0.2);
+      else expect(min, op.id).toBe(1);
+    }
+  });
+
+  it('basta a neblina ou a chuva, cada uma a partir do que já se nota', () => {
+    expect(nevoaNoAr({ neblina: 0.17, precipitacao: 0 })).toBeGreaterThan(0);
+    expect(nevoaNoAr({ neblina: 0, precipitacao: 0.12 })).toBeGreaterThan(0);
+  });
+
+  it('entra e sai aos poucos na troca de tempo, sem salto', () => {
+    const clima = new Clima(cfg);
+    let trocas = 0;
+    let antes = nevoaNoAr(amostra(clima, 0, 0));
+    for (let m = 1; m < 60 * 24 * 60; m++) {
+      const agora = nevoaNoAr(amostra(clima, 0, m / 60));
+      // Um minuto do jogo é 0,27 s reais: do nada à névoa toda, uns 9 s ou mais.
+      expect(Math.abs(agora - antes), `minuto ${m}`).toBeLessThan(0.05);
+      if (antes === 0 && agora > 0) trocas++;
+      antes = agora;
+    }
+    expect(trocas).toBeGreaterThan(5);
   });
 });
 

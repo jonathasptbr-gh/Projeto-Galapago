@@ -91,7 +91,8 @@ describe('água — pântano parado e turvo (só desenho)', () => {
     expect(s.vertexShader).toContain('attribute float turvoAgua;');
     const f = s.fragmentShader;
     expect(f).toContain('diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);');
-    expect(f).toContain('exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo)');
+    expect(f).toContain('vec3 absorve = mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) / ');
+    expect(f).toContain('vec3 transm = exp(-absorve * (profAgua + fundaAMais));');
     expect(f).toMatch(/caustica = [^;]*\(1\.0 - turvo\);/);
     expect(f).toContain('(1.0 - 0.7 * turvo)');
   });

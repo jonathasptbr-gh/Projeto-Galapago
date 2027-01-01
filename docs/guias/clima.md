@@ -50,7 +50,7 @@ Arquivos: `ceu_view.ts`, `luz_dos_elementos.ts`, `nuvens.ts`, `sim/pantano.ts`
 
 - **Uma luz só com sombra.** Direção e cor misturam sol e lua pelo peso da lua; a força é a do mais forte dos dois. Uma luz do céu alinhada ao luminar dá a transição macia no lado oposto e, no horizonte, acende aos poucos com a dele (`LUZ_SEM_LUMINAR`), também sob chuva e neblina.
 - **Troca de luminar:** com a lua oposta ao sol, a mistura passa pelo zênite em segundos e a sombra varreria o chão. `sombraNaTrocaDeLuminar` a apaga enquanto a luz está longe do astro que domina.
-- **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia. Na tempestade forte há o clarão do relâmpago, sem raio desenhado. Neblina e chuva encurtam a névoa da cena e engrossam a [baixa](arte.md#atmosfera).
+- **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia. Na tempestade forte há o clarão do relâmpago, sem raio desenhado. Neblina e chuva trazem a névoa da cena e a [baixa](arte.md#atmosfera); sem elas, só a do banhado.
 - **Noite:** a claridade vem da parte iluminada da lua (`lua.expoente`) e da altura dela, que também clareia o céu (`ceu_no_luar`). O piso são as estrelas: luz de todo lado (`luz_minima_noite`) e de um rumo fixo, sem sombra (`luz_estrelas`). Com o sol acima de 4°, nada disso entra.
 - **Quem não recebe iluminação** usa `luzCena`: de dia tem piso de 25 % do meio-dia; de noite é a luz do chão (`luzNoChao`). O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro na chuva.
 - **Bicho, inseto e flor** não recebem a sombra e acenderiam no escuro: só de noite, cada vértice lê o mapa dela uma vez, ou duas na mistura (`luz_dos_elementos.ts`). Elemento novo sem `receiveShadow` passa por `comSombraDaNoite` ou `comLuzDaNoite`. Vagalume e fogo brilham por si.
@@ -295,7 +295,6 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem. Testes `arvore_vento_acumula` e `arvore_sopros_somam`.
 
 ## Vento visível
-
 Arquivos: `sistemas/no_ar.ts` (a ligação), `ar_vento_view.ts` (o desenho), `sim/vento_visivel.ts` (a força e quanto levanta), `sim/levantado.ts` (poeira, pedrinhas e respingos), `sim/ar_vento.ts` (folhas e capim), `sim/anel_pulo.ts` (o pulo)
 Dados: `vento_visivel.json`
 O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador). A brisa fica limpa: a rajada comum do dia limpo não chega a `FORCA_QUE_LEVANTA`.
@@ -313,6 +312,7 @@ O vento não tem linha nem aro: o lugar é que reage a ele (decisão do operador
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
   - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio dali (`quenteEm`) e mais claras (`brilho`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
   - Caem dos dois lados da borda, num círculo solto e não numa borda (decisão do operador), e encostam devagar. Elas vão um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão.
+- **Baque da [árvore cortada](arvores.md#corte-e-queda):** folha quanto a copa tem na estação, graveto e, de baixo do tronco, tufos de poeira (`PoeiraDoBaque`) na cor do chão, fracos no molhado; na água, gotas. Cresce com a árvore e, menos as gotas, tem lugar próprio nos buffers.
 - **Custo fixo:** duas chamadas, com teto de fios e de peças, escondidas quando nada vive. No Artístico sai metade do que vem do chão, sem pedrinhas.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.noAr()` (quanto há de cada coisa); os quatro chãos, no TELEPORTE. Testes `vento_visivel`, `levantado`, `vento_nevoa`, `sistema_no_ar`, `pulo_anel` e `folha_do_pulo`.

@@ -38,12 +38,14 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
+import { ACIMA_MINIMO, GLSL_ACIMA_DO_LEITO, GLSL_CORES_DA_AGUA } from './agua_fundura';
 import { aguaMenor, aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { CHAVE_DO_TRACO, DECLARA_TRACO, FORCA_DO_TRACO, GLSL_TRACO } from './agua_traco';
 import { corpoRefletido, desenharCorpoNaAgua, FORCA_NO_LAGO, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
+import { DECLARA_DOBRA, FECHA_DOBRA, GLSL_DOBRA } from './agua_dobra';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
-import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
+import { avancarNado, criarNado, criarRastroNaTela, rastroNaTela, suavizarBracos } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, campoDaCorDoRio, type CorDoRio, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
@@ -91,13 +93,6 @@ export const ESPUMA_BRANCA = 0.7;
  * cor dela sobe (× a luz que a acende), sem mudar forma, cobertura nem movimento.
  */
 export const ESPUMA_BRILHO = 1.18;
-/**
- * B45d: os riscos orgânicos da correnteza (as linhas que mudam o tempo todo)
- * vão este tanto da cor da espuma para a da água no pixel — o meio-termo, um
- * pouco mais suave. Só onde o risco é a espuma do pixel (a da beira, das
- * pedras e da corredeira fica inteira).
- */
-export const RISCOS_SUAVE = 0.35;
 /** Desvio da refração (fração da tela) por unidade de `refracao` e de inclinação da onda. */
 const FORCA_REFRACAO = 0.12;
 
@@ -115,20 +110,6 @@ export const NOME_NEVOA_DA_QUEDA = 'quedas-graos';
 function coresNaMatriz(m: THREE.Matrix3, c: CoresDaAgua): void {
   m.fromArray([...new THREE.Color(c.rasa).toArray(), ...new THREE.Color(c.funda).toArray(), ...c.absorcao]);
 }
-
-/**
- * A cor da água do lugar: `tinta` é quanto ela tem de lodo e de folhas (`fundosEm`), e o resto é a clara. Devolve a
- * rasa, a funda e a absorção, uma por coluna. O fundo vivo a usa também: ele se pinta já compensado pela água de cima.
- */
-export const GLSL_CORES_DA_AGUA = `uniform vec3 uAguaRasa;
-uniform vec3 uAguaFunda;
-uniform vec3 uAguaAbsorcao;
-uniform mat3 uAguaLodo;
-uniform mat3 uAguaFolhas;
-mat3 aguaCores(vec2 tinta) {
-  return mat3(uAguaRasa, uAguaFunda, uAguaAbsorcao) * (1.0 - tinta.x - tinta.y) + uAguaLodo * tinta.x + uAguaFolhas * tinta.y;
-}
-`;
 
 /** O quanto da onda sobra no reflexo com a nitidez no máximo. */
 const CALMA_NITIDA = 0.35;
@@ -203,8 +184,11 @@ export const luzAgua = {
   uAguaSplatNeve: { value: new THREE.Vector2(0.18, 0.55) },
   uAguaChuvaCamadas: { value: 2 },
   uAguaMarolas: { value: 1 },
-  uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // O lugar dele, os anéis e o porte (1: o do lobo adulto), que fica depois que ele sai da água.
+  uAguaCriatura: { value: new THREE.Vector4(0, 0, 0, 1) },
   uAguaCriaturaDir: { value: new THREE.Vector2(0, 1) },
+  /** O rumo dela na água (x, z) e quanto ela nada (`avancarNado`). */
+  uAguaNado: { value: new THREE.Vector3(0, 1, 0) },
   uAguaEpicentros: { value: Array.from({ length: MAX_EPICENTROS_AGUA }, () => new THREE.Vector4()) },
   uAguaEpicentrosN: { value: 0 },
   // (força, idade em s) de cada ponto; força negativa: o anel de uma ação.
@@ -248,7 +232,7 @@ let causticasLigadas = true;
  */
 export interface FluidezQuadro {
   chuva: number;
-  criatura: { x: number; z: number; aneis: number; dirX: number; dirZ: number } | null;
+  criatura: { x: number; z: number; aneis: number; dirX: number; dirZ: number; porte?: number } | null;
   obstaculos: readonly ObstaculoNoCorte[];
   epicentros?: readonly EpicentroAgua[];
   /** A ponta do rastro (o corpo agora) e o relógio da água. */
@@ -258,23 +242,27 @@ export interface FluidezQuadro {
   patas?: readonly number[];
 }
 
-const rastroV = criarRastroNaTela();
+const rastroV = criarRastroNaTela(), nado = criarNado();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
   const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
+  // O Artístico fica com o V de sempre.
+  if (!aguaPlanaLigada()) suavizarBracos(rastroV);
   luzAgua.uAguaEpicentrosN.value = n;
   for (let i = 0; i < n; i++) {
     luzAgua.uAguaEpicentros.value[i].fromArray(p, i * 4);
     luzAgua.uAguaEpicentrosDir.value[i].set(info[i * 2] * DESTAQUE_RASTRO, info[i * 2 + 1]);
   }
   luzAgua.uAguaBracosCaixa.value.set(caixa[0], caixa[1], caixa[2]);
+  avancarNado(nado, f.ponta ?? null, (f.criatura?.aneis ?? 0) > 0, f.tempo ?? luzAgua.uAguaTempo.value);
+  luzAgua.uAguaNado.value.set(nado.x, nado.z, nado.quanto);
 }
 
 export function atualizarFluidezAgua(f: FluidezQuadro): void {
   luzAgua.uAguaChuva.value = clamp01(f.chuva);
   const c = f.criatura;
   if (c) {
-    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, 0);
+    luzAgua.uAguaCriatura.value.set(c.x, c.z, c.aneis, c.porte ?? 1);
     const l = Math.hypot(c.dirX, c.dirZ);
     if (l > 1e-4) luzAgua.uAguaCriaturaDir.value.set(c.dirX / l, c.dirZ / l);
     // As patas só valem com anéis (o shader as lê dentro de `uAguaCriatura.z > 0`).
@@ -707,7 +695,7 @@ ${VERTICE_CORREDEIRA}#endif
       .replace(
         '#include <common>',
         `#include <common>
-${NO_QUADRADO}${DECLARA_AGUA_MENOR}${DECLARA_TRACO}varying vec2 vAguaXZ;
+${NO_QUADRADO}${DECLARA_AGUA_MENOR}${DECLARA_TRACO}${DECLARA_DOBRA}varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
 #ifdef BEIRA_VIVA
@@ -722,9 +710,12 @@ uniform vec3 uAguaLuz;
 uniform vec3 uAguaCeu;
 uniform vec3 uAguaRasaAntiga;
 uniform vec3 uAguaFundaAntiga;
-${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua;
+${GLSL_CORES_DA_AGUA}${GLSL_ACIMA_DO_LEITO}varying vec3 vTintaAgua;
 // A cor da água deste ponto (aguaCores), e o reflexo e o brilho dela.
 mat3 aguaAqui;
+// Quanto a água é das que ficam como são, a turva e a poça de chuva, e a fundura a mais das outras (aguaAMais).
+float aguaDeSempre = 0.0;
+float fundaAMais = 0.0;
 vec2 aguaEspelha;
 #ifdef BEIRA_POCA
 uniform mat3 uAguaPoca;
@@ -757,8 +748,6 @@ uniform float uAguaBrilho;
 uniform float uAguaRaioSol;
 uniform float uAguaRaioLua;
 float aguaEspumaLinha = 0.0;
-// B45d: a parte da espuma que é o risco da correnteza (a cor dele é suavizada).
-float aguaRiscosLinha = 0.0;
 varying float vMargemAgua;
 varying float vProfAgua;
 varying vec4 vFluxoAgua;
@@ -772,6 +761,7 @@ uniform float uAguaChuvaCamadas;
 uniform float uAguaMarolas;
 uniform vec4 uAguaCriatura;
 uniform vec2 uAguaCriaturaDir;
+uniform vec3 uAguaNado;
 uniform vec4 uAguaEpicentros[${MAX_EPICENTROS_AGUA}];
 uniform float uAguaEpicentrosN;
 uniform vec2 uAguaEpicentrosDir[${MAX_EPICENTROS_AGUA}];
@@ -836,9 +826,10 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
 #endif
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
 }
-${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}#ifndef AGUA_MENOR
-#ifdef ${CHAVE_DO_TRACO}
-${GLSL_TRACO}#endif
+${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}#ifdef ${CHAVE_DO_TRACO}
+${GLSL_TRACO}#ifndef AGUA_MENOR
+${GLSL_DOBRA}vec4 rastroNovo = vec4(0.0);
+#endif
 #endif
 uniform vec3 uAguaBracosCaixa;
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
@@ -921,17 +912,32 @@ ${GLSL_CORPO_REFLETIDO}`,
         `#include <color_fragment>
   {
     float cobertura = diffuseColor.a;
-    // A profundidade sai da posição da cor na reta codificada na malha e
-    // escolhe entre a cor rasa e a funda da paleta.
+    // A profundidade escolhe entre a cor rasa e a funda da paleta. Na poça e no Artístico ela sai da posição da
+    // cor na reta codificada na malha; no resto, é a que se vê.
     vec3 eixoAgua = uAguaFundaAntiga - uAguaRasaAntiga;
     float profCor = clamp(dot(diffuseColor.rgb - uAguaRasaAntiga, eixoAgua) / max(1e-5, dot(eixoAgua, eixoAgua)), 0.0, 1.0);
     aguaAqui = aguaCores(vTintaAgua.xy);
-    aguaEspelha = vec2(uAguaReflexo, uAguaBrilho);
+    // A turva espelha um pouco mais o céu que as outras.
+    aguaEspelha = vec2(uAguaReflexo * (1.0 + 0.25 * clamp(vTurvoAgua, 0.0, 1.0)), uAguaBrilho);
 #ifdef BEIRA_POCA
     aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;
     aguaEspelha = mix(aguaEspelha, uAguaPocaEspelha, vTintaAgua.z);
 #endif
     diffuseColor.rgb = mix(aguaAqui[0], aguaAqui[1], profCor);
+#ifdef AGUA_PLANA
+#else
+    aguaDeSempre = clamp(vTurvoAgua, 0.0, 1.0);
+#ifdef BEIRA_POCA
+    aguaDeSempre = max(aguaDeSempre, vTintaAgua.z);
+#endif
+    float fundura = max(vProfAgua, 0.0);
+    if (aguaDeSempre < 1.0) fundaAMais = (1.0 - aguaDeSempre) * aguaAMais(fundura, vAguaXZ);
+#ifdef BEIRA_POCA
+    diffuseColor.rgb = mix(aguaCorpo(aguaAqui, fundura + fundaAMais), diffuseColor.rgb, vTintaAgua.z);
+#else
+    diffuseColor.rgb = aguaCorpo(aguaAqui, fundura + fundaAMais);
+#endif
+#endif
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
     float recorte = 1.0;
@@ -1027,29 +1033,14 @@ ${GLSL_CORPO_REFLETIDO}`,
 #else
       const float brava = 0.0;
 #endif
-      // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
+      // Água branca onde o nível cai rápido (declive na malha); na correnteza mansa, nada.
       // R48: na corredeira cheia quem faz a espuma são as cristas.
-      if (rio > 0.001 && brava < 0.999) {
-        // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
-        // com a água, mais vivas quanto mais rápida.
-        float corr = vFluxoAgua.w;
-#ifdef AGUA_PLANA
-        // Os riscos dela são outros (COR_DA_AGUA_PLANA); daqui, só a água branca.
-        float r1 = corr > 0.01 ? aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0) : 0.5;
-        const float riscos = 0.0;
-#else
+      float corr = vFluxoAgua.w;
+      if (rio > 0.001 && corr > 0.01 && brava < 0.999) {
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
-        float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
-                       (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
-#endif
-        // Corredeira: água branca onde o nível cai rápido (declive na malha).
-        float branca = 0.0;
-        if (corr > 0.01) {
-          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
-          branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
-        }
-        espumaFluxo = max(riscos, branca) * rio * (1.0 - 0.55 * brava);
-        aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+        float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
+        float branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
+        espumaFluxo = branca * rio * (1.0 - 0.55 * brava);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
@@ -1067,13 +1058,15 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         // quatro patas (ossos do modelo), discretos; no Natural o traço contorna o corpo.
         vec2 rel = vAguaXZ - uAguaCriatura.xy;
         vec2 p = vec2(dot(rel, uAguaCriaturaDir), dot(rel, vec2(-uAguaCriaturaDir.y, uAguaCriaturaDir.x)));
-        float borda = (length(p / vec2(0.5, 0.22)) - 1.0) * 0.22;
+        float porte = uAguaCriatura.w, borda = (length(p / (vec2(0.5, 0.22) * porte)) - 1.0) * 0.22 * porte;
         float patas = min(min(length(vAguaXZ - uAguaPatas[0].xy), length(vAguaXZ - uAguaPatas[0].zw)),
                           min(length(vAguaXZ - uAguaPatas[1].xy), length(vAguaXZ - uAguaPatas[1].zw))) - 0.06;
         float curto = max(aguaAneisContato(borda, uAguaTempo, 1.0, 0.16), aguaAneisContato(patas, uAguaTempo, 1.2, 0.14));
         float largo = aguaAneisContato(length(rel) - 0.5, uAguaTempo, 0.45, 2.4);
 #ifdef ${CHAVE_DO_TRACO}
-        tracoObjeto = min(tracoObjeto, aguaTracoContato(borda, 0.22, uAguaCriatura.z));
+        tracoCorpo = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z);
+        // Nadando, encolhe para dentro do corpo: somar distância encheria o miolo de branco ao parar.
+        tracoContorno = aguaTracoContato(borda, 0.22 * porte, uAguaCriatura.z * (1.0 - uAguaNado.z));
 #endif
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
@@ -1088,7 +1081,7 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
 ${PEDRA_NA_CORREDEIRA}#endif
 ${LACO_OBSTACULOS}#ifdef BEIRA_VIVA
 ${ESPUMA_DA_CORREDEIRA}#endif
-      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+${FECHA_DOBRA}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
   }`,
       )
@@ -1100,10 +1093,15 @@ ${ESPUMA_DA_CORREDEIRA}#endif
   // Vista: na ortográfica a direção de visão é uma só (a do quadro).
   vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;
   vec3 normalAgua = vec3(
-    0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo * 1.0),
+    0.07 * sin(vAguaXZ.x * 0.98 + vAguaXZ.y * 0.46 - uAguaTempo * 0.6),
     1.0,
-    0.045 * sin(vAguaXZ.x * 0.9 - vAguaXZ.y * 1.6 + uAguaTempo * 0.72)
+    0.058 * sin(vAguaXZ.x * 0.52 - vAguaXZ.y * 0.93 + uAguaTempo * 0.45)
   );
+  // Na água turva e na poça a onda é mais curta e viva.
+  if (aguaDeSempre > 0.0) normalAgua.xz = mix(normalAgua.xz, vec2(
+    0.055 * sin(vAguaXZ.x * 1.7 + vAguaXZ.y * 0.8 - uAguaTempo),
+    0.045 * sin(vAguaXZ.x * 0.9 - vAguaXZ.y * 1.6 + uAguaTempo * 0.72)
+  ), aguaDeSempre);
   // A4: terceira direção não comensurável quebra a repetição das duas ondas;
   // só a normal muda. Mantém a ondulação pequena da refração e do R2 nítido.
   float ondaCurta = sin(dot(vAguaXZ, vec2(-2.63, 1.17)) - uAguaTempo * 1.23);
@@ -1125,19 +1123,23 @@ ${LUZ_DA_CORREDEIRA}#endif
     // A6: a lama em suspensão do pântano absorve muito mais (e mais o azul):
     // o leito some logo abaixo da superfície e o pouco que aparece é pardo.
     float turvo = clamp(vTurvoAgua, 0.0, 1.0);
-    vec3 transm = exp(-mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) * (profAgua / max(0.35, vistaAgua.y)));
-    // Cáusticas: a rede clara no leito raso e só com luz; some no fundo.
+    vec3 absorve = mix(aguaAqui[2], uAguaAbsorcaoTurva, turvo) / max(0.35, vistaAgua.y);
+    vec3 transm = exp(-absorve * (profAgua + fundaAMais));
+    // Cáusticas: a rede clara no leito raso e só com luz; some no fundo, e na poça vai mais longe.
     // Uma textura de células de 128² que repete a cada ~3,3 u, lida duas vezes
     // em escalas e derivas diferentes: o mínimo das duas dá linhas finas que se
     // cruzam e mudam devagar. A onda entorta as duas leituras.
-    vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
-    float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
-    float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
-    float causticaRede = min(1.0, min(k1, k2) * 1.5);
-    float caustica = causticaRede *
-                     smoothstep(0.01, 0.05, profAgua) * (1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua)) *
+    // Onde ela não chega, e é quase todo o lago, a textura nem se lê.
+    float caustica = smoothstep(0.01, 0.05, profAgua) * mix(0.4 * (1.0 - smoothstep(0.08, 0.22, profAgua)), 1.0 - 0.6 * smoothstep(0.2, 0.6, profAgua), aguaDeSempre) *
                      uAguaCausticas * luzSuperficie * (1.0 - 0.5 * clamp(aguaRastroPresenca, 0.0, 1.0)) *
                      (1.0 - turvo);
+    if (NO_QUADRADO(caustica) > 0.0) {
+      vec2 pn = vAguaXZ * 0.3 + normalAgua.xz * 0.18;
+      float k1 = texture2D(tAguaCaustica, pn + vec2(uAguaTempo * 0.021, uAguaTempo * 0.013)).r;
+      float k2 = texture2D(tAguaCaustica, pn * 1.37 + vec2(-uAguaTempo * 0.017, uAguaTempo * 0.019) + 0.37).r;
+      float causticaRede = min(1.0, min(k1, k2) * 1.5);
+      caustica *= causticaRede;
+    }
     vec3 corpoAgua = outgoingLight;
     float alfaAgua = 1.0;
 #ifdef AGUA_MENOR
@@ -1145,6 +1147,12 @@ ${LUZ_DA_CORREDEIRA}#endif
     kFundo = transm * (1.0 + caustica * 0.65);
     outgoingLight = corpoAgua * (1.0 - transm);
 #else
+#ifdef ${CHAVE_DO_TRACO}
+    {
+      vec2 andaN = vec2(dFdx(dobraN), dFdy(dobraN)), andaP = fwidth(vAguaXZ);
+      rastroNovo = aguaRastro(dobraN, dobraForca, trilhaForca, andaN, max(andaP.x, andaP.y), vAguaXZ, vFluxoAgua.xyz, uAguaTempo);
+    }
+#endif
     if (uAguaRefracao > 0.5) {
       // Refração: o leito (a cena opaca, copiada antes da 1ª lâmina) visto
       // através da superfície ondulada; o desvio cresce com a profundidade.
@@ -1154,9 +1162,12 @@ ${LUZ_DA_CORREDEIRA}#endif
       // água ao lado, um vulto ondulando no contorno dele.
       vec2 desvio = normalAgua.xz * uAguaRefracaoForca * clamp(profAgua * 5.0, 0.0, 1.0);
       vec2 uvFundo = gl_FragCoord.xy / uAguaTela;
-      vec4 fundoAqui = texture2D(tAguaFundo, uvFundo);
-      vec4 fundoDesv = texture2D(tAguaFundo, uvFundo + desvio);
-      vec3 fundo = mix(fundoAqui.rgb, fundoDesv.rgb, step(fundoAqui.a, 0.5) * step(fundoDesv.a, 0.5));
+#ifdef ${CHAVE_DO_TRACO}
+      desvio += rastroNovo.xy / uAguaTela;
+#endif
+      vec4 atras = aguaAtras(tAguaFundo, uAguaTela, uvFundo, desvio);
+      float acima = aguaAcima(atras.a);
+      vec3 fundo = acima > ${ACIMA_MINIMO} && fundaAMais > 0.0 ? aguaAcimaDoLeito(atras.rgb, acima, absorve * fundaAMais, corpoAgua) : atras.rgb;
       fundo *= 1.0 + caustica * 0.65;
       outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
     } else {
@@ -1174,13 +1185,8 @@ ${LUZ_DA_CORREDEIRA}#endif
     // clara (ESPUMA_BRILHO); a forma e a cobertura não mudam.
     vec3 corEspuma = mix(uAguaEspuma, vec3(dot(uAguaEspuma, vec3(0.2126, 0.7152, 0.0722))), ${ESPUMA_BRANCA.toFixed(2)})
       * mix(irradAgua, cinza, ${ESPUMA_BRANCA.toFixed(2)}) * ${ESPUMA_BRILHO.toFixed(2)};
-    // B45d: o risco orgânico da correnteza (onde ele é a espuma do pixel)
-    // vai para o meio-termo entre a espuma e a água (RISCOS_SUAVE).
-    float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
-    soRisco *= soRisco;
-    corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
 #ifdef AGUA_MENOR
-    kFundo *= mix(1.0, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco, aguaEspumaLinha);
+    kFundo *= 1.0 - aguaEspumaLinha;
 #endif
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
@@ -1211,10 +1217,10 @@ ${LUZ_DA_CORREDEIRA}#endif
         float crista = 0.5 + 0.5 * sin(fase);
         crista *= crista; crista *= crista;
         marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;
-        refletido *= 1.0 + 0.12 * marolaLago;
+        refletido *= 1.0 + mix(0.22, 0.12, aguaDeSempre) * marolaLago;
       }
     }
-    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
+    float forcaRef = clamp(fresnelRef * aguaEspelha.x * (1.0 + mix(0.75, 0.45, aguaDeSempre) * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
@@ -1242,12 +1248,14 @@ ${LUZ_DA_CORREDEIRA}#endif
   // No alvo menor quem o risca é a lâmina que compõe, no pixel cheio.
   {
     float traco = aguaTraco(tracoMargem, tracoObjeto, fwidth(vec2(tracoMargem, tracoObjeto)), vAguaXZ, uAguaTempo);
+    vec2 andaP = fwidth(vAguaXZ);
 #ifdef BEIRA_VIVA
-    traco *= aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
+    float onde = aguaTracoOnde(vFluxoAgua.w, vCorredeira.z, vTurvoAgua, 0.0);
 #else
-    traco *= aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
+    float onde = aguaTracoOnde(vFluxoAgua.w, 0.0, vTurvoAgua, vTintaAgua.z);
 #endif
-    outgoingLight = mix(outgoingLight, aguaCorDoTraco(uAguaLuz), ${FORCA_DO_TRACO} * traco);
+    traco = max(traco, aguaFios(tracoMargem, onde, vAguaXZ, vFluxoAgua.xyz, uAguaTempo, max(andaP.x, andaP.y))) * onde;
+    outgoingLight = mix(outgoingLight * (1.0 - rastroNovo.z), aguaCorDoTraco(uAguaLuz), ${FORCA_DO_TRACO} * max(traco, rastroNovo.w));
   }
 #endif
 #endif
