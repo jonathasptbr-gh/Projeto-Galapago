@@ -22,14 +22,41 @@ describe('a ciperácea macia', () => {
     expect(pior).toBeLessThan(0.45);
   });
 
-  it.each(SEMENTES)('semente %i: de longe ela cobre quase o mesmo que de perto', (semente) => {
+  it.each(SEMENTES)('semente %i: folha, haste e flor acabam redondas, sem bico nem fio de um texel', (semente) => {
+    const t = texturaBeira(semente);
+    const cheio = (x: number, y: number): boolean => t.dados[(y * t.largura + CARTAO_CIPERACEA * L + x) * 4 + 3] / 255 > ALFA_BEIRA;
+    // Bico ou fio é o que não cabe em nenhum quadrado de 2 × 2 da planta: uns 10 no encontro das folhas, 40 com ponta aguda.
+    let fio = 0;
+    for (let y = 1; y < L - 1; y++) for (let x = 1; x < L - 1; x++) {
+      if (cheio(x, y) && ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([i, j]) =>
+        cheio(x + i, y + j) && cheio(x + i + 1, y + j) && cheio(x + i, y + j + 1) && cheio(x + i + 1, y + j + 1))) fio++;
+    }
+    expect(fio).toBeLessThan(25);
+  });
+
+  it.each([...SEMENTES, 1, 2, 3, 4, 5, 6])('semente %i: de longe a haste segue inteira até a flor, e a planta cobre o de perto', (semente) => {
     const niveis = mipsDaBeira(texturaBeira(semente)), G = 128;
-    const cobre = niveis.slice(0, 4).map((n) => {
-      let c = 0;
-      for (let i = 0; i < G * G; i++) if (alfaNoNivel(n, (CARTAO_CIPERACEA + ((i % G) + 0.5) / G) / BEIRA_COLUNAS, (Math.floor(i / G) + 0.5) / G) > ALFA_BEIRA) c++;
-      return c / (G * G);
+    const area = [0, 0.8, 1, 1.6, 2].map((lod) => {
+      // O que passa do corte entre dois níveis, como a GPU lê; e o que dele se alcança a partir do pé.
+      const a = Math.floor(lod), f = lod - a, planta = new Uint8Array(G * G), fila: number[] = [];
+      let total = 0;
+      for (let i = 0; i < G * G; i++) {
+        const u = (CARTAO_CIPERACEA + ((i % G) + 0.5) / G) / BEIRA_COLUNAS, v = (Math.floor(i / G) + 0.5) / G;
+        if (alfaNoNivel(niveis[a], u, v) * (1 - f) + alfaNoNivel(niveis[a + 1], u, v) * f <= ALFA_BEIRA) continue;
+        planta[i] = 1; total++;
+        if (i < G) { planta[i] = 2; fila.push(i); }
+      }
+      while (fila.length) {
+        const i = fila.pop()!, x = i % G;
+        for (const k of [i - G, i + G, x ? i - 1 : -1, x < G - 1 ? i + 1 : -1]) if (planta[k] === 1) { planta[k] = 2; fila.push(k); }
+      }
+      let alto = 0, solta = 0;
+      for (let i = Math.floor(G * 0.62) * G; i < G * G; i++) if (planta[i]) { alto++; if (planta[i] === 1) solta++; }
+      expect(alto, `lod ${lod}`).toBeGreaterThan(200);
+      expect(solta / alto, `lod ${lod}`).toBeLessThan(0.1);
+      return total;
     });
-    for (const c of cobre) expect(Math.abs(c / cobre[0] - 1)).toBeLessThan(0.12);
+    for (const c of area) expect(Math.abs(c / area[0] - 1)).toBeLessThan(0.2);
   });
 
   it.each(SEMENTES)('semente %i: folha verde-azulada, que não se confunde com o capim, e flor laranja no alto', (semente) => {
