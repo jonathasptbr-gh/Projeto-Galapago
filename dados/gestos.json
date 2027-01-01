@@ -1,5 +1,5 @@
 {
- "_leia": "No caminho, um dedo faz tudo e dois só mexem na câmera. `limiares`: até `toque_max_px` do ponto em que tocou, o dedo é toque ou segurar (`toque_max_ms`, `segurar_min_ms`); passando de `desenho_min_px`, desenha o caminho, desde o toque. O dedo que para de desenhar por `segurar_min_ms`, com pouco caminho pela frente (`rota.curto_px`, em acoes.json), também segura. `toque_duplo_*`: a janela e a distância do segundo toque. `desenho_min_ms` e `desenho_parado_ms`: quando a câmera lenta do desenho entra e solta (`planejamento.escala_tempo`). `joystick`: do centro, que nasce onde o dedo tocou e o segue, até `raio_mm`, do `passo` (fração do trote) ao trote. `mapa`: a ação do toque duplo e do segurar; o toque e o caminho o jogo trata direto. O resto está em docs/guias/criatura.md, em Gestos e traço.",
+ "_leia": "No caminho, um dedo faz tudo e dois só mexem na câmera. `limiares`: até `toque_max_px` do ponto em que tocou, o dedo é toque ou segurar (`toque_max_ms`, `segurar_min_ms`); passando de `desenho_min_px`, desenha o caminho, desde o toque. O dedo que para de desenhar por `segurar_min_ms`, com pouco caminho pela frente (`rota.curto_px`, em acoes.json), também segura. `toque_duplo_*`: a janela e a distância do segundo toque. `desenho_min_ms` e `desenho_parado_ms`: quando a câmera lenta do desenho entra e solta (`planejamento.escala_tempo`). `joystick`: do centro, que nasce onde o dedo tocou e o segue, até `raio_mm`, do `passo` (fração do trote) ao trote; `virada`: o dedo que volta contra o rumo, a menos de `leque_graus` dele, `recuo_mm` ou mais a `mm_s` ou mais, troca o lado na hora. `mapa`: a ação do toque duplo e do segurar; o toque e o caminho o jogo trata direto. O resto está em docs/guias/criatura.md, em Gestos e traço.",
  "limiares": {
   "toque_max_px": 16,
   "toque_max_ms": 260,
@@ -12,7 +12,12 @@
  },
  "joystick": {
   "raio_mm": 12,
-  "passo": 0.25
+  "passo": 0.25,
+  "virada": {
+   "recuo_mm": 4,
+   "mm_s": 80,
+   "leque_graus": 30
+  }
  },
  "planejamento": {
   "escala_tempo": 0.35
