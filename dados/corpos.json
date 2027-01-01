@@ -64,7 +64,7 @@
     },
     "escala": 0.94, "recuo_m": 0.32, "dobra_macia": 46,
     "peles": {
-      "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "ventre": "#ebe4e0", "manta": "#f1ece8", "mancha": "#f7f3f0", "ponta": "#e2d8d3", "pele": "#e6dcd7", "focinho": "#6e4248", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#6d4a4e", "boca": "#8a4a50", "neve": "#fdfdff" }
+      "albino": { "corpo": "#fbf8f5", "dorso": "#ffffff", "ventre": "#ebe4e0", "manta": "#f1ece8", "mancha": "#f7f3f0", "ponta": "#e2d8d3", "pele": "#e6dcd7", "focinho": "#6e4248", "olho": "#5a1020", "brilho": "#ffffff", "casco": "#6d4a4e", "neve": "#fdfdff" }
     },
     "marchas": {
       "andar": { "passada_m": 0.84, "apoio": 0.62, "alto_m": 0.12, "ciclo_s": 1.4 },

@@ -65,11 +65,13 @@ export class CorpoAnimal {
   private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, shadowSide: THREE.FrontSide });
   private readonly realce = { value: DADOS.realce };
   private readonly pernas: readonly Perna[];
+  private readonly quatro: boolean;
   private readonly semNeve = new THREE.Color('#ffffff');
   private readonly comNeve: THREE.Color;
 
-  constructor(readonly codigo: string, forma: Pick<Forma, 'juntas' | 'molde' | 'pernas'>, dados: DadosDaForma) {
+  constructor(readonly codigo: string, forma: Pick<Forma, 'juntas' | 'molde' | 'pernas' | 'quatro'>, dados: DadosDaForma) {
     this.pernas = forma.pernas ?? [];
+    this.quatro = !!forma.quatro;
     const nomes = Object.keys(forma.juntas), juntas: Record<string, THREE.Bone> = {};
     this.comNeve = new THREE.Color(dados.peles.albino.neve);
     this.descanso = Object.fromEntries(nomes.map((n) => {
@@ -143,11 +145,11 @@ export class CorpoAnimal {
     this.juntas[pe].quaternion.copy(_pai.invert()).multiply(_q.setFromEuler(_e.set(giro, 0, 0)));
   }
 
-  /** A junta leva a seguinte, que no descanso está em `filha`, para o rumo `dir` (espaço da malha), com o z o mais à frente que der. */
+  /** A junta leva a seguinte, que no descanso está em `filha`, para o rumo `dir` (espaço da malha), com o z o mais à frente que der; nas quatro patas, com o x o mais de lado: a perna que passa deitada não gira sobre si. */
   private apontar(o: THREE.Object3D, pai: THREE.Quaternion, dir: THREE.Vector3, filha: THREE.Vector3): void {
     _y.copy(dir).negate();
-    _z.set(0, 0, 1).addScaledVector(_y, -_y.z).normalize();
-    _x.crossVectors(_y, _z);
+    if (this.quatro) _z.crossVectors(_x.set(1, 0, 0).addScaledVector(_y, -_y.x).normalize(), _y);
+    else _x.crossVectors(_y, _z.set(0, 0, 1).addScaledVector(_y, -_y.z).normalize());
     _q.setFromRotationMatrix(_m2.makeBasis(_x, _y, _z));
     // Num molde já dobrado (o jarrete), a filha não está a prumo da junta.
     o.quaternion.copy(pai).invert().multiply(_q).multiply(_q.setFromUnitVectors(_x.copy(filha).normalize(), _y.set(0, -1, 0)));

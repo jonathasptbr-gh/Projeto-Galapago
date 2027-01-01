@@ -190,8 +190,9 @@ export class SomJogo {
   }
 
   /** AU1b: o roçar leve de mato (o som de folhas, lento e abafado). */
-  private rocar(pos: Ponto3, volume: number): void {
-    this.golpe(DEFS_SOM.passos.rocar, pos, volume, 0.08);
+  private rocar(pos: Ponto3, volume: number, taxa = 1): void {
+    const d = DEFS_SOM.passos.rocar;
+    this.golpe(taxa === 1 ? d : { ...d, taxa: d.taxa * taxa }, pos, volume, 0.08);
     this.rocares++;
   }
 
@@ -296,7 +297,7 @@ export class SomJogo {
     if (bate) {
       const chao = e.chao();
       // Atravessando um arbusto no seco o passo vira um roçar leve; fora dele, o passo quase calado.
-      if (chao?.arbusto && chao.profAgua < P.limiar.agua_prof) this.rocar(cri, R.volume);
+      if (chao?.arbusto && chao.profAgua < P.limiar.agua_prof) this.rocar(cri, R.volume * (e.passada?.ganho ?? 1), e.passada?.taxa);
       else if (chao) this.passo(escolherPasso(chao, P.limiar), cri, (e.correndo ? P.volume_correndo : P.volume) * (e.passada?.ganho ?? 1), e.passada?.taxa);
     }
     // --- o contato (esbarrão, empurrão, pulo automático): um roçar, com pausa.

@@ -74,6 +74,9 @@ export class AtorDeForma implements Ator {
   private posta: Pose;
   /** Quanto as patas já vão em linha, em cima do tronco (0 a 1). */
   private emLinha = 0;
+  /** Quanto as patas já vão no chão de cada uma (0 a 1), e quanto cada uma sobe até ele. */
+  private firmes = 1;
+  private degraus: number[] = [];
   /** Quanto andou no chão desde a última marca (m). */
   private semMarca = 0;
   /** Corre, ou ainda vai no embalo da corrida. O embalo de um bote não é dela. */
@@ -104,7 +107,7 @@ export class AtorDeForma implements Ator {
 
   /** De asa aberta, a envergadura. */
   comprimento(): number { return this.largo; }
-  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, agora: this.forma.pose('parado', 0, {}) }); }
+  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, emLinha: 0, firmes: 1, degraus: [], agora: this.forma.pose('parado', 0, {}) }); }
   adiante(): number { return this.longo / 2 - this.recuo * this.dados.escala; }
   soltar(): void {}
 
@@ -141,21 +144,25 @@ export class AtorDeForma implements Ator {
     this.corpo.aplicar(this.posta);
     this.abrirMato(m);
     if (!m.noChao) return [];
-    if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => { const f = typeof fase === 'number' ? fase : fase[nome as Andar]; return volta(this.fase - f) < volta(faseAntes - f); }).map((p) => this.marcaDoPe(m, p));
-    return this.pousou(m, antes, faseAntes, marcha) ? [this.marca(m)] : [];
+    if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => { const f = typeof fase === 'number' ? fase : fase[nome as Andar]; const [de, ate] = m.recua ? [this.fase, faseAntes] : [faseAntes, this.fase]; return volta(ate - f) < volta(de - f); }).map((p) => this.marcaDoPe(m, p));
+    if (!this.pousou(m, antes, faseAntes, marcha)) return [];
+    return forma.quatro ? forma.pisa!.map((p) => this.marcaDoPe(m, p)) : [this.marca(m)];
   }
 
   /** A pose de agora com cada pata no chão que tem embaixo: o corpo se deita no plano das quatro, e o chão não é plano. Em cima do tronco, elas vão quase em linha. */
   private noChaoDelas({ dt, chaoEm, ar, nada }: Movimento): Pose {
-    const { agora, forma, recuo, root, dados: { escala } } = this;
+    const { agora, forma, recuo, root, degraus, dados: { escala } } = this;
     if (!forma.quatro) return agora;
-    this.emLinha = clamp(this.emLinha + (chaoEm || nada ? -dt : dt) / TROCA_S, 0, 1);
     const pisam = !!chaoEm && !nada && ar <= 0;
-    if (!pisam && !this.emLinha) return agora;
+    this.firmes = clamp(this.firmes + (pisam ? dt : -dt) / TROCA_S, 0, 1);
+    this.emLinha = clamp(this.emLinha + (chaoEm || nada ? -dt : dt) / TROCA_S, 0, 1);
+    if (!this.firmes && !this.emLinha) return agora;
     root.updateMatrixWorld(true);
-    const patas = forma.pernas!.map(({ pe }): [string, Junta] => {
+    const patas = forma.pernas!.map(({ pe }, i): [string, Junta] => {
       const { d = [0, 0, 0], g } = agora[pe] ?? {}, lado = d[0] * (1 - NO_TRONCO * this.emLinha), { x, y, z } = root.localToWorld(_p.set(lado, 0, d[2] - recuo));
-      return [pe, { g, d: [lado, d[1] + (pisam ? clamp((chaoEm(x, z) - y) / escala, -PATA_ALCANCA, PATA_ALCANCA) : 0), d[2]] }];
+      // Fora do chão, o degrau que ela tinha some aos poucos; de volta, chega aos poucos.
+      if (pisam) degraus[i] = clamp((chaoEm(x, z) - y) / escala, -PATA_ALCANCA, PATA_ALCANCA);
+      return [pe, { g, d: [lado, d[1] + (degraus[i] ?? 0) * this.firmes, d[2]] }];
     });
     return { ...agora, ...Object.fromEntries(patas) };
   }
