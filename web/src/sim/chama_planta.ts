@@ -42,12 +42,14 @@ export class PlantasEmChamas {
     for (const a of arvores) por({ x: a.x, z: a.z, raio: clamp(0.72 * a.raio * COPA_NO_AR * (a.largura ?? 1), 0.8, 2.6), alto: alturaDaArvore(a), arvore: true, camada: 'arvore' });
   }
 
-  /** Quanto de luz e de fumaça a planta de cada célula soma, em `para`. */
-  brilho(f: Fonte, para: Float32Array): void {
+  /** Quanto de luz e de fumaça a planta de cada célula soma, em `para`, e a base que o arbusto acende no chão, em `sob`; a árvore arde no corpo dela, sem base. */
+  brilho(f: Fonte, para: Float32Array, sob: Float32Array): void {
     para.fill(0);
+    sob.fill(0);
     for (const [i, l] of this.porCelula) for (const v of l) {
       const r = restaDaCamada(f, v.camada, i);
       if (f.calor[i] > 0 && r > 0) para[i] += f.calor[i] * (v.arvore ? 5 * partesDaArvore(1 - r).copa + 0.6 : 1.4 * v.raio) * smoothstep(0, 0.3, r);
+      if (v.camada === 'arbusto' && f.calor[i] > 0) sob[i] = Math.max(sob[i], smoothstep(0.1, 0.5, f.calor[i]) * smoothstep(0, 0.35, r) * clamp(0.45 + 0.55 * v.raio, 0.5, 1));
     }
   }
 
@@ -73,22 +75,23 @@ export class PlantasEmChamas {
         if (!v.arvore) {
           const forca = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.4, r), quantas = Math.round(clamp(3 + 5 * v.raio, 4, 10));
           for (let k = 0; k < quantas; k++) {
-            const a = 2.4 * k + 6.28 * s(0), d = v.raio * 0.72 * Math.sqrt((k + 0.4) / quantas), meio = 1 - 0.5 * (d / v.raio);
+            const a = 2.4 * k + 6.28 * s(0), d = v.raio * 0.72 * Math.sqrt((k + 0.4) / quantas) * (0.45 + 0.55 * forca), meio = 1 - 0.5 * (d / v.raio);
             lingua(v.x + d * Math.cos(a), y0 + v.alto * (0.05 + 0.3 * s(k * 3 + 1)) * meio, v.z + d * Math.sin(a), (0.24 + 0.16 * s(k * 3 + 2)) * (0.75 + 0.4 * v.raio), (0.45 + 0.8 * v.alto * meio) * (0.55 + 0.6 * s(k * 3 + 3)) * (0.35 + 0.65 * forca), forca * (0.75 + 0.25 * meio), FEITIO.arbusto, s(k * 3 + 4));
           }
           continue;
         }
-        const foi = 1 - r, { tronco, copa } = partesDaArvore(foi), quente = smoothstep(0.1, 0.5, calor), sobe = v.alto * 0.5 * smoothstep(-0.02, 0.08, foi);
+        // No fim o fogo se recolhe em vez de se partir: no tronco desce e fica junto; na copa apaga língua a língua, e as que restam se fecham nos galhos.
+        const foi = 1 - r, { tronco } = partesDaArvore(foi), quente = smoothstep(0.1, 0.5, calor) * smoothstep(0, 0.07, r), sobe = v.alto * 0.5 * smoothstep(-0.02, 0.08, foi) * (0.03 + 0.97 * tronco ** 3), nua = smoothstep(0.5, 0.8, foi), casca = 0.1 + 0.022 * v.alto;
         for (let k = 0; k < 6; k++) {
-          const t = k / 6, a = 2.4 * k + 6.28 * s(7), d = 0.16 * (1 - 0.4 * t);
-          lingua(v.x + d * Math.cos(a), y0 + sobe * t, v.z + d * Math.sin(a), 0.17 + 0.16 * (1 - t) * (0.5 + s(k + 60)), (0.55 + 0.55 * s(k + 40)) * (0.5 + 0.5 * tronco), quente * tronco * (1 - 0.3 * t), FEITIO.tronco, s(k + 50));
+          const t = k / 6, a = 2.4 * k + 6.28 * s(7), d = casca * (1 - 0.4 * t);
+          lingua(v.x + d * Math.cos(a), y0 + sobe * t, v.z + d * Math.sin(a), 0.17 + 0.16 * (1 - t) * (0.5 + s(k + 60)), (0.55 + 0.55 * s(k + 40)) * (1.5 - 0.5 * tronco) * smoothstep(0, 0.07, r), quente * (0.5 + 0.5 * tronco) * (1 - 0.3 * t), FEITIO.tronco, s(k + 50));
         }
         const quantas = Math.round(clamp(13 * v.raio, 14, 30));
         for (let k = 0; k < quantas; k++) {
           // Em volta da copa, de baixo para cima: a de baixo pega antes.
-          const h = (k + 0.5) / quantas, a = 2.4 * k + 6.28 * s(8), d = v.raio * 1.05 * Math.sqrt(Math.max(0.08, 1 - (1.7 * h - 0.7) ** 2)) * (0.55 + 0.45 * s(k + 80));
-          const pega = copa * smoothstep(h * 0.12, 0.05 + h * 0.15, foi);
-          lingua(v.x + d * Math.cos(a), y0 + v.alto * (0.4 + 0.46 * h), v.z + d * Math.sin(a), (0.3 + 0.24 * s(k + 100)) * (0.6 + 0.25 * v.raio), v.alto * (0.14 + 0.15 * s(k + 120)) * (1.1 - 0.45 * h) * (0.45 + 0.55 * pega), quente * pega, FEITIO.copa, s(k + 140));
+          const h = (k + 0.5) / quantas, a = 2.4 * k + 6.28 * s(8), d = v.raio * 1.05 * Math.sqrt(Math.max(0.08, 1 - (1.7 * h - 0.7) ** 2)) * (0.55 + 0.45 * s(k + 80)) * (1 - 0.65 * nua), fica = 0.5 + 0.42 * s(k + 160);
+          const pega = smoothstep(0.03, 0.13, foi) * smoothstep(h * 0.12, 0.05 + h * 0.15, foi) * (1 - smoothstep(fica, fica + 0.08, foi));
+          lingua(v.x + d * Math.cos(a), y0 + v.alto * (0.4 + 0.46 * h * (1 - 0.3 * nua)), v.z + d * Math.sin(a), (0.3 + 0.24 * s(k + 100)) * (0.6 + 0.25 * v.raio), v.alto * (0.14 + 0.15 * s(k + 120)) * (1.1 - 0.45 * h) * (1 - 0.45 * nua) * (0.45 + 0.55 * pega), quente * pega, FEITIO.copa, s(k + 140));
         }
       }
     }

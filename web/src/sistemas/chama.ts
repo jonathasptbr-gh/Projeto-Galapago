@@ -52,7 +52,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     const arvores = jogo.corte.dePe(jogo.cena.vegetacao.arvores), moitas = jogo.cena.abrigosPlantas();
     plantas.lugar(grade, arvores, moitas);
     emChamas.lugar(grade, arvores, moitas);
-    emChamas.brilho(grade, c.acima);
+    emChamas.brilho(grade, c.acima, c.sob);
     c.passo(grade, plantas, sobra, luz);
   }
 
@@ -107,8 +107,8 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
         v4.set(x + base[0], y + base[1], z + base[2], 1).applyMatrix4(PV);
         return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
       };
-      const n = emChamas.listar(grade, chao!, base, aVista, pedacos, listarChama(c, chao!, tempo, base, aVista, pedacos, vista.nivel() === INTEIRA));
-      vista.mostrar({ pedacos, nPedacos: n, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
+      const noChao = listarChama(c, chao!, tempo, base, aVista, pedacos, vista.nivel() === INTEIRA), n = emChamas.listar(grade, chao!, base, aVista, pedacos, noChao);
+      vista.mostrar({ pedacos, nPedacos: n, noChao, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
     },
   } satisfies Sistema & Record<string, unknown>;
 }

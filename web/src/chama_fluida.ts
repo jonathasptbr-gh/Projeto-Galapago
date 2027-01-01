@@ -15,10 +15,10 @@ export const VOLTA_DA_FAIXA = 3;
 export const VAGAS = [10, 8] as const;
 /** Passo fixo (s) e quantos cabem num quadro: no lento, o fogo desacelera em vez de estourar. */
 const PASSO = 1 / 30, MAX_PASSOS = 2;
-/** Passos corridos de uma vez antes do primeiro fogo. */
-const JA_FORMADA = 60;
+/** Passos até a chama nascer formada, e quantos por quadro: atrás da tela de carga, ou num piscar se o fogo já arde. */
+const JA_FORMADA = 60, POR_QUADRO = 6;
 /** Voltas da pressão: ela parte da do passo anterior, e poucas bastam. */
-const VOLTAS = 8;
+const VOLTAS = 6;
 
 // Tudo em alturas de faixa por segundo. Cada faixa: y de 0 a 1, x de 0 a VOLTA_DA_FAIXA.
 const COMUM = `precision highp float;
@@ -145,7 +145,7 @@ export function criarChamaFluida(r: THREE.WebGLRenderer) {
   malha.frustumCulled = false;
   cena.add(malha);
   const textura = { value: D[0].texture }, anterior = { value: D[1].texture }, fracao = { value: 1 };
-  let antes = -1, sobra = 0, t = 0;
+  let antes = -1, sobra = 0, t = 0, corridos = 0;
 
   const pinta = (m: THREE.RawShaderMaterial, para: THREE.WebGLRenderTarget): void => {
     malha.material = m;
@@ -173,12 +173,13 @@ export function criarChamaFluida(r: THREE.WebGLRenderer) {
     textura,
     /** O estado de um passo atrás e quanto do último já vale: o desenho mistura os dois, e o fogo não anda aos trancos. */
     anterior, fracao,
-    /** Ensaio: a captura, que pula o desenho, pede que o fluido corra de novo. */
-    esquecer(): void { antes = -1; },
-    /** Anda até `tempo` (s). Na primeira vez, corre o bastante para a chama já nascer formada. */
+    /** A GPU devolveu as texturas vazias: o fluido se forma de novo. */
+    esquecer(): void { corridos = 0; },
+    formado: (): boolean => corridos >= JA_FORMADA,
+    /** Anda até `tempo` (s). Até a chama estar formada, corre alguns passos por quadro. */
     andar(tempo: number): void {
       const guarda = r.getRenderTarget();
-      if (antes < 0) for (let i = 0; i < JA_FORMADA; i++) passo();
+      if (corridos < JA_FORMADA) for (let i = 0; i < POR_QUADRO; i++, corridos++) passo();
       else {
         sobra = Math.min(sobra + Math.max(0, tempo - antes), MAX_PASSOS * PASSO);
         for (; sobra >= PASSO - 1e-4; sobra -= PASSO) passo();

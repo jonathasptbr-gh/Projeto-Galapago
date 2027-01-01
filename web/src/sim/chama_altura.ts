@@ -30,17 +30,21 @@ export const alturaDaPlanta = (p: Pick<PlantaChao, 'raio' | 'especie'>): number 
 
 /**
  * O tamanho da chama pela altura do que queima: `vezes` × alturaᵉˣᵖ, até o `teto` da árvore. `corpo` e `rara`: entre que alturas (m) ela
- * encorpa, do capim ao arbusto, e a língua bem acima das outras aparece, do arbusto à árvore. `lingua`: a mais baixa, quanto as outras
- * variam, quanto ganham ao encorpar, e o que a mais alta soma no arbusto e na árvore.
+ * encorpa, do capim ao arbusto, e a lâmina bem acima das outras aparece, do arbusto à árvore. `lingua`, a do chão: a mais baixa (m), quanto
+ * o sorteio, o pulso, o calor e o ânimo do lugar a mudam.
  */
-export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, corpo: [0.4, 1.5], rara: [1, 4.5], lingua: { baixa: 0.4, varia: 0.75, encorpa: 0.7, somaArbusto: 0.3, somaArvore: 1.5 } } as const;
+export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, corpo: [0.4, 1.5], rara: [1, 4.5], lingua: { baixa: 0.38, sorte: [0.7, 1.3], pulso: [0.85, 0.25], calor: [0.28, 1.3], animo: 0.35 } } as const;
 /** O tamanho da chama da planta de `h` m: 0,5 no gramado, 1 no arbusto, 1,75 (o máximo) na árvore adulta. */
 export const porteDaChama = (h: number): number => Math.min(PORTE.teto, PORTE.vezes * h ** PORTE.exp);
-/** Até onde (m) a língua mais alta sobe com ânimo 1, tudo no máximo: a conta do vértice (`chama_view`). */
-export function topoDaChama(h: number): number {
-  const { baixa, varia, encorpa, somaArbusto, somaArvore } = PORTE.lingua, corpo = smoothstep(...PORTE.corpo, h);
-  return porteDaChama(h) * ((baixa + varia) * (1 + encorpa * corpo) + somaArbusto * corpo + somaArvore * smoothstep(...PORTE.rara, h)) * 1.25 * 1.05;
+/** A língua do chão mais alta que a planta de `h` m dá, com o ânimo do lugar: a conta do vértice (`chama_view`), tudo no máximo. */
+export function linguaMaisAlta(h: number, animo: number): number {
+  const { baixa, sorte, pulso, calor, animo: peso } = PORTE.lingua, soma = ([a, b]: readonly [number, number]): number => a + b;
+  return Math.max(baixa, porteDaChama(h) * soma(sorte) * soma(pulso) * soma(calor) * (1 + peso * Math.max(0, animo - 1)));
 }
+/** O véu (o quadro em pé que mostra uma língua): que parte dele a língua ocupa, até onde ele se pinta sem e com fumaça, quanto do alto sobe reto e quanto se vira para a câmera, e a meia largura por metro de língua. */
+export const VEU = { lingua: 0.45, chama: 0.58, fumaca: 0.84, reto: 0.8, vira: 0.4, largo: 0.8 } as const;
+/** Da língua de `alto` m, até onde (m) o véu dela sobe. */
+export const topoDoVeu = (alto: number): number => (alto / VEU.lingua) * VEU.fumaca;
 
 /** O fogo que a altura lê. */
 export type FonteDaAltura = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'resta' | 'carga' | 'acesas'>;
@@ -54,6 +58,8 @@ export function restaDaCamada(f: Pick<Fogo, 'resta' | 'carga' | 'acesas'>, camad
 }
 
 interface Copa { readonly alta: number; readonly raio: number }
+/** A copa da célula que arde sem árvore na lista. */
+const SOLTA: Copa = { alta: ARVORE_M.mata, raio: 1 };
 
 export class AlturaDoQueQueima {
   /** A moita, que arde com o capim, e o arbusto de cada célula (m). */
@@ -92,14 +98,24 @@ export class AlturaDoQueQueima {
     }
   }
 
-  /** A altura do que arde em cada uma das células `acesas`, em `para`. */
-  medir(f: FonteDaAltura, acesas: readonly number[], para: Float32Array): void {
-    const { largura: L, origem: [ox, oz], acesas: camadas } = f;
+  /** A altura do que arde em cada uma das células `acesas`, em `para`. `soChao`: só o capim e o mato miúdo, para quem desenha o arbusto e a árvore no corpo deles (`chama_planta`). */
+  medir(f: FonteDaAltura, acesas: readonly number[], para: Float32Array, soChao = false): void {
+    const { largura: L, altura: A, origem: [ox, oz], carga, acesas: camadas } = f;
+    const copas: number[] = [];
     for (const i of acesas) {
       let h = 0;
       if (camadas[i] & CAPIM) h = Math.max((this.capim[i] ||= this.fios(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5)) || GRAMADO_M, this.moita[i]) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
-      if (camadas[i] & ARBUSTO) h = Math.max(h, MATO_M * 0.6 * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
+      if (camadas[i] & ARBUSTO) h = Math.max(h, (soChao ? MATO_M * 0.6 : Math.max(this.arbusto[i], carga.arbusto[i] > 0.3 ? MATO_M : 0)) * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
       para[i] = h;
+      if (camadas[i] & ARVORE && !soChao) copas.push(i);
+    }
+    // A árvore arde inteira: o que queima debaixo da copa sobe com ela, mais baixo para a beira.
+    for (const i of copas) {
+      const { alta: inteira, raio } = this.arvores.get(i) ?? SOLTA, alta = inteira * smoothstep(0, 0.5, restaDaCamada(f, 'arvore', i)), x = i % L, z = Math.floor(i / L), R = Math.floor(raio);
+      for (let b = Math.max(0, z - R); b <= Math.min(A - 1, z + R); b++) for (let a = Math.max(0, x - R); a <= Math.min(L - 1, x + R); a++) {
+        const j = b * L + a, d = Math.hypot(a - x, b - z) / raio;
+        if (d < 1 && camadas[j]) para[j] = Math.max(para[j], alta * (1 - 0.65 * d * d));
+      }
     }
   }
 }
