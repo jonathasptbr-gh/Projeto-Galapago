@@ -21,7 +21,7 @@ const PASSO_S = 1 / 20;
 /** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
 
-export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo' | 'corte'>, vista = criarChamaView(jogo.pipeline)) {
+export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo' | 'corte'>, vista = criarChamaView(jogo.pipeline), flora = { asset: assetFloraAtual, copas: carregarFloraT3 }) {
   const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9));
   const plantas = new AlturaDoQueQueima((x, z) => jogo.cena.grama.alturaEm(x, z));
   const emChamas = new PlantasEmChamas();
@@ -32,7 +32,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     regra: (x, z) => jogo.fogo.fumaca(x, z),
   };
   let mapa: MapaDoVolume | null = null;
-  let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true;
+  let campo: CampoDaChama | null = null, chao: ChaoDaChama | null = null, sobra = 0, ligada = true, mexido = false;
 
   /** O campo da janela de agora, com o calor que a anterior tinha. */
   function daqui(): CampoDaChama {
@@ -50,8 +50,8 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
   let copas: ((nome: string) => ArrayLike<number> | undefined) | null = null;
   /** A malha da árvore em pé neste ponto, como o plano a desenha. */
   function desenhada(x: number, z: number): ArvoreDesenhada | null {
-    if (!copas) { void carregarFloraT3().then((t) => { const feitas = new Map<string, ArrayLike<number> | undefined>(); copas = (nome) => { if (!feitas.has(nome)) feitas.set(nome, t?.flora.malha(nome)?.v); return feitas.get(nome); }; }); return null; }
-    const asset = assetFloraAtual(), a = asset && jogo.cena.vegetacao.arvores.find((q) => q.x === x && q.z === z), d = a && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito);
+    if (!copas) { void flora.copas().then((t) => { const feitas = new Map<string, ArrayLike<number> | undefined>(); copas = (nome) => { if (!feitas.has(nome)) feitas.set(nome, t?.flora.malha(nome)?.v); return feitas.get(nome); }; }); return null; }
+    const asset = flora.asset(), a = asset && jogo.cena.vegetacao.arvores.find((q) => q.x === x && q.z === z), d = a && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito);
     return d ? { ...d, x, z, giro: a.giro, folhas: copas(d.tronco.replace('Troncos_', 'Folhas_')), madeira: asset.meshes[d.tronco].v } : null;
   }
 
@@ -68,12 +68,14 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     const y = Math.round(jogo.camera.rig.focus.y);
     if (!mapa || mapa.celulas !== c.largura || mapa.fileiras !== c.altura) mapa = new MapaDoVolume(c.largura, c.altura, c.origem, y);
     mapa.mudar(c.origem, y);
+    if (mexido) mapa.relevo(chao);
+    mexido = false;
     mapa.encher(c, chao, emChamas.corpos(grade, chao), desenhada);
   }
 
   return {
     mudou: {
-      janela: () => { chao = null; }, relevo: () => { chao?.esquecer(); sobra = PASSO_S; },
+      janela: () => { chao = null; }, relevo: () => { chao?.esquecer(); mexido = true; sobra = PASSO_S; },
       // As nuvens ficam em metros de mundo; o campo se refaz da grade do fogo.
       salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },

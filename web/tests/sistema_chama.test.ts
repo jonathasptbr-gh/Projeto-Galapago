@@ -5,7 +5,7 @@ import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula } from '../src/sim/fogo';
 import { MAX_CAIXAS } from '../src/sim/chama_volume';
 import { Queimada } from '../src/sim/queimada';
-import { fogoFalso, palcoDaChama } from './apoio/chama_palco';
+import { floraDaChama, fogoFalso, palcoDaChama } from './apoio/chama_palco';
 
 const cordao = (n = 12): ReturnType<typeof fogoFalso> => {
   const f = fogoFalso();
@@ -286,6 +286,18 @@ describe('a chama e a fumaça no quadro', () => {
         expect(q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1, `${q.x}, ${q.y} em ${[x0, y0, x1, y1]}`).toBe(true);
       }
     }
+  });
+  it('a árvore da cena arde como é desenhada: a caixa dela vai do pé ao alto da copa', async () => {
+    const arvores = [{ x: 40.5, z: 40.5, especie: 'mata', altura: 1.15, raio: 1.4, largura: 1.1, giro: 0.4 }] as never, f = fogoFalso(), i = 40 * 80 + 40;
+    f.acender(40, 40);
+    f.carga.arvore[i] = 1; f.resta.arvore[i] = 0.7;
+    const p = palcoDaChama(f, { arvores, altura: 30, pitch: -0.5, flora: floraDaChama() });
+    p.anda(0.2);
+    await new Promise((r) => setTimeout(r, 0));
+    p.anda(4);
+    const [de, ate] = p.caixas().map((c) => [c[3], c[4]]).sort((a, b) => b[1] - a[1])[0];
+    expect(ate).toBeGreaterThan(4);
+    expect(de).toBeLessThan(0.1);
   });
   it('a altura da chama é a da planta da cena: o capim desenhado e o arbusto', () => {
     /** O mais alto a que o fogo chega. */

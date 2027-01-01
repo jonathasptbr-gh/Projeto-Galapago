@@ -47,12 +47,27 @@ function ruido3d(): THREE.Data3DTexture {
 
 const VERTICE_INTERVALO = `
 in vec4 iQ; in float iY;
-uniform vec3 uFrente, uOlho;
-out highp float vF;
+uniform vec3 uOlho;
+out highp vec3 vP;
+flat out highp vec3 vDe, vAte;
 void main() {
   vec3 p = vec3(iQ.x + position.x * iQ.z, mix(iQ.w, iY, position.y), iQ.y + position.z * iQ.z);
-  vF = dot(p - uOlho, uFrente);
+  vP = p - uOlho;
+  vDe = vec3(iQ.x - iQ.z, iQ.w, iQ.y - iQ.z) - uOlho;
+  vAte = vec3(iQ.x + iQ.z, iY, iQ.y + iQ.z) - uOlho;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+
+/** Só as faces de trás: a entrada do raio se conta, e não some quando a câmera está dentro da caixa. */
+const PONTO_INTERVALO = `
+uniform highp vec3 uFrente;
+in highp vec3 vP;
+flat in highp vec3 vDe, vAte;
+layout(location = 0) out highp vec4 o;
+void main() {
+  highp vec3 d = mix(vP, vec3(1e-5), lessThan(abs(vP), vec3(1e-5))), e = min(vDe / d, vAte / d);
+  highp float sai = dot(vP, uFrente);
+  o = vec4(sai * clamp(max(e.x, max(e.y, e.z)), 0.0, 1.0), -sai, 0.0, 0.0);
 }`;
 
 export const MARCHA = `
@@ -83,7 +98,8 @@ float forma(vec3 p, out float alto) {
   float sobe = uT * 1.7;
   vec4 w = texture(t3, vec3(p.x, p.y * 0.55 - sobe * 0.55, p.z) / 3.6);
   float y = max(p.y - chao, 0.0);
-  vec2 torto = (w.rg - 0.5) * (0.4 + 0.35 * min(y, 1.6)) - uVento * (y * 0.25 + y * y * 0.05);
+  // O vento deita a língua, e a ventania não a tira da caixa dela.
+  vec2 sopro = uVento * (y * 0.25 + y * y * 0.05), torto = (w.rg - 0.5) * (0.4 + 0.35 * min(y, 1.6)) - sopro / (1.0 + length(sopro));
   vec2 q = p.xz + torto, uv = q * uMapa.xy + uMapa.zw;
   vec4 m = textureLod(tM, uv, 0.0);
   chao = m.r + uYMapa;
@@ -94,9 +110,11 @@ float forma(vec3 p, out float alto) {
   // Ar sem fogo: nem lê o resto, e o raio anda mais depressa.
   alto = vapor = 0.0;
   bool embaixo = m.b > 0.02 && y < m.g;
-  vec4 c = uTemCopa > 0.5 ? textureLod(tN, uv, 0.0) : vec4(0.0);
-  // A folhagem e a madeira deste ponto: pouco torta e pouco levada pelo vento, para a chama ficar presa ao que arde.
-  vec2 v = c.g + c.b > 0.02 ? textureLod(tF3, vec3((p.xz + (w.rg - 0.5) * 0.45 - uVento * 0.22) * uMapa.xy + uMapa.zw, y * uAlto), 0.0).rg : vec2(0.0);
+  // A folhagem e a madeira deste ponto, e o chão delas: pouco tortas e quase nada levadas pelo vento, para a chama ficar presa ao que arde.
+  vec2 uvP = (p.xz + (w.rg - 0.5) * 0.45 - 0.35 * uVento / (1.0 + length(uVento))) * uMapa.xy + uMapa.zw, v = vec2(0.0);
+  vec4 c = uTemCopa > 0.5 ? textureLod(tN, uvP, 0.0) : vec4(0.0);
+  float yP = y;
+  if (c.g + c.b > 0.02) { yP = p.y - textureLod(tM, uvP, 0.0).r - uYMapa; v = textureLod(tF3, vec3(uvP, yP * uAlto), 0.0).rg; }
   bool planta = v.r * c.b > 0.01 || v.g * c.g > 0.01;
   pula = planta ? 0.0 : c.g + c.b > 0.02 ? 0.12 : max(0.0, m.b > 0.02 ? y - m.g : 0.3);
   if (!embaixo && !planta) return -0.5;
@@ -129,7 +147,7 @@ float forma(vec3 p, out float alto) {
     // Acima da folha ela afina em fios, se parte e some.
     float parteP = sv(0.54, 0.34, w.b), solta = 1.34 - 0.8 * pico * c.b;
     float folha = c.b < 0.02 || tapada ? -0.5 : v.r - solta + n * (0.9 + 1.5 * (1.0 - v.r)) - 0.5 * sv(0.8, 0.4, v.r) * parteP;
-    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, y), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.82 - 0.3 * sv(1.2, 3.0, y) - 1.1 * c.b * sv(0.02, 0.2, v.r) + 0.5 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
+    float ateOnde = 1.0 - sv(c.r, c.r + 0.9, yP), casca = c.g < 0.02 ? -0.5 : v.g * ateOnde * (0.5 + 0.5 * c.g) - 0.82 - 0.3 * sv(1.2, 3.0, yP) - 1.1 * c.b * sv(0.02, 0.2, v.r) + 0.5 * pico + n * (0.9 + 1.3 * (1.0 - v.g)) - 0.4 * sv(0.8, 0.4, v.g) * parteP;
     float e = max(folha, casca) * 0.85;
     vapor = max(vapor, 0.6 * sv(-0.3, 0.15, e + n * 0.3) * sv(0.05, 0.35, max(v.r * c.b, v.g * c.g)));
     if (e > d) { d = e; dobra = dobra * 1.3 - 0.05; alto = clamp(1.0 - (folha > casca ? v.r : v.g), 0.0, 1.0); }
@@ -210,8 +228,7 @@ export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<s
   geo.setAttribute('iY', Y);
   const intervalo = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     name: 'chama-intervalo', glslVersion: THREE.GLSL3, uniforms: { uOlho: UC.uOlho, uFrente: UC.uFrente }, vertexShader: VERTICE_INTERVALO,
-    fragmentShader: 'in highp float vF; layout(location = 0) out highp vec4 o; void main() { o = vec4(vF, -vF, 0.0, 0.0); }',
-    side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    fragmentShader: PONTO_INTERVALO, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   }));
   intervalo.frustumCulled = false;
   const cenaI = new THREE.Scene();
@@ -273,7 +290,6 @@ export function criarChamaVolume(U: Record<string, THREE.IUniform>, UC: Record<s
     F.mudou.length = 0;
   };
   return {
-    material: marcha.material,
     /** Sem fogo, atrás da tela de carga: compila os dois passes. */
     aquecer(r: THREE.WebGLRenderer, cam: THREE.Camera, para: THREE.WebGLRenderTarget): void {
       geo.instanceCount = 1;

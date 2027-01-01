@@ -45,8 +45,8 @@ Arquivos: `sistemas/chama.ts`, `sim/chama.ts`, `sim/chama_altura.ts`, `sim/chama
 Dados: `chama.json`
 
 No Natural, chama com volume (aprovada pelo operador); no Artístico, lâminas (`MAX_CHAMAS`), sem fumaça. Só leem o [fogo](clima.md#fogo).
-- **O mapa do que arde** (`MapaDoVolume`): em quartos de metro, o chão, até onde a língua mais alta chega, o calor e o que é arbusto. A árvore entra num mapa 3D, folha e madeira, lida da **malha desenhada** dela (`FolhagemEmChamas`): uma por vez, aos pedaços, e à placa só sobe o que mudou.
-- **A marcha** (`chama_volume.ts`): caixas em volta do que arde dizem de onde a onde cada raio anda; fora delas não há custo. Cada raio anda em até 32 passos por um ruído que sobe, e para quando a chama fecha.
+- **O mapa do que arde** (`MapaDoVolume`): de meio em meio metro, o chão, até onde a língua mais alta chega, o calor e o que é arbusto. A árvore entra num mapa 3D, folha e madeira, lida da **malha desenhada** dela (`FolhagemEmChamas`): uma por vez, aos pedaços, e à placa só sobe o que mudou.
+- **A marcha** (`chama_volume.ts`): caixas em volta do que arde dizem de onde a onde cada raio anda; fora delas não há custo. Cada raio anda em até 32 passos por um ruído que sobe, e para quando a chama fecha. O vento deita a língua, mas a da árvore fica presa a ela.
 - **Altura: a do que queima** (operador), em escada: grama baixa, grama alta, arbusto, folha, madeira. Quanto a língua passa de cada um está só em `dados/chama.json`. Espécie nova entra em `ARVORE_M` ou `POR_RAIO`.
 - **Árvore:** o fogo sobe pela casca, toma a folha em **tufos** e acaba com ela; a madeira arde até quase o fim. A copa segue copa (operador): a folha da frente tapa a chama de trás.
 - **Arbusto e mato rasteiro:** arde à vista enquanto fere (operador), também o pequeno e sozinho: uma língua certa no meio, sem vãos.

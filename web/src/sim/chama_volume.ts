@@ -62,6 +62,9 @@ export class MapaDoVolume {
     this.folhagem.mudar(origem);
   }
 
+  /** Cratera ou aterro: a árvore cujo chão mudou entra de novo. */
+  relevo(chao: ChaoDaChama): void { this.folhagem.relevo((x, z) => chao.em(x - this.origem[0], z - this.origem[1])); }
+
   private entorta(a: number, b: number, k: 0 | 1): number {
     const o = (b * this.largura + a) * 2 + k, v = this.torta[o];
     if (v === v) return v;
@@ -146,6 +149,7 @@ export class MapaDoVolume {
     if (!posta) return;
     const { copa } = this, { raio, ate } = posta;
     this.temCopa = true;
+    this.alargar(c.x - this.origem[0], c.z - this.origem[1], raio + FOLGA, chao);
     this.emVolta(c.x, c.z, raio + FOLGA, (p, d) => {
       const k = 1 - smoothstep(0.75, 1, d);
       copa[p] = Math.max(copa[p], c.sobe);
@@ -154,6 +158,15 @@ export class MapaDoVolume {
     });
     const { folha, madeira } = chamaJson.passa_m, noAlto = Math.min(ate, c.y + c.sobe) + madeira;
     this.caixa(c.x, c.z, raio + 0.5, c.y - 0.1, Math.max(noAlto, c.copa > 0.03 ? ate + folha : 0));
+  }
+
+  /** A copa larga passa da folga da célula: o pedaço que sobe à placa e se limpa vai até ela, com o chão dela. */
+  private alargar(x: number, z: number, raio: number, chao: ChaoDaChama): void {
+    const { largura: W, baixo, yBase, cheia, mudou } = this, [a0, b0, a1, b1] = cheia;
+    cheia[0] = Math.min(a0, Math.max(0, Math.floor((x - raio) * POR_METRO))); cheia[1] = Math.min(b0, Math.max(0, Math.floor((z - raio) * POR_METRO)));
+    cheia[2] = Math.max(a1, Math.min(W, Math.ceil((x + raio) * POR_METRO))); cheia[3] = Math.max(b1, Math.min(this.altura, Math.ceil((z + raio) * POR_METRO)));
+    for (let k = 0; k < 2; k++) { mudou[k] = Math.min(mudou[k], cheia[k]); mudou[k + 2] = Math.max(mudou[k + 2], cheia[k + 2]); }
+    for (let b = cheia[1]; b < cheia[3]; b++) for (let a = cheia[0]; a < cheia[2]; a++) if (a < a0 || b < b0 || a >= a1 || b >= b1) baixo[(b * W + a) * 4] = chao.em((a + 0.5) / POR_METRO, (b + 0.5) / POR_METRO) - yBase;
   }
 
   /** As caixas do chão que arde: uma por célula ou, no incêndio grande, por quadrado delas. */

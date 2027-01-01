@@ -136,6 +136,32 @@ describe('a árvore no mapa do fogo', () => {
     expect(f.dados.every((v) => v === 0)).toBe(true);
     expect(f.por(41, 39, plano, () => null)).toBeUndefined();
   });
+  it('na cratera, a árvore que estava ali desce com o chão, e a de longe não se refaz', () => {
+    const f = new FolhagemEmChamas(80, 80, [0, 0]), novo = new FolhagemEmChamas(80, 80, [0, 0]), cova = (x: number): number => (x < 30 ? -2 : 0);
+    posta(f, 20.5, 20.5); posta(f, 60.5, 60.5);
+    f.mudou.length = 0;
+    f.relevo((x) => cova(x));
+    expect(f.mudou).toHaveLength(1);
+    expect(f.por(60.5, 60.5, cova, () => null)).toBeTruthy();
+    expect(f.por(20.5, 20.5, cova, () => null)).toBeUndefined();
+    for (const g of [f, novo]) for (const [x, z] of g === f ? [[20.5, 20.5]] : [[20.5, 20.5], [60.5, 60.5]]) while (!g.por(x, z, cova, () => arvore(x, z)));
+    expect(f.dados).toEqual(novo.dados);
+  });
+  it('a copa larga sobe inteira à placa, com o chão dela, e se limpa quando apaga', () => {
+    const f = fogoFalso(), larga = (x: number, z: number): ArvoreDesenhada => ({ ...arvore(x, z), largura: 3.4 }), c = new CampoDaChama(80, 80, [0, 0]), m = new MapaDoVolume(80, 80, [0, 0], 0), solo = new ChaoDaChama(80, 80, [0, 0], () => 3), gpu = new Float32Array(m.copa.length), chaoGpu = new Float32Array(m.copa.length);
+    f.acender(40, 40, 0);
+    f.carga.arvore[40 * 80 + 40] = f.resta.arvore[40 * 80 + 40] = 1;
+    for (let k = 0; k < 120; k++) {
+      if (k === 90) f.apagar();
+      c.passo(f, plantasDe(0.3), 1 / 20);
+      m.encher(c, solo, k < 90 ? [corpo(40.5, 40.5, { arvore: true, sobe: 4, copa: 1 })] : [], larga);
+      const [x0, z0, x1, z1] = m.mudou;
+      for (let z = z0; z < z1; z++) for (const [de, para] of [[m.copa, gpu], [m.baixo, chaoGpu]]) para.set(de.subarray((z * m.largura + x0) * 4, (z * m.largura + x1) * 4), (z * m.largura + x0) * 4);
+      expect(gpu).toEqual(m.copa);
+      if (k === 89) { expect(maior(m.copa, 2)).toBeGreaterThan(0.5); for (let p = 0; p < gpu.length; p += 4) if (gpu[p + 2] > 0) expect(chaoGpu[p]).toBe(3); }
+    }
+    expect(maior(m.copa, 2)).toBe(0);
+  });
   it('a caixa dela vai do pé ao alto da folha mais a chama, e sem malha não há caixa', () => {
     const f = fogoFalso();
     f.acender(40, 40, 0);

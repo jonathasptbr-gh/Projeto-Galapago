@@ -21,7 +21,7 @@ const R = 14, L = 2 * R + 1;
 
 export interface ArvoreDesenhada { readonly x: number; readonly z: number; readonly y: number; readonly giro: number; readonly largura: number; readonly altura: number; readonly curva: CurvaArvore | null; readonly folhas: ArrayLike<number> | undefined; readonly madeira: ArrayLike<number> }
 /** O que está posto no mapa: o raio (m), e de onde a onde a árvore vai (y do mundo). */
-export interface Posta { readonly raio: number; readonly de: number; readonly ate: number }
+export interface Posta { readonly raio: number; readonly de: number; readonly ate: number; /** A altura do chão em cada coluna do quadrado dela. */ readonly chao: Float32Array }
 /** O pedaço do mapa que mudou: de onde e quanto, em pontos. */
 export type Pedaco = readonly [x: number, z: number, largura: number, fundo: number];
 
@@ -54,7 +54,7 @@ export class FolhagemEmChamas {
   readonly mudou: Pedaco[] = [];
   /** O mapa inteiro é outro: a janela andou. */
   inteiro = false;
-  private readonly postas = new Map<string, Posta | null>();
+  private readonly postas = new Map<string, Posta>();
   private obra: { readonly nome: string; readonly passos: Generator<undefined, Posta>; andou: boolean } | null = null;
 
   constructor(celulas: number, fileiras: number, private origem: readonly [number, number]) {
@@ -85,14 +85,30 @@ export class FolhagemEmChamas {
     }
   }
 
+  /** O chão mudou: a árvore que está nele sai e entra de novo, e com ela as que dividem o lugar. */
+  relevo(chaoEm: (x: number, z: number) => number): void {
+    const todas: [string, Posta | null][] = [...this.postas];
+    // A que entrava sai também: o que ela já pôs foi pelo chão de antes.
+    if (this.obra) todas.push([this.obra.nome, null]);
+    this.obra = null;
+    const postas = todas.map(([nome, p]) => { const [x, z] = nome.split(',').map(Number), [ix, iz] = this.meio(x, z); return { nome, ix, iz, muda: !p || this.chaoDela(ix, iz, chaoEm).some((v, i) => Math.abs(v - p.chao[i]) > 0.05) }; });
+    for (const m of postas) {
+      if (!m.muda) continue;
+      const q = this.quadrado(m.ix, m.iz), [x0, z0, w, h] = q;
+      for (let k = 0; k < CAMADAS; k++) for (let z = z0; z < z0 + h; z++) this.dados.fill(0, ((k * this.H + z) * this.W + x0) * 2, ((k * this.H + z) * this.W + x0 + w) * 2);
+      this.mudou.push(q);
+      for (const p of postas) if (Math.abs(p.ix - m.ix) < L && Math.abs(p.iz - m.iz) < L) this.postas.delete(p.nome);
+    }
+  }
+
   /** Começa uma volta pelas árvores que ardem: a que entrava e já não é pedida (apagou, caiu) deixa a vez às outras. */
   volta(): void {
     if (this.obra && !this.obra.andou) this.obra = null;
     if (this.obra) this.obra.andou = false;
   }
 
-  /** O que está posto da árvore em (x, z); `undefined`: ainda não, e ela entra na vez dela; `null`: ela não tem malha. */
-  por(x: number, z: number, chaoEm: (x: number, z: number) => number, desenhada: () => ArvoreDesenhada | null): Posta | null | undefined {
+  /** O que está posto da árvore em (x, z); `undefined`: ainda não, e ela entra na vez dela. */
+  por(x: number, z: number, chaoEm: (x: number, z: number) => number, desenhada: () => ArvoreDesenhada | null): Posta | undefined {
     const nome = `${x},${z}`, tem = this.postas.get(nome);
     if (tem !== undefined) return tem;
     if (this.obra && this.obra.nome !== nome) return undefined;
@@ -110,10 +126,22 @@ export class FolhagemEmChamas {
     return r.value;
   }
 
+  private meio(x: number, z: number): [number, number] { return [Math.round((x - this.origem[0]) * VOXEIS_POR_METRO), Math.round((z - this.origem[1]) * VOXEIS_POR_METRO)]; }
+
+  private chaoDela(ix: number, iz: number, chaoEm: (x: number, z: number) => number): Float32Array {
+    const chao = new Float32Array(L * L);
+    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) chao[b * L + a] = chaoEm(this.origem[0] + (ix + a - R + 0.5) / VOXEIS_POR_METRO, this.origem[1] + (iz + b - R + 0.5) / VOXEIS_POR_METRO);
+    return chao;
+  }
+
+  private quadrado(ix: number, iz: number): Pedaco {
+    const x0 = Math.max(0, ix - R), z0 = Math.max(0, iz - R);
+    return [x0, z0, Math.min(this.W, ix + R + 1) - x0, Math.min(this.H, iz + R + 1) - z0];
+  }
+
   private *erguer(x: number, z: number, chaoEm: (x: number, z: number) => number, d: ArvoreDesenhada): Generator<undefined, Posta> {
     const V = VOXEIS_POR_METRO, { W, H, dados, origem } = this, c = Math.cos(d.giro), s = Math.sin(d.giro);
-    const ix = Math.round((x - origem[0]) * V), iz = Math.round((z - origem[1]) * V), chao = new Float32Array(L * L);
-    for (let b = 0; b < L; b++) for (let a = 0; a < L; a++) chao[b * L + a] = chaoEm(origem[0] + (ix + a - R + 0.5) / V, origem[1] + (iz + b - R + 0.5) / V);
+    const [ix, iz] = this.meio(x, z), chao = this.chaoDela(ix, iz, chaoEm);
     let raio = 0, de = Infinity, ate = 0;
     for (const canal of [0, 1] as const) {
       const v = canal ? d.madeira : d.folhas, curva = !canal && d.curva ? { ...d.curva, comprimento: -Math.abs(d.curva.comprimento) } : d.curva;
@@ -152,8 +180,7 @@ export class FolhagemEmChamas {
         }
       }
     }
-    const x0 = Math.max(0, ix - R), z0 = Math.max(0, iz - R);
-    this.mudou.push([x0, z0, Math.min(W, ix + R + 1) - x0, Math.min(H, iz + R + 1) - z0]);
-    return { raio, de, ate };
+    this.mudou.push(this.quadrado(ix, iz));
+    return { raio, de, ate, chao };
   }
 }
