@@ -71,7 +71,7 @@ const PIXEL = new Uint8Array(4);
  */
 export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: readonly (readonly [RegExp, string])[] }>> = {
   musgo: { rotulo: 'o musgo da nascente', cortes: [[/corBioma = mix\(corBioma, uMusgo [^;]+;/, '']] },
-  folhas: { rotulo: 'as folhas secas', cortes: [[/terraSolta = mix\(terraSolta, uSerapilheiraCor, [^;]+;/, ''], [/cor = mix\(cor, uSerapilheiraCor [^;]+;/, '']] },
+  folhas: { rotulo: 'as folhas secas', cortes: [[/cor = mix\(cor, uSerapilheiraCor [^;]+;/, '']] },
   neve: {
     rotulo: 'a neve e a trilha nela',
     cortes: [[/float neveChao = [^;]+;/, 'float neveChao = 0.0;'], [/float trilhaNeve = [^;]+;/, 'float trilhaNeve = 0.0;'],

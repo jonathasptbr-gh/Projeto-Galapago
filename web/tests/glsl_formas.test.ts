@@ -259,7 +259,7 @@ describe('o estilo da grama na base', () => {
   it('no miolo da clareira o chão é só terra, em qualquer torrão; na borda o torrão fura o verde', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
-    const conta = trecho(compilar(mat).fragmentShader, 'terraRota = max(uChaoTerraForca', 'terraSolta = uChaoTerra');
+    const conta = trecho(compilar(mat).fragmentShader, 'terraRota = max(uChaoTerraForca', 'terraSolta = terraLugar.rgb *');
     const g = new Glsl(`uniform float uChaoTerraForca, terraChao, terraCor; uniform vec4 resto; float alvo() { float terraRota; ${conta} return terraRota; }`);
     const peso = (terraCor: number, torrao: number): number => g.por({ uChaoTerraForca: 0.85, terraChao: 0.85, terraCor, resto: [torrao, 0, 0, 0] }).funcao('alvo')() / 0.85;
     for (const torrao of [0, 0.3, 0.6, 1]) {
