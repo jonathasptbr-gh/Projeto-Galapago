@@ -145,3 +145,25 @@ test('a escolha em ⚙ vale na hora, também com ela andando, e fica guardada', 
   await expect(giro).toHaveText('INVERTER GIRO: ON');
   expect(await page.evaluate(() => localStorage.getItem('galapago-inverter-giro'))).toBe('1');
 });
+
+for (const [controle, lento] of [['joystick', 4], ['caminho', 1]]) test(`ANIMAL, em ⚙, troca com ela andando: ${controle}, com o processador a 1/${lento}`, async ({ page }) => {
+  await abrir(page, 360, 780, controle);
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: lento });
+  const botao = page.locator('#testeAnimal');
+  await expect(botao).toHaveText('ANIMAL: LOBO (TESTE)');
+  const quem = () => page.evaluate(() => {
+    const g = window.__GALAPAGO__, vistos = [];
+    g.scene.traverseVisible((o) => { if (o === g.world.wolf.root) vistos.push('lobo'); else if (o.name.startsWith('animal-')) vistos.push(o.name.slice(7)); });
+    return [g.corpo.animal, ...vistos];
+  });
+  await toque('touchStart', [[90, 560, 1]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[90 + k * 20, 560 - k * 20, 1]]);
+  for (const [nome, animal] of [['BOLA DE PELO', 'bola'], ['LOBO', 'lobo'], ['BOLA DE PELO', 'bola']]) {
+    const de = await ler(page);
+    await page.evaluate(() => document.getElementById('testeAnimal').click());
+    await expect(botao).toHaveText(`ANIMAL: ${nome} (TESTE)`);
+    expect(await quem()).toEqual([animal, animal]);
+    await expect.poll(async () => { const d = await ler(page); return Math.hypot(d.x - de.x, d.y - de.y); }, { message: `${animal} segue andando` }).toBeGreaterThan(16);
+  }
+  await toque('touchEnd', []);
+});

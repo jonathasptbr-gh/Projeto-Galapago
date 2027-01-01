@@ -173,6 +173,8 @@ export interface FaceDoChao {
   leito(x: number, z: number): number;
   /** Do que ele é feito no ponto, sem contar a laje; `null` fora da janela. O objeto é reescrito na próxima pergunta. */
   materia(x: number, z: number): Readonly<MateriaDoChao> | null;
+  /** Quanto a neve que se vê fica acima do chão (m): a trilha muito pisada a abre. */
+  neve(x: number, z: number): number;
   /** O ponto está na janela? Fora dela nada se desenha. */
   dentro(x: number, z: number): boolean;
   /** O que pode tapar a vista: o leito, o nível da água fixa e o teto dele; fora da janela, nada tapa. */
@@ -299,6 +301,8 @@ export interface FaceDaCriatura {
   subiu(): boolean;
   /** Um tronco desce: quem está embaixo sai de lado, sem se ferir. `true`: alguém no ar por cima dele, que ainda vai pousar. */
   abrirCaminho(v: Vao): boolean;
+  /** Devolve o nome do animal que ela é. */
+  readonly testes: { /** O animal seguinte dos dados, no lugar em que ela está. */ trocarAnimal(): string };
 }
 export interface FaceDasPegadas {
   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */

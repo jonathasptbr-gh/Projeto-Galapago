@@ -124,6 +124,12 @@ function cobertura(x: number, [a, b]: [number, number]): number {
   return b > a ? smoothstep(a, b, x) : x >= a ? 1 : 0;
 }
 
+/** Quanto a neve desenhada fica acima do chão (m): espelho do vértice de `relevo_view`; a trilha muito pisada a abre. */
+export function alturaDaNeve(neve: number, pegada: number, v: Volume): number {
+  const n = fracao(neve, 0);
+  return Math.max(0, n * v.neve_altura - cobertura(fracao(pegada, 0), v.vala_borda) * v.vala * cobertura(n, v.neve_borda));
+}
+
 /** Folga (u) da lâmina d'água fixa acima do nível dela. */
 export const FOLGA_LAMINA = 0.008;
 /**

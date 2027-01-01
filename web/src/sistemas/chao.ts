@@ -2,6 +2,7 @@
  * O CHÃO: a altura, a água e o que sustenta um corpo em cada ponto da janela de agora, com o que o jogo mudou nela
  * (crateras, poças, pontes, lajes). Também põe na `Mundo` os colisores da flora e a água que o corpo sente.
  */
+import superficieJson from '../../../dados/superficie.json';
 import { VAU_RASO, alturaNaAgua, fundoDoFio } from '../sim/agua';
 import { ponteDeCaidas, type FormaCaida } from '../sim/caidas';
 import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, type ColisorMundo } from '../sim/contato';
@@ -14,11 +15,13 @@ import { indicePesoJanela } from '../sim/mapa/janela';
 import { alturaDaLajeEm, lajeSob, lajesMudadasDesde, versaoDasLajes } from '../sim/mapa/lajes_montanha';
 import { aguaComBordaEm, aguaFixaEm, tetoAguaFixaEm, type AguaFixa } from '../sim/mapa/relevo';
 import type { AguaDoCorpo } from '../sim/mundo';
+import { alturaDaNeve, lerVolume, type Volume } from '../sim/relevo';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDoChao, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
+const VOLUME: Readonly<Volume> = lerVolume(superficieJson.visual.volume);
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
 /** Fora do rio e do lago, a fundura (u) que leva quem corre por cima: a poça do rastro dela é mais rasa, e não a ergue do chão nem a leva parede acima. */
@@ -94,6 +97,11 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     daqui.neve = s.neve;
     daqui.copa = jogo.flora.copa(x, z);
     return daqui;
+  }
+
+  function neve(x: number, z: number): number {
+    const s = jogo.janela.superficie.amostrar(x, z);
+    return alturaDaNeve(s.neve, s.pegada, VOLUME);
   }
 
   function celulaDaAgua(x: number, z: number): number {
@@ -217,6 +225,6 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       if (arvores.length) mundo.removerArvores(arvores.map((a) => ({ x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) })));
     },
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },
-    visivel, comLaje, leito, aguaDoMapa, materia, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
+    visivel, comLaje, leito, aguaDoMapa, materia, neve, dentro, raio, doCorpo, doCorpoSemApoio, ponte, apoioAlto, lamina, fundura, funduraSentida, celulaDaAgua, caidas, local, cena, px,
   } satisfies Sistema & FaceDoChao & Record<string, unknown>;
 }

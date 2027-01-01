@@ -52,6 +52,11 @@ export class PoseDoCorpo {
   private readonly giro = new THREE.Quaternion();
   private readonly lado = new THREE.Vector3();
 
+  /** A cabeça e as patas voltam ao clipe, sem nada do que ela fazia. */
+  recomecar(): void {
+    this.come = this.erguida = this.t = 0;
+  }
+
   /** Antes do `mixer.update`: o mixer só reescreve o osso que mudou no clipe. */
   soltar(root: THREE.Object3D, dt: number, corpo: Corpo): void {
     if (this.mexeu) for (const { o, q } of this.ossos) o.quaternion.copy(q);

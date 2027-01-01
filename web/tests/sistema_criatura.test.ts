@@ -61,12 +61,12 @@ function montar() {
   ligarVoltaDoContexto(renderer);
   let metros = 0;
   const jogo = {
-    pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, conteudoAtual: null }, alvos: [],
+    pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, group: wolf.root.parent, conteudoAtual: null }, alvos: [],
     montanha: { fatorPasso: () => lugar.passo },
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
       doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
-      funduraSentida: () => lugar.fundura, lamina: () => lugar.lamina, apoioAlto: () => lugar.ponte,
+      neve: () => 0.2, funduraSentida: () => lugar.fundura, lamina: () => lugar.lamina, apoioAlto: () => lugar.ponte,
       lajes: { topo: () => lugar.topo, sob: () => lugar.laje },
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       cena: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }),
@@ -95,6 +95,95 @@ function montar() {
 const rota = (m: number): Vec2[] => Array.from({ length: m * 2 + 1 }, (_, k) => v2(40 * PX, 40 * PX - k * PX / 2));
 /** As marcas que estão no chão. */
 const noChao = (): readonly Pegada[] => desenhos[0].atualizar.mock.lastCall![1];
+
+describe('trocar de animal', () => {
+  it('só o desenho de agora aparece, no lugar do outro, e cada um nasce uma vez', () => {
+    const { criatura, wolf, nascer, quadros } = montar();
+    nascer();
+    criatura.aquecer();
+    quadros(2);
+    const cena = wolf.root.parent!, quantos = cena.children.length, lobo = criatura.ator(), visiveis = () => cena.children.filter((o) => o.visible);
+    expect(visiveis()).toEqual([wolf.root]);
+    expect(criatura.testes.trocarAnimal()).toBe('BOLA DE PELO');
+    const bola = criatura.ator();
+    expect(bola).not.toBe(lobo);
+    expect(visiveis()).toEqual([bola.root]);
+    expect(bola.root.position.distanceTo(wolf.root.position)).toBeLessThan(0.01);
+    expect(criatura.testes.trocarAnimal()).toBe('LOBO');
+    expect(criatura.ator()).toBe(lobo);
+    expect(visiveis()).toEqual([wolf.root]);
+    expect(cena.children).toHaveLength(quantos);
+  });
+
+  it('andando, correndo e pulando, a vista não salta e o passo segue', () => {
+    const { criatura, nascer, quadro, quadros } = montar(), corpo = nascer();
+    criatura.aquecer();
+    criatura.comandos.seguir(rota(30));
+    let antes = quadros(30).at(-1)!;
+    for (let k = 0; k < 240; k++) {
+      if (k === 90) criatura.comandos.correr();
+      if (k === 150) criatura.comandos.pular();
+      if (k % 23 === 0) criatura.testes.trocarAnimal();
+      const agora = quadro();
+      expect(Math.abs(agora.meio - antes.meio)).toBeLessThan(0.045);
+      expect(Math.hypot(agora.x - antes.x, agora.z - antes.z)).toBeLessThan(0.35);
+      antes = agora;
+    }
+    expect(corpo.pos.y).toBeLessThan((40 - 6) * PX);
+  });
+
+  it('quem passa longe como outro animal e volta a ser lobo não deixa pata presa nem marca longe dela', () => {
+    const { criatura, lugar, nascer, quadro, quadros } = montar();
+    nascer();
+    criatura.aquecer();
+    lugar.lama = 1;
+    criatura.comandos.seguir(rota(30));
+    quadros(60);
+    criatura.testes.trocarAnimal();
+    quadros(90);
+    criatura.testes.trocarAnimal();
+    for (let k = 0; k < 60; k++) {
+      const v = quadro();
+      for (const p of v.pousos) expect(Math.hypot(p.x - v.x, p.z - v.z)).toBeLessThan(1.2);
+    }
+  });
+
+  it('quem volta recomeça parado: a bola que saiu no ar não marca a lama, e o lobo que saiu comendo não volta de cabeça baixa', () => {
+    const { criatura, lugar, nascer, quadros } = montar(), corpo = nascer();
+    criatura.aquecer();
+    lugar.lama = 1;
+    criatura.testes.trocarAnimal();
+    criatura.comandos.pular();
+    quadros(12);
+    expect(corpo.noAr()).toBe(true);
+    criatura.testes.trocarAnimal();
+    quadros(90);
+    const cabeca = (): number => (criatura.ator().root.updateMatrixWorld(true), criatura.ator().root.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).y), dePe = cabeca();
+    criatura.testes.trocarAnimal();
+    expect(quadros(40).flatMap((v) => v.pousos)).toEqual([]);
+    criatura.testes.trocarAnimal();
+    quadros(40);
+    expect(criatura.comandos.interagir('comer', { x: corpo.pos.x, y: corpo.pos.y - 0.6 * PX, alto: 0 })).toBe('ok: comer');
+    for (let k = 0; k < 120 && (corpo.fazendo()?.quanto ?? 0) < 0.8; k++) quadros(1);
+    expect(cabeca()).toBeLessThan(dePe - 0.08);
+    criatura.testes.trocarAnimal();
+    quadros(90);
+    criatura.testes.trocarAnimal();
+    quadros(1);
+    expect(cabeca()).toBeGreaterThan(dePe);
+  });
+
+  it('a bola anda por cima de boa parte da neve, e o lobo pisa no chão', () => {
+    const { criatura, nascer, quadros } = montar();
+    nascer();
+    quadros(60);
+    const noLobo = criatura.ator().root.position.y + criatura.ator().foot;
+    criatura.testes.trocarAnimal();
+    quadros(60);
+    expect(noLobo).toBeCloseTo(0, 5);
+    expect(criatura.ator().root.position.y).toBeCloseTo(0.2 * criatura.medidas().sobre_neve, 2);
+  });
+});
 
 describe('o passo dela', () => {
   it('o corpo anda igual em qualquer taxa de quadros, e o que sobra do quadro fica para o seguinte', () => {

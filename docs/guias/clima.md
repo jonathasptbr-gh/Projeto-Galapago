@@ -110,7 +110,7 @@ Arquivos: `sistemas/pegadas.ts`, `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_v
 - **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
 - **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, o lado da área e o da textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
-- **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada.
+- **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada; [corpo sem pés](fauna.md#corpos-em-formas-simples) deixa a marca redonda dele inteiro (`CORPO_INTEIRO`).
 
 **Conferir:** `tools/captura.sh --local --pegadas [--galope]` anda o modelo pela lama mais perto. `pegadas_toque.test.ts` monta o `Lobo.glb` no Node e confere uma marca por pata por ciclo.
 
@@ -228,7 +228,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 
 Arquivos: `sim/passagem.ts`, `sim/trilha_baixa.ts`, `sim/fronde.ts`
 
-A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memória é curta: as últimas posições dele, com a idade de cada uma.
+A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memória é curta: as últimas posições dele, com a idade e a largura de cada uma (`abre`, do [corpo](fauna.md#o-corpo-de-cada-animal)).
 
 - **Dobra por contato:** cada vértice consulta a passada no próprio ponto e é empurrado para fora por uma mola. No ar ele não toca nada.
 - **Grama baixa** abre só na largura do animal, com mola que não balança de volta (`molaBaixa`). Depois, a [pisada](#superfície-do-chão) segura o caminho aberto por 10 a 20 s reais.

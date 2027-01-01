@@ -5,6 +5,7 @@
  * num ensaio à parte: ele sai do ponto e vai a pé até longe. Puro.
  */
 import acoesJson from '../../../dados/acoes.json';
+import type { Animal } from './animal';
 import { criarComandos } from './comandos';
 import { colisoresDe, distanciaAoEixo } from './contato';
 import { Corpo, type Defs } from './corpo';
@@ -37,8 +38,8 @@ const ENSAIOS = 12;
 
 export interface ChaoDaJanela {
   mundo: Mundo;
-  /** O tamanho dela agora (`Corpo.porte`). */
-  porte: number;
+  /** De que animal é o corpo dela agora. */
+  animal: Animal;
   /** Fundura (u) da água no ponto do mundo, com poça e cheia. */
   agua: (x: number, z: number) => number;
   /** As moitas e os arbustos da janela (mundo). */
@@ -54,20 +55,20 @@ export function cabeDePe(c: ChaoDaJanela, x: number, z: number): boolean {
   if (!mundo.dentro(celula) || mundo.bloqueio(celula, SUPERFICIE) === 'terreno' || c.agua(x, z) > 0.02) return false;
   // Em volta também: um degrau colado nela já seria a quina de uma parede.
   for (const [a, b] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) if (mundo.inclinacaoNo({ x: p.x + a * px, y: p.y + b * px }) > DE_PE) return false;
-  const corpo = (corpoDoEnsaio(c.porte).limitesContato().raioCorpo + FOLGA) * px;
+  const corpo = (corpoDoEnsaio(c.animal).limitesContato().raioCorpo + FOLGA) * px;
   return !colisoresDe(mundo).perto(p, p, 3 * px).some((q) => distanciaAoEixo(p, q) < q.raio + corpo)
     && !c.plantas.some((q) => Math.hypot(q.x - x, q.z - z) < q.raio + FOLGA);
 }
 
-function corpoDoEnsaio(porte: number): Corpo {
+function corpoDoEnsaio(animal: Animal): Corpo {
   const c = new Corpo(acoesJson as unknown as Defs);
-  c.porte = porte;
+  c.vestir(animal);
   return c;
 }
 
 /** Ela anda de `de` no rumo `(dx, dz)` por uma perna; onde parou, em seco e no chão, ou `null`. */
 function perna(c: ChaoDaJanela, de: PontoXZ, dx: number, dz: number): PontoXZ | null {
-  const { mundo } = c, corpo = corpoDoEnsaio(c.porte), ate = local(mundo, { x: de.x + dx * PERNA, z: de.z + dz * PERNA });
+  const { mundo } = c, corpo = corpoDoEnsaio(c.animal), ate = local(mundo, { x: de.x + dx * PERNA, z: de.z + dz * PERNA });
   corpo.porEm(local(mundo, de));
   corpo.olhar = { x: dx, y: dz };
   if (criarComandos(() => ({ corpo, mundo, alvos: [] })).seguir([ate]).startsWith('recusado')) return null;

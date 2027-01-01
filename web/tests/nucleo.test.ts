@@ -164,7 +164,7 @@ describe('o central', () => {
 
   it('leva ao resto do jogo o que é da criatura', () => {
     expect(corpoDe('atualizarFluidez')).toContain('tempo: tempoDoPasso(time, jogo.criatura.sobra()),');
-    expect(corpoDe('atualizarFluidez')).toContain('{ raiz: ator.root, comprimento: ator.comprimento(),');
+    expect(corpoDe('atualizarFluidez')).toContain('{ raiz: ator.root, meio: ator.meio, comprimento: ator.comprimento(),');
     expect(corpoDe('atualizarFluidez')).toContain('jogo.criatura.ator().ventre(ventreMundo);');
     expect(corpoDe('pesDela')).toContain('jogo.criatura.ator().pes(pesMundo)');
     expect(corpoDe('rastroDeAgua')).toContain('|| !jogo.criatura.correSobreAgua() ||');

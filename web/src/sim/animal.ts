@@ -3,15 +3,24 @@
  * bloco nos dados e a peça do desenho (`corpos/atores.ts`). Lógica pura.
  */
 import DADOS from '../../../dados/corpos.json';
+import type { Limites } from './contato';
 
-export type Animal = Exclude<keyof typeof DADOS, '_leia'>;
+export type Animal = Exclude<keyof typeof DADOS, '_leia' | 'realce'>;
+export const ANIMAIS: readonly Animal[] = (Object.keys(DADOS) as (keyof typeof DADOS)[]).filter((k): k is Animal => k !== '_leia' && k !== 'realce');
 
 export interface Medidas {
+  readonly nome: string;
   /** A régua do corpo (1: o lobo adulto): multiplica os limites do contato e do pulo, a fundura do nado, as pernas e o rastro na água. */
   readonly porte: number;
+  /** Os limites do contato que não seguem o porte (m). */
+  readonly contato?: Partial<Limites>;
   /** Do chão ao alto dele, ao ponto que a câmera segue e ao que o dedo toca (m). */
   readonly alto_m: number;
   readonly meio_m: number;
   readonly toque_m: number;
+  /** A que largura o mato se abre, e com que força o passo marca a neve e a lama (1: o lobo). */
+  readonly abre: number;
+  /** Quanto da neve do lugar o ergue (0: pisa na terra). */
+  readonly sobre_neve: number;
 }
 export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;

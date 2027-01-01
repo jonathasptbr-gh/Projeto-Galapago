@@ -58,7 +58,7 @@ import {
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
-import type { Animal } from './animal';
+import { medidasDe, type Animal } from './animal';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
@@ -816,6 +816,15 @@ export class Corpo {
 
   noAr(): boolean {
     return this._puloT > 0;
+  }
+
+  /** Passa a ser outro animal, no lugar e no embalo em que está: o que o de antes fazia com a boca não se completa. */
+  vestir(animal: Animal): void {
+    if (animal === this.animal) return;
+    this.desistir();
+    this.erguida = 0;
+    this.animal = animal;
+    this.porte = medidasDe(animal).porte;
   }
 
   /** Posta noutro lugar (TELEPORTE): o caminho, o voo e o que ela fazia acabam aqui, senão o salto a puxaria de volta. */
@@ -1970,9 +1979,9 @@ export class Corpo {
 
   // ------------------------------------------------------------ R7: contato
 
-  /** Os limites do porte de agora (m). */
+  /** Os limites do corpo de agora (m): os do porte, e os que o animal traz. */
   limitesContato(): Limites {
-    return limitesDoPorte(this._contato, this.porte);
+    return { ...limitesDoPorte(this._contato, this.porte), ...medidasDe(this.animal).contato };
   }
 
   /** Correndo acelerado (sprint ou a cauda dele)? */

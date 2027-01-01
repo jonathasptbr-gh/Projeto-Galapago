@@ -82,7 +82,7 @@ export function contato(d: number): number {
 }
 
 export class Passagem {
-  /** x, z, idade (s), viva (1/0) por amostra: o uniforme `uPassagem`. */
+  /** x, z, idade (s) e largura por amostra (1: a do lobo; 0: morta): o uniforme `uPassagem`. */
   readonly dados = new Float32Array(PASSAGEM_AMOSTRAS * 4);
   /** Centro (x, z) e raio da região que alguma amostra viva alcança: `uPassagemCaixa`. */
   readonly caixa = new Float32Array(3);
@@ -98,19 +98,27 @@ export class Passagem {
   private readonly hx: number[] = [];
   private readonly hz: number[] = [];
   private readonly ht: number[] = [];
+  /** A largura de quem passou ali. */
+  private readonly hl: number[] = [];
   private animal: { x: number; z: number } | null = null;
+  private largura = 1;
 
   /**
    * Um quadro: o animal está em (x, z) no instante `tempo` (s); `noChao`
    * falso (no ar, na água funda, fora da superfície) não toca a vegetação.
+   * `largura`: a do corpo, em partes da do lobo; multiplica os raios do contato.
    */
-  atualizar(tempo: number, x: number, z: number, noChao: boolean): void {
+  atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1): void {
     this.agora = tempo;
+    this.largura = largura;
     if (noChao && Number.isFinite(x) && Number.isFinite(z)) {
       const n = this.hx.length;
       const longe = n === 0 || Math.hypot(x - this.hx[n - 1], z - this.hz[n - 1]) >= PASSAGEM_PASSO;
       if (longe) this.registrarEm(x, z, 0);
-      else this.ht[n - 1] = tempo;
+      else {
+        this.ht[n - 1] = tempo;
+        this.hl[n - 1] = largura;
+      }
       this.animal = { x, z };
     } else {
       this.animal = null;
@@ -127,10 +135,12 @@ export class Passagem {
     this.hx.push(x);
     this.hz.push(z);
     this.ht.push(this.agora + Math.min(0, atraso));
+    this.hl.push(this.largura);
     while (this.hx.length > PASSAGEM_AMOSTRAS - 1) {
       this.hx.shift();
       this.hz.shift();
       this.ht.shift();
+      this.hl.shift();
     }
     this.preencher();
   }
@@ -152,11 +162,12 @@ export class Passagem {
     let sx = 0;
     let sz = 0;
     for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
-      if (this.dados[i * 4 + 3] < 0.5) continue;
+      const w = this.dados[i * 4 + 3];
+      if (w <= 0) continue;
       const dx = x - this.dados[i * 4];
       const dz = z - this.dados[i * 4 + 1];
       const r = Math.hypot(dx, dz);
-      const k = toque(r) * volta(this.dados[i * 4 + 2]);
+      const k = toque(r / w) * volta(this.dados[i * 4 + 2]);
       if (k === 0 || r < 1e-3) continue;
       sx += (dx / r) * k;
       sz += (dz / r) * k;
@@ -175,7 +186,7 @@ export class Passagem {
       d[0] = this.animal.x;
       d[1] = this.animal.z;
       d[2] = 0;
-      d[3] = 1;
+      d[3] = this.largura;
       cx += this.animal.x;
       cz += this.animal.z;
       vivas++;
@@ -187,7 +198,7 @@ export class Passagem {
       d[k * 4] = this.hx[i];
       d[k * 4 + 1] = this.hz[i];
       d[k * 4 + 2] = Math.max(0, idade);
-      d[k * 4 + 3] = 1;
+      d[k * 4 + 3] = this.hl[i];
       cx += this.hx[i];
       cz += this.hz[i];
       vivas++;
@@ -202,12 +213,12 @@ export class Passagem {
     }
     cx /= vivas;
     cz /= vivas;
-    let r = this.animal ? Math.max(0, hipot(this.animal.x - cx, this.animal.z - cz)) : 0;
+    let r = this.animal ? hipot(this.animal.x - cx, this.animal.z - cz) + PASSAGEM_RAIO[1] * this.largura : 0;
     // As mesmas `k − 1` pisadas de cima, as mais novas.
-    for (let i = this.hx.length - 1, q = 1; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz));
+    for (let i = this.hx.length - 1, q = 1; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz) + PASSAGEM_RAIO[1] * this.hl[i]);
     this.caixa[0] = cx;
     this.caixa[1] = cz;
-    this.caixa[2] = r + PASSAGEM_RAIO[1];
+    this.caixa[2] = r;
   }
 
   /**
@@ -223,7 +234,7 @@ export class Passagem {
       let cz = 0;
       for (let j = 0; j < PASSAGEM_GRUPO; j++) {
         const i = g * PASSAGEM_GRUPO + j;
-        if (d[i * 4 + 3] < 0.5) continue;
+        if (d[i * 4 + 3] <= 0) continue;
         cx += d[i * 4];
         cz += d[i * 4 + 1];
         n++;
@@ -240,12 +251,12 @@ export class Passagem {
       let r = 0;
       for (let j = 0; j < PASSAGEM_GRUPO; j++) {
         const i = g * PASSAGEM_GRUPO + j;
-        if (d[i * 4 + 3] < 0.5) continue;
-        r = Math.max(r, Math.hypot(d[i * 4] - fx, d[i * 4 + 1] - fz));
+        if (d[i * 4 + 3] <= 0) continue;
+        r = Math.max(r, Math.hypot(d[i * 4] - fx, d[i * 4 + 1] - fz) + PASSAGEM_RAIO[1] * d[i * 4 + 3]);
       }
       g4[g * 4] = fx;
       g4[g * 4 + 1] = fz;
-      g4[g * 4 + 2] = r + PASSAGEM_RAIO[1] + PASSAGEM_FOLGA_GRUPO;
+      g4[g * 4 + 2] = r + PASSAGEM_FOLGA_GRUPO;
       g4[g * 4 + 3] = n;
     }
   }
@@ -272,15 +283,15 @@ vec2 passagemRaio(vec2 q, vec2 raio, float macio) {
   if (distance(q, c.xy) > c.z) continue;
   for (int j = 0; j < ${PASSAGEM_GRUPO}; j++) {
     vec4 a = uPassagem[g * ${PASSAGEM_GRUPO} + j];
-    if (a.w < 0.5) continue;
+    if (a.w <= 0.0) continue;
     vec2 d = q - a.xy;
     float r = length(d);
-    float toque = 1.0 - smoothstep(raio.x, raio.y, r);
+    float toque = 1.0 - smoothstep(raio.x, raio.y, r / a.w);
     if (toque <= 0.0 || r < 1e-3) continue;
     float idade = max(a.z, 0.0);
     float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
-    if (macio > 0.0 && g + j > 0 && uPassagem[0].w > 0.5) toque *= smoothstep(0.0, ${PASSAGEM_PASSO.toFixed(3)}, distance(a.xy, uPassagem[0].xy));
+    if (macio > 0.0 && g + j > 0 && uPassagem[0].w > 0.0) toque *= smoothstep(0.0, ${PASSAGEM_PASSO.toFixed(3)}, distance(a.xy, uPassagem[0].xy));
     soma += (d / max(r, macio)) * toque * volta;
     peso += toque * abs(volta);
   }
@@ -306,16 +317,17 @@ vec2 passagemEm(vec2 q, out vec2 baixa) {
   if (distance(q, c.xy) > c.z) continue;
   for (int j = 0; j < ${PASSAGEM_GRUPO}; j++) {
     vec4 a = uPassagem[g * ${PASSAGEM_GRUPO} + j];
-    if (a.w < 0.5) continue;
+    if (a.w <= 0.0) continue;
     vec2 d = q - a.xy;
     float r = length(d);
-    float toque = 1.0 - smoothstep(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}, r);
+    float largo = r / a.w;
+    float toque = 1.0 - smoothstep(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}, largo);
     if (toque <= 0.0 || r < 1e-3) continue;
     float idade = max(a.z, 0.0);
     float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
     soma += (d / r) * toque * volta;
-    baixa += (d / r) * (1.0 - smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, r)) * max(volta, 0.0);
+    baixa += (d / r) * (1.0 - smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, largo)) * max(volta, 0.0);
   }
   }
   float lb = length(baixa);

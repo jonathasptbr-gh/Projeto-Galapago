@@ -83,7 +83,7 @@ export function categoriaDe(o: THREE.Object3D): Categoria {
   if (n === 'frutos' || n === 'cogumelos' || n === 'mancha-cogumelo') return 'frutos';
   if (n.startsWith('microfauna-') || n.startsWith('cenario-')) return 'vivos';
   if (n.startsWith('particulas_') || n.startsWith('vento-') || n === 'respingos-caminhada' || n === 'nuvem-cratera') return 'particulas';
-  for (let a: THREE.Object3D | null = o; a; a = a.parent) if (a.name === 'Wolf' || a.name.startsWith('lobo')) return 'lobo';
+  for (let a: THREE.Object3D | null = o; a; a = a.parent) if (a.name === 'Wolf' || a.name.startsWith('lobo') || a.name.startsWith('animal-')) return 'lobo';
   return 'outros';
 }
 

@@ -18,6 +18,9 @@ const SALTO_M = 5;
 /** Em quanto tempo (s) a velocidade medida chega a ~63 %: a arrancada e o tranco não dão salto no ritmo do passo. */
 const SUAVIZA_S = 0.12;
 
+/** Em quanto tempo (s) a neve o ergue ou o larga, e a vista sobe ou desce até o meio de outro animal (~63 %). */
+const NEVE_S = 0.12, MEIO_S = 0.15;
+
 /** A fundura (m) em que um corpo perde o pé, pelo porte. */
 export const nadoDe = (porte: number): number => PROF_NADO * porte;
 
@@ -40,6 +43,9 @@ export class CorpoView {
   private readonly antes: Vec2 = { x: 0, y: 0 };
   /** A velocidade da marcha suavizada (px/s). */
   private marcha = 0;
+  /** Quanto a neve o ergue, e a altura do meio dele, que a câmera segue (m). */
+  private naNeve = 0;
+  private meio: number | null = null;
 
   rebasear(dxPx: number, dyPx: number): void {
     this.antes.x -= dxPx;
@@ -52,7 +58,9 @@ export class CorpoView {
     const visto = corpo.vista(q.fracao);
     const local = chao.local(visto);
     const chaoY = this.alturaDoApoio(q, local.x, local.y);
-    ator.root.position.set(local.x, chaoY + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
+    const { meio_m } = medidasDe(corpo.animal);
+    this.meio = (this.meio ?? meio_m) + (meio_m - (this.meio ?? meio_m)) * (1 - Math.exp(-Math.max(dt, 0) / MEIO_S));
+    ator.root.position.set(local.x, chaoY + this.naNeve + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
     ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacao.lado, 'YXZ');
     // A velocidade sai do deslocamento do quadro: vale para qualquer causa (neve, rampa, inércia, corrida).
     const passoPx = Math.hypot(visto.x - antes.x, visto.y - antes.y);
@@ -73,7 +81,7 @@ export class CorpoView {
       noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.noAr() && !q.naLamina, salto: corpo.pulo(),
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
-    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + medidasDe(corpo.animal).meio_m, andou, pousos };
+    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: chaoY + this.meio, andou, pousos };
   }
 
   /** A altura em que ele se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
@@ -94,6 +102,9 @@ export class CorpoView {
     // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
     const plano = apoio === 'ponte' || apoio === 'lamina' ? null
       : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), chao.doCorpoSemApoio(px, pz, prof));
+    // Quem é leve anda por cima da neve; no que fica acima do chão e na água, não há neve sob ele.
+    const { sobre_neve } = medidasDe(corpo.animal), neve = sobre_neve && apoio === 'chao' ? sobre_neve * chao.neve(x, z) : 0;
+    this.naNeve += (neve - this.naNeve) * (1 - Math.exp(-Math.max(dt, 0) / NEVE_S));
     this.inclinacao.quadro(dt, plano, x, z, olhar.x, olhar.y, corpo.porte, corpo.z / PX);
     return this.altura.quadro(dt, apoio, Math.max(y, lamina), x, z);
   }

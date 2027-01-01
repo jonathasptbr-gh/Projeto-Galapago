@@ -143,6 +143,20 @@ describe('grade e textura', () => {
     expect(byte(s, 4, 4, 3)).toBe(0);
   });
 
+  it('quem é leve marca no mesmo disco, com a força dele: nenhum ponto do chão fica sem marca', () => {
+    const marca = (x: number, z: number, forca?: number): number => {
+      const s = new Superficie({ ...superficieJson } as unknown as SuperficieConfig, mapa());
+      s.pisar(x, z, forca);
+      return Math.max(...[-0.5, 0, 0.5].flatMap((dx) => [-0.5, 0, 0.5].map((dz) => s.amostrar(x + dx, z + dz).pegada)));
+    };
+    const { x0, z0 } = superficieJson.origem;
+    for (let k = 0; k < 40; k++) {
+      const x = x0 + 2 + (k * 0.137) % 1, z = z0 + 2 + (k * 0.311) % 1, leve = marca(x, z, 0.5);
+      expect(leve).toBeGreaterThan(0.015);
+      expect(leve).toBeCloseTo(marca(x, z) / 2, 5);
+    }
+  });
+
   it('cada byte é round(valor * 255), canal por canal', () => {
     const s = new Superficie(config(), mapa(undefined, [{ x: X0 + 2.5, z: Z0 + 2.5, raio: 2 }]));
     s.passo(H, clima({ temperatura: -1, neve: 1, chuva: 0.5 }), 2);

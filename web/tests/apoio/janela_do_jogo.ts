@@ -18,7 +18,7 @@ export function chaoEmVolta(x: number, z: number, semente: number, edicoes: read
   const mundo = mundoDaJanela(d.mapa, terrenosJson as never, d.vegetacao);
   colisoresDe(mundo).definir('flora', colisoresLocais(d.floras!.flatMap((f) => f.colisores ?? []), { x: ox, y: oz }, mundo.celulaPx));
   return {
-    mundo, porte: 1, plantas: d.floras!.flatMap((f) => f.abrigos ?? []),
+    mundo, animal: 'lobo', plantas: d.floras!.flatMap((f) => f.abrigos ?? []),
     agua: (a, b) => { const f = aguaFixaEm(a, b, semente); return f ? Math.max(0, f.nivel - alturaEm(d.mapa.relevo!, a, b)) : 0; },
   };
 }

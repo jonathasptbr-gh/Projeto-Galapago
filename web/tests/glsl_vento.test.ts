@@ -174,6 +174,14 @@ describe('a passagem do animal', () => {
     conferir(pontos, (x, z) => g.funcao<number[]>('passagemEm', 1)([x, z]), (x, z) => passada.empurraoEm(x, z), 5e-6);
     conferir(pontos, (x, z) => g.funcao<number[][]>('passagemEm', 2)([x, z]).flat(), (x, z) => [...passada.empurraoEm(x, z), ...passada.empurraoBaixoEm(x, z)], 5e-6);
   });
+
+  it('quem é mais estreito abre menos, também na passada que era de outro corpo', () => {
+    const passada = new Passagem();
+    for (let q = 0; q <= 90; q++) passada.atualizar(q / 30, 0.03 * q, 0.4 * Math.sin(q / 9), true, q < 60 ? 1 : 0.5);
+    const g = new Glsl(GLSL_PASSAGEM).por({ uPassagem: passada.dados, uPassagemCaixa: passada.caixa, uPassagemGrupos: passada.grupos });
+    const pontos = grade([0.2, 1, 1.45, 1.9, 2.3, 2.6, 2.7, 2.95, 9], [-0.8, -0.45, -0.2, 0, 0.13, 0.4, 0.7]);
+    conferir(pontos, (x, z) => g.funcao<number[][]>('passagemEm', 2)([x, z]).flat(), (x, z) => [...passada.empurraoEm(x, z), ...passada.empurraoBaixoEm(x, z)], 5e-6);
+  });
 });
 
 describe('a trilha na grama baixa', () => {

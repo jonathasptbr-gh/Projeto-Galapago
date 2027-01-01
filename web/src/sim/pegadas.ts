@@ -37,6 +37,9 @@ import { PROF_NADO } from './agua';
 
 /** Patas: 0 dianteira esquerda, 1 dianteira direita, 2 traseira esquerda, 3 traseira direita. */
 export type IndicePata = 0 | 1 | 2 | 3;
+/** Quem marca: uma pata, ou o corpo inteiro, de quem não tem patas (a marca é redonda). */
+export const CORPO_INTEIRO = 4;
+export type QuemMarca = IndicePata | typeof CORPO_INTEIRO;
 
 /** O jeito de andar de uma espécie numa marcha (passo, galope). */
 export interface MarchaPatas {
@@ -136,7 +139,7 @@ export interface PataNoChao {
   x: number;
   z: number;
   rumo: number;
-  pata: IndicePata;
+  pata: QuemMarca;
   /** Comprimento da marca, em unidades. */
   tamanho: number;
 }
@@ -422,7 +425,7 @@ export interface Pegada {
   readonly x: number;
   readonly z: number;
   readonly rumo: number;
-  readonly pata: IndicePata;
+  readonly pata: QuemMarca;
   readonly tamanho: number;
   /** O quanto afundou ao nascer (0..1). */
   readonly funda: number;

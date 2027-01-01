@@ -1,0 +1,140 @@
+/**
+ * QUEM TEM A FORMA SIMPLES: a pose e a fase de cada quadro saem do que o corpo fez, e uma passa à outra aos poucos. A fase da
+ * marcha é a distância andada, então o que toca o chão não desliza. O que há de um animal só está na forma e nos dados dele.
+ */
+import * as THREE from 'three';
+import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
+import type { Ator, Movimento, PassoQueSoa } from './ator';
+import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
+import type { Forma } from './forma';
+import { desvirada, misturarPoses, type Marcha, type NomePose, type Pose } from './pose';
+
+/** Uma pose passa à outra neste tempo (s). */
+const TROCA_S = 0.16;
+/** Devagar, o passo encurta até esta fração dele. */
+const PASSO_CURTO = 0.35;
+/** A bocada: a boca chega na metade do ciclo, e daí ele volta ao chão. Passada esta fase, quem parou já comeu. */
+const NA_BOCA = 0.5, QUASE_NA_BOCA = 0.4;
+
+type Andar = 'andar' | 'correr';
+type NoTempo = 'parado' | 'pousar' | 'nadar' | 'comer';
+export interface DadosDoAtor extends DadosDaForma {
+  /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. */
+  readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number }>>;
+  /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
+  readonly tempos: Readonly<Record<NoTempo, number>>;
+  /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
+  readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
+}
+
+const naMarcha = (n: NomePose): n is Andar => n === 'andar' || n === 'correr';
+
+export class AtorDeForma implements Ator {
+  readonly root: THREE.Object3D;
+  /** O molde pisa no zero. */
+  readonly foot = 0;
+  readonly corpo: CorpoAnimal;
+  readonly meio: THREE.Object3D;
+  nome: NomePose = 'parado';
+  fase = 0;
+  private de: Pose;
+  private agora: Pose;
+  /** Quanto da troca de pose já foi (0 a 1). */
+  private troca = 1;
+  /** A altura do que ele come (m do molde). */
+  private alvo = 0;
+  /** Quanto andou no chão desde a última marca (m). */
+  private semMarca = 0;
+  /** Ele anda ou nada: o ciclo de agora se ouve. */
+  private soa = false;
+  private readonly longo: number;
+
+  constructor(private readonly codigo: string, private readonly forma: Forma, private readonly dados: DadosDoAtor) {
+    this.corpo = new CorpoAnimal(codigo, forma, dados);
+    this.root = this.corpo.root;
+    this.meio = this.corpo.juntas.raiz;
+    this.de = this.agora = forma.pose('parado', 0, {});
+    this.corpo.aplicar(this.agora);
+    const geo = this.corpo.malha.geometry;
+    geo.computeBoundingBox();
+    this.longo = (geo.boundingBox!.max.z - geo.boundingBox!.min.z) * dados.escala;
+  }
+
+  comprimento(): number { return this.longo; }
+  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, agora: this.forma.pose('parado', 0, {}) }); }
+  soltar(): void {}
+
+  mover(m: Movimento): PataNoChao[] {
+    const { dados, forma } = this, antes = this.nome, faseAntes = this.fase, faz = m.corpo.fazendo();
+    const come = faz?.oque === 'comer' && faz.quanto > 0, nome = this.qual(m, come);
+    const marcha = naMarcha(nome) ? this.marcha(nome, m.vel / m.noPlano) : undefined;
+    // A bocada que recomeça também passa aos poucos da que acabou.
+    if (nome !== antes || (nome === 'comer' && this.fase >= 1)) {
+      this.de = desvirada(this.agora);
+      this.troca = 0;
+      // Do pulo à marcha, ele entra nela pousando.
+      this.fase = nome === 'andar' && antes === 'pular' ? 1 - marcha!.apoio / 2 : 0;
+    }
+    this.nome = nome;
+    this.soa = !!marcha || (nome === 'nadar' && m.andando);
+    if (marcha) {
+      const f = this.fase + ((m.recua ? -1 : 1) * (m.andou / m.noPlano)) / (marcha.passada * dados.escala);
+      this.fase = f - Math.floor(f);
+    } else if (nome === 'pular') this.fase = m.salto!;
+    else if (nome === 'comer') this.fase = this.faseDaBocada(m.dt, come ? faz.quanto : null);
+    else if (nome === 'pousar') this.fase = Math.min(1, this.fase + m.dt / dados.tempos.pousar);
+    else this.fase = (this.fase + m.dt / dados.tempos[nome as NoTempo]) % 1;
+    if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
+    this.troca = Math.min(1, this.troca + m.dt / TROCA_S);
+    this.agora = misturarPoses(this.de, forma.pose(nome, this.fase, { marcha, alvo: this.alvo }), this.troca);
+    this.corpo.aplicar(this.agora);
+    return m.noChao && this.pousou(m, antes, faseAntes, marcha) ? [this.marca(m)] : [];
+  }
+
+  private qual(m: Movimento, come: boolean): NomePose {
+    if (m.salto !== null) return 'pular';
+    if (m.nada) return 'nadar';
+    if (m.andando) return m.corpo.trotando() ? 'correr' : 'andar';
+    if (come || (this.nome === 'comer' && this.fase > QUASE_NA_BOCA && this.fase < 1)) return 'comer';
+    return this.nome === 'pular' || (this.nome === 'pousar' && this.fase < 1) ? 'pousar' : 'parado';
+  }
+
+  /** A marcha a `vel` (m/s). */
+  private marcha(nome: Andar, vel: number): Marcha {
+    const { passada_m, apoio, alto_m, ciclo_s } = this.dados.marchas[nome];
+    const k = ciclo_s ? Math.min(1, Math.max(PASSO_CURTO, (vel * ciclo_s) / (passada_m * this.dados.escala))) : 1;
+    return { passada: passada_m * k, apoio, alto: alto_m * k };
+  }
+
+  /** Ele vai à boca com o que o segurar já fez, e volta ao chão no tempo dele. */
+  private faseDaBocada(dt: number, quanto: number | null): number {
+    if (this.fase < NA_BOCA && quanto !== null) return NA_BOCA * quanto;
+    return Math.min(1, Math.max(this.fase, NA_BOCA) + dt / this.dados.tempos.comer);
+  }
+
+  /** Neste quadro ele tocou o chão: no pouso do pulo, no do passo e, para quem não sai dele, a cada tanto andado. */
+  private pousou(m: Movimento, antes: NomePose, faseAntes: number, marcha?: Marcha): boolean {
+    if (antes === 'pular' && this.nome !== 'pular') return true;
+    if (!marcha || !naMarcha(this.nome) || antes !== this.nome) return false;
+    const { nome } = this;
+    if (!this.forma.noChao(nome, faseAntes, marcha)) return this.forma.noChao(nome, this.fase, marcha);
+    // Quem salta só marca no pouso.
+    if (marcha.apoio < 1) return false;
+    this.semMarca += m.andou;
+    if (this.semMarca < this.dados.marca.cada_m) return false;
+    this.semMarca = 0;
+    return true;
+  }
+  private marca({ em, rumo }: Movimento): PataNoChao {
+    const z = (this.agora.raiz?.d?.[2] ?? 0) * this.dados.escala;
+    return { x: em.x + Math.cos(rumo) * z, z: em.z + Math.sin(rumo) * z, rumo, pata: CORPO_INTEIRO, tamanho: this.dados.marca.tamanho_m };
+  }
+
+  passo(): PassoQueSoa | null { return this.soa ? { clipe: `${this.codigo}.${this.nome}`, fase: this.fase } : null; }
+  pes(): boolean { return false; }
+  ventre(saida: THREE.Vector3): boolean {
+    this.meio.getWorldPosition(saida);
+    return true;
+  }
+  pelo(neve: number, noite: number): void { this.corpo.pelo(neve, noite); }
+}

@@ -30,6 +30,8 @@ export const FORCA_NO_LAGO = 0.8;
 interface CorpoNaAgua {
   /** O nó do modelo, com os pés na origem dele. */
   raiz: THREE.Object3D;
+  /** O nó que leva o corpo, com o salto da pose; sem ele, a raiz. */
+  meio?: THREE.Object3D;
   /** Comprimento atual do corpo (u). */
   comprimento: number;
   /** Altura da lâmina onde ele está (u, no mundo); sem água ali, a dos pés dele, também no pulo. */
@@ -133,7 +135,7 @@ export function projecaoEspelhada(
 }
 
 /** O animal do jogador neste quadro. `nivel`: o da água em que ele está (`null`: no seco); `naPoca`: há poça ou cheia ao pé dele. */
-export interface AnimalNaAgua { raiz: THREE.Object3D; comprimento: number; nivel: number | null; naPoca: boolean }
+export interface AnimalNaAgua { raiz: THREE.Object3D; meio?: THREE.Object3D; comprimento: number; nivel: number | null; naPoca: boolean }
 let animal: AnimalNaAgua | null = null;
 let alvo: THREE.WebGLRenderTarget | null = null;
 const camera = new THREE.Camera();
@@ -173,9 +175,9 @@ export function nivelDoRioPerto(x: number, z: number, laminas: readonly THREE.Me
 /** O corpo e o nível em que a água do quadro o espelha; `null`: longe de toda água. */
 function corpoDoQuadro(laminas: () => THREE.Mesh[]): CorpoNaAgua | null {
   if (!animal) return null;
-  const { raiz, comprimento, naPoca } = animal, { x, y, z } = raiz.position;
+  const { raiz, meio, comprimento, naPoca } = animal, { x, y, z } = raiz.position;
   const nivel = animal.nivel ?? nivelDoRioPerto(x, z, laminas()) ?? (naPoca ? y : null);
-  return nivel === null ? null : { raiz, comprimento, nivel };
+  return nivel === null ? null : { raiz, meio, comprimento, nivel };
 }
 
 /** O lado do alvo para um reflexo de `px` pixels. */
@@ -199,8 +201,8 @@ export function desenharCorpoNaAgua(
   const caixa = corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0), lista = renderer.renderLists.get(cena, 0);
   const corpo = corpoDoQuadro(() => lista.transparent.filter(({ object }) => object.name === 'lago_rio').map(({ object }) => object as THREE.Mesh));
   if (!corpo) return false;
-  const { raiz, nivel, comprimento } = corpo;
-  const perto = caixaDoReflexo(corpo, _pe.setFromMatrixPosition(raiz.matrixWorld), c, caixa);
+  const { raiz, meio = raiz, nivel, comprimento } = corpo;
+  const perto = caixaDoReflexo(corpo, _pe.setFromMatrixPosition(meio.matrixWorld), c, caixa);
   if (perto === null) return false;
   const malhas = lista.opaque.filter(({ object }) => eDoCorpo(object, raiz));
   if (!malhas.length) {
@@ -216,7 +218,7 @@ export function desenharCorpoNaAgua(
   camera.matrixWorldInverse.copy(_vista);
   camera.matrixWorld.copy(vista.matrixWorld);
   (camera as unknown as { isOrthographicCamera: boolean }).isOrthographicCamera = c.olho <= 0;
-  projecaoEspelhada(vista.projectionMatrix, _vista, nivel, caixa, c.olho > 0 ? perto : 1, 4 * RAIO_DO_CORPO * comprimento, camera.projectionMatrix);
+  projecaoEspelhada(vista.projectionMatrix, _vista, nivel, caixa, c.olho > 0 ? perto : 1, 4 * RAIO_DO_CORPO * comprimento + Math.max(0, _pe.y - nivel), camera.projectionMatrix);
   renderer.setRenderTarget(alvo);
   renderer.getClearColor(_limpo);
   const alfa = renderer.getClearAlpha();

@@ -82,6 +82,27 @@ describe('a passada abre e volta', () => {
     expect(q.empurraoEm(1.5, 1.2)).toEqual([0, 0]);
   });
 
+  it('a largura do corpo encolhe o contato, e a caixa e os grupos ainda o cobrem', () => {
+    const lobo = new Passagem(), bola = new Passagem();
+    for (let t = 0; t <= 1; t += 1 / 60) { lobo.atualizar(t, 3 * t, 0, true); bola.atualizar(t, 3 * t, 0, true, 0.5); }
+    // Perto da beira: colado ao corpo os dois empurram tudo.
+    for (const d of [0.24, 0.27, 0.3]) expect(Math.hypot(...bola.empurraoEm(3, d))).toBeLessThan(0.7 * Math.hypot(...lobo.empurraoEm(3, d)));
+    expect(Math.hypot(...bola.empurraoEm(3, PASSAGEM_RAIO[1] * 0.5 + 0.01))).toBe(0);
+    expect(Math.hypot(...lobo.empurraoEm(3, PASSAGEM_RAIO[1] * 0.5 + 0.01))).toBeGreaterThan(0.3);
+    for (let i = 0; i < PASSAGEM_AMOSTRAS; i++) {
+      const [x, z, , w] = bola.dados.slice(i * 4, i * 4 + 4), g = Math.floor(i / 4) * 4;
+      if (!w) continue;
+      expect(w).toBe(0.5);
+      for (const [cx, cz, r] of [bola.caixa, bola.grupos.slice(g, g + 3)]) expect(Math.hypot(x - cx, z - cz) + PASSAGEM_RAIO[1] * w).toBeLessThanOrEqual(r + 1e-4);
+    }
+  });
+
+  it('quem troca de corpo parado abre logo à largura do novo', () => {
+    const trocou = new Passagem(), sempre = new Passagem();
+    for (let t = 0; t <= 4; t += 1 / 60) { const x = Math.min(3 * t, 3); trocou.atualizar(t, x, 0, true, t < 1.5 ? 1 : 0.5); sempre.atualizar(t, x, 0, true, 0.5); }
+    for (const d of [0.1, 0.25, 0.3, 0.35, 0.4]) expect(Math.hypot(...trocou.empurraoEm(3, d)), `a ${d} m`).toBeCloseTo(Math.hypot(...sempre.empurraoEm(3, d)), 5);
+  });
+
   it('guarda no máximo as amostras do uniforme e a caixa cobre todas as vivas', () => {
     const p = new Passagem();
     passada(p, 0, 30, 20, 1.5);

@@ -31,7 +31,8 @@ export interface SilhuetaDoLobo {
   readonly acesa: number;
 }
 
-export function criarSilhueta(root: THREE.Object3D): SilhuetaDoLobo {
+/** `porte`: o do corpo de `root` (1: o lobo adulto). */
+export function criarSilhueta(root: THREE.Object3D, porte = 1): SilhuetaDoLobo {
   const material = new THREE.MeshBasicMaterial({
     color: COR, transparent: true, opacity: 0, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false,
     // O alfa da cena marca o leito sob a água: ela não o muda.
@@ -40,9 +41,10 @@ export function criarSilhueta(root: THREE.Object3D): SilhuetaDoLobo {
   });
   material.name = 'silhueta_lobo';
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
+    shader.uniforms.uParaACamera = { value: PARA_A_CAMERA * porte };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uParaACamera;').replace('#include <project_vertex>',
       `#include <project_vertex>\n  // Na perspectiva, rumo ao olho: a cópia não sai de cima do corpo.
-  mvPosition.xyz -= (isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(mvPosition.xyz)) * ${PARA_A_CAMERA.toFixed(2)};
+  mvPosition.xyz -= (isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(mvPosition.xyz)) * uParaACamera;
   gl_Position = projectionMatrix * mvPosition;`);
   };
   const originais: THREE.Mesh[] = [];

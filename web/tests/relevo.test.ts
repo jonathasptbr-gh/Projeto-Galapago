@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cobreLama, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
+import { alturaDaNeve, cobreLama, lerVolume, PADRAO, type Volume } from '../src/sim/relevo';
 import { criarChao } from '../src/chao_view';
 import { criarRelevo } from '../src/relevo_view';
 import superficieJson from '../../dados/superficie.json';
@@ -70,6 +70,11 @@ describe('trilha: cor e vala', () => {
     // Com neve cheia e trilha cheia, a neve levanta mais do que a vala afunda
     // (o shader ainda grampeia em 0, senão a casca entraria no terreno).
     expect(VOLUME.neve_altura - VOLUME.vala).toBeGreaterThan(0);
+    // O corpo leve anda na mesma altura que o vértice desenha: a neve, menos a vala da trilha.
+    expect(alturaDaNeve(0, 1, VOLUME)).toBe(0);
+    expect(alturaDaNeve(0.5, 0, VOLUME)).toBeCloseTo(VOLUME.neve_altura / 2, 6);
+    expect(alturaDaNeve(1, 1, VOLUME)).toBeCloseTo(VOLUME.neve_altura - VOLUME.vala, 6);
+    expect(alturaDaNeve(Number.NaN, 1, VOLUME)).toBe(0);
   });
 
   it('a reserva do código repete a trilha do JSON', () => {

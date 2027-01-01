@@ -36,13 +36,18 @@ export interface Ator {
   readonly root: THREE.Object3D;
   /** Do ponto mais baixo dele à raiz (m). */
   readonly foot: number;
+  /** O que o salto da própria pose leva, com a raiz parada; sem ele, a raiz. */
+  readonly meio?: THREE.Object3D;
   /** O comprimento do corpo agora (m). */
   comprimento(): number;
+  /** Ele volta a ser o de agora: nada do que fazia antes de sair conta. */
+  recomecar(): void;
   /** Antes de a raiz ir ao lugar do quadro. */
   soltar(dt: number, corpo: Corpo): void;
   /** Depois dela no lugar: a pose do quadro. Devolve o que pousou no chão. */
   mover(m: Movimento): PataNoChao[];
-  passo(): PassoQueSoa | null;
+  /** `null` cala; `undefined`, ele não tem ciclo, e o passo conta pela distância. */
+  passo(): PassoQueSoa | null | undefined;
   /** Os quatro pés, em `saida`; `false`, sem eles. Mundo. */
   pes(saida: readonly THREE.Vector3[]): boolean;
   /** A parte de baixo do corpo, em `saida`; `false`, sem ela. Mundo. */

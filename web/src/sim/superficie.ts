@@ -687,14 +687,15 @@ export class Superficie {
 
   /**
    * Carimba uma pisada num ponto em UNIDADES DE MUNDO (x,z).
-   * O disco tem borda suave; devolve `true` se algum canal mudou de fato.
+   * O disco tem borda suave; devolve `true` se algum canal mudou de fato. `forca`: quanto o corpo pesa (1: o lobo); o leve
+   * marca menos, no mesmo disco, porque um menor cairia entre os texels.
    *
    * O disco é pequeno de propósito (`raio`, 0,4): a pegada ISOLADA aparece pela cor e pelo bump da casca de
    * relevo, porque o deslocamento dela é por vértice (2 segmentos por célula) e
    * não consegue cavar um disco desse tamanho. A vala geométrica só nasce
    * depois de várias passadas no mesmo texel (A alto, `vala_borda`).
    */
-  pisar(x: number, z: number): boolean {
+  pisar(x: number, z: number, forca = 1): boolean {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     const cfg = this.cfg;
     const raio = cfg.pisada.raio;
@@ -719,7 +720,7 @@ export class Superficie {
         const dist = Math.hypot(cx - x, cz - z);
         if (dist >= raio) continue;
         // Borda suave: núcleo cheio até 40% do raio, zero na borda.
-        const peso = 1 - smoothstep(raio * 0.4, raio, dist);
+        const peso = forca * (1 - smoothstep(raio * 0.4, raio, dist));
         if (!(peso > 0)) continue;
 
         const k = j * this.larguraTex + i;

@@ -12,7 +12,8 @@ const PEDRA_PERTO = 8;
 const PEDRA_ALTA = 0.8;
 
 export function criarSilhueta(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'camera'>) {
-  let desenho: SilhuetaDoLobo | null = null;
+  /** Uma por desenho de animal. */
+  const desenhos = new WeakMap<object, SilhuetaDoLobo>();
   /** As alturas são as da primeira leitura na janela: o selo do relevo não as refaz. */
   let daMontanha: { de: FormasDaMontanha; pedras: PedraAlta[] } | null = null;
 
@@ -31,7 +32,12 @@ export function criarSilhueta(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 
     }
     return out.concat(daMontanha.pedras);
   }
-  const nascida = (): SilhuetaDoLobo => (desenho ??= desenharNoLobo(jogo.criatura.ator().root));
+  function nascida(): SilhuetaDoLobo {
+    const { root } = jogo.criatura.ator();
+    let s = desenhos.get(root);
+    if (!s) desenhos.set(root, (s = desenharNoLobo(root, jogo.criatura.medidas().porte)));
+    return s;
+  }
 
   return {
     mudou: { janela: 'relê a cada uso', salto: 'não o afeta', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
@@ -44,6 +50,6 @@ export function criarSilhueta(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 
       nascida().atualizar(jogo.chao.raio.chao, pedrasPerto(corpo.pos), x, chao, z, corpo.olhar, linha.yaw, linha.pitch, corpo.porte, real, ate);
     },
     /** 0 a 1. */
-    acesa: () => desenho?.acesa ?? 0,
+    acesa: () => nascida().acesa,
   } satisfies Sistema & FaceDaSilhueta & Record<string, unknown>;
 }

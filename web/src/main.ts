@@ -729,7 +729,7 @@ const testeGpu = new TesteGpuJogo({
   cena: scene,
   camera: () => rig.camera,
   sol: () => world?.sun ?? null,
-  lobo: () => world?.wolf.root ?? null,
+  lobo: () => (world ? jogo.criatura.ator().root : null),
   perfil: () => ({ ...perfilDoModo(modo), sombraMapa: ladoDaSombra() }),
   chegarPerto: (perspectiva) => {
     const altura = rig.height, ligada = CAMERA_PROXIMA.ligada;
@@ -1076,7 +1076,7 @@ function atualizarFluidez(dt: number, pulsoAgua: boolean): void {
   }
   const ator = world && criatura ? jogo.criatura.ator() : null;
   informarAnimal(ator && criatura
-    ? { raiz: ator.root, comprimento: ator.comprimento(), nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
+    ? { raiz: ator.root, meio: ator.meio, comprimento: ator.comprimento(), nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista; o corte no teto é de `rastroNaTela`, aos poucos.
@@ -1355,6 +1355,8 @@ function ligarBotoesCenario(): void {
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
     atualizarHudTempo();
   });
+  const animal = document.getElementById('testeAnimal');
+  animal?.addEventListener('click', () => { animal.textContent = `ANIMAL: ${jogo.criatura.testes.trocarAnimal()} (TESTE)`; });
   const corte = document.getElementById('testeCorte');
   corte?.addEventListener('click', () => {
     const n = jogo.corte.testes.golpe();
@@ -1607,7 +1609,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
     // Os colisores de agora: a flora do último chunk entra no corpo só no quadro seguinte.
     jogo.chao.contato();
     const semente = mapaJanela.semente;
-    return yield* pontoLivre({ mundo, porte: corpo.porte, agua: jogo.chao.fundura, plantas: abrigosDePe() }, l, l.raio, (x, z) => ehDoBioma(l, x, z, semente));
+    return yield* pontoLivre({ mundo, animal: corpo.animal, agua: jogo.chao.fundura, plantas: abrigosDePe() }, l, l.raio, (x, z) => ehDoBioma(l, x, z, semente));
   },
   chegou: (l, p) => {
     if (corpo && l.mira) {
@@ -2561,7 +2563,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     escala: 1,
     correndo: corpo.correndo() && corpo.emDeslocamento(),
     // AU1b: o passo do som segue a fase da marcha (a passada do corpo).
-    passada: dela.passo() ?? undefined,
+    passada: dela.passo(),
     chao: () => {
       const a = jogo.chao.materia(r.x, r.z);
       if (!a) return null;
@@ -2622,7 +2624,7 @@ function quadroDoSalto(): boolean {
   // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
   // B102: a janela em preparo ainda pode ser a de antes do salto, e a altura fora dela leria a rocha a frio.
   const la = jogo.chao.local(corpo.pos), pref = coordenador.prefetch, campo = pref?.agua ? pref.mapa?.relevo : null;
-  const y = pref?.mapa && campo && dentroDoCampo(campo, la.x, la.y) ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
+  const y = pref?.mapa && campo && dentroDoCampo(campo, la.x, la.y) ? alturaDoPonto(pref.mapa, la.x, la.y) + jogo.criatura.medidas().meio_m : rig.focus.y;
   jogo.camera.focar(la.x, y, la.y);
   atualizarJanela();
   cenaJanela?.processarDescarte(2);
@@ -2728,7 +2730,7 @@ function linhasDoCentral(): Restos {
       passagem({ tempo: agora }) {
         if (!world?.grama) return;
         const c = jogo.chao.cena(corpo!.pos);
-        passagem.atualizar(agora, c.x, c.z, !corpo!.noAr());
+        passagem.atualizar(agora, c.x, c.z, !corpo!.noAr(), jogo.criatura.medidas().abre);
         (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
         (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
         (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);
@@ -2921,11 +2923,11 @@ function passoDaSuperficie({ dt, calendario }: Quadro, et: Readonly<EstadoTempo>
   // Pisada: carimba a cada 0,30 unidade andada na superfície (o raio do
   // disco é 0,4, então os carimbos se sobrepõem de propósito: o rastro
   // fica contínuo; o que se evita é carimbar todo quadro parado).
-  const w = jogo.chao.local(corpo.pos);
+  const w = jogo.chao.local(corpo.pos), { abre } = jogo.criatura.medidas();
   const ult = ultimoCarimbo;
   // No ar (bote, pulo) ela não pisa: a trilha recomeça no pouso.
   if (!corpo.noAr() && (!ult || Math.hypot(w.x - ult.x, w.y - ult.y) > CARIMBO_PISADA)) {
-    superficie.pisar(w.x, w.y);
+    superficie.pisar(w.x, w.y, abre);
     ultimoCarimbo = { x: w.x, y: w.y };
   }
   world?.chao?.atualizar(superficie, climaAgora, et.posicaoEstacao);
@@ -3108,7 +3110,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));
 
   const local = jogo.chao.local(corpo.pos);
-  jogo.camera.focar(local.x, jogo.chao.visivel(local.x, local.y) + 0.55, local.y);
+  jogo.camera.focar(local.x, jogo.chao.visivel(local.x, local.y) + jogo.criatura.medidas().meio_m, local.y);
 
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {

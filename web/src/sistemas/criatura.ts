@@ -3,10 +3,10 @@ import acoesJson from '../../../dados/acoes.json';
 import { gravarPreferencia, lerEscolhaDoJogador } from '../armazenamento';
 import { CorpoView, nadoDe } from '../corpo_view';
 import type { Ator } from '../corpos/ator';
-import { ATORES } from '../corpos/atores';
+import { desenhar } from '../corpos/atores';
 import { pronto } from '../nucleo';
 import { fatorVau } from '../sim/agua';
-import { medidasDe } from '../sim/animal';
+import { ANIMAIS, medidasDe, type Animal } from '../sim/animal';
 import { naFaixa, sairDeLado, type Vao } from '../sim/baque';
 import { criarComandos } from '../sim/comandos';
 import { Corpo, type Defs } from '../sim/corpo';
@@ -21,8 +21,14 @@ const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
-  let ator: Ator | null = null;
-  const atorDela = (): Ator => (ator ??= ATORES[pronto(corpo, 'criatura').animal](jogo.cena));
+  /** O desenho de cada animal nasce uma vez e fica na cena, à vista só o de agora. */
+  const atores = new Map<Animal, Ator>();
+  function atorDe(animal: Animal): Ator {
+    let a = atores.get(animal);
+    if (!a) atores.set(animal, (a = desenhar(animal, jogo.cena)));
+    return a;
+  }
+  const atorDela = (): Ator => atorDe(pronto(corpo, 'criatura').animal);
   /** Os segundos de quadro que o passo fixo ainda não andou. */
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
@@ -46,6 +52,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       antes.x -= dx * PX;
       antes.y -= dz * PX;
     },
+
+    aquecer: () => ANIMAIS.forEach(atorDe),
 
     nascer(pos: Vec2): Corpo {
       const novo = new Corpo(acoesJson as unknown as Defs);
@@ -111,6 +119,19 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       dela.desistir();
       dela.pos = jogo.chao.px(ate.x, ate.z);
       return naFaixa(v.faixa, ate.x, ate.z, raio);
+    },
+    testes: {
+      trocarAnimal(): string {
+        const dela = pronto(corpo, 'criatura'), de = atorDela().root;
+        dela.vestir(ANIMAIS[(ANIMAIS.indexOf(dela.animal) + 1) % ANIMAIS.length]);
+        atorDela().recomecar();
+        const ate = atorDela().root;
+        ate.position.copy(de.position);
+        ate.rotation.copy(de.rotation);
+        de.visible = false;
+        ate.visible = true;
+        return medidasDe(dela.animal).nome;
+      },
     },
   } satisfies Sistema & FaceDaCriatura & Record<string, unknown>;
 }

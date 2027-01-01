@@ -50,7 +50,7 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 
 ## Formas
 
-- **Um animal por vez, com um elemento** (decidido pelo operador). O animal só se troca no [recanto](combate.md#animal-e-recanto) (decidido pelo operador). Por dentro, **um corpo só** serve ao jogador e à fauna (operador): nasce na E6b, e cada animal é dado e peças.
+- **Um animal por vez, com um elemento** (decidido pelo operador). O animal só se troca no [recanto](combate.md#animal-e-recanto) (decidido pelo operador). Por dentro, [um corpo só](../guias/fauna.md#o-corpo-de-cada-animal) serve ao jogador e à fauna (operador).
 - **A fauna é abundante** e compensa a forma única. **Copiado, ele fica disponível no recanto,** com as suas habilidades (decidido pelo operador).
 - **A primeira vez se merece observando o animal no lugar onde ele vive,** sem precisar chegar perto, e cada um de um jeito diferente (decidido pelo operador):
   - **Bisão:** ficar algum tempo com a manada.
@@ -64,12 +64,12 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
-- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, de 33 cm (o lobo tem 1,32 m), toda coberta de pelo cheio e fino, sem barriga lisa. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
-- **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
+- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): já [no jogo](../guias/fauna.md#corpos-em-formas-simples), pelo botão de teste. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
+- **Golpes do slime** (decidido pelo operador): correndo, rola com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
-- **No capim alto, bola e cobra somem mesmo** (decidido pelo operador): basta a passagem na grama cair no lugar certo de cada corpo.
-- **Etapas da E6b** (divisão do agente): (1) os corpos em formas simples, [aprovados em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md); (2) um corpo só, por dados, com o lobo e a bola de pelo; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se.
-- **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`), e o porte, que o corpo já lê e é sempre 1. Para a E6c, no git:
+- **No capim alto, a cobra some mesmo** (decidido pelo operador), como a bola: basta a passagem na grama cair no lugar certo do corpo dela.
+- **Etapas da E6b** (divisão do agente): (1) e (2), feitas; (3) os golpes do lobo e do bisão, e o peso no vento; (4) cobra e garça; (5) abaixar-se. As formas de cobra, bisão e garça, [aprovadas em imagem](https://github.com/jonathasptbr-gh/Projeto-Galapago/blob/claude/e6b-corpos-imagens/LEIA.md), esperam no ramo `claude/e6b-corpos`.
+- **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`). Para a E6c, no git:
   - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
   - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
 

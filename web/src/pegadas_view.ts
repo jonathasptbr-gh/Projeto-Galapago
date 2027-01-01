@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three';
-import type { Pegada } from './sim/pegadas';
+import { CORPO_INTEIRO, type Pegada } from './sim/pegadas';
 import { VISTA_LARGA } from './sim/vista_larga';
 
 /** Lado da área pintada, em unidades de mundo; na tela larga, o dobro (a mesma finura). */
@@ -66,7 +66,7 @@ vec2 pegadaEm(vec2 xz) {
 
 const VERTICE = `
 attribute vec4 aMarca;   // x, z, rumo, tamanho
-attribute vec2 aForca;   // força, frente (1) ou trás (0)
+attribute vec2 aForca;   // força, e quem marca: trás (0), frente (1) ou o corpo inteiro (2)
 attribute float aVaria;  // 0..1, variação da marca
 uniform vec2 uOrigem;
 uniform float uTam;
@@ -105,7 +105,7 @@ float bolha(vec2 p, vec2 c, vec2 r) {
 }
 void main() {
   vec2 p = vLocal;
-  float abre = mix(0.86, 1.0, vFrente) * (0.95 + 0.1 * vVaria);
+  float inteiro = step(1.5, vFrente), abre = mix(0.86, 1.0, min(vFrente, 1.0)) * (0.95 + 0.1 * vVaria);
   p.y /= abre;
   // Almofada (dois lobos atrás).
   float m = bolha(p, vec2(-0.16, 0.0), vec2(0.17, 0.2));
@@ -119,6 +119,7 @@ void main() {
   // Unhas: pontos rasos adiante dos dedos do meio.
   float u = max(bolha(p, vec2(0.3, -0.08), vec2(0.035, 0.03)), bolha(p, vec2(0.3, 0.08), vec2(0.035, 0.03)));
   m = max(m, u * 0.6);
+  m = mix(m, bolha(p, vec2(0.0), vec2(0.48)), inteiro);
   // Rebordo: a lama empurrada para fora, um anel raso em volta da marca.
   float rebordo = clamp(bolha(p, vec2(-0.02, 0.0), vec2(0.5, 0.42)) - m * 1.6, 0.0, 1.0) * 0.7;
   float f = m * vForca;
@@ -222,7 +223,7 @@ export function criarPegadasView(): PegadasView {
       marca.array[n * 4 + 2] = m.rumo;
       marca.array[n * 4 + 3] = m.tamanho;
       forca.array[n * 2] = m.forca;
-      forca.array[n * 2 + 1] = m.pata < 2 ? 1 : 0;
+      forca.array[n * 2 + 1] = m.pata === CORPO_INTEIRO ? 2 : m.pata < 2 ? 1 : 0;
       varia.array[n] = variacao(m.id);
       n++;
     }

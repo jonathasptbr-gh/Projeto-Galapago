@@ -302,7 +302,7 @@ describe('grama baixa mais rígida e trilho na largura do animal', () => {
 
   it('o shader da grama lê a passada baixa no mesmo laço', () => {
     expect(GLSL_PASSAGEM).toContain('vec2 passagemEm(vec2 q, out vec2 baixa)');
-    expect(GLSL_PASSAGEM).toContain(`smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, r)) * max(volta, 0.0)`);
+    expect(GLSL_PASSAGEM).toContain(`smoothstep(${PASSAGEM_RAIO_BAIXA[0].toFixed(3)}, ${PASSAGEM_RAIO_BAIXA[1].toFixed(3)}, largo)) * max(volta, 0.0)`);
     expect(GLSL_TRILHA_BAIXA).toContain(`* ${RIGIDEZ_BAIXA.toFixed(3)};`);
   });
 });

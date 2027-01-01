@@ -36,6 +36,7 @@ export class AtorLobo implements Ator {
     return comprimento && escalaNascenca ? comprimento * (root.scale.x / escalaNascenca) : 0;
   }
 
+  recomecar(): void { this.pose.recomecar(); }
   soltar(dt: number, corpo: Corpo): void {
     this.ossosFrescos = false;
     this.lobo.patas?.soltar();
@@ -61,7 +62,7 @@ export class AtorLobo implements Ator {
     return pousosAVista(leitor, pousos);
   }
 
-  passo(): PassoQueSoa | null { return this.lobo.faseMarcha?.() ?? null; }
+  passo(): PassoQueSoa | null | undefined { return this.lobo.faseMarcha?.(); }
 
   /** O osso em mundo, sem refazer a cadeia de cima quando ela já está em dia. */
   private osso(o: THREE.Object3D, saida: THREE.Vector3): THREE.Vector3 {
