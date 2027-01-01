@@ -41,7 +41,7 @@ function noLago(semente: number) {
   Object.assign(j, { criatura });
   chao.passo(Q);
   let ms = 0;
-  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, agora: () => ms, yaw: () => 0, mundo: SEM_ICONE });
+  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => ms, yaw: () => 0, mundo: SEM_ICONE });
   const fundura = (p: Vec2): number => { const l = chao.local(p); return chao.fundura(l.x, l.y); };
   // Do centro do lago para oeste, o primeiro seco: dali ela vai para leste.
   const meio = v2((b.lagoX - mapa.origem[0]) * PX, (b.lagoZ - mapa.origem[1]) * PX);

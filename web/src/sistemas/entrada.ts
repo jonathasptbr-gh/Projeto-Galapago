@@ -3,11 +3,14 @@
  * teclas. Não manda no corpo: passa o dedo do gesto ao `caminho` e as teclas aos comandos dela.
  */
 import gestosJson from '../../../dados/gestos.json';
+import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import { botaoDeGesto, ligarMouse } from '../mouse';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../sim/dois_dedos';
 import type { Vec2 } from '../sim/vec';
 import { ligarTeclado } from '../teclado';
 import type { FaceDaEntrada, Jogo, Sistema } from './tipos';
+
+const CHAVE_GIRO = 'galapago-inverter-giro';
 
 /** Quadro (ms) depois do qual o gesto não é decidido na hora: o dedo que subiu ou desceu pode estar na fila. */
 const ENGASGO_MS = 100;
@@ -27,7 +30,12 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
   const giroDaBarra = new BarraGiro();
   const dedosNoGiro = new DedosNoGiro();
   const jogoNaTela = jogo.pipeline.renderer.domElement, barra = document.getElementById('bar') as HTMLElement;
-  const girar = (px: number): void => jogo.camera.girar(px);
+  /** INVERTER GIRO, a escolha do jogador. */
+  let inverte = lerPreferencia(CHAVE_GIRO) === '1';
+  /** A barra, o mouse e o dedo que gira com o outro desenhando: a vista acompanha o arraste. */
+  const girar = (px: number): void => jogo.camera.girar(inverte ? -px : px);
+  /** O dedo que gira com o joystick andando sai ao contrário deles (operador). */
+  const girarNoJoystick = (px: number): void => girar(-px);
 
   /** Onde o dedo está, sem salto se a tela girou com ele nela. */
   const pontoDoDedo = (e: PointerEvent): Vec2 => dedosNoGiro.ponto(e.pointerId, naTela(e));
@@ -59,8 +67,8 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     dedosNoGiro.baixar(e.pointerId, naTela(e));
     const descida = dedos.baixar(e.pointerId, naTela(e), gesto.conduz(), jogo.camera.rig.height);
     // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue), ou faz o que o joystick diz; um 3º dedo não faz nada.
-    // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço.
-    if (descida === 'giro_traco' || descida === 'dois_dedos') jogo.camera.esperarOTraco();
+    // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço. No joystick, ele também toca e corre: só para se girar.
+    if ((descida === 'giro_traco' && !gesto.segundo) || descida === 'dois_dedos') jogo.camera.esperarOTraco();
     if (descida === 'giro_traco') gesto.segundo?.baixar(e.pointerId, naTela(e), quandoFoi(e));
     if (descida === 'giro_traco' || descida === 'ignorar') return;
     if (descida === 'dois_dedos') {
@@ -76,7 +84,10 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     if (!gesto) return;
     const p = pontoDoDedo(e), mov = dedos.mover(e.pointerId, p);
     if (mov.altura !== null) jogo.camera.zoom(mov.altura);
-    if (!mov.doSegundo || !gesto.segundo || gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girar(mov.girarPx);
+    // Os dois dedos juntos levam a vista com eles: esse giro não se inverte.
+    if (!mov.doSegundo) jogo.camera.girar(mov.girarPx);
+    else if (!gesto.segundo) girar(mov.girarPx);
+    else if (gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girarNoJoystick(mov.girarPx);
     if (mov.doGesto) gesto.mover(e.pointerId, p, quandoFoi(e));
   });
   jogoNaTela.addEventListener('pointerup', (e) => {
@@ -110,6 +121,11 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       if (intervalo > ENGASGO_MS) window.setTimeout(() => jogo.caminho.gesto()?.decidir(performance.now()), 0);
       else jogo.caminho.gesto()?.decidir(agora);
       teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw, jogo.interacao);
+    },
+    giroInvertido: () => inverte,
+    inverterGiro(): void {
+      inverte = !inverte;
+      gravarPreferencia(CHAVE_GIRO, inverte ? '1' : '0');
     },
     ritmo: () => (jogo.caminho.gesto()?.planejando() ? gestosJson.planejamento.escala_tempo : 1),
     girou(): void {

@@ -100,11 +100,12 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       tela.height = alta;
     },
     aquecer: () => void nascido(),
-    /** O traço ao vivo vira caminho, e a rota se desenha. */
+    /** O traço ao vivo vira caminho, e a rota, ou a mira do tiro, se desenha. */
     passo(_q: Quadro): void {
-      const { corpo } = jogo.criatura, { cena } = jogo.chao;
+      const { corpo } = jogo.criatura, { cena } = jogo.chao, mira = corpo.mira();
       nascido().desenhar();
-      if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, jogo.criatura.comprimento(), corpo.totalTraco());
+      if (mira) rota.marcar(mira, cena, altura);
+      else if (vale()) rota.update(corpo.traco, corpo.tracoT, cena, altura, jogo.criatura.comprimento(), corpo.totalTraco());
       else rota.update([], 0, cena, altura);
     },
     marcas({ tempo }: Quadro, dela: VistaDela): void {

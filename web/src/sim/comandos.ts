@@ -21,13 +21,13 @@ export interface Comandado {
 }
 
 /** O que quem pede pode perguntar ao corpo. */
-export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'olhar' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto'>>;
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'olhar' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco' | 'quaseNoFim' | 'tiroSolto' | 'carregando' | 'miraDe' | 'mira'>>;
 
 export interface Comandos {
   corpo(): FatosDoCorpo | null;
 
   /**
-   * Anda na direção (plano do mundo), sem rota; o comprimento, até 1, é quanto do trote. ~0 solta. Na
+   * Anda na direção (plano do mundo), sem caminho na tela; o comprimento, até 1, é quanto do trote. ~0 solta. Na
    * marcha livre a velocidade segue o pedido e ela para na hora. Devolve se ela está sendo dirigida.
    */
   dirigir(dir: Vec2, marcha: Marcha): boolean;
@@ -56,6 +56,12 @@ export interface Comandos {
   pular(): string;
   /** O tiro, no ponto. */
   atirar(destino: Vec2): string;
+  /** O marcador do tiro vai ao ponto (px), até onde ele alcança, e a carga espera o `dispararNaMira`. */
+  mirar(ponto: Vec2): string;
+  /** O tiro sai já, para o marcador. */
+  dispararNaMira(): string;
+  /** A mira acaba sem tiro. */
+  largarMira(): void;
   /** O toque depois do tiro: ele acaba onde está, ou onde caiu, numa cratera. */
   segundoToque(): string;
 }
@@ -107,6 +113,9 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     desistir: () => void quem()?.corpo.desistir(),
     pular: () => pedir('pular'),
     atirar: (destino) => pedir('tiro', { destino }),
+    mirar: (ponto) => quem()?.corpo.mirar(ponto) ?? SEM_CORPO,
+    dispararNaMira: () => quem()?.corpo.dispararNaMira() ?? SEM_CORPO,
+    largarMira: () => void quem()?.corpo.largarMira(),
     segundoToque: () => pedir('segundo_toque'),
   };
 }
