@@ -36,12 +36,12 @@ export interface DadosDoAtor extends DadosDaForma {
 
 /** O que muda no voo leva este tempo (s). */
 const NO_VOO_S = 0.17;
-/** O salto da decolagem se gasta neste tempo (s). */
-const SALTA_S = 0.2;
+/** O salto da decolagem se gasta neste tempo (s), e a passada vira voo neste. */
+const SALTA_S = 0.2, SALTOU_S = 0.11;
 /** Parada a batida, ela recomeça deste ponto, com a asa a subir. */
 const RETOMA = 0.55;
 /** Como ele deixa o chão. */
-const PARTE: NoVoo = { f: RETOMA, bate: 0.6, freia: 0.6, pernas: 0, salta: 1, inclina: 0, sobe: 0 };
+const PARTE: NoVoo = { f: RETOMA, bate: 0.6, freia: 0, pernas: 0, salta: 1, inclina: 0, sobe: 0 };
 /** A parte da volta em que `f` está (0 a 1). */
 const volta = (f: number): number => f - Math.floor(f);
 const naMarcha = (n: Nome): n is Andar => n === 'andar' || n === 'correr';
@@ -112,7 +112,7 @@ export class AtorDeForma implements Ator {
     else if (nome === 'voar') this.ar = this.noAr(m, m.voo!);
     else this.fase = (this.fase + m.dt / dados.tempos[nome as NoTempo]) % 1;
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
-    this.troca = Math.min(1, this.troca + m.dt / TROCA_S);
+    this.troca = Math.min(1, this.troca + m.dt / (nome === 'voar' && antes !== 'pular' && this.ar.salta > 0.3 ? SALTOU_S : TROCA_S));
     const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
     this.corpo.aplicar(this.agora);
@@ -124,12 +124,12 @@ export class AtorDeForma implements Ator {
   /** O voo deste quadro: bate, plana ou freia, e passa de um a outro aos poucos. */
   private noAr({ dt, corpo }: Movimento, { quanto, jeito, inclina, sobe }: NonNullable<Movimento['voo']>): NoVoo {
     const v = this.ar, { voo } = this.dados, k = 1 - Math.exp(-dt / NO_VOO_S), vai = (de: number, a: number): number => de + (a - de) * k;
-    const pousa = jeito === 'pousa', freia = pousa ? smoothstep(0.8, 0.25, quanto) : 0.6 * (1 - quanto), forte = jeito === 'empina' || corpo.correndo();
+    const pousa = jeito === 'pousa', freia = pousa ? smoothstep(0.8, 0.25, quanto) : 0, forte = jeito === 'empina' || corpo.correndo();
     const bate = jeito === 'plana' || jeito === 'mergulha' ? 0 : pousa ? 0.75 * freia : forte ? 1.25 : 1;
     const ciclo = pousa ? voo!.freia : forte || quanto < 1 ? voo!.corre : voo!.bate;
     return {
       f: v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, bate: vai(v.bate, bate), freia: vai(v.freia, freia),
-      pernas: vai(v.pernas, smoothstep(0.3, 0.85, quanto)), salta: v.salta * Math.exp(-dt / SALTA_S), inclina: vai(v.inclina, inclina), sobe: vai(v.sobe, sobe),
+      pernas: vai(v.pernas, pousa ? smoothstep(0.3, 0.85, quanto) : 1), salta: v.salta * Math.exp(-dt / SALTA_S), inclina: vai(v.inclina, inclina), sobe: vai(v.sobe, sobe),
     };
   }
 

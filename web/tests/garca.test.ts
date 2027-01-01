@@ -151,6 +151,26 @@ describe('a garça', () => {
     }
   });
 
+  it('no salto as pernas vão do chão para trás, sem pender nem passar à frente, e o corpo aponta para cima e para a frente', () => {
+    for (let fase = 0; fase < 40; fase += 5) {
+      const a = nova(), em = (n: string, p: [number, number, number] = [0, 0, 0]): THREE.Vector3 => a.corpo.juntas[n].localToWorld(new THREE.Vector3(...p));
+      for (let i = 0; i < 60 + fase; i++) quadro(a, { andou: 3.4 * DT, trote: true });
+      let antes = -Infinity;
+      for (let i = 0; i < 30; i++) {
+        quadro(a, { andou: 4 * DT, ...voando('bate', Math.min(1, i / 24), 2) });
+        a.root.updateMatrixWorld(true);
+        if (i < 9) continue;
+        const atras = Math.min(...['E', 'D'].map((l) => em(`coxa${l}`).z - em(`pe${l}`).z));
+        expect(atras, `fase ${fase} quadro ${i}`).toBeGreaterThan(Math.max(0.1, antes - 0.01));
+        antes = atras;
+        const rabo = em('tronco', [0, -0.05, -0.36]), peito = em('tronco', [0, 0.12, 0.25]);
+        expect(Math.atan2(peito.y - rabo.y, peito.z - rabo.z)).toBeLessThan(0.7);
+        if (i < 16) expect(peito.y - rabo.y).toBeGreaterThan(0.05);
+      }
+      expect(antes).toBeGreaterThan(0.5);
+    }
+  });
+
   it('batendo, o corpo sobe quando a asa desce, e o contrário; planando, não balança', () => {
     const a = nova(), faixa = (jeito: JeitoDeVoar): { balanco: number; juntos: number } => {
       const corpo: number[] = [], ponta: number[] = [];
@@ -241,6 +261,11 @@ describe('o voo baixo', () => {
       // A corridinha é a de sempre, ou o tempo do impulso, se ela o cobre antes.
       const quer = falta === null ? V.curto_m : 0.7;
       expect(andou).toBeLessThan(Math.max(quer, vel * 0.15) + 2.5 * vel * DT);
+      // O salto a joga também para a frente, e isso se gasta logo.
+      expect(v.sobe).toBeGreaterThan(2);
+      expect(v.velocidade(DT, vel, falta)).toBeGreaterThan(vel + 0.8);
+      for (let t = 0; t < 0.6; t += DT) v.velocidade(DT, vel, falta);
+      expect(v.velocidade(DT, vel, falta)).toBe(vel);
       por(v, 1, p);
       v.rasante();
       for (let t = 0; t < 3; t += DT) { v.passo(DT, V, p); expect(v.impulso).toBe(0); }

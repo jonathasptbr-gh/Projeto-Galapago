@@ -52,8 +52,8 @@ const PARADA = 0.3;
 const SAIU_M = 1, SAIU_VEL = 1;
 /** A corridinha (m) antes de levantar voo num caminho. */
 const TOMA_M = 0.7;
-/** O impulso da decolagem (s): ela se agacha até `BAIXA_S`, estica as pernas no resto, e sai do chão a `SALTA` (m/s). */
-const AGACHA_S = 0.15, BAIXA_S = 0.09, SALTA = 2.3;
+/** O impulso da decolagem (s): ela se agacha até `BAIXA_S`, estica as pernas no resto, e se joga a `SALTA` para cima e a mais `ATIRA` para a frente (m/s). */
+const AGACHA_S = 0.15, BAIXA_S = 0.09, SALTA = 2.3, ATIRA = 1.3;
 /** Ela toca o chão a tanto do fim (m), e anda o resto a esta velocidade (m/s). */
 const TOCA_M = 0.7, TOCA_VEL = 1.4;
 /** Pousando, um caminho tanto mais comprido que o pouso (m) a faz seguir voando. */
@@ -146,7 +146,7 @@ export class Voo {
       this.jeito = 'bate';
       this.sobe = SALTA;
       this.pouso = null;
-      this.ritmo = p.vel;
+      this.ritmo = p.vel + ATIRA;
     }
     const longo = this.paraPousar(p.vel), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : p.falta > longo + (this.pouso ? SEGUE_M : 0));
     if (fica) this.noAr(dt, this.d, p);
