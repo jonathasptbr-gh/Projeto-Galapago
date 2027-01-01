@@ -125,7 +125,7 @@ describe('a chama e a fumaça no quadro', () => {
   });
   it('do fogo saem a comum, de quatro bolas, e a alta, de três', () => {
     const p = palcoDaChama(cordao());
-    p.anda(4);
+    p.anda(12);
     expect([...new Set(p.lista().map((n) => n[7]).filter((w) => w < -8))].sort()).toEqual([-11, -12]);
   });
   it('no Artístico não aparece, nem com o fogo aceso, e volta com o Natural', () => {
@@ -276,6 +276,18 @@ describe('a chama e a fumaça no quadro', () => {
     f.carga.arvore.fill(1);
     f.resta.arvore.fill(1);
     expect(dentro()).toBe(true);
+  });
+  it('a altura da chama é a da planta da cena: o capim desenhado, a árvore e o arbusto', () => {
+    const alta = (de: Parameters<typeof palcoDaChama>[1], arma: (f: ReturnType<typeof fogoFalso>) => void = () => {}): number => {
+      const f = cordao(2);
+      arma(f);
+      const p = palcoDaChama(f, de);
+      p.anda(6);
+      return Math.max(...p.lista().filter((n) => n[7] >= 0).map((n) => n[3]));
+    };
+    expect(alta({ capim: (x, z) => (z > x ? 2 : 0.7) }, (f) => { f.apagar(); for (let x = 42; x < 47; x++) f.acender(x, 38); })).toBeCloseTo(0.7, 1);
+    expect(alta({ plantas: [{ x: 40.5, z: 40.5, raio: 0.6, especie: 'azevinho' }] }, (f) => { f.carga.arbusto.fill(1); f.resta.arbusto.fill(1); })).toBeCloseTo(1.5, 1);
+    expect(alta({ arvores: [{ x: 40.5, z: 40.5, especie: 'betula', altura: 1.15, raio: 0.9 } as never] }, (f) => { const i = 40 * 80 + 40; f.carga.arvore[i] = f.resta.arvore[i] = 1; })).toBeGreaterThan(6.5);
   });
   it('a nuvem que ficou atrás do olho não abre a camada para a tela inteira', () => {
     const f = cordao(2), p = palcoDaChama(f);

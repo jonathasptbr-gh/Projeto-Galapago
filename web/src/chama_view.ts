@@ -13,6 +13,7 @@ import { glslHashSemSeno } from './glsl_comum';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { ruidoPeriodico } from './nuvens';
 import type { Pipeline } from './render';
+import { PORTE, topoDaChama } from './sim/chama_altura';
 import { ALCANCE_DA_LUZ, CAMPOS, type CampoDaChama, LADRILHOS, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
 import { subirAte } from './subir_atributo';
 
@@ -49,6 +50,7 @@ export function nivelDaChama(antes: number, pxPorMetro: number, celulas: number)
   return n;
 }
 
+const g = (v: number): string => v.toFixed(3);
 /** O leito fica este tanto acima do chão (m), entre o capim já curto, e a cena à frente dele até esta folga (m) não o tapa. */
 const ALTO_DO_LEITO = 0.08, FOLGA_DO_LEITO = 0.35;
 const LADO_RUIDO = 128;
@@ -127,16 +129,15 @@ void main() {
     vec2 rumo = (viewMatrix * vec4(iC.yzw, 0.0)).xy;
     eixo = normalize(rumo + vec2(1e-4, 0.0));
     lado = vec2(1.2 + 0.45 * u, 1.0);
-    // Onde ela taparia o fogo visto daqui, abre: escolha de desenho.
-    float desce = uOlhar.y > 0.3 ? max(0.0, c.y - iC.x - 0.5) / uOlhar.y : 0.0;
-    float tapa = uOlhar.y > 0.3 ? sv(0.1, 0.55, calorCru(c.xz - uOlhar.xz * desce)) : 0.0;
-    forca = iB.z * (1.0 - 0.93 * tapa);
+    // Nascida entre as línguas, ela esconde parte do fogo; a que já subiu rareia onde o taparia visto daqui, e o incêndio não some inteiro.
+    float subiu = c.y - iC.x, acima = uOlhar.y > 0.3 ? max(0.0, subiu) / uOlhar.y : 0.0;
+    forca = iB.z * (1.0 - 0.8 * sv(1.5, 4.5, subiu) * sv(0.1, 0.55, calorCru(c.xz - uOlhar.xz * acima)));
     if (forca < 0.1) { some(); return; }
     calor = -(0.01 + 0.99 * (1.0 - sv(0.0, 0.3, u)) * min(1.0, iB.z));
     vI = u;
   } else {
-    // iA: centro e porte; iB: lados e inclinação do chão; iC: ânimo, sorteio.
-    float semente = iC.y * 977.0, porte = 0.62 + 1.13 * iA.w, animo = iC.x;
+    // iA: centro e altura da planta que arde; iB: lados e inclinação do chão; iC: ânimo, sorteio.
+    float semente = iC.y * 977.0, porte = min(${g(PORTE.teto)}, ${g(PORTE.vezes)} * pow(max(iA.w, 1e-3), ${g(PORTE.exp)})), rara = sv(${g(PORTE.rara[0])}, ${g(PORTE.rara[1])}, iA.w), corpulenta = sv(${g(PORTE.corpo[0])}, ${g(PORTE.corpo[1])}, iA.w), animo = mix(1.0, iC.x, 0.5 + 0.5 * corpulenta);
     #define S(i, n) h1(vec2(semente + (i) * 1.37, (n) + 0.5))
     float nK = uNivel.x;
     if (k < nK) {
@@ -156,10 +157,10 @@ void main() {
       // Sem leito embaixo não há língua: sozinha, na borda que se apaga, ela seria uma pétala solta.
       float leito = sv(0.2, 0.34, calorCru(p));
       if (hs > qs * 1.4 + 0.1 || leito < 0.02) { some(); return; }
-      // Alturas bem diferentes: quase todas baixas, algumas o dobro, uma ou outra bem acima, e cada uma respira no seu tempo.
+      // Alturas bem diferentes: quase todas baixas, algumas o dobro e, na árvore, umas bem acima; cada uma respira no seu tempo.
       float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
-      float sobe = porte * animo * (0.4 + 0.75 * sa + 2.6 * pow(max(sa, 0.0), 6.0)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
-      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs);
+      float sobe = porte * animo * ((${g(PORTE.lingua.baixa)} + ${g(PORTE.lingua.varia)} * sa) * (1.0 + ${g(PORTE.lingua.encorpa)} * corpulenta) + (${g(PORTE.lingua.somaArbusto)} * corpulenta + ${g(PORTE.lingua.somaArvore)} * rara) * pow(max(sa, 0.0), 6.0 - 3.0 * rara)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
+      float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs) * (0.62 + 0.38 * corpulenta + 0.5 * rara);
       float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
       // O pé se abre até o da língua ao lado, o corpo segue cheio até passar do meio e só então fecha até a ponta.
       float corpo = pow(max(1.0 - t, 0.0), 0.85) * (1.0 + 0.45 * sin(3.14 * min(t * 1.5, 1.0))), pe = 1.0 - sv(0.0, 0.3, t);
@@ -169,7 +170,7 @@ void main() {
       float pr = dot(d, uOlhar.xz), vol = length(vec3(d.x, 0.0, d.y) - pr * uOlhar) / R0;
       alto = 0.05 + sobe * t * (0.92 + 0.16 * S(i, 4.0));
       c = vec3(p.x + d.x + bal.x, alto, p.y + d.y + bal.y);
-      r = (0.03 + (0.15 + 0.06 * S(i, 6.0)) * corpo + 0.02 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs);
+      r = (0.03 + (0.15 + 0.06 * S(i, 6.0)) * corpo + 0.02 * pe) * sv(-0.12, 0.06, t) * (1.0 - sv(0.85, 1.0, t)) * (0.7 + 0.3 * qs) * (0.75 + 0.25 * corpulenta);
       calor = (0.3 + 0.66 * qs) * miolo(p) * (0.86 + 0.24 * sa) * (1.0 - 0.72 * pow(max(t, 1e-4), 0.95)) * (1.0 - 0.6 * vol) + 0.14 * (S(i, 7.0) - 0.5);
       sorte = S(i, 9.0);
       // De cima, a ponta escura cairia no meio da base clara, como um olho: ali ela rareia.
@@ -186,7 +187,7 @@ void main() {
       vec2 p = iA.xz + (vec2(S(id, g + 5.0), S(id, g + 6.0)) - 0.5) * iB.xy;
       float qs = sv(0.1, 0.62, calorEm(p, 0.1));
       if (S(id, g + 3.0) > 0.4 * qs) { some(); return; }
-      alto = 0.3 + porte * animo * (0.35 + 0.35 * S(id, g + 4.0)) * (0.9 + 1.4 * t);
+      alto = porte * (0.25 + animo * (0.35 + 0.35 * S(id, g + 4.0)) * (0.9 + 1.4 * t));
       c = vec3(p.x + 0.1 * sin(uT * 5.0 + id), alto, p.y);
       r = (0.04 + 0.03 * S(id, g + 14.0)) * (1.0 - t);
       calor = 0.58 - 0.24 * t;
@@ -284,14 +285,14 @@ void main() {
   if (vI >= 0.0) {
     // Fumaça: a bola entra torcida e comida pelo ruído, cada vez mais, até sobrar fiapo; clara do lado da luz.
     vec2 w = texture(tR, vP.xy * 0.12 + vD.y * 5.0).rg - 0.5;
-    vec2 p = vP.xy + w * (0.9 + 0.9 * vI);
-    float d = 1.0 - dot(p, p), fio = texture(tR, p * vec2(0.14, 0.34) + vD.y * 3.0 - vec2(uT * 0.02, 0.0)).b - 0.5, m = texture(tR, vP.xy * 0.3 + w * 0.4 + vD.y - vec2(0.0, uT * 0.03)).a - 0.5;
+    vec2 p = vP.xy + w * (0.5 + 1.3 * vI);
+    float d = 1.0 - dot(p, p), fio = (texture(tR, p * vec2(0.14, 0.34) + vD.y * 3.0 - vec2(uT * 0.02, 0.0)).b - 0.5) * (0.35 + 0.65 * smoothstep(0.1, 0.5, vI)), m = texture(tR, vP.xy * 0.3 + w * 0.4 + vD.y - vec2(0.0, uT * 0.03)).a - 0.5;
     float borda = (1.0 - smoothstep(0.3, 0.9, longe + fio * 1.1 + m * 0.5)) * min(1.0, 5.0 - 5.0 * longe);
     float f = smoothstep(0.02, 0.85, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
     vec3 N = normalize(vec3(vP.zw + w * 0.9, sqrt(max(d, 0.0)) + 0.05));
     float l = clamp(dot(N, uSol) * 0.55 + 0.45 + m * 0.35, 0.0, 1.0), aceso = -vD.x - 0.01;
     vec3 k = mix(vec3(0.011, 0.0092, 0.008), vec3(0.112, 0.101, 0.084), l * l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
-    k += vec3(0.012, 0.017, 0.034) * l * uNoite + vec3(1.0, 0.24, 0.03) * aceso * (0.16 + 0.2 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l));
+    k += vec3(0.012, 0.017, 0.034) * l * uNoite + vec3(1.0, 0.24, 0.03) * aceso * (0.24 + 0.16 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l));
     oCor = vec4(k * f, f);
     oFundo = vec4(vD.w * f, f, 0.0, f);
     return;
@@ -454,6 +455,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   const caixa = [1, 1, -1, -1];
   let agora: QuadroDaChama | null = null, nivel = 0, aquecido = false, desenhadas = 0;
 
+  /** A caixa já é a tela inteira. */
+  const toda = (): boolean => caixa[0] === -1 && caixa[1] === -1 && caixa[2] === 1 && caixa[3] === 1;
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
     ponto.set(x, y, z, 1).applyMatrix4(PV);
@@ -498,14 +501,18 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     }
     desenhadas = nN;
     const nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
+    let planta = NaN, topo = 0;
     for (let i = 0; i < nP; i++) {
       const p = i * CAMPOS;
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
+      if (toda()) continue;
       // A margem é a do clarão e a da luz no chão de dia.
       abrir(P[p], P[p + 1] + 0.8, P[p + 2], 4.5);
       // A língua rara da árvore passa muito das outras, e o vento a deita (a conta do vértice).
-      const y = 9 * P[p + 7], leva = y * 0.25 + y * y * 0.12;
-      if (P[p + 7] > 0.5) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
+      // Os pedaços da mesma célula vêm seguidos, com a mesma altura.
+      if (P[p + 7] !== planta) topo = topoDaChama(planta = P[p + 7]);
+      const y = topo * Math.max(1, P[p + 8]), leva = y * 0.25 + y * y * 0.12;
+      if (y > 1) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
     }
     // De noite a luz no chão se vê até onde ela chega: cortada na margem do dia, faria uma linha reta.
     if (!q.campo.vazio && U.uNoite.value > 0.02) {

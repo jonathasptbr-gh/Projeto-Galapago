@@ -4,12 +4,15 @@ import { nivelDaChama } from '../src/chama_view';
 import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 import { FUMACA_ESCONDE, Fumaca } from '../src/sim/fumaca';
 import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, LADRILHOS, MAX_NUVENS, NuvensDeFumaca, forcaDaChama, juntaDaRaiz, listarChama, nuvemEm, ordenarPorFundo } from '../src/sim/chama';
+import { topoDaChama } from '../src/sim/chama_altura';
 import { Rng } from '../src/sim/rng';
-import { type FogoFalso, fogoFalso } from './apoio/chama_palco';
+import { type FogoFalso, fogoFalso, plantasDe } from './apoio/chama_palco';
 
-const campoDe = (f: FogoFalso, segundos = 2): CampoDaChama => {
+const ARVORE = plantasDe(6);
+/** O campo depois de `segundos`, com plantas de `h` m. */
+const campoDe = (f: FogoFalso, segundos = 2, h = 6): CampoDaChama => {
   const c = new CampoDaChama(f.largura, f.altura, f.origem);
-  for (let i = 0; i < segundos * 20; i++) c.passo(f, 1 / 20);
+  for (let i = 0; i < segundos * 20; i++) c.passo(f, plantasDe(h), 1 / 20);
   return c;
 };
 const chaoDe = (f: FogoFalso, altura: (x: number, z: number) => number = () => 0): ChaoDaChama => new ChaoDaChama(f.largura, f.altura, f.origem, altura);
@@ -46,9 +49,9 @@ describe('o calor macio', () => {
     f.acender(24, 24);
     const c = campoDe(f), i = 24 * 30 + 24;
     f.calor[i] = 0;
-    c.passo(f, 1 / 20);
+    c.passo(f, ARVORE, 1 / 20);
     expect(c.macio[i], 'aos poucos, sem sumir de uma vez').toBeGreaterThan(0.3);
-    for (let k = 0; k < 60; k++) c.passo(f, 1 / 20);
+    for (let k = 0; k < 60; k++) c.passo(f, ARVORE, 1 / 20);
     expect(c.calor[i]).toBe(0);
     expect(c.macio[4 * 30 + 4]).toBeGreaterThan(0.4);
   });
@@ -64,12 +67,12 @@ describe('o calor macio', () => {
     const f = fogoFalso(20, 20);
     f.acender(10, 10);
     const c = campoDe(f, 0.05), cedo = c.macio[210];
-    for (let i = 0; i < 40; i++) c.passo(f, 1 / 20);
+    for (let i = 0; i < 40; i++) c.passo(f, ARVORE, 1 / 20);
     expect(cedo).toBeLessThan(0.6 * c.macio[210]);
     f.apagar();
-    c.passo(f, 1 / 20);
+    c.passo(f, ARVORE, 1 / 20);
     expect(c.vazio).toBe(false);
-    for (let i = 0; i < 60; i++) c.passo(f, 1 / 20);
+    for (let i = 0; i < 60; i++) c.passo(f, ARVORE, 1 / 20);
     expect(c.vazio).toBe(true);
     expect(c.total).toBe(0);
     expect(c.pixels.every((v) => v === 0)).toBe(true);
@@ -92,7 +95,7 @@ describe('o calor macio', () => {
     novo.herdar(c);
     f.apagar();
     for (const campo of [c, novo]) {
-      for (let k = 0; k < 80; k++) campo.passo(f, 1 / 20);
+      for (let k = 0; k < 80; k++) campo.passo(f, ARVORE, 1 / 20);
       expect(campo.vazio).toBe(true);
       expect(campo.calor.every((v) => v === 0)).toBe(true);
     }
@@ -175,6 +178,31 @@ describe('a fumaça', () => {
     expect(muito).toBeLessThanOrEqual(MAX_NUVENS);
     expect(soltar(muitos, 12).vivas.length, 'nem com a rasteira').toBeLessThanOrEqual(MAX_NUVENS);
   });
+  it('nasce no meio das línguas: entre o pé e o alto da chama dali, e a do gramado é menor, mais baixa e mais rala', () => {
+    const nasce = [0.35, 1.2, 6].map((h) => {
+      const f = fogoFalso(), n = new NuvensDeFumaca(new Rng(5)), c = campoDe(f, 0), em = { x: 0, y: 0, z: 0, r: 0, idade: 0 }, y: number[] = [], r: number[] = [];
+      for (let x = 34; x < 46; x++) for (let z = 34; z < 46; z++) f.acender(x, z);
+      for (let i = 0; i < 80; i++) c.passo(f, plantasDe(h), 1 / 20);
+      for (let i = 0; i < 20 * 20; i++) {
+        n.passo(c, chaoDe(f), ar(1, 0, 0), i / 20, 1 / 20);
+        for (const v of n.vivas) {
+          if (v.em !== i / 20) continue;
+          nuvemEm(v, v.em, em);
+          expect(c.macio[Math.floor(v.z) * 80 + Math.floor(v.x)], 'só na célula que arde').toBeGreaterThan(0);
+          y.push(em.y); r.push(em.r);
+        }
+      }
+      const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+      expect(Math.min(...y)).toBeGreaterThan(0);
+      expect(Math.max(...y), `${h} m`).toBeLessThan(topoDaChama(h));
+      return { n: y.length, y: media(y), r: media(r) };
+    });
+    for (const k of ['n', 'y', 'r'] as const) { expect(nasce[1][k], k).toBeGreaterThan(nasce[0][k]); expect(nasce[2][k], k).toBeGreaterThan(nasce[1][k]); }
+  });
+  it('a nuvem do foco pequeno é menor que a do incêndio, com a mesma planta', () => {
+    const maior = (lado: number): number => { const f = fogoFalso(); for (let x = 30; x < 30 + lado; x++) for (let z = 30; z < 30 + lado; z++) f.acender(x, z); const r = soltar(f, 12, 0).vivas.filter((n) => !n.dura).map((n) => n.r1); return r.reduce((a, b) => a + b, 0) / r.length; };
+    expect(maior(4)).toBeLessThan(0.8 * maior(16));
+  });
   it('sobe do chão, cresce e anda com o vento; sem fogo as que há acabam', () => {
     const f = fogoFalso();
     for (let x = 30; x < 50; x++) f.acender(x, 40);
@@ -207,7 +235,7 @@ describe('a fumaça', () => {
     for (const [i, a] of firmes.entries()) for (const b of firmes.slice(i + 1)) if (a.rasteira === b.rasteira) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2.2);
     expect(altas(vento)).toBeGreaterThan(1.4 * altas(parado));
     const comuns = parado.vivas.filter((n) => !n.dura);
-    expect(comuns.length, 'a cortina em cima do fogo').toBeGreaterThan(30);
+    expect(comuns.length, 'a cortina no meio do fogo').toBeGreaterThan(15);
     for (const n of comuns) expect(n.vida, 'a comum some logo').toBeLessThanOrEqual(5);
   });
   it('com fumaça por toda a volta, a rasteira se espaça: não passa de uma a cada 11 m²', () => {
@@ -254,7 +282,7 @@ describe('a fumaça', () => {
       if (i === 12 * 20) for (const c of [...fogo.quentes()]) fogo.removerCombustivel({ x: c % L, y: Math.floor(c / L) });
       fogo.passo(1 / 20, AMBIENTE_NEUTRO);
       regra.passo(1 / 20, fogo, () => ({ x: vento, y: 0 }));
-      campo.passo(fogo, 1 / 20);
+      campo.passo(fogo, ARVORE, 1 / 20);
       nuvens.passo(campo, chao, doAr, s, 1 / 20);
       for (const n of nuvens.vivas) if (n.rasteira && n.em === s) expect(campo.macio[Math.floor(n.z) * L + Math.floor(n.x)], 'não nasce na chama').toBeLessThan(0.1);
       if (s < 6 || i % 10) continue;
