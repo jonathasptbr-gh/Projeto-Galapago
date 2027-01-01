@@ -244,6 +244,33 @@ describe('estilo pintado — água e céu', () => {
         .lerp(new THREE.Color(ESTILO_PADRAO.ceu.nubladoHorizonte), clima.nuvens * 0.65);
       expect(fog.color.equals(nublado)).toBe(true);
       expect(fog.far).toBeLessThan(distancias[1]);
+      // A névoa da cena só se vê com névoa no ar; no tempo limpo, a qualquer hora, não muda um tom.
+      const noFundo = (): number => THREE.MathUtils.smoothstep(120, fog.near, fog.far);
+      expect(noFundo()).toBe(1);
+      for (const [nuvens, neblina] of [[0.08, 0.05], [0.03, 0.02], [0.75, 0.115], [0.35, 0.09]]) for (const hora of [0, 6, 12, 18]) {
+        tempo.pularPara({ hora });
+        Object.assign(clima, { nuvens, neblina });
+        atualizar();
+        expect(ceu.nevoaAgora).toBe(0);
+        expect(noFundo()).toBeLessThan(1 / 255 / 4);
+      }
+      // No banhado, de manhã cedo, ela entra em alguns segundos mesmo com o tempo limpo; sai ao deixá-lo e chega a zero.
+      const passa = (s: number): void => { for (let i = 0; i < s * 10; i++) ceu.atualizar(tempo.estado(), clima, new THREE.Vector3(), 0.1); };
+      let comNevoa = 0;
+      for (let dia = 0; dia < 20; dia++) {
+        tempo.pularPara({ diaDaEstacao: dia, hora: 6 });
+        ceu.lama = 1;
+        ceu.atualizar(tempo.estado(), clima, new THREE.Vector3(), 0.1);
+        expect(ceu.nevoaAgora).toBeLessThan(0.05);
+        passa(15);
+        if (ceu.nevoaAgora > 0.5 && noFundo() > 0.1) comNevoa++;
+        ceu.lama = 0;
+        passa(20);
+        expect(ceu.nevoaAgora).toBe(0);
+      }
+      expect(comNevoa).toBeGreaterThan(3);
+      expect(comNevoa).toBeLessThan(18);
+      tempo.pularPara({ diaDaEstacao: 0, hora: 12 });
       clima.nuvens = 0;
       clima.neblina = 0;
       atualizar();

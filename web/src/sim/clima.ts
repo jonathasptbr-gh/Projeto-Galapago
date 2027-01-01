@@ -26,6 +26,7 @@
 import { fracao, numero, positivo, texto } from './cfg';
 import { Rng, clamp, smoothstep } from './rng';
 import type { EstadoTempo } from './tempo';
+import { CHUVA_SEM_PINGO } from './chuva_agua';
 
 /** Os canais de um estado base. */
 export interface CanaisClima {
@@ -249,6 +250,22 @@ function misturar(a: CanaisClima, b: CanaisClima, t: number): CanaisClima {
     neblina: a.neblina + (b.neblina - a.neblina) * k,
     temperatura: a.temperatura + (b.temperatura - a.temperatura) * k,
   };
+}
+
+/**
+ * A neblina do clima em que o ar começa a ter névoa (o resto do nublado, 0,1, fica fora) e em que a tem toda. Larga:
+ * na troca de tempo mais rápida ela leva uns 10 s para entrar.
+ */
+const NEVOA_NA_NEBLINA = [0.12, 0.5] as const;
+/** O mesmo pela precipitação, a partir do que já pinga: a garoa fica no meio, a chuva (0,55) dentro. */
+const NEVOA_NA_CHUVA = [CHUVA_SEM_PINGO, 0.4] as const;
+/**
+ * LONGE SEM NÉVOA (operador): quanto há de névoa no ar (0–1). Zero exato no limpo, no ensolarado, no nublado e na
+ * ventania, a qualquer hora; inteira na chuva, na neve, na tempestade e na neblina. Segue os canais, que andam
+ * em rampa: entra e sai aos poucos. Só o desenho lê.
+ */
+export function nevoaNoAr(c: Pick<CanaisClima, 'neblina' | 'precipitacao'>): number {
+  return Math.max(smoothstep(...NEVOA_NA_NEBLINA, c.neblina), smoothstep(...NEVOA_NA_CHUVA, c.precipitacao));
 }
 
 /** Rótulo do HUD a partir dos canais (neve/chuva vêm da temperatura). */

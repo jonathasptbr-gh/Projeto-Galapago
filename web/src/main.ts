@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAMERA_PROXIMA, faixaDoSumico, forcaDasSerras } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MIN, DISTANCIA_LONGE, aproximacao, margemDaVista } from './controls';
 import { ligarTelaGira } from './tela_gira';
-import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
+import { alivioNevoa } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
@@ -76,7 +76,6 @@ import { pontoLivre } from './sim/saida_a_pe';
 import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type ParteDaMata, type ParteDaMontanha, type PedidoLugar } from './sim/mapa/lugares_bioma';
 import { v2, type Vec2 } from './sim/vec';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
-import { nevoaDoPantano } from './sim/pantano';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida, type EstadoTempo } from './sim/tempo';
 import { Passagem } from './sim/passagem';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
@@ -913,8 +912,6 @@ ligarMapaTestes();
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
 let climaAgora: EstadoClima | null = null;
-/** R4: névoa do pântano onde a criatura está (0..1), suavizada no tempo real. */
-let nevoaPantano = 0;
 let climaForcado = 0;
 let opcoesClima: OpcaoForcar[] = [];
 let particulas: Particulas | null = null;
@@ -2268,7 +2265,8 @@ const quadroEstilo: QuadroEstilo = {
   sombra: new THREE.DirectionalLight().shadow,
   nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
   nublado: 0,
-  nevoa: 1,
+  ar: 0,
+  nevoa: 0,
   dourado: 0,
   neve: 0,
   fechado: 0,
@@ -2313,14 +2311,13 @@ function atualizarEstiloDoQuadro(): void {
     .lerp(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha, hora.dourado)
     .multiplyScalar(ceu.forcaFeixes * contraste * hora.fator);
   // E6: a neblina do clima engrossa a névoa baixa (na cor do estilo).
-  // Câmera próxima: a névoa da hora e o véu fraco do clima aliviam com a
-  // aproximação; a neblina de verdade (chuva, neblina) e a do pântano, não.
+  // Câmera próxima: a névoa da hora alivia com a aproximação; a do clima e a
+  // do pântano, não. Sem névoa no ar (`nevoaNoAr`), nenhuma.
   q.aproximacao = aproximacao(rig.height);
-  const resta = alivioNevoa(q.aproximacao).nevoaHora;
+  q.ar = ceu.nevoaAgora;
   q.nevoa = Math.max(
-    hora.nevoa * resta,
-    neblinaClimaDePerto(climaAgora?.neblina ?? 0, resta) * atm.nevoaClima,
-    nevoaPantano
+    q.ar * Math.max(hora.nevoa * alivioNevoa(q.aproximacao).nevoaHora, (climaAgora?.neblina ?? 0) * atm.nevoaClima),
+    ceu.nevoaDoBanhado
   );
   const luar = atm.feixesLuar * ceu.forcaFeixesLua * contraste;
   if (luar > 0) q.feixes.add(corFeixeLua.copy(world.sun.color).multiplyScalar(luar));
@@ -2898,6 +2895,8 @@ function passoDoCeu({ dt, real }: Quadro, et: Readonly<EstadoTempo>): void {
   ceu.aproximacao = aproximacao(rig.height);
   ceu.distanciaFoco = rig.distance;
   const l = corpo ? jogo.chao.local(corpo.pos) : null;
+  // R4: no banhado há névoa de madrugada e de manhã cedo, mais provável em clima úmido.
+  ceu.lama = superficie && l ? superficie.lamaEm(l.x, l.y) : 0;
   if (superficie && l) {
     const s = superficie;
     ceu.neve = neveDaVista.passo((x, z) => s.neveEm(x, z), l.x, l.y, real);
@@ -2905,12 +2904,6 @@ function passoDoCeu({ dt, real }: Quadro, et: Readonly<EstadoTempo>): void {
   ceu.atualizar(et, climaAgora, rig.focus, dt);
   // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
   atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
-  // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
-  // provável em clima úmido; entra e sai em ~3 s (andar até o pântano, ou o
-  // sorteio do dia virando ao meio-dia), nunca de estalo.
-  const lama = superficie && l ? superficie.lamaEm(l.x, l.y) : 0;
-  const alvoPantano = nevoaDoPantano(lama, et, climaAgora);
-  nevoaPantano += (alvoPantano - nevoaPantano) * Math.min(1, dt / 3);
 }
 /** Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado. */
 function passoDasNuvens({ dt }: Quadro): void {

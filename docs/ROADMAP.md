@@ -10,7 +10,7 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- **Liberados** (operador): VF1, E6b, E6c, E6d e tirar a névoa do tempo limpo; os outros esperam.
+- **Liberados** (operador): VF1, E6b, E6c e E6d; os outros esperam.
 - **Até 3 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes.
 
 ## Decisões pendentes

@@ -4,10 +4,11 @@ import {
   EMPURRA_CENA_PERTO,
   FORCA_PERTO,
   NEVOA_PISO_SENO,
+  alcanceDaNevoa,
   alivioNevoa,
   empurraCenaComClima,
-  neblinaClimaDePerto,
 } from '../src/nevoa_perto';
+import { smoothstep } from '../src/sim/rng';
 
 /** O piso fixo do divisor antes da névoa de perto (a régua do "antes"). */
 const NEVOA_PISO_ANTIGO = 0.2;
@@ -63,11 +64,20 @@ describe('névoa de perto', () => {
     expect(empurraCenaComClima(EMPURRA_CENA_PERTO, 0)).toBe(EMPURRA_CENA_PERTO);
   });
 
-  it('só o véu fraco do clima alivia; chuva e neblina valem inteiras de perto', () => {
-    const resta = alivioNevoa(1).nevoaHora;
-    expect(neblinaClimaDePerto(0.1, resta)).toBeCloseTo(0.1 * FORCA_PERTO);
-    expect(neblinaClimaDePerto(0.25, resta)).toBe(0.25);
-    expect(neblinaClimaDePerto(0.8, resta)).toBe(0.8);
-    expect(neblinaClimaDePerto(0.1, 1)).toBe(0.1);
+  it('a névoa da cena cresce do nada com a névoa no ar: sem ela não muda um tom de cor até o fundo da tela', () => {
+    const forca = (ar: number, alem: number, alcance = 57): number => smoothstep(0, alcanceDaNevoa(alcance, ar), alem);
+    // A câmera vê até 200 u; a névoa começa 38 a 55 u depois dela.
+    for (let alem = 0; alem <= 165; alem += 5) expect(forca(0, alem)).toBeLessThan(1 / 255 / 4);
+    expect(alcanceDaNevoa(57, 1)).toBe(57);
+    for (const alem of [5, 20, 40]) {
+      let antes = forca(0, alem);
+      for (let ar = 0.01; ar <= 1.001; ar += 0.01) {
+        const agora = forca(Math.min(1, ar), alem);
+        expect(agora).toBeGreaterThanOrEqual(antes);
+        expect(agora - antes).toBeLessThan(0.035);
+        antes = agora;
+      }
+      expect(antes).toBeCloseTo(smoothstep(0, 57, alem), 9);
+    }
   });
 });

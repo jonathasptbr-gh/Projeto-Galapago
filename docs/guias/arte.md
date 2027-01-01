@@ -30,7 +30,7 @@ Dados: `estilo.json`
 | `criatura` | [pelo](#aparência-da-criatura) | `criatura_estilo.ts` |
 
 - **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário e os valores `*_lua_*` e `*_noite` de `pos`.
-- **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras azul-esverdeadas, luzes quentes e preto levantado. A bruma clareia o que está longe do foco, no alto da tela.
+- **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras azul-esverdeadas, luzes quentes e preto levantado. A bruma, só com [névoa no ar](#atmosfera), clareia o que está longe do foco, no alto da tela.
 - **Céu:** horizonte creme-esverdeado e zênite azul suave. Na câmera do jogo a abóbada não aparece; o horizonte vale porque dá a cor da névoa, do fundo e do céu refletido na água.
 - **Cada estado tem a sua cor** (`corDaTela`), e a passagem é contínua. Quando dois se juntam, vence o de baixo; mas a neve não mexe na exposição, senão a tela clarearia ao andar na beira do nevado, e a tinta quente da luz só some com ela:
 
@@ -65,14 +65,15 @@ O passe em meia resolução e o passe final são de [`render.ts`](../../web/src/
 - **Feixes de luz:** cada raio anda pelo ar acima do chão e soma o que o sol alcança, lido no mapa de sombra e na sombra das nuvens. A copa vira uma faixa escura até a sua sombra no chão, e o ar aceso ao lado vira feixe.
 - **São tempero, não base** (`feixesDoHorario`): fracos com sol alto, fortes na hora dourada, amarelados de manhã e avermelhados à tarde. O luar dá um resto. Céu fechado, chuva, neve e noite apagam (`forcaFeixes`).
 - **Na superfície:** folha, arbusto e grama acesos sob o feixe clareiam na proporção da própria cor; a sombra fica como está.
-- **Névoa baixa:** uma camada até perto da altura do foco, mais densa nos vales, com manchas lentas. Cheia na hora dourada, rala com sol alto e à noite. A neblina do clima a engrossa. De perto ela [alivia](render.md#névoa-de-perto).
-- **Tilt-shift:** desfoca o que está longe do foco em profundidade, mais fraco no celular, em pé ou deitado.
+- **Névoa só com névoa no ar** (regra do operador; `nevoaNoAr`, `Ceu.nevoaAgora`): no limpo, ensolarado, nublado e ventania, a qualquer hora, não há névoa da cena, bruma nem névoa baixa. As três entram e saem aos poucos com chuva, neve, tempestade, neblina ou a do banhado.
+- **Névoa baixa:** uma camada até perto da altura do foco, mais densa nos vales, com manchas lentas. Com névoa no ar, é cheia na hora dourada, rala com sol alto e à noite. A neblina do clima a engrossa. De perto ela [alivia](render.md#névoa-de-perto).
+- **Tilt-shift:** desfoca o que está longe do foco em profundidade, mais fraco no celular, em pé ou deitado. Vale em qualquer tempo: o operador o quis mantido, leve, quando tirou a névoa do tempo limpo.
 
 **Armadilhas:**
 
 - O feixe lê o mapa de sombra do quadro: quem mexe na sombra do sol mexe no feixe.
 
-**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **PÔR DO SOL**; teste `estilo` (os feixes por horário e a leitura do bloco).
+**Conferir:** ⚙ › TELEPORTE › MOMENTOS › **PÔR DO SOL**; testes `estilo` (feixes por horário, leitura do bloco, névoa no ar), `clima` e `agua_ceu_estilo`.
 
 ## Sombra e abrigo das plantas baixas
 

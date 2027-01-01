@@ -160,6 +160,27 @@ describe('estilo visual', () => {
       }
     });
 
+    it('sem névoa no ar não há bruma nem névoa baixa, e com ela as duas crescem juntas; o desfoque leve fica em qualquer tempo', () => {
+      const a = ESTILO_PADRAO.atmosfera;
+      const u = new Proxy<Record<string, { value: unknown }>>({}, { get: (o, n: string) => (o[n] ??= { value: new Proxy({}, { get: (_, m) => (m === Symbol.toPrimitive ? () => 0 : () => new THREE.Vector3()) }) }) });
+      const tintas = new TintasDaSombra();
+      tintas.definir(P);
+      const falso = { estiloPos: P, uniforms: u, corBruma: new THREE.Color(), corLuzLado: new THREE.Color(), corNevoa: new THREE.Color(), cssW: 1, cssH: 2, tintas, atmosfera: a, corTela: cor({}), tiltLigado: true, feixesLigados: true, celularDeitado: false };
+      const nuvens = { tNuvem: { value: null }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemEscala: { value: 1 } };
+      const quadro = (ar: number, nevoa: number): number[] => {
+        Pipeline.prototype.atualizarEstilo.call(falso as never, {
+          dourado: 1, neve: 0, fechado: 0, noite: 0, semLua: 0, aproximacao: 0, distanciaFoco: 60, focoY: 0, luz: new THREE.Color(1, 1, 1), forcaSol: 1, ladoX: 0, ladoY: 0,
+          camera: new THREE.OrthographicCamera(), solDir: new THREE.Vector3(0, 1, 0), feixes: new THREE.Color(), tempo: 0, sombra: { bias: 0, matrix: new THREE.Matrix4() }, nuvens, nublado: 0, fimDoVeu: Infinity, veu: new THREE.Color(), serras: 0, ar, nevoa,
+        } as unknown as QuadroEstilo);
+        return ['uBrumaForca', 'uNevoaForca', 'uTilt'].map((n) => u[n].value as number);
+      };
+      const desfoque = a.tiltForca * a.tiltRetrato;
+      expect(desfoque).toBeGreaterThan(0);
+      expect(quadro(0, 0)).toEqual([0, 0, desfoque]);
+      expect(quadro(1, 1)).toEqual([P.brumaForca, a.nevoaForca, desfoque]);
+      expect(quadro(0.5, 0.5)).toEqual([P.brumaForca / 2, a.nevoaForca / 2, desfoque]);
+    });
+
     it('escreve no objeto do quadro, sem criar outro', () => {
       const saida = { exposicao: 0, contraste: 0, saturacao: 0, forcaSombra: 0, forcaLuz: 0 };
       expect(corDaTela(P, { dourado: 0, neve: 0, fechado: 0, noite: 0, semLua: 0 }, saida)).toBe(saida);
