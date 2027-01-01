@@ -5,8 +5,10 @@ import { carregarFloraT3 } from '../src/flora_detalhada';
 import { atributoT3, massaDaCopa } from '../src/copa_t3_view';
 import type { Cortadas } from '../src/mundo_chunks';
 import { doTopoParaABase } from '../src/malha_t3';
+import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim/baque';
+import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
-import type { ColisorMundo } from '../src/sim/contato';
+import { CONTATO_DADOS, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
 import type { Golpe } from '../src/sim/corte';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { arvoreDesenhada, floraTipada, medidaCortada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
@@ -44,19 +46,20 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
     alturas.set(k, h);
     return h;
   };
-  const palco = new THREE.Scene(), tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
-  const janela = { mapa, mundo: {} }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
+  const palco = new THREE.Scene(), pedras: ColisorMundo[] = [], sustos: unknown[] = [], funda = { em: (_x: number, _z: number): boolean => false }, embaixo = { abrir: (_v: Vao): void => {}, ela: (_v: Vao): boolean => false }, tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
+  const janela = { mapa, mundo: { bloqueio: () => '', celulaDe: () => null, falesiaEm: () => false } }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
   const cena = {
-    vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => [], troncos: () => [],
+    vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => pedras, troncos: () => [],
     porCortadas: (novas: Cortadas) => void Object.assign(cortadas, novas),
     montarFlora: (itens: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(itens.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const corte = criarCorte({
     palco, cena, janela, mudancas: { cortesDoSave: () => save }, vento: { bater: (...a: unknown[]) => void batidas.push(a) }, fogo: { derrubou: (a: ArvoreMapa) => void semCopa.push(lugar(a)), semCopa: (a: ArvoreMapa) => queimadas.has(lugar(a)) },
-    chao: { leito, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }) },
-    criatura: { corpo: { pos: { x: 0, y: 0 }, olhar: { x: 1, y: 0 } } },
+    chao: { leito, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
+    fauna: { abalar: (...a: unknown[]) => void sustos.push(a), abrirCaminho: (v: Vao) => embaixo.abrir(v) }, tempo: { estado: () => ({ posicaoEstacao: 1.5, estacao: 1, fracaoEstacao: 0.5 }) },
+    criatura: { corpo: { pos: { x: 0, y: 0 }, olhar: { x: 1, y: 0 } }, abrirCaminho: (v: Vao) => embaixo.ela(v) },
   } as unknown as Jogo);
-  return { corte, palco, cena, janela, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
+  return { corte, palco, cena, janela, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
 }
 type Cena = ReturnType<typeof jogoEm>;
 /** Uma adulta longe da borda e das outras; `torta`: a que o plano desenha curva. */
@@ -88,6 +91,45 @@ function noMundo(m: THREE.InstancedMesh): THREE.Vector3[] {
 const longe = (a: THREE.Vector3[], b: THREE.Vector3[]): number => a.reduce((pior, v, i) => Math.max(pior, v.distanceTo(b[i])), a.length === b.length ? 0 : Infinity);
 
 describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
+  it('bate no chão uma vez só, e quem estava embaixo já saiu, fora de pedra, de outra árvore e da água funda', () => {
+    const j = jogoEm(s, x, z), a = escolher(j), r = new Rng(s), lado = (f: Faixa, px: number, pz: number): number => (px - f.x) * (f.z1 - f.z) - (pz - f.z) * (f.x1 - f.x);
+    let corpos: Quem[] = [], faixa: Faixa | null = null, batidas = 0;
+    const solto = (o: { x: number; z: number; raio: number }): boolean => j.pedras.every((c) => Math.hypot(o.x - c.ax, o.z - c.az) >= c.raio + o.raio - 1e-6)
+      && j.corte.dePe(j.cena.vegetacao.arvores).every((t) => Math.hypot(o.x - t.x, o.z - t.z) >= raioDoTroncoEmPe(t.porte, CONTATO_DADOS.raio_arvore_m) + o.raio - 1e-6);
+    j.embaixo.abrir = (v) => {
+      if (!faixa) {
+        // Na primeira vez se sabe onde ela cai: pedras de um lado, água funda do outro e corpos embaixo.
+        faixa = v.faixa;
+        const f = v.faixa, L = Math.hypot(f.x1 - f.x, f.z1 - f.z), em = (u: number, l: number) => ({ x: f.x + (f.x1 - f.x) * u - ((f.z1 - f.z) / L) * l, z: f.z + (f.z1 - f.z) * u + ((f.x1 - f.x) / L) * l });
+        for (const u of [0.3, 0.6, 0.9]) {
+          const p = em(u, f.raio + 0.5);
+          j.pedras.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: 0.35, altura: 1 });
+        }
+        j.funda.em = (px, pz) => lado(f, px, pz) > L * (f.raio + 1);
+        corpos = Array.from({ length: 60 }, () => ({ ...em(r.next(), r.range(-1, 1) * f.raio), raio: 0.2, alto: 0.9, passa: 0.1, fundo: 0.5 })).filter(solto);
+        return;
+      }
+      for (const c of corpos) Object.assign(c, sairDeLado(v, c));
+    };
+    for (let k = 0; k < 400; k++) {
+      j.corte.passo(q);
+      if (k < 8 && !caindo(j).length && !j.semCopa.length) j.corte.testes.golpe(golpeEm(a));
+      for (const b of j.corte.baques()) {
+        batidas++;
+        expect(b.copa!.folhas).toBeGreaterThan(0.5);
+        expect(noChao(j).length).toBe(3);
+        expect(j.sustos).toHaveLength(3);
+        expect(corpos.length).toBeGreaterThan(15);
+        const presos = corpos.filter((c) => naFaixa(b, c.x, c.z, c.raio));
+        expect(presos.length).toBeLessThan(0.1 * corpos.length);
+        for (const c of corpos) {
+          expect(solto(c)).toBe(true);
+          expect(j.funda.em(c.x, c.z)).toBe(false);
+        }
+      }
+    }
+    expect(batidas).toBe(1);
+  });
   it('a árvore golpeada leva o entalhe, tomba e fica no chão com o toco, e quem lê as árvores não a vê mais', () => {
     const j = jogoEm(s, x, z), a = escolher(j), todas = j.cena.vegetacao.arvores;
     j.corte.passo(q);

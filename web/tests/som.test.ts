@@ -522,7 +522,8 @@ describe('sons mais sutis', () => {
       // Acabado o teste, nenhuma camada fica soando.
       for (const [id, c] of camadas) expect(c.alvo, id).toBe(0);
       const tocou = new Set([...golpes.map((g) => g.arquivo), ...lacos]);
-      expect(tocou.size, b.rotulo).toBe(1);
+      // A árvore que cai é a batida, o grave dela e a copa.
+      expect(tocou.size, b.rotulo).toBe(b.item === 'baque' ? 3 : 1);
       expect(ARQUIVOS_SOM).toContain([...tocou][0]);
     }
     // Desligar o som no meio também cala a camada; o arquivo que não vem encerra o teste com aviso, e a sequência passa por todos.
