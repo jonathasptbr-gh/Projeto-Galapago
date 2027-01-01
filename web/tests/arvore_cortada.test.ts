@@ -71,6 +71,16 @@ describe.each(TRONCOS)('%s cortado', (nome) => {
     expect(tampa / discos(1)).toBeGreaterThan(0.94);
   });
 
+  it('nada do que o corte pega por dentro do tronco encosta na tampa: riscaria a madeira', () => {
+    const { v, tri } = malhaDoToco(tronco, m);
+    for (let t = 0; t < tri; t++) {
+      const noCorte = [0, 1, 2].filter((i) => Math.abs(v[t * 9 + i * 3 + 1] - m.corte) < 1e-9);
+      // (a tampa tem os três; a casca, um ou dois)
+      if (noCorte.length === 3) continue;
+      for (const i of noCorte) expect(Math.min(...m.discos.map((d) => Math.hypot(v[t * 9 + i * 3] - d.x, v[t * 9 + i * 3 + 2] - d.z) / d.r)), `triângulo ${t}`).toBeGreaterThan(0.79);
+    }
+  });
+
   it('a tampa casa com a casca em toda a volta, no toco e no tronco: nem no ar, nem pequena, nem em estrela', () => {
     for (const d of m.discos) {
       // No meio do fuste que havia ali, e da grossura dele: a maior parte da volta tem a casca da árvore perto da beira.

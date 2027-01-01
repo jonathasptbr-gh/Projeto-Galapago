@@ -92,6 +92,27 @@ test('tília — copa contínua em domo, sem cintura entre pernadas e topo', () 
 
 // T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
 // meta do asset) e a bétula não; o tronco da bétula é branco e fino.
+test('a raiz do pé brota fina e a prumo dentro do fuste, corre rente ao chão e é um tubo só, sem emenda', () => {
+  const o = new Oficina(), a = [0.05, 0.8, 0], b = [1.2, -0.1, 0.3], cor = [0.4, 0.3, 0.2], fim = [0.2, 0.15, 0.1];
+  o.raizDoPe(a, b, 0.2, 0.03, cor, fim);
+  const { v, c } = o.mesh(), lados = 5, trechos = (v.length / 9 - lados) / (2 * lados);
+  assert.ok(Number.isInteger(trechos) && trechos >= 4, `${trechos} trechos`);
+  // O anel do começo de cada trecho: os cantos 'pe' dos triângulos dele; o de um é o do fim do anterior.
+  const aneis = Array.from({ length: trechos }, (_, t) => new Set(Array.from({ length: 2 * lados * 3 }, (_, k) => v.slice((t * 2 * lados * 3 + k) * 3, (t * 2 * lados * 3 + k) * 3 + 3).join())));
+  for (let t = 1; t < trechos; t++) assert.equal([...aneis[t]].filter(p => aneis[t - 1].has(p)).length, lados, `emenda ${t}`);
+  const meio = ps => ps.reduce((s, p) => s.map((x, i) => x + p[i] / ps.length), [0, 0, 0]), pontos = s => [...s].map(p => p.split(',').map(Number));
+  const juntas = aneis.slice(1).map((s, t) => pontos(s).filter(p => aneis[t].has(p.join()))), centros = [a, ...juntas.map(meio), b];
+  const queda = (p, q) => (p[1] - q[1]) / Math.hypot(q[0] - p[0], q[2] - p[2]);
+  assert.ok(queda(centros[0], centros[1]) > 1.3, 'sai a prumo');
+  for (const [i, q] of centros.slice(3).entries()) assert.ok(queda(centros[i + 2], q) < 0.8 * queda(a, b), 'na metade de fora corre mais deitada que a reta');
+  // Mais grossa na 1ª junta que no começo, e fina na ponta.
+  const raio = (ps, q) => Math.max(...ps.map(p => Math.hypot(...p.map((x, i) => x - q[i]))));
+  const comeco = pontos(aneis[0]).filter(p => !aneis[1].has(p.join()));
+  assert.ok(raio(comeco, a) < raio(juntas[0], centros[1]));
+  assert.equal(o.segmentos.length, 1);
+  assert.ok(new Set(c).size > lados * 3, 'a cor passa da do fuste à da ponta');
+});
+
 test('âncoras de flor da tília no asset; bétula de casca branca, sem âncora', () => {
   for (const seed of [20261126, 20261227, 7, 1234]) {
     const t = tilia(seed), b = betula(seed);

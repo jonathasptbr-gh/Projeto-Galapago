@@ -22,7 +22,7 @@ describe('as árvores da beira e o pé das grandes', () => {
     for (const nome of ['Troncos_Carvalho_0', 'Troncos_Castanheiro_1', 'Troncos_Macieira_0', 'Troncos_Mata_0', 'Troncos_Mata_1', 'Troncos_Salgueiro_0', 'Troncos_Pereira_0']) {
       const pe = peDaMalha(MALHAS[nome].v);
       // Tem pé aberto (a raiz no chão é bem mais larga que o tronco) e ele é baixo.
-      expect(pe.altura, nome).toBeGreaterThan(0.3);
+      expect(pe.altura, nome).toBeGreaterThan(0.2);
       expect(pe.altura, nome).toBeLessThan(1);
       expect(pe.raio, nome).toBeGreaterThan(0.5);
     }

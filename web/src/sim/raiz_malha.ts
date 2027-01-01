@@ -43,9 +43,10 @@ const COR_BASE = '#5a4130';
 const COR_PONTA = '#86694c';
 
 /**
- * Uma variante: 3 a 5 fios de 0,15–0,35 u, cada um um tubo de 3 lados
+ * Uma variante: 3 a 5 fios de 0,15–0,35 u, cada um um tubo de 4 lados
  * afinando de ~2,5 cm a ~5 mm, que desce, se inclina para fora (a parede
- * também se inclina para a água) e ondula de leve; às vezes um galhinho.
+ * também se inclina para a água) e ondula em curva; às vezes um galhinho. A
+ * luz redonda quem dá é a `flora_detalhada` (`amaciarNormais`).
  */
 export function malhaRaiz(variante: number): MalhaRaiz {
   const r = sorteio(0x52a12 + variante * 7919);
@@ -58,23 +59,23 @@ export function malhaRaiz(variante: number): MalhaRaiz {
     for (const p of ordem) v.push(p[0], p[1], p[2]);
     c.push(...cs);
   };
-  const fio = (inicio: V3, comprimento: number, raio0: number, lean: number, lateral: number, segs: number): void => {
-    const lados = 3;
+  const fio = (inicio: V3, comprimento: number, raio0: number, lean: number, lateral: number, segs: number): ((t: number) => V3) => {
+    const lados = 4;
     const centros: V3[] = [];
     const raios: number[] = [];
     const fase = r() * Math.PI * 2;
+    const centro = (t: number): V3 => [
+      inicio[0] + lateral * t + (Math.sin(fase + t * 5) - Math.sin(fase)) * 0.018,
+      inicio[1] - comprimento * t,
+      inicio[2] + lean * comprimento * t,
+    ];
     for (let s = 0; s <= segs; s++) {
       const t = s / segs;
-      const y = -comprimento * t;
-      centros.push([
-        inicio[0] + lateral * t + Math.sin(fase + t * 5) * 0.012 * t,
-        inicio[1] + y,
-        inicio[2] + lean * comprimento * t,
-      ]);
-      raios.push(raio0 * (1 - 0.8 * t));
+      centros.push(centro(t));
+      raios.push(raio0 * (1 - 0.8 * t ** 0.8));
     }
     const anel = (s: number, k: number): V3 => {
-      const a = (k / lados) * Math.PI * 2 + s * 0.4;
+      const a = (k / lados) * Math.PI * 2;
       const ce = centros[s];
       return [ce[0] + Math.cos(a) * raios[s], ce[1], ce[2] + Math.sin(a) * raios[s]];
     };
@@ -95,6 +96,7 @@ export function malhaRaiz(variante: number): MalhaRaiz {
       const n = (k + 1) % lados;
       tri(anel(segs, k), anel(segs, n), ponta, [COR_PONTA, COR_PONTA, COR_PONTA], [0, -1, 0]);
     }
+    return centro;
   };
   const fios = 3 + Math.floor(r() * 3);
   for (let f = 0; f < fios; f++) {
@@ -103,12 +105,11 @@ export function malhaRaiz(variante: number): MalhaRaiz {
     const raio = 0.01 + 0.004 * r();
     const lean = 0.3 + 0.12 * r();
     const lateral = (r() - 0.5) * 0.06;
-    fio([x, 0.02, -0.01], comprimento, raio, lean, lateral, 4);
+    const centro = fio([x, 0.02, -0.01], comprimento, raio, lean, lateral, 6);
     if (r() < 0.4) {
       // Galhinho saindo do meio do fio.
       const t = 0.35 + 0.3 * r();
-      fio([x + lateral * t, 0.02 - comprimento * t, -0.01 + lean * comprimento * t * 0.8],
-        comprimento * 0.45, raio * 0.5, lean + 0.15, (r() - 0.5) * 0.08, 2);
+      fio(centro(t), comprimento * 0.45, raio * 0.5, lean + 0.15, (r() - 0.5) * 0.08, 4);
     }
   }
   return { v, c, tri: c.length / 3 };

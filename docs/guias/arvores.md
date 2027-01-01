@@ -12,8 +12,9 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 - A largura cresce um pouco mais que a altura (`LARGURA_EXPOENTE`). Arvoreta, salgueiro, macieira, cerejeira e pereira param na faixa grande (`FAIXA_MAX`).
 - Árvore maior não custa triângulo: é a mesma malha instanciada. O tronco caído segue a mesma idade e nunca é mais grosso que o tronco ancião da janela.
 
-**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam. Os trechos dividem o anel, sem degrau, e a luz corre redonda até a dobra `DOBRA_DA_CASCA`; a raiz do barranco só amacia ao comprido.
+**Tronco.** Ao carregar, `ENGROSSA_TRONCO` engrossa o pé de algumas espécies até perto da copa. Copa, galhos altos e âncoras de fruto não mudam. Os trechos dividem o anel, sem degrau, e a luz corre redonda até a dobra `DOBRA_DA_CASCA`, também na raiz do barranco.
 
+- **Raiz** (`raizDoPe`, da [oficina](../../tools/flora/README.md)): brota fina do fuste, desce rente a ele, corre meio à vista e mergulha. Reta, lia como cone espetado.
 - **Pé enterrado:** a árvore desce metade da altura do pé aberto (`ENTERRA_PE`, `peDaMalha`), a partir do menor chão sob a raiz. Na encosta a raiz de cima entra no chão e a de baixo encosta nele.
 
 **Curva da beira.** A árvore junto da água se curva para ela ([quem se curva](beira.md#plantas-da-beira)), em duas metades:
@@ -51,14 +52,14 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 
 | espécie | tronco | copa T3 |
 |---|---|---|
-| arvoreta | 246 | 388 |
-| bétula | 684 | 976 |
-| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 |
-| carvalho, castanheiro | 882 | 1 414–1 434 |
-| tília | 843 | 1 571–1 579 |
-| conífera | 1 533 | 1 223–1 243 |
-| mata | 1 758 | 1 685 |
-| salgueiro | 819 | 4 958 |
+| arvoreta | 206 | 388 |
+| bétula | 726 | 976 |
+| macieira, cerejeira, pereira | 818–879 | 1 065–1 246 |
+| carvalho, castanheiro | 940 | 1 414–1 434 |
+| tília | 991 | 1 571–1 579 |
+| conífera | 1 253 | 1 223–1 243 |
+| mata | 1 806 | 1 685 |
+| salgueiro | 801 | 4 958 |
 
 **Conferir:** `t3_folhagem.test.ts` (o jogo), `copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 
@@ -72,7 +73,6 @@ As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, *
 ## Copa transparente diante do animal
 
 Arquivos: `oclusao_view.ts`
-
 Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](camera.md#câmera-próxima), a copa diante dela some inteira.

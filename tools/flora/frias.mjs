@@ -40,7 +40,7 @@ function noEixo(eixo, y) {
 function raizes(madeira, r, raio, cor) {
   for (let i = 0; i < 4; i++) {
     const a = TAU * i / 4 + r.range(-0.3, 0.3), d = P(Math.cos(a), 0, Math.sin(a));
-    madeira.ramo(add(scale(d, 0.04), P(0, 0.5, 0)), sub(scale(d, r.range(0.45, 0.65)), P(0, 0.08, 0)), raio * 0.55, 0.03, cor, 5);
+    madeira.raizDoPe(add(scale(d, 0.04), P(0, 0.5, 0)), sub(scale(d, r.range(0.45, 0.65)), P(0, 0.08, 0)), raio * 0.55, 0.03, cor);
   }
 }
 
