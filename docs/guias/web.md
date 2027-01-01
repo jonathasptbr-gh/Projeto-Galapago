@@ -182,12 +182,12 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 ## Versão do jogo
 Arquivos: `versao.ts`
 
-Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, no menu e no registro (`versao`).
+Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, no menu (só o número) e no registro (`versao`).
 
 - **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar. P acima de `PATCH_MAXIMO` falha o build e a pede.
 - **P** = `patchInicial` + commits que tocam o que entra no build (`dados/` e `web/`, menos `FORA_DO_BUILD`) desde o último commit que mudou `web/versao.json`. Commit de docs, ferramenta ou teste não muda o número, nem merge.
 - Servidor de desenvolvimento, fora do git ou clone raso sem o commit da série: `0.S.dev`. O CI baixa o histórico inteiro e falha se sair `.dev`.
-- **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙ e menu: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
+- **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
 - O build publicado lê `version.json` 5 s depois de abrir, a cada 10 min e ao voltar ao app. Havendo versão mais nova, um ponto no ⚙ avisa e o painel ganha o botão **ATUALIZAR PARA …**, que recarrega.
 - **Conferir:** teste `versao`; e2e `rapido`.
 

@@ -1,7 +1,7 @@
 /** O lugar em que o animal dorme no menu: a regra acha um em toda semente, e nele dá para vê-lo. */
 import { describe, expect, it } from 'vitest';
 import { origemDoSelo } from '../src/mundo_chunks';
-import { lugarDeDormir, type ChaoDoSono } from '../src/sim/lugar_de_dormir';
+import { capimTapa, caraEm, lugarDeDormir, type ChaoDoSono } from '../src/sim/lugar_de_dormir';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { LARGURA_JANELA } from '../src/sim/mapa/campo';
 import { copasParaParticulas } from '../src/sim/mapa/estatico_janela';
@@ -20,12 +20,17 @@ function chaoDoSono(semente: number): { c: ChaoDoSono; meio: { x: number; z: num
 }
 
 describe('onde o animal dorme no menu', () => {
-  // A 7 e as duas últimas começam em mata fechada.
-  it.each([42, 99, 20261130, 7, 3100093, 3200096])('semente %i: um lugar seco, com o animal à vista da câmera próxima', (semente) => {
+  // As quatro últimas começam em mata fechada: sem clareira por perto, quem descobre a cara é a câmera mais de cima.
+  it.each([42, 99, 20261130, 7, 101, 5555555, 1618033, 909090, 3100093, 3200096, 987654, 2000000011])('semente %i: um lugar seco, com a cara do animal à vista da câmera', (semente) => {
     const { c, meio } = chaoDoSono(semente), l = lugarDeDormir(c, meio)!;
     expect(l).not.toBeNull();
     // Longe da beira da janela: nada de trocar de janela com o menu aberto por causa dele.
     expect(Math.max(Math.abs(l.x - meio.x), Math.abs(l.z - meio.z))).toBeLessThanOrEqual(20);
+    // A cara, a do maior e a do menor deles, fica virada para a câmera e por cima do capim.
+    expect(Math.cos(l.rumo - l.giro)).toBeGreaterThan(0.7);
+    const mata = [3100093, 3200096, 987654, 2000000011].includes(semente), cara = caraEm(l.x, l.z, l.rumo);
+    if (!mata) for (const p of [l, cara]) expect(capimTapa(c, p.x, p.z, l.giro)).toBeLessThan(0.07);
+    expect(l.tapado > 0.5).toBe(mata);
     const y = c.altura(l.x, l.z), dx = Math.sin(l.giro), dz = Math.cos(l.giro);
     for (let a = 0; a < 6.28; a += 0.4) for (const r of [0.5, 1]) {
       const x = l.x + r * Math.cos(a), z = l.z + r * Math.sin(a);

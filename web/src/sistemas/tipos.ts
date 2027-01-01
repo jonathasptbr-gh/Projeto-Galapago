@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import type { Ceu } from '../ceu_view';
 import type { CameraRig } from '../controls';
+import type { QuadroDoMenu } from '../enquadrar';
 import type { Ator } from '../corpos/ator';
 import type { Caixa } from '../coordenador_fila';
 import type { Baque, Vao } from '../sim/baque';
@@ -224,6 +225,8 @@ export interface FaceDaCamera {
   zoom(altura: number): void;
   /** Vai a essa altura em `s` segundos; a pinça a interrompe. */
   irAoZoom(altura: number, s: number): void;
+  /** O MENU: fica parada no corpo dela inteiro, na vaga do menu. `null`: volta a segui-la, abrindo em `s` segundos. */
+  enquadrar(quadro: QuadroDoMenu | null, s?: number): void;
   /** Vai ao ponto da cena, sem a mola. */
   focar(x: number, y: number, z: number): void;
   /** O tranco do esbarrão. */

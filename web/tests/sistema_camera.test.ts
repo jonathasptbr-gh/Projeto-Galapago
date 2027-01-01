@@ -24,7 +24,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   const estado = { relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
   const corpo = (dela_ ?? { pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), porte: 1, traco: [], tracoT: 0, totalTraco: () => 0, emTravessia: () => false }) as Pick<Corpo, 'pos' | 'olhar' | 'porte' | 'traco' | 'tracoT' | 'totalTraco' | 'emTravessia'>;
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
-  const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())), ator = { root: raiz };
   const jogo = {
     janela: { origem: ORIGEM, mundo, mapa: { origem: [ORIGEM.x, ORIGEM.y], largura: LADO, altura: LADO, semente: 1, relevo, montanha: undefined as unknown } },
     chao: {
@@ -33,7 +33,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
       dentro: (x: number, z: number) => x >= ORIGEM.x && z >= ORIGEM.y && x <= ORIGEM.x + LADO && z <= ORIGEM.y + LADO,
       raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, ator: () => ({ root: raiz }), medidas: () => medidasDe('lobo') },
+    criatura: { corpo, ator: () => ator, medidas: () => medidasDe('lobo') },
     caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo }) },
   };
   const camera = criarCamera(jogo as unknown as Jogo);
@@ -78,7 +78,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   }
   const l = dela();
   camera.focar(l.x, 0.55, l.z);
-  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l };
+  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l, raiz };
 }
 
 describe('a câmera', () => {
@@ -298,6 +298,38 @@ describe('a câmera', () => {
     expect(camera.rig.escala).toBe(0.5);
     camera.tela({ modo: 'natural', largura: 800, altura: 400, toque: false });
     expect(camera.rig.escala).toBe(1);
+  });
+
+  it('no menu, fica parada no corpo inteiro; quando ele sai, abre até o zoom do jogo sem salto, e a pinça não a deixa no meio', () => {
+    for (const pinca of [false, true]) {
+      const montagem = montar(), { camera, corpo, quadros } = montagem, { rig } = camera, alto = (): number => 2 * rig.camera.top;
+      let vaga = { esquerda: 0, direita: 1, cima: 0.1, baixo: 0.8 };
+      camera.zoom(6);
+      montagem.raiz.position.copy(rig.focus);
+      camera.enquadrar({ vaga: () => vaga, inclina: 0.2 });
+      quadros(1);
+      const perto = alto(), foco = rig.focus.clone();
+      quadros(30);
+      expect(rig.focus.distanceTo(foco)).toBeLessThan(1e-6);
+      expect(alto()).toBe(perto);
+      vaga = { esquerda: 0, direita: 1, cima: 0.45, baixo: 0.55 };
+      camera.tela({ modo: 'natural', largura: 400, altura: 700, toque: true } as never);
+      quadros(1);
+      expect(alto()).toBeGreaterThan(perto);
+      camera.irAoZoom(18.75, 2.2);
+      camera.enquadrar(null, 2.2);
+      corpo.pos = v2(corpo.pos.x + 8, corpo.pos.y);
+      for (let k = 0, antes = alto(), onde = rig.focus.clone(); k < 150; k++) {
+        if (pinca && k === 40) camera.zoom(rig.height);
+        quadros(1);
+        expect(Math.abs(alto() / antes - 1)).toBeLessThan(0.07);
+        expect(rig.focus.distanceTo(onde)).toBeLessThan(0.1);
+        antes = alto();
+        onde = rig.focus.clone();
+      }
+      expect(alto()).toBeCloseTo(rig.alturaNaTela, 6);
+      if (!pinca) expect(rig.height).toBeCloseTo(18.75, 6);
+    }
   });
 
   it('faz o que lhe pedem: olhar para um lado, girar com a mão, tremer e voltar', () => {

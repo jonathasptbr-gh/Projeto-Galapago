@@ -5,6 +5,7 @@
  */
 import { avisoForaDaFaixa, urlDoMundo } from './abertura';
 import { ALTURA_CAMERA_MIN, ALTURA_CAMERA_PADRAO } from './controls';
+import type { Vaga } from './enquadrar';
 import { ANIMAIS, medidasDe } from './sim/animal';
 import { lugarDeDormir } from './sim/lugar_de_dormir';
 import { LARGURA_JANELA } from './sim/mapa/campo';
@@ -12,8 +13,8 @@ import type { CopaParticula } from './sim/mapa/estatico_janela';
 import { normalizarSemente, sementeDaFracao } from './sim/mapa/semente';
 import type { Jogo } from './sistemas/tipos';
 
-/** Quanto (rad) o focinho dele sai do rumo da câmera: de três quartos. */
-const TRES_QUARTOS = 0.9;
+/** Quanto (rad) a câmera olha mais de cima onde o capim tapa tudo: por cima dele a cara aparece. */
+const INCLINA = 0.6;
 /** Em quantos segundos a vista se afasta quando o jogo começa. */
 const AFASTA_S = 2.2;
 
@@ -24,6 +25,12 @@ export const noMenu = (): boolean => document.body.classList.contains('noMenu');
 
 type JogoDoMenu = Pick<Jogo, 'janela' | 'chao' | 'cena' | 'criatura' | 'camera'>;
 
+/** O que o menu deixa livre: em pé, entre o título e os botões; deitado, ao lado deles. */
+function vagaDoMenu(): Vaga {
+  const botoes = pelo('menuBotoes').getBoundingClientRect(), titulo = pelo('menuTitulo').getBoundingClientRect(), w = window.innerWidth, h = window.innerHeight, cima = titulo.bottom / h;
+  return w > h ? { esquerda: botoes.right / w, direita: 1, cima, baixo: 1 } : { esquerda: 0, direita: 1, cima, baixo: botoes.top / h };
+}
+
 /** Deita o animal e põe a câmera próxima de frente para ele. Sem lugar bom, dorme onde nasceu. */
 export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]): void {
   const { janela, chao, cena, criatura, camera } = jogo, { corpo } = criatura, meia = LARGURA_JANELA / 2;
@@ -31,11 +38,12 @@ export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]):
     mundo: janela.mundo, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
   }, { x: janela.origem.x + meia, z: janela.origem.y + meia });
   if (lugar) corpo.porEm(chao.px(lugar.x, lugar.z));
-  const giro = lugar?.giro ?? 0;
-  corpo.olhar = { x: Math.sin(giro + TRES_QUARTOS), y: Math.cos(giro + TRES_QUARTOS) };
+  const giro = lugar?.giro ?? 0, rumo = lugar?.rumo ?? giro;
+  corpo.olhar = { x: Math.sin(rumo), y: Math.cos(rumo) };
   criatura.dormir(true);
   camera.olharPara(giro);
   camera.zoom(ALTURA_CAMERA_MIN);
+  camera.enquadrar({ vaga: vagaDoMenu, inclina: INCLINA * (lugar?.tapado ?? 1) });
 }
 
 export interface MeiosDoMenu {
@@ -96,6 +104,7 @@ export function abrirMenu({ jogo, semente, aviso, abrirOpcoes, escolheu, comecou
     document.body.classList.remove('noMenu');
     jogo.criatura.dormir(false);
     jogo.camera.irAoZoom(ALTURA_CAMERA_PADRAO, AFASTA_S);
+    jogo.camera.enquadrar(null, AFASTA_S);
     comecou();
   });
   // A página que volta do histórico (o botão de voltar do celular) traz o JOGAR de novo.

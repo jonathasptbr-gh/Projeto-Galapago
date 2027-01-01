@@ -42,7 +42,7 @@ function escrever(nova: string | null, estavel: unknown = ESTAVEL): void {
   const info = document.getElementById('versaoInfo');
   if (info) info.textContent = `VERSÃO ${texto.toUpperCase()}`;
   const abertura = document.getElementById('aberturaVersao');
-  if (abertura) abertura.textContent = `versão ${texto}`;
+  if (abertura) abertura.textContent = VERSAO;
   const botao = document.getElementById('versaoAtualizar') as HTMLButtonElement | null;
   if (botao) {
     botao.hidden = nova === null;
