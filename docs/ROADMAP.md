@@ -11,7 +11,7 @@ Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); 
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - **Liberados** (operador): CM2, VF1 e E6b; os outros esperam.
-- **Até 6 sessões de trabalho** ao mesmo tempo, com as decisões fechadas antes. Cada lote publica sozinho quando fica pronto; conjunto, só se mexem no mesmo ou o mundo recomeça.
+- **Até 3 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes. Cada lote publica sozinho quando fica pronto; conjunto, só se mexem no mesmo ou o mundo recomeça.
 
 ## Decisões pendentes
 
