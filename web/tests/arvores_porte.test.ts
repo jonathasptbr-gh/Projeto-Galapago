@@ -8,7 +8,7 @@ import { MAIOR_A_VELHA } from '../src/sim/mapa/mata_zonas';
 import { FAIXAS_PORTE, FAIXA_MAX, LARGURA_EXPOENTE, porteDaArvore } from '../src/sim/mapa/porte';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { ESCALA_ARVORE, resumoDaFlora, type FloraTipada } from '../src/sim/flora_plano';
-import { COMPRIMENTO_CAIDO, PREFIXO_GALHO, malhasDeCaidos } from '../src/sim/caidos_malha';
+import { COMPRIMENTO_CAIDO, FORMA_CORTADA, PREFIXO_GALHO, malhasDeCaidos } from '../src/sim/caidos_malha';
 import { CURVA_FATOR, CURVA_SOBE, curvarPonto, direcaoLocal } from '../src/sim/curva_arvore';
 import { INCLINA_MAX, INCLINA_MIN } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -19,6 +19,8 @@ import { floraDoJogo } from './apoio/flora';
  * em várias sementes e janelas (nada é feito para um lugar fixo).
  */
 const ASSET = floraDoJogo();
+/** Os troncos caídos que nascem no mapa; a cortada (VF1e) vem do golpe e se faz da árvore. */
+const DO_MAPA = Object.keys(COMPRIMENTO_CAIDO).filter((n) => n !== FORMA_CORTADA);
 const RESUMO = resumoDaFlora(ASSET);
 
 /** Raio do tronco vivo (unidades da malha): o 10º percentil do anel de 0,6–1,6 de altura. */
@@ -143,7 +145,7 @@ describe('troncos caídos e galhos', () => {
       if (nome.startsWith(PREFIXO_GALHO)) expect(d, nome).toBeLessThan(0.14);
       else expect(d, nome).toBeGreaterThan(0.17), expect(d, nome).toBeLessThan(0.4);
     }
-    for (const nome of Object.keys(COMPRIMENTO_CAIDO)) {
+    for (const nome of DO_MAPA) {
       const v = ASSET.meshes[nome].v;
       let x1 = 0;
       for (let i = 0; i < v.length; i += 3) x1 = Math.max(x1, v[i]);
@@ -194,7 +196,8 @@ describe('troncos caídos e galhos', () => {
   it('no conjunto das janelas, todas as versões de caídos e galhos aparecem', () => {
     const vistas = new Set<string>();
     for (const [s, x, z] of JANELAS) medirCaidos(florasDaJanela(s, x, z), vistas);
-    for (const nome of [...Object.keys(COMPRIMENTO_CAIDO), 'Galhos_caidos_0', 'Galhos_caidos_1', 'Galhos_caidos_2']) {
+    expect([...vistas].filter((n) => n.startsWith(FORMA_CORTADA)), 'a cortada só nasce do golpe').toEqual([]);
+    for (const nome of [...DO_MAPA, 'Galhos_caidos_0', 'Galhos_caidos_1', 'Galhos_caidos_2']) {
       expect(vistas.has(nome), nome).toBe(true);
     }
   });
