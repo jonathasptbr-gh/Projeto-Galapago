@@ -3737,11 +3737,14 @@ export class Corpo {
     this._desvioAngulo = 0;
   }
 
-  /** O primeiro ponto do traço em reta livre até 2 u adiante, com o traço livre por mais 2 u (ou até o fim) depois dele. */
+  /** O primeiro ponto do traço em reta livre até 2 u adiante, com o traço livre por mais 2 u (ou até onde ela cabe) depois dele. */
   _acharQuina(base: Vec2, mundo: Mundo): boolean {
     const px = mundo.celulaPx, livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
-    for (let s = this.rotaT + px / 4; s <= Math.min(this.rotaT + 2 * px, this.totalRota); s += PASSO_TERRENO) {
-      const p = this._pontoEmRota(s), q = this._pontoEmRota(s + px), r = this._pontoEmRota(s + 2 * px);
+    // O fim que uma pedra cobre não conta: ela vai só até onde o corpo cabe.
+    let fim = this.totalRota;
+    while (fim > this.rotaT && this._ocupado(this._pontoEmRota(fim), mundo)) fim -= PASSO_TERRENO;
+    for (let s = this.rotaT + px / 4; s <= Math.min(this.rotaT + 2 * px, fim); s += PASSO_TERRENO) {
+      const p = this._pontoEmRota(s), q = this._pontoEmRota(Math.min(s + px, fim)), r = this._pontoEmRota(Math.min(s + 2 * px, fim));
       if (distance(p, base) < px / 6 || !livre(base, p) || !livre(p, q) || !livre(q, r) || this._ocupado(p, mundo)) continue;
       this._quinaS = s;
       return true;
