@@ -56,8 +56,8 @@ import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInt
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { copaCortada, malhaDoToco, malhaDoTroncoCortado, nomeDoToco, pecaCortada } from './sim/arvore_cortada';
-import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
-import { aplicarCopaDeitada } from './copa_caida_view';
+import { FORMAS_COPA_CAIDA, RECENTE } from './sim/caidos_malha';
+import { aplicarCopaDeitada, aplicarVentoNaCasca } from './copa_caida_view';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
@@ -68,6 +68,7 @@ import { DOBRA_DA_CASCA, amaciarNormais } from './sim/normal_macia';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
 import { PLANTAS_F2 } from './sim/tomba_planta';
+import { solturaDe } from './sim/vento_caida';
 import { aplicarCascaBetula } from './casca_betula';
 import { ANCORAS_DAS_CAIDAS, ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './sim/flora_f2';
 
@@ -461,8 +462,8 @@ export interface CopaDaEspecie {
   /** A copa de ramos e billboards (T3). */
   t3: THREE.MeshLambertMaterial;
   /**
-   * B49b: a copa deitada — o programa das copas em pé, sem a dobra do vento e
-   * com a passagem (`copa_caida_view`).
+   * B49b: a copa deitada — o programa das copas em pé, com a dobra do vento
+   * da deitada e a passagem (`copa_caida_view`).
    */
   deitadaT3: THREE.MeshLambertMaterial;
   /** B9: a sombra com a curva e a mesma queda do desenho. */
@@ -481,7 +482,9 @@ export function copaDaCaida(materiais: MateriaisFlora, nome: string): THREE.Mesh
 
 export interface MateriaisFlora {
   casca: THREE.MeshLambertMaterial;
-  /** R37: a casca da bétula caída (as outras caídas usam a `casca`). */
+  /** A da árvore deitada que guarda a copa: os galhos dela vão no vento (`copa_caida_view`). A antiga usa a `casca`. */
+  cascaDeitada: THREE.MeshLambertMaterial;
+  /** R37: a mesma, com o desenho da bétula. */
   cascaBetulaCaida: THREE.MeshLambertMaterial;
   cascaBetulaCortada: THREE.MeshLambertMaterial;
   /** MA4c: as rochas grandes da montanha e as pedras da água, pintadas como o paredão. */
@@ -619,14 +622,15 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   aplicarCascaBetula(cascaArvore);
   aplicarOclusao(cascaArvore, opcoes.oclusao, 'casca');
   aplicarCurva(cascaArvore);
-  // R37: a bétula caída é a casca dos caídos com o desenho da bétula ao longo dela.
-  const betulaNoChao = (qual: 'caida' | 'cortada'): THREE.MeshLambertMaterial => {
-    const mat = makeBarkMaterial(opcoes.wind);
+  // A árvore deitada com copa: a casca dos caídos, com os galhos no vento. R37: a da bétula, com o desenho dela ao longo do tronco.
+  const cascaNoChao = (betula?: 'caida' | 'cortada'): THREE.MeshLambertMaterial => {
+    const mat = makeBarkMaterial(opcoes.wind, passagem);
+    aplicarVentoNaCasca(mat);
     aplicarNeveNoObjeto(mat, opcoes.chao, superficieJson);
-    aplicarCascaBetula(mat, qual);
+    if (betula) aplicarCascaBetula(mat, betula);
     return mat;
   };
-  const cascaBetulaCaida = betulaNoChao('caida'), cascaBetulaCortada = betulaNoChao('cortada');
+  const cascaDeitada = cascaNoChao(), cascaBetulaCaida = cascaNoChao('caida'), cascaBetulaCortada = cascaNoChao('cortada');
 
   // L13 (B24): samambaia, planta do sub-bosque e taboa, cada uma com o seu
   // material (vento por porte e passagem); as árvores não passam por aqui.
@@ -682,8 +686,8 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
     return m;
   };
   // B49b: a copa deitada — a mesma cadeia da copa em pé (folhagem, esférica,
-  // atlas da T3, mediump), sem curva, sem pêndulo, sem pré-passe, e a dobra do
-  // vento trocada pela passagem.
+  // atlas da T3, mediump), sem curva, sem pêndulo, sem pré-passe, com a dobra do
+  // vento da deitada e a passagem.
   const deitada = (folhagem: UniformesFolhagem): THREE.MeshLambertMaterial => {
     const m = makeLeafMaterial(opcoes.wind, passagem);
     m.name = 'copa-deitada-t3';
@@ -706,7 +710,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   });
   const semCopa = new THREE.MeshLambertMaterial({ visible: false });
   semCopa.name = 'sem-copa';
-  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, cascaBetulaCortada, copas, semCopa, subBosque, samambaia, taboa, f2, urze, sombraArvore, sombraArbusto, sombraFolha, t3: { u: uT3, pre: prepassesT3 } };
+  return { casca, ...rochas, cascaArvore, cascaDeitada, cascaBetulaCaida, cascaBetulaCortada, copas, semCopa, subBosque, samambaia, taboa, f2, urze, sombraArvore, sombraArbusto, sombraFolha, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -779,6 +783,10 @@ function materiaisDe(v: unknown, achados = new Set<THREE.Material>()): Set<THREE
   return achados;
 }
 
+/** O `aSolto` de uma malha deitada (`solturaDe`), na ordem de vértices do `makeGeometry`. */
+const atributoSolto = (v: ArrayLike<number>, x0 = 0, k = 1, folhas = false): THREE.BufferAttribute => atributoT3(solturaDe(v, x0, k, folhas), 4);
+/** A deitada que guarda a copa: a recente do mapa e a cortada, menos o toco. */
+const comGalhos = (caida: string): boolean => typeof pecaCortada(caida) === 'number' || (pecaCortada(caida) === null && !!troncoDaRecente(caida));
 const ehBetula = (caida: string): boolean => !!troncoDaCaida(caida)?.startsWith('Troncos_Betula_');
 function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): THREE.MeshLambertMaterial {
   if (tipo === 'copa') return copaDaMalha(materiais, nome).t3;
@@ -788,6 +796,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = ''): 
   if (tipo === 'beira') return materiais.taboa;
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return copaDaCaida(materiais, nome);
+  if (tipo === 'tronco_caido' && comGalhos(nome) && !ehBetula(nome)) return materiais.cascaDeitada;
   if (tipo === 'tronco_caido' && ehBetula(nome)) return pecaCortada(nome) === null ? materiais.cascaBetulaCaida : materiais.cascaBetulaCortada;
   if (tipo === 'urze') return materiais.urze;
   if (tipo === 'rocha' && ehRochaPintada(nome)) return materiais.rochaMontanha;
@@ -868,6 +877,9 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.name = nome;
     if (malha.emPe) geo.userData.emPe = atributoT3(malha.emPe, 3).array;
     if (malha.casca && ehBetula(nome)) geo.setAttribute('aCasca', atributoT3(malha.casca, 3));
+    // A bétula antiga e o toco dela têm o mesmo material, e nada que o vento mova.
+    if (comGalhos(nome)) geo.setAttribute('aSolto', atributoSolto(malha.v));
+    else if (ehBetula(nome)) geo.setAttribute('aSolto', new THREE.BufferAttribute(new Float32Array((malha.v.length / 3) * 4), 4));
     geo.computeBoundingSphere();
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
@@ -901,6 +913,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     /** T3: o lugar no atlas e o billboard (canto, lado, sorteio da queda). */
     uvT3?: THREE.BufferAttribute;
     bT3?: THREE.BufferAttribute;
+    /** O que a copa deitada tem de solto no vento (`sim/vento_caida`). */
+    solto?: THREE.BufferAttribute;
     /** A normal e a altura na copa inteira, só lidas no ARTÍSTICO (`massaDaCopa`): nascem na primeira vez que ele as pede. */
     massa?: THREE.BufferAttribute;
     /** VF1e: cada vértice da copa cortada com a árvore ainda de pé. */
@@ -976,6 +990,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         ...atributosDe(geo),
         uvT3: compactarSolto('aUvT3', atributoT3(malha.uv, 2)),
         bT3: compactarSolto('aT3', atributoT3(malha.b, 4)),
+        // A da cortada conta do pé e no tamanho de pé; a do mapa, do meio dela.
+        solto: compactarSolto('aSolto', corte ? atributoSolto(malha.v, 0, corte.k, true) : atributoSolto(malha.v, RECENTE.centroCopa, 1, true)),
         ...(malha.emPe ? { emPe: atributoT3(malha.emPe, 3).array as Float32Array } : {}),
       };
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
@@ -1014,7 +1030,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function esvaziar(geo: THREE.BufferGeometry): void {
     for (const a of ['position', 'color', 'normal'] as const) geo.setAttribute(a, new THREE.BufferAttribute(new Float32Array(0), 3));
-    for (const a of ['aPendulo', 'aUvT3', 'aT3', 'aMassaT3'] as const) geo.deleteAttribute(a);
+    for (const a of ['aPendulo', 'aUvT3', 'aT3', 'aMassaT3', 'aSolto'] as const) geo.deleteAttribute(a);
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
     geo.userData.copa = null;
   }
@@ -1142,6 +1158,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.setAttribute('normal', alvo.normal);
     if (alvo.pendulo) geo.setAttribute('aPendulo', alvo.pendulo);
     else geo.deleteAttribute('aPendulo');
+    if (alvo.solto) geo.setAttribute('aSolto', alvo.solto);
     if (alvo.fronde) geo.setAttribute('aFronde', alvo.fronde);
     if (alvo.folha) geo.setAttribute('aFolha', alvo.folha);
   }
@@ -1349,8 +1366,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     const folhas = nomes.filter((n) => n.startsWith('Folhas_'));
     // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
     const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
-    // R37, VF1e: e a bétula caída inteira e a cortada, as únicas com casca própria.
-    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).flatMap((f) => [nomeDaRecenteInteira(f), nomeDoToco(f.replace('Folhas_', 'Troncos_'))]);
+    // R37, VF1e: e a caída inteira, com a casca dos galhos no vento, e a bétula cortada, de casca própria.
+    const inteiras = folhas.flatMap((f) => [nomeDaRecenteInteira(f), ...(f.startsWith('Folhas_Betula_') ? [nomeDoToco(f.replace('Folhas_', 'Troncos_'))] : [])]);
     const sombraDe = (tipo: TipoFlora): string =>
       tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
     const vistos = new Set<string>();

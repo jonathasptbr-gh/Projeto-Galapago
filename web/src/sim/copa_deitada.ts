@@ -7,8 +7,8 @@
  * por vértice, que saíram): agora é a MESMA copa em pé da
  * espécie da árvore que caiu (`Folhas_<Espécie>_<n>`, a T3 do
  * atlas), só deitada e assentada acima do capim. O
- * jogo a desenha com o programa das copas (cor, atlas, luz, estação), sem a
- * dobra do vento do B50 (`copa_caida_view`).
+ * jogo a desenha com o programa das copas (cor, atlas, luz, estação), com o
+ * vento da árvore deitada (`sim/vento_caida`).
  *
  * A conta, vértice a vértice (a malha em pé tem a base da copa em y > 0 e o
  * eixo do tronco em x = z = 0):
@@ -31,7 +31,7 @@
  *   pende do galho deitado até o capim e, ao chegar nele, escorre para fora
  *   em leque (a gravidade da copa deitada, como no R6). Na árvore inteira
  *   (com a medida) cada cordão cai a prumo, vira e deita em curva, em volta
- *   da copa (B91, `cordoesDeitados`). O pêndulo sai: a caída não balança.
+ *   da copa (B91, `cordoesDeitados`). O pêndulo sai: a cortina vai com o galho.
  *
  * Atlas (`uv`), billboard e sorteio da queda (`b`) e cor (`c`) ficam como na
  * copa em pé.
@@ -117,6 +117,14 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   out.b = out.b.map((x, i) => (i % 4 === 3 ? x / folhas : x));
   if (m.p) out.p = por(m.p, 3);
   return out;
+}
+
+/** Os vértices do cartão que começa em `t`: 6 se os dois triângulos têm a diagonal em comum (billboard, painel de cortina), senão 3. */
+export function verticesDoCartao(v: ArrayLike<number>, t: number): 3 | 6 {
+  for (let k = 0; k < 3; k++) {
+    if (v[(t + 3) * 3 + k] !== v[t * 3 + k] || v[(t + 4) * 3 + k] !== v[(t + 2) * 3 + k]) return 3;
+  }
+  return 6;
 }
 
 /** Como um ponto da árvore em pé vai à deitada: a escala, o ponto (X do pé à ponta; nada passa do `piso`) e quanto o lado (−x) encolhe ali. */
