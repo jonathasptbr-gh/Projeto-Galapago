@@ -153,7 +153,9 @@ describe('trocar de animal', () => {
   });
 
   it('andando, correndo e pulando, a vista não salta e o passo segue', () => {
-    const { criatura, nascer, quadro, quadros } = montar(), corpo = nascer();
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
+    // Quem voa tira a altura do mundo: o chão desenhado é o mesmo.
+    lugar.chao = () => plano;
     criatura.aquecer();
     criatura.comandos.seguir(rota(30));
     let antes = quadros(30).at(-1)!;

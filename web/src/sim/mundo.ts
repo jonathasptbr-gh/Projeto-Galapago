@@ -10,8 +10,8 @@ import relevoJson from '../../../dados/relevo.json';
 export const SUPERFICIE = 'superficie';
 export const SUBSOLO = 'subsolo';
 const PASSO_AMOSTRA = 4;
-/** O barranco acaba até aqui (células): mais comprido, é encosta. */
-const BARRANCO_M = 4;
+/** A falésia acaba até aqui (células): mais comprida, é paredão. */
+const PAREDE_M = 8;
 
 /**
  * REGRA DO RELEVO (T3, decisões D2/D3 do operador, 2026-12-03). Só vale em mapa
@@ -259,23 +259,25 @@ export class Mundo {
     return true;
   }
 
-  /** Na reta de `a` a `b`, a falésia inteira, da borda de trás à da frente, sobe ou desce até `alto` (unidades)? O barranco, sim; o paredão, não. */
-  barrancoAte(a: Vec2, b: Vec2, alto: number): boolean {
-    const l = distance(a, b), ate = BARRANCO_M * this.celulaPx;
-    if (alto <= 0 || l < 1e-6) return false;
+  /** A falésia que a reta de `a` a `b` sobe: a altitude do pé, atrás de `a`, e a da crista, além de `b` (unidades). O que passa de `alto` do pé à crista e de `livre` não tem crista: é paredão. */
+  falesiaDe(a: Vec2, b: Vec2, alto: number, livre: number): { pe: number; crista: number } {
+    const l = distance(a, b), ate = PAREDE_M * this.celulaPx, yb = this.alturaEm(b);
+    if (l < 1e-6) return { pe: yb, crista: yb };
     const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
-    let menor = Infinity, maior = -Infinity;
-    const borda = (de: Vec2, s: number): boolean => {
-      for (let d = 0; d <= ate; d += PASSO_AMOSTRA) {
-        const p = { x: de.x + ux * d * s, y: de.y + uy * d * s }, y = this.alturaEm(p);
-        menor = Math.min(menor, y);
-        maior = Math.max(maior, y);
-        if (maior - menor > alto) return false;
-        if (!this.falesiaEm(p)) return true;
-      }
-      return false;
-    };
-    return borda(a, -1) && borda(b, 1);
+    let crista = yb, pe = yb;
+    for (let d = PASSO_AMOSTRA; ; d += PASSO_AMOSTRA) {
+      const p = { x: b.x + ux * d, y: b.y + uy * d };
+      crista = Math.max(crista, this.alturaEm(p));
+      if (d > ate || (crista > livre && crista - yb > alto)) return { pe, crista: Infinity };
+      if (!this.falesiaEm(p)) break;
+    }
+    if (crista > livre) for (let d = 0; d <= ate; d += PASSO_AMOSTRA) {
+      const p = { x: a.x - ux * d, y: a.y - uy * d };
+      pe = Math.min(pe, this.alturaEm(p));
+      if (crista - pe > alto) return { pe, crista: Infinity };
+      if (!this.falesiaEm(p)) break;
+    }
+    return { pe, crista };
   }
 
   /**

@@ -88,18 +88,26 @@ const SALTO: Pose = { ...asas(batida(0.05, 0.7)), ...pescoco(S_BAIXO), tronco: {
 const SALTO_BAIXO: Pose = { ...SALTO, ...asas(batida(0.42, 0.7)) };
 /** Quanto ela afunda além do nado dos outros, que têm a perna mais curta (m do molde). */
 const BOIA = 0.27;
-/** Boiando, o corpo desce até a água lhe chegar à barriga, e as pernas remam devagar por baixo. */
-const boia = (f: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.35) + 2 * onda(f, i * 0.1), S_ALTO), {
-  raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: pe(PERNA_X, 0.12 - BOIA, -0.12 + 0.12 * onda(f), 0.5), peD: pe(-PERNA_X, 0.12 - BOIA, -0.12 - 0.12 * onda(f), 0.5),
+/** A parte da volta em que o pé empurra a água, até onde ele vai à frente e atrás e quanto sobe ao voltar (m do molde), parada e depressa. */
+const EMPURRA = 0.58, REMA_FRENTE = [0.06, 0.15], REMA_ATRAS = [0.16, 0.36], REMA_SOBE = [0.06, 0.17];
+/** Um pé na remada: empurra a água para trás, aberto e fundo, e volta à frente encolhido, com os dedos fechados. */
+function remada(x: number, fase: number, forca: number): Junta {
+  const f = fase - Math.floor(fase), frente = entre(REMA_FRENTE[0], REMA_FRENTE[1], forca), atras = entre(REMA_ATRAS[0], REMA_ATRAS[1], forca), empurra = f < EMPURRA, u = smoothstep(0, 1, empurra ? f / EMPURRA : (f - EMPURRA) / (1 - EMPURRA));
+  const sobe = Math.sin(Math.PI * u), z = empurra ? entre(frente, -atras, u) : entre(-atras, frente, u);
+  return pe(x, PE_Y + 0.05 - BOIA + (empurra ? 0.05 * (1 - sobe) : 0.05 + entre(REMA_SOBE[0], REMA_SOBE[1], forca) * sobe), z, empurra ? entre(0.35, 1.25, u) : entre(1.25, 0.35, u) + 0.9 * sobe);
+}
+/** Boiando, o corpo desce até a água lhe chegar à barriga, e os pés remam por baixo, um de cada vez. */
+const boia = (f: number, forca: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.35) + 2 * onda(f, i * 0.1), S_ALTO), {
+  raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: remada(PERNA_X, f, forca), peD: remada(-PERNA_X, f + 0.5, forca),
 });
 
-function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
+function pose(nome: NomePose, f: number, { marcha, alvo = 0, rema = 0 }: Momento): Pose {
   switch (nome) {
     case 'andar': return passo(f, marcha!, false);
     case 'correr': return passo(f, marcha!, true);
     case 'pular': return porChaves([[0, DE_PE], [0.25, SALTO], [0.6, SALTO_BAIXO], [1, parada(S_BAIXO)]], f);
     case 'pousar': return porChaves([[0, parada(S_BAIXO, { tronco: { d: [0, -0.09, 0] } })], [1, DE_PE]], f);
-    case 'nadar': return boia(f);
+    case 'nadar': return boia(f, rema);
     case 'comer': return bocada(f, alvo);
     case 'parado': return parada(curva((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4)), S_ALTO), { cabeca: olhando(f), tronco: { d: [0, 0.003 * onda(f), 0] } });
   }

@@ -28,7 +28,9 @@ export interface DadosDoAtor extends DadosDaForma {
   readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number; readonly so_na_corrida?: boolean }>>;
   /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
   readonly tempos: Readonly<Record<NoTempo, number>>;
-  /** E os da batida das asas: no caminho, correndo (e na subida do rasante) e no pouso. */
+  /** Quem rema com os pés: quanto anda em cada volta deles, além da do tempo (m), e a que velocidade rema com toda a força (m/s). */
+  readonly remo?: { readonly volta_m: number; readonly forte_m_s: number };
+  /** E os da batida das asas: no caminho, correndo (e na subida do pulo) e no pouso. */
   readonly voo?: Readonly<Record<'bate' | 'corre' | 'freia', number>>;
   /** A marca na lama: o tamanho dela, e de quantos em quantos metros quem não deixa o chão marca. */
   readonly marca: { readonly tamanho_m: number; readonly cada_m: number };
@@ -110,10 +112,10 @@ export class AtorDeForma implements Ator {
     else if (nome === 'comer') this.fase = this.faseDaBocada(m.dt, come ? faz.quanto : null);
     else if (nome === 'pousar') this.fase = Math.min(1, this.fase + m.dt / dados.tempos.pousar);
     else if (nome === 'voar') this.ar = this.noAr(m, m.voo!);
-    else this.fase = (this.fase + m.dt / dados.tempos[nome as NoTempo]) % 1;
+    else this.fase = (this.fase + m.dt / dados.tempos[nome as NoTempo] + (nome === 'nadar' && dados.remo ? m.andou / dados.remo.volta_m : 0)) % 1;
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
     this.troca = Math.min(1, this.troca + m.dt / (nome === 'voar' && antes !== 'pular' && this.ar.salta > 0.3 ? SALTOU_S : TROCA_S));
-    const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo });
+    const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo, rema: dados.remo && Math.min(1, m.vel / dados.remo.forte_m_s) });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
     this.corpo.aplicar(this.agora);
     if (!m.noChao) return [];

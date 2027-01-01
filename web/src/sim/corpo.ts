@@ -59,7 +59,7 @@ import {
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
 import { medidasDe, type Animal } from './animal';
-import { Voo, type JeitoDeVoar } from './voo';
+import { FOLGA_M, RENTE_M, SUBIDA, Voo, type JeitoDeVoar, type Relevo } from './voo';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
@@ -90,8 +90,8 @@ const PASSO_TERRENO = 4;
 const ENCOSTA_AMACIA_S = 0.08;
 /** Um passo que anda mais que isto (px) é salto de posição, não movimento (`Corpo.vista`). */
 const SALTO_VISTA_PX = 32;
-/** Voando, os pontos à frente (m) em que ela olha o que passa por baixo. */
-const VE_ADIANTE_M = [0, 0.6, 1.2, 1.8, 2.4] as const;
+/** Voando, ela olha o relevo a cada tanto (m), tantos segundos à frente; e até onde ele já conta como embaixo dela, e como logo ali (m). */
+const VE_CADA_M = 0.6, VE_ADIANTE_S = 2.2, VE_MINIMO_M = 2.4, VE_EMBAIXO_M = 1.8, VE_ALI_M = 1.2;
 /** Os rumos em que ela procura onde pousar (graus), até que distância (m), e quanto da rampa vale um grau a mais de giro (m). */
 const POUSO_GIROS = [0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -105, 140, -140, 180] as const, POUSO_ALCANCE_M = 24, POUSO_VIRA_M = 0.04;
 /** No ar ela vai no mínimo a esta parte do trote, e mira o caminho tantos segundos à frente, para a curva larga caber nele. */
@@ -100,6 +100,8 @@ const VOO_MINIMO = 0.75, VOO_MIRA_S = 0.45;
 const RECUA_S = 0.15, RECUA_VEL = 2.2;
 /** Voando, ela aperta a curva se em frente não há passagem até esta distância (m). */
 const VOO_APERTA_M = 1.2;
+/** Sem caminho traçado, ela desvia no ar do que a barra: os giros que tenta (graus), até onde olha (m, e s do voo dela), e quanto vale seguir para o mesmo lado (graus). */
+const DESVIO_GIROS = [20, 40, 60, 80, 100, 125] as const, DESVIO_M = 1.6, DESVIO_S = 0.6, DESVIO_LADO = 45;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
 /** A que distância (m) além do contato o traço já largou o tronco caído: mais perto que isto, ele segue ao longo dele. */
@@ -386,11 +388,11 @@ export class Corpo {
   terreno: RegraTerreno | null = null;
   /** O voo baixo de quem voa: a altura dele é o `z` do corpo. */
   private readonly _voo = new Voo();
-  /** Voando sobre uma falésia, a altura do chão de onde ela entrou; fora dela, nada. */
-  private _beira: number | null = null;
   /** Voando, o último lugar em que ela caberia pousada, e aquele a que ela volta quando nada mais a deixa sair de onde está. */
   private _ondeCabe: Vec2 | null = null;
   private _recua: Vec2 | null = null;
+  /** O lado para que ela desvia no ar (1, −1); 0, em frente. */
+  private _desvia = 0;
 
   // rota (pontos de referência)
   rota: Vec2[] = [];
@@ -467,6 +469,8 @@ export class Corpo {
   /** A posição e a altura antes do último passo (`vista`). */
   _antes: Vec2 = v2(Number.NaN, Number.NaN);
   _antesZ = 0;
+  /** E a altitude, se voava. */
+  private _antesY: number | null = null;
   _boteAte: Vec2 = v2(0, 0);
   /**
    * B36: o arco da rota (px) do ponto em que o bote cai, quando ele mira o
@@ -840,7 +844,7 @@ export class Corpo {
     return this._puloT > 0;
   }
 
-  /** Está no ar por voar: barram-na a árvore, o paredão e o que for mais alto que o voo. */
+  /** Está no ar por voar: barram-na a árvore mais alta que ela e o relevo mais alto que o voo ativo. */
   voando(): boolean {
     return this._voo.voando;
   }
@@ -853,6 +857,13 @@ export class Corpo {
   /** Como ela voa agora: quanto já subiu (0 a 1), o jeito, e quanto a curva a inclina (rad, positivo para a direita dela). */
   voo(): { quanto: number; jeito: JeitoDeVoar; inclina: number; sobe: number } | null {
     return this.voando() ? { quanto: this._voo.quanto, jeito: this._voo.jeito, inclina: this._voo.inclina, sobe: this._voo.sobe } : null;
+  }
+
+  /** A altitude (m) de quem voa, entre os dois últimos passos como a `vista`; `null`, fora do voo. */
+  altitude(alfa: number): number | null {
+    if (!this.voando()) return null;
+    const y = this._voo.altitude, de = this._antesY;
+    return de === null ? y : de + (y - de) * clamp(alfa, 0, 1);
   }
 
   /** O impulso de quem vai levantar voo: agachando (até 1) e esticando as pernas (até −0,5); 0, nenhum. */
@@ -1563,7 +1574,7 @@ export class Corpo {
   }
 
   _cmdPular(): string {
-    if (this.voando()) return this._voo.rasante() ? 'ok: rasante' : 'recusado: voando';
+    if (this.voando()) return this._voo.subir() ? 'ok: subindo' : 'recusado: voando';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
       // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
@@ -2024,11 +2035,16 @@ export class Corpo {
     this._antes.x = this.pos.x;
     this._antes.y = this.pos.y;
     this._antesZ = this.z;
+    this._antesY = this.voando() ? this._voo.altitude : null;
     // B37: um dt inválido (aba voltando, relógio torto) não entra na conta.
     const d = Number.isFinite(dt) ? Math.max(dt, 0) : 0;
     this._esbarraoT = Math.max(0, this._esbarraoT - d);
     this._passoCorpo(d, this._mundoDoPasso(mundo), alvos);
     this._sanear();
+    if (this.voando()) {
+      this._voo.sobre(this._altitudeDoApoio(mundo, this.pos));
+      this.z = this._voo.acima * mundo.celulaPx;
+    }
     if (d > 0) this._vel = distance(this.pos, this._antes) / d;
   }
 
@@ -2117,9 +2133,7 @@ export class Corpo {
     };
     m.passoIngreme = (a: Vec2, b: Vec2, camada: Camada): boolean => {
       if (!corpo.voando()) return mundo.passoIngreme(a, b, camada);
-      // Voando, o barranco passa e o paredão não, nem para baixo; a curva dentro dele não soma dois.
-      const alto = corpo._voo.barranco, beira = corpo._beira;
-      return mundo.falesiaEm(b) && !(mundo.barrancoAte(a, b, alto) && (beira === null || Math.abs(mundo.alturaEm(b) - beira) <= alto));
+      return mundo.falesiaEm(b) && !corpo._sobrevoa(mundo, a, b);
     };
     this._mc = { base: mundo, objetos: mundo.objetos, m };
     return m;
@@ -2146,10 +2160,11 @@ export class Corpo {
       // a cratera tirou a árvore: o colisor some junto
       if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
       // R31: correndo, o corpo conta mais fino: raspar no tronco não é esbarrão
+      if (this.voando() && this._passaVoando(mundo, c)) return 0;
       const corpo = this._correndo() || this._inerciaPasso ? lim.raioCorrendo : lim.raioCorpo;
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
-    if (c.altura <= (this.voando() ? Math.max(lim.passaPorCima, this._voo.passa) : lim.passaPorCima) || (c.tipo === 'tronco' && this.sobTronco())) return 0;
+    if (c.altura <= lim.passaPorCima || (this.voando() && this._passaVoando(mundo, c)) || (c.tipo === 'tronco' && this.sobTronco())) return 0;
     if (this._emCimaDe(c)) return 0;
     if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
@@ -2794,8 +2809,9 @@ export class Corpo {
     const { voo } = medidasDe(this.animal);
     if (!voo && !this.voando()) return this._voo.parar();
     const px = mundo.celulaPx, falesia = mundo.falesiaEm(this.pos);
-    this._beira = this.voando() && falesia ? this._beira ?? mundo.alturaEm(this.pos) : null;
     this._voo.passo(dt, voo, {
+      chao: this._altitudeDoApoio(mundo, this.pos),
+      fim: () => this._altitudeDoApoio(mundo, this.emRota() ? this._pontoEmRota(this.totalRota) : this.pos),
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
       traco: this.dedoNoTraco ? this.totalRota / px : null,
@@ -2804,14 +2820,16 @@ export class Corpo {
       vento: this.terreno?.vento?.() ?? 0,
       livre: this.atordoadoT <= 0 && !this.noAr() && !this._perseguindo && !this._fazendo && (this.voando() || !falesia),
       pousa: () => this._daPouso(mundo, this.pos),
-      embaixo: () => this._altoAdiante(mundo),
+      relevo: () => this._relevoAdiante(mundo),
     });
     if (!this.voando()) {
       this._recua = this._ondeCabe = null;
       return;
     }
     if (this._naPonte) this._largarTravessia(false);
-    const cabe = this._daPouso(mundo, this.pos), presa = !cabe && this._voo.presa > 0;
+    const cabe = this._daPouso(mundo, this.pos);
+    // No alto, contra o paredão ou a árvore em que o caminho bate, ela não cai a pique: pousa para outro lado.
+    const presa = this._voo.presa > 0 && (!cabe || (!this._diretaAtiva && this.z > medidasDe('garca').voo!.cruza_m[1] * px));
     if (cabe) this._ondeCabe = { ...this.pos };
     if (this._recua) return;
     if (presa && this._voo.presa > RECUA_S) {
@@ -2819,8 +2837,10 @@ export class Corpo {
       this._recua = this._ondeCabe && { ...this._ondeCabe };
       return;
     }
+    // O caminho acabou curto para a altura dela: o pouso segue em frente, sem ela parar no ar.
+    const curto = this._voo.pousando && this.miraFinalId === '' && this.z > RENTE_M * px && (this._faltaNoVoo(px) ?? Infinity) < (2 * this._vel * dt) / px;
     // Sem caminho nem direção, ou presa onde não há como pousar, ela vai a um lugar em que caiba.
-    if ((presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
+    if (curto || (presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
   }
 
   /** Quanto da velocidade a direção pede; no ar, ao menos a que a sustenta. */
@@ -2840,21 +2860,71 @@ export class Corpo {
     return rotated(de, this._voo.virar(dt, falta, this._vel / px, longe / px, aperta));
   }
 
+  /** O rumo de quem é levada pela direção no ar: o pedido ou, barrado, o mais perto dele com passagem. Assim ela não para contra a árvore. */
+  private _desvioNoVoo(pede: Vec2, mundo: Mundo): Vec2 {
+    const longe = Math.max(DESVIO_M * mundo.celulaPx, this._vel * DESVIO_S), livre = (d: Vec2): boolean => mundo.caminhoLivre(this.pos, add(this.pos, mul(d, longe)), SUPERFICIE), dir = normalized(pede);
+    const tenta = (lado: number): number => DESVIO_GIROS.find((g) => livre(rotated(dir, degToRad(g * lado)))) ?? Infinity;
+    if (livre(dir)) { this._desvia = 0; return pede; }
+    const a = tenta(1) - DESVIO_LADO * this._desvia, b = tenta(-1) + DESVIO_LADO * this._desvia;
+    if (a === Infinity && b === Infinity) return pede;
+    const lado = a <= b ? 1 : -1, g = Math.min(a, b) + DESVIO_LADO * this._desvia * lado;
+    this._desvia = lado;
+    return rotated(dir, degToRad(g * lado));
+  }
+
   /** O caminho que falta (m); `null`, sem caminho. */
   private _faltaNoVoo(px: number): number | null {
     return this.emRota() ? (this.totalRota - this.rotaT) / px : null;
   }
 
-  /** A altura (m), contada do chão sob ela, do que ela passa por cima logo à frente: pedra, tronco e subida. */
-  private _altoAdiante(mundo: Mundo): number {
-    const px = mundo.celulaPx, real = this._mundoReal ?? mundo, aqui = mundo.alturaEm(this.pos), ate = this._voo.barranco;
-    let alto = 0;
-    for (const m of VE_ADIANTE_M) {
-      const p = add(this.pos, mul(this.olhar, m * px)), sobe = mundo.alturaEm(p) - aqui;
-      if (sobe <= ate) alto = Math.max(alto, sobe);
-      for (const c of colisoresDe(real).perto(p, p, px)) if (c.tipo !== 'arvore' && c.altura <= ate && distanciaAoEixo(p, c) < c.raio + 0.3 * px) alto = Math.max(alto, c.altura);
+  /** A altitude (m) do chão em `p`, ou da água. */
+  private _altitudeDoApoio(mundo: Mundo, p: Vec2): number {
+    return Math.max(mundo.alturaEm(p), mundo.agua?.lamina(p) ?? -Infinity);
+  }
+
+  /** Voando, ela passa por cima da falésia em que a reta de `a` a `b` entra? Do que está abaixo dela, sempre; do que sobe, só até o voo ativo, e se ainda há espaço para subir. */
+  private _sobrevoa(mundo: Mundo, a: Vec2, b: Vec2): boolean {
+    const y = this._voo.altitude - RENTE_M, yb = mundo.alturaEm(b), falta = yb - y;
+    if (falta > 0 && (this._voo.pousando || falta > (SUBIDA * distance(this.pos, b)) / mundo.celulaPx)) return false;
+    if (falta <= 0 && yb <= mundo.alturaEm(a)) return true;
+    return mundo.falesiaDe(a, b, this._voo.alcanca, Math.max(y, this._voo.alcancaAte)).crista < Infinity;
+  }
+
+  /** Voando, ela passa por cima do colisor? Da árvore, só se já vai acima da copa. */
+  private _passaVoando(mundo: Mundo, c: Colisor): boolean {
+    const y = this._voo.altitude, falta = this._topoDe(mundo, c, this.pos) - y;
+    if (c.tipo === 'arvore') return falta <= FOLGA_M;
+    return falta <= 0 || (!this._voo.pousando && c.altura <= this._voo.alcanca && falta <= (SUBIDA * Math.max(0, distanciaAoEixo(this.pos, c) - c.raio)) / mundo.celulaPx);
+  }
+
+  /** A altitude (m) do alto do colisor, no ponto dele mais perto de `p`. */
+  private _topoDe(mundo: Mundo, c: Colisor, p: Vec2): number {
+    return mundo.alturaEm(lerp(c.a, c.b, c.a === c.b ? 0 : tNoEixo(p, c))) + (c.tipo === 'arvore' ? c.copa ?? c.altura : c.altura);
+  }
+
+  /** O relevo em que ela tem de pensar: o que passa embaixo dela e o que vem pelo caminho, até onde ele a deixa ir. */
+  private _relevoAdiante(mundo: Mundo): Relevo {
+    const px = mundo.celulaPx, real = this._mundoReal ?? mundo, { altitude: y } = this._voo, baixa = medidasDe(this.animal).voo?.cruza_m[0] ?? RENTE_M, vel = Math.max(this._vel / px, 1);
+    const rota = this.emRota(), falta = rota ? (this.totalRota - this.rotaT) / px : Infinity, ate = Math.min(falta, Math.max(VE_MINIMO_M, vel * VE_ADIANTE_S));
+    let minima = -Infinity, sobe = -Infinity, topo = -Infinity, antes = this.pos;
+    for (let m = 0; m <= ate; m += VE_CADA_M) {
+      const p = rota && m > VE_ALI_M ? this._pontoEmRota(this.rotaT + m * px) : add(this.pos, mul(this.olhar, m * px)), chao = this._altitudeDoApoio(mundo, p);
+      // O paredão a barra: o que há além dele não é caminho.
+      if (m > 0 && mundo.passoIngreme(antes, p, SUPERFICIE)) break;
+      antes = p;
+      let quer = chao + baixa, solido = chao;
+      for (const c of colisoresDe(real).perto(p, p, px)) {
+        if (distanciaAoEixo(p, c) >= c.raio + 0.3 * px || c.altura <= RENTE_M) continue;
+        const alto = this._topoDe(mundo, c, p);
+        // A árvore ela não sobe para passar: só não afunda na que já está embaixo.
+        if (c.tipo === 'arvore' ? alto <= y + FOLGA_M : c.altura <= this._voo.alcanca) solido = Math.max(solido, alto);
+      }
+      quer = Math.max(quer, solido > chao ? solido + FOLGA_M : -Infinity);
+      if (m <= VE_EMBAIXO_M) minima = Math.max(minima, quer);
+      if (m <= VE_ALI_M) topo = Math.max(topo, solido);
+      if (m > 0) sobe = Math.max(sobe, ((quer - y) * vel) / m);
     }
-    return alto;
+    return { minima, sobe, topo };
   }
 
   /**
@@ -4060,7 +4130,7 @@ export class Corpo {
     const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo));
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
-    this._dirSuave = this.voando() ? this._virarNoVoo(this._direta, Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(this._direta, mundo), Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
     if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
       this.pos = this._voarPulo(dt, mundo);
       return;
