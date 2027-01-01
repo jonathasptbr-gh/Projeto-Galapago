@@ -91,8 +91,21 @@ describe('a chama e a fumaça no quadro', () => {
     expect(p.conta().nuvens).toBeGreaterThan(10);
     expect(p.cola.visible).toBe(true);
   });
+  it('a rasteira cobre por igual os quatro lados do foco', () => {
+    const nuvens = [[0, 20], [0, -20], [20, 0], [-20, 0]].map(([dx, dz]) => {
+      const p = palcoDaChama(fogoFalso());
+      p.regra.em = (x, z) => (Math.hypot(x - 40 - dx, z - 40 - dz) < 4 ? 1 : 0);
+      p.anda(2);
+      return p.conta().nuvens;
+    });
+    expect(Math.min(...nuvens)).toBeGreaterThan(2);
+  });
   it('a lista leva cada nuvem com o que é dela, do mais longe ao mais perto, e só as que aparecem', () => {
     const p = palcoDaChama(cordao());
+    // De lado: a ordem depende de x e de z.
+    p.camera.position.x += 11;
+    p.camera.lookAt(p.focus);
+    p.camera.updateMatrixWorld();
     p.regra.em = () => 1;
     p.anda(8);
     const { nuvens, nuvensNaTela, instancias } = p.conta(), lista = p.lista(), feitios = new Map<number, number>();
