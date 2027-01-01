@@ -178,8 +178,8 @@ void main() {
       float qs = sv(0.1, 0.62, calorEm(p, 0.12)), sa = S(48.0, j), leitoV = sv(0.16, 0.32, calorCru(p));
       if (qs < 0.3 || leitoV < 0.1 || S(46.0, j) > qs * 2.2) { some(); return; }
       float pulso = 0.5 + 0.5 * sin(uT * (1.3 + 1.4 * S(49.0, j)) + 6.28 * S(50.0, j));
-      float alt = max(0.38, porte * (0.7 + 1.3 * sa * sa) * (0.85 + 0.25 * pulso) * (0.45 + 1.1 * qs) * mix(1.0, animo, 0.35));
-      veu(vec3(p.x, iA.y + dot(p - iA.xz, iB.zw), p.y), alt, 0.6 + 0.4 * qs, S(44.0, j), leitoV, j < 1.5 ? step(0.5, S(45.0, j)) : 0.0);
+      float alt = max(0.38, porte * (0.7 + 1.3 * sa * sa) * (0.85 + 0.25 * pulso) * (0.28 + 1.3 * qs) * mix(1.0, animo, 0.35));
+      veu(vec3(p.x, iA.y + dot(p - iA.xz, iB.zw), p.y), alt, 0.6 + 0.4 * qs, S(44.0, j), leitoV, j < 1.5 ? step(0.5, S(45.0, j)) * step(0.6, qs) : 0.0);
       return;
     } else if (k < nK + uNivel.y) {
       // O solto: um fiapo que se desprende da ponta, sobe e some.
@@ -263,8 +263,9 @@ void main() {
   vec2 w = texture(tR, vL.xy * 3.0 + vec2(uT * 0.011, uT * 0.007)).rg - 0.5;
   float n = texture(tR, vL.xy * 5.0 + w * 0.16 - vec2(uT * 0.013, uT * 0.021)).b - 0.5;
   float a = smoothstep(0.35, 0.95, vL.z * vL.w * 1.1 + (n + w.x) * 0.9) * smoothstep(0.0, 0.25, vL.w) * 0.26;
-  vec3 c = texture(tB, vec2(0.02 + 0.3 * vL.z * vM.x + n * 0.24 + w.y * 0.12, 0.5)).rgb;
-  oCor = vec4(c * c * a, a);
+  // Só um pouco de calor: o corpo do fogo (RESOLVE) o junta com o das línguas.
+  float h = 0.16 + 0.2 * vL.z * vM.x + n * 0.2;
+  oCor = vec4(h * a, 0.25 * a, 0.0, a);
   oFundo = vec4((vM.y - ${FOLGA_DO_LEITO}) * a, 0.0, 0.0, a);
 }`;
 
@@ -272,7 +273,7 @@ const FRAGMENTO = `
 uniform sampler2D tR, tB, tFluido, tFluidoAntes;
 uniform float uFracao;
 uniform float uT, uNoite;
-uniform vec3 uSol, uLuz;
+uniform vec3 uSol;
 in vec4 vP;
 in vec4 vD;
 in float vI;
@@ -287,16 +288,16 @@ void main() {
     vec2 uv = vec2(vP.z, min(mix(0.012, 0.03, vP.w) + y * 0.47, 0.496) + 0.5 * vP.w), d = mix(texture(tFluidoAntes, uv).rg, texture(tFluido, uv).rg, uFracao);
     // Quem enfraquece encolhe, e não fica transparente. O pé se abre do nada, mais devagar na folhagem, onde não há capim que o esconda.
     float n = texture(tR, vec2(vP.x * 0.16, y * 0.35 - uT * 0.05) + vD.y * 7.0).g - 0.5;
-    float quente = d.r * (0.6 + 0.5 * vD.x) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.13, 1.6 * fwidth(quente));
-    float a = smoothstep(0.03, 0.03 + fino, quente) * (1.0 - 0.2 * smoothstep(0.15, 0.5, y)) * smoothstep(0.0, mix(0.07, 0.16, vP.w), y - 0.04 * vP.w - 0.22 * lado * lado + 0.12 * n);
-    // Só parte das línguas fumega: com todas, a fumaça das da frente apagaria as de trás.
+    float quente = d.r * (0.6 + 0.5 * vD.x) * (1.12 - 0.5 * y) - 1.3 * smoothstep(0.5, 0.98, lado + 0.3 * n) - 0.55 * (1.0 - vD.z), fino = max(0.16, 2.2 * fwidth(quente));
+    // Beira macia: quem desenha o contorno é o corpo já somado. Em volta da língua vai um corpo mole, que a liga à do lado.
+    float pe = smoothstep(0.0, mix(0.07, 0.16, vP.w), y - 0.04 * vP.w - 0.22 * lado * lado + 0.12 * n);
+    float a = smoothstep(0.0, 0.1 + fino, quente) * pe * 0.86;
+    float corpo = (1.0 - smoothstep(0.1, 1.0, lado)) * (1.0 - smoothstep(0.08, 0.5, y + 0.1 * n)) * pe * (0.35 + 0.65 * vD.x) * vD.z;
     float f = smoothstep(0.03, 0.8, d.g) * (1.0 - smoothstep(0.35, 0.95, lado)) * smoothstep(0.2, 0.45, y) * (1.0 - smoothstep(0.55, 1.0, y)) * step(0.62, fract(vD.y * 17.0)) * mix(0.1, 0.24, vP.w) * vD.z * (1.0 - a);
-    if (a + f < 0.004) return;
-    vec3 c = texture(tB, vec2(clamp(0.06 + quente * (0.5 + 0.34 * quente), 0.02, 0.86), 0.5)).rgb;
-    // A fumaça nasce acesa pelo fogo embaixo dela e vai ficando da cor da luz do lugar.
-    vec3 k = vec3(0.17, 0.165, 0.155) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.2) + vec3(1.0, 0.26, 0.04) * (0.05 + 0.13 * uNoite) * vD.x * exp(-3.5 * y);
-    oCor = vec4(c * c * a + k * f, a * 0.9 + f);
-    oFundo = vec4(vD.w * oCor.a, f, 0.0, oCor.a);
+    if (a + f + corpo < 0.004) return;
+    float peso = max(a, 0.3 * corpo), cobre = peso + f;
+    oCor = vec4(quente * a + 0.12 * corpo * (1.0 - a), corpo * 0.55 + a * 0.5, 0.17 * f, cobre);
+    oFundo = vec4(vD.w * cobre, f, f * (0.05 + 0.13 * uNoite) * vD.x * exp(-3.5 * y), cobre);
     return;
   }
   float longe = dot(vP.xy, vP.xy);
@@ -313,20 +314,68 @@ void main() {
     float f = mix(0.3, 1.0, smoothstep(0.02, 0.5, rolo)) * smoothstep(0.02, 0.85, d * 0.9 + (m * 0.9 + fio * 1.1) * (1.25 - 0.8 * d) - 0.35 * vI) * borda * vD.z;
     vec3 N = normalize(vec3(vP.zw + w * 0.9, sqrt(max(d, 0.0)) + 0.05));
     float l = clamp(dot(N, uSol) * 0.55 + 0.45 + m * 0.35, 0.0, 1.0), aceso = -vD.x - 0.01;
-    vec3 k = mix(vec3(0.05, 0.049, 0.047), vec3(0.3, 0.295, 0.28), l) * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.15);
-    k += vec3(0.012, 0.017, 0.034) * l * uNoite + vec3(1.0, 0.24, 0.03) * aceso * (0.24 + 0.16 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l));
-    k += vec3(1.0, 0.2, 0.03) * vH * (0.07 + 0.3 * uNoite) * (1.15 - l) * (0.6 + 1.6 * max(0.0, m + 0.2));
-    oCor = vec4(k * f, f);
-    oFundo = vec4(vD.w * f, f, 0.0, f);
+    float brilho = mix(0.05, 0.3, l) + 0.03 * l * uNoite;
+    float brasa = aceso * (0.24 + 0.16 * uNoite) * (0.6 - 0.4 * vP.w) * (0.5 + 0.8 * (1.0 - l)) + vH * (0.07 + 0.3 * uNoite) * (1.15 - l) * (0.6 + 1.6 * max(0.0, m + 0.2));
+    oCor = vec4(0.0, 0.0, brilho * f, f);
+    oFundo = vec4(vD.w * f, f, brasa * f, f);
     return;
   }
   // Cada grumo é uma bola macia de beira irregular: quente no meio e embaixo, mais fria na volta, o que deixa ver um por um.
   float d = 1.0 - longe, n = texture(tR, vP.xy * 0.2 + vD.y * 7.0 + vec2(0.0, uT * 0.12)).g - 0.5;
   // Do chão para baixo não há chama: sem isto o pé de cada grumo seria redondo, como o de uma gota no ar.
   float a = smoothstep(0.0, 0.95, d + n * 1.1 * (1.15 - d)) * vD.z * smoothstep(-0.04, 0.1, vH + n * 0.1);
-  vec3 c = texture(tB, vec2(vD.x * (0.64 + 0.44 * d) + n * 0.22 - 0.09 * vP.y, 0.5)).rgb;
-  oCor = vec4(c * c * a, a * 0.86);
-  oFundo = vec4(vD.w * a * 0.86, 0.0, 0.0, a * 0.86);
+  oCor = vec4((vD.x * (0.64 + 0.44 * d) + n * 0.22 - 0.09 * vP.y) * a, 0.3 * a, 0.0, a);
+  oFundo = vec4(vD.w * a, 0.0, 0.0, a);
+}`;
+
+/**
+ * O CORPO DO FOGO: as línguas chegam aqui como calor somado, e não como figuras coladas. A cor, a beira e o relevo saem do todo: a crista
+ * fica amarela, o vão entre duas chamas fica vermelho, e a de trás, mais escura que a da frente. É o que dá volume e junta uma na outra.
+ * Entra: calor, corpo, brilho da fumaça e cobertura; fundo, fumaça e brasa dela. Sai o que a cola espera: cor e fundo.
+ */
+const RESOLVE = `precision highp float;
+uniform sampler2D tCalor, tFundo, tB;
+uniform vec2 uPasso;
+uniform vec3 uLuz;
+in vec2 vU;
+layout(location = 0) out vec4 oCor;
+layout(location = 1) out vec4 oFundo;
+// A altura do relevo: o calor da língua e, por baixo, o corpo que a liga às outras.
+float relevo(vec4 c) { return c.r + 0.3 * (1.0 - exp(-1.2 * c.g)); }
+void main() {
+  vec4 c = texture(tCalor, vU), d = texture(tFundo, vU);
+  oCor = oFundo = vec4(0.0);
+  if (c.a < 0.004 && c.g < 0.004) return;
+  // A meia distância dos quatro vizinhos tira o degrau do quadro pequeno.
+  vec4 m = vec4(0.0);
+  float perto = 0.0, largo = 0.0, fundo = d.r / max(d.a, 1e-3), atras = 0.0, soma = 1e-3;
+  for (int i = 0; i < 4; i++) {
+    vec2 e = i == 0 ? vec2(1.0, 0.3) : i == 1 ? vec2(-0.3, 1.0) : i == 2 ? vec2(-1.0, -0.3) : vec2(0.3, -1.0);
+    vec4 b = texture(tCalor, vU + e * 1.25 * uPasso);
+    m += b * 0.25;
+    perto += relevo(b);
+    vec2 g = vU + e.yx * 5.0 * uPasso;
+    largo += relevo(texture(tCalor, g));
+    vec4 v = texture(tFundo, g);
+    atras += v.r; soma += v.a;
+  }
+  perto *= 0.25; largo *= 0.25;
+  c = mix(c, m, 0.35);
+  float h = relevo(c);
+  float esq = relevo(texture(tCalor, vU - vec2(2.0, -1.0) * uPasso)), dir = relevo(texture(tCalor, vU + vec2(2.0, -1.0) * uPasso));
+  // Crista e vão; lado de lá e de cá; frente e trás.
+  float crista = (h - perto) * 0.5 + (h - largo) * 0.42, lado = clamp(esq - dir, -0.4, 0.4) * 0.22, frente = clamp(atras / soma - fundo, -1.5, 1.5) * 0.07;
+  float fumo = min(d.g, c.a), cheio = 1.0 - exp(-1.2 * c.g);
+  float a = smoothstep(0.04, 0.42, c.r * 1.1 + 0.4 * cheio * cheio);
+  // Dentro do corpo o vão ainda brilha: só a beira de fora chega ao vermelho escuro.
+  float t = clamp(0.1 + 0.66 * h * h + 0.1 * h + 0.08 * cheio + crista + lado + frente * a, mix(0.15, 0.24, cheio), 0.8);
+  vec3 k = texture(tB, vec2(t, 0.5)).rgb;
+  float nevoa = clamp(fumo, 0.0, 1.0);
+  vec3 fumaca = c.b * mix(vec3(dot(uLuz, vec3(0.3, 0.59, 0.11))), uLuz, 0.17) + vec3(1.0, 0.24, 0.035) * d.b;
+  a *= 1.0 - 0.6 * nevoa;
+  float todo = a + nevoa * (1.0 - a);
+  oCor = vec4(k * k * a + fumaca * (1.0 - a), todo);
+  oFundo = vec4(fundo * todo, nevoa * (1.0 - a), 0.0, todo);
 }`;
 
 /**
@@ -439,7 +488,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   cenaF.add(leito, grumos);
   camF.matrixAutoUpdate = camF.matrixWorldAutoUpdate = false;
 
-  let alvo: THREE.WebGLRenderTarget | null = null;
+  let alvo: THREE.WebGLRenderTarget | null = null, cru: THREE.WebGLRenderTarget | null = null;
   const alvoH = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const doPasse = pipeline.uniforms, UC = {
     tProf: doPasse.tDepth, tCena: doPasse.tScene, uVeu: doPasse.uVeu,
@@ -466,6 +515,13 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     name: 'chama-clarao', uniforms: { tF: UC.tF, tD: UC.tD, uPixel: UC.uPixel }, fragmentShader: CLARAO, depthTest: false, depthWrite: false,
     vertexShader: 'varying highp vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy * 2.0 - 1.0, 0.0, 1.0); }',
   }));
+  const UR = { tCalor: { value: null as THREE.Texture | null }, tFundo: { value: null as THREE.Texture | null }, tB: U.tB, uPasso: { value: new THREE.Vector2() }, uLuz: U.uLuz };
+  const corpo = new THREE.Mesh(quad, new THREE.RawShaderMaterial({
+    name: 'chama-corpo', glslVersion: THREE.GLSL3, uniforms: UR, fragmentShader: RESOLVE, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    vertexShader: 'in vec3 position; out vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy * 2.0 - 1.0, 0.0, 1.0); }',
+  })), cenaR = new THREE.Scene();
+  corpo.frustumCulled = false;
+  cenaR.add(corpo);
   clarao.frustumCulled = false;
   const cenaH = new THREE.Scene();
   cenaH.add(clarao);
@@ -503,6 +559,10 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     const lw = Math.max(1, Math.round(w / FATOR_DA_CHAMA)), lh = Math.max(1, Math.round(h / FATOR_DA_CHAMA));
     if (!alvo) alvo = new THREE.WebGLRenderTarget(lw, lh, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
     else if (alvo.width !== lw || alvo.height !== lh) alvo.setSize(lw, lh);
+    if (!cru) cru = new THREE.WebGLRenderTarget(lw, lh, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    else if (cru.width !== lw || cru.height !== lh) cru.setSize(lw, lh);
+    [UR.tCalor.value, UR.tFundo.value] = cru.textures;
+    UR.uPasso.value.set(1 / lw, 1 / lh);
     alvoH.setSize(Math.ceil(lw / FATOR_DO_CLARAO), Math.ceil(lh / FATOR_DO_CLARAO));
     [UC.tF.value, UC.tD.value] = alvo.textures;
     UC.tH.value = alvoH.texture;
@@ -622,8 +682,11 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     r.setClearColor(0, 0);
     r.autoClear = true;
     fluido.andar(q ? q.tempo : 0);
-    r.setRenderTarget(alvoDe(w, h));
+    const pronto = alvoDe(w, h);
+    r.setRenderTarget(cru);
     r.render(cenaF, camF);
+    r.setRenderTarget(pronto);
+    r.render(cenaR, camF);
     r.setRenderTarget(alvoH);
     r.render(cenaH, camF);
     r.setRenderTarget(antes);

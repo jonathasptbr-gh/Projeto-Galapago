@@ -119,6 +119,8 @@ void main() {
   float b = rv(p.x * mix(16.0, 12.0, f), uT * 1.5 + 90.0 * f, L * mix(16.0, 12.0, f));
   float fonte = smoothstep(0.32, 0.62, (1.0 - abs(x) / (larga * (mix(0.46, 0.34, f) + 0.11 * pulso))) * 0.75 + (b - 0.5) * 0.6 + 0.14) * smoothstep(0.07, 0.015, p.y);
   // O ar entra aos pedaços: onde ele entra, o calor some antes, e a ponta rasga.
+  // Entre duas vagas o fogo é baixo, mas não acaba: é o que liga uma língua à outra.
+  fonte = max(fonte, 0.3 * smoothstep(0.25, 0.6, b) * smoothstep(0.07, 0.015, p.y));
   float ar = rv(p.x * 9.0, (p.y - uT * 0.9) * 6.0 + 40.0 * f, L * 9.0);
   float frio = mix(2.0, 1.8, f) * (0.2 + 1.5 * ar * ar + 1.0 * (1.0 - d.r)) * (1.0 + 2.5 * smoothstep(0.34, 0.6, p.y)), antes = d.r;
   d.r = max(0.0, d.r - uDt * frio);
