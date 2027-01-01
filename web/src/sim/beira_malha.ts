@@ -7,7 +7,8 @@
  *
  * Espaço local: a touceira nasce em volta da origem e sobe em +Y. Formato do asset: `v` em trios, `c` uma
  * cor por vértice. O material é o da taboa (`flora_vento`, dupla
- * face), então folha é fita de uma face só.
+ * face), então folha é fita de uma face só, com o contorno macio recortado no
+ * pixel (`fo`, `folha_recortada`).
  *
  * Altura (escala 1): taboa ~1,37 u, um pouco acima das hastes do junco
  * (`JUNCO_ALTURA`), com a folha fina, até o dobro da haste dele (R59).
@@ -24,12 +25,15 @@
  */
 import { misturarHex } from './cor';
 import { centrosDosGrupos, type GruposDeFronde } from './fronde';
+import { lugarNaFolha } from './lugar_folha';
 import { sorteio } from './rng';
 import type { V3 } from './v3';
 
 export interface MalhaBeira extends GruposDeFronde {
   v: number[];
   c: string[];
+  /** O lugar na folha de cada vértice (`lugarNaFolha`); zero na espiga. */
+  fo: number[];
   tri: number;
 }
 
@@ -42,61 +46,59 @@ export const VARIANTES_BEIRA = 2;
 /** Prefixo dos nomes no asset da flora (`Beira_<Especie>_<n>`). */
 export const PREFIXO_BEIRA = 'Beira';
 
+/** Onde a folha dobra, em 1/12 do comprimento (o passo de `lugarNaFolha`): mais junto no alto, onde ela verga mais. */
+const FOLHA_JUNTAS = [0, 3, 5, 8, 10, 12].map((k) => k / 12);
+/** A haste vale como o meio de uma folha: a mesma cor da estação, sem recorte. */
+const NA_HASTE = lugarNaFolha('fita', 10 / 12, 0.5);
+
 class Construtor {
   v: number[] = [];
   c: string[] = [];
+  private readonly fo: number[] = [];
   private readonly fr: number[] = [];
   private grupo = -1;
   /** Os triângulos daqui em diante são de um grupo novo (uma folha ou uma haste). */
   novoGrupo(): void {
     this.grupo++;
   }
-  tri(a: V3, b: V3, d: V3, ca: string, cb: string, cd: string): void {
+  tri(a: V3, b: V3, d: V3, ca: string, cb: string, cd: string, fo: readonly number[] = [0, 0, 0]): void {
     this.v.push(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2]);
+    this.fo.push(...fo);
     this.c.push(ca, cb, cd);
     this.fr.push(this.grupo);
   }
   malha(): MalhaBeira {
-    return { v: this.v, c: this.c, tri: this.c.length / 3, ...centrosDosGrupos(this.v, this.fr) };
+    return { v: this.v, c: this.c, fo: this.fo, tri: this.c.length / 3, ...centrosDosGrupos(this.v, this.fr) };
   }
-  /**
-   * Fita (folha ou haste chata) de `segs` segmentos ao longo de `eixo(t)`,
-   * largura `larg(t)` na direção horizontal `lado`; o último segmento fecha
-   * em ponta. Cor de `base` a `ponta`.
-   */
-  fita(eixo: (t: number) => V3, larg: (t: number) => number, lado: [number, number], segs: number,
-    base: string, ponta: string): void {
+  /** Fita de largura constante ao longo de `eixo(t)`, na direção horizontal `lado`: o contorno da folha quem corta é o pixel (`lugarNaFolha`). */
+  folha(eixo: (t: number) => V3, meia: number, lado: [number, number], base: string, ponta: string): void {
     const borda = (t: number, sinal: number): V3 => {
-      const p = eixo(t), w = larg(t) * 0.5 * sinal;
-      return [p[0] + lado[0] * w, p[1], p[2] + lado[1] * w];
+      const p = eixo(t);
+      return [p[0] + lado[0] * meia * sinal, p[1], p[2] + lado[1] * meia * sinal];
     };
-    for (let s = 0; s < segs; s++) {
-      const t0 = s / segs, t1 = (s + 1) / segs;
-      const c0 = misturarHex(base, ponta, t0), c1 = misturarHex(base, ponta, t1);
-      const a = borda(t0, -1), b = borda(t0, 1);
-      if (s === segs - 1) {
-        this.tri(a, b, eixo(1), c0, c0, c1);
-      } else {
-        const d = borda(t1, 1), e = borda(t1, -1);
-        this.tri(a, b, d, c0, c0, c1);
-        this.tri(a, d, e, c0, c1, c1);
-      }
+    for (let s = 0; s + 1 < FOLHA_JUNTAS.length; s++) {
+      const t0 = FOLHA_JUNTAS[s], t1 = FOLHA_JUNTAS[s + 1], c0 = misturarHex(base, ponta, t0), c1 = misturarHex(base, ponta, t1);
+      const a = borda(t0, -1), b = borda(t0, 1), d = borda(t1, 1), e = borda(t1, -1);
+      const na = (t: number, v: number): number => lugarNaFolha('fita', t, v);
+      this.tri(a, b, d, c0, c0, c1, [na(t0, 0), na(t0, 1), na(t1, 1)]);
+      this.tri(a, d, e, c0, c1, c1, [na(t0, 0), na(t1, 1), na(t1, 0)]);
     }
   }
-  /** Prisma vertical de `lados` lados (a espiga da taboa), com tampa em cone. */
-  prisma(centro: V3, raio: number, altura: number, lados: number, cor: string, corTopo: string): void {
-    const anel = (y: number, k: number): V3 => {
-      const a = (k / lados) * Math.PI * 2;
-      return [centro[0] + Math.cos(a) * raio, centro[1] + y, centro[2] + Math.sin(a) * raio];
+  /**
+   * Peça redonda em volta de `eixo(y)`: um anel de `lados` lados por `[altura, raio, cor]`. O raio zero fecha em
+   * ponta; `lugar`, o `fo` da peça inteira. A luz redonda quem dá é a `flora_detalhada` (`amaciarNormais`).
+   */
+  torno(eixo: (y: number) => V3, lados: number, aneis: readonly (readonly [number, number, string])[], lugar = 0): void {
+    const no = ([y, raio]: readonly [number, number, string], k: number): V3 => {
+      const c = eixo(y), a = (k / lados) * Math.PI * 2;
+      return [c[0] + Math.cos(a) * raio, c[1], c[2] + Math.sin(a) * raio];
     };
-    const topo: V3 = [centro[0], centro[1] + altura + raio * 1.2, centro[2]];
-    const fundo: V3 = [centro[0], centro[1] - raio * 0.8, centro[2]];
-    for (let k = 0; k < lados; k++) {
-      const n = (k + 1) % lados;
-      this.tri(anel(0, k), anel(altura, k), anel(altura, n), cor, cor, cor);
-      this.tri(anel(0, k), anel(altura, n), anel(0, n), cor, cor, cor);
-      this.tri(anel(altura, k), topo, anel(altura, n), corTopo, corTopo, corTopo);
-      this.tri(anel(0, k), anel(0, n), fundo, cor, cor, cor);
+    for (let s = 0; s + 1 < aneis.length; s++) {
+      const p = aneis[s], q = aneis[s + 1];
+      for (let k = 0; k < lados; k++) {
+        if (q[1] > 0) this.tri(no(p, k), no(q, k + 1), no(q, k), p[2], q[2], q[2], [lugar, lugar, lugar]);
+        if (p[1] > 0) this.tri(no(p, k), no(p, k + 1), no(q, k + 1), p[2], p[2], q[2], [lugar, lugar, lugar]);
+      }
     }
   }
 }
@@ -106,21 +108,22 @@ class Construtor {
  * `ang`, sobe `comp` e verga para fora (a ponta pende com `verga`).
  */
 function folhaArqueada(cons: Construtor, ang: number, comp: number, larg: number, abre: number, verga: number,
-  segs: number, base: string, ponta: string, origem: V3 = [0, 0, 0]): void {
+  base: string, ponta: string, origem: V3): void {
   const dx = Math.cos(ang), dz = Math.sin(ang);
-  const eixo = (t: number): V3 => {
+  cons.folha((t) => {
     // Ângulo da vertical cresce com t (a folha verga).
     const fora = comp * (Math.sin(abre) * t + verga * t * t);
-    const cima = comp * (Math.cos(abre) * t - verga * 0.55 * t * t * t);
-    return [origem[0] + dx * fora, origem[1] + cima, origem[2] + dz * fora];
-  };
-  cons.fita(eixo, (t) => larg * (1 - 0.75 * t), [-dz, dx], segs, base, ponta);
+    return [origem[0] + dx * fora, origem[1] + comp * (Math.cos(abre) * t - verga * 0.55 * t * t * t), origem[2] + dz * fora];
+  }, larg / 2, [-dz, dx], base, ponta);
 }
+
+/** A cor da espiga. */
+const ESPIGA = '#4a3020';
 
 /**
  * Taboa: 7–10 folhas longas em fita, eretas e com a ponta caindo, verde-
- * amareladas; 1–3 hastes com a espiga marrom-escura (o "charuto") e a ponta
- * fina por cima.
+ * amareladas; 1–3 hastes redondas em arco, com a espiga marrom-escura de topo e
+ * pé arredondados (o "charuto") e a ponta fina por cima.
  */
 function taboa(r: () => number): MalhaBeira {
   const cons = new Construtor();
@@ -129,7 +132,7 @@ function taboa(r: () => number): MalhaBeira {
     const ang = r() * Math.PI * 2;
     const comp = 0.97 + 0.36 * r();
     cons.novoGrupo();
-    folhaArqueada(cons, ang, comp, 0.048 + 0.014 * r(), 0.06 + 0.12 * r(), 0.12 + 0.22 * r(), 4,
+    folhaArqueada(cons, ang, comp, 0.048 + 0.014 * r(), 0.06 + 0.12 * r(), 0.12 + 0.22 * r(),
       '#46602f', r() < 0.3 ? '#a8aa62' : '#8a9c55', [(r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06]);
   }
   const hastes = 1 + Math.floor(r() * 3);
@@ -137,14 +140,19 @@ function taboa(r: () => number): MalhaBeira {
     const ang = r() * Math.PI * 2;
     const ox = Math.cos(ang) * 0.03, oz = Math.sin(ang) * 0.03;
     const alto = 0.98 + 0.23 * r();
-    const lean = 0.025 + 0.04 * r();
+    const lean = 0.035 + 0.055 * r();
     const dx = Math.cos(ang), dz = Math.sin(ang);
     cons.novoGrupo();
-    cons.fita((t) => [ox + dx * lean * t, alto * t, oz + dz * lean * t], () => 0.018, [-dz, dx], 2, '#4d6533', '#6d7f45');
-    const topo: V3 = [ox + dx * lean, alto, oz + dz * lean];
-    cons.prisma(topo, 0.026, 0.155, 6, '#4a3020', '#5a3a26');
+    // A haste, a espiga e a ponta seguem o mesmo arco: cada uma nasce por dentro da outra, sem emenda à vista.
+    const arco = (y: number): V3 => { const sai = lean * (y / alto) ** 2; return [ox + dx * sai, y, oz + dz * sai]; };
+    cons.torno(arco, 3, [0, 0.5, 1].map((t) => [alto * t, 0.0085 - 0.0015 * t, misturarHex('#4d6533', '#6d7f45', t)] as const), NA_HASTE);
+    const R = 0.026;
+    cons.torno(arco, 6, [
+      [alto - 0.55 * R, 0, ESPIGA], [alto, 0.76 * R, ESPIGA], [alto + 0.02, R, ESPIGA],
+      [alto + 0.135, R, ESPIGA], [alto + 0.155, 0.76 * R, '#5a3a26'], [alto + 0.155 + 0.55 * R, 0, '#5a3a26'],
+    ]);
     // A ponta fina acima da espiga.
-    cons.fita((t) => [topo[0], topo[1] + 0.155 + 0.125 * t, topo[2]], () => 0.009, [-dz, dx], 1, '#7a6a48', '#9a8a60');
+    cons.torno(arco, 3, [[alto + 0.155, 0.007, '#7a6a48'], [alto + 0.28, 0, '#9a8a60']]);
   }
   return cons.malha();
 }

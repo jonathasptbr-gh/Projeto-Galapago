@@ -21,8 +21,8 @@ O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoCle
 
 **Ordem dos opacos** (`ordemOpacos`, [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts)): depois do `sort` do three, cada trecho se parte de forma estável.
 
-- Classe 0, na frente: grava profundidade sem `discard` (taboa, rochas, galhos e caídos, lobo, tufos).
-- Classe 1: grava com `discard` (troncos em pé, a [folha recortada](flora.md#arbustos-plantas-de-chão-e-cogumelos) das plantas baixas, frutos, flores da grama, beira, casca do relevo). O `discard` se lê no fragmento compilado, com os `#if` resolvidos.
+- Classe 0, na frente: grava profundidade sem `discard` (rochas, galhos e caídos, lobo, tufos).
+- Classe 1: grava com `discard` (troncos em pé, a [folha recortada](flora.md#arbustos-plantas-de-chão-e-cogumelos) das plantas baixas e da taboa, frutos, flores da grama, beira, casca do relevo). O `discard` se lê no fragmento compilado, com os `#if` resolvidos.
 - Classe 2: não grava profundidade (a cor dos pré-passes). Não sai do lugar e fecha o trecho: num empate exato de profundidade a ordem decide o pixel.
 - `renderOrder` fixa o resto: −2 os pré-passes, depois a cena, o chão e, no fim dos opacos, o céu; a água é transparente e vem depois. O chão (`ORDEM_CHAO`), de fragmento caro, vem depois do que o cobre (lajes, moitas, pedras e a casca); com `LessDepth`, no empate ganha quem já está no pixel.
 - **A lista do quadro é a do nível 0** (`renderLists.get(cena, 0)`): a água em 1/3, o reflexo do animal e a névoa da queda leem a mesma. Um erro no meio do desenho não desfaz a pilha do three; o gancho conta os níveis a partir dela, e o quadro seguinte sai inteiro (`lista_em_uso.test.ts`).

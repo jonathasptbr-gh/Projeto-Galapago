@@ -31,11 +31,13 @@ float folhaContorno(float t, float forma, float fino) {
   if (forma < 2.5) return ponta * (0.95 - 0.07 * cos(t * 56.0) * fino);
   if (forma < 4.5) return ponta;
   if (forma < 5.5) return cheia * (0.88 - 0.14 * cos(t * 25.0) * fino);
-  return ponta * (0.97 - 0.03 * cos(t * 50.0) * fino);
+  if (forma < 6.5) return ponta * (0.97 - 0.03 * cos(t * 50.0) * fino);
+  // A fita (taboa): quase a mesma largura até o alto, e a ponta fecha redonda.
+  return (1.0 - 0.45 * t) * sqrt(max(min(t * 12.0, 1.0) * (1.0 - t * t * t * t * t), 0.0));
 }
 `;
 
-/** O recorte e a pintura (a forma 4 é a fronde, e da 6 em diante a folha larga, na ordem de `FORMAS_DA_FOLHA`): entra antes da cor da estação e da neve. */
+/** O recorte e a pintura (a forma 4 é a fronde, e a 6, a folha larga, na ordem de `FORMAS_DA_FOLHA`): entra antes da cor da estação e da neve. */
 const COR = `#include <color_fragment>
       if (vFolhaRecorte.z > 0.5) {
         float frT = vFolhaRecorte.x, frA = abs(vFolhaRecorte.y * 2.0 - 1.0), frForma = vFolhaRecorte.z;
@@ -58,7 +60,7 @@ const COR = `#include <color_fragment>
           // A nervura clara, mais larga no pé, e a beira que clareia antes do corte: o contorno não sai como risco.
           float frMeio = (1.0 - smoothstep(0.03, 0.05 + frLargo, frA)) * (1.0 - 0.7 * frT) * (1.0 - smoothstep(0.12, 0.3, frLargo));
           float frLateral = 0.0;
-          if (frForma > 5.5) {
+          if (frForma > 5.5 && frForma < 6.5) {
             // A folha larga: as nervuras laterais sobem do meio para a beira, e entre elas a folha estufa.
             float frFila = (frT - 0.3 * frA) * 8.0, frSalto = max(fwidth(frFila), 1e-4), frDist = abs(fract(frFila + 0.5) - 0.5);
             float frVe = 1.0 - smoothstep(0.25, 0.6, frSalto);

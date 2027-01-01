@@ -4,7 +4,7 @@
  */
 
 /** As formas que o jogo recorta, na ordem do número delas no shader (a primeira é 1). */
-export const FORMAS_DA_FOLHA = ['oval', 'serrilha', 'lanca', 'fronde', 'espinho', 'larga'] as const;
+export const FORMAS_DA_FOLHA = ['oval', 'serrilha', 'lanca', 'fronde', 'espinho', 'larga', 'fita'] as const;
 export type FormaDaFolha = (typeof FORMAS_DA_FOLHA)[number];
 
 /** A forma, quanto vai do pé à ponta (em 1/12) e de que lado (0, 0,5 no meio, 1), num número só. Zero não é folha. */
