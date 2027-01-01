@@ -110,6 +110,13 @@ export function asas({ ergue, dobra, leque, torce = 0, verga = 0, deita = 0 }: A
   return juntas;
 }
 
+/** Da asa `a` à `b`. */
+export function misturarAsas(a: Asa, b: Asa, t: number): Asa {
+  const tres = (x: Asa['ergue'], y: Asa['ergue']): Asa['ergue'] => [entre(x[0], y[0], t), entre(x[1], y[1], t), entre(x[2], y[2], t)];
+  const um = (k: 'torce' | 'verga' | 'deita'): number => entre(a[k] ?? 0, b[k] ?? 0, t);
+  return { ergue: tres(a.ergue, b.ergue), dobra: tres(a.dobra, b.dobra), leque: Math.max(0, entre(a.leque, b.leque, t)), torce: um('torce'), verga: um('verga'), deita: um('deita') };
+}
+
 /** A asa pousada: em Z, junto ao corpo. */
 export const ASA_FECHADA: Asa = { ergue: [0, 0, 0], dobra: [1, 1, 1], leque: 1, deita: 1 };
 
@@ -133,6 +140,6 @@ export function batida(f: number, forca: number): Asa {
   return {
     ergue: [0.1 + 0.62 * forca * altoDaBatida(f), 0.06 + 0.8 * forca * altoDaBatida(f - aj), 0.02 + 0.98 * forca * altoDaBatida(f - am) - 0.25 * recolhe(f - am)],
     dobra, leque: 0.02 + 0.6 * recolhe(f - ap * 0.5),
-    torce: 0.02 + 0.16 * desce(f), verga: 0.05 + 0.2 * desce(f - ap),
+    torce: 0.09 * desce(f), verga: 0.05 + 0.2 * desce(f - ap),
   };
 }

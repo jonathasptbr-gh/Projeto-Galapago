@@ -59,7 +59,7 @@ import {
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
 import { medidasDe, type Animal } from './animal';
-import { Voo } from './voo';
+import { Voo, type JeitoDeVoar } from './voo';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
@@ -90,6 +90,16 @@ const PASSO_TERRENO = 4;
 const ENCOSTA_AMACIA_S = 0.08;
 /** Um passo que anda mais que isto (px) é salto de posição, não movimento (`Corpo.vista`). */
 const SALTO_VISTA_PX = 32;
+/** Voando, os pontos à frente (m) em que ela olha o que passa por baixo. */
+const VE_ADIANTE_M = [0, 0.6, 1.2, 1.8, 2.4] as const;
+/** Os rumos em que ela procura onde pousar (graus), até que distância (m), e quanto da rampa vale um grau a mais de giro (m). */
+const POUSO_GIROS = [0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -105, 140, -140, 180] as const, POUSO_ALCANCE_M = 24, POUSO_VIRA_M = 0.04;
+/** No ar ela vai no mínimo a esta parte do trote, e mira o caminho tantos segundos à frente, para a curva larga caber nele. */
+const VOO_MINIMO = 0.75, VOO_MIRA_S = 0.45;
+/** Presa no ar por este tempo (s), ela volta por onde veio, a esta velocidade (m/s). */
+const RECUA_S = 0.15, RECUA_VEL = 2.2;
+/** Voando, ela aperta a curva se em frente não há passagem até esta distância (m). */
+const VOO_APERTA_M = 1.2;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
 /** A que distância (m) além do contato o traço já largou o tronco caído: mais perto que isto, ele segue ao longo dele. */
@@ -378,6 +388,9 @@ export class Corpo {
   private readonly _voo = new Voo();
   /** Voando sobre uma falésia, a altura do chão de onde ela entrou; fora dela, nada. */
   private _beira: number | null = null;
+  /** Voando, o último lugar em que ela caberia pousada, e aquele a que ela volta quando nada mais a deixa sair de onde está. */
+  private _ondeCabe: Vec2 | null = null;
+  private _recua: Vec2 | null = null;
 
   // rota (pontos de referência)
   rota: Vec2[] = [];
@@ -835,9 +848,14 @@ export class Corpo {
     return this.noAr() || this.voando();
   }
 
-  /** Quanto do voo ela já subiu (0 a 1), e se sobe ou se mantém nele. */
-  voo(): { quanto: number; sobe: boolean } | null {
-    return this.voando() ? { quanto: this._voo.quanto, sobe: this._voo.quer } : null;
+  /** Como ela voa agora: quanto já subiu (0 a 1), o jeito, e quanto a curva a inclina (rad, positivo para a direita dela). */
+  voo(): { quanto: number; jeito: JeitoDeVoar; inclina: number; sobe: number } | null {
+    return this.voando() ? { quanto: this._voo.quanto, jeito: this._voo.jeito, inclina: this._voo.inclina, sobe: this._voo.sobe } : null;
+  }
+
+  /** O impulso de quem vai levantar voo: agachando (até 1) e esticando as pernas (até −0,5); 0, nenhum. */
+  impulso(): number {
+    return this._voo.impulso;
   }
 
   /** Passa a ser outro animal, no lugar e no embalo em que está: o que o de antes fazia com a boca não se completa. */
@@ -857,7 +875,7 @@ export class Corpo {
     this._voo.parar();
     this._bote = false;
     this._boteRotaS = -1;
-    this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = null;
+    this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = this._recua = this._ondeCabe = null;
     this.erguida = this._ficaT = 0;
     this.pos = { ...p };
   }
@@ -926,6 +944,8 @@ export class Corpo {
     mexer(this._puloDecolagem);
     if (this._puloAte) mexer(this._puloAte);
     mexer(this._ultimaPosValida);
+    if (this._ondeCabe) mexer(this._ondeCabe);
+    if (this._recua) mexer(this._recua);
     mexer(this._contornoPos);
     for (const p of this._saida ?? []) mexer(p);
     for (const p of this._saidaBarrada) mexer(p);
@@ -1194,7 +1214,7 @@ export class Corpo {
       this._contornoPx = 0;
       this._contornoPos = this.pos;
       // andando, ela vira a partir do rumo em que vai (o traço para trás a fazia deslizar de costas)
-      this._dirSuave = andava && length(this.olhar) > 0.01 ? { ...this.olhar } : ZERO();
+      this._dirSuave = (andava || this.voando()) && length(this.olhar) > 0.01 ? { ...this.olhar } : ZERO();
       this._olharSuave = ZERO();
       // um traço ao vivo que CONTINUA um SEGURAR não corta o sprint nem a cauda
       if (!this._sprint) this._sprintCaudaT = 0;
@@ -1540,7 +1560,7 @@ export class Corpo {
   }
 
   _cmdPular(): string {
-    if (this.voando()) return 'recusado: voando';
+    if (this.voando()) return this._voo.rasante() ? 'ok: rasante' : 'recusado: voando';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     if (this.noAr()) {
       // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
@@ -2095,7 +2115,7 @@ export class Corpo {
     m.passoIngreme = (a: Vec2, b: Vec2, camada: Camada): boolean => {
       if (!corpo.voando()) return mundo.passoIngreme(a, b, camada);
       // Voando, o barranco passa e o paredão não, nem para baixo; a curva dentro dele não soma dois.
-      const alto = (medidasDe(corpo.animal).voo?.altura_m ?? 0), beira = corpo._beira;
+      const alto = corpo._voo.barranco, beira = corpo._beira;
       return mundo.falesiaEm(b) && !(mundo.barrancoAte(a, b, alto) && (beira === null || Math.abs(mundo.alturaEm(b) - beira) <= alto));
     };
     this._mc = { base: mundo, objetos: mundo.objetos, m };
@@ -2126,7 +2146,7 @@ export class Corpo {
       const corpo = this._correndo() || this._inerciaPasso ? lim.raioCorrendo : lim.raioCorpo;
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
-    if (c.altura <= (this.voando() ? Math.max(lim.passaPorCima, this._voo.acima) : lim.passaPorCima) || (c.tipo === 'tronco' && this.sobTronco())) return 0;
+    if (c.altura <= (this.voando() ? Math.max(lim.passaPorCima, this._voo.passa) : lim.passaPorCima) || (c.tipo === 'tronco' && this.sobTronco())) return 0;
     if (this._emCimaDe(c)) return 0;
     if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
@@ -2731,21 +2751,29 @@ export class Corpo {
       return;
     }
     // pausa curta do tiro: para para atirar e depois segue (o tiro pedido no ar espera o chão)
+    // (voando, ela atira sem parar: no ar não para)
+    const voando = this.voando();
     if (this._pausaT > 0 && !this.noAr()) {
       this._pausaT = Math.max(this._pausaT - dt, 0);
-      this._checarMarcas(alvos);
-      return;
+      if (!voando) {
+        this._checarMarcas(alvos);
+        return;
+      }
     }
     // CARGA do tiro do TOQUE: o animal PARA enquanto carrega
     if (this._cargaAtiva && !this.noAr()) {
       this._cargaT = Math.min(this._cargaT + dt, this._cargaMaxS);
       if (!this._mira && this._cargaT >= this._cargaMaxS - 0.0001) this._dispararCarga();
-      else this._checarMarcas(alvos);
-      return;
+      else if (!voando) this._checarMarcas(alvos);
+      if (!voando) return;
     }
     // PT1: com as teclas e atrás de um alvo não há travessia; parada numa pedra dela, ela espera o caminho
     // (a cratera que leva uma das pedras desfaz a travessia)
     if (this._naPonte?.passos && !this._naPonte.ponte && !this.noAr()) this._largarTravessia(true);
+    if (this._recua && this.voando()) {
+      this._recuar(dt, this._recua, mundo.celulaPx);
+      return;
+    }
     const guiada = this._diretaAtiva && !!this._trilho;
     if ((this._diretaAtiva && !(guiada && this.puloAuto)) || this._perseguindo) { if (this._naPonte?.passos) this._largarTravessia(false); }
     else if (!this._naPonte && !this.foraDoChao()) this._subirNaPedra(this._pedraSob(this.pos));
@@ -2758,28 +2786,109 @@ export class Corpo {
     this._checarMarcas(alvos);
   }
 
-  /** O caminho longo e a direção depressa a levantam; no fim ela pousa, ou paira onde não há como. */
+  /** O caminho longo a levanta, e a direção, depois de andar tanto; no fim ela pousa. */
   private _atualizarVoo(dt: number, mundo: Mundo): void {
     const { voo } = medidasDe(this.animal);
-    if (!voo && !this.voando()) return;
+    if (!voo && !this.voando()) return this._voo.parar();
     const px = mundo.celulaPx, falesia = mundo.falesiaEm(this.pos);
     this._beira = this.voando() && falesia ? this._beira ?? mundo.alturaEm(this.pos) : null;
     this._voo.passo(dt, voo, {
-      falta: this.emRota() ? (this.totalRota - this.rotaT) / px : null,
-      cresce: this.dedoNoTraco,
-      depressa: this._diretaAtiva && this.trotando(),
+      falta: this._faltaNoVoo(px),
+      dirigida: this._diretaAtiva,
+      tracando: this.dedoNoTraco,
+      corre: this._correndo(),
       vel: this._vel / px,
       vento: this.terreno?.vento?.() ?? 0,
       livre: this.atordoadoT <= 0 && !this.noAr() && !this._perseguindo && !this._fazendo && (this.voando() || !falesia),
-    }, () => this._daPouso(mundo));
-    if (this.voando() && this._naPonte) this._largarTravessia(false);
+      pousa: () => this._daPouso(mundo, this.pos),
+      embaixo: () => this._altoAdiante(mundo),
+    });
+    if (!this.voando()) {
+      this._recua = this._ondeCabe = null;
+      return;
+    }
+    if (this._naPonte) this._largarTravessia(false);
+    const cabe = this._daPouso(mundo, this.pos), presa = !cabe && this._voo.presa > 0;
+    if (cabe) this._ondeCabe = { ...this.pos };
+    if (this._recua) return;
+    if (presa && this._voo.presa > RECUA_S) {
+      this.cancelarRota();
+      this._recua = this._ondeCabe && { ...this._ondeCabe };
+      return;
+    }
+    // Sem caminho nem direção, ou presa onde não há como pousar, ela vai a um lugar em que caiba.
+    if ((presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
   }
 
-  /** Dá para pôr os pés aqui? Na água funda, no paredão e em cima do que a barraria no chão, não. */
-  private _daPouso(mundo: Mundo): boolean {
+  /** Quanto da velocidade a direção pede; no ar, ao menos a que a sustenta. */
+  private _quantoPede(): number {
+    return this.voando() ? Math.max(this._diretaQuanto, VOO_MINIMO) : this._diretaQuanto;
+  }
+
+  /** A velocidade (px/s) de quem voa, se a marcha pede `pede`: cresce aos poucos ao decolar e cai na rampa do pouso. */
+  private _velNoVoo(dt: number, pede: number, mundo: Mundo): number {
+    return medidasDe(this.animal).voo || this.voando() ? this._voo.velocidade(dt, pede / mundo.celulaPx, this._faltaNoVoo(mundo.celulaPx)) * mundo.celulaPx : pede;
+  }
+
+  /** O rumo deste passo no ar, indo para `desejado`, a `longe` px: a curva tem raio. */
+  private _virarNoVoo(desejado: Vec2, longe: number, dt: number, mundo: Mundo): Vec2 {
+    const px = mundo.celulaPx, de = this._dirSuave, falta = Math.atan2(de.x * desejado.y - de.y * desejado.x, dot(de, desejado));
+    const aperta = !mundo.caminhoLivre(this.pos, add(this.pos, mul(de, VOO_APERTA_M * px)), SUPERFICIE);
+    return rotated(de, this._voo.virar(dt, falta, this._vel / px, longe / px, aperta));
+  }
+
+  /** O caminho que falta (m); `null`, sem caminho. */
+  private _faltaNoVoo(px: number): number | null {
+    return this.emRota() ? (this.totalRota - this.rotaT) / px : null;
+  }
+
+  /** A altura (m), contada do chão sob ela, do que ela passa por cima logo à frente: pedra, tronco e subida. */
+  private _altoAdiante(mundo: Mundo): number {
+    const px = mundo.celulaPx, real = this._mundoReal ?? mundo, aqui = mundo.alturaEm(this.pos), ate = this._voo.barranco;
+    let alto = 0;
+    for (const m of VE_ADIANTE_M) {
+      const p = add(this.pos, mul(this.olhar, m * px)), sobe = mundo.alturaEm(p) - aqui;
+      if (sobe <= ate) alto = Math.max(alto, sobe);
+      for (const c of colisoresDe(real).perto(p, p, px)) if (c.tipo !== 'arvore' && c.altura <= ate && distanciaAoEixo(p, c) < c.raio + 0.3 * px) alto = Math.max(alto, c.altura);
+    }
+    return alto;
+  }
+
+  /**
+   * O caminho até onde ela pousa: em frente, se der, ou para o lado em que menos precise virar. A rampa se estica até o primeiro chão
+   * (ou água) em que ela cabe. `volta`: à frente não há passagem.
+   */
+  private _irPousar(mundo: Mundo, volta: boolean): void {
+    const px = mundo.celulaPx, rumo = length(this.olhar) > 0.01 ? normalized(this.olhar) : RIGHT(), longo = this._voo.paraPousar(this._vel / px) + 0.1;
+    let melhor: Vec2 | null = null, custo = Infinity;
+    // Sem espaço para o pouso inteiro, um mais curto.
+    for (const k of [1, 0.5, 0.2]) for (const g of melhor ? [] : POUSO_GIROS) {
+      if (volta && Math.abs(g) < 60) continue;
+      const dir = rotated(rumo, degToRad(g)), vira = Math.abs(g) * POUSO_VIRA_M, fim = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, POUSO_ALCANCE_M * px)), SUPERFICIE), ate = distance(fim, this.pos) / px;
+      for (let m = longo * k; m <= ate && m - longo * k + vira < custo; m += 0.5) {
+        if (![0, 0.5, 1].every((a) => this._daPouso(mundo, add(this.pos, mul(dir, Math.max(0, m - a) * px))))) continue;
+        custo = m - longo * k + vira;
+        melhor = add(this.pos, mul(dir, m * px));
+      }
+    }
+    this.cancelarRota();
+    if (melhor) this._guardarRota([{ ...this.pos }, melhor], true);
+  }
+
+  /** Ela volta pelo ar ao lugar de onde veio, há pouco. */
+  private _recuar(dt: number, para: Vec2, px: number): void {
+    const v = sub(para, this.pos), falta = length(v);
+    if (falta < 0.01) return;
+    this._virarPara(v, dt);
+    this._dirSuave = this._olharSuave = this.olhar;
+    this.pos = add(this.pos, mul(v, Math.min(1, (RECUA_VEL * px * dt) / falta)));
+  }
+
+  /** Dá para pousar em `p`? Na água funda ela boia; no paredão e em cima do que a barraria no chão, não. */
+  private _daPouso(mundo: Mundo, p: Vec2): boolean {
     const real = this._mundoReal ?? mundo, px = mundo.celulaPx, lim = this.limitesContato();
-    if (mundo.sustentadoEm(this.pos) || mundo.falesiaEm(this.pos) || mundo.bloqueio(mundo.celulaDe(this.pos), SUPERFICIE) !== '') return false;
-    return !colisoresDe(real).perto(this.pos, this.pos, 2 * px).some((c) => c.tipo !== 'arvore' && c.altura > lim.passaPorCima && distanciaAoEixo(this.pos, c) < c.raio + lim.raioCorpo * px);
+    if (mundo.falesiaEm(p) || mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) !== '') return false;
+    return !colisoresDe(real).perto(p, p, 2 * px).some((c) => c.tipo !== 'arvore' && c.altura > lim.passaPorCima && distanciaAoEixo(p, c) < c.raio + lim.raioCorpo * px);
   }
 
   /** O alvo `id` ainda existe? O bicho que some segue na lista, com a última posição. */
@@ -2833,10 +2942,8 @@ export class Corpo {
     // ENCOSTA (T3, D2): na íngreme anda mais devagar; o mesmo fator, pelo mesmo motivo.
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
     // o avanço esperado desempata a projeção num cruzamento/bico
-    const esperado = Math.max(
-      this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao * dt * 2,
-      2
-    );
+    const anda = this._velNoVoo(dt, this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao, mundo);
+    const esperado = Math.max(anda * dt * 2, 2);
     const proj = this._projetar(base, esperado);
     // teto de segurança: um cruzamento/laço não pode "teleportar" para o fim.
     // Piso: o caminho andado não volta. No contorno de um sólido a projeção
@@ -2853,7 +2960,7 @@ export class Corpo {
         this._embaloFinalFeito = true;
       }
     }
-    let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
+    let passo = anda * dt;
     // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a velocidade
     // que a leva ao tronco; depois de um golpe no ar, a que o pulo tinha.
     if (this._esbarraoT > 0 && !this._trilho) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
@@ -2877,7 +2984,7 @@ export class Corpo {
     let tang = this._tangenteEmRota(sAlvo);
     if (length(tang) < 0.01) tang = length(this.olhar) > 0.01 ? this.olhar : RIGHT();
     const meia = Math.max((this.rotaCfg.estrada_largura_px ?? 30) * 0.5, 0);
-    const desvio = this._trilho ? 0 : clamp(this._desvioOrganico(sAlvo), -meia, meia);
+    const desvio = this._trilho || this.voando() ? 0 : clamp(this._desvioOrganico(sAlvo), -meia, meia);
     let destino = centro;
     const paraCentro = sub(centro, base);
     if (Math.abs(desvio) > 0.01 && length(paraCentro) > 0.5) {
@@ -2906,7 +3013,7 @@ export class Corpo {
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     if (length(this._dirSuave) < 0.01) this._dirSuave = desejado;
-    this._dirSuave = this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade, giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(desejado, distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade, giroMax);
     if (length(this._olharSuave) < 0.01) {
       this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
     }
@@ -2930,8 +3037,8 @@ export class Corpo {
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
-    // No trilho, como nas teclas, ela bate e segue.
-    if (esbarrou && !this._trilho) {
+    // No trilho, como nas teclas, ela bate e segue; no ar também.
+    if (esbarrou && !this._trilho && !this.voando()) {
       this.cancelarRota();
       return base;
     }
@@ -3100,7 +3207,7 @@ export class Corpo {
    * sentido atual e o alvo nominal dentro de um tronco é pulado.
    */
   _alvoVisivel(base: Vec2, mundo: Mundo): AlvoVisivel {
-    const olharPx = Math.max(this.rotaCfg.olhar_px ?? 22, 1);
+    const olharPx = Math.max(this.rotaCfg.olhar_px ?? 22, 1, this.voando() ? this._vel * VOO_MIRA_S : 0);
     const sIni = Math.min(this.rotaT + 1, this.totalRota);
     let sNom = Math.min(this.rotaT + olharPx, this.totalRota);
     let pulo = 0;
@@ -3756,7 +3863,7 @@ export class Corpo {
     if (length(dir) < 0.01) dir = this.olhar;
     const fator = this._fatorSprint();
     // a INÉRCIA sai com a velocidade de CHEGADA
-    const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
+    const v0 = Math.min(this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa(), this._voo.teto * (this._mundoReal?.celulaPx ?? 32));
     let freio = Math.max(this.rotaCfg.freio_extra_px ?? 16, 0);
     if (fator > 1) freio *= Math.max(this.rotaCfg.freio_sprint_x ?? 1.6, 1);
     this.rota = [];
@@ -3786,7 +3893,7 @@ export class Corpo {
   /** INÉRCIA (v0.11.1): um "passo extra" fora da rota, desacelerando. */
   _iniciarInercia(dir: Vec2, v0: number, distancia: number, correndo = false): void {
     this._inerciaT = 0;
-    if (distancia <= 0.01 || v0 <= 1) return;
+    if (distancia <= 0.01 || v0 <= 1 || this.voando()) return;
     let d = dir;
     if (length(d) < 0.01) d = this.olhar;
     if (length(d) < 0.01) return;
@@ -3840,7 +3947,7 @@ export class Corpo {
    * caminho, pelo trilho. Não há contorno, pulo nem ponte escritos aqui: são os de `_avancarRota`.
    */
   _avancarGuiada(dt: number, mundo: Mundo, alvos: readonly Alvo[]): void {
-    const chao = this._fatorTerreno() * this._encostaF, pedida = this.velocidade * this._diretaQuanto;
+    const chao = this._fatorTerreno() * this._encostaF, pedida = this.velocidade * this._quantoPede();
     if (!this.trote) {
       this._velLivre += (pedida * chao - this._velLivre) * (1 - Math.exp(-dt / LIVRE_AMACIA_S));
       this._depressa = this._velLivre > this.velocidadeCaminhada * (this._depressa ? DEPRESSA_FICA : DEPRESSA_X);
@@ -3943,10 +4050,10 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this.velocidade * this._diretaQuanto * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa());
+    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo));
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
-    this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._direta, Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
     if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
       this.pos = this._voarPulo(dt, mundo);
       return;
