@@ -2837,10 +2837,8 @@ export class Corpo {
       this._recua = this._ondeCabe && { ...this._ondeCabe };
       return;
     }
-    // O caminho acabou curto para a altura dela: o pouso segue em frente, sem ela parar no ar.
-    const curto = this._voo.pousando && this.miraFinalId === '' && this.z > RENTE_M * px && (this._faltaNoVoo(px) ?? Infinity) < (2 * this._vel * dt) / px;
-    // Sem caminho nem direção, ou presa onde não há como pousar, ela vai a um lugar em que caiba.
-    if (curto || (presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
+    // Sem caminho nem direção (o dela acabou curto para a altura), ou presa onde não há como pousar, ela vai a um lugar em que caiba.
+    if ((presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
   }
 
   /** Quanto da velocidade a direção pede; no ar, ao menos a que a sustenta. */

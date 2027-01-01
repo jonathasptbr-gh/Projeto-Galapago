@@ -199,6 +199,29 @@ describe('trocar de animal', () => {
     expect(Math.abs(antes.chao - plano)).toBeLessThan(0.01);
   });
 
+  it('o barranco que passa embaixo da garça não a faz pular na tela, em qualquer taxa de quadros', () => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), { mundo, origem } = janela;
+    // O chão desce 4 m de uma vez e torna a subir, para a simulação e para o desenho.
+    const alto = (z: number): number => (z < 32 && z > 24 ? 0 : 4);
+    mundo.alturaEm = (p) => alto(p.y / PX);
+    lugar.chao = (_x, z) => alto(z - origem.y);
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(30));
+    let y = NaN, fundo = 0, vista = NaN;
+    for (let k = 0; k < 600; k++) {
+      const dela = quadro(1 / 100), ator = criatura.ator(), ali = ator.root.position.y + ator.foot, acima = ali - dela.chao;
+      if (corpo.voando() && corpo.z / PX > 1) {
+        expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.06);
+        expect(Math.abs(dela.meio - vista), `k ${k}`).toBeLessThan(0.1);
+        fundo = Math.max(fundo, acima);
+      }
+      y = ali; vista = dela.meio;
+    }
+    expect(fundo).toBeGreaterThan(4.5);
+  });
+
   it('quem passa longe como outro animal e volta a ser lobo não deixa pata presa nem marca longe dela', () => {
     const { criatura, lugar, nascer, quadro, quadros } = montar();
     nascer();

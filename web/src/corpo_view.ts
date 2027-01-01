@@ -22,8 +22,6 @@ const SUAVIZA_S = 0.12;
 const NEVE_S = 0.12, MEIO_S = 0.15;
 /** Voando, a vista segue o chão embaixo dele neste tempo (s), e no chão alcança o dele neste. Mais alto que isto (m), ela sobe com ele. */
 const VISTA_NO_VOO_S = 0.5, VISTA_NO_CHAO_S = 0.2, VISTA_SOBE_M = 1.85;
-/** O mais depressa que a vista sobe e desce atrás de quem voa (m/s): a batida forte e o mergulho não a arrancam. */
-const VISTA_SOBE_M_S = 2.6, VISTA_DESCE_M_S = 4.5;
 
 /** A fundura (m) em que um corpo perde o pé, pelo porte. */
 export const nadoDe = (porte: number): number => PROF_NADO * porte;
@@ -97,9 +95,9 @@ export class CorpoView {
 
   /** De onde a câmera conta o meio dele: o chão; no voo, o de baixo aos poucos, sem o perder no alto nem descer com o vale. */
   private chaoParaAVista(dt: number, chaoY: number, altitude: number | null): number {
-    const v = this.chaoDaVista, t = Math.max(dt, 0), antes = altitude === null ? v.resto : v.resto + v.y - chaoY;
-    const ate = altitude === null ? antes * Math.exp(-t / VISTA_NO_CHAO_S) : Math.max(antes * Math.exp(-t / VISTA_NO_VOO_S), altitude - VISTA_SOBE_M - chaoY);
-    v.resto = Math.min(antes + VISTA_SOBE_M_S * t, Math.max(antes - VISTA_DESCE_M_S * t, ate));
+    const v = this.chaoDaVista;
+    if (altitude === null) v.resto *= Math.exp(-Math.max(dt, 0) / VISTA_NO_CHAO_S);
+    else v.resto = Math.max((v.resto + v.y - chaoY) * Math.exp(-Math.max(dt, 0) / VISTA_NO_VOO_S), altitude - VISTA_SOBE_M - chaoY);
     if (Math.abs(v.resto) < 1e-3) v.resto = 0;
     v.y = chaoY;
     return chaoY + v.resto;

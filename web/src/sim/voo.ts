@@ -231,10 +231,7 @@ export class Voo {
     if (this.ate !== null) {
       this.bateu += dt;
       sobe = clamp((this.ate - y) * 3.5, 0, EMPINA);
-      if (this.bateu >= BATIDA_S && y > this.ate - 0.15) {
-        this.ate = null;
-        this.jeito = 'plana';
-      }
+      if (this.bateu >= BATIDA_S && y > this.ate - 0.15) this.ate = null;
     } else if (!this.alta) sobe = DECOLA;
     else {
       const plana = this.jeito === 'plana', nela = Math.abs(this.gira) * d.curva_s > (plana ? SAIU_DA_CURVA : NA_CURVA) && y > minima - 0.3;
