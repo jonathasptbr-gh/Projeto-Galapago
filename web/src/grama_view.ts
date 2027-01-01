@@ -8,7 +8,7 @@ import { ESTILO_PADRAO, type EstiloChao } from './estilo';
 import { GLSL_COR_MEDIA_GRAMA, UNIFORMES_COR_MEDIA, tingirGrama } from './cor_grama';
 import { glslFolgaNaSombra } from './luz_folha';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { ALFA_BEIRA, CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA, TUFO_AFINA } from './sim/mapa/beira_plantas';
@@ -475,9 +475,6 @@ export function geometriaBeira(): THREE.BufferGeometry {
   g.setIndex(INDICE_CRUZADO);
   return g;
 }
-
-/** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
-export const ALFA_BEIRA = 0.4;
 
 let atlasBeira: THREE.DataTexture | null = null;
 /** O atlas da beira na GPU, um só: a grama o desenha e a sombra das moitas recorta por ele. */
