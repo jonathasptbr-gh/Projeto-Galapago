@@ -27,7 +27,7 @@ const PASSO_GIRO = TAU / GIROS;
 const LADOS = 24, DENTRO = 0.985;
 /** Do corte até quanto do tronco (em raios dele) a casca passa de redonda à forma que tinha. */
 const ARREDONDA = 1.6;
-/** Quanto antes da tampa acaba a raiz que o corte pega por dentro do tronco (raios). */
+/** Quanto antes da tampa acaba a peça que o corte pega por dentro da casca (raios). */
 const RECUA = 0.05;
 /** A altura do aro que fecha a tampa por dentro da casca (raios). */
 const ARO = 0.4;
@@ -162,7 +162,7 @@ function metade(tronco: { v: ArrayLike<number>; c: readonly string[] }, m: Medid
   const por = (p: V3, cor: string): void => {
     let d = discos[0], r = Infinity;
     for (const o of discos) { const q = Math.hypot(p[0] - o.x, p[2] - o.z) / o.r; if (q < r) { d = o; r = q; } }
-    // O galho e as peças de dentro ficam onde estão: a raiz que nasce no miolo furaria a casca.
+    // O galho e as peças de dentro ficam onde estão: empurradas para a beira, furariam a casca.
     const w = (1 - smoothstep(0, ARREDONDA * d.r, Math.abs(p[1] - m.corte))) * smoothstep(0.55, 0.8, r);
     const f = w > 0 && r < 3 ? (r + (1 - r) * w) / r : 1;
     // O que é cortado dentro do tronco para um fio antes da tampa: rente a ela, riscava a madeira.

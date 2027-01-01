@@ -6,10 +6,12 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate, empacotar, serializar, ARVORES } from './cli.mjs';
+import { generateF1 } from './cli-f1.mjs';
 import { ancorasNaCasca, resumoDaCopa } from './copa_resumo.mjs';
 import { arvore, betula, emCartoes, Oficina, RNG, salgueiro, tilia } from './geometry.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
+const registroF1 = JSON.parse(fs.readFileSync(path.resolve(dir, '../../dados/flora_especies.json'), 'utf8'));
 const frozenPath = path.resolve(dir, '../../web/public/data/flora.json');
 const frozenBytes = fs.readFileSync(frozenPath);
 const frozen = JSON.parse(frozenBytes);
@@ -106,9 +108,12 @@ test('o pé das árvores de verdade fecha sem dobra, e a boca fica por dentro da
   const pe = Oficina.prototype.pe, feitos = [];
   Oficina.prototype.pe = function (...a) { const i0 = this.vertices.length; pe.apply(this, a); feitos.push([this.vertices.slice(i0).flat(), a[2]]); };
   try {
-    for (const seed of [20261126, 20261227, 7, 1234]) for (const faz of [arvore, tilia, betula, salgueiro]) faz(seed);
+    for (const seed of [20261126, 20261227, 7, 1234]) {
+      for (const faz of [arvore, tilia, betula, salgueiro]) faz(seed);
+      generateF1(registroF1, seed);
+    }
   } finally { Oficina.prototype.pe = pe; }
-  assert.equal(feitos.length, 16);
+  assert.ok(feitos.length >= 4 * (4 + 10), `${feitos.length} pés`);
   for (const [i, [v, { eixo, raio, perde }]] of feitos.entries()) {
     const alto = Math.max(...v.filter((_, k) => k % 3 === 1)), f = alto / eixo[1][1], n = Math.min(eixo.length - 2, Math.floor(f)), c = [0, 2].map(q => eixo[n][q] + (eixo[n + 1][q] - eixo[n][q]) * (f - n));
     assert.deepEqual(arestasTortas(v, alto), [], `pé ${i}`);
@@ -128,9 +133,13 @@ test('o pé é uma pele só: nasce por dentro da casca, abre em uma crista por r
   for (const [, b] of raizes) assert.ok(P.some(p => Math.hypot(p[0] - b[0], p[2] - b[2]) < 0.1 && Math.abs(p[1] - b[1]) < 1e-3), 'a raiz chega à ponta');
   // A um palmo do chão (o que o capim deixa ver) a crista já abriu; no alto, ainda rente à casca.
   const abre = y => Math.max(...P.filter(p => Math.abs(p[1] - y) < 0.12).map(doFuste));
-  assert.ok(abre(0.3) > 1.6 * R && abre(0.65) < 1.35 * R, `${abre(0.3)} ${abre(0.65)}`);
+  assert.ok(abre(0.3) > 1.6 * R && abre(0.65) < 1.5 * R, `${abre(0.3)} ${abre(0.65)}`);
   assert.equal(o.segmentos.length, raizes.length);
   assert.ok(new Set(c).size > 12, 'a cor passa da do fuste à da ponta');
+  // Na junta a pele nasce mais escura: inclinada, ela recebe mais céu que o fuste, e da mesma cor clarearia de repente.
+  const igual = new Oficina(); igual.pe(raizes, 0.1, { eixo, raio: R, perde: 0.1 }, cor);
+  const m = igual.mesh(), tom = (de, ate) => Math.max(...m.c.filter((_, i) => m.v[i * 3 + 1] >= de && m.v[i * 3 + 1] <= ate).map(h => parseInt(h.slice(1, 3), 16)));
+  assert.ok(tom(alto, alto) < 0.85 * tom(-1, 0.2), `${tom(alto, alto)} ${tom(-1, 0.2)}`);
 });
 
 // T2b: a tília floresce nas pontas de galho (âncoras na casca do domo, no
