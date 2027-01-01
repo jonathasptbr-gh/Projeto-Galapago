@@ -221,9 +221,25 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     const grossa = !j.corte.passo(q);
     if (grossa) {
       expect(j.batidas).toHaveLength(1);
-      expect(j.palco.getObjectByName('corte:entalhes')!.visible).toBe(true);
+      const tronco = (): THREE.InstancedMesh => { const g = j.palco.children.filter((o) => o.name === 'corte:entalhada'); expect(g).toHaveLength(1); return g[0].children[0] as THREE.InstancedMesh; }, primeiro = tronco(), d = arvoreDesenhada(casa.asset!, a, s, j.leito)!;
+      expect([primeiro.userData.tipo, primeiro.userData.malha, primeiro.userData.entalhada]).toEqual(['tronco', d.tronco, true]);
+      expect([...primeiro.instanceMatrix.array].slice(12, 15).map(Math.fround)).toEqual([a.x, d.y, a.z].map(Math.fround));
+      expect([...j.corte.desenho().entalhadas]).toEqual([`${Math.floor(a.x)},${Math.floor(a.z)}`]);
+      // Sem golpe novo, a mesma malha; outro golpe que não derruba refaz o mesmo corte.
+      j.corte.testes.golpe({ x0: x + 2, z0: z + 2, x1: x + 3, z1: z + 2, meia: 0.1, forca: 1 });
+      j.corte.passo(q);
+      expect(tronco()).toBe(primeiro);
+      const solta = vi.spyOn(primeiro.geometry, 'dispose');
+      j.corte.testes.golpe(golpeEm(a));
+      if (!j.corte.passo(q)) {
+        expect(tronco()).not.toBe(primeiro);
+        expect(solta).toHaveBeenCalled();
+      }
       expect(j.corte.desenho().derrubadas.size).toBe(0);
-      derrubar(j, a);
+      if (!j.corte.derrubadas().length) derrubar(j, a);
+      // Até a que tomba aparecer, a de pé segue com o corte.
+      expect(j.corte.desenho().entalhadas.size).toBe(1);
+      tronco();
     }
     expect(j.semCopa).toEqual([j.lugar(a)]);
     expect(j.tiradas).toEqual([j.lugar(a)]);
@@ -234,6 +250,7 @@ describe.each(JANELAS_4_SEMENTES)('semente %i, janela %i,%i', (s, x, z) => {
     expect(j.corte.desenho().derrubadas.size).toBe(0);
     for (let k = 0; k < 6 && !caindo(j).length; k++) j.corte.passo(q);
     expect(caindo(j)).toHaveLength(2);
+    expect([j.corte.desenho().entalhadas.size, j.palco.getObjectByName('corte:entalhada')]).toEqual([0, undefined]);
     expect([...j.corte.desenho().derrubadas]).toEqual([`${Math.floor(a.x)},${Math.floor(a.z)}`]);
     expect(noChao(j).map((m) => m.userData.malha)).toEqual([expect.stringContaining('_toco@')]);
     // O toco já barra, e o tronco só quando chega.
@@ -505,10 +522,10 @@ it('o golpe só no mato não refaz o que está deitado, e a que tomba segue cain
   }
   for (let n = 0; n < 900 && (caindo(j).length || j.cortadas.formas.length < 2 || n < 300); n++) j.corte.passo(q);
   const grupo = j.palco.getObjectByName('corte:no-chao'), { formas, colisores, naAgua } = j.cortadas, { versao } = j.corte.desenho();
-  const boca = (j.palco.getObjectByName('corte:entalhes') as THREE.Mesh).geometry;
+
   j.corte.testes.golpe({ x0: x + 2, z0: z + 2, x1: x + 3, z1: z + 2, meia: 0.1, forca: 1 });
   j.corte.passo(q);
-  expect((j.palco.getObjectByName('corte:entalhes') as THREE.Mesh).geometry).toBe(boca);
+
   expect(j.cortadas.rocado(x + 2.5, z + 2)).toBe(true);
   expect(j.palco.getObjectByName('corte:no-chao')).toBe(grupo);
   // Listas novas fariam o contato e a água se refazerem a cada pulo.

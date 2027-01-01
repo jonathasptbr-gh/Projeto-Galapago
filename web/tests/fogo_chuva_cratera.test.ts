@@ -282,7 +282,7 @@ describe('a grama queimada', () => {
 
   it('o capim cortado fica rente e verde nos dois MODOS, sem flor; queimado, é a queima que se vê', async () => {
     const { GLSL_QUEIMA, UNIFORMES_QUEIMA: { tQueima, uQueimaCaixa } } = await import('../src/queima_grama');
-    const f = new Fogo(13, 13, [SEMENTES[0] % 50, 3], 1, fogoJson), ox = SEMENTES[0] % 50, mato = new Set([`${ox + 6},9`, `${ox + 7},9`, '900,900']), corte = { versao: 1, derrubadas: new Set<string>(), mato }, view = criarFogoView(new THREE.Group(), () => corte);
+    const f = new Fogo(13, 13, [SEMENTES[0] % 50, 3], 1, fogoJson), ox = SEMENTES[0] % 50, mato = new Set([`${ox + 6},9`, `${ox + 7},9`, '900,900']), corte = { versao: 1, derrubadas: new Set<string>(), entalhadas: new Set<string>(), mato }, view = criarFogoView(new THREE.Group(), () => corte);
     const ler = (nome: string, x: number, z: number): number => {
       const { data, width: L, height: A } = tQueima.value.image;
       const textura: Textura = { em: (u, v) => [0, 1, 2, 3].map((k) => (data as Uint8Array)[(Math.floor(v * A) * L + Math.floor(u * L)) * 4 + k] / 255) as [number, number, number, number] };

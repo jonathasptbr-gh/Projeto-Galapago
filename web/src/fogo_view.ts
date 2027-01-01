@@ -46,9 +46,9 @@ export interface FogoView {
   facetada(sim: boolean): void;
 }
 
-/** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada e de mato cortado. */
-export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; mato: ReadonlySet<string> }
-const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), mato: new Set() };
+/** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada, de árvore de pé com o tronco entalhado e de mato cortado. */
+export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; entalhadas: ReadonlySet<string>; mato: ReadonlySet<string> }
+const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), entalhadas: new Set(), mato: new Set() };
 
 interface Original {
   matriz: THREE.Matrix4;
@@ -59,6 +59,8 @@ interface Original {
 interface EstadoCelula {
   /** A árvore foi cortada: o tronco de pé some com a copa. */
   derrubada?: boolean;
+  /** A árvore tem o corte aberto: o tronco da espécie some e fica o do corte (`corte_view`). */
+  entalhada?: boolean;
   /** O mato foi cortado: vai também o que o fogo não leva (a taboa e o galho). */
   rocada?: boolean;
   copa: number;
@@ -134,6 +136,8 @@ interface IndiceMalha {
   /** Célula → a aparência escrita nos buffers DESTA malha; fora daqui, a original. */
   aplicadas: Map<string, Aparencia>;
   tipo: string;
+  /** O tronco com o corte aberto, que aparece no lugar do da espécie. */
+  doCorte: boolean;
 }
 
 /** `corte`: as matrizes de instância da flora têm um dono só, e o que o corte tirou se esconde por aqui também. */
@@ -173,7 +177,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
     if (idx) return idx;
-    idx = { celulas: new Map(), originais: new Map(), aplicadas: new Map(), tipo: String(inst.userData?.tipo ?? '') };
+    idx = { celulas: new Map(), originais: new Map(), aplicadas: new Map(), tipo: String(inst.userData?.tipo ?? ''), doCorte: !!inst.userData?.entalhada };
     for (let i = 0; i < inst.count; i++) {
       inst.getMatrixAt(i, m);
       const chave = `${Math.floor(m.elements[12])},${Math.floor(m.elements[14])}`;
@@ -232,14 +236,14 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   };
 
   /** O estado de uma célula queimada nas instâncias do `tipo`; `null` = o fogo não mexe neste tipo. */
-  const aparenciaDe = (tipo: string, e: EstadoCelula): Aparencia | null => {
+  const aparenciaDe = ({ tipo, doCorte }: IndiceMalha, e: EstadoCelula): Aparencia | null => {
     let s = 1;
     let tom = 1;
     if (tipo === 'copa') {
       s = e.folhaCopa?.s ?? e.copa;
       tom = e.folhaCopa?.tom ?? (e.queimando && comFacetada ? 0.35 + 0.4 * e.copa : 1);
     } else if (tipo === 'tronco') {
-      s = e.derrubada ? 0 : 1;
+      s = e.derrubada || (e.entalhada && !doCorte) ? 0 : 1;
       tom = e.carbonizado ? 0.16 : e.queimando ? 0.45 : 1;
     } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
       s = e.folhaArbusto?.s ?? e.arbusto;
@@ -310,7 +314,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     const conferir = (chave: string, e: EstadoCelula): void => {
       const ids = idx.celulas.get(chave);
       if (!ids) return;
-      const a = aparenciaDe(idx.tipo, e);
+      const a = aparenciaDe(idx, e);
       if (!a) return;
       const antes = idx.aplicadas.get(chave) ?? INTEIRA;
       if (a.s === antes.s && a.tom === antes.tom) return;
@@ -372,11 +376,12 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       alvo.set(chave, e);
     }
     folhas = agora;
-    const { versao, derrubadas, mato } = corte(), haFogo = alvo.size > 0;
+    const { versao, derrubadas, entalhadas, mato } = corte(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
-    if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || mato.size)) return;
+    if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || entalhadas.size || mato.size)) return;
     versaoCorte = versao;
     for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, folhaArbusto: undefined, rocada: true });
+    for (const c of entalhadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), entalhada: true });
     for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, folhaCopa: undefined, derrubada: true });
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;

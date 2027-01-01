@@ -1,53 +1,30 @@
 /**
  * O DESENHO DO CORTE (VF1e): o entalhe no tronco de pé, a árvore que tomba e o que fica no chão. Nenhuma regra mora aqui.
  *
+ * - **De pé, com o corte aberto:** o tronco dela, com a malha própria (`sim/entalhe`), no lugar do da espécie; a copa é a de sempre.
  * - **No chão:** o toco, o tronco e a copa são itens da flora, com as malhas de `sim/arvore_cortada`, num grupo só.
  * - **Tombando:** as mesmas malhas, com os vértices numa cópia: começam na árvore de pé e, perto do chão, passam à forma
  *   deitada. Depois da batida balançam (`sim/balanco_baque`); no fim os dois desenhos são iguais, e um dá lugar ao outro.
  */
 import * as THREE from 'three';
 import { massaDaCopa } from './copa_t3_view';
-import type { CenaFlora } from './flora_detalhada';
+import { geometriaDaCasca, type CenaFlora } from './flora_detalhada';
 import { balancar, campoDaMalha, type Balanco } from './sim/balanco_baque';
 import { deitando, giroCortado, vestirEmPe, type MedidaCortada } from './sim/arvore_cortada';
-import { CORTE_DA_MADEIRA } from './sim/caidos_malha';
-import { itensDaCortada, poseNaQueda, type Desenhada, type Entalhe, type Queda } from './sim/corte';
+import { itensDaCortada, poseNaQueda, troncoDePeDe, type Desenhada, type Queda } from './sim/corte';
+import type { Teto } from './sim/entalhe';
 import { comporInclinado, type ItemFlora } from './sim/flora_plano';
 import { invalidarSombra } from './sombra_cache';
-import { hexToLinear } from './world';
 
-/** Uma árvore derrubada: como caiu e como se desenhava. */
-export interface Cortada { queda: Queda; desenho: Desenhada }
-/** Uma de pé com entalhes: o pé, a altura do corte e o raio do tronco ali (m), a casca dele (`cascaDaArvore`) e os golpes. */
-export interface Entalhada { x: number; y: number; z: number; h: number; raio: number; casca: (h: number, lado: number) => [number, number]; entalhes: readonly Entalhe[] }
+
+/** Uma árvore derrubada: como caiu e como se desenhava; na que acaba de ser cortada, também o corte (`tetosDoEntalhe`). */
+export interface Cortada { queda: Queda; desenho: Desenhada; tetos?: readonly Teto[] }
+/** Uma de pé com o corte aberto: a célula dela, quantos golpes levou, e como se desenha com ele (`malhaEntalhada`), feito só quando muda. */
+export interface Entalhada { chave: string; golpes: number; feita: () => { desenho: Desenhada; malha: { v: number[]; c: string[] } } | null }
 
 type Montar = (itens: readonly ItemFlora[]) => CenaFlora | null;
 /** Folga (m) da caixa da que tomba em volta da malha: o cartão da copa é maior na sombra que na tela. */
 const FOLGA_DA_CAIXA = 0.4;
-/** O entalhe: até onde ele vai em volta do tronco (rad, de cada lado), em quantos pedaços, quanto sai da casca e quanto acima do corte fica, livre das raízes (m). */
-const BOCA = { abre: 1.7, pedacos: 14, sai: 0.05, sobe: 0.14 } as const;
-
-/** A boca de cada corte: uma lente rente à casca, do lado de onde o golpe veio, de madeira clara e com o fundo escuro. */
-function malhaDosEntalhes(lista: readonly Entalhada[]): THREE.BufferGeometry {
-  const v: number[] = [], c: number[] = [], claro = hexToLinear(CORTE_DA_MADEIRA.cerne), fundo = hexToLinear(CORTE_DA_MADEIRA.anel);
-  for (const { x, y, z, h, raio, casca, entalhes } of lista) for (const [i, [rumo]] of entalhes.entries()) {
-    // Cada golpe um tanto acima ou abaixo do outro.
-    const alto = 0.06 + 0.25 * raio, meio = h + BOCA.sobe + 0.9 * alto * i;
-    const por = (k: number, lado: number): void => {
-      const a = (k / BOCA.pedacos) * 2 - 1, em = meio + lado * alto * Math.cos((a * Math.PI) / 2), para = rumo + Math.PI + a * BOCA.abre, [px, pz] = casca(em, para), sai = lado ? BOCA.sai : BOCA.sai / 2;
-      v.push(x + px + Math.cos(para) * sai, y + em, z + pz + Math.sin(para) * sai);
-      c.push(...(lado ? claro : fundo));
-    };
-    for (let k = 0; k < BOCA.pedacos; k++) for (const lado of [1, -1]) {
-      for (const [q, l] of [[k, 0], [k, lado], [k + 1, 0], [k + 1, 0], [k, lado], [k + 1, lado]]) por(q, l);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  g.computeVertexNormals();
-  return g;
-}
 
 /** A luz da copa em massa com a árvore de pé, nos eixos da deitada: lá, o alto dela é +X. */
 function massaDeLado(de: Float32Array): Float32Array<ArrayBuffer> {
@@ -72,21 +49,35 @@ export interface Tombo {
 
 export function criarCorteView(palco: THREE.Object3D) {
   let noChao: CenaFlora | null = null;
-  const boca = new THREE.Mesh(malhaDosEntalhes([]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  boca.name = 'corte:entalhes';
-  boca.visible = false;
-  boca.receiveShadow = true;
-  palco.add(boca);
+  const entalhadas = new Map<string, { golpes: number; cena: CenaFlora }>();
+
+  /** O tronco de pé com o corte: o item comum da flora, com a malha própria no lugar da da espécie. */
+  function entalhar({ feita }: Entalhada, montar: Montar): CenaFlora | null {
+    const f = feita(), cena = f && montar([troncoDePeDe(f.desenho)]), inst = cena?.grupo.children[0] as THREE.InstancedMesh | undefined;
+    if (!f || !cena || !inst) return null;
+    const malha = geometriaDaCasca(f.malha);
+    for (const nome of ['position', 'color', 'normal'] as const) inst.geometry.setAttribute(nome, malha.getAttribute(nome));
+    // O fogo a escurece como às outras; quem ele esconde é a da espécie (`fogo_view`).
+    inst.userData.entalhada = true;
+    cena.grupo.name = 'corte:entalhada';
+    palco.add(cena.grupo);
+    return cena;
+  }
+  function soltarEntalhada(cena: CenaFlora): void {
+    // Antes do descarte comum, que tira da geometria os atributos da espécie: aqui eles são só desta.
+    for (const o of cena.grupo.children) (o as THREE.InstancedMesh).geometry.dispose();
+    cena.descartar();
+  }
 
   /** A peça do item, tirada do desenho comum da flora: divide tudo com ele, menos a posição. */
-  function separar(inst: THREE.InstancedMesh, eCopa: boolean, medida: MedidaCortada, { queda, desenho }: Cortada): PecaCaindo | null {
+  function separar(inst: THREE.InstancedMesh, eCopa: boolean, medida: MedidaCortada, { queda, desenho, tetos }: Cortada): PecaCaindo | null {
     const comum = inst.geometry, emPe = comum.userData.emPe as Float32Array | undefined, p = comum.getAttribute('position');
     if (!emPe || p.count * 3 !== emPe.length) return null;
     const ate = new Float32Array(emPe.length);
     for (let i = 0; i < p.count; i++) ate.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
     const { k, sobra } = giroCortado(desenho.giro, Math.atan2(-Math.sin(queda.rumo), Math.cos(queda.rumo)));
     const curva = desenho.curva && { ...desenho.curva, comprimento: eCopa ? -desenho.curva.comprimento : desenho.curva.comprimento };
-    const deitada = queda.escala * medida.k, de = vestirEmPe(emPe, medida, { largura: desenho.largura / deitada, altura: desenho.altura / deitada, sobra, curva, giro: k }) as Float32Array<ArrayBuffer>, escala = eCopa ? deitada : queda.escala;
+    const deitada = queda.escala * medida.k, de = vestirEmPe(emPe, medida, { largura: desenho.largura / deitada, altura: desenho.altura / deitada, sobra, curva, giro: k, tetos: eCopa ? undefined : tetos }) as Float32Array<ArrayBuffer>, escala = eCopa ? deitada : queda.escala;
     // A malha da copa é a do tamanho de pé.
     if (eCopa) for (let i = 0; i < de.length; i++) de[i] /= medida.k;
     const geo = new THREE.BufferGeometry(), passa: PecaCaindo['passa'] = [{ nome: 'position', de, ate }];
@@ -121,10 +112,16 @@ export function criarCorteView(palco: THREE.Object3D) {
       antes?.descartar();
       if (antes || noChao) invalidarSombra('corte');
     },
-    entalhes(lista: readonly Entalhada[]): void {
-      boca.geometry.dispose();
-      boca.geometry = malhaDosEntalhes(lista);
-      boca.visible = lista.length > 0;
+    /** As de pé com o corte aberto: só a que levou golpe se refaz; `tudo`: o chão ou a flora são outros. */
+    entalhes(lista: readonly Entalhada[], tudo: boolean, montar: Montar): void {
+      const antes = new Map(entalhadas);
+      entalhadas.clear();
+      for (const e of lista) {
+        const tem = antes.get(e.chave), fica = !tudo && tem?.golpes === e.golpes, cena = fica ? tem!.cena : entalhar(e, montar);
+        if (fica) antes.delete(e.chave);
+        if (cena) entalhadas.set(e.chave, { golpes: e.golpes, cena });
+      }
+      for (const { cena } of antes.values()) soltarEntalhada(cena);
     },
     /** Começa o tombo: com as malhas já prontas, sem custo à vista. `null`: a flora não está carregada. */
     tombar(c: Cortada, medida: MedidaCortada, montar: Montar): Tombo | null {
