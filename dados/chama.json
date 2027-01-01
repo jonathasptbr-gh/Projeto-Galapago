@@ -1,0 +1,9 @@
+{
+  "_leia": "A CHAMA DO NATURAL, só o desenho (a regra do fogo é de fogo.json). 'passa_m': quanto a língua mais alta passa do que queima, em metros. É uma escada (operador): grama baixa < grama alta < arbusto < folha da árvore < madeira. Na grama e no arbusto é 'fixo' + 'por_metro' × a altura da planta que arde naquele lugar; na folha e na madeira, o mesmo em toda árvore.",
+  "passa_m": {
+    "grama": { "fixo": 0.05, "por_metro": 0.6 },
+    "arbusto": { "fixo": 0.7, "por_metro": 0.25 },
+    "folha": 1,
+    "madeira": 1.6
+  }
+}

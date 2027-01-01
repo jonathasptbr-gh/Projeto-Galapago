@@ -261,7 +261,7 @@ export class Pipeline {
     this.uniforms = {
       tScene: { value: null },
       tDepth: { value: null },
-      /** ENSAIO: o ar quente em volta do fogo (`chama_view`): o quadro dele, e desvio, onda e subida do tremor. */
+      /** O ar quente em volta do fogo (`chama_view`): o quadro dele, e desvio, onda e subida do tremor. */
       tArQuente: { value: null },
       uArQuente: { value: new THREE.Vector3() },
       uResolution: { value: new THREE.Vector2(1, 1) },

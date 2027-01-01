@@ -1,16 +1,15 @@
 /**
  * A CHAMA E A FUMAÇA (VF1d): onde o fogo arde, com que altura (`sim/chama_altura`), o calor que o desenho mostra e as nuvens que ele
- * solta (`sim/chama`), e quem os pinta: os véus no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
+ * solta (`sim/chama`), e quem os pinta: a chama com volume no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
  */
-import * as THREE from 'three';
 import fogoJson from '../../../dados/fogo.json';
 import { carregarFloraT3 } from '../flora_detalhada';
 import { assetFloraAtual } from '../mundo_chunks';
 import { arvoreDesenhada } from '../sim/flora_plano';
 import type { ArvoreDesenhada } from '../sim/chama_folhagem';
 import { criarChamaFacetada } from '../chama_facetada_view';
-import { INTEIRA, criarChamaView } from '../chama_view';
-import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
+import { criarChamaView } from '../chama_view';
+import { type ArDaFumaca, CampoDaChama, ChaoDaChama, NuvensDeFumaca } from '../sim/chama';
 import { AlturaDoQueQueima } from '../sim/chama_altura';
 import { PlantasEmChamas } from '../sim/chama_planta';
 import { MapaDoVolume } from '../sim/chama_volume';
@@ -19,18 +18,14 @@ import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
 /** O calor anda a 20 por segundo; o movimento da chama, a cada quadro, na GPU. */
 const PASSO_S = 1 / 20;
-/** Pedaços que cabem na lista (o desenho corta pelo teto dele). */
-const LISTA = 1800;
-/** O que passa da borda da tela e ainda entra: a língua alta, o clarão e a luz no chão (m). */
-const MARGEM = 4;
 /** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
 
 export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo' | 'corte'>, vista = criarChamaView(jogo.pipeline)) {
-  const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
+  const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9));
   const plantas = new AlturaDoQueQueima((x, z) => jogo.cena.grama.alturaEm(x, z));
   const emChamas = new PlantasEmChamas();
-  const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
+  const vento = { x: 0, y: 0 };
   const ar: ArDaFumaca = {
     get foco() { return jogo.camera.rig.focus; },
     leva: (x, z) => { const v = jogo.vento.em(x, z); return { x: v.x * fogoJson.fumaca.leva_ms, y: v.y * fogoJson.fumaca.leva_ms }; },
@@ -69,14 +64,16 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     emChamas.brilho(grade, c.acima, c.sob);
     c.passo(grade, plantas, sobra, luz);
     if (!luz || !chao) return;
-    if (!mapa || mapa.origem[0] !== c.origem[0] || mapa.origem[1] !== c.origem[1]) mapa = new MapaDoVolume(c.largura, c.altura, c.origem, Math.round(jogo.camera.rig.focus.y));
+    if (c.vazio) { mapa = null; return; }
+    const y = Math.round(jogo.camera.rig.focus.y);
+    if (!mapa || mapa.celulas !== c.largura || mapa.fileiras !== c.altura) mapa = new MapaDoVolume(c.largura, c.altura, c.origem, y);
+    mapa.mudar(c.origem, y);
     mapa.encher(c, chao, emChamas.corpos(grade, chao), desenhada);
-    (globalThis as { __mapaDoFogo?: unknown }).__mapaDoFogo = { mapa, desenhada }; // ENSAIO: para a bancada medir.
   }
 
   return {
     mudou: {
-      janela: () => { chao = null; }, relevo: () => chao?.esquecer(),
+      janela: () => { chao = null; }, relevo: () => { chao?.esquecer(); sobra = PASSO_S; },
       // As nuvens ficam em metros de mundo; o campo se refaz da grade do fogo.
       salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },
@@ -84,7 +81,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
       if (ligada === (modo === 'natural')) return;
       ligada = !ligada;
       // O que ardia agora pode estar apagado na volta: nada fica guardado.
-      campo = chao = null;
+      campo = chao = mapa = null;
       nuvens.vivas.length = 0;
       vista.mostrar(null);
       facetada.mostrar(null, 0, 0, jogo.camera.rig.focus, jogo.chao.visivel);
@@ -119,14 +116,8 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
         vista.mostrar(null);
         return;
       }
-      const base = [Math.round(f.x), Math.round(f.y), Math.round(f.z)] as const, e = PV.multiplyMatrices(rig.camera.projectionMatrix, rig.camera.matrixWorldInverse).elements;
-      const folga = Math.max(Math.hypot(e[0], e[4], e[8]), Math.hypot(e[1], e[5], e[9])) * MARGEM;
-      const aVista = (x: number, y: number, z: number): boolean => {
-        v4.set(x + base[0], y + base[1], z + base[2], 1).applyMatrix4(PV);
-        return Math.max(Math.abs(v4.x), Math.abs(v4.y)) < v4.w + folga;
-      };
-      const noChao = listarChama(c, chao!, tempo, base, aVista, pedacos, vista.nivel() === INTEIRA), n = emChamas.listar(grade, chao!, base, aVista, pedacos, noChao);
-      vista.mostrar({ volume: mapa, pedacos, nPedacos: n, noChao, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
+      const base = [Math.round(f.x), Math.round(f.y), Math.round(f.z)] as const;
+      vista.mostrar({ volume: mapa, nuvens: nuvens.vivas, campo: c, base, tempo, vento, luz: jogo.ceu.luzCena, sol: jogo.ceu.luminaresAgua.sol, nevoa: jogo.palco.fog });
     },
   } satisfies Sistema & Record<string, unknown>;
 }

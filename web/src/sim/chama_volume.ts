@@ -1,10 +1,11 @@
 /**
- * ENSAIO: O MAPA DO FOGO COM VOLUME. Duas folhas vistas de cima, de meio metro por ponto, dizem onde há fogo em cada coluna do ar: a de
- * baixo (capim, arbusto e tronco: o chão, até onde a chama sobe, o calor) e a da copa (o meio, a meia altura, o calor). O raio da
- * câmera (`chama_volume`) as lê a cada passo. Só lê o fogo.
+ * O MAPA DO FOGO COM VOLUME (VF1). Duas folhas vistas de cima, de meio metro por ponto, dizem onde há fogo em cada coluna do ar: a de baixo
+ * (capim e arbusto: o chão, até onde a língua mais alta sobe, o calor) e a das árvores (até onde o fogo subiu na casca, o calor dela e o da
+ * folha; a forma é a de `sim/chama_folhagem`). O raio da câmera (`chama_volume`) as lê a cada passo, só dentro das caixas. Só lê o fogo.
  */
-import { type CampoDaChama, type ChaoDaChama } from './chama';
-import { porteDaChama } from './chama_altura';
+import type { CampoDaChama, ChaoDaChama } from './chama';
+import { passaDaChama } from './chama_altura';
+import chamaJson from '../../../dados/chama.json';
 import type { CorpoEmChamas } from './chama_planta';
 import { type ArvoreDesenhada, FolhagemEmChamas } from './chama_folhagem';
 import { ruidoValor } from './mapa/ruido';
@@ -12,16 +13,20 @@ import { smoothstep } from './rng';
 
 /** Pontos do mapa por metro. */
 export const POR_METRO = 2;
-/** Uma coluna com fogo: centro (x, z), meia largura, de onde a onde ela vai (y). */
+/** Uma caixa com fogo: centro (x, z), meia largura, de onde a onde ela vai (y). */
 export const CAMPOS_DA_CAIXA = 5;
-const MAX_CAIXAS = 900;
+export const MAX_CAIXAS = 1000;
+/** Caixas que o chão pode tomar: passou disto, cada uma junta 2 × 2 células, ou 4 × 4. */
+const CAIXAS_DO_CHAO = 420;
 /** O quanto a beira do fogo se entorta (m, de ponta a ponta). */
 const ENTORTA = 1.5;
+/** Folga da língua torta e da que o vento deita, para cima e para o lado (m). */
+const FOLGA = 0.9;
 
 export class MapaDoVolume {
   readonly largura: number;
   readonly altura: number;
-  /** chão, altura da chama, calor, base. */
+  /** chão (a partir de `yBase`), o alto da língua mais alta (m), calor, quanto é de um arbusto. */
   readonly baixo: Float32Array;
   /** Nas árvores: até onde o fogo subiu no tronco (m), calor da casca, calor da folha. */
   readonly copa: Float32Array;
@@ -29,40 +34,67 @@ export class MapaDoVolume {
   readonly folhagem: FolhagemEmChamas;
   nCaixas = 0;
   temCopa = false;
-  /** Muda a cada passo: o desenho sobe de novo. */
+  /** Muda a cada passo: o desenho sobe de novo o que está em `mudou`. */
   vez = 0;
-  /** Quanto cada ponto lê o fogo ao lado (m): sem isto a beira sairia nos quadrados das células. */
+  /** O pedaço das folhas que mudou no último passo, em pontos: [x0, z0, x1, z1). */
+  readonly mudou: [number, number, number, number] = [0, 0, 0, 0];
+  /** Quanto cada ponto lê o fogo ao lado (m): sem isto a beira sairia nos quadrados das células. Conta-se no primeiro fogo dali. */
   private readonly torta: Float32Array;
-  private suja: [number, number, number, number] = [0, 0, 0, 0];
+  private readonly cheia: [number, number, number, number] = [0, 0, 0, 0];
 
   /** As alturas se guardam a partir de `yBase`: números pequenos cabem em 16 bits. */
-  constructor(readonly celulas: number, readonly fileiras: number, readonly origem: readonly [number, number], readonly yBase: number) {
+  constructor(readonly celulas: number, readonly fileiras: number, public origem: readonly [number, number], public yBase: number) {
     this.largura = celulas * POR_METRO;
     this.altura = fileiras * POR_METRO;
-    this.baixo = new Float32Array(this.largura * this.altura * 4);
-    this.copa = new Float32Array(this.largura * this.altura * 4);
-    this.torta = new Float32Array(this.largura * this.altura * 2);
-    for (let b = 0; b < this.altura; b++) for (let a = 0; a < this.largura; a++) for (let k = 0; k < 2; k++) {
-      const x = origem[0] + a / POR_METRO, z = origem[1] + b / POR_METRO;
-      this.torta[(b * this.largura + a) * 2 + k] = ENTORTA * (ruidoValor(x / 1.7, z / 1.7, 61 + k) + 0.5 * ruidoValor(x / 0.8, z / 0.8, 67 + k) - 0.75);
-    }
+    const n = this.largura * this.altura;
+    this.baixo = new Float32Array(n * 4);
+    this.copa = new Float32Array(n * 4);
+    this.torta = new Float32Array(n * 2).fill(NaN);
     this.folhagem = new FolhagemEmChamas(celulas, fileiras, origem);
   }
 
+  /** A janela andou. */
+  mudar(origem: readonly [number, number], yBase: number): void {
+    if (origem[0] === this.origem[0] && origem[1] === this.origem[1]) return;
+    this.origem = origem;
+    this.yBase = yBase;
+    this.torta.fill(NaN);
+    this.folhagem.mudar(origem);
+  }
+
+  private entorta(a: number, b: number, k: 0 | 1): number {
+    const o = (b * this.largura + a) * 2 + k, v = this.torta[o];
+    if (v === v) return v;
+    const x = this.origem[0] + a / POR_METRO, z = this.origem[1] + b / POR_METRO;
+    return (this.torta[o] = ENTORTA * (ruidoValor(x / 1.7, z / 1.7, 61 + k) + 0.5 * ruidoValor(x / 0.8, z / 0.8, 67 + k) - 0.75));
+  }
+
   encher(campo: CampoDaChama, chao: ChaoDaChama, corpos: readonly CorpoEmChamas[], desenhada: (x: number, z: number) => ArvoreDesenhada | null = () => null): void {
-    const alturaEm = (cx: number, cz: number): number => {
-      const i = Math.floor(cx), j = Math.floor(cz), u = cx - i, w = cz - j;
-      return (chao.canto(i, j) * (1 - u) + chao.canto(i + 1, j) * u) * (1 - w) + (chao.canto(i, j + 1) * (1 - u) + chao.canto(i + 1, j + 1) * u) * w;
-    };
-    const { largura: W, baixo, copa, yBase, suja, caixas } = this, L = campo.largura, [x0, z0, x1, z1] = campo.caixa;
-    for (let z = suja[1]; z < suja[3]; z++) { baixo.fill(0, (z * W + suja[0]) * 4, (z * W + suja[2]) * 4); copa.fill(0, (z * W + suja[0]) * 4, (z * W + suja[2]) * 4); }
+    const { largura: W, baixo, copa, cheia, mudou } = this, [x0, z0, x1, z1] = campo.caixa;
+    for (let z = cheia[1]; z < cheia[3]; z++) for (const v of [baixo, copa]) v.fill(0, (z * W + cheia[0]) * 4, (z * W + cheia[2]) * 4);
     this.nCaixas = 0;
     this.temCopa = false;
     this.vez++;
+    for (let k = 0; k < 4; k++) mudou[k] = cheia[k];
+    cheia.fill(0);
+    if (x1 <= x0) return;
     // Três metros de folga: a copa e a língua torta passam da célula.
-    const a0 = Math.max(0, (x0 - 3) * POR_METRO), b0 = Math.max(0, (z0 - 3) * POR_METRO), a1 = Math.min(W, (x1 + 3) * POR_METRO), b1 = Math.min(this.altura, (z1 + 3) * POR_METRO);
-    suja[0] = a0; suja[1] = b0; suja[2] = a1; suja[3] = b1;
-    if (x1 <= x0) { suja.fill(0); return; }
+    cheia[0] = Math.max(0, (x0 - 3) * POR_METRO); cheia[1] = Math.max(0, (z0 - 3) * POR_METRO);
+    cheia[2] = Math.min(W, (x1 + 3) * POR_METRO); cheia[3] = Math.min(this.altura, (z1 + 3) * POR_METRO);
+    if (mudou[2] <= mudou[0]) for (let k = 0; k < 4; k++) mudou[k] = cheia[k];
+    for (let k = 0; k < 2; k++) { mudou[k] = Math.min(mudou[k], cheia[k]); mudou[k + 2] = Math.max(mudou[k + 2], cheia[k + 2]); }
+    this.doChao(campo, chao);
+    for (const c of corpos) {
+      if (c.baixo + c.copa < 0.03) continue;
+      if (c.arvore) this.daArvore(c, chao, desenhada);
+      else this.doArbusto(c);
+    }
+    this.caixasDoChao(campo);
+  }
+
+  /** O capim e o mato miúdo: o calor das células, macio e torto. */
+  private doChao(campo: CampoDaChama, chao: ChaoDaChama): void {
+    const { largura: W, baixo, yBase, cheia: [a0, b0, a1, b1] } = this, L = campo.largura;
     const macio = (v: Float32Array, x: number, z: number): number => {
       const i = Math.floor(x), j = Math.floor(z), u = x - i, w = z - j;
       if (i < 0 || j < 0 || i >= L - 1 || j >= campo.altura - 1) return 0;
@@ -71,48 +103,76 @@ export class MapaDoVolume {
     };
     for (let b = b0; b < b1; b++) for (let a = a0; a < a1; a++) {
       const p = (b * W + a) * 4, cx = (a + 0.5) / POR_METRO, cz = (b + 0.5) / POR_METRO;
-      baixo[p] = alturaEm(cx, cz) - yBase;
-      const tx = cx - 0.5 + this.torta[(b * W + a) * 2], tz = cz - 0.5 + this.torta[(b * W + a) * 2 + 1], q = macio(campo.macio, tx, tz), base = macio(campo.base, tx, tz), h = macio(campo.alta, tx, tz);
-      const porte = porteDaChama(Math.max(h, 0.3));
-      baixo[p + 1] = Math.max(0.35, porte * 1.8 * (0.3 + 0.7 * smoothstep(0.1, 0.75, q)));
-      baixo[p + 2] = smoothstep(0.08, 0.5, base) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
-      baixo[p + 3] = base;
+      baixo[p] = chao.em(cx, cz) - yBase;
+      // Longe de qualquer calor não há o que entortar.
+      if (!this.perto(campo, cx, cz)) continue;
+      const tx = cx - 0.5 + this.entorta(a, b, 0), tz = cz - 0.5 + this.entorta(a, b, 1), q = macio(campo.macio, tx, tz), h = Math.max(macio(campo.alta, tx, tz), 0.2);
+      baixo[p + 1] = (h + passaDaChama('grama', h)) * (0.4 + 0.6 * smoothstep(0.1, 0.75, q));
+      baixo[p + 2] = smoothstep(0.08, 0.5, macio(campo.base, tx, tz)) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
     }
-    for (const c of corpos) {
-      const x = (c.x - this.origem[0]) * POR_METRO - 0.5, z = (c.z - this.origem[1]) * POR_METRO - 0.5, R = (c.arvore ? 0.55 : c.raio + 0.25) * POR_METRO, y0 = c.y - yBase;
-      if (c.baixo > 0.03 && !c.arvore) for (let b = Math.max(0, Math.ceil(z - R - 1)); b <= Math.min(this.altura - 1, z + R + 1); b++) for (let a = Math.max(0, Math.ceil(x - R - 1)); a <= Math.min(W - 1, x + R + 1); a++) {
-        const d = Math.hypot(a - x, b - z) / R, k = 1 - smoothstep(0.35, 1.35, d), p = (b * W + a) * 4;
-        if (k <= 0) continue;
-        baixo[p] = baixo[p] || y0;
-        baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.35 + 0.65 * k));
-        baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
+  }
+
+  private perto({ macio, largura: L, altura: A }: CampoDaChama, x: number, z: number): boolean {
+    const i = Math.floor(x), j = Math.floor(z);
+    for (let b = Math.max(0, j - 2); b <= Math.min(A - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(L - 1, i + 2); a++) if (macio[b * L + a] > 0) return true;
+    return false;
+  }
+
+  /** Os pontos do mapa a até `raio` m de (x, z), com a distância de cada um em partes dele. */
+  private emVolta(x: number, z: number, raio: number, faz: (p: number, d: number) => void): void {
+    const W = this.largura, a0 = (x - this.origem[0]) * POR_METRO - 0.5, b0 = (z - this.origem[1]) * POR_METRO - 0.5, r = raio * POR_METRO;
+    for (let b = Math.max(0, Math.ceil(b0 - r)); b <= Math.min(this.altura - 1, b0 + r); b++) for (let a = Math.max(0, Math.ceil(a0 - r)); a <= Math.min(W - 1, a0 + r); a++) {
+      const d = Math.hypot(a - a0, b - b0) / r;
+      if (d < 1) faz((b * W + a) * 4, d);
+    }
+  }
+
+  private doArbusto(c: CorpoEmChamas): void {
+    const { baixo, yBase } = this, raio = Math.max(c.raio, 0.45) + 0.45;
+    this.emVolta(c.x, c.z, raio, (p, d) => {
+      const k = 1 - smoothstep(0.15, 1, d);
+      baixo[p] ||= c.y - yBase;
+      baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.15 + 0.85 * k * k));
+      baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
+      baixo[p + 3] = Math.max(baixo[p + 3], k);
+    });
+    this.caixa(c.x, c.z, raio + 0.3, c.y - 0.2, c.y + c.sobe + 0.2);
+  }
+
+  /** Quanto arde na folha e na casca, e por onde a chama subiu no tronco. */
+  private daArvore(c: CorpoEmChamas, chao: ChaoDaChama, desenhada: (x: number, z: number) => ArvoreDesenhada | null): void {
+    const posta = this.folhagem.por(c.x, c.z, (x, z) => chao.em(x - this.origem[0], z - this.origem[1]), () => desenhada(c.x, c.z));
+    if (!posta) return;
+    const { copa } = this, { raio, ate } = posta;
+    this.temCopa = true;
+    this.emVolta(c.x, c.z, raio + FOLGA, (p, d) => {
+      const k = 1 - smoothstep(0.75, 1, d);
+      copa[p] = Math.max(copa[p], c.sobe);
+      copa[p + 1] = Math.max(copa[p + 1], c.baixo * k);
+      copa[p + 2] = Math.max(copa[p + 2], c.copa * k);
+    });
+    const { folha, madeira } = chamaJson.passa_m, noAlto = Math.min(ate, c.y + c.sobe) + madeira;
+    this.caixa(c.x, c.z, raio + 0.5, c.y - 0.1, Math.max(noAlto, c.copa > 0.03 ? ate + folha : 0));
+  }
+
+  /** As caixas do chão que arde: uma por célula ou, no incêndio grande, por quadrado delas. */
+  private caixasDoChao({ macio, pertoDaBase, largura: L, caixa: [x0, z0, x1, z1] }: CampoDaChama): void {
+    const { largura: W, baixo, yBase, origem: [ox, oz] } = this, arde = (o: number): boolean => macio[o] >= 0.05 && pertoDaBase[o] > 0;
+    let n = 0;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) n += Number(arde(z * L + x));
+    const lado = n <= CAIXAS_DO_CHAO ? 1 : n <= 3 * CAIXAS_DO_CHAO ? 2 : 4;
+    for (let z = z0; z < z1; z += lado) for (let x = x0; x < x1; x += lado) {
+      let y0 = Infinity, y1 = -Infinity;
+      for (let b = z; b < Math.min(z1, z + lado); b++) for (let a = x; a < Math.min(x1, x + lado); a++) if (arde(b * L + a)) {
+        for (const p of [((b * POR_METRO) * W + a * POR_METRO) * 4, ((b * POR_METRO + 1) * W + a * POR_METRO + 1) * 4]) { y0 = Math.min(y0, baixo[p]); y1 = Math.max(y1, baixo[p] + baixo[p + 1]); }
       }
-      if (c.baixo > 0.03 && !c.arvore) this.caixa(c.x, c.z, R / POR_METRO + 1.25, c.y, c.y + c.sobe * 2.7);
-      if (!c.arvore || c.baixo + c.copa < 0.03) continue;
-      this.temCopa = true;
-      const posta = this.folhagem.por(c.x, c.z, (wx, wz) => alturaEm(wx - this.origem[0], wz - this.origem[1]), () => desenhada(c.x, c.z));
-      if (!posta) continue;
-      // Quanto arde na folha e na casca; por onde a chama subiu no tronco. A forma é a da folhagem (`sim/chama_folhagem`).
-      const [raio, de, ate] = posta, Rc = (raio + 0.9) * POR_METRO;
-      for (let b = Math.max(0, Math.ceil(z - Rc)); b <= Math.min(this.altura - 1, z + Rc); b++) for (let a = Math.max(0, Math.ceil(x - Rc)); a <= Math.min(W - 1, x + Rc); a++) {
-        const k = 1 - smoothstep(0.75, 1, Math.hypot(a - x, b - z) / Rc), p = (b * W + a) * 4;
-        copa[p] = Math.max(copa[p], c.sobe);
-        copa[p + 1] = Math.max(copa[p + 1], c.baixo * k);
-        copa[p + 2] = Math.max(copa[p + 2], c.copa * k);
-      }
-      this.caixa(c.x, c.z, raio + 0.9, c.copa > 0.03 ? Math.max(c.y, de - 0.3) : c.y, c.copa > 0.03 ? ate + 2.1 : c.y + c.sobe + 1.2);
+      if (y1 > y0) this.caixa(ox + x + lado / 2, oz + z + lado / 2, lado / 2 + FOLGA, yBase + y0 - 0.25, yBase + y1 + 0.3);
     }
-    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-      const o = z * L + x;
-      if (campo.macio[o] < 0.05 || !campo.pertoDaBase[o]) continue;
-      const p = ((z * POR_METRO + 1) * W + x * POR_METRO + 1) * 4, y = yBase + baixo[p];
-      this.caixa(this.origem[0] + x + 0.5, this.origem[1] + z + 0.5, 1.4, y - 0.25, y + Math.max(baixo[p + 1], baixo[p - 3]) * 2.7 + 0.2);
-    }
-    void caixas;
   }
 
   private caixa(x: number, z: number, meia: number, y0: number, y1: number): void {
     if (this.nCaixas >= MAX_CAIXAS) return;
-    this.caixas.set([x, z, meia, y0, y1], this.nCaixas++ * CAMPOS_DA_CAIXA);
+    const p = this.nCaixas++ * CAMPOS_DA_CAIXA, c = this.caixas;
+    c[p] = x; c[p + 1] = z; c[p + 2] = meia; c[p + 3] = y0; c[p + 4] = y1;
   }
 }

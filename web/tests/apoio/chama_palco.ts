@@ -24,8 +24,8 @@ export const plantasDe = (h: number): { medir(f: unknown, acesas: readonly numbe
 
 /** A câmera olha o ponto `foco` de `altura` m acima, inclinada `pitch` (−π/2: de cima). */
 export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], altura = 19, pitch = -1.05, chao = (): number => 0, arvores = [], plantas = [], capim = () => 0.35 }: { foco?: [number, number, number]; altura?: number; pitch?: number; chao?: (x: number, z: number) => number; arvores?: ArvoreMapa[]; plantas?: PlantaChao[]; capim?: (x: number, z: number) => number } = {}) {
-  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0, ordem: [] as [string, number][] };
-  let geo: THREE.InstancedBufferGeometry | null = null;
+  const camera = new THREE.PerspectiveCamera(40, 9 / 19.5, 0.1, 200), focus = new THREE.Vector3(...foco), pintou = { vezes: 0, ordem: [] as string[], subiu: 0 };
+  let geo: THREE.InstancedBufferGeometry | null = null, ondeArde: THREE.InstancedBufferGeometry | null = null;
   camera.position.set(foco[0], foco[1] - Math.sin(pitch) * altura, foco[2] + Math.cos(pitch) * altura);
   camera.lookAt(focus);
   camera.updateMatrixWorld();
@@ -38,12 +38,12 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
       get autoClear(): boolean { return estado.autoClear; }, set autoClear(v: boolean) { estado.autoClear = v; },
       getRenderTarget: () => estado.alvo, setRenderTarget: (a: unknown) => { estado.alvo = a; },
       getClearAlpha: () => estado.alfa, getClearColor: (c: THREE.Color) => c.copy(estado.cor), setClearColor: (c: THREE.ColorRepresentation, a: number) => { estado.cor.set(c); estado.alfa = a; },
+      copyTextureToTexture: (_de: unknown, _para: unknown, { min, max }: THREE.Box2) => { pintou.subiu += (max.x - min.x) * (max.y - min.y); },
       render: (cena: THREE.Scene) => {
-        const malha = (cena.children as THREE.Mesh[]).find((m) => (m.material as THREE.Material).name === 'chama-grumos');
-        if (!malha) return;
-        pintou.vezes++;
-        pintou.ordem = [...cena.children as THREE.Mesh[]].sort((a, b) => a.renderOrder - b.renderOrder || a.id - b.id).map((m) => [(m.material as THREE.Material).name, (m.geometry as THREE.InstancedBufferGeometry).instanceCount]);
-        geo = malha.geometry as THREE.InstancedBufferGeometry;
+        const daqui = cena.children[0] as THREE.Mesh, nome = (daqui.material as THREE.Material).name;
+        if (nome === 'chama-fumaca') { pintou.vezes++; pintou.ordem = []; geo = daqui.geometry as THREE.InstancedBufferGeometry; }
+        if (nome === 'chama-intervalo') ondeArde = daqui.geometry as THREE.InstancedBufferGeometry;
+        pintou.ordem.push(nome);
       },
     },
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), tArQuente: u(null), uArQuente: u(new THREE.Vector3()), uBranco: u(4) },
@@ -67,12 +67,9 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
     },
     /** Os uniformes da camada. */
     u: ((cola as THREE.Mesh).material as THREE.ShaderMaterial).uniforms,
-    /** A altura do pé de cada pedaço do último quadro, a partir do foco; sem as nuvens. */
-    alturas: (): number[] => {
-      const a = geo!.getAttribute('iA'), b = geo!.getAttribute('iB');
-      return Array.from({ length: geo!.instanceCount }, (_, i) => i).filter((i) => b.getW(i) > -8).map((i) => a.getY(i));
-    },
-    /** A lista do último quadro: os três atributos de cada instância. */
+    /** As caixas do fogo do último quadro, a partir do foco: o centro (x, z), a meia largura e de onde a onde vão (y). */
+    caixas: (): number[][] => { const q = ondeArde!.getAttribute('iQ'), y = ondeArde!.getAttribute('iY'); return Array.from({ length: ondeArde!.instanceCount }, (_, i) => [q.getX(i), q.getY(i), q.getZ(i), q.getW(i), y.getX(i)]); },
+    /** As nuvens do último quadro: os três atributos de cada uma. */
     lista: (): number[][] => Array.from({ length: geo!.instanceCount }, (_, i) => ['iA', 'iB', 'iC'].flatMap((n) => [...geo!.getAttribute(n).array.slice(i * 4, i * 4 + 4)])),
     /** `s` segundos a 60 quadros por segundo. */
     anda(s: number, quadros = Math.round(s * 60)): void {
