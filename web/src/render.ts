@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { corDaTela, type CorDaTela, type EstadoDaCor, type EstiloAtmosfera, type EstiloPos } from './estilo';
-import { glslRuido } from './glsl_comum';
+import { glslPontilhado, glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
 import { GLSL_UNIFORMS_MISTURA, MISTURA_DA_SOMBRA } from './sombra_mistura';
@@ -164,10 +164,10 @@ const FRAG_MEIO = `
       vec3 p = pontoMundo(vUv, prof) + uSolDir * 0.3;
       vec3 rv = raioVista(vUv);
       float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -rv.y));
-      float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float tremor = ${glslPontilhado()};
       // D-L9: 4 passos de marcha (eram 8); o tremor por pixel cobre o vão.
       // A mistura dos dois mapas: os passos se repartem entre eles, sem leitura a mais.
-      float tremorAntes = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 17.0, vec2(0.06711056, 0.00583715))));
+      float tremorAntes = ${glslPontilhado('gl_FragCoord.yx + 17.0')};
       float ar = 0.0;
       for (int k = 0; k < 4; k++) {
         ar += aceso(p - rv * (trecho * (float(k) + tremor) / 4.0), float((k * 3) % 4) + tremorAntes < 4.0 * uPesoAntes[0]);

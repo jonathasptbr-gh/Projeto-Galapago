@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ChaoUniforms } from './chao_view';
-import { glslHash } from './glsl_comum';
+import { glslHash, glslPontilhado } from './glsl_comum';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { antesDeDesenhar, comGemeaDePrepasse, defineDaChave, encadearRemendo, remendar } from './remendo';
 import type { EstadoClima } from './sim/clima';
@@ -821,7 +821,7 @@ export const LADO_ATE = 0.24;
  * `color_fragment`: o `vColor` (o tipo e o tom) não pode multiplicar a cor.
  */
 const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
-        float beiraRuido = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float beiraRuido = ${glslPontilhado()};
         if (beiraRuido > smoothstep(${LADO_DE.toFixed(3)}, ${LADO_ATE.toFixed(3)}, vBeiraLado)) discard;
       }
       vec3 beiraCor = diffuseColor.rgb * (0.86 + 0.28 * vBeiraTom);

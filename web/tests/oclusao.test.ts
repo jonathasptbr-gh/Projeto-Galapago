@@ -12,6 +12,7 @@ import {
 import { smoothstep } from '../src/sim/rng';
 import cameraJson from '../../dados/camera3d.json';
 import { compilar } from './apoio/shader';
+import { glslPontilhado } from '../src/glsl_comum';
 
 /**
  * UM CONE SÓ (oitavo pedido): o cone aprovado do zoom próximo vale igual no
@@ -193,6 +194,16 @@ describe('oclusão — shader', () => {
     expect(sh.fragmentShader).not.toContain('texture2D');
     expect(sh.uniforms.uOclusaoCam).toBe(u.uOclusaoCam);
     expect(sh.uniforms.uOclusaoAlvo).toBe(u.uOclusaoAlvo);
+  });
+
+  it('diante da câmera, copa, casca e fruto somem pelo pontilhado da tela, e não por pedaços do mundo', () => {
+    for (const tipo of ['folha', 'casca', 'fruto'] as const) {
+      const mat = new THREE.MeshLambertMaterial();
+      aplicarOclusao(mat, criarOclusao(cameraJson), tipo);
+      const some = compilar(mat).fragmentShader.split('\n').filter((l) => l.includes('oclusaoSome') && l.includes('discard'));
+      expect(some, tipo).toHaveLength(1);
+      expect(some[0].trim(), tipo).toBe(`if (${glslPontilhado()} < oclusaoSome) discard;`);
+    }
   });
 
   it('a casca só participa acima de tronco_min_y; a copa não', () => {

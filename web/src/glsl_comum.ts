@@ -8,6 +8,9 @@ export const glslHash = (nome: string): string => `float ${nome}(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }`;
 
+/** Ruído 0..1 por pixel, bem repartido entre os vizinhos (gradiente intercalado): o pontilhado fino de tela. `p` é o pixel. */
+export const glslPontilhado = (p = 'gl_FragCoord.xy'): string => `fract(52.9829189 * fract(dot(${p}, vec2(0.06711056, 0.00583715))))`;
+
 /** Hash 0..1 de um ponto 2D, sem seno: não perde precisão longe da origem. */
 export const glslHashSemSeno = (nome: string): string => `float ${nome}(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);

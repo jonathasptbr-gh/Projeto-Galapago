@@ -53,7 +53,7 @@ Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima:
 - **Uma câmera só** (`CameraVista`): `olho` infinito é a ortográfica do three. Conta nova que use a direção da vista ou a profundidade trata as duas: o raio de um ponto da tela vem de `raioDoCanto`, e o do toque, de `screenToGround`.
 - **Véu:** o mundo some na cor do horizonte antes de `ALCANCE`, ou antes da borda da janela do mapa (`fimDoVeu`); o plano de longe corta ali, e é isso que limita o custo na beira do paredão. A janela troca mais cedo (`MARGEM_PROXIMA`), e na descida a vista baixa até achar chão (`pitchComChao`).
 - **Além do véu** (`alemDoVeu`): sem chão à vista, cristas de mata em alturas fixas; é desenho, entra com a pinça e some na neblina (`forcaDasSerras`). O pixel vazio pula antisserrilhado e nitidez, e o domo do céu não se desenha. Textura deitada no fundo do vale parece um lago.
-- **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por manchas presas ao mundo; a sombra fica. Arbusto e sub-bosque não somem. A [silhueta do lobo](render.md#silhueta-do-lobo) olha a linha dele à câmera e para nela.
+- **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por pontos finos na tela, iguais em toda a árvore; a sombra fica. Arbusto e sub-bosque não somem. A [silhueta do lobo](render.md#silhueta-do-lobo) olha a linha dele à câmera e para nela.
 - **Toque:** longe da câmera ela aparece menor, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
 - **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela.
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { glslHash, glslRuido } from './glsl_comum';
+import { glslHash, glslPontilhado } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
 import { numero, positivo, registro } from './sim/cfg';
 
@@ -180,7 +180,6 @@ uniform vec4 uOclusaoFuro;
 uniform vec2 uOclusaoSome;
 varying vec3 vOclusaoMundo;
 ${glslHash('hashOclusao')}
-${glslRuido('ruidoOclusao', 'hashRuidoOclusao')}
 `;
 
 /**
@@ -213,9 +212,10 @@ function fragmentoOclusao(tipo: TipoOclusao): string {
         * (1.0 - smoothstep(oclusaoRaioCone * 0.7, oclusaoRaioCone, oclusaoPerp));
       float oclusaoForca = oclusaoCone${alta};
       if (hashOclusao(gl_FragCoord.xy) < oclusaoForca) discard;
-      // CÂMERA PRÓXIMA: some por pedaços do tamanho de um punhado de folhas, presos ao mundo, e não por pontos da tela.
+      // CÂMERA PRÓXIMA: some por pontos finos e bem repartidos na tela, por igual em todo o tronco e toda a copa; por
+      // pedaços, a árvore parecia rasgada.
       float oclusaoSome = smoothstep(uOclusaoSome.x, uOclusaoSome.y, oclusaoDist);
-      if (oclusaoSome > 0.0 && (oclusaoSome >= 1.0 || ruidoOclusao(vOclusaoMundo.xz * 3.0 + vOclusaoMundo.y * vec2(2.1, 3.7)) < oclusaoSome * 1.02)) discard;`;
+      if (${glslPontilhado()} < oclusaoSome) discard;`;
 }
 
 export function aplicarOclusao(
