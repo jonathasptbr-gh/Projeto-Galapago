@@ -377,6 +377,16 @@ describe('a mira do tiro', () => {
       m.tocar();
       m.rodar(DUPLO + CARGA + 0.1);
       expect(tiros(m)).toBe(1);
+      m.soltar();
+      m.rodar(1.5);
+      // O dedo seguinte volta a andar, e a mirar.
+      m.andando();
+      expect(m.anda().v).toBeGreaterThan(TROTE / 2);
+      m.soltar();
+      carregando(m);
+      m.descer();
+      m.arrastar(0, -60);
+      expect(m.corpo.mira()).not.toBeNull();
     }
     const m = new Dedos().andando();
     m.tocarOutro();
