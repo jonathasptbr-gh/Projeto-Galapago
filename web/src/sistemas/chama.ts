@@ -1,11 +1,13 @@
 /**
- * A CHAMA E A FUMAÇA do Natural (VF1d): onde o fogo arde, o calor que o desenho mostra e as nuvens que ele solta (`sim/chama`), e o
- * quadro que os pinta (`chama_view`). Só lê o fogo; no Artístico, quem desenha é a chama facetada (`fogo_view`).
+ * A CHAMA E A FUMAÇA (VF1d): onde o fogo arde, com que altura (`sim/chama_altura`), o calor que o desenho mostra e as nuvens que ele
+ * solta (`sim/chama`), e quem os pinta: os grumos no Natural (`chama_view`), a facetada no Artístico (`chama_facetada_view`), sem fumaça. Só lê o fogo.
  */
 import * as THREE from 'three';
 import fogoJson from '../../../dados/fogo.json';
+import { criarChamaFacetada } from '../chama_facetada_view';
 import { INTEIRA, criarChamaView } from '../chama_view';
 import { type ArDaFumaca, CAMPOS, CampoDaChama, ChaoDaChama, NuvensDeFumaca, listarChama } from '../sim/chama';
+import { AlturaDoQueQueima } from '../sim/chama_altura';
 import { Rng } from '../sim/rng';
 import type { Jogo, Quadro, Sistema, Tela } from './tipos';
 
@@ -18,8 +20,9 @@ const MARGEM = 4;
 /** A língua cede a esta parte do vento do lugar (m/s por unidade de força); a fumaça vai com a da regra (`leva_ms`). */
 const VENTO_MS = 1.6;
 
-export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
-  const nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
+export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'cena' | 'chao' | 'camera' | 'ceu' | 'vento' | 'fogo'>, vista = criarChamaView(jogo.pipeline)) {
+  const facetada = criarChamaFacetada(jogo.palco), nuvens = new NuvensDeFumaca(new Rng(0x51f0a9)), pedacos = new Float32Array(LISTA * CAMPOS);
+  const plantas = new AlturaDoQueQueima();
   const PV = new THREE.Matrix4(), v4 = new THREE.Vector4(), vento = { x: 0, y: 0 };
   const ar: ArDaFumaca = {
     get foco() { return jogo.camera.rig.focus; },
@@ -41,6 +44,13 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
     return campo;
   }
 
+  /** O campo anda com o que passou (`sobra`). */
+  function andar(c: CampoDaChama, luz: boolean): void {
+    const { grade } = jogo.fogo;
+    plantas.lugar(grade, jogo.janela.mapa.semente, jogo.cena.vegetacao.arvores, jogo.cena.abrigosPlantas());
+    c.passo(grade, plantas, sobra, luz);
+  }
+
   return {
     mudou: {
       janela: () => { chao = null; }, relevo: () => chao?.esquecer(),
@@ -48,17 +58,26 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
       salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },
     tela({ modo }: Tela): void {
-      ligada = modo === 'natural';
-      if (ligada) return;
+      if (ligada === (modo === 'natural')) return;
+      ligada = !ligada;
       // O que ardia agora pode estar apagado na volta: nada fica guardado.
       campo = chao = null;
       nuvens.vivas.length = 0;
       vista.mostrar(null);
+      facetada.mostrar(null, 0, 0, jogo.camera.rig.focus, jogo.chao.visivel);
     },
     /** Depois da câmera, do céu e do vento deste quadro. */
     passo({ dt, tempo }: Quadro): void {
       const { grade } = jogo.fogo, { rig } = jogo.camera, f = rig.focus;
-      if (!ligada || (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length && !jogo.fogo.temFumaca())) {
+      if (!ligada) {
+        if (!grade.temQuentes && (!campo || campo.vazio)) { facetada.mostrar(null, tempo, dt, f, jogo.chao.visivel); return; }
+        const c = daqui();
+        sobra = Math.min(sobra + dt, 4 * PASSO_S);
+        if (sobra >= PASSO_S) { andar(c, false); sobra = 0; }
+        facetada.mostrar(c, tempo, dt, f, jogo.chao.visivel);
+        return;
+      }
+      if (!grade.temQuentes && (!campo || campo.vazio) && !nuvens.vivas.length && !jogo.fogo.temFumaca()) {
         vista.mostrar(null);
         return;
       }
@@ -68,7 +87,7 @@ export function criarChama(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'c
         const v = jogo.vento.em(f.x, f.z), k = 1 - Math.exp(-sobra * 2);
         vento.x += (v.x * VENTO_MS - vento.x) * k;
         vento.y += (v.y * VENTO_MS - vento.y) * k;
-        c.passo(grade, sobra);
+        andar(c, true);
         nuvens.passo(c, chao!, ar, tempo, sobra);
         vista.calorMudou();
         sobra = 0;

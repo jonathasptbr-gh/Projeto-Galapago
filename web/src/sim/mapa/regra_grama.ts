@@ -118,6 +118,12 @@ function alturaDaGrama(alta: (x: number, z: number) => number, semente: number):
   };
 }
 
+/** Quantas vezes a grama cresce longe da água, para quem lê ponto solto: o fogo, que não pega na margem. */
+export const gramaNoSeco = (semente: number): Ponto => {
+  const altura1 = alturaDaGrama(campoGramaAlta(semente), semente);
+  return (x, z) => altura1(1, x, z);
+};
+
 /** Cobertura de grama em que os fios começam a sumir e em que o tapete é cheio, e quanto o ruído miúdo (u) a parte em tufos soltos. */
 const COBERTURA_CHEIA: readonly [number, number] = [0.12, 0.8];
 const TUFO_SOLTO = 0.75;

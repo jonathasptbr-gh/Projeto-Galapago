@@ -60,14 +60,12 @@ describe('a grade do fogo', () => {
     expect(m.fogo.testes.grade().nAtivos).toBe(0);
   });
 
-  it.each([['natural', false], ['artistico', true]] as const)('no %s, a chama facetada aparece: %s', (modo, sim) => {
+  it.each([['natural', false], ['artistico', true]] as const)('no %s, o chão em chamas é o da facetada: %s', (modo, sim) => {
     const m = comecar();
     m.fogo.tela({ modo, largura: 1, altura: 1, toque: true });
     m.tiro(20.5, 20.5);
     m.passo(2);
     expect(m.fogo.testes.grade().queimando()).toBeGreaterThan(0);
-    const chamas = m.palco.getObjectByName('fogo:chamas') as THREE.InstancedMesh;
-    expect([chamas.count > 0, chamas.visible]).toEqual([sim, sim]);
     // Debaixo dos grumos o chão em chamas é carvão, não o vermelho da facetada.
     expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoPo.value).toBe(Number(!sim));
   });
