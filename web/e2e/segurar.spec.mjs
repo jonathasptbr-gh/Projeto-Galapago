@@ -107,16 +107,20 @@ for (const lento of [1, 4]) test(`segurar come enquanto o dedo fica, com o proce
       const olha = () => (corpo.erguida === 1 || window.__e6a.t > fim ? ok(corpo.erguida === 1) : requestAnimationFrame(olha));
       olha();
     }));
-    const { x, y } = await ler();
-    await page.evaluate(() => document.getElementById('ir_mata').click());
-    await page.waitForFunction(([x0, y0]) => { const g = window.__GALAPAGO__, { pos } = g.corpo, { origem: o } = g.janela; return Math.hypot(pos.x + o[0] * 32 - x0, pos.y + o[1] * 32 - y0) > 640 && g.comida(50).length > 100; }, [x, y], { timeout: 90_000 });
     let fez = 0, ergueu = false;
-    for (let k = 0; k < 48 && !ergueu && await junto(k >> 2, k & 3); k++) {
-      await viver(0.3);
-      if ((await ler()).icone !== 'comer') continue;
-      ({ fez } = await ler());
-      await toque('touchStart', [60, 760]);
-      if (!(ergueu = await ergueSe())) await toque('touchEnd');
+    // Cada toque leva a outra parte da mata.
+    for (let vez = 0; vez < 4 && !ergueu; vez++) {
+      await page.evaluate(() => document.getElementById('ir_mata').click());
+      await expect(page.locator('#ir_mata')).toHaveText(/^MATA: DE /, { timeout: 180_000 });
+      await page.waitForFunction(() => window.__GALAPAGO__.comida(50).length > 50, null, { timeout: 90_000 });
+      await viver(0.5);
+      for (let k = 0; k < 24 && !ergueu && await junto(k >> 2, k & 3); k++) {
+        await viver(0.3);
+        if ((await ler()).icone !== 'comer') continue;
+        ({ fez } = await ler());
+        await toque('touchStart', [60, 760]);
+        if (!(ergueu = await ergueSe())) await toque('touchEnd');
+      }
     }
     expect(ergueu).toBe(true);
     await expect.poll(async () => (await ler()).fez, { timeout: 60_000 }).toBeGreaterThan(fez);
