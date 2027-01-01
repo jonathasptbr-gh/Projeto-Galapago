@@ -10,6 +10,7 @@ import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, lagoDoRelevo } from '../src/sim/mapa/relevo';
+import { CORREDEIRA_INICIO } from '../src/sim/agua_fluidez';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
 import { pontoLivre, type PontoXZ } from '../src/sim/saida_a_pe';
 import { v2 } from '../src/sim/vec';
@@ -94,7 +95,16 @@ describe('cada toque, outro lugar do bioma, de onde ela anda', () => {
     expect(foi[0].l.parte).toBe(parte);
   }, 60_000);
 
-  it.each([42, 7, 2024])('corredeira, semente %i', (semente) => confere(toques('corredeira', semente, 2), semente, 2), 60_000);
+  it.each([42, 7, 2024, 1, 99])('corredeira, semente %i: cada toque é a beira de um rio que desce depressa', (semente) => {
+    const foi = toques('corredeira', semente, 2);
+    confere(foi, semente, 2);
+    for (const { l } of foi) {
+      const agua = aguaFixaEm(l.mira!.x, l.mira!.z, semente)!;
+      expect(agua.tipo).toBe('rio');
+      expect(agua.declive).toBeGreaterThan(CORREDEIRA_INICIO);
+      expect(Math.hypot(l.mira!.x - l.x, l.mira!.z - l.z)).toBeLessThanOrEqual(5.01);
+    }
+  }, 60_000);
 
   it.each([42, 7])('cachoeira, semente %i', (semente) => confere(toques('cachoeira', semente, 2), semente, 2), 60_000);
 

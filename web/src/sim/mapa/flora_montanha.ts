@@ -13,7 +13,7 @@ import { RELEVO_NOVO } from './relevo_opcao';
 import type { Inclinacao } from './beira_mata';
 import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
-import { noPeDaFormacao } from './formacoes_montanha';
+import { FOLGA_NO_PE, noPeDaFormacao } from './formacoes_montanha';
 import { distAoSegmento } from '../rng';
 import { pedraEm } from './montanha_pedra';
 import { LONGE_DO_RELEVO, alturaProcedural } from './relevo';
@@ -103,7 +103,7 @@ const INGREME = 0.577;
 
 /**
  * As plantas da beira e as moitas da mata na montanha: a moita não nasce na
- * encosta íngreme nem entre as pedras da margem,
+ * encosta íngreme, entre as pedras da margem nem no pé de uma formação,
  * e no alto rareia e encolhe como as outras; na travessia não nasce nada. Fora
  * dela, a mesma lista, sem as moitas da parede dos barrancos do RELEVO NOVO.
  */
@@ -119,7 +119,7 @@ export function beiraNoAlto(plantas: PlantaBeira[], semente: number): PlantaBeir
       if (p.tipo !== 'arbusto' || !encostaSemPlanta(p.x, p.z, semente, chao)) out.push(p);
       continue;
     }
-    if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME || pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).bloco) continue;
+    if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME || pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).bloco || noPeDaFormacao(p.x, p.z, semente, FOLGA_NO_PE)) continue;
     const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);
     const fica = (1 - (margem ? margem.zona * margem.pedra : 0)) * (1 - BEIRA_FALTA * peso * smoothstep(BEIRA_RALA[0], BEIRA_RALA[1], alturaDaPlanta(p.x, p.z, semente)));
     if (hash2(Math.floor(p.x * 16), Math.floor(p.z * 16), S_BEIRA) < fica) out.push({ ...p, escala: p.escala * moitaNoAlto(p.x, p.z, semente) });
