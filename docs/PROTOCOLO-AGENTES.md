@@ -101,7 +101,7 @@ A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bu
 
 ## Publicar
 
-- Gate enxuto verde (`tools/testes.sh enxuto`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O site espera só o enxuto e o e2e rápido.
+- Gate enxuto verde (`tools/testes.sh enxuto`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. Teste pesado fica para o completo: um bug pode ir ao ar antes dele, e o uso do operador também é teste (operador).
 - **Completo** (suíte inteira e e2e lentos): roda sozinho depois de cada publicação de código. Verde, marca a versão estável ([guia web](guias/web.md#versão-do-jogo)); vermelho, não tira o site do ar, mas **nada novo entra** até o conserto ou o revert ficar verde.
 - **Trava**, antes de todo push de código em `main`: `node tools/completo.mjs trava`. Recusou, não empurra. `--conserto` é só do lote que conserta ou reverte o vermelho.
   - Ela recusa só com o completo do `main` vermelho. O completo roda depois de publicar e nunca é condição antes, nem num ramo.
