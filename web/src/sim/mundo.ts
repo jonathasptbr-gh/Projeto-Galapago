@@ -259,25 +259,24 @@ export class Mundo {
     return true;
   }
 
-  /** A falésia que a reta de `a` a `b` sobe: a altitude do pé, atrás de `a`, e a da crista, além de `b` (unidades). O que passa de `alto` do pé à crista e de `livre` não tem crista: é paredão. */
-  falesiaDe(a: Vec2, b: Vec2, alto: number, livre: number): { pe: number; crista: number } {
+  /** A falésia que a reta de `a` a `b` sobe tem crista ao alcance? A mais alta que `alto`, do pé (atrás de `a`) à crista (além de `b`), e que passa da altitude `livre`, não: é paredão (unidades). */
+  temCrista(a: Vec2, b: Vec2, alto: number, livre: number): boolean {
     const l = distance(a, b), ate = PAREDE_M * this.celulaPx, yb = this.alturaEm(b);
-    if (l < 1e-6) return { pe: yb, crista: yb };
+    if (l < 1e-6) return true;
     const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
-    let crista = yb, pe = yb;
+    let crista = yb;
     for (let d = PASSO_AMOSTRA; ; d += PASSO_AMOSTRA) {
       const p = { x: b.x + ux * d, y: b.y + uy * d };
       crista = Math.max(crista, this.alturaEm(p));
-      if (d > ate || (crista > livre && crista - yb > alto)) return { pe, crista: Infinity };
+      if (d > ate || (crista > livre && crista - yb > alto)) return false;
       if (!this.falesiaEm(p)) break;
     }
     if (crista > livre) for (let d = 0; d <= ate; d += PASSO_AMOSTRA) {
       const p = { x: a.x - ux * d, y: a.y - uy * d };
-      pe = Math.min(pe, this.alturaEm(p));
-      if (crista - pe > alto) return { pe, crista: Infinity };
+      if (crista - this.alturaEm(p) > alto) return false;
       if (!this.falesiaEm(p)) break;
     }
-    return { pe, crista };
+    return true;
   }
 
   /**

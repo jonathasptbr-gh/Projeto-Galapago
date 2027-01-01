@@ -22,6 +22,8 @@ const SUAVIZA_S = 0.12;
 const NEVE_S = 0.12, MEIO_S = 0.15;
 /** Voando, a vista segue o chão embaixo dele neste tempo (s), e no chão alcança o dele neste. Mais alto que isto (m), ela sobe com ele. */
 const VISTA_NO_VOO_S = 0.5, VISTA_NO_CHAO_S = 0.2, VISTA_SOBE_M = 1.85;
+/** Passando disso em tanto, ela vem ao meio da tela: a vista a deixa só a tanto acima (m), aos poucos (s). */
+const VISTA_ALTA_M = 0.3, VISTA_PERTO_M = 0.4, VISTA_CHEGA_S = 0.7;
 
 /** A fundura (m) em que um corpo perde o pé, pelo porte. */
 export const nadoDe = (porte: number): number => PROF_NADO * porte;
@@ -53,8 +55,8 @@ export class CorpoView {
   /** Quanto a neve o ergue, e a altura do meio dele, que a câmera segue (m). */
   private naNeve = 0;
   private meio: number | null = null;
-  /** Voando, o chão embaixo dele, e quanto a vista ainda o atrasa: ela o segue aos poucos (m). */
-  private chaoDaVista: { y: number; resto: number } = { y: 0, resto: 0 };
+  /** Voando, o chão embaixo dele, quanto a vista ainda o atrasa, e a que altura dela ele vai no alto (m). */
+  private chaoDaVista: { y: number; resto: number; folga: number } = { y: 0, resto: 0, folga: VISTA_SOBE_M };
 
   rebasear(dxPx: number, dyPx: number): void {
     this.antes.x -= dxPx;
@@ -90,14 +92,16 @@ export class CorpoView {
       noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.foraDoChao() && !q.naLamina, salto: corpo.pulo(), voo: corpo.voo(), impulso: corpo.impulso(), ar: visto.z / PX + this.solto, chaoEm: this.plano, surgiu: andou === null, folga: q.folga,
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
-    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, meio: this.chaoParaAVista(dt, chaoY, altitude) + this.meio, andou, pousos };
+    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, acima: altitude === null ? 0 : visto.z / PX, meio: this.chaoParaAVista(dt, chaoY, altitude, andou === null) + this.meio, andou, pousos };
   }
 
   /** De onde a câmera conta o meio dele: o chão; no voo, o de baixo aos poucos, sem o perder no alto nem descer com o vale. */
-  private chaoParaAVista(dt: number, chaoY: number, altitude: number | null): number {
-    const v = this.chaoDaVista;
+  private chaoParaAVista(dt: number, chaoY: number, altitude: number | null, surgiu: boolean): number {
+    if (surgiu) this.chaoDaVista = { y: chaoY, resto: 0, folga: VISTA_SOBE_M };
+    const v = this.chaoDaVista, alto = altitude !== null && altitude - chaoY > VISTA_SOBE_M + VISTA_ALTA_M;
+    v.folga += ((alto ? VISTA_PERTO_M : VISTA_SOBE_M) - v.folga) * (1 - Math.exp(-Math.max(dt, 0) / VISTA_CHEGA_S));
     if (altitude === null) v.resto *= Math.exp(-Math.max(dt, 0) / VISTA_NO_CHAO_S);
-    else v.resto = Math.max((v.resto + v.y - chaoY) * Math.exp(-Math.max(dt, 0) / VISTA_NO_VOO_S), altitude - VISTA_SOBE_M - chaoY);
+    else v.resto = Math.max((v.resto + v.y - chaoY) * Math.exp(-Math.max(dt, 0) / VISTA_NO_VOO_S), altitude - v.folga - chaoY);
     if (Math.abs(v.resto) < 1e-3) v.resto = 0;
     v.y = chaoY;
     return chaoY + v.resto;
@@ -113,7 +117,7 @@ export class CorpoView {
     // No salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
     const salto = corpo.saltoDePedra();
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
-    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? altitude - acima : chao.doCorpo(x, z, prof);
+    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? Math.max(altitude, chao.lajes.topo(x, z)) - acima : chao.doCorpo(x, z, prof);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
     this.solto = salto || cai ? Math.max(0, y - ali) : 0;
     const lamina = naLamina && !voa ? chao.lamina(x, z, true) : -Infinity;

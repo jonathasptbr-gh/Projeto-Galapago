@@ -194,9 +194,37 @@ describe('trocar de animal', () => {
       vista = Math.max(vista, agora.meio - comum);
     }
     expect(maisAlta).toBeGreaterThan(5.5);
-    expect(vista).toBeGreaterThan(maisAlta - 2.5);
+    // No alto ela volta ao meio da tela: a vista fica a menos de 1 m dela.
+    expect(vista).toBeGreaterThan(maisAlta - 1);
     expect(corpo.voando()).toBe(false);
     expect(Math.abs(antes.chao - plano)).toBeLessThan(0.01);
+  });
+
+  it.each([0, 2, 3, 4])('pousando na laje da montanha, a garça assenta nela sem afundar nem saltar (a beira a %i m do fim)', (beira) => {
+    const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos), fim = 40 - 16, LAJE = {} as Laje;
+    lugar.chao = () => plano;
+    criatura.aquecer();
+    virar(criatura, 'GARÇA');
+    quadros(60);
+    criatura.comandos.seguir(rota(16));
+    let y = NaN, pousou = false;
+    for (let k = 0; k < 600; k++) {
+      // A simulação não a conhece: só o desenho.
+      const nela = corpo.pos.y / PX < fim + beira + 0.01;
+      Object.assign(lugar, nela ? { laje: LAJE, topo: plano + 0.35 } : { laje: null, topo: -Infinity });
+      lugar.chao = () => (nela ? plano + 0.35 : plano);
+      const voava = corpo.voando();
+      quadro();
+      const ator = criatura.ator(), ali = ator.root.position.y + ator.foot;
+      if (voava) {
+        if (nela) expect(ali, `k ${k}`).toBeGreaterThan(plano + 0.35 - 0.15);
+        expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.12);
+        pousou ||= !corpo.voando();
+      }
+      y = ali;
+    }
+    expect(pousou).toBe(true);
+    expect(y).toBeGreaterThan(plano + 0.34);
   });
 
   it('o barranco que passa embaixo da garça não a faz pular na tela, em qualquer taxa de quadros', () => {

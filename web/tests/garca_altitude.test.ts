@@ -139,6 +139,40 @@ describe('os toques do pulo', () => {
     }
   });
 
+  it.each([0, 3, 6, 10])('sobre o vale de %i m cada pulo também a sobe: o teto conta do chão de onde ela vem', (fundo) => {
+    const q = nova(), m = campo((x) => 20 - rampa(x, 24, 26, fundo) + rampa(x, 44, 46, fundo)), c = criarComandos(() => ({ corpo: q, mundo: m, alvos: [] }));
+    c.seguir(reta(8, 66));
+    let y = 0;
+    for (let t = 0, pulou = -1; t < 20 && q.pos.x / PX < 44; t += DT) {
+      if (q.voando() && q.pos.x / PX > 27 && t - pulou > 0.45) { pulou = t; c.pular(); }
+      q.passo(DT, m, []);
+      y = q.altitude(1) ?? y;
+    }
+    expect(y - 20).toBeGreaterThan(V.teto_m - 0.6);
+    expect(y - 20).toBeLessThan(V.teto_m + 0.3);
+  });
+
+  it.each(['livre', 'trote'] as const)('levada pela direção contra o que a barra, no voo comum e no teto, ela desvia ou desce: nunca para no ar (%s)', (marcha) => {
+    const arvores = (): Mundo => { const m = campo(() => 0); colisoresDe(m).definir('teste', Array.from({ length: 24 }, (_, i) => arvore(30, 12, 28 + i))); return m; };
+    const formas = [() => campo((x) => rampa(x, 30, 31, 12)), () => campo((x, z) => rampa(x + Math.sin(z / 2), 30, 31, 12)), () => campo((x, z) => rampa(x + Math.abs(z - 40) * 0.8, 30, 31, 12)), arvores];
+    for (const [i, forma] of formas.entries()) for (const pula of [false, true]) for (const rumo of [0, 0.1, -0.15]) {
+      const m = forma(), q = nova(8, MEIO - 22 * Math.tan(rumo)), c = criarComandos(() => ({ corpo: q, mundo: m, alvos: [] })), caso = `forma ${i}, pula ${pula}, rumo ${rumo}`;
+      let parada = 0, voou = 0;
+      for (let t = 0, pulou = -1; t < 13; t += DT) {
+        c.dirigir({ x: Math.cos(rumo), y: Math.sin(rumo) }, marcha);
+        if (pula && q.voando() && t - pulou > 0.45) { pulou = t; c.pular(); }
+        q.passo(DT, m, []);
+        if (q.voando()) voou++;
+        parada = q.voando() && q['_vel'] / PX < 0.3 ? parada + DT : 0;
+        expect(parada, caso).toBeLessThan(0.3);
+      }
+      expect(voou, caso).toBeGreaterThan(200);
+      // Solta, ela pousa.
+      for (let t = 0; t < 8 && (!t || q.voando()); t += DT) { c.dirigir({ x: 0, y: 0 }, marcha); q.passo(DT, m, []); }
+      expect(q.voando(), caso).toBe(false);
+    }
+  });
+
   it('planando por cima de uma árvore ela não afunda nela', () => {
     for (let x = 24; x < 44; x += 1.5) {
       const m = campo(() => 0), q = nova();

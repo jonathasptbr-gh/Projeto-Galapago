@@ -2792,7 +2792,13 @@ export class Corpo {
       this._recuar(dt, this._recua, mundo.celulaPx);
       return;
     }
-    const guiada = this._diretaAtiva && !!this._trilho;
+    // No ar não há trilho: ela vai pelo rumo pedido, e volta a ele no chão, na velocidade em que vem.
+    const guiada = this._diretaAtiva && !!this._trilho && !voando;
+    if (voando && this._trilho) {
+      if (this._temTrilha()) this._porTrilho([]);
+      this._trilho.preso = false;
+      this._velLivre = this._vel;
+    }
     if ((this._diretaAtiva && !(guiada && this.puloAuto)) || this._perseguindo) { if (this._naPonte?.passos) this._largarTravessia(false); }
     else if (!this._naPonte && !this.foraDoChao()) this._subirNaPedra(this._pedraSob(this.pos));
     if (guiada) this._avancarGuiada(dt, mundo, alvos);
@@ -2885,7 +2891,7 @@ export class Corpo {
     const y = this._voo.altitude - RENTE_M, yb = mundo.alturaEm(b), falta = yb - y;
     if (falta > 0 && (this._voo.pousando || falta > (SUBIDA * distance(this.pos, b)) / mundo.celulaPx)) return false;
     if (falta <= 0 && yb <= mundo.alturaEm(a)) return true;
-    return mundo.falesiaDe(a, b, this._voo.alcanca, Math.max(y, this._voo.alcancaAte)).crista < Infinity;
+    return mundo.temCrista(a, b, this._voo.alcanca, Math.max(y, this._voo.alcancaAte));
   }
 
   /** Voando, ela passa por cima do colisor? Da árvore, só se já vai acima da copa. */

@@ -731,7 +731,7 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     expect(v.velocidade(DT, 3.4, null)).toBeLessThan(5);
   });
 
-  it('com a tecla firme contra uma árvore ela desvia, voando, e segue no rumo pedido, sem parar no ar', () => {
+  it.each(['trote', 'livre'] as const)('com a direção firme contra uma árvore ela desvia, voando, e segue no rumo pedido, sem parar no ar (%s)', (marcha) => {
     const { mundo } = chaoEmVolta(118, 64, 7), px = mundo.celulaPx;
     let desvios = 0;
     for (let k = 0; k < 40; k++) {
@@ -739,7 +739,7 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
       if (mundo.bloqueio(mundo.celulaDe(de), SUPERFICIE) || mundo.falesiaEm(de) || colisoresDe(mundo).perto(de, de, px).some((o) => distanciaAoEixo(de, o) < o.raio + 0.4 * px)) continue;
       q.pos = { ...de };
       for (let t = 0, parada = 0; t < 6; t += DT) {
-        c.dirigir({ x: Math.cos(k * 2.4), y: Math.sin(k * 2.4) }, 'trote');
+        c.dirigir({ x: Math.cos(k * 2.4), y: Math.sin(k * 2.4) }, marcha);
         q.passo(DT, mundo, []);
         if (q.pos.x < 9 * px || q.pos.y < 9 * px || q.pos.x > (mundo.largura - 9) * px || q.pos.y > (mundo.largura - 9) * px) break;
         parada = q.voando() && q['_vel'] / px < 0.3 ? parada + DT : 0;

@@ -21,7 +21,7 @@ afterEach(() => { VISTA_LARGA.aMais = 0; });
 /** A câmera num chão raso de altura `chao`, com ela no meio da janela. */
 function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corpo) {
   const lidos: { x: number; z: number }[] = [], lidosNoRaio: typeof lidos = [], relevo = { edicoes: 0 };
-  const estado = { relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
+  const estado = { acima: 0, relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
   const corpo = (dela_ ?? { pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), porte: 1, traco: [], tracoT: 0, totalTraco: () => 0, emTravessia: () => false }) as Pick<Corpo, 'pos' | 'olhar' | 'porte' | 'traco' | 'tracoT' | 'totalTraco' | 'emTravessia'>;
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
@@ -42,7 +42,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   const dela = (andou: VistaDela['andou'] = { x: 0, z: 0 }): VistaDela => {
     const l = jogo.chao.local(corpo.pos);
     const chao = estado.relevo(l.x, l.y);
-    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, meio: chao + 0.55, andou, pousos: [] };
+    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, acima: estado.acima, meio: chao + 0.55 + estado.acima, andou, pousos: [] };
   };
   const q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
   function quadros(n: number, andou?: VistaDela['andou']): void {
@@ -78,7 +78,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   }
   const l = dela();
   camera.focar(l.x, 0.55, l.z);
-  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l };
+  return { estado, camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l };
 }
 
 describe('a câmera', () => {
@@ -370,6 +370,27 @@ describe('a câmera', () => {
     const deLado = camera.pegada(new THREE.Vector3(1, 1, 0))!;
     expect(deLado.x1).toBeCloseTo(aPino.x1 + 15, 6);
     expect([deLado.x0, deLado.z0, deLado.z1]).toEqual([aPino.x0, aPino.z0, aPino.z1]);
+  });
+});
+
+describe('quem voa alto', () => {
+  it.each([0, -5, 3])('no caminho, a vista sobe com ele e não desce com o chão de lá (a %i m)', (la) => {
+    const { estado, camera, corpo, quadros, rota, l } = montar((_x, z) => (z < ORIGEM.y + 38 ? la : 0));
+    camera.zoom(14);
+    estado.acima = 6;
+    rota(corpo.pos.x, corpo.pos.y - 20 * PX);
+    quadros(240);
+    expect(camera.rig.focus.y).toBeGreaterThan(l.meio + 6 - 0.3);
+    expect(camera.rig.focus.y).toBeLessThan(l.meio + 6 + 0.3);
+  });
+
+  it('a silhueta olha onde ele está, não o chão embaixo', () => {
+    const { estado, silhueta, editar, quadros, l } = montar();
+    // Um muro de 3 m do lado da câmera o taparia no chão.
+    editar((_x, z) => (z > l.z + 1 && z < l.z + 6 ? 3 : 0));
+    estado.acima = 6;
+    quadros(120);
+    expect(silhueta.acesa()).toBe(0);
   });
 });
 

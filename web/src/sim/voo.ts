@@ -167,7 +167,7 @@ export class Voo {
   subir(): boolean {
     if (!this.voando || this.pouso || !this.d) return false;
     const y = this.altitude;
-    this.ate = Math.max(y, Math.min(this.chao + this.d.teto_m, Math.max(y, this.ate ?? y) + this.d.degrau_m));
+    this.ate = Math.max(y, Math.min(Math.max(this.chao, this.nivel) + this.d.teto_m, Math.max(y, this.ate ?? y) + this.d.degrau_m));
     this.bateu = 0;
     this.jeito = 'empina';
     return true;
@@ -249,7 +249,7 @@ export class Voo {
 
   private pousar(dt: number, p: PedidoDeVoo, longo: number): void {
     const resta = Math.min(p.falta ?? Infinity, longo), fim = p.falta === null ? p.chao : p.fim(), alta = this.d!.cruza_m[1];
-    this.pouso ??= { de: this.altitude - fim, sobe: this.sobe, vel: p.vel, longo: Math.max(resta, TOCA_M + 0.1), rampa: Math.max(TOCA_M + 0.1, Math.min(resta, this.rampa(p.vel, this.altitude - fim))), resta, t: 0 };
+    this.pouso ??= { de: this.altitude - fim, sobe: this.sobe, vel: Math.min(p.vel, this.pede), longo: Math.max(resta, TOCA_M + 0.1), rampa: Math.max(TOCA_M + 0.1, Math.min(resta, this.rampa(p.vel, this.altitude - fim))), resta, t: 0 };
     this.ate = null;
     const o = this.pouso;
     o.t += dt;
