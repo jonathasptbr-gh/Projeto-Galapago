@@ -147,6 +147,17 @@ describe('a árvore no mapa do fogo', () => {
     for (const g of [f, novo]) for (const [x, z] of g === f ? [[20.5, 20.5]] : [[20.5, 20.5], [60.5, 60.5]]) while (!g.por(x, z, cova, () => arvore(x, z)));
     expect(f.dados).toEqual(novo.dados);
   });
+  it('duas crateras seguidas, com a vizinha ainda por voltar, não deixam folha do chão de antes', () => {
+    for (const meio of [0, 5]) {
+      const f = new FolhagemEmChamas(80, 80, [0, 0]), novo = new FolhagemEmChamas(80, 80, [0, 0]), uma = (x: number): number => (x < 36 ? -2 : 0), duas = (x: number): number => (x < 36 ? -2 : x > 46 ? 1.5 : 0), A = 39.5, B = 43.5;
+      posta(f, A, 40.5); posta(f, B, 40.5);
+      f.relevo(uma);
+      for (let i = 0; i < meio; i++) f.por(A, 40.5, uma, () => arvore(A, 40.5));
+      f.relevo(duas);
+      for (const g of [f, novo]) for (const x of [A, B]) while (!g.por(x, 40.5, duas, () => arvore(x, 40.5)));
+      expect(f.dados, `${meio} passos`).toEqual(novo.dados);
+    }
+  });
   it('a copa larga sobe inteira à placa, com o chão dela, e se limpa quando apaga', () => {
     const f = fogoFalso(), larga = (x: number, z: number): ArvoreDesenhada => ({ ...arvore(x, z), largura: 3.4 }), c = new CampoDaChama(80, 80, [0, 0]), m = new MapaDoVolume(80, 80, [0, 0], 0), solo = new ChaoDaChama(80, 80, [0, 0], () => 3), gpu = new Float32Array(m.copa.length), chaoGpu = new Float32Array(m.copa.length);
     f.acender(40, 40, 0);

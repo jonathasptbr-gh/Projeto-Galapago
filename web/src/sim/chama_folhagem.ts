@@ -55,6 +55,8 @@ export class FolhagemEmChamas {
   /** O mapa inteiro é outro: a janela andou. */
   inteiro = false;
   private readonly postas = new Map<string, Posta>();
+  /** O que deixou pontos no mapa e saiu sem limpar, com o chão em que estava (`null`: entrou só em parte). */
+  private readonly restos = new Map<string, Float32Array | null>();
   private obra: { readonly nome: string; readonly passos: Generator<undefined, Posta>; andou: boolean } | null = null;
 
   constructor(celulas: number, fileiras: number, private origem: readonly [number, number]) {
@@ -66,11 +68,11 @@ export class FolhagemEmChamas {
   mudar(origem: readonly [number, number]): void {
     const V = VOXEIS_POR_METRO, { W, H, dados, postas } = this, dx = (origem[0] - this.origem[0]) * V, dz = (origem[1] - this.origem[1]) * V;
     this.origem = origem;
-    this.obra = null;
+    this.pararObra();
     this.mudou.length = 0;
     if (!dados.length) return;
     this.inteiro = true;
-    if (dx % 1 || dz % 1 || Math.abs(dx) >= W || Math.abs(dz) >= H) { dados.fill(0); postas.clear(); return; }
+    if (dx % 1 || dz % 1 || Math.abs(dx) >= W || Math.abs(dz) >= H) { dados.fill(0); postas.clear(); this.restos.clear(); return; }
     const x0 = Math.max(0, -dx), x1 = Math.min(W, W - dx);
     for (let k = 0; k < CAMADAS; k++) for (let n = 0; n < H; n++) {
       const z = dz < 0 ? H - 1 - n : n, para = (k * H + z) * W * 2;
@@ -81,29 +83,39 @@ export class FolhagemEmChamas {
     }
     for (const nome of postas.keys()) {
       const [x, z] = nome.split(',').map(Number), a = (x - origem[0]) * V, b = (z - origem[1]) * V;
-      if (a < R || b < R || a > W - R || b > H - R) postas.delete(nome);
+      if (a < R || b < R || a > W - R || b > H - R) this.tirar(nome);
     }
   }
 
   /** O chão mudou: a árvore que está nele sai e entra de novo, e com ela as que dividem o lugar. */
   relevo(chaoEm: (x: number, z: number) => number): void {
-    const todas: [string, Posta | null][] = [...this.postas];
     // A que entrava sai também: o que ela já pôs foi pelo chão de antes.
-    if (this.obra) todas.push([this.obra.nome, null]);
-    this.obra = null;
-    const postas = todas.map(([nome, p]) => { const [x, z] = nome.split(',').map(Number), [ix, iz] = this.meio(x, z); return { nome, ix, iz, muda: !p || this.chaoDela(ix, iz, chaoEm).some((v, i) => Math.abs(v - p.chao[i]) > 0.05) }; });
-    for (const m of postas) {
+    this.pararObra();
+    const todas = [...this.restos, ...[...this.postas].map(([nome, p]) => [nome, p.chao] as const)].map(([nome, antes]) => { const [x, z] = nome.split(',').map(Number), [ix, iz] = this.meio(x, z); return { nome, ix, iz, muda: !antes || this.chaoDela(ix, iz, chaoEm).some((v, i) => Math.abs(v - antes[i]) > 0.05) }; });
+    for (const m of todas) {
       if (!m.muda) continue;
       const q = this.quadrado(m.ix, m.iz), [x0, z0, w, h] = q;
       for (let k = 0; k < CAMADAS; k++) for (let z = z0; z < z0 + h; z++) this.dados.fill(0, ((k * this.H + z) * this.W + x0) * 2, ((k * this.H + z) * this.W + x0 + w) * 2);
-      this.mudou.push(q);
-      for (const p of postas) if (Math.abs(p.ix - m.ix) < L && Math.abs(p.iz - m.iz) < L) this.postas.delete(p.nome);
+      if (w > 0 && h > 0) this.mudou.push(q);
+      for (const p of todas) if (Math.abs(p.ix - m.ix) < L && Math.abs(p.iz - m.iz) < L) this.tirar(p.nome);
     }
+    for (const m of todas) if (m.muda) this.restos.delete(m.nome);
+  }
+
+  private tirar(nome: string): void {
+    const p = this.postas.get(nome);
+    if (p) this.restos.set(nome, p.chao);
+    this.postas.delete(nome);
+  }
+
+  private pararObra(): void {
+    if (this.obra) this.restos.set(this.obra.nome, null);
+    this.obra = null;
   }
 
   /** Começa uma volta pelas árvores que ardem: a que entrava e já não é pedida (apagou, caiu) deixa a vez às outras. */
   volta(): void {
-    if (this.obra && !this.obra.andou) this.obra = null;
+    if (this.obra && !this.obra.andou) this.pararObra();
     if (this.obra) this.obra.andou = false;
   }
 
@@ -123,6 +135,7 @@ export class FolhagemEmChamas {
     if (!r.done) return undefined;
     this.obra = null;
     this.postas.set(nome, r.value);
+    this.restos.delete(nome);
     return r.value;
   }
 

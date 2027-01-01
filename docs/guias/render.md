@@ -49,7 +49,7 @@ No Natural, chama com volume (aprovada pelo operador); no Artístico, lâminas (
 - **A marcha** (`chama_volume.ts`): caixas em volta do que arde dizem de onde a onde cada raio anda; fora delas não há custo. Cada raio anda em até 32 passos por um ruído que sobe, e para quando a chama fecha. O vento deita a língua, mas a da árvore fica presa a ela.
 - **Altura: a do que queima** (operador), em escada: grama baixa, grama alta, arbusto, folha, madeira. Quanto a língua passa de cada um está só em `dados/chama.json`. Espécie nova entra em `ARVORE_M` ou `POR_RAIO`.
 - **Árvore:** o fogo sobe pela casca, toma a folha em **tufos** e acaba com ela; a madeira arde até quase o fim. A copa segue copa (operador): a folha da frente tapa a chama de trás.
-- **Arbusto e mato rasteiro:** arde à vista enquanto fere (operador), também o pequeno e sozinho: uma língua certa no meio, sem vãos.
+- **Arbusto e mato rasteiro:** arde à vista enquanto fere (operador), também o pequeno e sozinho: duas a quatro línguas, a do meio sempre alta, com a planta à vista entre elas.
 - **Base no chão** (operador): contínua no capim, seguindo o calor do mundo (`CampoDaChama`), sem emenda entre células. Tronco, copa e carvão não têm base.
 - **A camada**, com 1/`FATOR_DA_CHAMA` do lado da tela, vem **depois** do passe final, que amarelava o miolo: recorta pela profundidade da cena, repete a névoa (`nevoa`) e soma o clarão. O alvo da tela corta número negativo: escurecer é pelo alfa (`uToma`).
 - **Fumaça:** anda com o vento da [regra](clima.md#fogo) (`leva_ms`). A do fogo nasce **entre as línguas**, rala na frente da chama; a **alta** fica depois. A **rasteira** nasce em volta do foco da câmera (`CASAS`), onde a da regra está (`REGRA_VISTA`) e nenhuma cobre (`VAO`).

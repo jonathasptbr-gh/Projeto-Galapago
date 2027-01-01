@@ -90,6 +90,7 @@ const int N = 32;
 const float CORPO = 14.0, VAPOR = 1.1; // quanto tapam, por metro
 float sv(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // O fogo num ponto: negativo fora, até 1 no miolo. \`alto\`: 0 no pé, 1 na ponta.
+float cheio = 1.0; // no arbusto a chama é rala: a planta se vê no meio dela
 float dobra = 0.0; // claro nas cristas, escuro entre elas
 float vapor = 0.0; // o véu de fogo em volta do corpo: ralo, sobe mais alto e se desfia
 bool tapada = false; // atrás da folha que se vê: ali a chama dela não passa por cima
@@ -106,6 +107,7 @@ float forma(vec3 p, out float alto) {
   y = p.y - chao;
   float solto = m.b;
   // A beira do fogo é funda logo: devagar, o cordão viraria um rolo mole.
+  cheio = 1.0 - 0.75 * m.a;
   m.b *= sv(0.02, 0.42, m.b);
   // Ar sem fogo: nem lê o resto, e o raio anda mais depressa.
   alto = vapor = 0.0;
@@ -120,22 +122,23 @@ float forma(vec3 p, out float alto) {
   if (!embaixo && !planta) return -0.5;
   // As línguas: picos largos que nascem, sobem e somem no lugar; entre eles o fogo é baixo, mas não acaba.
   // A chama baixa tem língua fina: larga como a da alta, leria como massa.
-  float rasa = sv(1.5, 0.5, m.g) * (1.0 - m.a), fino = 1.0 + 0.7 * rasa;
+  float rasa = sv(1.5, 0.5, m.g) * (1.0 - m.a), fino = 1.0 + 0.7 * rasa + 1.6 * m.a, noChao = embaixo ? rasa : 0.0;
   vec4 l = texture(t3, vec3(q.x * fino, uT * 0.55, q.y * fino) / 1.9 + vec3(0.37, 0.0, 0.11));
-  float pico = sv(0.36, 0.74, mix(l.a, l.b * 0.6 + l.a * 0.4, sv(0.5, 1.5, m.g)));
+  float pico = sv(0.36 + 0.1 * noChao, 0.74 + 0.08 * noChao, mix(l.a, l.b * 0.6 + l.a * 0.4, sv(0.5, 1.5, m.g)));
   // A beira do fogo é falha: focos pegados e soltos, com vãos entre eles; o meio segue cheio.
   // No arbusto não há vãos, e alguma língua está sempre alta: o pequeno, sozinho, sumiria.
   m.b = max(0.0, m.b - 0.95 * (1.0 - m.a) * sv(1.0, 0.5, solto) * sv(0.62, 0.34, l.g * 0.7 + l.a * 0.3));
-  pico = max(pico, (0.68 + 0.32 * sv(0.25, 0.75, l.a)) * m.a);
+  pico = mix(pico, max(0.12 + 0.95 * sv(0.42, 0.64, l.a), 0.9 * sv(0.9, 1.0, m.a)), m.a);
   pico *= 1.0 - 0.55 * rasa * sv(0.6, 0.3, w.g);
-  float H = m.g * (0.1 + 0.93 * pico * pico);
+  // Poucas pontas altas sobre um fogo baixo: todas iguais, leriam como grumos.
+  float H = m.g * (0.1 + 0.93 * pico * pico * mix(1.0, pico, rasa)) * (1.0 + 0.2 * rasa);
   // Fios em pé: finos de lado, compridos para cima, e correm para o alto.
   float n = texture(t3, vec3(q.x * fino, p.y * 0.2 - sobe * 0.5, q.y * fino) / 1.7 + w.brg * 0.16).a - 0.5;
   dobra = n * 0.9 + (w.b - 0.5) * 0.35 - 0.5 * rasa * (0.62 - pico * (0.55 + 0.9 * w.g));
   alto = y / H;
   // No alto a língua se parte: onde a nuvem que sobe é rala, abre um vão, e a ponta segue solta até sumir.
   float sobeN = clamp(alto, 0.0, 1.3), parte = sv(0.45, 1.0, alto) * sv(0.52, 0.34, w.b);
-  float d = m.b * (1.02 - alto * (0.62 + 0.24 * alto)) - 0.14 + n * (0.5 + 1.5 * sobeN + 0.7 * m.a) * m.b - 0.55 * parte;
+  float d = m.b * (1.02 - alto * (0.74 + 0.2 * rasa + 0.24 * alto)) - 0.14 + n * (0.5 + 1.5 * sobeN + 0.7 * m.a) * m.b - 0.55 * parte;
   d = min(d, (y + 0.12) * 5.0) - sv(0.7, 0.98, y / m.g); // A mais alta também acaba em ponta, e não no teto do mapa.
   if (!embaixo) d = -0.5;
   else {
@@ -191,7 +194,7 @@ void main() {
       if (!fumou && t > fundoS) { Cf = C; Af = A; Df = D; fumou = true; }
       tapada = t * porM > cenaPerto * porM + 0.1;
       float alto, d = forma(a + dir * (t - da), alto), anda = d > -0.1 || vapor > 0.0 ? passo : max(passo * 1.5, 0.6 * pula / porM);
-      float corpo = CORPO * sv(0.0, 0.4, d), ralo = VAPOR * vapor * (1.0 - sv(0.0, 0.2, d)), junto = corpo + ralo;
+      float corpo = CORPO * cheio * sv(0.0, 0.4, d), ralo = VAPOR * vapor * (1.0 - sv(0.0, 0.2, d)), junto = corpo + ralo;
       if (junto + antes > 0.0) {
         // A média com o passo de antes: sem ela a entrada do raio deixaria curvas de nível.
         float k = (1.0 - exp(-0.5 * (junto + antes) * andou * porM)) * (1.0 - A) * sv(1.4, 4.0, t), h = clamp(alto, 0.0, 1.0);

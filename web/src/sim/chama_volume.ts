@@ -111,7 +111,7 @@ export class MapaDoVolume {
       // Longe de qualquer calor não há o que entortar.
       if (!this.perto(campo, cx, cz)) continue;
       const tx = cx - 0.5 + this.entorta(a, b, 0), tz = cz - 0.5 + this.entorta(a, b, 1), q = macio(campo.macio, tx, tz), h = Math.max(macio(campo.alta, tx, tz), 0.2);
-      baixo[p + 1] = (h + passaDaChama('grama', h)) * (0.4 + 0.6 * smoothstep(0.1, 0.75, q));
+      baixo[p + 1] = (h + passaDaChama('grama', h)) * (0.65 + 0.35 * smoothstep(0.1, 0.75, q));
       baixo[p + 2] = smoothstep(0.08, 0.5, macio(campo.base, tx, tz)) * (0.45 + 0.55 * smoothstep(0.1, 0.7, q));
     }
   }
@@ -136,7 +136,7 @@ export class MapaDoVolume {
     this.emVolta(c.x, c.z, raio, (p, d) => {
       const k = 1 - smoothstep(0.15, 1, d);
       baixo[p] ||= c.y - yBase;
-      baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.15 + 0.85 * k * k));
+      baixo[p + 1] = Math.max(baixo[p + 1], c.sobe * (0.4 + 0.6 * k));
       baixo[p + 2] = Math.max(baixo[p + 2], c.baixo * k);
       baixo[p + 3] = Math.max(baixo[p + 3], k);
     });
