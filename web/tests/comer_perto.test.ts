@@ -6,7 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PoseDoCorpo } from '../src/pose_corpo';
 import { colisoresDe } from '../src/sim/contato';
 import { INTERAGIR } from '../src/sim/interagir';
-import { distance, type Vec2, v2 } from '../src/sim/vec';
+import { add, distance, type Vec2, v2 } from '../src/sim/vec';
+import { LADEIRA_M } from '../src/sistemas/interacao';
 import { montarLobo } from '../src/world_gen';
 import { DT, Mesa } from './apoio/mesa';
 
@@ -61,8 +62,8 @@ describe('come de perto', () => {
   });
 
   it('na encosta, para cima e para baixo', () => {
-    // `alto` é do chão da fruta; o alcance se conta do chão dela.
-    const longe = [0.4, -0.4].flatMap((s) => [0.05, 0.3, 0.55].map((alto) => bocada(1, 0, alto, s).boca));
+    // `alto` é do chão da fruta, como na conta de `sistemas/interacao`.
+    const longe = [0.4, 0.2, -0.2, -0.4].flatMap((s) => [0.05, 0.3, COMER.alto_m - Math.max(0, LADEIRA_M * Math.tan(s))].flatMap((alto) => [0.7, 1, 1.3].map((d) => bocada(d, 0, alto, s).boca)));
     expect(Math.max(...longe)).toBeLessThan(LONGE_M);
   });
 
@@ -70,29 +71,49 @@ describe('come de perto', () => {
     expect(bocada(COMER.boca_m, 0, 0.5).andou).toBe(0);
   });
 
-  /** Os passos dela até a fruta a `d` m, no rumo `rumo`, com `arvore` em pé a tantos m no mesmo rumo. */
-  function passos(d: number, rumo: number, arvore?: number) {
+  /** Os passos dela até a fruta a `d` m, no rumo `rumo`, com `arvore` em pé a tantos m no mesmo rumo e `ao` m para o lado. `oferece`: ela disse antes que chega lá. */
+  function passos(d: number, rumo: number, arvore?: number, ao = 0) {
     const m = new Mesa(), de = { ...m.corpo.pos }, ir = (r: number): Vec2 => v2(de.x + Math.cos(rumo) * r * PX, de.y + Math.sin(rumo) * r * PX);
-    if (arvore !== undefined) colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: ir(arvore), b: ir(arvore), raio: 0.25 * PX, altura: 5 }]);
+    const tronco = add(ir(arvore ?? 99), v2(-Math.sin(rumo) * ao * PX, Math.cos(rumo) * ao * PX));
+    if (arvore !== undefined) colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: tronco, b: tronco, raio: 0.25 * PX, altura: 5 }]);
+    const oferece = m.comandos.alcanca('comer', ir(d));
     m.comandos.interagir('comer', { ...ir(d), alto: 0.3 });
     let deLado = 0, perto = Infinity;
-    for (let k = 0; k < 240 && !m.eventos.includes('fez:comer'); k += 1) {
+    for (let k = 0; k < 240 && (!k || m.corpo.fazendo()); k += 1) {
       const { pos, olhar } = m.corpo, x = pos.x, y = pos.y;
       m.quadro();
       const dx = m.corpo.pos.x - x, dy = m.corpo.pos.y - y, l = Math.hypot(dx, dy);
       if (l > 1e-6) deLado = Math.max(deLado, Math.abs(dx * olhar.y - dy * olhar.x) / l);
-      if (arvore !== undefined) perto = Math.min(perto, distance(m.corpo.pos, ir(arvore)) / PX);
+      if (arvore !== undefined) perto = Math.min(perto, distance(m.corpo.pos, tronco) / PX);
     }
-    expect(m.eventos).toContain('fez:comer');
-    return { deLado, perto };
+    expect(m.corpo.fazendo()).toBeNull();
+    return { deLado, perto, oferece, comeu: m.eventos.includes('fez:comer'), boca: Math.abs(distance(m.corpo.pos, ir(d)) / PX - COMER.boca_m) };
   }
 
   it('ela só anda de frente ou de costas para a fruta, de qualquer rumo', () => {
-    for (let k = 0; k < 8; k++) for (const d of [0.15, 0.4, 1.2]) expect(passos(d, (k * Math.PI) / 4).deLado, `${k} ${d}`).toBeLessThan(0.3);
+    for (let k = 0; k < 8; k++) for (const d of [0.15, 0.4, 1.2]) {
+      const p = passos(d, (k * Math.PI) / 4);
+      expect(p.deLado, `${k} ${d}`).toBeLessThan(0.3);
+      expect(p).toMatchObject({ oferece: true, comeu: true });
+    }
   });
 
-  it('a árvore no meio, ou atrás quando ela recua, a segura: não a atravessa, e come dali', () => {
-    expect(passos(1.6, 0.7, 0.9).perto).toBeGreaterThan(0.4);
-    expect(passos(0.1, 0, -0.55).perto).toBeGreaterThan(0.4);
+  it('a árvore no meio, ou atrás quando ela recua, a segura: não a atravessa, não oferece e não come de longe', () => {
+    for (const p of [passos(1.6, 0.7, 0.9), passos(0.1, 0, -0.55)]) {
+      expect(p.perto).toBeGreaterThan(0.4);
+      expect(p).toMatchObject({ oferece: false, comeu: false });
+    }
+  });
+
+  it('com a árvore em qualquer lugar por perto, o que ela oferece ela come, e com a boca na fruta', () => {
+    let come = 0, nega = 0;
+    for (const d of [0.3, 0.9, 1.3, 1.7]) for (const arvore of [-0.6, 0.5, 0.8, 1.1, 1.4, 1.7]) for (const ao of [0, 0.2, 0.4, 0.6]) {
+      const p = passos(d, 0.4, arvore, ao);
+      if (p.comeu) expect(p.boca, `${d} ${arvore} ${ao}`).toBeLessThan(0.31);
+      if (!p.oferece) { nega++; continue; }
+      expect(p.comeu, `${d} ${arvore} ${ao}`).toBe(true);
+      come++;
+    }
+    expect(Math.min(come, nega)).toBeGreaterThan(10);
   });
 });

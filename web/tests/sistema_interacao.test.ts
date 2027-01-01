@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atualizarFrutos, comidaAoAlcance, criarCamadasFruto, devolverComidos } from '../src/frutos_view';
+import { colisoresDe } from '../src/sim/contato';
 import { fenologiaDe, pontosDoFruto } from '../src/sim/frutos';
 import { INTERAGIR } from '../src/sim/interagir';
 import { v2 } from '../src/sim/vec';
@@ -16,7 +17,7 @@ afterEach(() => {
 });
 
 /** Ela num chão raso, com uma moita de frutos baixos à direita, em outro lugar do mundo e com o chunk deslocado. */
-function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
+function montar({ fruta = true, cogumelo = false, longe = false, solo = (_dx: number): number => 0, arvore = false } = {}) {
   abrirPagina();
   const m = new Mesa(), origem = { x: 160, y: -320 }, chunk = new THREE.Group(), base = m.corpo.pos.x / PX;
   const pontos: number[] = [];
@@ -25,6 +26,7 @@ function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
   if (longe) pontosDoFruto({ especie: 'macieira', ancoras, x: 6, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   if (cogumelo) pontosDoFruto({ especie: COGUMELO, ancoras: ancoras.map(([x, , z]) => [x, 0.1, z]), x: 4, z: 6, y: 0, giro: 0, escala: [1, 1, 1] }, () => 0, null, pontos);
   chunk.position.set(origem.x + base + 0.9 - 4, 0, origem.y + m.corpo.pos.y / PX - 6);
+  if (arvore) { const p = v2(m.corpo.pos.x + 0.65 * PX, m.corpo.pos.y); colisoresDe(m.mundo).definir('flora', [{ tipo: 'arvore', a: p, b: p, raio: 0.35 * PX, altura: 5 }]); }
   const camadas = fruta ? criarCamadasFruto(new Float32Array(pontos), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()) : [];
   for (const c of camadas) chunk.add(c.malha);
   chunk.updateMatrixWorld(true);
@@ -34,7 +36,7 @@ function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
     criatura: { corpo: m.corpo, comandos: m.comandos, nado: () => 1 }, caminho: { gesto: () => m.caminho }, camera: { rig: { camera } },
     chao: {
       cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }), px: (x: number, z: number) => v2((x - origem.x) * PX, (z - origem.y) * PX),
-      doCorpo: () => 0,
+      doCorpo: (x: number) => solo(x - origem.x - m.corpo.pos.x / PX),
     },
   } as unknown as Jogo;
   const interacao = criarInteracao(jogo);
@@ -72,6 +74,26 @@ function montar({ fruta = true, cogumelo = false, longe = false } = {}) {
 }
 
 describe('a interação', () => {
+  it('a fruta atrás do tronco não se come nem com o dedo em cima dela; sem o tronco, sim', () => {
+    for (const arvore of [false, true]) {
+      const j = montar({ arvore }), longe = j.perto().sort((a, b) => b.d - a.d)[0];
+      expect(longe.d).toBeGreaterThan(1);
+      j.m.descer(j.naTela(longe));
+      j.rodar(1.2);
+      expect(j.comido(longe), `${arvore}`).toBe(!arvore);
+      j.soltar();
+    }
+  });
+
+  it('na ladeira, a fruta alta demais para a boca não tem ícone: conta o chão embaixo dela e o de onde ela vem', () => {
+    const oferta = (solo: (dx: number) => number): string | null => { const j = montar({ solo }), o = j.interacao.oferta(); expect(j.perto().length).toBeGreaterThan(3); j.soltar(); return o; };
+    expect(oferta(() => 0)).toBe('comer');
+    // `dx`: metros dela para o lado da moita; as frutas começam a 0,16.
+    expect(oferta((dx) => (dx > 0.1 ? -1.1 : 0))).toBeNull();
+    expect(oferta((dx) => (dx < -0.001 ? -1.1 : 0))).toBeNull();
+    expect(oferta((dx) => (dx > 0.1 ? 2 : 0))).toBeNull();
+  });
+
   it('perto da fruta, o ícone é comer e só o alvo acende; andando a passo inteiro, apaga', () => {
     const j = montar();
     expect(j.interacao.oferta()).toBe('comer');

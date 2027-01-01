@@ -82,7 +82,9 @@ export class CorpoView {
     antes.x = visto.x;
     antes.y = visto.y;
     this.marcha += (velPx - this.marcha) * (1 - Math.exp(-Math.max(dt, 0) / SUAVIZA_S));
-    ator.setMarcha(andando ? ritmoDoLobo(clipe, this.marcha / PX / inclinacao.noPlano) : 1);
+    // Recuando para pôr a boca na fruta, o clipe roda ao contrário.
+    const recua = corpo.fazendo() !== null && andou !== null && andou.x * corpo.olhar.x + andou.z * corpo.olhar.y < 0;
+    ator.setMarcha(andando ? ritmoDoLobo(clipe, this.marcha / PX / inclinacao.noPlano) * (recua ? -1 : 1) : 1);
     ator.mixer.update(dt);
     pose.aplicar(ator.root);
     // As patas logo depois do mixer: o pouso e a trava, com os ossos já presos para o render e para quem os ler depois.

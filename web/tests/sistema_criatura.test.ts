@@ -467,6 +467,18 @@ describe('o clipe e as patas dela', () => {
     expect(presa.medido).toBeLessThan(0.7 * solta.medido);
   });
 
+  it('recuando para pôr a boca na fruta, o clipe de andar roda ao contrário; indo até ela, para a frente', () => {
+    for (const [d, sinal] of [[0.1, -1], [1.3, 1]]) {
+      const { criatura, marchas, nascer, quadros } = montar(), corpo = nascer(), { pos, olhar } = corpo;
+      quadros(1);
+      const de = marchas.length;
+      criatura.comandos.interagir('comer', { x: pos.x + olhar.x * d * PX, y: pos.y + olhar.y * d * PX, alto: 0.3 });
+      quadros(8);
+      expect(corpo.fazendo()?.quanto).toBe(0);
+      expect(marchas.slice(de + 2).map(Math.sign), `${d}`).toEqual(marchas.slice(de + 2).map(() => sinal));
+    }
+  });
+
   it('a velocidade medida chega a 63 % em 0,12 s', () => {
     const { criatura, marchas, nascer } = montar(), corpo = nascer(), q: Quadro = { real: 0.12, dt: 0.12, tempo: 0, calendario: 0, agora: 0 };
     let y = 40 * PX;

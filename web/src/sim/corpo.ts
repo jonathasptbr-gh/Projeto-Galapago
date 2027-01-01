@@ -111,6 +111,8 @@ const DEPRESSA_X = 1.5, DEPRESSA_FICA = 1.25;
 const DE_FRENTE = 0.98;
 /** A esta distância da boca (m), o alvo já está nela. */
 const NA_BOCA_M = 0.1;
+/** Com algo no caminho, ainda se faz dali com o alvo até isto (m) da boca; e até quanto se oferece, com folga para o passo a passo parar mais cedo. */
+const LONGE_DA_BOCA_M = 0.3, LONGE_OFERECE_M = 0.2;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
@@ -1696,16 +1698,30 @@ export class Corpo {
     this._fazendo = null;
   }
 
-  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada, faz dali. */
+  /** Quanto ela anda (px) até a boca ficar no alvo; negativo, recua. */
+  _faltaAteABoca(alvo: Vec2, ela: DefsFazer, px: number): number {
+    return distance(alvo, this.pos) - ela.boca_m * this.porte * px;
+  }
+
+  /** Dá para levar a boca até o alvo andando reto, sem tronco, pedra nem paredão no meio? */
+  levaABoca(alvo: Vec2, ela: DefsFazer, mundo: Mundo): boolean {
+    const px = mundo.celulaPx, ate = sub(alvo, this.pos), dir = length(ate) > 0.5 ? normalized(ate) : this.olhar;
+    const fim = add(this.pos, mul(dir, this._faltaAteABoca(alvo, ela, px)));
+    return distance(this._mundoDoPasso(mundo).limitarSegmento(this.pos, fim, SUPERFICIE), fim) <= LONGE_OFERECE_M * px;
+  }
+
+  /** De frente para o alvo, dá os passos que faltam, ou os que sobram, até a boca ficar nele. Devolve se ainda está a caminho; barrada longe dele, desiste. */
   _chegar(alvo: Vec2, ela: DefsFazer, dt: number, mundo: Mundo): boolean {
-    const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = length(ate) - ela.boca_m * this.porte * px;
+    const px = mundo.celulaPx, ate = sub(alvo, this.pos), falta = this._faltaAteABoca(alvo, ela, px);
     if (length(ate) > 0.5 && dot(normalized(ate), this.olhar) < DE_FRENTE) return true;
     if (Math.abs(falta) <= NA_BOCA_M * px) return false;
     const dir = length(ate) > 0.5 ? normalized(ate) : this.olhar, passo = Math.min(Math.abs(falta), ela.chega_m_s * px * dt);
     const novo = mundo.limitarSegmento(this.pos, add(this.pos, mul(dir, Math.sign(falta) * passo)), SUPERFICIE);
     const andou = distance(novo, this.pos);
     this.pos = novo;
-    return andou > passo / 2;
+    if (andou > passo / 2) return true;
+    if (Math.abs(falta) > LONGE_DA_BOCA_M * px) this._fazendo = null;
+    return false;
   }
 
   _avancarFazer(dt: number, mundo: Mundo): void {
@@ -1719,7 +1735,7 @@ export class Corpo {
       this._virarPara(sub(f.alvo, this.pos), dt);
       this._dirSuave = this._olharSuave = this.olhar;
     }
-    if (f.chegando && (f.chegando = this._chegar(f.alvo!, f.ela, dt, mundo))) return;
+    if (f.chegando && ((f.chegando = this._chegar(f.alvo!, f.ela, dt, mundo)) || !this._fazendo)) return;
     f.t += dt;
     if (f.t < f.ela.dura_s) return;
     this._fazendo = null;

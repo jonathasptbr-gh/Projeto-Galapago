@@ -401,7 +401,7 @@ export function montarLobo(
   // `ritmoDoLobo`, L17: a pata no apoio fica parada no chão).
   let marcha = 1;
   const setMarcha = (fator: number) => {
-    marcha = Number.isFinite(fator) && fator > 0 ? clamp(fator, RITMO_MIN, RITMO_MAX) : 1;
+    marcha = Number.isFinite(fator) && fator !== 0 ? Math.sign(fator) * clamp(Math.abs(fator), RITMO_MIN, RITMO_MAX) : 1;
     if (current) current.setEffectiveTimeScale(marcha);
   };
   const trocar = (name: string) => {

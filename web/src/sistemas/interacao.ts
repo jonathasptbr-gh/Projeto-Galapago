@@ -13,6 +13,8 @@ import type { FaceDaInteracao, FatosDoCorpo, Jogo, Quadro, Sistema } from './tip
 
 /** De quanto em quanto (s) se procura o que ela alcança. */
 const PROCURA_S = 0.1;
+/** Ladeira acima a boca recua com o corpo: a altura se conta também do chão a isto (m) da coisa, do lado dela. Medido no modelo (`comer_perto.test.ts`). */
+export const LADEIRA_M = 1.1;
 /** O ícone fica isto (m) acima da coisa. */
 const ACIMA_M = 0.45;
 
@@ -73,14 +75,21 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
     const fim = jogo.criatura.corpo.rota.at(-1), em = fim && jogo.chao.cena(fim);
     return !!em && Math.hypot(onde.x - em.x, onde.z - em.z) <= INTERAGIR.fazer[oque].alcance_m + INTERAGIR.folga_m;
   }
+  /** A boca chega mesmo lá: nada no caminho, e a altura serve também no chão dele e no de onde ela vem (na ladeira ela se inclina). */
+  function chega({ oque, coisa: { onde } }: Item): boolean {
+    const { alto_m, baixo_m } = INTERAGIR.fazer[oque], { x, z } = jogo.chao.cena(jogo.criatura.corpo.pos), nado = jogo.criatura.nado();
+    const antes = LADEIRA_M / Math.max(Math.hypot(x - onde.x, z - onde.z), 0.01);
+    const sobe = onde.y - jogo.chao.doCorpo(onde.x, onde.z, nado), deTras = onde.y - jogo.chao.doCorpo(onde.x + (x - onde.x) * antes, onde.z + (z - onde.z) * antes, nado);
+    return Math.max(sobe, deTras) <= alto_m && sobe >= -baixo_m && jogo.criatura.comandos.alcanca(oque, jogo.chao.px(onde.x, onde.z));
+  }
   function procurar(): void {
     espera = PROCURA_S;
     const antes = alvo;
     alvo = null;
     if (!pode()) return;
-    if (escolhido) alvo = aoAlcance(INTERAGIR.fazer[escolhido.oque].alcance_m + INTERAGIR.folga_m).find(mesmo(escolhido)) ?? null;
+    if (escolhido) alvo = aoAlcance(INTERAGIR.fazer[escolhido.oque].alcance_m + INTERAGIR.folga_m).find((i) => mesmo(escolhido)(i) && chega(i)) ?? null;
     if (!alvo && mirou && jogo.criatura.corpo.emRota()) return;
-    alvo ??= escolher(aoAlcance(), mesmo(antes), INTERAGIR.troca_m);
+    alvo ??= escolher(aoAlcance().filter(chega), mesmo(antes), INTERAGIR.troca_m);
   }
   function comecar(): boolean {
     if (!alvo) return false;
