@@ -1,6 +1,6 @@
 /**
- * A BOLA DE PELO: um slime peludo, sem pernas. O molde é uma bola inteira; quem a assenta no chão é a junta `base`, a
- * barriga de pelo que se espalha na carga e no pouso e se recolhe no ar e na rolagem.
+ * A BOLA DE PELO: um slime peludo, sem pernas. O molde é um bicho redondo e torto, de mechas grandes sobre o pelo miúdo; quem o
+ * assenta no chão é a junta `base`, a barriga que se espalha parada, na carga e no pouso, e se recolhe no ar e na rolagem.
  */
 import { clamp01, smoothstep } from '../sim/rng';
 import { mul, ponto, soma, sub, unit, type V3 } from '../sim/v3';
@@ -11,27 +11,49 @@ import { onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma, Momento } from './forma';
 
 const R = 0.36, C: V3 = [0, R, 0];
-/** Os tufos que a cobrem inteira, por igual, e quanto a ponta deles sai da bola (m). */
-const TUFOS = 400, PELO = 0.034;
+/** O pelo miúdo, que a cobre inteira, e as mechas, que lhe fazem o contorno: quantos, e quanto a ponta sai da pele (m). */
+const TUFOS = 300, PELO = 0.034, MECHAS = 72, MECHA = 0.046;
 /** O raio com que ela rola: a bola e o pelo amassado. */
 const ROLA = R + 0.03;
 /** Para onde o rosto olha, onde ficam os olhos e o focinho: ali o pelo não nasce. */
 const ROSTO: V3 = unit([0, 0.05, 1]), OLHO: V3 = unit([0.155, 0.095, 0.305]), NARIZ: V3 = unit([0, -0.06, 0.38]);
 
-const presoDaBola = (u: V3): Preso => ['corpo', 'base', smoothstep(0.1, 0.85, -u[1])];
+const presoDaBola = (u: V3): Preso => ['corpo', 'base', smoothstep(0.05, 0.8, -u[1])];
+/** Quanto a pele foge da bola em cada direção: as bochechas, a nuca alta, a garupa larga e um calombo ou outro. */
+const torta = (u: V3): number => 1 + 0.13 * smoothstep(0.2, 0.9, Math.abs(u[0])) * smoothstep(0.55, -0.25, u[1]) + 0.16 * smoothstep(0.1, 0.9, -u[2]) * smoothstep(0.75, -0.1, u[1])
+  + 0.04 * smoothstep(0.6, 1, u[1]) + 0.03 * Math.sin(5 * u[0] + 1.3) * Math.sin(4 * u[1] + 2.1 * u[2]);
 
 /** A pele dela, por direção a partir do meio. */
 const COURO: Couro<V3> = {
-  pele: (u, sai) => [u[0] * (R * 1.04 + sai), C[1] + u[1] * (R * 0.98 + sai), u[2] * (R + sai)],
+  pele: (u, sai) => { const r = R * torta(u) + sai; return [u[0] * r * 1.04, C[1] + u[1] * r * 0.98, u[2] * r]; },
   fora: (u) => u,
   meio: () => C,
   preso: presoDaBola,
 };
 
-/** Tufos por igual na bola toda (espiral), também embaixo: rolando, ela é a mesma de todo lado. No rosto, mais curtos e abertos em volta do focinho. */
+/** O mesmo couro com o meio do lado de fora: o que nasce nele olha para dentro. */
+const AVESSO: Couro<V3> = { ...COURO, meio: (u) => soma(C, mul(u, 3)) };
+
+/** O ponto `i` de `n` espalhados por igual na bola toda (espiral). */
+const espalhado = (i: number, n: number): V3 => {
+  const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+  return [Math.sin(a) * r, y, Math.cos(a) * r];
+};
+
+/** As mechas: poucas, grandes e de tamanho desigual, caídas para trás e para baixo. Fora do rosto, e também embaixo, que rola. */
+function* mechas(): Generator<Fio<V3>> {
+  for (let i = 0; i < MECHAS; i++) {
+    const u = espalhado(i, MECHAS), sorte = acaso(i + 7);
+    if (ponto(u, ROSTO) > 0.5) continue;
+    const torce = (acaso(i * 3 + 1) - 0.5) * 1.1, rumo: V3 = unit([torce, -0.75, -0.55]), deita = unit(sub(rumo, mul(u, ponto(rumo, u))));
+    yield { de: u, ate: unit(soma(mul(u, R), mul(deita, 0.13 + 0.08 * sorte))), larg: 0.19 + 0.07 * sorte, sai: MECHA * (0.55 + 0.9 * sorte), tom: i % 2 ? 'dorso' : 'corpo', ponta: i % 3 ? 'ponta' : 'manta' };
+  }
+}
+
+/** O pelo miúdo por igual na bola toda, também embaixo. No rosto, mais curto e aberto em volta do focinho. */
 function* tufos(): Generator<Fio<V3>> {
   for (let i = 0; i < TUFOS; i++) {
-    const y = 1 - (2 * (i + 0.5)) / TUFOS, r = Math.sqrt(1 - y * y), a = i * 2.39996, u: V3 = [Math.sin(a) * r, y, Math.cos(a) * r];
+    const u = espalhado(i, TUFOS);
     if (Math.min(ponto([Math.abs(u[0]), u[1], u[2]], OLHO) - 0.02, ponto(u, NARIZ)) > 0.965) continue;
     const rosto = smoothstep(0.6, 0.92, ponto(u, ROSTO)), sorte = acaso(i);
     const rumo = soma(mul(unit([0, -0.6, -0.8]), 1 - rosto), mul(unit(sub(u, mul(ROSTO, ponto(u, ROSTO)))), rosto)), deita = unit(sub(rumo, mul(u, ponto(rumo, u))));
@@ -41,8 +63,10 @@ function* tufos(): Generator<Fio<V3>> {
 }
 
 function molde(m: Molde): void {
-  bola(m, C, [R * 1.04, R * 0.98, R], 10, 7, presoDaBola, 'corpo');
+  bola(m, [0, R, -0.03], [R * 1.11, R * 0.98, R * 1.09], 10, 7, presoDaBola, 'corpo');
   pelagem(m, COURO, tufos());
+  // A mecha se solta da pele: o avesso dela também se vê, ou o chão apareceria pela fresta.
+  for (const couro of [COURO, AVESSO]) pelagem(m, couro, mechas());
   dosDoisLados((s, l) => {
     const j = `orelha${l}`;
     casca(m, [{ c: [s * 0.21, 0.58, 0.1], w: 0.085, cima: 0.05, j }, { c: [s * 0.238, 0.655, 0.1], w: 0.1, cima: 0.046, j }, { c: [s * 0.255, 0.71, 0.1], w: 0.08, cima: 0.04, j }, { c: [s * 0.263, 0.745, 0.1], w: 0.042, cima: 0.03, j }], 8, 'dorso', [s * 0.266, 0.756, 0.1]);
@@ -58,10 +82,10 @@ function molde(m: Molde): void {
 const assenta = (a: number, saia: number): Pose => ({
   raiz: {},
   corpo: { d: [0, -R * a, 0], e: [1 + a * 0.5, 1 - a, 1 + a * 0.5] },
-  base: { d: [0, -0.024, 0], e: [saia, 0.6, saia] },
+  base: { e: [saia, 0.42, saia] },
   orelhaE: { g: [0, 0, -a * 0.9] }, orelhaD: { g: [0, 0, a * 0.9] },
 });
-const PARADA = assenta(0.08, 1.28), CARGA = assenta(0.34, 1.4), POUSO = assenta(0.42, 1.65);
+const PARADA = assenta(0.13, 1.24), CARGA = assenta(0.34, 1.4), POUSO = assenta(0.42, 1.35);
 /** No ar ela estica, e a saia pende como uma gota. */
 const NO_AR: Pose = { raiz: {}, corpo: { d: [0, 0.03, 0], e: [0.9, 1.14, 0.9], g: [-0.12, 0, 0] }, base: { d: [0, -0.06, -0.03], e: [0.72, 1.35, 0.72] }, orelhaE: { g: [0.25, 0, -0.35] }, orelhaD: { g: [0.25, 0, 0.35] } };
 const SALTA = assenta(-0.1, 0.95), DESCE = assenta(0.05, 1.1);
@@ -85,7 +109,7 @@ const rola = (f: number, quique: number): Pose => ({
   corpo: { g: [f * TAU, 0, 0] },
   orelhaE: { g: [-0.5, 0, 0.75], e: [0.8, 0.7, 0.8] }, orelhaD: { g: [-0.5, 0, -0.75], e: [0.8, 0.7, 0.8] },
 });
-/** Boiando ela é redonda, e balança com a água. */
+/** Boiando ela solta a barriga e balança com a água. */
 const boia = (f: number): Pose => ({
   raiz: { d: [0, 0.02 * onda(f), 0] },
   corpo: { g: [0.1 * onda(f, 0.25), 0, 0.07 * onda(f)] },
@@ -111,12 +135,12 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
     case 'pousar': return porChaves([[0, DESCE], [0.35, POUSO], [1, PARADA]], f);
     case 'nadar': return boia(f);
     case 'comer': return bocada(f, alvo);
-    case 'parado': return assenta(0.08 + 0.02 * onda(f), 1.28 + 0.02 * onda(f));
+    case 'parado': return assenta(0.13 + 0.02 * onda(f), 1.24 + 0.02 * onda(f));
   }
 }
 
 export const BOLA: Forma = {
-  juntas: { raiz: { pai: null, em: [0, 0, 0] }, corpo: { pai: 'raiz', em: C }, base: { pai: 'corpo', em: [0, 0.05, 0] }, orelhaE: { pai: 'corpo', em: [0.2, 0.61, 0.12] }, orelhaD: { pai: 'corpo', em: [-0.2, 0.61, 0.12] } },
+  juntas: { raiz: { pai: null, em: [0, 0, 0] }, corpo: { pai: 'raiz', em: C }, base: { pai: 'corpo', em: [0, 0, 0] }, orelhaE: { pai: 'corpo', em: [0.2, 0.61, 0.12] }, orelhaD: { pai: 'corpo', em: [-0.2, 0.61, 0.12] } },
   molde, pose,
   // Rolando ela não deixa o chão; pulando, está nele no começo e no fim do ciclo.
   noChao: (nome, f, { apoio }) => nome === 'correr' || f <= apoio / 2 || f >= 1 - apoio / 2,
