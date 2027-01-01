@@ -17,7 +17,7 @@
  *   cartão (a textura é usada com `flipY = false` e `uv.y = 0` na base), e os
  *   quatro cantos ficam com alfa 0.
  * - **Arte pintada (E5)**: `CARTAO_PINTADO_LAMINAS` pinceladas finas
- *   (9–18 px), curvas e afiladas — a largura cai da base até quase nada na
+ *   (10–18 px), curvas e afiladas — a largura cai da base até quase nada na
  *   ponta e o centro anda com a verga (`verga · t²`); reta é o que o operador
  *   recusou.
  * - **Sombreamento gravado fraco**: cada pincelada vai de
@@ -45,6 +45,12 @@ export const CARTAO_LADO = 128;
 /** O tom gravado na PONTA da lâmina (a base fica mais escura). */
 export const CARTAO_TOM_PONTA = 1.0;
 
+/**
+ * O pé do tufo é redondo: a partir de `PE_MEIO` px do meio ele sobe em curva até `PE_SOBE` px em `PE_LADO`. Reto, o canto
+ * de baixo do cartão aparecia onde a grama acaba; no meio do campo, um tufo tapa o pé do outro.
+ */
+const PE_MEIO = 28, PE_LADO = 20, PE_SOBE = 12;
+
 /** Uma lâmina da textura, em pixels (a base é a linha 0). */
 export interface LaminaCartao {
   /** Centro da base no eixo x (0..lado). */
@@ -68,7 +74,7 @@ export interface TexturaCartao {
 }
 
 /**
- * ARTE PINTADA (E5): lâminas finas, de 9 a 18 px, que cobrem o mesmo que as
+ * ARTE PINTADA (E5): lâminas finas, de 10 a 18 px, que cobrem o mesmo que as
  * pinceladas largas de antes, de perto e de longe (`COBERTURA_DO_CARTAO`). O gradiente gravado é fraco (`CARTAO_PINTADO_TOM_BASE`):
  * quem pinta a base mais escura que a ponta é o shader (`COR_PINTADA`
  * em `grama_view.ts`).
@@ -85,7 +91,7 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
     // Bases espalhadas por faixa (nada de duas pinceladas no mesmo ponto).
     const faixa = (CARTAO_LADO - 40) / CARTAO_PINTADO_LAMINAS;
     const x = 20 + faixa * (i + 0.15 + r() * 0.7);
-    const largura = 9.4 + r() * 8.4;
+    const largura = 10.4 + r() * 8.1;
     const altura = 50 + r() * (CARTAO_LADO - 6 - 50);
     const tom = 0.93 + r() * 0.07;
     const limite = Math.max(4, Math.min(x - 10, CARTAO_LADO - 10 - x));
@@ -132,6 +138,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
   const lado = CARTAO_LADO;
   const dados = new Uint8Array(lado * lado * 4);
 
+  const pe = (x: number): number => PE_SOBE * Math.max(0, (Math.abs(x + 0.5 - lado / 2) - PE_MEIO) / PE_LADO) ** 2;
   for (const l of laminas) {
     const linhas = Math.max(1, Math.round(l.altura));
     for (let y = 0; y < linhas; y++) {
@@ -144,7 +151,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
       const x0 = Math.ceil(cx - hw - 0.5);
       const x1 = Math.floor(cx + hw + 0.5);
       for (let x = x0; x <= x1; x++) {
-        if (x < 0 || x >= lado) continue;
+        if (x < 0 || x >= lado || y < pe(x)) continue;
         // Beira da lâmina: 0 no miolo, 1 na silhueta. A curva 2,5 concentra o
         // escurecimento no último pixel, sem comer a largura visível.
         const beira = Math.min(1, Math.abs(x + 0.5 - cx) / Math.max(hw, 0.0001));
@@ -772,8 +779,8 @@ export function mipsDoCartao(t: { dados: Uint8Array; lado: number }): NivelMip[]
  * contém o da textura de agora.
  */
 export const CARTAO_CONTORNO: readonly (readonly [number, number])[] = [
-  [0.0766, 0],
-  [0.9308, 0],
-  [0.8785, 0.9426],
-  [0.1122, 0.9179],
+  [0.0762, 0],
+  [0.9300, 0],
+  [0.8788, 0.9426],
+  [0.1120, 0.9179],
 ];

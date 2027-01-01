@@ -288,6 +288,15 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   float c = smoothstep(0.32, 0.55, causa + (mancha - 0.5) * 0.3 + borda * 0.4);
   return c <= 0.0 ? 0.0 : c * lamaFaixa(dist, altura, mancha, borda);
 }
+// Quanto a lama está nua, sem o verde da grama que se desfaz por cima dela (\`sim/grama_borda\`): a faixa é mais larga que a da
+// borda, e o grão fura o verde antes de ele acabar, como na clareira de terra do gramado. Acaba com a cor da beira (\`FIM_DA_BEIRA\`), igual no
+// chão e na casca.
+float lamaNua(sampler2D detalhe, vec2 xz, float dist, float altura, float causa, float mancha, float borda) {
+  float n = smoothstep(0.26, 0.85, causa + (mancha - 0.5) * 0.3 + borda * 0.5) *
+    (1.0 - smoothstep(0.03, 0.2, altura + (mancha - 0.5) * 0.12 + borda * 0.16)) * (1.0 - smoothstep(0.5, 1.8, dist + (mancha - 0.5) * 0.8 + borda * 1.3)) * (1.0 - smoothstep(1.15, 1.75, dist));
+  float torrao = texture2D(detalhe, xz * 0.9 + vec2(0.23, 0.47)).r * 0.55 + texture2D(detalhe, xz * 2.9 + vec2(0.67, 0.11)).r * 0.45;
+  return smoothstep(0.03, 0.55, n + (torrao - 0.5) * 5.0 * n * (1.0 - n));
+}
 // Quanto a areia cede à lama: só onde a casca dela aparece, e um pouco antes, para o chão ter a mesma cor onde ela acaba.
 // A da chuva (umidade, o G do splat) cobre também a praia, e a areia cede a ela só rente à água, onde a casca para.
 float areiaCede(float dist, float altura, float causa, float umidade, float mancha, float borda) {
@@ -481,10 +490,12 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
       vec2 relevoBA = relevoBeiraViva(vRelevoViva, vRelevoXZ, vRelevoBeira, vRelevoAltura);
       // Longe da beira (e sob a água funda) a lama dela é zero: nada a ler.
-      float relevoBeiraL = 0.0, relevoBaixo = 0.0, relevoEntra = step(relevoBA.x, 1.2);
+      float relevoBeiraL = 0.0, relevoBaixo = 0.0, relevoNua = 0.0, relevoEntra = step(relevoBA.x, 1.2);
       if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2) {
         float relevoMancha = texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r;
-        relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa, relevoMancha, lamaBordaRuido(tDetalhe, vRelevoXZ));
+        float relevoBorda = lamaBordaRuido(tDetalhe, vRelevoXZ);
+        relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa, relevoMancha, relevoBorda);
+        relevoNua = lamaNua(tDetalhe, vRelevoXZ, (1.0 - relevoBA.x) * 2.0, relevoBA.y, vRelevoCausa, relevoMancha, relevoBorda);
         relevoEntra = relevoLamaEntra(relevoBA.x, relevoMancha);
       }
       if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
@@ -556,7 +567,7 @@ const FRAGMENTO_COR = `#include <color_fragment>
       // Sob o gramado a lama tem a cor do piso, molhada: entre as lâminas ela não lê como terra exposta. Fica marrom na
       // beira, na clareira, na trilha e onde a pata bateu, e chega ao verde em degradê.
       float relevoGramado = vRelevoPiso.z * smoothstep(0.15, 0.8, texture2D(tMascaraGrama, relevoUv).r + (relevoGrao - 0.5) * 0.3)
-        * (1.0 - relevoRente) * (1.0 - smoothstep(0.0, 0.25, relevoBeiraL)) * (1.0 - 0.7 * smoothstep(0.1, 0.55, relevoSp.a));
+        * (1.0 - relevoRente) * (1.0 - relevoNua) * (1.0 - 0.7 * smoothstep(0.1, 0.55, relevoSp.a));
       if (relevoGramado > 0.0 && relevoCobreL > 0.0) {
         relevoGramado *= 1.0 - estiloTerraFaixas(vRelevoXZ).y * vRelevoPiso.w;
         float relevoQuente = estiloQuente(vRelevoXZ) * (1.0 + vRelevoPiso.x) + vRelevoPiso.y * ${TOM_MAXIMO.toFixed(1)};

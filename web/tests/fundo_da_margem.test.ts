@@ -68,12 +68,29 @@ describe('o chão da margem segue no fundo', () => {
     for (const causa of [0.1, 0.2, 0.3]) expect(cede(0, 0, causa, 0, 0.5, 0), `causa ${causa}`).toBe(0);
   });
 
+  it('sob a grama que se desfaz na lama o grão do chão fura o verde aos poucos, e longe da lama ele fica inteiro', () => {
+    const comGrao = new Glsl(`uniform sampler2D tDetalhe; ${LAMA_BEIRA_GLSL} float alvo(float d, float altura, float causa) { return lamaNua(tDetalhe, vec2(0.0), d, altura, causa, 0.5, 0.0); }`);
+    const alvo = comGrao.funcao<number>('alvo');
+    const nua = (grao: number, d: number, causa: number, altura = 0): number => { comGrao.por({ tDetalhe: { em: () => [grao, grao, grao, 1] } }); return alvo(d, altura, causa); };
+    expect(nua(0.5, 0, 0.9)).toBe(1);
+    // Sem causa de lama, no alto e longe da água: verde.
+    for (const grao of [0, 0.5, 1]) expect([nua(grao, 0, 0.1), nua(grao, 0, 0.9, 0.4), nua(grao, 2.2, 0.9)]).toEqual([0, 0, 0]);
+    let fura = 0;
+    for (let d = 0; d < 2; d += 0.05) {
+      expect(nua(0.5, d + 0.05, 0.9), `a ${d.toFixed(2)} u`).toBeLessThanOrEqual(nua(0.5, d, 0.9));
+      if (nua(0.8, d, 0.9) - nua(0.2, d, 0.9) > 0.5) fura++;
+    }
+    // Numa faixa de mais de um palmo o torrão é terra e o vão dele é verde.
+    expect(fura).toBeGreaterThan(5);
+    expect(chao).toContain('pisoVerde *= (1.0 - brejo) * (1.0 - lamaNua(');
+  });
+
   it('rente à água toda lama tem a cor da beira, sem o verde do piso', () => {
     const rente = new Glsl(`float alvo(float relevoDistBeira) { ${trecho(casca, 'float relevoRente =', '\n')} return relevoRente; }`).funcao<number>('alvo');
     for (const d of [-0.4, -0.1, 0]) expect(rente(d)).toBe(1);
     for (const d of [0.5, 1, 2]) expect(rente(d)).toBe(0);
     expect(casca).toContain('mix(uRelevoCorLama, relevoCorBeira, max(relevoRente,');
-    expect(casca).toContain('* (1.0 - relevoRente) * (1.0 - smoothstep(0.0, 0.25, relevoBeiraL))');
+    expect(casca).toContain('* (1.0 - relevoRente) * (1.0 - relevoNua)');
   });
 
   it('a lâmina quase não espelha o céu rente à margem; na poça e na turva, espelha como antes', () => {

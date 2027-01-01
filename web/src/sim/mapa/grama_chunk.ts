@@ -17,6 +17,7 @@
  */
 
 import superficieJson from '../../../../dados/superficie.json';
+import { pesNoQuadrado } from '../grama_borda';
 import { instanciarGramaAosPoucos, prepararCamposGramaAosPoucos, type LoteGrama } from '../grama_lote';
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
@@ -33,25 +34,25 @@ import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunkAosPoucos } from './folh
 import type { MapaGerado } from './janela';
 import { margemDaGramaAosPoucos } from './margem_grama';
 import { moitasDaMataDoRelevo } from './moitas_mata';
-import { adiantarChunk, regiaoDaGrama, type MemoChunks } from './regiao';
+import { adiantarChunk, MARGEM_GRAMA_CHUNK, regiaoDaGrama, type MemoChunks } from './regiao';
 import { beiraForaDaTrilha, celulasDaGramaAosPoucos, regraDaRegiao, type ChaoDaGrama } from './regra_grama';
 import { chaoDoChunk } from './relevo_chunk';
 import { repartirAosPoucos, type GramaChunk } from './repartir_grama';
 import { covasDaRegiao, naCova, tiraDaFolha, touceirasDoChunk, type Covas, type FloraDaGrama } from './tiradas_grama';
 import { arvoresNaAreaAosPoucos } from './vegetacao';
 
-export { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './regra_grama';
+export { crescerDaGramaNaArea, gramaDaCena, gramaDesenhada, type CrescerDaGrama } from './regra_grama';
 
 /**
  * O lote de uma região inteira, na densidade de projeto (sem teto por janela):
  * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
  * nasce no `chao` e a margem da água encolhe, deita e cresce os fios.
  * `beira`: os cartões de junco e ciperácea, se houver. `recentes`: a cova e a
- * touceira das árvores caídas (R36).
+ * touceira das árvores caídas (R36). `vizinhanca`: as células da volta que só dão contexto.
  * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
 export function* gramaDaRegiaoAosPoucos(
-  regiao: MapaGerado, semente: number, chao: ChaoDaGrama, beira?: readonly CartaoBeira[], recentes?: Covas,
+  regiao: MapaGerado, semente: number, chao: ChaoDaGrama, beira?: readonly CartaoBeira[], recentes?: Covas, vizinhanca = 0,
 ): AosPoucos<LoteGrama> {
   const celulas = yield* celulasDaGramaAosPoucos(regiao.celulas, regiao.origem, semente);
   yield;
@@ -65,7 +66,7 @@ export function* gramaDaRegiaoAosPoucos(
   yield;
   const regra = regraDaRegiao(regiao, semente, margem, chao.exato, recentes);
   yield;
-  return yield* instanciarGramaAosPoucos(campos, superficieJson, { ...regra, beira: beiraForaDaTrilha(beira, semente), recentes, alturaChao: chao.planta, chaoExato: chao.exato });
+  return yield* instanciarGramaAosPoucos(campos, superficieJson, { ...regra, beira: beiraForaDaTrilha(beira, semente), recentes, alturaChao: chao.planta, chaoExato: chao.exato, vizinhanca });
 }
 
 /**
@@ -161,7 +162,7 @@ export function* gramaDosChunksAosPoucos(
     ),
   );
   const chao = (x: number, z: number): number => alturaChaoGrampeada(campoRelevo, x, z);
-  const lote = yield* gramaDaRegiaoAosPoucos(regiao, semente, { planta: chao, exato: chaoDoChunk({ campo: campoRelevo, semente }) }, cartoesBeira, covas);
+  const lote = yield* gramaDaRegiaoAosPoucos(regiao, semente, { planta: chao, exato: chaoDoChunk({ campo: campoRelevo, semente }) }, cartoesBeira, covas, MARGEM_GRAMA_CHUNK);
   yield;
   // MA4d: a grama não atravessa as lajes da montanha. Uma cratera no chunk vizinho também tira a laje que alcança este.
   const lajes = chunks.map(([cx, cz]) => lajesDoChunk(cx, cz, semente, (relevo as CampoEditavel | undefined)?.crateras));
@@ -172,6 +173,11 @@ export function* gramaDosChunksAosPoucos(
   if (covas) for (const g of porChunk) {
     const t = touceirasDoChunk(covas, g.cx, g.cz);
     if (t) g.lote.touceiras = t;
+  }
+  if (lote.peNaLama?.size) for (const g of porChunk) {
+    const pes = pesNoQuadrado(lote.peNaLama, g.cx * TAMANHO_CHUNK, g.cz * TAMANHO_CHUNK, TAMANHO_CHUNK);
+    if (pes) g.lote.peNaLama = pes;
+    yield;
   }
   for (const g of porChunk) {
     g.lote.semente = semente;

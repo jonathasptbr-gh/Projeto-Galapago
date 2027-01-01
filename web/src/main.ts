@@ -201,7 +201,7 @@ import climaJson from '../../dados/clima.json';
 import particulasJson from '../../dados/particulas.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
-import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea, gramaDaCena, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
@@ -1240,8 +1240,8 @@ const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
   altura: jogo.chao.comLaje,
-  // R10: as flores ficam dentro da grama local (mais alta na beira).
-  grama: crescerDaGramaEm,
+  // R10: as flores ficam dentro da grama local (mais alta na beira), e só onde ela há.
+  ...gramaDaCena(margemDaGramaEm),
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,
