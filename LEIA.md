@@ -13,3 +13,5 @@ Tiradas no jogo, do ramo `claude/bisao-jogavel`. O corpo do jogador é sempre al
 - `10` vídeo (`.gif` e `.mp4`): andando e correndo, cada um em velocidade real e depois devagar
 
 A onda de água atrás dele na corrida é a habilidade de água que já existe.
+
+A `01` já está sem o risco claro na anca, retoque pedido pelo operador. As outras são de antes dele.
