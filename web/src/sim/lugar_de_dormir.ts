@@ -5,7 +5,7 @@
 import camera3d from '../../../dados/camera3d.json';
 import { ANIMAIS, medidasDe } from './animal';
 import { colisoresDe, distanciaAoEixo } from './contato';
-import { semFios } from './fogo_janela';
+import { semFios } from './grama_estilo';
 import { clamp01 } from './rng';
 import { cabeDePe, type ChaoDaJanela, type PontoXZ } from './saida_a_pe';
 
