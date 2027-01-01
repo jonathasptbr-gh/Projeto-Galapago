@@ -263,7 +263,7 @@ export interface FaceDaEntrada {
   decidir(agora: number, intervalo: number): void;
   /** Quanto o mundo anda por segundo real: a câmera lenta de quem desenha o caminho. */
   ritmo(): number;
-  /** INVERTER GIRO (⚙), do deslizar de um dedo, da barra e do mouse; o dos dois dedos juntos não muda. */
+  /** INVERTER GIRO (⚙): troca o lado de todos os giros da mão, no caminho e no joystick. */
   giroInvertido(): boolean;
   inverterGiro(): void;
   /** O aparelho vai girar, com a câmera ainda na tela de antes. */

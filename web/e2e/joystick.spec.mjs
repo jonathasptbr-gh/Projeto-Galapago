@@ -44,7 +44,7 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await expect.poll(async () => { const d = await ler(page); return d.dirigindo && Math.hypot(d.x - antes.x, d.y - antes.y) > 32; }, { message: 'ela anda' }).toBe(true);
     const andando = await ler(page);
     expect([andando.emRota, andando.traco]).toEqual([false, 0]);
-    // O segundo desliza para a esquerda: gira ao contrário da barra, que por aí levaria o yaw para menos.
+    // O segundo desliza para a esquerda: no joystick a vista vai ao contrário do arraste, que levaria o yaw para menos.
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName + ' ' + document.elementFromPoint(px, py)?.id, [x2, y2])).toContain('CANVAS');
     await toque('touchStart', [[x + 60, y, 1], [x2, y2, 2]]);
     for (let k = 1; k <= 6; k++) await toque('touchMove', [[x + 60, y, 1], [x2 - 20 - k * 10, y2, 2]]);
@@ -63,6 +63,34 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
     await expect.poll(async () => (await ler(page)).dirigindo).toBe(false);
   });
 }
+
+test('INVERTER GIRO troca o lado do segundo dedo, dos dois juntos e da barra, que no joystick é um só', async ({ page }) => {
+  await abrir(page, 360, 780, 'joystick');
+  const yaw = async () => (await ler(page)).yaw;
+  /** Arrasta 60 px para a direita, sem esperar um evento pelo outro: parado, o segundo dedo correria. Devolve os graus. */
+  async function arrastar(pontos, movem) {
+    const de = await yaw(), passos = [toque('touchStart', pontos)];
+    for (let k = 1; k <= 6; k++) passos.push(toque('touchMove', pontos.map(([x, y, id]) => [x + (movem.includes(id) ? k * 10 : 0), y, id])));
+    await Promise.all(passos);
+    await expect.poll(async () => Math.abs(voltas((await yaw()) - de)) / GRAU, { message: 'a vista gira' }).toBeGreaterThan(10);
+    const graus = voltas((await yaw()) - de) / GRAU;
+    await toque('touchEnd', []);
+    await expect.poll(async () => (await ler(page)).dirigindo).toBe(false);
+    return graus;
+  }
+  async function segundo() {
+    await toque('touchStart', [[90, 560, 1]]);
+    for (let k = 1; k <= 6; k++) await toque('touchMove', [[90, 560 - k * 10, 1]]);
+    await expect.poll(async () => (await ler(page)).dirigindo).toBe(true);
+    return arrastar([[90, 500, 1], [220, 400, 2]], [2]);
+  }
+  const barra = await page.locator('#bar').boundingBox(), by = barra.y + barra.height / 2;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#bar')?.id, [barra.x + 100, by])).toBe('bar');
+  const todos = async () => [await segundo(), await arrastar([[90, 400, 1], [200, 400, 2]], [1, 2]), await arrastar([[barra.x + 100, by, 1]], [1])].map(Math.sign);
+  expect(await todos()).toEqual([-1, -1, -1]);
+  await page.evaluate(() => document.getElementById('inverterGiro').click());
+  expect(await todos()).toEqual([1, 1, 1]);
+});
 
 test('com o tiro carregando, o dedo posto de novo leva o marcador, e o tiro sai ao soltar', async ({ page }) => {
   await abrir(page, 360, 780, 'joystick');
