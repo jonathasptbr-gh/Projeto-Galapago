@@ -18,6 +18,8 @@ import type { Pipeline } from './render';
 import { PORTE, VEU, linguaMaisAlta, topoDoVeu } from './sim/chama_altura';
 import { DA_PLANTA } from './sim/chama_planta';
 import { ALCANCE_DA_LUZ, BASE_A_VISTA, CAMPOS, type CampoDaChama, LADRILHOS, type Nuvem, nuvemEm, ordenarPorFundo } from './sim/chama';
+import { FRAGMENTO_GRUMOS, LEITO_F, LEITO_V, NIVEIS_DOS_GRUMOS, VERTICE_GRUMOS } from './chama_grumos';
+import { criarChamaGotas } from './chama_gotas';
 import { criarChamaVolume } from './chama_volume';
 import type { MapaDoVolume } from './sim/chama_volume';
 import { subirAte } from './subir_atributo';
@@ -393,7 +395,7 @@ uniform vec3 uFrente;
 uniform vec4 uGrade;
 uniform vec2 uVeu;
 uniform highp vec2 uPixel;
-uniform float uClarao, uAcende, uToma;
+uniform float uClarao, uAcende, uToma, uMole;
 uniform vec3 uArCor;   // a névoa da cena, com a exposição e o tom da tela
 uniform vec2 uAr;
 varying highp vec2 vU;
@@ -403,7 +405,9 @@ vec4 chamaEm(highp vec2 u) {
   highp vec2 t = u / uPixel - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
   highp vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, g = w0 + w1;
   highp vec2 a = (i - 0.5 + w1 / g) * uPixel, b = (i + 1.5 + w3 / (1.0 - g)) * uPixel;
-  return mix(mix(textureLod(tF, b, 0.0), textureLod(tF, vec2(a.x, b.y), 0.0), g.x), mix(textureLod(tF, vec2(b.x, a.y), 0.0), textureLod(tF, a, 0.0), g.x), g.y);
+  // ENSAIO: entre o quadro e a metade dele somem os quatro começos do raio.
+  float lod = 0.55 * uMole;
+  return mix(mix(textureLod(tF, b, lod), textureLod(tF, vec2(a.x, b.y), lod), g.x), mix(textureLod(tF, vec2(b.x, a.y), lod), textureLod(tF, a, lod), g.x), g.y);
 }
 vec3 emSrgb(vec3 c) { return 1.055 * pow(max(c, vec3(0.0)) + 0.0006, vec3(1.0 / 2.4)) - 0.05; }
 void main() {
@@ -417,7 +421,7 @@ void main() {
   if (f.a > 0.0) f = chamaEm(vU);
   // A cena na frente da chama a tapa, com um palmo de passagem: o tronco no meio do fogo não a corta em fio. A fumaça (dF.y) entra pelo
   // capim com mais folga: rente ao chão, a borda dele a cortaria em linha reta.
-  float a = mix(smoothstep(0.06, 0.46, f.a), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
+  float a = mix(smoothstep(0.06 - 0.03 * uMole, 0.46 + 0.22 * uMole, f.a), smoothstep(0.02, 0.7, f.a), min(1.0, dF.y)) * smoothstep(-0.3 - 0.9 * dF.y, 0.15, fundo - dF.x);
   float veu = 1.0 - smoothstep(uVeu.x, uVeu.y, fundo), luz = textureLod(tC, p.xz * uGrade.xy + uGrade.zw, 0.0).b;
   // O clarão é do ar em volta do fogo: a copa bem na frente dele fica quase sem.
   highp vec2 h = texture2D(tH, vU).rg;
@@ -456,7 +460,7 @@ export interface QuadroDaChama {
 }
 
 export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCima' | 'uniforms' | 'antesDoFinal'>) {
-  const r = pipeline.renderer, nQuads = Math.max(BOLAS, ...NIVEIS.map(([veus]) => veus));
+  const r = pipeline.renderer, nQuads = Math.max(BOLAS, 12, ...NIVEIS.map(([veus]) => veus));
   const geo = new THREE.InstancedBufferGeometry(), cantos = new Float32Array(nQuads * 12), indices = new Uint16Array(nQuads * 6);
   for (let k = 0; k < nQuads; k++) {
     [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k].forEach((v, i) => { cantos[k * 12 + i] = v; });
@@ -488,6 +492,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
   for (const nome of ['iA', 'iB', 'iC']) geoLeito.setAttribute(nome, geo.getAttribute(nome));
   const leito = new THREE.Mesh(geoLeito, new THREE.ShaderMaterial({ name: 'chama-leito', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERTICE_LEITO, fragmentShader: FRAGMENTO_LEITO, ...mistura }));
   leito.renderOrder = -1;
+  const daqui = [grumos.material, leito.material], deAntes = [new THREE.ShaderMaterial({ name: 'chama-antiga', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERTICE_GRUMOS, fragmentShader: FRAGMENTO_GRUMOS, ...mistura }), new THREE.ShaderMaterial({ name: 'chama-antiga-leito', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: LEITO_V, fragmentShader: LEITO_F, ...mistura })];
   grumos.frustumCulled = leito.frustumCulled = false;
   const cenaF = new THREE.Scene(), camF = new THREE.Camera();
   cenaF.add(leito, grumos);
@@ -499,7 +504,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     tProf: doPasse.tDepth, tCena: doPasse.tScene, uVeu: doPasse.uVeu,
     tF: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tC: U.tC, uGrade: U.uGrade,
     uVolta: { value: new THREE.Matrix4() }, uFundura: { value: new THREE.Vector4() }, uOlho: { value: new THREE.Vector3() }, uFrente: { value: new THREE.Vector3() }, uPixel: { value: new THREE.Vector2() },
-    uCaixa: { value: new THREE.Vector4(-1, -1, 1, 1) }, uClarao: { value: 0 }, uAcende: { value: 0 }, uToma: { value: 0 },
+    uCaixa: { value: new THREE.Vector4(-1, -1, 1, 1) }, uClarao: { value: 0 }, uAcende: { value: 0 }, uToma: { value: 0 }, uMole: { value: 0 },
     uArCor: { value: new THREE.Color() }, uAr: { value: new THREE.Vector2(1e4, 2e4) },
   };
   /** A névoa da cena, com a exposição e o tom do passe final, que não passa por cima da camada. */
@@ -544,7 +549,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
 
   /** A caixa já é a tela inteira. */
   const toda = (): boolean => caixa[0] === -1 && caixa[1] === -1 && caixa[2] === 1 && caixa[3] === 1;
-  const volume = criarChamaVolume(U, UC);
+  const volume = criarChamaVolume(U, UC), gotas = criarChamaGotas(U);
   (globalThis as { __volume?: unknown }).__volume = volume;
   /** O quadrado da tela que a camada pinta ganha o ponto, com `raio` metros em volta. */
   const abrir = (x: number, y: number, z: number, raio: number): void => {
@@ -594,7 +599,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     }
     desenhadas = nN;
     // ENSAIO: no volume só as nuvens vão para a lista; os pedaços abrem a caixa.
-    const soFumo = ensaio() !== 'atual', nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = soFumo ? nN : nP + nN;
+    const soFumo = ensaio() !== 'atual' && ensaio() !== 'antiga', nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = soFumo ? nN : nP + nN;
     const largo = NIVEIS[nivel][2];
     let planta = NaN, animo = NaN, lingua = 0;
     for (let i = 0; i < nP; i++) {
@@ -677,8 +682,11 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       const px = (camera.projectionMatrix.elements[5] * h) / 2 / (camera.projectionMatrix.elements[11] < 0 ? Math.max(1, UC.uOlho.value.length()) : 1);
       const [veus] = NIVEIS[nivel], proximo = nivelDaChama(nivel, px, q.noChao / (nivel === INTEIRA ? 1 : 4) + (q.nPedacos - q.noChao) / 4);
       U.uNivel.value.fromArray(NIVEIS[nivel]);
+      const antiga = ensaio() === 'antiga';
+      [grumos.material, leito.material] = antiga ? deAntes : daqui;
+      if (antiga) U.uNivel.value.fromArray(NIVEIS_DOS_GRUMOS[nivel]);
       U.uLinguas.value = nivel === INTEIRA ? 2 : 1;
-      geo.setDrawRange(0, Math.max(BOLAS, veus) * 6);
+      geo.setDrawRange(0, Math.max(BOLAS, antiga ? NIVEIS_DOS_GRUMOS[nivel][0] + NIVEIS_DOS_GRUMOS[nivel][1] : veus) * 6);
       encher(q);
       cola.visible = caixa[2] > caixa[0] && caixa[3] > caixa[1];
       UC.uCaixa.value.fromArray(caixa);
@@ -695,13 +703,15 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     r.getClearColor(corAntes);
     r.setClearColor(0, 0);
     r.autoClear = true;
-    const emVolume = q?.volume && ensaio() === 'volume';
+    const emVolume = q?.volume && ensaio() !== 'atual' && ensaio() !== 'antiga';
+    UC.uMole.value = emVolume ? 1 : 0;
     if (!emVolume) fluido.andar(q ? q.tempo : 0);
     const pronto = alvoDe(w, h);
-    r.setRenderTarget(cru);
+    r.setRenderTarget(q && ensaio() === 'antiga' ? pronto : cru);
     r.render(cenaF, camF);
-    if (emVolume) volume.pintar(r, camF, q.volume!, q.base, cru!, pronto);
-    else {
+    if (emVolume && ensaio() === 'gotas') gotas.pintar(r, camF, q.volume!, q.base, q.tempo, q.vento, cru!, pronto);
+    else if (emVolume) volume.pintar(r, camF, q.volume!, q.base, cru!, pronto);
+    else if (!q || ensaio() !== 'antiga') {
       r.setRenderTarget(pronto);
       r.render(cenaR, camF);
     }
