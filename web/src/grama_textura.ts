@@ -97,7 +97,7 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
 
 export function texturaCartaoPintada(semente = SEMENTE_CARTAO_PINTADO): TexturaCartao {
   const t = rasterizar(laminasDoCartaoPintado(semente), CARTAO_PINTADO_TOM_BASE, CARTAO_PINTADO_TOM_BORDA);
-  alfaDaBeira(t.dados, t.lado);
+  alfaDaBeira(t.dados, t.lado, ALFA_NA_BEIRA, BEIRA_MACIA_PX);
   return t;
 }
 
@@ -106,8 +106,8 @@ export const ALFA_NA_BEIRA = 0.3;
 export const BEIRA_MACIA_PX = 4;
 
 /** O alfa vira distância à silhueta: o corte segue no mesmo lugar, e o fragmento sabe quão perto da beira está. */
-function alfaDaBeira(dados: Uint8Array, lado: number): void {
-  const dentro = new Uint8Array(lado * lado), R = BEIRA_MACIA_PX + 1;
+function alfaDaBeira(dados: Uint8Array, lado: number, corte: number, px: number): void {
+  const dentro = new Uint8Array(lado * lado), R = Math.ceil(px) + 1;
   for (let i = 0; i < dentro.length; i++) dentro[i] = dados[i * 4 + 3] > 127 ? 1 : 0;
   for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) {
     const i = y * lado + x;
@@ -116,7 +116,7 @@ function alfaDaBeira(dados: Uint8Array, lado: number): void {
       const X = x + dx, Y = y + dy, v = X < 0 || Y < 0 || X >= lado || Y >= lado ? 0 : dentro[Y * lado + X];
       if (v !== dentro[i]) m = Math.min(m, Math.hypot(dx, dy) - 0.5);
     }
-    dados[i * 4 + 3] = Math.round(255 * clamp01(ALFA_NA_BEIRA + ((dentro[i] ? m : -m) * (1 - ALFA_NA_BEIRA)) / BEIRA_MACIA_PX));
+    dados[i * 4 + 3] = Math.round(255 * clamp01(corte + ((dentro[i] ? m : -m) * (1 - corte)) / px));
   }
 }
 
@@ -165,7 +165,7 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
 
 /**
  * N3b — ATLAS DA BEIRA: a arte dos cartões do junco e da ciperácea, gerada em
- * código como o cartão da grama (LCG de semente fixa, alfa binário, linha 0 =
+ * código como o cartão da grama (LCG de semente fixa, alfa binário menos na ciperácea, linha 0 =
  * base). `BEIRA_COLUNAS` colunas de 128 × 128: a coluna 0 (x 0..127) é o junco, a 1 a ciperácea, a 2 e
  * a 3 o nenúfar visto de cima (sem e com flor; o cartão dele é deitado) — o
  * `instanceColor.r` da instância escolhe a coluna (`grama_view`).
@@ -176,22 +176,33 @@ function rasterizar(laminas: LaminaCartao[], tomBase: number, tomBorda: number):
  * - **Junco**: 8 hastes (B23) quase retas, espaçadas na largura do
  *   cartão com vão entre elas (cada uma com a sua base; B4), verde-escuras com a ponta mais clara (umas cor
  *   de palha), algumas com o tufo marrom de flor de lado, perto do topo.
- * - **Ciperácea**: folhas arqueadas verde-azuladas escuras embaixo e 3–4
- *   hastes que passam delas com a umbela no topo — brácteas em estrela e o
- *   cacho cor de ferrugem, o que se lê de cima, acima do capim.
+ * - **Ciperácea**: folhas finas e arqueadas no verde do gramado e 3–4 hastes
+ *   que passam delas com a umbela no topo — brácteas em estrela e as
+ *   espiguetas cor de palha queimada, o que se lê de cima, acima do capim.
+ *   O alfa dela é a distância à silhueta, como o do cartão da grama.
  * - **Nenúfar**: 3–4 folhas redondas soltas (B7: vão entre elas) com o corte
  *   em V, verdes com a nervura mais clara; na coluna 3 uma flor branca de
  *   miolo amarelo.
  */
 export const BEIRA_LADO = 128;
+/** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
+export const ALFA_BEIRA = 0.4;
 export const SEMENTE_BEIRA = 20261213;
 /**
  * R6b: espessura das hastes do junco no atlas (px na base, de 128 por
- * cartão) e da ponta (também a ponta das folhas da ciperácea). Antes 3,6–5 e
+ * cartão) e da ponta. Antes 3,6–5 e
  * 1,1: o traço médio tinha ~3 px e sumia no celular.
  */
 export const JUNCO_HASTE: readonly [number, number] = [6.5, 8];
 export const JUNCO_PONTA = 2.6;
+/** Ciperácea: folhas finas por cartão, espiguetas por umbela e o tom do pé (× o de cima), perto do da lâmina da grama. */
+const CIPERACEA_FOLHAS: readonly [number, number] = [18, 21];
+const CIPERACEA_ESPIGUETAS = 9;
+const CIPERACEA_PE = 0.84;
+/** Quantos números do sorteio comum o trecho da ciperácea gasta: a moita, pintada depois, conta com eles. */
+const SORTEIOS_DA_CIPERACEA = 222;
+/** Até quantos texels para dentro o alfa da ciperácea vai do corte a 1. */
+const CIPERACEA_MACIA_PX = 2.5;
 /**
  * Hastes por plano de junco. B23 (lote L12): 8, com vão (`JUNCO_VAO`) entre
  * elas; o L7 tinha 14 coladas. A densidade de hastes por área do juncal fica
@@ -325,7 +336,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
         if (dx * dx + dy * dy > raio * raio) continue;
         // A base escurece (o molho fechado faz sombra em si mesmo).
-        const sombra = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
+        const pe = col === 1 ? CIPERACEA_PE : 0.55, sombra = col >= 2 ? 1 : pe + (1 - pe) * Math.min(1, y / (L * 0.55));
         const k = (y * telaLargura + col * L + x) * 4;
         tela[k] = Math.round(Math.min(255, cor[0] * sombra));
         tela[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
@@ -391,37 +402,41 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   pintarJunco(hastesJ.map((_h, i) => i), 1);
 
   // --- ciperácea (coluna 1) -------------------------------------------------
-  const folhaBase = hex('#173a35'), folhaPonta = hex('#3f7466');
-  const haste = hex('#244a3e');
-  const bractea = hex('#3d6e52'), bracteaPonta = hex('#6f8f4e');
-  const ferrugem = hex('#a5592a'), ocre = hex('#c08436');
-  const nF = 12 + Math.floor(r() * 4);
+  // No verde do gramado, com sorteio próprio; o comum pula o trecho dela, para a moita ficar com o dela.
+  for (let i = 0; i < SORTEIOS_DA_CIPERACEA; i++) r();
+  const rC = sorteio(semente + 1);
+  const folhaBase = hex('#48742e'), folhaPonta = hex('#74994a');
+  const haste = hex('#567f3a'), hasteAlta = hex('#6c9144');
+  const bracteaPonta = hex('#8fa653'), flor = hex('#a0663a'), florClara = hex('#c08f4e');
+  const nF = CIPERACEA_FOLHAS[0] + Math.floor(rC() * (CIPERACEA_FOLHAS[1] - CIPERACEA_FOLHAS[0] + 1));
   for (let i = 0; i < nF; i++) {
-    const bx = 64 + (r() - 0.5) * 26;
-    const lado = r() < 0.5 ? -1 : 1;
-    const alto = 38 + r() * 36;
-    const vai = lado * (14 + r() * 36);
+    const bx = 64 + (rC() - 0.5) * 36;
+    // A de fora abre para o lado dela; a do meio, para qualquer um.
+    const lado = (bx - 64) / 18 + (rC() - 0.5) * 1.4 < 0 ? -1 : 1;
+    const alto = 38 + rC() * 42;
+    const vai = lado * (12 + rC() * 38);
     const tx = Math.min(L - 6, Math.max(5, bx + vai));
     // Arqueada: sobe e cai para o lado (a ponta abaixo do pico).
-    traco(1, [bx, 0], [bx + vai * 0.35, alto * 1.25], [tx, alto * (0.55 + 0.3 * r())], 8 + r() * 2.5, JUNCO_PONTA,
-      folhaBase, folhaPonta);
+    traco(1, [bx, 0], [bx + vai * 0.35, alto * 1.25], [tx, alto * (0.55 + 0.3 * rC())], 5.6 + rC() * 1.8, 1.8,
+      misturarRgb(folhaBase, folhaPonta, 0.3 * rC()), folhaPonta);
   }
-  const nH = 3 + Math.floor(r() * 2);
+  const nH = 3 + Math.floor(rC() * 2);
   for (let h = 0; h < nH; h++) {
-    const bx = 64 + (h - (nH - 1) / 2) * 10 + (r() - 0.5) * 6;
-    const tx = Math.min(L - 26, Math.max(26, bx + (h - (nH - 1) / 2) * 16 + (r() - 0.5) * 10));
-    const ty = 92 + r() * 24;
-    traco(1, [bx, 0], [bx, ty * 0.5], [tx, ty], 4.4, 3, haste, haste);
-    // Umbela: brácteas em estrela, vergando para baixo, e o cacho no meio.
-    const nb = 5 + Math.floor(r() * 3);
+    const bx = 64 + (h - (nH - 1) / 2) * 10 + (rC() - 0.5) * 6;
+    const tx = Math.min(L - 26, Math.max(26, bx + (h - (nH - 1) / 2) * 16 + (rC() - 0.5) * 10));
+    const ty = 92 + rC() * 22;
+    traco(1, [bx, 0], [bx, ty * 0.5], [tx, ty], 4, 2.8, haste, hasteAlta);
+    // Umbela: brácteas finas em estrela, vergando para baixo, e no meio as espiguetas em leque.
+    const nb = 6 + Math.floor(rC() * 3);
     for (let b = 0; b < nb; b++) {
-      const a = Math.PI * (0.1 + 0.8 * (b / (nb - 1))) + (r() - 0.5) * 0.3;
-      const comp = 13 + r() * 9;
-      const fx = tx + Math.cos(a) * comp, fy = ty + Math.sin(a) * comp * 0.35 - comp * 0.35;
-      traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.25], [fx, fy], 3.6, 1.8, bractea, bracteaPonta);
+      const a = Math.PI * (0.05 + 0.9 * (b / (nb - 1))) + (rC() - 0.5) * 0.3, comp = 13 + rC() * 9;
+      traco(1, [tx, ty], [tx + Math.cos(a) * comp * 0.6, ty + comp * 0.3], [tx + Math.cos(a) * comp, ty + Math.sin(a) * comp * 0.35 - comp * 0.3],
+        3, 1.5, hasteAlta, bracteaPonta);
     }
-    for (let j = 0; j < 7; j++) {
-      disco(1, tx + (r() - 0.5) * 9, ty + 1 + r() * 5, 2.6 + r() * 1.6, misturarRgb(ferrugem, ocre, r()));
+    for (let j = 0; j < CIPERACEA_ESPIGUETAS; j++) {
+      const a = Math.PI * (0.08 + (0.84 * j) / (CIPERACEA_ESPIGUETAS - 1)), comp = 4.5 + rC() * 5;
+      const fx = tx + Math.cos(a) * comp, fy = ty + 1 + Math.sin(a) * comp;
+      traco(1, [tx, ty + 1], [(tx + fx) / 2, ty + 1 + (fy - ty - 1) * 0.6], [fx, fy], 2.2, 3, hasteAlta, misturarRgb(flor, florClara, rC()));
     }
   }
 
@@ -601,7 +616,21 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   telaLargura = largura;
   acalmarJunco(dados, largura);
   preencherFundo(dados, largura, L);
+  const ciperacea = celula(dados, largura, 1);
+  alfaDaBeira(ciperacea, L, ALFA_BEIRA, CIPERACEA_MACIA_PX);
+  porCelula(dados, largura, 1, ciperacea, L);
   return { dados, largura, altura: L, folhas, hastesJunco: nJ, juncoLonge };
+}
+
+/** A coluna `col` do atlas da beira, num quadrado à parte. */
+function celula(dados: Uint8Array, largura: number, col: number): Uint8Array {
+  const L = BEIRA_LADO, out = new Uint8Array(L * L * 4);
+  for (let y = 0; y < L; y++) out.set(dados.subarray((y * largura + col * L) * 4, (y * largura + (col + 1) * L) * 4), y * L * 4);
+  return out;
+}
+/** Põe o quadrado `de`, de lado `lado`, na coluna `col` de um nível do atlas. */
+function porCelula(dados: Uint8Array, largura: number, col: number, de: Uint8Array, lado: number): void {
+  for (let y = 0; y < lado; y++) dados.set(de.subarray(y * lado * 4, (y + 1) * lado * 4), (y * largura + col * lado) * 4);
 }
 
 /** Quanto a cor de cada ponto do junco puxa para a média da linha dele. */
@@ -686,7 +715,8 @@ export function reduzirMetade(src: Uint8Array, w: number, h: number): NivelMip {
  * R4 — O MIP PINTADO DO JUNCO: a cadeia de mips inteira do atlas da beira
  * (até 1 × 1), igual à do `generateMipmap` nas outras colunas; na coluna do
  * junco, do nível `JUNCO_LONGE[i].nivel` em diante, entra o desenho de longe
- * (`juncoLonge[i]`: menos hastes, mais grossas, nos mesmos lugares) reduzido
+ * (`juncoLonge[i]`: menos hastes, mais grossas, nos mesmos lugares; a da
+ * ciperácea guarda a cobertura, `mipsComCobertura`) reduzido
  * até o tamanho do nível. De perto (nível 0) o cartão é o de sempre;
  * de longe cada haste que fica cobre ≥ ~1,5 texel do nível, então não some
  * nem vira listra de 1 px, e a cobertura do cartão fica perto da de perto.
@@ -696,6 +726,7 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
   const niveis: NivelMip[] = [{ dados: t.dados, width: t.largura, height: t.altura }];
   // O desenho de longe de cada regra, já reduzido ao nível corrente.
   const longe = t.juncoLonge.map((d) => ({ dados: d, lado: L }));
+  const ciperacea = mipsComCobertura(celula(t.dados, t.largura, 1), L, ALFA_BEIRA, COBERTURA_DA_CIPERACEA);
   for (let k = 1; ; k++) {
     const ant = niveis[k - 1];
     if (ant.width === 1 && ant.height === 1) break;
@@ -711,11 +742,9 @@ export function mipsDaBeira(t: TexturaBeira): NivelMip[] {
     for (let i = 0; i < JUNCO_LONGE.length; i++) if (k >= JUNCO_LONGE[i].nivel) regra = i;
     const lado = L >> k;
     if (regra >= 0 && lado >= 1 && nivel.height >= lado) {
-      const src = longe[regra];
-      for (let y = 0; y < lado; y++) {
-        nivel.dados.set(src.dados.subarray(y * lado * 4, (y + 1) * lado * 4), y * nivel.width * 4);
-      }
+      porCelula(nivel.dados, nivel.width, 0, longe[regra].dados, lado);
     }
+    if (lado >= 1) porCelula(nivel.dados, nivel.width, 1, ciperacea[k].dados, lado);
     niveis.push(nivel);
   }
   return niveis;
@@ -731,21 +760,27 @@ export function alfaNoNivel(n: NivelMip, u: number, v: number): number {
   return (em(x0, y0) * (1 - fx) + em(x0 + 1, y0) * fx) * (1 - fy) + (em(x0, y0 + 1) * (1 - fx) + em(x0 + 1, y0 + 1) * fx) * fy;
 }
 
+/** O mesmo para a ciperácea da beira: a de perto, um pouco mais cheia de longe. */
+const COBERTURA_DA_CIPERACEA = [0.24, 0.25, 0.26, 0.255, 0.25] as const;
+
+/** A cadeia de mips do cartão da grama. */
+export const mipsDoCartao = (t: { dados: Uint8Array; lado: number }): NivelMip[] => mipsComCobertura(t.dados, t.lado, ALFA_NA_BEIRA, COBERTURA_DO_CARTAO);
+
 /**
- * A cadeia de mips do cartão, até 1 × 1: a média 2 × 2, com o alfa de cada
- * nível multiplicado para cobrir `COBERTURA_DO_CARTAO`. O alfa macio, só
- * reduzido, cobriria até 16% menos no zoom aberto.
+ * A cadeia de mips de um cartão de alfa macio, até 1 × 1: a média 2 × 2, com o
+ * alfa de cada nível multiplicado para a parte que passa do `corte` ser a de
+ * `cobertura`. Só reduzido, ele cobriria até 16% menos no zoom aberto.
  */
-export function mipsDoCartao(t: { dados: Uint8Array; lado: number }): NivelMip[] {
-  const niveis: NivelMip[] = [{ dados: t.dados, width: t.lado, height: t.lado }], G = 96;
+function mipsComCobertura(base: Uint8Array, lado: number, corte: number, cobertura: readonly number[]): NivelMip[] {
+  const niveis: NivelMip[] = [{ dados: base, width: lado, height: lado }], G = 96;
   let nivel = niveis[0], ganho = 1;
   while (nivel.width > 1) {
     nivel = reduzirMetade(nivel.dados, nivel.width, nivel.height);
-    const alvo = COBERTURA_DO_CARTAO[niveis.length];
+    const alvo = cobertura[niveis.length];
     if (alvo) {
       const alfas = new Float32Array(G * G);
       for (let i = 0; i < alfas.length; i++) alfas[i] = alfaNoNivel(nivel, ((i % G) + 0.5) / G, (Math.floor(i / G) + 0.5) / G);
-      ganho = ALFA_NA_BEIRA / alfas.sort()[Math.floor(alfas.length * (1 - alvo))];
+      ganho = corte / alfas.sort()[Math.floor(alfas.length * (1 - alvo))];
     }
     const dados = nivel.dados.slice();
     for (let i = 3; i < dados.length; i += 4) dados[i] = Math.min(255, Math.round(dados[i] * ganho));

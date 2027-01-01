@@ -1,8 +1,9 @@
 /** O TOM DO LUGAR na grama (alto da montanha, monte alto, mata, serra) e a passada que põe o estilo no lote. Puro; roda no Worker e na vista. */
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
-import { estilizarLoteAosPoucos, FIOS_POR_PASSO, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
+import { estiloQuente, estilizarLoteAosPoucos, FIOS_POR_PASSO, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
 import type { LoteGrama } from '../grama_lote';
 import { smoothstep } from '../rng';
+import { CARTAO_CIPERACEA } from './beira_plantas';
 import { tomDoAlto } from './cobertura_montanha';
 import { tomDosMontes } from './grama_alta';
 import { MATA_ZONAS, terraDaTrilha, tomNaMata } from './mata_zonas';
@@ -83,6 +84,11 @@ export function* estilizarNoLugarAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama
       const naTrilha = peNaTrilha(m[j + 12], m[j + 14], lote.semente);
       if (naTrilha > e[i + 1]) e[i + 1] = -naTrilha;
     }
+  }
+  // A ciperácea leva a mancha do gramado dela no canal livre do tom: o pé sai da cor da grama em volta.
+  for (let i = 0; i < lote.beira; i++) if (lote.tonsBeira[i * 3] === CARTAO_CIPERACEA) {
+    const x = lote.matrizesBeira[i * 16 + 12], z = lote.matrizesBeira[i * 16 + 14];
+    lote.tonsBeira[i * 3 + 2] = tom(estiloQuente(x, z, p), x, z);
   }
   return lote;
 }

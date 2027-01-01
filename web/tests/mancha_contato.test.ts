@@ -7,8 +7,8 @@ import {
   TUFOS_NA_SOMBRA, abrigoDePlantasEm, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { BEIRA_COLUNAS, CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, ladoDoTufo, tufosDoCartao, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
-import { raioCopaArbusto, texturaBeira } from '../src/grama_textura';
-import { ALFA_BEIRA, FOLGA_SOMBRA_ARBUSTO, atlasDaBeira, criarSistemaGrama } from '../src/grama_view';
+import { ALFA_BEIRA, raioCopaArbusto, texturaBeira } from '../src/grama_textura';
+import { FOLGA_SOMBRA_ARBUSTO, atlasDaBeira, criarSistemaGrama } from '../src/grama_view';
 import { criarNuvens } from '../src/nuvens';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';

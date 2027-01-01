@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ALFA_BEIRA, atlasDaBeira } from './grama_view';
+import { ALFA_BEIRA } from './grama_textura';
+import { atlasDaBeira } from './grama_view';
 import { MANCHA_CONTATO, MANCHA_PADRAO, PASSO_SOMBRA_MOITA, manchaComSol } from './sim/mapa/mancha_contato';
 import { smoothstep } from './sim/rng';
 

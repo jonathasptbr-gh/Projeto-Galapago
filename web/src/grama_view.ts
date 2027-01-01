@@ -5,9 +5,9 @@ import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { antesDeDesenhar, comGemeaDePrepasse, defineDaChave, encadearRemendo, remendar } from './remendo';
 import type { EstadoClima } from './sim/clima';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
-import { GLSL_COR_MEDIA_GRAMA, UNIFORMES_COR_MEDIA, tingirGrama } from './cor_grama';
+import { GLSL_COR_DO_PISO, GLSL_COR_MEDIA_GRAMA, UNIFORMES_COR_MEDIA, tingirGrama } from './cor_grama';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from './estilo_chao';
-import { CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
+import { ALFA_BEIRA, CARTAO_CONTORNO, mipsDaBeira, mipsDoCartao, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA, TUFO_AFINA } from './sim/mapa/beira_plantas';
@@ -472,9 +472,6 @@ export function geometriaBeira(): THREE.BufferGeometry {
   return g;
 }
 
-/** O recorte (`alphaTest`) dos cartões da beira, na tela e na sombra. */
-export const ALFA_BEIRA = 0.4;
-
 let atlasBeira: THREE.DataTexture | null = null;
 /** O atlas da beira na GPU, um só: a grama o desenha e a sombra das moitas recorta por ele. */
 export function atlasDaBeira(): THREE.DataTexture {
@@ -515,8 +512,10 @@ varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
 varying float vBeiraTufo;
+varying vec4 vBeiraGramado;
 varying vec3 vNormalCima;
-${GLSL_COMUM}${GLSL_BOIA}`;
+uniform float uGramaMolhado;
+${GLSL_COMUM}${GLSL_BOIA}${GLSL_ESTILO_CHAO}${GLSL_COR_DO_PISO}`;
 
 /** R62: a altura da moita, em lados do tufo: a do centro do tufo da ponta. */
 export const MOITA_ALTURA = 1.4;
@@ -577,6 +576,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
       #endif
       float beiraPlano = step(1.5, beiraCol) * step(beiraCol, 5.5);
+      // A ciperácea traz no canal b a mancha do gramado do lugar: a cor dele, do pé ao alto, com a chuva.
+      vBeiraGramado = vec4(0.0);
       vBeiraY = uv.y;
       vec3 beiraBase = vec3(0.0);
       mat3 beiraRot = mat3(1.0);
@@ -608,6 +609,10 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       }
       // O pé: o da instância; na moita, o de cada tufo.
       vec3 beiraBaseMundo = (modelMatrix * vec4(beiraBase + beiraRot * vec3(parL.x, 0.0, parL.y) * beiraArbusto, 1.0)).xyz;
+      if (beiraCol > 0.5 && beiraCol < 1.5) {
+        float beiraUmido = texture2D(tSplat, (beiraBaseMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001))).g;
+        vBeiraGramado = vec4(corMediaDaGrama(beiraPar, 0.5, mix(0.1, 0.5, uv.y)) * corDoCampo(estiloCampo(beiraBaseMundo.xz)) * (1.0 - uGramaMolhado * beiraUmido), 1.0);
+      }
       float beiraFase = beiraBase.x * 0.5 + beiraBase.z * 0.37;
       float beiraFlex = beiraCol < 0.5 ? ${f3(PORTES.junco.flexivel)} : mix(${f3(PORTES.ciperacea.flexivel)}, ${f3(PORTES.arbusto.flexivel)}, beiraArbusto);
       float beiraTeto = beiraCol < 0.5 ? ${f3(PORTES.junco.teto)} : mix(${f3(PORTES.ciperacea.teto)}, ${f3(PORTES.arbusto.teto)}, beiraArbusto);
@@ -796,6 +801,7 @@ varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
 varying float vBeiraTufo;
+varying vec4 vBeiraGramado;
 varying vec3 vNormalCima;
 `;
 
@@ -834,7 +840,10 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
       float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
-      diffuseColor.rgb = beiraCor;`;
+      // A ciperácea nasce da grama: o pé é da cor dela, e a beira da folha também.
+      // Seca, puxa mais: a palha acenderia sobre a grama escura da mata.
+      float beiraFunde = max(mix(0.95, 0.15 + 0.4 * uBeiraSecura, smoothstep(0.1, 0.8, vBeiraY)), mix(0.6, 0.25, vBeiraY) * (1.0 - smoothstep(${f3(ALFA_BEIRA)}, 0.85, diffuseColor.a)));
+      diffuseColor.rgb = mix(beiraCor, vBeiraGramado.rgb, beiraFunde * vBeiraGramado.a);`;
 
 // --- B40: a faixa do junco na água -----------------------------------------
 

@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { GLSL_COR_DO_PISO, UNIFORMES_COR_MEDIA } from './cor_grama';
+import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
+import { GLSL_COR_SEM_LUA, LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
+import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
+import type { Grama } from './grama_view';
 import type { WindUniforms } from './world';
 import { criarUniformesPassagem, ligarVentoPorte, type UniformesPassagem } from './flora_vento';
 import { instancias, pixelsCartaoFlor, texturaDeDados } from './malhas_cena';
@@ -6,6 +11,7 @@ import type { UniformesVentoPorte } from './pendulo_view';
 import { DEFS_CENA, maxPlantasCena, type CenarioVivo, type Planta } from './sim/cenario_vivo';
 import type { ChaoLembrado, LeituraDoChao } from './sim/chao_lembrado';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { estiloCampo } from './sim/grama_estilo';
 import { GRAMA_SOME } from './sim/grama_lote';
 import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_PASSAGEM } from './sim/passagem';
@@ -55,15 +61,18 @@ const FOLHAS_ROSETA: readonly (readonly [number, number, number, number])[] = [
   [0.1, 0.5, 0.55, 1.0], [0.45, 0.56, 0.45, 0.85], [0.74, 0.46, 0.5, 0.95],
 ];
 
+/** A meia largura da folha desenhada sobre a do losango: o fragmento recorta nele a folha de lados curvos. */
+const FOLHA_CHEIA = 0.62;
+
 /**
  * A folhagem rasteira: uma roseta de folhas soltas, do raio 1, com o pé em
- * y = -1 (2 triângulos por folha, dobrada no meio). `uv`: x de borda a borda,
+ * y = -1 (2 triângulos por folha, um losango dobrado no meio). `uv`: x de borda a borda,
  * y do pé à ponta. No chão nu ela aparece inteira: tem de ler como planta.
  */
 function geometriaRoseta(): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [];
   for (const [volta, comp, meio, ponta] of FOLHAS_ROSETA) {
-    const a = volta * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), larg = 0.17 + 0.09 * comp;
+    const a = volta * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), larg = (0.17 + 0.09 * comp) / FOLHA_CHEIA;
     const v = (r: number, lado: number, y: number, t: number): readonly [number[], number[]] =>
       [[c * r - s * lado * larg, y, s * r + c * lado * larg], [0.5 + 0.5 * lado, t]];
     const pe = v(0.04, 0, -1, 0), esq = v(comp * 0.55, -1, meio, 0.5), dir = v(comp * 0.55, 1, meio, 0.5), fim = v(comp, 0, ponta, 1);
@@ -104,11 +113,27 @@ const DEGRAUS = 8, CONFERE_QUEIMA = 12;
 /** R17: o miolo de uma flor sem espécie conhecida (amarelo-ouro). */
 const MIOLO_PADRAO = 0xf2c21a;
 
-/** R11: o vento que a rasteira lê (os MESMOS uniforms da grama e das árvores). */
+/** R11: o vento e a cor que a rasteira lê (os MESMOS uniforms da grama e das árvores). */
 export interface VentoDaRasteira {
   wind: WindUniforms;
   porte: UniformesVentoPorte;
+  /** A grama em volta: a folha e o caule levam a cor dela no lugar. */
+  grama?: Pick<Grama, 'uniforms' | 'quenteEm'>;
 }
+/** Os uniforms da cor do gramado, da umidade e da clareira: os da grama, por referência; sem ela, a cor de um gramado parado. */
+function uniformesDoGramado(grama: VentoDaRasteira['grama']): Record<string, THREE.IUniform> {
+  const reserva: Record<string, THREE.IUniform> = {
+    ...uniformsEstiloChao(), tSplat: { value: null }, uChaoOrigem: { value: new THREE.Vector2() }, uChaoTam: { value: new THREE.Vector2(1, 1) }, uGramaMolhado: { value: 0 },
+    uGramaA: { value: new THREE.Vector3(0.55, 0.64, 0.2) }, uGramaB: { value: new THREE.Vector3(0.64, 0.71, 0.24) }, uGramaVariacao: { value: 0 }, uGramaMatiz: { value: 0 },
+    uGramaBaseTom: { value: 0.6 }, uGramaBaseCor: { value: new THREE.Vector3(1, 1, 1) }, uGramaPontaTom: { value: 1 },
+  };
+  const nomes = [...NOMES_ESTILO_CHAO, ...UNIFORMES_COR_MEDIA, 'tSplat', 'uChaoOrigem', 'uChaoTam', 'uGramaMolhado'];
+  return Object.fromEntries(nomes.map((n) => [n, grama?.uniforms[n] ?? reserva[n]]));
+}
+/** A mancha do gramado (`aEstilo.x`) onde não há fio de grama perto. */
+const QUENTE_SEM_GRAMA = 0.4;
+/** A almofada da rocha guarda a cor dela: não há gramado em volta. */
+const DA_ROCHA: ReadonlySet<number> = new Set(DEFS_CENA.lugar.na_rocha);
 
 /** R39: o raio do caule (m): mais grosso que o de verdade, para dar um pixel e meio na câmera de jogo. */
 const CAULE_RAIO = 0.012;
@@ -119,7 +144,7 @@ const CAULE_RAIO = 0.012;
  * cabeça da flor anda inteira com a ponta e o caule vai do chão até ela; a
  * moita de folhagem dobra pelo alto e o pé fica. A instância só gira em Y e escala:
  * o empurrão do mundo vai ao local pelas colunas. `aRasteira` = (altura do
- * topo em m, 1 = cabeça rígida / 0 = moita).
+ * topo em m, 1 = cabeça rígida / 0 = moita, a mancha do gramado, o campo dele ou −1 na rocha).
  */
 export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -152,20 +177,39 @@ const GLSL_RASTEIRA_PARTE = `
       vRasteiraParte = aParte;
       vRasteiraUv = uv;
       vMiolo = aMiolo;
+      // A cor do gramado no lugar, do pé (mais funda) ao alto, e o quanto há dele.
+      float rasteiraUmido = texture2D(tSplat, (rasteiraBase.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001))).g;
+      vGramado = vec4(corMediaDaGrama(aRasteira.z, 0.5, mix(0.05, 0.45, aParte > 1.5 ? position.y : aParte > 0.5 ? 1.0 : uv.y)) * corDoCampo(max(aRasteira.w, 0.0))
+        * (1.0 - uGramaMolhado * rasteiraUmido), step(0.0, aRasteira.w));
       transformed *= 1.0 - abs(min(aParte, 1.0) - step(0.5, aRasteira.y));`;
+
+const GLSL_GRAMADO_TOPO = `uniform sampler2D tSplat;
+uniform vec2 uChaoOrigem;
+uniform vec2 uChaoTam;
+uniform float uGramaMolhado;
+${GLSL_ESTILO_CHAO}${GLSL_COR_DO_PISO}`;
 
 const GLSL_FLOR_CARTAO = `#include <color_fragment>
       if (vRasteiraParte > 1.5) {
-        diffuseColor.rgb = vec3(0.2, 0.33, 0.12);
+        diffuseColor.rgb = vGramado.rgb;
       } else if (vRasteiraParte < 0.5) {
-        // A folha: escura no pé, clara na ponta, com a nervura.
-        float florNervura = 1.0 - smoothstep(0.02, 0.09, abs(vRasteiraUv.x - 0.5));
-        diffuseColor.rgb *= mix(0.5, 1.15, vRasteiraUv.y) * (1.0 + 0.3 * florNervura);
+        // A folha: um pouco mais clara na ponta e na nervura; o pé e a beira são da cor do gramado.
+        float folhaBeira = abs(2.0 * vRasteiraUv.x - 1.0) / max(${FOLHA_CHEIA.toFixed(2)} * sin(3.1416 * vRasteiraUv.y), 0.001);
+        if (folhaBeira > 1.0) discard;
+        diffuseColor.rgb *= mix(0.85, 1.1, vRasteiraUv.y) * mix(1.0, 1.6, vGramado.a) * (1.0 + 0.25 * (1.0 - smoothstep(0.0, 0.3, folhaBeira)));
+        float folhaFunde = max(mix(0.9, 0.35, smoothstep(0.0, 0.5, vRasteiraUv.y)), 0.8 * smoothstep(0.35, 1.0, folhaBeira));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGramado.rgb, folhaFunde * mix(0.15, 1.0, vGramado.a));
       } else {
         vec4 florDesenho = texture2D(uFlorCartao, vRasteiraUv);
-        if (florDesenho.a < 0.5) discard;
+        if (florDesenho.a < 0.35) discard;
         diffuseColor.rgb = mix(diffuseColor.rgb, vMiolo, florDesenho.r) * florDesenho.g;
+        // A beira da pétala puxa de leve para o gramado: macia, sem apagar a flor.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGramado.rgb, 0.3 * (1.0 - smoothstep(0.35, 0.9, florDesenho.a)));
+        ${GLSL_COR_SEM_LUA}
       }`;
+/** A folha e o caule recebem a luz quase como a lâmina da grama: a normal vai para cima, também no avesso. */
+const GLSL_RASTEIRA_NORMAL = `#include <normal_fragment_maps>
+      if (vRasteiraParte < 0.5 || vRasteiraParte > 1.5) normal = normalize(mix(normal, viewMatrix[1].xyz, 0.85));`;
 
 /** R11: liga o vento da flor no material da rasteira (só uniforms; nenhuma chamada a mais). R17: e o cartão da flor. */
 function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, cartao: THREE.Texture): void {
@@ -174,14 +218,15 @@ function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, 
     // FL1: a passada da criatura, os mesmos buffers da grama.
     const { uPassagem, uPassagemCaixa, uPassagemGrupos } = vento.porte as UniformesPassagem;
     Object.assign(sh.uniforms, { uPassagem, uPassagemCaixa, uPassagemGrupos });
-    sh.uniforms.uFlorCartao = { value: cartao };
+    Object.assign(sh.uniforms, uniformesDoGramado(vento.grama), { uFlorCartao: { value: cartao }, uElSemLua: LUZ_DOS_ELEMENTOS.uElSemLua });
     sh.vertexShader =
-      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_FLOR_VENTO}` +
+      `${GLSL_VENTO_TOPO}attribute vec4 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\nvarying vec4 vGramado;\n${GLSL_GRAMADO_TOPO}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
-    sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
-      sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
+    sh.fragmentShader = `uniform sampler2D uFlorCartao;\nuniform float uElSemLua;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\nvarying vec4 vGramado;\n` +
+      sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO).replace('#include <normal_fragment_maps>', GLSL_RASTEIRA_NORMAL)
+        .replace('#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA);
   };
-  mat.customProgramCacheKey = () => 'cenario-rasteira-vento-lc8';
+  mat.customProgramCacheKey = () => 'cenario-rasteira-gramado';
 }
 
 /** Uma flor de longe: o ponto `i` do quadro. */
@@ -215,8 +260,10 @@ export function criarRasteira(
   // Dos dois lados: a folha de dentro da roseta que se inclina para a câmera mostra o avesso.
   const malha = instancias(geometriaRasteira(DT.cartao_flor), MAX_PLANTAS, 'cenario-rasteira', THREE.DoubleSide);
   malha.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-  // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento.
-  const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 2), 2);
+  // Sob a árvore ela escurece com a grama, de dia e de noite.
+  malha.receiveShadow = true;
+  // R11: a altura do topo e o tipo (cabeça/moita) por instância, para o vento; e a mancha do gramado no lugar.
+  const aRasteira = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 4), 4);
   malha.geometry.setAttribute('aRasteira', aRasteira);
   // R17: a cor do miolo de cada flor (a da espécie; a moita não usa).
   const aMiolo = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANTAS * 3), 3);
@@ -317,7 +364,7 @@ export function criarRasteira(
       o.updateMatrix();
       malha.setMatrixAt(nr, o.matrix);
       malha.setColorAt(nr, c);
-      aRasteira.setXY(nr, topo, p.flor ? 1 : 0);
+      aRasteira.setXYZW(nr, topo, p.flor ? 1 : 0, vento?.grama?.quenteEm(p.x, p.z) ?? QUENTE_SEM_GRAMA, DA_ROCHA.has(p.cor) ? -1 : estiloCampo(p.x, p.z));
       c2.setHex(mioloDaCor.get(p.cor) ?? MIOLO_PADRAO);
       aMiolo.setXYZ(nr, c2.r, c2.g, c2.b);
       nr++;

@@ -1299,7 +1299,7 @@ function garantirCenarioVivo(): void {
   if (!mapaJanela) return;
   // R11: a rasteira lê o vento da grama (os mesmos uniforms; sem grama, parado).
   cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente, world?.grama
-    ? { wind: world.wind, porte: world.grama.uniforms as unknown as UniformesVentoPorte }
+    ? { wind: world.wind, porte: world.grama.uniforms as unknown as UniformesVentoPorte, grama: world.grama }
     : undefined);
 }
 /** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */

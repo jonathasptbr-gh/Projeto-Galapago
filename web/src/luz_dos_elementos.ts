@@ -51,7 +51,7 @@ vec3 luzDoElemento(float aceso) { return mix(vec3(1.0), uElCeu + uElLuminar * ac
 const COR_SEM_LUA = 0.7;
 
 /** No fragmento: a cor do elemento sem lua, perto do cinza de mesma claridade. */
-const GLSL_COR_SEM_LUA = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), ${COR_SEM_LUA.toFixed(2)} * uElSemLua);`;
+export const GLSL_COR_SEM_LUA = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), ${COR_SEM_LUA.toFixed(2)} * uElSemLua);`;
 
 /** No vértice: `luminarEm(ponto do mundo)`, 0..1 (de dia 1, sem ler o mapa), e `luzDoElemento`. */
 export const GLSL_LUZ_DOS_ELEMENTOS = `${GLSL_LUZ_DO_ELEMENTO}uniform highp sampler2DShadow tElSombra;

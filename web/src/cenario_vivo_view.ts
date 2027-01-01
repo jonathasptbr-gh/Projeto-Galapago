@@ -124,7 +124,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     map: disco, size: VN.px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
   });
   const luzes = novosPontos(MAX, 'cenario-vagalumes', matLuzes);
-  for (const im of [formas.malha, asas, rasteira.malha]) comSombraDaNoite(im.material as THREE.MeshLambertMaterial);
+  for (const im of [formas.malha, asas]) comSombraDaNoite(im.material as THREE.MeshLambertMaterial);
   scene.add(formas.malha, asas, rasteira.malha, pontos.obj, luzes.obj);
 
   const o = new THREE.Object3D();

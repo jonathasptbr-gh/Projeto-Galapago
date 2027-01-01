@@ -125,7 +125,8 @@ export interface LoteGrama {
    * N3b: a camada da beira — cartões cruzados dos molhos de junco e
    * ciperácea (`sim/mapa/beira_plantas.cartoesDaBeira`). `tonsBeira` tem 3
    * números por cartão (vira o `instanceColor`): o tipo (coluna do atlas), a
-   * variação de tom e o par (`CartaoBeira.par`; 0 nos outros).
+   * variação de tom e o par (`CartaoBeira.par`; na ciperácea, a mancha do
+   * gramado, de `mapa/estilo_no_lugar`; 0 nos outros).
    */
   matrizesBeira: Float32Array;
   tonsBeira: Float32Array;
