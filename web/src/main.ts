@@ -207,7 +207,7 @@ import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
-  alvoDaVirada, apagarChavesAposentadas, rotuloIncendio, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
+  alvoDaVirada, apagarChavesAposentadas, IDADES_DA_QUEIMADA, rotuloIncendio, rotuloQueimada, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada, VERAO_SECO,
 } from './testes_versao';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
@@ -1310,7 +1310,7 @@ function quadroDoCenario(dt: number): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0 });
+    { abalos: abalosMicro, vento: jogo.vento.quemVoa(), miuda: jogo.fogo.miuda, adiar: quadrosDaTroca === 0 });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
@@ -1362,6 +1362,12 @@ function ligarBotoesCenario(): void {
     tempo.pularPara(VERAO_SECO);
     incendio.textContent = rotuloIncendio(jogo.fogo.testes.incendio());
     atualizarHudTempo();
+  });
+  const queimada = document.getElementById('testeQueimada');
+  let idade = -1;
+  queimada?.addEventListener('click', () => {
+    idade = (idade + 1) % IDADES_DA_QUEIMADA.length;
+    queimada.textContent = rotuloQueimada(idade, jogo.fogo.testes.queimada(IDADES_DA_QUEIMADA[idade].capim));
   });
   const prima = document.getElementById('testePrimavera');
   prima?.addEventListener('click', () => {

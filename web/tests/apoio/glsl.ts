@@ -522,7 +522,7 @@ export class Glsl {
       return { t: propria.t, js: `($r = ${chama}, ${grava.join()}, $r[0])` };
     }
     if (nome === 'texelFetch') return { t: 'vec4', js: `R.texel(${as[0].js}, ${this.converte(as[1], 'ivec2')})` };
-    if (nome === 'texture2D' || nome === 'texture' || nome === 'textureLod') return { t: 'vec4', js: `R.amostra(${as[0].js}, ${this.converte(as[1], as[0].t === 'sampler2DArray' ? 'vec3' : 'vec2')})` };
+    if (nome === 'texture2D' || nome === 'texture' || nome === 'textureLod' || nome === 'textureGrad') return { t: 'vec4', js: `R.amostra(${as[0].js}, ${this.converte(as[1], as[0].t === 'sampler2DArray' ? 'vec3' : 'vec2')})` };
     const maior = as.reduce((m, a) => (tam(a.t) > tam(m) ? a.t : m), as[0]?.t ?? '');
     const mistura = as.some((a) => escalar(a.t) !== escalar(maior) || (tam(a.t) > 1 && a.t !== maior));
     if (nome in JUNTAM && !mistura) return { t: JUNTAM[nome][1](maior), js: `R.junta.${nome}[0](${js})` };

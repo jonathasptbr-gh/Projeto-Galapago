@@ -62,6 +62,15 @@ export function rotuloIncendio(aceso?: boolean): string {
   return aceso === undefined ? 'INCÊNDIO NO MATO SECO' : aceso ? 'INCÊNDIO: ACESO PERTO DELA' : 'INCÊNDIO: SEM MATO SECO AQUI (VÁ AO CAMPO)';
 }
 
+/** QUEIMADA EM VOLTA: a cada toque, a idade seguinte da mesma queimada; `capim` é quanto dele já voltou (0..1). */
+export const IDADES_DA_QUEIMADA = [
+  { nome: 'FRESCA, COM BRASA', capim: 0 }, { nome: 'A CINZA SOME', capim: 0.34 }, { nome: 'OS BROTOS VOLTAM', capim: 0.56 }, { nome: 'QUASE VERDE', capim: 0.76 },
+] as const;
+
+export function rotuloQueimada(k: number, pegou: boolean): string {
+  return pegou ? `QUEIMADA EM VOLTA: ${IDADES_DA_QUEIMADA[k].nome}` : 'QUEIMADA: SEM MATO AQUI (VÁ AO CAMPO)';
+}
+
 /**
  * AC10: VIRADA DA ESTAÇÃO pula o relógio para o MEIO da próxima virada (dia 3
  * às 12 h da estação seguinte = 3,5 dos 7 dias da rampa, mistura de 50 %), para

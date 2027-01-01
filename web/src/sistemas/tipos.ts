@@ -331,11 +331,13 @@ export interface FaceDoFogo {
   /** Quanto (0 a 1) as `plantas` que o fogo não levou escondem quem está no ponto. */
   abrigo(plantas: readonly PlantaChao[], x: number, z: number): number;
   juncoDePe(pe: Ponto): boolean;
+  /** Quanto (0 a 1) da flor ou da folhagem rasteira do ponto o fogo deixou. */
+  miuda(x: number, z: number): number;
   /** A lista nova de copas da janela sem as queimadas; `refazerChao`: a cobertura do chão não é a delas. `cortou`: um selo tirou árvore. */
   copasDePe(todas: readonly CopaParticula[], cortou: boolean): { readonly comCopa: readonly CopaParticula[]; readonly refazerChao: boolean };
   /** Tantas janelas em preparo perderam árvore depois de calcular a cobertura do chão. */
   copasPerdidas(janelas: number): void;
-  readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean };
+  readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean; /** O chão em volta dela já queimou, e `capim` (0..1) dele voltou; `false` se não há mato. */ queimada(capim: number): boolean };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */

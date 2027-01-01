@@ -6,7 +6,7 @@ import fogoJson from '../../../dados/fogo.json';
 import { DESLOCAMENTOS } from '../aquecer_troca';
 import { criarFogoView } from '../fogo_view';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from '../sim/fogo';
-import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from '../sim/fogo_janela';
+import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, miudaDePe, plantaQueimada, raioDaTempestade } from '../sim/fogo_janela';
 import type { CopaParticula } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
 import { Fumaca } from '../sim/fumaca';
@@ -20,6 +20,9 @@ import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema, Tela } f
 const FOGO_DO_ENSAIO = 24;
 /** O incêndio de teste começa entre estas distâncias dela (m), no primeiro lugar com `basta` células secas no quadrado de meio lado `em`, ou no mais seco: numa ilha de seco no verde ele não andaria. */
 const INCENDIO_DE_TESTE = { de: 7, ate: 34, em: 4, basta: 55 } as const;
+
+/** O raio (m) da queimada de teste. */
+const QUEIMADA_DE_TESTE = 11;
 
 /** A grade de um mapa em preparo, com quantos selos ela já viu e o que a refaz se vier outro. */
 interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
@@ -161,6 +164,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     dePe: (p) => !plantaQueimada(daqui(), p),
     abrigo: (plantas, x, z) => abrigoDePlantasDePe(plantas, daqui(), x, z),
     juncoDePe: (pe) => juncoDePe(pe, daqui()) !== null,
+    miuda: (x: number, z: number) => (grade ? miudaDePe(grade, x, z) : 1),
     copasDePe(todas: readonly CopaParticula[], cortou: boolean) {
       const comCopa = copas.definir(todas, daqui(), cortou);
       return { comCopa, refazerChao: copas.refazerChao };
@@ -185,6 +189,21 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
           if (n > mais) [onde, mais] = [c, n];
         }
         return onde !== null && fogo.acender(onde, amb, agua);
+      },
+      queimada(capim: number): boolean {
+        const fogo = daqui(), { capim: dias, arbusto, arvore } = fogoJson.camadas, p = jogo.chao.cena(jogo.criatura.corpo.pos);
+        let n = 0;
+        for (let dz = -QUEIMADA_DE_TESTE; dz <= QUEIMADA_DE_TESTE; dz++) for (let dx = -QUEIMADA_DE_TESTE; dx <= QUEIMADA_DE_TESTE; dx++) {
+          const c = celula(p.x + dx, p.z + dz), i = fogo.indice(c), a = Math.atan2(dz, dx);
+          if (Math.hypot(dx, dz) > QUEIMADA_DE_TESTE * (0.85 + 0.1 * Math.sin(3 * a) + 0.05 * Math.sin(7 * a)) || !fogo.dentro(c)) continue;
+          // Só onde o fogo de verdade passaria: a margem e o banhado não queimam.
+          if (fogo.exposta[i] || fogo.calor[i] > 0 || fogo.carga.capim[i] <= 0 || fogo.umidade(i, AMBIENTE_NEUTRO, jogo.janela.agua) >= fogoJson.campo.umidade_nao_queima) continue;
+          // A mesma idade em dias, camada por camada.
+          fogo.restaurar(i, capim, (capim * dias.rebrota_dias) / arbusto.rebrota_dias, (capim * dias.rebrota_dias) / arvore.rebrota_dias);
+          fogo.apagouEm[i] = capim > 0 ? 0 : Math.max(1e-3, fogo.relogio);
+          n++;
+        }
+        return n > 0;
       },
       manterAceso(): void {
         if (daqui().queimando() >= FOGO_DO_ENSAIO) return;

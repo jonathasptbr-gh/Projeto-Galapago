@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
-import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
-import { AMBIENTE_NEUTRO, securaDoTempo } from '../src/sim/fogo';
+import { UNIFORMES_QUEIMA_CHAO, brasaDoChao } from '../src/queima_chao';
+import { AMBIENTE_NEUTRO, fichaDaCelula, securaDoTempo } from '../src/sim/fogo';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from '../src/sim/mapa/estatico_janela';
@@ -68,8 +69,7 @@ describe('a grade do fogo', () => {
     const chamas = m.palco.getObjectByName('fogo:chamas') as THREE.InstancedMesh;
     expect([chamas.count > 0, chamas.visible]).toEqual([sim, sim]);
     // Debaixo dos grumos o chão em chamas é carvão, não o vermelho da facetada.
-    const chao = UNIFORMES_QUEIMA_CHAO.tQueimaChao.value.image.data as Uint8Array;
-    expect(Math.max(...chao.filter((_, k) => k % 4 === 0)) > 60).toBe(sim);
+    expect(UNIFORMES_QUEIMA_CHAO.uQueimaChaoPo.value).toBe(Number(!sim));
   });
 
   it('a janela em preparo não toma o lugar da de agora', () => {
@@ -298,6 +298,35 @@ describe('a queimada que fica', () => {
     expect(alem(molhado, 32)).toBe(0);
   });
 
+  it('o que queimou no seco longe dela volta com a hora de apagar e com o que já rebrotou', () => {
+    const m = comecar();
+    m.tempo.estacao = 1;
+    m.tiro(24.5, 24.5);
+    m.passo(12);
+    m.trocar(480, 0);
+    const saiu = m.fogo.testes.grade().relogio;
+    m.passo(20, 600);
+    m.trocar(0, 0);
+    const g = m.fogo.testes.grade(), longe = [...g.ativos()].filter((i) => g.apagouEm[i] > saiu && g.apagouEm[i] < g.relogio - 5 && g.calor[i] <= 0);
+    expect(longe.length).toBeGreaterThan(5);
+    for (const i of longe) expect(g.rebrotou[i]).toBeGreaterThan(0);
+  });
+
+  it('a beira da janela que saiu volta com o que já rebrotou', () => {
+    const m = comecar();
+    m.tempo.estacao = 1;
+    m.tiro(3.5, 24.5);
+    m.passo(25);
+    m.passo(8, 600);
+    m.trocar(480, 0);
+    m.trocar(-16, 0);
+    // A coluna 0 do mundo, a beira de antes: queimou inteira, e o que voltou é o que já não falta.
+    const g = m.fogo.testes.grade(), beira = Array.from({ length: LADO }, (_, z) => z * LADO + 16).filter((i) => g.apagouEm[i] > 0 && g.calor[i] <= 0);
+    expect(beira.length).toBeGreaterThan(10);
+    expect(Math.max(...beira.map((i) => g.rebrotou[i]))).toBeGreaterThan(0.3);
+    for (const i of beira) expect(Math.abs(g.rebrotou[i] + g.capimQueimado(i) - 1)).toBeLessThan(0.1);
+  });
+
   it('longe dela a queimada rebrota no ritmo da estação', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);
@@ -386,6 +415,38 @@ it('INCÊNDIO NO MATO SECO acende perto dela, fora do alcance do pé, e só se h
   expect(perto.d).toBeGreaterThan(5);
   m.passo(20);
   expect(m.fogo.maisPerto(20, 20, 60)!.n).toBeGreaterThan(40);
+});
+
+it('a queimada de teste mostra a mesma mancha em cada idade; só a fresca tem brasa', () => {
+  const m = comecar(), g = m.fogo.testes.grade(), i = 22 * LADO + 24;
+  let celulas: number[] | null = null;
+  for (const capim of [0, 0.34, 0.76]) {
+    expect(m.fogo.testes.queimada(capim)).toBe(true);
+    const tem = [...g.ativos()].sort((a, b) => a - b);
+    expect(tem.length).toBeGreaterThan(150);
+    expect(tem).toEqual(celulas ?? tem);
+    celulas = tem;
+    expect(1 - g.capimQueimado(i)).toBeCloseTo(capim, 5);
+    // O arbusto e a árvore levam mais dias: na mesma idade, voltaram menos.
+    expect(1 - g.arbustoQueimado(i)).toBeCloseTo((capim * 3) / 7, 5);
+    expect(brasaDoChao(g, i)).toBe(capim > 0 ? 0 : 1);
+    expect(m.fogo.miuda(24.5, 22.5) < 1).toBe(true);
+  }
+  expect(g.queimando()).toBe(0);
+});
+
+it('a queimada de teste não pinta o que o fogo não queima, e diz quando não há mato', () => {
+  const m = comecar(), g = m.fogo.testes.grade(), brejo = 22 * LADO + 24;
+  g.definirCelula({ x: 24, y: 22 }, fichaDaCelula('margem', null, false, fogoJson));
+  expect(m.fogo.testes.queimada(0)).toBe(true);
+  expect(g.queimado[brejo]).toBe(0);
+  expect(g.queimado[brejo + 1]).toBeGreaterThan(0);
+  g.carga.capim.fill(0);
+  expect(m.fogo.testes.queimada(0)).toBe(false);
+});
+
+it('o jogo: a flor e a folhagem do cenário vivo leem o fogo', () => {
+  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/cenarioVivo\.quadro\([^;]*miuda: jogo\.fogo\.miuda\b/);
 });
 
 it('o ensaio reacende o fogo em volta dela só quando ele míngua', () => {

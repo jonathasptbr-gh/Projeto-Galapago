@@ -545,9 +545,11 @@ const FRAGMENTO_COR = `#include <color_fragment>
       }
       // A lama da queimada é cinza molhada: a mancha do chão (chao_view)
       // segue por cima dela, mais escura.
+      vec2 relevoQueimaDx = dFdx(vRelevoXZ), relevoQueimaDy = dFdy(vRelevoXZ);
       if (uQueimaChaoCaixa.z > 0.0) {
-        float relevoManchaQ = texture2D(tDetalhe, vRelevoXZ * 0.11).r;
-        relevoCorLama = comQueima(relevoCorLama, queimaDoChao(vRelevoXZ, relevoManchaQ) * vec4(vec3(0.6), 1.0), relevoManchaQ, relevoGrao);
+        float relevoManchaQ = uQueimaChaoPo > 0.5 ? 0.0 : texture2D(tDetalhe, vRelevoXZ * 0.11).r;
+        vec3 relevoBrasa;
+        relevoCorLama = chaoQueimado(relevoCorLama, vRelevoXZ, relevoQueimaDx, relevoQueimaDy, relevoManchaQ, relevoGrao, 0.6, relevoBrasa);
       }
       float relevoMistura = relevoCobreN / max(relevoCobreN + relevoCobreL, 1e-3);
       diffuseColor.rgb *= mix(relevoCorLama, relevoCorNeve, relevoMistura);

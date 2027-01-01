@@ -297,6 +297,8 @@ export class Fogo {
   /** O relógio (`relogio`) em que a célula pegou fogo sendo mato seco (−1: não foi), e aquele em que ela apagou. */
   readonly acesaEm: Float64Array;
   readonly apagouEm: Float64Array;
+  /** Quanto do capim (em cargas) a rebrota já devolveu à célula desde que ela apagou: só cresce, e o desenho da queimada o acompanha. */
+  readonly rebrotou: Float32Array;
   /** Segundos de fogo desde o começo do mundo: segue na troca de janela e no save. */
   relogio = 0;
   /** Incrementa quando algo visível muda. */
@@ -345,6 +347,7 @@ export class Fogo {
     this.foco = new Int32Array(n).fill(-1);
     this.acesaEm = new Float64Array(n).fill(-1);
     this.apagouEm = new Float64Array(n);
+    this.rebrotou = new Float32Array(n);
     this._dose = new Float64Array(n);
     this._maiorDose = new Float64Array(n).fill(-1);
     this._seca = new Uint8Array(n);
@@ -429,6 +432,7 @@ export class Fogo {
     if (this.calor[i] > 0) {
       this.soltarFoco(i);
       this.apagouEm[i] = this.relogio;
+      this.rebrotou[i] = 0;
     }
     this.calor[i] = 0;
     this.acesas[i] = 0;
@@ -520,14 +524,16 @@ export class Fogo {
       total += carga;
     });
     this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.rebrotou[i] = 0;
     if (this.queimado[i] > 0) this._ativos.add(i);
     this.versao++;
   }
 
-  /** A célula ardeu no mato seco, de um relógio a outro, fora de vista. */
-  ardeu(i: number, de: number, ate: number): void {
+  /** A célula ardeu no mato seco, de um relógio a outro, fora de vista, e cresceu por `dias` desde então. */
+  ardeu(i: number, de: number, ate: number, dias: number): void {
     this.acesaEm[i] = de;
     this.apagouEm[i] = ate;
+    this.rebrotou[i] = dias / this._par.capim.rebrota;
   }
 
   /** Quanto resta de cada camada da célula (1: inteira) depois de `s` segundos de fogo, se ela não tinha menos. */
@@ -542,7 +548,7 @@ export class Fogo {
     const pegou = this.acender({ x: i % this.largura, y: Math.floor(i / this.largura) }, { ...AMBIENTE_NEUTRO, secura: 1 });
     // A que só tinha restos não pega: já apagou, e é cinza.
     if (!pegou) this.restaurar(i, ...this.sobraDepois(i, 0));
-    this.ardeu(i, seca ? em : -1, this.relogio);
+    this.ardeu(i, seca ? em : -1, this.relogio, 0);
     this._ativos.add(i);
   }
 
@@ -679,8 +685,8 @@ export class Fogo {
 
   /**
    * `capimQueimado` no ponto de mundo `(x, z)`, entre os centros das quatro
-   * células em volta: a mesma conta que encurta a grama e a moita de cartões
-   * no desenho (`queima_grama`, a textura com filtro linear).
+   * células em volta: a mesma leitura do desenho da moita de cartões e, no
+   * Artístico, da grama (`queima_grama`, a textura com filtro linear).
    */
   capimQueimadoEm(x: number, z: number): number {
     const px = x - this.origem[0] - 0.5, pz = z - this.origem[1] - 0.5;
@@ -897,6 +903,7 @@ export class Fogo {
     this.acesas[i] = 0;
     this.aquecimento[i] = 0;
     this.apagouEm[i] = this.relogio;
+    this.rebrotou[i] = 0;
     this.queimado[i] = 1;
   }
 
@@ -915,6 +922,7 @@ export class Fogo {
       this.resta[k][i] = Math.min(c, this.resta[k][i] + (c / this._par[k].rebrota) * dias);
     };
     const metade = (k: Camada): boolean => this.carga[k][i] <= 0 || this.resta[k][i] >= 0.5 * this.carga[k][i];
+    this.rebrotou[i] += dias / this._par.capim.rebrota;
     cresce('capim');
     if (metade('capim')) cresce('arbusto');
     if (metade('capim') && metade('arbusto')) cresce('arvore');
@@ -960,6 +968,7 @@ export class Fogo {
         this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
         this.acesaEm.set(anterior.acesaEm.subarray(a0, a0 + w), i0);
         this.apagouEm.set(anterior.apagouEm.subarray(a0, a0 + w), i0);
+        this.rebrotou.set(anterior.rebrotou.subarray(a0, a0 + w), i0);
       }
       n = w * (y1 - y0);
     }
