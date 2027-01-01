@@ -91,7 +91,7 @@ describe('a malha da antiga', () => {
 
   it('o limo fica no alto do fuste, e não embaixo', () => {
     const { v, n, c } = antiga('Troncos_caidos', TRONCOS[0]), verde = (i: number): number => parseInt(c[i].slice(3, 5), 16) - parseInt(c[i].slice(1, 3), 16);
-    // A borda da almofada de musgo tem uma cor só, a mais comum entre as esverdeadas: fora da conta.
+    // As cores da almofada de musgo se repetem, e as do limo não: ficam fora da conta.
     const vezes = new Map<string, number>();
     c.forEach((h, i) => { if (verde(i) > 0) vezes.set(h, (vezes.get(h) ?? 0) + 1); });
     const almofada = new Set([...vezes].filter(([, q]) => q >= 24).map(([h]) => h));
@@ -122,11 +122,9 @@ describe('a malha da antiga', () => {
       pontaQuebrada(o, anel, [0, 0, 0], [1, 0, 0], () => (q = (q * 7.13 + 0.37) % 1), alcance);
       const { v, n } = o.malha();
       for (let i = 0; i < v.length; i += 9) {
-        const [a, b, c] = [0, 3, 6].map((e) => v.slice(i + e, i + e + 3)), u = b.map((x, e) => x - a[e]), w = c.map((x, e) => x - a[e]);
+        const [a, b, c] = [0, 3, 6].map((e) => v.slice(i + e, i + e + 3)), u = c.map((x, e) => x - a[e]), w = b.map((x, e) => x - a[e]);
         const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], lado = Math.hypot(...face);
-        for (const e of [0, 3, 6]) expect(Math.abs(face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]) / lado, `raio ${raio}, sorteio ${s}`).toBeGreaterThan(0.02);
-        const sinal = [0, 3, 6].map((e) => Math.sign(face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]));
-        expect(new Set(sinal).size).toBe(1);
+        for (const e of [0, 3, 6]) expect((face[0] * n[i + e] + face[1] * n[i + e + 1] + face[2] * n[i + e + 2]) / lado, `raio ${raio}, sorteio ${s}`).toBeGreaterThan(0.02);
       }
     }
   });
@@ -139,12 +137,12 @@ describe('a malha da antiga', () => {
     expect(Math.max(...sobe)).toBeLessThan(0.06);
     const borda = sobe.map((s, i) => ({ s, cor: c[i] })).filter((p) => p.s < 0);
     expect(borda.length).toBeGreaterThan(0);
-    // A borda é mais casca que musgo: o vermelho dela não fica abaixo do verde por muito.
-    for (const { cor } of borda) expect(parseInt(cor.slice(3, 5), 16) - parseInt(cor.slice(1, 3), 16)).toBeLessThan(20);
-    const verde = (h: string): boolean => parseInt(h.slice(3, 5), 16) - parseInt(h.slice(1, 3), 16) > 45;
+    // A borda é quase só casca (-32 de verde menos vermelho): com mais musgo, ela recorta a almofada.
+    for (const { cor } of borda) expect(parseInt(cor.slice(3, 5), 16) - parseInt(cor.slice(1, 3), 16)).toBeLessThan(-15);
     for (const f of FORMAS) for (const t of TRONCOS) {
-      const m = antiga(f, t);
-      m.c.forEach((cor, i) => { if (verde(cor)) { expect(m.v[i * 3], t).toBeGreaterThan(ANTIGAS[f].x0); expect(m.v[i * 3], t).toBeLessThan(COMPRIMENTO_CAIDO[f]); } });
+      // O musgo é a última peça da malha.
+      const m = antiga(f, t), daAlmofada = v.length / 3 / 12;
+      for (let i = m.c.length - ANTIGAS[f].musgo * daAlmofada; i < m.c.length; i++) { expect(m.v[i * 3], t).toBeGreaterThan(ANTIGAS[f].x0); expect(m.v[i * 3], t).toBeLessThan(COMPRIMENTO_CAIDO[f]); }
     }
   });
 
