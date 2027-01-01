@@ -260,9 +260,9 @@ describe('a passagem de arder para apagada', () => {
     expect(antes[0][2] + 255 - antes[0][3]).toBeGreaterThan(20);
   });
 
-  /** O fogo de verdade anda e o desenho o acompanha, com o tempo `vezes` mais depressa: a cada pintura, o chão, e se o capim está inteiro. */
-  function assistir(sobrou: number, vezes: number, segundos: number): { chao: number[]; inteiro: boolean }[] {
-    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), amb = { ...AMBIENTE_NEUTRO, crescimento: 1.5, dias: (0.1 * vezes) / 386 };
+  /** O fogo de verdade anda e o desenho o acompanha, com o tempo `vezes(t)` mais depressa: a cada pintura, o chão, e se o capim está inteiro. */
+  function assistir(sobrou: number, vezes: (t: number) => number, segundos: number): { chao: number[]; inteiro: boolean }[] {
+    const i = 12 * LADO + 12, f = campo(7), v = criarFogoView(new THREE.Group()), amb = (t: number) => ({ ...AMBIENTE_NEUTRO, crescimento: 1.5, dias: (0.1 * vezes(t)) / 386 });
     v.facetada(false);
     f.relogio = 100;
     for (let y = DE; y < ATE; y++) for (let x = DE; x < ATE; x++) f.restaurar(y * LADO + x, sobrou, sobrou, sobrou), (f.apagouEm[y * LADO + x] = 100);
@@ -270,12 +270,12 @@ describe('a passagem de arder para apagada', () => {
     for (let t = 0; t < segundos; t += 0.1) {
       v.atualizar(f, 0, 0.1, { x: 0, z: 0 }, () => 0);
       visto.push({ chao: UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value.z > 0 ? noChao(i) : [0, 0, 0, 0], inteiro: f.capimQueimado(i) < 1e-3 });
-      f.passo(0.1, amb);
+      f.passo(0.1, amb(t));
     }
     return visto;
   }
   it.each([[0, 50, 30], [0, 200, 8], [0.6, 50, 20], [0.97, 1, 40], [0.5, 0, 70]])('com %f do capim e o tempo %f vezes mais depressa, o carvão sai junto com a volta do capim, sem salto', (sobrou, vezes, segundos) => {
-    const visto = assistir(sobrou, vezes, segundos), salto = Math.max(...visto.slice(1).map(({ chao }, n) => Math.abs(chao[3] - visto[n].chao[3])));
+    const visto = assistir(sobrou, () => vezes, segundos), salto = Math.max(...visto.slice(1).map(({ chao }, n) => Math.abs(chao[3] - visto[n].chao[3])));
     expect(visto[0].chao[3]).toBe(255);
     // A 200 vezes, o capim inteiro volta em 4 s, e cada pintura já é um pedaço dele; a 1, a rebrota anda em lotes.
     expect(salto).toBeLessThan({ 1: 100, 200: 130 }[vezes] ?? 40);
@@ -285,12 +285,33 @@ describe('a passagem de arder para apagada', () => {
     if (vezes === 0) expect(Math.max(...visto.slice(1).map(({ chao }, n) => chao[2] - visto[n].chao[2]))).toBeLessThan(6);
   });
 
-  it('na troca de janela a virada segue no ritmo em que estava', () => {
+  it.each<[string, number, (t: number) => number]>([
+    ['acelera e volta ao normal', 0.3, (t) => (t < 6 ? 50 : 1)], ['acelera e para', 0.6, (t) => (t < 5 ? 50 : 0)], ['normal e depois acelera', 0.5, (t) => (t < 20 ? 1 : 50)],
+  ])('mudar a pressa do tempo não escurece nem salta: %s', (_nome, sobrou, vezes) => {
+    const visto = assistir(sobrou, vezes, 40);
+    for (const [n, { chao }] of visto.slice(1).entries()) {
+      // A idade só anda para a frente; perto do fim ela some com a marca.
+      if (chao[3] === 255) expect(chao[2]).toBeGreaterThanOrEqual(visto[n].chao[2]), expect(chao[2] - visto[n].chao[2]).toBeLessThan(30);
+      expect(chao[3]).toBeLessThanOrEqual(visto[n].chao[3]);
+    }
+  });
+
+  it('na troca de janela a virada segue de onde estava', () => {
     const a = campo(7), b = campo(7);
-    a.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 1.5, dias: 0.02 });
-    expect(a.ritmo).toBeCloseTo((0.02 * 1.5) / 0.1 / 3, 6);
+    const i = 12 * LADO + 12;
+    a.ardeu(i, 1, 5, 0.6);
+    expect(a.rebrotou[i]).toBeCloseTo(0.2, 6);
     b.copiarSobreposicaoDe(a, 4, 0);
-    expect(b.ritmo).toBe(a.ritmo);
+    expect(b.rebrotou[i - 4]).toBe(a.rebrotou[i]);
+    // Apagar de novo recomeça a conta: pela cratera, e ao queimar até o fim.
+    a.calor[i] = 1;
+    a.removerCombustivel({ x: 12, y: 12 });
+    expect(a.rebrotou[i]).toBe(0);
+    b.rebrotou[i] = 0.9;
+    expect(b.acender({ x: 12, y: 12 })).toBe(true);
+    for (let t = 0; t < 300; t++) b.passo(0.1, { ...AMBIENTE_NEUTRO, crescimento: 0 });
+    expect(b.calor[i]).toBe(0);
+    expect(b.rebrotou[i]).toBe(0);
   });
 
   it('o tostado é da fresca: some antes de os brotos fecharem', () => {

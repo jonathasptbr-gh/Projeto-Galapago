@@ -297,10 +297,10 @@ export class Fogo {
   /** O relógio (`relogio`) em que a célula pegou fogo sendo mato seco (−1: não foi), e aquele em que ela apagou. */
   readonly acesaEm: Float64Array;
   readonly apagouEm: Float64Array;
+  /** Quanto do capim (em cargas) a rebrota já devolveu à célula desde que ela apagou: só cresce, e o desenho da queimada o acompanha. */
+  readonly rebrotou: Float32Array;
   /** Segundos de fogo desde o começo do mundo: segue na troca de janela e no save. */
   relogio = 0;
-  /** Quanto do capim (fração) volta por segundo no ritmo de agora: a estação e a pressa do tempo. O desenho da queimada o acompanha. */
-  ritmo = 0;
   /** Incrementa quando algo visível muda. */
   versao = 0;
 
@@ -347,6 +347,7 @@ export class Fogo {
     this.foco = new Int32Array(n).fill(-1);
     this.acesaEm = new Float64Array(n).fill(-1);
     this.apagouEm = new Float64Array(n);
+    this.rebrotou = new Float32Array(n);
     this._dose = new Float64Array(n);
     this._maiorDose = new Float64Array(n).fill(-1);
     this._seca = new Uint8Array(n);
@@ -431,6 +432,7 @@ export class Fogo {
     if (this.calor[i] > 0) {
       this.soltarFoco(i);
       this.apagouEm[i] = this.relogio;
+      this.rebrotou[i] = 0;
     }
     this.calor[i] = 0;
     this.acesas[i] = 0;
@@ -522,14 +524,16 @@ export class Fogo {
       total += carga;
     });
     this.queimado[i] = total > 0 && falta > 1e-4 ? Math.max(1e-3, falta / total) : 0;
+    this.rebrotou[i] = 0;
     if (this.queimado[i] > 0) this._ativos.add(i);
     this.versao++;
   }
 
-  /** A célula ardeu no mato seco, de um relógio a outro, fora de vista. */
-  ardeu(i: number, de: number, ate: number): void {
+  /** A célula ardeu no mato seco, de um relógio a outro, fora de vista, e cresceu por `dias` desde então. */
+  ardeu(i: number, de: number, ate: number, dias = 0): void {
     this.acesaEm[i] = de;
     this.apagouEm[i] = ate;
+    this.rebrotou[i] = dias / this._par.capim.rebrota;
   }
 
   /** Quanto resta de cada camada da célula (1: inteira) depois de `s` segundos de fogo, se ela não tinha menos. */
@@ -719,7 +723,6 @@ export class Fogo {
   /** Um passo de `dt` segundos reais (subpassos fixos; o resto acumula). */
   passo(dt: number, amb: Readonly<AmbienteFogo> = AMBIENTE_NEUTRO, agua?: Agua): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return;
-    this.ritmo = (amb.dias * amb.crescimento) / dt / this._par.capim.rebrota;
     const sub = clamp(this.cfg.campo.subpasso, 0.02, 0.5);
     this._resto += dt;
     let n = 0;
@@ -900,6 +903,7 @@ export class Fogo {
     this.acesas[i] = 0;
     this.aquecimento[i] = 0;
     this.apagouEm[i] = this.relogio;
+    this.rebrotou[i] = 0;
     this.queimado[i] = 1;
   }
 
@@ -918,6 +922,7 @@ export class Fogo {
       this.resta[k][i] = Math.min(c, this.resta[k][i] + (c / this._par[k].rebrota) * dias);
     };
     const metade = (k: Camada): boolean => this.carga[k][i] <= 0 || this.resta[k][i] >= 0.5 * this.carga[k][i];
+    this.rebrotou[i] += dias / this._par.capim.rebrota;
     cresce('capim');
     if (metade('capim')) cresce('arbusto');
     if (metade('capim') && metade('arbusto')) cresce('arvore');
@@ -963,6 +968,7 @@ export class Fogo {
         this.foco.set(anterior.foco.subarray(a0, a0 + w), i0);
         this.acesaEm.set(anterior.acesaEm.subarray(a0, a0 + w), i0);
         this.apagouEm.set(anterior.apagouEm.subarray(a0, a0 + w), i0);
+        this.rebrotou.set(anterior.rebrotou.subarray(a0, a0 + w), i0);
       }
       n = w * (y1 - y0);
     }
@@ -971,7 +977,6 @@ export class Fogo {
     for (const [id, f] of anterior._focos) this._focos.set(id, { ...f, refs: 0 });
     this._proxFoco = Math.max(this._proxFoco, anterior._proxFoco);
     this.relogio = anterior.relogio;
-    this.ritmo = anterior.ritmo;
     for (let i = 0; i < this.calor.length; i++) {
       if (this.calor[i] <= 0) continue;
       const f = this._focos.get(this.foco[i]);

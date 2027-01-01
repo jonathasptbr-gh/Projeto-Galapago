@@ -34,7 +34,7 @@ const ALCANCE = 2;
 export function viradaDaQueima(fogo: Fogo, i: number): number {
   if (fogo.calor[i] > 0) return 0;
   if (fogo.apagouEm[i] <= 0) return 1;
-  const faz = fogo.relogio - fogo.apagouEm[i], voltou = faz * fogo.ritmo;
+  const faz = fogo.relogio - fogo.apagouEm[i], voltou = fogo.rebrotou[i];
   return clamp01(Math.max(faz / VIRADA_S, voltou / VIRADA_DO_CAPIM, voltou > 0 ? voltou / (voltou + fogo.capimQueimado(i)) : 0));
 }
 

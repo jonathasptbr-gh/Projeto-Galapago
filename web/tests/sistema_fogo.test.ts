@@ -298,6 +298,20 @@ describe('a queimada que fica', () => {
     expect(alem(molhado, 32)).toBe(0);
   });
 
+  it('o que queimou no seco longe dela volta com a hora de apagar e com o que já rebrotou', () => {
+    const m = comecar();
+    m.tempo.estacao = 1;
+    m.tiro(24.5, 24.5);
+    m.passo(12);
+    m.trocar(480, 0);
+    const saiu = m.fogo.testes.grade().relogio;
+    m.passo(20, 600);
+    m.trocar(0, 0);
+    const g = m.fogo.testes.grade(), longe = [...g.ativos()].filter((i) => g.apagouEm[i] > saiu && g.apagouEm[i] < g.relogio - 5 && g.calor[i] <= 0);
+    expect(longe.length).toBeGreaterThan(5);
+    for (const i of longe) expect(g.rebrotou[i]).toBeGreaterThan(0);
+  });
+
   it('longe dela a queimada rebrota no ritmo da estação', () => {
     const m = comecar();
     m.tiro(24.5, 24.5);

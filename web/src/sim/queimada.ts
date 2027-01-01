@@ -222,9 +222,9 @@ export class Queimada {
       fogo.reacender(i, t, seca);
       return;
     }
-    const ate = Math.min(apaga, fim);
-    fogo.restaurar(i, ...rebrotaPorAlto(fogo.sobraDepois(i, ate - t), this.na(ate).dias, this.rebrota));
-    if (seca) fogo.ardeu(i, t, ate);
+    const ate = Math.min(apaga, fim), { dias } = this.na(ate);
+    fogo.restaurar(i, ...rebrotaPorAlto(fogo.sobraDepois(i, ate - t), dias, this.rebrota));
+    if (seca) fogo.ardeu(i, t, ate, dias);
   }
 
   private apontar(p: Ponta): void {
