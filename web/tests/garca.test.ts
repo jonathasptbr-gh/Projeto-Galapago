@@ -20,7 +20,7 @@ import { chaoEmVolta } from './apoio/janela_do_jogo';
 import { chaoDoLugar } from './apoio/subida_barranco';
 
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
-const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, embaixo: () => 0, ...p });
+const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, quieto: 0, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, embaixo: () => 0, ...p });
 const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) v.passo(DT, V, p); };
 
 const D = DADOS.garca, nova = (): AtorDeForma => new AtorDeForma('garca', GARCA, D);

@@ -437,6 +437,8 @@ export class Corpo {
   _rotaDoTraco = false;
   /** O dedo ainda desenha o traço de agora (`tracar`)? Quem lê a tela diz quando ele sai. */
   dedoNoTraco = false;
+  /** Há quanto tempo o dedo do traço não sai do lugar, na tela (s). */
+  private _dedoQuieto = 0;
   /** PT1: os encaixes da rota de agora nas travessias, e onde (arco) ela espera o dedo que ainda atravessa a água (`atrair`). */
   _atraiCortes: number[] = [];
   _atraiEspera: number | null = null;
@@ -1083,7 +1085,8 @@ export class Corpo {
    * agora; a criatura já caminha por ela. `pontos[0]` é a ORIGEM congelada, e a
    * lista só cresce até o próximo `inicio`.
    */
-  tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: readonly Alvo[] = []): string {
+  tracar(pontos: Vec2[], mundo: Mundo, inicio = false, alvos: readonly Alvo[] = [], quieto = 0): string {
+    this._dedoQuieto = quieto;
     const r = this._adotarTraco(pontos, mundo, inicio, alvos);
     // Na ida sozinha, o dedo que ficou no fim do traço já andado não a segura na margem.
     if (r.startsWith('ok: rota')) this.dedoNoTraco = this._rotaDoTraco = true;
@@ -2799,6 +2802,7 @@ export class Corpo {
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
       traco: this.dedoNoTraco ? this.totalRota / px : null,
+      quieto: this._dedoQuieto,
       corre: this._correndo(),
       vel: this._vel / px,
       vento: this.terreno?.vento?.() ?? 0,

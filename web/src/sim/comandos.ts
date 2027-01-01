@@ -34,7 +34,7 @@ export interface Comandos {
   /** Segue um caminho dado de uma vez. */
   seguir(pontos: Vec2[]): string;
   /** O caminho ao vivo: a lista só cresce até o próximo `inicio`. */
-  tracar(pontos: Vec2[], inicio: boolean): string;
+  tracar(pontos: Vec2[], inicio: boolean, quieto?: number): string;
   /** O caminho ao vivo acabou de ser desenhado; com menos de 2 pontos, só larga. */
   concluirTraco(pontos: Vec2[], inicio: boolean): void;
   /** O caminho deixa de valer, também o que se desenha, e ela para onde está. */
@@ -88,9 +88,9 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
       return q?.corpo.dirigindo() ?? false;
     },
     seguir: (pontos) => pedir('mover', { pontos }),
-    tracar(pontos, inicio) {
+    tracar(pontos, inicio, quieto) {
       const q = quem();
-      return q ? q.corpo.tracar(pontos, q.mundo, inicio, q.alvos) : SEM_CORPO;
+      return q ? q.corpo.tracar(pontos, q.mundo, inicio, q.alvos, quieto) : SEM_CORPO;
     },
     concluirTraco(pontos, inicio) {
       const q = quem();

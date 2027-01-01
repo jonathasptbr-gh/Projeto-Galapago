@@ -149,9 +149,13 @@ export class Gestos {
       && this.agora - this.tMexeu <= this.lim.desenho_parado_ms;
   }
 
+  /** Há quanto tempo o dedo não sai do lugar (ms); o tremor não é sair. */
+  quieto(): number {
+    return this.agora - this.tMexeu;
+  }
   /** O dedo que desenhava parou há tempo de segurar. */
   repousa(): boolean {
-    return this.desenhoFlag && this.agora - this.tMexeu >= this.lim.segurar_min_ms;
+    return this.desenhoFlag && this.quieto() >= this.lim.segurar_min_ms;
   }
   /** O traço acabou com o dedo na tela: daqui ele segura, como se tivesse saído e descido de novo. */
   segurarAqui(): void {

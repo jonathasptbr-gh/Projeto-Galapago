@@ -30,6 +30,8 @@ export interface PedidoDeVoo {
   readonly dirigida: boolean;
   /** O comprimento do caminho que o dedo ainda desenha (m); `null`, sem dedo. */
   readonly traco: number | null;
+  /** Há quanto tempo esse dedo não sai do lugar, tremor à parte (s). */
+  readonly quieto: number;
   /** Correndo, ela bate as asas o tempo todo. */
   readonly corre: boolean;
   /** A velocidade dela (m/s). */
@@ -162,7 +164,7 @@ export class Voo {
       // Um empurrão ou o fim de um bote não contam como velocidade dela.
       this.ritmo = Math.min(p.vel, this.pede) + ATIRA;
     }
-    const longo = this.paraPousar(p.vel), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : (p.traco !== null && this.parado < CRESCE_S) || p.falta > longo + (this.pouso ? SEGUE_M : 0));
+    const longo = this.paraPousar(p.vel), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : (p.traco !== null && Math.max(this.parado, p.quieto) < CRESCE_S) || p.falta > longo + (this.pouso ? SEGUE_M : 0));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
   }

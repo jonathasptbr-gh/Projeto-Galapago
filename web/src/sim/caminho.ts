@@ -247,7 +247,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       if (!gestos.desenhando()) return;
       const traco = lerTraco();
       if (traco.length < 2) return;
-      comandos.tracar(traco, !pedido);
+      comandos.tracar(traco, !pedido, gestos.quieto() / 1000);
       pedido = true;
     },
     /** O que o dedo já desenhou vira chão com a câmera de agora (ela vai mudar). */
