@@ -125,7 +125,7 @@ describe('a chama e a fumaça no quadro', () => {
   });
   it('do fogo saem a comum, de quatro bolas, e a alta, de três', () => {
     const p = palcoDaChama(cordao());
-    p.anda(4);
+    p.anda(12);
     expect([...new Set(p.lista().map((n) => n[7]).filter((w) => w < -8))].sort()).toEqual([-11, -12]);
   });
   it('no Artístico não aparece, nem com o fogo aceso, e volta com o Natural', () => {

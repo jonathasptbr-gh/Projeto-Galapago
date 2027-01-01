@@ -49,9 +49,9 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
     cenaPorCima: new THREE.Scene(), uniforms: { tDepth: u(null), tScene: u(null), uVeu: u(new THREE.Vector2(50, 60)), uExposicao: u(1), uBranco: u(4) },
     antesDoFinal: null as null | ((c: THREE.Camera, w: number, h: number) => void),
   };
-  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem, semente: 7 } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z), temFumaca: (): boolean => regra.em !== limpo }, limpo = (_x: number, _z: number): number => 0, regra = { em: limpo };
+  const janela = { mapa: { largura: fogo.largura, altura: fogo.altura, origem: fogo.origem } }, face = { grade: fogo, fumaca: (x: number, z: number): number => regra.em(x, z), temFumaca: (): boolean => regra.em !== limpo }, limpo = (_x: number, _z: number): number => 0, regra = { em: limpo };
   const vista = criarChamaView(pipeline as never), chama = criarChama({
-    palco, pipeline, janela, cena: { vegetacao: { arvores }, abrigosPlantas: () => plantas }, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
+    palco, pipeline, janela, cena: { vegetacao: { arvores }, abrigosPlantas: () => plantas, grama: { alturaEm: () => 0.35 } }, chao: { visivel: chao }, camera: { rig: { camera, focus } }, vento: { em: () => ({ x: 0.6, y: 0 }) }, fogo: face,
     ceu: { luzCena: new THREE.Color(1, 1, 1), luminaresAgua: { sol: new THREE.Vector3(0.4, 0.8, 0.2).normalize() } },
   } as unknown as Jogo, vista);
   chama.tela({ modo: 'natural', largura: 720, altura: 1560, toque: true });
@@ -62,7 +62,7 @@ export function palcoDaChama(fogo: FaceDoFogo['grade'], { foco = [40, 0, 40], al
     /** A janela trocou, com o fogo dela. */
     trocar(f: FaceDoFogo['grade']): void {
       face.grade = f;
-      janela.mapa = { largura: f.largura, altura: f.altura, origem: f.origem, semente: 7 };
+      janela.mapa = { largura: f.largura, altura: f.altura, origem: f.origem };
       chama.mudou.janela();
     },
     /** Os uniformes da camada. */

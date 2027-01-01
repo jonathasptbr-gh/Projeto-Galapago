@@ -383,7 +383,8 @@ export class NuvensDeFumaca {
     const { total, macio, alta, brilho, largura: L, caixa, origem } = campo;
     // No vento a alta se espalha por mais céu: sai mais, para não virar tufo solto.
     const sopro = ar.leva(origem[0] + (caixa[0] + caixa[2]) / 2, origem[1] + (caixa[1] + caixa[3]) / 2), ralo = 1 + Math.min(1, Math.hypot(sopro.x, sopro.y) / 6);
-    const comuns = Math.min(38, 1.5 + total * 0.1), altas = Math.min(3, 0.4 + total * 0.04) * ralo;
+    // O foco pequeno solta nuvem pequena: a do incêndio o cobriria inteiro.
+    const junto = 0.65 + 0.35 * smoothstep(20, 150, total), comuns = Math.min(38, 1.5 + total * 0.1), altas = Math.min(3, 0.4 + total * 0.04) * ralo;
     this.sobra += dt * (comuns + altas) * Math.min(1, total * 0.8);
     for (; this.sobra >= 1; this.sobra--) {
       if (vivas.length >= MAX_NUVENS) continue;
@@ -408,7 +409,7 @@ export class NuvensDeFumaca {
         x: nx, z: nz, y: chao.canto(cx, cz) + sorte.range(0.2, 0.95) * porte, em: tempo, visto: tempo, vida: sobeAlta ? sorte.range(16, 24) : sorte.range(3.2, 5),
         // Ela nasce devagar, no calor, e o vento a pega em seguida.
         vx: 0.4 * v.x + abreX, vz: 0.4 * v.y + abreZ, vy: sobeAlta ? sorte.range(1.5, 2.1) : sorte.range(0.85, 1.35) * (0.6 + 0.6 * forte), leva, abreX, abreZ,
-        r0: sorte.range(0.3, 0.45) * (0.6 + 0.5 * forte), r1: (sobeAlta ? sorte.range(1.9, 2.6) : sorte.range(1.2, 1.95)) * (0.55 + 0.75 * forte),
+        r0: sorte.range(0.3, 0.45) * (0.6 + 0.5 * forte), r1: (sobeAlta ? sorte.range(1.9, 2.6) : sorte.range(1.2, 1.95)) * (0.55 + 0.75 * forte) * junto,
         forca: (0.55 + 0.5 * forte) * (0.5 + 0.5 * macio[em]) * smoothstep(0.3, 0.65, golpe), semente: sorte.next(), rasteira: false, dura: sobeAlta, densa: 1,
       });
     }

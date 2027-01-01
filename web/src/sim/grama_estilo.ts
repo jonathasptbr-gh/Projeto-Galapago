@@ -152,6 +152,18 @@ export function gradeDosFios(lote: LoteGrama, x0: number, z0: number, lado: numb
   return grade;
 }
 
+/** A altura média (m) dos fios de cada célula do lote (`lado`², a partir do canto), como se desenham; 0 onde não há. */
+export function alturaDosFios({ matrizesTufos: m }: Pick<LoteGrama, 'matrizesTufos'>, x0: number, z0: number, lado: number): Float32Array {
+  const soma = new Float32Array(lado * lado), fios = new Uint16Array(lado * lado);
+  for (let j = 0; j < m.length; j += 16) {
+    const cx = Math.floor(m[j + 12] - x0), cz = Math.floor(m[j + 14] - z0);
+    if (cx < 0 || cz < 0 || cx >= lado || cz >= lado) continue;
+    soma[cz * lado + cx] += Math.hypot(m[j + 4], m[j + 5], m[j + 6]);
+    fios[cz * lado + cx]++;
+  }
+  return soma.map((s, i) => (fios[i] ? s / fios[i] : 0));
+}
+
 /** A mancha na célula de (x, z) ou, vazia ela, na célula com fio mais perto (até 2 u). */
 export function quenteNaGrade(grade: Float32Array, x0: number, z0: number, lado: number, x: number, z: number): number | undefined {
   const cx = Math.floor(x - x0), cz = Math.floor(z - z0);

@@ -7,12 +7,11 @@ import { COPA_NO_AR } from './cobertura_copa';
 import { alturaRelativa } from './flora_plano';
 import type { Camada, Fogo } from './fogo';
 import { ABRIGO_DE_PEDRA, type PlantaChao } from './mapa/mancha_contato';
-import { gramaNoSeco } from './mapa/regra_grama';
 import type { ArvoreMapa } from './mapa/vegetacao';
 import { clamp, smoothstep } from './rng';
 
-/** O capim do gramado, onde a grama não cresce nem encolhe (m). */
-export const GRAMADO_M = 0.35;
+/** O capim da célula sem fio desenhado: o do gramado (m). */
+const GRAMADO_M = 0.35;
 /** O arbusto da célula sem planta desenhada: o mato baixo da mata, a urze da serra (m). */
 const MATO_M = 0.55;
 /** A altura da árvore média de cada espécie (m), como a flora a desenha. */
@@ -20,8 +19,8 @@ const ARVORE_M: Readonly<Record<string, number>> = {
   mata: 6, tilia: 4.9, betula: 8.8, arvoreta: 3.2, salgueiro: 4.9, carvalho: 4.8, macieira: 2.7, cerejeira: 2.7, castanheiro: 5.3, pereira: 4.9, conifera: 7.6,
 };
 /** Quantas vezes o raio a planta tem de altura. */
-const POR_RAIO: Readonly<Record<string, number>> = {
-  zimbro: 0.8, samambaia: 0.7, sub_bosque: 1.5, amora: 0.9, azevinho: 2.5, framboesa: 2.7, mirtilo: 1.5, rosa_mosqueta: 1.8, moita_beira: 1.4, betula_ana: 2,
+export const POR_RAIO: Readonly<Record<string, number>> = {
+  zimbro: 0.8, samambaia: 1, sub_bosque: 1.5, amora: 0.9, azevinho: 2.5, framboesa: 2.7, mirtilo: 1.5, rosa_mosqueta: 1.8, moita_beira: 1.4,
 };
 
 /** A altura da árvore (m). */
@@ -29,12 +28,19 @@ export const alturaDaArvore = (a: ArvoreMapa): number => (ARVORE_M[a.especieF1 ?
 /** A altura do arbusto ou da moita (m). */
 export const alturaDaPlanta = (p: Pick<PlantaChao, 'raio' | 'especie'>): number => p.raio * (POR_RAIO[p.especie] ?? 1.5);
 
-/** O tamanho da chama pela altura do que queima: `vezes` × alturaᵉˣᵖ, até o `teto` da árvore; entre que alturas (m) ela encorpa, do capim ao arbusto, e a língua rara, bem acima das outras, aparece, do arbusto à árvore. */
-export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, corpo: [0.4, 1.5], rara: [1, 4.5] } as const;
+/**
+ * O tamanho da chama pela altura do que queima: `vezes` × alturaᵉˣᵖ, até o `teto` da árvore. `corpo` e `rara`: entre que alturas (m) ela
+ * encorpa, do capim ao arbusto, e a língua bem acima das outras aparece, do arbusto à árvore. `lingua`: a mais baixa, quanto as outras
+ * variam, quanto ganham ao encorpar, e o que a mais alta soma no arbusto e na árvore.
+ */
+export const PORTE = { vezes: 1.06, exp: 0.7, teto: 1.75, corpo: [0.4, 1.5], rara: [1, 4.5], lingua: { baixa: 0.4, varia: 0.75, encorpa: 0.7, somaArbusto: 0.3, somaArvore: 1.5 } } as const;
 /** O tamanho da chama da planta de `h` m: 0,5 no gramado, 1 no arbusto, 1,75 (o máximo) na árvore adulta. */
 export const porteDaChama = (h: number): number => Math.min(PORTE.teto, PORTE.vezes * h ** PORTE.exp);
-/** Até onde (m) a língua mais alta sobe: a conta do vértice (`chama_view`), quase no máximo. */
-export const topoDaChama = (h: number): number => porteDaChama(h) * (1.45 + 2.3 * smoothstep(...PORTE.rara, h)) * 1.37;
+/** Até onde (m) a língua mais alta sobe com ânimo 1, tudo no máximo: a conta do vértice (`chama_view`). */
+export function topoDaChama(h: number): number {
+  const { baixa, varia, encorpa, somaArbusto, somaArvore } = PORTE.lingua, corpo = smoothstep(...PORTE.corpo, h);
+  return porteDaChama(h) * ((baixa + varia) * (1 + encorpa * corpo) + somaArbusto * corpo + somaArvore * smoothstep(...PORTE.rara, h)) * 1.25 * 1.05;
+}
 
 /** O fogo que a altura lê. */
 export type FonteDaAltura = Pick<Fogo, 'largura' | 'altura' | 'origem' | 'resta' | 'carga' | 'acesas'>;
@@ -46,10 +52,6 @@ export function restaDaCamada(f: Pick<Fogo, 'resta' | 'carga' | 'acesas'>, camad
   const carga = f.carga[camada][i];
   return carga > 0 ? f.resta[camada][i] / carga : 0;
 }
-/** O lado da memória do capim: maior que a janela, para duas células dela nunca dividirem o lugar. */
-const LADO_MEMORIA = 128;
-/** Células de capim lidas do mundo por passo, 80 por segundo (~60 µs cada): as outras esperam com a altura do gramado. */
-const LE_POR_PASSO = 4;
 
 interface Copa { readonly alta: number; readonly raio: number }
 /** A copa da célula que arde sem árvore na lista. */
@@ -61,24 +63,19 @@ export class AlturaDoQueQueima {
   private arbusto = new Float32Array(0);
   private arvores = new Map<number, Copa>();
   private de: readonly unknown[] = [];
-  /** O capim já lido, no lugar do mundo: a troca de janela não o perde. */
-  private readonly capim = new Float32Array(LADO_MEMORIA ** 2);
-  private readonly dono = new Float64Array(LADO_MEMORIA ** 2).fill(NaN);
-  private semente = NaN;
-  private grama: (x: number, z: number) => number = () => 1;
-  private podeLer = 0;
+  /** O capim que já se leu (m); 0, ainda não. */
+  private capim = new Float32Array(0);
 
-  /** As plantas da janela de agora; refaz só quando uma das listas é outra. */
-  lugar(f: Pick<FonteDaAltura, 'largura' | 'altura' | 'origem'>, semente: number, arvores: readonly ArvoreMapa[], plantas: readonly PlantaChao[]): void {
-    if (semente !== this.semente) {
-      this.semente = semente;
-      this.grama = gramaNoSeco(semente);
-      this.dono.fill(NaN);
-    }
+  /** `fios(x, z)`: a altura (m) do capim desenhado no ponto do mundo, 0 sem ele. Lê o que está na cena: calcular a grama do mundo a frio trava o quadro. */
+  constructor(private readonly fios: (x: number, z: number) => number) {}
+
+  /** As plantas da janela de agora; refaz só quando uma das listas é outra (a grama de um chunk muda com as plantas dele). */
+  lugar(f: Pick<FonteDaAltura, 'largura' | 'altura' | 'origem'>, arvores: readonly ArvoreMapa[], plantas: readonly PlantaChao[]): void {
     const de = [f.origem[0], f.origem[1], arvores, plantas];
     if (de.every((v, k) => v === this.de[k])) return;
     this.de = de;
     const { largura: L, altura: A, origem: [ox, oz] } = f;
+    this.capim = new Float32Array(L * A);
     this.moita = new Float32Array(L * A);
     this.arbusto = new Float32Array(L * A);
     this.arvores = new Map();
@@ -97,26 +94,14 @@ export class AlturaDoQueQueima {
     }
   }
 
-  private capimEm(x: number, z: number): number {
-    const k = (((z % LADO_MEMORIA) + LADO_MEMORIA) % LADO_MEMORIA) * LADO_MEMORIA + (((x % LADO_MEMORIA) + LADO_MEMORIA) % LADO_MEMORIA), dono = x * 2 ** 24 + z;
-    if (this.dono[k] !== dono) {
-      if (this.podeLer <= 0) return GRAMADO_M;
-      this.podeLer--;
-      this.dono[k] = dono;
-      this.capim[k] = GRAMADO_M * this.grama(x + 0.5, z + 0.5);
-    }
-    return this.capim[k];
-  }
-
   /** A altura do que arde em cada uma das células `acesas`, em `para`. */
   medir(f: FonteDaAltura, acesas: readonly number[], para: Float32Array): void {
     const { largura: L, altura: A, origem: [ox, oz], carga, acesas: camadas } = f;
-    this.podeLer = LE_POR_PASSO;
     const copas: number[] = [];
     for (const i of acesas) {
       let h = 0;
-      if (camadas[i] & CAPIM) h = Math.max(this.capimEm(ox + (i % L), oz + Math.floor(i / L)), this.moita[i] ?? 0) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
-      if (camadas[i] & ARBUSTO) h = Math.max(h, Math.max(this.arbusto[i] ?? 0, carga.arbusto[i] > 0.3 ? MATO_M : 0) * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
+      if (camadas[i] & CAPIM) h = Math.max((this.capim[i] ||= this.fios(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5) || GRAMADO_M), this.moita[i]) * (0.5 + 0.5 * smoothstep(0, 0.6, restaDaCamada(f, 'capim', i)));
+      if (camadas[i] & ARBUSTO) h = Math.max(h, Math.max(this.arbusto[i], carga.arbusto[i] > 0.3 ? MATO_M : 0) * smoothstep(0, 0.5, restaDaCamada(f, 'arbusto', i)));
       para[i] = h;
       if (camadas[i] & ARVORE) copas.push(i);
     }

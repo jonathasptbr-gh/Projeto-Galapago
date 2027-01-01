@@ -1229,6 +1229,7 @@ export async function construirCenaJanela(
       uniforms: sistemaGrama.uniforms,
       quenteEm: sistemaGrama.quenteEm,
       coberto: sistemaGrama.coberto,
+      alturaEm: sistemaGrama.alturaEm,
       get tufos(): number {
         return soma((g) => g.tufos);
       },

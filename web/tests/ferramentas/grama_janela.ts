@@ -48,6 +48,7 @@ export function criarGrama(
     uniforms: sistema.uniforms,
     quenteEm: sistema.quenteEm,
     coberto: sistema.coberto,
+    alturaEm: sistema.alturaEm,
     tufos: lote.tufos,
     cartoes: lote.cartoes,
     flores: lote.flores,

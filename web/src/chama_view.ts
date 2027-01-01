@@ -159,7 +159,7 @@ void main() {
       if (hs > qs * 1.4 + 0.1 || leito < 0.02) { some(); return; }
       // Alturas bem diferentes: quase todas baixas, algumas o dobro e, na árvore, umas bem acima; cada uma respira no seu tempo.
       float sa = S(48.0, 0.0), pulso = 0.5 + 0.5 * sin(uT * (0.9 + 1.1 * S(49.0, 0.0)) + 6.28 * S(50.0, 0.0));
-      float sobe = porte * animo * ((0.4 + 0.75 * sa) * (1.0 + 0.7 * corpulenta) + (0.3 * corpulenta + 1.5 * rara) * pow(max(sa, 0.0), 6.0 - 3.0 * rara)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
+      float sobe = porte * animo * ((${g(PORTE.lingua.baixa)} + ${g(PORTE.lingua.varia)} * sa) * (1.0 + ${g(PORTE.lingua.encorpa)} * corpulenta) + (${g(PORTE.lingua.somaArbusto)} * corpulenta + ${g(PORTE.lingua.somaArvore)} * rara) * pow(max(sa, 0.0), 6.0 - 3.0 * rara)) * (0.45 + 0.8 * pulso * pulso) * (0.35 + 0.7 * qs);
       float v = 0.55 + 0.5 * sa, R0 = (0.19 + 0.1 * S(43.0, 0.0) + 0.08 * pow(max(sa, 0.0), 7.0)) * (0.6 + 0.4 * qs) * (0.62 + 0.38 * corpulenta + 0.5 * rara);
       float fila = uT * nK / v + S(44.0, 1.0), t = (k + fract(fila)) / nK, i = mod(floor(fila) - k, 1024.0);
       // O pé se abre até o da língua ao lado, o corpo segue cheio até passar do meio e só então fecha até a ponta.
@@ -501,7 +501,7 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
     }
     desenhadas = nN;
     const nP = Math.min(q.nPedacos, MAX_PEDACOS - nN), n = nP + nN;
-    let planta = NaN, y = 0;
+    let planta = NaN, topo = 0;
     for (let i = 0; i < nP; i++) {
       const p = i * CAMPOS;
       fundo[i] = vista[2] * P[p] + vista[6] * P[p + 1] + vista[10] * P[p + 2];
@@ -510,8 +510,8 @@ export function criarChamaView(pipeline: Pick<Pipeline, 'renderer' | 'cenaPorCim
       abrir(P[p], P[p + 1] + 0.8, P[p + 2], 4.5);
       // A língua rara da árvore passa muito das outras, e o vento a deita (a conta do vértice).
       // Os pedaços da mesma célula vêm seguidos, com a mesma altura.
-      if (P[p + 7] !== planta) y = topoDaChama(planta = P[p + 7]);
-      const leva = y * 0.25 + y * y * 0.12;
+      if (P[p + 7] !== planta) topo = topoDaChama(planta = P[p + 7]);
+      const y = topo * Math.max(1, P[p + 8]), leva = y * 0.25 + y * y * 0.12;
       if (y > 1) abrir(P[p] + q.vento.x * leva, P[p + 1] + y, P[p + 2] + q.vento.y * leva, 2);
     }
     // De noite a luz no chão se vê até onde ela chega: cortada na margem do dia, faria uma linha reta.

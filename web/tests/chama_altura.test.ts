@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AlturaDoQueQueima, GRAMADO_M, PORTE, alturaDaArvore, alturaDaPlanta, porteDaChama, topoDaChama } from '../src/sim/chama_altura';
+import { AlturaDoQueQueima, PORTE, POR_RAIO, alturaDaArvore, alturaDaPlanta, porteDaChama, topoDaChama } from '../src/sim/chama_altura';
 import { CampoDaChama } from '../src/sim/chama';
 import { ESCALA_ARVORE, type EspecieFlora, faixaYDaMalha, parDaEspecie, variantesDaEspecie } from '../src/sim/flora_plano';
-import type { PlantaChao } from '../src/sim/mapa/mancha_contato';
-import { gramaNoSeco } from '../src/sim/mapa/regra_grama';
+import { type PlantaChao, RAIO_PLANTA, especieDoItem } from '../src/sim/mapa/mancha_contato';
+import { alturaDosFios } from '../src/sim/grama_estilo';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { type FogoFalso, fogoFalso } from './apoio/chama_palco';
 import { floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [1, 7, 42], CAPIM = 1, ARBUSTO = 2, ARVORE = 4, L = 80;
+const SEMENTES = [1, 7, 42], GRAMADO = (): number => 0.35, CAPIM = 1, ARBUSTO = 2, ARVORE = 4, L = 80;
 const arvore = (x: number, z: number, mais: Partial<ArvoreMapa> = {}): ArvoreMapa => ({ x, z, especie: 'mata', altura: 1.15, raio: 0.9, ...mais }) as ArvoreMapa;
 const arbusto = (x: number, z: number, especie = 'azevinho', raio = 0.6): PlantaChao => ({ x, z, raio, especie }) as PlantaChao;
 /** Uma célula acesa, com o que ela tem para queimar. */
@@ -19,9 +20,9 @@ function celula(f: FogoFalso, x: number, z: number, camadas: number): number {
   for (const [k, c] of (['capim', 'arbusto', 'arvore'] as const).entries()) f.carga[c][i] = f.resta[c][i] = camadas & (1 << k) ? 1 : 0;
   return i;
 }
-const medida = (f: FogoFalso, { s = 7, arvores = [] as ArvoreMapa[], plantas = [] as PlantaChao[], vezes = 1 } = {}): Float32Array => {
-  const a = new AlturaDoQueQueima(), para = new Float32Array(L * L);
-  a.lugar(f, s, arvores, plantas);
+const medida = (f: FogoFalso, { arvores = [] as ArvoreMapa[], plantas = [] as PlantaChao[], vezes = 1 } = {}): Float32Array => {
+  const a = new AlturaDoQueQueima(GRAMADO), para = new Float32Array(L * L);
+  a.lugar(f, arvores, plantas);
   for (let k = 0; k < vezes; k++) a.medir(f, f.quentes(), para);
   return para;
 };
@@ -37,19 +38,35 @@ describe('a altura do que queima', () => {
       expect(dita / media, `${e}: ${dita} e ${media}`).toBeLessThan(1.15);
     }
   });
-  it.each(SEMENTES)('o capim é o daquele lugar: no alto a chama é maior que no baixo (semente %i)', (s) => {
-    const f = fogoFalso(), grama = gramaNoSeco(s), de = [];
-    for (let z = 2; z < 78; z += 4) for (let x = 2; x < 78; x += 4) de.push([celula(f, x, z, CAPIM), GRAMADO_M * grama(x + 0.5, z + 0.5)]);
-    const alta = medida(f, { s, vezes: 100 });
-    for (const [i, h] of de) expect(alta[i]).toBeCloseTo(h, 4);
-    expect(Math.max(...de.map((d) => d[1]))).toBeGreaterThan(1.5 * Math.min(...de.map((d) => d[1])));
+  it('a do arbusto é a da planta desenhada, em cada espécie', () => {
+    const { meshes } = floraDoJogo(), altas = new Map<string, number[]>();
+    for (const [malha, m] of Object.entries(meshes)) {
+      const tipo = /^Samambaias/.test(malha) ? 'samambaia' : /^Sub_?[Bb]osque/.test(malha) ? 'sub_bosque' : 'arbusto', especie = especieDoItem({ tipo, malha }), y = faixaYDaMalha(m);
+      if (especie && especie in POR_RAIO && y) altas.set(especie, [...altas.get(especie) ?? [], y[1]]);
+    }
+    for (const [e, v] of altas) {
+      const media = v.reduce((a, b) => a + b, 0) / v.length, dita = alturaDaPlanta({ raio: RAIO_PLANTA[e], especie: e });
+      expect(dita / media, `${e}: ${dita} e ${media}`).toBeGreaterThan(0.8);
+      expect(dita / media, `${e}: ${dita} e ${media}`).toBeLessThan(1.25);
+    }
+    // A moita da beira é de cartões, sem malha.
+    expect([...altas.keys(), 'moita_beira'].sort()).toEqual(Object.keys(POR_RAIO).sort());
   });
-  it('o capim que ainda não se leu espera com a altura do gramado, poucos por passo', () => {
-    const f = fogoFalso(), grama = gramaNoSeco(7);
-    // Só onde o capim não é o do gramado.
-    for (let i = 0, n = 0; i < L * L && n < 60; i++) if (Math.abs(grama((i % L) + 0.5, Math.floor(i / L) + 0.5) - 1) > 0.05) n += celula(f, i % L, Math.floor(i / L), CAPIM) >= 0 ? 1 : 0;
-    const [um, todos] = [1, 20].map((vezes) => medida(f, { vezes })), mudou = (v: Float32Array): number => f.quentes().filter((i) => Math.abs(v[i] - GRAMADO_M) > 1e-4).length;
-    expect([mudou(um), mudou(todos)]).toEqual([4, 60]);
+  it.each(SEMENTES)('a do capim é a dos fios desenhados: um palmo no gramado, e bem mais nas manchas altas (semente %i)', (s) => {
+    const medias: number[] = [];
+    for (const [cx, cz] of [[0, 0], [1, 0], [3, -2], [-4, 2]]) medias.push(...alturaDosFios(gramaDosChunks([[cx, cz]], s)[0].lote, cx * 16, cz * 16, 16).filter((h) => h > 0));
+    medias.sort((a, b) => a - b);
+    expect(medias.length).toBeGreaterThan(300);
+    expect(medias[medias.length >> 1]).toBeGreaterThan(0.18);
+    expect(medias[medias.length >> 1]).toBeLessThan(0.52);
+    expect(medias.at(-1)!).toBeGreaterThan(1.5 * medias[medias.length >> 1]);
+  });
+  it('o capim de cada célula é o do ponto dela no mundo, lido uma vez só; sem fio, o do gramado', () => {
+    const f = fogoFalso(L, L, [-100, 40]), lidos: string[] = [], a = new AlturaDoQueQueima((x, z) => { lidos.push(`${x},${z}`); return x < -50 ? 0.9 : 0; }), para = new Float32Array(L * L), i = celula(f, 10, 5, CAPIM), j = celula(f, 70, 5, CAPIM);
+    a.lugar(f, [], []);
+    for (let k = 0; k < 5; k++) a.medir(f, [i, j], para);
+    expect([para[i], para[j]].map((v) => +v.toFixed(3))).toEqual([0.9, 0.35]);
+    expect(lidos).toEqual(['-89.5,45.5', '-29.5,45.5']);
   });
   it('gramado, arbusto, árvore: cada um bem acima do outro, e só a árvore chega ao máximo', () => {
     const f = fogoFalso(), i = [celula(f, 10, 10, CAPIM), celula(f, 30, 30, CAPIM | ARBUSTO), celula(f, 60, 60, CAPIM | ARVORE)];
@@ -57,7 +74,7 @@ describe('a altura do que queima', () => {
     expect(b).toBeCloseTo(alturaDaPlanta(arbusto(0, 0)));
     expect(a).toBeCloseTo(alturaDaArvore(arvore(0, 0)));
     expect(topoDaChama(b)).toBeGreaterThan(1.7 * topoDaChama(g));
-    expect(topoDaChama(a)).toBeGreaterThan(2 * topoDaChama(b));
+    expect(topoDaChama(a)).toBeGreaterThan(1.9 * topoDaChama(b));
     expect(porteDaChama(a)).toBe(PORTE.teto);
     expect(porteDaChama(b)).toBeLessThan(0.85 * PORTE.teto);
   });
@@ -91,10 +108,10 @@ describe('a altura do que queima', () => {
     expect(em(39)).toBe(0);
   });
   it('a janela que anda lê as plantas dela, no mesmo lugar do mundo', () => {
-    const a = new AlturaDoQueQueima(), lista = [arvore(40.5, 40.5)];
+    const a = new AlturaDoQueQueima(GRAMADO), lista = [arvore(40.5, 40.5)];
     for (const [origem, x] of [[[0, 0], 40], [[16, -16], 24], [[-16, 8], 56]] as const) {
       const f = fogoFalso(L, L, [...origem]), i = celula(f, x, 40 - origem[1], ARVORE), para = new Float32Array(L * L);
-      a.lugar(f, 7, lista, []);
+      a.lugar(f, lista, []);
       a.medir(f, [i], para);
       expect(para[i]).toBeCloseTo(alturaDaArvore(lista[0]));
     }
@@ -104,8 +121,8 @@ describe('a altura do que queima', () => {
 describe('a altura da chama no tempo', () => {
   /** A altura a cada passo de 1/20 s, com `muda` no meio do caminho. */
   const filme = (muda: (f: FogoFalso, i: number) => void): number[][] => {
-    const f = fogoFalso(), i = celula(f, 40, 40, CAPIM | ARVORE), a = new AlturaDoQueQueima(), c = new CampoDaChama(L, L, [0, 0]), alturas: number[][] = [[], []];
-    a.lugar(f, 7, [arvore(40.5, 40.5)], []);
+    const f = fogoFalso(), i = celula(f, 40, 40, CAPIM | ARVORE), a = new AlturaDoQueQueima(GRAMADO), c = new CampoDaChama(L, L, [0, 0]), alturas: number[][] = [[], []];
+    a.lugar(f, [arvore(40.5, 40.5)], []);
     for (const parte of alturas) {
       for (let k = 0; k < 120; k++) { c.passo(f, a, 1 / 20); parte.push(c.alta[i]); }
       muda(f, i);
@@ -122,13 +139,13 @@ describe('a altura da chama no tempo', () => {
     expect(acaba.at(-1)!).toBeGreaterThan(0.1);
   });
   it('a janela que troca leva a altura junto', () => {
-    const f = fogoFalso(), a = new AlturaDoQueQueima(), c = new CampoDaChama(L, L, [0, 0]), novo = new CampoDaChama(L, L, [16, 0]), g = fogoFalso(L, L, [16, 0]);
+    const f = fogoFalso(), a = new AlturaDoQueQueima(GRAMADO), c = new CampoDaChama(L, L, [0, 0]), novo = new CampoDaChama(L, L, [16, 0]), g = fogoFalso(L, L, [16, 0]);
     celula(f, 40, 40, ARVORE);
     celula(g, 24, 40, ARVORE);
-    a.lugar(f, 7, [arvore(40.5, 40.5)], []);
+    a.lugar(f, [arvore(40.5, 40.5)], []);
     for (let k = 0; k < 80; k++) c.passo(f, a, 1 / 20);
     novo.herdar(c);
-    a.lugar(g, 7, [arvore(40.5, 40.5)], []);
+    a.lugar(g, [arvore(40.5, 40.5)], []);
     novo.passo(g, a, 1 / 20);
     expect(novo.alta[40 * L + 24]).toBeCloseTo(c.alta[40 * L + 40], 1);
   });

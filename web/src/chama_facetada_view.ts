@@ -6,10 +6,13 @@ import * as THREE from 'three';
 import { mostrarSeTem } from './malhas_vazias';
 import type { CampoDaChama } from './sim/chama';
 import { PORTE, porteDaChama } from './sim/chama_altura';
+import { smoothstep } from './sim/rng';
 import { subirAte } from './subir_atributo';
 
 export const MAX_CHAMAS = 48;
 const REFRESCO_S = 1 / 6;
+/** A lâmina cheia da planta de `h` m: o porte dos grumos, e a da árvore ainda acima, como a língua rara deles. */
+export const alturaDaLamina = (h: number): number => porteDaChama(h) * (0.75 + 0.3 * smoothstep(...PORTE.rara, h));
 /** Menos calor que isto não dá lâmina. */
 const FRIA = 0.05;
 
@@ -87,7 +90,7 @@ export function criarChamaFacetada(palco: THREE.Object3D): ChamaFacetada {
         if (calor[i] <= FRIA) continue;
         const cx = ox + (i % L), cz = oz + Math.floor(i / L), x = cx + 0.25 + 0.5 * hash01(cx, cz, 11), z = cz + 0.25 + 0.5 * hash01(cx, cz, 17);
         const fase = hash01(cx, cz, 23) * 6.28, treme = 0.8 + 0.2 * Math.sin(tempo * 9 + fase) + 0.1 * Math.sin(tempo * 23 + fase * 2);
-        const porte = porteDaChama(planta[i]), alto = Math.max(0.05, porte * calor[i] * treme), largo = (0.55 + 0.35 * calor[i]) * (0.7 + (0.3 * porte) / PORTE.teto);
+        const porte = porteDaChama(planta[i]), alto = Math.max(0.05, alturaDaLamina(planta[i]) * calor[i] * treme), largo = (0.55 + 0.35 * calor[i]) * (0.7 + (0.3 * porte) / PORTE.teto);
         pos.set(x, alturaChao(x, z) - 0.02, z);
         chamas.setMatrixAt(n, m.compose(pos, q.setFromAxisAngle(eixoY, fase + tempo * 0.6), esc.set(largo, alto, largo)));
         chamas.setColorAt(n++, cor.setRGB(1.0, 0.45 + 0.125 * treme, 0.08));

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { MAX_CHAMAS, criarChamaFacetada } from '../src/chama_facetada_view';
+import { MAX_CHAMAS, alturaDaLamina, criarChamaFacetada } from '../src/chama_facetada_view';
 import { CampoDaChama } from '../src/sim/chama';
-import { PORTE, porteDaChama } from '../src/sim/chama_altura';
 import { type FogoFalso, fogoFalso, palcoDaChama, plantasDe } from './apoio/chama_palco';
 
 interface Lamina { onde: THREE.Vector3; alta: number; larga: number }
@@ -19,17 +18,17 @@ describe('a chama facetada do Artístico', () => {
   it('tem a altura do que queima, na proporção do Natural, com o pé no chão', () => {
     const f = fogoFalso(20, 20, [100, 200]), { ver, campo } = vista();
     f.acender(5, 5);
-    const alturas = [0.35, 1.2, 6].map((h) => {
+    const alturas = [0.35, 1.6, 6].map((h) => {
       const c = campo(f, h), cima = Array.from({ length: 60 }, (_, k) => ver(c, k * 0.11)[0]);
       for (const l of cima) expect(l.onde.y).toBeCloseTo(2.98);
       const media = cima.reduce((a, l) => a + l.alta, 0) / 60;
-      expect(media / porteDaChama(h), `${h} m`).toBeGreaterThan(0.7);
-      expect(media / porteDaChama(h), `${h} m`).toBeLessThan(1);
+      expect(media / alturaDaLamina(h), `${h} m`).toBeGreaterThan(0.7);
+      expect(media / alturaDaLamina(h), `${h} m`).toBeLessThan(1);
       return media;
     });
     expect(alturas[1]).toBeGreaterThan(1.7 * alturas[0]);
-    expect(alturas[2]).toBeGreaterThan(1.3 * alturas[1]);
-    expect(Math.max(...ver(campo(f, 20)).map((l) => l.alta))).toBeLessThan(1.15 * PORTE.teto);
+    expect(alturas[2], 'também sobre o arbusto mais alto').toBeGreaterThan(1.5 * alturas[1]);
+    expect(Math.max(...ver(campo(f, 20)).map((l) => l.alta))).toBeLessThan(1.15 * 1.8 + 0.1);
   });
   it('a que nasce cresce e a que morre encolhe, sem aparecer nem sumir inteira', () => {
     const f = fogoFalso(20, 20, [100, 200]), { ver, campo } = vista();
