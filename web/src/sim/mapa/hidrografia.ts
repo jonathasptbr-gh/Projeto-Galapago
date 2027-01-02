@@ -3593,6 +3593,28 @@ const FIRME_SOB = 0.03;
 /** B60: uma água perto do ponto: o contorno (u, < 0 fora dela), o nível e, no rio, o ponto mais perto do eixo. */
 interface AguaPerto { contorno: number; nivel: number; eixo?: readonly [number, number] }
 
+/** Folga (u) de `secoCerto`: bem mais que o que as uniões suaves do contorno (`UNIAO`) somam. */
+const FOLGA_DO_SECO = 2;
+/**
+ * Com certeza não há água no ponto, pela distância só: `false` é "talvez", e aí quem diz é `aguaEm`. Poupa a conta
+ * inteira do vale a quem só pergunta se há lâmina, nos milhares de nós em volta de cada rio da montanha.
+ */
+export function secoCerto(x: number, z: number, semente: number, base: BaseRelevo): boolean {
+  for (const b of baciasNoPonto(x, z, semente, base)) {
+    const r = hipot(x - b.lagoX, z - b.lagoZ);
+    if (noAlcanceDoLago(b, r) || r <= alcanceDoBanhado(b) + ALCANCE_LAGOA_LAGO) return false;
+    for (const rr of b.rios) {
+      if (!naCaixa(rr.caixa, x, z, x, z)) continue;
+      const t = rr.terminal;
+      if (t && hipot(x - t.x, z - t.z) - t.raio <= (t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO) + ALCANCE_VARZEA) return false;
+      if (hipot(x - rr.pontos[0], z - rr.pontos[1]) < RAIO_OLHO * 4 || rr.passagens.some((pa) => naCaixa(pa.caixa, x, z, x, z))) return false;
+      const p = pontoNoRio(rr, x, z);
+      if (p.distancia < Math.max(MEIA_LAMINA_MIN, raioRio(rr, p.s) * AGUA_NO_RAIO * (1 + IRREGULAR_RIO) + ONDA_CURTA) + FOLGA_DO_SECO) return false;
+    }
+  }
+  return true;
+}
+
 /** O ponto do rio à fração `s`. */
 function eixoDoRio(r: Rio, s: number): readonly [number, number] {
   const t = s * (r.fino.length / 2 - 1), i = Math.min(r.fino.length / 2 - 2, Math.floor(t)), u = t - i, f = r.fino;

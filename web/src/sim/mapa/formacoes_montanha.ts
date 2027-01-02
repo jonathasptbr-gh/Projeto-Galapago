@@ -234,8 +234,11 @@ function arcos(semente: number): Formacao[] {
     if (caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira < -PORTAO.meia || distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) < LONGE_DA_AGUA) continue;
     // De través na trilha, um pé de cada lado, fora do meio dela.
     const dx = eixo[i + 1][0] - eixo[i - 1][0], dz = eixo[i + 1][1] - eixo[i - 1][1], giro = Math.atan2(dx, dz), ux = Math.cos(giro), uz = -Math.sin(giro), escala = PORTAO.escala[0] + (PORTAO.escala[1] - PORTAO.escala[0]) * h(2);
-    const pes = [1, -1].map((e) => ({ x: x + e * ux * ARCO.pe * escala, z: z + e * uz * ARCO.pe * escala, raio: ARCO.raio * escala })), h0 = chao(x, z), altos = pes.map((p) => chao(p.x, p.z)), baixo = Math.min(...altos);
-    if (Math.max(...altos) > h0 + PORTAO.sobe || baixo < h0 - DESNIVEL_ARCO || pes.some((p) => caminhoEm(p.x, p.z, semente, LONGE_DO_RELEVO).meio < p.raio + NA_TRILHA)) continue;
+    const pes = [1, -1].map((e) => ({ x: x + e * ux * ARCO.pe * escala, z: z + e * uz * ARCO.pe * escala, raio: ARCO.raio * escala }));
+    // A trilha primeiro: o chão de verdade levanta a frio as pedras em volta, dezenas de ms por lugar.
+    if (pes.some((p) => caminhoEm(p.x, p.z, semente, LONGE_DO_RELEVO).meio < p.raio + NA_TRILHA)) continue;
+    const h0 = chao(x, z), altos = pes.map((p) => chao(p.x, p.z)), baixo = Math.min(...altos);
+    if (Math.max(...altos) > h0 + PORTAO.sobe || baixo < h0 - DESNIVEL_ARCO) continue;
     let anda = true;
     for (let u = -PELO_VAO; u <= PELO_VAO && anda; u += 0.5) anda = inclinacaoJogoEm(x - uz * u, z + ux * u, semente) < ANDA_NO_VAO;
     if (anda) out.push({ tipo: 'arco', x, z, escala, alto: 0.95 + 0.25 * h(4), giro, afunda: Math.max(0, h0 - baixo) + 0.3, granito: granitoDoRelevo(x, z, semente) > 0.5, pes });
