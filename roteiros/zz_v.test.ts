@@ -1,0 +1,6 @@
+import { beforeAll, it } from 'vitest';
+import { prep, tronco, atras, log, G } from './zz_lib';
+beforeAll(prep);
+it.each([[41, 180]])('ver', (s, g) => { const p = tronco(s, [0.02, 0.06]), c: any = p.corpo, r0 = atras(p); for (let i = 0; i < 40; i++) p.quadro(r0 + 0.5); const r = atras(p) + g / G, d = { ...c.pos }, pt = ([a, b]: number[]) => ({ x: d.x + 32 * (a * Math.cos(r) - b * Math.sin(r)), y: d.y + 32 * (a * Math.sin(r) + b * Math.cos(r)) });
+  p.m.comandos.seguir([[0, 0], [5, 0]].map(pt)); const un = (v: any) => Math.round(Math.atan2(v.y, v.x) * G - r * G - 720) % 360;
+  for (let i = 0; i < 1300 && c.emRota(); i++) { const ped = c._rumoPedido?.(32), era = { ...c.pos }; p.quadro(null); if (i % 10 === 0 || i > 265) { const b = c.golpes.reboque, la = (v: any) => +(Math.atan2(v.x * b.y - v.y * b.x, -(v.x * b.x + v.y * b.y)) * G).toFixed(0), e = { x: (c.pos.x - d.x) / 32, y: (c.pos.y - d.y) / 32 }; log('ver', { i, em: [(e.x * Math.cos(r) + e.y * Math.sin(r)).toFixed(2), (-e.x * Math.sin(r) + e.y * Math.cos(r)).toFixed(2)], rotaT: (c.rotaT / 32).toFixed(1), ped: ped && un(ped), passo: un({ x: c.pos.x - era.x, y: c.pos.y - era.y }), reb: un(b), a: la(c.olhar), q: ped && la({ x: -ped.x, y: -ped.y }), L: c._manobra?.lado, rec: c._manobra?.recua, vai: c._comoVai.toFixed(2), b: c._barrado, sa: c._semAvancoT.toFixed(2) }); } } }, 300000);
