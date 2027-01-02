@@ -363,9 +363,11 @@ describe('o rasante', () => {
     expect(Math.min(deu, negou)).toBeGreaterThan(10);
   });
   it('solta a direção no meio dele, ela pousa sem tornar a subir', () => {
-    for (const depois of [0.1, 0.3, 0.5, 0.8]) {
+    for (const alto of [false, true]) for (const depois of [0.1, 0.3, 0.5, 0.8]) {
       const mundo = campo(() => 0), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
-      for (let t = 0; t < 4; t += DT) { c.dirigir({ x: 1, y: 0 }, 'trote'); q.passo(DT, mundo, []); }
+      for (let t = 0; t < 4; t += DT) { c.dirigir({ x: 1, y: 0 }, 'trote'); if (alto) c.correr(); q.passo(DT, mundo, []); }
+      c.pararDeCorrer();
+      expect(q.z / PX > 6).toBe(alto);
       expect(c.pular()).toBe('ok: rasante');
       for (let t = 0; t < depois; t += DT) { c.dirigir({ x: 1, y: 0 }, 'trote'); q.passo(DT, mundo, []); }
       c.dirigir({ x: 0, y: 0 }, 'trote');
@@ -376,9 +378,21 @@ describe('o rasante', () => {
         expect(q.voo()!.jeito, `${depois} s, ${t.toFixed(2)}`).toMatch(/pousa|mergulha/);
         expect(q.altitude(1)!, `${depois} s, ${t.toFixed(2)}`).toBeLessThan(y + 0.01);
         y = q.altitude(1)!;
-        expect(t).toBeLessThan(3);
+        expect(t).toBeLessThan(5);
       }
     }
+  });
+  it('com o dedo ainda desenhando, o fim do traço logo ali não o nega', () => {
+    const mundo = campo(() => 0), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+    q.dedoNoTraco = true;
+    let deu = '';
+    for (let t = 0, x = 20; t < 12 && !deu; t += DT, x += 2 * DT) {
+      // O traço cresce mais devagar do que ela vai, até faltar menos do que o rasante e o pouso pedem.
+      c.tracar([...reta(8, 20), { x: x * PX, y: MEIO * PX }], t === 0);
+      if (x - q.pos.x / PX < 6) { expect(q.voando()).toBe(true); deu = c.pular(); }
+      q.passo(DT, mundo, []);
+    }
+    expect(deu).toBe('ok: rasante');
   });
   it('a árvore logo ali, sob ele, ela passa por cima; da que está mais longe, desvia', () => {
     const passa = (longe: number): { lado: number; sobre: number } => {

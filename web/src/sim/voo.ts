@@ -240,8 +240,8 @@ export class Voo {
     }
     const acimaDoFim = this.altitude - p.fim(), desenha = p.traco !== null && this.parado < CRESCE_S;
     this.sobra = p.falta === null || desenha ? Infinity : p.falta - this.rampa(p.vel, this.d.cruza_m[1]);
-    // O rasante já é a descida: caindo, ela não precisa da diagonal.
-    const longo = this.cai === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
+    // O rasante já é a descida: caindo num caminho, ela não precisa da diagonal.
+    const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
   }
