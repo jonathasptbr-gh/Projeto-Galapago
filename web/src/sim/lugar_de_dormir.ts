@@ -6,12 +6,14 @@ import camera3d from '../../../dados/camera3d.json';
 import { ANIMAIS, medidasDe } from './animal';
 import { colisoresDe, distanciaAoEixo } from './contato';
 import { semFios } from './grama_estilo';
+import { terraNua } from './mapa/terra_nua';
 import { clamp01 } from './rng';
 import { cabeDePe, type ChaoDaJanela, type PontoXZ } from './saida_a_pe';
 
 export interface ChaoDoSono extends Omit<ChaoDaJanela, 'animal'> {
   altura(x: number, z: number): number;
-  /** A altura (m) do capim desenhado ali, sem contar as clareiras de terra. */
+  readonly semente: number;
+  /** A altura (m) do capim mais alto desenhado na casa, também a de quem só avança pela terra. */
   capim(x: number, z: number): number;
   /** As árvores: o raio da copa e a altura (m) de cena em que ela começa. */
   arvores: readonly { readonly x: number; readonly z: number; readonly raio: number; readonly topo: number }[];
@@ -65,7 +67,8 @@ const TRONCO = 0.4, COPA_PENDE = 0.6, VISTA_ALTA = 0.45, DORSO = 0.8;
 /** O fundo (u): de onde até onde, e a meia-abertura (rad). */
 const FUNDO = [3, 6, 9, 13, 18] as const, ABRE = 0.3;
 
-const capimEm = (c: ChaoDoSono, x: number, z: number): number => c.capim(x, z) * (1 - semFios(x, z));
+/** O capim que tapa: na terra da clareira e da trilha só há tufo ralo, entre o qual ele se vê. */
+const capimEm = (c: ChaoDoSono, x: number, z: number): number => c.capim(x, z) * (1 - Math.max(semFios(x, z), terraNua(x, z, c.semente)));
 /** Quem se escolhe depois dorme no mesmo lugar: ele serve ao de maior porte, e o corpo comprido é conferido em `caudaLivre`. */
 const MAIOR = ANIMAIS.reduce((a, b) => (medidasDe(b).porte > medidasDe(a).porte ? b : a));
 /** A copa da árvore desce até a vista de quem olha para o animal deitado em (x, z), chão `y`? */
