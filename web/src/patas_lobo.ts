@@ -23,6 +23,8 @@ import {
 
 /** Na ordem de `IndicePata`: DE, DD, TE, TD. */
 const PES = ['FFL', 'FFR', 'FFBL', 'FFBR'] as const;
+/** O osso do corpo todo menos as patas. */
+export const CORPO = 'Body';
 /**
  * L17: a perna de cada pata para a trava. `alvo` é o osso de IK do clipe
  * (a pata e o tornozelo pesam nele e no filho `FF*`); a cabeça dele fica

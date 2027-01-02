@@ -17,6 +17,10 @@ declare global {
     galapagoCarga?: {
       /** Os últimos erros soltos, para o registro. */
       readonly erros: readonly string[];
+      /** Uma etapa do boot acabou (os nomes do `GALAPAGO_BOOT`). */
+      etapa(nome: string): void;
+      /** O jogo já aberto espera um lugar: o texto, sem etapas. */
+      indo(texto: string): void;
       /** Recomeça a espera do aviso de demora. */
       esperar(): void;
       falhou(texto: string): void;
@@ -36,25 +40,12 @@ class RespostaRecusada extends Error {}
 /** Esperas (ms) entre as tentativas de baixar um arquivo da abertura. */
 const ESPERAS_MS = [400, 1200, 3000];
 
-let entrada: Promise<unknown> | null = null;
-/** Até `p`, o que se baixa é adiantado: quem gasta as tentativas espera a entrada do jogador e recomeça. */
-export function adiantarAte(p: Promise<unknown>): void {
-  entrada = p;
-  const acabou = (): void => { if (entrada === p) entrada = null; };
-  p.then(acabou, acabou);
-}
-
 /** Faz `pedir` até dar certo; na última falha lança `FalhaAoBaixar`. */
 export async function comTentativas<T>(pedir: () => Promise<T>, esperas: readonly number[] = ESPERAS_MS): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await pedir();
     } catch (erro) {
-      if (i >= esperas.length && entrada && !(erro instanceof RespostaRecusada)) {
-        await entrada;
-        i = -1;
-        continue;
-      }
       if (i >= esperas.length || erro instanceof RespostaRecusada) {
         throw new FalhaAoBaixar(erro instanceof Error ? erro.message : String(erro), { cause: erro });
       }

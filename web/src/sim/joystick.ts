@@ -14,18 +14,33 @@ import { type Vec2, add, distance, dot, mul, sub, v2 } from './vec';
  * Pontos de tela em px de CSS. Do mundo, só o do toque que ainda não se decidiu (`rebasear`).
  */
 export interface DefsJoystick {
-  /** Do centro até isto (mm de tela), do passo ao trote. O dedo que passa disso puxa o centro. */
-  raio_mm: number;
   /** O passo, em fração do trote. */
   passo: number;
-  /** A virada rápida: quanto o dedo volta, a que velocidade e a quantos graus do contrário do rumo. */
-  virada: { recuo_mm: number; mm_s: number; leque_graus: number };
+  /** A virada rápida: a quantos graus do contrário do rumo. */
+  leque_graus: number;
+  /** Menos que isto, o dedo que treme e escorrega ao sair viraria. */
+  virada_min: Pick<MedidasDoJoystick, 'recuo_mm' | 'mm_s'>;
+  deitado: MedidasDoJoystick;
+  /** A tela em pé é estreita: o dedo anda menos (operador). */
+  em_pe: MedidasDoJoystick;
+}
+/** O que o dedo anda, em cada posição da tela, com a SENSIBILIDADE em 1. */
+export interface MedidasDoJoystick {
+  /** Do centro até isto (mm de tela), do passo ao trote. O dedo que passa disso puxa o centro. */
+  raio_mm: number;
+  /** A virada rápida: quanto o dedo volta, e a que velocidade. */
+  recuo_mm: number;
+  mm_s: number;
+  /** Quanto rende o arrasto do segundo dedo que gira a câmera, e o que leva a mira. */
+  ganho: number;
 }
 
 /** O que o joystick lê do jogo, a cada uso. */
 export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'sensibilidade' | 'agora' | 'mundo'> & {
   /** O giro da câmera: a direção é a da tela. */
   yaw(): number;
+  /** A tela está em pé? */
+  emPe(): boolean;
 };
 
 /** O `angulo` lê um ponto que o dedo puxa por um fio deste comprimento (px): o tremor dele, perto do centro, não é um rumo novo. */
@@ -47,6 +62,15 @@ function puxado(p: Vec2, dedo: Vec2, fio: number): Vec2 {
   return longe > fio ? add(dedo, mul(sub(p, dedo), fio / longe)) : p;
 }
 
+/**
+ * As medidas de `da` com a SENSIBILIDADE `s` do jogador. Ela divide o que vai da folga do toque ao trote, e não o raio todo:
+ * assim o passo lento nunca some, e o slider faz efeito de ponta a ponta. A virada acompanha o raio, até o mínimo dela.
+ */
+export function medidasCom(da: MedidasDoJoystick, s: number, folga_mm: number, min: DefsJoystick['virada_min']): MedidasDoJoystick {
+  const raio_mm = da.raio_mm - (da.raio_mm - folga_mm) * (1 - 1 / s), k = raio_mm / da.raio_mm;
+  return { raio_mm, recuo_mm: Math.max(min.recuo_mm, da.recuo_mm * k), mm_s: Math.max(min.mm_s, da.mm_s * k), ganho: da.ganho * s };
+}
+
 export function criarJoystick(
   comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string>; joystick: DefsJoystick }, le: LeituraDoJoystick
 ): Gesto {
@@ -54,7 +78,10 @@ export function criarJoystick(
   const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false, ponto: null as Vec2 | null } });
   type Dedo = ReturnType<typeof novo>;
   const anda = novo(), outro = novo();
-  const raio = cfg.joystick.raio_mm * PX_POR_MM;
+  const daTela = (): MedidasDoJoystick => (le.emPe() ? cfg.joystick.em_pe : cfg.joystick.deitado);
+  const com = (da: MedidasDoJoystick, s: number): MedidasDoJoystick => medidasCom(da, s, cfg.limiares.toque_max_px / PX_POR_MM, cfg.joystick.virada_min);
+  /** As medidas de agora, de que tela e sensibilidade vieram, e o raio delas (px): `medir` as troca. */
+  let base = daTela(), sensivel = le.sensibilidade(), medidas = com(base, sensivel), raio = medidas.raio_mm * PX_POR_MM;
   /** Onde está o dedo que anda, e o centro do joystick: nasce onde ele tocou e o segue, a no máximo `raio`. */
   let onde: Vec2 = v2(0, 0), centro: Vec2 = v2(0, 0);
   /** Por onde o dedo que anda passou, e quando, do mais velho ao mais novo. */
@@ -83,7 +110,7 @@ export function criarJoystick(
   /** O dedo leva o marcador como desenharia um caminho: a partir dela, e pelo que anda no chão. Assim a câmera que gira não o arrasta. */
   function levarMira(p: Vec2): void {
     const corpo = comandos.corpo(), a = le.chao(miraDe), b = le.chao(p), de = corpo?.mira() ?? corpo?.miraDe()?.de;
-    const ate = a && b && de && passoTraco(de, a, b, fatorSensibilidade(p.x - miraDe.x, p.y - miraDe.y) * le.sensibilidade());
+    const ate = a && b && de && passoTraco(de, a, b, fatorSensibilidade(p.x - miraDe.x, p.y - miraDe.y) * medidas.ganho);
     if (ate) comandos.mirar(ate);
     miraDe = { ...p };
   }
@@ -121,7 +148,7 @@ export function criarJoystick(
    * centro posto atrás dele. A volta conta de onde ele esteve mais longe do centro; a hora é a dos eventos, e o atraso deles não a muda.
    */
   function virar(p: Vec2, t: number): void {
-    const { recuo_mm, mm_s, leque_graus } = cfg.joystick.virada, recuo = recuo_mm * PX_POR_MM;
+    const { leque_graus } = cfg.joystick, { recuo_mm, mm_s } = medidas, recuo = recuo_mm * PX_POR_MM;
     let k = 0, longe = 0, perto = rastro.length - 1;
     for (const [i, r] of rastro.entries()) {
       const d = distance(r.p, centro);
@@ -134,6 +161,23 @@ export function criarJoystick(
     while (distance(rastro[perto].p, p) < recuo / 2) perto--;
     const v = (distance(rastro[perto].p, p) / PX_POR_MM / (t - rastro[perto].t)) * 1000;
     if (v >= mm_s && v <= DEDO_MAX_MM_S) centro = sub(p, mul(volta, longe / andou));
+  }
+  /** Andando, a beira fica um pouco para dentro: o dedo que treme nela não liga e desliga a marcha. */
+  const beira = (): number => cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0);
+  /** A tela girou, ou a SENSIBILIDADE mudou: o centro se ajeita na linha do dedo, e ela segue no rumo e no passo em que ia. */
+  function medir(): void {
+    const da = daTela(), s = le.sensibilidade();
+    if (da === base && s === sensivel) return;
+    [base, sensivel, medidas] = [da, s, com(da, s)];
+    const antes = raio, b = beira(), longe = distance(onde, centro);
+    raio = medidas.raio_mm * PX_POR_MM;
+    // A volta que já vinha foi medida com as outras medidas: começa daqui.
+    rastro = [{ p: onde, t: -Infinity }];
+    if (longe <= b) return;
+    const k = (b + ((longe - b) * (raio - b)) / (antes - b)) / longe;
+    centro = sub(onde, mul(sub(onde, centro), k));
+    // Junto com o centro: o ângulo que a câmera lê não muda.
+    firme = sub(onde, mul(sub(onde, firme), k));
   }
   /** O centro e o rastro, com o dedo em `p`. */
   function seguir(p: Vec2, t: number): void {
@@ -152,10 +196,10 @@ export function criarJoystick(
 
   /** A direção é a da tela, na câmera de agora; de volta ao centro, ou sem dedo, ela para. */
   function dirigir(): void {
-    // Andando, só para um pouco para dentro da beira: o dedo que treme nela não liga e desliga a marcha.
-    const beira = cfg.limiares.toque_max_px - (dirigia ? TREMOR_PX : 0), longe = distance(onde, centro);
-    if (anda.gestos.desenhando() && mira !== anda && longe > beira) {
-      const { passo } = cfg.joystick, quanto = Math.min(1, (longe - beira) / (raio - beira));
+    medir();
+    const b = beira(), longe = distance(onde, centro);
+    if (anda.gestos.desenhando() && mira !== anda && longe > b) {
+      const { passo } = cfg.joystick, quanto = Math.min(1, (longe - b) / (raio - b));
       firme = puxado(firme, onde, FIO_PX);
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - centro.x, centro.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
@@ -185,6 +229,7 @@ export function criarJoystick(
     // ------------------------------------------------- o dedo que anda, toca e segura
     baixar(id, p, t) {
       if (!anda.gestos.ativo()) le.mundo.baixou(p);
+      medir();
       anda.gestos.iniciar(id, p, t);
       onde = firme = centro = { ...p };
       rastro = [{ p: onde, t }];
@@ -208,10 +253,10 @@ export function criarJoystick(
     // ------------------------------------------------- o segundo, com o primeiro andando
     segundo: {
       baixar: (id, p, t) => void outro.gestos.iniciar(id, p, t),
-      /** Devolve se ele gira a câmera. O que ele faz se decide uma vez: quem segurou corre até sair, mesmo que deslize. */
+      /** Devolve quanto ele gira a câmera (`SegundoDedo`). O que ele faz se decide uma vez: quem segurou corre até sair, mesmo que deslize. */
       mover(id, p, t) {
         mover(outro, id, p, t);
-        return mira !== outro && (!outro.gestos.ativo() || outro.gestos.desenhando() && !outro.gestos.segurando());
+        return mira !== outro && (!outro.gestos.ativo() || outro.gestos.desenhando() && !outro.gestos.segurando()) ? medidas.ganho : 0;
       },
       soltar: (id, p, sob, t) => soltar(outro, id, p, sob, t),
       perder: () => anular(outro),

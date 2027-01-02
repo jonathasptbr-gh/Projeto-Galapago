@@ -8,74 +8,13 @@ import { CameraAuto } from '../src/sim/camera3d';
 import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
+import { Dedos, type Evento, espera, foi, mao, ordens, soma } from './apoio/dedos';
 import { Mesa, MesaDoTiro } from './apoio/mesa';
 
-const { limiares: L, joystick: J } = gestosJson;
+/** As medidas da tela deitada; as da tela em pé, em joystick_em_pe.test.ts. */
+const { limiares: L } = gestosJson, J = { ...gestosJson.joystick, ...gestosJson.joystick.deitado };
 const RAIO = J.raio_mm * PX_POR_MM, TROTE = acoes.mover.velocidade, SEGURAR = L.segurar_min_ms / 1000 + 0.05, DUPLO = L.toque_duplo_janela_ms / 1000 + 0.05;
 
-class Dedos extends MesaDoTiro {
-  yaw = 0;
-  readonly noMundo: string[] = [];
-  oferece = false;
-  override readonly caminho = criarJoystick(this.comandos, gestosJson, {
-    ...this.le, yaw: () => this.yaw,
-    mundo: { baixou: () => {}, segurar: (q) => (this.noMundo.push(q), this.oferece), soltar: (q) => void this.noMundo.push(`soltou ${q}`) },
-  });
-  outro: Vec2 = v2(0, 0);
-  descerOutro(p: Vec2 = v2(320, 600)): void {
-    this.outro = p;
-    this.caminho.segundo!.baixar(2, p, this.ms);
-  }
-  /** Devolve se ele gira a câmera em algum passo. */
-  arrastarOutro(dx: number, passos = 6): boolean {
-    let gira = false;
-    const de = this.outro;
-    for (let k = 1; k <= passos; k++) {
-      this.outro = v2(de.x + (dx * k) / passos, de.y);
-      gira = this.caminho.segundo!.mover(2, this.outro, this.ms) || gira;
-      this.quadro();
-    }
-    return gira;
-  }
-  soltarOutro(): void { this.caminho.segundo!.soltar(2, this.outro, this.outro, this.ms); }
-  tocarOutro(): void { this.descerOutro(); this.quadro(3); this.soltarOutro(); }
-  /** Quanto ela anda por segundo, e para onde. */
-  anda(s = 0.5): { v: number; dir: Vec2 } {
-    const de = { ...this.corpo.pos };
-    this.rodar(s);
-    const d = sub(this.corpo.pos, de), v = distance(this.corpo.pos, de) / s;
-    return { v, dir: v > 1 ? v2(d.x / (v * s), d.y / (v * s)) : v2(0, 0) };
-  }
-  /** O que o joystick pede agora: para onde, e quanto do trote. */
-  pede(): { dir: Vec2; quanto: number } {
-    return { dir: this.corpo.dirigindo() ? this.corpo._direta : v2(0, 0), quanto: this.corpo.dirigindo() ? this.corpo._diretaQuanto : 0 };
-  }
-  /** O dedo anda a `mmS`, a `graus` da direita no sentido do relógio, com `hz` eventos por segundo na hora de cada um, até `ate` valer ou andar `mm`. Devolve quanto andou (mm). */
-  passar(mmS: number, graus: number, mm: number, hz = 120, ate: () => boolean = () => false): number {
-    const de = { ...this.dedo }, t0 = this.ms, a = (graus * Math.PI) / 180, passo = 1000 / hz;
-    for (let k = 1, andou = 0; ; this.quadro()) {
-      for (; k * passo <= this.ms - t0 + 1e-6; k++) {
-        andou = Math.min(mm, (k * passo * mmS) / 1000);
-        this.dedo = v2(de.x + Math.cos(a) * andou * PX_POR_MM, de.y + Math.sin(a) * andou * PX_POR_MM);
-        this.caminho.mover(1, this.dedo, t0 + k * passo);
-      }
-      if (andou > 0) this.caminho.decidir(this.ms);
-      if (andou >= mm || ate()) return andou;
-    }
-  }
-  /** Foi `mm` para a direita e parou; daí volta a `mmS`, ou vai a `graus`. Quantos mm até ela ser mandada para lá (a menos de 30°). */
-  virar(mm: number, mmS: number, graus = 180, hz = 120): number {
-    this.descer();
-    this.passar(80, 0, mm, hz);
-    this.rodar(0.3);
-    expect(this.pede().dir.x).toBeCloseTo(1, 6);
-    expect(this.pede().quanto).toBeCloseTo(1, 6);
-    const a = (graus * Math.PI) / 180;
-    return this.passar(mmS, graus, 200, hz, () => { const { dir } = this.pede(); return dir.x * Math.cos(a) + dir.y * Math.sin(a) > Math.cos(Math.PI / 6); });
-  }
-  /** O primeiro dedo na direção, ao trote. */
-  andando(dx = RAIO, dy = 0): this { this.descer(); this.arrastar(dx, dy); return this; }
-}
 const pediu = (m: Mesa, nome: string): number => m.pedidos.filter((p) => p === nome).length;
 
 describe('o ângulo que a CÂMERA AUTO lê', () => {
@@ -183,40 +122,10 @@ describe('o centro segue o dedo', () => {
 });
 
 describe('a virada rápida', () => {
-  const V = J.virada, M = PX_POR_MM;
-  type Evento = { p: Vec2; t: number };
+  const V = J, M = PX_POR_MM;
   /** O mesmo joystick, sem ela. */
-  const SEM: typeof gestosJson = { ...gestosJson, joystick: { ...J, virada: { ...V, mm_s: Infinity } } };
-  /** O que o joystick pede a cada evento do dedo, na hora dele; `junta`: quantos chegam de uma vez. */
-  function ordens(eventos: Evento[], cfg = gestosJson, junta = 1): { dir: Vec2; quanto: number }[] {
-    const saem: { dir: Vec2; quanto: number }[] = [];
-    const comandos = { corpo: () => null, dirigir: (d: Vec2) => { const quanto = Math.hypot(d.x, d.y); saem.push({ dir: quanto ? v2(d.x / quanto, d.y / quanto) : d, quanto }); return quanto > 0; } };
-    const mesa = new Mesa(), j = criarJoystick(Object.assign(Object.create(mesa.comandos), comandos), cfg, { ...mesa.le, yaw: () => 0 });
-    j.baixar(1, eventos[0].p, eventos[0].t);
-    eventos.slice(1).forEach(({ p, t }, k) => { j.mover(1, p, t); if ((k + 1) % junta === 0 || k === eventos.length - 2) j.decidir(t); });
-    return saem;
-  }
+  const SEM: typeof gestosJson = { ...gestosJson, joystick: { ...gestosJson.joystick, deitado: { ...gestosJson.joystick.deitado, mm_s: Infinity } } };
   const igual = (eventos: Evento[], nome: string): void => expect(ordens(eventos), nome).toEqual(ordens(eventos, SEM));
-  /** Soma ao gesto o que o dedo faz em `s` segundos: onde ele está (mm, a partir de onde estava) a cada instante; o que não muda 1 px não é evento. */
-  function soma(eventos: Evento[], s: number, hz: number, onde: (s: number) => Vec2, fase = 0): Evento[] {
-    const { p: de, t: t0 } = eventos.at(-1)!;
-    for (let k = 1; (k - 1 + fase) / hz < s; k++) {
-      const q = Math.min(s, (k + fase) / hz), o = onde(q), p = v2(de.x + o.x * M, de.y + o.y * M);
-      if (distance(p, eventos.at(-1)!.p) >= 1) eventos.push({ p, t: t0 + q * 1000 });
-    }
-    return eventos;
-  }
-  /** O dedo tocou e foi `mm` a `graus`, devagar; e parou. */
-  function foi(mm: number, graus = 0, hz = 120): Evento[] {
-    const a = (graus * Math.PI) / 180, e = soma([{ p: v2(500, 400), t: 0 }], mm / 60, hz, (s) => v2(Math.cos(a) * 60 * s, Math.sin(a) * 60 * s));
-    return e;
-  }
-  const espera = (e: Evento[], ms: number): Evento[] => (e.push({ p: { ...e.at(-1)!.p }, t: e.at(-1)!.t + ms }), e);
-  /** Como a mão faz: `mm` em `ms`, arrancando e freando. */
-  const mao = (e: Evento[], mm: number, ms: number, graus: number, hz: number, fase = 0): Evento[] => soma(e, ms / 1000, hz, (s) => {
-    const u = (s * 1000) / ms, d = mm * (10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5), a = (graus * Math.PI) / 180;
-    return v2(Math.cos(a) * d, Math.sin(a) * d);
-  }, fase);
 
   it('voltar depressa troca o lado em poucos mm, de qualquer distância e a qualquer taxa de evento', () => {
     for (const hz of [60, 120, 240]) for (const mm of [20, 40, 80]) for (const vel of [100, 200, 300]) {
@@ -335,7 +244,7 @@ describe('a virada rápida', () => {
     expect(m.corpo.correndo()).toBe(true);
     expect(m.anda(0.2).dir.x).toBeLessThan(-0.99);
     const miras = [gestosJson, SEM].map((cfg) => {
-      const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, cfg, { ...this.le, yaw: () => 0 }); })();
+      const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, cfg, { ...this.le, yaw: () => 0, emPe: () => false }); })();
       n.tocar();
       n.rodar(DUPLO);
       n.descer();
@@ -489,7 +398,7 @@ describe('o toque', () => {
     expect(pediu(m, 'atirar')).toBe(1);
   });
   it('em cima dela, não atira', () => {
-    const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...this.le, animal: () => ({ pos: v2(200, 400), raio: 12 }), yaw: () => 0 }); })();
+    const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...this.le, animal: () => ({ pos: v2(200, 400), raio: 12 }), yaw: () => 0, emPe: () => false }); })();
     n.tocar();
     n.rodar(DUPLO);
     expect(n.pedidos).toEqual([]);
@@ -632,7 +541,7 @@ describe('a mira do tiro', () => {
   it('a SENSIBILIDADE DO TRAÇO vale nele, e o ponto sem chão é pulado', () => {
     const m = new Dedos();
     Object.assign(m.le, { sensibilidade: () => 2, chao: (p: Vec2) => (p.y < 340 ? null : { ...p }) });
-    const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...m.le, yaw: () => 0 }); })();
+    const n = new (class extends Dedos { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...m.le, yaw: () => 0, emPe: () => false }); })();
     carregando(n);
     n.descer();
     n.arrastar(0, -50);

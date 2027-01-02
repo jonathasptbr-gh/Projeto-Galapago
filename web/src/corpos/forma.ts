@@ -9,8 +9,8 @@ export interface Osso {
   readonly em: V3;
 }
 
-/** O que a pose sabe do momento: a marcha (só as de andar) e a altura do que ele come (m do molde, do chão). */
-export interface Momento { readonly marcha?: Marcha; readonly alvo?: number }
+/** O que a pose sabe do momento: a marcha (só as de andar), a altura do que ele come (m do molde, do chão) e, a nado, a força da remada (0 parado, 1 indo depressa). */
+export interface Momento { readonly marcha?: Marcha; readonly alvo?: number; readonly rema?: number }
 
 /** Uma perna de dois ossos: a pose diz onde o pé pousa (o `d` da junta `pe`, no espaço do corpo) e quanto a ponta dele baixa (o `g[0]`), e a coxa e a canela dobram até ele. */
 export interface Perna {
@@ -20,8 +20,17 @@ export interface Perna {
   /** Para onde o joelho aponta: 1 à frente, −1 para trás. */
   readonly joelho: 1 | -1;
 }
-/** Um pé que marca o chão: em que ponto do ciclo da marcha ele pousa e quanto fica de lado do meio (m do molde, a esquerda positiva). */
-export interface Pisa { readonly fase: number; readonly lado: number }
+/** Um pé que marca o chão: em que ponto do ciclo da marcha ele pousa, e onde: a tanto de lado do meio (m do molde, a esquerda positiva) ou onde a junta `pe` dele está. */
+export type Pisa = { readonly fase: number | Readonly<Record<'andar' | 'correr', number>> } & ({ readonly lado: number; readonly pe?: undefined } | { readonly pe: string });
+
+/** O que o mundo pergunta de quem tem quatro patas (as `pernas`: a esquerda e a direita da frente, e as de trás). Na encosta, cada uma pisa no chão que tem embaixo. */
+export interface Quatro {
+  /** Quanto a sola fica abaixo da junta do pé, e quanto a barriga fica abaixo da junta dela (m do molde). */
+  readonly sola: number;
+  readonly barriga: readonly [string, number];
+  /** Os pontos do corpo que mantêm o mato aberto, da frente para trás (z, m do molde). */
+  readonly noMato: readonly number[];
+}
 
 /** Como ele vai no ar, tudo já macio de um quadro ao outro. */
 export interface NoVoo {
@@ -46,6 +55,7 @@ export interface Forma {
   readonly pernas?: readonly Perna[];
   /** Quem anda com pés marca um a um; sem eles, o corpo marca inteiro. */
   readonly pisa?: readonly Pisa[];
+  readonly quatro?: Quatro;
   /** Ele dá voltas inteiras: a pose seguinte o apanha onde a volta está. */
   readonly rola?: boolean;
   molde(m: Molde): void;

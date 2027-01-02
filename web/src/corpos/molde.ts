@@ -5,7 +5,7 @@
  * Unidades: metros. O focinho aponta para +z, y para cima, +x é a esquerda do animal, e os pés pousam em y = 0.
  */
 import { viradoParaFora } from '../bichos_forma';
-import { cruz, mul, soma, sub, unit, type V3 } from '../sim/v3';
+import { cruz, mul, ponto, soma, sub, unit, type V3 } from '../sim/v3';
 
 /** Os tons que um corpo usa; a cor de cada um é da pele (`dados/corpos.json`). */
 export const TONS = ['corpo', 'dorso', 'ventre', 'manta', 'mancha', 'ponta', 'pele', 'focinho', 'olho', 'brilho', 'casco', 'boca'] as const;
@@ -58,6 +58,13 @@ function eixosDoAnel(aneis: readonly Anel[], k: number, lado: V3): { cima: V3; l
   // O alto do anel é o alto do mundo, vá a casca para onde for; na perna, que desce a prumo, é a frente.
   if (Math.abs(cima[1]) > Math.abs(cima[2]) ? cima[1] < 0 : cima[2] < 0) cima = [-cima[0], -cima[1], -cima[2]];
   return { cima, larg: unit(cruz(cima, t)) };
+}
+
+/** A casca em `k` (o anel, com fração): os dois anéis em volta, o meio, os eixos, a meia-largura, a meia-altura (a de baixo, com `sobe` negativo) e a distância entre os dois. */
+export function noAnel(aneis: readonly Anel[], k: number, sobe = 1): { a: Anel; b: Anel; t: number; c: V3; larg: V3; cima: V3; w: number; h: number; longe: number } {
+  const i = Math.max(0, Math.min(aneis.length - 2, Math.floor(k))), t = k - i, a = aneis[i], b = aneis[i + 1], A = eixosDoAnel(aneis, i, LADO), B = eixosDoAnel(aneis, i + 1, LADO);
+  const entre = (p: V3, q: V3): V3 => soma(mul(p, 1 - t), mul(q, t)), alto = (o: Anel): number => (sobe >= 0 ? o.cima : o.baixo ?? o.cima), d = sub(b.c, a.c);
+  return { a, b, t, c: entre(a.c, b.c), larg: unit(entre(A.larg, B.larg)), cima: unit(entre(A.cima, B.cima)), w: a.w * (1 - t) + b.w * t, h: alto(a) * (1 - t) + alto(b) * t, longe: Math.sqrt(ponto(d, d)) };
 }
 
 /** A casca que passa pelos anéis, fechada nas pontas. Com `bico`, a última fecha nesse ponto. `lado` é a direção da largura: x no tronco e na perna, z na asa. */

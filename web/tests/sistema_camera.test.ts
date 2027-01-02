@@ -21,10 +21,10 @@ afterEach(() => { VISTA_LARGA.aMais = 0; });
 /** A câmera num chão raso de altura `chao`, com ela no meio da janela. */
 function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corpo) {
   const lidos: { x: number; z: number }[] = [], lidosNoRaio: typeof lidos = [], relevo = { edicoes: 0 };
-  const estado = { relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
+  const estado = { acima: 0, relevo: chaoEm, vale: false, desenhando: false, joystick: false, angulo: null as number | null };
   const corpo = (dela_ ?? { pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1), porte: 1, traco: [], tracoT: 0, totalTraco: () => 0, emTravessia: () => false }) as Pick<Corpo, 'pos' | 'olhar' | 'porte' | 'traco' | 'tracoT' | 'totalTraco' | 'emTravessia'>;
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
-  const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const raiz = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())), ator = { root: raiz };
   const jogo = {
     janela: { origem: ORIGEM, mundo, mapa: { origem: [ORIGEM.x, ORIGEM.y], largura: LADO, altura: LADO, semente: 1, relevo, montanha: undefined as unknown } },
     chao: {
@@ -33,7 +33,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
       dentro: (x: number, z: number) => x >= ORIGEM.x && z >= ORIGEM.y && x <= ORIGEM.x + LADO && z <= ORIGEM.y + LADO,
       raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, ator: () => ({ root: raiz }), medidas: () => medidasDe('lobo') },
+    criatura: { corpo, ator: () => ator, medidas: () => medidasDe('lobo') },
     caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo }) },
   };
   const camera = criarCamera(jogo as unknown as Jogo);
@@ -42,7 +42,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   const dela = (andou: VistaDela['andou'] = { x: 0, z: 0 }): VistaDela => {
     const l = jogo.chao.local(corpo.pos);
     const chao = estado.relevo(l.x, l.y);
-    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, meio: chao + 0.55, andou, pousos: [] };
+    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, acima: estado.acima, meio: chao + 0.55 + estado.acima, andou, pousos: [] };
   };
   const q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
   function quadros(n: number, andou?: VistaDela['andou']): void {
@@ -78,7 +78,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   }
   const l = dela();
   camera.focar(l.x, 0.55, l.z);
-  return { camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l };
+  return { estado, camera, silhueta, corpo, mapa: jogo.janela.mapa, lidos, lidosNoRaio, quadros, andar, rota, dedo, editar, mundo, l, raiz };
 }
 
 describe('a câmera', () => {
@@ -300,6 +300,76 @@ describe('a câmera', () => {
     expect(camera.rig.escala).toBe(1);
   });
 
+  it('no menu, fica parada no corpo inteiro; quando ele sai, abre até o zoom do jogo sem salto, e a pinça não a deixa no meio', () => {
+    for (const pinca of [false, true]) {
+      const montagem = montar(), { camera, corpo, quadros } = montagem, { rig } = camera, alto = (): number => 2 * rig.camera.top;
+      let vaga = { esquerda: 0, direita: 1, cima: 0.1, baixo: 0.8 };
+      camera.zoom(6);
+      montagem.raiz.position.copy(rig.focus);
+      camera.enquadrar({ vaga: () => vaga, inclina: (yaw) => 0.2 + 0.1 * Math.sin(yaw) });
+      quadros(1);
+      const perto = alto(), foco = rig.focus.clone();
+      quadros(30);
+      expect(rig.focus.distanceTo(foco)).toBeLessThan(1e-6);
+      expect(alto()).toBe(perto);
+      // A mão gira a vista em volta dela: o tamanho e o centro ficam, e a câmera sobe onde o lugar pede.
+      for (let k = 0; k < 60; k++) {
+        camera.girar(12);
+        quadros(1);
+        expect(alto()).toBe(perto);
+        expect(rig.focus.distanceTo(foco)).toBeLessThan(0.3);
+      }
+      quadros(60);
+      expect(rig.ajustePitch).toBeCloseTo(-0.2 - 0.1 * Math.sin(rig.yaw), 3);
+      const giro = rig.yaw;
+      vaga = { esquerda: 0, direita: 1, cima: 0.45, baixo: 0.55 };
+      camera.tela({ modo: 'natural', largura: 400, altura: 700, toque: true } as never);
+      quadros(1);
+      expect(alto()).toBeGreaterThan(perto);
+      camera.irAoZoom(18.75, 2.2);
+      camera.enquadrar(null, 2.2);
+      corpo.pos = v2(corpo.pos.x + 8, corpo.pos.y);
+      for (let k = 0, antes = alto(), onde = rig.focus.clone(); k < 150; k++) {
+        if (pinca && k === 40) camera.zoom(rig.height);
+        quadros(1);
+        expect(Math.abs(alto() / antes - 1)).toBeLessThan(0.07);
+        expect(rig.focus.distanceTo(onde)).toBeLessThan(0.1);
+        antes = alto();
+        onde = rig.focus.clone();
+      }
+      expect(alto()).toBeCloseTo(rig.alturaNaTela, 6);
+      if (!pinca) expect(rig.height).toBeCloseTo(18.75, 6);
+      expect(rig.yaw).toBe(giro);
+    }
+  });
+
+  it('o corpo comprido, de que o jogo segue a cabeça e o menu o meio: ao sair do menu nada na tela salta', () => {
+    for (const [yaw, deitada] of [[0, false], [1.2, false], [-2, true], [1.2, true], [2.6, true]] as const) {
+      const { camera, raiz, quadros } = montar(), { rig } = camera, corpo = raiz.children[0];
+      if (deitada) camera.tela({ modo: 'natural', largura: 844, altura: 390, toque: true });
+      corpo.scale.z = 5;
+      corpo.position.z = -2.5;
+      camera.zoom(6);
+      camera.olharPara(yaw);
+      quadros(1);
+      raiz.position.copy(rig.focus);
+      camera.enquadrar({ vaga: () => (deitada ? { esquerda: 0.4, direita: 1, cima: 0.1, baixo: 1 } : { esquerda: 0, direita: 1, cima: 0.1, baixo: 0.8 }), inclina: () => 0 });
+      quadros(30);
+      /** Onde a cabeça e a cauda estão na tela (-1 a 1). */
+      const naTela = (): THREE.Vector3[] => [0, -5].map((z) => { rig.camera.updateMatrixWorld(); return new THREE.Vector3(0, 0, z).add(raiz.position).project(rig.camera).setZ(0); });
+      let antes = naTela(), maior = 0;
+      camera.irAoZoom(18.75, 2.2);
+      camera.enquadrar(null, 2.2);
+      for (let k = 0; k < 150; k++) {
+        quadros(1);
+        const agora = naTela();
+        maior = Math.max(maior, ...agora.map((p, i) => p.distanceTo(antes[i])));
+        antes = agora;
+      }
+      expect(maior, `giro ${yaw}, ${deitada ? 'deitada' : 'em pé'}`).toBeLessThan(0.03);
+    }
+  });
+
   it('faz o que lhe pedem: olhar para um lado, girar com a mão, tremer e voltar', () => {
     const { camera, quadros } = montar();
     camera.girar(100);
@@ -370,6 +440,27 @@ describe('a câmera', () => {
     const deLado = camera.pegada(new THREE.Vector3(1, 1, 0))!;
     expect(deLado.x1).toBeCloseTo(aPino.x1 + 15, 6);
     expect([deLado.x0, deLado.z0, deLado.z1]).toEqual([aPino.x0, aPino.z0, aPino.z1]);
+  });
+});
+
+describe('quem voa alto', () => {
+  it.each([0, -5, 3])('no caminho, a vista sobe com ele e não desce com o chão de lá (a %i m)', (la) => {
+    const { estado, camera, corpo, quadros, rota, l } = montar((_x, z) => (z < ORIGEM.y + 38 ? la : 0));
+    camera.zoom(14);
+    estado.acima = 6;
+    rota(corpo.pos.x, corpo.pos.y - 20 * PX);
+    quadros(240);
+    expect(camera.rig.focus.y).toBeGreaterThan(l.meio + 6 - 0.3);
+    expect(camera.rig.focus.y).toBeLessThan(l.meio + 6 + 0.3);
+  });
+
+  it('a silhueta olha onde ele está, não o chão embaixo', () => {
+    const { estado, silhueta, editar, quadros, l } = montar();
+    // Um muro de 3 m do lado da câmera o taparia no chão.
+    editar((_x, z) => (z > l.z + 1 && z < l.z + 6 ? 3 : 0));
+    estado.acima = 6;
+    quadros(120);
+    expect(silhueta.acesa()).toBe(0);
   });
 });
 

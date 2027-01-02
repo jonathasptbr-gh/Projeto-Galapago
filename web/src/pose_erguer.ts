@@ -5,12 +5,12 @@
  */
 import * as THREE from 'three';
 import type { PoseNoAlto } from './pose_corpo';
-import { PERNAS, dobrarPerna, girar } from './patas_lobo';
+import { CORPO, PERNAS, dobrarPerna, girar } from './patas_lobo';
 
-/** A ponta do focinho, no `Lobo.glb`. */
+/** No `Lobo.glb`: a ponta do focinho. */
 export const BOCA = 'Head_end';
-/** No `Lobo.glb`: o corpo todo menos as patas, as coxas de trás e a cauda. */
-export const CORPO = 'Body', COXAS = ['BackLegL', 'BackLegR'] as const, CAUDA = 'Tail1';
+/** As coxas de trás e a cauda. */
+const COXAS = ['BackLegL', 'BackLegR'] as const, CAUDA = 'Tail1';
 /** O giro a mais de cada osso (rad) erguida; positivo, para a frente dela. As costas se arqueiam, e as mãos pendem. */
 const CURVA = [['Back', -0.1], ['Torso', -0.12], ['FrontUpperLegL', -0.4], ['FrontUpperLegR', -0.2], ['FrontLowerLegL', 1.5], ['FrontLowerLegR', 1.2]] as const;
 /** Quanto do giro do corpo a coxa desfaz, e o joelho segue embaixo dela; e a cauda, que senão entraria no chão. */

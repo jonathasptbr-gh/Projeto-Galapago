@@ -19,7 +19,7 @@ import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { SEM_ICONE } from './apoio/mesa';
 import { armazenamentoFalso } from './apoio/navegador';
 
-const PX = 32, DT = 1 / 60, RAIO = gestosJson.joystick.raio_mm * PX_POR_MM;
+const PX = 32, DT = 1 / 60, RAIO = gestosJson.joystick.deitado.raio_mm * PX_POR_MM;
 const Q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
 
 /** O chão, ela e o joystick no lago da semente, com ela em terra, à beira dele. */
@@ -41,7 +41,7 @@ function noLago(semente: number) {
   Object.assign(j, { criatura });
   chao.passo(Q);
   let ms = 0;
-  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => ms, yaw: () => 0, mundo: SEM_ICONE });
+  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => ms, yaw: () => 0, emPe: () => false, mundo: SEM_ICONE });
   const fundura = (p: Vec2): number => { const l = chao.local(p); return chao.fundura(l.x, l.y); };
   // Do centro do lago para oeste, o primeiro seco: dali ela vai para leste.
   const meio = v2((b.lagoX - mapa.origem[0]) * PX, (b.lagoZ - mapa.origem[1]) * PX);

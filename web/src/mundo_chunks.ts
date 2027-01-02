@@ -89,6 +89,7 @@ import {
   friezaDaJanela,
 } from './sim/mapa/estatico_janela';
 import type { ObstaculoAgua } from './sim/agua_fluidez';
+import { alturaDaArvore } from './sim/chama_altura';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDe, type ColisorMundo } from './sim/contato';
 import type { CaidaDoPlano } from './sim/corte';
 import { FICAM } from './sim/tronco_levado';
@@ -332,13 +333,11 @@ export function mundoDaJanela(
   );
   // R7: o tronco de cada árvore é um colisor fino (o contato novo do corpo).
   const origem = { x: mapa.origem[0], y: mapa.origem[1] };
-  colisoresDe(mundo).definir('arvores', colisoresDasArvores(
-    vegetacao.arvores.filter((a) => {
-      const cx = Math.floor(a.x - origem.x), cz = Math.floor(a.z - origem.y);
-      return cx >= 0 && cz >= 0 && cx < mapa.largura && cz < mapa.altura;
-    }),
-    origem, mundo.celulaPx, CONTATO_DADOS.raio_arvore_m,
-  ));
+  const arvores = vegetacao.arvores.filter((a) => {
+    const cx = Math.floor(a.x - origem.x), cz = Math.floor(a.z - origem.y);
+    return cx >= 0 && cz >= 0 && cx < mapa.largura && cz < mapa.altura;
+  });
+  colisoresDe(mundo).definir('arvores', colisoresDasArvores(arvores, origem, mundo.celulaPx, CONTATO_DADOS.raio_arvore_m, arvores.map(alturaDaArvore)));
   return mundo;
 }
 

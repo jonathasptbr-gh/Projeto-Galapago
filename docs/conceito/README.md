@@ -45,13 +45,12 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R52 | LC17 | **som de andar na água** (operador): hoje parece passo; deve soar como água empurrada, contínua; talvez juntar dois sons | som |
 | R54 | CB1 | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | CT1 | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
-| R71 | CT1 | **joystick invisível em pé, menor e mais sensível** (operador): a tela é estreita, e o dedo deve andar menos no retrato. Hoje as medidas são as mesmas em pé e deitado (`joystick`, em `gestos.json`: 12 mm até o trote); raio menor só no retrato, e a virada e a mira conferidas junto | controles |
 | R61 | R61 | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
-| R64 | E6b | **acertos dos corpos** (operador), em sessão própria, depois que entrarem no jogo: o bisão dobra menos o joelho da frente ao andar | criatura |
+| R64 | E6b | **acertos dos corpos** (operador), em sessão própria: Anuaf, cobra e garça dormem de olhos abertos no menu | criatura |
 | R72 | E6b | **Anuaf, a bola de pelo, com pelo longo** (operador): macio, de muitos fios, não espinhos. O corpo encolhe, e o volume de hoje vira pelo: fios longos por fora, enchimento por dentro; contorno felpudo, olhos grandes. Pode pesar, mas é central ao conceito: medir o custo; imagem antes | criatura |
 | R66 | VF1 | **fumaça que sobe e vira nuvem** (operador), como nuvem escura, com as sombras dela revistas | clima, desenho, sombra |
 | R68 | FM2 | **emenda do pé da árvore** (operador): na árvore grande aparece uma linha onde o tronco encontra a parte alargada; tirar só a linha, junto das copas, sem mexer nas raízes | flora |
-| R69, R73 | LC5b | **canto dos painéis de grama nas trilhas** (operador): levar para lá o conserto da beira da água, depois que ela estiver no ar. **R73:** no PC, com a câmera no alto, a haste da ciperácea some: pintar o mip, como o do junco | flora |
+| R69 | LC5b | **canto dos painéis de grama nas trilhas** (operador): levar para lá o conserto da beira da água, depois que ela estiver no ar. | flora |
 | R70 | FM2 | **moita de esconder macia** (operador): cada uma, uma massa só, com a luz suave de tufo a tufo; as vizinhas se juntam em touceira contínua, sem bolas lado a lado; e o desenho dos outros arbustos e das copas. Imagem antes; depois da grama da beira | flora |
 | R67 | OT | **`smoothstep` com as bordas invertidas** em `quedas_view.ts` (respingo) e `rocha_montanha_view.ts` (veio): o GLSL não define o resultado; sem defeito relatado. Conserto: `1.0 - smoothstep` na ordem certa, com a mesma imagem | desenho |
 | R38 | LC16 | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |

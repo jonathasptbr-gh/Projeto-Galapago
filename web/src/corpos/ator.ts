@@ -23,6 +23,8 @@ export interface Movimento {
   readonly noChao: boolean;
   /** Boia. */
   readonly nada: boolean;
+  /** Está deitado, dormindo. */
+  readonly dorme?: boolean;
   /** Quanto do pulo já foi (0 a 1); `null`, fora dele. */
   readonly salto: number | null;
   /** Quanto o pulo ou a queda o põe acima do apoio (m). */
@@ -43,8 +45,8 @@ export interface Movimento {
   readonly chao: ChaoDasPatas;
 }
 
-/** O passo que se ouve: o ciclo da marcha (`batidas`, em `audio.json`) e a fase dele (0 a 1). */
-export interface PassoQueSoa { readonly clipe: string; readonly fase: number }
+/** O passo que se ouve: o ciclo da marcha (`batidas`, em `audio.json`), a fase dele (0 a 1), e o tom e a altura ao lado dos dos outros (1, iguais). */
+export interface PassoQueSoa { readonly clipe: string; readonly fase: number; readonly taxa?: number; readonly ganho?: number }
 
 export interface Ator {
   readonly root: THREE.Object3D;

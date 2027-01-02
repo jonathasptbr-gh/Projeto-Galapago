@@ -16,7 +16,9 @@ import { v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
 const SEMENTES = [1, 7, 23, 42, 99, 314];
-const LOBO = golpesDe('lobo'), MORDIDA = LOBO.toque!;
+const LOBO = golpesDe('lobo'), MORDIDA = LOBO.toque!, CORRIDA = { ...LOBO.bote!, alcance_m: 0.35, alto_m: 0.9 };
+/** Quem derruba correndo: no jogo, ninguém ainda; aqui, os dados do bote em quem não golpeia. */
+Object.assign(golpesDe('bisao'), { corrida: CORRIDA });
 const LIVRE: Barra = () => false;
 
 /** Um alvo solto no campo, com o tombo de verdade. */
@@ -146,7 +148,7 @@ describe('o toque', () => {
 
   it('o que está do outro lado de um paredão não é mordido nem derrubado', () => {
     for (const jeito of ['toque', 'corre', 'bote', 'pousou'] as const) for (const longe of [true, false]) {
-      const c = new Campo([new Solto(1, 0)]);
+      const c = new Campo([new Solto(1, 0)], jeito === 'corre' ? 'bisao' : 'lobo');
       if (longe) c.longe.add(c.soltos[0].alvo.id);
       if (jeito === 'toque') c.tocar(1, 0);
       else c.ela[jeito] = true;
@@ -262,9 +264,10 @@ describe('o que ela leva na boca', () => {
     // Algo a segura no lugar.
     golpes.passoAte = (dt) => passo(dt) * 0;
     c.tocar();
-    c.quadro(60);
+    c.quadro(4);
     expect([golpes.chegando, golpes.pesa]).toEqual([true, true]);
-    c.quadro(60);
+    // Barrada, não anda no lugar: logo desiste.
+    c.quadro(8);
     expect([golpes.chegando, golpes.pesa, golpes.ocupa, ela.x]).toEqual([false, false, false, 0]);
     expect(puxou).toEqual([]);
     expect(c.eventos).toEqual(['golpe:mordida', 'golpe:vazio']);
@@ -275,7 +278,7 @@ describe('o que ela leva na boca', () => {
     c.tocar(1, 0);
     c.quadro(ACERTA);
     c.ela.parado = false;
-    c.ela.corre = true;
+    c.ela.bote = true;
     for (let k = 0; k < 60; k++) { c.ela.x += 0.08; c.quadro(); }
     expect([b.golpe?.fase, outro.largou]).toEqual(['preso', 0]);
     for (const [kg, fica] of [[0.3, true], [100, false]] as const) {
@@ -310,7 +313,7 @@ describe('a corrida e o bote', () => {
     const r = new Rng(s);
     for (const jeito of ['corre', 'bote'] as const) for (const dt of [1 / 60, 1 / 20]) {
       const no = new Solto(2 + r.next() * 2, (r.next() - 0.5) * 0.5), fora = new Solto(3, 2.2);
-      const c = new Campo([no, fora]);
+      const c = new Campo([no, fora], jeito === 'corre' ? 'bisao' : 'lobo');
       c.ela.parado = false;
       c.ela[jeito] = true;
       for (let t = 0; t < 1; t += dt) {
@@ -322,11 +325,14 @@ describe('a corrida e o bote', () => {
       expect(fora.largou).toBe(0);
     }
   });
-  it('andando, ninguém cai; no pouso do bote, quem está em volta', () => {
-    const c = new Campo([new Solto(1.5, 0)]);
-    c.ela.parado = false;
-    for (let k = 0; k < 60; k++) { c.ela.x += 0.05; c.quadro(); }
-    expect(c.soltos[0].largou).toBe(0);
+  it('andando, ninguém cai, nem com o lobo correndo; no pouso do bote, quem está em volta', () => {
+    for (const [animal, corre] of [['lobo', false], ['bisao', false], ['lobo', true]] as const) {
+      const c = new Campo([new Solto(1.5, 0)], animal);
+      c.ela.parado = false;
+      c.ela.corre = corre;
+      for (let k = 0; k < 60; k++) { c.ela.x += 0.05; c.quadro(); }
+      expect(c.soltos[0].largou, `${animal} ${corre}`).toBe(0);
+    }
     const p = new Campo([new Solto(0.3, 0.9), new Solto(0.3, 2.2)]);
     p.ela.pousou = true;
     p.quadro();
@@ -335,7 +341,7 @@ describe('a corrida e o bote', () => {
   it('o que já voa com o sopro não é soprado de novo a cada quadro', () => {
     const c = new Campo([new Solto(0.5, 0)]);
     c.soltos[0].soprado = true;
-    c.ela.corre = true;
+    c.ela.bote = true;
     c.quadro(20);
     expect([c.soltos[0].largou, c.eventos]).toEqual([0, []]);
   });
@@ -377,7 +383,7 @@ describe('quem leva o golpe', () => {
       const b = novoBicho(`t:${esp}`, esp, 0, 0, 1.5, 0, 0.5, true), a = r.next() * 2 * Math.PI;
       mf.bichos.set(b.id, b);
       const ela = jog(-Math.cos(a) * 1.5, -Math.sin(a) * 1.5), alvo = pega(mf, m, barra, b);
-      alvo.empurrar(v2(Math.cos(a), Math.sin(a)), LOBO.corrida!.forca_m_s, LOBO.corrida!.zonzo_s);
+      alvo.empurrar(v2(Math.cos(a), Math.sin(a)), LOBO.bote!.forca_m_s, LOBO.bote!.zonzo_s);
       const fases = new Set<string>();
       let deitou = 0, subiu = 0, bateu = 0, zonzo = NaN, t = 0;
       for (; t < 4 && b.golpe; t += DT) {
@@ -397,7 +403,7 @@ describe('quem leva o golpe', () => {
         }
       }
       expect([...fases], esp).toEqual(['caindo', 'zonzo', 'levanta']);
-      expect(t).toBeGreaterThan(LOBO.corrida!.zonzo_s);
+      expect(t).toBeGreaterThan(LOBO.bote!.zonzo_s);
       // Duas voltas ao todo, e de pé ainda cambaleia antes de fugir.
       expect(deitou).toBeCloseTo(4 * Math.PI, 9);
       expect(t - zonzo).toBeGreaterThan(0.9);
@@ -540,7 +546,7 @@ describe('do dedo ao golpe', () => {
   const jeitos: Record<string, (m: Arena) => void> = {
     caminho: (m) => { m.descer(v2(900, 200)); m.quadro(2); m.soltar(); m.rodar(DEPOIS); },
     alavanca: (m) => {
-      const j = criarJoystick(m.comandos, gestosJson, { ...m.le, yaw: () => 0 });
+      const j = criarJoystick(m.comandos, gestosJson, { ...m.le, yaw: () => 0, emPe: () => false });
       j.baixar(1, v2(900, 200), m.ms);
       m.quadro(2);
       j.soltar(1, v2(900, 200), v2(900, 200), m.ms);
@@ -628,7 +634,7 @@ describe('do dedo ao golpe', () => {
     for (const nome of ['caminho', 'alavanca']) {
       const pontos: unknown[] = [], m = new Arena();
       m.corpo.golpear = (p) => (pontos.push(p && { ...p }), 'ok: golpe');
-      const j = nome === 'caminho' ? m.caminho : criarJoystick(m.comandos, gestosJson, { ...m.le, yaw: () => 0 });
+      const j = nome === 'caminho' ? m.caminho : criarJoystick(m.comandos, gestosJson, { ...m.le, yaw: () => 0, emPe: () => false });
       j.baixar(1, v2(900, 200), m.ms);
       m.quadro(2);
       j.soltar(1, v2(900, 200), v2(900, 200), m.ms);

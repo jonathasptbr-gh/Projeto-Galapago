@@ -10,13 +10,14 @@ import { PathView } from '../path_view';
 import { AlturaDaRota } from '../sim/altura_da_rota';
 import { criarCaminho as criarGesto, type Gesto, type LeituraDoCaminho } from '../sim/caminho';
 import { sensibilidadeTraco } from '../sim/gestos';
-import { criarJoystick } from '../sim/joystick';
+import { criarJoystick, type LeituraDoJoystick } from '../sim/joystick';
 import { FOLGA_TOQUE_PX, pontoVisto, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
-const CHAVE_SENSIBILIDADE = 'galapago-sens-traco';
+/** A SENSIBILIDADE de cada controle. */
+const CHAVE_SENSIBILIDADE = 'galapago-sens-traco', CHAVE_SENSIBILIDADE_JOYSTICK = 'galapago-sens-joystick';
 /** Com que os dedos a levam: `joystick` ou, sem nada guardado, o caminho. */
 const CHAVE_CONTROLE = 'galapago-controle';
 /** O raio (px da sim) do toque nela. */
@@ -26,7 +27,8 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** Nasce com a cena: o dedo na tela de carregar não é gesto. */
   let gesto: Gesto | null = null;
   let joystick = lerPreferencia(CHAVE_CONTROLE) === 'joystick';
-  let sensibilidade = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE));
+  let doCaminho = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE)), doJoystick = sensibilidadeTraco(lerPreferencia(CHAVE_SENSIBILIDADE_JOYSTICK));
+  const sensibilidade = (): number => (joystick ? doJoystick : doCaminho);
   /** A tela da câmera (px de CSS): no giro do aparelho, a nova só vale quando a câmera a recebe. */
   const tela = { left: 0, top: 0, width: 0, height: 0 };
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
@@ -54,20 +56,23 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** O pé (px da sim), onde o meio do corpo aparece no plano em que o dedo é lido, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
   function vistoEm(pos: Vec2, raio: number): Tocavel {
     const { rig } = jogo.camera, { x, z } = jogo.chao.cena(pos), chao = planoDela();
-    const meio = jogo.chao.doCorpo(x, z, jogo.criatura.nado()) + jogo.criatura.medidas().toque_m;
+    const voa = jogo.criatura.corpo.altitude(1), meio = (voa ?? jogo.chao.doCorpo(x, z, jogo.criatura.nado())) + jogo.criatura.medidas().toque_m;
     rig.rumoDoOlhar(x, meio, z, rumo);
     // A folga do dedo, fixa no chão, vale `k` vezes mais.
     const k = rig.folgaDoPonto(x, meio, z);
-    return { pos, visto: pontoVisto(pos, meio - chao, rumo, PX), raio: (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX };
+    const visto = pontoVisto(pos, meio - chao, rumo, PX), r = (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX;
+    // Voando, o pé não está no chão: só vale onde ela se vê.
+    return voa === null ? { pos, visto, raio: r } : { pos: visto, raio: r };
   }
-  const le: LeituraDoCaminho & { yaw(): number } = {
+  const le: LeituraDoCaminho & LeituraDoJoystick = {
     chao: mundoDeTela,
     // O toque nela não atira, mesmo com caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
-    sensibilidade: () => sensibilidade,
+    sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),
     yaw: () => jogo.camera.rig.yaw,
+    emPe: () => tela.height >= tela.width,
     mundo: { baixou: (dedo) => jogo.interacao.baixou(dedo), segurar: (quem) => jogo.interacao.segurar(quem), soltar: (quem) => jogo.interacao.soltar(quem) },
   };
   const nascido = (): Gesto => (gesto ??= (joystick ? criarJoystick : criarGesto)(jogo.criatura.comandos, gestosJson, le));
@@ -126,10 +131,11 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
       gesto = null;
       nascido();
     },
-    sensibilidade: () => sensibilidade,
+    sensibilidade,
     mudarSensibilidade(valor: number): void {
-      sensibilidade = sensibilidadeTraco(valor);
-      gravarPreferencia(CHAVE_SENSIBILIDADE, String(sensibilidade));
+      if (joystick) doJoystick = sensibilidadeTraco(valor);
+      else doCaminho = sensibilidadeTraco(valor);
+      gravarPreferencia(joystick ? CHAVE_SENSIBILIDADE_JOYSTICK : CHAVE_SENSIBILIDADE, String(sensibilidade()));
     },
   } satisfies Sistema & FaceDoCaminho & Record<string, unknown>;
 }

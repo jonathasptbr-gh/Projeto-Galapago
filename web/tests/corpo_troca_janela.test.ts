@@ -59,7 +59,7 @@ const SEM_LUGAR: Record<string, string> = {
   golpes: 'metros de mundo, que não andam com a janela',
   rng: 'sorteio',
   _voo: 'tempo, altura, giro e caminho que falta do voo',
-  _beira: 'altura do chão',
+  _antesY: 'altitude do voo no passo anterior',
   _atraiCortes: 'comprimento ao longo do caminho',
   _atraiEspera: 'comprimento ao longo do caminho',
   _saltoPedra: 'o número da pedra em que o salto cai (PT1)',

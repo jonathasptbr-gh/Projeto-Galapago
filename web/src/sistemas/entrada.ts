@@ -4,6 +4,7 @@
  */
 import gestosJson from '../../../dados/gestos.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
+import { noMenu } from '../menu';
 import { botaoDeGesto, ligarMouse } from '../mouse';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../sim/dois_dedos';
 import type { Vec2 } from '../sim/vec';
@@ -83,7 +84,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     const p = pontoDoDedo(e), mov = dedos.mover(e.pointerId, p);
     if (mov.altura !== null) jogo.camera.zoom(mov.altura);
     // No joystick, o segundo dedo também toca e corre: só gira se for isso que ele faz.
-    if (!mov.doSegundo || !gesto.segundo || gesto.segundo.mover(e.pointerId, p, quandoFoi(e))) girar(mov.girarPx);
+    girar(mov.girarPx * (mov.doSegundo && gesto.segundo ? gesto.segundo.mover(e.pointerId, p, quandoFoi(e)) : 1));
     if (mov.doGesto) gesto.mover(e.pointerId, p, quandoFoi(e));
   });
   jogoNaTela.addEventListener('pointerup', (e) => {
@@ -107,7 +108,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     jogo.caminho.gesto()?.cancelar();
   });
 
-  const teclado = ligarTeclado(() => document.getElementById('abertura')?.hidden === false);
+  const teclado = ligarTeclado(noMenu);
   ligarMouse(jogoNaTela, { get height() { return jogo.camera.rig.height; }, setHeight: (h) => jogo.camera.zoom(h) }, girar);
 
   return {
@@ -118,6 +119,7 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
       else jogo.caminho.gesto()?.decidir(agora);
       teclado.aplicar(jogo.criatura.comandos, jogo.camera.rig.yaw, jogo.interacao);
     },
+    girar,
     giroInvertido: () => inverte,
     inverterGiro(): void {
       inverte = !inverte;

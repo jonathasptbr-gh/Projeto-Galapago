@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { pousosAVista, ritmoDoLobo, toqueDoLeitor } from '../patas_lobo';
 import { PoseDoCorpo } from '../pose_corpo';
+import { PoseDeDeitar } from '../pose_deitar';
 import type { Corpo } from '../sim/corpo';
 import { MARCHA_LOBO_GALOPE, MARCHA_LOBO_PASSO, Passada, type AmostraPata, type PataNoChao } from '../sim/pegadas';
 import type { WolfActor } from '../world';
@@ -17,6 +18,7 @@ export class AtorLobo implements Ator {
   readonly root: THREE.Object3D;
   private readonly pose = new PoseDoCorpo();
   private readonly mordida = new MordidaDoLobo();
+  private readonly sono = new PoseDeDeitar();
   /** A reserva sem esqueleto; com ele, o toque é o do leitor das patas (`toqueDoLeitor`). */
   private readonly passada = new Passada();
   private readonly amostras: AmostraPata[] = [];
@@ -43,16 +45,18 @@ export class AtorLobo implements Ator {
   recomecar(): void {
     this.pose.recomecar();
     this.mordida.recomecar();
+    this.sono.recomecar();
   }
   soltar(dt: number, corpo: Corpo): void {
     this.ossosFrescos = false;
     // Na ordem contrária à de `mover`: a puxada parte das patas já presas.
     this.mordida.soltar(this.root);
     this.lobo.patas?.soltar();
+    this.sono.soltar(this.root);
     this.pose.soltar(this.root, dt, corpo);
   }
 
-  mover({ dt, corpo, andando, vel, recua, noPlano, noChao, em, rumo, chao }: Movimento): PataNoChao[] {
+  mover({ dt, corpo, andando, vel, recua, noPlano, noChao, em, rumo, chao, surgiu, dorme = false }: Movimento): PataNoChao[] {
     const { lobo, pose } = this;
     const clipe = corpo.ataque ? 'Attack' : corpo.noAr() ? 'Gallop_Jump' : andando ? (corpo.trotando() ? 'Gallop' : 'Walk') : 'Idle';
     lobo.setClip(clipe);
@@ -60,6 +64,9 @@ export class AtorLobo implements Ator {
     lobo.setMarcha(andando ? ritmoDoLobo(clipe, vel / noPlano) * (recua ? -1 : 1) : 1);
     lobo.mixer.update(dt);
     pose.aplicar(this.root);
+    this.sono.aplicar(this.root, surgiu ? Infinity : dt, dorme, corpo.porte);
+    // Deitado, as patas são da pose: não pousam nem se prendem à marca.
+    if (this.sono.deitado) return [];
     this.mordida.aplicar(this.root, dt, corpo.golpes);
     // As patas logo depois do mixer: o pouso e a trava, com os ossos já presos para o render e para quem os ler depois.
     const leitor = lobo.patas;

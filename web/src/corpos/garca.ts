@@ -47,6 +47,7 @@ type Curva = readonly [number, number, number, number, number];
 const S_ALTO: Curva = [52, -28, -14, 30, 4], S_BAIXO: Curva = [72, -66, -40, 62, 6], S_RECOLHIDO: Curva = [100, -56, -86, 93, 3];
 /** O pescoço armado antes de ferir, e o bico que alcança o chão e o que alcança o alto. */
 const S_ARMADO: Curva = [58, -58, -34, 66, 28];
+const S_DORME: Curva = [84, -74, -80, 96, 52];
 const S_CHAO: Curva = [104, 118, 126, 122, 58], S_COPA: Curva = [12, 2, -4, 2, -52];
 
 /** O pescoço nessa curva: cada gomo no rumo do lugar dele, e a cabeça no último. */
@@ -88,19 +89,36 @@ const SALTO: Pose = { ...asas(batida(0.05, 0.7)), ...pescoco(S_BAIXO), tronco: {
 const SALTO_BAIXO: Pose = { ...SALTO, ...asas(batida(0.42, 0.7)) };
 /** Quanto ela afunda além do nado dos outros, que têm a perna mais curta (m do molde). */
 const BOIA = 0.27;
-/** Boiando, o corpo desce até a água lhe chegar à barriga, e as pernas remam devagar por baixo. */
-const boia = (f: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.35) + 2 * onda(f, i * 0.1), S_ALTO), {
-  raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: pe(PERNA_X, 0.12 - BOIA, -0.12 + 0.12 * onda(f), 0.5), peD: pe(-PERNA_X, 0.12 - BOIA, -0.12 - 0.12 * onda(f), 0.5),
+/** Nadando, a coxa vai deitada para trás, rente à barriga, e quase não se move: o rumo dela (rad, 0 para baixo), quanto cede ao empurrar e quanto se encosta ao corpo (m). */
+const DEITA = 1.45, CEDE = 0.1, ENCOSTA = 0.04;
+/** A parte da volta em que o pé empurra a água, e o rumo da canela à frente e atrás (rad), parada e depressa. */
+const EMPURRA = 0.58, REMA_FRENTE = [0.05, 0.65], REMA_ATRAS = [0.4, 0.65];
+/** Um pé na remada, que é da junta para baixo: a canela empurra a água para trás, com o pé aberto, e volta à frente com os dedos fechados. */
+function remada(x: number, fase: number, forca: number): Junta {
+  const f = fase - Math.floor(fase), empurra = f < EMPURRA, u = smoothstep(0, 1, empurra ? f / EMPURRA : (1 - f) / (1 - EMPURRA)), meio = Math.sin(Math.PI * u);
+  const coxa = DEITA - (empurra ? CEDE * forca * meio : 0), canela = entre(-entre(REMA_FRENTE[0], REMA_FRENTE[1], forca), entre(REMA_ATRAS[0], REMA_ATRAS[1], forca), u), longo = QUADRIL_Y - JOELHO_Y, curto = JOELHO_Y - PE_Y;
+  return { ...pe(x, QUADRIL_Y + ENCOSTA - BOIA - Math.cos(coxa) * longo - Math.cos(canela) * curto, -Math.sin(coxa) * longo - Math.sin(canela) * curto, entre(0.5, 1.5, u) + (empurra ? 0 : 1.1 * meio)), e: [empurra ? 1 : 1 - 0.65 * meio, 1, 1] };
+}
+/** Boiando, o corpo desce até a água lhe chegar à barriga, e as canelas remam por baixo, uma de cada vez. */
+const boia = (f: number, forca: number): Pose => parada(curva((g, i) => entre(g, S_BAIXO[i], 0.35) + 2 * onda(f, i * 0.1), S_ALTO), {
+  raiz: { d: [0, -BOIA, 0] }, tronco: { d: [0, 0.012 * onda(f), 0], g: [0.03 * onda(f, 0.25), 0, 0.03 * onda(f)] }, peE: remada(PERNA_X, f, forca), peD: remada(-PERNA_X, f + 0.5, forca),
+  coxaE: { d: [0, ENCOSTA, 0] }, coxaD: { d: [0, ENCOSTA, 0] },
 });
 
-function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
+/** Quanto ela desce para se sentar nas pernas dobradas (m do molde). */
+const SENTA = 0.53;
+/** Dormindo ela senta, recolhe o pescoço e encosta o bico no peito. */
+const dorme = (f: number): Pose => parada(S_DORME, { tronco: { d: [0, 0.006 * onda(f) - SENTA, 0] }, peE: pe(PERNA_X, PE_Y, 0.05), peD: pe(-PERNA_X, PE_Y, 0.05) });
+
+function pose(nome: NomePose, f: number, { marcha, alvo = 0, rema = 0 }: Momento): Pose {
   switch (nome) {
     case 'andar': return passo(f, marcha!, false);
     case 'correr': return passo(f, marcha!, true);
     case 'pular': return porChaves([[0, DE_PE], [0.25, SALTO], [0.6, SALTO_BAIXO], [1, parada(S_BAIXO)]], f);
     case 'pousar': return porChaves([[0, parada(S_BAIXO, { tronco: { d: [0, -0.09, 0] } })], [1, DE_PE]], f);
-    case 'nadar': return boia(f);
+    case 'nadar': return boia(f, rema);
     case 'comer': return bocada(f, alvo);
+    case 'dormir': return dorme(f);
     case 'parado': return parada(curva((g, i) => g + (i < 4 ? 1.5 * onda(f) : 5 * onda(f, 0.4)), S_ALTO), { cabeca: olhando(f), tronco: { d: [0, 0.003 * onda(f), 0] } });
   }
 }

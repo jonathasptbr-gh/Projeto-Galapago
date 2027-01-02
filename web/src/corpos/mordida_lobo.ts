@@ -4,8 +4,8 @@
  * baixo, com as quatro patas onde estavam. O modelo servido não tem clipe disso que não pare as patas.
  */
 import * as THREE from 'three';
-import { PERNAS, dobrarPerna, girar } from '../patas_lobo';
-import { BOCA, CORPO } from '../pose_erguer';
+import { CORPO, PERNAS, dobrarPerna, girar } from '../patas_lobo';
+import { BOCA } from '../pose_erguer';
 import type { Golpes } from '../sim/golpes';
 
 /** O giro de cada osso (rad), da base à cabeça: armando o bote, no fim dele e levando o que pegou. Positivo abaixa. */

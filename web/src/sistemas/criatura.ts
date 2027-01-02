@@ -12,11 +12,13 @@ import { criarComandos } from '../sim/comandos';
 import { Corpo, type Defs } from '../sim/corpo';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
-import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+import type { FaceDaCriatura, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema, VistaDela } from './tipos';
 
 /** O passo da física (s): o mesmo em qualquer taxa de quadros. */
 const PASSO_S = 1 / 60;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
+/** Deitada, ela amassa o mato: a largura dele, em partes da do lobo de pé, e quanto cresce por metro dela; e onde, em partes do comprimento, do meio à frente. */
+const NINHO = 1.2, NINHO_POR_METRO = 3, AO_LONGO = [-0.36, -0.12, 0.12, 0.36] as const;
 
 export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima'>) {
   let corpo: Corpo | null = null;
@@ -29,6 +31,22 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     return a;
   }
   const atorDela = (): Ator => atorDe(pronto(corpo, 'criatura').animal);
+  /** Ela vira `animal` onde está, e só o desenho dele fica à vista. */
+  function vestir(animal: Animal): void {
+    const dela = pronto(corpo, 'criatura');
+    if (animal === dela.animal) return;
+    const de = atorDela().root;
+    dela.vestir(animal);
+    atorDela().recomecar();
+    surge = dorme;
+    const ate = atorDela().root;
+    ate.position.copy(de.position);
+    ate.rotation.copy(de.rotation);
+    de.visible = false;
+    ate.visible = true;
+  }
+  /** Deitada, dormindo; e se surge assim no próximo quadro. */
+  let dorme = false, surge = false;
   /** Os segundos de quadro que o passo fixo ainda não andou. */
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
@@ -53,12 +71,15 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       antes.y -= dz * PX;
     },
 
-    aquecer: () => ANIMAIS.forEach(atorDe),
+    aquecer(): void {
+      for (const a of ANIMAIS) atorDe(a).root.visible = a === corpo?.animal;
+    },
 
-    nascer(pos: Vec2): Corpo {
+    nascer(pos: Vec2, animal?: Animal | null): Corpo {
       const novo = new Corpo(acoesJson as unknown as Defs);
       const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
       if (puloGuardado !== null) novo.puloAuto = puloGuardado === '1';
+      if (animal) novo.vestir(animal);
       novo.pos = { ...pos };
       // A superfície fala em metros e o corpo em px; lê-se a janela de agora, então a troca não religa a regra.
       novo.terreno = {
@@ -92,7 +113,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo) });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo) });
+      surge = false;
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
       return vista;
@@ -106,6 +128,14 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     ligarPuloAuto(on: boolean): void {
       pronto(corpo, 'criatura').puloAuto = on;
       gravarPreferencia(CHAVE_PULO_AUTO, on ? '1' : '0');
+    },
+    escolher: vestir,
+    dormir(on: boolean): void { dorme = surge = on; },
+    noMato(): readonly [number, readonly Ponto[] | undefined] {
+      const ator = atorDela(), { animal, pos, olhar } = pronto(corpo, 'criatura'), onde = ator.deitado?.();
+      if (!dorme) return [medidasDe(animal).abre, onde];
+      const longo = ator.comprimento(), { x, z } = jogo.chao.cena(pos), largura = NINHO + NINHO_POR_METRO * longo;
+      return [largura, onde ?? AO_LONGO.map((k) => ({ x: x + olhar.x * k * longo, z: z + olhar.y * k * longo }))];
     },
     ator: atorDela,
     medidas: () => medidasDe(pronto(corpo, 'criatura').animal),
@@ -126,14 +156,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     },
     testes: {
       trocarAnimal(): string {
-        const dela = pronto(corpo, 'criatura'), de = atorDela().root;
-        dela.vestir(ANIMAIS[(ANIMAIS.indexOf(dela.animal) + 1) % ANIMAIS.length]);
-        atorDela().recomecar();
-        const ate = atorDela().root;
-        ate.position.copy(de.position);
-        ate.rotation.copy(de.rotation);
-        de.visible = false;
-        ate.visible = true;
+        const dela = pronto(corpo, 'criatura');
+        vestir(ANIMAIS[(ANIMAIS.indexOf(dela.animal) + 1) % ANIMAIS.length]);
         return medidasDe(dela.animal).nome;
       },
     },

@@ -7,6 +7,8 @@ import { lerPreferencia } from '../armazenamento';
 import { ateOPlano, raioDoCanto } from '../camera_vista';
 import { CameraRig, aproximacao, calmaDoGiro, vistaAMais, vistaDePerto } from '../controls';
 import type { Caixa } from '../coordenador_fila';
+import type { Ator } from '../corpos/ator';
+import { caixaNaTela, desvioNaTela, eixosDoOlhar, parteDaVolta, pontosDoCorpo, type Olhar, type QuadroDoMenu, type TelaDoMenu } from '../enquadrar';
 import { naJanela } from '../sim/altura_da_rota';
 import {
   ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao,
@@ -21,6 +23,8 @@ import type { FaceDaCamera, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
 /** Um ponto (px) no rumo do dedo, longe o bastante para a CÂMERA AUTO girar em qualquer zoom. */
 const LONGE_PX = 1000;
+/** O ritmo (1/s) com que a vista do menu sobe por cima do que taparia o animal naquele giro. */
+const INCLINA_RITMO = 8;
 /** O ritmo (1/s) com que a vista baixa para achar chão. */
 const DESCE_RITMO = 1.2;
 
@@ -59,6 +63,52 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   let desceNoVazio = 0;
   /** A última tela (px de CSS). */
   let largura = 0, altura = 0, toque = false;
+  /** A vista se afasta ou se aproxima sozinha até esta altura; `null`: ela é de quem faz a pinça. */
+  let viagem: { readonly de: number; readonly ate: number; readonly s: number; t: number } | null = null;
+
+  function viajar(dt: number): void {
+    if (!viagem) return;
+    viagem.t = Math.min(1, viagem.t + dt / viagem.s);
+    rig.setHeight(THREE.MathUtils.lerp(viagem.de, viagem.ate, THREE.MathUtils.smootherstep(viagem.t, 0, 1)));
+    if (viagem.t === 1) viagem = null;
+  }
+
+  /** O menu: o que ele pede, o corpo medido na pose em que surgiu e a tela de agora com a parte dela que se vê; `null`, jogando. */
+  let menu: { readonly quadro: QuadroDoMenu; ator: Ator | null; pontos: Float32Array; tela: TelaDoMenu | null; parte: number } | null = null;
+  /** Saindo do menu, a vista abre da parte que se via até a toda, e o que ela olha vai do meio do corpo ao ponto do jogo (`sai`, o que falta). */
+  let abre: { readonly de: number; readonly s: number; t: number; sai: THREE.Vector3 | null } | null = null;
+  /** Quanto (0 a 1) a vista já é a do jogo. */
+  const aberta = (): number => (abre ? THREE.MathUtils.smootherstep(abre.t, 0, 1) : 1);
+
+  function abrir(dt: number): void {
+    if (!abre) return;
+    abre.t = Math.min(1, abre.t + dt / abre.s);
+    rig.enquadrar(abre.de ** (1 - aberta()));
+    if (abre.t === 1) abre = null;
+  }
+
+  /** Parada no meio do corpo dela. Medir é caro (a pele, vértice a vértice): só quando ela surge, troca de animal ou a tela muda. */
+  function posar(m: NonNullable<typeof menu>, dt: number): void {
+    const ator = jogo.criatura.ator(), { root } = ator, { olho } = rig.camera, { inclina } = m.quadro;
+    rig.ajustePitch += (-inclina(rig.yaw) - rig.ajustePitch) * (m.ator ? 1 - Math.exp(-INCLINA_RITMO * dt) : 1);
+    if (m.ator !== ator) {
+      m.ator = ator;
+      m.pontos = pontosDoCorpo(root);
+      m.tela = null;
+    }
+    if (!m.tela) {
+      m.tela = { alto: rig.alturaNaTela, aspect: rig.aspect, vaga: m.quadro.vaga() };
+      m.parte = parteDaVolta(m.pontos, (yaw) => ({ yaw, pitch: rig.pitch - inclina(yaw), olho }), m.tela);
+    }
+    rig.enquadrar(m.parte);
+    const olhar: Olhar = { yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch, olho }, caixa = caixaNaTela(m.pontos, olhar), eixos = eixosDoOlhar(olhar);
+    const [lado, alto] = desvioNaTela(caixa, m.parte, m.tela);
+    rig.ela.copy(root.position);
+    eixos.forEach((e, k) => rig.ela.addScaledVector(eixo.set(...e), caixa.meio[k]));
+    foco.copy(rig.ela).addScaledVector(eixo.set(...eixos[0]), lado).addScaledVector(eixo.set(...eixos[1]), alto);
+    rig.focusOn(foco.x, foco.y, foco.z);
+  }
+  const foco = new THREE.Vector3(), eixo = new THREE.Vector3();
 
   /** As opções do raio pela distância da câmera; o mesmo objeto enquanto ela não muda (a memória do raio o compara). */
   let semOclusao: OpcoesSemOclusao = SEM_OCLUSAO_MONTANHA;
@@ -113,7 +163,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   }
 
   function seguir(dela: VistaDela, dtReal: number): void {
-    const { corpo } = jogo.criatura, { x, z, meio, ponto } = dela;
+    const { corpo } = jogo.criatura, { x, z, chao, acima, meio, ponto } = dela;
     // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
     // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
     // que arrancadas/recuos sacudam a vista.
@@ -131,7 +181,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
         if (ahead) {
           const al = jogo.chao.local(ahead);
           // O meio dela, que a vista segue também mais à frente no caminho.
-          const ah = jogo.chao.visivel(al.x, al.y) + jogo.criatura.medidas().meio_m;
+          const { meio_m } = jogo.criatura.medidas(), ali = jogo.chao.visivel(al.x, al.y) + meio_m;
+          // Voando alto, o que a vista subiu com ela não se perde no chão de lá.
+          const ah = acima > 0 ? ali + (meio - ali) * THREE.MathUtils.clamp(meio - chao - meio_m, 0, 1) : ali;
           fx = x + (al.x - x) * ADIANTO_CAMINHO;
           fz = z + (al.y - z) * ADIANTO_CAMINHO;
           fy = fy + (ah - fy) * ADIANTO_CAMINHO;
@@ -152,7 +204,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       fz = THREE.MathUtils.lerp(fz, z + f.z - falta.z, perto);
       fy = THREE.MathUtils.lerp(fy, meio, perto);
     }
+    if (abre) abre.sai ??= rig.ela.clone().sub(eixo.set(x, meio, z));
     rig.ela.set(x, meio, z);
+    if (abre?.sai) rig.ela.addScaledVector(abre.sai, 1 - aberta());
     rig.elasticFollow(fx, fy, fz, dtReal, perto);
   }
 
@@ -187,9 +241,14 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
     // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
     const falta = frente.falta, perto = vistaDePerto(rig.height);
-    rig.manterNaVista(x - falta.x * perto, meio, z - falta.z * perto, 0, 0, 1 - perto * (1 - FRENTE_MAX));
-    rig.manterNaVista(x, meio, z, dtReal, perto);
-    rig.fecharNoVeu(origem, LARGURA_JANELA);
+    // Saindo do menu, o que se segura vai do meio do corpo ao ponto do jogo, e o aperto de lado chega aos poucos.
+    const a = aberta(), sai = abre?.sai, px = x + (sai ? sai.x * (1 - a) : 0), py = meio + (sai ? sai.y * (1 - a) : 0), pz = z + (sai ? sai.z * (1 - a) : 0);
+    rig.manterNaVista(px - falta.x * perto, py, pz - falta.z * perto, 0, 0, 1 - perto * a * (1 - FRENTE_MAX));
+    rig.manterNaVista(px, py, pz, dtReal, perto);
+  }
+
+  function verOFundo(): void {
+    rig.fecharNoVeu(jogo.janela.origem, LARGURA_JANELA);
     rig.lerChaoPerto(jogo.chao.raio.chao);
   }
 
@@ -247,15 +306,22 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       ({ largura, altura, toque } = t);
       rig.setViewport(largura, altura, toque);
       VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
+      if (menu) menu.tela = null;
     },
     passo({ real, dt }: Quadro, dela: VistaDela): void {
       if (dela.andou) frente.medir(dela.andou.x, dela.andou.z, dt);
-      seguir(dela, real);
-      seguirOCaminho(real);
-      passarPorCima(dela, real);
+      viajar(real);
+      abrir(real);
+      if (menu) posar(menu, real);
+      else {
+        seguir(dela, real);
+        seguirOCaminho(real);
+        passarPorCima(dela, real);
+      }
       rig.passoTremor(real);
       rig.updatePosition();
-      segurarNaTela(dela, real);
+      if (!menu) segurarNaTela(dela, real);
+      verOFundo();
       VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
     },
     rig, naTela, pegada,
@@ -267,7 +333,15 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     olharPara(yaw: number): void {
       rig.yaw = yaw;
     },
-    zoom: (h: number): void => rig.setHeight(h),
+    zoom(h: number): void {
+      viagem = null;
+      rig.setHeight(h);
+    },
+    irAoZoom(ate: number, s: number): void { viagem = { de: rig.height, ate, s, t: 0 }; },
+    enquadrar(quadro: QuadroDoMenu | null, s = 0): void {
+      if (menu && !quadro) abre = { de: menu.parte, s, t: 0, sai: null };
+      menu = quadro && { quadro, ator: null, pontos: new Float32Array(), tela: null, parte: 1 };
+    },
     focar: (x: number, y: number, z: number): void => rig.focusOn(x, y, z),
     chacoalhar: (): void => rig.chacoalhar(),
     fecharNoVeu: (): void => rig.fecharNoVeu(jogo.janela.origem, LARGURA_JANELA),

@@ -182,6 +182,7 @@ export class CameraRig {
   /** Quanto além do foco (na direção da vista) o véu fecha o mundo; infinito sem ele. */
   private veu = Infinity;
   private proxima = false;
+  private parte = 1;
   aspect = 1;
   private tremorT = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -205,6 +206,13 @@ export class CameraRig {
     this.updateProjection();
   }
 
+  /** O zoom do menu, que passa do da pinça: a parte de `alturaNaTela` que se vê (1: toda). É só a abertura; a câmera não anda. */
+  enquadrar(parte: number): void {
+    if (parte === this.parte) return;
+    this.parte = parte;
+    this.updateProjection();
+  }
+
   /** Quantas unidades a tela mostra de cima a baixo. */
   get alturaNaTela(): number {
     return this.height * this.escala;
@@ -225,7 +233,7 @@ export class CameraRig {
   }
 
   updateProjection(): void {
-    const hh = this.alturaNaTela / 2;
+    const hh = (this.alturaNaTela * this.parte) / 2;
     this.camera.left = -hh * this.aspect;
     this.camera.right = hh * this.aspect;
     this.camera.top = hh;

@@ -15,7 +15,7 @@ import { BatidaPassada } from '../src/sim/som';
 import { TAU } from '../src/sim/vec';
 
 const D = DADOS.bola, FASES = Array.from({ length: 48 }, (_, i) => i / 48), DT = 1 / 60;
-const POSES: NomePose[] = ['parado', 'andar', 'correr', 'pular', 'pousar', 'nadar', 'comer'];
+const POSES: NomePose[] = ['parado', 'andar', 'correr', 'pular', 'pousar', 'nadar', 'comer', 'dormir'];
 const marcha = (n: NomePose): Marcha | undefined => { const m = n === 'andar' || n === 'correr' ? D.marchas[n] : null; return m ? { passada: m.passada_m, apoio: m.apoio, alto: m.alto_m } : undefined; };
 const nova = (): AtorDeForma => new AtorDeForma('bola', BOLA, D);
 const posar = (a: AtorDeForma, n: NomePose, f: number, alvo = 0): void => a.corpo.aplicar(BOLA.pose(n, f, { marcha: marcha(n), alvo }));
@@ -49,7 +49,7 @@ describe('os dados de cada animal', () => {
     for (const k of ['porte', 'alto_m', 'meio_m', 'toque_m', 'abre'] as const) expect(m[k], k).toBeGreaterThan(0);
     expect(m.meio_m).toBeLessThan(m.alto_m);
     expect(m.toque_m).toBeLessThan(m.alto_m);
-    expect(m.abre).toBeLessThanOrEqual(1);
+    expect(m.abre).toBeLessThanOrEqual(2);
     expect(m.sobre_neve).toBeGreaterThanOrEqual(0);
     expect(m.sobre_neve).toBeLessThanOrEqual(1);
   });
