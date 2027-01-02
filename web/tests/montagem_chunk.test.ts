@@ -51,6 +51,36 @@ describe('a montagem de um chunk', () => {
     expect([dele.caidas, dele.colisoresCorpo, dele.obstaculosAgua, dele.abrigos]).toEqual([daqui.caidas, daqui.colisoresCorpo, daqui.obstaculosAgua, daqui.abrigos]);
   }, 60_000);
 
+  it('chão, casca e água somem da tela pela caixa do pedaço: nada à vista some, e o pedaço ao lado da vista não se desenha', () => {
+    const c = montar(criar(cx, cz, fonte, new Map())), cam = new THREE.OrthographicCamera(-4, 4, 8, -8, 1, 300), f = new THREE.Frustum(), p = new THREE.Vector3();
+    c.grupo.updateMatrixWorld(true);
+    const partes = malhas(c).filter((m) => ['terreno_gerado', 'relevo', 'lago_rio'].includes(m.name));
+    expect(partes.length).toBe(3);
+    const mirar = (x: number, z: number): void => {
+      cam.position.set(x, 60, z + 40);
+      cam.lookAt(x, 0, z);
+      cam.updateMatrixWorld(true);
+      f.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    };
+    let vistos = 0;
+    for (let dx = -12; dx <= 28; dx += 4) for (let dz = -30; dz <= 40; dz += 5) {
+      mirar(cx * TAMANHO_CHUNK + dx, cz * TAMANHO_CHUNK + dz);
+      for (const m of partes) {
+        const v = m.geometry.getAttribute('position');
+        let aVista = false;
+        // O vértice também onde o shader o põe: a onda e a casca o erguem.
+        for (let i = 0; i < v.count && !aVista; i++) for (const sobe of [-0.3, 0, 1.2]) aVista ||= f.containsPoint(p.fromBufferAttribute(v, i).applyMatrix4(m.matrixWorld).setY(p.y + sobe));
+        if (aVista) vistos++;
+        if (aVista) expect(m.intersectsFrustum(f), `${m.name} ${dx} ${dz}`).toBe(true);
+      }
+    }
+    expect(vistos).toBeGreaterThan(60);
+    // A vista acaba a 1 m do pedaço: a esfera dele ainda a toca.
+    mirar(cx * TAMANHO_CHUNK - 5, cz * TAMANHO_CHUNK + 8);
+    for (const m of partes) expect(m.intersectsFrustum(f), m.name).toBe(false);
+    expect(THREE.Mesh.prototype.intersectsFrustum.call(partes[0], f)).toBe(true);
+  }, 60_000);
+
   it('o descarte solta tudo o que o chunk criou, uma vez, e pode repetir', () => {
     const outro = montar(criar(cx, cz, fonte, new Map())), c = montar(criar(cx, cz, fonte, new Map()));
     // O que os dois chunks dividem é do sistema: não morre com um deles.

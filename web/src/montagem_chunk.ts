@@ -33,7 +33,7 @@ import type { FundoVivoNaCena } from './fundo_vivo_view';
 import { fecharRamo } from './matrizes_fixas';
 import type { NuvensUniforms } from './nuvens';
 import { adiantarRamo } from './percurso_cena';
-import { adiantarCaixa } from './recorte_chunks';
+import { adiantarCaixa, recortarPelaCaixa } from './recorte_chunks';
 import { adiantarRecorteFlora } from './recorte_flora';
 import { adiantarRecorteGrama } from './recorte_grama';
 import { NOMES_JOBS } from './registro_desempenho';
@@ -76,6 +76,19 @@ import {
 } from './terreno_relevo_view';
 
 type NomeDoJob = (typeof NOMES_JOBS)[number];
+/** Quanto o vértice do chão, da casca de lama ou neve e da água sobe ou desce no shader, com sobra (m). */
+const SOBE_NO_SHADER = 1.5;
+
+/** Chão, casca e água de um pedaço somem da tela pela caixa dele. */
+function recortarPedaco(malha: THREE.Mesh): void {
+  const { geometry } = malha;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const caixa = geometry.boundingBox!.clone();
+  caixa.min.y -= SOBE_NO_SHADER;
+  caixa.max.y += SOBE_NO_SHADER;
+  recortarPelaCaixa(malha, caixa);
+}
+
 /** Um job da montagem; `true` = continua na chamada seguinte (DO1). */
 type Job = () => boolean | void;
 
@@ -324,6 +337,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       }
       obraTerreno = null;
       terreno = malhaTerrenoRelevo(relevoChunk, p.chaoMat, r.value);
+      recortarPedaco(terreno);
       grupoChunk.add(terreno);
       medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
       medicao.terrenoMs += performance.now() - t;
@@ -336,6 +350,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
       let temBeira = false;
       if (beira) for (let i = 0; i < beira.length && !temBeira; i++) temBeira = beira[i] > 0 && beira[i] <= 1;
       relevo = criarRelevo(terreno, p.chao.uniforms, superficieJson, p.nuvens, temBeira ? p.materialRelevoBeira : p.materialRelevo);
+      recortarPedaco(relevo.mesh);
       grupoChunk.add(relevo.mesh);
       medicao.relevoMs += performance.now() - tr;
     };
@@ -357,6 +372,7 @@ export function criarMontagemDeChunk(p: PecasDaCena): CriarChunk {
         aguaInterior.renderOrder = 2;
         // A2: a primeira lâmina do quadro copia a cena opaca (refração).
         aguaInterior.onBeforeRender = copiarFundoAgua;
+        recortarPedaco(aguaInterior);
         grupoChunk.add(aguaInterior);
       }
       const fundo = agua ? agua.fundo : geoAgua && fundoVivoDoChunk(cx, cz, mapaJanela.semente, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
