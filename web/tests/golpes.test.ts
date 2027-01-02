@@ -211,13 +211,15 @@ describe('o que ela leva na boca', () => {
       c.quadro(ACERTA);
       return c.golpes;
     };
-    const { livre_kg, maximo_kg } = LOBO.carrega!;
-    const leve = com(0.3), pesado = com(livre_kg + 1), cheio = com(maximo_kg);
+    const { livre_kg, leva_kg, maximo_kg } = LOBO.carrega!;
+    const leve = com(0.3), pesado = com(livre_kg + 1), cheio = com(leva_kg), demais = com(maximo_kg);
     expect(leve.pesa).toBe(false);
     expect(leve.passoCom).toBeGreaterThan(0.95);
     expect([pesado.pesa, cheio.pesa]).toEqual([true, true]);
     expect(cheio.passoCom).toBeLessThan(0.5);
     expect(cheio.giroCom).toBeLessThan(pesado.giroCom);
+    // O que ela arrasta, só depois de encostar a boca.
+    expect([cheio.preso?.id, demais.preso]).toEqual(['t', null]);
   });
 
   it.each(SEMENTES)('no pesado demais ela vira, chega até a boca alcançar, dá dois puxões para trás e solta; semente %i', (s) => {

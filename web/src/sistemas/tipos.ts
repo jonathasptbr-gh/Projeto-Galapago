@@ -17,6 +17,7 @@ import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
+import type { Barreira } from '../sim/tronco_levado';
 import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
@@ -443,7 +444,23 @@ export interface FaceDosTroncos {
   versaoDosSoltos(): number;
   /** As células de onde saíram, e se de vez (o que só cede volta já), e as das copas deles: o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
   levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean>; readonly copas: ReadonlySet<string> };
+  /** O que mudou embaixo deles: os que saíram do lugar se apoiam no que há agora. */
+  reapoiar(): void;
+  /** Os que andam agora, fora das listas da janela. */
+  andando(): readonly Barreira[];
   readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
+}
+/** As pedras soltas, e as que saíram do lugar. */
+export interface FaceDasPedras {
+  /** As pedras soltas a até `raio` (m), como alvo de golpe. */
+  alvos(x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void): void;
+  /** Um passo do corpo que empurra, como nos troncos. */
+  empurrar(quem: DadosDoEmpurrao, de: Ponto, ate: Ponto, rumo: Ponto, corre: boolean, dt: number): Ponto;
+  /** A pedra com o meio em `p` (m) sai da frente de quem é dono do corpo agora? */
+  solta(p: Ponto): boolean;
+  versaoDasSoltas(): number;
+  andando(): readonly Barreira[];
+  readonly testes: { /** Um lugar de pé (m) ao lado de uma pedra por perto: a pequena, a média e a grande para a força dele, uma por vez (`n`), com o peso dela. */ aoLado(x: number, z: number, n: number): { x: number; z: number; olha: Vec2; kg: number } | null };
 }
 /** Quanto ela é percebida. */
 export interface FaceDaCamuflagem {
@@ -490,6 +507,7 @@ export interface Nascidos {
   readonly fogo: FaceDoFogo;
   readonly corte: FaceDoCorte;
   readonly troncos: FaceDosTroncos;
+  readonly pedras: FaceDasPedras;
   readonly camuflagem: FaceDaCamuflagem;
   readonly noAr: FaceDoNoAr;
   readonly terraSolta: FaceDaTerraSolta;

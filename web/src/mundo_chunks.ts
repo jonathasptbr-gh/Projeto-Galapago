@@ -93,6 +93,7 @@ import { alturaDaArvore } from './sim/chama_altura';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDe, type ColisorMundo } from './sim/contato';
 import type { CaidaDoPlano } from './sim/corte';
 import { FICAM } from './sim/tronco_levado';
+import { PEDRAS_QUE_FICAM, type PedraDoPlano } from './sim/pedra_solta';
 import { ABRIGO_DE_PEDRA, PASSO_SOMBRA_MOITA, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
 import type { FormaCaida } from './sim/caidas';
@@ -613,6 +614,11 @@ export interface CenaJanela extends World, PassoDosChunks {
   porCortadas(cortadas: Cortadas): void;
   /** Os troncos que alguém tirou do lugar, no de agora. */
   porLevados(levados: Levados): void;
+  /** As pedras soltas dos chunks da janela que não saíram do lugar, como o plano as põe. */
+  pedras(): readonly PedraDoPlano[];
+  porPedras(levadas: PedrasLevadas): void;
+  /** O grupo da flora de cada chunk da janela. */
+  florasDaJanela(): readonly THREE.Object3D[];
   /** Desenha itens soltos com as malhas e os materiais da flora; quem pede põe na cena e descarta. `null` sem o asset. */
   montarFlora(itens: readonly ItemFlora[]): CenaFlora | null;
   /** Os troncos em que se anda sobre a água: as caídas e os do fundo dos lagos (estes não abrigam nem criam larva). */
@@ -774,9 +780,11 @@ export interface Cortadas { formas: readonly FormaCaida[]; colisores: readonly C
 
 /** Os troncos que mudaram de lugar (`sistemas/troncos`): de onde saíram, e o que são onde estão. */
 export interface Levados { fora: ReadonlySet<string>; /** Os pés da grama que saiu no torrão das recentes. */ pes?: readonly { x: number; z: number }[]; itens: readonly CaidaDoPlano[]; formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
+/** As pedras soltas que mudaram de lugar (`sistemas/pedras`): de onde saíram, e o que as paradas barram e marcam na água. */
+export interface PedrasLevadas { fora: ReadonlySet<string>; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
 /** A lista sem os que saíram e com os que chegaram, a mesma enquanto nada mudar. */
-function comLevados<T>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: Levados) => readonly T[]): (lista: readonly T[], l: Levados) => readonly T[] {
-  let de: { lista: readonly T[]; l: Levados } | null = null, junta: readonly T[] = [];
+function comLevados<T, L extends { fora: ReadonlySet<string> } = Levados>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: L) => readonly T[]): (lista: readonly T[], l: L) => readonly T[] {
+  let de: { lista: readonly T[]; l: L } | null = null, junta: readonly T[] = [];
   return (lista, l) => {
     if (!l.fora.size) return lista;
     if (de?.lista !== lista || de.l !== l) {
@@ -975,6 +983,9 @@ export async function construirCenaJanela(
   const obstaculosDaJanela = listaDosChunks((c) => c.obstaculosAgua);
   const colisoresDaJanela = listaDosChunks((c) => c.colisoresCorpo);
   const troncosDaJanela = listaDosChunks((c) => c.troncos);
+  const pedrasDaJanela = listaDosChunks((c) => c.pedras);
+  let pedrasLevadas: PedrasLevadas = { fora: new Set(), colisores: [], naAgua: [] };
+  const pedrasDeAgora = comLevados<PedraDoPlano, PedrasLevadas>(PEDRAS_QUE_FICAM.itens, () => []), barramAgora = comLevados<ColisorMundo, PedrasLevadas>(PEDRAS_QUE_FICAM.colisores, (l) => l.colisores), naAguaAgora = comLevados<ObstaculoAgua, PedrasLevadas>(PEDRAS_QUE_FICAM.obstaculos, (l) => l.naAgua);
   /** VF1e: as árvores cortadas da janela (`sistemas/corte`), junto das caídas e dos colisores dos chunks. */
   let cortadas: Omit<Cortadas, 'rocado'> & Partial<Pick<Cortadas, 'rocado'>> = { formas: [], colisores: [], naAgua: [] };
   /** As plantas de abrigo que o corte deixou: a última resposta, e de que listas saiu. */
@@ -1637,13 +1648,16 @@ export async function construirCenaJanela(
       levados = novos;
       sistemaGrama.arrancar(novos.pes ?? []);
     },
+    pedras: () => pedrasDeAgora(pedrasDaJanela(conteudoAtual?.chunks), pedrasLevadas),
+    porPedras: (novas) => { pedrasLevadas = novas; },
+    florasDaJanela: () => conteudoAtual?.chunks.flatMap((c) => c.flora?.grupo ?? []) ?? [],
     montarFlora: (itens) => {
       const malhas = [...new Set(itens.map((it) => it.malha))].sort();
       return sistemaFlora?.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas, triangulos: 0, frutos: [] })) ?? null;
     },
     pontes: () => pontesDaJanela(todasAsCaidas(), fundoVivo.apoios().formas),
-    obstaculosAgua: () => obstaculosDeAgora(obstaculosComCortadas(obstaculosDaJanela(conteudoAtual?.chunks), cortadas.naAgua), levados),
-    colisoresCorpo: () => colisoresDeAgora(colisoresComCortadas(colisoresComApoios(colisoresDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().colisores), cortadas.colisores), levados),
+    obstaculosAgua: () => naAguaAgora(obstaculosDeAgora(obstaculosComCortadas(obstaculosDaJanela(conteudoAtual?.chunks), cortadas.naAgua), levados), pedrasLevadas),
+    colisoresCorpo: () => barramAgora(colisoresDeAgora(colisoresComCortadas(colisoresComApoios(colisoresDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().colisores), cortadas.colisores), levados), pedrasLevadas),
     abrigosPlantas: abrigosQueFicam,
     get chunksGuardados(): number {
       return cache.tamanho;

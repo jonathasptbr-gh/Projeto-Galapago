@@ -19,7 +19,7 @@ function montar(alvo: { x: number; z: number }, chao: (x: number, z: number) => 
     janela: { mundo },
     chao: { px: (x: number, z: number) => v2(x * PX, z * PX), fundura: () => fundura, comLaje: chao, apoioAlto: () => ponte, cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }) },
     criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5, ...(desvia && { desvia }) }), ator: () => ({ adiante: () => 0.6 }) },
-    fauna: { alvos: lista('bicho') }, troncos: { alvos: lista('tronco') },
+    fauna: { alvos: lista('bicho') }, troncos: { alvos: lista('tronco') }, pedras: { alvos: () => {} },
   } as unknown as Jogo);
   let tempo = 0;
   const quadro = (n = 1): void => { for (let k = 0; k < n; k++) golpes.passo({ dt: DT, tempo: (tempo += DT) } as Quadro, { corpo, eventos: [], impactos: [], crateras: [] } as unknown as FatosDoCorpo); };

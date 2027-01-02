@@ -24,8 +24,7 @@ A luta é o motor para voltar ao jogo. O marcado como proposta espera o operador
 
 Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chão não sai.
 
-- **Bisão:** só empurra, [no jogo](../guias/forca.md); falta a pedra solta.
-- **Lobo:** agarra. Leva ou empurra o que é mais ou menos do tamanho dele; puxa até duas vezes o próprio tamanho, como árvore pequena.
+- **Bisão** (só empurra) e **lobo** (agarra): [força](../guias/forca.md), [golpes](../guias/golpes.md) e [pedra](../guias/pedras.md).
 - **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
 - **Cobra:** não arrasta nem empurra. Com um toque se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
 

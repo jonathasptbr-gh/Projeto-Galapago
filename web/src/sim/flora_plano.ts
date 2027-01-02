@@ -227,6 +227,8 @@ export interface ItemFlora {
   escombro?: boolean;
   /** MA1: pedra que não barra a criatura (cascalho, pedra encravada na parede). */
   solta?: boolean;
+  /** A pedra solta que saiu do lugar: a malha tem fundo (`pedra_solta`). */
+  arrancada?: boolean;
   /** MA4: multiplicador de cor por canal, sobre `cor`: a rocha de que a pedra da montanha é feita. */
   tinta?: readonly [number, number, number];
   /** MA4: os círculos que barram, quando não são o da própria pedra (os pés do arco). */

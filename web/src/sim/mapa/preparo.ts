@@ -50,6 +50,7 @@ import { colisoresDasTravessias } from './travessias_montanha';
 import { moitasDaBeira, plantasDeAbrigo, sombraDasMoitas, type PlantaChao } from './mancha_contato';
 import { formasDeCaidas, type FormaCaida } from '../caidas';
 import { troncosNoChao, type CaidaDoPlano } from '../corte';
+import { pedrasNoChao, type PedraDoPlano } from '../pedra_solta';
 import {
   craterasDoChunk,
   entradaFloraDoChunk,
@@ -136,6 +137,8 @@ export interface FloraChunk {
   caidas: FormaCaida[];
   /** VF1e: os troncos caídos como o plano os põe: a árvore cortada pousa neles. */
   troncos: CaidaDoPlano[];
+  /** As pedras soltas, as que saem do lugar. */
+  pedras?: PedraDoPlano[];
   /** R14: os arbustos e as moitas do chunk (abrigo para esconder-se e para a microfauna). */
   abrigos?: PlantaChao[];
   /** R14b: a sombra do sol das moitas da beira do chunk (`sombraDasMoitas`). */
@@ -282,6 +285,7 @@ export function* floraDoChunkAosPoucos(
     colisores: [...colisoresDaFlora(plano.itens), ...colisoresDasTravessias(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente)],
     caidas: formasDeCaidas(plano.itens),
     troncos: troncosNoChao(plano.itens),
+    pedras: pedrasNoChao(plano.itens),
     abrigos: [...plantasDeAbrigo(plano.itens), ...moitasDaBeira(arbustos)],
     ...(sombraMoitas ? { sombraMoitas } : {}),
   };
@@ -466,7 +470,7 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
   for (const f of dados.floras ?? []) {
     out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);
     const p = f.flora.pedras;
-    if (p) for (const a of [p.posicoes, p.normais, p.cores, p.tintas, p.indices]) out.push(a.buffer as ArrayBuffer);
+    if (p) for (const a of [p.posicoes, p.normais, p.cores, p.tintas, p.indices, p.inicios, p.lugares]) out.push(a.buffer as ArrayBuffer);
     if (f.sombraMoitas) out.push(f.sombraMoitas.buffer as ArrayBuffer);
   }
   for (const c of dados.chunksMapa ?? []) {

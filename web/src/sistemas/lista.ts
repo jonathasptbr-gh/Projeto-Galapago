@@ -19,6 +19,7 @@ import { criarGolpes } from './golpes';
 import { criarTroncos } from './troncos';
 import { criarInteracao } from './interacao';
 import { criarNoAr } from './no_ar';
+import { criarPedras } from './pedras';
 import { criarPegadas } from './pegadas';
 import { criarSilhueta } from './silhueta';
 import { criarTerraSolta } from './terra_solta';
@@ -39,15 +40,16 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const fogo = criarFogo(jogo);
   const corte = criarCorte(jogo);
   const troncos = criarTroncos(jogo);
+  const pedras = criarPedras(jogo);
   const golpes = criarGolpes(jogo);
   const camuflagem = criarCamuflagem(jogo);
   const noAr = criarNoAr(jogo);
   const terraSolta = criarTerraSolta(jogo);
   const cascos = criarCascos(jogo);
   const chama = criarChama(jogo);
-  const faces: Nascidos = { chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, camuflagem, noAr, terraSolta, cascos };
+  const faces: Nascidos = { chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, pedras, camuflagem, noAr, terraSolta, cascos };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, golpes, camuflagem, noAr, terraSolta, cascos, chama];
+  const sistemas: readonly Sistema[] = [chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, pedras, golpes, camuflagem, noAr, terraSolta, cascos, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -74,6 +76,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     // Antes dos bichos: quem ela derruba já cai neste quadro, e o que leva na boca vai com ela.
     golpes.passo(q, fatos);
     troncos.passo(q);
+    pedras.passo(q);
     // Antes dos bichos: eles já a percebem como está.
     camuflagem.passo(q, fatos);
     etapa(E.vida_eventos);

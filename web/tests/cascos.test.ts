@@ -6,7 +6,7 @@ import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
 import { Cascos, chaoDoCasco, fundura, type SobOCasco } from '../src/sim/cascos';
 
-const bisao = medidasDe('bisao').casco!;
+const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
 const sob = (m: Partial<SobOCasco>): SobOCasco => ({ lama: 0, laje: false, rocha: 0, solta: 0, areia: 0, capim: false, ...m });
 const onde = { x: 0, y: 0, z: 0, rumo: 0, sobe: [0, 0] as const, cor: [0.3, 0.2, 0.1] as const };
 
@@ -18,13 +18,13 @@ describe('o chão que guarda a marca', () => {
     }
   });
   it('mais fundo na lama que na terra, e mais na terra que no cascalho', () => {
-    const f = (m: Partial<SobOCasco>): number => fundura(bisao, chaoDoCasco(sob(m))!, false).fundo;
+    const f = (m: Partial<SobOCasco>): number => fundura(bisao, peso, chaoDoCasco(sob(m))!, false).fundo;
     expect(f({ lama: 1 })).toBeGreaterThan(f({}));
     expect(f({})).toBeGreaterThan(f({ solta: 1 }));
   });
   it('empurrando é mais fundo, e o mais pesado afunda mais', () => {
-    expect(fundura(bisao, 'terra', true).fundo).toBeGreaterThan(fundura(bisao, 'terra', false).fundo);
-    expect(fundura({ ...bisao, kg: bisao.kg * 2 }, 'terra', false).fundo).toBeGreaterThan(fundura(bisao, 'terra', false).fundo);
+    expect(fundura(bisao, peso, 'terra', true).fundo).toBeGreaterThan(fundura(bisao, peso, 'terra', false).fundo);
+    expect(fundura(bisao, peso * 2, 'terra', false).fundo).toBeGreaterThan(fundura(bisao, peso, 'terra', false).fundo);
   });
   it('só o bisão tem casco que marca', () => {
     expect(medidasDe('lobo').casco).toBeUndefined();
@@ -34,19 +34,19 @@ describe('o chão que guarda a marca', () => {
 describe('a vida da marca', () => {
   it('nunca passa do limite: sai a mais velha', () => {
     const c = new Cascos(4);
-    for (let i = 0; i < 9; i++) c.marcar(bisao, 'terra', false, { ...onde, x: i });
+    for (let i = 0; i < 9; i++) c.marcar(bisao, peso, 'terra', false, { ...onde, x: i });
     expect(c.lista.map((m) => m.x)).toEqual([5, 6, 7, 8]);
   });
   it('cai à metade na hora dela, e some bem antes na chuva', () => {
     const horas = (chuva: number): number => {
       const c = new Cascos();
-      c.marcar(bisao, 'terra', false, onde);
+      c.marcar(bisao, peso, 'terra', false, onde);
       let h = 0;
       while (c.lista.length && h < 999) { c.passo(360, chuva); h += 0.1; }
       return h;
     };
     const c = new Cascos();
-    c.marcar(bisao, 'terra', false, onde);
+    c.marcar(bisao, peso, 'terra', false, onde);
     c.passo(dados.chao.terra.dura_h * 3600, 0);
     expect(c.lista[0].forca).toBeCloseTo(0.5, 5);
     expect(horas(1)).toBeLessThan(horas(0) / 5);

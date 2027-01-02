@@ -65,7 +65,7 @@ function montar() {
   const jogo = {
     pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, group: wolf.root.parent, conteudoAtual: null }, alvos: [],
     montanha: { fatorPasso: () => lugar.passo }, elemento: { ativo: () => true, tomba: () => 0, alternar: () => {} },
-    troncos: { empurrar: (_q: unknown, _de: unknown, ate: unknown) => ate, solto: () => false, versaoDosSoltos: () => 0 }, corte: { tronco: () => null },
+    troncos: { empurrar: (_q: unknown, _de: unknown, ate: unknown) => ate, solto: () => false, versaoDosSoltos: () => 0 }, pedras: { empurrar: (_q: unknown, _de: unknown, ate: unknown) => ate, solta: () => false, versaoDasSoltas: () => 0 }, corte: { tronco: () => null },
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
       leito: () => 0, doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),

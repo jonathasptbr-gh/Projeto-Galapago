@@ -7,8 +7,8 @@ import type { Rgb } from './cor';
 import { clamp01 } from './rng';
 
 export type ChaoDoCasco = keyof typeof dados.chao;
-/** A pata de quem afunda o chão (`casco`, em corpos.json): largura e comprimento (m), e o peso do animal (kg). */
-export interface DadosDoCasco { readonly largo_m: number; readonly longo_m: number; readonly kg: number }
+/** A pata de quem afunda o chão (`casco`, em corpos.json), em metros; o peso é o `kg` do animal. */
+export interface DadosDoCasco { readonly largo_m: number; readonly longo_m: number }
 /** O que há sob a pata, de 0 a 1. */
 export interface SobOCasco { readonly lama: number; readonly laje: boolean; readonly rocha: number; /** Pedrinha solta. */ readonly solta: number; readonly areia: number; readonly capim: boolean }
 
@@ -40,8 +40,8 @@ export function chaoDoCasco(s: SobOCasco): ChaoDoCasco | null {
 }
 
 /** A fundura e a borda (m) do casco nesse chão. O peso conta pela raiz: o dobro dele na mesma pata não afunda o dobro. */
-export function fundura(c: DadosDoCasco, chao: ChaoDoCasco, empurra: boolean): { fundo: number; borda: number } {
-  const k = Math.sqrt(c.kg / (c.largo_m * c.longo_m) / dados.base_kg_m2) * (empurra ? dados.empurra.fundo : 1), d = dados.chao[chao];
+export function fundura(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, empurra: boolean): { fundo: number; borda: number } {
+  const k = Math.sqrt(kg / (c.largo_m * c.longo_m) / dados.base_kg_m2) * (empurra ? dados.empurra.fundo : 1), d = dados.chao[chao];
   return { fundo: d.fundo_m * k, borda: d.borda_m * k };
 }
 
@@ -55,10 +55,10 @@ export class Cascos {
   /** Da mais velha à mais nova. */
   get lista(): readonly Casco[] { return this.vivas; }
 
-  marcar(c: DadosDoCasco, chao: ChaoDoCasco, empurra: boolean, onde: Pick<Casco, 'x' | 'y' | 'z' | 'rumo' | 'sobe' | 'cor'>): void {
+  marcar(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, empurra: boolean, onde: Pick<Casco, 'x' | 'y' | 'z' | 'rumo' | 'sobe' | 'cor'>): void {
     if (this.vivas.length >= this.max) this.vivas.shift();
     const { escuro, cobre, dura_h } = dados.chao[chao];
-    this.vivas.push({ ...onde, ...fundura(c, chao, empurra), escuro, cobre, largo: c.largo_m, longo: c.longo_m * (empurra ? 1 + dados.empurra.arrasta : 1), arrasta: empurra, meiaVidaH: dura_h, id: this.proximo++, forca: 1 });
+    this.vivas.push({ ...onde, ...fundura(c, kg, chao, empurra), escuro, cobre, largo: c.largo_m, longo: c.longo_m * (empurra ? 1 + dados.empurra.arrasta : 1), arrasta: empurra, meiaVidaH: dura_h, id: this.proximo++, forca: 1 });
     this.versao++;
   }
 

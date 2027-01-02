@@ -5,7 +5,7 @@
  */
 import DADOS from '../../../dados/golpes.json';
 import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from './alvos';
-import type { Animal } from './animal';
+import { type Animal, medidasDe } from './animal';
 import { clamp01, smoothstep } from './rng';
 import type { Vec2 } from './vec';
 
@@ -14,11 +14,10 @@ interface Golpe {
   readonly alcance_m: number;
   readonly alto_m: number;
   readonly atinge: readonly TipoDeAlvo[];
-  /** `arremessa`: tudo o que está à frente, de uma vez; o que é de arrastar, pela força (`kg`, o peso de quem bate). */
+  /** `arremessa`: tudo o que está à frente, de uma vez; o que é de arrastar, pelo peso de quem bate. */
   readonly faz: 'segura' | 'derruba' | 'arremessa';
   readonly forca_m_s: number;
   readonly zonzo_s: number;
-  readonly kg?: number;
 }
 /** O gesto de um toque: a pose e os tempos dela. */
 interface Gesto {
@@ -43,11 +42,18 @@ export interface GolpesDoAnimal {
   readonly toque?: GolpeDoToque | GestoDoToque;
   readonly corrida?: Golpe;
   readonly bote?: Golpe & { readonly pouso_m: number };
-  /** Com nada, com `livre_kg` e com `maximo_kg`. */
-  readonly carrega?: { readonly livre_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number]; readonly giro: readonly [number, number, number] };
+  readonly peso_kg?: number;
+  /** `passo` e `giro`: com nada, com `livre_kg`, com `leva_kg` e com `maximo_kg`. */
+  readonly carrega?: { readonly livre_kg: number; /** O que não tem ponta que arraste (`inteiro`) só sai do chão até isto. */ readonly ergue_kg: number; /** Até isto vai com ela, para a frente; daí a `maximo_kg`, ela arrasta de costas. */ readonly leva_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] };
 }
 const SEM_GOLPES: GolpesDoAnimal = {};
-export const golpesDe = (animal: Animal): GolpesDoAnimal => (DADOS.animais as unknown as Partial<Record<Animal, GolpesDoAnimal>>)[animal] ?? SEM_GOLPES;
+/** O que a boca leva, nos dados: em partes do peso do animal. */
+interface EmPesos { readonly livre: number; readonly ergue: number; readonly leva: number; readonly maximo: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] }
+const DELES = new Map(Object.entries(DADOS.animais as unknown as Record<string, Omit<GolpesDoAnimal, 'carrega' | 'peso_kg'> & { readonly carrega?: EmPesos }>).map(([animal, { carrega: c, ...golpes }]): [string, GolpesDoAnimal] => {
+  const kg = medidasDe(animal as Animal).kg ?? 0;
+  return [animal, { ...golpes, peso_kg: kg, ...(c ? { carrega: { livre_kg: c.livre * kg, ergue_kg: c.ergue * kg, leva_kg: c.leva * kg, maximo_kg: c.maximo * kg, passo: c.passo, giro: c.giro } } : {}) }];
+}));
+export const golpesDe = (animal: Animal): GolpesDoAnimal => DELES.get(animal) ?? SEM_GOLPES;
 
 /** Quem golpeia, neste quadro. */
 export interface QuemGolpeia {
@@ -61,6 +67,8 @@ export interface QuemGolpeia {
   alto: number;
   /** Não anda: pode virar-se para o alvo. */
   parado: boolean;
+  /** Quer andar, e o que está no caminho não deixa. */
+  barrado?: boolean;
   /** Corre de verdade; salta o bote; acabou de pousar dele. */
   corre: boolean;
   bote: boolean;
@@ -100,6 +108,14 @@ function forcaDoPuxao(u: number): number {
   const n = Math.min(PUXOES - 1, Math.floor(u * PUXOES)), v = u * PUXOES - n, de = n > 0 ? ENTRE : 0, ate = n < PUXOES - 1 ? ENTRE : 0;
   return v < 0.7 ? de + (1 - de) * smoothstep(0, 0.4, v) : ate + (1 - ate) * (1 - smoothstep(0.7, 1, v));
 }
+/** Arrastando: o mais depressa (m/s) que o que ficara preso volta à boca; quanto da força se vê nela andando e parada; o que fica preso além disto (m) da boca escapa já, e além do outro (m), depois de tanto (s) andando sem ele. */
+const VEM_M_S = 2.5, ARRASTA = 0.55, SEGURA = 0.15, ESCAPA_M = 0.3, ESTICA_M = 0.05, ESCAPA_S = 0.9;
+/** Com o que arrasta ficando para trás, sobra pelo menos isto do passo. */
+const PASSO_PRESA = 0.1;
+/** Em quanto tempo (s) a boca que pegou o que se ergue sobe com ele, e em quanto deixa o que soltou. */
+const ERGUE_S = 0.35, DEIXA_S = 0.2;
+/** Sem o dedo nela, o que há na pedra perde (m) para o bicho e o tronco ao alcance. */
+const PEDRA_POR_ULTIMO = 2;
 /** A boca presa no que não sai do lugar: onde (m, mundo), com quanta força puxa e quanto ela já pegou (0 a 1). */
 export interface Puxada { x: number; y: number; z: number; forca: number; firme: number }
 
@@ -125,6 +141,12 @@ export class Golpes {
   private barradaS = 0;
   private cedeu = 0;
   private readonly pega: Puxada = { x: 0, y: 0, z: 0, forca: 0, firme: 0 };
+  /** Arrastando (0, não): do meio dela ao ponto em que a boca pegou (m); quanto (m) esse ponto ficou para trás dela, e há quanto (s). */
+  private braco = 0;
+  private estica = 0;
+  private esticaS = 0;
+  /** A boca sai aos poucos do que pegou: erguendo-o, ou tendo-o soltado. */
+  private deixaS = 0;
   /** O que o dedo apontou (m), e o alvo do golpe em curso. */
   private ponto: { x: number; z: number } | null = null;
   private alvo: AlvoDeGolpe | null = null;
@@ -162,6 +184,9 @@ export class Golpes {
     const { preso } = this;
     if (!preso) return;
     this.preso = null;
+    // Quem arrastava está com a boca longe de onde o corpo a levaria: ela volta aos poucos.
+    this.deixaS = this.braco ? DEIXA_S : 0;
+    this.braco = this.estica = this.esticaS = 0;
     preso.soltar(this.ela ?? { x: preso.pos.x, z: preso.pos.y });
     this.avisar('golpe:solta');
   }
@@ -176,7 +201,7 @@ export class Golpes {
     this.largar();
     this.desprender();
     this.curso = this.alvo = null;
-    this.pausa = 0;
+    this.pausa = this.deixaS = 0;
     this.antes.x = NaN;
   }
 
@@ -189,7 +214,11 @@ export class Golpes {
     return { qual: curso.pose, quanto: clamp01(1 - (t - puxa) / curso.volta_s), indo: false };
   }
   /** A boca no que não sai do lugar, de quando desce até ele a quando volta. */
-  get puxada(): Readonly<Puxada> | null { return this.pesado && !this.chegando && this.pega.firme > 0 ? this.pega : null; }
+  get puxada(): Readonly<Puxada> | null { return ((this.pesado && !this.chegando) || this.braco > 0 || this.deixaS > 0) && this.pega.firme > 0 ? this.pega : null; }
+  /** O que ela tem na boca pesa demais para ir à frente: anda de costas, e ele vem. */
+  get arrasta(): boolean { return this.braco > 0; }
+  /** Onde a boca está, do meio dela (m), enquanto arrasta. */
+  get bracoDaBoca(): number { return this.braco; }
   /** Ela vai até o que não sai do lugar, para a boca chegar; e dali até soltar, não sai de onde está. */
   get chegando(): boolean { return this.indoAoPesado || (this.investindo && Math.abs(this.falta) > NA_BOCA_M); }
   private get indoAoPesado(): boolean { return !!this.pesado && !Number.isNaN(this.tentaS); }
@@ -219,13 +248,20 @@ export class Golpes {
     return this.finca || (!!this.preso && this.preso.kg > (this.deles.carrega?.livre_kg ?? 0));
   }
   private peso(qual: 'passo' | 'giro'): number {
-    const c = this.deles.carrega, kg = this.preso?.kg;
-    if (!c || kg === undefined) return 1;
-    const [nada, livre, cheio] = c[qual];
-    return kg <= c.livre_kg ? nada + (livre - nada) * (kg / c.livre_kg) : livre + (cheio - livre) * clamp01((kg - c.livre_kg) / (c.maximo_kg - c.livre_kg));
+    const c = this.deles.carrega, { preso } = this;
+    if (!c || !preso) return 1;
+    const [nada, livre, leva, cheio] = c[qual], { kg } = preso, ate = preso.inteiro ? c.ergue_kg : c.leva_kg;
+    if (kg <= c.livre_kg) return nada + (livre - nada) * (kg / c.livre_kg);
+    return kg <= ate ? livre + (leva - livre) * clamp01((kg - c.livre_kg) / (ate - c.livre_kg)) : leva + (cheio - leva) * clamp01((kg - ate) / (c.maximo_kg - ate));
   }
   /** Quanto lhe resta da velocidade e da curva com o que leva. */
-  get passoCom(): number { return this.peso('passo'); }
+  get passoCom(): number { return this.peso('passo') * Math.max(PASSO_PRESA, this.solto); }
+  /** O que ela arrasta vem (1), ou ficou preso, e a boca está quase a largá-lo (0)? */
+  get solto(): number { return clamp01(1 - this.estica / ESCAPA_M); }
+  /** Do corpo à boca que segura (m). */
+  get ateABoca(): number { return this.braco || (this.ela ? Math.hypot(this.ela.boca.x - this.ela.x, this.ela.boca.z - this.ela.z) : 0); }
+  /** Para onde, da boca, vai o que ela reboca. */
+  get reboque(): Vec2 | null { return this.preso?.atras?.() ?? null; }
   get giroCom(): number { return this.peso('giro'); }
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
@@ -240,7 +276,13 @@ export class Golpes {
     this.ela = ela;
     const { toque, corrida, bote } = (this.deles = golpesDe(animal));
     this.pausa = Math.max(0, this.pausa - dt);
-    if (this.preso) {
+    if (this.deixaS > 0) {
+      this.deixaS = Math.max(0, this.deixaS - dt);
+      this.pega.firme = this.deixaS / (this.preso ? ERGUE_S : DEIXA_S);
+      this.preso?.mordido?.(this.pega);
+    }
+    if (this.preso && this.braco) this.arrastar(dt, this.preso, ela);
+    else if (this.preso) {
       this.presoS += dt;
       const { boca } = ela;
       if (!this.preso.levar(boca, boca.alto, this.presoS >= A_BOCA_S ? 1 : 1 - Math.exp((-3 * dt) / A_BOCA_S))) {
@@ -290,6 +332,10 @@ export class Golpes {
     if (this.investindo) this.mirarATesta(g, ela, cada);
     if (!this.bateu && this.t >= g.preparo_s) {
       this.bateu = true;
+      if (this.pesado && this.pesado.kg <= (this.deles.carrega?.maximo_kg ?? 0)) {
+        this.levarOPesado(this.pesado, ela);
+        return;
+      }
       if (this.pesado) {
         this.puxa = g.puxa_s;
         this.avisar('golpe:pesado');
@@ -305,6 +351,7 @@ export class Golpes {
       else this.avisar('golpe:vazio');
     }
     if (this.pesado) this.puxar(this.pesado, g);
+    else if (this.deixaS > 0 && !this.preso) this.pega.forca = 0;
     if (this.t < g.preparo_s + this.puxa + g.volta_s) return;
     this.acabar(g);
   }
@@ -313,9 +360,34 @@ export class Golpes {
     this.curso = this.alvo = null;
     this.pausa = g.pausa_s;
   }
-  /** Mais do que ela arrasta: antes de morder, chega a boca até ele. */
+  /** A boca já está nele: o que se ergue sai do chão com ela; o mais pesado, daqui em diante ela arrasta. */
+  private levarOPesado(a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
+    const { pega, deles } = this, arrasta = a.kg > ((a.inteiro ? deles.carrega?.ergue_kg : deles.carrega?.leva_kg) ?? 0);
+    this.pesado = null;
+    a.prender(pega, arrasta);
+    this.preso = a;
+    this.presoS = this.estica = this.esticaS = 0;
+    this.braco = arrasta ? Math.hypot(pega.x - ela.x, pega.z - ela.z) : 0;
+    this.deixaS = arrasta ? 0 : ERGUE_S;
+    pega.firme = 1;
+    pega.forca = 0;
+    this.avisar(`golpe:segura:${a.id}`);
+  }
+  /** Um quadro de costas: a boca vai com o corpo, e ele, com a boca. O que ficou preso a segura, e acaba escapando: ela nunca fica presa a ele. */
+  private arrastar(dt: number, a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
+    const { pega } = this, { boca } = ela, falta = Math.hypot(boca.x - pega.x, boca.z - pega.z), vai = a.levar(boca, boca.alto, Math.min(1, (VEM_M_S * dt) / (falta || 1))) && a.mordido?.(pega);
+    this.estica = vai ? Math.max(0, Math.hypot(boca.x - pega.x, boca.z - pega.z) - 1e-3) : Infinity;
+    this.esticaS = ela.barrado || (this.estica > ESTICA_M && !ela.parado) ? this.esticaS + dt : 0;
+    pega.firme = 1;
+    pega.forca += ((ela.parado ? SEGURA : ARRASTA) - pega.forca) * (1 - Math.exp(-dt / A_BOCA_S));
+    if (this.estica <= ESCAPA_M && this.esticaS < ESCAPA_S && ela.alto <= 0.3) return;
+    this.largar();
+    this.avisar('golpe:escapa');
+  }
+  /** O que não se leva de um bote: antes de morder, chega a boca até ele. */
   private irAoPesado(a: AlvoDeGolpe, g: Golpe): boolean {
-    if (g.faz !== 'segura' || !a.segura || a.kg <= (this.deles.carrega?.maximo_kg ?? 0)) return false;
+    if (g.faz !== 'segura' || !a.segura || (!a.inteiro && a.kg <= (this.deles.carrega?.leva_kg ?? 0))) return false;
+    this.deixaS = 0;
     this.pesado = a;
     this.tentaS = this.barradaS = this.falta = this.t = this.pega.firme = this.pega.forca = 0;
     this.devia = NaN;
@@ -379,7 +451,7 @@ export class Golpes {
       const doDedo = ponto ? Math.hypot(a.pos.x - ponto.x, a.pos.y - ponto.z) - a.raio : Infinity;
       const apontado = doDedo <= DADOS.mira_m && (aFrente || ela.parado);
       if (!apontado && !aFrente && !so) return;
-      const n = (apontado ? doDedo : 10 + perto) + (a.miudo ? 100 : 0);
+      const n = (apontado ? doDedo : 10 + perto) + (a.miudo ? 100 : 0) + (a.tipo === 'pedra' ? PEDRA_POR_ULTIMO : 0);
       if (n >= nota || !ela.alcanca(a)) return;
       nota = n;
       melhor = a;
@@ -402,7 +474,7 @@ export class Golpes {
       const x = a.pos.x - ela.x, z = a.pos.y - ela.z, frente = x * ela.rx + z * ela.rz, u = Math.max(0, Math.min(longe, frente));
       if (a.alto > g.alto_m || frente < 0 || Math.hypot(x - ela.rx * u, z - ela.rz * u) > meia + a.raio + TOCA_M || !ela.alcanca(a)) return;
       const dele = this.rumoAte(a, ela), dx = ela.rx + dele.x * PARA_O_LADO, dy = ela.rz + dele.y * PARA_O_LADO, l = Math.hypot(dx, dy) || 1;
-      a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, g.kg);
+      a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, this.deles.peso_kg);
       this.avisar(`golpe:acerto:${a.id}`);
       acertou = true;
     });

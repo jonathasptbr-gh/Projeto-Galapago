@@ -26,7 +26,8 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
   const oChao = (l: LugarDoChao, x: number, z: number) => chaoDoCasco(sob(l, x, z));
 
   function pisar(x: number, z: number, rumo: number, empurra: boolean): void {
-    const { chao } = jogo, casco = jogo.criatura.medidas().casco!;
+    const { chao } = jogo, { casco, kg = 0 } = jogo.criatura.medidas();
+    if (!casco) return;
     if (chao.apoioAlto(x, z) !== null || chao.fundura(x, z) > SOB_AGUA_M) return;
     const alto = chao.comLaje, e = EM_VOLTA_M;
     // Nem encostando numa pedra.
@@ -37,7 +38,7 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     if (meio.some((v) => Math.abs(v - y) > QUINA_M)) return;
     // A terra que se abre é a de baixo do capim.
     const duas = coresDoChao({ ...l, capim: false }, capimDeAgora());
-    marcas.marcar(casco, qual, empurra, {
+    marcas.marcar(casco, kg, qual, empurra, {
       x, z, rumo, y: y + LAMA_ALTA_M * l.lama, sobe: [(meio[1] - meio[0]) / (2 * e), (meio[3] - meio[2]) / (2 * e)], cor: misturarRgb(duas[0], duas[1], 0.5),
     });
   }
