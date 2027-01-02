@@ -68,12 +68,13 @@ test('menu: o mundo sorteado é o fundo, escolhe o animal, JOGAR entra nele sem 
     await expect(page.locator('#menuAnimais button')).toHaveText(['ANUAF', 'LOBO', 'COBRA', 'GARÇA', 'BISÃO']);
     await expect(page.locator('#menuAnimais [aria-pressed="true"]')).toHaveText('ANUAF');
     expect(dormindo.animal).toBe('bola');
-    // Numa linha só, também no celular estreito, em pé e deitado.
-    const tela = page.viewportSize();
+    // Numa linha só, também no celular estreito, em pé e deitado, e com letra mais larga que a do sistema.
+    const tela = page.viewportSize(), larga = await page.addStyleTag({ content: "#menu { --letra: 'DejaVu Sans'; }" });
     for (const [width, height] of [[320, 640], [640, 320]]) {
       await page.setViewportSize({ width, height });
       expect(await page.locator('#menuAnimais button').evaluateAll((bs) => new Set(bs.map((b) => b.offsetTop)).size), `${width} × ${height}`).toBe(1);
     }
+    await larga.evaluate((e) => e.remove());
     await page.setViewportSize(tela);
     for (const [nome, animal] of [['COBRA', 'cobra'], ['GARÇA', 'garca'], ['BISÃO', 'bisao'], ['GARÇA', 'garca']]) {
       await page.getByRole('button', { name: nome, exact: true }).click();
