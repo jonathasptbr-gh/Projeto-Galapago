@@ -135,6 +135,8 @@ const ATAQUE = 0.07;
 const PLANANDO: Asa = { ergue: [0.13, 0.05, -0.02], dobra: [0.04, 0.05, 0.08], leque: 0.04, torce: 0, verga: 0.12 };
 /** Recolhida a meio para descer: o punho à frente, a mão para trás e as penas juntas. */
 const CAINDO: Asa = { ergue: [0.2, 0.12, -0.04], dobra: [0.42, 0.52, 0.66], leque: 0.6, torce: 0, verga: 0.05 };
+/** Segurando a queda, as asas abertas cedem ao ar: cada segmento sobe mais que o de dentro (rad), as pontas vergam, e o peito se ergue (rad). */
+const CEDE_AO_AR = [0.12, 0.26, 0.42] as const, CEDE_VERGA = 0.22, FREIA_ERGUE = 0.16;
 /** A flecha do rasante: o punho junto ao corpo, e as pontas para trás, ao lado da cauda. */
 const FLECHA: Asa = { ergue: [0.05, 0, -0.02], dobra: [1, 0.78, 1.08], leque: 1.15, torce: 0, verga: 0, deita: 0.15 };
 /** Caindo, ela aponta o bico para baixo até isto a mais (rad). */
@@ -154,10 +156,10 @@ const BALANCO = 0.1;
 
 /**
  * O voo: o corpo deitado, o pescoço recolhido em S e as pernas para trás no alinhamento dele. Batendo, ele sobe quando a asa desce; na curva,
- * deita para dentro; descendo, recolhe as asas a meio, e no rasante as fecha em flecha e, rente ao chão, baixa o corpo e estende o pescoço, com o bico ao alcance dele; ao saltar do chão, vai esticada para cima e para a frente; ao pousar, ergue o peito e põe as pernas à frente.
+ * deita para dentro; descendo, recolhe as asas a meio, e no rasante as fecha em flecha; perto do chão as abre, e elas seguram a queda; rente a ele, plana, baixa o corpo e estende o pescoço, com o bico ao alcance dele; ao saltar do chão, vai esticada para cima e para a frente; ao pousar, ergue o peito e põe as pernas à frente.
  */
-function voo({ f, bate, recolhe, flecha, rente, freia, pernas, salta, inclina, sobe }: NoVoo): Pose {
-  const ergue = Math.max(-SOBE_ERGUE, Math.min(0, -0.1 * sobe)) * (1 - freia), aponta = Math.max(-SOBE_ERGUE, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
+function voo({ f, bate, recolhe, flecha, segura, ergue: sobeAsas, rente, freia, pernas, salta, inclina, sobe }: NoVoo): Pose {
+  const cede = segura * (1 - flecha), ergue = Math.max(-SOBE_ERGUE, Math.min(0, -0.1 * sobe)) * (1 - freia) - FREIA_ERGUE * cede, aponta = Math.max(-SOBE_ERGUE, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta - FREIA_ERGUE * cede, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
   const rumos = curva((g, i) => entre(entre(g, S_BAIXO[i], 0.75 * Math.max(freia, salta)), S_RENTE[i], rente) - (corpo / GRAU) * (i === 4 ? 1 : 0.7), S_RECOLHIDO);
   const y = -BALANCO * bate * altoDaBatida(f - 0.07) - ABAIXA * rente;
   // A curva gira em volta do corpo, e não dos pés.
@@ -173,7 +175,7 @@ function voo({ f, bate, recolhe, flecha, rente, freia, pernas, salta, inclina, s
     return pe(raiz[0] + px * co - py * si, raiz[1] + px * si + py * co, pz, entre(Math.max(0.25 * (1 - freia), 0.9 * salta), 2.5, p));
   };
   return {
-    ...asas({ ...asa, torce: (asa.torce ?? 0) - ATAQUE - NIVEL - 0.1 * freia }), ...pescoco(rumos),
+    ...asas({ ...asa, ergue: asa.ergue.map((g, i) => g + CEDE_AO_AR[i] * cede + sobeAsas) as unknown as Asa['ergue'], verga: asa.verga! + CEDE_VERGA * cede, torce: (asa.torce ?? 0) - ATAQUE - NIVEL - 0.1 * freia }), ...pescoco(rumos),
     raiz: { d: raiz, g: [0, 0, inclina] }, tronco: { g: [corpo, 0, 0] }, capa: { g: [-0.8 * NIVEL, 0, 0] }, cauda: { g: [-0.1 - 0.45 * freia, 0, 0], e: [1 + 0.5 * Math.max(freia, 0.35), 1, 1] },
     ...Object.fromEntries(([['E', PERNA_X, pernas], ['D', -PERNA_X, atras]] as const).flatMap(([l, x, p]) => [[`pe${l}`, perna(x, p)], [`coxa${l}`, { d: [0, COXA[1] * p, COXA[2] * p] }]])),
   };
@@ -201,5 +203,6 @@ export const GARCA: Forma = {
   juntas: esqueleto(), molde, pose, voo, impulso, boca: { junta: 'bico', em: [0, TOPO - 0.016, 0.57] },
   pernas: [{ coxa: 'coxaE', canela: 'canelaE', pe: 'peE', joelho: -1 }, { coxa: 'coxaD', canela: 'canelaD', pe: 'peD', joelho: -1 }],
   pisa: [{ fase: 0, lado: PERNA_X }, { fase: 0.5, lado: -PERNA_X }],
+  ponta: { lado: 1.25, alto: EIXO_Y - ABAIXA + 0.14 },
   noChao: () => true,
 };
