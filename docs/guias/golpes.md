@@ -16,7 +16,9 @@ O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca e
 - **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (o barranco até `DEGRAU_M` não barra, nem a ladeira que se anda, até `LADEIRA_M` de desnível), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
 - **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
 - **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `maximo_kg`, [puxa sem levar](#o-pesado-demais).
-- **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso. Correndo, não derruba ninguém (operador); derrubar na corrida (`corrida`) fica pronto para outro animal. Anuaf, cobra, garça e bisão ainda não golpeiam: o toque não faz nada.
+- **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
+- **Correndo,** ele não derruba ninguém (operador); `corrida` fica pronta para outro animal.
+- **Anuaf, cobra, garça e bisão** ainda não golpeiam: o toque não faz nada.
 - **O tiro** não se usa no jogo comum: volta ao toque por ⚙ › MEDIÇÃO E TESTES › **TOQUE**, até os elementos.
 
 **Golpe novo:**
