@@ -16,7 +16,8 @@
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import type { ChunkCena } from './montagem_chunk';
-import type { MapaGerado } from './sim/mapa/janela';
+import { banhadoDosMateriais } from './sim/mapa/campo';
+import { indicePesoJanela, type MapaGerado } from './sim/mapa/janela';
 import { terraNua } from './sim/mapa/terra_nua';
 import { lamaDaBeira, lamaEntra, lamaNoGramado } from './sim/pegadas';
 import { cobreLama } from './sim/relevo';
@@ -61,7 +62,7 @@ function lamaDaMalha(chunks: readonly ChunkCena[], x: number, z: number): { beir
   return LONGE_DA_AGUA;
 }
 
-/** Lama no ponto de mundo (0..1): o maior entre o splat e a beira. `mapa`: a janela, para a da chuva só marcar, no gramado, a terra nua (B99). */
+/** Lama no ponto de mundo (0..1): o maior entre o splat e a beira. `mapa`: a janela, para a da chuva só marcar, no gramado, a terra nua (B99); o banhado é lama também no seco. */
 export function lamaNoPonto(
   superficie: Superficie | null,
   chunks: readonly ChunkCena[] | undefined,
@@ -73,7 +74,11 @@ export function lamaNoPonto(
   if (!superficie) return beira;
   const a = superficie.amostrar(x, z);
   // O banhado chega aqui pela umidade (o piso dele): só os baixos viram casca.
-  const gramado = mapa?.celulas[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]] === ',';
-  const chove = gramado && a.umidade > 0 ? lamaNoGramado(1, terraNua(x, z, mapa!.semente)) : 1;
+  const i = mapa ? Math.floor(x) - mapa.origem[0] : 0, k = mapa ? Math.floor(z) - mapa.origem[1] : 0;
+  let chove = 1;
+  if (mapa && a.umidade > 0 && mapa.celulas[k]?.[i] === ',') {
+    const peso = (q: number): number => mapa.pesos[indicePesoJanela(i, k, q)];
+    chove = lamaNoGramado(1 - banhadoDosMateriais(peso(0), peso(3)), terraNua(x, z, mapa.semente));
+  }
   return Math.max(cobreLama(a.umidade * entra * chove, a.neve, VOLUME), beira);
 }

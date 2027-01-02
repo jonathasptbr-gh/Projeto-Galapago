@@ -48,11 +48,11 @@ describe('a lama e a casca do chão', () => {
   describe('a lama do banhado e a da chuva param na beira da água', () => {
     // O G do splat depois do corte, com o ruído da mancha dado. Num ponto só não há derivada de tela.
     // Sem gramado por cima: o que ele tira é o do B99, abaixo.
-    const g = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; varying vec4 vRelevoPiso, vRelevoNua; uniform vec2 relevoUv, uRelevoBordaL, marca; uniform float gramado, rala;
+    const g = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; varying vec4 vRelevoPiso, vRelevoNua; varying float vRelevoSeca; uniform vec2 relevoUv, uRelevoBordaL, marca; uniform float gramado, rala;
       ${LAMA_BEIRA_GLSL} float relevoGramaEm(vec2 uv) { return gramado; } vec2 pegadaEm(vec2 xz) { return marca; } vec2 estiloTerraFaixas(vec2 xz) { return vec2(rala, rala); }
       float alvo(float umidade, float vRelevoBeira, float vRelevoCausa, vec2 relevoBA) { vec4 relevoSp = vec4(0.0, umidade, 0.0, 0.0);
         ${trecho(sh.fragmentShader, 'float relevoBeiraL =', 'float relevoGrao =').replace(/ - abs\(dFd[xy]\(relevoBA\.x\)\)/g, '').replaceAll('NO_QUADRADO', '')} return relevoSp.g; }`);
-    g.por({ vRelevoXZ: [0, 0], relevoUv: [0, 0], uRelevoBordaL: [0.3, 0.6], vRelevoPiso: [0, 0, 1, 1], vRelevoNua: [0, 0, 0, 0], gramado: 0, rala: 0, marca: [0, 0] });
+    g.por({ vRelevoXZ: [0, 0], relevoUv: [0, 0], uRelevoBordaL: [0.3, 0.6], vRelevoPiso: [0, 0, 1, 1], vRelevoNua: [0, 0, 0, 0], vRelevoSeca: 1, gramado: 0, rala: 0, marca: [0, 0] });
     const umidade = (beira: number, mancha: number, causa = 0, g0 = 1): number =>
       g.por({ tDetalhe: { em: () => [mancha, 0, 0, 0] } }).funcao<number>('alvo')(g0, beira, causa, [beira, 0]);
 
@@ -77,8 +77,13 @@ describe('a lama e a casca do chão', () => {
         g.por({ gramado, rala, marca: [marca, 0], vRelevoPiso: [0, 0, 1 - trilha, 1], vRelevoNua: [0, 0, 0, trilha] });
         return umidade(beira, 0.5, causa);
       };
-      // Chão sem grama (banhado, areia): como sempre, com ou sem marca.
+      // Chão sem grama (areia, rocha): como sempre, com ou sem marca.
       expect(em(0, 0, 0, 0)).toBe(1);
+      // O banhado tem gramado por cima e é lama mesmo assim; entre ele e a mata, aos poucos.
+      for (const [seca, lama] of [[0, 1], [0.5, 0.5], [1, 0]]) {
+        g.por({ vRelevoSeca: seca });
+        expect(em(1, 0, 0, 0)).toBeCloseTo(lama, 6);
+      }
       // No gramado nenhuma, nem com a marca; na trilha e na clareira, só a da marca.
       for (const marca of [0, 1]) expect(em(1, 0, 0, marca)).toBe(0);
       for (const [trilha, rala] of [[1, 0], [0, 1]]) { expect(em(1, trilha, rala, 0)).toBe(0); expect(em(1, trilha, rala, 1)).toBe(1); }
