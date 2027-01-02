@@ -22,7 +22,9 @@ Oito sementes, quadro de 4000 × 4000 u em volta do começo.
 
 Números do meio são medianas. "Na montanha" é onde ela soma 9 u ou mais ao chão.
 
-Prova larga, em 60 sementes e 960 regiões: nenhum rio cruza outro, sobe ou morre no seco, e a ordem de visita não muda o resultado. Parte disso a regra garante por construção: descer sempre, três nascentes em cada quatro na montanha, o riacho de fora mais fino. Os cruzamentos e os cortes são medida de verdade.
+Prova larga, em 60 sementes e 960 regiões: nenhum rio cruza outro, sobe ou morre no seco, e a ordem de visita não muda o resultado.
+
+Parte disso a regra garante por construção: descer sempre, três nascentes em cada quatro na montanha, o riacho de fora mais fino. Os cruzamentos e os cortes são medida de verdade.
 
 Duas revisões tentaram quebrar a regra. A última achou um cruzamento em ~4300 regiões, já corrigido.
 
