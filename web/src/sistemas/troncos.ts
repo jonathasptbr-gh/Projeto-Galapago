@@ -15,6 +15,7 @@ import { medidasDe } from '../sim/animal';
 import { pesDaTouceira } from '../sim/arvore_deitada';
 import { golpesDe } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
+import { difAngulo } from '../sim/angulos';
 import { clamp } from '../sim/rng';
 import type { Vec2 } from '../sim/vec';
 import { cascaVista, triangulosDoTronco, troncoNaTela, type TroncoNaTela } from '../troncos_view';
@@ -286,14 +287,14 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       m.tela.solto(true);
       entregar();
     }
-    atras(): (Vec2 & { abre?: number }) | null {
+    atras(): (Vec2 & { abre?: number; pe?: number }) | null {
       const chao = naBoca && noChao(naBoca);
       if (!naBoca || chao === null) return null;
       // Pela copa, o que está diante da boca é ela toda, e o tronco até o pé.
       if (naBoca.pelaCopa && naBoca.arrasta && naBoca.s.copa) {
         const { vara: o, s: { copa: c }, t, arrasta: { lado } } = naBoca, s = t * o.L;
-        const { meio, abre } = lequeDosDois(Math.atan2(lado, c.x + c.L / 2 - s), DA_COPA, Math.atan2(lado, chao - s), DO_TRONCO), x = Math.cos(meio), z = Math.sin(meio);
-        return { x: o.dx * x + o.dz * z, y: o.dz * x - o.dx * z, abre };
+        const pe = Math.atan2(lado, chao - s), { meio, abre } = lequeDosDois(Math.atan2(lado, c.x + c.L / 2 - s), DA_COPA, pe, DO_TRONCO), x = Math.cos(meio), z = Math.sin(meio);
+        return { x: o.dx * x + o.dz * z, y: o.dz * x - o.dx * z, abre, pe: difAngulo(meio, pe) };
       }
       const { vara: v, t } = naBoca, pra = chao > t * v.L ? 1 : -1;
       return { x: v.dx * pra, y: v.dz * pra };

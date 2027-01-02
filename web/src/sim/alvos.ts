@@ -125,8 +125,8 @@ export interface AlvoDeGolpe {
   empurrar(dir: Vec2, forca: number, zonzoS?: number, kg?: number): void;
   /** `onde`: o ponto da casca em que a boca está (m, mundo); `arrasta`: pesa demais para ir com ela, e só vai puxado. */
   prender(onde?: { readonly x: number; readonly y: number; readonly z: number }, arrasta?: boolean): void;
-  /** Para onde, da boca, vai o que está nela com a outra ponta no chão (unitário): quem o leva não passa por cima. `abre`: quanto (rad) ele toma para cada lado dali, se é largo. */
-  atras?(): (Vec2 & { readonly abre?: number }) | null;
+  /** Para onde, da boca, vai o que está nela com a outra ponta no chão (unitário): quem o leva não passa por cima. `abre`: quanto (rad) ele toma para cada lado dali, se é largo; `pe`: de que lado do meio dele (rad) está a ponta do chão. */
+  atras?(): (Vec2 & { readonly abre?: number; readonly pe?: number }) | null;
   /** Onde está agora o ponto da casca em que a boca o pegou, em `saida`. */
   mordido?(saida: { x: number; y: number; z: number }): boolean;
   /** Um quadro na boca, que está em `boca`, a `alto` do chão; `quanto` (0 a 1) do que falta até ela. `false`: escapou, ou não existe mais. */

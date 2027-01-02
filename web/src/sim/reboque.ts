@@ -24,13 +24,72 @@ export function lequeDosDois(a: number, abreA: number, b: number, abreB: number)
   return { meio: a + (de + ate) / 2, abre: (ate - de) / 2 };
 }
 
+/** Dando a volta, o rumo que passa para o lado de onde ele veio só o faz voltar além disto (rad); e a quanto (rad) do fim dela ele chegou. */
+const VOLTA_ATRAS = 0.3, CHEGOU = 0.02;
+/** Recuando, o rumo se afasta mais que isto (rad) em vez de chegar perto: não rende. */
+const NAO_RENDE = 0.2;
+/** Com menos que isto (seno) entre o passo e a ponta do chão, a vara mal gira; e o mais (rad) que o passo sai da linha das costas. */
+const EM_LINHA = 0.3, TORTO = Math.PI / 4;
 /**
- * Arrastando, quem olha para `olha` e quer olhar para `quer` tem a vara no caminho? Ou o rumo cai rente a ela (a menos de `folga`), ou, até
- * `passa` da beira em que ele fica, do outro lado dela, aonde só chegaria dando quase a volta toda. Recuando para onde já está de costas, a vara gira e o libera.
+ * O que faz quem arrasta de costas quando a vara está entre ele e o rumo. `recua`: vai para onde já está de costas, e ela gira até sair do
+ * caminho. `volta`: gira em torno da boca até o outro lado dela. `encostado`: já do lado do rumo, recua rente a ela. As duas primeiras viram
+ * para lados opostos: a escolhida vale até acabar ou falhar, senão uma desfaria a outra a cada quadro. Os lados são os rumos das costas (rad),
+ * contados da vara, de -PI a PI.
  */
-export function varaNoCaminho(olha: Vec2, quer: Vec2, atras: Vec2, folga: number, passa: number): boolean {
-  const lado = (v: Vec2): number => Math.atan2(v.x * atras.y - v.y * atras.x, -(v.x * atras.x + v.y * atras.y)), a = lado(olha), q = lado(quer);
-  return Math.abs(q) < (a * q < 0 ? passa - folga : folga) && Math.abs(q - a) < Math.PI;
+export class Manobra {
+  faz: 'recua' | 'volta' | 'encostado' | null = null;
+  /** De que lado da vara a volta acaba, onde estava o rumo ao começar, visto de lá, e se, com a vara no caminho, já a deu. */
+  private para = 1;
+  private era = 0;
+  private deu = false;
+  /** Recuando, o mais perto da vara (rad) que o rumo do outro lado dela já esteve. */
+  private perto = 0;
+  /** As costas dele, contadas da vara que vai da boca para `atras`. */
+  static lado = (olha: Vec2, atras: Vec2): number => Math.atan2(olha.x * atras.y - olha.y * atras.x, -(olha.x * atras.x + olha.y * atras.y));
+
+  /** Com as costas em `a`, e o rumo em `q`: quanto (rad) lhe falta virar. Ele fica a `folga` ou mais da vara; a mais de `recua` da beira dele, do outro lado, dá a volta. */
+  virar(a: number, q: number, folga: number, recua: number, caminho: boolean): number {
+    const dele = Math.sign(a) || 1, dentro = Math.abs(q) < folga, cruza = a * q < 0 && Math.abs(q - a) < Math.PI;
+    if (this.faz === 'volta') {
+      if (q * this.para < this.era - VOLTA_ATRAS) this.faz = null;
+      else {
+        const fim = this.para * Math.max(folga, q * this.para), falta = dele === this.para ? fim - a : fim - a + dele * 2 * Math.PI;
+        if (Math.abs(falta) > CHEGOU) return falta;
+        this.faz = dentro ? 'encostado' : null;
+        this.perto = Math.PI;
+      }
+    }
+    if (!dentro && !cruza) {
+      this.faz = null;
+      this.deu = false;
+    } else if (!this.faz) {
+      if (a * q < 0 && Math.abs(q) > recua - folga) return this.darAVolta(a, q, folga, recua, caminho);
+      this.faz = 'recua';
+      this.perto = Math.PI;
+    }
+    if (this.faz === 'recua' || this.faz === 'encostado') {
+      const falta = a * q < 0 ? Math.abs(q) : 0;
+      // (o caminho que faz a curva leva o rumo embora mais depressa que a vara gira; o comando que gira, não: ele volta a pedir)
+      if (caminho && falta > Math.max(this.perto, NAO_RENDE) + NAO_RENDE) return this.darAVolta(a, q, folga, recua, caminho);
+      this.perto = Math.min(this.perto, falta);
+    }
+    return this.faz ? dele * folga - a : Math.atan2(Math.sin(q - a), Math.cos(q - a));
+  }
+  /** Recuando, quanto (rad) o passo entorta para o lado do rumo. `pe`: de que lado do meio da vara está a ponta do chão; puxada em linha com ela, a vara não gira. */
+  static torto = (a: number, q: number, pe: number): number => (Math.sin(a - pe) * Math.sign(a) > EM_LINHA ? 0 : clamp(q - a, -TORTO, TORTO));
+  /** Recuar não deu: ou o corpo não tem chão, ou a vara não vem (`presa`). Já do lado do rumo, segue encostado, e, se nem assim ela vem, tenta uma vez pelo outro. */
+  falhou(a: number, q: number, folga: number, recua: number, caminho: boolean, presa: boolean): number {
+    if (!this.deu && (a * q < 0 || (presa && this.faz === 'encostado'))) return this.darAVolta(a, q, folga, recua, caminho);
+    this.faz = 'encostado';
+    return this.virar(a, q, folga, recua, caminho);
+  }
+  private darAVolta(a: number, q: number, folga: number, recua: number, caminho: boolean): number {
+    this.faz = 'volta';
+    this.deu = true;
+    this.para = a < 0 ? 1 : -1;
+    this.era = Math.min(0, q * this.para);
+    return this.virar(a, q, folga, recua, caminho);
+  }
 }
 
 /**

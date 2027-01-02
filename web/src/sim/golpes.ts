@@ -146,6 +146,8 @@ export class Golpes {
   /** Arrastando (0, não): do meio dela ao ponto em que a boca pegou (m); quanto (m) esse ponto ficou para trás dela, e há quanto (s). */
   private braco = 0;
   private estica = 0;
+  /** O que a boca esticou (m), do que ela segura até ela. */
+  readonly sobra: Vec2 = { x: 0, y: 0 };
   private esticaS = 0;
   /** A boca sai aos poucos do que pegou: erguendo-o, ou tendo-o soltado. */
   private deixaS = 0;
@@ -263,7 +265,7 @@ export class Golpes {
   /** Do corpo à boca que segura (m). */
   get ateABoca(): number { return this.braco || (this.ela ? Math.hypot(this.ela.boca.x - this.ela.x, this.ela.boca.z - this.ela.z) : 0); }
   /** Para onde, da boca, vai o que ela reboca. */
-  get reboque(): (Vec2 & { readonly abre?: number }) | null { return this.preso?.atras?.() ?? null; }
+  get reboque(): ReturnType<NonNullable<AlvoDeGolpe['atras']>> { return this.preso?.atras?.() ?? null; }
   get giroCom(): number { return this.peso('giro'); }
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
@@ -379,6 +381,8 @@ export class Golpes {
   private arrastar(dt: number, a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
     const { pega } = this, { boca } = ela, falta = Math.hypot(boca.x - pega.x, boca.z - pega.z), vai = a.levar(boca, boca.alto, Math.min(1, (VEM_M_S * dt) / (falta || 1))) && a.mordido?.(pega);
     this.estica = vai ? Math.max(0, Math.hypot(boca.x - pega.x, boca.z - pega.z) - 1e-3) : Infinity;
+    this.sobra.x = boca.x - pega.x;
+    this.sobra.y = boca.z - pega.z;
     this.esticaS = ela.barrado || (this.estica > ESTICA_M && !ela.parado) ? this.esticaS + dt : 0;
     pega.firme = 1;
     pega.forca += ((ela.parado ? SEGURA : ARRASTA) - pega.forca) * (1 - Math.exp(-dt / A_BOCA_S));
