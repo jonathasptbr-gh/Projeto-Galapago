@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlvoDeGolpe } from '../src/sim/alvos';
 import { colisoresDe } from '../src/sim/contato';
+import type { Perigo } from '../src/sim/desvio';
 import { type ObjetoMapa, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
@@ -10,18 +11,19 @@ import type { FatosDoCorpo, Jogo, Quadro } from '../src/sistemas/tipos';
 import { DT, Mesa } from './apoio/mesa';
 
 const PX = 32;
-function montar(alvo: { x: number; z: number }, chao: (x: number, z: number) => number, tipo: 'bicho' | 'tronco' = 'bicho', { y = undefined as number | undefined, ponte = null as number | null, objetos = [] as ObjetoMapa[] } = {}) {
+function montar(alvo: { x: number; z: number }, chao: (x: number, z: number) => number, tipo: 'bicho' | 'tronco' = 'bicho', { y = undefined as number | undefined, ponte = null as number | null, objetos = [] as ObjetoMapa[], alto = 0, miudo = false, fundura = 0, desvia = false } = {}) {
   const m = new Mesa({ objetos }), { corpo, mundo } = m, buscas = { bicho: 0, tronco: 0 };
-  const a: AlvoDeGolpe = { id: 'a', tipo, pos: v2(alvo.x, alvo.z), raio: 0.16, kg: 0.3, alto: 0, y, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
+  const a: AlvoDeGolpe = { id: 'a', tipo, pos: v2(alvo.x, alvo.z), raio: 0.16, kg: 0.3, alto, y, segura: true, miudo, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
   const lista = (t: typeof tipo) => (...q: unknown[]): void => { buscas[t]++; if (t === tipo) (q.at(-1) as (a: AlvoDeGolpe) => void)(a); };
   const golpes = criarGolpes({
     janela: { mundo },
-    chao: { px: (x: number, z: number) => v2(x * PX, z * PX), fundura: () => 0, comLaje: chao, apoioAlto: () => ponte, cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }) },
-    criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5 }), ator: () => ({ adiante: () => 0.6 }) },
+    chao: { px: (x: number, z: number) => v2(x * PX, z * PX), fundura: () => fundura, comLaje: chao, apoioAlto: () => ponte, cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }) },
+    criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5, ...(desvia && { desvia }) }), ator: () => ({ adiante: () => 0.6 }) },
     fauna: { alvos: lista('bicho') }, troncos: { alvos: lista('tronco') },
   } as unknown as Jogo);
-  const quadro = (n = 1): void => { for (let k = 0; k < n; k++) golpes.passo({ dt: DT } as Quadro, { corpo, eventos: [], impactos: [], crateras: [] } as unknown as FatosDoCorpo); };
-  return { corpo, mundo, quadro, buscas, morde: (): boolean => { corpo.golpear(null); quadro(12); return !!corpo.golpes.preso; } };
+  let tempo = 0;
+  const quadro = (n = 1): void => { for (let k = 0; k < n; k++) golpes.passo({ dt: DT, tempo: (tempo += DT) } as Quadro, { corpo, eventos: [], impactos: [], crateras: [] } as unknown as FatosDoCorpo); };
+  return { corpo, mundo, quadro, buscas, alvo: a, morde: (): boolean => { corpo.golpear(null); quadro(12); return !!corpo.golpes.preso; } };
 }
 /** Ela, em metros, no começo da mesa. */
 const ELA = { x: 200 / PX, z: 20 };
@@ -85,7 +87,23 @@ describe('o que a boca alcança', () => {
     expect(montar(a, () => -3, 'tronco', { y: 0.1 }).morde()).toBe(false);
   });
 
-  it('correndo, o lobo não procura ninguém; no bote, só os bichos: os troncos ficam para a mordida', () => {
+  it('correndo, quem se desvia recebe os bichos do chão, com o lugar e para onde vão; parado, ninguém; nem os miúdos, os de cima e os do fundo', () => {
+    const ver = (j: ReturnType<typeof montar>, corre = true): readonly Perigo[] => {
+      j.corpo.correndo = () => corre;
+      j.corpo.emDeslocamento = () => corre;
+      j.quadro();
+      j.alvo.pos.y += 2 * DT;
+      j.quadro();
+      return [...j.corpo.desvio.perigos.values()].flat();
+    };
+    const a = { x: ELA.x + 3, z: ELA.z }, [v, ...resto] = ver(montar(a, () => 0, 'bicho', { desvia: true }));
+    expect(resto).toEqual([]);
+    expect([v.p.x / PX, v.p.y / PX, v.raio / PX, v.vai.x / PX, v.vai.y / PX].map((n) => +n.toFixed(3))).toEqual([a.x, +(a.z + 2 * DT).toFixed(3), 0.16, 0, 2]);
+    expect(ver(montar(a, () => 0, 'bicho', { desvia: true }), false)).toEqual([]);
+    for (const fora of [{ miudo: true }, { alto: 1.5 }, { fundura: 1 }, { desvia: false }]) expect([fora, ver(montar(a, () => 0, 'bicho', { desvia: true, ...fora }))]).toEqual([fora, []]);
+  });
+
+  it('correndo, a boca não procura ninguém; no bote, só os bichos: os troncos ficam para a mordida', () => {
     const j = montar({ x: 50, z: 50 }, () => 0);
     j.corpo.correndo = () => true;
     j.corpo.emDeslocamento = () => true;

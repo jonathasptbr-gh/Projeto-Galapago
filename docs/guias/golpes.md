@@ -17,7 +17,7 @@ O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca e
 - **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
 - **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `maximo_kg`, [puxa sem levar](#o-pesado-demais).
 - **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
-- **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba (operador).
+- **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba: [desvia](desvio.md) (operador).
 - **Cobra, garça e bisão** ainda não golpeiam: o toque não faz nada.
 - **O tiro** não se usa no jogo comum: volta ao toque por ⚙ › MEDIÇÃO E TESTES › **TOQUE**, até os elementos.
 
