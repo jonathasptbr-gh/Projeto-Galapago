@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import dados from '../../dados/cascos.json';
 import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
-import { Cascos, chaoDoCasco, fundura, type SobOCasco } from '../src/sim/cascos';
+import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
 const sob = (m: Partial<SobOCasco>): SobOCasco => ({ lama: 0, laje: false, rocha: 0, solta: 0, areia: 0, capim: false, ...m });
@@ -50,6 +50,60 @@ describe('a vida da marca', () => {
     c.passo(dados.chao.terra.dura_h * 3600, 0);
     expect(c.lista[0].forca).toBeCloseTo(0.5, 5);
     expect(horas(1)).toBeLessThan(horas(0) / 5);
+  });
+});
+
+describe('o sulco da pata travada', () => {
+  const em = (x: number, z = 0) => ({ ...onde, x, z });
+  const desliza = (c: Cascos, ate: number, pata = 0): void => { for (let x = 0; x <= ate + 1e-9; x += 0.1) c.deslizar(bisao, peso, pata, 'lama', 1, em(x)); };
+  it('um só cresce de onde travou até onde está, mais fundo no começo', () => {
+    const c = new Cascos();
+    desliza(c, 0.9);
+    expect(c.lista).toHaveLength(1);
+    const m = c.lista[0];
+    expect(m.longo).toBeCloseTo(0.9, 5);
+    expect(m.x).toBeCloseTo(0.45, 5);
+    expect(m.sulco).toMatchObject({ comeca: true, termina: true });
+    expect(m.sulco!.fim).toBeLessThan(0.8);
+    expect(fundoDoSulco(3)).toBeLessThan(fundoDoSulco(0));
+  });
+  it('comprido ou torto, continua em outro trecho, sem ponta na emenda', () => {
+    const c = new Cascos();
+    desliza(c, 2);
+    c.deslizar(bisao, peso, 0, 'lama', 1, em(2.1, 0.4));
+    const l = c.lista;
+    expect(l.length).toBeGreaterThan(2);
+    for (const [i, m] of l.entries()) {
+      expect(m.longo).toBeLessThanOrEqual(dados.sulco.trecho_m + 1e-6);
+      expect(m.sulco!.comeca).toBe(i === 0);
+      expect(m.sulco!.termina).toBe(i === l.length - 1);
+      if (i) expect(l[i - 1].x + (Math.cos(l[i - 1].rumo) * l[i - 1].longo) / 2).toBeCloseTo(m.x - (Math.cos(m.rumo) * m.longo) / 2, 5);
+    }
+  });
+  it('fecha quando solta ou chega à pedra, e cada pata tem o seu', () => {
+    const c = new Cascos();
+    desliza(c, 0.5, 0);
+    desliza(c, 0.5, 1);
+    expect(c.lista).toHaveLength(2);
+    c.soltar(0);
+    c.deslizar(bisao, peso, 1, null, 1, em(0.6));
+    expect(c.travadas).toEqual([]);
+    desliza(c, 0.3, 0);
+    expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.5, 0.3]);
+  });
+  it('conta no mesmo limite dos buracos', () => {
+    const c = new Cascos(3);
+    desliza(c, 30);
+    expect(c.lista).toHaveLength(3);
+  });
+  it('o capim cede ao longo dele, e os lugares já abertos não mudam quando ele cresce', () => {
+    const c = new Cascos();
+    desliza(c, 0.5);
+    const antes = pisadasDe(c.lista[0]);
+    for (let x = 0.6; x < 1.1; x += 0.1) c.deslizar(bisao, peso, 0, 'lama', 1, em(x));
+    const depois = pisadasDe(c.lista[0]);
+    expect(depois.length).toBeGreaterThan(antes.length);
+    antes.forEach((p, i) => { expect(depois[i].id).toBe(p.id); expect(depois[i].x).toBeCloseTo(p.x, 5); });
   });
 });
 

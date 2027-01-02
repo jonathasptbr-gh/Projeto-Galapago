@@ -1,6 +1,6 @@
 /**
  * OS CASCOS NO CHÃO (docs/guias/peso.md#cascos-no-chão): correndo ou empurrando, o pesado deixa um buraco do tamanho da pata em
- * cada pisada. A fundura sai do peso sobre a área da pata e do chão; some com o tempo, e mais depressa na chuva. Em metros.
+ * cada pisada; a pata travada que desliza risca um sulco. A fundura sai do peso sobre a área da pata e do chão; some com o tempo, e mais depressa na chuva. Em metros.
  */
 import dados from '../../../dados/cascos.json';
 import type { Rgb } from './cor';
@@ -9,6 +9,8 @@ import { clamp01 } from './rng';
 export type ChaoDoCasco = keyof typeof dados.chao;
 /** A pata de quem afunda o chão (`casco`, em corpos.json), em metros; o peso é o `kg` do animal. */
 export interface DadosDoCasco { readonly largo_m: number; readonly longo_m: number }
+/** Uma pata no chão agora. `travada`: escorrega cravada, e risca; senão, pousou ali, e deixa um buraco. */
+export interface Apoio { /** Sempre o mesmo número para a mesma pata. */ readonly pata: number; /** Metros de mundo. */ readonly x: number; readonly z: number; /** Para onde a pata aponta; no sulco, quem manda é o caminho dela. */ readonly rumo: number; /** Quanto ela carrega, de 0 a 1. */ readonly forca: number; readonly travada: boolean }
 /** O que há sob a pata, de 0 a 1. */
 export interface SobOCasco { readonly lama: number; readonly laje: boolean; readonly rocha: number; /** Pedrinha solta. */ readonly solta: number; readonly areia: number; readonly capim: boolean }
 
@@ -24,6 +26,8 @@ export interface Casco {
   readonly cobre: number;
   /** A pata arrastou para trás. */
   readonly arrasta: boolean;
+  /** É um sulco: `longo` vai do meio da pata onde travou ao meio dela onde está, e `x`, `z` é o meio dele. */
+  readonly sulco?: { /** A fundura no fim, em partes da do começo. */ readonly fim: number; /** A ponta é a da pata, e não a emenda com outro trecho. */ readonly comeca: boolean; readonly termina: boolean };
   readonly cor: Readonly<Rgb>;
   readonly meiaVidaH: number;
   readonly id: number;
@@ -39,14 +43,33 @@ export function chaoDoCasco(s: SobOCasco): ChaoDoCasco | null {
   return s.solta > 0.25 || s.areia > 0.4 ? 'cascalho' : 'terra';
 }
 
+/** Onde o capim cede por esta marca: no buraco, ou a cada pedaço do sulco. Cada lugar guarda o número dele enquanto o sulco cresce. */
+export function pisadasDe(m: Casco): { id: number; x: number; z: number; rumo: number; longo: number; largo: number; forca: number }[] {
+  const { id, rumo, forca } = m, largo = m.largo / 2;
+  if (!m.sulco) return [{ id, x: m.x, z: m.z, rumo, longo: m.longo / 2, largo, forca }];
+  const PASSO = 0.3, c = Math.cos(rumo), s = Math.sin(rumo);
+  return Array.from({ length: Math.floor(m.longo / PASSO) + 1 }, (_, i) => { const d = i * PASSO - m.longo / 2; return { id: id + (i + 1) / 64, x: m.x + c * d, z: m.z + s * d, rumo, longo: PASSO / 2, largo, forca }; });
+}
+
+/** Quanto da fundura resta ao sulco depois de deslizar `m` metros: crava ao travar e vai subindo. */
+export const fundoDoSulco = (m: number): number => dados.sulco.fim + (1 - dados.sulco.fim) * Math.exp(-m / dados.sulco.larga_m);
+
 /** A fundura e a borda (m) do casco nesse chão. O peso conta pela raiz: o dobro dele na mesma pata não afunda o dobro. */
 export function fundura(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, empurra: boolean): { fundo: number; borda: number } {
   const k = Math.sqrt(kg / (c.largo_m * c.longo_m) / dados.base_kg_m2) * (empurra ? dados.empurra.fundo : 1), d = dados.chao[chao];
   return { fundo: d.fundo_m * k, borda: d.borda_m * k };
 }
 
+/** O que se lê do chão onde a pata está. */
+export type LugarDoCasco = Pick<Casco, 'x' | 'y' | 'z' | 'sobe' | 'cor'>;
+type Trecho = { -readonly [k in keyof Casco]: Casco[k] } & { sulco: { fim: number; comeca: boolean; termina: boolean } };
+interface Aberto { m: Trecho; readonly chao: ChaoDoCasco; readonly de: LugarDoCasco; ate: LugarDoCasco; /** Quanto já deslizou (m) desde que travou. */ anda: number; readonly cheio: number }
+/** O trecho se fecha e outro continua quando o caminho entorta mais que isto (m). */
+const ENTORTA_M = 0.03;
+
 export class Cascos {
   private readonly vivas: Casco[] = [];
+  private readonly abertos = new Map<number, Aberto>();
   private proximo = 0;
   /** Sobe a cada marca que entra ou sai, ou que desbotou o bastante para se ver. */
   versao = 0;
@@ -55,10 +78,55 @@ export class Cascos {
   /** Da mais velha à mais nova. */
   get lista(): readonly Casco[] { return this.vivas; }
 
-  marcar(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, empurra: boolean, onde: Pick<Casco, 'x' | 'y' | 'z' | 'rumo' | 'sobe' | 'cor'>): void {
-    if (this.vivas.length >= this.max) this.vivas.shift();
+  marcar(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, empurra: boolean, onde: LugarDoCasco & Pick<Casco, 'rumo'>, carga = 1): void {
     const { escuro, cobre, dura_h } = dados.chao[chao];
-    this.vivas.push({ ...onde, ...fundura(c, kg, chao, empurra), escuro, cobre, largo: c.largo_m, longo: c.longo_m * (empurra ? 1 + dados.empurra.arrasta : 1), arrasta: empurra, meiaVidaH: dura_h, id: this.proximo++, forca: 1 });
+    const f = fundura(c, kg, chao, empurra);
+    this.entrar({ ...onde, fundo: f.fundo * carga, borda: f.borda * carga, escuro, cobre, largo: c.largo_m, longo: c.longo_m * (empurra ? 1 + dados.empurra.arrasta : 1), arrasta: empurra, meiaVidaH: dura_h, id: this.proximo++, forca: 1 });
+  }
+  private entrar(m: Casco): void {
+    if (this.vivas.length >= this.max) this.vivas.shift();
+    this.vivas.push(m);
+    this.versao++;
+  }
+
+  /** A `pata` travada está `em`: abre o sulco dela, ou o leva até ali. `forca`: quanto ela carrega (0 a 1). Em `chao` nulo, fecha. */
+  deslizar(c: DadosDoCasco, kg: number, pata: number, chao: ChaoDoCasco | null, forca: number, em: LugarDoCasco): void {
+    const a = this.abertos.get(pata);
+    if (!chao) return this.soltar(pata);
+    if (!a) return this.abrir(c, kg, pata, chao, forca, em, em, 0);
+    const dx = em.x - a.ate.x, dz = em.z - a.ate.z, passo = Math.hypot(dx, dz);
+    if (passo < 0.01) return;
+    const tx = em.x - a.de.x, tz = em.z - a.de.z, longo = Math.hypot(tx, tz), torto = Math.abs((a.ate.x - a.de.x) * tz - (a.ate.z - a.de.z) * tx) / (longo || 1);
+    if (chao !== a.chao || longo > dados.sulco.trecho_m || torto > ENTORTA_M) {
+      a.m.sulco.termina = false;
+      return this.abrir(c, kg, pata, chao, forca, a.ate, em, a.anda);
+    }
+    this.levar(a, forca, em, passo);
+  }
+  /** A pata soltou: o sulco fica como está. */
+  soltar(pata: number): void { this.abertos.delete(pata); }
+  /** As patas que riscam agora. */
+  get travadas(): readonly number[] { return [...this.abertos.keys()]; }
+
+  private abrir(c: DadosDoCasco, kg: number, pata: number, chao: ChaoDoCasco, forca: number, de: LugarDoCasco, em: LugarDoCasco, anda: number): void {
+    const { escuro, cobre, dura_h } = dados.chao[chao], f = fundura(c, kg, chao, false), k = dados.sulco.fundo * dados.sulco.chao[chao];
+    const m: Trecho = {
+      ...de, rumo: 0, fundo: f.fundo * k * fundoDoSulco(anda) * forca, borda: f.borda * Math.sqrt(k * forca), escuro, cobre, largo: c.largo_m, longo: 0, arrasta: false, meiaVidaH: dura_h, id: this.proximo++, forca: 1,
+      sulco: { fim: 1, comeca: anda === 0, termina: true },
+    };
+    const a: Aberto = { m, chao, de, ate: de, anda, cheio: f.fundo * k };
+    this.abertos.set(pata, a);
+    this.entrar(m);
+    if (em !== de) this.levar(a, forca, em, Math.hypot(em.x - de.x, em.z - de.z));
+  }
+  private levar(a: Aberto, forca: number, em: LugarDoCasco, passo: number): void {
+    const { m, de } = a, dx = em.x - de.x, dz = em.z - de.z, longo = Math.hypot(dx, dz) || 1e-3, c = dx / longo, s = dz / longo;
+    a.ate = em;
+    a.anda += passo;
+    // Ao longo, a subida é a das duas pontas; de lado, a do chão.
+    const sobe = (em.y - de.y) / longo, lado = ((de.sobe[1] + em.sobe[1]) * c - (de.sobe[0] + em.sobe[0]) * s) / 2;
+    Object.assign(m, { x: (de.x + em.x) / 2, y: (de.y + em.y) / 2, z: (de.z + em.z) / 2, rumo: Math.atan2(dz, dx), longo, sobe: [sobe * c - lado * s, sobe * s + lado * c] });
+    m.sulco.fim = m.fundo > 0 ? (a.cheio * fundoDoSulco(a.anda) * forca) / m.fundo : 1;
     this.versao++;
   }
 

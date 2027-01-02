@@ -6,19 +6,23 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
-import { LADO_CASCO, PATA, PATA_ARRASTA, VARIANTES_CASCO, atlasDoCasco } from './sim/casco_relevo';
+import { LADO_CASCO, PATA, JEITOS_CASCO, PATA_ARRASTA, VARIANTES_CASCO, atlasDoCasco } from './sim/casco_relevo';
 import type { Casco } from './sim/cascos';
 
 /** Quanto (m) a marca se adianta na linha da vista, para o chão não a cortar. */
 const ADIANTA_M = 0.045;
 /** Passos da vista até o relevo e dele até o sol. */
 const PASSOS = 12, PASSOS_SOL = 7;
+/** Na emenda de dois trechos do sulco, cada um passa isto (m) por cima do outro. */
+const EMENDA_M = 0.02;
 
 const VERTICE_DECL = `attribute vec4 aOnde;
 attribute vec4 aChao;
 attribute vec4 aMede;
 attribute vec4 aCor;
 attribute vec2 aQual;
+attribute vec4 aSulco;
+varying vec4 vCascoSulco;
 varying vec2 vCasco;
 varying vec3 vCascoV;
 varying vec3 vCascoT;
@@ -39,12 +43,14 @@ const VERTICE = `#include <begin_vertex>
       transformed -= normalize(cascoV) * ${ADIANTA_M.toFixed(3)};
       vCascoT = cascoT;
       vCascoB = cascoB;
+      vCascoSulco = aSulco;
       vCascoMede = aMede;
       vCascoCor = aCor;
       vCascoQual = vec2(aQual.x, aChao.z);
       vNormal = normalize(normalMatrix * cascoN);`;
 
 const FRAGMENTO_DECL = `uniform sampler2D tCasco;
+varying vec4 vCascoSulco;
 varying vec2 vCasco;
 varying vec3 vCascoV;
 varying vec3 vCascoT;
@@ -53,13 +59,22 @@ varying vec4 vCascoMede;
 varying vec4 vCascoCor;
 varying vec2 vCascoQual;
 vec4 cascoTexel(vec2 p) {
-  vec2 u = clamp(p / vCascoMede.xy, -0.985, 0.985) * 0.5 + 0.5;
+  vec2 q = p / vCascoMede.xy;
   float qual = floor(vCascoQual.x + 0.5);
-  return textureLod(tCasco, (vec2(mod(qual, ${VARIANTES_CASCO.toFixed(1)}), floor(qual / ${VARIANTES_CASCO.toFixed(1)})) + u) / vec2(${VARIANTES_CASCO.toFixed(1)}, 2.0), 0.0);
+  if (vCascoSulco.w > 0.5) {
+    // O sulco: a ponta onde travou, o miolo que se repete e a ponta da frente.
+    float lado = vCascoMede.y, de = vCascoSulco.x - vCascoMede.x, ate = vCascoMede.x - vCascoSulco.y;
+    if (p.x < de) q.x = (p.x - de) / lado;
+    else if (p.x > ate) q.x = (p.x - ate) / lado;
+    else { q.x = fract((p.x - de) / (2.0 * lado)) * 2.0 - 1.0; qual += 2.0; }
+  }
+  vec2 u = clamp(q, -0.985, 0.985) * 0.5 + 0.5;
+  return textureLod(tCasco, (vec2(mod(qual, ${VARIANTES_CASCO.toFixed(1)}), floor(qual / ${VARIANTES_CASCO.toFixed(1)})) + u) / vec2(${VARIANTES_CASCO.toFixed(1)}, ${JEITOS_CASCO.toFixed(1)}), 0.0);
 }
 float cascoAlto(vec2 p) {
   float h = cascoTexel(p).r * 2.0 - 1.0;
-  return h * (h > 0.0 ? vCascoMede.w : vCascoMede.z);
+  float raso = vCascoSulco.w > 0.5 ? mix(1.0, vCascoSulco.z, clamp((p.x / vCascoMede.x) * 0.5 + 0.5, 0.0, 1.0)) : 1.0;
+  return h * (h > 0.0 ? vCascoMede.w : vCascoMede.z * raso);
 }
 `;
 const FRAGMENTO = `#include <clipping_planes_fragment>
@@ -78,7 +93,7 @@ const FRAGMENTO = `#include <clipping_planes_fragment>
       float cascoCobre = cascoT4.g * vCascoCor.a;
       if (cascoCobre < 0.02) discard;`;
 const NORMAL = `#include <normal_fragment_begin>
-      vec2 cascoE = vCascoMede.xy * ${(2 / LADO_CASCO).toFixed(5)};
+      vec2 cascoE = (vCascoSulco.w > 0.5 ? vCascoMede.yy : vCascoMede.xy) * ${(2 / LADO_CASCO).toFixed(5)};
       cascoZ = cascoAlto(cascoP);
       vec2 cascoInclina = vec2(cascoAlto(cascoP + vec2(cascoE.x, 0.0)) - cascoAlto(cascoP - vec2(cascoE.x, 0.0)), cascoAlto(cascoP + vec2(0.0, cascoE.y)) - cascoAlto(cascoP - vec2(0.0, cascoE.y))) / (2.0 * cascoE);
       vec3 cascoNv = normalize(vNormal), cascoTv = (viewMatrix * vec4(vCascoT, 0.0)).xyz, cascoBv = (viewMatrix * vec4(vCascoB, 0.0)).xyz;
@@ -103,7 +118,7 @@ const COR = `#include <color_fragment>
 export class CascosView {
   readonly malha: THREE.Mesh;
   private readonly geo = new THREE.InstancedBufferGeometry();
-  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aQual', THREE.InstancedBufferAttribute>;
+  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aQual' | 'aSulco', THREE.InstancedBufferAttribute>;
   private versao = -1;
 
   constructor(pai: THREE.Object3D, private readonly max: number, nuvens: NuvensUniforms) {
@@ -111,7 +126,7 @@ export class CascosView {
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aQual: parte(2) };
+    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aQual: parte(2), aSulco: parte(4) };
     for (const [n, a] of Object.entries(this.partes)) geo.setAttribute(n, a);
     geo.instanceCount = 0;
     const a = atlasDoCasco(), tCasco = new THREE.DataTexture(a.dados, a.largura, a.altura, THREE.RGBAFormat);
@@ -138,14 +153,16 @@ export class CascosView {
   ver(marcas: readonly Casco[], versao: number): void {
     if (versao === this.versao) return;
     this.versao = versao;
-    const { aOnde, aChao, aMede, aCor, aQual } = this.partes, n = Math.min(this.max, marcas.length);
+    const { aOnde, aChao, aMede, aCor, aQual, aSulco } = this.partes, n = Math.min(this.max, marcas.length);
     for (let i = 0; i < n; i++) {
-      const m = marcas[i], meiaL = m.arrasta ? (m.longo / 2) * 1.15 : m.longo / 2 / PATA, recua = m.arrasta ? PATA_ARRASTA.meio * meiaL : 0;
+      const m = marcas[i], lado = m.largo / 2 / PATA, { sulco } = m, atras = sulco?.comeca ? lado : 0, frente = sulco?.termina ? lado : 0, antes = sulco && !sulco.comeca ? EMENDA_M : 0, depois = sulco && !sulco.termina ? EMENDA_M : 0;
+      const meiaL = sulco ? (m.longo + atras + frente + antes + depois) / 2 : m.arrasta ? (m.longo / 2) * 1.15 : m.longo / 2 / PATA, recua = sulco ? (atras + antes - frente - depois) / 2 : m.arrasta ? PATA_ARRASTA.meio * meiaL : 0;
       aOnde.setXYZW(i, m.x - Math.cos(m.rumo) * recua, m.y - (m.sobe[0] * Math.cos(m.rumo) + m.sobe[1] * Math.sin(m.rumo)) * recua, m.z - Math.sin(m.rumo) * recua, m.rumo);
       aChao.setXYZW(i, m.sobe[0], m.sobe[1], m.escuro, 0);
-      aMede.setXYZW(i, meiaL, m.largo / 2 / PATA, m.fundo * m.forca, m.borda * m.forca);
+      aMede.setXYZW(i, meiaL, lado, m.fundo * m.forca, m.borda * m.forca);
       aCor.setXYZW(i, m.cor[0], m.cor[1], m.cor[2], m.cobre * THREE.MathUtils.smoothstep(m.forca, 0, 0.4));
-      aQual.setXY(i, (m.id % VARIANTES_CASCO) + (m.arrasta ? VARIANTES_CASCO : 0), 0);
+      aQual.setXY(i, sulco ? 2 * VARIANTES_CASCO + (m.id % 2) : (m.id % VARIANTES_CASCO) + (m.arrasta ? VARIANTES_CASCO : 0), 0);
+      aSulco.setXYZW(i, atras, frente, sulco?.fim ?? 1, sulco ? 1 : 0);
     }
     for (const a of Object.values(this.partes)) a.needsUpdate = true;
     this.geo.instanceCount = n;

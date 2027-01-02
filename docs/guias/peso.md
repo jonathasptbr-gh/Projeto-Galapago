@@ -40,6 +40,7 @@ Dados: `cascos.json`
 
 - **Cada pata que pousa** correndo, freando ou empurrando deixa um buraco do tamanho do `casco` (`corpos.json`), fundo pelo peso e pelo chão; empurrando, mais fundo e arrastado para trás. Andando, nada.
 - **Na pedra e no chão de rocha, nenhum** (operador), nem encostado (`chaoDoCasco`, `QUINA_M`); sob neve ou água também não.
+- **A pata travada que desliza risca um sulco,** na mesma lista e chamada: avise `cascos.apoiar` ([`Apoio`](../../web/src/sim/cascos.ts)) a cada quadro. Ainda ninguém avisa: é para a tração.
 - **O chão não muda:** um quadrado por marca, todos numa chamada, e o relevo sai no fragmento. O capim em volta encolhe (`GramaPisada`) e volta quando ela some, com as horas e mais depressa na chuva. Passou de `max`, sai a mais velha.
 
 **Conferir:** teste `cascos`.

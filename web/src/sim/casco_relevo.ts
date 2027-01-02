@@ -1,12 +1,13 @@
 /**
  * O RELEVO DO CASCO FENDIDO, desenhado uma vez: duas unhas fundas com um fio de terra entre elas, a borda levantada aos pedaços e
- * os torrões que saltaram. Em cima, a pisada da corrida; embaixo, a que arrastou, com o sulco e o monte atrás. Puro.
+ * os torrões que saltaram. Uma linha para a
+ * pisada da corrida, uma para a que arrastou, com o sulco e o monte atrás, e uma para o sulco da pata travada. Puro.
  */
 import { clamp, smoothstep } from './rng';
 import { ruidoValor } from './mapa/ruido';
 
 /** Texels de um desenho, e quantos há de cada jeito. */
-export const LADO_CASCO = 96, VARIANTES_CASCO = 4;
+export const LADO_CASCO = 96, VARIANTES_CASCO = 4, JEITOS_CASCO = 3;
 /** A parte do desenho que é a pata: ela inteira vai de −PATA a PATA; no arrastado, começa em FRENTE e o comprimento do desenho já conta o sulco. */
 export const PATA = 0.5;
 /** No arrastado, o meio da pata e a meia pata, em partes do desenho. */
@@ -51,11 +52,25 @@ function ponto(x: number, y: number, k: number, arrasta: boolean): [number, numb
   return [h, Math.max(1 - smoothstep(0.02, 0.1 + 0.1 * largo, longe), smoothstep(0.02, 0.35, poco), smoothstep(0.05, 0.5, cheio)) * some, grao];
 }
 
+/**
+ * O sulco da pata travada. `k` 0 e 1 são as pontas: atrás do meio, onde cravou; à frente, a terra que ele empurrou. 2 e 3 são o
+ * miolo, que se repete. Na emenda o risco só depende de `y`, para uma coisa continuar a outra.
+ */
+function pontoDoSulco(x: number, y: number, k: number): [number, number, number] {
+  const ponta = k < 2, solto = smoothstep(0, 0.3, ponta ? Math.abs(x) : 1 - Math.abs(x)), preso = (n: number, e: number, j: number): number => { const fixo = ruido(3.7, y * n, e); return fixo + (ruido(x * n + 17 * k, y * n, j) - fixo) * solto; };
+  const px = ponta ? x / PATA : 0, py = y / PATA + 0.12 * (preso(5, 6, 6 + k) - 0.5), r = Math.hypot(px, py), lado = Math.abs(py), largo = preso(5.5, 9, 9 + k), grao = ruido(x * 22 + 40 * k, y * 22, 44);
+  const risca = 1 - 0.3 * ruido(0.5, y * 30, 3) - 0.14 * solto * ruido(x * 3, y * 30, 21 + k), poco = (1 - smoothstep(0.78, 1.04, r)) * risca * (lado < 0.14 ? 0.72 : 1), longe = Math.max(0, r - 1) * PATA;
+  const monte = ponta && x > 0 ? Math.exp(-(((r - 1.42) / 0.3) ** 2)) * smoothstep(0.1, 0.9, px / (r || 1)) * (0.9 + 0.5 * largo) : 0;
+  const anel = smoothstep(0, 0.05, longe) * (1 - smoothstep(0.08, 0.2 + 0.1 * largo, longe)) * (0.3 + 0.9 * largo) * 0.6, pelota = solto * smoothstep(0.66, 0.8, ruido(x * 12 + 9 * k, y * 12, 33)) * (1 - smoothstep(0.1, 0.34, longe)) * 0.7;
+  const some = (1 - smoothstep(0.84, 0.97, Math.abs(y))) * (ponta ? 1 - smoothstep(0.84, 0.97, Math.abs(x)) : 1), cheio = Math.max(anel, monte, pelota) * (1 - smoothstep(0.05, 0.4, poco)) * some;
+  return [clamp(cheio - poco + 0.12 * (grao - 0.5) * smoothstep(0.02, 0.2, cheio + poco), -1, 1), Math.max(1 - smoothstep(0.02, 0.08 + 0.1 * largo, longe), smoothstep(0.05, 0.5, cheio)) * some, grao];
+}
+
 /** O atlas RGBA: altura, terra mexida, grão. Uma linha por jeito, uma coluna por desenho. */
 export function atlasDoCasco(): { dados: Uint8Array; largura: number; altura: number } {
-  const largura = LADO_CASCO * VARIANTES_CASCO, altura = LADO_CASCO * 2, dados = new Uint8Array(largura * altura * 4);
+  const largura = LADO_CASCO * VARIANTES_CASCO, altura = LADO_CASCO * JEITOS_CASCO, dados = new Uint8Array(largura * altura * 4);
   for (let j = 0; j < altura; j++) for (let i = 0; i < largura; i++) {
-    const k = Math.floor(i / LADO_CASCO), p = ponto((2 * ((i % LADO_CASCO) + 0.5)) / LADO_CASCO - 1, (2 * ((j % LADO_CASCO) + 0.5)) / LADO_CASCO - 1, k, j >= LADO_CASCO), o = (j * largura + i) * 4;
+    const k = Math.floor(i / LADO_CASCO), jeito = Math.floor(j / LADO_CASCO), x = (2 * ((i % LADO_CASCO) + 0.5)) / LADO_CASCO - 1, y = (2 * ((j % LADO_CASCO) + 0.5)) / LADO_CASCO - 1, p = jeito === 2 ? pontoDoSulco(x, y, k) : ponto(x, y, k, jeito === 1), o = (j * largura + i) * 4;
     dados[o] = Math.round((p[0] * 0.5 + 0.5) * 255);
     dados[o + 1] = Math.round(p[1] * 255);
     dados[o + 2] = Math.round(p[2] * 255);

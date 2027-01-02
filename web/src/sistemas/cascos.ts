@@ -1,10 +1,10 @@
-/** OS CASCOS NO CHÃO: o pesado (`casco`, em corpos.json), correndo ou empurrando, deixa um buraco em cada pisada (`sim/cascos`). Cada um nasce onde a pata da marcha pousou. */
+/** OS CASCOS NO CHÃO: o pesado (`casco`, em corpos.json), correndo ou empurrando, deixa um buraco em cada pisada, e a pata travada que desliza, um sulco (`sim/cascos`). Cada um nasce onde a pata da marcha pousou. */
 import { CascosView } from '../cascos_view';
 import { criarChaoVisto } from '../chao_visto';
 import { VOLUME } from '../pegadas_lama';
 import { misturarRgb } from '../sim/cor';
 import { coresDoChao, type LugarDoChao } from '../sim/cor_do_chao';
-import { Cascos, chaoDoCasco, type SobOCasco } from '../sim/cascos';
+import { Cascos, chaoDoCasco, pisadasDe, type Apoio, type ChaoDoCasco, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
 import { pedraSoltaEm } from '../sim/mapa/chao_pedras';
 import type { FaceDosCascos, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
@@ -14,6 +14,10 @@ const EM_VOLTA_M = 0.18;
 const QUINA_M = 0.16;
 /** Com tanta neve (0 a 1) ou tanta água (m) por cima, a pata não chega ao chão. */
 const SOB_NEVE = 0.25, SOB_AGUA_M = 0.04;
+/** O sulco só cresce quando a pata andou isto (m): o chão não se lê a cada quadro. */
+const RISCA_A_CADA_M = 0.05;
+/** Sem aviso por tanto tempo (s), a pata soltou. */
+const SOLTA_S = 0.1;
 /** Largada a corrida, a freada ainda crava os cascos acima disto (0 a 1). */
 const FREANDO = 0.3;
 const LAMA_ALTA_M = (VOLUME as { lama_altura?: number }).lama_altura ?? 0;
@@ -21,26 +25,42 @@ const LAMA_ALTA_M = (VOLUME as { lama_altura?: number }).lama_altura ?? 0;
 export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte' | 'fogo' | 'tempo' | 'criatura' | 'clima' | 'palco'>) {
   const marcas = new Cascos(), { ler, capimDeAgora } = criarChaoVisto(jogo);
   let desenho: CascosView | null = null, pisou = 0;
+  /** As patas que avisaram desde o último quadro, e onde cada travada foi lida por último. */
+  let apoios: Apoio[] = [];
+  const lida = new Map<number, { x: number; z: number; sem: number }>();
 
   const sob = (l: LugarDoChao, x: number, z: number): SobOCasco => ({ lama: l.lama, laje: l.laje, rocha: l.rocha, solta: l.laje ? 0 : pedraSoltaEm(x, z, jogo.janela.mapa.semente, jogo.chao.leito), areia: l.areia, capim: l.capim });
   const oChao = (l: LugarDoChao, x: number, z: number) => chaoDoCasco(sob(l, x, z));
 
-  function pisar(x: number, z: number, rumo: number, empurra: boolean): void {
-    const { chao } = jogo, { casco, kg = 0 } = jogo.criatura.medidas();
-    if (!casco) return;
-    if (chao.apoioAlto(x, z) !== null || chao.fundura(x, z) > SOB_AGUA_M) return;
+  /** O chão que o casco abre ali; `null`: nenhum. */
+  function lugar(x: number, z: number): { qual: ChaoDoCasco; onde: LugarDoCasco } | null {
+    const { chao } = jogo;
+    if (chao.apoioAlto(x, z) !== null || chao.fundura(x, z) > SOB_AGUA_M) return null;
     const alto = chao.comLaje, e = EM_VOLTA_M;
     // Nem encostando numa pedra.
-    for (const [dx, dz] of [[-e, 0], [e, 0], [0, -e], [0, e]]) { const v = ler(x + dx, z + dz); if (v && !oChao(v, x + dx, z + dz)) return; }
+    for (const [dx, dz] of [[-e, 0], [e, 0], [0, -e], [0, e]]) { const v = ler(x + dx, z + dz); if (v && !oChao(v, x + dx, z + dz)) return null; }
     const l = ler(x, z), qual = l && oChao(l, x, z);
-    if (!l || !qual || l.neve > SOB_NEVE) return;
+    if (!l || !qual || l.neve > SOB_NEVE) return null;
     const y = alto(x, z), meio = [alto(x - e, z), alto(x + e, z), alto(x, z - e), alto(x, z + e)];
-    if (meio.some((v) => Math.abs(v - y) > QUINA_M)) return;
+    if (meio.some((v) => Math.abs(v - y) > QUINA_M)) return null;
     // A terra que se abre é a de baixo do capim.
     const duas = coresDoChao({ ...l, capim: false }, capimDeAgora());
-    marcas.marcar(casco, kg, qual, empurra, {
-      x, z, rumo, y: y + LAMA_ALTA_M * l.lama, sobe: [(meio[1] - meio[0]) / (2 * e), (meio[3] - meio[2]) / (2 * e)], cor: misturarRgb(duas[0], duas[1], 0.5),
-    });
+    return { qual, onde: {
+      x, z, y: y + LAMA_ALTA_M * l.lama, sobe: [(meio[1] - meio[0]) / (2 * e), (meio[3] - meio[2]) / (2 * e)], cor: misturarRgb(duas[0], duas[1], 0.5),
+    } };
+  }
+  function pisar({ x, z, rumo }: Pick<Apoio, 'x' | 'z' | 'rumo'>, empurra: boolean, forca = 1): void {
+    const { casco, kg = 0 } = jogo.criatura.medidas(), em = casco && lugar(x, z);
+    if (casco && em) marcas.marcar(casco, kg, em.qual, empurra, { ...em.onde, rumo }, forca);
+  }
+  function riscar({ pata, x, z, forca }: Apoio): void {
+    const { casco, kg = 0 } = jogo.criatura.medidas(), la = lida.get(pata);
+    if (la) la.sem = 0;
+    if (!casco || (la && Math.hypot(x - la.x, z - la.z) < RISCA_A_CADA_M)) return;
+    lida.set(pata, { x, z, sem: 0 });
+    const em = lugar(x, z);
+    if (em) marcas.deslizar(casco, kg, pata, em.qual, forca, em.onde);
+    else marcas.soltar(pata);
   }
 
   return {
@@ -49,16 +69,20 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     aquecer(): void {
       desenho ??= new CascosView(jogo.palco, marcas.max, jogo.cena.nuvens);
     },
-    passo({ calendario }: Quadro, { corpo, pousos }: VistaDela): void {
-      if (pousos.length && jogo.criatura.medidas().casco) {
+    apoiar(a: Apoio): void { apoios.push(a); },
+    passo({ dt, calendario }: Quadro, { corpo, pousos }: VistaDela): void {
+      for (const a of apoios) if (a.travada) riscar(a); else pisar(a, false, a.forca);
+      for (const [pata, la] of lida) if ((la.sem += dt) > SOLTA_S) { lida.delete(pata); marcas.soltar(pata); }
+      apoios = [];
+      if (pousos.length && !lida.size && jogo.criatura.medidas().casco) {
         const empurra = corpo.forca.postura()?.qual === 'empurra';
-        if (empurra || (corpo.emDeslocamento() && corpo.correndo()) || (corpo.peso?.freia ?? 0) > FREANDO) for (const p of pousos) pisar(p.x, p.z, p.rumo, empurra);
+        if (empurra || (corpo.emDeslocamento() && corpo.correndo()) || (corpo.peso?.freia ?? 0) > FREANDO) for (const p of pousos) pisar(p, empurra);
       }
       marcas.passo(calendario, jogo.clima.chuva);
       desenho?.ver(marcas.lista, marcas.versao);
       if (marcas.versao !== pisou) {
         pisou = marcas.versao;
-        jogo.cena.grama.pisar(marcas.lista.map((m) => ({ id: m.id, x: m.x, z: m.z, rumo: m.rumo, longo: m.longo / 2, largo: m.largo / 2, forca: m.forca })));
+        jogo.cena.grama.pisar(marcas.lista.flatMap(pisadasDe));
       }
     },
     testes: { vivas: () => marcas.lista, chao: (x, z) => { const l = ler(x, z); return l && !l.agua ? oChao(l, x, z) : null; }, sob: (x, z) => { const l = ler(x, z); return l && sob(l, x, z); } },
