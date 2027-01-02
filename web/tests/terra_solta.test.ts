@@ -123,7 +123,7 @@ describe('o que está solto na terra nua', () => {
       // Nenhuma ponta fura o chão nem sai do capim para o ar: ele pende menos do que está alto.
       for (const lado of [-1, 1]) {
         const ponta = p.y + lado * p.eixo[1] - alturaJogoEm(p.x + lado * p.eixo[0], p.z + lado * p.eixo[2], p.s);
-        expect(ponta).toBeGreaterThan(-0.03);
+        expect(ponta).toBeGreaterThan(0);
         expect(ponta).toBeLessThan(0.32);
       }
       for (const [a, b] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) expect(terraNua(p.x + a, p.z + b, p.s)).toBe(0);

@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
 import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, PEDRA_SOLTA, type LoteTerra } from '../src/sim/mapa/terra_solta';
+import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { terraNua } from '../src/sim/mapa/terra_nua';
 import { PE_DA_PECA } from '../src/sim/terra_solta_malha';
 import { AGUA_RASA } from '../src/sim/lotes_vivos';
@@ -23,10 +24,10 @@ function montar() {
   m.push(...new Array<number>(16).fill(0));
   const lote: LoteTerra = { matrizes: Float32Array.from(m), dados: Float32Array.from(d), gravetos: [N, 1], baixo: 0, alto: 0 };
   expect(lote.dados.length / DADOS_DA_PECA).toBe(lote.matrizes.length / 16);
-  const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { porte: 1, pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
+  const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { porte: 1, pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0, laje: -Infinity, edicoes: [] as EdicaoRelevo[] };
   const sistema = criarTerraSolta({
-    camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar }, mapa: { semente: 42 } }, mudancas: { edicoes: [] },
-    chao: { dentro: () => true, cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
+    camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar }, mapa: { semente: 42 } }, mudancas: { get edicoes() { return lugar.edicoes; } },
+    chao: { dentro: () => true, cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => lugar.laje }, apoioAlto: () => null, fundura: () => lugar.fundura },
   } as unknown as Jogo);
   const passo = (x: number, ar = SEM_VENTO): void => {
     corpo.pos = v2(x, 8);
@@ -81,18 +82,24 @@ describe('o que está solto na terra', () => {
   });
 
   it('o galho do capim que o sopro leva pousa baixo onde não há capim, e o número dele sobe à tela com a matriz', () => {
-    // Um lugar de grama cheia, e o mesmo com água funda.
+    // A grama cheia, e a mesma com água funda, laje ou cratera; e o miolo de uma clareira ou trilha.
+    const nua = Array.from({ length: 160 ** 2 }, (_, k) => [(k % 160) - 120, Math.floor(k / 160) - 120]).find(([x, z]) => [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(([a, b]) => terraNua(x + a, z + b, 42) === 1))!;
     expect(terraNua(8, 8, 42)).toBe(0);
-    for (const [fundura, sobre] of [[0, 0.1], [AGUA_RASA + 0.1, 0]]) {
+    const cratera: EdicaoRelevo = { x: 8, z: 8, raio: 8, altura: -2 };
+    for (const [nome, [cx, cz], sobre, como] of [
+      ['grama', [8, 8], 0.1, {}], ['água funda', [8, 8], 0, { fundura: AGUA_RASA + 0.1 }], ['laje', [8, 8], 0, { laje: 0.001 }], ['cratera', [8, 8], 0, { edicoes: [cratera] }], ['terra nua', nua, 0, {}],
+    ] as const) {
       const { lote, vista, lugar, passo } = montar(), i = 40;
+      for (let k = 0; k < 41; k++) { lote.matrizes[k * 16 + 12] += cx - 8; lote.matrizes[k * 16 + 14] += cz - 8; }
       lote.dados[i * DADOS_DA_PECA] = GALHO_NO_CAPIM + 0.1;
-      const { malha } = vista.malhas(lote, [0, 0]), x = lote.matrizes[i * 16 + 12];
-      lugar.fundura = fundura;
+      const { malha } = vista.malhas(lote, [Math.floor(cx / 16) * 16, Math.floor(cz / 16) * 16]), x = lote.matrizes[i * 16 + 12], versao = malha.instanceColor!.version;
+      Object.assign(lugar, como);
       // Um sopro atrás do outro, até ele sair do lugar.
-      for (let n = 0; n < 20 && lote.matrizes[i * 16 + 12] === x; n++) for (let k = 0; k < 200; k++) passo(30, { ...SEM_VENTO, sopro: Float32Array.of(7.6, 8, 7.6, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) });
-      expect(lote.matrizes[i * 16 + 12]).not.toBe(x);
-      expect(lote.matrizes[i * 16 + 13]).toBeCloseTo(sobre - PE_DA_PECA * 0.02, 3);
-      expect(lote.dados[i * DADOS_DA_PECA]).toBeCloseTo(GALHO_NO_CAPIM + sobre, 3);
+      for (let n = 0; n < 20 && lote.matrizes[i * 16 + 12] === x; n++) for (let k = 0; k < 200; k++) passo(30, { ...SEM_VENTO, sopro: Float32Array.of(cx - 0.4, cz, cx - 0.4, cz, k * DT, k < 60 ? 1 : 0, 5.5, 0) });
+      expect(lote.matrizes[i * 16 + 12], nome).not.toBe(x);
+      expect(lote.matrizes[i * 16 + 13], nome).toBeCloseTo(sobre - PE_DA_PECA * 0.02, 2);
+      expect(lote.dados[i * DADOS_DA_PECA], nome).toBeCloseTo(GALHO_NO_CAPIM + sobre, 3);
+      expect(malha.instanceColor!.version).toBeGreaterThan(versao);
       expect(malha.instanceColor!.updateRanges.some((r) => r.start === i * DADOS_DA_PECA && r.count === DADOS_DA_PECA)).toBe(true);
     }
   });

@@ -353,6 +353,46 @@ describe('o vento e o pulo', () => {
     for (let i = 0; i < 40; i++) if (em(b, i).x > 8.8) expect(mudadas.has(i)).toBe(true);
   });
 
+  /** Os galhos levados pelo sopro para onde o capim é `ralo`, e o sistema que os levou. */
+  const noRalo = (ralo: number) => {
+    const pecas = roda(CAPIM, 0.6, FINO), l = lote(pecas), s = new TerraSolta(), mundo = { ...CHAO, capim: () => ralo }, lotes = () => lote(pecas);
+    s.entrar(l, 0, 0, () => {});
+    return { l, s, mundo, lotes };
+  };
+  const sopro = (k: number): VentoDoQuadro => vento({ sopro: Float32Array.of(8, 8, 8, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) });
+  const alturas = (l: LoteTerra): number[] => Array.from({ length: 40 }, (_, i) => sobreOChao(l.dados[i * DADOS_DA_PECA]));
+
+  it('no voo o número do galho já diz a altura dali: senão o desenho o afundaria na terra molhada', () => {
+    const { s, mundo } = noRalo(0);
+    let voaram = 0;
+    for (let k = 0; k < 360; k++) {
+      s.passo(DT, [], 1, sopro(k), mundo);
+      for (let j = 0; j < s.movendo; j++, voaram++) expect(sobreOChao(s.dados[j * DADOS_DA_PECA])).toBeCloseTo(0, 5);
+    }
+    expect(voaram).toBeGreaterThan(20);
+  });
+
+  it('o capim ralo rebaixa o galho uma vez só: o chunk refeito, que espera e assume, o põe na mesma altura, e no capim cheio ele volta à de nascença', () => {
+    const { l, s, mundo, lotes } = noRalo(0.5), espera = lotes();
+    for (let k = 0; k < 360; k++) s.passo(DT, [], 1, sopro(k), mundo);
+    const ficou = alturas(l), mexidos = ficou.flatMap((h, i) => (h < 0.09 ? [i] : []));
+    expect(mexidos.length).toBeGreaterThan(15);
+    for (const i of mexidos) expect(ficou[i]).toBeCloseTo(0.05, 4);
+    const avisou = new Set<number>();
+    s.entrar(espera, 0, 0, (i) => avisou.add(i));
+    avisou.clear();
+    s.passo(DT, [], 1, null, mundo);
+    for (const i of mexidos) expect(avisou.has(i)).toBe(true);
+    expect(alturas(espera)).toEqual(ficou);
+    s.sair(l, 0, 0);
+    s.passo(DT, [], 1, null, mundo);
+    expect(alturas(espera)).toEqual(ficou);
+    for (const i of mexidos) expect(em(espera, i).y).toBeCloseTo(0.05 - PE_DA_PECA * tam(espera, i)[1], 3);
+    for (let n = 0; n < 6; n++) for (let k = 0; k < 360; k++) s.passo(DT, [], 1, sopro(k), CHAO);
+    const cheio = alturas(espera).filter((h) => Math.abs(h - 0.1) < 1e-4).length;
+    expect(cheio).toBeGreaterThan(40 - mexidos.length + 5);
+  });
+
   it('no sopro cada uma vai pelo peso: o graveto fino mais longe, o galho grosso perto, a pedrinha pouco e só junto dele', () => {
     const quanto = (oque: number, r: number, t: [number, number, number]): number => media(andam(lote(roda(oque, r, t)), 'sopro').slice(0, 40));
     for (const oque of [GRAVETO, CAPIM]) {

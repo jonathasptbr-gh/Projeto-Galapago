@@ -90,6 +90,8 @@ interface Solta extends PedraQueRola {
   /** Tempo (s) desde que parou; < 0 andando. E o giro de quem está deitada ali. */
   assenta: number; deitada: Quaternio;
 }
+/** Onde a peça nasceu, que é o nome dela em qualquer lote do chunk, e quanto (u) o capim cheio a segura acima do chão. */
+interface Origem { nome: string; sobre: number }
 interface Rastro { x: number; z: number; vel: number; visto: number }
 
 export class TerraSolta {
@@ -100,8 +102,8 @@ export class TerraSolta {
   readonly estalos: Estalo[] = [];
   private readonly soltas: Solta[] = [];
   private readonly lotes = new LotesVivos<LoteTerra>();
-  /** O lugar de nascença de cada peça que já saiu dele, por lote; e, por chunk, a matriz em que ela ficou. */
-  private readonly origens = new WeakMap<LoteTerra, Map<number, string>>();
+  /** A nascença de cada peça que já saiu do lugar, por lote; e, por chunk, a matriz em que ela ficou. */
+  private readonly origens = new WeakMap<LoteTerra, Map<number, Origem>>();
   private readonly guardadas = new Map<string, Map<string, Float32Array>>();
   /** Os lotes que entraram com peças fora do lugar de nascença: falta pô-las no chão de agora. */
   private readonly aAssentar = new Set<Lote>();
@@ -141,7 +143,7 @@ export class TerraSolta {
     const saidas = this.origens.get(lote), m = lote.matrizes;
     if (!saidas?.size) return;
     const k = chaveDoChunk(x0, z0), g = this.guardadas.get(k) ?? new Map<string, Float32Array>();
-    for (const [i, origem] of saidas) if (pousada(m, i)) g.set(origem, m.slice(i * 16, i * 16 + 16));
+    for (const [i, { nome }] of saidas) if (pousada(m, i)) g.set(nome, m.slice(i * 16, i * 16 + 16));
     this.guardadas.delete(k);
     this.guardadas.set(k, g);
     if (this.guardadas.size > CHUNKS_GUARDADOS) this.guardadas.delete(this.guardadas.keys().next().value!);
@@ -151,9 +153,9 @@ export class TerraSolta {
   private assentar(v: Lote, mundo: MundoDaTerra): boolean {
     const m = v.lote.matrizes, saidas = this.origens.get(v.lote)!;
     for (const i of saidas.keys()) if (!mundo.dentro(m[i * 16 + 12], m[i * 16 + 14])) return false;
-    for (const i of saidas.keys()) {
+    for (const [i, origem] of saidas) {
       if (!pousada(m, i)) continue;
-      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), sobre = noCapim(sobreOChao(v.lote.dados[i * DADOS_DA_PECA]), x, z, mundo), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobre;
+      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), sobre = noCapim(origem.sobre, x, z, mundo), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobre;
       if (this.pousar(v, i, sobre)) v.mudou(i);
       if (Math.abs(y - m[o + 13]) < SOLTOU) continue;
       const [gx, gz] = encosta(mundo, x, z);
@@ -226,10 +228,10 @@ export class TerraSolta {
       return;
     }
     if (this.soltas.length + 2 > MAX_MOVENDO) return;
-    const q = clamp(onde, -PARTE.longe, PARTE.longe), origem = this.origemDe(v, i), meios = [(1 + q) / 2, (1 - q) / 2], centros = [(q - 1) / 2, (q + 1) / 2];
+    const q = clamp(onde, -PARTE.longe, PARTE.longe), { nome } = this.origemDe(v, i), meios = [(1 + q) / 2, (1 - q) / 2], centros = [(q - 1) / 2, (q + 1) / 2];
     this.estalos.push({ x: x + ux * q * t.sx, z: z + uz * q * t.sx, grosso: smoothstep(E_LEVE, 0.02, t.sz) });
     this.lotes.tirar(v, i);
-    this.origens.get(v.lote)!.set(vaga, `${origem}|`);
+    this.origens.get(v.lote)!.set(vaga, { nome: `${nome}|`, sobre: 0 });
     const inteira = m.slice(o, o + 16);
     for (const [k, peca] of [i, vaga].entries()) {
       const f = inteira.slice(), lado = k ? 1 : -1;
@@ -285,9 +287,8 @@ export class TerraSolta {
   /** Tira a peça do lote e a põe em movimento. */
   private saltar(v: Lote, i: number, t: Medidas, r: Reage, rx: number, rz: number, sai: number, sobe: number, mundo: MundoDaTerra): void {
     if (this.soltas.length >= MAX_MOVENDO) return;
-    const m = v.lote.matrizes, o = i * 16, oque = v.lote.dados[i * DADOS_DA_PECA], graveto = ehGalho(oque), x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
-    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, sobre = sobreOChao(oque), meio = noCapim(sobre, x, z, mundo) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
-    this.origemDe(v, i);
+    const m = v.lote.matrizes, o = i * 16, oque = v.lote.dados[i * DADOS_DA_PECA], graveto = ehGalho(oque), { sobre } = this.origemDe(v, i), x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
+    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = noCapim(sobre, x, z, mundo) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
     this.lotes.tirar(v, i);
     const p: Solta = {
       de: v, i, graveto, atrito: r.atrito, ...t, sobre, x, y: m[o + 13], z, vx: 0, vy: 0, vz: 0, piso: mundo.altura(x, z) + meio, meio, raio: graveto ? 1 : t.sz, quiques: 0, parada: false, q,
@@ -304,7 +305,11 @@ export class TerraSolta {
   private andar(p: Solta, dt: number, n: number, mundo: MundoDaTerra): void {
     if (p.assenta >= 0) { p.assenta += dt; return; }
     const [gx, gz] = encosta(mundo, p.x, p.z);
-    if (p.sobre) p.meio = noCapim(p.sobre, p.x, p.z, mundo) - PE_DA_PECA * p.sy;
+    if (p.sobre) {
+      const sobre = noCapim(p.sobre, p.x, p.z, mundo);
+      p.meio = sobre - PE_DA_PECA * p.sy;
+      this.pousar(p.de, p.i, sobre);
+    }
     p.piso = mundo.altura(p.x, p.z) + p.meio;
     for (let k = 0; k < n && !p.parada; k++) rolarPedra(p, dt / n, gx, gz, p.atrito, mundo.altura);
     if (p.graveto) {
@@ -326,17 +331,16 @@ export class TerraSolta {
     // A que o chunk leva consigo ainda andando para no chão.
     if (!p.parada) p.piso = Math.min(p.piso, p.y);
     porDeitada(v.lote.matrizes, p.i * 16, Math.fround(p.x), p.piso, Math.fround(p.z), p.giro, p, p.gx, p.gz);
-    this.pousar(v, p.i, p.meio + PE_DA_PECA * p.sy);
     this.lotes.por(v, p.i);
     v.mudou(p.i);
     this.soltas[k] = this.soltas[this.soltas.length - 1];
     this.soltas.pop();
   }
 
-  /** O galho do capim que parou onde ele é ralo fica mais baixo: o número dele passa a dizer isso. Devolve se mudou. */
+  /** O galho do capim fica mais baixo onde ele é ralo, e o número dele, que o desenho lê, diz quanto. Devolve se mudou. */
   private pousar({ lote: { dados } }: Lote, i: number, sobre: number): boolean {
     const o = i * DADOS_DA_PECA, antes = dados[o];
-    if (antes >= GALHO_NO_CAPIM) dados[o] = GALHO_NO_CAPIM + Math.max(0, sobre);
+    if (antes >= GALHO_NO_CAPIM) dados[o] = GALHO_NO_CAPIM + sobre;
     return dados[o] !== antes;
   }
 
@@ -347,12 +351,12 @@ export class TerraSolta {
     for (let j = 0; j < DADOS_DA_PECA; j++) this.dados[k * DADOS_DA_PECA + j] = p.de.lote.dados[p.i * DADOS_DA_PECA + j];
   }
 
-  /** O lugar de nascença da peça, o nome dela em qualquer lote do chunk. */
-  private origemDe(v: Lote, i: number): string {
+  /** A nascença da peça, lida enquanto ela está no lugar. */
+  private origemDe(v: Lote, i: number): Origem {
     let g = this.origens.get(v.lote);
     if (!g) this.origens.set(v.lote, (g = new Map()));
     let k = g.get(i);
-    if (k === undefined) g.set(i, (k = `${v.lote.matrizes[i * 16 + 12]},${v.lote.matrizes[i * 16 + 14]}`));
+    if (!k) g.set(i, (k = nascida(v.lote, i)));
     return k;
   }
 
@@ -363,7 +367,7 @@ export class TerraSolta {
     this.aAssentar.add(v);
     let saidas = this.origens.get(v.lote);
     if (!saidas) this.origens.set(v.lote, (saidas = new Map()));
-    const por = (i: number, origem: string, onde: Float32Array): void => {
+    const por = (i: number, origem: Origem, onde: Float32Array): void => {
       saidas.set(i, origem);
       this.lotes.tirar(v, i);
       m.set(onde, i * 16);
@@ -373,11 +377,11 @@ export class TerraSolta {
     for (let i = 0; i < m.length / 16; i++) {
       if (i >= de + n && i < de + 2 * n) continue;
       // A que este lote já tinha posto fora do lugar se acha pelo nome: pode ter andado de novo no velho.
-      const origem = saidas.get(i) ?? `${m[i * 16 + 12]},${m[i * 16 + 14]}`, onde = g.get(origem);
+      const origem = saidas.get(i) ?? nascida(v.lote, i), onde = g.get(origem.nome);
       if (!onde) continue;
-      const metade = i >= de && i < de + n ? g.get(`${origem}|`) : undefined;
+      const metade = i >= de && i < de + n ? g.get(`${origem.nome}|`) : undefined;
       por(i, origem, onde);
-      if (metade) por(i + n, `${origem}|`, metade);
+      if (metade) por(i + n, { nome: `${origem.nome}|`, sobre: 0 }, metade);
     }
   }
 }
@@ -387,6 +391,7 @@ function encosta({ altura }: MundoDaTerra, x: number, z: number): [number, numbe
   const e = 0.15;
   return [(altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e)];
 }
+const nascida = ({ matrizes: m, dados }: LoteTerra, i: number): Origem => ({ nome: `${m[i * 16 + 12]},${m[i * 16 + 14]}`, sobre: sobreOChao(dados[i * DADOS_DA_PECA]) });
 /** Quanto (u) o capim do ponto segura o galho que ele, cheio, seguraria a `sobre`. */
 const noCapim = (sobre: number, x: number, z: number, mundo: MundoDaTerra): number => (sobre > 0 ? sobre * mundo.capim(x, z) : 0);
 /** A de tamanho zero não está pousada: anda, ou é só a vaga de uma metade. */
