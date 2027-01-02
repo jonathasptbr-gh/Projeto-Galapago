@@ -32,6 +32,6 @@ Arquivos: `sistemas/elemento.ts`, `sim/elemento.ts`
 
 ## O sinal
 
-No corpo, curto, sem ícone (operador): ao ligar, gotas saltam dela em roda; ao desligar, ela se sacode e a água sai dos flancos (`gotasDoSinal`, `sacodida`). As gotas são as dos [pingos](clima.md#vento-visível) no ar.
+No corpo, curto, sem ícone (operador): ao ligar, gotas saltam dela em roda; ao desligar, ela se sacode e a água sai dos flancos (`gotasDoSinal`, `sacodida`). As gotas são grãos do [ar](clima.md#vento-visível), maiores e azuladas (`do_corpo`), para se lerem na câmera comum.
 
 **Conferir:** um toque nela, parada e correndo; teste `elemento`.

@@ -54,7 +54,7 @@ export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao
       view.anel.atualizar({ dt, sopro: vento.sopro, peca }, chao, altura);
       view.soltas.atualizar({ dt, foco, vento, posicaoEstacao, simples, lugar, ...jogo.flora.queda() }, chao, altura);
       view.poeira.passo(dt);
-      view.levantado.largar('gota', gotas);
+      view.levantado.largar('doCorpo', gotas);
       jogo.fauna.caidos(tombou);
       for (const b of jogo.corte.baques()) {
         const sai = sortearBaque(b, sorteio, chao, altura, simples ? 0.5 : 1);
