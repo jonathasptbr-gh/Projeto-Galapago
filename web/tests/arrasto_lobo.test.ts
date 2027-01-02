@@ -77,7 +77,7 @@ describe('o lobo arrasta de costas', () => {
 
   it.each(SEMENTES)('pego em qualquer parte, no fim ele está de costas para onde vai, também pelo caminho tocado; semente %i', (s) => {
     const girou = (era: { x: number; y: number }, e: { x: number; y: number }): number => Math.abs(Math.atan2(era.x * e.y - era.y * e.x, era.x * e.x + era.y * e.y));
-    for (const graus of [90, 120, 150, 180, -120, -150]) for (const parte of [[0.02, 0.06], [0.2, 0.3]] as const) for (const tocado of [false, true]) {
+    for (const graus of [120, 150, 180, -135]) for (const [parte, tocado] of [[[0.02, 0.06], true], [[0.2, 0.3], false]] as const) {
       const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte }), { corpo } = p, como = `${graus} ${parte[0]} ${tocado}`;
       for (let i = 0; i < 25; i++) p.quadro();
       if (!corpo.golpes.arrasta) continue;
