@@ -83,7 +83,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Conceito
 
-- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [combate, builds e raros](docs/conceito/combate.md) (≤80), [coop e live service](docs/conceito/online.md) (≤50), [controles](docs/conceito/controles.md) (≤60), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80), [mundo reativo](docs/conceito/mundo-reativo.md) (≤60).
+- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [combate, builds e raros](docs/conceito/combate.md) (≤80), [coop e live service](docs/conceito/online.md) (≤50), [controles](docs/conceito/controles.md) (≤60), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80), [mundo reativo](docs/conceito/mundo-reativo.md) (≤90).
 
 #### Estudos abertos
 

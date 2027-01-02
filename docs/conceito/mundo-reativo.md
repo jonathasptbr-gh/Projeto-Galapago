@@ -44,12 +44,29 @@ Cheiro e barulho entram como fatores na conta única que já diz de quão longe 
 - **Curiosidade:** alguns bichos param, olham e seguem de longe, em vez de fugir.
 - **Galho que responde:** cede quando o pássaro pousa; solta neve ou gotas quando ele voa.
 
+## Memória do mundo (decidida pelo operador)
+
+Completa o [mundo que se lembra](ecossistema.md#mundo-que-se-lembra-item-10). Três memórias:
+
+- **Recente, a marca exata:** pegada, casco e sulco, por cerca de 3 dias de jogo, desbotando.
+- **Média, o caminho:** quanto cada pedaço de chão foi pisado, e não cada pata. Onde se passa muito, o capim abre e vira trilha; sem uso, fecha em semanas.
+- **Longa, o acontecimento:** queimada, árvore derrubada, cratera, lugar de caça.
+
+Regras:
+
+- **O limite é do que se desenha, não do que se guarda.** Hoje o teto é do total, e a marca velha se perde; passa a ser o número visível na tela, por volta de 200 pegadas. As que sobram só não aparecem: seguem nos dados e voltam à vista quando a tela tem menos marcas. Vale para toda memória.
+- **Nos dados, quem apaga é o mundo:** o tempo, a chuva, o vento, a neve e os bichos que passam por cima. Marca pequena some cedo, e isso é natural; quanto maior a mudança, mais ela dura.
+- Proposta: aparecem primeiro as mais perto do animal, as mais novas e as mais fundas; a que entra ou sai da vista o faz aos poucos, sem piscar.
+- Proposta: o que muda o chão ou barra o corpo (cratera, tronco caído) nunca se esconde, porque o animal esbarraria no que não se vê; o detalhe em volta, sim.
+- **Os bichos usam a mesma memória:** o rastro leva ao animal, e a trilha gasta, ao bebedouro. Longe do jogador nada anda passo a passo: o rastro nasce quando ele chega, pela rotina do bicho.
+
 ## Fora
 
 - Semente que viaja no pelo, no vento ou na água e brota dias depois: sem interesse (operador).
-- Caro para o que dá: muitos objetos se chocando juntos, bando grande de corpo detalhado, mais fumaça e partícula transparente, guardar para sempre cada marca.
+- Caro para o que dá: muitos objetos se chocando juntos, bando grande de corpo detalhado, mais fumaça e partícula transparente, guardar para sempre cada marca pequena.
 
 ## Perguntas abertas
 
 1. Quanto cada sentido muda a distância, no melhor e no pior caso?
 2. Os bichos que caçam o jogador usam os mesmos sentidos contra ele?
+3. Fechado o jogo, o que fica das memórias recente e média, se cada visita recomeça na mesma hora?
