@@ -107,7 +107,7 @@ describe('os donos dos corpos', () => {
   function criatura(x: number, z: number) {
     const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
     const px = (mx: number, mz: number) => ({ x: (mx - origem.x) * PX, y: (mz - origem.y) * PX });
-    const c = criarCriatura({ janela: { origem, mundo }, alvos: [], chao: { px, cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }) } } as unknown as Jogo);
+    const c = criarCriatura({ janela: { origem, mundo }, alvos: [], elemento: { ativo: () => true, tomba: () => 0, alternar: () => {} }, chao: { px, cena: (p: { x: number; y: number }) => ({ x: origem.x + p.x / PX, z: origem.y + p.y / PX }) } } as unknown as Jogo);
     c.nascer(px(x, z));
     return { c, onde: () => ({ x: origem.x + c.corpo.pos.x / PX, z: origem.y + c.corpo.pos.y / PX }) };
   }

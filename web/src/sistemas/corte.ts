@@ -41,7 +41,7 @@ const EM_VOLTA = 5;
 /** O alcance do susto é de uns metros: a árvore inteira espanta em alguns pontos dela. */
 const SUSTOS = [0.25, 0.65, 1] as const;
 
-export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'chao' | 'criatura' | 'vento' | 'fogo' | 'fauna' | 'tempo'>) {
+export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'chao' | 'criatura' | 'elemento' | 'vento' | 'fogo' | 'fauna' | 'tempo'>) {
   const cortes = new Cortes(), vista = criarCorteView(jogo.palco);
   let lido = false;
   const fila: { a: ArvoreMapa; g: Golpe; ritmo?: number }[] = [];
@@ -279,9 +279,9 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     mudou: {
       janela: 'relê a cada uso', salto: 'não o afeta', relevo: () => { posto.sujo = true; troncos.clear(); }, queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },
-    /** O bote corta por onde ela voa; o pulo automático, não. */
+    /** O bote com o elemento corta por onde ela voa; o pulo automático, não. */
     bote({ corpo, eventos }: FatosDoCorpo): void {
-      if (!eventos.includes('bote:on')) return;
+      if (!eventos.includes('bote:on') || !jogo.elemento.ativo()) return;
       const de = jogo.chao.cena(corpo._boteDe), ate = jogo.chao.cena(corpo._boteAte), vx = ate.x - de.x, vz = ate.z - de.z, vai = Math.hypot(vx, vz);
       // Contra o tronco ou o paredão ela sobe no lugar: o golpe vai para onde ela olha.
       if (vai > 0.05) golpearDaqui(de, vx, vz, vai + ALEM_DO_POUSO);

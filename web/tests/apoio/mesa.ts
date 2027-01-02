@@ -24,6 +24,9 @@ export class Mesa {
   readonly caminho;
   readonly teclado = new ControleTeclado();
   readonly le: LeituraDoCaminho;
+  /** Quantas vezes o elemento dela mudou. */
+  trocas = 0;
+  readonly elemento = { alternar: (): void => void this.trocas++ };
   tracosNovos = 0;
   ms = 0;
   dedo: Vec2 = v2(0, 0);
@@ -38,7 +41,7 @@ export class Mesa {
     this.corpo.rng = new Rng(5);
     this.corpo.pos = v2(200, 640);
     this.corpo.olhar = v2(1, 0);
-    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], naCena: (p) => ({ x: p.x / 32, z: p.y / 32 }) }));
+    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], naCena: (p) => ({ x: p.x / 32, z: p.y / 32 }), elemento: this.elemento }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
         if (nome !== 'corpo') this.pedidos.push(nome);
@@ -46,7 +49,7 @@ export class Mesa {
       },
     });
     this.le = {
-      chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
+      chao: (p) => ({ ...p }), animal: () => null, nela: () => false, sensibilidade: () => 1, agora: () => this.ms,
       tracoNovo: () => void this.tracosNovos++, mundo: SEM_ICONE, ...opcoes.le,
     };
     this.caminho = criarCaminho(this.comandos, gestosJson, this.le);

@@ -22,7 +22,7 @@ function montar(o: { grama?: boolean; laje?: number; agua?: boolean; baques?: Ba
     flora: { copa: () => 0, queda: () => ({ intensidade: 0, copas: [] }) },
   } as unknown as Jogo);
   const passo = (s: number): ReturnType<typeof noAr.quantos> => {
-    for (let i = 0; i < s * 60; i++) noAr.passo({ real: 1 / 60, dt: 1 / 60, tempo: 0, calendario: 0, agora: 0 }, { posicaoEstacao: 1 } as never, o.vento ?? FORTE);
+    for (let i = 0; i < s * 60; i++) noAr.passo({ real: 1 / 60, dt: 1 / 60, tempo: 0, calendario: 0, agora: 0 }, { posicaoEstacao: 1 } as never, o.vento ?? FORTE, []);
     return noAr.quantos();
   };
   return { noAr, passo };

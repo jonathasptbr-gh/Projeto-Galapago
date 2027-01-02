@@ -15,13 +15,13 @@ import { CAMPO_ARVORES } from '../src/vento_arvores_view';
 const PX = 32, DT = 1 / 60;
 
 /** O vento com ela parada no meio da janela, em (200, -280) m. */
-function montar(semente = 7) {
-  const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0), _boteDe: v2(40 * PX, 40 * PX), _boteAte: v2(43 * PX, 40 * PX) };
+function montar(semente = 7, ativo = true) {
+  const corpo = { animal: 'lobo', pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0), _boteDe: v2(40 * PX, 40 * PX), _boteAte: v2(43 * PX, 40 * PX) };
   const abalos: unknown[][] = [], clima = { agora: { vento: 1 } as { vento: number } | null };
   const origem = { x: 160, y: -320 }, uniforms = criarUniformesPassagem(), wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(0, 1) }, force: { value: 0 } };
   const local = (p: Vec2): Vec2 => ({ x: origem.x + p.x / PX, y: origem.y + p.y / PX });
   const vento = criarVento({
-    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, criatura: { corpo },
+    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, criatura: { corpo }, elemento: { ativo: () => ativo },
     chao: { local, cena: (p: Vec2) => ({ x: local(p).x, z: local(p).y }) },
     fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
   } as unknown as Jogo);
@@ -48,6 +48,16 @@ describe('o sopro do bote', () => {
       expect(vento.bote(fatos('bote:pouso'))).toBeNull();
       expect(abalos).toHaveLength(n);
     }
+  });
+
+  it('sem o elemento não sai: o pouso de quem derruba no bote só balança a árvore ali, e o dos outros, nada', () => {
+    const { vento, corpo, abalos, fatos } = montar(7, false);
+    corpo.pos = v2(41 * PX, 40 * PX);
+    expect(vento.bote(fatos('bote:on'))).toBeNull();
+    expect(vento.bote(fatos('bote:pouso'))).toEqual({ de: { x: 201, z: -280 }, ate: { x: 201, z: -280 } });
+    corpo.animal = 'bisao';
+    expect(vento.bote(fatos('bote:pouso'))).toBeNull();
+    expect([vento.sopro(), abalos]).toEqual([null, []]);
   });
 
   it('nasce na linha do bote, em metros de mundo, e assusta os bichos de onde ela está', () => {

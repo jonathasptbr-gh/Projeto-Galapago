@@ -44,6 +44,8 @@ export interface QuadroDoCorpo {
   readonly dorme?: boolean;
   /** Ela surge dormindo neste quadro, sem se deitar aos poucos. */
   readonly surge?: boolean;
+  /** Quanto ele tomba de lado (rad), por cima do que a curva e a encosta pedem. */
+  readonly tomba?: number;
   /** Do meio dele à coisa mais perto que o barra (m). */
   folga(): number;
   /** Quanto (m) o que é baixo o ergue neste lugar (m, cena); sem ele, nada. */
@@ -84,7 +86,7 @@ export class CorpoView {
     const naCurva = this.curva.quadro(dt, Math.atan2(corpo.olhar.y, corpo.olhar.x), this.marcha / PX, desvia && corpo.correndo() && !corpo.noAr() ? desvia.deita : 0, desvia?.deita_ate ?? 0);
     this.meio = (this.meio ?? meio_m) + (meio_m - (this.meio ?? meio_m)) * (1 - Math.exp(-Math.max(dt, 0) / MEIO_S));
     ator.root.position.set(local.x, chaoY + this.naNeve + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
-    ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), naCurva - inclinacao.lado, 'YXZ');
+    ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), naCurva - inclinacao.lado + (q.tomba ?? 0), 'YXZ');
     // A velocidade sai do deslocamento do quadro: vale para qualquer causa (neve, rampa, inércia, corrida).
     const passoPx = Math.hypot(visto.x - antes.x, visto.y - antes.y);
     const velPx = dt > 0 ? passoPx / dt : 0;

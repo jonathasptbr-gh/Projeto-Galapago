@@ -115,7 +115,7 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 Arquivos: `sistemas/corte.ts`, `sim/corte.ts`, `sim/entalhe.ts`, `sim/baque.ts`, `sim/balanco_baque.ts`, `sim/arvore_cortada.ts`, `corte_view.ts`
 Dados: `corte.json`
 
-- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, num número de golpes que vem da grossura do tronco. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) dá um, do voo até o tronco que o para; o pulo automático, não.
+- **Golpe:** uma linha com largura e força, que atravessa tudo. O mato fino sai na primeira passada, por célula; a árvore, num número de golpes que vem da grossura do tronco. A pedra não entra. Todo [bote](criatura.md#toque-tiro-e-bote) com o [elemento](elemento.md) ligado dá um, do voo até o tronco que o para; o pulo automático, não.
 - **Entalhe** (`sim/entalhe.ts`): um só por árvore, na altura do toco. Cada golpe o aprofunda; o que vem de outro lado abre o dele ali, na mesma altura, até se encontrarem. O último atravessa; no chão, a face abre para cima. De pé, ela tem malha própria (`malhaEntalhada`).
 - **Queda** (`cair`): para onde o golpe ia, virando até `desvio_max_graus` por tronco de pé, rampa forte ou o que lhe erga o pé. O tronco pousa (`pousar`) nos dois pontos que o seguram: encosta, pedra, topo de outra caída ou margens do rio. A água não o segura.
 - **O que fica:** o toco (`tocoCortado`), de corte redondo em cada fuste, e uma [caída](flora.md#árvores-caídas) sem touceira (`troncoCortado`), que barra, serve de ponte, abriga e a água contorna. A copa guarda todas as folhas e amassa só onde encosta no solo; se o fogo levou mais da metade, cai sem copa. Vai ao save.

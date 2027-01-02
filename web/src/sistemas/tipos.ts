@@ -319,7 +319,7 @@ export interface FaceDaCriatura {
   nado(): number;
   /** A corrida está ligada, também parada no tiro ou barrada. */
   correndo(): boolean;
-  /** Correndo, e andando de verdade, ela pisa na lâmina. */
+  /** Correndo, e andando de verdade, com o elemento ativo, ela pisa na lâmina. */
   correSobreAgua(): boolean;
   /** Está no ar, ou andando num tronco-ponte ou numa travessia? */
   subiu(): boolean;
@@ -329,6 +329,15 @@ export interface FaceDaCriatura {
   abrirCaminho(v: Vao): boolean;
   /** Devolve o nome do animal que ela é. */
   readonly testes: { /** O animal seguinte dos dados, no lugar em que ela está. */ trocarAnimal(): string };
+}
+/** O elemento dela. Por ora, o que ela tem desde o começo: a água da corrida e o vento do bote. */
+export interface FaceDoElemento {
+  /** Está ligado? É a única pergunta: quem faz um efeito do elemento a faz a cada uso. */
+  ativo(): boolean;
+  /** Liga ou desliga, e guarda no aparelho. */
+  alternar(): void;
+  /** Quanto o corpo tomba de lado agora (rad), sacudindo-se ao desligar. */
+  tomba(): number;
 }
 export interface FaceDasPegadas {
   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */
@@ -466,6 +475,7 @@ export interface FaceDaMontanha {
 export interface Nascidos {
   readonly chao: FaceDoChao;
   readonly criatura: FaceDaCriatura;
+  readonly elemento: FaceDoElemento;
   readonly camera: FaceDaCamera;
   readonly caminho: FaceDoCaminho;
   readonly entrada: FaceDaEntrada;

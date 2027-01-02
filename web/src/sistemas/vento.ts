@@ -7,6 +7,7 @@ import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from '../flora_vento';
 import { OTIM } from '../otim';
 import type { VentoMicro } from '../sim/abalo';
 import { UNIFORME_RAJADAS_ARVORE } from '../sim/dobra_arvore';
+import { golpesDe } from '../sim/golpes';
 import { BATIDA_FORCA, UNIFORME_BATIDA, baterArvore, dadosDaBatida, passoDasBatidas, type Batida } from '../sim/sopro';
 import type { Vec2 } from '../sim/vec';
 import { Vento } from '../sim/vento';
@@ -17,7 +18,7 @@ import { passoCampoArvores } from '../vento_arvores_view';
 import { mandarCampo, mandarRumo, uniformesDoVento } from '../vento_view';
 import type { FaceDoVento, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
-export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatura' | 'clima' | 'fauna'>) {
+export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatura' | 'elemento' | 'clima' | 'fauna'>) {
   const campo = new Vento(ventoJson);
   /** As árvores em que ela esbarrou: só elas balançam, sem sopro. */
   const batidas: Batida[] = [];
@@ -29,8 +30,13 @@ export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatu
     // Tudo em metros de mundo, e cada `passo` lê onde ela está.
     mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
 
-    /** O bote solta o vento: a linha dele (m), que derruba frutos, ou `null`. */
+    /** O bote solta o vento: a linha dele (m), que derruba frutos, ou `null`. Sem o elemento não há vento, e é o tranco do pouso de quem derruba no bote que os derruba. */
     bote({ corpo, eventos }: FatosDoCorpo): { readonly de: Ponto; readonly ate: Ponto } | null {
+      if (!jogo.elemento.ativo()) {
+        if (!eventos.includes('bote:pouso') || !golpesDe(corpo.animal).bote) return null;
+        const ali = jogo.chao.cena(corpo.pos);
+        return { de: ali, ate: ali };
+      }
       // O bicho só o sente no pouso: na saída, ele espantaria quem o bote vai derrubar.
       if (eventos.includes('bote:pouso')) {
         const c = aqui();

@@ -36,7 +36,7 @@ export interface MedidasDoJoystick {
 }
 
 /** O que o joystick lê do jogo, a cada uso. */
-export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'sensibilidade' | 'agora' | 'mundo'> & {
+export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'nela' | 'sensibilidade' | 'agora' | 'mundo'> & {
   /** O giro da câmera: a direção é a da tela. */
   yaw(): number;
   /** A tela está em pé? */
@@ -78,7 +78,7 @@ export function criarJoystick(
   comandos: Comandos, cfg: { limiares: Limiares; mapa: Record<string, string>; joystick: DefsJoystick }, le: LeituraDoJoystick
 ): Gesto {
   /** Cada dedo com o gesto dele, e o que ele tocou ao sair: o toque só se decide depois da janela do duplo. */
-  const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { nela: false, segundo: false, ponto: null as Vec2 | null } });
+  const novo = () => ({ gestos: new Gestos(cfg.limiares), solto: { perto: false, nela: false, segundo: false, ponto: null as Vec2 | null } });
   type Dedo = ReturnType<typeof novo>;
   const anda = novo(), outro = novo();
   const daTela = (): MedidasDoJoystick => (le.emPe() ? cfg.joystick.em_pe : cfg.joystick.deitado);
@@ -106,9 +106,11 @@ export function criarJoystick(
     for (const ev of eventos) {
       if (ev.gesto === 'toque') {
         const alvo = frente();
-        if (!comandos.corpo()?.tiroNoToque) comandos.golpear(dedo.solto.ponto);
-        else if (dedo.solto.segundo) comandos.segundoToque();
-        else if (alvo && !dedo.solto.nela) comandos.atirar(alvo);
+        const atira = comandos.corpo()?.tiroNoToque;
+        if (atira && dedo.solto.segundo) comandos.segundoToque();
+        else if (dedo.solto.nela) comandos.alternarElemento();
+        else if (!atira) comandos.golpear(dedo.solto.ponto);
+        else if (alvo && !dedo.solto.perto) comandos.atirar(alvo);
       } else if (acaoDoGesto(ev.gesto, cfg.mapa) === 'pular') comandos.pular();
     }
   }
@@ -138,7 +140,7 @@ export function criarJoystick(
     tratar(dedo, dedo.gestos.tick(t, true));
     if (dedo.gestos.ativo() && !dedo.gestos.desenhando() && !dedo.gestos.segurando()) {
       const ponto = le.chao(sob);
-      dedo.solto = { ponto, nela: !toqueAtira(ponto, le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
+      dedo.solto = { ponto, nela: le.nela(sob), perto: !toqueAtira(ponto, le.animal(), FOLGA_TOQUE_PX, frente()), segundo: comandos.corpo()?.tiroSolto() ?? false };
     }
     if (mira === dedo) {
       levarMira(p);

@@ -33,6 +33,8 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
   Object.assign(corpo, { tiroNoToque: true, rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
   const pedidos: string[] = [];
+  /** Os bichos em volta (m). */
+  const bichos: { x: number; z: number }[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];
   let naRota = false, tempo = 0, chao = alto;
@@ -54,13 +56,14 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
   const jogo = {
     palco: new THREE.Scene(), pipeline: { renderer: { domElement: tela }, cenaPorCima: new THREE.Scene() }, janela, alvos: [],
     chao: {
-      visivel: (x: number, z: number) => (naRota && lidos.push({ x, z }), chao), dentro: () => true, doCorpo: () => chao, cena: cenaDe,
+      visivel: (x: number, z: number) => (naRota && lidos.push({ x, z }), chao), dentro: () => true, doCorpo: () => chao, comLaje: () => chao, cena: cenaDe,
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       px: (x: number, z: number) => ({ x: (x - janela.origem.x) * PX, y: (z - janela.origem.y) * PX }),
       lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [] })), nado: () => 1, ator: () => ({ comprimento: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64 }), medidas: () => medidasDe('lobo') },
+    fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, raio: 0.16, alto: 0, miudo: false })) },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64 }), medidas: () => medidasDe('lobo') },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
@@ -104,7 +107,7 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
   /** Os pedidos desde a última leitura, sem repetir os seguidos. */
   const lerPedidos = (): string[] => pedidos.splice(0).filter((p, i, l) => p !== l[i - 1]);
   const noMundo = (p: Vec2): Vec2 => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX });
-  return { pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, doIcone, lidos, aMostra, subirOChao: (y: number) => { chao = y; } };
+  return { bichos, pagina, tela, barra, corpo, janela, camera, caminho, entrada, caber, quadro, quadros, arrastar, lerPedidos, noMundo, doIcone, lidos, aMostra, subirOChao: (y: number) => { chao = y; } };
 }
 
 describe('um dedo', () => {
@@ -270,7 +273,38 @@ describe('um dedo', () => {
       quadros(2);
       pagina.dedo(tela, 'up', 1, x, y);
       quadros(40);
-      expect(lerPedidos(), nela ? 'nela' : 'no chão').toEqual(nela ? [] : ['tiro']);
+      expect(lerPedidos(), nela ? 'nela' : 'no chão').toEqual(nela ? ['elemento'] : ['tiro']);
+    }
+  });
+
+  it('nela, em qualquer zoom e nos dois controles, um toque muda o elemento; no bicho colado e mais longe, golpeia', () => {
+    for (const joystick of [false, true]) for (const altura of [4, 9, 16]) {
+      const { pagina, tela, corpo, camera, caminho, quadros, lerPedidos, bichos, noMundo } = montar();
+      corpo.tiroNoToque = false;
+      corpo.golpear = () => (marcas.push('golpe'), 'ok');
+      const marcas: string[] = [];
+      if (joystick) caminho.trocarControle();
+      camera.zoom(altura);
+      quadros(90);
+      const { x, y: z } = noMundo(corpo.pos);
+      const naTela = (px: number, alto: number, pz: number): Vec2 => { const v = new THREE.Vector3(px, alto, pz).project(camera.rig.camera); return v2(((v.x + 1) / 2) * 400, ((1 - v.y) / 2) * 800); };
+      const tocar = (p: Vec2): string => {
+        marcas.length = 0;
+        lerPedidos();
+        pagina.dedo(tela, 'down', 1, p.x, p.y);
+        quadros(2);
+        pagina.dedo(tela, 'up', 1, p.x, p.y);
+        quadros(40);
+        return [...lerPedidos().filter((a) => a === 'elemento'), ...marcas].join();
+      };
+      const caso = `${joystick ? 'joystick' : 'caminho'}, câmera a ${altura}`;
+      // Ela olha para o norte: a cabeça em −z, a cauda em +z.
+      for (const d of [-0.5, 0, 0.5]) expect(tocar(naTela(x, 0.45, z + d)), `${caso}, a ${d} do meio`).toBe('elemento');
+      const lado = naTela(x + 1.6, 0.2, z);
+      expect(tocar(lado), `${caso}, longe`).toBe(Math.hypot(lado.x - naTela(x, 0.45, z).x, 0) > 60 ? 'golpe' : 'elemento');
+      bichos.push({ x: x + 0.55, z });
+      expect(tocar(naTela(x + 0.55, 0.16, z)), `${caso}, no rato`).toBe('golpe');
+      expect(tocar(naTela(x - 0.1, 0.45, z)), `${caso}, nela com o rato ao lado`).toBe('elemento');
     }
   });
 
