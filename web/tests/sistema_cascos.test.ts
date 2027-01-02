@@ -1,6 +1,10 @@
 /** OS CASCOS no jogo (`sistemas/cascos`): cada pata que pousa deixa o buraco do jeito que ele vinha, e só a que avisa que desliza risca. */
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import superficieJson from '../../dados/superficie.json';
+import { criarSistemaGrama } from '../src/grama_view';
 import { medidasDe, type Animal } from '../src/sim/animal';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { Rng } from '../src/sim/rng';
 import { criarCascos } from '../src/sistemas/cascos';
 import { PX_CELULA as PX } from '../src/streaming_comum';
@@ -8,10 +12,10 @@ import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
 
 const SEMENTES = [1, 7, 42, 314], DT = 1 / 60;
 const v = (...n: number[]): { toArray(): number[] } => ({ toArray: () => n });
-/** A terra até `divisaX` (m) e a laje dali em diante. */
-function jogoCom(semente: number, divisaX = Infinity) {
+/** A terra até `divisaX` (m) e a laje dali em diante; com a `grama` do jogo, o chão é gramado. */
+function jogoCom(semente: number, divisaX = Infinity, grama?: object) {
   let animal: Animal = 'bisao', corre = false, empurra = false;
-  const pisados: number[] = [], chao = { y: 0 }, atras = { x: 0, z: 0 };
+  const chao = { y: 0 }, atras = { x: 0, z: 0 };
   const uniforms = Object.fromEntries(Object.entries({
     uGramaA: v(0.55, 0.64, 0.2), uGramaB: v(0.64, 0.71, 0.24), uGramaVariacao: 0.05, uGramaMatiz: 1, uGramaBaseTom: 0.56, uGramaBaseCor: v(0.43, 1.22, 0.45), uGramaPontaTom: 0.83,
     uGramaMolhado: 0.25, uChaoFrio: v(0.48, 1.17, 0.91), uChaoQuente: v(1.45, 0.94, 0.28), uChaoMancha: 0.7,
@@ -22,14 +26,14 @@ function jogoCom(semente: number, divisaX = Infinity) {
       dentro: () => true, fundura: () => 0, px: (x: number, z: number) => ({ x, y: z }), cena: (p: { x: number; y: number }, em = { x: 0, z: 0 }) => Object.assign(em, { x: p.x, z: p.y }),
     },
     janela: { mapa: { semente, celulas: [], origem: [0, 0], pesos: [] }, superficie: { amostrar: () => ({ umidade: 0, serapilheira: 0 }) }, mundo: { celulaDe: (p: unknown) => p, dentro: () => true, caminhoLivre: () => true } },
-    cena: { grama: { coberto: () => false, quenteEm: () => 0.5, uniforms, pisar: (p: readonly unknown[]) => { pisados.push(p.length); } } },
+    cena: { grama: { ...grama, coberto: () => !!grama, quenteEm: () => 0.5, uniforms } },
     criatura: { medidas: () => medidasDe(animal) }, clima: { chuva: 0 }, corte: { rocado: () => false }, fogo: { miuda: () => 1 }, tempo: { estado: () => ({ posicaoEstacao: 1 }) },
   };
   const s = criarCascos(jogo as unknown as Jogo);
   const passo = (...pousos: { x: number; z: number }[]): void => s.passo({ dt: DT, calendario: 0 } as Quadro, {
     ponto: { x: atras.x * PX, y: atras.z * PX }, corpo: { pos: { x: 0, y: 0 }, correndo: () => corre, forca: { postura: () => (empurra ? { qual: 'empurra', quanto: 1 } : null) }, peso: { freia: 0 } }, pousos: pousos.map((p) => ({ ...p, rumo: 0 })),
   } as unknown as VistaDela);
-  return { s, passo, pisados, chao, atras, marcas: () => s.testes.vivas(), ser: (a: Animal) => { animal = a; }, vir: (jeito: 'anda' | 'corre' | 'empurra') => { corre = jeito === 'corre'; empurra = jeito === 'empurra'; } };
+  return { s, passo, chao, atras, marcas: () => s.testes.vivas(), ser: (a: Animal) => { animal = a; }, vir: (jeito: 'anda' | 'corre' | 'empurra') => { corre = jeito === 'corre'; empurra = jeito === 'empurra'; } };
 }
 
 describe('os cascos no jogo', () => {
@@ -41,7 +45,24 @@ describe('os cascos no jogo', () => {
     for (const m of j.marcas()) expect([m.longo, m.sulco]).toEqual([casco!.longo_m, undefined]);
     expect(anda.fundo).toBeLessThan(corre.fundo);
     expect(corre.fundo).toBeLessThan(empurra.fundo);
-    expect(j.pisados.at(-1)).toBe(3);
+  });
+  it.each(SEMENTES)('no gramado, a grama fica inteira: nos buracos, entre eles e em volta, andando, correndo, empurrando e deslizando; semente %i', (semente) => {
+    const grama = criarSistemaGrama({}, superficieJson), { lote } = gramaDosChunks([[0, 0]], semente)[0], malhas: THREE.InstancedMesh[] = [], j = jogoCom(semente, Infinity, grama);
+    const plantar = (): unknown => grama.malhas(structuredClone(lote), [0, 0]).grupo.traverse((o) => { if (o instanceof THREE.InstancedMesh) malhas.push(o); });
+    plantar();
+    const eram = malhas.map((m) => Float32Array.from(m.instanceMatrix.array));
+    ['anda', 'corre', 'empurra'].forEach((jeito, k) => {
+      j.vir(jeito as 'anda');
+      for (let x = 1; x < 15; x += 0.3) j.passo({ x, z: 3 + k * 3 }, { x: x + 0.1, z: 3.4 + k * 3 });
+    });
+    for (let k = 0; k < 40; k++) { j.s.deslizar({ pata: 0, x: 2 + k * 0.1, z: 13, forca: 1 }); j.passo(); }
+    const pes = eram.flatMap((a) => Array.from({ length: a.length / 16 }, (_, i) => [a[i * 16 + 12], a[i * 16 + 14]])), perto = pes.filter(([x, z]) => j.marcas().some((m) => Math.hypot(m.x - x, m.z - z) < 0.5));
+    expect(perto.length).toBeGreaterThan(100);
+    expect(j.marcas().filter((m) => j.s.testes.chao(m.x, m.z) === 'grama').length).toBeGreaterThan(100);
+    // O pedaço de mundo que chega depois das pisadas também vem inteiro.
+    plantar();
+    expect(malhas).toHaveLength(2 * eram.length);
+    malhas.forEach((m, i) => { expect(m.instanceMatrix.array).toEqual(eram[i % eram.length]); expect(m.instanceMatrix.updateRanges).toEqual([]); });
   });
   it.each(SEMENTES)('na pedra, nenhum, nem deslizando; quem não tem casco não marca; semente %i', (semente) => {
     const x = new Rng(semente).range(-40, 40), j = jogoCom(semente, x);
@@ -92,7 +113,6 @@ describe('os cascos no jogo', () => {
     avisar();
     j.passo();
     expect(j.marcas()).toHaveLength(0);
-    expect(j.pisados.at(-1)).toBe(0);
   });
   it.each(['salto', 'troca de animal'])('no meio do sulco, %s o encerra: o que vem depois é outro', (qual) => {
     const j = jogoCom(7), risca = (de: number): void => { for (let k = 0; k < 8; k++) { j.s.deslizar({ pata: 0, x: de + k * 0.06, z: 0, forca: 1 }); j.passo(); } };
