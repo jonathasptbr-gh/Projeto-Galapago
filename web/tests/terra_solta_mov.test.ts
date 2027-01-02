@@ -1,7 +1,7 @@
 /** LC5b: o que está solto na terra, sob quem passa: o cascalho se espalha, a pedra pequena rola e para, o graveto parte, e tudo fica onde parou. */
 import { describe, expect, it } from 'vitest';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
-import { DADOS_DA_PECA, GRAVETO, PEDRA_FIRME, PEDRA_SOLTA, terraDoChunkAosPoucos, type LoteTerra } from '../src/sim/mapa/terra_solta';
+import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, GRAVETO_PRESO, PEDRA_FIRME, PEDRA_SOLTA, presaAoChao, sobreOChao, terraDoChunkAosPoucos, type LoteTerra } from '../src/sim/mapa/terra_solta';
 import { deUmaVez } from '../src/sim/aos_poucos';
 import { PE_DA_PECA, malhaSolta } from '../src/sim/terra_solta_malha';
 import { MAX_MOVENDO, TerraSolta, type QuemPisa } from '../src/sim/terra_solta_mov';
@@ -9,12 +9,12 @@ import type { VentoDoQuadro } from '../src/sim/vento_visivel';
 
 const DT = 1 / 60, CHAO = { altura: (): number => 0, dentro: (): boolean => true };
 type Peca = [oque: number, x: number, z: number, giro: number, sx: number, sy: number, sz: number];
-/** O lote do chunk (0, 0) com as peças pedidas, na ordem do jogo: firmes, pedras, gravetos, vagas. */
+/** O lote do chunk (0, 0) com as peças pedidas, na ordem do jogo: presas, galhos do capim, pedras, gravetos, vagas. */
 function lote(pecas: Peca[], altura: (x: number, z: number) => number = CHAO.altura): LoteTerra {
-  const de = (o: number): Peca[] => pecas.filter((p) => p[0] === o), gravetos = de(GRAVETO), antes = [...de(PEDRA_FIRME), ...de(PEDRA_SOLTA)], m: number[] = [], d: number[] = [];
+  const de = (o: number): Peca[] => pecas.filter((p) => p[0] === o), gravetos = de(GRAVETO), antes = [...pecas.filter((p) => presaAoChao(p[0]) || p[0] >= GALHO_NO_CAPIM), ...de(PEDRA_SOLTA)], m: number[] = [], d: number[] = [];
   for (const [oque, x, z, giro, sx, sy, sz] of [...antes, ...gravetos]) {
     const e = 0.15;
-    matrizDeitada(m, x, altura(x, z) - PE_DA_PECA * sy, z, giro, sx, sy, sz, (altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e));
+    matrizDeitada(m, x, altura(x, z) - PE_DA_PECA * sy + sobreOChao(oque), z, giro, sx, sy, sz, (altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e));
     d.push(oque, 0.5, 0.5);
   }
   for (const g of gravetos) { m.push(...new Array<number>(16).fill(0)); d.push(g[0], 0.5, 0.5); }
@@ -294,25 +294,86 @@ describe('o vento e o pulo', () => {
     expect(Math.min(...de(0))).toBeGreaterThan(-0.01);
     expect(de(40).concat(de(80)).every((d) => Math.abs(d) < 1e-4)).toBe(true);
   });
+
+  const FINO: [number, number, number] = [0.25, 0.011, 0.011], GROSSO: [number, number, number] = [0.35, 0.02, 0.02], CAPIM = GALHO_NO_CAPIM + 0.1;
+  const roda = (oque: number, r: number, t: [number, number, number]): Peca[] => Array.from({ length: 40 }, (_, i) => [oque, 8 + r * Math.cos(i * 0.157), 8 + r * Math.sin(i * 0.157), i, ...t]);
+  /** Quanto cada peça andou num sopro no meio da roda, ou numa rajada sem trégua em volta de quem está parado no meio. */
+  const andam = (l: LoteTerra, como: 'sopro' | 'rajada'): number[] => {
+    const antes = l.matrizes.slice(), s = new TerraSolta();
+    s.entrar(l, 0, 0, () => {});
+    const quem = como === 'rajada' ? [{ id: 0, x: 8, z: 8, noChao: true }] : [];
+    for (let k = 0; k < 360; k++) s.passo(DT, quem, 1, vento(como === 'sopro' ? { sopro: Float32Array.of(8, 8, 8, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) } : k < 240 ? { bandas: RAJADA } : {}), CHAO);
+    expect(s.movendo).toBe(0);
+    return Array.from({ length: l.matrizes.length / 16 }, (_, i) => Math.hypot(em(l, i).x - antes[i * 16 + 12], em(l, i).z - antes[i * 16 + 14]));
+  };
+  /** Uma faixa de vento cheia por cima do lugar. */
+  const RAJADA = new Float32Array(64);
+  RAJADA.set([0, 1, 1e-6, 0]);
+
+  it('a presa não sai do lugar com passo, sopro nem rajada, nem parte sob a pata', () => {
+    const pecas = (): LoteTerra => lote([...roda(PEDRA_FIRME, 0.5, MIUDA), ...roda(GRAVETO_PRESO, 0.5, FINO), ...roda(GRAVETO_PRESO, 0.7, GROSSO)]);
+    expect(Math.max(...andam(pecas(), 'sopro'), ...andam(pecas(), 'rajada'))).toBe(0);
+    const { andou, estalos } = atravessa(pecas(), 6, { patas: (x) => [{ x, z: 8 }, { x, z: 8.1 }] });
+    expect([andou.length, estalos.length]).toEqual([0, 0]);
+  });
+
+  it('o passo não empurra nem parte o galho do capim; o sopro o leva, e ele para à mesma altura sobre o chão', () => {
+    const pecas = (): LoteTerra => lote([...roda(CAPIM, 0.6, FINO), ...roda(CAPIM, 0.6, GROSSO)]);
+    const { andou, estalos } = atravessa(pecas(), 6, { patas: (x) => [{ x, z: 8 }] });
+    expect([andou.length, estalos.length]).toEqual([0, 0]);
+    const l = pecas(), longe = andam(l, 'sopro');
+    expect(longe.filter((d) => d > 0.02).length).toBeGreaterThan(25);
+    for (let i = 0; i < 80; i++) expect(em(l, i).y).toBeCloseTo(0.1 - PE_DA_PECA * tam(l, i)[1], 3);
+  });
+
+  it('no sopro cada uma vai pelo peso: o graveto fino mais longe, o galho grosso perto, a pedrinha pouco e só junto dele', () => {
+    const quanto = (oque: number, r: number, t: [number, number, number]): number => media(andam(lote(roda(oque, r, t)), 'sopro').slice(0, 40));
+    for (const oque of [GRAVETO, CAPIM]) {
+      expect(quanto(oque, 0.6, FINO)).toBeGreaterThan(1.3 * quanto(oque, 0.6, GROSSO));
+      expect(quanto(oque, 1.6, GROSSO)).toBeGreaterThan(0.005);
+    }
+    expect(quanto(GRAVETO, 0.6, GROSSO)).toBeGreaterThan(1.3 * quanto(PEDRA_SOLTA, 0.6, MIUDA));
+    expect(quanto(PEDRA_SOLTA, 0.3, MIUDA)).toBeGreaterThan(0.01);
+    expect(quanto(PEDRA_SOLTA, 1.6, MIUDA)).toBe(0);
+  });
+
+  it('a rajada do clima só mexe o graveto fino, e mal: o galho grosso e a pedra ficam', () => {
+    const fino = andam(lote([1, 2, 3, 4, 5].flatMap((r) => [...roda(GRAVETO, r, FINO), ...roda(CAPIM, r + 0.5, FINO)])), 'rajada');
+    expect(fino.filter((d) => d > 0.005).length).toBeGreaterThan(5);
+    expect(media(fino.filter((d) => d > 0.005))).toBeLessThan(0.35);
+    expect(Math.max(...andam(lote([1, 2, 3, 4, 5].flatMap((r) => [...roda(GRAVETO, r, GROSSO), ...roda(CAPIM, r + 0.5, GROSSO), ...roda(PEDRA_SOLTA, r, MIUDA)])), 'rajada'))).toBe(0);
+  });
+
+  it('o galho do capim que já saiu do lugar volta ao chão de agora na altura dele', () => {
+    const pecas = roda(CAPIM, 0.6, FINO), a = lote(pecas), s = new TerraSolta(), b = lote(pecas);
+    s.entrar(a, 0, 0, () => {});
+    for (let k = 0; k < 360; k++) s.passo(DT, [], 1, vento({ sopro: Float32Array.of(8, 8, 8, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) }), CHAO);
+    s.sair(a, 0, 0);
+    s.entrar(b, 0, 0, () => {});
+    s.passo(DT, [], 1, null, { altura: () => -0.5, dentro: () => true });
+    const mexidos = Array.from({ length: 40 }, (_, i) => i).filter((i) => em(b, i).y < 0);
+    expect(mexidos.length).toBeGreaterThan(15);
+    for (const i of mexidos) expect(em(b, i).y).toBeCloseTo(-0.5 + 0.1 - PE_DA_PECA * tam(b, i)[1], 4);
+  });
 });
 
 describe('o lote do mundo', () => {
   // Semente, chunk com trilha larga ou clareira.
-  it.each([[42, -8, -3], [42, 3, -1], [7, -1, 1], [7, -2, 3]] as const)('semente %i, chunk (%i, %i): a corrida mexe em parte das peças, nenhuma some e nenhuma firme anda', (semente, cx, cz) => {
+  it.each([[42, -8, -3], [42, 3, -1], [7, -1, 1], [7, -2, 3]] as const)('semente %i, chunk (%i, %i): a corrida mexe em parte das peças, nenhuma some e nenhuma presa anda', (semente, cx, cz) => {
     const l = deUmaVez(terraDoChunkAosPoucos(cx, cz, semente, undefined, () => true))!, antes = l.matrizes.slice(), s = new TerraSolta(), x0 = cx * 16, z0 = cz * 16, n = l.dados.length / DADOS_DA_PECA;
-    expect(n).toBeGreaterThan(60);
+    expect(n).toBeGreaterThan(20);
     s.entrar(l, x0, z0, () => {});
     for (let z = 1; z < 16; z += 2) for (let x = 0; x < 16; x += 5 * DT) s.passo(DT, [{ id: z, x: x0 + x, z: z0 + z, noChao: true }], 1, null, CHAO);
     for (let k = 0; k < 200; k++) s.passo(DT, [], 1, null, CHAO);
     let andou = 0;
     for (let i = 0; i < n; i++) {
       const o = i * 16, mudou = Math.hypot(l.matrizes[o + 12] - antes[o + 12], l.matrizes[o + 14] - antes[o + 14]) > 0.005;
-      if (l.dados[i * DADOS_DA_PECA] === PEDRA_FIRME) expect(mudou).toBe(false);
+      if (presaAoChao(l.dados[i * DADOS_DA_PECA])) expect(mudou).toBe(false);
       if (antes[o] || antes[o + 2]) expect(tam(l, i)[0]).toBeGreaterThan(0);
       if (mudou) andou++;
     }
     expect(s.movendo).toBe(0);
-    expect(andou).toBeGreaterThan(3);
-    expect(andou).toBeLessThan(0.6 * n);
+    expect(andou).toBeGreaterThan(1);
+    expect(andou).toBeLessThan(0.3 * n);
   });
 });

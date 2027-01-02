@@ -173,9 +173,12 @@ describe('o lote de folhas', () => {
     const juntos = gramaDosChunks([c, [c[0] + 1, c[1]]], s, undefined, mapa.relevo, undefined, floraJogo(veg))[0].lote;
     expect(so.folhas).toBeDefined();
     expect(juntos.folhas).toEqual(so.folhas);
+    // O graveto da terra também vem das árvores: igual com ou sem vizinho, e fora da conta da grama.
+    expect(so.terra).toBeDefined();
+    expect(juntos.terra).toEqual(so.terra);
     const { densidadeArvores: _, ...semFolhas } = floraJogo(veg);
-    const { folhas: __, ...grama } = so;
-    expect(gramaDosChunks([c], s, undefined, mapa.relevo, undefined, semFolhas)[0].lote).toEqual(grama);
+    const { folhas: _f, terra: _t, ...grama } = so, { terra: _n, ...nua } = gramaDosChunks([c], s, undefined, mapa.relevo, undefined, semFolhas)[0].lote;
+    expect(nua).toEqual(grama);
   }, 20_000);
 });
 

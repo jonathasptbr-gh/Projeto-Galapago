@@ -1,12 +1,14 @@
 /** LC5b: a ligação do que está solto na terra: quem pisa, a água, o pulo e a neve decidem se as peças respondem, e a vista guarda onde elas pararam. */
+import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
-import { DADOS_DA_PECA, GRAVETO, PEDRA_SOLTA, type LoteTerra } from '../src/sim/mapa/terra_solta';
+import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, PEDRA_SOLTA, type LoteTerra } from '../src/sim/mapa/terra_solta';
 import { AGUA_RASA } from '../src/sim/lotes_vivos';
 import { v2 } from '../src/sim/vec';
 import type { Jogo, VistaDela } from '../src/sistemas/tipos';
 import { criarTerraSolta } from '../src/sistemas/terra_solta';
 import { criarSistemaTerra } from '../src/terra_solta_view';
+import { compilar } from './apoio/shader';
 
 const DT = 1 / 60, SEM_VENTO = { bandas: new Float32Array(64), base: 0, dirX: 1, dirZ: 0, sopro: new Float32Array(8) };
 
@@ -67,6 +69,13 @@ describe('o que está solto na terra', () => {
     Object.assign(lugar, como);
     expect(atravessa()).toEqual({ pico: 0, estalos: 0 });
     expect(lote.matrizes).toEqual(antes);
+  });
+
+  it('o galho do capim desce com ele quando o fogo, o corte, a chuva ou a neve o baixam; as outras peças, não', () => {
+    const { lote, vista } = montar(), v = compilar(vista.malhas(lote, [0, 0]).malha.material as THREE.Material);
+    const trecho = v.vertexShader.slice(v.vertexShader.indexOf(`if (instanceColor.x >= ${GALHO_NO_CAPIM.toFixed(1)})`));
+    for (const t of ['sobraDaQueima((modelMatrix', 'vPedraSolo.r', 'vPedraSolo.g', `transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita`]) expect(trecho).toContain(t);
+    for (const u of ['tQueima', 'uQueimaCaixa', 'uQueimaSorteia']) expect(v.uniforms[u], u).toBeDefined();
   });
 
   it('de longe a peça é mais simples, no mesmo lugar e numa chamada; quem entra depois também', () => {
