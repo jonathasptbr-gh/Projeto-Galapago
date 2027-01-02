@@ -19,7 +19,7 @@ describe('o peso', () => {
     const r = new Rng(1);
     for (const m of ['Troncos_caidos', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3']) {
       const s = ESCALA_CAIDO[m] ?? 1;
-      expect(pesoDoTronco(tronco(r, m, 0.7 * s))).toBeLessThan(LEVA);
+      expect(pesoDoTronco(tronco(r, m, 0.45 * s))).toBeLessThan(LEVA);
       expect(pesoDoTronco(tronco(r, m, 1.15 * s))).toBeGreaterThan(LEVA);
     }
     expect(pesoNaBoca(tronco(r, `${PREFIXO_RECENTE}_0`, 0.65), 0)).toBeGreaterThan(MAXIMO);

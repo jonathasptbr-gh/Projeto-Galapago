@@ -364,7 +364,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       aoLado(x: number, z: number, n: number) {
         const { mundo } = jogo.janela, { animal } = jogo.criatura.corpo, c = golpesDe(animal).carrega, p = medidasDe(animal).empurra?.meio_kg;
         // A pequena, a média e a grande, na medida da força dele.
-        const faixas = p ? [[p.anda * 0.1, p.anda * 0.4], [p.anda * 0.5, p.anda * 0.9], [p.anda * 1.1, p.corre]] : c ? [[c.livre_kg, c.leva_kg * 0.8], [c.leva_kg * 1.1, c.maximo_kg * 0.9], [c.maximo_kg * 1.2, 800]] : [[8, 800]];
+        const faixas = p ? [[p.anda * 0.1, p.anda * 0.4], [p.anda * 0.5, p.anda * 0.9], [p.anda * 1.1, p.corre]] : c ? [[c.livre_kg, c.leva_kg * 0.8], [c.leva_kg * 2, c.maximo_kg * 0.9], [c.maximo_kg * 1.2, 800]] : [[8, 800]];
         const [min, max] = faixas[n % faixas.length];
         const longe = (a: Ponto): number => Math.hypot(a.x - x, a.z - z);
         for (const a of dePe(jogo.cena.vegetacao.arvores).filter((o) => longe(o) < PERTO_M).sort((o, b) => longe(o) - longe(b))) {

@@ -28,7 +28,7 @@ O que é comprido pesa pelo ponto em que se pega, com a outra ponta no chão ([`
 
 - **O centro de massa** sai do fuste desenhado (`centroDoTronco`): a ponta grossa pesa mais que a fina; a copa o puxa para ela, e as raízes, para o pé.
 - **A árvore cortada** ([`peso_cortada.ts`](../../web/src/sim/peso_cortada.ts)): o raio do tronco no corte, a madeira verde da espécie e o que a copa pesa em partes do tronco (`peso`, em `corte.json`). Queimada, é só o tronco, mais leve.
-- **Num mapa comum** o lobo leva quatro em dez, as de até uns 4 m; arrasta uma ou duas em dez; as outras só puxa.
+- **Num mapa comum** o lobo leva duas em dez, as de até uns 3 m; arrasta três ou quatro em dez, até uns 5 m; as outras só puxa.
 - **Na cabeçada,** é a velocidade do ponto batido que sai dessa conta; a coisa anda e gira o que lhe cabe.
 
 **Conferir:** teste `peso_sentido`.

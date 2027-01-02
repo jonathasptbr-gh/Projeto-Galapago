@@ -49,7 +49,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
   };
   return { troncos, cena, olhar, palco, terra, janela, alvo, puxar, grupo: () => palco.getObjectByName('tronco-levado') };
 }
-const tronco = (r: Rng, escala = 0.7): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
+const tronco = (r: Rng, escala = 0.6): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
 const meio = (it: CaidaDoPlano) => { const e = eixoDaCaida(it); return { x: (it.x + e.x1) / 2, z: (it.z + e.z1) / 2 }; };
 
 describe('o tronco levado', () => {

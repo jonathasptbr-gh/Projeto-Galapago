@@ -44,14 +44,14 @@ export interface GolpesDoAnimal {
   readonly bote?: Golpe & { readonly pouso_m: number };
   readonly peso_kg?: number;
   /** `passo` e `giro`: com nada, com `livre_kg`, com `leva_kg` e com `maximo_kg`. */
-  readonly carrega?: { readonly livre_kg: number; /** O que não tem ponta que arraste (`inteiro`) só sai do chão até isto. */ readonly ergue_kg: number; /** Até isto vai com ela, para a frente; daí a `maximo_kg`, ela arrasta de costas. */ readonly leva_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] };
+  readonly carrega?: { readonly livre_kg: number; /** Até isto vai com ela, para a frente; daí a `maximo_kg`, ela arrasta de costas. */ readonly leva_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] };
 }
 const SEM_GOLPES: GolpesDoAnimal = {};
 /** O que a boca leva, nos dados: em partes do peso do animal. */
-interface EmPesos { readonly livre: number; readonly ergue: number; readonly leva: number; readonly maximo: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] }
+interface EmPesos { readonly livre: number; readonly leva: number; readonly maximo: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] }
 const DELES = new Map(Object.entries(DADOS.animais as unknown as Record<string, Omit<GolpesDoAnimal, 'carrega' | 'peso_kg'> & { readonly carrega?: EmPesos }>).map(([animal, { carrega: c, ...golpes }]): [string, GolpesDoAnimal] => {
   const kg = medidasDe(animal as Animal).kg ?? 0;
-  return [animal, { ...golpes, peso_kg: kg, ...(c ? { carrega: { livre_kg: c.livre * kg, ergue_kg: c.ergue * kg, leva_kg: c.leva * kg, maximo_kg: c.maximo * kg, passo: c.passo, giro: c.giro } } : {}) }];
+  return [animal, { ...golpes, peso_kg: kg, ...(c ? { carrega: { livre_kg: c.livre * kg, leva_kg: c.leva * kg, maximo_kg: c.maximo * kg, passo: c.passo, giro: c.giro } } : {}) }];
 }));
 export const golpesDe = (animal: Animal): GolpesDoAnimal => DELES.get(animal) ?? SEM_GOLPES;
 
@@ -250,7 +250,7 @@ export class Golpes {
   private peso(qual: 'passo' | 'giro'): number {
     const c = this.deles.carrega, { preso } = this;
     if (!c || !preso) return 1;
-    const [nada, livre, leva, cheio] = c[qual], ate = preso.inteiro ? c.ergue_kg : c.leva_kg, kg = this.arrasta ? Math.max(preso.kg, ate) : preso.kg;
+    const [nada, livre, leva, cheio] = c[qual], ate = c.leva_kg, kg = this.arrasta ? Math.max(preso.kg, ate) : preso.kg;
     if (kg <= c.livre_kg) return nada + (livre - nada) * (kg / c.livre_kg);
     return kg <= ate ? livre + (leva - livre) * clamp01((kg - c.livre_kg) / (ate - c.livre_kg)) : leva + (cheio - leva) * clamp01((kg - ate) / (c.maximo_kg - ate));
   }
@@ -362,7 +362,7 @@ export class Golpes {
   }
   /** A boca já está nele: o que se ergue sai do chão com ela; o mais pesado, daqui em diante ela arrasta. */
   private levarOPesado(a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
-    const { pega, deles } = this, arrasta = !!a.soPuxado || a.kg > ((a.inteiro ? deles.carrega?.ergue_kg : deles.carrega?.leva_kg) ?? 0);
+    const { pega, deles } = this, arrasta = !!a.soPuxado || a.kg > (deles.carrega?.leva_kg ?? 0);
     this.pesado = null;
     a.prender(pega, arrasta);
     this.preso = a;
