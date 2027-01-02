@@ -390,6 +390,22 @@ describe('o toque', () => {
     m.rodar(1.5);
     expect(m.anda().v / TROTE).toBeCloseTo(1, 1);
   });
+  it('repetidos sem parar, no joystick, no segundo dedo e no caminho, são só dois toques de cada vez: o que sobra não atira', () => {
+    for (const n of [3, 4, 5, 7]) for (const vao of [5, 10, 15]) for (const onde of ['joystick', 'segundo dedo', 'caminho']) {
+      const d = onde === 'caminho' ? null : new Dedos(), m = d ?? new MesaDoTiro(), caso = `${n} toques a ${vao} quadros, ${onde}`;
+      if (onde === 'segundo dedo') d!.andando();
+      if (!d) { m.tracoComum(1100); m.rodar(0.3); }
+      for (let k = 0; k < n; k++) { if (onde === 'segundo dedo') d!.tocarOutro(); else m.tocar(v2(600, 400)); m.quadro(vao); }
+      m.rodar(DUPLO + 0.3);
+      expect(pediu(m, 'pular'), caso).toBe(Math.floor(n / 2));
+      expect(pediu(m, 'atirar'), caso).toBe(0);
+      // Passada a sequência, o toque sozinho volta a atirar.
+      if (!d) expect(m.corpo.emRota(), caso).toBe(true);
+      if (onde === 'segundo dedo') d!.tocarOutro(); else m.tocar(v2(600, 400));
+      m.rodar(DUPLO);
+      expect(pediu(m, 'atirar'), caso).toBe(1);
+    }
+  });
   it('o segundo dedo toca e o primeiro sai antes de o toque se decidir: ainda atira', () => {
     const m = new Dedos().andando();
     m.tocarOutro();

@@ -65,6 +65,44 @@ describe('o duplo toque e o engasgo', () => {
   it('o segundo dedo que segura não faz duplo, e o primeiro toque sai uma vez só', () => {
     expect(dois(80, 100, 600)).toEqual(['toque', 'segurar_inicio', 'segurar_fim']);
   });
+  /** `n` toques no ritmo `dedo`/`vao`; o último pode ser outra coisa (`fim`). */
+  function varios(n: number, dedo: number, vao: number, fim: 'toque' | 'traco' | 'segura' = 'toque', longe = 0): string[] {
+    const g = new Gestos(LIM as never), saiu: string[] = [], sai = (l: readonly { gesto: string }[]): void => { saiu.push(...l.map((e) => e.gesto)); };
+    let t = 0;
+    const ate = (quando: number): void => { for (; t < quando; t++) if (t % 16 === 0) sai(g.tick(t)); };
+    for (let k = 0; k < n; k++) {
+      const ultimo = k === n - 1, p = { x: 200 + (ultimo ? longe : 0), y: 300 }, desce = k * (dedo + vao), q = ultimo && fim === 'traco' ? { x: 290, y: 300 } : p;
+      ate(desce);
+      g.iniciar(k, p, t);
+      ate(desce + dedo / 2);
+      g.mover(k, q, t);
+      ate(desce + (ultimo && fim === 'segura' ? 600 : dedo));
+      sai(g.tick(t, true));
+      sai(g.soltar(k, q, t));
+    }
+    ate(t + 900);
+    return saiu;
+  }
+  it('tocar repetido é só duplo: o toque que sobra, emendado no duplo, não faz nada', () => {
+    for (const [dedo, vao] of [[70, 90], [90, 160], [110, 230], [200, 270]]) for (let n = 1; n <= 9; n++) {
+      expect({ n, dedo, vao, g: varios(n, dedo, vao) }).toEqual({ n, dedo, vao, g: n === 1 ? ['toque'] : Array(Math.floor(n / 2)).fill('toque_duplo') });
+    }
+  });
+  it('depois de um duplo, o caminho e o segurar valem na hora, e o toque também, se é longe ou passada a janela', () => {
+    expect(varios(3, 90, 120, 'traco')).toEqual(['toque_duplo', 'trajetoria']);
+    expect(varios(3, 90, 120, 'segura')).toEqual(['toque_duplo', 'segurar_inicio', 'segurar_fim']);
+    expect(varios(4, 90, 120, 'traco')).toEqual(['toque_duplo', 'trajetoria']);
+    expect(varios(3, 90, 120, 'toque', 100)).toEqual(['toque_duplo', 'toque']);
+    const g = new Gestos(LIM as never), p = { x: 200, y: 300 }, toca = (t: number): string[] => { g.iniciar(1, p, t); return g.soltar(1, p, t + 80).map((e) => e.gesto); };
+    expect([...toca(0), ...toca(200)]).toEqual(['toque_duplo']);
+    expect(toca(280 + LIM.toque_duplo_janela_ms + 20)).toEqual([]);
+    expect(g.tick(2000).map((e) => e.gesto)).toEqual(['toque']);
+    // A sequência interrompida acaba ali.
+    expect([...toca(3000), ...toca(3200)]).toEqual(['toque_duplo']);
+    g.cancelarTudo(3300);
+    expect(toca(3320)).toEqual([]);
+    expect(g.tick(5000).map((e) => e.gesto)).toEqual(['toque']);
+  });
   it('num engasgo, o quadro que chega antes da subida não vira segurar', () => {
     const p = { x: 200, y: 300 };
     for (const atraso of [380, 600, 900]) {

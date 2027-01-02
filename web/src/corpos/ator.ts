@@ -32,8 +32,8 @@ export interface Movimento {
   readonly ar: number;
   /** A altura do chão em que ele se deita, no lugar da cena (m); `null` em cima de tronco, pedra ou lâmina. */
   readonly chaoEm: ((x: number, z: number) => number) | null;
-  /** O voo: quanto dele ele já subiu (0 a 1), o jeito, quanto se inclina na curva (rad, positivo para a direita) e a que velocidade sobe (m/s); `null`, fora dele. */
-  readonly voo: { readonly quanto: number; readonly jeito: JeitoDeVoar; readonly inclina: number; readonly sobe: number } | null;
+  /** O voo: quanto dele ele já subiu (0 a 1), o jeito, quanto já foi do golpe da investida (0 a 1), quanto se inclina na curva (rad, positivo para a direita) e a que velocidade sobe (m/s); `null`, fora dele. */
+  readonly voo: { readonly quanto: number; readonly jeito: JeitoDeVoar; readonly golpe?: number | null; readonly inclina: number; readonly sobe: number } | null;
   /** O impulso antes de levantar voo: agacha até 1, e estica as pernas até −0,5. */
   readonly impulso?: number;
   /** Apareceu neste lugar agora: não veio andando. */

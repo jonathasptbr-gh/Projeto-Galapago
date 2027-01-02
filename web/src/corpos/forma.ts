@@ -39,6 +39,9 @@ export interface NoVoo {
   readonly f: number;
   /** A força da batida: 0 plana. */
   readonly bate: number;
+  /** Quanto as asas estão recolhidas para descer (0 a 1), e quanto são flecha, coladas ao corpo, no rasante. */
+  readonly recolhe: number;
+  readonly flecha: number;
   /** Quanto ele se ergue para deixar o chão ou freia para pousar (0 a 1). */
   readonly freia: number;
   /** Quanto as pernas já se recolheram para trás (0 a 1). */

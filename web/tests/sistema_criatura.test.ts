@@ -225,7 +225,7 @@ describe('trocar de animal', () => {
     expect(corpo.pos.y).toBeLessThan((40 - 6) * PX);
   });
 
-  it.each(['GARÇA', 'LOBO'])('no alto a vista sobe com a garça e a acompanha até o chão, sem salto, e ela se desenha na altitude dela (pousa como %s)', (pousa) => {
+  it.each(['GARÇA', 'LOBO'])('no alto a vista sobe com a garça e a acompanha no rasante e até o chão, sem salto, e ela se desenha na altitude dela (pousa como %s)', (pousa) => {
     const { criatura, janela, lugar, nascer, quadro, quadros } = montar(), corpo = nascer(), plano = janela.mundo.alturaEm(corpo.pos);
     lugar.chao = () => plano;
     criatura.aquecer();
@@ -234,15 +234,21 @@ describe('trocar de animal', () => {
     criatura.comandos.seguir(rota(30));
     let antes = quadro(), maisAlta = 0, vista = 0, y = criatura.ator().root.position.y + criatura.ator().foot;
     const comum = antes.meio;
+    let mudou = [0, 0];
     for (let k = 0; k < 900; k++) {
-      if (corpo.voando() && k < 240 && k % 30 === 0) criatura.comandos.pular();
-      if (k === 270 && pousa !== 'GARÇA') virar(criatura, pousa);
+      if (k === 0) criatura.comandos.correr();
+      if (k === 145) { criatura.comandos.pararDeCorrer(); expect(criatura.comandos.pular()).toBe('ok: rasante'); }
+      if (k === 190 && pousa !== 'GARÇA') virar(criatura, pousa);
       const agora = quadro(), ator = criatura.ator(), ali = ator.root.position.y + ator.foot, alt = corpo.altitude(1);
       // Trocar de animal muda o pé e o meio do corpo: ali só a vista se mede.
-      if (k !== 270) expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.12);
+      if (k !== 190) expect(Math.abs(ali - y), `k ${k}`).toBeLessThan(0.14);
       // A neve do lugar (0,2 m) a ergue só rente ao chão.
-      if (alt !== null && alt - plano > 1.2) expect(Math.abs(ali - alt), `k ${k}`).toBeLessThan(0.1);
-      expect(Math.abs(agora.meio - antes.meio), `k ${k}`).toBeLessThan(0.085);
+      if (alt !== null && alt - plano > 1.2) expect(Math.abs(ali - alt), `k ${k}`).toBeLessThan(0.14);
+      expect(Math.abs(agora.meio - antes.meio), `k ${k}`).toBeLessThan(0.14);
+      // O rasante cai a uns 7 m/s, e nem ela nem a vista pegam ou perdem essa velocidade de uma vez.
+      const muda = [ali - y, agora.meio - antes.meio];
+      if (k > 145 && k < 190) muda.forEach((d, i) => expect(Math.abs(d - mudou[i]), `k ${k}`).toBeLessThan(0.01));
+      mudou = muda;
       y = ali; antes = agora;
       maisAlta = Math.max(maisAlta, (alt ?? plano) - plano);
       vista = Math.max(vista, agora.meio - comum);
@@ -297,7 +303,7 @@ describe('trocar de animal', () => {
     quadros(60);
     const comum = quadro().meio;
     criatura.comandos.seguir(rota(30));
-    for (let k = 0; k < 200; k++) { if (corpo.voando() && k % 30 === 0) criatura.comandos.pular(); quadro(); }
+    for (let k = 0; k < 200; k++) { if (k === 10) criatura.comandos.correr(); quadro(); }
     expect(quadro().meio - comum).toBeGreaterThan(3);
     corpo.porEm(v2(60 * PX, 60 * PX));
     expect(Math.abs(quadro().meio - comum)).toBeLessThan(0.05);

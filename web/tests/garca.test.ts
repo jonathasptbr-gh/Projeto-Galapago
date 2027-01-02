@@ -14,7 +14,7 @@ import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { SUPERFICIE, type Mundo } from '../src/sim/mundo';
 import type { PataNoChao } from '../src/sim/pegadas';
 import type { Vec2 } from '../src/sim/vec';
-import { Voo, type JeitoDeVoar, type PedidoDeVoo, type Relevo } from '../src/sim/voo';
+import { GOLPE_NO_ALTO, Voo, type JeitoDeVoar, type PedidoDeVoo, type Relevo } from '../src/sim/voo';
 import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { chaoEmVolta } from './apoio/janela_do_jogo';
 import { chaoDoLugar } from './apoio/subida_barranco';
@@ -23,8 +23,8 @@ const GRAU = Math.PI / 180;
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
 const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, chao: 0, fim: () => 0, medio: () => 0, relevo: () => plano(0), ...p });
 /** O chão liso nesta altitude, com isto de alto logo à frente. */
-const plano = (chao: number, topo = chao): Relevo => ({ minima: Math.max(chao + V.cruza_m[0], topo + 0.25), sobe: -9, topo });
-const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) v.passo(DT, V, p); };
+const plano = (chao: number, topo = chao): Relevo => { const minima = Math.max(chao + V.cruza_m[0], topo + 0.25); return { minima, sobe: -9, topo, piso: minima }; };
+const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) { v.passo(DT, V, p); v.velocidade(DT, p.vel, p.falta); } };
 
 const D = DADOS.garca, nova = (): AtorDeForma => new AtorDeForma('garca', GARCA, D);
 function pele({ corpo: c }: AtorDeForma): THREE.Vector3[] {
@@ -57,6 +57,9 @@ function tudo(a: AtorDeForma, olha: (oque: string) => void): void {
   for (const lado of [1, -1]) faz('curva', 0.8, () => ({ andou: 3.4 * DT, ...voando('plana', 1, 0, 0.7 * lado) }));
   faz('correr no ar', 1, () => ({ andou: 5.8 * DT, corre: true, ...voando('bate') }));
   faz('empinar', 0.5, () => ({ andou: 3.4 * DT, ...voando('empina', 1, 2.9) }));
+  faz('investir', V.rasante.golpe_s, (u) => ({ andou: 5 * DT, voo: { quanto: 1, jeito: 'golpe', golpe: u - 1e-6, inclina: 0, sobe: 0 }, ar: V.cruza_m[0] }));
+  faz('rasante', 0.9, () => ({ andou: 6 * DT, ...voando('rasante', 1, -8) }));
+  faz('nivelar', 0.6, () => ({ andou: 6 * DT, ...voando('plana', 1, -0.3) }));
   faz('mergulhar', 0.8, () => ({ andou: 4 * DT, ...voando('mergulha', 1, -3) }));
   faz('pousar', 1.6, (u) => ({ andou: (3.4 - 2 * u) * DT, ...voando('pousa', 1 - u, -0.8) }));
   faz('parada', 1, () => ({}));
@@ -193,12 +196,45 @@ describe('a garça', () => {
     expect(faixa('plana').balanco).toBeLessThan(0.01);
   });
 
+  it('no rasante ela é uma flecha: o punho junto ao corpo, as pontas ao lado da cauda e as pernas na linha do corpo; o golpe antes dele ergue e baixa as asas de uma vez', () => {
+    const larga = (a: AtorDeForma): number => { const x = pele(a).map((p) => p.x); return Math.max(...x) - Math.min(...x); };
+    const a = nova(), em = (n: string, p: [number, number, number] = [0, 0, 0]): THREE.Vector3 => a.corpo.juntas[n].localToWorld(new THREE.Vector3(...p));
+    const vai = (s: number, jeito: JeitoDeVoar, sobe: number): void => { for (let t = 0; t < s; t += DT) quadro(a, { andou: 5 * DT, ...voando(jeito, 1, sobe) }); };
+    // Planando, batendo no alto e batendo embaixo: de qualquer ponto o golpe sobe e desce.
+    for (const [jeito, s] of [['plana', 1.5], ['bate', 1.5], ['bate', 1.65], ['bate', 1.8], ['empina', 1.3]] as const) {
+      vai(s, jeito, 0);
+      const n = Math.round(V.rasante.golpe_s / DT), alto: number[] = [];
+      for (let i = 1; i <= n; i++) {
+        quadro(a, { andou: 5 * DT, voo: { quanto: 1, jeito: 'golpe', golpe: i / n - 1e-6, inclina: 0, sobe: 0 }, ar: V.cruza_m[0] });
+        a.root.updateMatrixWorld(true);
+        alto.push(em('punhoE').y - em('tronco').y);
+      }
+      const topo = alto.indexOf(Math.max(...alto));
+      expect(Math.max(...alto), jeito).toBeGreaterThan(0.35);
+      expect(alto[n - 1], jeito).toBeLessThan(-0.1);
+      expect(topo, jeito).toBeLessThan(n * 0.6);
+    }
+    vai(1.5, 'plana', 0);
+    const aberta = larga(a);
+    vai(0.25, 'rasante', -7);
+    expect(larga(a)).toBeLessThan(aberta * 0.35);
+    vai(0.3, 'rasante', -7);
+    expect(larga(a)).toBeLessThan(aberta * 0.27);
+    a.root.updateMatrixWorld(true);
+    const corpo = em('tronco', [0, 0.12, 0.25]).sub(em('tronco', [0, -0.05, -0.36])), perna = em('coxaE').sub(em('peE'));
+    expect(corpo.angleTo(perna) * (180 / Math.PI)).toBeLessThan(15);
+    vai(0.8, 'plana', 0);
+    expect(larga(a)).toBeGreaterThan(aberta * 0.9);
+  });
+
   it('de um quadro ao outro nada salta, também ao decolar, virar, mergulhar, pousar e comer', () => {
     const a = nova();
     let antes = pele(a), de = a.root.position.clone(), pior = 0, onde = '';
     tudo(a, (oque) => {
       const agora = pele(a), dela = a.root.position.clone().sub(de), salto = Math.max(...agora.map((p, i) => p.distanceTo(antes[i].add(dela))));
-      if (salto > pior) { pior = salto; onde = oque; }
+      // O golpe da investida é a batida mais rápida que há.
+      if (oque === 'investir') expect(salto).toBeLessThan(0.5);
+      else if (salto > pior) { pior = salto; onde = oque; }
       antes = agora;
       de = a.root.position.clone();
     });
@@ -311,14 +347,14 @@ describe('o voo baixo', () => {
       for (let t = 0; t < 0.6; t += DT) v.velocidade(DT, vel, falta);
       expect(v.velocidade(DT, vel, falta)).toBe(vel);
       por(v, 1, p);
-      v.subir();
+      expect(v.rasante()).toBe(true);
       for (let t = 0; t < 3; t += DT) { v.passo(DT, V, p); expect(v.impulso).toBe(0); }
     }
     const v = new Voo();
     for (let t = 0; t < 1.5; t += DT) { v.passo(DT, V, pede({ falta: V.curto_m - 3.4 * t })); expect(v.impulso).toBe(0); }
   });
 
-  it('no caminho ela sobe batendo as asas, plana perdendo altura e repete; correndo, bate o tempo todo', () => {
+  it('no caminho ela sobe batendo as asas, plana perdendo altura e repete; correndo, não plana', () => {
     const v = new Voo(), jeitos: string[] = [];
     let caiu = 0;
     for (let t = 0; t < 12; t += DT) {
@@ -331,7 +367,7 @@ describe('o voo baixo', () => {
     expect(jeitos.slice(0, 5)).toEqual(['bate', 'plana', 'bate', 'plana', 'bate']);
     expect(caiu).toBeGreaterThan(0.8);
     por(v, 1, pede({ falta: 99, corre: true }));
-    for (let t = 0; t < 4; t += DT) { v.passo(DT, V, pede({ falta: 99, corre: true })); expect(v.jeito).toBe('bate'); }
+    for (let t = 0; t < 4; t += DT) { v.passo(DT, V, pede({ falta: 99, corre: true })); expect(v.jeito).toMatch(/bate|empina/); }
   });
   it.each([2, 3.4, 5.8])('o pouso é uma rampa que se alonga com a velocidade: a %s m/s ela freia, desce sem salto e toca andando', (vel) => {
     const v = new Voo();
@@ -381,46 +417,114 @@ describe('o voo baixo', () => {
     por(v, 0.5, pede({ falta: 8 }));
     expect(v.voando).toBe(true);
   });
-  it('cada pulo no ar é uma batida forte que a sobe um degrau; repetido, ela sobe até o teto e não passa dele; sem ele, plana até o voo comum', () => {
-    for (const corre of [false, true]) {
-      const v = new Voo(), p = pede({ falta: 999, corre });
-      por(v, 3, p);
-      const de = v.acima;
-      expect(v.subir()).toBe(true);
-      expect(v.jeito).toBe('empina');
-      por(v, 0.7, p);
-      expect(v.acima - de).toBeGreaterThan(V.degrau_m * 0.8);
-      expect(v.acima - de).toBeLessThan(V.degrau_m * 1.2);
-      expect(v.jeito).toBe('plana');
-      let maior = 0, antes = v.acima, batendo = 0;
-      for (let t = 0; t < 8; t += DT) {
-        if (Math.abs(t % 0.5) < DT) expect(v.subir()).toBe(true);
-        v.passo(DT, V, p);
-        expect(Math.abs(v.acima - antes)).toBeLessThan(3.2 * DT);
-        antes = v.acima;
-        maior = Math.max(maior, v.acima);
-        if (t > 4) { expect(v.acima).toBeGreaterThan(V.teto_m - 0.5); batendo += v.jeito === 'empina' ? DT : 0; }
-      }
-      expect(maior).toBeLessThan(V.teto_m + 0.2);
-      // No teto cada toque ainda é uma batida.
-      expect(batendo).toBeGreaterThan(2.5);
-      por(v, 0.6, p);
-      let planou = 0;
-      for (; v.acima > alta && planou < 30; planou += DT) {
-        antes = v.acima;
-        v.passo(DT, V, p);
-        if (v.acima > alta + 0.5) expect(v.jeito).toBe('plana');
-        expect(v.acima).toBeLessThan(antes + 1e-9);
-        expect(antes - v.acima).toBeLessThan(0.7 * DT);
-      }
-      // Um planeio comprido, que se vê descer.
-      expect(planou).toBeGreaterThan(6);
-      expect(planou).toBeLessThan(14);
-      por(v, 6, p);
-      expect(v.acima).toBeLessThan(alta + 0.3);
-      expect(v.acima).toBeGreaterThan(baixa - 0.1);
+  it('a corrida segurada a sobe sem parar até o teto, e ela fica nele batendo as asas; solta, plana até o voo comum', () => {
+    const v = new Voo(), corre = pede({ falta: 999, corre: true, vel: 5.8 }), solta = pede({ falta: 999 });
+    por(v, 3, solta);
+    let antes = v.acima, sobe = v.sobe, t = 0;
+    for (; v.acima < V.teto_m - 0.5; t += DT) {
+      v.passo(DT, V, corre);
+      if (t > 0.3) { expect(v.sobe).toBeGreaterThan(0.8); expect(v.jeito).toMatch(/empina|bate/); }
+      expect(Math.abs(v.sobe - sobe)).toBeLessThan(0.5);
+      sobe = v.sobe;
     }
-    expect(new Voo().subir()).toBe(false);
+    expect(t).toBeLessThan(4);
+    por(v, 1.5, corre);
+    for (t = 0; t < 8; t += DT) { v.passo(DT, V, corre); expect(v.jeito).toBe('bate'); expect(Math.abs(v.acima - V.teto_m)).toBeLessThan(0.1); }
+    let planou = 0;
+    for (; v.acima > alta && planou < 40; planou += DT) {
+      antes = v.acima;
+      v.passo(DT, V, solta);
+      expect(v.jeito).toBe('plana');
+      expect(antes - v.acima).toBeLessThan(0.7 * DT);
+    }
+    // Um planeio comprido, que se vê descer.
+    expect(planou).toBeGreaterThan(8);
+    expect(planou).toBeLessThan(20);
+    por(v, 6, solta);
+    expect(v.acima).toBeLessThan(alta + 0.3);
+    expect(v.acima).toBeGreaterThan(baixa - 0.1);
+  });
+  /** O rasante de agora até ele acabar: o que se viu, e quanto levou. */
+  const cai = (v: Voo, p: PedidoDeVoo, vel: number): { s: number; maior: number; acima: number[]; recolhida: number; bateu: number; antes: number } => {
+    const r = { s: 0, maior: vel, acima: [v.acima], recolhida: 0, bateu: 0, antes: vel };
+    let sobe = v.sobe, antes = vel;
+    for (; r.s < 5; r.s += DT) {
+      v.passo(DT, V, p);
+      const agora = v.velocidade(DT, vel, p.falta);
+      expect(Math.abs(v.sobe - sobe)).toBeLessThan(0.45);
+      expect(Math.abs(agora - antes)).toBeLessThan(0.3);
+      sobe = v.sobe;
+      antes = agora;
+      r.maior = Math.max(r.maior, agora);
+      r.acima.push(v.acima);
+      if (v.jeito === 'rasante') r.recolhida += DT;
+      if (v.jeito === 'golpe') {
+        expect(r.recolhida).toBe(0);
+        r.bateu += DT;
+        if (v.golpe! < GOLPE_NO_ALTO) r.antes = agora;
+      }
+      if (v['cai'] === null) break;
+    }
+    return r;
+  };
+  it.each([3.4, 5.8])('a %s m/s, o rasante do teto cai cada vez mais depressa de asas recolhidas, nivela na altura comum sem pousar, e a velocidade a mais passa', (vel) => {
+    const v = new Voo(), p = pede({ falta: 999, vel });
+    por(v, 9, { ...p, corre: true });
+    expect(v.rasante()).toBe(true);
+    const r = cai(v, p, vel), passos = r.acima.slice(1).map((y, i) => (y - r.acima[i]) / DT);
+    expect(r.s).toBeGreaterThan(0.8);
+    expect(r.s).toBeLessThan(2);
+    expect(Math.min(...passos)).toBeLessThan(-6);
+    expect(passos.indexOf(Math.min(...passos))).toBeGreaterThan(20);
+    expect(Math.min(...r.acima)).toBeGreaterThan(alta - 0.2);
+    expect(r.acima[r.acima.length - 1]).toBeLessThan(alta + 0.3);
+    expect(r.recolhida).toBeGreaterThan(0.7);
+    expect(r.bateu).toBe(0);
+    expect(r.maior).toBeCloseTo(vel + V.rasante.ganha_m_s, 1);
+    for (let t = 0; t < 1.5; t += DT) { v.passo(DT, V, p); v.velocidade(DT, vel, 999); expect(v.voando && !v.pousando).toBe(true); expect(v.acima).toBeGreaterThan(baixa - 0.1); }
+    expect(v.velocidade(DT, vel, 999)).toBe(vel);
+  });
+  it('já na altura comum é uma investida: bate as asas no mesmo quadro, a velocidade nasce quando elas descem, e só então as recolhe; a altura quase não muda', () => {
+    for (let espera = 2; espera < 7; espera += 0.35) {
+      const v = new Voo(), p = pede({ falta: 999 });
+      por(v, espera, p);
+      const de = v.acima;
+      expect(v.rasante()).toBe(true);
+      v.passo(DT, V, p);
+      expect(v.jeito).toBe('golpe');
+      const r = cai(v, p, 3.4), { golpe_s, investe_s } = V.rasante;
+      expect(r.s).toBeGreaterThan(golpe_s + investe_s - 0.05);
+      expect(r.s).toBeLessThan(golpe_s + investe_s + 0.15);
+      expect(Math.abs(r.bateu - golpe_s)).toBeLessThan(0.04);
+      expect(r.antes).toBeCloseTo(3.4, 6);
+      expect(Math.abs(r.recolhida - investe_s)).toBeLessThan(0.05);
+      expect(r.maior).toBeCloseTo(3.4 + V.rasante.ganha_m_s, 1);
+      for (const y of r.acima) expect(Math.abs(y - de)).toBeLessThan(0.3);
+    }
+  });
+  it('o rasante em curso não recomeça, há uma pausa até o outro, e sem voar ou pousando não há', () => {
+    const v = new Voo(), p = pede({ falta: 999 });
+    expect(v.rasante()).toBe(false);
+    por(v, 9, { ...p, corre: true });
+    let deu = 0, ultimo = -9;
+    for (let t = 0; t < 8; t += DT) {
+      if (v.rasante()) { expect(t - ultimo).toBeGreaterThan(V.rasante.golpe_s + V.rasante.investe_s + V.rasante.pausa_s - 0.05); ultimo = t; deu++; }
+      v.passo(DT, V, p);
+    }
+    expect(deu).toBeGreaterThan(4);
+    por(v, 2, p);
+    v.passo(DT, V, pede({ falta: 3 }));
+    expect(v.pousando).toBe(true);
+    expect(v.rasante()).toBe(false);
+  });
+  it('com a corrida segurada o rasante vence, e depois ela torna a subir', () => {
+    const v = new Voo(), p = pede({ falta: 999, corre: true, vel: 5.8 });
+    por(v, 9, p);
+    expect(v.rasante()).toBe(true);
+    const r = cai(v, p, 5.8);
+    expect(r.acima[r.acima.length - 1]).toBeLessThan(alta + 0.3);
+    por(v, 5, p);
+    expect(v.acima).toBeCloseTo(V.teto_m, 1);
   });
   it.each([3.4, 5.8])('a %s m/s a meia-volta é um arco de raio que cresce com a velocidade; nela ela plana, também correndo, se inclina para dentro e não perde a altura', (vel) => {
     const v = new Voo(), p = pede({ dirigida: true, corre: vel > 4, vel });
@@ -577,7 +681,7 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     expect(q.z).toBe(0);
   });
 
-  it('o caminho curto e o vento forte a deixam no chão; no ar ela não bate, e o pulo a faz subir', () => {
+  it('o caminho curto e o vento forte a deixam no chão; no ar ela não bate, e os dois toques são a investida', () => {
     const { mundo, de, px } = campo(), alto = (m: number, vento: number): number => {
       const q = novo();
       q.terreno = { fatorVelocidade: () => 1, vento: () => vento } as Corpo['terreno'];
@@ -595,13 +699,13 @@ describe('onde não há como pousar, e o que a tira do ar', () => {
     const h: number[] = [];
     for (let t = 0; t < 7; t += DT) {
       c.dirigir({ x: Math.cos(t * 0.8), y: Math.sin(t * 0.8) }, 'livre');
-      if (Math.abs(t - 3.5) < DT / 2) { expect(q.comandar({ acao: 'ataque' }, mundo)).toContain('recusado: voando'); expect(q.comandar({ acao: 'pular' }, mundo)).toBe('ok: subindo'); }
+      if (Math.abs(t - 3.5) < DT / 2) { expect(q.comandar({ acao: 'ataque' }, mundo)).toContain('recusado: voando'); expect(q.comandar({ acao: 'pular' }, mundo)).toBe('ok: rasante'); }
       q.passo(DT, mundo, []);
-      if (t > 3.5) h.push(q.z / px);
+      if (t > 3.5) h.push(q['_vel'] / px);
     }
     const topo = Math.max(...h);
-    expect(topo).toBeGreaterThan(h[0] + V.degrau_m * 0.8);
-    expect(h[h.length - 1]).toBeLessThan(topo - 0.3);
+    expect(topo).toBeGreaterThan(h[0] + V.rasante.ganha_m_s * 0.8);
+    expect(h[h.length - 1]).toBeLessThan(topo - V.rasante.ganha_m_s * 0.8);
   });
 
   it('na direção ela anda um tanto e voa, também devagar; solta, segue em frente e pousa sozinha, mais longe se vem correndo', () => {

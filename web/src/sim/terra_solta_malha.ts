@@ -1,6 +1,6 @@
 /**
  * A PEÇA SOLTA DA TERRA (LC5b): uma malha só que é pedra ou graveto. As duas formas têm os mesmos triângulos (três anéis
- * ao longo de x, as duas pontas e a saia escura do pé), e a instância escolhe uma: um chunk desenha todas as suas pedras e
+ * ao longo de x e as duas pontas), e a instância escolhe uma: um chunk desenha todas as suas pedras e
  * os seus gravetos numa chamada. Puro e determinístico.
  */
 import { sorteio } from './rng';
@@ -8,7 +8,6 @@ import { cruz, ponto, sub, unit, type V3 } from './v3';
 
 /** O pé da pedra, na medida da peça (o centro dela é 0): daí para baixo ela está na terra. */
 export const PE_DA_PECA = -0.4;
-const CANTOS_DA_SAIA = 4;
 /** O desvio (y, z) do eixo do graveto na ponta grossa, no meio e na fina. */
 const TORTO: readonly (readonly [number, number])[] = [[0, 0], [1.2, 3.4], [0, -1.5]];
 /** O eixo do graveto em `x` (-1..1). */
@@ -22,17 +21,15 @@ const DE_PERTO: Aneis = { lados: 5, x: [-0.86, 0.06, 0.88], raio: [0.55, 1, 0.5]
 const SIMPLES: Aneis = { lados: 4, x: [-0.98, -0.52, 0.5, 1], raio: [0, 1.05, 0.98, 0], xGraveto: [-1, -0.5, 0.5, 1], fino: [0, 1.2, 1, 0] };
 /** A face que olha mais para baixo que isto (y da normal) fica na terra: a peça parada não a desenha. */
 const PARA_BAIXO = -0.25;
-/** Até onde (raios) a saia do pé passa da peça, e quanto fica acima da terra. */
-const SAIA = 1.24, SAIA_ALTA = 0.05;
 
 export interface MalhaSolta {
   /** Três números por vértice, três vértices por triângulo: a posição e a normal da pedra e as do graveto. */
   pedra: number[]; pedraN: number[]; graveto: number[]; gravetoN: number[];
-  /** Por vértice: o que ele é (0 a casca, 1 a ponta, 2 a saia). */
+  /** Por vértice: o que ele é (0 a casca, 1 a ponta). */
   parte: number[];
 }
 
-/** A parada no chão; a que `rola`, inteira por baixo e sem a saia; e a de `longe`, parada, com pouco mais da metade dos triângulos. */
+/** A parada no chão, sem as faces que a terra esconde; a que `rola`, inteira; e a de `longe`, parada, com pouco mais da metade dos triângulos. */
 export type FeitioDaPeca = 'parada' | 'rola' | 'longe';
 export function malhaSolta(feitio: FeitioDaPeca = 'parada'): MalhaSolta {
   const r = sorteio(0x3c5b), out: MalhaSolta = { pedra: [], pedraN: [], graveto: [], gravetoN: [], parte: [] };
@@ -67,14 +64,5 @@ export function malhaSolta(feitio: FeitioDaPeca = 'parada'): MalhaSolta {
     if (RAIO[a] > 0) tri([[a, i], [a + 1, i + 1], [a, i + 1]], 0);
   }
   if (!longe) for (const [a, lado] of [[0, -1], [ANEIS - 1, 1]] as const) for (let i = 1; i < LADOS - 1; i++) tri([[a, 0], [a, i], [a, i + 1]], 1, [lado, 0, 0]);
-  if (rola) return out;
-  // A saia: a sombra de contato, rente à terra.
-  const volta = (i: number): V3 => { const t = (i / CANTOS_DA_SAIA) * 2 * Math.PI; return [Math.cos(t) * SAIA, PE_DA_PECA + SAIA_ALTA, Math.sin(t) * SAIA]; };
-  const faixa: V3[] = [[-1.03, 0, -2], [1.03, 0, -2.6], [0.5, 0, 4], [-1.03, 0, 2]].map(([x, , z]) => [x, PE_DA_PECA + SAIA_ALTA, z]);
-  for (let i = 1; i < CANTOS_DA_SAIA - 1; i++) {
-    face([volta(0), volta(i), volta(i + 1)], out.pedraN, out.pedra, [0, 1, 0]);
-    face([faixa[0], faixa[i], faixa[i + 1]], out.gravetoN, out.graveto, [0, 1, 0]);
-    out.parte.push(2, 2, 2);
-  }
   return out;
 }

@@ -1324,10 +1324,23 @@ describe('corpo', () => {
     checar(c.pos.x > 300, 'foi até o fim do caminho, sem voltar');
   });
 
-  /** O pulo PEDIDO durante o ar sai no quadro em que o primeiro termina. */
-  it('pulo pedido no ar sai ao terminar o primeiro', () => {
+  /** Pulo pedido não emenda em pulo pedido: no ar e na pausa do pouso, o pedido se perde. */
+  it('o pulo pedido no ar de outro, ou na pausa depois dele, não sai nem fica guardado', () => {
     const [m, c] = setup(MAPA);
     checar(c.comandar({ acao: 'pular' }, m, []).startsWith('ok'), '1º pulo');
+    rodar(c, m, 0.1);
+    igual(c.comandar({ acao: 'pular' }, m, []), 'recusado: pausa do pulo', 'no ar');
+    rodar(c, m, 0.5);
+    checar(!c.noAr(), 'pousou');
+    igual(c.comandar({ acao: 'pular' }, m, []), 'recusado: pausa do pulo', 'na pausa');
+    igual(rodar(c, m, 1).filter((e) => e === 'pulo:on').length, 0, 'nada ficou guardado');
+    checar(c.comandar({ acao: 'pular' }, m, []).startsWith('ok'), 'passada a pausa, vale');
+  });
+
+  /** O pulo PEDIDO durante um automático, que ninguém pediu, sai no quadro em que ele termina. */
+  it('pulo pedido no ar de um automático sai ao terminar ele', () => {
+    const [m, c] = setup(MAPA);
+    c._iniciarPulo();
     rodar(c, m, 0.1);
     igual(c.comandar({ acao: 'pular' }, m, []), 'ok: pulo na fila', 'o 2º pulo fica na fila');
     // sem NENHUM comando novo, o 2º sobe quando o 1º pousa (~0,32 s depois)

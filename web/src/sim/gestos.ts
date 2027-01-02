@@ -109,6 +109,10 @@ export class Gestos {
   private pendentePos: Vec2 = { x: 0, y: 0 };
   /** O dedo de agora desceu a tempo e perto do toque pendente: se for um toque, os dois são um duplo. */
   private segundoToque = false;
+  /** Quando e onde saiu o último duplo, e se o dedo de agora desceu a tempo e perto dele: o toque emendado, sozinho, não faz nada; com outro, é um duplo. */
+  private duploT = -Infinity;
+  private duploPos: Vec2 = { x: 0, y: 0 };
+  private emendado = false;
 
   constructor(limiares: Partial<Limiares> = {}) {
     this.lim = { ...PADRAO };
@@ -213,13 +217,14 @@ export class Gestos {
       ativo: this.caminho !== -1,
       desenhando: this.desenhoFlag,
       segurando: this.segurandoAgora,
-      tinhaPendente: this.pendenteT >= 0,
+      tinhaPendente: this.pendenteT >= 0 && this.pendenteEv !== null,
     };
     this.caminho = -1;
     this.desenhoFlag = false;
     this.segurandoAgora = false;
     this.pendenteT = -1;
     this.pendenteEv = null;
+    this.duploT = -Infinity;
     return estado;
   }
 
@@ -264,9 +269,9 @@ export class Gestos {
     this.parado = false;
     this.tMexeu = tMs;
     this.segurandoAgora = false;
-    this.segundoToque = this.pendenteT >= 0
-      && tMs - this.pendenteT <= this.lim.toque_duplo_janela_ms
-      && distance(pos, this.pendentePos) <= this.lim.toque_duplo_dist_px;
+    const segue = (t: number, onde: Vec2): boolean => tMs - t <= this.lim.toque_duplo_janela_ms && distance(pos, onde) <= this.lim.toque_duplo_dist_px;
+    this.segundoToque = this.pendenteT >= 0 && segue(this.pendenteT, this.pendentePos);
+    this.emendado = segue(this.duploT, this.duploPos);
     return [];
   }
 
@@ -303,9 +308,11 @@ export class Gestos {
     }
     if (this.pendenteT >= 0 && this.segundoToque) {
       this.pendenteT = -1;
+      this.duploT = tMs;
+      this.duploPos = pos;
       return [this.evento('toque_duplo', tMs)];
     }
-    this.pendenteEv = this.evento('toque', tMs);
+    this.pendenteEv = this.emendado ? null : this.evento('toque', tMs);
     this.pendenteT = tMs;
     this.pendentePos = pos;
     return [];

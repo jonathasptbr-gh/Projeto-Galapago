@@ -120,8 +120,8 @@ export function misturarAsas(a: Asa, b: Asa, t: number): Asa {
 /** A asa pousada: em Z, junto ao corpo. */
 export const ASA_FECHADA: Asa = { ergue: [0, 0, 0], dobra: [1, 1, 1], leque: 1, deita: 1 };
 
-/** Que parte da batida é a descida, mais rápida que a subida. */
-const DESCE = 0.42;
+/** Que parte da batida é a descida, mais rápida que a subida: ali a asa está embaixo. */
+export const DESCE = 0.42;
 /** Quanto o antebraço, a mão e as penas vêm atrás do ombro (em ciclos): a onda corre do corpo à ponta. */
 const ATRASO = [0, 0.05, 0.115, 0.15] as const;
 
