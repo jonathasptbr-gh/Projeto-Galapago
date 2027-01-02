@@ -1,5 +1,21 @@
 # A força sem elemento (etapa B): o lobo arrasta, e a pedra solta sai do lugar
 
+## O lobo com 60 kg: os vídeos que valem para o peso
+
+Em `60kg/`, de perto:
+
+| vídeo | peso da peça | o que olhar |
+|---|---|---|
+| `lobo_leva` (semente 5) | 48 kg | morde e anda para a frente com o tronco |
+| `lobo_arrasta` (semente 42) | 111 kg | vai de costas, devagar; antes ele levava este mesmo tronco para a frente |
+| `lobo_pedra_media` (semente 42) | 78 kg | arrasta a pedra de costas |
+
+Os dois de arrasto têm também `-sem-capim`, **só para o vídeo**: o capim alto esconde a peça.
+
+Os vídeos do lobo em `B/`, abaixo, são do peso anterior: servem para o movimento, não para o que ele aguenta. Os do bisão continuam valendo.
+
+## Os vídeos de `B/`
+
 Filmado do jogo, no Natural, semente 42, a 15 quadros por segundo de vídeo. Cada cena tem duas versões: `-perto` e `-comum` (a câmera de sempre).
 
 | vídeo em `B/` | o que olhar |
