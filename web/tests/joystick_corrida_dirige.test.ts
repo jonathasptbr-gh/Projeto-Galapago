@@ -225,6 +225,19 @@ describe('um dedo novo, com o segundo dirigindo', () => {
     expect([m.trocas, ...pedidos(m, 'golpear', 'atirar')]).toEqual([1, 0, 0]);
     expect(m.anda(0.2).v / v).toBeCloseTo(1, 2);
   });
+  it('tocar e arrastar logo, ainda na janela do duplo, também mira, e a vista não gira', () => {
+    for (const vao of [3, 6, 12]) {
+      const m = new Tres().assumiu();
+      m.tocarTerceiro();
+      m.quadro(vao);
+      m.descerTerceiro();
+      expect(m.arrastarTerceiro(64), `${vao}`).toBe(0);
+      expect(m.corpo.mira(), `${vao}`).not.toBeNull();
+      m.soltarTerceiro();
+      m.rodar(1.5);
+      expect(m.corpo.correndo(), `${vao}`).toBe(true);
+    }
+  });
   it('com o tiro ligado, o toque dele carrega e o arrasto mira; depois do tiro ela volta a correr sozinha', () => {
     for (const mira of [false, true]) {
       const m = new Tres().assumiu();
@@ -322,6 +335,25 @@ describe('só nesse caso', () => {
       m.rodar(2);
       expect(m.anda().v, nome).toBeLessThan(1);
     }
+  });
+  it('vale desde o primeiro quadro de corrida', () => {
+    const m = new Tres().andando();
+    m.descerOutro();
+    for (let k = 0; k < 60 && !m.corpo.correndo(); k++) m.quadro();
+    m.soltar();
+    m.quadro(2);
+    expect([m.corpo.correndo(), m.corpo.dirigindo()]).toEqual([true, true]);
+  });
+  it('a corrida de antes não conta: se ele volta e ela não pode correr, não assume', () => {
+    const m = new Tres().correndo();
+    m.soltarOutro();
+    m.rodar(1);
+    Object.defineProperty(m.corpo.golpes, 'pesa', { get: () => true });
+    m.descerOutro();
+    m.rodar(SEGURAR * 2);
+    m.soltar();
+    m.quadro();
+    expect([m.corpo.dirigindo(), m.caminho.segundo!.dirige()]).toEqual([false, false]);
   });
   it('com ela parada, o primeiro de volta ao centro, tirá-lo não a põe a correr', () => {
     const m = new Tres().correndo();

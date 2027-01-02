@@ -139,7 +139,7 @@ export function criarJoystick(
       // Quem arrasta não vai tocar: o toque de antes já vale, e o tiro dele carrega com este dedo mirando.
       for (const d of [anda, outro]) tratar(d, d.gestos.adiantar());
       // O segundo dedo que já corre segue correndo.
-      if (!mira && !(dedo === outro && corria) && comandos.corpo()?.miraDe()) {
+      if (!mira && !(dedo === outro && corria && !assumiu) && comandos.corpo()?.miraDe()) {
         mira = dedo;
         miraDe = gestos.inicio();
       }
@@ -234,17 +234,16 @@ export function criarJoystick(
   }
   /**
    * O dedo que andava saiu, e o que segura a corrida fica com a direção: o centro nasce atrás dele, a um `raio`, no rumo pedido por
-   * último. O que o outro escorregou ao sair não conta.
+   * último: o que o outro escorregou desde o último quadro não conta.
    */
   function assumir(t: number): void {
-    medir();
     const de = anda.onde;
     [anda, outro] = [outro, anda];
     const { onde } = anda, leva = sub(onde, de);
     assumiu = { em: le.agora(), quanto };
     anda.gestos.recomecar(onde, t);
     centro = sub(onde, mul(normalized(rumo), raio));
-    // O fio vai junto: o ângulo que a câmera lê não salta.
+    // O fio vai junto: o ângulo que a câmera lê quase não muda.
     [firme, pouso] = [add(firme, leva), add(pouso, leva)];
     rastro = [{ p: onde, t: -Infinity }];
   }
@@ -255,7 +254,7 @@ export function criarJoystick(
     if (quer && !corre) comandos.correr();
     else if (!quer && corria && corre) comandos.pararDeCorrer();
     corria = quer;
-    if (segura && corre) outro.correu = true;
+    if (segura && corpo?.correndo()) outro.correu = true;
   }
   function anular(dedo: Dedo): void {
     dedo.gestos.cancelarTudo(le.agora());
