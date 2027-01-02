@@ -14,6 +14,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
 - **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
+- **A copa segue nos galhos:** a recente anda e fica com a ponta erguida como estava, até `GALHOS`.
 - **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco.
 
 **Conferir:** testes `forca_bisao`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).

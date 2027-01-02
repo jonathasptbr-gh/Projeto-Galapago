@@ -2,6 +2,7 @@
  * A FORÇA DO BISÃO: o que ele empurra, derruba e não move, a cabeçada e as patas firmes, no corpo e nos troncos de verdade, com
  * as árvores caídas que o mundo faz em várias sementes.
  */
+import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ANIMAIS, medidasDe } from '../src/sim/animal';
 import { eixoDaCaida } from '../src/sim/caidas';
@@ -10,7 +11,7 @@ import type { ColisorMundo } from '../src/sim/contato';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
-import { bateEm, pesoDoTronco, temCopa, troncoSolto, varaDasRaizes, varaDe } from '../src/sim/tronco_levado';
+import { bateEm, itemEm, pesoDoTronco, temCopa, troncoSolto, varaDasRaizes, varaDe } from '../src/sim/tronco_levado';
 import { Dedos } from './apoio/dedos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { criarPalcoDaForca, type Arvore } from './apoio/forca';
@@ -151,6 +152,25 @@ describe('o que está solto', () => {
     ver();
     expect(p.trocas()).toBeGreaterThan(1);
     expect(kg).toEqual([Infinity, Infinity]);
+  });
+
+  it('a copa segue apoiada nos galhos: a recente não desaba ao sair do lugar, nem onde fica', () => {
+    for (const de of recentes.slice(0, 3)) for (const sobe of [0.1, 0.3]) {
+      const deitada = atravessada(de), v = varaDe(deitada), it0 = itemEm(deitada, v, { y: 0, sobe }), p = criarPalcoDaForca(flora, { troncos: [it0] }), ponta = new Vector3(v.x + v.dx * v.L, sobe * v.L, v.z + v.dz * v.L);
+      let antes: number | null = null, salto = 0;
+      p.andar(3, 0, false, () => {
+        const g = p.grupo();
+        if (!g) return;
+        const { y } = ponta.clone().applyMatrix4(g.matrix);
+        if (antes !== null) salto = Math.max(salto, Math.abs(y - antes));
+        antes = y;
+      });
+      p.parar();
+      p.andar(2, null);
+      const [fica] = p.cena.troncos()[0].inclina!;
+      expect(salto).toBeLessThan(0.05);
+      expect(-Math.tan(fica)).toBeCloseTo(sobe, 2);
+    }
   });
 
   it('a que parou em cima de uma pedra baixa continua em cima dela quando o chão se relê', () => {
