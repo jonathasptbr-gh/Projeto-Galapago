@@ -11,3 +11,5 @@ Filmado do jogo, no Natural, com toques na tela, a 15 quadros por segundo. Em ca
 | `tronco_caminho_depois` | caminho que acaba no tronco, só depois: encosta e pega |
 
 O escurecer rápido da sombra é da filmagem, não do jogo.
+
+`folha.jpg`, de cima para baixo, de perto: tronco antes e depois; pedra antes e depois; correndo antes e depois.
