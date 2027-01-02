@@ -6,10 +6,10 @@ import { colisoresDaFlora } from '../src/sim/contato';
 import { ESCALA_CAIDO } from '../src/sim/flora_plano';
 import { golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
-import { FICAM, apoiar, bateEm, chaveDoTronco, emCimaDe, itemEm, pesoDoTronco, seguirABoca, varaDe, type Vara } from '../src/sim/tronco_levado';
+import { FICAM, apoiar, bateEm, chaveDoTronco, emCimaDe, itemEm, pesoDoTronco, pesoNaBoca, seguirABoca, varaDe, type Vara } from '../src/sim/tronco_levado';
 
 const SEMENTES = [1, 7, 23, 42, 99, 314];
-const MAXIMO = golpesDe('lobo').carrega!.maximo_kg;
+const { leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!;
 const tronco = (r: Rng, malha = 'Troncos_caidos_2', escala = 1): ItemCaida =>
   ({ tipo: 'tronco_caido', malha, x: r.range(-50, 50), y: 0, z: r.range(-50, 50), giro: r.range(0, Math.PI * 2), escala: [escala, escala, escala] });
 const noPonto = (v: Vara, t: number) => ({ x: v.x + v.dx * v.L * t, z: v.z + v.dz * v.L * t });
@@ -19,10 +19,10 @@ describe('o peso', () => {
     const r = new Rng(1);
     for (const m of ['Troncos_caidos', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3']) {
       const s = ESCALA_CAIDO[m] ?? 1;
-      expect(pesoDoTronco(tronco(r, m, 0.8 * s))).toBeLessThan(MAXIMO);
-      expect(pesoDoTronco(tronco(r, m, 1.15 * s))).toBeGreaterThan(MAXIMO);
+      expect(pesoDoTronco(tronco(r, m, 0.8 * s))).toBeLessThan(LEVA);
+      expect(pesoDoTronco(tronco(r, m, 1.15 * s))).toBeGreaterThan(LEVA);
     }
-    for (const m of [`${PREFIXO_RECENTE}_0`, FORMA_CORTADA]) expect(pesoDoTronco(tronco(r, m, 0.65))).toBeGreaterThan(MAXIMO);
+    for (const m of [`${PREFIXO_RECENTE}_0`, FORMA_CORTADA]) expect(pesoNaBoca(tronco(r, m, 0.65))).toBeGreaterThan(MAXIMO);
   });
   it('dobrar o tamanho pesa oito vezes', () => {
     const r = new Rng(2), a = tronco(r);

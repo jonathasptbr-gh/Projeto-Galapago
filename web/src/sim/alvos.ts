@@ -97,7 +97,7 @@ export function reage(a: Alvo): boolean {
 }
 
 /** O que um golpe do corpo pode acertar. */
-export type TipoDeAlvo = 'bicho' | 'tronco' | 'cortado';
+export type TipoDeAlvo = 'bicho' | 'tronco' | 'cortado' | 'pedra';
 /** O alvo vivo do golpe do corpo (`sim/golpes`): quem o lista o põe no lugar de agora. A `pos` é em metros de mundo, e a força, em m/s. */
 export interface AlvoDeGolpe {
   readonly id: string;
@@ -116,9 +116,14 @@ export interface AlvoDeGolpe {
   readonly miudo: boolean;
   /** Já no chão, ou já soprado, de outro golpe. */
   readonly caido: boolean;
+  /** Não tem ponta que arraste atrás: ou sai inteiro do chão, ou se arrasta com a boca nele. Só se pega encostando a boca. */
+  readonly inteiro?: boolean;
   /** `kg`: o peso de quem bate, para o que é de arrastar. */
   empurrar(dir: Vec2, forca: number, zonzoS?: number, kg?: number): void;
-  prender(): void;
+  /** `onde`: o ponto da casca em que a boca está (m, mundo); `arrasta`: pesa demais para ir com ela, e só vai puxado. */
+  prender(onde?: { readonly x: number; readonly y: number; readonly z: number }, arrasta?: boolean): void;
+  /** Onde está agora o ponto da casca em que a boca o pegou, em `saida`. */
+  mordido?(saida: { x: number; y: number; z: number }): boolean;
   /** Um quadro na boca, que está em `boca`, a `alto` do chão; `quanto` (0 a 1) do que falta até ela. `false`: escapou, ou não existe mais. */
   levar(boca: { readonly x: number; readonly z: number }, alto: number, quanto: number): boolean;
   /** `de`: onde está quem o solta. */

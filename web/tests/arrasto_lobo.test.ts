@@ -1,0 +1,105 @@
+/** O LOBO e o que ele leva, com o modelo, o corpo e os sistemas de verdade: ergue a pedra pequena, arrasta de costas a média e o tronco, e puxa sem levar o que pesa demais. */
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { golpesDe } from '../src/sim/golpes';
+import { Rng } from '../src/sim/rng';
+import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
+import { criarPalcoDoLobo, lerLobo } from './apoio/lobo';
+import { pedraDe, troncoDe } from './apoio/solta';
+
+const SEMENTES = [1, 2, 3, 5, 8, 13], { ergue_kg: ERGUE, leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!, ALI = { x: 30, z: 20 };
+let flora: ReturnType<typeof criarFloraDeTeste>, lobo: GLTF;
+beforeAll(async () => { flora = criarFloraDeTeste(floraDoJogo()); lobo = await lerLobo(); });
+
+/** Ele diante do que pesa `kg`, num chão ondulado, e a mordida até a boca o ter (ou o soltar). */
+function morder(r: Rng, qual: 'pedra' | 'tronco', kg: number, { relevo = 0.25, arvores = 0 } = {}) {
+  const fase = r.range(0, 6), chao = (x: number, z: number): number => relevo * (Math.sin(x * 0.6 + fase) + Math.cos(z * 0.5)), rumo = r.range(0, 6.28), d = r.range(0.8, 1.3), la = { ...ALI, y: chao(ALI.x, ALI.z) };
+  const em = Array.from({ length: arvores }, () => { const b = r.range(0, 6.28), q = r.range(4, 9); return { x: ALI.x + q * Math.cos(b), z: ALI.z + q * Math.sin(b), raio: 0.2, altura: 8 }; });
+  const p = criarPalcoDoLobo(flora, lobo, { ...(qual === 'pedra' ? { soltas: [pedraDe(r, kg, la)] } : { troncos: [troncoDe(r, kg, la)] }), chao, rumo, arvores: em, de: { x: ALI.x - Math.cos(rumo) * d, z: ALI.z - Math.sin(rumo) * d } });
+  for (let i = 0; i < 20; i++) p.quadro();
+  p.corpo.golpear(ALI);
+  let n = 0;
+  for (; n < 150 && !p.corpo.golpes.preso; n++) p.quadro();
+  return { p, n, chao, em };
+}
+const naPega = (q: { boca: THREE.Vector3; puxada: { x: number; y: number; z: number; firme: number } | null }): number => (q.puxada && q.puxada.firme > 0.99 ? q.boca.distanceTo(new THREE.Vector3(q.puxada.x, q.puxada.y, q.puxada.z)) : 0);
+
+describe('o lobo arrasta de costas', () => {
+  it.each(SEMENTES.flatMap((s) => (['pedra', 'tronco'] as const).map((q) => [q, s] as const)))('%s média: a boca não sai da casca, ele fica de costas para onde vai e as patas pisam; semente %i', (qual, s) => {
+    const r = new Rng(s), { p } = morder(r, qual, r.range(qual === 'pedra' ? ERGUE + 5 : LEVA + 5, MAXIMO - 5));
+    expect(p.corpo.golpes.arrasta).toBe(true);
+    const de = p.quadro(), veio = { x: de.puxada!.x, z: de.puxada!.z };
+    let antes = de, desliza = 0, andou = 0;
+    const rumo = r.range(0, 6.28);
+    for (let i = 0; i < 240 && p.corpo.golpes.preso; i++) {
+      const q = p.quadro(rumo);
+      expect(naPega(q), `${i}`).toBeLessThan(0.02);
+      // Nem salto do que vem, nem da boca.
+      if (q.puxada && antes.puxada) expect(Math.hypot(q.puxada.x - antes.puxada.x, q.puxada.y - antes.puxada.y, q.puxada.z - antes.puxada.z), `${i}`).toBeLessThan(0.06);
+      if (i > 120) {
+        expect(q.olhar.x * Math.cos(rumo) + q.olhar.y * Math.sin(rumo), `${i}`).toBeLessThan(-0.95);
+        desliza += Math.min(...q.pes.map((v, k) => Math.hypot(v.x - antes.pes[k].x, v.z - antes.pes[k].z)));
+        andou += Math.hypot(q.em.x - antes.em.x, q.em.z - antes.em.z);
+      }
+      antes = q;
+    }
+    expect(p.corpo.golpes.arrasta).toBe(true);
+    // Devagar: de 0,6 a 1,7 m/s, e sempre há pata no chão (andando sem nada, a melhor desliza até 0,19 do passo).
+    expect(andou / 2).toBeGreaterThan(0.6);
+    expect(andou / 2).toBeLessThan(1.7);
+    expect(desliza / andou).toBeLessThan(0.2);
+    expect(Math.hypot(antes.puxada!.x - veio.x, antes.puxada!.z - veio.z)).toBeGreaterThan(1);
+  });
+
+  it.each(SEMENTES)('encurralado entre árvores, ele larga e segue: nunca fica preso ao que arrasta; semente %i', (s) => {
+    const r = new Rng(s), { p, em } = morder(r, 'tronco', r.range(LEVA + 5, MAXIMO - 5), { arvores: 7 });
+    for (let k = 0; k < 6; k++) {
+      const rumo = r.range(0, 6.28), de = p.quadro(rumo).em;
+      let andou = 0, antes = de;
+      for (let i = 0; i < 150; i++) {
+        const q = p.quadro(rumo).em;
+        andou += Math.hypot(q.x - antes.x, q.z - antes.z);
+        antes = q;
+      }
+      // Ou anda com ele, ou já o largou.
+      expect(andou > 0.25 || !p.corpo.golpes.preso, `${k}`).toBe(true);
+    }
+    p.corpo.golpes.largar();
+    for (let i = 0; i < 40; i++) p.quadro();
+    // E nada ficou dentro de árvore nenhuma.
+    for (const c of p.cena.colisoresCorpo()) for (const a of em) {
+      const ux = c.bx - c.ax, uz = c.bz - c.az, t = Math.max(0, Math.min(1, ((a.x - c.ax) * ux + (a.z - c.az) * uz) / (ux * ux + uz * uz || 1)));
+      if (c.tipo === 'tronco') expect(Math.hypot(c.ax + ux * t - a.x, c.az + uz * t - a.z)).toBeGreaterThan(c.raio + 0.1);
+    }
+  });
+});
+
+describe('o que ele ergue e o que não sai do lugar', () => {
+  it.each(SEMENTES)('a pedra pequena sai do chão com a boca, sem salto, vai com ele e fica onde ele a solta; semente %i', (s) => {
+    const r = new Rng(s), { p, chao } = morder(r, 'pedra', r.range(5, ERGUE - 2));
+    const { golpes } = p.corpo, rumo = r.range(0, 6.28), grupo = p.palco.children[0], antes = grupo.position.clone();
+    expect([golpes.arrasta, golpes.preso?.tipo]).toEqual([false, 'pedra']);
+    for (let i = 0; i < 180; i++) {
+      p.quadro(i > 40 ? rumo : null);
+      expect(grupo.position.distanceTo(antes), `${i}`).toBeLessThan(0.2);
+      antes.copy(grupo.position);
+    }
+    const levou = p.aqui();
+    p.corpo.golpear(null);
+    p.parar();
+    for (let i = 0; i < 90; i++) p.quadro();
+    const [c] = p.cena.colisoresCorpo();
+    expect(Math.hypot(levou.x - ALI.x, levou.z - ALI.z)).toBeGreaterThan(2);
+    expect(Math.hypot((c.ax + c.bx) / 2 - levou.x, (c.az + c.bz) / 2 - levou.z)).toBeLessThan(2.5);
+    expect(new THREE.Box3().setFromObject(grupo, true).min.y).toBeGreaterThan(Math.min(chao(c.ax, c.az), chao(c.bx, c.bz)) - 0.1);
+  });
+  it.each(SEMENTES)('acima do dobro do peso dele, puxa e nada vem; semente %i', (s) => {
+    const r = new Rng(s);
+    for (const qual of ['pedra', 'tronco'] as const) {
+      const { p } = morder(r, qual, MAXIMO * r.range(1.1, 3)), antes = JSON.stringify(p.cena.colisoresCorpo().map(({ ax, az }) => [ax, az]));
+      for (let i = 0; i < 120; i++) p.quadro(0);
+      expect([p.corpo.golpes.preso, p.eventos.includes('golpe:pesado'), JSON.stringify(p.cena.colisoresCorpo().map(({ ax, az }) => [ax, az]))], qual).toEqual([null, true, antes]);
+    }
+  });
+});

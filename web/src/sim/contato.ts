@@ -544,7 +544,7 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
       const [ux, uz, meia, r] = malhaUnica(sementeDoLugar(it.x, it.z), Number(it.malha.slice(it.malha.lastIndexOf('_') + 1)), Math.max(sx, sz) < MIUDA_UNICA).pegada, c = Math.cos(it.giro), s = Math.sin(it.giro);
       if (!(r * sx > 0.03)) continue;
       const dx = (ux * c + uz * s) * meia * sx, dz = (uz * c - ux * s) * meia * sx;
-      out.push({ tipo: 'pedra', ax: it.x - dx, az: it.z - dz, bx: it.x + dx, bz: it.z + dz, raio: r * sx, altura: TOPO_UNICA * sy });
+      out.push({ tipo: 'pedra', ax: it.x - dx, az: it.z - dz, bx: it.x + dx, bz: it.z + dz, raio: r * sx, altura: TOPO_UNICA * sy, pe: { x: it.x, z: it.z } });
     } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;

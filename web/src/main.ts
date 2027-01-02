@@ -1368,15 +1368,17 @@ function ligarBotoesCenario(): void {
     if (corpo) toque.textContent = `TOQUE: ${(corpo.tiroNoToque = !corpo.tiroNoToque) ? 'TIRO DE FOGO' : 'GOLPE DO CORPO'} (TESTE)`;
   });
   const golpes = document.getElementById('testeGolpes');
+  const LEVA_A = ['TRONCO', 'PEDRA PEQUENA', 'PEDRA MÉDIA', 'PEDRA GRANDE'];
+  let qualAlvo = 0;
   golpes?.addEventListener('click', () => {
     if (!corpo) return;
-    const aqui = jogo.chao.cena(corpo.pos), la = jogo.troncos.testes.aoLado(aqui.x, aqui.z);
+    const aqui = jogo.chao.cena(corpo.pos), n = qualAlvo++ % LEVA_A.length, pedra = n ? jogo.pedras.testes.aoLado(aqui.x, aqui.z, n - 1) : null, la = n ? pedra : jogo.troncos.testes.aoLado(aqui.x, aqui.z);
     if (la) {
       porNoPonto(la.x, la.z);
       corpo.olhar = la.olha;
     }
     document.getElementById('chamarMicro')?.click();
-    golpes.textContent = `BICHOS E TRONCO PARA OS GOLPES (TESTE)${la ? '' : ': SEM TRONCO POR PERTO, VÁ A UMA MATA'}`;
+    golpes.textContent = `GOLPES: ${LEVA_A[n]}${pedra ? `, ${Math.round(pedra.kg)} KG` : la ? '' : ' NÃO HÁ POR PERTO, ANDE UM POUCO'} (TESTE). TOQUE PARA ${LEVA_A[(n + 1) % LEVA_A.length]}`;
   });
   const camuflagem = document.getElementById('testeCamuflagem');
   camuflagem?.addEventListener('click', () => {

@@ -14,7 +14,7 @@ import { criarTroncos } from '../src/sistemas/troncos';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, MAXIMO = golpesDe('lobo').carrega!.maximo_kg;
+const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, LEVA = golpesDe('lobo').carrega!.leva_kg;
 let flora: ReturnType<typeof criarFloraDeTeste>;
 beforeAll(() => { flora = criarFloraDeTeste(floraDoJogo()); });
 
@@ -29,7 +29,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
     montarFlora: (lista: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...lista], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(lista.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const chao = { leito: (x: number, z: number) => terra.em(x, z), visivel: (x: number, z: number) => Math.max(terra.em(x, z), terra.agua(x, z)), comLaje: (x: number, z: number) => Math.max(terra.em(x, z), terra.laje), lajes: { topo: () => terra.laje }, aguaDoMapa: () => null, dentro: () => janela.aqui, cena: () => ({ x: 900, z: 900 }) };
-  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {} } as unknown as Jogo);
+  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {}, pedras: { andando: () => [] } } as unknown as Jogo);
   const alvo = (x: number, z: number, raio = 2): AlvoDeGolpe | null => {
     let m: AlvoDeGolpe | null = null;
     troncos.alvos(x, z, raio, (a) => { m ??= a; });
@@ -56,7 +56,7 @@ describe('o tronco levado', () => {
   it.each(SEMENTES)('sai do mapa na boca e volta às listas onde fica; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r), outro = { ...tronco(r), x: 60 }, j = jogoCom([it0, outro]), boca = { x: it0.x, z: it0.z };
     const a = j.alvo(it0.x, it0.z)!;
-    expect(a.kg).toBeLessThan(MAXIMO);
+    expect(a.kg).toBeLessThan(LEVA);
     a.prender();
     expect(j.cena.troncos()).toEqual([outro]);
     expect(j.cena.caidas()).toHaveLength(1);
@@ -170,7 +170,7 @@ describe('o tronco levado', () => {
 
   it.each(SEMENTES)('o pesado cede e volta, e nada muda no mapa; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r, 1.15), j = jogoCom([it0]), a = j.alvo(it0.x, it0.z)!;
-    expect(a.kg).toBeGreaterThan(MAXIMO);
+    expect(a.kg).toBeGreaterThan(LEVA);
     // Vai tanto quanto diz que foi, no rumo de quem puxa, e volta com ela.
     for (const f of [0.3, 1, 0.25, 1, 0.5]) {
       const foi = a.ceder!({ x: 0.6, y: 0.8 }, f), d = new THREE.Vector3(it0.x, 0, it0.z).applyMatrix4(j.grupo()!.matrixWorld);

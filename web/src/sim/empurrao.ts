@@ -15,6 +15,8 @@ export interface DadosDoEmpurrao {
   /** O peso (kg) que lhe tira metade do passo, andando e correndo, e o menos que lhe resta dele. */
   readonly meio_kg: { readonly anda: number; readonly corre: number };
   readonly minimo: number;
+  /** A pedra solta que ele move, da mais leve (menor, ele passa por cima) à mais pesada (kg). */
+  readonly pedra_kg?: readonly [number, number];
   /** A árvore de pé que ele derruba correndo: até esta grossura (raio do tronco, na altura do corte) e esta altura (m); e o que lhe resta do passo no tranco. */
   readonly derruba: { readonly raio_m: number; readonly alto_m: number; readonly resta: number };
   /** Com que força a árvore que não cai balança (1: a do lobo). */
@@ -31,6 +33,8 @@ export interface Solta {
   vx: number;
   vz: number;
   w: number;
+  /** O que ela perde arrastando (m/s²), se não é o do tronco. */
+  atrito?: number;
 }
 export interface Ponto { x: number; z: number }
 
@@ -140,7 +144,7 @@ export function escorregar(s: Solta, dt: number, cabe: (v: Vara) => boolean): bo
     s.vara = v;
     return true;
   });
-  const k = Math.max(0, 1 - (ATRITO * dt) / vel);
+  const k = Math.max(0, 1 - ((s.atrito ?? ATRITO) * dt) / vel);
   s.vx *= livre?.[0] ? k : 0;
   s.vz *= livre?.[0] ? k : 0;
   s.w *= livre?.[1] ? k : 0;

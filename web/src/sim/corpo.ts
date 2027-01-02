@@ -278,6 +278,8 @@ export interface GestoDoTiro {
   /** Quantos saem antes de a recarga valer. */
   seguidos: number;
 }
+/** Arrastando de costas: quanto (rad/s), com a boca vazia, ele se viraria, e o que resta do passo enquanto não está de costas para onde vai: primeiro se vira. */
+const VIRA_DE_COSTAS = 4.5, DE_LADO_VAI = 0.12;
 /** O tiro dela: o único que há. */
 const TIRO_DELA = 'fogo';
 const GESTO_DO_TIRO: GestoDoTiro = { mira_na_carga: true, segundo_toque: true, mira_depois: false, seguidos: 1 };
@@ -1462,7 +1464,7 @@ export class Corpo {
    * Defensivo: sem regra, valor não-finito, NaN ou ≤ 0 → 1 (chão neutro).
    */
   _fatorTerreno(): number {
-    const regra = this.terreno, leva = this.golpes.passoCom;
+    const regra = this.terreno, leva = this.golpes.passoCom * this._comoVai;
     if (!regra || this.voando()) return leva;
     const f = regra.fatorVelocidade(this.pos.x, this.pos.y);
     if (!Number.isFinite(f) || f <= 0) return leva;
@@ -3069,7 +3071,7 @@ export class Corpo {
     }
     // pausa curta do tiro: para para atirar e depois segue (o tiro pedido no ar espera o chão)
     // (voando, ela atira sem parar: no ar não para)
-    const voando = this.voando();
+    const voando = this.voando(), de = { ...this.pos }, olhava = this.olhar;
     if (this._pausaT > 0 && !this.noAr()) {
       this._pausaT = Math.max(this._pausaT - dt, 0);
       if (!voando) {
@@ -3105,7 +3107,28 @@ export class Corpo {
     else if (this.emInercia()) this._avancarInercia(dt, mundo);
     else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
     else this._ficar();
+    this._deCostas(dt, de, olhava);
     this._checarMarcas(alvos);
+  }
+  /** O rumo em que ele fica enquanto arrasta, e quanto do passo lhe resta pelo lado para que vai. */
+  private _costas: Vec2 | null = null;
+  private _comoVai = 1;
+  /** Arrastando o pesado, ele se vira de costas para onde vai; quem anda escolhe o rumo do passo, e não o do corpo. */
+  private _deCostas(dt: number, de: Vec2, antes: Vec2): void {
+    if (!this.golpes.arrasta) {
+      if (this._costas) this._dirSuave = this._olharSuave = this.olhar = this._costas;
+      this._costas = null;
+      this._comoVai = 1;
+      return;
+    }
+    const olhava = (this._costas ??= normalized(antes)), v = v2(this.pos.x - de.x, this.pos.y - de.y), d = length(v);
+    if (d > 1e-4) {
+      // Preso em alguma coisa, virar-se não o solta: ele anda.
+      const { solto, giroCom } = this.golpes, mais = VIRA_DE_COSTAS * giroCom * solto * dt, falta = Math.atan2(olhava.y * v.x - olhava.x * v.y, -(olhava.x * v.x + olhava.y * v.y)), gira = Math.max(-mais, Math.min(mais, falta)), c = Math.cos(gira), s = Math.sin(gira);
+      this._costas = v2(olhava.x * c - olhava.y * s, olhava.x * s + olhava.y * c);
+      this._comoVai = Math.max(1 - solto, DE_LADO_VAI + (1 - DE_LADO_VAI) * Math.max(0, -(this._costas.x * v.x + this._costas.y * v.y) / d));
+    } else this._dirSuave = v2(-olhava.x, -olhava.y);
+    this.olhar = this._costas;
   }
 
   /** O caminho longo a levanta, e a direção, depois de andar tanto; no fim ela pousa. */

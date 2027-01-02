@@ -10,6 +10,7 @@ import { formaDaCaida } from './arvore_deitada';
 import type { CaidaDoPlano } from './corte';
 import type { Solta } from './empurrao';
 import type { ColisorMundo } from './contato';
+import { difAngulo } from './angulos';
 import { distAoSegmento } from './rng';
 
 /** Quilos por metro cúbico do tronco que já secou no chão, e do que ainda está verde. */
@@ -53,6 +54,24 @@ export function seguirABoca(v: Vara, t: number, boca: { x: number; z: number }, 
   ang = era + Math.max(-vira, Math.min(vira, gira));
   const dx = Math.cos(ang) * praPonta, dz = Math.sin(ang) * praPonta;
   return { x: boca.x - dx * v.L * t, z: boca.z - dz * v.L * t, dx, dz, L: v.L };
+}
+
+/** De costas: a ponta comprida fica no máximo a isto (rad) da frente de quem puxa, e a curta que passe disto (m), também. */
+const NA_FRENTE = (3 * Math.PI) / 4, CURTA_M = 0.35;
+/** O ponto da vara a `s` (m) da raiz e a `o` (m) para o lado dela. */
+export const naVara = (v: Vara, s: number, o: number): { x: number; z: number } => ({ x: v.x + v.dx * s - v.dz * o, z: v.z + v.dz * s + v.dx * o });
+/**
+ * Quem puxa anda de costas, com a boca na casca (`s` da raiz, `o` para o lado): a ponta comprida vem atrás da boca, como um
+ * reboque, e nenhuma entra no corpo de quem puxa, que está do outro lado de `rumo`.
+ */
+export function seguirDeCostas(v: Vara, s: number, o: number, boca: { x: number; z: number }, rumo: { x: number; z: number }, vira: number): Vara {
+  const pra = s < v.L / 2 ? 1 : -1, fim = pra > 0 ? v.L : 0;
+  const frente = Math.atan2(rumo.z, rumo.x), era = Math.atan2(v.dz * pra, v.dx * pra);
+  let lado = difAngulo(Math.atan2(v.z + v.dz * fim - boca.z, v.x + v.dx * fim - boca.x), frente);
+  const min = Math.min(s, v.L - s) > CURTA_M ? Math.PI - NA_FRENTE : 0, de = Math.sign(difAngulo(era, frente)) || 1;
+  lado = Math.abs(lado) < min ? de * min : Math.max(-NA_FRENTE, Math.min(NA_FRENTE, lado));
+  const ang = era + Math.max(-vira, Math.min(vira, difAngulo(frente + lado, era))), dx = Math.cos(ang) * pra, dz = Math.sin(ang) * pra;
+  return { x: boca.x - dx * s + dz * o, z: boca.z - dz * s - dx * o, dx, dz, L: v.L };
 }
 
 /** O que barra o tronco: uma cápsula no chão (árvore, pedra, outro tronco). */
