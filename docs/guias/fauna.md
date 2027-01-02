@@ -246,7 +246,7 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **Dois toques no ar são o rasante** (`rasante`; regra do operador): de asas coladas ao corpo, em flecha, ela cai cada vez mais depressa, abre-as perto do chão, plana rente a ele por `rente_s`, com o bico ao alcance do que está nele (`S_RENTE`), e sobe em curva à altura normal, sem pousar.
   - **Do voo comum** ele abre com uma batida forte no toque (`golpe_s`): a velocidade nasce quando as asas descem, e passa em 1 s na volta. **Asas fechadas, só na queda** (regra do operador): a altura que falta as abre (`Voo.fecha`), e no mais baixo, também em curva, ela já plana.
   - **Rente** (`Relevo.rente`), ela acompanha vala, ladeira, margem e água, abre o mato e passa um palmo acima da pedra e do tronco baixos. Começa a subir antes do que é íngreme. Sobre a copa que está logo ali, ou o paredão, só desce depois dela; a árvore mais longe, contorna.
-  - Em curso não recomeça, e depois há uma pausa (`pausa_s`). Com a corrida segurada ele vence, e ela torna a subir. Não há rasante ao decolar, no pouso nem sem caminho até ele; do que acaba junto do fim, ela pousa direto. A pega (por fazer) lerá `Corpo.aoAlcanceDoChao` e `Ator.boca`.
+  - Em curso não recomeça, e depois há uma pausa (`pausa_s`). Com a corrida segurada ele vence, e ela torna a subir. Não há rasante ao decolar, no pouso do fim de um caminho nem sem caminho até ele; do que acaba junto do fim, ela pousa direto. **Solta no ar, ele pousa** (`pousaCaindo`; pedido do operador): ao soltar o controle ou com o pouso já em curso, a queda a leva ao chão, sem batida nem volta, bem antes do pouso comum; solta no meio dela, também. Retomado o controle, ele volta a ser o comum. Onde não cabe, segue rente até caber. A pega (por fazer) lerá `Corpo.aoAlcanceDoChao` e `Ator.boca`.
 - **O que sobe ela vê antes** (`_relevoAdiante`): bate as asas a tempo e passa com a altura mínima, sem tranco; diante do muito íngreme, encurta o passo (`lenta`). Encosta, neve e mato não a atrasam.
 - **Curva:** o raio cresce com a velocidade (`curva_s`), e nela ela plana e se inclina para dentro, também correndo. Aperta se o ponto a que vai cai dentro da curva ou se não há passagem. Perto do chão ela se inclina menos, ou ergue as asas, só o que a ponta pede (`pontasLivres`).
 - **Pouso:** uma rampa de `pouso_s` da velocidade em que vem. Ela freia, toca antes do fim e anda o resto. Onde não cabe, passa rente até caber. O vento forte e a troca de animal no ar também pousam assim.
@@ -257,7 +257,7 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **No alto ela cresce só na imagem** (operador; `crescerNaTela`), pela altura sobre a região (`alturaNaVista`), que morro e vala não mexem: sombra, contato e alcance são os do tamanho de verdade; o toque nela vale o que [se vê](camera.md#câmera).
 - **A pose** (`voo`, em `corpos/garca.ts`) é contínua: força da batida, freio, pernas, inclinação, subida e asa recolhida, a meio no mergulho (`CAINDO`) e toda no rasante (`FLECHA`). O corpo sobe quando a asa desce. O molde descansa de peito erguido: o voo o deita, e a asa desfaz o mesmo giro.
 
-**Conferir:** testes `garca`, `garca_altitude`, `garca_rasante` e `garca_na_vista`.
+**Conferir:** testes `garca`, `garca_altitude`, `garca_rasante`, `garca_pouso_rasante` e `garca_na_vista`.
 
 ## Corpo comprido
 

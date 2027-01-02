@@ -3381,7 +3381,7 @@ export class Corpo {
       return;
     }
     // Sem caminho nem direção (o dela acabou curto para a altura), ou presa onde não há como pousar, ela vai a um lugar em que caiba.
-    if ((presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
+    if (this._voo.encurtou || (presa && this._voo.presa <= dt) || !(this._diretaAtiva || this.emRota() || this._perseguindo || this._fazendo?.chegando)) this._irPousar(mundo, presa);
   }
 
   /** Quanto da velocidade a direção pede; no ar, ao menos a que a sustenta. */
