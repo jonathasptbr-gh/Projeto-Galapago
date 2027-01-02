@@ -163,11 +163,11 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ### Fornalha (fogo)
 
-**O que liga as três:** calor sem chama (operador), guardado no corpo: pouco, seca e derrete gelo; muito, evapora água e faz carvão; cheio, derrete pedra. **Ponto fraco:** sem nada quente por perto, guarda pouco, e derreter o esfria. Cheio de calor, não chega perto de quem protege.
+**O que liga as três:** calor sem chama (operador), guardado no corpo: pouco, seca e derrete gelo; muito, evapora água e faz carvão; cheio, derrete pedra. **Ponto fraco:** sem fogo por perto, enche devagar; na neve, quase nada. Derreter o esfria. Cheio, não chega perto de quem protege.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Absorver:** puxa para si o calor de tudo por onde passa. A chama se apaga, e o corpo fica incandescente. Atrás fica uma faixa que o incêndio não cruza. | **corrida e chifrada:** quanto mais calor guardou na corrida, mais duro é o que a testa derrete, e maior a área. |
+| segurar correndo | **Absorver** (operador): puxa o calor de tudo em volta, sem precisar de fogo. O chão cobre-se de geada, a água cria uma casca fina de gelo, a chama se apaga, e o corpo fica incandescente. O incêndio não cruza a faixa fria. | **corrida e chifrada:** quanto mais calor guardou na corrida, mais duro é o que a testa derrete, e maior a área. |
 | um toque | **Fusão:** a testa em brasa derrete o que toca. A rocha escorre como lava, a água vira vapor na hora, e a madeira, carvão. | **chifrada e tração:** ele empurra a lava que abriu e a molda: dique, rampa ou ponte de rocha nova. |
 | dois toques | **Derretimento:** na tração, tudo cede ao calor do corpo. Ele atravessa rocha e gelo, anda pelo fundo do rio que evapora em volta e empurra a lava à frente. | **tração e corrida:** travar as patas correndo joga todo o calor à frente, numa onda que evapora e derrete em linha. |
 
