@@ -88,7 +88,7 @@
     "terra": "#6b4e33",
     "terra_forca": 0.85,
     "terra_escala": 0.3,
-    "terra_limiar": 0.7,
+    "terra_limiar": 0.715,
     "grama_base": 0.56,
     "grama_ponta": 0.83,
     "grama_base_cor": "#4a7a4c",

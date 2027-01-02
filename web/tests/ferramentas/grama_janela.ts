@@ -49,6 +49,7 @@ export function criarGrama(
     quenteEm: sistema.quenteEm,
     coberto: sistema.coberto,
     alturaEm: sistema.alturaEm,
+    terraSolta: sistema.terraSolta,
     tufos: lote.tufos,
     cartoes: lote.cartoes,
     flores: lote.flores,

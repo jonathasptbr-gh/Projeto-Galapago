@@ -887,7 +887,7 @@ export async function construirCenaJanela(
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
   const sistemaGrama: SistemaGrama = criarSistemaGrama(chao.uniforms, superficieJson, nuvens);
-  scene.add(sistemaGrama.folhasNoAr);
+  scene.add(sistemaGrama.folhasNoAr, sistemaGrama.terraSolta.movendo);
   // E5: números do chão e da grama pintados.
   const estiloCena = lerEstilo(estiloJson);
   const estiloChao = estiloCena.chao;
@@ -1252,6 +1252,7 @@ export async function construirCenaJanela(
       quenteEm: sistemaGrama.quenteEm,
       coberto: sistemaGrama.coberto,
       alturaEm: sistemaGrama.alturaEm,
+      terraSolta: sistemaGrama.terraSolta,
       get tufos(): number {
         return soma((g) => g.tufos);
       },
@@ -1497,6 +1498,9 @@ export async function construirCenaJanela(
     const folhas = sistemaGrama.folhasDeAquecer();
     grupo.add(folhas.grupo);
     soltar.push(folhas.soltar);
+    const terra = sistemaGrama.terraSolta.aquecer();
+    grupo.add(terra.malha);
+    soltar.push(terra.soltar);
     for (const alvo of [grupo, vestido]) {
       const fundo = fundoVivo.aquecer();
       if (alvo === vestido) marcarEsmaecivel(fundo.malha);

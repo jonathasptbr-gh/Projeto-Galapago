@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { florestaLonga } from '../src/sim/mapa/campo';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MATA, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma, type ParteDaMata } from '../src/sim/mapa/lugares_bioma';
+import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MATA, PARTES_DA_MONTANHA, PARTES_DA_TERRA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma, type ParteDaMata } from '../src/sim/mapa/lugares_bioma';
 import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { mataEm } from '../src/sim/mapa/mata_zonas';
+import { terraNua } from '../src/sim/mapa/terra_nua';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
@@ -84,6 +85,18 @@ describe('cada toque, outro lugar do bioma, de onde ela anda', () => {
       for (let a = -20; a <= 20; a += 5) for (let b = -20; b <= 20; b += 5) if (ehDoBioma(l, l.x + a, l.z + b, semente)) expect(mataEm(l.x + a, l.z + b, semente)).toBe(l.parte);
       expect(vistos.every((v) => Math.hypot(v.x - l.x, v.z - l.z) >= OUTRO_LUGAR)).toBe(true);
       vistos.push(de = l);
+    }
+  });
+
+  it.each([42, 7, 1234, 2026])('terra, semente %i: uma vez a trilha de bicho da mata, outra a clareira do campo, em terra à mostra', (semente) => {
+    const [x, z] = inicioDoMundo(semente), vistos: PontoXZ[] = [];
+    let de: PontoXZ = { x, z };
+    for (let vez = 0; vez < 4; vez++) {
+      const l = candidatoDoBioma('terra', semente, de, vistos, vez)!;
+      expect(l.parte).toBe(PARTES_DA_TERRA[vez % 2]);
+      expect(terraNua(l.x, l.z, semente)).toBeGreaterThan(0.9);
+      expect(biomaDaCelula(l.x, l.z, semente)).toBe(vez % 2 ? 'planicie' : 'floresta');
+      vistos.push((de = l));
     }
   });
 

@@ -17,6 +17,7 @@ import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
 import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
 import { crescerDaGramaNaArea } from '../src/sim/mapa/regra_grama';
 import { porteNaMata } from '../src/sim/mapa/mata_zonas';
+import { baixaNaMargem } from '../src/sim/mapa/terra_nua';
 import { smoothstep } from '../src/sim/mapa/ruido';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { porteDaSerra } from '../src/sim/mapa/zonas_serra';
@@ -189,8 +190,8 @@ describe('a grama da beira por ponto', () => {
       if (!ref) continue;
       const nova = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO), alta = campoGramaAlta(SEMENTE_MUNDO);
       // R27: a grama alta soma ao fator da margem, menos onde a margem encurta a grama; na serra vale ainda o porte das zonas.
-      // LC5: na mata o capim comum tem o porte da zona; o alto e o da margem, o deles.
-      const naZona = (k: number, x: number, z: number): number => (k <= 0.45 ? k : Math.max(0.45, k * porteDaSerra(x, z, SEMENTE_MUNDO) * (1 + (porteNaMata(x, z, SEMENTE_MUNDO) - 1) * (1 - smoothstep(1, 1.3, k)))));
+      // LC5: na mata o capim comum tem o porte da zona; o alto e o da margem, o deles. LC5b: rente à terra nua, baixo.
+      const naZona = (k: number, x: number, z: number): number => (k <= 0.45 ? k : Math.max(0.45, k * porteDaSerra(x, z, SEMENTE_MUNDO) * baixaNaMargem(x, z, SEMENTE_MUNDO) * (1 + (porteNaMata(x, z, SEMENTE_MUNDO) - 1) * (1 - smoothstep(1, 1.3, k)))));
       const esperado = (x: number, z: number): number => { const k = ref.crescer(x, z); return naZona(k < 1 ? k : Math.max(k, alta(x, z)), x, z); };
       expect(nova.lidos()).toBe(0);
       let naBeira = 0;

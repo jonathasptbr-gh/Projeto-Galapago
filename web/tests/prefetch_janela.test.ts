@@ -296,7 +296,8 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     // beira: matrizes, tons e cortes, desde a L2.1 a extensão real e o
     // retângulo dos trechos, e desde a R5b o nível da água do junco, e desde
     // o B40 a faixa do junco na água, só no chunk que a tem; e os 4 das
-    // folhas no chão (R32), onde há árvore que as perde); depois as
+    // folhas no chão (R32), onde há árvore que as perde, e os 2 do que está
+    // solto na terra nua (LC5b)); depois as
     // margens d'água e os chunks do mapa. Cada buffer uma vez só (a
     // transferência recusa repetidos).
     expect(buffers).not.toContain(dados.mapa.pesos.buffer);
@@ -310,7 +311,9 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
       expect(buffersDoLote(g.lote)).toEqual(expect.arrayContaining([matrizes, porCartao, cortes, alturas].map((a) => a.buffer)));
       for (const a of [matrizes, porCartao, cortes, alturas]) expect(daGrama).toContain(a.buffer);
     }
-    expect(daGrama.length).toBeLessThanOrEqual(25 * 15 + 4 * comFolhas.length);
+    const comTerra = dados.gramaChunks.filter((g) => g.lote.terra);
+    for (const g of comTerra) expect(buffersDoLote(g.lote)).toEqual(expect.arrayContaining([g.lote.terra!.matrizes.buffer, g.lote.terra!.dados.buffer]));
+    expect(daGrama.length).toBeLessThanOrEqual(25 * 15 + 4 * comFolhas.length + 2 * comTerra.length);
     const inicioGrama = buffers.indexOf(daGrama[0]);
     expect(inicioGrama).toBeGreaterThanOrEqual(0);
     expect(buffers.slice(inicioGrama, inicioGrama + daGrama.length)).toEqual(daGrama);

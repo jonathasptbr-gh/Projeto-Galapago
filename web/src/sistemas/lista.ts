@@ -16,6 +16,7 @@ import { criarInteracao } from './interacao';
 import { criarNoAr } from './no_ar';
 import { criarPegadas } from './pegadas';
 import { criarSilhueta } from './silhueta';
+import { criarTerraSolta } from './terra_solta';
 import { criarVento } from './vento';
 import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 
@@ -32,10 +33,11 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const fogo = criarFogo(jogo);
   const corte = criarCorte(jogo);
   const noAr = criarNoAr(jogo);
+  const terraSolta = criarTerraSolta(jogo);
   const chama = criarChama(jogo);
-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr };
+  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr, terraSolta };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr, chama];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, noAr, terraSolta, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -108,6 +110,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.flora.passagem(q);
     r.montanha.pedras(q, dela);
     r.flora.folhasDoChao(q);
+    terraSolta.passo(q, dela, ar);
     pegadas.passo(q, dela);
     fase(F.pegadas);
     r.clima.particulas(q, hora);

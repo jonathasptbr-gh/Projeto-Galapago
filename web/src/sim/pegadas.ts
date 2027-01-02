@@ -544,6 +544,12 @@ export class Pegadas {
 export const lamaEntra = (beira: number): number => 1 - smoothstep(0.05, 0.2, (beira - 1) * 2);
 
 /**
+ * B99: quanto da lama da chuva a pata encontra onde há gramado (0..1): nenhuma entre os fios, e toda na terra nua
+ * (`mapa/terra_nua`), que só ela marca. A conta de `relevoMarcada` da casca, com a marca cheia.
+ */
+export const lamaNoGramado = (gramado: number, terra: number): number => 1 - gramado * (1 - smoothstep(0.4, 0.9, terra * gramado));
+
+/**
  * Lama da beira num ponto, a MESMA conta da casca (`relevo_view.relevoLamaBeira`
  * e `lamaBordaBeira`) com o ruído da borda no meio (mancha 0,5, borda 0):
  * `beira` é o atributo `beiraAgua` (0 seco, 1 na linha d'água, >1 sob a

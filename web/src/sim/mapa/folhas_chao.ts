@@ -70,6 +70,11 @@ const PERTO_DA_BEIRA = 1;
 const FORA_DA_COVA = 0.31;
 const S_FOLHA = 73019;
 
+/** LC5b: a folha da terra nua, que é pouca e está lá o ano todo: candidatas por célula, a chance de cada uma e quanto (u) ela fica sobre a terra. */
+const DA_TERRA = { vagas: 7, chance: 0.34, sobre: [0.012, 0.035] } as const;
+/** O `quando` da folha que já estava no chão. */
+export const SEMPRE_NO_CHAO = -1;
+
 /** O inverso da rampa suave de `desfolhaGradual`: em que parte da janela a fração `u` já caiu. */
 const inversaDaRampa = (u: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * u) / 3);
 
@@ -88,13 +93,13 @@ export const alcanceDaFolha = (r: number): number => Math.min(r * ALCANCE.raios,
  * As folhas do chunk `(cx, cz)`; `null` onde nenhuma árvore perto as perde.
  * `arvores`: as do chunk e as de até `ALCANCE_FOLHAS` u em volta. `semGrama`:
  * a cova da árvore caída, onde a peça ficaria no ar. `moitas`: onde a folha
- * se amontoa além do tronco.
+ * se amontoa além do tronco. `terra`: quanto (0..1) do ponto é terra nua, que guarda umas folhas o ano todo.
  * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
 export function* folhasDoChunkAosPoucos(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
   arvores: readonly ArvoreMapa[], crateras: readonly EdicaoRelevo[] = [],
-  semGrama?: (x: number, z: number, folga: number) => boolean, moitas: ReadonlyArray<{ x: number; z: number }> = [],
+  semGrama?: (x: number, z: number, folga: number) => boolean, moitas: ReadonlyArray<{ x: number; z: number }> = [], terra?: (x: number, z: number) => number,
 ): AosPoucos<LoteFolhas | null> {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
   const fontes = arvores
@@ -159,6 +164,20 @@ export function* folhasDoChunkAosPoucos(
         const matriz: number[] = [];
         matrizDeitada(matriz, px, y + sobre, pz, h(7) * Math.PI * 2, lado, 1, lado, gx + (h(8) - 0.5) * 2 * TOMBA_FOLHA, gz + (h(9) - 0.5) * 2 * TOMBA_FOLHA);
         daqui.push({ quando: quandoCai(dona, h(10)), matriz, desenho: dona.indice * PUNHADOS + qual, sobre });
+        baixo = Math.min(baixo, y);
+        alto = Math.max(alto, y);
+      }
+      if (!terra) continue;
+      for (let q = 0; q < DA_TERRA.vagas; q++) {
+        const h = (s: number): number => hash2(x, z, S_FOLHA + 2003 + q * 23 + s), px = x + h(0), pz = z + h(1);
+        if (h(2) >= DA_TERRA.chance * smoothstep(0.3, 0.7, terra(px, pz))) continue;
+        const dona = arvoreDaFolha(perto, px, pz, 0.15 * h(3), h(4), 1);
+        if (!dona || (temAgua && naAgua(px, pz)) || (crateras.length && fundoDeCratera(crateras, px, pz))) continue;
+        const qual = Math.floor(h(11) * PUNHADOS), lado = naFaixa(COMPRIDA, h(5) ** 1.6) / (2 * MEIA_NA_CELULA[GRUPINHOS[qual]]), [gx, gz] = encosta(px, pz);
+        if (semGrama?.(px, pz, Math.max(FORA_DA_COVA, lado / 2))) continue;
+        const sobre = naFaixa(DA_TERRA.sobre, h(6)), y = chao(px, pz), matriz: number[] = [];
+        matrizDeitada(matriz, px, y + sobre, pz, h(7) * Math.PI * 2, lado, 1, lado, gx + (h(8) - 0.5) * 0.3, gz + (h(9) - 0.5) * 0.3);
+        daqui.push({ quando: SEMPRE_NO_CHAO, matriz, desenho: dona.indice * PUNHADOS + qual, sobre });
         baixo = Math.min(baixo, y);
         alto = Math.max(alto, y);
       }

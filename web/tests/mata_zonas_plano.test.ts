@@ -10,7 +10,7 @@ import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { TAMANHO_CHUNK, florestaLonga } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { lugarEm } from '../src/sim/mapa/lugar_planta';
-import { MATA_ZONAS, marcosNaArea, motivosNaArea, terraDaTrilha, tomNaMata, trilhaLimpa, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { MATA_ZONAS, SEM_FIO, marcosNaArea, motivosNaArea, terraDaTrilha, tomNaMata, trilhaLimpa, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela } from '../src/sim/mapa/preparo';
@@ -20,6 +20,7 @@ import superficieJson from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
 import { arbustosDoChunk } from '../src/sim/mapa/mancha_contato';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { tufoNaTerra } from '../src/sim/mapa/terra_nua';
 import { comBiomasRelevo, geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
 import { floraDoJogo } from './apoio/flora';
 import { compilar } from './apoio/shader';
@@ -113,7 +114,7 @@ describe('as zonas no que o jogo desenha', () => {
     expect(vistas).toBeGreaterThan(5);
   }, 60_000);
 
-  it('a grama da clareira tem mais flor, a da sombra é mais baixa, só a terra da trilha não tem fio e a luz da clareira chega à planta', () => {
+  it('a grama da clareira tem mais flor, a da sombra é mais baixa, a terra da trilha só tem fio solto e a luz da clareira chega à planta', () => {
     const s = 42, [x, z] = janelasDeMata(s, 1)[0], ns = motivosNaArea(x + 16, z + 16, x + 64, z + 64, s).slice(0, 3), n = ns[0];
     const chunks = ns.map((q): [number, number] => [Math.floor(q.x / TAMANHO_CHUNK), Math.floor(q.z / TAMANHO_CHUNK)]);
     expect(ns.length).toBeGreaterThan(1);
@@ -121,17 +122,23 @@ describe('as zonas no que o jogo desenha', () => {
       MATA_ZONAS.ligada = on;
       const lotes = prepararJanela(x, z, s, chunks, [], undefined, {}).gramaChunks!.map((d) => d.lote);
       MATA_ZONAS.ligada = true;
-      let sombra = 0, qt = 0, naTerra = 0, foraDaTerra = 0;
+      let sombra = 0, qt = 0, naTerra = 0, foraDaTerra = 0, carpete = 0, foraDaMoitinha = 0, altoNaTerra = 0;
+      for (const l of lotes) for (let i = 0; i < l.cartoes; i++) if (terraDaTrilha(l.matrizesCartoes[16 * i + 12], l.matrizesCartoes[16 * i + 14], s) > SEM_FIO[1]) carpete++;
       for (const l of lotes) for (let i = 0; i < l.tufos; i++) {
         const m = l.matrizesTufos, a = m[16 * i + 12], b = m[16 * i + 14], terra = terraDaTrilha(a, b, s);
-        if (terra > 0.62) naTerra++; else if (terra < 0.2) foraDaTerra++;
-        if (zonaEm(a, b, s).luz < 0.05) { sombra += Math.hypot(m[16 * i + 4], m[16 * i + 5], m[16 * i + 6]); qt++; }
+        const alto = Math.hypot(m[16 * i + 4], m[16 * i + 5], m[16 * i + 6]);
+        if (terra > SEM_FIO[1]) { naTerra++; altoNaTerra += alto; if (!tufoNaTerra(a, b, s)) foraDaMoitinha++; } else if (terra < 0.2) foraDaTerra++;
+        if (zonaEm(a, b, s).luz < 0.05) { sombra += alto; qt++; }
       }
-      return { flores: lotes.reduce((t, l) => t + l.flores, 0), naTerra, foraDaTerra, alto: sombra / qt };
+      return { flores: lotes.reduce((t, l) => t + l.flores, 0), naTerra, foraDaTerra, carpete, foraDaMoitinha, altoNaTerra: altoNaTerra / naTerra, alto: sombra / qt };
     });
     expect(hoje.naTerra).toBeGreaterThan(50);
-    expect(zonas.naTerra).toBe(0);
-    expect(zonas.foraDaTerra).toBe(hoje.foraDaTerra);
+    // Na terra da trilha o carpete acaba: só fio solto, em moitinhas, mais baixo que o do gramado.
+    expect(hoje.carpete).toBeGreaterThan(50);
+    expect(zonas.carpete).toBeLessThan(0.02 * hoje.carpete);
+    expect(zonas.foraDaMoitinha).toBe(0);
+    expect(zonas.altoNaTerra).toBeLessThan(0.7 * hoje.altoNaTerra);
+    expect(Math.abs(zonas.foraDaTerra - hoje.foraDaTerra)).toBeLessThan(0.01 * hoje.foraDaTerra);
     expect(zonas.flores).toBeGreaterThan(1.3 * hoje.flores);
     expect(zonas.alto).toBeLessThan(0.9 * hoje.alto);
     expect(lugarEm(n.x, n.z, 'floresta', s).sombra).toBeLessThan(0.2);

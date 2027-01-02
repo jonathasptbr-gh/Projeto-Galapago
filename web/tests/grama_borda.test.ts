@@ -13,7 +13,6 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gramaNaSerra, serraEm, serraVazia } from '../src/sim/mapa/serra';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { gramaNaTrilha } from '../src/sim/mapa/mata_zonas';
 import { crescerDaGramaNaArea, gramaDaCena, gramaDesenhada, type CrescerDaGrama } from '../src/sim/mapa/regra_grama';
 
 const SEMENTES = [42, 7, 2024];
@@ -150,20 +149,25 @@ describe('a borda do lote', () => {
     expect(naIlha).toBe(0);
   });
 
-  it('a trilha de bicho não muda o solto fora da terra dela com o gramado por perto, e o painel se desfaz também na beira dela', () => {
-    const terra = (z: number): boolean => z > 20 && z < 22, fator = (x: number): number => (x < 12 ? 1 : 0), trilha = (_x: number, z: number): number => (terra(z) ? 0 : 1);
-    const sem = lote(), com = lote({ pertoDaAgua: (x, z) => fator(x) * trilha(x, z), linhaDaBeira: { fator, trilha }, soltaNaBeira: (_x, z) => !terra(z) });
-    const soltos = (l: typeof sem): string[] => Array.from({ length: l.tufos }, (_, i) => [l.matrizesTufos[i * 16 + 12], l.matrizesTufos[i * 16 + 14]])
-      .filter(([x, z]) => x > 12.15 && !terra(z)).map(([x, z]) => `${x},${z}`).sort();
-    expect(soltos(sem).length).toBeGreaterThan(300);
-    // Nem na travessia da água: só o tufo cuja casa cai na terra (até 0,1 u) sai com ela.
-    const tem = new Set(soltos(com)), faltam = soltos(sem).filter((s) => !tem.has(s)).map((s) => Number(s.split(',')[1]));
-    expect(tem.size).toBeLessThanOrEqual(soltos(sem).length);
-    expect(faltam.filter((z) => z < 19.9 || z > 22.1)).toEqual([]);
+  it('a terra da trilha tem a borda da beira: o painel se desfaz nela e tufos soltos a invadem, e longe dela nada muda', () => {
+    const terra = (z: number): boolean => z > 18 && z < 22, fator = (x: number): number => (x < 12 ? 1 : 0);
+    const sem = lote(), com = lote({ pertoDaAgua: (x, z) => (terra(z) ? 0 : fator(x)), acabaPerto: (x, z) => Math.abs(x - 12) < 3 || Math.abs(z - 20) < 4 });
+    const pes = (m: Float32Array, n: number, f: (x: number, z: number) => boolean): string[] => Array.from({ length: n }, (_, i) => Array.from(m.subarray(i * 16, i * 16 + 16)))
+      .filter((p) => f(p[12], p[14])).map(String).sort();
+    // Onde a grama não acaba por perto, cerda, painel e solto são os mesmos, um a um.
+    const longe = (_x: number, z: number): boolean => z < 15 || z > 25;
+    expect(pes(com.matrizesTufos, com.tufos, longe)).toEqual(pes(sem.matrizesTufos, sem.tufos, longe));
+    expect(pes(com.matrizesCartoes, com.cartoes, longe)).toEqual(pes(sem.matrizesCartoes, sem.cartoes, longe));
+    // Terra adentro: mais ralo quanto mais longe da grama, e o meio fica nu.
+    const fundo = (de: number, ate: number): number => pes(com.matrizesTufos, com.tufos, (x, z) => x < 10 && terra(z) && Math.min(z - 18, 22 - z) >= de && Math.min(z - 18, 22 - z) < ate).length;
+    expect(fundo(0.1, 0.5)).toBeGreaterThan(20);
+    expect(fundo(0.5, 1)).toBeGreaterThan(0);
+    expect(fundo(0.5, 1)).toBeLessThan(fundo(0.1, 0.5));
+    expect(fundo(1.5, 3)).toBe(0);
     let paineis = 0, tombam = 0;
     for (let o = 0; o < com.cartoes * 16; o += 16) {
       const x = com.matrizesCartoes[o + 12], z = com.matrizesCartoes[o + 14];
-      if (x < 9.5 || x > 10.5 || Math.min(Math.abs(z - 20), Math.abs(z - 22)) > 0.3) continue;
+      if (x > 8 || Math.min(Math.abs(z - 18), Math.abs(z - 22)) > 0.3) continue;
       paineis++;
       if (com.peNaLama!.has(chaveDoPe(x, z))) tombam++;
     }
@@ -231,7 +235,6 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
       // A cor 0,8 no pé é a do fio solto sobre a lama.
       if (Math.abs(p.pe - 0.8) < 1e-6) {
         soltos++;
-        expect(gramaNaTrilha(p.x, p.z, semente), 'na trilha de bicho').toBeGreaterThan(0.7);
         const longe = -aguaComBordaEm(p.x, p.z, semente).borda;
         if (longe < AVANCO_MAX) expect(longe - Math.max(0, ondaAltaEm(p.x, p.z, semente, baseJogo)), `sob a crista da onda em ${p.x},${p.z}`).toBeGreaterThan(0);
         if (gramaDaCena(() => area).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;

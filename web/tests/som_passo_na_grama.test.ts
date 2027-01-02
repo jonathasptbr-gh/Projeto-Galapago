@@ -6,6 +6,7 @@ import { crescerDaGramaNaArea, gramaDesenhada } from '../src/sim/mapa/regra_gram
 import { gerarJanela, indicePesoJanela } from '../src/sim/mapa/janela';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pisoDaMata } from '../src/sim/mapa/mata_zonas';
+import { terraNua } from '../src/sim/mapa/terra_nua';
 import { escolherPasso, type TipoPasso } from '../src/sim/som';
 
 const L = DEFS_SOM.passos.limiar;
@@ -35,6 +36,8 @@ function passosNaJanela(ox: number, oz: number, s: number, vao = 1.1) {
   for (let z = cz * 16 + inicio; z < cz * 16 + 15; z += vao) for (let x = cx * 16 + inicio; x < cx * 16 + 15; x += vao) {
     const i = Math.floor(x), k = Math.floor(z);
     if (m.celulas[k - oz][i - ox] === '~') continue;
+    // No miolo da terra da trilha o fio é solto e raro: pisa-se a terra entre eles (LC5b).
+    if (terraNua(x, z, s) > 0.9) continue;
     let n = 0, emVolta = 0;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const [fx, fz] of fios.get(`${i + a},${k + b}`) ?? []) {
       const d = Math.hypot(fx - x, fz - z);

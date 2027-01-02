@@ -249,7 +249,8 @@ describe('estilo da grama por instância', () => {
           // LC10: quem some é decidido pela faixa rala, que nunca passa da do chão.
           const r = estiloRala(x, z, PARAMS);
           expect(r).toBeLessThanOrEqual(t);
-          const s = t > 0 ? estiloSome(x, z, r) : 0;
+          // LC5b: a planta da borda, que avança pela terra, fica.
+          const daBorda = a.peNaLama?.get(chaveDoPe(x, z)), s = t > 0 && daBorda === undefined ? estiloSome(x, z, r) : 0;
           const tFma = fma.terra([x, z], PARAMS.terraEscala, PARAMS.terraLimiar);
           if (fma.some([x, z], tFma) !== estiloSome(x, z, t)) trocasFma++;
           const q = estiloQuente(x, z, PARAMS);
@@ -267,8 +268,8 @@ describe('estilo da grama por instância', () => {
           let certa = j >= cb[sb] && j < cb[sb + 1] && Object.is(eb[j * PASSO_ESTILO], Math.fround(noLugar(q, x, z))) && Object.is(eb[j * PASSO_ESTILO + 2], Math.fround(estiloCampo(x, z)));
           // Na beira da trilha e na da água a terra vai negativa: o pé leva a cor dela, e o fio não encurta.
           const terra = eb[j * PASSO_ESTILO + 1];
-          const naLama = a.peNaLama?.get(chaveDoPe(x, z)) ?? 0;
-          certa &&= terra < 0 ? -terra > t && (terraDaTrilha(x, z, 42) > 0.1 || Math.abs(naLama + terra) < 1e-6) : Object.is(terra, t) && naLama <= t;
+          const naLama = daBorda ?? 0;
+          certa &&= daBorda !== undefined || terra < 0 ? -terra >= naLama - 1e-6 && (terraDaTrilha(x, z, 42) > 0.1 || Math.abs(naLama + terra) < 1e-6) : Object.is(terra, t);
           for (let e = 0; e < 16; e++) certa &&= Object.is(mb[j * 16 + e], ma[i * 16 + e]);
           if (!certa) {
             erradas++;
@@ -430,7 +431,7 @@ describe('o tom do lugar no piso', () => {
       const [{ lote: l }] = gramaDosChunks([[Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK)]], s, undefined, undefined, PARAMS);
       for (const [m, e] of [[l.matrizesCartoes, l.estiloCartoes!], [l.matrizesTufos, l.estiloTufos!]]) for (let i = 0; i * PASSO_ESTILO < e.length; i++) {
         const terra = terraDaTrilha(m[16 * i + 12], m[16 * i + 14], s), pe = e[i * PASSO_ESTILO + 1];
-        if (terra < 0.1) { longe++; expect(pe).toBeGreaterThanOrEqual(0); }
+        if (terra < 0.1 && !l.peNaLama?.has(chaveDoPe(m[16 * i + 12], m[16 * i + 14]))) { longe++; expect(pe).toBeGreaterThanOrEqual(0); }
         else if (terra > 0.3 && pe < -0.2) naBeira++;
       }
     }
