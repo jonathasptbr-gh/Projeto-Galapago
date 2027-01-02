@@ -47,7 +47,7 @@ const profundidade = (p: Vec2): number => {
 interface Volta { eventos: string[]; passou: boolean; maxProf: number; maxLateral: number; perto: number }
 
 /** Anda o traço `pts` (m) até o fim; mede a água onde ela pisa e o desvio lateral do eixo no rio. */
-function andar(m: Mundo, c: Corpo, pts: Vec2[], log: Colisor, seg = 14): Volta {
+function andar(m: Mundo, c: Corpo, pts: Vec2[], log: Colisor, seg = 14, corre = false): Volta {
   const rota: Vec2[] = [];
   let ant = c.pos;
   for (const p of pts) {
@@ -56,6 +56,7 @@ function andar(m: Mundo, c: Corpo, pts: Vec2[], log: Colisor, seg = 14): Volta {
     ant = q;
   }
   c.comandar({ acao: 'mover', pontos: rota }, m, []);
+  if (corre) c.comandar({ acao: 'segurar' }, m, []);
   const eventos: string[] = [];
   let maxProf = 0, maxLateral = 0, perto = Infinity, t = 0;
   while (c.emRota() && t < seg) {
@@ -159,12 +160,12 @@ describe('a ponte no corpo', () => {
     expect(c.pos.y).toBeGreaterThan(6.5 * PX);
   });
 
-  it('traço cruzando a ponte: pula (ou contorna), como o obstáculo comum, sem subir', () => {
+  it('traço cruzando a ponte: correndo pula, como o obstáculo comum, sem subir', () => {
     const m = mapa();
     const log = tronco(true, { x: 10, z: -1 }, { x: 10, z: 10 });
     colisoresDe(m).definir('flora', [log]);
     const c = corpo(v2(4 * PX, 4.5 * PX));
-    const r = andar(m, c, [v2(18, 4.5)], log);
+    const r = andar(m, c, [v2(18, 4.5)], log, 14, true);
     expect(r.passou).toBe(true);
     expect(r.eventos).not.toContain('ponte:sobe');
     expect(r.eventos).toContain('pulo:obstaculo:tronco');

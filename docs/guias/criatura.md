@@ -189,7 +189,7 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 
 ## Contato e pulo automático (R7)
 
-Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atracao_travessia.ts`
+Arquivos: `sim/contato.ts`, `sim/encostar.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atracao_travessia.ts`
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados por ele, então um corpo da metade do tamanho pula metade; hoje só há o adulto. Só `esquece_lado_m`, `rodeia_m`, `desiste_volta_m` e os `ponte_*` valem em metros para todos.
 
@@ -201,10 +201,12 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 |---|---|
 | mais baixo que `passa_por_cima_m` | pisa por cima |
 | árvore, ou estreito visto do caminho | contorna |
-| baixo e largo, com caminho e pouso livres | pula sozinha |
+| baixo e largo, com caminho e pouso livres | pula sozinha; o tronco e a pedra solta, só correndo |
 | alto e largo | contorna se der; senão para com a rota guardada, e o bote passa |
 
-- **Tronco caído:** ela só o pula se o traço o cruza (`_cruzaTronco`), no ponto baixo para o porte; senão, vai pela ponta ou pela frente das raízes, na volta mais curta (`_voltaDoTronco`). Ao longo dele, segue ao lado; no canto com as raízes, rodeia por elas.
+- **Andando, encosta para pegar** (operador): o tronco caído e a pedra solta (`sePega`) ela só pula correndo, ou no embalo do fim da corrida (`cauda_s`).
+  O caminho que acaba neles a deixa encostada, de frente (quem [carrega](golpes.md), também no mais baixo que a pata); o que os cruza dá a volta mais curta. No joystick, de frente ela para encostada; de raspão (`deRaspao`), desliza. A pedra fixa ela pula sempre.
+- **Tronco caído, correndo:** ela só o pula se o traço o cruza (`_cruzaTronco`), no ponto baixo para o porte; senão, vai pela ponta ou pela frente das raízes, na volta mais curta (`_voltaDoTronco`). Ao longo dele, segue ao lado; no canto com as raízes, rodeia por elas.
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
   - O pouso se escolhe na decolagem (`_mirarPouso`), e ela voa reto até ele, na velocidade que tinha: ao lugar mais longe que alcança e em que cabe, virando para o traço (`PULO_VIRA`). Se só cabe perto, o arco encurta. Traço e tiro pedidos no ar esperam o chão.
 - **Pulo da encosta** (`_tentarPuloEncosta`, `pular.encosta`): correndo barranco acima, ela sobe em saltos curtos, só onde são mais rápidos que a corrida que a [encosta](mundo.md#andar-no-relevo) freia (acima de ~43°). Vale no teclado. A quina ao lado de um traço livre se contorna (`aoLado`).
@@ -223,7 +225,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
   Derrubada, a rota só volta às pedras depois de ela sair em terra; o bote volta na hora.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › **MATA**; e2e `montanha`; `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`, `travessia_pedras`, `subida_que_parece_dar`, `pulo_cai_onde_mirou` e `quina_da_falesia`.
+**Conferir:** ⚙ › TELEPORTE › **MATA**; e2e `montanha`; `anda_e_encosta`, `contato_obstaculos`, `caida_ponte`, `esbarrao`, `esbarrao_so_de_frente`, `pedra_alta_no_caminho`, `rota_mata_fechada`, `saida_rota`, `contato_raizes`,
+  `travessia_pedras`, `subida_que_parece_dar`, `pulo_cai_onde_mirou`, `quina_da_falesia`.
 
 **Armadilhas:**
 

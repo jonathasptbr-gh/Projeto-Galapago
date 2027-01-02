@@ -93,6 +93,8 @@ const INVESTE = 0.6, CHEGA_S = 0.04, TOCA_M = 0.08;
 const INVESTE_DE_FRENTE = 0.9, VIRA_S = 0.8;
 /** Mais perto que isto (m) do meio dela, o alvo não tem lado: ela não se vira. */
 const DEBAIXO_M = 0.3;
+/** O que não se leva de um bote ela ainda encara a isto (m), e recua até a boca chegar nele. */
+const ENCARA_M = 0.1;
 /** O raio do bicho tem folga para a mordida: o corpo que se vê é esta parte dele. */
 const NO_BICHO = 0.3;
 /** Os alvos grandes se procuram com esta folga (m) a mais. */
@@ -266,7 +268,7 @@ export class Golpes {
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
     const { alvo, ela } = this;
-    if (!this.curso || this.bateu || !ela || !(ela.parado || this.finca) || !alvo || Math.hypot(alvo.pos.x - ela.x, alvo.pos.y - ela.z) < DEBAIXO_M) return false;
+    if (!this.curso || this.bateu || !ela || !(ela.parado || this.finca) || !alvo || Math.hypot(alvo.pos.x - ela.x, alvo.pos.y - ela.z) < (this.pesado ? ENCARA_M : DEBAIXO_M)) return false;
     saida.x = alvo.pos.x - ela.x;
     saida.y = alvo.pos.y - ela.z;
     return true;
