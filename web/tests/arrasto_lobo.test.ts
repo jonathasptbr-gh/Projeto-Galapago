@@ -15,10 +15,10 @@ let flora: ReturnType<typeof criarFloraDeTeste>, lobo: GLTF;
 beforeAll(async () => { flora = criarFloraDeTeste(floraDoJogo()); lobo = await lerLobo(); });
 
 /** Ele diante do que pesa `kg`, num chão ondulado, e a mordida até a boca o ter (ou o soltar). */
-function morder(r: Rng, qual: 'pedra' | 'tronco', kg: number, { relevo = 0.25, arvores = 0, parte }: { relevo?: number; arvores?: number; parte?: readonly [number, number] } = {}) {
+function morder(r: Rng, qual: 'pedra' | 'tronco', kg: number, { relevo = 0.25, arvores = 0, parede = [], parte }: { relevo?: number; arvores?: number; parede?: { x: number; z: number; raio: number; altura: number }[]; parte?: readonly [number, number] } = {}) {
   const fase = r.range(0, 6), chao = (x: number, z: number): number => relevo * (Math.sin(x * 0.6 + fase) + Math.cos(z * 0.5)), rumo = r.range(0, 6.28), d = r.range(0.8, 1.3), la = { ...ALI, y: chao(ALI.x, ALI.z) };
   const em = Array.from({ length: arvores }, () => { const b = r.range(0, 6.28), q = r.range(4, 9); return { x: ALI.x + q * Math.cos(b), z: ALI.z + q * Math.sin(b), raio: 0.2, altura: 8 }; });
-  const p = criarPalcoDoLobo(flora, lobo, { ...(qual === 'pedra' ? { soltas: [pedraDe(r, kg, la)] } : { troncos: [troncoDe(r, kg, la, parte)] }), chao, rumo, arvores: em, de: { x: ALI.x - Math.cos(rumo) * d, z: ALI.z - Math.sin(rumo) * d } });
+  const p = criarPalcoDoLobo(flora, lobo, { ...(qual === 'pedra' ? { soltas: [pedraDe(r, kg, la)] } : { troncos: [troncoDe(r, kg, la, parte)] }), chao, rumo, arvores: [...em, ...parede], de: { x: ALI.x - Math.cos(rumo) * d, z: ALI.z - Math.sin(rumo) * d } });
   for (let i = 0; i < 20; i++) p.quadro();
   p.corpo.golpear(ALI);
   let n = 0;
@@ -72,6 +72,39 @@ describe('o lobo arrasta de costas', () => {
       }
       expect(girou - Math.abs(ao), `${graus}: vai e volta (rad)`).toBeLessThan(0.15);
       expect(Math.hypot(corpo.golpes.puxada!.x - de.x, corpo.golpes.puxada!.z - de.z), `${graus}`).toBeGreaterThan(2.5);
+    }
+  });
+
+  it.each(SEMENTES)('pego em qualquer parte, no fim ele está de costas para onde vai, também pelo caminho tocado; semente %i', (s) => {
+    const girou = (era: { x: number; y: number }, e: { x: number; y: number }): number => Math.abs(Math.atan2(era.x * e.y - era.y * e.x, era.x * e.x + era.y * e.y));
+    for (const graus of [90, 120, 150, 180, -120, -150]) for (const parte of [[0.02, 0.06], [0.2, 0.3]] as const) for (const tocado of [false, true]) {
+      const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte }), { corpo } = p, como = `${graus} ${parte[0]} ${tocado}`;
+      for (let i = 0; i < 25; i++) p.quadro();
+      if (!corpo.golpes.arrasta) continue;
+      const rumo = Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x) + (graus * Math.PI) / 180, de = { ...corpo.pos }, para = { x: Math.cos(rumo), y: Math.sin(rumo) };
+      if (tocado) p.m.comandos.seguir([de, { x: de.x + para.x * 32 * 6, y: de.y + para.y * 32 * 6 }]);
+      let volta = 0, era = corpo.olhar, n = 0;
+      for (; n < 480 && (!tocado || corpo.emRota()); n++) { p.quadro(tocado ? null : rumo); volta += girou(era, corpo.olhar); era = corpo.olhar; }
+      // O giro de uma vez só, com o que o caminho tocado corrige no fim.
+      expect(volta, como).toBeLessThan(tocado ? 6 : 4.2);
+      if (tocado) expect(Math.hypot(corpo.pos.x - de.x - para.x * 192, corpo.pos.y - de.y - para.y * 192) / 32, como).toBeLessThan(0.3);
+      else expect(girou(corpo.olhar, { x: -para.x, y: -para.y }), como).toBeLessThan(0.1);
+    }
+  });
+  it.each(SEMENTES)('com uma parede de troncos atrás, ele não fica andando parado; semente %i', (s) => {
+    const agarrar = (parede: { x: number; z: number; raio: number; altura: number }[]) => { const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte: [0.02, 0.06], parede }); for (let i = 0; i < 25; i++) p.quadro(); return p; };
+    const livre = agarrar([]), o = livre.corpo.olhar, em = livre.aqui(), parede = Array.from({ length: 9 }, (_, k) => ({ x: em.x - o.x * 1.2 - o.y * (k - 4) * 0.5, z: em.z - o.y * 1.2 + o.x * (k - 4) * 0.5, raio: 0.3, altura: 8 }));
+    for (const graus of [140, 150, 180, -140, -150]) {
+      const { corpo, quadro } = agarrar(parede);
+      if (!corpo.golpes.arrasta) continue;
+      const rumo = Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x) + (graus * Math.PI) / 180;
+      let parado = 0, era = { ...corpo.pos };
+      for (let i = 0; i < 400 && corpo.golpes.preso; i++) {
+        quadro(rumo);
+        parado = Math.hypot(corpo.pos.x - era.x, corpo.pos.y - era.y) < 0.02 ? parado + 1 : 0;
+        era = { ...corpo.pos };
+        expect(parado, `${graus}`).toBeLessThan(90);
+      }
     }
   });
 

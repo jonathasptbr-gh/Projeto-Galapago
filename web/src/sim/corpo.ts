@@ -48,7 +48,7 @@ import {
   TAU,
   wrapPi,
 } from './vec';
-import { doOutroLado, virarSemCruzar } from './reboque';
+import { varaNoCaminho, virarSemCruzar } from './reboque';
 import { clamp01, Rng, smoothstep } from './rng';
 import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
@@ -291,6 +291,8 @@ export interface GestoDoTiro {
 const VIRA_DE_COSTAS = 4.5, DE_LADO_VAI = 0.12;
 /** Com um reboque na boca, o corpo fica pelo menos a isto (rad) dele, levando e de costas, e sai de cima dele a até isto (rad/s). */
 const AO_LADO_DELE = 0.42, DE_COSTAS_A_ELE = Math.PI / 4, SAI_DE_CIMA = 6;
+/** Arrastando, até quanto (rad) o rumo do outro lado do reboque o faz recuar em vez de dar a volta; e quanto adiante (m), no caminho, ele olha para se virar. */
+const RECUA_ATE = 2.1, RECUA_NA_ROTA = 1, OLHA_ADIANTE_M = 2;
 /** Dando a volta nele, a boca é o pé do giro, e o peso não o prende mais que isto (partes do giro de boca vazia). */
 const VOLTA_NELE = 0.6;
 /** Levando, encostado no reboque à espera de ele se alinhar, anda de lado a esta parte do passo. */
@@ -3234,17 +3236,20 @@ export class Corpo {
     let v = v2(this.pos.x - de.x, this.pos.y - de.y);
     const d = length(v);
     if (d > 1e-4) {
-      // Vira-se já para o rumo pedido: o do passo só chega lá aos poucos, e no meio do caminho o mandaria para o lado errado do reboque.
-      const pede = this._diretaAtiva ? this._direta : mul(v, 1 / d);
-      // O rumo cai rente ao reboque, do lado de lá: ele recua para onde já está de costas, e o reboque gira até o rumo ficar deste lado.
-      if (arrasta && reboque && doOutroLado(olhava, v2(-pede.x, -pede.y), reboque, folga)) {
-        v = v2(-olhava.x * d, -olhava.y * d);
+      const pede = this._rumoPedido(mundo.celulaPx) ?? mul(v, 1 / d), foi = this.pos;
+      // O reboque está entre ele e o rumo: recua para onde já está de costas até o reboque girar. Sem chão para isso, dá a volta.
+      let recua = !!arrasta && !!reboque && varaNoCaminho(olhava, v2(-pede.x, -pede.y), reboque, folga, this.emRota() ? RECUA_NA_ROTA : RECUA_ATE);
+      if (recua) {
+        const para = v2(-olhava.x * d, -olhava.y * d);
         this.pos = de;
-        this.pos = this._rente(v, mundo);
+        this.pos = this._rente(para, mundo);
+        recua = (this.pos.x - de.x) * para.x + (this.pos.y - de.y) * para.y > (d * d) / 2;
+        if (recua) v = para;
+        else this.pos = foi;
       }
       // Preso em alguma coisa, virar-se não o solta: ele anda.
       const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-pede.x, -pede.y) : this.olhar;
-      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta);
+      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta || recua);
       const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
       // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.
       if (reboque && volta > 0) this.pos = this._rente(v2((olhava.x - this._costas.x) * volta, (olhava.y - this._costas.y) * volta), mundo);
@@ -3252,6 +3257,14 @@ export class Corpo {
       this._comoVai = Math.max(1 - solto, menos + (1 - menos) * clamp01(praOnde));
     } else if (arrasta && !this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
     this.olhar = this._costas;
+  }
+
+  /** O rumo que se pede, e não o do passo, que só chega lá aos poucos: o do comando, ou o do caminho um pouco adiante. */
+  private _rumoPedido(px: number): Vec2 | null {
+    if (this._diretaAtiva) return this._direta;
+    if (!this.emRota()) return null;
+    const em = this.rotaT + OLHA_ADIANTE_M * px, sobra = Math.max(0, em - this.totalRota), a = add(this._pontoEmRota(em), mul(this._tangenteEmRota(em), sobra)), v = sub(a, this.pos);
+    return length(v) > 1e-3 ? normalized(v) : null;
   }
 
   /** O caminho longo a levanta, e a direção, depois de andar tanto; no fim ela pousa. */

@@ -10,7 +10,7 @@ import { chaveDe, type CaidaDoPlano } from '../sim/corte';
 import { obstaculosNaAgua } from '../sim/agua_fluidez';
 import { alturaDoEixo, apoiar, apoioDe, bateEm, bateInteira, chaveDoTronco, comoSeVe, degrau, emCimaDe, centroDoTronco, equilibra, erguido, foraDoToco, galhoPerto, itemEm, paredeNaCopa, pesoNaBoca, pontaNoChao, naVara, seguirABoca, seguirDeCostas, temRaizes, troncoSolto, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
 import { anda, empurrar, encosta, escorregar, golpear, type Solta } from '../sim/empurrao';
-import { rebocar } from '../sim/reboque';
+import { lequeDosDois, rebocar } from '../sim/reboque';
 import { medidasDe } from '../sim/animal';
 import { pesDaTouceira } from '../sim/arvore_deitada';
 import { golpesDe } from '../sim/golpes';
@@ -39,8 +39,8 @@ const ASSENTA_S = 0.05, AFLORA_S = 0.02, FICA_S = 0.2, LARGA_M = 1.6;
 const POUSA_S = 0.12;
 /** O pé da cortada, puxado de cima do toco, desce a isto (m/s). */
 const CAI_DO_TOCO_M_S = 1.6;
-/** Quem puxa pela copa fica a isto (rad) ou mais do meio dela, visto da boca. */
-const DA_COPA = 1.4;
+/** Quem puxa pela copa fica a isto (rad) ou mais do meio dela, visto da boca, e a isto do tronco. */
+const DA_COPA = 1.4, DO_TRONCO = 0.6;
 /** O galho da beira da copa que a boca pega está a isto do chão (m). */
 const GALHO_ALTO_M = 0.4;
 /** O mais que os galhos da copa erguem a ponta (subida por metro). */
@@ -289,10 +289,11 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     atras(): (Vec2 & { abre?: number }) | null {
       const chao = naBoca && noChao(naBoca);
       if (!naBoca || chao === null) return null;
-      // Pela copa, o que está diante da boca é ela toda.
+      // Pela copa, o que está diante da boca é ela toda, e o tronco até o pé.
       if (naBoca.pelaCopa && naBoca.arrasta && naBoca.s.copa) {
-        const { vara: o, s: { copa: c }, t, arrasta: { lado } } = naBoca, x = c.x + c.L / 2 - t * o.L, l = Math.hypot(x, lado);
-        if (l > 1e-3) return { x: (o.dx * x + o.dz * lado) / l, y: (o.dz * x - o.dx * lado) / l, abre: DA_COPA };
+        const { vara: o, s: { copa: c }, t, arrasta: { lado } } = naBoca, s = t * o.L;
+        const { meio, abre } = lequeDosDois(Math.atan2(lado, c.x + c.L / 2 - s), DA_COPA, Math.atan2(lado, chao - s), DO_TRONCO), x = Math.cos(meio), z = Math.sin(meio);
+        return { x: o.dx * x + o.dz * z, y: o.dz * x - o.dx * z, abre };
       }
       const { vara: v, t } = naBoca, pra = chao > t * v.L ? 1 : -1;
       return { x: v.dx * pra, y: v.dz * pra };

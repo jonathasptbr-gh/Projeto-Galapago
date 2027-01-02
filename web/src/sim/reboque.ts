@@ -18,10 +18,19 @@ export function rebocar(v: Vara, s: number, o: number, chao: number, boca: { x: 
   return { x: gx + ax * anda - dx * chao, z: gz + az * anda - dz * chao, dx, dz, L: v.L };
 }
 
-/** Arrastando, ele quer ficar de costas para um rumo rente à vara (a menos de `folga`), e está do outro lado dela? Ali só chegaria dando quase a volta toda. */
-export function doOutroLado(olha: Vec2, quer: Vec2, atras: Vec2, folga: number): boolean {
-  const lado = (v: Vec2): number => Math.atan2(v.x * atras.y - v.y * atras.x, -(v.x * atras.x + v.y * atras.y)), q = lado(quer);
-  return Math.abs(q) < folga && q * lado(olha) < 0;
+/** O menor leque (rad) que cobre dois: o de meio `a`, aberto `abreA` para cada lado, e o de meio `b`. */
+export function lequeDosDois(a: number, abreA: number, b: number, abreB: number): { meio: number; abre: number } {
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)), de = Math.min(-abreA, d - abreB), ate = Math.max(abreA, d + abreB);
+  return { meio: a + (de + ate) / 2, abre: (ate - de) / 2 };
+}
+
+/**
+ * Arrastando, quem olha para `olha` e quer olhar para `quer` tem a vara no caminho? Ou o rumo cai rente a ela (a menos de `folga`), ou, até
+ * `passa` da beira em que ele fica, do outro lado dela, aonde só chegaria dando quase a volta toda. Recuando para onde já está de costas, a vara gira e o libera.
+ */
+export function varaNoCaminho(olha: Vec2, quer: Vec2, atras: Vec2, folga: number, passa: number): boolean {
+  const lado = (v: Vec2): number => Math.atan2(v.x * atras.y - v.y * atras.x, -(v.x * atras.x + v.y * atras.y)), a = lado(olha), q = lado(quer);
+  return Math.abs(q) < (a * q < 0 ? passa - folga : folga) && Math.abs(q - a) < Math.PI;
 }
 
 /**
@@ -34,9 +43,9 @@ export function virarSemCruzar(olha: Vec2, quer: Vec2, mais: number, atras: Vec2
   let gira: number, limite = mais;
   if (atras) {
     // Contados do rumo em que o corpo estaria em cima da vara.
-    const nela = Math.atan2(-atras.y, -atras.x), a = de(era, nela), q = de(vai, nela), beira = a < Math.PI ? folga : volta - folga;
+    const nela = Math.atan2(-atras.y, -atras.x), a = de(era, nela), q = de(vai, nela), beira = (b: number): number => (b < Math.PI ? folga : volta - folga);
     const cruza = espera && Math.abs(q - a) > Math.PI;
-    gira = (cruza || q < folga || q > volta - folga ? beira : q) - a;
+    gira = (cruza ? beira(a) : q < folga || q > volta - folga ? beira(espera ? a : q) : q) - a;
     if (a < folga || a > volta - folga) limite = Math.max(mais, sai);
   } else gira = ((de(vai, era) + Math.PI) % volta) - Math.PI;
   const r = era + clamp(gira, -limite, limite);

@@ -142,6 +142,17 @@ describe('pela copa larga', () => {
     }
     expect(andou).toBeGreaterThan(0.5);
   });
+  it.each(SEMENTES)('para qualquer rumo, ele se vira para um lado só e a traz; semente %i', (s) => {
+    for (const graus of [120, 150, 180, -120, -150]) {
+      const { corpo, quadro } = morder(new Rng(s), LEVA * 0.6, [0.9, 1], [], 'Troncos_Carvalho_1', 1.2).p;
+      for (let i = 0; i < 25; i++) quadro();
+      const rumo = Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x) + (graus * Math.PI) / 180, de = { ...corpo.pos };
+      let girou = 0, ao = 0, era = corpo.olhar;
+      for (let i = 0; i < 480; i++) { quadro(rumo); const d = Math.atan2(era.x * corpo.olhar.y - era.y * corpo.olhar.x, era.x * corpo.olhar.x + era.y * corpo.olhar.y); girou += Math.abs(d); ao += d; era = corpo.olhar; }
+      expect(girou - Math.abs(ao), `${graus}: vai e volta`).toBeLessThan(0.15);
+      expect(((corpo.pos.x - de.x) * Math.cos(rumo) + (corpo.pos.y - de.y) * Math.sin(rumo)) / 32, `${graus}: andou`).toBeGreaterThan(0.8);
+    }
+  });
   it.each(SEMENTES)('de dentro da folha também se pega; semente %i', (s) => {
     for (const longe of [0.7, 1.2]) expect(morder(new Rng(s), LEVA * 0.6, [0.8, 1], [], 'Troncos_Carvalho_1', longe).p.corpo.golpes.arrasta, `${longe}`).toBe(true);
   });
