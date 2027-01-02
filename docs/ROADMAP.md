@@ -83,7 +83,7 @@ A ordem sai do teste. O detalhe dos R, no [Estacionamento](#estacionamento).
 
 | # | item | o que entrega |
 |---|------|---------------|
-| R47 | **Água do mundo** | [os rios levam às montanhas](conceito/montanha.md#os-rios-levam-às-montanhas-decidido-pelo-operador), nascente do tamanho do rio, por etapas; R44 |
+| R47 | **Água do mundo** | [os rios levam às montanhas](conceito/montanha.md#os-rios-levam-às-montanhas-decidido-pelo-operador), em cinco etapas; R44 |
 | R49 | **Montanha, o que falta** | quedas à vista da trilha, platôs com plantas e bichos por altura; do [plano](conceito/montanha.md#proposta-de-roadmap), já no jogo a forma, a água e as trilhas de uma por semente, faltam os maciços a mais, a flora alpina, o clima e o abrigo (M8 a M11); vida no cume (LC12). Raro: barranco de 69° (semente 300) |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | GL2 a GL5 | **Mundo frio** ([biomas](conceito/biomas.md)) | nesta ordem: clima pelo lugar, bolsões frios (LC9), mata fria, taiga e turfeira (LC13 a LC15) com a flora por faixa, tundra, gelo, calota infinita, com a precisão longe da origem (DS8) antes |
