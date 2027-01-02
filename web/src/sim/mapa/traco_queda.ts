@@ -34,7 +34,7 @@ export interface TracoDaQueda {
 }
 
 const S = 94111;
-const G = 9.8;
+export const G = 9.8;
 /** Entre que distâncias (u da borda do nível) se procura a quina da laje de onde a água larga, e o passo (u). */
 const QUINA: readonly [number, number] = [0.2, 1];
 const PASSO_DA_QUINA = 0.05;

@@ -20,7 +20,7 @@ const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 /** Deitada, ela amassa o mato: a largura dele, em partes da do lobo de pé, e quanto cresce por metro dela; e onde, em partes do comprimento, do meio à frente. */
 const NINHO = 1.2, NINHO_POR_METRO = 3, AO_LONGO = [-0.36, -0.12, 0.12, 0.36] as const;
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima' | 'corte' | 'troncos' | 'elemento'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima' | 'corte' | 'troncos' | 'pedras' | 'elemento'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** O desenho de cada animal nasce uma vez e fica na cena, à vista só o de agora. */
@@ -106,10 +106,10 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       novo.forca.mundo = {
         arvore: (p) => jogo.corte.tronco(cena(p)),
         derrubar: (p, rumo) => jogo.corte.derrubar(cena(p), rumo.x, rumo.y),
-        solto: (p) => jogo.troncos.solto(cena(p)),
-        versao: () => jogo.troncos.versaoDosSoltos(),
+        solto: (p, tipo) => (tipo === 'pedra' ? jogo.pedras.solta(cena(p)) : jogo.troncos.solto(cena(p))),
+        versao: () => jogo.troncos.versaoDosSoltos() + jogo.pedras.versaoDasSoltas(),
         empurrar: (quem, de, ate, rumo, corre, dt, salvo) => {
-          const la = cena(ate), vai = jogo.troncos.empurrar(quem, cena(de), la, { x: rumo.x, z: rumo.y }, corre, dt, salvo && cena(salvo));
+          const la = cena(ate), daqui = cena(de), para = { x: rumo.x, z: rumo.y }, vai = jogo.pedras.empurrar(quem, daqui, jogo.troncos.empurrar(quem, daqui, la, para, corre, dt, salvo && cena(salvo)), para, corre, dt);
           return vai === la ? ate : emPx(vai);
         },
       };

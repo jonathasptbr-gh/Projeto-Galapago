@@ -18,6 +18,8 @@ export interface Medidas {
   readonly nome: string;
   /** A régua do corpo (1: o lobo adulto): multiplica os limites do contato e do pulo, a fundura do nado, as pernas e o rastro na água. */
   readonly porte: number;
+  /** O peso de quem carrega ou arremessa: dele saem os limites da boca e o quanto a testa joga. */
+  readonly kg?: number;
   /** Os limites do contato que não seguem o porte (m). */
   readonly contato?: Partial<Limites>;
   /** Do chão ao alto dele, ao ponto que a câmera segue e ao que o dedo toca (m). */

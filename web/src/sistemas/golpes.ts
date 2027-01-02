@@ -23,7 +23,7 @@ const SENTE_M = 0.1;
 /** Correndo, quem se desvia vê os bichos a até isto (m); não conta o que está mais alto (m) nem o que nada mais fundo (m): ela passa por baixo ou por cima. */
 const VE_M = 7, BAIXO_M = 0.9, NADA_M = 0.25;
 
-export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
+export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos' | 'pedras'>) {
   /** Reescrita a cada quadro. */
   const ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0, z: 0, alto: 0 }, alcanca };
   const naBoca = new THREE.Vector3();
@@ -34,6 +34,7 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
     if (atinge.includes('bicho')) jogo.fauna.alvos(x, z, raio, barra, visita);
     if (atinge.includes('tronco')) jogo.troncos.alvos(x, z, raio, visita);
     if (atinge.includes('cortado')) jogo.troncos.cortados(x, z, raio, visita);
+    if (atinge.includes('pedra')) jogo.pedras.alvos(x, z, raio, visita);
   };
 
   /** Onde cada bicho estava no último quadro em que ela o viu: daí sai para onde ele vai. */
@@ -80,7 +81,7 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
     if (parede && (Math.abs(dele - dela) > DEGRAU_M || maior - dela > DEGRAU_M)) return false;
     // O tronco é ele mesmo um obstáculo, e o esquilo fica encostado no dele: conta até a beira do alvo.
     const ate = Math.max(0, d - a.raio - 0.1) / (d || 1);
-    return a.tipo === 'tronco' || ate === 0 || !coisaNoMeio(BOCA_PASSA_M + ela.alto, chao.px(x, z), chao.px(x + dx * ate, z + dz * ate));
+    return a.tipo === 'tronco' || a.tipo === 'pedra' || ate === 0 || !coisaNoMeio(BOCA_PASSA_M + ela.alto, chao.px(x, z), chao.px(x + dx * ate, z + dz * ate));
   }
 
   /** A boca do último desenho, levada para onde o corpo aparece agora: o que ela segura não fica para trás. */
@@ -88,6 +89,13 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
     const { corpo } = jogo.criatura, ator = jogo.criatura.ator(), { boca } = ela;
     const visto = corpo.vista(jogo.criatura.sobra() * PASSOS_S);
     jogo.chao.cena(visto, em);
+    // Arrastando, a boca fica à frente do corpo, à distância em que pegou: o que ela arrasta é que vem.
+    if (corpo.golpes.arrasta) {
+      boca.x = em.x + ela.rx * corpo.golpes.bracoDaBoca;
+      boca.z = em.z + ela.rz * corpo.golpes.bracoDaBoca;
+      boca.alto = 0;
+      return;
+    }
     if (ator.boca?.(naBoca)) {
       const { position: raiz, rotation: { y: giro } } = ator.root;
       const dx = naBoca.x - raiz.x, dz = naBoca.z - raiz.z;
@@ -118,9 +126,12 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
       ela.adiante = jogo.criatura.ator().adiante();
       ela.alto = corpo.z / PX;
       ela.parado = !corpo.emDeslocamento() && !corpo.noAr();
+      ela.barrado = corpo.barrado() && (corpo.dirigindo() || corpo.emRota());
       ela.corre = corpo.correndo() && corpo.emDeslocamento();
       ela.bote = corpo.noBote();
       ela.pousou = eventos.includes('bote:pouso');
+      // A nado, o que se arrasta no fundo fica.
+      if (golpes.arrasta && jogo.chao.fundura(em.x, em.z) > jogo.criatura.nado()) golpes.largar();
       if (golpes.preso || golpes.pose) porABoca();
       golpes.passo(dt, corpo.animal, ela, cada);
       if (golpes.encara(dir)) corpo.encarar(dir, dt);

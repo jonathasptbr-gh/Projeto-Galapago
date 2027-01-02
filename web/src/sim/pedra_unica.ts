@@ -61,21 +61,23 @@ export type Pegada = Float64Array;
 export interface Unica extends MalhaPedra { n: number[]; pegada: Pegada; comp: Composicao }
 const guardadas = new Map<string, Unica>();
 
-/** A malha da pedra, guardada: a mesma serve ao desenho e ao que barra. `variante`: 2 × o lugar + a rocha. */
-export function malhaUnica(doLugar: number, variante: number, miuda = false): Unica {
+/** A que saiu do chão tem fundo, a esta altura da malha (u): o que se via dela é igual. */
+export const FUNDO_ARRANCADA = 0.06;
+/** A malha da pedra, guardada: a mesma serve ao desenho e ao que barra. `variante`: 2 × o lugar + a rocha. `arrancada`: fechada por baixo. */
+export function malhaUnica(doLugar: number, variante: number, miuda = false, arrancada = false): Unica {
   const semente = sementeDaForma(doLugar, miuda);
-  const chave = `${semente},${variante},${miuda}`;
+  const chave = `${semente},${variante},${miuda},${arrancada}`;
   let m = guardadas.get(chave);
   if (!m) {
     if (guardadas.size >= 512) guardadas.clear();
-    const feita = fazer(semente, (variante % 2) as 0 | 1, variante >> 1, miuda);
+    const feita = fazer(semente, (variante % 2) as 0 | 1, variante >> 1, miuda, arrancada);
     guardadas.set(chave, m = { ...feita, pegada: pegadaDe(feita.v) });
   }
   return m;
 }
 
 /** Quanto do contorno visto a pegada toma: a quina fina não barra. */
-const NO_CORPO = 0.95;
+export const NO_CORPO = 0.95;
 function pegadaDe(v: readonly number[]): Pegada {
   const RUMOS = 12, longe = new Float64Array(RUMOS);
   for (let i = 0; i < v.length; i += 3) if (v[i + 1] > 0) for (let q = 0; q < RUMOS; q++) {
@@ -87,7 +89,7 @@ function pegadaDe(v: readonly number[]): Pegada {
 }
 
 /** A malha: meia largura `LARGO_UNICA`, topo `TOPO_UNICA`, o fundo sob o chão. */
-function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): Omit<Unica, 'pegada'> {
+function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean, arrancada: boolean): Omit<Unica, 'pegada'> {
   const r = sorteio(semente), sorteada = escolher(rocha, r()), comp: Composicao = miuda ? 'so' : sorteada, { gasto, quinas } = DESGASTE[lugar];
   const entre = (a: number, b: number): number => a + (b - a) * r();
   const familia = (): Familia => FAMILIA[rocha][Math.floor(r() * 4)];
@@ -134,8 +136,8 @@ function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): Om
   }
   const out = { v: [] as number[], n: [] as number[], c: [] as string[], tri: 0 };
   // Na encosta o chão foge por baixo da pedra: lá ela é fechada.
-  const some: Escondida = miuda ? SO_FACES : { aresta: (n) => n[1] < -0.3, enterrada: (p) => lugar > 0 && p[1] < -FUNDO_DO_ROCHEDO };
-  for (const p of pecas) porPeca(out, p.planos, (v) => v, p.tom, miuda ? 0 : gasto, some);
+  const some: Escondida = miuda ? SO_FACES : arrancada ? { aresta: (n) => n[1] < -0.3, enterrada: () => false } : { aresta: (n) => n[1] < -0.3, enterrada: (p) => lugar > 0 && p[1] < -FUNDO_DO_ROCHEDO };
+  for (const p of pecas) porPeca(out, arrancada ? [...p.planos, { n: [0, -1, 0] as V3, d: FUNDO_ARRANCADA }] : p.planos, (v) => v, p.tom, miuda ? 0 : gasto, some);
   return { ...medir(out), comp };
 }
 

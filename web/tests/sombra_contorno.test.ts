@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cabeNoContorno, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, fechoConvexo, foraDoContorno, levarContornoAoVertice, novoContorno, uContornoSombra, type Contorno } from '../src/sombra_contorno';
+import { fechoConvexo } from '../src/sim/fecho_convexo';
+import { cabeNoContorno, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, foraDoContorno, levarContornoAoVertice, novoContorno, uContornoSombra, type Contorno } from '../src/sombra_contorno';
 import { Rng } from '../src/sim/rng';
 
 const criarRng = (semente: number): (() => number) => {

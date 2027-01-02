@@ -44,7 +44,7 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
 };
 
 /** Vetores sem lugar: a troca não pode mexer neles. */
-const DIRECAO = ['olhar', '_dirSuave', '_olharSuave', 'ataqueDir', '_inerciaDir', '_direta', '_empurraoExt'] as const;
+const DIRECAO = ['olhar', '_dirSuave', '_olharSuave', 'ataqueDir', '_inerciaDir', '_direta', '_empurraoExt', '_costas'] as const;
 
 /** Os outros campos que não são número, texto nem liga/desliga, com o motivo de não andarem. */
 const SEM_LUGAR: Record<string, string> = {

@@ -2,7 +2,7 @@
  * A FORÇA DO CORPO (docs/guias/forca.md): correndo, quem empurra (`empurra`, em corpos.json) derruba a árvore pequena, empurra o
  * que está solto e para no que é grande demais. Aqui não se sabe que animal é; o que há no mundo, quem diz é `MundoQueCede`. Em px da sim.
  */
-import { distanciaAoEixo, tNoEixo, type Colisor } from './contato';
+import { distanciaAoEixo, tNoEixo, type Colisor, type TipoColisor } from './contato';
 import type { DadosDoEmpurrao } from './empurrao';
 import type { Vec2 } from './vec';
 
@@ -11,8 +11,8 @@ export interface MundoQueCede {
   /** O tronco da árvore de pé neste lugar: o raio na altura do corte e a altura (m). */
   arvore(p: Vec2): { readonly raio: number; readonly altura: number } | null;
   derrubar(p: Vec2, rumo: Vec2): void;
-  /** O tronco caído com o pé aqui sai da frente? O que está preso, não. */
-  solto(p: Vec2): boolean;
+  /** O tronco caído com o pé aqui, ou a pedra solta com o meio aqui, sai da frente? O que está preso, não. */
+  solto(p: Vec2, tipo: TipoColisor): boolean;
   /** Muda quando muda o que `solto` responde. */
   versao(): number;
   /** Um passo dele, de `de` a `ate`: até onde vai, empurrando o que está solto. `salvo`: o pé do tronco em que vai subir. */
@@ -65,16 +65,16 @@ export class ForcaDoCorpo {
     const { raio, altura } = this.tronco(c);
     return this.caindo.has(c) || (raio <= derruba.raio_m && altura <= derruba.alto_m);
   }
-  /** Este tronco caído, ou as raízes dele, sai da frente? O toco, não. */
+  /** Este tronco caído, ou as raízes dele, ou esta pedra solta, sai da frente? O toco e a rocha presa, não. */
   solto(c: Colisor): boolean {
-    if (!this.mundo || (c.tipo !== 'tronco' && (c.tipo !== 'raizes' || (c.a.x === c.b.x && c.a.y === c.b.y)))) return false;
+    if (!this.mundo || (c.tipo !== 'tronco' && (c.tipo !== 'pedra' || !c.pe) && (c.tipo !== 'raizes' || (c.a.x === c.b.x && c.a.y === c.b.y)))) return false;
     const v = this.mundo.versao();
     if (v !== this.versao) {
       this.versao = v;
       this.soltos = new WeakMap();
     }
     let s = this.soltos.get(c);
-    if (s === undefined) this.soltos.set(c, (s = this.mundo.solto(c.pe ?? c.a)));
+    if (s === undefined) this.soltos.set(c, (s = this.mundo.solto(c.pe ?? c.a, c.tipo)));
     return s;
   }
 

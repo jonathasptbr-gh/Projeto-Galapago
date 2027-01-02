@@ -7,10 +7,13 @@ import type { ObstaculoAgua } from './agua_fluidez';
 import { FORMA_CORTADA, PREFIXO_RECENTE } from './caidos_malha';
 import { RAIZES_CAIDO, eixoDaCaida, pertoDoEixo, type FormaCaida, type ItemCaida } from './caidas';
 import { formaDaCaida } from './arvore_deitada';
+import { pedacosDoTronco } from './agua_corte';
+import { centroDeMassa, pesoSentido } from './peso_sentido';
 import type { CaidaDoPlano } from './corte';
 import type { Solta } from './empurrao';
 import type { ColisorMundo } from './contato';
-import { distAoSegmento } from './rng';
+import { difAngulo } from './angulos';
+import { clamp, distAoSegmento } from './rng';
 
 /** Quilos por metro cúbico do tronco que já secou no chão, e do que ainda está verde. */
 const KG_M3 = 500, KG_M3_VERDE = 900;
@@ -23,12 +26,22 @@ export function pesoDoTronco(it: Caida): number {
   const { L, raio } = eixoDaCaida(it), m3 = Math.PI * raio * raio * L;
   return temCopa(it) ? m3 * KG_M3_VERDE * (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : m3 * KG_M3;
 }
-/** O que ele pesa na boca: com copa não há por onde o levar, só puxar. */
-export const pesoNaBoca = (it: Caida): number => (temCopa(it) ? Infinity : pesoDoTronco(it));
+/** O meio do peso da copa, em partes do comprimento; o das raízes fica no pé. */
+const MEIO_DA_COPA = 0.75;
+const centros = new Map<string, number>();
+/** O centro de massa dele (m da raiz): o fuste afina para a ponta, a copa puxa para ela, e as raízes, para o pé. */
+export function centroDoTronco(it: Caida): number {
+  let c = centros.get(it.malha);
+  if (c === undefined) centros.set(it.malha, (c = centroDeMassa(pedacosDoTronco(it.malha))));
+  const fuste = c * (Math.abs(it.escala[0]) || 1);
+  return temCopa(it) ? (fuste + (COM_COPA - 1) * MEIO_DA_COPA * eixoDaCaida(it).L) / (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : fuste;
+}
+/** O que ele pesa na boca que o pega a `s` (m) da raiz: com copa não há por onde o levar, só puxar. */
+export const pesoNaBoca = (it: Caida, s: number): number => (temCopa(it) ? Infinity : pesoSentido(pesoDoTronco(it), eixoDaCaida(it).L, centroDoTronco(it), s));
 /** O tronco como o corpo o empurra (`sim/empurrao`), parado onde está. */
 export function troncoSolto(it: Caida): Solta {
   const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1;
-  return { vara: varaDe(it), raio: eixoDaCaida(it).raio, kg: pesoDoTronco(it), ...(r ? { raizes: { x: r.x * s, meio: r.meio * s, raio: r.raio * s } } : {}), vx: 0, vz: 0, w: 0 };
+  return { vara: varaDe(it), raio: eixoDaCaida(it).raio, kg: pesoDoTronco(it), centro: centroDoTronco(it), ...(r ? { raizes: { x: r.x * s, meio: r.meio * s, raio: r.raio * s } } : {}), vx: 0, vz: 0, w: 0 };
 }
 
 /** A vara vista de cima: a ponta da raiz, o rumo (unitário) e o comprimento. */
@@ -55,6 +68,26 @@ export function seguirABoca(v: Vara, t: number, boca: { x: number; z: number }, 
   return { x: boca.x - dx * v.L * t, z: boca.z - dz * v.L * t, dx, dz, L: v.L };
 }
 
+/** De costas: a ponta comprida fica no máximo a isto (rad) da frente de quem puxa, e a curta que passe disto (m), também. */
+const NA_FRENTE = (3 * Math.PI) / 4, CURTA_M = 0.35;
+/** O ponto da vara a `s` (m) da raiz e a `o` (m) para o lado dela. */
+export const naVara = (v: Vara, s: number, o: number): { x: number; z: number } => ({ x: v.x + v.dx * s - v.dz * o, z: v.z + v.dz * s + v.dx * o });
+/**
+ * Quem puxa anda de costas, com a boca na casca (`s` da raiz, `o` para o lado): a ponta comprida vem atrás da boca, como um
+ * reboque, e nenhuma entra no corpo de quem puxa, que está do outro lado de `rumo`. Ela gira agora no máximo `vira` (rad), e a
+ * ponta comprida anda no máximo `varre` (m).
+ */
+export function seguirDeCostas(v: Vara, s: number, o: number, boca: { x: number; z: number }, rumo: { x: number; z: number }, vira: number, varre = Infinity): Vara {
+  const pra = s < v.L / 2 ? 1 : -1, fim = pra > 0 ? v.L : 0;
+  const frente = Math.atan2(rumo.z, rumo.x), era = Math.atan2(v.dz * pra, v.dx * pra);
+  // A boca está na casca, e quem aponta é o eixo.
+  let lado = difAngulo(Math.atan2(v.z + v.dz * fim - boca.z + v.dx * o, v.x + v.dx * fim - boca.x - v.dz * o), frente);
+  const min = Math.min(s, v.L - s) > CURTA_M ? Math.PI - NA_FRENTE : 0, de = Math.sign(difAngulo(era, frente)) || 1;
+  lado = Math.abs(lado) < min ? de * min : Math.max(-NA_FRENTE, Math.min(NA_FRENTE, lado));
+  const passo = Math.min(vira, varre / Math.max(s, v.L - s)), ang = era + clamp(difAngulo(frente + lado, era), -passo, passo), dx = Math.cos(ang) * pra, dz = Math.sin(ang) * pra;
+  return { x: boca.x - dx * s + dz * o, z: boca.z - dz * s - dx * o, dx, dz, L: v.L };
+}
+
 /** O que barra o tronco: uma cápsula no chão (árvore, pedra, outro tronco). */
 export type Barreira = Pick<ColisorMundo, 'ax' | 'az' | 'bx' | 'bz' | 'raio'>;
 function entre(v: Vara, b: Barreira): number {
@@ -76,6 +109,17 @@ export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly B
 
 /** A altura da raiz e a subida por metro. */
 export interface Apoio { y: number; sobe: number }
+/** Pego mais perto do centro de massa que isto (partes do comprimento), o tronco equilibra. */
+const EQUILIBRA = 0.1;
+export const equilibra = (L: number, centro: number, s: number): boolean => Math.abs(s - centro) <= EQUILIBRA * L;
+/** Pego a `s` (m) da raiz, a ponta que fica no chão (m da raiz): a do lado do centro de massa. */
+export const pontaNoChao = (L: number, centro: number, s: number): number => (s < centro ? L : 0);
+/** Pego a `s` (m) da raiz e erguido ali de `ergue` (m): perto do centro de massa ele sobe inteiro; fora dele, a outra ponta fica no chão. */
+export function erguido(a: Apoio, L: number, centro: number, s: number, ergue: number): Apoio {
+  if (equilibra(L, centro, s)) return { y: a.y + ergue, sobe: a.sobe };
+  const longe = pontaNoChao(L, centro, s), sobe = a.sobe + ergue / (s - longe);
+  return { y: a.y + (a.sobe - sobe) * longe, sobe };
+}
 /** Os pontos em que o chão se lê, da raiz à ponta; nenhum no meio. */
 const LIDOS = 10, hs = new Float64Array(LIDOS);
 /** Mais inclinado que isto (tangente) ele não se deita: é parede. */

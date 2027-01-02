@@ -102,7 +102,7 @@ export class CorpoView {
       andando: corpo.emDeslocamento(),
       andou: andou ? passoPx / PX : 0, vel: this.marcha / PX,
       // Recuando para pôr a boca na fruta, ele anda de costas.
-      recua: corpo.fazendo() !== null && andou !== null && andou.x * corpo.olhar.x + andou.z * corpo.olhar.y < 0,
+      recua: (corpo.fazendo() !== null || corpo.golpes.arrasta || corpo.golpes.reboque !== null) && andou !== null && andou.x * corpo.olhar.x + andou.z * corpo.olhar.y < 0,
       noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.foraDoChao() && !q.naLamina, dorme: q.dorme, salto: corpo.pulo(), voo: corpo.voo(), impulso: corpo.impulso(), ar: visto.z / PX + this.solto, chaoEm: this.plano, embaixo: (x, z) => chao.doCorpo(x, z, 0), surgiu: andou === null || !!q.surge, folga: q.folga,
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
