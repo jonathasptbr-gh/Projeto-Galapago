@@ -1,7 +1,7 @@
 # Rios que levam às montanhas: o ensaio em mapa
 
 Estado: aberto
-Destino: o operador escolhe pelo mapa; o aprovado vira linhas do [roadmap](../../ROADMAP.md), e a regra vai a [rios](../../guias/rios.md) e [mundo](../../guias/mundo.md) no lote que a construir.
+Destino: a regra aprovada vai a [rios](../../guias/rios.md) no lote que a construir; as [decisões](../../conceito/montanha.md#os-rios-levam-às-montanhas-decidido-pelo-operador) estão no conceito. As montanhas a cada ~1500 u já estão [no jogo](../../guias/mundo.md#montanha).
 
 **O pedido:** subir um rio sempre leva a uma montanha. Uma montanha a cada ~1500 u; uns rios atravessam lagos, outros vão direto; 1 em cada 4 nascentes fora das montanhas, em riacho fino e curto que deságua num maior; no encontro, o da montanha é o mais largo, de água clara e com pedra no leito.
 
@@ -55,13 +55,10 @@ Duas revisões tentaram quebrar a regra. A última achou um cruzamento em ~4300 
 | lago com saída | ganharia delta, boca e pluma onde a água sai | médio |
 | lago e pântano grandes | fundo, contorno e anel são feitos para os pequenos; a várzea pede fim no lago | médio |
 | chuva e cheia | continuam, se cada trecho morar na sua bacia | pequeno |
-| montanha única | nove lugares perguntam pela primeira; cachoeiras, trilhas e travessias só existem nela, e o segundo plano é descartado | médio |
 | trilhas | nascem do plano da montanha, que lê a água dela: a região dos rios tem de estar pronta antes | médio |
 | recanto | ainda não há código dele: nada a quebrar | – |
-| mata | o corte da floresta e o piso só conhecem uma montanha | pequeno |
 | bichos, som e névoa | leem a água no ponto: aguentam | quase nada |
 | começo do jogo | precisa contar a saída do lago | pequeno |
-| TELEPORTE | vai sempre à primeira montanha | pequeno |
 | testes | 130 a 150 arquivos de 551, uns 25 com coordenada fixa de água | grande |
 
 ## Plano
@@ -70,31 +67,15 @@ Cada etapa se publica sozinha, sobe a `VERSAO_GERADOR` e se reverte sozinha. Ant
 
 | etapa | o que o jogador ganha | risco | custo |
 |---|---|---|---|
-| 1. Várias montanhas | uma a cada ~1500 u, com cachoeiras e trilhas; rios ainda como hoje | médio | médio |
-| 2. Rios que atravessam regiões | subir o rio leva à montanha; rios ainda ao largo dos lagos, fim em lago grande ou pântano | **alto** | **grande** |
-| 3. Lagos com saída | metade das bacias no caminho passa a ser atravessada | médio | médio |
-| 4. Água clara e pedra pela origem | no encontro se vê qual rio seguir | baixo | pequeno a médio |
-| 5. Nascente do tamanho do rio (R47) | a nascente da montanha e a de fora se distinguem | baixo | médio |
+| 1. Rios que atravessam regiões | subir o rio leva à montanha; rios ainda ao largo dos lagos, fim em lago grande ou pântano | **alto** | **grande** |
+| 2. Lagos com saída | metade das bacias no caminho passa a ser atravessada | médio | médio |
+| 3. Água clara e pedra pela origem | no encontro se vê qual rio seguir | baixo | pequeno a médio |
+| 4. Nascente do tamanho do rio (R47) | a nascente da montanha e a de fora se distinguem | baixo | médio |
 
-**1. Várias montanhas.** O plano de cada uma leva 1,5 a 3 s num Worker e ocupa 70 a 82 KB; com as travessias, a conta no celular pode passar de 10 s, e isso se mede no aparelho primeiro.
-
-- *Quando:* ao chegar a ~200 u de a montanha entrar na janela; no salto do TELEPORTE, espera com a tela de carregamento.
-- *Quanto se guarda:* as quatro da região e a última deixada, menos de 0,5 MB.
-- *Ao longe antes do plano:* nada muda. A montanha não se vê de longe hoje e continua sem se ver; a forma grande é conta direta, e só trilha, lagoa e cachoeira esperam o plano.
-
-**2. Rios que atravessam regiões.** A região calcula só as **portas**: onde o rio passa de uma bacia a outra, com nível, largura, direção e origem (2 por bacia, até 8). Ela fica pronta antes do plano da montanha, que lê a água. Cada bacia traça o próprio trecho entre portas, com a máquina de hoje.
+**1. Rios que atravessam regiões.** A região calcula só as **portas**: onde o rio passa de uma bacia a outra, com nível, largura, direção e origem (2 por bacia, até 8). Ela fica pronta antes do plano da montanha, que lê a água. Cada bacia traça o próprio trecho entre portas, com a máquina de hoje.
 
 - *Custo:* 170 a 270 ms por região no contêiner (530 no pior), num Worker, uma vez; no celular, falta medir.
 - *Risco:* o nível. Erro na porta é degrau ou água no ar, por isso o teste das portas entra antes do desenho.
 - *Testes:* é aqui que a maior parte dos de água se refaz.
 
-**3 a 5** usam o que a etapa 2 já entrega: o nível único do lago, a origem e a largura de cada trecho. As cores e a pedra pedem imagem e medida de FPS.
-
-## Decisões do operador
-
-1. **Água corrente três vezes mais longe.** De 25 a 30% do mundo fica a mais de 200 u de um rio. Aceitar, ou pôr mais nascentes?
-   - *Recomendado:* mais nascentes por montanha, que aproximam a água sem perder a lógica; mais riachos de fora a enfraquecem.
-2. **Montanha e sopé tomam ~40% do mundo** a cada 1500 u. Aceitar, afastar para 2000 u ou encolher o sopé das novas? *Recomendado:* encolher o sopé das novas.
-3. **Lagos parados** (~100 no quadro, fora dos rios): ficam ou rareiam? *Recomendado:* ficam, porque dão água a quem está longe do rio.
-4. **Lago do meio e rio grande:** rasos, a pé, como hoje, ou fundos, de nadar? *Recomendado:* lago fundo no meio, rio ainda a pé.
-5. **Gargantas raras na montanha:** ficam como cânion ou se evitam? *Recomendado:* ficam.
+**2 a 4** usam o que a etapa 1 já entrega: o nível único do lago, a origem e a largura de cada trecho. As cores e a pedra pedem imagem e medida de FPS.

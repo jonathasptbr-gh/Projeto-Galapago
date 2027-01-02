@@ -8,7 +8,7 @@ import { hipot } from '../vec';
 import { sal } from './campo';
 import { FECHA } from './formacoes_montanha';
 import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, aguaEm, baciasDescritasNaArea, passaApertado, type Rio } from './hidrografia';
-import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
+import { MONTANHA, chaveDoMundo, montanhasNaArea } from './montanha';
 import { baseJogo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
@@ -97,8 +97,8 @@ function naCelula(i: number, k: number, semente: number): readonly Cachoeira[] {
   }
   let v = memo.get(chave);
   if (v) return v;
-  const x0 = i * CELULA, z0 = k * CELULA, out: Cachoeira[] = [], m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - CELULA), Math.max(z0 - m.z, 0, m.z - z0 - CELULA)) < RAIO_MACICO) {
+  const x0 = i * CELULA, z0 = k * CELULA, out: Cachoeira[] = [];
+  if (montanhasNaArea(x0, z0, x0 + CELULA, z0 + CELULA, semente).length) {
     const perto = ([x, z]: readonly [number, number]): boolean => x > x0 - FOLGA && x < x0 + CELULA + FOLGA && z > z0 - FOLGA && z < z0 + CELULA + FOLGA;
     for (const b of baciasDescritasNaArea(x0 - FOLGA, z0 - FOLGA, x0 + CELULA + FOLGA, z0 + CELULA + FOLGA, semente, baseJogo)) {
       for (const r of b.rios) out.push(...quedasDe(r).filter((q) => q.linha.some(perto) && cai(q, semente)));

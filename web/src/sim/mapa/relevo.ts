@@ -41,13 +41,13 @@ import {
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
-import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { chaveDoMundo, comMontanha, montanhaEm, montanhasNaArea, primeiraMontanha, somaDaMontanha } from './montanha';
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { pedraEm } from './montanha_pedra';
 
-import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
-import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
+import { eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
+import { granitoEm } from './rochas_montanha';
 import { chaoComFormas, type ChaoDeBase } from './relevo_formas';
 import { cachoeirasNaArea } from './cachoeiras';
 import { aguasDaTrama, chegadaDaTravessia, pertoDeTravessia } from './travessias_montanha';
@@ -208,8 +208,8 @@ export const LONGE_DO_RELEVO = longeDaAgua;
 export const blocosNoCampo = (c: CampoNiveis, semente: number): Float32Array | null => deUmaVez(blocosAosPoucos(c, semente));
 /** `blocosNoCampo` fileira a fileira. */
 export function* blocosAosPoucos(c: CampoNiveis, semente: number): AosPoucos<Float32Array | null> {
-  const m = primeiraMontanha(semente), [x0, z0] = c.origem;
-  if (!MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
+  const [x0, z0] = c.origem;
+  if (!montanhasNaArea(x0, z0, x0 + c.largura, z0 + c.altura, semente).length) return null;
   let sobem: Float32Array | null = null;
   for (let j = -1; j <= c.altura * c.resolucao + 1; j++) {
     for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
@@ -238,18 +238,19 @@ export const beiraDoAltoDoRelevo = (x: number, z: number, alcance: number, semen
 /** 0..1: quanto o ponto está numa rampa da montanha. */
 export const rampaDoRelevo = (x: number, z: number, semente: number): number => naRampaDaMontanha(x, z, semente, longeDaAgua);
 
-/** Os eixos das rampas da montanha (`paredoes.eixosDasRampas`). */
-export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, number]>> => eixosDasRampas(semente, longeDaAgua);
+/** Os eixos das rampas da montanha `m` (`paredoes.eixosDasRampas`). */
+export const rampasDoRelevo = (semente: number, m = primeiraMontanha(semente)): Array<Array<readonly [number, number]>> => eixosDasRampas(semente, longeDaAgua, m);
 
-/** Os paredões gigantes da montanha da semente, e o primeiro (o de melhor lugar) deles. */
-export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
-export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
-
-/** MA4: o plano da montanha da semente (`paredoes.Plano`). */
-export const planoDoRelevo = (semente: number): Plano => planoDaMontanha(semente, longeDaAgua);
-/** MA4: a divisa das duas rochas da montanha da semente, e quanto (0..1) a rocha no ponto é granito. */
-export const divisaDoRelevo = (semente: number): DivisaDasRochas => divisaDaMontanha(semente, longeDaAgua);
-export const granitoDoRelevo = (x: number, z: number, semente: number): number => granitoEm(divisaDoRelevo(semente), x, z);
+/** MA4: o plano da montanha `m` (`paredoes.Plano`). */
+export const planoDoRelevo = (semente: number, m = primeiraMontanha(semente)): Plano => planoDaMontanha(semente, longeDaAgua, m);
+/** Os paredões gigantes da montanha `m`, e o primeiro (o de melhor lugar) deles. */
+export const gigantesDoRelevo = (semente: number, m = primeiraMontanha(semente)): readonly Gigante[] => planoDoRelevo(semente, m).gigantes;
+export const giganteDoRelevo = (semente: number, m = primeiraMontanha(semente)): Gigante => gigantesDoRelevo(semente, m)[0];
+/** MA4: quanto (0..1) a rocha no ponto é granito, pela divisa da montanha dele; fora das montanhas é toda em camadas. */
+export function granitoDoRelevo(x: number, z: number, semente: number): number {
+  const m = montanhaEm(x, z, semente);
+  return m ? granitoEm(planoDoRelevo(semente, m).divisa, x, z) : 0;
+}
 
 /** O chão antes do relevo novo (RT8): cortado pela água, com a rocha da montanha. */
 const chaoSemFormas = (x: number, z: number, semente: number): number => chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);

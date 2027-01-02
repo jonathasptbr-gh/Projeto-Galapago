@@ -5,7 +5,7 @@
  */
 import { REGRA_MONTANHA, REGRA_RELEVO } from '../../src/sim/mundo';
 import { CONTATO_PADRAO } from '../../src/sim/contato';
-import { chaveDoMundo } from '../../src/sim/mapa/montanha';
+import { chaveDaMontanha, type Macico } from '../../src/sim/mapa/montanha';
 import { caminhosDaMontanha } from '../../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, alturaProcedural } from '../../src/sim/mapa/relevo';
 import { pedrasDaMontanha } from '../../src/sim/mapa/pedras_montanha';
@@ -38,8 +38,8 @@ export const FAIXAS_DA_GRADE = [0, 1, 2, 3] as const;
 const alturas = new Map<number, { H: Float32Array; feitas: Set<number> }>();
 
 /** Mede a faixa `f` das alturas da grade, uma vez, e a guarda para `gradeDaMontanha`: cada faixa cabe num caso de teste. */
-export function medirFaixa(semente: number, m: { x: number; z: number }, f: number): Float32Array {
-  const n = MEIO * 4 + 1, x0 = Math.round(m.x) - MEIO, z0 = Math.round(m.z) - MEIO, chave = chaveDoMundo(semente);
+export function medirFaixa(semente: number, m: Macico, f: number): Float32Array {
+  const n = MEIO * 4 + 1, x0 = Math.round(m.x) - MEIO, z0 = Math.round(m.z) - MEIO, chave = chaveDaMontanha(m, semente);
   let a = alturas.get(chave);
   if (!a) alturas.set(chave, a = { H: new Float32Array(n * n), feitas: new Set() });
   if (!a.feitas.has(f)) {
@@ -51,9 +51,9 @@ export function medirFaixa(semente: number, m: { x: number; z: number }, f: numb
 }
 
 /** Anda cada trilha, cada parte dela dentro da grade, de triângulo em triângulo e só por dentro da largura dela: as que param antes do fim. */
-function caminhosCortados(semente: number, chao: Uint8Array, N: number, x0: number, z0: number): GradeMontanha['cortados'] {
+function caminhosCortados(semente: number, m: Macico, chao: Uint8Array, N: number, x0: number, z0: number): GradeMontanha['cortados'] {
   const cortados: GradeMontanha['cortados'] = [], dentro = (v: number): boolean => v > 2 && v < N / 2 - 2;
-  caminhosDaMontanha(semente, LONGE_DO_RELEVO).forEach((c, caminho) => {
+  caminhosDaMontanha(semente, LONGE_DO_RELEVO, m).forEach((c, caminho) => {
     const cabe = (k: number): boolean => k < c.x.length && dentro(c.x[k] - x0) && dentro(c.z[k] - z0);
     for (let de = 0, fim = 0; de < c.x.length; de = fim + 1) {
       fim = de;
@@ -84,11 +84,11 @@ function caminhosCortados(semente: number, chao: Uint8Array, N: number, x0: numb
   return cortados;
 }
 
-export function gradeDaMontanha(semente: number, m: { x: number; z: number }): GradeMontanha {
+export function gradeDaMontanha(semente: number, m: Macico): GradeMontanha {
   const n = MEIO * 4 + 1, N = n - 1, x0 = Math.round(m.x) - MEIO, z0 = Math.round(m.z) - MEIO;
   const H = FAIXAS_DA_GRADE.map((f) => medirFaixa(semente, m, f))[0];
   // 4 MB por semente: quem chama guarda o resultado, não as alturas.
-  alturas.delete(chaveDoMundo(semente));
+  alturas.delete(chaveDaMontanha(m, semente));
   const T = N * N * 2, limite = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
   // O penhasco é forma do mapa: mais de 45°, seja qual for a encosta que se sobe a pé.
   // 0: falésia; 1: anda; 2: pedra que barra. Triângulo 0, o de cima da diagonal; 1, o de baixo.
@@ -204,5 +204,5 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
     andavel++;
     if (vaiA.has(de[t])) chega++;
   }
-  return { penhasco: ingreme / nucleo, cumeAPe, cortados: caminhosCortados(semente, chao, N, x0, z0), alcance: chega / andavel, presos: [...presos.values()], recantos };
+  return { penhasco: ingreme / nucleo, cumeAPe, cortados: caminhosCortados(semente, m, chao, N, x0, z0), alcance: chega / andavel, presos: [...presos.values()], recantos };
 }

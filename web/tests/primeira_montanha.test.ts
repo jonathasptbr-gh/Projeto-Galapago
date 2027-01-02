@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baciaEm } from '../src/sim/mapa/bacia';
 import { esquecerBacias } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, RAIO_MACICO, montanhaDoNo, montanhasPorPerto, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
@@ -66,13 +66,19 @@ describe('a primeira montanha', () => {
     const m = primeiraMontanha(s);
     const [ix, iz] = inicioDoMundo(s);
     const { gx, gz } = baciaEm(0, 0, s);
-    // As 3 × 3 bacias do início, em volta da origem, e o lado oposto ao da montanha. Na
+    // As 3 × 3 bacias do início, em volta da origem, e dois lugares longe de qualquer montanha. Na
     // crista de fora delas o vale de um rio da bacia vizinha, que nasce mais alto, pode entrar.
     const doInicio = (x: number, z: number): boolean => {
       const b = baciaEm(x, z, s);
       return b.t < 0.85 && Math.max(Math.abs(b.gx - gx), Math.abs(b.gz - gz)) <= 1;
     };
-    const medir = (): unknown => [amostra(ix, iz, 60, 10, s), amostra(0, 0, 420, 42, s, doInicio), amostra(-m.x, -m.z, 150, 50, s)];
+    const medir = (): unknown => [amostra(ix, iz, 60, 10, s), amostra(0, 0, 420, 42, s, doInicio), ...deFora.map(([x, z]) => amostra(x, z, 100, 50, s))];
+    MONTANHA.ligada = true;
+    // R47: no meio de outra casa da malha, longe das quatro montanhas dela.
+    const em = (i: number, j: number): [number, number] => { const a = montanhaDoNo(i, j, s), b = montanhaDoNo(i + 1, j + 1, s); return [(a.x + b.x) / 2, (a.z + b.z) / 2]; };
+    const deFora = [em(-2, 0), em(1, -2)];
+    for (const [x, z] of deFora) expect(montanhasPorPerto(x, z, 200, s)).toEqual([]);
+    MONTANHA.ligada = false;
     const antes = medir();
     MONTANHA.ligada = true;
     expect(medir()).toEqual(antes);

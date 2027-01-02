@@ -10,7 +10,7 @@
  */
 import { sitioBacia, baciaEm } from './bacia';
 import { SERRA_DO_CLIMA, elevacao, sal } from './campo';
-import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, vagaDoPonto } from './montanha';
+import { COROA, MONTANHA, VAGAS, chaveDoMundo, montanhaEm, montanhasPerto, vagaDoPonto } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, fbm, hash2, ruidoValor, smoothstep } from './ruido';
 import { TAU } from '../vec';
@@ -39,8 +39,6 @@ const LADO_ALTO = 1;
 const LADO_LONGE = 12;
 const LADO_VINCO = 0.3;
 const LADO_SOME: readonly [number, number] = [17, 38];
-/** A faixa (u do cume) em que a correção assume o lugar do vale da montanha (`pesoDaMontanha`). */
-const LADO_NA_MONTANHA: readonly [number, number] = [455, 490];
 
 /** Até onde (u) a distância às lagoas é medida (a caixa delas acaba aí): antes disso elas apagam as formas. */
 export const FORA_LAGOA = 4;
@@ -68,6 +66,8 @@ const COLINA_RAIO: readonly [number, number] = [11, 21];
 /** Quantas vezes a colina é mais comprida que larga, no máximo, e o comprimento (u) máximo dela do meio à ponta. */
 const COLINA_COMPRIDA = 2;
 const COLINA_PONTA = 34;
+/** Em quantos u a colina some antes do disco de uma montanha. */
+const COLINA_SOME = 16;
 /** Quanto o pé da colina fica longe do eixo da água (u). */
 const COLINA_DA_AGUA = 6;
 /** O contorno da colina ondula até esta fração do raio. */
@@ -110,8 +110,6 @@ const RAVINA_ALCANCE = 8;
 /** Perto do sítio da bacia do início as formas são mais suaves: a fração lá, e a faixa (u) em que chega a 1. */
 const INICIO_SUAVE = 0.3;
 const INICIO_FAIXA: readonly [number, number] = [45, 130];
-/** Raio (u) do cume em que as formas voltam ao pé da montanha. */
-const FORA_DA_MONTANHA = RAIO_MACICO + 60;
 
 const S_VALE = 15013;
 const S_BARRANCO = 15031;
@@ -163,11 +161,18 @@ function daCelula<T>(memo: Map<number, T>, i: number, j: number, criar: () => T)
   return v;
 }
 
-/** 0..1: quanto o ponto já está fora da montanha: 0 até o fim do maciço, 1 depois da coroa em volta dele. */
+/** 0..1: quanto o ponto já está fora das montanhas: 0 até o fim do maciço, 1 depois da coroa em volta dele. */
 function foraDaMontanha(x: number, z: number, semente: number): number {
-  if (!MONTANHA.ligada) return 1;
-  const m = primeiraMontanha(semente);
-  return smoothstep(RAIO_MACICO, FORA_DA_MONTANHA, Math.hypot(x - m.x, z - m.z));
+  let fora = 1;
+  if (MONTANHA.ligada) for (const m of montanhasPerto(x, z, semente)) fora = Math.min(fora, smoothstep(m.raio, m.raio + COROA, Math.hypot(x - m.x, z - m.z)));
+  return fora;
+}
+
+/** 0..1: a colina de fora que alcança uma montanha se apaga antes do disco. Na borda da primeira ela ainda acaba de uma vez, em até ~0,6 u: lá o chão não muda. */
+function colinaInteira(x: number, z: number, semente: number): number {
+  let inteira = 1;
+  if (MONTANHA.ligada) for (const m of montanhasPerto(x, z, semente)) if (m.i || m.j) inteira = Math.min(inteira, smoothstep(m.raio, m.raio + COLINA_SOME, Math.hypot(x - m.x, z - m.z)));
+  return inteira;
 }
 
 /** 0..1: a força das formas no ponto: suave no início, nenhuma na montanha. */
@@ -178,8 +183,8 @@ function forcaDoLugar(x: number, z: number, semente: number): number {
 /** 0..1: a força da correção do lado do rio: na montanha ela entra onde o vale da montanha acaba, antes das formas. */
 function ladoDoLugar(x: number, z: number, semente: number, forca: number): number {
   if (!MONTANHA.ligada) return Math.min(1, forca / INICIO_SUAVE);
-  const m = primeiraMontanha(semente);
-  return smoothstep(LADO_NA_MONTANHA[0], LADO_NA_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
+  const m = montanhaEm(x, z, semente);
+  return m ? smoothstep(m.lado[0], m.lado[1], Math.hypot(x - m.x, z - m.z)) : 1;
 }
 
 /** O degrau de perfil patamar e parede: `f` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
@@ -321,7 +326,7 @@ function somaLisa(x: number, z: number, semente: number, base: ChaoDeBase): numb
     // Duas que se tocam se unem sem somar as alturas.
     if (h > 0) morro = morro + h - (morro * h) / (COLINA_ALTA[1] + 1);
   }
-  soma += morro * seco * smoothstep(RENTE, 4, fora);
+  if (morro > 0) soma += morro * seco * smoothstep(RENTE, 4, fora) * colinaInteira(x, z, semente);
   // A serra baixa: patamar e parede, com rampas onde o ruído os apaga.
   const h = elevacao(x - 0.5, z - 0.5, semente), serra = smoothstep(SERRA_DO_CLIMA[0] - 0.04, SERRA_DO_CLIMA[0] + 0.04, h);
   if (serra > 0) {

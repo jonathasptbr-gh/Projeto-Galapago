@@ -93,8 +93,8 @@ import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/cont
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, cantoDaJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
-import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_worker';
-import { faltaDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
+import { PlanosDasMontanhas } from './planos_montanha';
+import { faltaDaMontanha, faltamFormas, receberFormas } from './sim/mapa/formacoes_montanha';
 import { ID_BOOT, pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
 import { anteciparLobo } from './world_gen';
@@ -1129,7 +1129,7 @@ const aguaMicro = consultasComSelos({
   cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
 /** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela e, nas células do maciço, as formas da montanha. */
-const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
+const esperaBacias = new EsperaBacias(() => planos.vem);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
@@ -1646,7 +1646,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   por: (p) => porNoPonto(p.x, p.z),
   candidato: async (bioma, de, vistos, vez) => {
     // O plano da montanha ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
-    if (bioma === 'montanha' || bioma === 'cachoeira' || bioma === 'corredeira') await planoNoWorker;
+    if (bioma === 'montanha' || bioma === 'cachoeira' || bioma === 'corredeira') await planos.planoEmCurso();
     return mapaJanela ? pedirLugar({ lugarDe: mapaJanela.semente, bioma, de, vistos, vez }) : null;
   },
   semResposta: () => trocarWorkerDeLugar(),
@@ -1934,12 +1934,14 @@ function novoWorkerPreparo(): Worker {
   return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
 }
 
-/**
- * MA4: as formas da montanha saem de um Worker só para isso, logo depois do
- * boot, e vão à thread principal e aos Workers do preparo: a primeira chegada à
- * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
- */
-let formasProntas: MensagemFormas | null = null;
+/** R47: os planos das montanhas, feitos num Worker só para isso antes de ela chegar (`planos_montanha`). */
+const planos = new PlanosDasMontanhas({
+  criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,
+  agora: () => performance.now(),
+  log: (nome, dados) => console.log(nome, dados),
+});
+/** Quanto (u) além da janela o preparo dela lê o chão. */
+const ALEM_DA_JANELA = 40;
 /** O Worker dos lugares do TELEPORTE, do primeiro toque em diante (guarda os rios e o relevo que já leu), e os pedidos sem resposta, na ordem. */
 let workerDeLugar: Worker | null = null;
 let lugaresPedidos: { pedido: PedidoLugar; ok: (l: LugarDoBioma | null) => void }[] = [];
@@ -1947,7 +1949,7 @@ let lugaresPedidos: { pedido: PedidoLugar; ok: (l: LugarDoBioma | null) => void 
 function trocarWorkerDeLugar(): void {
   if (workerDeLugar) {
     workerDeLugar.terminate();
-    workersDoPreparo.delete(workerDeLugar);
+    planos.desligar(workerDeLugar);
     workerDeLugar = null;
   }
   for (const p of lugaresPedidos.splice(0)) p.ok(null);
@@ -1977,66 +1979,16 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
       w.onmessage = (ev: MessageEvent<MensagemLugar>) => lugaresPedidos.shift()?.ok(ev.data.lugar);
       w.onerror = () => {
         w.terminate();
-        workersDoPreparo.delete(w);
+        planos.desligar(w);
         workerDeLugar = null;
         aqui();
       };
-      if (formasProntas) w.postMessage(formasProntas);
-      workersDoPreparo.add(w);
+      planos.ligar(w);
       workerDeLugar = w;
     }
     workerDeLugar.postMessage(pedido);
   });
 }
-/** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
-let planoNoWorker: Promise<void> | null = null;
-/** B115: o Worker da montanha ainda trabalha (no plano ou, depois dele, nas travessias). */
-let montanhaNoWorker = false;
-const workersDoPreparo = new Set<Worker>();
-function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined, guardar: (f: FormasDaMontanha) => void): void {
-  const repassar = (m: MensagemFormas): void => {
-    formasProntas = m;
-    receberFormas(m.semente, m.formas);
-    for (const p of workersDoPreparo) p.postMessage(m);
-  };
-  // DS21: vieram com a janela da abertura, ou de uma visita anterior (B115: só esta traz as travessias).
-  if (prontas) {
-    repassar({ semente, formas: prontas });
-    if (prontas.travessias) return;
-  }
-  let w: Worker;
-  try {
-    w = novoWorkerPreparo();
-  } catch {
-    return; // Sem Worker, cada thread faz as suas quando precisar.
-  }
-  let soltar = (): void => {};
-  montanhaNoWorker = true;
-  if (prontas) w.postMessage(formasProntas);
-  else planoNoWorker = new Promise((ok) => { soltar = ok; });
-  const acabar = (): void => {
-    w.terminate();
-    planoNoWorker = null;
-    montanhaNoWorker = false;
-    soltar();
-  };
-  w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
-    repassar(ev.data);
-    guardar(ev.data.formas);
-    console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length, travessias: !!ev.data.formas.travessias });
-    if (ev.data.formas.travessias) {
-      acabar();
-      return;
-    }
-    // B115: quem espera o plano já segue; o mesmo Worker continua com as travessias.
-    planoNoWorker = null;
-    soltar();
-    w.postMessage({ travessiasDe: semente } satisfies PedidoTravessias);
-  };
-  w.onerror = acabar;
-  w.postMessage({ formasDe: semente } satisfies PedidoFormas);
-}
-
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
 let preparoBoot: PreparoBoot | null = null;
 /** DS21: o pedido sai assim que se sabe a semente; o resumo da flora vai atrás, quando o asset chega. */
@@ -2079,6 +2031,7 @@ function criarCoordenador(
     // L4: o chão que a câmera vê (prioridade, troca e último recurso da fila).
     pegada: () => (world ? jogo.camera.pegada(world.sunDir) : null),
     tela: () => jogo.camera.naTela,
+    falta: ([x, z]) => planos.vem && faltamFormas(x - ALEM_DA_JANELA, z - ALEM_DA_JANELA, x + LARGURA_JANELA + ALEM_DA_JANELA, z + ALTURA_JANELA + ALEM_DA_JANELA, g.semente),
     gerente: g,
     cena,
     criarPorta: (ouvinte) => {
@@ -2086,8 +2039,7 @@ function criarCoordenador(
       // cache de bacias já quentes para a primeira troca).
       const worker = (preparoBoot?.entregarWorker() as Worker | null) ?? novoWorkerPreparo();
       preparoBoot = null;
-      workersDoPreparo.add(worker);
-      if (formasProntas) worker.postMessage(formasProntas);
+      planos.ligar(worker);
       worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => {
         // O navegador desserializa a mensagem no PRIMEIRO acesso a `data`: é
         // esse custo, na thread principal, que o `clone` do relatório mostra.
@@ -2113,7 +2065,7 @@ function criarCoordenador(
           worker.postMessage(pedido);
         },
         encerrar: () => {
-          workersDoPreparo.delete(worker);
+          planos.desligar(worker);
           worker.terminate();
         },
       };
@@ -2233,6 +2185,8 @@ function atualizarPrefetch(): void {
 function atualizarJanela(): void {
   if (!gerente || !corpo || !world) return;
   if (!mapaJanela) return;
+  const aqui = jogo.chao.cena(corpo.pos);
+  planos.passo(aqui.x, aqui.z);
   coordenador?.atualizarJanela();
 }
 
@@ -3470,7 +3424,7 @@ async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura
     inicio: corpo.pos,
     edicoes: () => edicoesRelevo,
     vegetacao,
-    esperaPlantio: (x0, z0, x1, z1) => montanhaNoWorker && faltaDaMontanha(x0, z0, x1, z1, mapaJanela?.semente ?? 42),
+    esperaPlantio: (x0, z0, x1, z1) => planos.vem && faltaDaMontanha(x0, z0, x1, z1, mapaJanela?.semente ?? 42),
     ...(pedidoBoot
       ? {
           preparo: async () => {
@@ -3501,7 +3455,8 @@ async function bootJanela({ semente, origem: origemUrl, animal, menu }: Abertura
   // DO1: as bacias em volta da 1ª janela (quase sempre já vieram com o preparo do boot), com a tela na frente.
   const [bx, bz] = gerente.origem;
   baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
-  prepararMontanha(gerente.semente, formas, (f) => guarda?.guardar('formas', f));
+  const la = jogo.chao.cena(corpo.pos);
+  planos.iniciar(gerente.semente, la.x, la.z, formas, guarda ?? null);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));

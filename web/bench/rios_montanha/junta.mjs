@@ -17,7 +17,7 @@ await build({
   plugins: [{
     name: 'abre', setup(b) {
       b.onLoad({ filter: /sim\/mapa\/montanha\.ts$/ }, async (a) => ({
-        loader: 'ts', contents: `${await readFile(a.path, 'utf8')}\nexport { cume, calcularSoma, encontroDeDivisores, longeDoInicio, vagas };`,
+        loader: 'ts', contents: `${await readFile(a.path, 'utf8')}\nexport { calcularSoma, vagas };`,
       }));
     },
   }],

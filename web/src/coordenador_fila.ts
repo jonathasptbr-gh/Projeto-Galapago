@@ -191,6 +191,8 @@ export interface DepsFila<C extends ConteudoFila> extends DepsCoordenador<C> {
   pegada?(): Caixa | null;
   /** DO1: o que a câmera mostra mesmo, sem a folga da pegada nem o sol (depois de `pegada`). */
   tela?(): Caixa | null;
+  /** R47: a janela desta origem lê o plano de uma montanha que outro Worker ainda faz: pedi-la agora, ou fazê-la no quadro, refaria o plano ali, em segundos. */
+  falta?(origem: readonly [number, number]): boolean;
 }
 
 const chaveOrigem = (o: readonly [number, number]): string => `${o[0]},${o[1]}`;
@@ -710,7 +712,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       return;
     }
     const j = this.janelas.get(chaveOrigem([pendente.origemX, pendente.origemZ]));
-    if (!j || j.dados) return;
+    if (!j || j.dados || this.deps.falta?.(j.origem)) return;
     const voo = this.emVooJanela;
     if (voo && voo.janela && voo.origem[0] === j.origem[0] && voo.origem[1] === j.origem[1]) return;
     const edicoes = this.deps.edicoes?.() ?? [];
@@ -856,15 +858,19 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   /** O próximo pedido de janela ao Worker, se nenhum está em voo. */
   private escalonar(): void {
     if (!this.porta || this._workerFalhou || this.emVooJanela || this._vigiaEstourou) return;
-    const j1 = this.w1 ? this.janelas.get(this.w1) : undefined;
+    const semFalta = (chave: string | null): JanelaFila<C> | undefined => {
+      const j = chave ? this.janelas.get(chave) : undefined;
+      return j && !this.deps.falta?.(j.origem) ? j : undefined;
+    };
+    const j1 = semFalta(this.w1);
     if (!j1) {
-      // DO1: sem janela seguinte, os da atual que ainda faltam (depois de um salto).
+      // DO1: sem janela seguinte (ou com ela à espera do plano da montanha), os da atual que ainda faltam (depois de um salto).
       const { origem } = this.deps.gerente;
       const faltam = this.faltandoEm(this.candFaltaA.de(origem), this.bufFaltaA);
       if (faltam.length) this.enviar(origem, false, this.lote(faltam, origem));
       return;
     }
-    const j2 = this.w2 ? this.janelas.get(this.w2) : undefined;
+    const j2 = semFalta(this.w2);
     const atual = this.deps.gerente.origem;
     // 1. Os dados da janela W1 (com os chunks mais urgentes dela).
     if (!j1.dados && !j1.pedida) {
@@ -1754,6 +1760,12 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         fase: j ? this.fase(j) : null,
         socorro: this.emVooSocorro !== null,
       });
+    }
+    // R47: enquanto o plano da montanha não chega, o prazo nem começa.
+    const p = this._janelaPendente;
+    if (p && this.deps.falta?.([p.origemX, p.origemZ])) {
+      this.bordaDesde = agora;
+      return true;
     }
     // DO1: no salto a troca sai pronta (`pronta`, antes daqui), com os chunks que a câmera vê.
     if (this.salto) return true;

@@ -74,10 +74,10 @@ Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/zimbro.ts`
 ## Montanha
 
 Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/blocos_pedra.ts`, `sim/mapa/blocos_queda.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/mapa/trilhas_montanha.ts`
-Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/mato_da_pedra.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
+Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/mato_da_pedra.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`, `planos_montanha.ts`
 
-Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
-- **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
+Uma montanha de ~120 u a cada ~1500 u, no mundo todo (um quarto dele). O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
+- **Lugar:** a primeira (`primeiraMontanha`) fica no encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. As outras (`montanhaDoNo`) saem de uma malha de `LADO_DA_MALHA` presa a ela e girada, com o começo no meio de quatro; o miolo é igual, o sopé, mais curto (`RAIO_DAS_OUTRAS`). Os rios nascem nela e descem aos lagos do pé. Cada ponto é de uma ou de nenhuma (`montanhaEm`, `montanhasNaArea`), e entre dois discos cabe uma janela.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
 - **Trilhas** (`tracarTrilhas`): uma trama gramada liga os cumes, os lagos do alto, platôs e as saídas do pé, com ramos e cruzamentos na mesma altura. De cada saída se vai ao cume a pé, sem pular, com escolhas; pedra não as fecha, e a água se cruza a vau, longe das quedas (`DA_QUEDA`).
@@ -92,7 +92,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`, em `pedras_montanha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](beira.md#margem-na-montanha).
 - **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, todas as trilhas livres de ponta a ponta e 98% do chão andável ao alcance.
-- **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio após o boot e vai às outras threads (`receberFormas`); as travessias dos rios, 1 a 3 s depois. Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
+- **Plano** (`planoDaMontanha`, segundos): `planos_montanha.ts` o pede a `ALCANCE` u do disco, a mais perto primeiro, a um Worker só para isso, guarda no aparelho e manda às outras threads (`receberFormas`); depois, as travessias. Quem chega antes dele (TELEPORTE) espera na borda ou atrás da tela: a janela que o lê não se pede nem se faz no quadro (`DepsFila.falta`). Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (fendas a prumo, placas claras) da rocha em camadas (estratos deitados). Pináculo, arco, pedra solta e cor da parede leem a mesma conta; a forma do bloco, não.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume, fincados entre os blocos, e um ou dois arcos, portões da trilha. São uma lista só; a laje rente sai por célula. No pé delas (`FOLGA_NO_PE`) não nasce planta de chão nem moita, só a urze; teste `flora_cova_pe`.
 - **O que barra:** a pedra solta, o pináculo e os dois pés do arco; cascalho e laje, não. O bloco da montanha é chão: barra pela inclinação.
@@ -103,11 +103,11 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)).
 
 **Armadilhas:**
-- Memória por semente usa `chaveDoMundo`, não a semente: os testes desligam a montanha, o relevo ou as margens (`relevo_opcao.ts`) para comparar, e com a mesma chave os dois mundos se misturam.
+- A caixa em volta de uma montanha alcança, nos cantos, rios e quedas da vizinha: filtrar pelo disco (`riosDaMontanha`). Memória por semente usa `chaveDoMundo` e, por montanha, `chaveDaMontanha`, não a semente: os testes desligam a montanha, o relevo ou as margens (`relevo_opcao.ts`) para comparar, e com a mesma chave os dois mundos se misturam.
 - O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: quem precisa da altura lê `altura_jogo.ts`.
 - A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta: para sumir perto da água, `distanciaDaAguaEm` ou `foraDaAguaEm`. A primeira erra uns 4 u e salta até 8: quem ergue ou cava o chão confere com `daLamina`, contada nó a nó.
 
-**Conferir:** testes `montanha_forma`, `montanha_rios`, `montanha_pedra`, `montanha_cobertura`, `formacoes` e `montanha_volta`; e2e `montanha`.
+**Conferir:** testes `montanha_forma`, `montanha_rios`, `montanha_pedra`, `montanha_cobertura`, `formacoes`, `montanha_volta`, `montanhas_varias` e `planos_montanha`; e2e `montanha`.
 
 ## Andar no relevo
 

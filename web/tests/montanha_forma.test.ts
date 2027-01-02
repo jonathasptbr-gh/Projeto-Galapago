@@ -6,7 +6,7 @@ import { REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE, type Mundo } from '../src/sim
 import { alturaChao, alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { lugaresDaMontanha } from './apoio/lugares_montanha';
-import { MONTANHA, encostaSemPlanta, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, encostaSemPlanta, montanhaEm, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { aguaFixaEm, giganteDoRelevo, rampaDoRelevo } from '../src/sim/mapa/relevo';
 import { malhasDePedra } from '../src/sim/pedra_malha';
@@ -59,6 +59,8 @@ describe('a forma', () => {
     const lugares = lugaresDaMontanha(s);
     expect(lugares.map((l) => l.nome)).toEqual(expect.arrayContaining(['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago']));
     for (const l of lugares) {
+      // R47: o canto da caixa em volta dela já pode ser de outra montanha.
+      expect(montanhaEm(l.x, l.z, s), l.nome).toMatchObject({ i: 0, j: 0 });
       const h = alturaJogoEm(l.x, l.z, s);
       let sobe = 0, desce = 0;
       for (let u = 0; u <= 24; u += 0.5) {

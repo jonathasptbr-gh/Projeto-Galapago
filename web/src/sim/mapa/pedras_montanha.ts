@@ -9,7 +9,7 @@ import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha,
 
 import { corredeira } from '../agua_fluidez';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { montanhasNaArea, somaDaMontanha } from './montanha';
 import { pedraEm } from './montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
 import { desenhoNaDisputa, grupoDePedras, type Disputa } from './grupo_pedras';
@@ -267,9 +267,8 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
 export function pedrasDaMontanha(
   x0: number, z0: number, x1: number, z1: number, semente: number, chao: (x: number, z: number) => number,
 ): PedraDaMontanha[] {
-  if (!MONTANHA.ligada) return [];
-  const m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
+  const montes = montanhasNaArea(x0, z0, x1, z1, semente);
+  if (!montes.length) return [];
   const out: Array<Omit<PedraDaMontanha, 'rocha'>> = [], cob = coberturaVazia();
   const passos = travessiasNaArea(x0, z0, x1, z1, semente);
   const relevo = chaoGuardado(x0 - MARGEM, z0 - MARGEM, x1 + MARGEM, z1 + MARGEM, chao);
@@ -348,7 +347,7 @@ export function pedrasDaMontanha(
     }
   }
   pedrasDaAgua(x0, z0, x1, z1, semente, relevo, chao, passos, out);
-  for (const f of formacoesDaMontanha(semente)) {
+  for (const m of montes) for (const f of formacoesDaMontanha(semente, m)) {
     if (f.x < x0 || f.x >= x1 || f.z < z0 || f.z >= z1) continue;
     out.push({ forma: f.tipo, zona: 'formacao', x: f.x, z: f.z, escala: f.escala, alto: f.alto, giro: f.giro, afunda: f.afunda, barra: true, pes: f.pes });
   }

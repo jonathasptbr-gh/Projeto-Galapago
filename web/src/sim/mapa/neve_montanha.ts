@@ -10,7 +10,7 @@
  */
 import { misturaDeEstacao } from '../tempo';
 import { sal } from './campo';
-import { RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { montanhasNaArea, somaDaMontanha } from './montanha';
 
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
@@ -121,8 +121,7 @@ export function friezaDaArea(
   chao: (x: number, z: number) => number, rochas: () => readonly RochaNaNeve[],
   agua: (x: number, z: number) => number = () => -Infinity,
 ): Float32Array | undefined {
-  const m = primeiraMontanha(semente), x1 = x0 + largura, z1 = z0 + altura;
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return undefined;
+  if (!montanhasNaArea(x0, z0, x0 + largura, z0 + altura, semente).length) return undefined;
   // O chão lido uma vez por canto de célula: a conta de cada texel o pede cinco vezes.
   const F = 4, M = VOLTA, n = largura + 2 * F + 1, h = new Float32Array(n * (altura + 2 * F + 1));
   let alto = -Infinity;

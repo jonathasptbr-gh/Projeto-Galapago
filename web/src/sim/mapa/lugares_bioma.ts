@@ -5,8 +5,8 @@
  * lá (`sim/saida_a_pe.ts`): nenhuma rocha da montanha se lê aqui. Puro em
  * `(semente, de onde, visitados)`.
  */
-import { caminhoEm, caminhosDaMontanha } from './montanha_pedra';
-import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { caminhoEm, caminhosDaMontanha, temCaminhos } from './montanha_pedra';
+import { LADO_DA_MALHA, montanhasPorPerto, pesoDaMontanha, somaDaMontanha, type Macico } from './montanha';
 import { alturaJogoEm } from './altura_jogo';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
 import { fluxoDaCorredeira } from '../agua_fluidez';
@@ -114,10 +114,11 @@ function noPeDaCachoeira(x: number, z: number, semente: number): boolean {
 /** A coluna (u) que o TELEPORTE procura primeiro: na mais baixa mal se vê o fio. */
 const COLUNA_BOA = 3;
 
-/** Uma vez a cachoeira média em degraus, outra a coluna (`vez` ímpar): a mais perto de `de` entre as não vistas; vistas todas, a visitada há mais tempo. Sem nenhuma longe dela, a mais alta das outras. */
+/** Uma vez a cachoeira média em degraus, outra a coluna (`vez` ímpar): a mais perto de `de` entre as não vistas; vistas todas, a visitada há mais tempo. Sem nenhuma longe dela, a mais alta das outras. É da montanha mais perto de `de`. */
 function daCachoeira(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
-  const m = primeiraMontanha(semente), R = RAIO_MACICO;
-  const todas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente).sort((a, b) => b.alto - a.alto);
+  const [m] = montanhasPorPerto(de.x, de.z, LADO_DA_MALHA, semente), R = m?.raio;
+  if (!m) return null;
+  const todas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente).filter(({ linha: [[x, z]] }) => Math.hypot(x - m.x, z - m.z) < R).sort((a, b) => b.alto - a.alto);
   let melhor: { lugar: LugarDoBioma; media: boolean } | null = null, quando = Infinity, dm = Infinity;
   for (const media of [true, false]) for (const q of todas) {
     if (!media && melhor?.media) break;
@@ -160,17 +161,17 @@ const SORTEIOS = 240;
 const NA_TRILHA = 14;
 const FORA_DO_CUME = 25;
 
-/** Os candidatos de uma parte da montanha, na ordem; só o plano dela e o maciço liso, sem ler a rocha. */
-function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<LugarDoBioma, 'bioma' | 'parte'>> {
-  const m = primeiraMontanha(semente), sorte = (k: number, q: number): number => hash2(k, q, semente);
+/** Os candidatos de uma parte da montanha `m`, na ordem; só o plano dela e o maciço liso, sem ler a rocha. O cume nem o plano lê. */
+function* naMontanha(parte: ParteDaMontanha, semente: number, m: Macico): Generator<Omit<LugarDoBioma, 'bioma' | 'parte'>> {
+  const sorte = (k: number, q: number): number => hash2(k, q, m.sorte);
   if (parte === 'cume') {
     for (const c of m.cumes) yield { x: c.x, z: c.z, raio: 16 };
     return;
   }
-  const caminhos = caminhosDaMontanha(semente, LONGE_DO_RELEVO);
+  const caminhos = caminhosDaMontanha(semente, LONGE_DO_RELEVO, m);
   if (parte === 'pe') {
     // O pé de cada paredão gigante, olhando a parede, e cada saída das trilhas.
-    const paredes = gigantesDoRelevo(semente).map((g) => ({ x: g.x + 14 * g.c, z: g.z + 14 * g.s, mira: { x: g.x, z: g.z }, raio: 24 }));
+    const paredes = gigantesDoRelevo(semente, m).map((g) => ({ x: g.x + 14 * g.c, z: g.z + 14 * g.s, mira: { x: g.x, z: g.z }, raio: 24 }));
     const comecos = pesDasTrilhas(caminhos, semente).map((p) => ({ ...p, mira: { x: m.x, z: m.z }, raio: 16 }));
     for (let i = 0; i < Math.max(paredes.length, comecos.length); i++) {
       if (paredes[i]) yield paredes[i];
@@ -194,15 +195,23 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
   }
 }
 
+/** Por quantas montanhas o botão passa, das mais perto do começo, uma volta das partes em cada, e até onde (u) as procura. */
+export const MONTANHAS_DO_TELEPORTE = 6;
+const ATE_A_MONTANHA = 2 * LADO_DA_MALHA;
+
 /**
  * O próximo candidato da montanha, da parte da `vez`: um lugar novo ou, vistos todos (os cumes são
  * dois ou três), o visitado há mais tempo. A parte seguinte só entra se esta não tem nada longe de `de`.
+ * Vistas as partes de uma montanha, a volta seguinte é na próxima. Da que ainda não tem plano (`semPlano`),
+ * o cume, que não o lê: fazê-lo aqui pararia o jogo por segundos.
  */
-function daMontanha(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
-  for (let i = 0; i < PARTES_DA_MONTANHA.length; i++) {
+function daMontanha(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number, semPlano: (m: Macico) => boolean): LugarDoBioma | null {
+  const montes = montanhasPorPerto(0, 0, ATE_A_MONTANHA, semente).slice(0, MONTANHAS_DO_TELEPORTE), m = montes[Math.floor(vez / PARTES_DA_MONTANHA.length) % montes.length];
+  for (let i = 0; m && i < PARTES_DA_MONTANHA.length; i++) {
     const parte = PARTES_DA_MONTANHA[(vez + i) % PARTES_DA_MONTANHA.length];
+    if (parte !== 'cume' && semPlano(m)) continue;
     let melhor: LugarDoBioma | null = null, quando = Infinity;
-    for (const l of naMontanha(parte, semente)) {
+    for (const l of naMontanha(parte, semente, m)) {
       if (!longe(l, [de])) continue;
       const visto = vistos.reduce((ultimo, v, i) => (longe(l, [v]) ? ultimo : i), -1);
       if (visto < quando) { melhor = { ...l, bioma: 'montanha', parte }; quando = visto; }
@@ -236,12 +245,12 @@ function daTerra(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: 
 /**
  * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
  * mais dela e dos `vistos`; `null` se não sobrou nenhum (a montanha repete o mais antigo). `vez`: quantas vezes ela já foi ao
- * bioma, que na montanha, na mata e na terra escolhe a parte e na cachoeira, a coluna ou a de degraus.
+ * bioma, que na montanha, na mata e na terra escolhe a parte e na cachoeira, a coluna ou a de degraus. `semPlano`: as montanhas de que esta thread ainda não tem o plano.
  */
 export function candidatoDoBioma(
-  bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
+  bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0, semPlano: (m: Macico) => boolean = () => false,
 ): LugarDoBioma | null {
-  if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
+  if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez, semPlano);
   if (bioma === 'mata') return daMata(semente, de, vistos, vez);
   if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos, vez);
   if (bioma === 'terra') return daTerra(semente, de, vistos, vez);
@@ -278,4 +287,4 @@ export interface PedidoLugar { lugarDe: number; bioma: BiomaDoTeleporte; de: Pon
 export interface MensagemLugar { lugar: LugarDoBioma | null }
 
 /** A resposta ao pedido, no Worker ou, sem ele, em quem pediu. */
-export const lugarPedido = ({ lugarDe, bioma, de, vistos, vez }: PedidoLugar): MensagemLugar => ({ lugar: candidatoDoBioma(bioma, lugarDe, de, vistos, vez) });
+export const lugarPedido = ({ lugarDe, bioma, de, vistos, vez }: PedidoLugar): MensagemLugar => ({ lugar: candidatoDoBioma(bioma, lugarDe, de, vistos, vez, (m) => !temCaminhos(lugarDe, m)) });

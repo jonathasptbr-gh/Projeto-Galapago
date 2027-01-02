@@ -8,12 +8,12 @@ import type { ColisorMundo } from '../contato';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
 import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
-import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import { MONTANHA, chaveDaMontanha, guardarMontanha, montanhasNaArea, primeiraMontanha, somaDaMontanha, type Macico } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
 import { hipot } from '../vec';
 import { hash2 } from './ruido';
-import { ATE as TRAMA_ATE, type AguasDaTrama, type Vau } from './trilhas_montanha';
+import { type AguasDaTrama, type Vau } from './trilhas_montanha';
 
 export interface PedraDaTravessia {
   x: number;
@@ -160,17 +160,30 @@ export function chegadaDaTravessia(x: number, z: number, alcance: number, sement
 
 /** B115: as travessias de um rio, prontas para outra thread: os lugares dele e quais valem no chão de verdade. */
 export interface TravessiasDoRio { rio: string; lugares: Travessia[]; valem: number[] }
-/** As que outra thread já fez, por mundo e por rio: ficam mesmo quando a bacia sai da memória e volta. */
+/** As que outra thread já fez, por montanha e por rio: ficam mesmo quando a bacia sai da memória e volta. */
 const prontas = new Map<number, Map<string, TravessiasDoRio>>();
 /** O rio pela nascente: o mesmo em toda thread. */
 const nomeDoRio = (r: Rio): string => `${r.pontos[0]},${r.pontos[1]}`;
-const prontasDo = (r: Rio, semente: number): TravessiasDoRio | undefined => prontas.get(chaveDoMundo(semente))?.get(nomeDoRio(r));
+function prontasDo(r: Rio, semente: number): TravessiasDoRio | undefined {
+  const nome = nomeDoRio(r);
+  // O rio é da montanha em que nasce; o que só passa pela beira de uma está na lista dela.
+  for (const m of montanhasNaArea(...r.caixa, semente)) {
+    const t = prontas.get(chaveDaMontanha(m, semente))?.get(nome);
+    if (t) return t;
+  }
+  return undefined;
+}
 
-/** Os rios com lago no maciço da semente, até `R` u do cume. */
-function riosDaMontanha(semente: number, R = RAIO_MACICO): Rio[] {
+/** Algum ponto do rio está no disco de `m`? O canto do retângulo em volta dela já pode ser de outra montanha. */
+function noDisco(r: Rio, m: Macico): boolean {
+  for (let i = 0; i < r.pontos.length; i += 2) if (hipot(r.pontos[i] - m.x, r.pontos[i + 1] - m.z) < m.raio) return true;
+  return false;
+}
+
+/** Os rios com lago no maciço `m`, até `R` u do cume. */
+export function riosDaMontanha(semente: number, m: Macico, R = m.raio): Rio[] {
   if (!MONTANHA.ligada) return [];
-  const m = primeiraMontanha(semente);
-  return baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo).flatMap((b) => b.rios.filter((r) => r.lago));
+  return baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo).flatMap((b) => b.rios.filter((r) => r.lago && noDisco(r, m)));
 }
 
 /** Quantos pontos (2 u) de rio em volta do vau não têm queda, o quanto (u) dele a margem fica e o maior degrau (u) dela até a água. */
@@ -179,10 +192,9 @@ const DA_MARGEM = 4.4;
 const MARGEM_BAIXA = 1.7;
 const DE_OUTRA = 8;
 /** R49: por onde as trilhas passam os rios, nos trechos mansos e longe das quedas, e um lugar à beira de cada lago do alto. */
-export function aguasDaTrama(semente: number): AguasDaTrama {
+export function aguasDaTrama(semente: number, m: Macico): AguasDaTrama {
   const vaus: Vau[] = [], lagos: Array<readonly [number, number]> = [], chao = (x: number, z: number): number => LONGE_DO_RELEVO.chao(x, z, semente);
-  const m = primeiraMontanha(semente);
-  for (const r of riosDaMontanha(semente, TRAMA_ATE)) {
+  for (const r of riosDaMontanha(semente, m, m.trilhas)) {
     /** As duas margens do rio no ponto `i`, a `d` u da água. */
     const lados = (i: number, d: number): Vau => {
       const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] * AGUA_NO_RAIO + d) / (hipot(tx, tz) || 1);
@@ -200,7 +212,7 @@ export function aguasDaTrama(semente: number): AguasDaTrama {
       if (r.lago![i] > 0.3 || r.niveis[i - 2] - r.niveis[i + 2] > CALMO || noPocoDaQueda(r, i) || r.queda.slice(Math.max(0, i - SEM_QUEDA), i + SEM_QUEDA).some((h) => h > MENOR_CACHOEIRA)) continue;
       const v = lados(i, DA_MARGEM), [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]];
       // O rio desce muito além da montanha; e a queda pode ser de outro rio, que se junta a este.
-      if (hipot(x - m.x, z - m.z) > TRAMA_ATE || LONGE_DO_RELEVO.quedas(x - DE_OUTRA, z - DE_OUTRA, x + DE_OUTRA, z + DE_OUTRA, semente).some((q) => hipot(q.linha[0][0] - x, q.linha[0][1] - z) < DE_OUTRA)) continue;
+      if (hipot(x - m.x, z - m.z) > m.trilhas || LONGE_DO_RELEVO.quedas(x - DE_OUTRA, z - DE_OUTRA, x + DE_OUTRA, z + DE_OUTRA, semente).some((q) => hipot(q.linha[0][0] - x, q.linha[0][1] - z) < DE_OUTRA)) continue;
       if (Math.max(Math.abs(chao(v[0], v[1]) - r.niveis[i]), Math.abs(chao(v[2], v[3]) - r.niveis[i])) < MARGEM_BAIXA) vaus.push(v);
     }
   }
@@ -208,20 +220,18 @@ export function aguasDaTrama(semente: number): AguasDaTrama {
 }
 
 /** As travessias de cada rio da montanha: segundos na primeira vez, porque cada chegada levanta as pedras em volta dela. */
-export const travessiasProntas = (semente: number): TravessiasDoRio[] => riosDaMontanha(semente).map((r) => {
+export const travessiasProntas = (semente: number, m = primeiraMontanha(semente)): TravessiasDoRio[] => riosDaMontanha(semente, m).map((r) => {
   const valem = travessiasDoRio(r, semente), todos = lugaresDoRio(r, semente);
   return { rio: nomeDoRio(r), lugares: todos, valem: valem.map((t) => todos.indexOf(t)) };
 });
 
-/** As travessias de outra thread já chegaram? */
-export const temTravessias = (semente: number): boolean => prontas.has(chaveDoMundo(semente));
+/** As travessias da montanha, de outra thread, já chegaram? */
+export const temTravessias = (semente: number, m = primeiraMontanha(semente)): boolean => prontas.has(chaveDaMontanha(m, semente));
 
 /** Guarda as travessias que outra thread já fez: aqui elas não se refazem. */
-export function receberTravessias(semente: number, lista: readonly TravessiasDoRio[]): void {
-  const mundo = chaveDoMundo(semente);
-  if (prontas.has(mundo)) return;
-  if (prontas.size > 8) prontas.clear();
-  prontas.set(mundo, new Map(lista.map((t) => [t.rio, t])));
+export function receberTravessias(semente: number, lista: readonly TravessiasDoRio[], m = primeiraMontanha(semente)): void {
+  const chave = chaveDaMontanha(m, semente);
+  guardarMontanha(prontas, chave, prontas.get(chave) ?? new Map(lista.map((t) => [t.rio, t])));
 }
 
 function travessiasDoRio(r: Rio, semente: number): Travessia[] {
@@ -260,9 +270,7 @@ function sorteio(t: Travessia): number {
 
 /** As travessias com alguma parte a menos de `ALCANCE` do retângulo; vazia com a opção desligada. */
 export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Travessia[] {
-  if (!MONTANHA.ligada) return [];
-  const m = primeiraMontanha(semente);
-  if (hipot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
+  if (!montanhasNaArea(x0, z0, x1, z1, semente).length) return [];
   // As vizinhas entram na busca além do alcance: a disputa sai igual em qualquer janela.
   const longe = ALCANCE + SEPARA, achadas: Travessia[] = [];
   for (const b of baciasDescritasNaArea(x0 - longe, z0 - longe, x1 + longe, z1 + longe, semente, baseJogo)) for (const r of b.rios) {
@@ -273,9 +281,9 @@ export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number,
     && !achadas.some((v) => v !== t && sorteio(v) > sorteio(t) && perto(t, v)));
 }
 
-/** Todas as travessias da montanha da semente. */
-export function travessiasDaMontanha(semente: number): Travessia[] {
-  const m = primeiraMontanha(semente), R = RAIO_MACICO;
+/** Todas as travessias da montanha `m`. */
+export function travessiasDaMontanha(semente: number, m = primeiraMontanha(semente)): Travessia[] {
+  const R = m.raio;
   return travessiasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente);
 }
 

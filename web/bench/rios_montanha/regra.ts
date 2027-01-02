@@ -12,15 +12,13 @@
 import { PASSO_BACIA, baciaEm, sitioBacia } from '../../src/sim/mapa/bacia';
 import { sal } from '../../src/sim/mapa/campo';
 // @ts-expect-error `junta.mjs` abre estas funções só no pacote do ensaio.
-import { RAIO_MACICO, cume, calcularSoma, encontroDeDivisores, longeDoInicio, primeiraMontanha, vagas } from '../../src/sim/mapa/montanha';
+import { LADO_DA_MALHA, calcularSoma, montanhaDoNo, primeiraMontanha, vagas, type Macico } from '../../src/sim/mapa/montanha';
 import { alturaDoPerfil, elevacaoRelevo } from '../../src/sim/mapa/relevo';
 import { fbm, hash2, ruidoValor, smoothstep } from '../../src/sim/mapa/ruido';
 import { hipot } from '../../src/sim/vec';
 
 /** Distância (u) entre montanhas vizinhas, antes da variação. */
-export const LADO = 1500;
-/** Até quanto (u) a montanha sai do nó: escolhe um encontro de três divisores ali perto. */
-const SOLTA = 140;
+export const LADO = LADO_DA_MALHA;
 /** Quanto (u) o chão sobe do lago do meio até a divisa da região. */
 const RAMPA = 4.5;
 /** Torção (u) da divisa, e o tamanho dela. Nula junto das montanhas. */
@@ -38,9 +36,9 @@ export const NA_MONTANHA = 9;
 /** Queda mínima do nível por u de rio. */
 const DESCE = 0.0022;
 
-const S_NO = 90001, S_FORMA = 90011, S_FOZ = 90023, S_BACIA = 90031, S_FONTE = 90053, S_FORA = 90071, S_TORCE = 90089, S_VOLTA = 90107, S_ONDA = 90121;
+const S_FOZ = 90023, S_BACIA = 90031, S_FONTE = 90053, S_FORA = 90071, S_TORCE = 90089, S_VOLTA = 90107, S_ONDA = 90121;
 
-export interface Monte { i: number; j: number; x: number; z: number; cumes: Array<{ x: number; z: number }> }
+export type Monte = Macico;
 export interface Lago { x: number; z: number; raio: number; pantano: boolean; tipo: 'atravessa' | 'largo' | 'fim' | 'longe'; nivel: number; molhado: boolean }
 export interface Trecho {
   /** Pontos finais (x, z) da nascente à foz, e por ponto: nível, raio, chão antes do vale. */
@@ -57,55 +55,21 @@ export interface Regiao { i: number; j: number; fim: Lago; lagos: Lago[]; rios: 
 
 interface Malha { m0: Monte; ux: number; uz: number; gx0: number; gz0: number }
 let malhas = new Map<number, Malha>();
-let montes = new Map<string, Monte>();
 let regioes = new Map<string, Regiao>();
-export function esquecer(): void { malhas = new Map(); montes = new Map(); regioes = new Map(); }
+export function esquecer(): void { malhas = new Map(); regioes = new Map(); }
 
 /** A malha: o eixo sai da linha entre a primeira montanha e a origem, sem seno (igual em todo aparelho). */
 function malha(semente: number): Malha {
   let m = malhas.get(semente);
   if (!m) {
     const p = primeiraMontanha(semente), d = hipot(p.x, p.z), dx = -p.x / d, dz = -p.z / d, c = Math.SQRT1_2, b = baciaEm(0, 0, semente);
-    malhas.set(semente, m = { m0: { i: 0, j: 0, x: p.x, z: p.z, cumes: p.cumes }, ux: c * (dx + dz), uz: c * (dz - dx), gx0: b.gx, gz0: b.gz });
+    malhas.set(semente, m = { m0: p, ux: c * (dx + dz), uz: c * (dz - dx), gx0: b.gx, gz0: b.gz });
   }
   return m;
 }
 
-/** A montanha do nó (i, j). */
-export function monteEm(i: number, j: number, semente: number): Monte {
-  const g = malha(semente);
-  if (!i && !j) return g.m0;
-  const chave = `${semente}:${i},${j}`;
-  let m = montes.get(chave);
-  if (m) return m;
-  const px = g.m0.x + LADO * (i * g.ux - j * g.uz), pz = g.m0.z + LADO * (i * g.uz + j * g.ux);
-  const cx = Math.floor(px / PASSO_BACIA), cz = Math.floor(pz / PASSO_BACIA);
-  let lugar: [number, number] | null = null, nota = Infinity, perto: [number, number] = [px, pz], dPerto = Infinity;
-  for (let gz = cz - 2; gz <= cz + 2; gz++) for (let gx = cx - 2; gx <= cx + 2; gx++) {
-    const a = sitioBacia(gx, gz, semente), viz: Array<[number, number]> = [];
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dz) viz.push(sitioBacia(gx + dx, gz + dz, semente));
-    for (let p = 0; p < 8; p++) for (let q = p + 1; q < 8; q++) {
-      const e = encontroDeDivisores(a, viz[p], viz[q], semente) as [number, number] | null;
-      if (!e) continue;
-      const d = hipot(e[0] - px, e[1] - pz);
-      if (d >= dPerto && d > SOLTA) continue;
-      if (hipot(e[0], e[1]) < 2200 && !longeDoInicio(e[0], e[1], g.gx0, g.gz0, semente)) continue;
-      if (d < dPerto) { dPerto = d; perto = e; }
-      // O mesmo encontro aparece pelos três sítios: a nota vem do lugar arredondado.
-      const s = hash2(Math.round(e[0]), Math.round(e[1]), sal(S_NO, semente));
-      if (d <= SOLTA && s < nota) { nota = s; lugar = e; }
-    }
-  }
-  const [x, z] = lugar ?? perto, s0 = (sal(S_FORMA, semente) + Math.floor(hash2(i, j, sal(S_NO, semente)) * 2 ** 30)) | 0;
-  const sorte = (k: number) => (q: number): number => hash2(k, q, s0);
-  const alto = 106 + 3 * sorte(0)(0), cumes = [cume(x, z, alto, 215, sorte(1))], n = 2 + Math.floor(sorte(2)(0) * 2), giro = sorte(2)(1) * Math.PI * 2;
-  for (let k = 0; k < n; k++) {
-    const q = sorte(10 + k), a = giro + ((k + 0.5 * (q(20) - 0.5)) / n) * Math.PI * 2, d = 118 + 64 * q(21);
-    cumes.push(cume(x + d * Math.cos(a), z + d * Math.sin(a), alto * (0.52 + 0.22 * q(22)), 144, q));
-  }
-  montes.set(chave, m = { i, j, x, z, cumes });
-  return m;
-}
+/** A montanha do nó (i, j): a malha é a do jogo. */
+export const monteEm = (i: number, j: number, semente: number): Monte => montanhaDoNo(i, j, semente);
 
 /** O nó mais perto de (x, z) na malha reta. */
 function noPerto(x: number, z: number, semente: number): [number, number] {
@@ -114,11 +78,11 @@ function noPerto(x: number, z: number, semente: number): [number, number] {
 }
 
 /** As montanhas cujo disco alcança o ponto (em geral, nenhuma ou uma). */
-function montesEm(x: number, z: number, semente: number, raio = RAIO_MACICO): Monte[] {
+function montesEm(x: number, z: number, semente: number, raio?: number): Monte[] {
   const [a, b] = noPerto(x, z, semente), i0 = Math.round(a), j0 = Math.round(b), out: Monte[] = [];
   for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
     const m = monteEm(i, j, semente);
-    if (hipot(x - m.x, z - m.z) < raio) out.push(m);
+    if (hipot(x - m.x, z - m.z) < (raio ?? m.raio)) out.push(m);
   }
   return out;
 }

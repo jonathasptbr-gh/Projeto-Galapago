@@ -11,7 +11,7 @@ import { TAU } from '../vec';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { ALTURA_JANELA, LARGURA_JANELA, sal } from './campo';
 import { clareirasPerto } from './clareiras';
-import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import { MONTANHA, chaveDaMontanha, guardarMontanha, montanhaDoNo, montanhaEm, montanhasNaArea, primeiraMontanha, somaDaMontanha, type Macico } from './montanha';
 import { receberPlano, type Plano } from './paredoes';
 
 import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo, temCaminhos } from './montanha_pedra';
@@ -102,47 +102,41 @@ const S_ARCO = 60029;
 
 const memo = new Map<number, readonly Formacao[]>();
 const NENHUMA: readonly Formacao[] = [];
-function guardar(semente: number, f: readonly Formacao[]): readonly Formacao[] {
-  if (memo.size > 8) memo.clear();
-  memo.set(chaveDoMundo(semente), f);
-  return f;
-}
 
-/** As formações da montanha da semente. */
-export function formacoesDaMontanha(semente: number): readonly Formacao[] {
+/** As formações da montanha `m`. */
+export function formacoesDaMontanha(semente: number, m = primeiraMontanha(semente)): readonly Formacao[] {
   if (!MONTANHA.ligada) return NENHUMA;
-  return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...arcos(semente), ...pinaculos(semente)]);
+  const chave = chaveDaMontanha(m, semente);
+  return memo.get(chave) ?? guardarMontanha(memo, chave, [...arcos(semente, m), ...pinaculos(semente, m)]);
 }
 
-/** O que se sabe da montanha inteira: o plano (com a divisa das rochas e os caminhos), as formações e, vindas de outra thread, as travessias dos rios (B115). */
-export interface FormasDaMontanha { plano: Plano; formacoes: readonly Formacao[]; travessias?: readonly TravessiasDoRio[] }
+/** O que se sabe de uma montanha inteira: qual ela é (o nó da malha), o plano (com a divisa das rochas e os caminhos), as formações e, vindas de outra thread, as travessias dos rios (B115). */
+export interface FormasDaMontanha { no: readonly [number, number]; plano: Plano; formacoes: readonly Formacao[]; travessias?: readonly TravessiasDoRio[] }
 
-/** O retângulo entra no maciço? */
-function noMacico(x0: number, z0: number, x1: number, z1: number, semente: number): boolean {
-  if (!MONTANHA.ligada) return false;
-  const m = primeiraMontanha(semente);
-  return Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
+/** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança nenhuma. Entre dois discos há mais que uma janela: ela só alcança uma. */
+export function formasDaJanela(x0: number, z0: number, semente: number): FormasDaMontanha | undefined {
+  const [m] = montanhasNaArea(x0, z0, x0 + LARGURA_JANELA, z0 + ALTURA_JANELA, semente);
+  return m && formasDaMontanha(semente, m);
 }
 
-/** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança a montanha. */
-export const formasDaJanela = (x0: number, z0: number, semente: number): FormasDaMontanha | undefined =>
-  (noMacico(x0, z0, x0 + LARGURA_JANELA, z0 + ALTURA_JANELA, semente) ? formasDaMontanha(semente) : undefined);
-
-/** DS23: ler o chão neste retângulo traçaria os caminhos da montanha nesta thread, em segundos? */
-export const faltamFormas = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean => !temCaminhos(semente) && noMacico(x0, z0, x1, z1, semente);
+/** DS23: ler o chão neste retângulo traçaria os caminhos de uma montanha nesta thread, em segundos? */
+export const faltamFormas = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean =>
+  montanhasNaArea(x0, z0, x1, z1, semente).some((m) => !temCaminhos(semente, m));
 
 /** B115: plantar neste retângulo faria aqui os caminhos ou as travessias que o Worker da montanha ainda vai mandar? */
 export const faltaDaMontanha = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean =>
-  !(temCaminhos(semente) && temTravessias(semente)) && noMacico(x0, z0, x1, z1, semente);
+  montanhasNaArea(x0, z0, x1, z1, semente).some((m) => !(temCaminhos(semente, m) && temTravessias(semente, m)));
 
-/** As formas da montanha da semente: segundos na primeira vez de cada thread. */
-export const formasDaMontanha = (semente: number): FormasDaMontanha => ({ plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) });
+/** As formas da montanha `m`: segundos na primeira vez de cada thread. */
+export const formasDaMontanha = (semente: number, m = primeiraMontanha(semente)): FormasDaMontanha =>
+  ({ no: [m.i, m.j], plano: planoDoRelevo(semente, m), formacoes: formacoesDaMontanha(semente, m) });
 
 /** Guarda as formas que outra thread já fez: aqui elas não se refazem. */
 export function receberFormas(semente: number, f: FormasDaMontanha): void {
-  receberPlano(semente, f.plano);
-  if (!memo.has(chaveDoMundo(semente))) guardar(semente, f.formacoes);
-  if (f.travessias) receberTravessias(semente, f.travessias);
+  const m = montanhaDoNo(f.no[0], f.no[1], semente), chave = chaveDaMontanha(m, semente);
+  receberPlano(semente, f.plano, m);
+  guardarMontanha(memo, chave, memo.get(chave) ?? f.formacoes);
+  if (f.travessias) receberTravessias(semente, f.travessias, m);
 }
 
 /** O que cobre a vista: um cilindro de pedra, do chão (ou do vão) ao topo (u). */
@@ -168,9 +162,9 @@ export function pedrasAltasDa(f: Formacao, chao: (x: number, z: number) => numbe
 /** O ponto está no pé de uma formação, com `folga` u em volta? */
 export function noPeDaFormacao(x: number, z: number, semente: number, folga = VAO_DA_FORMACAO): boolean {
   if (!MONTANHA.ligada) return false;
-  // Longe da montanha, a lista nem se monta.
-  const m = primeiraMontanha(semente);
-  return Math.hypot(x - m.x, z - m.z) < RAIO_MACICO && formacoesDaMontanha(semente).some((f) => Math.hypot(x - f.x, z - f.z) < 9 && f.pes.some((p) => Math.hypot(x - p.x, z - p.z) < p.raio + folga));
+  // Longe das montanhas, a lista nem se monta.
+  const m = montanhaEm(x, z, semente);
+  return !!m && formacoesDaMontanha(semente, m).some((f) => Math.hypot(x - f.x, z - f.z) < 9 && f.pes.some((p) => Math.hypot(x - p.x, z - p.z) < p.raio + folga));
 }
 
 /** Quanto (u) o pé entra no chão do centro dele para tocar o miolo em toda a volta: entre os blocos nada fica à mostra. */
@@ -188,8 +182,8 @@ function firma(x: number, z: number, escala: number, semente: number): boolean {
     && quedaDoMiolo(x, z, semente, LONGE_DO_RELEVO) < NO_PATAMAR && caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira > FECHA * escala + NA_TRILHA;
 }
 
-function pinaculos(semente: number): Formacao[] {
-  const m = primeiraMontanha(semente), s = sal(S_PINACULO, semente), out: Formacao[] = [];
+function pinaculos(semente: number, m: Macico): Formacao[] {
+  const s = sal(S_PINACULO, m.sorte), out: Formacao[] = [];
   // A nota lê o morro liso, sem água nem blocos, que custam a fazer; quem ganha ainda tem de ser firme no chão de verdade.
   const morro = (x: number, z: number): number => somaDaMontanha(x, z, semente);
   m.cumes.forEach((c, i) => {
@@ -225,8 +219,8 @@ function pinaculos(semente: number): Formacao[] {
 /** O arco é um portão da trilha: candidatos, a menor e a maior escala, a maior meia largura (u) do caminho ali e quanto (u) um pé pode ficar mais alto que ela. */
 const PORTAO = { candidatos: 160, escala: [1.3, 1.55], meia: 2.7, sobe: 2 } as const;
 
-function arcos(semente: number): Formacao[] {
-  const s = sal(S_ARCO, semente), eixos = rampasDoRelevo(semente), out: Formacao[] = [];
+function arcos(semente: number, m: Macico): Formacao[] {
+  const s = sal(S_ARCO, m.sorte), eixos = rampasDoRelevo(semente, m), out: Formacao[] = [];
   const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
   for (let k = 0; k < PORTAO.candidatos && out.length < ARCOS; k++) {
     const h = (q: number): number => hash2(k, q, s), eixo = eixos[Math.floor(h(0) * eixos.length)], i = 2 + Math.floor(h(1) * (eixo.length - 4)), [x, z] = eixo[i], lisa = somaDaMontanha(x, z, semente);

@@ -18,7 +18,7 @@ import { fundoDeCratera, seloTocaArea, type EdicaoRelevo } from './edicao_relevo
 import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMontanha } from './cobertura_montanha';
 import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
 import { sobreALaje, type Laje } from './lajes_montanha';
-import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
+import { montanhasNaArea, pesoDaMontanha } from './montanha';
 import { pedraDoChunkAosPoucos } from './malha_pedra';
 import { INGREME, pedraEm, quedaDoMiolo } from './montanha_pedra';
 
@@ -152,7 +152,7 @@ export function* pedrasDoChunkAosPoucos(
   crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra, lajes: readonly Laje[] = [],
 ): AosPoucos<LotePedras | null> {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
-  const m = primeiraMontanha(semente), monte = MONTANHA.ligada && Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
+  const monte = montanhasNaArea(x0, z0, x1, z1, semente).length > 0;
   const meio = TAMANHO_CHUNK / 2, serra = [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
   if (!monte && !serra && !cobre && !lajes.length) return null;
 

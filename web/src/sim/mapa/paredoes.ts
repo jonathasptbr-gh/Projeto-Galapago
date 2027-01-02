@@ -4,9 +4,10 @@
  * e o que a rocha (`montanha_pedra`) soma ao chão DEPOIS da água
  * (`relevo.alturaProcedural`): os rios são traçados sobre o maciço liso.
  *
- * Puro em `(x, z, semente)`; zero fora da montanha e sem ela.
+ * Puro em `(x, z, semente)`; zero fora da montanha e sem ela. O plano é um por
+ * montanha (`m`, por omissão a primeira).
  */
-import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
+import { MONTANHA, VAGAS, chaveDaMontanha, chaveDoMundo, guardarMontanha, primeiraMontanha, somaDaMontanha, vagaDoPonto, type Macico } from './montanha';
 import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU, hipot } from '../vec';
@@ -52,42 +53,36 @@ export interface LongeDaAgua {
   /** A distância (u, até 6) ao corredor por onde se chega à travessia. */
   chegada(x: number, z: number, semente: number): number;
   /** Os vaus e os lagos do alto, para as trilhas. */
-  aguas(semente: number): AguasDaTrama;
+  aguas(semente: number, m: Macico): AguasDaTrama;
 }
 
 /** O plano de uma montanha: os gigantes, a divisa das duas rochas e a trama de trilhas. */
 export interface Plano { gigantes: readonly Gigante[]; divisa: DivisaDasRochas; caminhos: readonly Caminho[] }
 
 const memoPlano = new Map<number, Plano>();
-let ultimoMundo = Number.NaN;
+let ultimaChave = Number.NaN;
 let ultimoPlano: Plano | null = null;
 
-function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
-  const mundo = chaveDoMundo(semente);
-  if (mundo === ultimoMundo && ultimoPlano) return ultimoPlano;
-  let p = memoPlano.get(mundo);
+/** O plano da montanha, para levar de uma thread a outra: refazê-lo custa segundos. */
+export function planoDaMontanha(semente: number, longe: LongeDaAgua, m = primeiraMontanha(semente)): Plano {
+  const chave = chaveDaMontanha(m, semente);
+  if (chave === ultimaChave && ultimoPlano) return ultimoPlano;
+  let p = memoPlano.get(chave);
   if (!p) {
-    const caminhos = caminhosDaMontanha(semente, longe), gigantes = criarGigantes(semente, longe, caminhos);
-    p = { gigantes, divisa: criarDivisa(semente, gigantes), caminhos };
-    guardarPlano(mundo, p);
+    const caminhos = caminhosDaMontanha(semente, longe, m), gigantes = criarGigantes(semente, longe, caminhos, m);
+    p = guardarMontanha(memoPlano, chave, { gigantes, divisa: criarDivisa(gigantes, m), caminhos });
   }
-  ultimoMundo = mundo;
+  ultimaChave = chave;
   ultimoPlano = p;
   return p;
 }
 
-function guardarPlano(mundo: number, p: Plano): void {
-  if (memoPlano.size > 16) memoPlano.clear();
-  memoPlano.set(mundo, p);
-}
-
-/** O plano da montanha da semente, para levar de uma thread a outra: refazê-lo custa segundos. */
-export const planoDaMontanha = planoDosParedoes;
 /** Recebe o plano que outra thread já fez. */
-export function receberPlano(semente: number, p: Plano): void {
-  if (memoPlano.has(chaveDoMundo(semente))) return;
-  receberCaminhos(semente, p.caminhos);
-  guardarPlano(chaveDoMundo(semente), p);
+export function receberPlano(semente: number, p: Plano, m = primeiraMontanha(semente)): void {
+  const chave = chaveDaMontanha(m, semente), ja = memoPlano.get(chave);
+  receberCaminhos(semente, (ja ?? p).caminhos, m);
+  // O que já está aqui continua, e volta para o fim da fila de quem sai.
+  guardarMontanha(memoPlano, chave, ja ?? p);
 }
 
 /** A distância (u) do ponto à trilha mais perto. */
@@ -98,23 +93,23 @@ function daTrilha(caminhos: readonly Caminho[], x: number, z: number): number {
 }
 
 /** Os gigantes da montanha: o primeiro, no melhor lugar; MA4: até mais dois, noutras faces, cada um com a sua altura e largura. */
-function criarGigantes(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[]): Gigante[] {
-  const s0 = sal(S_GIGANTE, semente), h = (q: number): number => hash2(q, 7, s0);
+function criarGigantes(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[], m: Macico): Gigante[] {
+  const s0 = sal(S_GIGANTE, m.sorte), h = (q: number): number => hash2(q, 7, s0);
 
-  const out = lugaresDoGigante(semente, longe, caminhos, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1 }, []).slice(0, 1);
+  const out = lugaresDoGigante(semente, longe, caminhos, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1 }, [], m).slice(0, 1);
 
   for (let k = 1; k < GIGANTES; k++) {
 
     const f = { soma: naFaixa(OUTRO_SOMA, h(4 * k)), alto: naFaixa(OUTRO_ALTO, h(4 * k + 1)), largo: naFaixa(OUTRO_LARGO, h(4 * k + 2)) };
-    const g = lugaresDoGigante(semente, longe, caminhos, f, out)[0];
+    const g = lugaresDoGigante(semente, longe, caminhos, f, out, m)[0];
     if (g) out.push(g);
   }
   return out;
 }
 
 /** A divisa das duas rochas: a meio caminho dos dois gigantes de rumos mais opostos; com um só, pelo cume, com ele de um lado. */
-function criarDivisa(semente: number, gigantes: readonly Gigante[]): DivisaDasRochas {
-  const s0 = sal(S_ROCHA, semente), m = primeiraMontanha(semente), a = gigantes[0];
+function criarDivisa(gigantes: readonly Gigante[], m: Macico): DivisaDasRochas {
+  const s0 = sal(S_ROCHA, m.sorte), a = gigantes[0];
   const b = [...gigantes.slice(1)].sort((p, q) => p.c * a.c + p.s * a.s - (q.c * a.c + q.s * a.s))[0];
   const x = b ? (a.x + b.x) / 2 : m.x, z = b ? (a.z + b.z) / 2 : m.z, lado = hash2(0, 0, s0) < 0.5 ? 1 : -1;
   const l = Math.hypot(a.x - x, a.z - z) || 1;
@@ -122,14 +117,14 @@ function criarDivisa(semente: number, gigantes: readonly Gigante[]): DivisaDasRo
 }
 
 /** Os lugares de um gigante de feitio `f`, do melhor ao pior: a parede que mais sobe, longe da água e das trilhas, onde a soma lisa é `f.soma`; vazio se nenhum longe dos `outros` serve (o primeiro sempre tem lugar). */
-function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[], f: Pick<Gigante, 'soma' | 'alto' | 'largo'>, outros: readonly Gigante[]): Gigante[] {
-  const m = primeiraMontanha(semente), s0 = sal(S_GIGANTE, semente);
+function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[], f: Pick<Gigante, 'soma' | 'alto' | 'largo'>, outros: readonly Gigante[], m: Macico): Gigante[] {
+  const s0 = sal(S_GIGANTE, m.sorte);
   const achados: Array<{ nota: number; g: Gigante }> = [];
   for (let i = 0; i < 48; i++) {
     const a = TAU * ((i + hash2(i, 0, s0)) / 48), c = Math.cos(a), s = Math.sin(a);
     if (outros.some((o) => o.c * c + o.s * s > COS_ENTRE_GIGANTES)) continue;
     let r = 20;
-    while (r < RAIO_MACICO && somaDaMontanha(m.x + r * c, m.z + r * s, semente) > f.soma) r += 1;
+    while (r < m.raio && somaDaMontanha(m.x + r * c, m.z + r * s, semente) > f.soma) r += 1;
     const x = m.x + r * c, z = m.z + r * s;
     // O quanto a parede fica livre: o pior ponto dela para a água e, no meio, de cima a baixo, para a trilha.
     let livre = 1;
@@ -149,19 +144,9 @@ function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonl
   return achados.map(({ g, nota }) => ({ g, nota: nota + Math.min(sobe(g), PAREDE_ALTA) / 5 })).sort((a, b) => b.nota - a.nota).map((a) => a.g);
 }
 
-/** Os paredões gigantes da montanha da semente; o primeiro é o de melhor lugar. */
-export function gigantesDaMontanha(semente: number, longe: LongeDaAgua): readonly Gigante[] {
-  return planoDosParedoes(semente, longe).gigantes;
-}
-
-/** A divisa das duas rochas da montanha da semente. */
-export function divisaDaMontanha(semente: number, longe: LongeDaAgua): DivisaDasRochas {
-  return planoDosParedoes(semente, longe).divisa;
-}
-
 /** O eixo de cada trilha da trama: por ele se anda. */
-export const eixosDasRampas = (semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> =>
-  caminhosDaMontanha(semente, longe).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
+export const eixosDasRampas = (semente: number, longe: LongeDaAgua, m = primeiraMontanha(semente)): Array<Array<readonly [number, number]>> =>
+  caminhosDaMontanha(semente, longe, m).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
 
 /** 0..1: quanto `(x, z)` está num caminho da montanha (ali não cai pedra que barre). */
 export const naRampaDaMontanha = (x: number, z: number, semente: number, longe: LongeDaAgua): number =>

@@ -186,7 +186,8 @@ let corteDe = Number.NaN, corteFeito = 0;
 /** O corte da semente: o comum, ou o que dá o piso em volta da origem. */
 function corteDaFloresta(semente: number): number {
   if (semente === corteDe) return corteFeito;
-  // Pelo lugar da montanha, não pelo peso dela: ligada ou não, o corte é o mesmo.
+  // Pelo lugar da montanha, não pelo peso dela: ligada ou não, o corte é o mesmo. Só a primeira: as outras cabem em
+  // parte na volta, com o sopé curto, e contá-las mudaria a mata do começo.
   const m = primeiraMontanha(semente), ruidos: number[] = [];
   for (let z = -VOLTA; z <= VOLTA; z += PASSO_VOLTA) for (let x = -VOLTA; x <= VOLTA; x += PASSO_VOLTA) {
     if (Math.hypot(x - m.x, z - m.z) > RAIO_MACICO) ruidos.push(ruidoDaFloresta(x, z, semente));

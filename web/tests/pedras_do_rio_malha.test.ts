@@ -19,7 +19,7 @@ import { janelaComVegetacao } from './apoio/janelas_flora';
 const divisa = vi.hoisted(() => ({ lida: 0 }));
 vi.mock('../src/sim/mapa/paredoes', async (original) => {
   const m = await original<typeof import('../src/sim/mapa/paredoes')>();
-  return { ...m, divisaDaMontanha: (...a: Parameters<typeof m.divisaDaMontanha>) => { divisa.lida++; return m.divisaDaMontanha(...a); } };
+  return { ...m, planoDaMontanha: (...a: Parameters<typeof m.planoDaMontanha>) => { divisa.lida++; return m.planoDaMontanha(...a); } };
 });
 
 const SEMENTES = [42, 7, 99, 3, 11, 1234];

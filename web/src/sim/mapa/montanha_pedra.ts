@@ -10,7 +10,7 @@ import { FAMILIAS, FORMAS, type Familia, type Pose, altoDoBloco, assentar } from
 import { PASSO_NA_AGUA, type Queda, blocosDaQueda, noSeco, tapaAgua } from './blocos_queda';
 import type { Plano } from '../rocha_gasta';
 import { sal } from './campo';
-import { chaveDoMundo, somaDaMontanha } from './montanha';
+import { chaveDaMontanha, chaveDoMundo, guardarMontanha, montanhaEm, montanhasNaArea, primeiraMontanha, somaDaMontanha, type Macico } from './montanha';
 import type { LongeDaAgua } from './paredoes';
 import { hipot } from '../vec';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
@@ -105,7 +105,12 @@ interface Mundo {
   donos: Map<number, Bloco[]>;
   miolo: Map<number, Float32Array>;
 }
+/** Um por montanha, mais o de fora delas, sem trilha; e quantos ficam: cada um leva as pedras já levantadas. */
 const mundos = new Map<number, Mundo>();
+const MUNDOS = 4;
+/** O nó que não é de montanha nenhuma, acima de toda `chaveDaMontanha`. */
+const DE_FORA = 2 ** 50;
+let chaveAberta = Number.NaN, aberto: Mundo | null = null;
 /** Os caminhos que outra thread fez. */
 const prontos = new Map<number, readonly Caminho[]>();
 const chave = (i: number, j: number): number => (i + 32768) * 65536 + j + 32768;
@@ -118,11 +123,20 @@ const ALCANCE_DO_BLOCO = BUSCA_DO_AZULEJO - 0.71 * AZULEJO;
 const NO = 0.5;
 const QUADRO = 16;
 
-function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
-  const c = chaveDoMundo(semente);
-  let w = mundos.get(c);
-  if (w) return w;
-  const pronto = prontos.get(c), caminhos = pronto ?? tracarTrilhas(semente, longe, longe.aguas(semente));
+/** O mundo do ponto: o da montanha em que ele está. */
+const mundoEm = (x: number, z: number, semente: number, longe: LongeDaAgua): Mundo => mundoDe(montanhaEm(x, z, semente), semente, longe);
+
+function mundoDe(m: Macico | null, semente: number, longe: LongeDaAgua): Mundo {
+  const c = m ? chaveDaMontanha(m, semente) : DE_FORA + chaveDoMundo(semente);
+  if (c === chaveAberta && aberto) return aberto;
+  // A que volta a ser lida vai para o fim da fila de quem sai.
+  const w = guardarMontanha(mundos, c, mundos.get(c) ?? criarMundo(c, m, semente, longe), MUNDOS);
+  chaveAberta = c;
+  return aberto = w;
+}
+
+function criarMundo(c: number, m: Macico | null, semente: number, longe: LongeDaAgua): Mundo {
+  const pronto = m ? prontos.get(c) : [], caminhos = pronto ?? tracarTrilhas(semente, longe, longe.aguas(semente, m!), m!);
   const grade = new Map<number, number[]>();
   // Duas pernas lado a lado em níveis diferentes dão lugar à rocha entre elas: metade de cada uma ou, se a outra é estreita, o que ela deixa.
   const larga = caminhos.map((p) => p.meia.slice());
@@ -142,22 +156,21 @@ function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
       }
     }
   });
-  if (mundos.size > 6) mundos.clear();
-  mundos.set(c, w = { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), prontas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), lamina: new Map(), daLamina: new Map(), distantes: new Map(), larga: new Map() });
-  return w;
+  // Traçados aqui, ficam como os que vêm de fora: o mundo pode sair da memória, eles não.
+  if (!pronto) guardarMontanha(prontos, c, caminhos);
+  return { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), prontas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), lamina: new Map(), daLamina: new Map(), distantes: new Map(), larga: new Map() };
 }
 
 /** Recebe os caminhos que outra thread já fez: refazê-los custa segundos. */
-export function receberCaminhos(semente: number, caminhos: readonly Caminho[]): void {
-  if (prontos.size > 8) prontos.clear();
-  prontos.set(chaveDoMundo(semente), caminhos);
+export function receberCaminhos(semente: number, caminhos: readonly Caminho[], m = primeiraMontanha(semente)): void {
+  guardarMontanha(prontos, chaveDaMontanha(m, semente), caminhos);
 }
 
-/** Esta thread já tem os caminhos da montanha da semente? Sem eles, a primeira leitura do chão no maciço os traça, em segundos. */
-export const temCaminhos = (semente: number): boolean => prontos.has(chaveDoMundo(semente)) || mundos.has(chaveDoMundo(semente));
+/** Esta thread já tem os caminhos da montanha? Sem eles, a primeira leitura do chão no maciço os traça, em segundos. */
+export const temCaminhos = (semente: number, m = primeiraMontanha(semente)): boolean => prontos.has(chaveDaMontanha(m, semente));
 
-/** Os caminhos da montanha da semente. */
-export const caminhosDaMontanha = (semente: number, longe: LongeDaAgua): readonly Caminho[] => mundoDe(semente, longe).caminhos;
+/** Os caminhos da montanha `m`. */
+export const caminhosDaMontanha = (semente: number, longe: LongeDaAgua, m = primeiraMontanha(semente)): readonly Caminho[] => mundoDe(m, semente, longe).caminhos;
 
 /**
  * O caminho mais perto do ponto: a distância (u) à beira dele (negativa dentro), à linha do meio e a altura ali.
@@ -751,19 +764,25 @@ function daTelha(w: Mundo, i: number, j: number, semente: number, longe: LongeDa
 
 /** Os blocos com o meio a até `alcance` u do ponto. */
 export function blocosPerto(x: number, z: number, alcance: number, semente: number, longe: LongeDaAgua): Bloco[] {
-  const w = mundoDe(semente, longe), out: Bloco[] = [];
+  // Nenhum bloco nasce na beira do disco: a área só alcança os da montanha mais perto.
+  const m = montanhasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente)[0];
+  return m ? blocosDo(mundoDe(m, semente, longe), x, z, alcance, semente, longe) : [];
+}
+
+function blocosDo(w: Mundo, x: number, z: number, alcance: number, semente: number, longe: LongeDaAgua): Bloco[] {
+  const out: Bloco[] = [];
   for (let j = Math.floor((z - alcance) / TELHA); j <= Math.floor((z + alcance) / TELHA); j++) for (let i = Math.floor((x - alcance) / TELHA); i <= Math.floor((x + alcance) / TELHA); i++) for (const c of daTelha(w, i, j, semente, longe)) if ((c.x - x) ** 2 + (c.z - z) ** 2 <= alcance * alcance) out.push(c);
   return out;
 }
 
 /** O que há em `(x, z)`: a altura, a do miolo e o bloco que está por cima dele, se há. */
 export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgua): { bloco: Bloco | null; alto: number; miolo: number } {
-  const w = mundoDe(semente, longe), i = Math.floor(x / AZULEJO), j = Math.floor(z / AZULEJO), e = chave(i, j), miolo = mioloEm(w, x, z, semente, longe);
+  const w = mundoEm(x, z, semente, longe), i = Math.floor(x / AZULEJO), j = Math.floor(z / AZULEJO), e = chave(i, j), miolo = mioloEm(w, x, z, semente, longe);
   let l = w.donos.get(e);
   if (!l) {
     if (w.donos.size > 60_000) w.donos.clear();
     const cx = (i + 0.5) * AZULEJO, cz = (j + 0.5) * AZULEJO;
-    w.donos.set(e, l = blocosPerto(cx, cz, BUSCA_DO_AZULEJO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
+    w.donos.set(e, l = blocosDo(w, cx, cz, BUSCA_DO_AZULEJO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
   }
   let bloco: Bloco | null = null, alto = miolo;
   for (const c of l) {
@@ -776,16 +795,17 @@ export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgu
 
 /** A queda (u/u) do miolo no ponto. */
 export function quedaDoMiolo(x: number, z: number, semente: number, longe: LongeDaAgua): number {
-  const w = mundoDe(semente, longe), y = (a: number, b: number): number => mioloEm(w, a, b, semente, longe);
+  const w = mundoEm(x, z, semente, longe), y = (a: number, b: number): number => mioloEm(w, a, b, semente, longe);
   return hipot(y(x + NO, z) - y(x - NO, z), y(x, z + NO) - y(x, z - NO)) / (2 * NO);
 }
 
 /** A altura do miolo no ponto: o chão que se desenha, haja bloco nele ou não. */
-export const chaoDoMiolo = (x: number, z: number, semente: number, longe: LongeDaAgua): number => mioloEm(mundoDe(semente, longe), x, z, semente, longe);
-export const caminhoEm = (x: number, z: number, semente: number, longe: LongeDaAgua): NoCaminho => noCaminho(mundoDe(semente, longe), x, z);
+export const chaoDoMiolo = (x: number, z: number, semente: number, longe: LongeDaAgua): number => mioloEm(mundoEm(x, z, semente, longe), x, z, semente, longe);
+/** O caminho mais perto do ponto (`noCaminho`); fora das montanhas não há nenhum. */
+export const caminhoEm = (x: number, z: number, semente: number, longe: LongeDaAgua): NoCaminho => noCaminho(mundoEm(x, z, semente, longe), x, z);
 /** Quanto (0..1) o ponto é encosta de pedra. */
 export function encostaDePedra(x: number, z: number, semente: number, longe: LongeDaAgua): number {
-  const w = mundoDe(semente, longe);
+  const w = mundoEm(x, z, semente, longe);
   return encostaAli(w, x, z, semente, noCaminho(w, x, z), daAgua(w, x, z, LONGE_MESMO, semente, longe), longe);
 }
 
@@ -824,12 +844,16 @@ function desempacotar(b: Float64Array): Bloco[] {
   return out;
 }
 
+/** O mundo de uma telha com montanha: o disco que a toca, que é um só. */
+const mundoDaTelha = (i: number, j: number, semente: number, longe: LongeDaAgua): Mundo =>
+  mundoDe(montanhasNaArea(i * TELHA, j * TELHA, (i + 1) * TELHA, (j + 1) * TELHA, semente)[0] ?? null, semente, longe);
+
 /** As pedras das telhas da área que têm montanha; `undefined` sem nenhuma. */
 export function pedrasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number, longe: LongeDaAgua): PedrasProntas | undefined {
   const telhas: number[] = [], blocos: number[] = [], miolos: Float32Array[] = [], MEIOS = [0, 0.5, 1];
   for (let j = Math.floor(z0 / TELHA); j < Math.ceil(z1 / TELHA); j++) for (let i = Math.floor(x0 / TELHA); i < Math.ceil(x1 / TELHA); i++) {
     if (!MEIOS.some((b) => MEIOS.some((a) => somaDaMontanha((i + a) * TELHA, (j + b) * TELHA, semente) > 0))) continue;
-    const w = mundoDe(semente, longe);
+    const w = mundoDaTelha(i, j, semente, longe);
     // Um ponto em cada triângulo da treliça: o quadro fica sem nó por fazer.
     for (let b = 0; b < QUADRO; b++) for (let a = 0; a < QUADRO; a++) for (const f of [0.25, 0.75]) mioloEm(w, i * TELHA + (a + f) * NO, j * TELHA + (b + 1 - f) * NO, semente, longe);
     miolos.push(w.miolo.get(chave(i, j))!.slice());
@@ -844,10 +868,14 @@ export function pedrasNaArea(x0: number, z0: number, x1: number, z1: number, sem
 
 /** Põe na memória desta thread as pedras prontas; os blocos de cada telha só viram objetos na primeira leitura dela. */
 export function instalarPedras(semente: number, longe: LongeDaAgua, { telhas, blocos, miolo }: PedrasProntas): void {
-  const w = mundoDe(semente, longe);
-  // O miolo sai junto: longe do teto dele, que o largaria entre uma janela e outra.
-  if (w.prontas.size > TETO_PRONTAS) { w.prontas.clear(); w.miolo.clear(); }
+  const cheio = new Set<Mundo>();
   for (let k = 0, de = 0; k < telhas.length; k += 3) {
+    const w = mundoDaTelha(telhas[k], telhas[k + 1], semente, longe);
+    if (!cheio.has(w)) {
+      cheio.add(w);
+      // O miolo sai junto: longe do teto dele, que o largaria entre uma janela e outra.
+      if (w.prontas.size > TETO_PRONTAS) { w.prontas.clear(); w.miolo.clear(); }
+    }
     const e = chave(telhas[k], telhas[k + 1]), ate = telhas[k + 2], q = (k / 3) * NOS_DO_QUADRO;
     if (!w.prontas.has(e)) {
       // Cópias: um pedaço do buffer seguraria a janela inteira na memória.

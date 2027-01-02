@@ -44,9 +44,10 @@ export const VERSAO_SAVE = 4;
  * 19 (2026-12-31): a laje da soleira da cachoeira acaba rente à borda, e o leito aparece antes dela.
  * 20 (2026-12-31): o fundo vivo dos lagos; o tronco que sai da água sustenta, e o peixe e o sapo contornam tronco e pedra.
  * 21 (2027-01-01): a urze sai da cova da árvore caída, e a moita, do pé da formação de pedra.
+ * 22 (2027-01-02): uma montanha a cada ~1500 u, com trilhas, rios e quedas; a primeira é a de antes.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 21;
+export const VERSAO_GERADOR = 22;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

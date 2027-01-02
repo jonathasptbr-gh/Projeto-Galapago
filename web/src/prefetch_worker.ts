@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
+import { montanhaDoNo } from './sim/mapa/montanha';
 import { travessiasProntas } from './sim/mapa/travessias_montanha';
 import { lugarPedido, type PedidoLugar } from './sim/mapa/lugares_bioma';
 
@@ -45,10 +46,10 @@ export interface MensagemResumoFlora {
 }
 let resumoFlora: ResumoFlora | undefined;
 
-/** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
-export interface PedidoFormas { formasDe: number }
+/** MA4: pede as formas da montanha do nó `no` da malha (o plano leva segundos); a resposta é uma `MensagemFormas`. */
+export interface PedidoFormas { formasDe: number; no: readonly [number, number] }
 /** B115: pede as mesmas formas com as travessias dos rios (mais uns segundos): vai depois, para não atrasar quem espera o plano. */
-export interface PedidoTravessias { travessiasDe: number }
+export interface PedidoTravessias { travessiasDe: number; no: readonly [number, number] }
 /** MA4: as formas prontas: a resposta dos dois pedidos, e o que a thread principal repassa aos outros Workers. */
 export interface MensagemFormas { semente: number; formas: FormasDaMontanha }
 
@@ -112,13 +113,13 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Pedid
     return;
   }
   if ('formasDe' in ev.data) {
-    const semente = ev.data.formasDe;
-    escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
+    const { formasDe: semente, no: [i, j] } = ev.data;
+    escopo.postMessage({ semente, formas: formasDaMontanha(semente, montanhaDoNo(i, j, semente)) } satisfies MensagemFormas);
     return;
   }
   if ('travessiasDe' in ev.data) {
-    const semente = ev.data.travessiasDe;
-    escopo.postMessage({ semente, formas: { ...formasDaMontanha(semente), travessias: travessiasProntas(semente) } } satisfies MensagemFormas);
+    const { travessiasDe: semente, no: [i, j] } = ev.data, m = montanhaDoNo(i, j, semente);
+    escopo.postMessage({ semente, formas: { ...formasDaMontanha(semente, m), travessias: travessiasProntas(semente, m) } } satisfies MensagemFormas);
     return;
   }
   if ('formas' in ev.data) {

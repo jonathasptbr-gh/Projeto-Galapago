@@ -291,7 +291,7 @@ function montar(opcoes: Opcoes) {
     const z = gerente.origem[1] + pos.y / PX_CELULA;
     return { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
   };
-  const estado = { caixaTela: null as Caixa | null, pegada: opcoes.pegada as number | undefined, caixa: null as Caixa | null };
+  const estado = { falta: null as ((o: readonly [number, number]) => boolean) | null, caixaTela: null as Caixa | null, pegada: opcoes.pegada as number | undefined, caixa: null as Caixa | null };
   const coord = new CoordenadorFila<ConteudoFalso>({
     agora: () => relogio.t,
     gerente,
@@ -322,6 +322,7 @@ function montar(opcoes: Opcoes) {
       return estado.pegada === undefined ? null : emVolta(estado.pegada);
     },
     tela: () => estado.caixaTela,
+    falta: (o) => estado.falta?.(o) ?? false,
     efeitos: {
       rebasear: (dx, dz) => {
         ordem.push('rebase');
@@ -1001,6 +1002,52 @@ describe('fila por chunk — troca', () => {
     expect(m.cena.sincronos).toHaveLength(0);
     expect(m.gerente.origem).toEqual([16, 0]);
     expect(m.shifts.at(-1)).toMatchObject({ prefetch: true, forcada: true });
+  });
+
+  describe('R47: a janela lê o plano de uma montanha que outro Worker ainda faz', () => {
+    const pedidas = (m: ReturnType<typeof montar>): string[] => m.portas.flatMap((p) => p.pedidos).map((p) => `${p.origemX},${p.origemZ}`);
+
+    it('andando: a janela não se pede nem se faz no quadro, e ela espera na borda o tempo que for; o plano chega e a troca sai preparada', () => {
+      const m = montar({ pos: [58, 40] });
+      m.estado.falta = ([x]) => x > 0;
+      m.quadro(2, 0);
+      m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+      for (let i = 0; i < 40; i++) { m.relogio.t += 1000; m.quadro(0, 0); }
+      expect(pedidas(m)).toEqual([]);
+      expect(m.cena.sincronos).toHaveLength(0);
+      expect(m.gerente.origem).toEqual([0, 0]);
+      m.estado.falta = null;
+      for (let i = 0; i < 40 && m.gerente.origem[0] === 0; i++) {
+        for (const p of m.portas) for (const q of [...p.pedidos]) p.responder(q);
+        m.relogio.t += 16;
+        m.quadro(0, 0);
+      }
+      expect(m.gerente.origem).toEqual([16, 0]);
+      expect(m.cena.sincronos).toHaveLength(0);
+    });
+
+    it('num salto: a tela de espera fica até o plano chegar, e o prazo do salto só conta daí', () => {
+      const m = montar({ pos: [40, 40], pegada: 20 });
+      m.quadro(0, 0);
+      m.estado.falta = ([x]) => x > 200;
+      m.quadro(400 * PX_CELULA, 0);
+      for (let t = 0; t < ESPERA_SALTO_MS * 3; t += 1000) { m.relogio.t += 1000; m.quadro(0, 0); expect(m.coord.salto).toBe(true); }
+      expect(pedidas(m).filter((o) => Number(o.split(',')[0]) > 200)).toEqual([]);
+      expect(m.cena.sincronos).toHaveLength(0);
+      m.estado.falta = null;
+      m.relogio.t += ESPERA_SALTO_MS * 0.9;
+      m.quadro(0, 0);
+      expect(m.coord.salto).toBe(true);
+      expect(pedidas(m).some((o) => Number(o.split(',')[0]) > 200)).toBe(true);
+    });
+
+    it('a seguinte à seguinte espera, e a seguinte segue', () => {
+      const m = montar({ pos: [50, 40] });
+      m.estado.falta = ([x]) => x > 16;
+      m.quadro(8, 0);
+      for (let i = 0; i < 12; i++) { m.responderUltimo(); m.quadro(0, 0); }
+      expect(new Set(pedidas(m))).toEqual(new Set(['16,0']));
+    });
   });
 
   it('borda da Mundo com o pedido da janela em voo: espera ali (sem síncrono) até ESPERA_BORDA_MS', () => {

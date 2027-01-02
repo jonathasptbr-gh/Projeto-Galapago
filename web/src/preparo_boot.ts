@@ -25,6 +25,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
+import { parteDaGuarda } from './planos_montanha';
 import { chunksDaJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { ResumoFlora } from './sim/flora_plano';
 import type { DadosChunks, PedidoPreparo } from './prefetch_worker';
@@ -167,8 +168,9 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     const guardado = p.guarda ? await lida('mapa') : null;
     if (fechado) return;
     if (ehMapa(guardado, p)) {
-      // As guardadas à parte primeiro: trazem as travessias, que as da janela não têm.
-      const formas = ((await lida('formas')) as FormasDaMontanha | null) ?? guardado.mapa.montanha;
+      // As guardadas à parte primeiro: trazem as travessias, que as da janela não têm. Longe das montanhas, as da primeira.
+      const daJanela = guardado.mapa.montanha, [i, j] = daJanela?.no ?? [0, 0];
+      const formas = ((await lida(parteDaGuarda({ i, j }))) as FormasDaMontanha | null) ?? daJanela;
       if (fechado) return;
       // Antes de qualquer pedido: o Worker não refaz o plano.
       if (formas) w.postMessage({ semente: p.semente, formas });

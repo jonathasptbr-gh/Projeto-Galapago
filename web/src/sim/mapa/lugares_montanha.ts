@@ -7,13 +7,12 @@
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { subidaDaVegetacao } from './cobertura_montanha';
 import { margemDaMontanha, type MargemMontanha } from './margem_montanha';
-import { travessiasDaMontanha, type Travessia } from './travessias_montanha';
-import { RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import { riosDaMontanha, travessiasDaMontanha, type Travessia } from './travessias_montanha';
+import { chaveDaMontanha, primeiraMontanha, somaDaMontanha, type Macico } from './montanha';
 import { caminhosDaMontanha } from './montanha_pedra';
 import { pedrasDaMontanha } from './pedras_montanha';
-import { baciasDescritasNaArea } from './hidrografia';
 import { pesDasTrilhas } from './trilhas_montanha';
-import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, giganteDoRelevo, rampasDoRelevo } from './relevo';
+import { LONGE_DO_RELEVO, aguaFixaEm, giganteDoRelevo, rampasDoRelevo } from './relevo';
 
 
 /** Inclinação (graus) da parede, e a maior do chão em que ela fica de pé à vontade. */
@@ -56,16 +55,15 @@ function margemSemBlocos(x: number, z: number, semente: number): MargemMontanha 
 }
 
 /** A nascente mais alta, a maior queda e o lago mais alto dos rios da montanha; o que não existir fica de fora. */
-function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 'travessia'>, PontoDagua>> {
-  const m = primeiraMontanha(semente), R = RAIO_MACICO, out: ReturnType<typeof aguasDaMontanha> = {};
+function aguasDaMontanha(semente: number, m: Macico): Partial<Record<Exclude<LugarDagua, 'travessia'>, PontoDagua>> {
+  const out: ReturnType<typeof aguasDaMontanha> = {};
   const melhor = (nome: keyof typeof out, p: PontoDagua): void => { if (p.nota > (out[nome]?.nota ?? 0)) out[nome] = p; };
-  for (const b of baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo)) for (const r of b.rios) {
-    if (!r.lago) continue;
-    const n = r.niveis.length - 1, em = (i: number): readonly [number, number] => [r.pontos[i * 2], r.pontos[i * 2 + 1]];
+  for (const r of riosDaMontanha(semente, m)) {
+    const lago = r.lago!, n = r.niveis.length - 1, em = (i: number): readonly [number, number] => [r.pontos[i * 2], r.pontos[i * 2 + 1]];
     if (somaDaMontanha(...em(0), semente) > 0) melhor('nascente', { x: em(0)[0], z: em(0)[1], olho: em(3), nota: r.niveis[0] });
     for (let i = 1; i + 2 < n; i++) {
       if (r.queda[i] > 0) melhor('cachoeira', { x: em(i + 2)[0], z: em(i + 2)[1], olho: em(i), nota: r.queda[i] });
-      if (r.lago[i] === 1) melhor('lago', { x: em(i)[0], z: em(i)[1], olho: em(i), nota: r.niveis[i] });
+      if (lago[i] === 1) melhor('lago', { x: em(i)[0], z: em(i)[1], olho: em(i), nota: r.niveis[i] });
     }
     // Os três casos da margem: o ponto da linha d'água onde cada um é mais cheio.
     for (let i = 2; i < n - 1; i += 3) {
@@ -85,17 +83,17 @@ function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 't
   }
   return out;
 }
-/** As águas do último mundo pedido: cada parada na água quer uma. */
-let aguas: { mundo: number; de: ReturnType<typeof aguasDaMontanha> } | null = null;
+/** As águas da última montanha pedida: cada parada na água quer uma. */
+let aguas: { montanha: number; de: ReturnType<typeof aguasDaMontanha> } | null = null;
 
 /** O ponto da água de nome `nome`; a travessia, que lê o chão de todos os rios, só quando pedida. */
-function aguaDaMontanha(semente: number, nome: LugarDagua): PontoDagua | undefined {
+function aguaDaMontanha(semente: number, nome: LugarDagua, m: Macico): PontoDagua | undefined {
   if (nome === 'travessia') {
-    const t = travessiasDaMontanha(semente).reduce<Travessia | null>((a, b) => (b.pedras.length > (a?.pedras.length ?? 0) ? b : a), null);
+    const t = travessiasDaMontanha(semente, m).reduce<Travessia | null>((a, b) => (b.pedras.length > (a?.pedras.length ?? 0) ? b : a), null);
     return t ? { x: t.margens[0][0], z: t.margens[0][1], olho: t.margens[1], nota: t.pedras.length } : undefined;
   }
-  const mundo = chaveDoMundo(semente);
-  if (aguas?.mundo !== mundo) aguas = { mundo, de: aguasDaMontanha(semente) };
+  const montanha = chaveDaMontanha(m, semente);
+  if (aguas?.montanha !== montanha) aguas = { montanha, de: aguasDaMontanha(semente, m) };
   return aguas.de[nome];
 }
 
@@ -130,20 +128,20 @@ function pertoDe(p: { x: number; z: number }, olho: readonly [number, number], d
   return achado;
 }
 
-/** Um dos lugares, sem fazer a conta dos outros; `null` se a montanha não o tem. */
-export function lugarDaMontanha(semente: number, nome: LugarDaMontanha['nome']): LugarDaMontanha | null {
-  const m = primeiraMontanha(semente), g = giganteDoRelevo(semente);
+/** Um dos lugares da montanha `m`, sem fazer a conta dos outros; `null` se ela não o tem. */
+export function lugarDaMontanha(semente: number, nome: LugarDaMontanha['nome'], m = primeiraMontanha(semente)): LugarDaMontanha | null {
+  const g = giganteDoRelevo(semente, m);
   if (nome === 'pe') return { nome, ...daParede(g, 1, DO_PE, semente), olhar: [-g.c, -g.s] };
   if (nome === 'borda') return { nome, ...daParede(g, -1, DA_QUINA, semente), olhar: [g.c, g.s] };
   if (nome === 'cume') return { nome, x: m.x, z: m.z, olhar: [g.c, g.s] };
   if (nome !== 'subida') {
     // Na água: o chão seco e manso mais perto do ponto, de preferência com ele à vista.
-    const p = aguaDaMontanha(semente, nome), achado = p && pertoDe(p, p.olho, 1.5, semente);
+    const p = aguaDaMontanha(semente, nome, m), achado = p && pertoDe(p, p.olho, 1.5, semente);
     return achado ? { nome, ...achado } : null;
   }
   // O começo da subida: da primeira saída do pé, o ponto de trilha mais perto já na altura da rocha.
-  const trilhas = caminhosDaMontanha(semente, LONGE_DO_RELEVO), pe = pesDasTrilhas(trilhas, semente)[0] ?? m, daSaida = (p: readonly [number, number]): number => Math.hypot(p[0] - pe.x, p[1] - pe.z);
-  const subida = rampasDoRelevo(semente).flat().filter(([x, z]) => somaDaMontanha(x, z, semente) >= SOMA_DA_SUBIDA).sort((a, b) => daSaida(a) - daSaida(b)).find(([x, z]) => serve(x, z, semente)) ?? [pe.x, pe.z];
-  const rs = Math.min(RAIO_MACICO, Math.hypot(m.x - subida[0], m.z - subida[1])) || 1;
+  const trilhas = caminhosDaMontanha(semente, LONGE_DO_RELEVO, m), pe = pesDasTrilhas(trilhas, semente)[0] ?? m, daSaida = (p: readonly [number, number]): number => Math.hypot(p[0] - pe.x, p[1] - pe.z);
+  const subida = rampasDoRelevo(semente, m).flat().filter(([x, z]) => somaDaMontanha(x, z, semente) >= SOMA_DA_SUBIDA).sort((a, b) => daSaida(a) - daSaida(b)).find(([x, z]) => serve(x, z, semente)) ?? [pe.x, pe.z];
+  const rs = Math.min(m.raio, Math.hypot(m.x - subida[0], m.z - subida[1])) || 1;
   return { nome, x: subida[0], z: subida[1], olhar: [(m.x - subida[0]) / rs, (m.z - subida[1]) / rs] };
 }

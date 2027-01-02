@@ -8,7 +8,7 @@ import { pesosHabitat } from './habitat';
 import { tomDoChunk } from './estilo_no_lugar';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { trilhaDoChunk } from './mata_zonas';
-import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
+import { montanhasNaArea, pesoDaMontanha } from './montanha';
 import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
@@ -173,8 +173,8 @@ const MARCA_DA_SERRA = 0.12;
  * de terra, pedra solta e rocha no de rocha. Sem degrau de célula na divisa.
  */
 function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number): void {
-  const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao, m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(ox - m.x, 0, m.x - ox - campo.largura), Math.max(oz - m.z, 0, m.z - oz - campo.altura)) >= RAIO_MACICO) return;
+  const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao;
+  if (!montanhasNaArea(ox, oz, ox + campo.largura, oz + campo.altura, semente).length) return;
   const chao = chaoDoChunk({ campo, semente });
   const c = coberturaVazia(), p = [0, 0, 0, 0];
   for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
@@ -257,7 +257,7 @@ export function gerarChunkRelevo(
   } else {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
     pesosDaSerra(pesos, campo, semente);
-    if (MONTANHA.ligada) pesosDaMontanha(pesos, campo, semente);
+    pesosDaMontanha(pesos, campo, semente);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);
     if (crs.length) {
