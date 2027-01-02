@@ -4,7 +4,7 @@ import gestosJson from '../../dados/gestos.json';
 import type { Alvo } from '../src/sim/alvos';
 import { criarComandos } from '../src/sim/comandos';
 import { length, sub, v2 } from '../src/sim/vec';
-import { DT, Mesa } from './apoio/mesa';
+import { DT, Mesa, MesaDoTiro } from './apoio/mesa';
 
 /** O caminho (dedo), o teclado e o pedido direto (o que um controle novo faria) pedem as mesmas ações, com o mesmo resultado. */
 
@@ -86,7 +86,7 @@ describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
   it('o tiro no meio do caminho, e o segundo toque', () => {
     let quando = -1, segundo = -1;
     const [dedo, direto] = [true, false].map((comDedo) => {
-      const m = new Mesa();
+      const m = new MesaDoTiro();
       m.tracoComum(700);
       const fim = m.corpo.destinoDoTraco()!;
       return filmar(m, 200, (k) => {

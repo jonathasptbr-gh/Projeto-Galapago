@@ -171,6 +171,35 @@ describe('flora cortada', () => {
   });
 });
 
+describe('o tronco levado', () => {
+  it.each([['Artístico', true], ['Natural', false]] as const)('no %s, o do mapa some da célula de onde saiu e volta inteiro quando ele volta, sem fogo nem malha nova', (_modo, facetada) => {
+    const cena = new THREE.Scene(), malhas = plantar(cena), fogo = new Fogo(9, 9, [0, 0], 5), levados = { versao: 0, celulas: new Map<string, boolean>() };
+    for (const m of malhas) m.userData.tipo = 'tronco_caido';
+    const view = criarFogoView(cena, undefined, () => levados), antes = malhas.map((m) => [...m.instanceMatrix.array]);
+    view.facetada(facetada);
+    let t = 0;
+    const quadros = (n: number): void => { for (let i = 0; i < n; i++) view.atualizar(fogo, (t += 1 / 60), 1 / 60, { x: 4, z: 4 }, () => 0); };
+    quadros(30);
+    for (const deVez of [false, true]) {
+      levados.celulas.set('4,4', deVez);
+      levados.versao++;
+      quadros(1);
+      for (const [k, m] of malhas.entries()) {
+        expect(Math.hypot(...[...m.instanceMatrix.array].slice(0, 3))).toBe(0);
+        expect([...m.instanceMatrix.array].slice(16)).toEqual(antes[k].slice(16));
+      }
+      quadros(30);
+      levados.celulas.clear();
+      levados.versao++;
+      quadros(1);
+      expect(malhas.map((m) => [...m.instanceMatrix.array])).toEqual(antes);
+      const v = versoes(malhas);
+      quadros(60);
+      expect(versoes(malhas)).toEqual(v);
+    }
+  });
+});
+
 describe('flora queimada na GPU (sobe só o que mudou)', () => {
   it('célula parada não sobe de novo; a rebrota lenta sobe de tempo em tempo e devolve a original exata', () => {
     const { malhas, gpu, fogo, andar } = cenario();

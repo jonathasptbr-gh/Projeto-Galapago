@@ -1141,6 +1141,8 @@ const mundoMicro: MundoMicroView = {
   coberta: (x, z) => serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
   // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
   relva: relvaDaMata,
+  // R10: as flores ficam dentro da grama local (mais alta na beira), e só onde ela há; o bicho derrubado, por cima dela.
+  ...gramaDaCena(margemDaGramaEm, pisaGrama),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   queimado: (corpo) => jogo.fogo.fere(corpo),
@@ -1244,8 +1246,6 @@ const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
   altura: jogo.chao.comLaje,
-  // R10: as flores ficam dentro da grama local (mais alta na beira), e só onde ela há.
-  ...gramaDaCena(margemDaGramaEm),
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,
@@ -1362,6 +1362,21 @@ function ligarBotoesCenario(): void {
   document.getElementById('testeAnimal')?.addEventListener('click', () => {
     hud.setAnimal(jogo.criatura.testes.trocarAnimal());
     marcarAnimal(jogo.criatura.corpo.animal);
+  });
+  const toque = document.getElementById('testeToque');
+  toque?.addEventListener('click', () => {
+    if (corpo) toque.textContent = `TOQUE: ${(corpo.tiroNoToque = !corpo.tiroNoToque) ? 'TIRO DE FOGO' : 'GOLPE DO CORPO'} (TESTE)`;
+  });
+  const golpes = document.getElementById('testeGolpes');
+  golpes?.addEventListener('click', () => {
+    if (!corpo) return;
+    const aqui = jogo.chao.cena(corpo.pos), la = jogo.troncos.testes.aoLado(aqui.x, aqui.z);
+    if (la) {
+      porNoPonto(la.x, la.z);
+      corpo.olhar = la.olha;
+    }
+    document.getElementById('chamarMicro')?.click();
+    golpes.textContent = `BICHOS E TRONCO PARA OS GOLPES (TESTE)${la ? '' : ': SEM TRONCO POR PERTO, VÁ A UMA MATA'}`;
   });
   const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
   arvoreEmChamas?.addEventListener('click', () => {
@@ -2654,7 +2669,7 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },
-    fauna: { abalar, abrirCaminho: (v) => { microfauna?.sim.abrirCaminho(v); cenarioVivo?.sim.abrirCaminho(v); } },
+    fauna: { abalar, abrirCaminho: (v) => { microfauna?.sim.abrirCaminho(v); cenarioVivo?.sim.abrirCaminho(v); }, alvos: (x, z, raio, barra, visita) => { microfauna?.sim.alvos(x, z, raio, mundoMicro, barra, visita); cenarioVivo?.sim.alvos(x, z, raio, mundoCena, barra, visita); }, caidos: (visita) => { microfauna?.sim.caidos(visita); cenarioVivo?.sim.caidos(visita); } },
     flora: {
       copa: (x, z) => particulas?.mataEm(x, z) ?? 0,
       queda: () => particulas?.folhasAgora ?? { intensidade: 0, copas: [] },
@@ -2731,7 +2746,7 @@ function linhasDoCentral(): Restos {
       passagem({ tempo: agora }) {
         if (!world?.grama) return;
         const c = jogo.chao.cena(corpo!.pos);
-        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), ...jogo.criatura.noMato());
+        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), ...jogo.criatura.noMato(), jogo.fauna.caidos);
         (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
         (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
         (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);

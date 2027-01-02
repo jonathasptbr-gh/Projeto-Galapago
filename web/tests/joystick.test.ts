@@ -9,7 +9,7 @@ import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
 import { Dedos, type Evento, espera, foi, mao, ordens, soma } from './apoio/dedos';
-import { Mesa } from './apoio/mesa';
+import { Mesa, MesaDoTiro } from './apoio/mesa';
 
 /** As medidas da tela deitada; as da tela em pé, em joystick_em_pe.test.ts. */
 const { limiares: L } = gestosJson, J = { ...gestosJson.joystick, ...gestosJson.joystick.deitado };
@@ -755,7 +755,7 @@ describe('a mira do tiro', () => {
   });
 
   it('no caminho e no teclado não há mira: o traço feito na carga é outro caminho e desfaz o tiro, e a tecla só anda', () => {
-    const m = new Mesa();
+    const m = new MesaDoTiro();
     m.tracoComum(300);
     m.tocar(v2(20, 20));
     m.rodar(DUPLO);

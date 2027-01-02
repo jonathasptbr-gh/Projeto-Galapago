@@ -5,15 +5,19 @@
  *   chegar. Nunca entra em pedra, em outro tronco, em paredão nem em água mais funda do que aguenta; sem saída perto, fica.
  * - **O que salta** (`sortearBaque`): folha da copa (quanto a estação deixou), graveto e poeira do chão, conforme o tamanho.
  *
- * Números: `dados/corte.json` (`baque`). Posições em metros de mundo.
+ * E o bicho que um golpe derrubou (`sortearTombo`).
+ *
+ * Números: `dados/corte.json` (`baque`) e `dados/golpes.json` (`tombo`). Posições em metros de mundo.
  */
 import corteJson from '../../../dados/corte.json';
+import golpesJson from '../../../dados/golpes.json';
 import type { LeAltura, LeChao } from './ar_vento';
 import { Rng, clamp, distAoSegmento, smoothstep } from './rng';
-import { tipoDoChao } from './vento_visivel';
+import { TAU } from './vec';
+import { tipoDoChao, type AmostraChao } from './vento_visivel';
 import ventoJson from '../../../dados/vento_visivel.json';
 
-const B = corteJson.baque;
+const B = corteJson.baque, T = golpesJson.tombo;
 
 // ------------------------------------------------------- quem está no caminho
 /** Um tronco visto de cima: do pé à ponta, com o raio. */
@@ -92,6 +96,7 @@ interface Tufo {
   sobe: number; vida: number; nasce: number; abre: number; estica: number; giro: number; alfa: number; fase: number;
   cor: readonly number[];
 }
+type MedidasDoTufo = Readonly<Record<'sobe' | 'vida' | 'nasce' | 'abre' | 'estica' | 'alfa', readonly number[]>>;
 export interface SaiDoBaque { folhas: Salto[]; gravetos: Salto[]; gotas: Salto[]; poeira: Tufo[] }
 
 const quantos = (d: { base: number; por_m: number; teto: number }, L: number): number => Math.min(d.teto, d.base + d.por_m * L);
@@ -115,8 +120,7 @@ export function sortearBaque(b: Baque, r: Rng, chao: LeChao, altura: LeAltura, p
     const p = copa ? saltar(copa.x, copa.z, r.range(-1, 1) * copa.a, r.range(-0.7, 0.7) * copa.b, 0.2, G) : saltar((b.x + b.x1) / 2, (b.z + b.z1) / 2, r.range(-0.5, 0.5) * L, r.range(-1, 1) * b.raio, 0.2, G);
     if (p) out.gravetos.push(p);
   }
-  const fase = r.int(0, 98);
-  for (let n = Math.round(quantos(P, L) * parte), k = 0; k < n; k++) {
+  for (let n = Math.round(quantos(P, L) * parte), k = 0, fase = r.int(0, 98); k < n; k++) {
     // Um de cada lado, ao longo do tronco inteiro: a poeira sai de baixo dele.
     const s = ((k + r.next()) / n) * L, lado = k % 2 ? 1 : -1, x = b.x + ex * s - ez * lado * b.raio, z = b.z + ez * s + ex * lado * b.raio, c = chao(x, z);
     if (!c || !Number.isFinite(c.y)) continue;
@@ -128,15 +132,37 @@ export function sortearBaque(b: Baque, r: Rng, chao: LeChao, altura: LeAltura, p
       }
       continue;
     }
-    const x1 = x - ez * lado * leva + ex * torto, z1 = z + ex * lado * leva + ez * torto, y1 = altura(x1, z1), neve = smoothstep(0.2, 0.6, c.neve);
-    const de = tipo === 'rocha' ? ventoJson.poeira.cor_rocha : ventoJson.poeira.cor_terra, tom = r.range(0.85, 1.05);
-    out.poeira.push({
-      x, y: c.y, z, x1, y1: y1 !== null && Number.isFinite(y1) ? y1 : c.y, z1,
-      sobe: faixa(P.sobe), vida: faixa(P.vida), nasce: faixa(P.nasce), abre: faixa(P.abre), estica: faixa(P.estica), giro: r.range(0, Math.PI),
-      // O chão molhado quase não levanta; a neve, sim.
-      alfa: faixa(P.alfa) * (1 - (1 - neve) * P.molhado * smoothstep(0.2, 0.8, c.umidade)), fase: 1 + ((fase + k * 10) % 99),
-      cor: de.map((v) => (v + (1.05 - v) * neve) * tom),
-    });
+    out.poeira.push(levantar(x, z, x - ez * lado * leva + ex * torto, z + ex * lado * leva + ez * torto, c, P, r, altura, fase + k * 10));
+  }
+  return out;
+}
+
+/** O tufo que sai de (x, z) e o ar leva até (x1, z1), na cor do chão `c`. */
+function levantar(x: number, z: number, x1: number, z1: number, c: AmostraChao, P: MedidasDoTufo, r: Rng, altura: LeAltura, fase: number): Tufo {
+  const faixa = (f: readonly number[]): number => r.range(f[0], f[1]), y1 = altura(x1, z1), neve = smoothstep(0.2, 0.6, c.neve);
+  const de = tipoDoChao(c) === 'rocha' ? ventoJson.poeira.cor_rocha : ventoJson.poeira.cor_terra, tom = r.range(0.85, 1.05);
+  return {
+    x, y: c.y, z, x1, y1: y1 !== null && Number.isFinite(y1) ? y1 : c.y, z1,
+    sobe: faixa(P.sobe), vida: faixa(P.vida), nasce: faixa(P.nasce), abre: faixa(P.abre), estica: faixa(P.estica), giro: r.range(0, Math.PI),
+    // O chão molhado quase não levanta; a neve, sim.
+    alfa: faixa(P.alfa) * (1 - (1 - neve) * B.poeira.molhado * smoothstep(0.2, 0.8, c.umidade)), fase: 1 + (fase % 99),
+    cor: de.map((v) => (v + (1.05 - v) * neve) * tom),
+  };
+}
+
+/** O que o bicho derrubado (`sim/golpeado`) levanta onde bate no chão, a `bateu` m/s: lâminas do capim e um pouco de pó; na água, gotas. */
+export interface SaiDoTombo { capim: Salto[]; gotas: Salto[]; poeira: Tufo[] }
+export function sortearTombo(x: number, z: number, bateu: number, r: Rng, chao: LeChao, altura: LeAltura, parte = 1): SaiDoTombo {
+  const out: SaiDoTombo = { capim: [], gotas: [], poeira: [] }, c = chao(x, z), quanto = Math.min(1, bateu / T.cheio_m_s);
+  if (!c || !Number.isFinite(c.y)) return out;
+  const faixa = (f: readonly number[]): number => r.range(f[0], f[1]), y = c.y, agua = tipoDoChao(c) === 'agua';
+  for (let n = agua || c.grama ? Math.round((agua ? T.gotas : T.capim) * quanto * parte) : 0; n > 0; n--) {
+    const a = r.range(0, TAU), v = faixa(T.lado_ms), d = r.range(0.03, 0.15);
+    (agua ? out.gotas : out.capim).push({ x: x + Math.cos(a) * d, y: y + 0.1, z: z + Math.sin(a) * d, chao: y, vx: Math.cos(a) * v, vy: faixa(T.sobe_ms) * quanto, vz: Math.sin(a) * v });
+  }
+  if (!agua) for (let n = Math.round(T.poeira.quantos * quanto), k = 0, fase = r.int(0, 98), a0 = r.range(0, TAU); k < n; k++) {
+    const a = a0 + (k * TAU) / n, leva = faixa(T.poeira.leva);
+    out.poeira.push(levantar(x, z, x + Math.cos(a) * leva, z + Math.sin(a) * leva, c, T.poeira, r, altura, fase + k * 10));
   }
   return out;
 }

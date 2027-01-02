@@ -25,19 +25,19 @@ const L = 16;
 export function chaoDoSono(semente: number): { c: ChaoDoSono; meio: { x: number; z: number } } {
   const [ox, oz] = origemDoSelo(semente), { chao, dados } = janelaPronta(ox, oz, semente), altura = (x: number, z: number): number => alturaChao(dados.mapa.relevo, x, z, semente);
   return {
-    c: { ...chao, arvores: copasParaParticulas(dados.vegetacao, altura), altura, capim: capimDaJanela(ox, oz, semente) },
+    c: { ...chao, semente, arvores: copasParaParticulas(dados.vegetacao, altura), altura, capim: capimDaJanela(ox, oz, semente) },
     meio: { x: ox + LARGURA_JANELA / 2, z: oz + LARGURA_JANELA / 2 },
   };
 }
 
 describe('onde o animal dorme no menu', () => {
   it('o menu escolhe já com as pedras e os troncos da cena no mundo', () => {
-    const { c, meio } = chaoDoSono(42), certo = lugarDeDormir(c, meio)!, pedras = colisoresDe(c.mundo).perto({ x: 0, y: 0 }, { x: LARGURA_JANELA * 32, y: LARGURA_JANELA * 32 }, 0);
+    const { c, meio } = chaoDoSono(5555555), certo = lugarDeDormir(c, meio)!, pedras = colisoresDe(c.mundo).perto({ x: 0, y: 0 }, { x: LARGURA_JANELA * 32, y: LARGURA_JANELA * 32 }, 0);
     colisoresDe(c.mundo).definir('flora', []);
     let onde = { x: 0, z: 0 };
     const nada = (): void => undefined, origem = { x: meio.x - LARGURA_JANELA / 2, y: meio.z - LARGURA_JANELA / 2 };
     deitarNoMenu({
-      janela: { mundo: c.mundo, origem },
+      janela: { mapa: { semente: c.semente }, mundo: c.mundo, origem },
       chao: { contato: () => colisoresDe(c.mundo).definir('flora', pedras), fundura: c.agua, visivel: c.altura, px: (x: number, z: number) => ({ x, z }) },
       cena: { abrigosPlantas: () => c.plantas, grama: { alturaEm: c.capim } },
       criatura: { corpo: { porEm: (p: typeof onde) => { onde = p; } }, dormir: nada },
@@ -59,7 +59,7 @@ describe('onde o animal dorme no menu', () => {
     expect(longe).toBeLessThan(1);
   });
 
-  // As quatro últimas começam em mata fechada: sem clareira por perto, quem descobre a cara é a câmera mais de cima.
+  // As quatro últimas começam em mata fechada: sem clareira por perto, ele se deita na trilha de bicho.
   it.each([42, 99, 20261130, 7, 101, 5555555, 1618033, 909090, 3100093, 3200096, 987654, 2000000011])('semente %i: um lugar seco, com a cara do animal à vista da câmera', (semente) => {
     const { c, meio } = chaoDoSono(semente), l = lugarDeDormir(c, meio)!;
     expect(l).not.toBeNull();
@@ -67,9 +67,8 @@ describe('onde o animal dorme no menu', () => {
     expect(Math.max(Math.abs(l.x - meio.x), Math.abs(l.z - meio.z))).toBeLessThanOrEqual(20);
     // A cara, a do maior e a do menor deles, fica virada para a câmera e por cima do capim.
     expect(Math.cos(l.rumo - l.giro)).toBeGreaterThan(0.7);
-    const mata = [3100093, 3200096, 987654, 2000000011].includes(semente), cara = caraEm(l.x, l.z, l.rumo);
-    if (!mata) for (const p of [l, cara]) expect(capimTapa(c, p.x, p.z, l.giro)).toBeLessThan(0.07);
-    expect(l.tapado >= 0.5).toBe(mata);
+    for (const p of [l, caraEm(l.x, l.z, l.rumo)]) expect(capimTapa(c, p.x, p.z, l.giro)).toBeLessThan(0.07);
+    expect(l.tapado).toBeLessThan(0.2);
     // O corpo deitado para trás não entra em pedra, tronco nem moita: o do lobo nunca, e o da cobra quase todo.
     expect(caudaLivre(c, l.x, l.z, l.rumo)).toBeGreaterThan(0.55);
     const y = c.altura(l.x, l.z), dx = Math.sin(l.giro), dz = Math.cos(l.giro);

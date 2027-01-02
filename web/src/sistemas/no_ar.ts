@@ -1,6 +1,6 @@
 /**
  * O QUE O VENTO LEVA: as folhas e o capim (`sim/ar_vento`), a poeira, as pedrinhas e os respingos (`sim/levantado`) e o anel do
- * pulo (`sim/anel_pulo`), no desenho de `ar_vento_view`. E o que salta da árvore cortada que bate no chão (`sim/baque`). Lê o mesmo ar que a grama; não muda nada do mundo.
+ * pulo (`sim/anel_pulo`), no desenho de `ar_vento_view`. E o que salta da árvore cortada e do bicho derrubado que batem no chão (`sim/baque`). Lê o mesmo ar que a grama; não muda nada do mundo.
  */
 import estiloJson from '../../../dados/estilo.json';
 import particulasJson from '../../../dados/particulas.json';
@@ -8,13 +8,14 @@ import { ArVentoView, paletaLinear } from '../ar_vento_view';
 import { lerEstilo } from '../estilo';
 import { folhasDoChaoAgora } from '../folhas_chao_view';
 import { DO_BAQUE, FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from '../sim/ar_vento';
-import { sortearBaque } from '../sim/baque';
+import { sortearBaque, sortearTombo } from '../sim/baque';
+import type { VisitaCaido } from '../sim/golpeado';
 import { Rng } from '../sim/rng';
 import type { EstadoTempo } from '../sim/tempo';
 import type { AmostraChao, VentoDoQuadro } from '../sim/vento_visivel';
 import type { FaceDoNoAr, Jogo, Quadro, Sistema } from './tipos';
 
-export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao' | 'camera' | 'ceu' | 'flora' | 'corte'>) {
+export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao' | 'camera' | 'ceu' | 'flora' | 'corte' | 'fauna'>) {
   const view = new ArVentoView(jogo.palco, paletaLinear(particulasJson.folhas.cores)), { chao: manchas } = lerEstilo(estiloJson);
   const sorteio = new Rng(47);
   let simples = false;
@@ -32,6 +33,15 @@ export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao
   const lugar = (x: number, z: number, umidade: number): LugarDaPeca => lugarDaPeca(x, z, manchas, umidade, folhasDoChaoAgora().ate, jogo.cena.grama.quenteEm(x, z));
   const peca = (x: number, z: number, sorteio: number, umidade: number) => view.soltas.pecaDoRolo(x, z, sorteio, lugar(x, z, umidade));
 
+  /** O bicho que um golpe jogou bateu no chão. */
+  const tombou: VisitaCaido = (x, z, _largura, bateu) => {
+    if (!(bateu > 0)) return;
+    const sai = sortearTombo(x, z, bateu, sorteio, chao, altura, simples ? 0.5 : 1);
+    view.soltas.arrancarCapim(sai.capim, (px, pz) => lugar(px, pz, jogo.chao.materia(px, pz)?.umidade ?? 0));
+    view.levantado.largar('gota', sai.gotas);
+    view.poeira.por(sai.poeira);
+  };
+
   return {
     // Tudo em metros de mundo, lido a cada uso; longe de onde estava, o ar recomeça sozinho.
     mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'relê a cada uso', copas: 'relê a cada uso', lajes: 'relê a cada uso' },
@@ -44,6 +54,7 @@ export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao
       view.anel.atualizar({ dt, sopro: vento.sopro, peca }, chao, altura);
       view.soltas.atualizar({ dt, foco, vento, posicaoEstacao, simples, lugar, ...jogo.flora.queda() }, chao, altura);
       view.poeira.passo(dt);
+      jogo.fauna.caidos(tombou);
       for (const b of jogo.corte.baques()) {
         const sai = sortearBaque(b, sorteio, chao, altura, simples ? 0.5 : 1);
         if (b.copa) view.soltas.arrancar(sai.folhas, b.copa.folhagem, posicaoEstacao);

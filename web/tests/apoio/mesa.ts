@@ -38,7 +38,7 @@ export class Mesa {
     this.corpo.rng = new Rng(5);
     this.corpo.pos = v2(200, 640);
     this.corpo.olhar = v2(1, 0);
-    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [] }));
+    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], naCena: (p) => ({ x: p.x / 32, z: p.y / 32 }) }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
         if (nome !== 'corpo') this.pedidos.push(nome);
@@ -97,5 +97,13 @@ export class Mesa {
   segurar(): void {
     this.descer();
     this.rodar(gestosJson.limiares.segurar_min_ms / 1000 + 2 * this.dt);
+  }
+}
+
+/** Com o tiro ligado em ⚙: o toque atira em vez de golpear. */
+export class MesaDoTiro extends Mesa {
+  constructor(...a: ConstructorParameters<typeof Mesa>) {
+    super(...a);
+    this.corpo.tiroNoToque = true;
   }
 }

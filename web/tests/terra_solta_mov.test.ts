@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
 import { DADOS_DA_PECA, GRAVETO, PEDRA_FIRME, PEDRA_SOLTA, terraDoChunkAosPoucos, type LoteTerra } from '../src/sim/mapa/terra_solta';
 import { deUmaVez } from '../src/sim/aos_poucos';
-import { PE_DA_PECA } from '../src/sim/terra_solta_malha';
+import { PE_DA_PECA, malhaSolta } from '../src/sim/terra_solta_malha';
 import { MAX_MOVENDO, TerraSolta, type QuemPisa } from '../src/sim/terra_solta_mov';
 import type { VentoDoQuadro } from '../src/sim/vento_visivel';
 
@@ -134,6 +134,13 @@ describe('a pedra na terra', () => {
       for (let k = 0; k < 200; k++) s.passo(DT, [], 1, null, CHAO);
       for (const [k, l] of [la, ca].entries()) expect(Array.from({ length: 60 }, (_, i) => i).filter((i) => l.matrizes[i * 16 + 12] !== antes[k][i * 16 + 12]).length, `${ao} ${k}`).toBeGreaterThan(15);
     }
+  });
+
+  it('a parada é a que rola sem as faces de baixo: nada aparece nem some em volta dela quando ela anda e para', () => {
+    const triangulos = (f: 'parada' | 'rola'): string[] => { const { pedra, graveto, parte } = malhaSolta(f); return parte.flatMap((p, v) => (v % 3 ? [] : [[p, ...pedra.slice(v * 3, v * 3 + 9), ...graveto.slice(v * 3, v * 3 + 9)].join()])); };
+    const rola = new Set(triangulos('rola')), parada = triangulos('parada');
+    expect(parada.filter((t) => !rola.has(t))).toEqual([]);
+    expect(parada.length).toBeGreaterThan(0.6 * rola.size);
   });
 
   it('dois corpos mexem cada um no seu rastro', () => {
