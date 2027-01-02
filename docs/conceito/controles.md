@@ -19,10 +19,10 @@ O jogo é o mesmo em todo controle: mesmas ações, habilidades e regras. O que 
 
 ## Mira
 
-Com caminho, o alvo é o fim dele. Sem caminho (decidido pelo operador):
+As habilidades saem do corpo e valem perto, sem mira ([regra](habilidades.md#regras), do operador). Proposta: a mira fica só para os dois toques. Com caminho, o alvo está nele. Sem caminho (decidido pelo operador, para a habilidade):
 
-- **Toque rápido no botão:** a habilidade sai para a frente do animal.
-- **Segurar e arrastar o botão:** a mira aparece no chão, e a habilidade sai ao soltar.
+- **Toque rápido no botão:** sai para a frente do animal.
+- **Segurar e arrastar o botão:** a mira aparece no chão, e o salto sai ao soltar.
 - **No computador:** a mira é o ponto do chão sob o mouse.
 
 O joystick invisível já tem a [mira dele](../guias/criatura.md#joystick-invisível).
@@ -31,7 +31,7 @@ O joystick invisível já tem a [mira dele](../guias/criatura.md#joystick-invis�
 
 Quatro, para não cobrir a tela:
 
-1. habilidade (o um toque);
+1. golpe (o um toque);
 2. pulo, esquiva ou bote (o dois toques);
 3. correr; mantido, ativa a habilidade de movimento;
 4. o ícone de interagir, que só aparece quando há algo a fazer.
