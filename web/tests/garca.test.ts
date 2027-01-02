@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import DADOS from '../../dados/corpos.json';
 import ACOES from '../../dados/acoes.json';
+import GESTOS from '../../dados/gestos.json';
 import { CENTRO_DO_CORPO, RAIO_DO_CORPO } from '../src/agua_reflexo_corpo';
 import type { Movimento } from '../src/corpos/ator';
 import { AtorDeForma } from '../src/corpos/ator_forma';
@@ -10,6 +11,7 @@ import { GARCA } from '../src/corpos/garca';
 import { criarComandos } from '../src/sim/comandos';
 import { colisoresDe, distanciaAoEixo } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
+import { Gestos } from '../src/sim/gestos';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { SUPERFICIE, type Mundo } from '../src/sim/mundo';
 import type { PataNoChao } from '../src/sim/pegadas';
@@ -23,7 +25,7 @@ const GRAU = Math.PI / 180;
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
 const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, chao: 0, fim: () => 0, medio: () => 0, relevo: () => plano(0), ...p });
 /** O chão liso nesta altitude, com isto de alto logo à frente. */
-const plano = (chao: number, topo = chao): Relevo => { const minima = Math.max(chao + V.cruza_m[0], topo + 0.25); return { minima, sobe: -9, topo, piso: minima }; };
+const plano = (chao: number, topo = chao): Relevo => { const minima = Math.max(chao + V.cruza_m[0], topo + 0.25); return { minima, sobe: -9, topo, rente: chao + V.rasante.rente_m, segue: -9 }; };
 const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) { v.passo(DT, V, p); v.velocidade(DT, p.vel, p.falta); } };
 
 const D = DADOS.garca, nova = (): AtorDeForma => new AtorDeForma('garca', GARCA, D);
@@ -59,6 +61,7 @@ function tudo(a: AtorDeForma, olha: (oque: string) => void): void {
   faz('empinar', 0.5, () => ({ andou: 3.4 * DT, ...voando('empina', 1, 2.9) }));
   faz('investir', V.rasante.golpe_s, (u) => ({ andou: 5 * DT, voo: { quanto: 1, jeito: 'golpe', golpe: u - 1e-6, inclina: 0, sobe: 0 }, ar: V.cruza_m[0] }));
   faz('rasante', 0.9, () => ({ andou: 6 * DT, ...voando('rasante', 1, -8) }));
+  faz('rente', V.rasante.rente_s, () => ({ andou: 6 * DT, voo: { quanto: 1, jeito: 'rente', inclina: 0, sobe: 0 }, ar: V.rasante.rente_m }));
   faz('nivelar', 0.6, () => ({ andou: 6 * DT, ...voando('plana', 1, -0.3) }));
   faz('mergulhar', 0.8, () => ({ andou: 4 * DT, ...voando('mergulha', 1, -3) }));
   faz('pousar', 1.6, (u) => ({ andou: (3.4 - 2 * u) * DT, ...voando('pousa', 1 - u, -0.8) }));
@@ -225,6 +228,54 @@ describe('a garça', () => {
     expect(corpo.angleTo(perna) * (180 / Math.PI)).toBeLessThan(15);
     vai(0.8, 'plana', 0);
     expect(larga(a)).toBeGreaterThan(aberta * 0.9);
+  });
+
+  it('rente ao chão, o bico alcança o que está nele, e nem o corpo, nem as asas, nem as pernas o tocam; a boca é a ponta do bico', () => {
+    const a = nova(), boca = new THREE.Vector3(), vai = (s: number, jeito: JeitoDeVoar, sobe: number, ar: number): void => { for (let t = 0; t < s; t += DT) quadro(a, { andou: 6 * DT, voo: { quanto: 1, jeito, inclina: 0, sobe }, ar }); };
+    for (const [inclina, antes] of [[0, 'rasante'], [0.5, 'golpe'], [-0.5, 'plana']] as const) {
+      vai(0.6, antes, -3, 1.2);
+      vai(0.3, 'rente', -1, 0.4);
+      for (let t = 0; t < V.rasante.rente_s; t += DT) {
+        quadro(a, { andou: 6 * DT, voo: { quanto: 1, jeito: 'rente', inclina, sobe: 0 }, ar: V.rasante.rente_m });
+        if (t < 0.2) continue;
+        expect(a.boca(boca)).toBe(true);
+        const tudo = pele(a), ponta = tudo.reduce((m, p) => (p.z > m.z ? p : m));
+        expect(boca.distanceTo(ponta)).toBeLessThan(0.05);
+        expect(boca.y).toBeGreaterThan(0.02);
+        expect(boca.y).toBeLessThan(0.25);
+        // Tudo o que não é o pescoço nem a cabeça passa mais alto.
+        const resto = Math.min(...tudo.filter((p) => p.z < a.root.position.z + 0.2).map((p) => p.y));
+        if (!inclina) expect(resto).toBeGreaterThan(0.3);
+        else expect(resto).toBeGreaterThan(0.1);
+      }
+    }
+  });
+
+  it('subindo, no nível e no rasante, as pernas passam por baixo da cauda, sem furá-la', () => {
+    const cauda = new THREE.Vector3(...GARCA.juntas.cauda.em), de = new THREE.Vector3(), ate = new THREE.Vector3();
+    /** O menor vão (m do molde) entre o eixo das pernas e o plano da cauda, onde uma passa sob a outra. */
+    const vao = (a: AtorDeForma): number => {
+      const { juntas, root } = a.corpo;
+      let menor = Infinity;
+      root.updateMatrixWorld(true);
+      for (const l of ['E', 'D']) for (const [x, y] of [['coxa', 'canela'], ['canela', 'pe']]) for (let u = 0; u <= 1; u += 0.1) {
+        const p = juntas.cauda.worldToLocal(juntas[x + l].getWorldPosition(de).lerp(juntas[y + l].getWorldPosition(ate), u)).add(cauda);
+        if (p.z < -0.3 && p.z > -0.53) menor = Math.min(menor, 0.7 + (p.z + 0.26) * 0.24 - p.y);
+      }
+      return menor;
+    };
+    const jeitos: readonly (readonly [JeitoDeVoar | null, JeitoDeVoar, number, boolean, number])[] = [
+      [null, 'bate', 2.3, false, 0.8], ['plana', 'bate', 0.85, false, 1], ['bate', 'empina', 2.7, true, 2], ['rente', 'bate', 2.2, false, 1], ['rente', 'rente', 2.5, false, 0.7],
+      ['plana', 'plana', -0.26, false, 1], ['plana', 'bate', 0, false, 1], ['plana', 'golpe', 0, false, V.rasante.golpe_s], ['plana', 'rasante', -8, false, 1], ['rasante', 'rente', 0, false, 0.7],
+    ];
+    for (const [antes, jeito, sobe, corre, s] of jeitos) {
+      const a = nova(), vai = (j: JeitoDeVoar, quanto: number, velSobe: number, golpe: number | null): void => { quadro(a, { andou: 5 * DT, corre, voo: { quanto, jeito: j, golpe, inclina: 0, sobe: velSobe }, ar: 1 }); };
+      if (antes) for (let t = 0; t < 1.5; t += DT) vai(antes, 1, 0, null);
+      for (let t = 0; t < s; t += DT) {
+        vai(jeito, antes ? 1 : Math.min(1, t / 0.6), sobe, jeito === 'golpe' ? Math.min(0.999, t / s) : null);
+        expect(vao(a), `${antes ?? 'do chão'} > ${jeito} a ${sobe} m/s, aos ${t.toFixed(2)} s`).toBeGreaterThan(0.035);
+      }
+    }
   });
 
   it('de um quadro ao outro nada salta, também ao decolar, virar, mergulhar, pousar e comer', () => {
@@ -467,24 +518,34 @@ describe('o voo baixo', () => {
     }
     return r;
   };
-  it.each([3.4, 5.8])('a %s m/s, o rasante do teto cai cada vez mais depressa de asas recolhidas, nivela na altura comum sem pousar, e a velocidade a mais passa', (vel) => {
+  /** O que se viu do rasante: a queda, o trecho rente e a volta. */
+  const trechos = (acima: number[]): { chegou: number; rente: number } => {
+    const perto = acima.map((y) => y < V.rasante.rente_m + 0.15), chegou = perto.indexOf(true);
+    return { chegou: chegou * DT, rente: perto.filter(Boolean).length * DT };
+  };
+  it.each([3.4, 5.8])('a %s m/s, o rasante do teto cai cada vez mais depressa até rente ao chão, segue assim e volta em curva à altura comum, sem pousar; a velocidade a mais passa', (vel) => {
     const v = new Voo(), p = pede({ falta: 999, vel });
     por(v, 9, { ...p, corre: true });
     expect(v.rasante()).toBe(true);
-    const r = cai(v, p, vel), passos = r.acima.slice(1).map((y, i) => (y - r.acima[i]) / DT);
-    expect(r.s).toBeGreaterThan(0.8);
-    expect(r.s).toBeLessThan(2);
-    expect(Math.min(...passos)).toBeLessThan(-6);
+    const r = cai(v, p, vel), passos = r.acima.slice(1).map((y, i) => (y - r.acima[i]) / DT), { chegou, rente } = trechos(r.acima);
+    expect(Math.min(...passos)).toBeLessThan(-7);
     expect(passos.indexOf(Math.min(...passos))).toBeGreaterThan(20);
-    expect(Math.min(...r.acima)).toBeGreaterThan(alta - 0.2);
-    expect(r.acima[r.acima.length - 1]).toBeLessThan(alta + 0.3);
+    expect(chegou).toBeGreaterThan(1);
+    expect(chegou).toBeLessThan(1.8);
+    expect(rente).toBeGreaterThan(V.rasante.rente_s);
+    expect(rente).toBeLessThan(V.rasante.rente_s + 0.45);
+    expect(Math.min(...r.acima)).toBeGreaterThan(V.rasante.rente_m - 0.05);
+    // A volta ganha altura aos poucos, e acaba na do voo comum.
+    expect(Math.max(...passos)).toBeLessThan(2.4);
+    expect(r.acima[r.acima.length - 1]).toBeGreaterThan(baixa - 0.05);
+    expect(r.acima[r.acima.length - 1]).toBeLessThan(alta);
     expect(r.recolhida).toBeGreaterThan(0.7);
     expect(r.bateu).toBe(0);
     expect(r.maior).toBeCloseTo(vel + V.rasante.ganha_m_s, 1);
-    for (let t = 0; t < 1.5; t += DT) { v.passo(DT, V, p); v.velocidade(DT, vel, 999); expect(v.voando && !v.pousando).toBe(true); expect(v.acima).toBeGreaterThan(baixa - 0.1); }
+    for (let t = 0; t < 1.5; t += DT) { v.passo(DT, V, p); v.velocidade(DT, vel, 999); expect(v.voando && !v.pousando).toBe(true); expect(v.acima).toBeGreaterThan(baixa - 0.1); expect(v.acima).toBeLessThan(alta + 0.25); }
     expect(v.velocidade(DT, vel, 999)).toBe(vel);
   });
-  it('já na altura comum é uma investida: bate as asas no mesmo quadro, a velocidade nasce quando elas descem, e só então as recolhe; a altura quase não muda', () => {
+  it('do voo comum também desce rente: bate as asas no mesmo quadro, sem descer, a velocidade nasce quando elas baixam, e só então mergulha', () => {
     for (let espera = 2; espera < 7; espera += 0.35) {
       const v = new Voo(), p = pede({ falta: 999 });
       por(v, espera, p);
@@ -492,23 +553,45 @@ describe('o voo baixo', () => {
       expect(v.rasante()).toBe(true);
       v.passo(DT, V, p);
       expect(v.jeito).toBe('golpe');
-      const r = cai(v, p, 3.4), { golpe_s, investe_s } = V.rasante;
-      expect(r.s).toBeGreaterThan(golpe_s + investe_s - 0.05);
-      expect(r.s).toBeLessThan(golpe_s + investe_s + 0.15);
+      const r = cai(v, p, 3.4), { golpe_s, rente_m, rente_s } = V.rasante, { chegou, rente } = trechos(r.acima);
       expect(Math.abs(r.bateu - golpe_s)).toBeLessThan(0.04);
       expect(r.antes).toBeCloseTo(3.4, 6);
-      expect(Math.abs(r.recolhida - investe_s)).toBeLessThan(0.05);
+      for (const y of r.acima.slice(0, Math.floor(golpe_s / DT))) expect(Math.abs(y - de)).toBeLessThan(0.15);
+      expect(chegou).toBeLessThan(1);
+      expect(rente).toBeGreaterThan(rente_s);
+      expect(Math.min(...r.acima)).toBeGreaterThan(rente_m - 0.05);
       expect(r.maior).toBeCloseTo(3.4 + V.rasante.ganha_m_s, 1);
-      for (const y of r.acima) expect(Math.abs(y - de)).toBeLessThan(0.3);
+      expect(r.acima[r.acima.length - 1]).toBeGreaterThan(baixa - 0.05);
     }
+  });
+  it.each([0, 1, 2, 3.5, 9])('o toque único cabe no trecho rente: dado quando se vê a garça embaixo, chega enquanto ela alcança o chão (subindo %s s antes)', (sobe) => {
+    const v = new Voo(), p = pede({ falta: 999 }), g = new Gestos({ ...GESTOS.limiares }), onde = { x: 300, y: 300 }, toca = (t: number): void => { g.iniciar(1, onde, t); g.soltar(1, onde, t + 60); };
+    por(v, 3, p);
+    por(v, sobe, { ...p, corre: true });
+    const T = 5000;
+    toca(T - 200);
+    g.iniciar(1, onde, T - 60);
+    expect(g.soltar(1, onde, T).map((e) => e.gesto)).toEqual(['toque_duplo']);
+    expect(v.rasante()).toBe(true);
+    let rente = NaN, chegou = NaN;
+    for (let t = 0; t < 4000 && Number.isNaN(chegou); t += DT * 1000) {
+      v.passo(DT, V, p);
+      // Ela fica ao alcance; 0,25 s depois o dedo desce.
+      if (Number.isNaN(rente) && v.aoAlcance) rente = t;
+      if (t >= rente + 250 && t < rente + 250 + DT * 1000) toca(T + t);
+      if (g.tick(T + t).some((e) => e.gesto === 'toque')) { chegou = t; expect(v.aoAlcance, `rente aos ${rente}, toque aos ${t}`).toBe(true); }
+    }
+    // Ela só fica rente depois que o toque emendado no duplo já vale.
+    expect(rente).toBeGreaterThan(GESTOS.limiares.toque_duplo_janela_ms);
+    expect(chegou).toBeGreaterThan(rente);
   });
   it('o rasante em curso não recomeça, há uma pausa até o outro, e sem voar ou pousando não há', () => {
     const v = new Voo(), p = pede({ falta: 999 });
     expect(v.rasante()).toBe(false);
     por(v, 9, { ...p, corre: true });
     let deu = 0, ultimo = -9;
-    for (let t = 0; t < 8; t += DT) {
-      if (v.rasante()) { expect(t - ultimo).toBeGreaterThan(V.rasante.golpe_s + V.rasante.investe_s + V.rasante.pausa_s - 0.05); ultimo = t; deu++; }
+    for (let t = 0; t < 14; t += DT) {
+      if (v.rasante()) { expect(t - ultimo).toBeGreaterThan(V.rasante.golpe_s + V.rasante.rente_s + V.rasante.pausa_s); ultimo = t; deu++; }
       v.passo(DT, V, p);
     }
     expect(deu).toBeGreaterThan(4);

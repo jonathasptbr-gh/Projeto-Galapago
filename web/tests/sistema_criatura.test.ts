@@ -247,7 +247,7 @@ describe('trocar de animal', () => {
     criatura.aquecer();
     virar(criatura, 'GARÇA');
     quadros(60);
-    criatura.comandos.seguir(rota(30));
+    criatura.comandos.seguir(rota(35));
     let antes = quadro(), maisAlta = 0, vista = 0, y = criatura.ator().root.position.y + criatura.ator().foot;
     const comum = antes.meio;
     let mudou = [0, 0];

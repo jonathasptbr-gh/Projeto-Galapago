@@ -2760,7 +2760,7 @@ function linhasDoCentral(): Restos {
       passagem({ tempo: agora }) {
         if (!world?.grama) return;
         const c = jogo.chao.cena(corpo!.pos);
-        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao(), ...jogo.criatura.noMato(), jogo.fauna.caidos);
+        passagem.atualizar(agora, c.x, c.z, !corpo!.foraDoChao() || corpo!.aoAlcanceDoChao(), ...jogo.criatura.noMato(), jogo.fauna.caidos);
         (world.grama.uniforms.uPassagem.value as Float32Array).set(passagem.dados);
         (world.grama.uniforms.uPassagemCaixa.value as Float32Array).set(passagem.caixa);
         (world.grama.uniforms.uPassagemGrupos.value as Float32Array).set(passagem.grupos);

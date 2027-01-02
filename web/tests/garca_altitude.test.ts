@@ -291,25 +291,28 @@ describe('o rasante', () => {
     return n;
   }
 
-  it.each([[118, 64, 7], [291, -291, 42], [900, -420, 99], [-210, 340, 21]])('no mundo de verdade ele a traz à altura comum sem pousar, sem raspar o chão nem a água e sem atravessar árvore (janela %i, %i, semente %i)', (x, z, semente) => {
+  it.each([[118, 64, 7], [291, -291, 42], [900, -420, 99], [-210, 340, 21]])('no mundo de verdade ele a traz rente ao chão e a devolve ao voo comum sem pousar, sem entrar no chão, na água nem na pedra, e sem atravessar árvore (janela %i, %i, semente %i)', (x, z, semente) => {
     const { mundo } = chaoEmVolta(x, z, semente), cols = colisoresDe(mundo);
     for (const corre of [false, true]) {
-      let caiu = 0, fundo = 0, estava = false, antes = 0;
+      let caiu = 0, rente = 0, estava = false, chegou = false, antes = 0;
       const n = voos(mundo, 3.5, corre, (q, t, k) => {
-        const caso = `rumo ${k}, ${t.toFixed(2)} s, corre ${corre}`, y = q.altitude(1)!, cai = q.voo()!.jeito === 'rasante';
-        if (t > 2) expect(q.z / PX, caso).toBeGreaterThan(0.3);
-        for (const c of cols.perto(q.pos, q.pos, PX)) if (c.copa !== undefined && Math.hypot(c.a.x - q.pos.x, c.a.y - q.pos.y) < c.raio) expect(y, caso).toBeGreaterThan(mundo.alturaEm(c.a) + c.copa - 0.3);
-        if (cai && !estava) caiu++;
+        const { jeito, sobe } = q.voo()!, caso = `rumo ${k}, ${t.toFixed(2)} s, corre ${corre}, ${jeito}`, y = q.altitude(1)!, cai = jeito === 'rasante' || jeito === 'rente';
+        if (t > 2) expect(q.z / PX, caso).toBeGreaterThan(0.02);
+        for (const c of cols.perto(q.pos, q.pos, PX)) {
+          const d = Math.hypot(c.a.x - q.pos.x, c.a.y - q.pos.y);
+          if (c.copa !== undefined && d < c.raio) expect(y, caso).toBeGreaterThan(mundo.alturaEm(c.a) + c.copa - 0.3);
+          if (c.tipo === 'pedra' && c.a === c.b && d < c.raio && t > 2) expect(y, caso).toBeGreaterThan(mundo.alturaEm(c.a) + c.altura - 0.05);
+        }
+        if (cai && !estava) { caiu++; chegou = false; }
+        if (q.aoAlcanceDoChao() && !chegou) { chegou = true; rente++; }
         // A queda e a freada não vêm de uma vez, apareça o que aparecer à frente.
-        if (cai || q.voo()!.jeito === 'golpe') expect(Math.abs(q.voo()!.sobe - antes), caso).toBeLessThan(0.75);
-        antes = q.voo()!.sobe;
-        const r = q['_relevoAdiante'](mundo);
-        if (estava && !cai && y - Math.max(r.minima, r.piso) < alta - baixa + 0.95) fundo++;
+        if (cai || jeito === 'golpe') expect(Math.abs(sobe - antes), caso).toBeLessThan(0.75);
+        antes = sobe;
         estava = cai;
       });
       expect(n).toBeGreaterThan(3);
-      expect(caiu).toBeGreaterThan(n);
-      expect(fundo).toBeGreaterThan(caiu * 0.6);
+      expect(caiu).toBeGreaterThan(n * 0.7);
+      expect(rente / caiu).toBeGreaterThan(0.6);
     }
   });
 
@@ -327,22 +330,78 @@ describe('o rasante', () => {
     expect(nele).toBeGreaterThan(400);
   });
 
-  it('sobre a água ele nivela acima da lâmina', () => {
-    const m = campo((x) => (x > 24 ? -6 : 0)), q = nova();
-    m.agua = { lamina: (p: Vec2) => (p.x > 24 * PX ? -0.5 : null), profNado: () => 1 } as unknown as Mundo['agua'];
-    const l = voa(m, q, reta(8, 74), { alto: [0, 5], cai: 5 }).filter((f) => f.x > 26 && f.x < 60);
-    expect(l.some((f) => f.jeito === 'rasante')).toBe(true);
-    expect(Math.min(...l.map((f) => f.y))).toBeGreaterThan(-0.5 + baixa * 0.8);
+  it('sobre a água ele vai rente à lâmina, sem tocá-la, e entra e sai dela pela margem', () => {
+    for (let cai = 2.5; cai < 6; cai += 0.25) for (const sobe of [0, cai]) {
+      const m = campo((x) => (x > 24 && x < 50 ? -6 : 0)), q = nova();
+      m.agua = { lamina: (p: Vec2) => (p.x > 24 * PX && p.x < 50 * PX ? -0.5 : null), profNado: () => 1 } as unknown as Mundo['agua'];
+      const l = noVoo(voa(m, q, reta(8, 74), { alto: [0, sobe], cai })).filter((f) => f.jeito === 'rente');
+      expect(l.length, `desde ${cai}`).toBeGreaterThan(30);
+      expect(Math.min(...l.map((f) => f.acima)), `desde ${cai}`).toBeGreaterThan(0.05);
+      expect(Math.min(...l.map((f) => f.acima)), `desde ${cai}`).toBeLessThan(0.25);
+    }
+  });
+  const formas = { vala: (x: number) => -0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 30) / 6))) ** 2, lombada: (x: number) => 0.7 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 32) / 5))) ** 2, sobe: (x: number) => rampa(x, 20, 60, 10), desce: (x: number) => 12 - rampa(x, 20, 60, 12) };
+  it.each(Object.entries(formas))('rente, ela acompanha a forma do chão, e o bico não entra no que sobe: %s', (nome, h) => {
+    for (let cai = 2.6; cai < 7; cai += 0.4) for (const sobe of [0, cai]) {
+      const l = noVoo(voa(campo(h), nova(), reta(8, 74), { alto: [0, sobe], cai })), rente = l.filter((f) => f.jeito === 'rente'), caso = `${nome}, desde ${cai}`;
+      expect(Math.min(...rente.map((f) => f.acima)), caso).toBeLessThan(0.5);
+      for (const f of rente) { expect(f.acima, `${caso}, em ${f.x}`).toBeGreaterThan(0.05); expect(f.y, `${caso}, em ${f.x}`).toBeGreaterThan(h(f.x + 0.75) - 0.05); }
+    }
+  });
+  it.each([0.2, 0.3, 0.4, 0.45, 0.5, 0.57, 0.7])('na ladeira comprida que sobe %f por metro ela também chega rente, decole antes dela ou já nela', (s) => {
+    for (const x0 of [4, 26]) for (const cai of [3.6, 4.4]) {
+      const h = (x: number): number => Math.max(0, x - x0) * s, mundo = campo(h), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), caso = `desde ${x0} m, aos ${cai} s`;
+      let deu = 0, rente = 0;
+      for (let t = 0; t < 8; t += DT) {
+        c.dirigir({ x: 1, y: 0 }, 'trote');
+        if (t > cai && !deu && q.voando() && c.pular().startsWith('ok')) deu = t;
+        q.passo(DT, mundo, []);
+        if (!deu || t > deu + 2.5) continue;
+        expect(q.z / PX, caso).toBeGreaterThan(0.1);
+        if (q.aoAlcanceDoChao()) { rente += DT; expect(q.altitude(1)! - h(q.pos.x / PX + 0.75), caso).toBeLessThan(0.6); }
+      }
+      expect(deu, caso).toBeLessThan(cai + 0.1);
+      expect(rente, caso).toBeGreaterThan(0.6);
+    }
+  });
+  it.each([['rampa de 1,85 m', 1.85, 1.5], ['degrau de 1,85 m', 1.85, 4], ['rampa de 3 m', 3, 1], ['pedra de 1,85 m', 0, 1]] as const)('correndo ou a toda, rumo ao que sobe de repente, ela sobe a tempo e não para no ar: %s', (nome, alto, s) => {
+    const pedra: Colisor = { tipo: 'pedra', a: { x: 34 * PX, y: MEIO * PX }, b: { x: 34 * PX, y: MEIO * PX }, raio: 0.8 * PX, altura: 1.85 };
+    for (const corre of [false, true]) for (let cai = 2.4; cai < 5.4; cai += 0.15) {
+      const mundo = campo((x) => rampa(x, 34, 34 + Math.max(alto, 0.1) / s, alto)), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), caso = `${nome}, aos ${cai.toFixed(2)} s, corre ${corre}`;
+      if (!alto) colisoresDe(mundo).definir('teste', [pedra]);
+      for (let t = 0; t < 9 && q.pos.x / PX < 42; t += DT) {
+        const x = q.pos.x;
+        c.dirigir({ x: 1, y: 0 }, 'livre');
+        if (corre) c.correr();
+        if (t > cai && q.voando()) c.pular();
+        q.passo(DT, mundo, []);
+        if (t < cai) continue;
+        expect(q.z / PX, caso).toBeGreaterThan(0.05);
+        expect((q.pos.x - x) / PX / DT, caso).toBeGreaterThan(0.5);
+      }
+      expect(q.pos.x / PX, caso).toBeGreaterThan(41);
+    }
+  });
+  it('por cima da pedra e do tronco baixos ela passa com pouca folga, e a árvore ela contorna', () => {
+    for (const altura of [0.2, 0.5, 1]) for (let x = 24; x < 34; x++) {
+      const m = campo(() => 0), a = { x: x * PX, y: MEIO * PX };
+      colisoresDe(m).definir('teste', [{ tipo: 'pedra', a, b: a, raio: 0.5 * PX, altura }, arvore(x + 9, 5)]);
+      const q = nova(), l = noVoo(voa(m, q, reta(8, 74), { cai: 3 })), caso = `pedra de ${altura} em ${x}`, em = l.filter((f) => Math.hypot(f.x - x, f.z - MEIO) < 0.5);
+      for (const f of em) expect(f.y, caso).toBeGreaterThan(altura);
+      if (em.some((f) => f.jeito === 'rente')) expect(Math.min(...em.map((f) => f.y)), caso).toBeLessThan(altura + 0.55);
+      chegou(q, 74);
+      for (const f of l) if (f.y < 4.7) expect(Math.hypot(f.x - x - 9, f.z - MEIO), caso).toBeGreaterThan(0.35);
+    }
   });
   it.each([4, 6, 7, 8, 8.8])('rumo ao paredão de %f m, a investida dada em qualquer ponto não a põe no chão, nem ele a empurra para cima', (alto) => {
     for (let cai = 7.6; cai < 10; cai += 0.1) {
       const q = nova(), l = voa(campo((x) => rampa(x, 40, 40 + alto / 4, alto)), q, reta(8, 70), { cai });
-      for (const f of noVoo(l)) { expect(f.acima, `desde ${cai}, em ${f.x}`).toBeGreaterThan(0.2); expect(f.sobe, `desde ${cai}, em ${f.x}`).toBeLessThan(3); }
+      for (const f of noVoo(l)) { expect(f.acima, `desde ${cai}, em ${f.x}`).toBeGreaterThan(0.02); expect(f.sobe, `desde ${cai}, em ${f.x}`).toBeLessThan(3); }
     }
   });
-  it('perto do fim do caminho ele ainda cabe inteiro, ou não vem: começado o pouso, ela não torna a voar', () => {
+  it.each([['do voo comum', 0], ['do alto', 3.5]])('perto do fim do caminho ele ainda cabe inteiro, ou não vem: começado o pouso, ela não torna a voar (%s)', (_, sobe) => {
     let deu = 0, negou = 0;
-    for (const sobe of [0, 3.5]) for (let resta = 4; resta < 26; resta += 0.5) {
+    for (let resta = 4; resta < 26; resta += 0.5) {
       const mundo = campo(() => 0), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), jeitos: string[] = [];
       c.seguir(reta(8, 70));
       let pediu = false, baixou = Infinity;
@@ -357,10 +416,10 @@ describe('o rasante', () => {
       chegou(q, 70);
       for (const j of jeitos.slice(pousou)) expect(j, caso).toMatch(/pousa|mergulha/);
       if (jeitos[0] === 'golpe') expect(jeitos[1], caso).toBe('rasante');
-      // Do alto, ele chega à altura comum: não vira mergulho no meio.
-      if (jeitos[0] === 'rasante') expect(jeitos[1], caso).toBe('plana');
+      // Do alto, ele chega rente: não vira mergulho no meio.
+      if (jeitos[0] === 'rasante') expect(jeitos[1], caso).toBe('rente');
     }
-    expect(Math.min(deu, negou)).toBeGreaterThan(10);
+    expect(Math.min(deu, negou)).toBeGreaterThan(5);
   });
   it('solta a direção no meio dele, ela pousa sem tornar a subir', () => {
     for (const alto of [false, true]) for (const depois of [0.1, 0.3, 0.5, 0.8]) {
@@ -415,7 +474,7 @@ describe('o rasante', () => {
     for (const forma of [(x: number) => rampa(x, 40, 60, 8), (x: number) => rampa(x, 44, 45, 4)]) for (let cai = 3.6; cai < 7; cai += 0.3) {
       const q = nova(), l = voa(campo(forma), q, reta(8, 74), { alto: [0, 3.5], cai });
       expect(q.z).toBe(0);
-      for (const f of noVoo(l)) { expect(f.acima, `desde ${cai}, em ${f.x}`).toBeGreaterThan(0.5); expect(f.vel).toBeGreaterThan(1.2); }
+      for (const f of noVoo(l)) { expect(f.acima, `desde ${cai}, em ${f.x}`).toBeGreaterThan(0.02); expect(f.vel).toBeGreaterThan(1.2); }
     }
   });
 });

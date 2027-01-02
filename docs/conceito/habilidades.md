@@ -39,7 +39,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 | lobo | [no jogo](../guias/golpes.md) | [no jogo](../guias/desvio.md): dispara e se desvia sozinho de tudo | [no jogo](../guias/golpes.md) | o bote, [no jogo](../guias/golpes.md), também derruba o fruto da árvore perto |
 | cobra | desliza por fresta e por baixo de tronco; no capim alto, some | dispara rente ao chão e surpreende quem não a viu | enrola-se e prende o que está ali; outro toque desenrola (operador) | bote, quase o pulo de hoje; deixa o alvo lento por um tempo |
 | bisão | passo pesado: abre o mato e firma-se na correnteza | [no jogo](../guias/forca.md): não desvia; falta empurrar a pedra solta | a cabeçada, [no jogo](../guias/forca.md#cabeçada-e-patas-firmes) | firma as patas, [no jogo](../guias/forca.md#cabeçada-e-patas-firmes); falta proteger quem está atrás |
-| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | sobe ao teto, [no jogo](../guias/fauna.md#voo-baixo) | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, o rasante, [no jogo](../guias/fauna.md#voo-baixo); falta ser rente ao chão, ao alcance de pegar algo com um toque, e voltar à altura comum (operador) |
+| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | sobe ao teto, [no jogo](../guias/fauna.md#voo-baixo) | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, o rasante rente ao chão, [no jogo](../guias/fauna.md#voo-baixo) |
 
 ## Lobo
 

@@ -49,6 +49,8 @@ const S_ALTO: Curva = [52, -28, -14, 30, 4], S_BAIXO: Curva = [72, -66, -40, 62,
 const S_ARMADO: Curva = [58, -58, -34, 66, 28];
 const S_DORME: Curva = [84, -74, -80, 96, 52];
 const S_CHAO: Curva = [104, 118, 126, 122, 58], S_COPA: Curva = [12, 2, -4, 2, -52];
+/** Rente ao chão, no rasante, ele se estende à frente e para baixo. */
+const S_RENTE: Curva = [96, 110, 118, 112, 46];
 
 /** O pescoço nessa curva: cada gomo no rumo do lugar dele, e a cabeça no último. */
 function pescoco(rumos: Curva): Record<string, Junta> {
@@ -141,25 +143,31 @@ const APONTA = 0.34;
 const EIXO_Y = 0.72, PERNA = QUADRIL_Y - PE_Y;
 /** Esticada para trás, a coxa entra na barriga (m). */
 const COXA: V3 = [0, 0.05, -0.09];
+/** Subindo, ela ergue o peito até isto (rad). */
+const SOBE_ERGUE = 0.22;
+/** Subindo, quanto as pernas baixam com o corpo que se ergue, para não furar a cauda. */
+const SEGUE_A_CAUDA = 1.1;
+/** Rente, com as pernas para trás, o corpo desce para perto do chão (m). */
+const ABAIXA = 0.28;
 /** Quanto o corpo sobe e desce contra a asa (m). */
 const BALANCO = 0.1;
 
 /**
  * O voo: o corpo deitado, o pescoço recolhido em S e as pernas para trás no alinhamento dele. Batendo, ele sobe quando a asa desce; na curva,
- * deita para dentro; descendo, recolhe as asas a meio, e no rasante as fecha em flecha; ao saltar do chão, vai esticada para cima e para a frente; ao pousar, ergue o peito e põe as pernas à frente.
+ * deita para dentro; descendo, recolhe as asas a meio, e no rasante as fecha em flecha e, rente ao chão, baixa o corpo e estende o pescoço, com o bico ao alcance dele; ao saltar do chão, vai esticada para cima e para a frente; ao pousar, ergue o peito e põe as pernas à frente.
  */
-function voo({ f, bate, recolhe, flecha, freia, pernas, salta, inclina, sobe }: NoVoo): Pose {
-  const aponta = Math.max(-0.22, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
-  const rumos = curva((g, i) => entre(g, S_BAIXO[i], 0.75 * Math.max(freia, salta)) - (corpo / GRAU) * (i === 4 ? 1 : 0.7), S_RECOLHIDO);
-  const y = -BALANCO * bate * altoDaBatida(f - 0.07);
+function voo({ f, bate, recolhe, flecha, rente, freia, pernas, salta, inclina, sobe }: NoVoo): Pose {
+  const ergue = Math.max(-SOBE_ERGUE, Math.min(0, -0.1 * sobe)) * (1 - freia), aponta = Math.max(-SOBE_ERGUE, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
+  const rumos = curva((g, i) => entre(entre(g, S_BAIXO[i], 0.75 * Math.max(freia, salta)), S_RENTE[i], rente) - (corpo / GRAU) * (i === 4 ? 1 : 0.7), S_RECOLHIDO);
+  const y = -BALANCO * bate * altoDaBatida(f - 0.07) - ABAIXA * rente;
   // A curva gira em volta do corpo, e não dos pés.
   const raiz: V3 = [Math.sin(inclina) * EIXO_Y, EIXO_Y * (1 - Math.cos(inclina)) + y, 0];
   // Uma perna vai um pouco depois da outra.
   const atras = clamp01(pernas * 1.15 - 0.15 * (1 - pernas));
   const asa = misturarAsas(misturarAsas(misturarAsas(PLANANDO, batida(f, 0.72), bate), CAINDO, recolhe), FLECHA, flecha);
   const perna = (x: number, p: number): Junta => {
-    // Em flecha, as pernas seguem a linha do corpo, também de bico para baixo. Do pouso para trás ela dobra o joelho no meio do caminho; no salto, a perna que empurrou o chão já segue para trás.
-    const giro = entre(1.05 * salta - 0.5 * freia, Math.PI / 2 - 0.05 + aponta * entre(-0.8, 0.9, flecha), p), longo = PERNA * (1 - 0.3 * Math.sin(Math.PI * p) * (1 - salta) - 0.12 * freia * (1 - p) * (1 - salta));
+    // Em flecha, as pernas seguem a linha do corpo, também de bico para baixo. Subindo, seguem a cauda, que baixa com o peito erguido, e passam por baixo dela. Do pouso para trás ela dobra o joelho no meio do caminho; no salto, a perna que empurrou o chão já segue para trás.
+    const giro = entre(1.05 * salta - 0.5 * freia, Math.PI / 2 - 0.05 + (aponta - ergue) * entre(-0.8, 0.9, flecha) + ergue * SEGUE_A_CAUDA, p), longo = PERNA * (1 - 0.3 * Math.sin(Math.PI * p) * (1 - salta) * (1 + ergue / SOBE_ERGUE) - 0.12 * freia * (1 - p) * (1 - salta));
     const s = Math.sin(corpo), c = Math.cos(corpo), hy = QUADRIL_Y + COXA[1] * p - EIXO_Y, hz = COXA[2] * p, qy = EIXO_Y + hy * c - hz * s, qz = hy * s + hz * c;
     const px = entre(x, x * 0.45, p), py = qy - Math.cos(giro) * longo, pz = qz - Math.sin(giro) * longo, si = Math.sin(inclina), co = Math.cos(inclina);
     return pe(raiz[0] + px * co - py * si, raiz[1] + px * si + py * co, pz, entre(Math.max(0.25 * (1 - freia), 0.9 * salta), 2.5, p));
@@ -190,7 +198,7 @@ function esqueleto(): Record<string, Osso> {
 }
 
 export const GARCA: Forma = {
-  juntas: esqueleto(), molde, pose, voo, impulso,
+  juntas: esqueleto(), molde, pose, voo, impulso, boca: { junta: 'bico', em: [0, TOPO - 0.016, 0.57] },
   pernas: [{ coxa: 'coxaE', canela: 'canelaE', pe: 'peE', joelho: -1 }, { coxa: 'coxaD', canela: 'canelaD', pe: 'peD', joelho: -1 }],
   pisa: [{ fase: 0, lado: PERNA_X }, { fase: 0.5, lado: -PERNA_X }],
   noChao: () => true,

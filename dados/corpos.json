@@ -43,7 +43,7 @@
       "nome": "GARÇA", "porte": 0.8,
       "contato": { "raioCorpo": 0.16, "raioCorrendo": 0.1, "passaPorCima": 0.15, "sobe": 0.6, "desce": 1.2, "contorna": 0.35, "folgaArvore": 0.25 },
       "alto_m": 1.2, "meio_m": 0.6, "toque_m": 0.55, "abre": 0.45, "sobre_neve": 0.3, "notoriedade": 0.8,
-      "voo": { "cruza_m": [1.25, 1.85], "teto_m": 9, "rasante": { "ganha_m_s": 3, "golpe_s": 0.2, "investe_s": 0.5, "pausa_s": 0.6 }, "curto_m": 5.8, "curto_direto_m": 4.9, "pouso_s": 1.2, "curva_s": 0.35, "vento": [1.4, 1.7] }
+      "voo": { "cruza_m": [1.25, 1.85], "teto_m": 9, "rasante": { "ganha_m_s": 3, "golpe_s": 0.2, "rente_m": 0.15, "rente_s": 0.7, "pausa_s": 0.6 }, "curto_m": 5.8, "curto_direto_m": 4.9, "pouso_s": 1.2, "curva_s": 0.35, "vento": [1.4, 1.7] }
     },
     "escala": 0.92, "dobra_macia": 50,
     "peles": {
