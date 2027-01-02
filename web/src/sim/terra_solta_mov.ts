@@ -26,6 +26,8 @@ export const MAX_MOVENDO = 128;
 const FORCA: readonly [number, number] = [0.5, 5.5];
 /** Até onde (u) do eixo do corpo a peça é tocada, devagar e correndo. */
 const CONTATO: readonly [number, number] = [0.16, 0.36];
+/** Até quanto (u) a meia largura da peça soma a esse alcance. */
+const LARGA = 0.06;
 /** Meia largura (u) até a qual a pedra é cascalho, e meia grossura até a qual o graveto é leve: esse a pata empurra, e o mais grosso ela parte. */
 export const E_CASCALHO = 0.048, E_LEVE = 0.0125;
 /**
@@ -48,7 +50,10 @@ const ASSENTA = 0.16;
 /** De quantos chunks fora da tela se guarda onde as peças ficaram. */
 const CHUNKS_GUARDADOS = 96;
 
-export interface MundoDaTerra { altura(x: number, z: number): number }
+/** A peça parada a mais disto (u) do chão de agora volta a ele: a cratera ou o aterro o mudou. */
+const SOLTOU = 0.02;
+/** O chão de agora, e se ele se conhece no ponto: fora da janela não há as crateras. */
+export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: number, z: number): boolean }
 /** Quem pisa: a criatura do jogador ou um bicho grande. */
 export interface QuemPisa {
   id: number; x: number; z: number;
@@ -82,6 +87,8 @@ export class TerraSolta {
   /** O lugar de nascença de cada peça que já saiu dele, por lote; e, por chunk, a matriz em que ela ficou. */
   private readonly origens = new WeakMap<LoteTerra, Map<number, string>>();
   private readonly guardadas = new Map<string, Map<string, Float32Array>>();
+  /** Os lotes que entraram com peças fora do lugar de nascença: falta pô-las no chão de agora. */
+  private readonly aAssentar = new Set<Lote>();
   private readonly rastros = new Map<number, Rastro>();
   private readonly rng: Rng;
   private frente = 0;
@@ -94,6 +101,9 @@ export class TerraSolta {
 
   /** Um lote na tela; `mudou(i)` avisa que a matriz da peça `i` foi reescrita. As que já tinham saído do lugar entram onde ficaram. */
   entrar(lote: LoteTerra, x0: number, z0: number, mudou: (i: number) => void): void {
+    // O refeito aparece antes de o velho sair: já entra como ele está.
+    const velho = this.lotes.naTela(x0, z0);
+    if (velho) this.guardar(velho);
     this.devolver(this.lotes.entrar(lote, x0, z0, mudou));
   }
 
@@ -102,16 +112,37 @@ export class TerraSolta {
     const v = this.lotes.achar(lote, x0, z0);
     if (!v) return;
     for (let k = this.soltas.length - 1; k >= 0; k--) if (this.soltas[k].de === v) this.parar(k);
-    const saidas = this.origens.get(lote);
-    if (saidas?.size) {
-      const k = chaveDoChunk(x0, z0), g = this.guardadas.get(k) ?? new Map<string, Float32Array>();
-      for (const [i, origem] of saidas) g.set(origem, lote.matrizes.slice(i * 16, i * 16 + 16));
-      this.guardadas.delete(k);
-      this.guardadas.set(k, g);
-      if (this.guardadas.size > CHUNKS_GUARDADOS) this.guardadas.delete(this.guardadas.keys().next().value!);
-    }
+    // O que nunca chegou a valer não sabe onde as peças estão.
+    if (this.lotes.naTela(x0, z0) === v) this.guardar(v);
+    this.aAssentar.delete(v);
     // O refeito que esperava assume como o velho ficou.
     for (const o of this.lotes.sair(v)) this.devolver(o);
+  }
+
+  /** Guarda onde ficou cada peça que já saiu do lugar; a que anda, só quando parar. */
+  private guardar({ lote, x0, z0 }: Lote): void {
+    const saidas = this.origens.get(lote), m = lote.matrizes;
+    if (!saidas?.size) return;
+    const k = chaveDoChunk(x0, z0), g = this.guardadas.get(k) ?? new Map<string, Float32Array>();
+    for (const [i, origem] of saidas) if (pousada(m, i)) g.set(origem, m.slice(i * 16, i * 16 + 16));
+    this.guardadas.delete(k);
+    this.guardadas.set(k, g);
+    if (this.guardadas.size > CHUNKS_GUARDADOS) this.guardadas.delete(this.guardadas.keys().next().value!);
+  }
+
+  /** As que voltaram com a altura guardada vão ao chão de agora; `false` se ele ainda não se conhece todo. */
+  private assentar(v: Lote, mundo: MundoDaTerra): boolean {
+    const m = v.lote.matrizes, saidas = this.origens.get(v.lote)!;
+    for (const i of saidas.keys()) if (!mundo.dentro(m[i * 16 + 12], m[i * 16 + 14])) return false;
+    for (const i of saidas.keys()) {
+      if (!pousada(m, i)) continue;
+      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), y = mundo.altura(x, z) - PE_DA_PECA * t.sy;
+      if (Math.abs(y - m[o + 13]) < SOLTOU) continue;
+      const [gx, gz] = encosta(mundo, x, z);
+      porDeitada(m, o, x, y, z, Math.atan2(m[o + 2], m[o]), t, gx, gz);
+      v.mudou(i);
+    }
+    return true;
   }
 
   /** `solta`: 1 na terra seca; na encharcada menos, e sob a neve 0. */
@@ -119,6 +150,7 @@ export class TerraSolta {
     this.estalos.length = 0;
     if (!(dt > 0)) return;
     this.quadro++;
+    for (const v of this.aAssentar) if (this.assentar(v, mundo)) this.aAssentar.delete(v);
     for (const c of quem) this.pisar(dt, c, solta, mundo);
     for (const [id, r] of this.rastros) if (r.visto !== this.quadro) this.rastros.delete(id);
     if (solta > 0.02 && vento) {
@@ -143,12 +175,14 @@ export class TerraSolta {
     const folga = 0.5;
     this.lotes.perto(Math.min(a.x, c.x) - folga, Math.min(a.z, c.z) - folga, Math.max(a.x, c.x) + folga, Math.max(a.z, c.z) + folga, (v, i, x, z) => {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
-      if (oque === PEDRA_FIRME) return;
+      // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
+      const d = distAoSegmento(x, z, a.x, a.z, c.x, c.z);
+      if (oque === PEDRA_FIRME || d >= (oque === GRAVETO ? folga : raio + LARGA)) return;
       const t = medidas(v.lote.matrizes, i);
       if (!(t.sx > 0)) return;
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }
       const r = oque === GRAVETO ? LEVE : t.sz <= E_CASCALHO ? CASCALHO : PEDRA;
-      if (distAoSegmento(x, z, a.x, a.z, c.x, c.z) >= raio + Math.min(t.sz, 0.06) || hash2(i, v.x0 + v.z0 * 31, 57) >= naFaixa(r.parte, forca)) return;
+      if (d >= raio + Math.min(t.sz, LARGA) || hash2(i, v.x0 + v.z0 * 31, 57) >= naFaixa(r.parte, forca)) return;
       this.jogar(v, i, t, r, (x - c.x) * -fz + (z - c.z) * fx, fx, fz, forca, solta, mundo);
     });
   }
@@ -246,7 +280,7 @@ export class TerraSolta {
 
   private andar(p: Solta, dt: number, n: number, mundo: MundoDaTerra): void {
     if (p.assenta >= 0) { p.assenta += dt; return; }
-    const e = 0.15, gx = (mundo.altura(p.x + e, p.z) - mundo.altura(p.x - e, p.z)) / (2 * e), gz = (mundo.altura(p.x, p.z + e) - mundo.altura(p.x, p.z - e)) / (2 * e);
+    const [gx, gz] = encosta(mundo, p.x, p.z);
     p.piso = mundo.altura(p.x, p.z) + p.meio;
     for (let k = 0; k < n && !p.parada; k++) rolarPedra(p, dt / n, gx, gz, p.atrito, mundo.altura);
     if (p.graveto) {
@@ -264,11 +298,10 @@ export class TerraSolta {
 
   /** Volta ao lote, onde está. */
   private parar(k: number): void {
-    const p = this.soltas[k], v = p.de, m: number[] = [];
+    const p = this.soltas[k], v = p.de;
     // A que o chunk leva consigo ainda andando para no chão.
     if (!p.parada) p.piso = Math.min(p.piso, p.y);
-    matrizDeitada(m, Math.fround(p.x), p.piso, Math.fround(p.z), p.giro, p.sx, p.sy, p.sz, p.gx, p.gz);
-    v.lote.matrizes.set(m, p.i * 16);
+    porDeitada(v.lote.matrizes, p.i * 16, Math.fround(p.x), p.piso, Math.fround(p.z), p.giro, p, p.gx, p.gz);
     this.lotes.por(v, p.i);
     v.mudou(p.i);
     this.soltas[k] = this.soltas[this.soltas.length - 1];
@@ -277,11 +310,8 @@ export class TerraSolta {
 
   private escrever(k: number): void {
     const p = this.soltas[k], o = k * 16;
-    if (p.graveto) {
-      const m: number[] = [];
-      matrizDeitada(m, p.x, p.y, p.z, p.giro, p.sx, p.sy, p.sz, p.gx, p.gz);
-      this.matrizes.set(m, o);
-    } else matrizGirada(this.matrizes, o, p.assenta > 0 ? entre(p.q, p.deitada, smoothstep(0, ASSENTA, p.assenta)) : p.q, p.sx, p.sy, p.sz, p.x, p.y, p.z);
+    if (p.graveto) porDeitada(this.matrizes, o, p.x, p.y, p.z, p.giro, p, p.gx, p.gz);
+    else matrizGirada(this.matrizes, o, p.assenta > 0 ? entre(p.q, p.deitada, smoothstep(0, ASSENTA, p.assenta)) : p.q, p.sx, p.sy, p.sz, p.x, p.y, p.z);
     for (let j = 0; j < DADOS_DA_PECA; j++) this.dados[k * DADOS_DA_PECA + j] = p.de.lote.dados[p.i * DADOS_DA_PECA + j];
   }
 
@@ -298,8 +328,11 @@ export class TerraSolta {
   private devolver(v: Lote): void {
     const g = this.guardadas.get(chaveDoChunk(v.x0, v.z0)), m = v.lote.matrizes, [de, n] = v.lote.gravetos;
     if (!g) return;
+    this.aAssentar.add(v);
+    let saidas = this.origens.get(v.lote);
+    if (!saidas) this.origens.set(v.lote, (saidas = new Map()));
     const por = (i: number, origem: string, onde: Float32Array): void => {
-      this.origens.get(v.lote)!.set(i, origem);
+      saidas.set(i, origem);
       this.lotes.tirar(v, i);
       m.set(onde, i * 16);
       this.lotes.por(v, i);
@@ -307,13 +340,29 @@ export class TerraSolta {
     };
     for (let i = 0; i < m.length / 16; i++) {
       if (i >= de + n && i < de + 2 * n) continue;
-      const onde = g.get(`${m[i * 16 + 12]},${m[i * 16 + 14]}`);
-      if (!onde || this.origens.get(v.lote)?.has(i)) continue;
-      const origem = this.origemDe(v, i), metade = i >= de && i < de + n ? g.get(`${origem}|`) : undefined;
+      // A que este lote já tinha posto fora do lugar se acha pelo nome: pode ter andado de novo no velho.
+      const origem = saidas.get(i) ?? `${m[i * 16 + 12]},${m[i * 16 + 14]}`, onde = g.get(origem);
+      if (!onde) continue;
+      const metade = i >= de && i < de + n ? g.get(`${origem}|`) : undefined;
       por(i, origem, onde);
       if (metade) por(i + n, `${origem}|`, metade);
     }
   }
+}
+
+/** A inclinação (dy/dx, dy/dz) do chão no ponto. */
+function encosta({ altura }: MundoDaTerra, x: number, z: number): [number, number] {
+  const e = 0.15;
+  return [(altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e)];
+}
+/** A de tamanho zero não está pousada: anda, ou é só a vaga de uma metade. */
+const pousada = (m: Float32Array, i: number): boolean => m[i * 16] !== 0 || m[i * 16 + 1] !== 0 || m[i * 16 + 2] !== 0;
+const _deitada: number[] = [];
+/** Escreve em `m`, a partir de `o`, a pose deitada (`matrizDeitada`). */
+function porDeitada(m: Float32Array, o: number, x: number, y: number, z: number, giro: number, t: Medidas, gx: number, gz: number): void {
+  _deitada.length = 0;
+  matrizDeitada(_deitada, x, y, z, giro, t.sx, t.sy, t.sz, gx, gz);
+  m.set(_deitada, o);
 }
 
 interface Medidas { sx: number; sy: number; sz: number }

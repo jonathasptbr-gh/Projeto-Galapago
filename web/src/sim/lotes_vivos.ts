@@ -36,6 +36,9 @@ export class LotesVivos<L extends LoteDePecas> {
     return this.porChunk.get(chaveDoChunk(x0, z0))?.find((o) => o.lote === lote);
   }
 
+  /** O que vale no chunk agora. */
+  naTela(x0: number, z0: number): LoteVivo<L> | undefined { return this.porChunk.get(chaveDoChunk(x0, z0))?.[0]; }
+
   /** Tira o lote da tela; devolve os que ficam no chunk. */
   sair(v: LoteVivo<L>): LoteVivo<L>[] {
     const k = chaveDoChunk(v.x0, v.z0), ficam = (this.porChunk.get(k) ?? []).filter((o) => o !== v);
@@ -57,8 +60,11 @@ export class LotesVivos<L extends LoteDePecas> {
 
   /** Passa pelas peças pousadas nas células que o retângulo toca. */
   perto(x0: number, z0: number, x1: number, z1: number, f: (v: LoteVivo<L>, i: number, x: number, z: number) => void): void {
+    let a = NaN, b = NaN, v: LoteVivo<L> | undefined;
     for (let cz = Math.floor(z0); cz <= Math.floor(z1); cz++) for (let cx = Math.floor(x0); cx <= Math.floor(x1); cx++) {
-      const v = this.porChunk.get(chaveDoChunk(cx, cz))?.[0];
+      // O chunk só se procura ao passar da divisa dele.
+      const qx = Math.floor(cx / TAMANHO_CHUNK), qz = Math.floor(cz / TAMANHO_CHUNK);
+      if (qx !== a || qz !== b) { a = qx; b = qz; v = this.naTela(cx, cz); }
       if (!v) continue;
       const lista = this.celulas(v)[celulaEm(v, cx, cz)], m = v.lote.matrizes;
       for (let k = lista.length - 1; k >= 0; k--) f(v, lista[k], m[lista[k] * 16 + 12], m[lista[k] * 16 + 14]);

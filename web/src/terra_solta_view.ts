@@ -4,7 +4,7 @@ import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { GLSL_COR_DA_PEDRA, GLSL_SOLO_DA_PECA, LER_SOLO, uniformsDasPedras } from './pedra_cor_view';
 import { encadearRemendo, remendar } from './remendo';
-import { malhaSolta } from './sim/terra_solta_malha';
+import { malhaSolta, type FeitioDaPeca } from './sim/terra_solta_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import { DADOS_DA_PECA, type LoteTerra } from './sim/mapa/terra_solta';
 import { TerraSolta } from './sim/terra_solta_mov';
@@ -20,6 +20,8 @@ export interface SistemaTerra {
   /** As que se movem, de todos os lotes na tela, e a malha delas: uma para a cena toda. */
   readonly soltas: TerraSolta;
   readonly movendo: THREE.InstancedMesh;
+  /** A altura da câmera: de longe, a peça parada é desenhada mais simples. */
+  verDe(altura: number): void;
   /** Um quadro delas. */
   mover(...passo: Parameters<TerraSolta['passo']>): void;
   /** Uma peça de tamanho zero, para compilar o programa no boot. */
@@ -28,6 +30,8 @@ export interface SistemaTerra {
 
 /** Quanto (u) a caixa do chunk passa das posições: o meio comprimento do maior graveto. */
 const FOLGA = 0.5;
+/** Com a câmera mais alta que isto (`CameraRig.height`) a maior pedra tem menos de um dedo na tela, e o cascalho 3 px: a malha simples não se distingue. */
+const DE_LONGE = 12;
 /** Quanto a saia vem à frente do chão na profundidade: a encosta não a fura. */
 const SAIA_A_FRENTE = 0.00025;
 
@@ -77,17 +81,18 @@ const FRAGMENTO = `float tsCima = dot(normalize(vNormal), (viewMatrix * vec4(0.0
 
 const _ponto = new THREE.Vector3();
 
-/** A peça do lote ou, `inteira`, a que rola e mostra o lado de baixo. */
-function geometriaDaPeca(inteira: boolean): THREE.BufferGeometry {
-  const m = malhaSolta(inteira), geo = new THREE.BufferGeometry();
+function geometriaDaPeca(feitio: FeitioDaPeca): THREE.BufferGeometry {
+  const m = malhaSolta(feitio), geo = new THREE.BufferGeometry();
   for (const [nome, dados, n] of [['position', m.pedra, 3], ['normal', m.pedraN, 3], ['aGraveto', m.graveto, 3], ['aGravetoN', m.gravetoN, 3], ['aParte', m.parte, 1]] as const)
     geo.setAttribute(nome, new THREE.Float32BufferAttribute(dados, n));
   return compactarGeometria(geo);
 }
 
-/** O sistema: um material e uma geometria para todos os chunks, outra para as que se movem. */
+/** O sistema: um material e as geometrias, comuns a todos os chunks: de perto, de longe e a das que se movem. */
 export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): SistemaTerra {
-  const mat = new THREE.MeshLambertMaterial(), geo = geometriaDaPeca(false), soltas = new TerraSolta(), movendo = new THREE.InstancedMesh(geometriaDaPeca(true), mat, 0);
+  const mat = new THREE.MeshLambertMaterial(), perto = geometriaDaPeca('parada'), distante = geometriaDaPeca('longe'), soltas = new TerraSolta(), movendo = new THREE.InstancedMesh(geometriaDaPeca('rola'), mat, 0);
+  const naTela = new Set<THREE.InstancedMesh>();
+  let geo = perto;
   mat.name = 'terra-solta';
   if (nuvens) comSombraDeNuvens(mat, nuvens);
   encadearRemendo(mat, 'terra-solta', (shader) => remendar(shader, {
@@ -119,7 +124,14 @@ export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuven
         malha.instanceMatrix.addUpdateRange(o, 16);
         malha.instanceMatrix.needsUpdate = true;
       });
-      return { malha, soltar: () => { soltas.sair(lote, x0, z0); malha.dispose(); } };
+      naTela.add(malha);
+      return { malha, soltar: () => { soltas.sair(lote, x0, z0); naTela.delete(malha); malha.dispose(); } };
+    },
+    verDe(altura) {
+      const certa = altura > DE_LONGE ? distante : perto;
+      if (certa === geo) return;
+      geo = certa;
+      for (const m of naTela) m.geometry = geo;
     },
     mover(...passo) {
       soltas.passo(...passo);

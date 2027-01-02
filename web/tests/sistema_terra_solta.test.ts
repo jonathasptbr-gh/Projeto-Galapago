@@ -19,10 +19,10 @@ function montar() {
   m.push(...new Array<number>(16).fill(0));
   const lote: LoteTerra = { matrizes: Float32Array.from(m), dados: Float32Array.from(d), gravetos: [N, 1], baixo: 0, alto: 0 };
   expect(lote.dados.length / DADOS_DA_PECA).toBe(lote.matrizes.length / 16);
-  const vista = criarSistemaTerra({}), corpo = { pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
+  const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
   const sistema = criarTerraSolta({
-    cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar } },
-    chao: { cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
+    camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar } },
+    chao: { dentro: () => true, cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
   } as unknown as Jogo);
   const passo = (x: number): void => {
     corpo.pos = v2(x, 8);
@@ -35,7 +35,7 @@ function montar() {
     for (let t = 0; t < 4; t += DT) passo(13);
     return { pico, estalos };
   };
-  return { lote, vista, lugar, atravessa };
+  return { lote, vista, lugar, camera, passo, atravessa };
 }
 
 describe('o que está solto na terra', () => {
@@ -58,6 +58,18 @@ describe('o que está solto na terra', () => {
     Object.assign(lugar, como);
     expect(atravessa()).toEqual({ pico: 0, estalos: 0 });
     expect(lote.matrizes).toEqual(antes);
+  });
+
+  it('de longe a peça é mais simples, no mesmo lugar e numa chamada; quem entra depois também', () => {
+    const { lote, vista, camera, passo } = montar(), { malha } = vista.malhas(lote, [0, 0]), perto = malha.geometry, tri = (m: typeof malha): number => m.geometry.getAttribute('position').count / 3;
+    const cheia = tri(malha);
+    camera.height = 18.75;
+    passo(3);
+    expect(tri(malha)).toBeLessThan(0.6 * cheia);
+    expect(vista.malhas(structuredClone(lote), [16, 0]).malha.geometry).toBe(malha.geometry);
+    camera.height = 6;
+    passo(3);
+    expect(malha.geometry).toBe(perto);
   });
 
   it('fica onde parou: sobem só as matrizes que mudaram, e o chunk que volta vem como ficou', () => {

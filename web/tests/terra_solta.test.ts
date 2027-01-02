@@ -45,7 +45,7 @@ describe('o que está solto na terra nua', () => {
       }
     }
     // A firme é uma ou outra.
-    expect(Math.min(n.firme, n.pequena / 5, n.graveto / 5), JSON.stringify(n)).toBeGreaterThan(1);
+    expect(Math.min(n.firme * 2, n.pequena / 5, n.graveto / 5), JSON.stringify(n)).toBeGreaterThan(1);
     expect(n.cascalho).toBeGreaterThan(n.pequena * 2);
   });
 

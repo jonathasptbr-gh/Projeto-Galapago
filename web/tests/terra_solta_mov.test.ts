@@ -7,7 +7,7 @@ import { PE_DA_PECA } from '../src/sim/terra_solta_malha';
 import { MAX_MOVENDO, TerraSolta, type QuemPisa } from '../src/sim/terra_solta_mov';
 import type { VentoDoQuadro } from '../src/sim/vento_visivel';
 
-const DT = 1 / 60, CHAO = { altura: (): number => 0 };
+const DT = 1 / 60, CHAO = { altura: (): number => 0, dentro: (): boolean => true };
 type Peca = [oque: number, x: number, z: number, giro: number, sx: number, sy: number, sz: number];
 /** O lote do chunk (0, 0) com as peças pedidas, na ordem do jogo: firmes, pedras, gravetos, vagas. */
 function lote(pecas: Peca[], altura: (x: number, z: number) => number = CHAO.altura): LoteTerra {
@@ -28,7 +28,7 @@ const fileira = (oque: number, n: number, [sx, sy, sz]: [number, number, number]
 
 /** O corpo atravessa em x a `v` u/s, com as patas em `patas`; depois fica parado. */
 function atravessa(l: LoteTerra, v: number, o: { s?: TerraSolta; patas?: (x: number) => QuemPisa['patas']; solta?: number; espera?: number; altura?: (x: number, z: number) => number; dt?: number } = {}) {
-  const s = o.s ?? new TerraSolta(), antes = l.matrizes.slice(), dt = o.dt ?? DT, mundo = { altura: o.altura ?? CHAO.altura }, estalos: { x: number; z: number }[] = [];
+  const s = o.s ?? new TerraSolta(), antes = l.matrizes.slice(), dt = o.dt ?? DT, mundo = { ...CHAO, altura: o.altura ?? CHAO.altura }, estalos: { x: number; z: number }[] = [];
   let pico = 0, alto = 0;
   if (!o.s) s.entrar(l, 0, 0, () => {});
   const passo = (x: number, patas?: QuemPisa['patas']): void => {
@@ -79,7 +79,7 @@ describe('a pedra na terra', () => {
       expect((l.matrizes[o + 4] * -0.3 + l.matrizes[o + 5] + l.matrizes[o + 6] * 0.1) / t[1] / n).toBeCloseTo(1, 3);
     }
     const parada = l.matrizes.slice();
-    for (let i = 0; i < 120; i++) s.passo(DT, [{ id: 0, x: 13, z: 8, noChao: true }], 1, null, { altura });
+    for (let i = 0; i < 120; i++) s.passo(DT, [{ id: 0, x: 13, z: 8, noChao: true }], 1, null, { ...CHAO, altura });
     expect(l.matrizes).toEqual(parada);
   });
 
@@ -160,6 +160,52 @@ describe('o graveto', () => {
 });
 
 describe('o que fica', () => {
+  it('mexidas de novo entre uma ida e outra, o lote refeito as traz de onde estão agora, e não de onde estavam antes', () => {
+    const pecas = fileira(PEDRA_SOLTA, 40, PEDRA), a = lote(pecas), { s } = atravessa(a, 5.5);
+    s.sair(a, 0, 0);
+    const b = lote(pecas);
+    s.entrar(b, 0, 0, () => {});
+    atravessa(b, 5.5, { s, espera: 0 });
+    // A cratera refaz o chunk com peças ainda andando: o novo entra como o velho está, e espera por ele.
+    const c = lote(pecas), perdido = lote(pecas);
+    s.entrar(c, 0, 0, () => {});
+    s.entrar(perdido, 0, 0, () => {});
+    const paradas = Array.from({ length: 40 }, (_, i) => i).filter((i) => tam(b, i)[0] > 0);
+    expect(s.movendo).toBeGreaterThan(0);
+    for (const i of paradas) expect(em(c, i)).toEqual(em(b, i));
+    for (let x = 3; x < 13; x += 5.5 * DT) s.passo(DT, [{ id: 3, x, z: 8, noChao: true }], 1, null, CHAO);
+    s.sair(perdido, 0, 0);
+    s.sair(b, 0, 0);
+    expect(b.matrizes).not.toEqual(a.matrizes);
+    expect(c.matrizes).toEqual(b.matrizes);
+    s.sair(c, 0, 0);
+    const d = lote(pecas);
+    s.entrar(d, 0, 0, () => {});
+    expect(d.matrizes).toEqual(b.matrizes);
+  });
+
+  it('se o chão mudou enquanto isso, as que tinham saído do lugar voltam ao chão de agora, deitadas nele', () => {
+    const pecas: Peca[] = [...fileira(PEDRA_SOLTA, 40, PEDRA), [GRAVETO, 8, 8, 1.2, 0.3, 0.017, 0.017]], a = lote(pecas), { s } = atravessa(a, 5.5, { patas: (x) => (Math.abs(x - 8) < 0.06 ? [{ x: 8, z: 8 }] : []) });
+    s.sair(a, 0, 0);
+    const fundo = (x: number, z: number): number => -0.8 + 0.1 * x + 0.05 * z, b = lote(pecas, fundo), mudou = new Set<number>();
+    s.entrar(b, 0, 0, (i) => mudou.add(i));
+    // Fora da janela não se sabe do buraco: esperam.
+    s.passo(DT, [], 1, null, { altura: () => 99, dentro: () => false });
+    for (let i = 0; i < 42; i++) expect(em(b, i).y).toBeLessThan(1);
+    mudou.clear();
+    s.passo(DT, [], 1, null, { altura: fundo, dentro: () => true });
+    expect(mudou.size).toBeGreaterThan(20);
+    for (let i = 0; i < 42; i++) {
+      const p = em(b, i), t = tam(b, i);
+      expect(p.y).toBeCloseTo(fundo(p.x, p.z) - PE_DA_PECA * t[1], 4);
+      expect(t[0]).toBeCloseTo(i < 40 ? PEDRA[0] : tam(a, i)[0], 4);
+      expect(-b.matrizes[i * 16 + 4] / b.matrizes[i * 16 + 5]).toBeCloseTo(0.1, 3);
+    }
+    mudou.clear();
+    s.passo(DT, [], 1, null, { altura: fundo, dentro: () => true });
+    expect(mudou.size).toBe(0);
+  });
+
   it('o chunk que sai e volta traz as peças onde elas pararam, e o graveto partido segue partido', () => {
     const pecas: Peca[] = [...fileira(PEDRA_SOLTA, 40, PEDRA), [GRAVETO, 8, 8, 1.2, 0.3, 0.017, 0.017]], l = lote(pecas), { s } = atravessa(l, 5.5, { patas: (x) => (Math.abs(x - 8) < 0.06 ? [{ x: 8, z: 8 }] : []) });
     expect(tam(l, 41)[0]).toBeGreaterThan(0);

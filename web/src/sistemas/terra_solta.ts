@@ -13,11 +13,11 @@ const ENCHARCADA = 0.6;
 const SOB_NEVE: readonly [number, number] = [0.05, 0.25];
 const NENHUM: readonly Estalo[] = [];
 
-export function criarTerraSolta(jogo: Pick<Jogo, 'cena' | 'chao' | 'janela'>) {
+export function criarTerraSolta(jogo: Pick<Jogo, 'camera' | 'cena' | 'chao' | 'janela'>) {
   /** Quem pisa: um por corpo. Hoje, só ela; a microfauna é leve demais. */
   const ela: { -readonly [K in keyof QuemPisa]: QuemPisa[K] } = { id: 0, x: 0, z: 0, noChao: false }, quem: readonly QuemPisa[] = [ela];
   // O leito, não a lâmina: a pedra que cai na água afunda.
-  const mundo = { altura: (x: number, z: number): number => Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)) };
+  const mundo = { altura: (x: number, z: number): number => Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)), dentro: (x: number, z: number): boolean => jogo.chao.dentro(x, z) };
   let estalos = NENHUM;
 
   return {
@@ -29,6 +29,7 @@ export function criarTerraSolta(jogo: Pick<Jogo, 'cena' | 'chao' | 'janela'>) {
       ela.z = z;
       ela.noChao = !corpo.foraDoChao() && jogo.chao.apoioAlto(x, z) === null && jogo.chao.fundura(x, z) <= AGUA_RASA;
       ela.patas = pousos;
+      terraSolta.verDe(jogo.camera.rig.height);
       terraSolta.mover(dt, quem, (1 - ENCHARCADA * s.umidade) * (1 - smoothstep(SOB_NEVE[0], SOB_NEVE[1], s.neve)), ar, mundo);
       estalos = terraSolta.soltas.estalos;
     },
