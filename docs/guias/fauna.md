@@ -246,7 +246,7 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **Segurar a corrida a faz subir** (`teto_m`; regra do operador), em todo controle: ela bate as asas até o teto, acima da maioria das árvores, e fica nele. Solta, plana de volta à altura normal. Do chão, decola e já sobe.
 - **Dois toques no ar são o rasante** (`rasante`; regra do operador): de asas coladas ao corpo, em flecha, ela cai cada vez mais depressa, abre-as a tempo e nivela na altura normal, acima da árvore que está logo ali, sem pousar. A velocidade que ele dá passa em 1 s.
   - Já nessa altura, é uma investida curta: uma batida forte no quadro do toque (`golpe_s`), a velocidade nasce quando as asas descem, e só então elas se fecham.
-  - Em curso não recomeça, e depois há uma pausa (`pausa_s`). Com a corrida segurada ele vence, e ela torna a subir. No pouso não há rasante; no ar, ela não bate.
+  - Em curso não recomeça, e depois há uma pausa (`pausa_s`). Com a corrida segurada ele vence, e ela torna a subir. Ao decolar, no pouso e sem caminho para ele até lá, não há rasante; no ar, ela não bate.
 - **O que sobe ela vê antes** (`_relevoAdiante`): bate as asas a tempo e passa com a altura mínima, sem tranco; diante do muito íngreme, encurta o passo (`lenta`). Encosta, neve e mato não a atrasam.
 - **Curva:** o raio cresce com a velocidade (`curva_s`), e nela ela plana e se inclina para dentro, também correndo. Aperta se o ponto a que vai cai dentro da curva ou se não há passagem.
 - **Pouso:** uma rampa de `pouso_s` da velocidade em que vem. Ela freia, toca antes do fim e anda o resto. Onde não cabe, passa rente até caber. O vento forte e a troca de animal no ar também pousam assim.
