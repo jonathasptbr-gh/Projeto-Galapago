@@ -31,8 +31,8 @@ const ERGUE_M = 0.3;
 const CEDE_M = 0.1;
 /** Na água ele boia, com esta parte do raio de fora. */
 const DE_FORA = 0.5;
-/** O que se empurra: em quanto tempo (s) o desenho chega ao apoio de agora; parado isto (s), fica; e o que não anda por isto (s), está preso, até quem o empurra se afastar isto (m). */
-const ASSENTA_S = 0.05, FICA_S = 0.2, PRENDE_S = 0.25, LARGA_M = 1.6;
+/** O que se empurra: em quanto tempo (s) o desenho chega ao apoio de agora, descendo e subindo (o antigo nasce meio enterrado: tem de aflorar no toque); parado isto (s), fica; e o que não anda por isto (s), está preso, até quem o empurra se afastar isto (m). */
+const ASSENTA_S = 0.05, AFLORA_S = 0.02, FICA_S = 0.2, PRENDE_S = 0.25, LARGA_M = 1.6;
 /** O mais que os galhos da copa erguem a ponta (subida por metro). */
 const GALHOS = 0.4;
 /** Entre um ponto e outro em que o chão se lê cabe uma pedra baixa: ela conta isto (m) mais larga. */
@@ -303,7 +303,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
         if (b.releS <= 0) olharEmVolta(b);
         b.paradoS = b.tocado || escorregar(b.s, dt, cabe(b)) ? 0 : b.paradoS + dt;
         b.tocado = false;
-        const k = 1 - Math.exp(-dt / ASSENTA_S), { visto: v, m } = b, a = nosGalhos(m, b.alvo);
+        const { visto: v, m } = b, a = nosGalhos(m, b.alvo), meia = b.s.vara.L / 2, k = 1 - Math.exp(-dt / (a.y + a.sobe * meia > v.y + v.sobe * meia ? AFLORA_S : ASSENTA_S));
         v.y += (a.y - v.y) * k;
         v.sobe += (a.sobe - v.sobe) * k;
         if (b.paradoS >= FICA_S || b.presoS >= PRENDE_S) {

@@ -220,7 +220,7 @@ function cabecada(p: Pose, quanto: number, indo: boolean, baixo: number): Pose {
   // A testa já está na frente um pouco antes do golpe: o que se vê vem um quadro atrás da regra.
   if (indo) return quanto < 0.6 ? porCima(p, RECOLHE, smoothstep(0, 0.55, quanto)) : porCima(porCima(p, RECOLHE, 1), bate, smoothstep(0.6, 0.86, quanto));
   const volta = 1 - quanto;
-  return volta < 0.35 ? porCima(porCima(p, bate, 1), JOGA, smoothstep(0, 0.35, volta)) : porCima(p, JOGA, 1 - smoothstep(0.35, 1, volta));
+  return volta < 0.4 ? porCima(porCima(p, bate, 1), JOGA, smoothstep(0.1, 0.4, volta)) : porCima(p, JOGA, 1 - smoothstep(0.4, 1, volta));
 }
 /** De patas firmes ele as abre, baixa o corpo e põe a testa na frente; empurrando, baixa a testa e joga o peso nela. */
 const ABERTAS = pes((n) => [Math.sign(PES[n][0]) * 0.1, 0, daFrente(n) ? 0.2 : -0.17]);

@@ -3057,7 +3057,12 @@ export class Corpo {
     }
     // puxando o que não sai do lugar, ela só chega até ele; a rota espera
     if (this.golpes.finca && !this.noAr()) {
-      const px = mundo.celulaPx, passo = this.golpes.passoAte(dt) * px;
+      const px = mundo.celulaPx, investe = this.golpes.investindo, passo = this.golpes.passoAte(dt) * (investe && (this._naPonte || this.foraDoChao()) ? 0 : px);
+      // A investida é um passo novo: o embalo de antes acaba, e é para o alvo que ele fica virado.
+      if (investe) {
+        this._inerciaT = 0;
+        this._dirSuave = this._olharSuave = this.olhar;
+      }
       if (passo) this.pos = this._rente(mul(normalized(this.olhar), passo), mundo);
       this._checarMarcas(alvos);
       return;

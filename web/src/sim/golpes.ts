@@ -81,6 +81,8 @@ const DE_LADO = 0.7;
 const PARA_O_LADO = 0.5;
 /** Ele avança para a cabeçada quando falta esta parte do preparo, e chega isto (s) antes do golpe: o corpo que se vê vem um quadro atrás. A `TOCA_M` (m), a testa já encosta. */
 const INVESTE = 0.6, CHEGA_S = 0.04, TOCA_M = 0.08;
+/** E só com o alvo a menos disto (cosseno) do rumo dele. */
+const INVESTE_DE_FRENTE = 0.9;
 /** O raio do bicho tem folga para a mordida: o corpo que se vê é esta parte dele. */
 const NO_BICHO = 0.3;
 /** Os alvos grandes se procuram com esta folga (m) a mais. */
@@ -112,8 +114,10 @@ export class Golpes {
   private pesado: AlvoDeGolpe | null = null;
   private readonly rumo: Vec2 = { x: 0, y: 0 };
   private falta = 0;
-  /** Quanto (s) o corpo já andou desde a última vez que `falta` se mediu: num quadro cabem vários passos dele. */
-  private andouS = 0;
+
+  /** Este golpe leva o corpo até o alvo (correndo, não: ele segue, e acerta o que a testa tocar); e há quanto (s) se vira para ele. */
+  private investe = false;
+  private viraS = 0;
   private tentaS = NaN;
   private devia = NaN;
   private barradaS = 0;
@@ -145,6 +149,8 @@ export class Golpes {
     this.bateu = false;
     this.ponto = ponto && { ...ponto };
     this.alvo = null;
+    this.investe = false;
+    this.viraS = 0;
     this.desprender();
     this.avisar(`golpe:${toque.pose}`);
     return 'ok: golpe';
@@ -186,15 +192,14 @@ export class Golpes {
   get chegando(): boolean { return this.indoAoPesado || (this.investindo && Math.abs(this.falta) > NA_BOCA_M); }
   private get indoAoPesado(): boolean { return !!this.pesado && !Number.isNaN(this.tentaS); }
   /** No preparo de um golpe que atinge com a testa, com alvo: é ele que leva o corpo até lá. */
-  private get investindo(): boolean { return this.curso?.faz === 'arremessa' && !!this.alvo && !this.bateu; }
+  get investindo(): boolean { return this.investe && !!this.alvo && !this.bateu; }
   get finca(): boolean { return this.investindo || (!!this.pesado && !!this.curso && (!this.bateu || this.t < this.curso.preparo_s + this.puxa)); }
   /** O passo (m; para trás, negativo) que ela dá até ele, de no máximo o que anda em `dt`. */
   passoAte(dt: number): number {
     if (!this.chegando || !this.curso || !procura(this.curso)) return 0;
     if (this.investindo) {
       // Recolhido, ele ainda não avança; daí em diante, o que falta se divide pelos quadros até o golpe.
-      const resta = this.curso.preparo_s - this.t - this.andouS, mais = this.curso.chega_m_s * dt;
-      this.andouS += dt;
+      const resta = this.curso.preparo_s - this.t, mais = this.curso.chega_m_s * dt;
       if (this.falta > 0 && resta > this.curso.preparo_s * INVESTE) return 0;
       const passo = Math.max(-mais, Math.min(mais, this.falta / Math.max(1, Math.ceil((resta - CHEGA_S) / dt - 1e-6))));
       this.falta -= passo;
@@ -268,9 +273,15 @@ export class Golpes {
     if (this.t >= g.preparo_s + g.volta_s) this.acabar(g);
   }
   private passoDoToque(dt: number, g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
-    if (this.t === 0 && !this.pesado) {
+    if (this.t === 0 && !this.pesado && !this.alvo) {
       this.alvo = this.escolher(g, ela, cada);
       if (this.alvo) this.irAoPesado(this.alvo, g);
+      this.investe = g.faz === 'arremessa' && !ela.corre;
+    }
+    // De lado ou de costas para ele, primeiro se vira.
+    if (this.investindo && this.t === 0 && this.viraS < DESISTE_S && !this.mirarATesta(g, ela, cada) && this.alvo) {
+      this.viraS += dt;
+      return;
     }
     if (this.indoAoPesado && !this.chegou(dt, g, ela, cada)) return;
     this.t += dt;
@@ -374,11 +385,12 @@ export class Golpes {
     return melhor;
   }
 
-  /** Quanto falta (m) para a testa dar na casca do alvo, onde ele está agora. O que fugiu do alcance, ela larga. */
-  private mirarATesta(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
-    this.andouS = 0;
+  /** Quanto falta (m) para a testa dar na casca do alvo, onde ele está agora. O que fugiu do alcance, ela larga; fora da frente dele, não se avança. Devolve se está de frente. */
+  private mirarATesta(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): boolean {
     this.alvo = this.escolher(g, ela, cada, this.alvo, FOLGA_M);
-    this.falta = this.alvo ? Math.hypot(this.alvo.pos.x - ela.x, this.alvo.pos.y - ela.z) - this.alvo.raio * (this.alvo.tipo === 'bicho' ? NO_BICHO : 1) - (g.testa_m ?? 0) : 0;
+    const dir = this.alvo && this.rumoAte(this.alvo, ela), deFrente = !!dir && dir.x * ela.rx + dir.y * ela.rz >= INVESTE_DE_FRENTE;
+    this.falta = this.alvo && deFrente ? Math.hypot(this.alvo.pos.x - ela.x, this.alvo.pos.y - ela.z) - this.alvo.raio * (this.alvo.tipo === 'bicho' ? NO_BICHO : 1) - (g.testa_m ?? 0) : 0;
+    return deFrente;
   }
   /** Tudo o que a testa toca, do peito dele à ponta dela, sai para a frente, e um pouco para o lado em que está. */
   private arremessar(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {

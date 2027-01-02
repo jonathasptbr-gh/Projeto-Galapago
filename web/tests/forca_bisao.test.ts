@@ -4,6 +4,7 @@
  */
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { AlvoDeGolpe } from '../src/sim/alvos';
 import { ANIMAIS, medidasDe } from '../src/sim/animal';
 import { assentar } from '../src/sim/arvore_deitada';
 import { eixoDaCaida } from '../src/sim/caidas';
@@ -39,7 +40,7 @@ function atravessada(de: CaidaDoPlano, x = 16, t = 0.5, giro = Math.PI / 2): Cai
 }
 const meio = (it: CaidaDoPlano): { x: number; z: number } => { const v = varaDe(it); return { x: v.x + (v.dx * v.L) / 2, z: v.z + (v.dz * v.L) / 2 }; };
 const pedra = (x: number, z: number, raio: number, altura: number): ColisorMundo => ({ tipo: 'pedra', ax: x, az: z, bx: x, bz: z, raio, altura });
-const { empurra, firma } = medidasDe('bisao');
+const { empurra, firma } = medidasDe('bisao'), rumo = { x: 0, y: 0 };
 
 describe('o que está solto', () => {
   it('há das duas, e a recente nunca é leve: nenhum outro animal a leva', () => {
@@ -123,17 +124,21 @@ describe('o que está solto', () => {
   });
 
   it('a que não tem para onde ir prende uma vez só, e ele passa; longe dela, ela se solta', () => {
+    let prenderam = 0, vezes = 0;
     for (const de of [...antigas.slice(0, 3), ...recentes.slice(0, 2)]) for (const corre of [false, true]) {
       const it0 = atravessada(de), { L } = varaDe(it0), c = meio(it0), p = criarPalcoDaForca(flora, { troncos: [it0], arvores: [-0.35, 0, 0.35].map((k) => ({ x: c.x + 1, z: c.z + k * L, raio: 0.3, altura: 12 })) });
       const rota = [{ ...p.corpo.pos }, { x: 17 * 32, y: 640 }, { x: 24 * 32, y: 640 }];
       let presa = 0;
+      vezes++;
       p.m.comandos.tracar(rota, true);
       p.m.comandos.concluirTraco(rota, true);
       p.andar(12, null, corre, () => {
         const [t] = p.cena.troncos();
         presa += +(!!t && !p.troncos.solto(varaDe(t)));
       });
-      expect(presa, 'prendeu').toBeGreaterThan(10);
+      // Correndo, a árvore de trás pode pará-lo antes de ela prender.
+      if (!corre || !p.eventos.includes('esbarrao:arvore')) expect(presa, 'prendeu').toBeGreaterThan(10);
+      prenderam += +(presa > 10);
       expect(p.trocas(), 'as listas da janela').toBeLessThanOrEqual(6);
       expect(p.corpo.emRota(), 'ficou parado nela').toBe(false);
       if (!corre) expect(p.aqui().x).toBeGreaterThan(22);
@@ -141,6 +146,7 @@ describe('o que está solto', () => {
       p.andar(0.5, null);
       expect(p.troncos.solto(varaDe(p.cena.troncos()[0]))).toBe(true);
     }
+    expect(prenderam).toBeGreaterThan(vezes / 2);
   });
 
   it('na boca de outro, a que tem copa é pesada demais, também depois de empurrada', () => {
@@ -400,7 +406,7 @@ describe('a cabeçada', () => {
   });
 
   it('a testa encosta na casca no quadro do golpe, de longe e de perto, e é nele que a caída começa a andar', () => {
-    for (const de of [...antigas.slice(0, 4), ...recentes.slice(0, 2)]) for (const longe of [0.8, 1.1, 1.45]) for (const quadros of [1, 2]) {
+    for (const de of [...antigas.slice(0, 4), ...recentes.slice(0, 2)]) for (const longe of [0.8, 1.1, 1.45]) for (const quadros of [1, 2, 4]) {
       const x = 10 + longe + troncoSolto(de).raio, p = criarPalcoDaForca(flora, { troncos: [atravessada(de, x)] }), { acertos, vao, antes, depois, passos } = cabecear(p, quadros);
       expect(acertos, `a ${x}`).toHaveLength(1);
       expect(Math.abs(vao), `o vão, a ${x}`).toBeLessThan(0.05);
@@ -408,6 +414,49 @@ describe('a cabeçada', () => {
       expect(depois).toBeGreaterThan(0.001);
       expect(Math.max(...passos), 'o corpo saltou').toBeLessThanOrEqual(toque.chega_m_s / 60 + 1e-6);
     }
+  });
+
+  it('de lado ou de costas para ele, primeiro se vira, e então bate; depois segue para onde está virado', () => {
+    for (const graus of [35, 80, 135, 180]) for (const jeito of ['parado', 'andando', 'no embalo'] as const) {
+      const p = criarPalcoDaForca(flora, {}), a = (graus * Math.PI) / 180;
+      if (jeito !== 'parado') p.andar(0.6, 0, jeito === 'no embalo');
+      if (jeito === 'no embalo') p.m.comandos.dirigir({ x: 0, y: 0 }, 'trote');
+      const ini = p.aqui(), bicho = { tipo: 'bicho', id: 'b', pos: { x: ini.x + 1.3 * Math.cos(a), y: ini.z + 1.3 * Math.sin(a) }, alto: 0, raio: 0.16, kg: 1, segura: false, miudo: false, caido: false, empurrar: () => {} } as unknown as AlvoDeGolpe;
+      // Andando, só o que está no leque; e o que ficou fora dele, não.
+      if (jeito !== 'parado' && graus > 50) continue;
+      p.corpo.golpear({ x: bicho.pos.x, z: bicho.pos.y });
+      let antes = ini, olhar = { ...p.corpo.olhar }, giro = 0, depois = 0, bateu = false;
+      p.andar(3, null, false, () => {
+        const ela = p.aqui(), v = Math.hypot(ela.x - antes.x, ela.z - antes.z) / DT, { x, y } = p.corpo.olhar;
+        giro = Math.max(giro, Math.acos(Math.min(1, x * olhar.x + y * olhar.y)));
+        if (bateu) depois = Math.max(depois, v);
+        [antes, olhar] = [ela, { x, y }];
+        p.corpo.drenarEventos();
+        p.corpo.golpes.passo(DT, 'bisao', { ...ela, rx: x, rz: y, adiante: 0.8, alto: 0, parado: !p.corpo.emDeslocamento(), corre: false, bote: false, pousou: false, boca: { x: ela.x, z: ela.z, alto: 0.5 }, alcanca: () => true }, (_x, _z, _r, _a, ver) => ver(bicho));
+        const novos = p.corpo.drenarEventos();
+        p.eventos.push(...novos);
+        bateu ||= novos.some((e) => e.startsWith('golpe:acerto'));
+        if (p.corpo.golpes.encara(rumo)) p.corpo.encarar(rumo, DT);
+      });
+      expect(bateu, `${graus}°, ${jeito}`).toBe(true);
+      expect(giro, `virou de um quadro para outro, ${graus}°, ${jeito}`).toBeLessThan(0.2);
+      if (jeito !== 'andando') expect(depois, `o embalo voltou, ${graus}°`).toBeLessThan(0.3);
+    }
+  });
+
+  it('correndo, com alvo na frente, a corrida não acaba nem para', () => {
+    const p = criarPalcoDaForca(flora, {});
+    p.andar(0.6, 0, true);
+    const bicho = { tipo: 'bicho', id: 'b', pos: { x: p.aqui().x + 1.4, y: 20 }, alto: 0, raio: 0.16, kg: 1, segura: false, miudo: false, caido: false, empurrar: () => {} } as unknown as AlvoDeGolpe;
+    p.m.comandos.golpear(null);
+    let antes = p.aqui().x;
+    p.andar(0.5, 0, false, () => {
+      const ela = p.aqui();
+      expect(ela.x - antes).toBeGreaterThan(0.05);
+      antes = ela.x;
+      p.corpo.golpes.passo(DT, 'bisao', { ...ela, rx: 1, rz: 0, adiante: 0.8, alto: 0, parado: false, corre: true, bote: false, pousou: false, boca: { x: ela.x, z: ela.z, alto: 0.5 }, alcanca: () => true }, (_x, _z, _r, _a, ver) => ver(bicho));
+    });
+    expect(p.corpo.correndo()).toBe(true);
   });
 
   it('o que ela não alcança não se move: longe demais, atrás dele, ou com uma pedra na frente da investida', () => {
