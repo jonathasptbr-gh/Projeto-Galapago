@@ -48,7 +48,7 @@ import {
   TAU,
   wrapPi,
 } from './vec';
-import { virarSemCruzar } from './reboque';
+import { doOutroLado, virarSemCruzar } from './reboque';
 import { clamp01, Rng, smoothstep } from './rng';
 import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
@@ -3224,10 +3224,20 @@ export class Corpo {
       this._comoVai = 1;
       return;
     }
-    const olhava = (this._costas ??= normalized(antes)), v = v2(this.pos.x - de.x, this.pos.y - de.y), d = length(v);
+    const olhava = (this._costas ??= normalized(antes)), folga = Math.max(arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE, reboque?.abre ?? 0);
+    let v = v2(this.pos.x - de.x, this.pos.y - de.y);
+    const d = length(v);
     if (d > 1e-4) {
+      // Vira-se já para o rumo pedido: o do passo só chega lá aos poucos, e no meio do caminho o mandaria para o lado errado do reboque.
+      const pede = this._diretaAtiva ? this._direta : mul(v, 1 / d);
+      // O rumo cai rente ao reboque, do lado de lá: ele recua para onde já está de costas, e o reboque gira até o rumo ficar deste lado.
+      if (arrasta && reboque && doOutroLado(olhava, v2(-pede.x, -pede.y), reboque, folga)) {
+        v = v2(-olhava.x * d, -olhava.y * d);
+        this.pos = de;
+        this.pos = this._rente(v, mundo);
+      }
       // Preso em alguma coisa, virar-se não o solta: ele anda.
-      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-v.x / d, -v.y / d) : this.olhar, folga = Math.max(arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE, reboque?.abre ?? 0);
+      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-pede.x, -pede.y) : this.olhar;
       this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta);
       const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
       // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.

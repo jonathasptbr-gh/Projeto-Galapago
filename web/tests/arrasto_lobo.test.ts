@@ -55,6 +55,26 @@ describe('o lobo arrasta de costas', () => {
     expect(Math.hypot(antes.puxada!.x - veio.x, antes.puxada!.z - veio.z)).toBeGreaterThan(1);
   });
 
+  it.each(SEMENTES)('pela ponta, para qualquer rumo ele se vira de uma vez, sem ir e voltar, e o tronco vem; semente %i', (s) => {
+    for (const graus of [60, 120, 145, 160, 180, -60, -120, -145, -160]) {
+      const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte: [0.02, 0.06] }), { corpo } = p;
+      for (let i = 0; i < 25; i++) p.quadro();
+      expect(corpo.golpes.arrasta).toBe(true);
+      // Contado do rumo em que o tronco sai reto atrás dele.
+      const rumo = Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x) + (graus * Math.PI) / 180, de = { ...corpo.golpes.puxada! };
+      let girou = 0, ao = 0, era = corpo.olhar;
+      for (let i = 0; i < 300; i++) {
+        p.quadro(rumo);
+        const d = Math.atan2(era.x * corpo.olhar.y - era.y * corpo.olhar.x, era.x * corpo.olhar.x + era.y * corpo.olhar.y);
+        girou += Math.abs(d);
+        ao += d;
+        era = corpo.olhar;
+      }
+      expect(girou - Math.abs(ao), `${graus}: vai e volta (rad)`).toBeLessThan(0.15);
+      expect(Math.hypot(corpo.golpes.puxada!.x - de.x, corpo.golpes.puxada!.z - de.z), `${graus}`).toBeGreaterThan(2.5);
+    }
+  });
+
   it('pela ponta, arrasta o que pelo meio só puxaria: ela sobe com a boca, sem salto nem vão', () => {
     let pelaPonta = 0;
     for (let s = 1; s <= 14; s++) {

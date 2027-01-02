@@ -72,10 +72,10 @@ De qualquer espécie, derrubada por quem for, depois que para de balançar. O [p
 - **O miolo da copa barra** em árvore, pedra e paredão (`MIOLO`, `paredeNaCopa`); folha e ramo fino cedem, e moita não a prende.
 - **O lugar novo vai ao save** (`ForaDoLugar`), e quem volta a acha ali (`trazer`).
 ### O que se arrasta de costas
-
 De `leva` a `maximo`, tronco, árvore cortada ou pedra. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
 
 - **A boca não sai da casca:** o alvo dela é o ponto mordido, e o que vem a segue a até `VEM_M_S`. O tronco vai deitado no chão; pego pela ponta, ela sobe `ERGUE_PESADO_M`.
+- **Vira-se de uma vez** para o rumo pedido. Se ele cai rente ao tronco, do lado de lá (`doOutroLado`), ela recua para onde já está de costas, e o tronco gira até o rumo ficar do lado dela.
 - **Pego pelo meio,** vem atravessado (`seguirDeCostas`), com a ponta a até `VARRE_M_S`, sem girar sozinho nem entrar no corpo dela.
 - **Barrado,** ela estica e para; insistindo por `ESCAPA_S`, larga. Nunca fica presa. Em água funda, larga também.
 

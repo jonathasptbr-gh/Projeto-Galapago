@@ -18,6 +18,12 @@ export function rebocar(v: Vara, s: number, o: number, chao: number, boca: { x: 
   return { x: gx + ax * anda - dx * chao, z: gz + az * anda - dz * chao, dx, dz, L: v.L };
 }
 
+/** Arrastando, ele quer ficar de costas para um rumo rente à vara (a menos de `folga`), e está do outro lado dela? Ali só chegaria dando quase a volta toda. */
+export function doOutroLado(olha: Vec2, quer: Vec2, atras: Vec2, folga: number): boolean {
+  const lado = (v: Vec2): number => Math.atan2(v.x * atras.y - v.y * atras.x, -(v.x * atras.x + v.y * atras.y)), q = lado(quer);
+  return Math.abs(q) < folga && q * lado(olha) < 0;
+}
+
 /**
  * Quem olha para `olha` e quer olhar para `quer` (unitários), virando no máximo `mais` (rad) agora. `atras`: para onde vai da boca a vara
  * que segura; o corpo, que fica atrás da boca, não passa por cima dela: dá a volta pelo outro lado, a `folga` (rad) ou mais dela.
