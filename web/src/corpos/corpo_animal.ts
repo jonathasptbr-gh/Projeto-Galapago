@@ -11,7 +11,7 @@ import { amaciarNormais } from '../sim/normal_macia';
 import type { V3 } from '../sim/v3';
 import type { Forma, Perna } from './forma';
 import { novoMolde, TONS, type Tom } from './molde';
-import { CONTORNO, porATinta, tinge, TINTA_FRAGMENTO, TINTA_VERTICE, uniformsDaTinta, type UniformsDaTinta } from './pelo_tingido';
+import { LUZ_DO_CHAO, porATinta, tinge, TINTA_FRAGMENTO, TINTA_VERTICE, uniformsDaTinta, type UniformsDaTinta } from './pelo_tingido';
 import type { Pose } from './pose';
 
 /** O que os dados trazem de quem tem a forma simples. */
@@ -125,7 +125,7 @@ export class CorpoAnimal {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINTA_FRAGMENTO}`)
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec4 tintaAqui = tintaDoPelo(diffuseColor.rgb, 0.82 + 0.18 * vColor.g);\ndiffuseColor.rgb = tintaAqui.rgb;')
         .replace('* uCorpoRealce;', '* uCorpoRealce * (1.0 - tintaAqui.w);')
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CONTORNO}`);
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${LUZ_DO_CHAO}`);
     });
   }
   tingir(pelo: Readonly<PeloTingido>): void { if (this.tinta) porATinta(this.tinta, pelo); }

@@ -9,8 +9,14 @@ import type { Tom } from './molde';
 /** Quanto cada tom do corpo se tinge; os outros, tudo. */
 const TINGE: Readonly<Partial<Record<Tom, number>>> = { olho: 0, brilho: 0, focinho: 0.4, pele: 0.65, boca: 0, casco: 0.5, ponta: 0.82 };
 export const tinge = (tom: Tom): number => TINGE[tom] ?? 0.94;
-/** O fio de luz no contorno de quem está camuflado: o bicho não o vê, e quem joga não se perde dele. */
-export const CONTORNO = 'totalEmissiveRadiance += mix(vec3(1.0), diffuseColor.rgb, 0.3) * uElCeu * (0.85 * tintaAqui.w * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0));';
+/**
+ * A luz de quem está camuflado. Um fio claro no contorno: o bicho não o vê, e quem joga não se perde dele. No capim
+ * (`capimDaTinta`), a face recebe a luz de cima, como a grama: de lado, a mesma cor sairia apagada; e o fio é da cor dele.
+ */
+export const LUZ_DO_CHAO = `float tintaFio = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0) * tintaAqui.w;
+float tintaCapim = capimDaTinta(diffuseColor.rgb);
+totalEmissiveRadiance += mix(mix(vec3(0.85), diffuseColor.rgb * 0.85, 0.3), diffuseColor.rgb * 0.9 + 0.01, tintaCapim) * uElCeu * tintaFio;
+normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.7 * tintaAqui.w * tintaCapim));`;
 
 const N = CORES_DA_PALETA;
 export type UniformsDaTinta = ReturnType<typeof uniformsDaTinta>;
@@ -50,6 +56,11 @@ float tintaRuido(vec3 p) {
   return mix(mix(mix(tintaHash(i), tintaHash(i + vec3(1, 0, 0)), f.x), mix(tintaHash(i + vec3(0, 1, 0)), tintaHash(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(tintaHash(i + vec3(0, 0, 1)), tintaHash(i + vec3(1, 0, 1)), f.x), mix(tintaHash(i + vec3(0, 1, 1)), tintaHash(i + vec3(1)), f.x), f.y), f.z);
 }
+/** Quanto a cor é de capim: viva, quase sem azul. O pouco do branco que as outras deixam passar a apagaria. */
+float capimDaTinta(vec3 c) { return 1.0 - smoothstep(0.3, 0.44, c.b / max(c.g, 1e-3)); }
+vec3 tintaNoPelo(vec3 pelo, vec3 cor, float faceta, float quanto) {
+  return mix(pelo, cor * faceta, vTinge.w > 0.8 ? mix(quanto * vTinge.w, quanto, 0.9 * capimDaTinta(cor)) : quanto * vTinge.w);
+}
 vec3 tintaEm(int de, vec4 campo) {
   vec3 cor = vec3(0.0);
   float soma = 0.0;
@@ -67,6 +78,6 @@ vec4 tintaDoPelo(vec3 pelo, float faceta) {
   vec4 campo = vec4(tintaRuido(p + 3.1), tintaRuido(p * 1.1 + 17.7), tintaRuido(p * 1.25 + 41.3), tintaRuido(p * 1.4 + 71.9));
   float sobe = smoothstep(0.0, 0.25, uTinta.z * 1.45 - clamp(vTinge.y / uTinta.w, 0.0, 1.0) - 0.2 * campo.y);
   float antes = uTinta.x * vTinge.w, agora = uTinta.y * vTinge.w;
-  vec3 a = antes > 0.0 ? mix(pelo, tintaEm(0, campo) * faceta, antes) : pelo, b = agora > 0.0 ? mix(pelo, tintaEm(${N}, campo) * faceta, agora) : pelo;
+  vec3 a = antes > 0.0 ? tintaNoPelo(pelo, tintaEm(0, campo), faceta, uTinta.x) : pelo, b = agora > 0.0 ? tintaNoPelo(pelo, tintaEm(${N}, campo), faceta, uTinta.y) : pelo;
   return vec4(mix(a, b, sobe), mix(antes, agora, sobe));
 }`;
