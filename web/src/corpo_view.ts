@@ -141,8 +141,8 @@ export class CorpoView {
     // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
     const plano = this.plano = apoio === 'ponte' || apoio === 'lamina' || voa ? null
       : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), chao.doCorpoSemApoio(px, pz, prof));
-    // Quem é leve anda por cima da neve; no que fica acima do chão e na água, não há neve sob ele.
-    const { sobre_neve } = medidasDe(corpo.animal), neve = sobre_neve && (apoio === 'chao' || voa) ? sobre_neve * chao.neve(x, z) * Math.max(0, 1 - acima) : 0;
+    // Quem é leve anda por cima da neve, e pula da altura dela; quem voa a deixa embaixo. No que fica acima do chão e na água, não há neve sob ele.
+    const { sobre_neve } = medidasDe(corpo.animal), neve = sobre_neve && (apoio === 'chao' || voa) ? sobre_neve * chao.neve(x, z) * (voa ? Math.max(0, 1 - acima) : 1) : 0;
     this.naNeve += (neve - this.naNeve) * (1 - Math.exp(-Math.max(dt, 0) / NEVE_S));
     this.inclinacao.quadro(dt, plano, x, z, olhar.x, olhar.y, corpo.porte, corpo.z / PX);
     return this.altura.quadro(dt, apoio, Math.max(y, lamina), x, z, acima);

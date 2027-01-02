@@ -131,7 +131,7 @@ export class Voo {
   /** O pulo no ar: até que altitude ela bate as asas com força (m), e há quanto tempo (s). */
   private ate: number | null = null;
   private bateu = 0;
-  /** Ela está no alto por ter pulado. */
+  /** Ela está no alto por ter pulado, ou pediu o pulo acima do teto: a descida até ele vale. */
   private subiu = false;
   /** Há quanto tempo ela plana (s). */
   private planou = 0;
@@ -173,7 +173,7 @@ export class Voo {
   /** Até onde os pulos no ar a levam (m): pouco acima das árvores da região. */
   private get teto(): number { return this.medio() + this.d!.teto_m; }
 
-  /** O pulo no ar: uma batida forte, que a sobe um degrau, até o teto. Acima dele, porque o chão desceu, ela só plana. Devolve se ela a dá. */
+  /** O pulo no ar: uma batida forte, que a sobe um degrau, até o teto. Acima dele, porque o chão desceu, ela não sobe, e desce suave até ele. Devolve se ela a dá. */
   subir(): boolean {
     if (!this.voando || this.pouso || !this.d) return false;
     const y = this.altitude, { teto } = this;

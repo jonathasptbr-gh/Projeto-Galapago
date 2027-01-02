@@ -375,6 +375,23 @@ describe('trocar de animal', () => {
     expect(noLobo).toBeCloseTo(0, 5);
     expect(criatura.ator().root.position.y).toBeCloseTo(0.2 * criatura.medidas().sobre_neve, 2);
   });
+
+  it.each(['ANUAF', 'COBRA'])('%s pula e pousa na altura da neve, sem afundar nela', (nome) => {
+    const { criatura, nascer, quadro, quadros } = montar(), corpo = nascer();
+    virar(criatura, nome);
+    quadros(60);
+    const ali = (): number => criatura.ator().root.position.y, parado = ali();
+    criatura.comandos.pular();
+    let alto = 0;
+    for (let k = 0; k < 90; k++) {
+      const antes = corpo.z / PX;
+      quadro();
+      alto = Math.max(alto, corpo.z / PX);
+      // O desenho fica entre o passo de antes e o de agora.
+      expect(ali() - Math.min(antes, corpo.z / PX), `k ${k}`).toBeGreaterThan(parado - 0.01);
+    }
+    expect(alto).toBeGreaterThan(0.3);
+  });
 });
 
 describe('o passo dela', () => {
