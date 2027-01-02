@@ -95,7 +95,6 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
 | RT8b | **Barrancos com volume** | imagem antes |
 | LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
 | FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: junco e as plantas que boiam; copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |
