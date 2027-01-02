@@ -20,8 +20,6 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 
 ## Bugs
 
-Saem quando a correção publica.
-
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
@@ -37,14 +35,13 @@ Saem quando a correção publica.
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800; 2024, (-795, 172)) | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura. Raro: na troca de janela falta uma sombra (e2e `sombra_teto`), causa não provada | sombra | a olhar no aparelho |
-| B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e entra no rio antes da ponte | criatura | aberto |
+| B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e cai no rio antes da ponte; joystick: arco com pausa inverte; teclado: vista atrasa | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
 | B141 | garça: dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe; vira bisão no alto: patas juntas | criatura | aberto |
 | B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa; virar o aparelho arrastando salta a vista; Enter no arrasto o deixa girando | menu | aberto |
 | B136, B139, B144 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)); nenúfar sobre a pedra | flora | aberto |
 | B145 | lobo que se desvia: se para de correr no meio da volta, pisa até ~2 px na falésia (a conferência do chão aceita passo miúdo); parado no beco, não vira para o dedo; nas teclas, raspando no barranco, raro, pisca entre parar e galopar | criatura | aberto, raro |
-| B146 | joystick: o dedo em arco, parado mais de ~0,7 s no meio (menos com o giro rápido), pode parar e inverter o animal: a câmera já virou, e o resto do arco cruza o centro. Teclado, de longe: a vista ainda fica para trás de quem corre ou voa | câmera | aberto, sem pressa |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar longe; a giesta da serra queima como mato baixo; a árvore já queimada segue na conta da chama: cratera até ~370 ms | vento, água | aberto |
 
