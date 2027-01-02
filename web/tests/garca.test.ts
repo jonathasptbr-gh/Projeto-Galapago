@@ -46,7 +46,7 @@ function quadro(a: AtorDeForma, q: Partial<Movimento> & Pede = {}): PataNoChao[]
     corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => !!q.corre, trotando: () => !!q.trote || !!q.corre, velocidade: 110, golpes: { pose: null } } as never,
   });
 }
-const voando = (jeito: JeitoDeVoar, quanto = 1, sobe = 0, inclina = 0): Partial<Movimento> => ({ voo: { quanto, jeito, inclina, sobe }, ar: quanto * V.cruza_m[0] });
+const voando = (jeito: JeitoDeVoar, quanto = 1, sobe = 0, inclina = 0): Partial<Movimento> => ({ voo: { quanto, jeito, fecha: +(jeito === 'rasante'), inclina, sobe }, ar: quanto * V.cruza_m[0] });
 /** Tudo o que ela faz, um quadro por vez. */
 function tudo(a: AtorDeForma, olha: (oque: string) => void): void {
   const faz = (oque: string, s: number, q: (u: number) => Partial<Movimento> & Pede): void => { const n = Math.round(s / DT); for (let i = 0; i < n; i++) { quadro(a, q((i + 1) / n)); olha(oque); } };
@@ -61,6 +61,7 @@ function tudo(a: AtorDeForma, olha: (oque: string) => void): void {
   faz('empinar', 0.5, () => ({ andou: 3.4 * DT, ...voando('empina', 1, 2.9) }));
   faz('investir', V.rasante.golpe_s, (u) => ({ andou: 5 * DT, voo: { quanto: 1, jeito: 'golpe', golpe: u - 1e-6, inclina: 0, sobe: 0 }, ar: V.cruza_m[0] }));
   faz('rasante', 0.9, () => ({ andou: 6 * DT, ...voando('rasante', 1, -8) }));
+  faz('abrir', 0.15, (u) => ({ andou: 6 * DT, voo: { quanto: 1, jeito: 'rente', fecha: 1 - u, inclina: 0, sobe: -5 * (1 - u) }, ar: 0.3 + 0.7 * (1 - u) }));
   faz('rente', V.rasante.rente_s, () => ({ andou: 6 * DT, voo: { quanto: 1, jeito: 'rente', inclina: 0, sobe: 0 }, ar: V.rasante.rente_m }));
   faz('nivelar', 0.6, () => ({ andou: 6 * DT, ...voando('plana', 1, -0.3) }));
   faz('mergulhar', 0.8, () => ({ andou: 4 * DT, ...voando('mergulha', 1, -3) }));
@@ -231,7 +232,7 @@ describe('a garça', () => {
   });
 
   it('rente ao chão, o bico alcança o que está nele, e nem o corpo, nem as asas, nem as pernas o tocam; a boca é a ponta do bico', () => {
-    const a = nova(), boca = new THREE.Vector3(), vai = (s: number, jeito: JeitoDeVoar, sobe: number, ar: number): void => { for (let t = 0; t < s; t += DT) quadro(a, { andou: 6 * DT, voo: { quanto: 1, jeito, inclina: 0, sobe }, ar }); };
+    const a = nova(), boca = new THREE.Vector3(), vai = (s: number, jeito: JeitoDeVoar, sobe: number, ar: number): void => { for (let t = 0; t < s; t += DT) quadro(a, { andou: 6 * DT, voo: { quanto: 1, jeito, fecha: +(jeito === 'rasante'), inclina: 0, sobe }, ar }); };
     for (const [inclina, antes] of [[0, 'rasante'], [0.5, 'golpe'], [-0.5, 'plana']] as const) {
       vai(0.6, antes, -3, 1.2);
       vai(0.3, 'rente', -1, 0.4);
@@ -269,7 +270,7 @@ describe('a garça', () => {
       ['plana', 'plana', -0.26, false, 1], ['plana', 'bate', 0, false, 1], ['plana', 'golpe', 0, false, V.rasante.golpe_s], ['plana', 'rasante', -8, false, 1], ['rasante', 'rente', 0, false, 0.7],
     ];
     for (const [antes, jeito, sobe, corre, s] of jeitos) {
-      const a = nova(), vai = (j: JeitoDeVoar, quanto: number, velSobe: number, golpe: number | null): void => { quadro(a, { andou: 5 * DT, corre, voo: { quanto, jeito: j, golpe, inclina: 0, sobe: velSobe }, ar: 1 }); };
+      const a = nova(), vai = (j: JeitoDeVoar, quanto: number, velSobe: number, golpe: number | null): void => { quadro(a, { andou: 5 * DT, corre, voo: { quanto, jeito: j, golpe, fecha: +(j === 'rasante'), inclina: 0, sobe: velSobe }, ar: 1 }); };
       if (antes) for (let t = 0; t < 1.5; t += DT) vai(antes, 1, 0, null);
       for (let t = 0; t < s; t += DT) {
         vai(jeito, antes ? 1 : Math.min(1, t / 0.6), sobe, jeito === 'golpe' ? Math.min(0.999, t / s) : null);
