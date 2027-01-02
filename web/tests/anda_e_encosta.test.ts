@@ -216,7 +216,7 @@ describe('a boca alcança', () => {
       expect(p.corpo.golpes.preso, `${s}`).not.toBeNull();
     }
   });
-  it.each(['arrasta', 'reboca'] as const)('o que %s algo, com o caminho acabando noutra pedra ou tronco, chega, e o arrastado não se solta', (como) => {
+  it.each(['arrasta', 'reboca'].flatMap((a) => ['caminho', 'joystick'].map((b) => [a, b] as const)))('o que %s algo, pelo %s, com outra pedra ou tronco adiante: não empaca, não pula, e no caminho chega sem soltar o arrastado', (como, modo) => {
     for (const s of [1, 2, 3, 5]) for (const alvo of ['pedra', 'tronco'] as const) {
       const r = new Rng(s), la = { x: 30, z: 20 }, rum = r.range(0, 6.28), g = r.range(0, 6.28), ali = { x: la.x + 7 * Math.cos(g), z: la.z + 7 * Math.sin(g) }, caso = `${s} ${alvo}`;
       const p = criarPalcoDoLobo(flora, lobo, {
@@ -229,11 +229,25 @@ describe('a boca alcança', () => {
       for (let i = 0; i < 200 && !p.corpo.golpes.preso; i++) p.quadro();
       expect(p.corpo.golpes.preso, caso).not.toBeNull();
       const de = { ...p.corpo.pos }, fim = v2(ali.x * PX, ali.z * PX);
+      if (modo === 'joystick') {
+        // (a carga que engancha na peça escapa, e então vale a regra de quem não leva nada)
+        const u = normalized(sub(fim, de)), passou = (): boolean => dot(sub(p.corpo.pos, fim), u) > PX;
+        let perto = de, parado = 0;
+        for (let i = 0; i < 1500 && !passou() && p.corpo.golpes.preso; i++) {
+          p.corpo.dirigir(u, 'livre');
+          p.quadro();
+          parado = distance(p.corpo.pos, perto) > 0.2 * PX ? 0 : parado + DT;
+          if (!parado) perto = { ...p.corpo.pos };
+          expect([p.corpo.noAr(), parado < 4], `${caso} ${i}`).toEqual([false, true]);
+        }
+        expect(passou() || !p.corpo.golpes.preso, caso).toBe(true);
+        continue;
+      }
       p.corpo.tracar(Array.from({ length: 30 }, (_, k) => add(de, mul(sub(fim, de), (k + 1) / 30))), p.mundo, true);
       p.corpo.finalizarRota();
       for (let i = 0; i < 900 && p.corpo.emRota(); i++) p.quadro();
       // (o que ele reboca ainda pode enganchar no tronco e escapar; o caminho acaba)
-      expect([p.corpo.emRota(), como === 'reboca' || !!p.corpo.golpes.preso], caso).toEqual([false, true]);
+      expect([p.corpo.emRota(), (como === 'reboca' && alvo === 'tronco') || !!p.corpo.golpes.preso], caso).toEqual([false, true]);
     }
   });
 });
