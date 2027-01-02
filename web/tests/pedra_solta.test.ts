@@ -120,6 +120,25 @@ describe('a pedra solta', () => {
     expect(jogar(base, -0.2).foi).toBeGreaterThan(jogar(base, 0.2).foi);
   });
 
+  it.each(SEMENTES)('a testa encosta na face dela, e não na roda em volta; semente %i', (s) => {
+    const r = new Rng(s), { encosta_m, meia_m } = medidasDe('bisao').empurra!, a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (const kg of [45, 280, 800]) {
+      const p = palco([pedraDe(r, kg, { ...ALI, z: ALI.z + r.range(-0.1, 0.1) })]);
+      p.quadros(2, 0);
+      const x0 = p.corpo.pos.x / 32 + encosta_m - meia_m, z0 = p.corpo.pos.y / 32;
+      let vao = Infinity;
+      p.palco.children[0].traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const { index, attributes: { position } } = o.geometry as THREE.BufferGeometry, n = index?.count ?? position.count, qual = (i: number): number => index?.getX(i) ?? i;
+        for (let i = 0; i < n; i++) {
+          a.fromBufferAttribute(position, qual(i)).applyMatrix4(o.matrixWorld);
+          b.fromBufferAttribute(position, qual(i % 3 === 2 ? i - 2 : i + 1)).applyMatrix4(o.matrixWorld);
+          for (let t = 0; t <= 1; t += 0.05) { const z = a.z + (b.z - a.z) * t - z0; if (Math.abs(z) < 0.8 * meia_m) vao = Math.min(vao, a.x + (b.x - a.x) * t - x0 - Math.sqrt(meia_m ** 2 - z * z)); }
+        }
+      });
+      expect(Math.abs(vao), `${kg}`).toBeLessThan(0.03);
+    }
+  });
   it.each(SEMENTES)('fora do centro da testa, ela ainda vai reto com ele, da pequena à grande; semente %i', (s) => {
     const r = new Rng(s);
     for (const kg of [45, 280, 600]) for (const lado of [-0.15, 0.15]) {

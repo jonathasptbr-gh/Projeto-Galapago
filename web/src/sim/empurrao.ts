@@ -35,8 +35,11 @@ export interface Solta {
   w: number;
   /** O que ela perde arrastando (m/s²), se não é o do tronco. */
   atrito?: number;
-  /** Curta: enquanto o meio dela está na largura da testa, vai reto para a frente; senão, escaparia de lado ao menor desvio. */
-  readonly reta?: boolean;
+  /**
+   * Curta: enquanto o meio dela, em `m`, está na largura da testa, vai reto para a frente; senão, escaparia de lado ao menor desvio.
+   * Quanto (m) um círculo de raio `r`, com o meio em `c` e indo para `rumo`, entrou na forma dela; negativo, o que falta.
+   */
+  readonly reta?: (m: Ponto, c: Ponto, r: number, rumo: Ponto) => number;
 }
 export interface Ponto { x: number; z: number }
 
@@ -45,7 +48,7 @@ const ATRITO = 10, PARADA = 0.06;
 /** O mais que ela sai do caminho num passo, além do que o corpo andou (m): quem aparece dentro dela não a arremessa. */
 const SAI_M = 0.03;
 /** A coisa curta está na frente da testa (cosseno). */
-const DE_FRENTE = 0.5;
+const DE_FRENTE = 0.7;
 
 const meioDe = ({ x, z, dx, dz, L }: Vara): Ponto => ({ x: x + (dx * L) / 2, z: z + (dz * L) / 2 });
 /** O momento de inércia sobre o peso (m²). */
@@ -69,13 +72,16 @@ function tocarEm(ax: number, az: number, bx: number, bz: number, raio: number, m
 function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | null {
   const { vara: v, raio, raizes: r } = s, m = meioDe(v), frente = quem.encosta_m - quem.meia_m, testa = { x: p.x + rumo.x * frente, z: p.z + rumo.z * frente };
   let melhor: Toque | null = null;
+  if (s.reta) {
+    const ox = m.x - p.x, oz = m.z - p.z;
+    if (ox * rumo.x + oz * rumo.z > DE_FRENTE * Math.hypot(ox, oz) && Math.abs(ox * rumo.z - oz * rumo.x) < quem.meia_m) {
+      const fundo = s.reta(m, testa, quem.meia_m, rumo);
+      return fundo > 0 ? { fundo, nx: rumo.x, nz: rumo.z, braco: 0 } : null;
+    }
+  }
   for (const c of [testa, p]) {
     melhor = tocarEm(v.x, v.z, v.x + v.dx * v.L, v.z + v.dz * v.L, raio, m, c, quem.meia_m, melhor);
     if (r) melhor = tocarEm(v.x + v.dx * r.x - v.dz * r.meio, v.z + v.dz * r.x + v.dx * r.meio, v.x + v.dx * r.x + v.dz * r.meio, v.z + v.dz * r.x - v.dx * r.meio, r.raio, m, c, quem.meia_m, melhor);
-  }
-  if (melhor && s.reta) {
-    const ox = m.x - p.x, oz = m.z - p.z, deFrente = melhor.nx * rumo.x + melhor.nz * rumo.z;
-    if (deFrente > DE_FRENTE && Math.abs(ox * rumo.z - oz * rumo.x) < quem.meia_m) return { fundo: melhor.fundo / deFrente, nx: rumo.x, nz: rumo.z, braco: 0 };
   }
   return melhor;
 }

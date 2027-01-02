@@ -4,7 +4,8 @@
  */
 import type { ObstaculoAgua } from './agua_fluidez';
 import type { ColisorMundo } from './contato';
-import { andada, anda, escorregar, type Solta } from './empurrao';
+import { andada, anda, escorregar, type Ponto, type Solta } from './empurrao';
+import { fechoConvexo } from './fecho_convexo';
 import { G } from './mapa/traco_queda';
 import { comporGiroY, comporInclinado, type ItemFlora } from './flora_plano';
 import { PREFIXO_PEDRA, direcoes } from './pedra_malha';
@@ -64,6 +65,8 @@ const GIRA_MAX = 11, BEIRA_M_S = 3.5;
 const CAI_RAD_S2 = 16, CAI_MAX = 5, GIRO_MIN = 0.002, BAIXA_M = 0.01;
 /** A que nasceu meio enterrada sobe isto por metro andado. */
 const AFLORA = 0.9;
+/** Em quantas retas de cada lado do meio da testa se procura a face dela. */
+const NA_TESTA = 4;
 /** Ela não cola no chão que desce mais que isto por metro andado. */
 const COLA = 1.4;
 
@@ -84,6 +87,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
   private vy = 0;
   private cai = 0;
   noAr = false;
+  private contorno: readonly (readonly [number, number])[] = [];
   private readonly alcance: number;
   private readonly chao = new Float64Array(GRADE * GRADE);
   private canto = { x: NaN, z: NaN, passo: 1 };
@@ -110,7 +114,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
     let longe = 0;
     for (let i = 0; i < this.casco.length; i += 3) longe = Math.max(longe, Math.hypot(this.casco[i], this.casco[i + 1], this.casco[i + 2]));
     this.alcance = longe;
-    this.solta = { vara: { x: 0, z: 0, dx: 1, dz: 0, L: 0 }, raio: 0, kg: this.kg, vx: 0, vz: 0, w: 0, atrito: ARRASTA, reta: true };
+    this.solta = { vara: { x: 0, z: 0, dx: 1, dz: 0, L: 0 }, raio: 0, kg: this.kg, vx: 0, vz: 0, w: 0, atrito: ARRASTA, reta: (m, c, r, rumo) => this.entrou(m, c, r, rumo) };
     this.medir();
   }
 
@@ -121,9 +125,26 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
       const a = (k * Math.PI) / DA_PEGADA;
       longe[k] = Math.max(longe[k], Math.abs(p[i] * Math.cos(a) + p[i + 2] * Math.sin(a)));
     }
+    this.contorno = fechoConvexo(Array.from({ length: p.length / 3 }, (_, i) => [p[3 * i], p[3 * i + 2]]));
     const k = longe.indexOf(Math.max(...longe)), a = (k * Math.PI) / DA_PEGADA, r = NO_CORPO * longe[(k + DA_PEGADA / 2) % DA_PEGADA], meia = Math.max(0.01, NO_CORPO * longe[k] - r);
     this.solta.raio = r;
     this.solta.vara = { x: this.x - Math.cos(a) * meia, z: this.z - Math.sin(a) * meia, dx: Math.cos(a), dz: Math.sin(a), L: 2 * meia };
+  }
+  /** Com o meio em `m`: quanto (m) o círculo de raio `r` em `c`, indo para `rumo`, entrou no contorno dela visto de cima. */
+  private entrou(m: Ponto, c: Ponto, r: number, rumo: Ponto): number {
+    const beira = this.contorno.map(([x, z]): readonly [number, number] => [(m.x + x - c.x) * rumo.x + (m.z + z - c.z) * rumo.z, (m.z + z - c.z) * rumo.x - (m.x + x - c.x) * rumo.z]);
+    let fundo = -Infinity;
+    for (let k = -NA_TESTA; k <= NA_TESTA; k++) {
+      // A face de cá, nesta reta: a mais perto das duas arestas que ela cruza.
+      const y = (r * k) / (NA_TESTA + 1);
+      let face = Infinity;
+      beira.forEach(([f, l], i) => {
+        const [g, n] = beira[(i + 1) % beira.length];
+        if (l <= y !== n <= y) face = Math.min(face, f + ((g - f) * (y - l)) / (n - l));
+      });
+      fundo = Math.max(fundo, Math.sqrt(r * r - y * y) - face);
+    }
+    return fundo;
   }
   /** Do meio ao alto dela (m). */
   get alto(): number {

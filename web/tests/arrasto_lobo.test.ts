@@ -173,6 +173,18 @@ describe('o que ele ergue e o que não sai do lugar', () => {
     for (let i = 0; i < 90; i++) p.quadro();
     expect(alto()).toBeLessThan(1);
   });
+  it.each(SEMENTES)('pula com a pedrinha, e ela não sai da boca; semente %i', (s) => {
+    const { p } = morder(new Rng(s), 'pedra', 5), caixa = new THREE.Box3();
+    for (let i = 0; i < 40; i++) p.quadro(0);
+    p.corpo.comandar({ acao: 'pular' } as never, p.mundo, []);
+    let alto = 0;
+    for (let i = 0; i < 90; i++) {
+      const { boca } = p.quadro(0);
+      alto = Math.max(alto, p.corpo.z / 32);
+      expect(caixa.setFromObject(p.palco.children[0], true).distanceToPoint(boca), `${i}`).toBeLessThan(0.15);
+    }
+    expect(alto).toBeGreaterThan(0.5);
+  });
   it.each(SEMENTES)('acima do dobro do peso dele, puxa e nada vem; semente %i', (s) => {
     const r = new Rng(s);
     for (const qual of ['pedra', 'tronco'] as const) {

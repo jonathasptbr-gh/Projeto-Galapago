@@ -11,6 +11,7 @@ import { golpesDe } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
 import { PedraSolta, pesoDaPedra, pontosDaPedra, type PedraDoPlano } from '../sim/pedra_solta';
 import type { Circulo } from '../sim/mapa/lajes_montanha';
+import { PX_CELULA as PX } from '../streaming_comum';
 import { bateEm, chaveDoTronco, type Barreira, type Vara } from '../sim/tronco_levado';
 import type { Vec2 } from '../sim/vec';
 import { esconderPedras, pedraNaTela, type PedraNaTela } from '../pedras_view';
@@ -207,7 +208,7 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       p.paraFora(local, q);
       if (!arrasta) {
         const gira = difAngulo(rumo, naBoca.rumo), c = Math.cos(gira), s = Math.sin(gira), ox = p.x - q.x, oz = p.z - q.z, bx = q.x + (boca.x - q.x) * quanto, bz = q.z + (boca.z - q.z) * quanto, { x: ex, z: ez } = jogo.chao.cena(jogo.criatura.corpo.pos);
-        const teto = jogo.chao.comLaje(ex, ez) + SOBE_COM_ELA_M, by = q.y + (Math.min(teto, jogo.chao.comLaje(boca.x, boca.z)) + alto - q.y) * quanto, x = bx + ox * c - oz * s, y = by + p.y - q.y, z = bz + oz * c + ox * s, era = { x: p.x, y: p.y, z: p.z };
+        const teto = Math.max(jogo.chao.comLaje(ex, ez), jogo.chao.apoioAlto(ex, ez) ?? -Infinity) + jogo.criatura.corpo.z / PX + SOBE_COM_ELA_M, by = q.y + (Math.min(teto, jogo.chao.comLaje(boca.x, boca.z)) + alto - q.y) * quanto, x = bx + ox * c - oz * s, y = by + p.y - q.y, z = bz + oz * c + ox * s, era = { x: p.x, y: p.y, z: p.z };
         naBoca.rumo = rumo;
         // Diante do paredão ela não sobe nele: recolhe-se para junto de quem a leva.
         for (let k = 1; k > -0.1; k -= 0.25) {

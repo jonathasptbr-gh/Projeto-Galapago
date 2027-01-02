@@ -16,6 +16,7 @@ Arquivos: `sim/pedra_solta.ts`, `sistemas/pedras.ts`, `pedras_view.ts`, `barreir
 ## Como anda e onde fica
 
 - **Arrasta ou rola pela forma e pela ladeira:** a chata arrasta, a redonda tomba por cima da beira, e na descida rola até o chão a segurar. É o casco da malha dela, por cima do chão em todos os pontos, e por isso não o fura.
+- **O bisão encosta a testa na face dela,** no contorno visto de cima (`entrou`), e ela vai reto enquanto o meio está na largura da testa.
 - **Nada atravessa nada:** árvore, pedra, tronco, degrau, borda da janela e o corpo do jogador a param (`barreiras.ts`, a mesma conta do tronco). Sem saída, prende, e o animal a contorna.
 - **Onde para, volta a ser o que era:** barra, sustenta quem sobe, marca a água e faz sombra; de onde saiu, tudo isso some. Enquanto anda, está fora das listas da janela (`porPedras`), que só mudam ao sair e ao parar.
 - **O que se apoiava nela** vem junto: outra pedra cai, e o tronco se deita de novo (`reapoiar`).
@@ -26,7 +27,7 @@ Arquivos: `sim/pedra_solta.ts`, `sistemas/pedras.ts`, `pedras_view.ts`, `barreir
 **Armadilhas:**
 
 - A lista das que mudaram vem antes da do mapa (`daqui`): na outra ordem, um golpe acertava a mesma pedra duas vezes.
-- Na boca, o chão embaixo dela passa do de quem a leva no máximo `SOBE_COM_ELA_M`: sem isso, ela subia o paredão sozinha.
+- Na boca, o chão embaixo dela passa do apoio de quem a leva, com o pulo, no máximo `SOBE_COM_ELA_M`: sem isso, ela subia o paredão sozinha.
 - A que só balança fica onde está (`BALANCA_S`).
 - A empurrada já andou no quadro (`tocada`); o passo livre não a move de novo.
 
