@@ -73,7 +73,7 @@ describe('a vida da marca', () => {
 });
 
 describe('o sulco da pata travada', () => {
-  const em = (x: number, z = 0) => ({ ...onde, x, z });
+  const em = (x: number, z = 0) => ({ ...onde, x, z, cor: [x, 0.2, 0.1] as const });
   const desliza = (c: Cascos, ate: number, pata = 0, z = 0): void => { for (let x = 0; x <= ate + 1e-9; x += 0.1) c.deslizar(bisao, peso, pata, 'lama', 1, em(x, z)); };
   it('um só cresce de onde travou até onde está, mais fundo no começo', () => {
     const c = new Cascos();
@@ -96,6 +96,7 @@ describe('o sulco da pata travada', () => {
       expect(m.longo).toBeLessThanOrEqual(dados.sulco.trecho_m + 1e-6);
       expect(m.sulco!.comeca).toBe(i === 0);
       expect(m.sulco!.termina).toBe(i === l.length - 1);
+      if (i) expect(l[i - 1].sulco!.cor).toEqual(m.cor);
       if (i) expect(l[i - 1].x + (Math.cos(l[i - 1].rumo) * l[i - 1].longo) / 2).toBeCloseTo(m.x - (Math.cos(m.rumo) * m.longo) / 2, 5);
     }
   });

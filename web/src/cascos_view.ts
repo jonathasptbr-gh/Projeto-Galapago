@@ -14,7 +14,7 @@ const ADIANTA_M = 0.045;
 /** Passos da vista até o relevo e dele até o sol. */
 const PASSOS = 12, PASSOS_SOL = 7;
 /** O relevo se desenha tantas linhas por quadro, para não atrasar a abertura. */
-const LINHAS_POR_QUADRO = 2;
+const LINHAS_POR_QUADRO = 1;
 /** Na emenda de dois trechos do sulco, cada um passa isto (m) por cima do outro. */
 const EMENDA_M = 0.02;
 
@@ -22,6 +22,7 @@ const VERTICE_DECL = `attribute vec4 aOnde;
 attribute vec4 aChao;
 attribute vec4 aMede;
 attribute vec4 aCor;
+attribute vec3 aCorFim;
 attribute vec4 aSulco;
 varying vec4 vCascoSulco;
 varying vec2 vCasco;
@@ -46,7 +47,7 @@ const VERTICE = `#include <begin_vertex>
       vCascoB = cascoB;
       vCascoSulco = aSulco;
       vCascoMede = aMede;
-      vCascoCor = aCor;
+      vCascoCor = vec4(mix(aCor.rgb, aCorFim, position.x * 0.5 + 0.5), aCor.a);
       vCascoQual = aChao.wz;
       vNormal = normalize(normalMatrix * cascoN);`;
 
@@ -120,7 +121,7 @@ const COR = `#include <color_fragment>
 export class CascosView {
   readonly malha: THREE.Mesh;
   private readonly geo = new THREE.InstancedBufferGeometry();
-  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aSulco', THREE.InstancedBufferAttribute>;
+  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aCorFim' | 'aSulco', THREE.InstancedBufferAttribute>;
   private versao = -1;
   private readonly relevo: { value: THREE.DataTexture | null } = { value: null };
   private faz: ReturnType<typeof atlasDoCasco> | null = atlasDoCasco();
@@ -130,7 +131,7 @@ export class CascosView {
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aSulco: parte(4) };
+    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aCorFim: parte(3), aSulco: parte(4) };
     for (const [n, a] of Object.entries(this.partes)) geo.setAttribute(n, a);
     geo.instanceCount = 0;
     const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -168,7 +169,7 @@ export class CascosView {
     if (this.faz) return this.desenhar(this.faz);
     if (versao === this.versao) return;
     this.versao = versao;
-    const { aOnde, aChao, aMede, aCor, aSulco } = this.partes, n = Math.min(this.max, marcas.length);
+    const { aOnde, aChao, aMede, aCor, aCorFim, aSulco } = this.partes, n = Math.min(this.max, marcas.length);
     for (let i = 0; i < n; i++) {
       const m = marcas[i], lado = m.largo / 2 / PATA, { sulco } = m, atras = sulco?.comeca ? lado : 0, frente = sulco?.termina ? lado : 0, antes = sulco && !sulco.comeca ? EMENDA_M : 0, depois = sulco && !sulco.termina ? EMENDA_M : 0;
       const meiaL = sulco ? (m.longo + atras + frente + antes + depois) / 2 : m.longo / 2 / PATA, recua = sulco ? (atras + antes - frente - depois) / 2 : 0;
@@ -176,6 +177,7 @@ export class CascosView {
       aChao.setXYZW(i, m.sobe[0], m.sobe[1], m.escuro, sulco ? VARIANTES_CASCO + (m.id % 2) : m.id % VARIANTES_CASCO);
       aMede.setXYZW(i, meiaL, lado, m.fundo * m.forca, m.borda * m.forca);
       aCor.setXYZW(i, m.cor[0], m.cor[1], m.cor[2], m.cobre * THREE.MathUtils.smoothstep(m.forca, 0, 0.4));
+      aCorFim.setXYZ(i, ...(sulco?.cor ?? m.cor));
       aSulco.setXYZW(i, atras, frente, sulco?.fim ?? 1, sulco ? 1 : 0);
     }
     for (const a of Object.values(this.partes)) a.needsUpdate = true;

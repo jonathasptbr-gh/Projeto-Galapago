@@ -29,7 +29,7 @@ export interface Casco {
   /** A de quem anda: é a primeira a dar lugar a outra. */
   readonly leve: boolean;
   /** É um sulco: `longo` vai do meio da pata onde travou ao meio dela onde está, e `x`, `z` é o meio dele. */
-  readonly sulco?: { /** A fundura no fim, em partes da do começo. */ readonly fim: number; /** A ponta é a da pata, e não a emenda com outro trecho. */ readonly comeca: boolean; readonly termina: boolean };
+  readonly sulco?: { /** A fundura no fim, em partes da do começo, e a cor de lá. */ readonly fim: number; readonly cor: Readonly<Rgb>; /** A ponta é a da pata, e não a emenda com outro trecho. */ readonly comeca: boolean; readonly termina: boolean };
   readonly cor: Readonly<Rgb>;
   readonly meiaVidaH: number;
   readonly id: number;
@@ -64,7 +64,7 @@ export function fundura(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, jeito: J
 
 /** O que se lê do chão onde a pata está. */
 export type LugarDoCasco = Pick<Casco, 'x' | 'y' | 'z' | 'sobe' | 'cor'>;
-type Trecho = { -readonly [k in keyof Casco]: Casco[k] } & { sulco: { fim: number; comeca: boolean; termina: boolean } };
+type Trecho = { -readonly [k in keyof Casco]: Casco[k] } & { sulco: { fim: number; cor: Readonly<Rgb>; comeca: boolean; termina: boolean } };
 /** O sulco de uma pata: `de` onde começou, `ate` a ponta a que chegou. */
 interface Aberto { m: Trecho; readonly chao: ChaoDoCasco; readonly de: LugarDoCasco; ate: LugarDoCasco; /** Quanto já deslizou (m) desde que travou. */ anda: number; readonly cheio: number; /** A pata tornou a ele: passar um pouco da ponta ainda não o faz crescer. */ volta: boolean }
 /** Este ponto já está riscado por ele? */
@@ -135,7 +135,7 @@ export class Cascos {
     const { escuro, cobre, dura_h } = dados.chao[chao], f = fundura(c, kg, chao, 'corre'), k = dados.sulco.fundo * dados.sulco.chao[chao];
     const m: Trecho = {
       ...de, rumo: 0, fundo: f.fundo * k * fundoDoSulco(anda) * forca, borda: f.borda * Math.sqrt(k * forca), escuro, cobre, largo: c.largo_m, longo: 0, leve: false, meiaVidaH: dura_h, id: this.proximo++, forca: 1,
-      sulco: { fim: 1, comeca: anda === 0, termina: true },
+      sulco: { fim: 1, cor: de.cor, comeca: anda === 0, termina: true },
     };
     const a: Aberto = { m, chao, de, ate: de, anda, cheio: f.fundo * k, volta: false };
     this.abertos.set(pata, a);
@@ -151,6 +151,7 @@ export class Cascos {
     // Ao longo, a subida é a das duas pontas; de lado, a do chão.
     const sobe = (em.y - de.y) / longo, lado = ((de.sobe[1] + em.sobe[1]) * c - (de.sobe[0] + em.sobe[0]) * s) / 2;
     Object.assign(m, { x: (de.x + em.x) / 2, y: (de.y + em.y) / 2, z: (de.z + em.z) / 2, rumo: Math.atan2(dz, dx), longo, sobe: [sobe * c - lado * s, sobe * s + lado * c] });
+    m.sulco.cor = em.cor;
     m.sulco.fim = m.fundo > 0 ? (a.cheio * fundoDoSulco(a.anda) * forca) / m.fundo : 1;
     this.versao++;
   }
