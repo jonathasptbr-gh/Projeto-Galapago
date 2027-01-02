@@ -2,7 +2,8 @@
 
 Estado: decidido-não-implementado
 
-O que cada elemento faz em cada animal. A regra do gesto é do operador; lobo, cobra e bisão estão fechados, e a garça espera revisão. Gestos, formas e plantas no [núcleo](nucleo.md); a matéria, nos [desafios](desafios.md#base-das-mecânicas).
+O que cada elemento faz em cada animal. A regra do gesto é do operador; lobo, cobra e bisão estão fechados, e a garça espera revisão.
+**Ordem de criação** (operador): lobo (vento, fogo, terra, água), cobra, bisão, garça; só começa quando ele autorizar. Gestos, formas e plantas no [núcleo](nucleo.md); a matéria, nos [desafios](desafios.md#base-das-mecânicas).
 
 ## Regras
 
@@ -13,8 +14,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; lobo, c
 - **Habilidade copiada: vem o efeito, e o gesto continua o do corpo** (segue da primeira regra). O que o lobo põe no que morde, o bisão põe no que a testa bate, a cobra no que enrola e a garça no que o bico leva. Proposta: no bisão, que não segura, o efeito de soltar sai na chifrada seguinte.
 - **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. É o temperamento do animal, escolhido caso a caso, e não decide mais a habilidade. O javali é agressivo.
 - **As três habilidades do mesmo elemento no mesmo animal se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas. **Cada conjunto tem um ponto fraco,** para nenhum vencer tudo com facilidade.
-- **Andar não ativa habilidade nem gasta carga** (operador), com ou sem elemento: é o corpo puro do animal. O poder começa ao segurar.
-- **Modo elemental** (operador): o [toque no animal](../guias/elemento.md) já o liga e desliga, com a água e o vento de hoje. Falta a carga: desligado, não a gasta. Para pegar algo sem mudá-lo, desliga-se. Ao comer a planta, entra ligado. Talvez ganhe toque na barra.
+- **Modo elemental** (operador): o [toque no animal](../guias/elemento.md) já o liga e desliga, com a água e o vento de hoje. Falta a carga: desligado, ou só andando, não a gasta; o poder começa ao segurar. Para pegar algo sem mudá-lo, desliga-se. Ao comer a planta, entra ligado. Talvez ganhe toque na barra.
 - **Nenhum animal tem comando de toque para metralhar** (operador): repetidos, um e dois toques se confundem. O que se repete ou se mantém usa o segurar, e entre um golpe e outro há a pausa do corpo.
 - **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar; a tração do bisão, enquanto ele anda com ela. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
 - **Cada animal é bem diferente dos outros** (decidido pelo operador): tem uma ideia própria, que os seus quatro conjuntos seguem.
