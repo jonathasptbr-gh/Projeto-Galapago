@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import dados from '../../dados/cascos.json';
+import { CascosView } from '../src/cascos_view';
 import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
+import { LADO_CASCO, atlasDoCasco } from '../src/sim/casco_relevo';
 import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
@@ -111,6 +113,14 @@ describe('o sulco da pata travada', () => {
     desliza(c, 0.3, 0, 1);
     expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.5, 0.3]);
   });
+  it('na ladeira, ele se deita nela', () => {
+    for (const rumo of [0, 0.7, 2.4, -1.9]) {
+      const c = new Cascos(), sobe = [0.3, -0.2] as const;
+      for (let d = 0; d < 1; d += 0.1) { const x = Math.cos(rumo) * d, z = Math.sin(rumo) * d; c.deslizar(bisao, peso, 0, 'lama', 1, { ...onde, x, z, y: sobe[0] * x + sobe[1] * z, sobe }); }
+      expect(c.lista[0].sobe[0]).toBeCloseTo(sobe[0], 5);
+      expect(c.lista[0].sobe[1]).toBeCloseTo(sobe[1], 5);
+    }
+  });
   it('derrapando no lugar, a pata torna ao mesmo sulco, que volta a ficar novo', () => {
     const c = new Cascos();
     for (let vez = 0; vez < 50; vez++) {
@@ -138,6 +148,32 @@ describe('o sulco da pata travada', () => {
     const depois = pisadasDe(c.lista[0]);
     expect(depois.length).toBeGreaterThan(antes.length);
     antes.forEach((p, i) => { expect(depois[i].id).toBe(p.id); expect(depois[i].x).toBeCloseTo(p.x, 5); });
+  });
+});
+
+describe('na tela', () => {
+  it('o relevo do miolo do sulco emenda com o das pontas e com o dele mesmo', () => {
+    const faz = atlasDoCasco();
+    let r = faz.next();
+    while (!r.done) r = faz.next();
+    const { dados: px, largura } = r.value, alto = (k: number, i: number, j: number): number => px[((LADO_CASCO + j) * largura + k * LADO_CASCO + i) * 4], F = LADO_CASCO - 1;
+    for (let j = 0; j < LADO_CASCO; j++) for (const k of [2, 3]) {
+      // (a ponta é meia pata de um lado do meio dela, onde começa o miolo)
+      expect(Math.abs(alto(k, 0, j) - alto(k, F, j))).toBeLessThan(12);
+      for (const ponta of [0, 1]) expect(Math.abs(alto(ponta, LADO_CASCO / 2, j) - alto(k, 0, j))).toBeLessThan(26);
+    }
+  });
+  it('o quadrado do sulco vai de uma ponta à outra com a pata inteira em volta, e só aparece com o relevo pronto', () => {
+    const c = new Cascos(), v = new CascosView(new THREE.Group(), c.max, {} as never);
+    for (let x = 0; x < 1.01; x += 0.1) c.deslizar(bisao, peso, 0, 'terra', 1, { ...onde, x: 5 + x });
+    v.ver(c.lista, c.versao);
+    expect(v.malha.visible).toBe(false);
+    for (let n = 0; n < 2000 && !v.malha.visible; n++) v.ver(c.lista, c.versao);
+    const g = (v.malha as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, [x, , z] = g.getAttribute('aOnde').array, [meiaL] = g.getAttribute('aMede').array, lado = bisao.largo_m;
+    expect(g.instanceCount).toBe(1);
+    expect(x - meiaL).toBeCloseTo(5 - lado, 4);
+    expect(x + meiaL).toBeCloseTo(6 + lado, 4);
+    expect(z).toBeCloseTo(0, 5);
   });
 });
 

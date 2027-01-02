@@ -69,6 +69,14 @@ describe('os cascos no jogo', () => {
     expect(j.marcas()).toHaveLength(5);
     expect(j.marcas().at(-1)!.sulco).toBeUndefined();
   });
+  it('a pata que avisa sem deslizar deixa um buraco, pela carga dela', () => {
+    const j = jogoCom(7);
+    for (const [pata, forca] of [[0, 1], [1, 0.5]]) j.s.apoiar({ pata, x: pata, z: 0, rumo: 1, forca, travada: false });
+    j.passo();
+    const [toda, meia] = j.marcas();
+    expect([toda.sulco, toda.rumo]).toEqual([undefined, 1]);
+    expect(meia.fundo).toBeCloseTo(toda.fundo / 2, 6);
+  });
   it('derrapando no lugar, as patas não empilham marcas', () => {
     const j = jogoCom(7);
     j.vir('empurra');
