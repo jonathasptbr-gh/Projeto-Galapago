@@ -10,8 +10,8 @@ export interface DadosDoVoo {
   readonly cruza_m: readonly number[];
   /** Até que altura do chão médio da região a corrida a leva (m). O relevo mais alto que isto a barra. */
   readonly teto_m: number;
-  /** O rasante: quanto ela ganha de velocidade (m/s), a batida forte que abre a investida do voo comum (s), o tempo mínimo de asa recolhida (s), que é o dela, e a pausa depois (s). */
-  readonly rasante: { readonly ganha_m_s: number; readonly golpe_s: number; readonly investe_s: number; readonly pausa_s: number };
+  /** O rasante: quanto ela ganha de velocidade (m/s), a batida forte que abre o que vem do voo comum (s), a que altura do chão passa (m) e por quanto tempo (s), e a pausa depois (s). */
+  readonly rasante: { readonly ganha_m_s: number; readonly golpe_s: number; readonly rente_m: number; readonly rente_s: number; readonly pausa_s: number };
   /** O caminho que falta até aqui (m) se faz a pé. */
   readonly curto_m: number;
   /** Sem caminho, levada pela direção, ela anda tanto antes de voar (m). */
@@ -24,8 +24,8 @@ export interface DadosDoVoo {
   readonly vento: readonly number[];
 }
 
-/** O relevo à frente: a menor altitude (m) em que ela passa pelo que está perto, a que velocidade (m/s) tem de subir para passar pelo que vem, o mais alto do que está logo ali, e a menor altitude a que o rasante já pode ir (m). */
-export interface Relevo { readonly minima: number; readonly sobe: number; readonly topo: number; readonly piso: number }
+/** O relevo à frente: a menor altitude (m) em que ela passa pelo que está perto, a que velocidade (m/s) tem de subir para passar pelo que vem, e o mais alto do que está logo ali (m). Para o rasante: a altitude mais baixa a que ele já pode ir (m), e a que velocidade (m/s) tem de subir já para passar pelo íngreme que vem. */
+export interface Relevo { readonly minima: number; readonly sobe: number; readonly topo: number; readonly rente: number; readonly segue: number }
 
 /** O que o corpo pede agora. */
 export interface PedidoDeVoo {
@@ -52,8 +52,8 @@ export interface PedidoDeVoo {
   relevo(): Relevo;
 }
 
-/** Como ela vai: batendo as asas, planando, subindo com força na corrida, na batida forte da investida, no rasante, mergulhando até o destino ou pousando. */
-export type JeitoDeVoar = 'bate' | 'plana' | 'empina' | 'golpe' | 'rasante' | 'mergulha' | 'pousa';
+/** Como ela vai: batendo as asas, planando, subindo com força na corrida, na batida forte da investida, caindo no rasante e passando rente ao chão nele, mergulhando até o destino ou pousando. */
+export type JeitoDeVoar = 'bate' | 'plana' | 'empina' | 'golpe' | 'rasante' | 'rente' | 'mergulha' | 'pousa';
 
 /** Parada no ar por este tempo (s), algo a barra: ela desce. */
 const BARRADA_S = 0.1;
@@ -81,10 +81,14 @@ const SOBE_CORRENDO = 2.5, CHEGA_AO_TETO_M = 1.1, JUNTO_DO_TETO_M = 0.35;
 const VOLTA_AO_TETO = 0.5, DESCE_AO_TETO = 1.4;
 /** O mergulho: cada metro acima do voo comum toma tantos do caminho, e ela não cai mais depressa que isto (m/s), nem que `FREIA` e mais `FREIA_POR_M` por metro até o chão: as asas a freiam. Sem caminho para tanto, vai mais devagar, até esta (m/s). */
 const DIAGONAL = 1.1, MERGULHA = 6, MERGULHO_LENTO = 0.8, FREIA = 1, FREIA_POR_M = 2.5;
-/** O rasante: a queda ganha velocidade a tanto (m/s²), até isto (m/s), e as asas a seguram a tanto (m/s²). A isto da altura comum (m) ela já as abre, e a isto ele acabou. Não passa deste tempo (s). */
-const CAI = 15, CAI_MAX = 8, SEGURA = 15, ABRE_M = 0.9, NIVELOU_M = 0.15, RASANTE_MAX_S = 3;
-/** O relevo que aparece de repente não para a queda de uma vez (m/s²). O rasante só se dá com caminho para ele: a queda, a esta média (m/s), ou a batida e tanto de asa recolhida (s). */
-const ARRANCA = 40, CAI_EM_MEDIA = 7, FLECHA_MIN_S = 0.2;
+/** O rasante: a queda ganha velocidade a tanto (m/s²), até isto (m/s), e as asas a seguram a tanto (m/s²). A menos disto acima da altura comum (m), ele começa pela batida. A isto do rente ela já estende o pescoço, e a isto está nele, se vai abaixo desta parte da altura mínima do voo. A queda não passa deste tempo (s), nem a volta deste. */
+const CAI = 15, CAI_MAX = 8, SEGURA = 15, COMUM_M = 0.9, ESTENDE_M = 0.6, NIVELOU_M = 0.12, RENTE_ATE = 0.6, CAINDO_MAX_S = 3, VOLTA_MAX_S = 2.5;
+/** Abaixo do rente ela sobe a tanto por segundo de cada metro, e de cima chega a ele a tanto; sente a ladeira neste tempo (s). Passado ele, volta à altura comum ganhando tanto (m/s²) até isto (m/s), se lhe sobram tantos segundos de caminho até o pouso; senão, segue rente até pousar. */
+const DEVOLVE = 9, ENCOSTA = 14, LADEIRA_S = 0.06, VOLTA = 5, VOLTA_MAX = 2.2, VOLTA_S = 1.2;
+/** O relevo que aparece de repente não para a queda de uma vez (m/s²). O rasante só se dá com caminho para a queda e ao menos tanto de rente (s). */
+const ARRANCA = 40, RENTE_MIN_S = 0.3;
+/** Quanto tempo (s) leva a queda de `m` metros, da altura parada à rente. */
+const queda = (m: number): number => { const curva = (CAI_MAX * CAI_MAX) / CAI; return m < curva ? 2 * Math.sqrt(Math.max(0, m) / CAI) : (m + curva) / CAI_MAX; };
 /** A parte do golpe da investida em que as asas sobem: o impulso nasce quando elas descem. */
 export const GOLPE_NO_ALTO = 0.35;
 /** O que ele lhe dá de velocidade vem e passa nestes tempos (s), e mais depressa no pouso. */
@@ -141,8 +145,14 @@ export class Voo {
   private bateu = 0;
   private pausa = 0;
   private embalo = 0;
-  /** O caminho que lhe sobra até ter de começar o pouso da altura comum (m). */
-  private sobra = Infinity;
+  /** Há quanto tempo ele vai rente (s; `null`, ainda não) e, acabado, há quanto ela volta à altura comum. */
+  private rente: number | null = null;
+  private volta: number | null = null;
+  /** A altitude rente do passo de antes (m), e a que velocidade ela muda (m/s): a da ladeira que ela acompanha. */
+  private baixo: number | null = null;
+  private ladeira = 0;
+  /** O caminho que lhe falta (m); infinito, sem ele ou com o dedo a aumentá-lo. */
+  private resta = Infinity;
   /** Ela está no alto por ter corrido: a descida até o teto vale. */
   private subiu = false;
   /** Há quanto tempo ela plana (s). */
@@ -151,8 +161,8 @@ export class Voo {
   private lenta = 1;
   /** Barrada, quanto faltava do caminho (`null`, levada pela direção). */
   private barrada: { readonly falta: number | null } | null = null;
-  /** O pouso em curso: a altura sobre o fim, a subida, a velocidade, a distância e a parte dela em que freia, de quando começou, e quanto falta. */
-  private pouso: { readonly de: number; readonly sobe: number; readonly vel: number; readonly longo: number; readonly rampa: number; resta: number; t: number } | null = null;
+  /** O pouso em curso: a altura sobre o fim, a subida, a velocidade, a distância e a parte dela em que freia, de quando começou, quanto da folga normal ela tinha (0 a 1), e quanto falta. */
+  private pouso: { readonly de: number; readonly sobe: number; readonly vel: number; readonly longo: number; readonly rampa: number; readonly folga: number; resta: number; t: number } | null = null;
   /** A velocidade que ela ainda ganha, ou a do pouso (m/s). */
   private ritmo: number | null = null;
 
@@ -185,19 +195,22 @@ export class Voo {
   /** Até onde a corrida a leva (m): acima das árvores médias da região. */
   private get teto(): number { return this.medio() + this.d!.teto_m; }
 
-  /** O rasante: cai de asas recolhidas até a altura do voo comum e nivela; já nela, é uma investida. Em curso, não recomeça, e há uma pausa até o outro; sem caminho para ele antes do pouso, não o dá. Devolve se ela o dá. */
+  /** O rasante: cai de asas recolhidas até rente ao chão, segue assim um pouco e volta à altura do voo comum; já nela, começa por uma batida forte. Em curso, não recomeça, e há uma pausa até o outro; sem caminho para ele antes do pouso, não o dá. Devolve se ela o dá. */
   rasante(): boolean {
     if (!this.voando || this.pouso || !this.alta || this.cai !== null || this.pausa > 0) return false;
-    const { cruza_m, rasante: r } = this.d!, desce = this.acima - cruza_m[1];
-    if (this.sobra < (this.vel + r.ganha_m_s) * (desce < ABRE_M ? r.golpe_s + FLECHA_MIN_S : Math.max(r.investe_s, desce / CAI_EM_MEDIA))) return false;
+    const { cruza_m, rasante: r } = this.d!, leva = (this.acima - cruza_m[1] < COMUM_M ? r.golpe_s : 0) + queda(this.acima - r.rente_m) + RENTE_MIN_S;
+    if (this.resta < this.rampa(this.vel, r.rente_m) + (this.vel + r.ganha_m_s) * leva) return false;
     this.cai = 0;
     return true;
   }
   /** O rasante acaba, ou o pouso o corta. */
   private nivelou(): void {
     if (this.cai !== null) this.pausa = this.d!.rasante.pausa_s;
-    this.cai = null;
+    this.cai = this.rente = this.volta = null;
   }
+  /** No rasante, o que está no chão embaixo dela está ao alcance do bico, e o mato se abre à passagem dela. */
+  get aoAlcance(): boolean { return this.rente !== null && this.volta === null && this.baixa; }
+  private get baixa(): boolean { return this.acima < RENTE_ATE * this.d!.cruza_m[0]; }
   /** Quanto já foi da batida forte que abre a investida (0 a 1); `null`, fora dela. */
   get golpe(): number | null { return this.cai !== null && this.cai < this.bateu ? this.cai / this.bateu : null; }
 
@@ -231,7 +244,7 @@ export class Voo {
       this.jeito = 'bate';
       this.sobe = SALTA;
       this.nivel = p.chao;
-      this.pouso = this.cai = null;
+      this.pouso = this.cai = this.rente = this.volta = null;
       this.embalo = 0;
       this.subiu = false;
       this.lenta = 1;
@@ -239,7 +252,7 @@ export class Voo {
       this.ritmo = Math.min(p.vel, this.pede) + ATIRA;
     }
     const acimaDoFim = this.altitude - p.fim(), desenha = p.traco !== null && this.parado < CRESCE_S;
-    this.sobra = p.falta === null || desenha ? Infinity : p.falta - this.rampa(p.vel, this.d.cruza_m[1]);
+    this.resta = p.falta === null || desenha ? Infinity : p.falta;
     // O rasante já é a descida: caindo num caminho, ela não precisa da diagonal.
     const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
     if (fica) this.noAr(dt, this.d, p);
@@ -258,13 +271,13 @@ export class Voo {
       this.alta = false;
       this.jeito = 'bate';
     }
-    const { minima, sobe: pede, piso } = p.relevo(), y = this.altitude, comum = d.cruza_m[1] - d.cruza_m[0], alta = minima + comum, urge = pede > SOBE;
+    const relevo = p.relevo(), { minima } = relevo, pede = this.cai === null ? relevo.sobe : relevo.segue, y = this.altitude, comum = d.cruza_m[1] - d.cruza_m[0], alta = minima + comum, urge = pede > SOBE;
     this.alta ||= y >= minima;
     if (!urge && this.acima <= d.cruza_m[1]) this.nivel = p.chao;
     this.planou = this.jeito === 'plana' ? this.planou + dt : 0;
     this.lenta = Math.max(SUBINDO_MIN, Math.min(1, EMPINA / Math.max(pede, 1e-3)));
-    if (this.cai === null) this.embalo = Math.max(0, this.embalo - (d.rasante.ganha_m_s * dt) / PASSA_S);
-    else return this.cair(dt, d, y - Math.max(piso, minima) - comum, urge ? Math.min(EMPINA, pede) : -Infinity);
+    if (this.cai === null || this.volta !== null || (this.rente ?? 0) > d.rasante.rente_s) this.embalo = Math.max(0, this.embalo - (d.rasante.ganha_m_s * dt) / PASSA_S);
+    if (this.cai !== null) return this.cair(dt, d, relevo);
     let sobe: number;
     if (!this.alta) sobe = DECOLA;
     else {
@@ -283,26 +296,38 @@ export class Voo {
     this.acima = Math.max(1e-3, this.acima + this.sobe * dt);
   }
 
-  /** Um passo do rasante: cai cada vez mais depressa, e as asas a seguram a tempo de nivelar `falta` metros abaixo. `pede`: quanto o relevo a obriga a subir (m/s). */
-  private cair(dt: number, d: DadosDoVoo, falta: number, pede: number): void {
-    const { ganha_m_s, golpe_s, investe_s } = d.rasante;
+  /** Um passo do rasante: cai cada vez mais depressa, e as asas a seguram a tempo de seguir rente ao que há embaixo; depois sobe em curva à altura comum. */
+  private cair(dt: number, d: DadosDoVoo, { minima, rente, segue }: Relevo): void {
+    const { ganha_m_s, golpe_s, rente_s } = d.rasante, y = this.altitude, falta = y - rente;
     // Caindo do alto, a queda basta; já na altura comum, a velocidade vem das asas.
-    if (this.cai === 0) this.bateu = falta < ABRE_M ? golpe_s : 0;
+    if (this.cai === 0) {
+      this.bateu = this.acima < d.cruza_m[1] + COMUM_M ? golpe_s : 0;
+      this.baixo = null;
+      this.ladeira = 0;
+    }
+    this.ladeira = chega(this.ladeira, clamp((rente - (this.baixo ?? rente)) / dt, -EMPINA, EMPINA), dt, LADEIRA_S);
+    this.baixo = rente;
     this.cai! += dt;
-    // O que a obriga a subir a faz abrir as asas antes, sem o impulso.
-    const investiu = this.cai! >= this.bateu + (pede > 0 ? 0 : investe_s);
-    this.jeito = this.golpe !== null ? 'golpe' : investiu && falta < ABRE_M ? 'plana' : 'rasante';
-    if (pede <= 0 && this.cai! > this.bateu * GOLPE_NO_ALTO) this.embalo = Math.min(ganha_m_s, this.embalo + (ganha_m_s * dt) / GANHA_S);
-    // Já na altura comum, ou abaixo dela, a investida não sobe nem desce.
-    const sobe = Math.max(pede, -Math.min(CAI_MAX, Math.sqrt(2 * SEGURA * Math.max(0, falta))), this.sobe - CAI * dt);
-    this.sobe = Math.min(sobe, this.sobe + ARRANCA * dt);
+    const bate = this.golpe !== null;
+    if (this.rente !== null) this.rente += dt;
+    // Por cima da copa ou do paredão ela ainda não está rente: desce depois deles.
+    else if (!bate && falta < NIVELOU_M && this.baixa) this.rente = 0;
+    if (this.volta !== null) this.volta += dt;
+    else if (this.rente === null ? this.cai! > CAINDO_MAX_S : this.rente >= rente_s && this.resta - this.rampa(this.vel, d.cruza_m[1]) > this.vel * VOLTA_S) this.volta = 0;
+    this.jeito = bate ? 'golpe' : this.volta !== null || (this.rente === null && this.sobe > SOBE) ? 'bate' : this.rente !== null || falta < ESTENDE_M ? 'rente' : 'rasante';
+    // O que a obriga a subir não lhe deixa ganhar velocidade.
+    if (this.rente === null && this.volta === null && segue < SOBE && this.cai! > this.bateu * GOLPE_NO_ALTO) this.embalo = Math.min(ganha_m_s, this.embalo + (ganha_m_s * dt) / GANHA_S);
+    const junto = SEGURA / ENCOSTA ** 2, desce = falta < junto ? Math.max(0, falta) * ENCOSTA : Math.min(CAI_MAX, Math.sqrt(2 * SEGURA * (falta - junto / 2)));
+    const segueOChao = Math.min(EMPINA, this.ladeira + (falta < 0 ? -falta * DEVOLVE : -desce));
+    const quer = this.volta !== null ? Math.max(segueOChao, Math.min(VOLTA_MAX, Math.max(0, this.sobe) + VOLTA * dt)) : bate && falta > 0 ? 0 : segueOChao;
+    this.sobe = Math.min(Math.max(quer, Math.min(EMPINA, segue), this.sobe - CAI * dt), this.sobe + ARRANCA * dt);
     this.acima = Math.max(1e-3, this.acima + this.sobe * dt);
-    if ((investiu && falta < NIVELOU_M) || this.cai! > RASANTE_MAX_S) this.nivelou();
+    if (this.volta !== null && (y >= minima || this.volta > VOLTA_MAX_S)) this.nivelou();
   }
 
   private pousar(dt: number, p: PedidoDeVoo, longo: number): void {
     const resta = Math.min(p.falta ?? Infinity, longo), fim = p.falta === null ? p.chao : p.fim(), alta = this.d!.cruza_m[1];
-    this.pouso ??= { de: this.altitude - fim, sobe: this.sobe, vel: Math.min(p.vel, this.pede), longo: Math.max(resta, TOCA_M + 0.1), rampa: Math.max(TOCA_M + 0.1, Math.min(resta, this.rampa(p.vel, this.altitude - fim))), resta, t: 0 };
+    this.pouso ??= { de: this.altitude - fim, sobe: this.sobe, vel: Math.min(p.vel, this.pede), longo: Math.max(resta, TOCA_M + 0.1), rampa: Math.max(TOCA_M + 0.1, Math.min(resta, this.rampa(p.vel, this.altitude - fim))), folga: clamp(this.acima / RENTE_M, 0, 1), resta, t: 0 };
     this.nivelou();
     this.embalo = Math.max(0, this.embalo - (this.d!.rasante.ganha_m_s * dt) / PASSA_NO_POUSO_S);
     const o = this.pouso;
@@ -318,7 +343,7 @@ export class Voo {
     let y = base - p.chao + (o.de + o.sobe * 0.25 * (1 - Math.exp(-o.t / 0.25))) * (0.7 * smoothstep(0, 1, u) + 0.3 * u);
     // Sem avançar, ela desce no lugar.
     if (p.vel < PARADA) y = Math.min(y, this.acima - DESCE * dt);
-    const ergue = pousa && (u < 0.35 || p.vel < PARADA) ? 0 : Math.max(RENTE_M, p.relevo().topo + FOLGA_M - p.chao);
+    const ergue = pousa && (u < 0.35 || p.vel < PARADA) ? 0 : Math.max(RENTE_M * o.folga, p.relevo().topo + FOLGA_M * o.folga - p.chao);
     y = Math.max(y, ergue);
     const antes = this.acima;
     this.acima = clamp(y, antes - (o.de > alta + 0.3 ? Math.min(MERGULHA, FREIA + FREIA_POR_M * antes) : DESCE_MAX) * dt, antes + (antes < ergue ? EMPINA : Math.max(SOBE, o.sobe)) * dt);
@@ -332,7 +357,7 @@ export class Voo {
   private tocou(): void {
     this.acima = this.sobe = this.gira = this.andou = this.agachou = this.parada = this.embalo = 0;
     this.alta = false;
-    this.pouso = this.cai = null;
+    this.pouso = this.cai = this.rente = this.volta = null;
   }
 
   /** A velocidade (m/s) com que ela vai, se o corpo pede `pede`: ganha-a aos poucos ao decolar, e a perde na rampa do pouso. O rasante soma a dele. */

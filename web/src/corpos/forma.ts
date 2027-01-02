@@ -41,6 +41,8 @@ export interface NoVoo {
   /** Quanto as asas estão recolhidas para descer (0 a 1), e quanto são flecha, coladas ao corpo, no rasante. */
   readonly recolhe: number;
   readonly flecha: number;
+  /** Quanto ele passa rente, com a boca ao alcance do chão (0 a 1). */
+  readonly rente: number;
   /** Quanto ele se ergue para deixar o chão ou freia para pousar (0 a 1). */
   readonly freia: number;
   /** Quanto as pernas já se recolheram para trás (0 a 1). */
@@ -59,6 +61,8 @@ export interface Forma {
   /** Quem anda com pés marca um a um; sem eles, o corpo marca inteiro. */
   readonly pisa?: readonly Pisa[];
   readonly quatro?: Quatro;
+  /** Onde fica a ponta da boca, para quem pega com ela: a junta, e o ponto no molde. */
+  readonly boca?: { readonly junta: string; readonly em: V3 };
   /** Ele dá voltas inteiras: a pose seguinte o apanha onde a volta está. */
   readonly rola?: boolean;
   molde(m: Molde): void;
