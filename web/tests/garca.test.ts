@@ -251,6 +251,33 @@ describe('a garça', () => {
     }
   });
 
+  it('subindo, no nível e no rasante, as pernas passam por baixo da cauda, sem furá-la', () => {
+    const cauda = new THREE.Vector3(...GARCA.juntas.cauda.em), de = new THREE.Vector3(), ate = new THREE.Vector3();
+    /** O menor vão (m do molde) entre o eixo das pernas e o plano da cauda, onde uma passa sob a outra. */
+    const vao = (a: AtorDeForma): number => {
+      const { juntas, root } = a.corpo;
+      let menor = Infinity;
+      root.updateMatrixWorld(true);
+      for (const l of ['E', 'D']) for (const [x, y] of [['coxa', 'canela'], ['canela', 'pe']]) for (let u = 0; u <= 1; u += 0.1) {
+        const p = juntas.cauda.worldToLocal(juntas[x + l].getWorldPosition(de).lerp(juntas[y + l].getWorldPosition(ate), u)).add(cauda);
+        if (p.z < -0.3 && p.z > -0.53) menor = Math.min(menor, 0.7 + (p.z + 0.26) * 0.24 - p.y);
+      }
+      return menor;
+    };
+    const jeitos: readonly (readonly [JeitoDeVoar | null, JeitoDeVoar, number, boolean, number])[] = [
+      [null, 'bate', 2.3, false, 0.8], ['plana', 'bate', 0.85, false, 1], ['bate', 'empina', 2.7, true, 2], ['rente', 'bate', 2.2, false, 1], ['rente', 'rente', 2.5, false, 0.7],
+      ['plana', 'plana', -0.26, false, 1], ['plana', 'bate', 0, false, 1], ['plana', 'golpe', 0, false, V.rasante.golpe_s], ['plana', 'rasante', -8, false, 1], ['rasante', 'rente', 0, false, 0.7],
+    ];
+    for (const [antes, jeito, sobe, corre, s] of jeitos) {
+      const a = nova(), vai = (j: JeitoDeVoar, quanto: number, velSobe: number, golpe: number | null): void => { quadro(a, { andou: 5 * DT, corre, voo: { quanto, jeito: j, golpe, inclina: 0, sobe: velSobe }, ar: 1 }); };
+      if (antes) for (let t = 0; t < 1.5; t += DT) vai(antes, 1, 0, null);
+      for (let t = 0; t < s; t += DT) {
+        vai(jeito, antes ? 1 : Math.min(1, t / 0.6), sobe, jeito === 'golpe' ? Math.min(0.999, t / s) : null);
+        expect(vao(a), `${antes ?? 'do chão'} > ${jeito} a ${sobe} m/s, aos ${t.toFixed(2)} s`).toBeGreaterThan(0.035);
+      }
+    }
+  });
+
   it('de um quadro ao outro nada salta, também ao decolar, virar, mergulhar, pousar e comer', () => {
     const a = nova();
     let antes = pele(a), de = a.root.position.clone(), pior = 0, onde = '';
