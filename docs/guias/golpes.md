@@ -16,7 +16,7 @@ Alvo é quem cumpre `AlvoDeGolpe` (`sim/alvos.ts`).
 - **Um toque golpeia:** no que está a até `mira_m` do ponto tocado; sem nada ali, no mais perto à frente, dentro do leque. Ela se vira para ele, sem largar o caminho. Só anda até a pedra e o que não leva andando; o bisão investe até a testa encostar. Sem nada ao alcance, morde o ar.
 - **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (o barranco até `DEGRAU_M` não barra, nem a ladeira que se anda, até `LADEIRA_M` de desnível), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
 - **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
-- **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `leva_kg` (a pedra, de `ergue_kg`), [arrasta de costas](#o-que-se-arrasta-de-costas); acima de `maximo_kg`, o dobro do peso do lobo, [puxa sem levar](#o-pesado-demais).
+- **O peso** (`carrega`, em partes do peso dela, o `kg` de `corpos.json`): até `livre` ela corre e pula, pouco mais devagar; acima disso só anda (a corrida acaba), vira devagar e não pula nem sozinha; acima de `leva` (a pedra, de `ergue`), [arrasta de costas](#o-que-se-arrasta-de-costas); acima de `maximo`, [puxa sem levar](#o-pesado-demais).
 - **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
 - **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba: [desvia](desvio.md) (operador).
 - **Bisão:** a [cabeçada](forca.md#cabeçada-e-patas-firmes) joga o que a testa toca, e correndo ele derruba.
@@ -53,7 +53,7 @@ Cai, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpeado.ts`](
 
 Arquivos: `sim/tronco_levado.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
 
-O tronco [antigo](flora.md#árvores-caídas) de até `leva_kg` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente tem raiz e copa e não sai do lugar na boca. A árvore [cortada](arvores.md#corte-e-queda) só é alvo de quem [empurra](forca.md).
+O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente tem raiz e copa e não sai do lugar na boca. A árvore [cortada](arvores.md#corte-e-queda) só é alvo de quem [empurra](forca.md).
 
 - **Segue a boca** pelo ponto mordido: a ponta comprida arrasta atrás, ao lado dela, sem entrar no corpo.
 - **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`) e fica ali. Passa por cima do que é baixo.
@@ -63,7 +63,7 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva_kg` vai com ela e fic
 
 ### O que se arrasta de costas
 
-De `leva_kg` a `maximo_kg`, e a pedra desde `ergue_kg`. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
+De `leva` a `maximo`, e a pedra desde `ergue`. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
 
 - **A boca não sai da casca:** o alvo dela é o ponto mordido, e o que vem a segue a até `VEM_M_S`. O tronco vai deitado no chão.
 - **Segue como reboque** (`seguirDeCostas`), com a ponta a até `VARRE_M_S`, sem girar sozinho nem entrar no corpo dela.
@@ -71,10 +71,10 @@ De `leva_kg` a `maximo_kg`, e a pedra desde `ergue_kg`. Ela anda até a boca enc
 
 ### O pesado demais
 
-Acima de `maximo_kg`, e a caída recente: ela se vira, anda até a boca alcançar a casca (`chega_m_s`; barrada, estica o pescoço, e sem alcançar desiste) e puxa duas vezes (`puxa_s`), parada.
+Acima de `maximo`, e a caída recente: ela se vira, anda até a boca alcançar a casca (`chega_m_s`; barrada, estica o pescoço, e sem alcançar desiste) e puxa duas vezes (`puxa_s`), parada.
 
 - **A boca não sai da casca,** e é o corpo que vai para trás, com as quatro patas no lugar ([`mordida_lobo.ts`](../../web/src/corpos/mordida_lobo.ts)), depois da trava delas. Recua só o que as pernas alcançam. Casca mais baixa que as patas: o peito desce, e a garupa fica.
 - **O ponto da casca** sai da malha desenhada (`cascaVista`), não da forma do contato: o tronco é torto, e a recente fica erguida.
-- **O antigo cede** até `CEDE_M` com a força do puxão, e volta; a recente não se mexe.
+- **O antigo cede** até `CEDE_M` com a força do puxão, menos quanto mais pesa, e volta; a recente não se mexe.
 
 **Conferir:** testes `troncos`, `sistema_troncos`, `arrasto_lobo`, `pesado_torto` e `puxada_lobo`.

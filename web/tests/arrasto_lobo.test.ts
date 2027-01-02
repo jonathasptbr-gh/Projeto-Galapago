@@ -8,7 +8,7 @@ import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { criarPalcoDoLobo, lerLobo } from './apoio/lobo';
 import { pedraDe, troncoDe } from './apoio/solta';
 
-const SEMENTES = [1, 2, 3, 5, 8, 13], { ergue_kg: ERGUE, leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!, ALI = { x: 30, z: 20 };
+const SEMENTES = [1, 2, 3, 5, 8, 13], { livre_kg: LIVRE, ergue_kg: ERGUE, leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!, ALI = { x: 30, z: 20 };
 let flora: ReturnType<typeof criarFloraDeTeste>, lobo: GLTF;
 beforeAll(async () => { flora = criarFloraDeTeste(floraDoJogo()); lobo = await lerLobo(); });
 
@@ -79,8 +79,8 @@ describe('o lobo arrasta de costas', () => {
       for (let i = 0; i < 180; i++) p.quadro(rumo + Math.PI);
       const de = p.quadro(rumo + Math.PI).em, lado = rumo + Math.PI + (r.next() < 0.5 ? 1.6 : -1.6);
       let longe = 0;
-      // De um lado pode estar o que ele largou; do outro, não.
-      for (const para of [lado, lado + Math.PI]) for (let i = 0; i < 150; i++) { const { em } = p.quadro(para); longe = Math.max(longe, Math.hypot(em.x - de.x, em.z - de.z)); }
+      // De um lado pode estar o que ele largou, e do outro a árvore: nos outros rumos das teclas, não.
+      for (const para of [lado, lado + Math.PI, lado - 0.8, lado + 0.8, lado + Math.PI - 0.8, lado + Math.PI + 0.8]) for (let i = 0; i < 150; i++) { const { em } = p.quadro(para); longe = Math.max(longe, Math.hypot(em.x - de.x, em.z - de.z)); }
       expect(longe, qual).toBeGreaterThan(0.8);
     }
   });
@@ -174,7 +174,7 @@ describe('o que ele ergue e o que não sai do lugar', () => {
     expect(alto()).toBeLessThan(1);
   });
   it.each(SEMENTES)('pula com a pedrinha, e ela não sai da boca; semente %i', (s) => {
-    const { p } = morder(new Rng(s), 'pedra', 5), caixa = new THREE.Box3();
+    const { p } = morder(new Rng(s), 'pedra', LIVRE * 0.95), caixa = new THREE.Box3();
     for (let i = 0; i < 40; i++) p.quadro(0);
     p.corpo.comandar({ acao: 'pular' } as never, p.mundo, []);
     let alto = 0;

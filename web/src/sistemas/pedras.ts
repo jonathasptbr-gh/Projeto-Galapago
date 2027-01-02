@@ -346,7 +346,7 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       aoLado(x: number, z: number, n: number) {
         const { mundo } = jogo.janela, { animal } = jogo.criatura.corpo, c = golpesDe(animal).carrega, { empurra } = medidasDe(animal);
         // A pequena, a média, a grande, na medida da força dele.
-        const faixas = empurra?.pedra_kg ? [[12, 60], [100, 300], [450, empurra.pedra_kg[1]]] : c ? [[8, c.ergue_kg], [70, c.maximo_kg], [c.maximo_kg * 1.1, 800]] : [[8, 800]];
+        const faixas = empurra?.pedra_kg ? [[12, 60], [100, 300], [450, empurra.pedra_kg[1]]] : c ? [[c.ergue_kg * 0.4, c.ergue_kg], [c.ergue_kg * 1.75, c.maximo_kg], [c.maximo_kg * 1.1, 800]] : [[8, 800]];
         const [min, max] = faixas[n % faixas.length];
         let melhor: { x: number; z: number; olha: Vec2; kg: number; d: number } | null = null;
         for (const q of daqui()) {

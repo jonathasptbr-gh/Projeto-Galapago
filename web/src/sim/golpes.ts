@@ -5,7 +5,7 @@
  */
 import DADOS from '../../../dados/golpes.json';
 import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from './alvos';
-import type { Animal } from './animal';
+import { type Animal, medidasDe } from './animal';
 import { clamp01, smoothstep } from './rng';
 import type { Vec2 } from './vec';
 
@@ -14,11 +14,10 @@ interface Golpe {
   readonly alcance_m: number;
   readonly alto_m: number;
   readonly atinge: readonly TipoDeAlvo[];
-  /** `arremessa`: tudo o que está à frente, de uma vez; o que é de arrastar, pela força (`kg`, o peso de quem bate). */
+  /** `arremessa`: tudo o que está à frente, de uma vez; o que é de arrastar, pelo peso de quem bate. */
   readonly faz: 'segura' | 'derruba' | 'arremessa';
   readonly forca_m_s: number;
   readonly zonzo_s: number;
-  readonly kg?: number;
 }
 /** O gesto de um toque: a pose e os tempos dela. */
 interface Gesto {
@@ -43,11 +42,18 @@ export interface GolpesDoAnimal {
   readonly toque?: GolpeDoToque | GestoDoToque;
   readonly corrida?: Golpe;
   readonly bote?: Golpe & { readonly pouso_m: number };
+  readonly peso_kg?: number;
   /** `passo` e `giro`: com nada, com `livre_kg`, com `leva_kg` e com `maximo_kg`. */
   readonly carrega?: { readonly livre_kg: number; /** O que não tem ponta que arraste (`inteiro`) só sai do chão até isto. */ readonly ergue_kg: number; /** Até isto vai com ela, para a frente; daí a `maximo_kg`, ela arrasta de costas. */ readonly leva_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] };
 }
 const SEM_GOLPES: GolpesDoAnimal = {};
-export const golpesDe = (animal: Animal): GolpesDoAnimal => (DADOS.animais as unknown as Partial<Record<Animal, GolpesDoAnimal>>)[animal] ?? SEM_GOLPES;
+/** O que a boca leva, nos dados: em partes do peso do animal. */
+interface EmPesos { readonly livre: number; readonly ergue: number; readonly leva: number; readonly maximo: number; readonly passo: readonly [number, number, number, number]; readonly giro: readonly [number, number, number, number] }
+const DELES = new Map(Object.entries(DADOS.animais as unknown as Record<string, Omit<GolpesDoAnimal, 'carrega' | 'peso_kg'> & { readonly carrega?: EmPesos }>).map(([animal, { carrega: c, ...golpes }]): [string, GolpesDoAnimal] => {
+  const kg = medidasDe(animal as Animal).kg ?? 0;
+  return [animal, { ...golpes, peso_kg: kg, ...(c ? { carrega: { livre_kg: c.livre * kg, ergue_kg: c.ergue * kg, leva_kg: c.leva * kg, maximo_kg: c.maximo * kg, passo: c.passo, giro: c.giro } } : {}) }];
+}));
+export const golpesDe = (animal: Animal): GolpesDoAnimal => DELES.get(animal) ?? SEM_GOLPES;
 
 /** Quem golpeia, neste quadro. */
 export interface QuemGolpeia {
@@ -464,7 +470,7 @@ export class Golpes {
       const x = a.pos.x - ela.x, z = a.pos.y - ela.z, frente = x * ela.rx + z * ela.rz, u = Math.max(0, Math.min(longe, frente));
       if (a.alto > g.alto_m || frente < 0 || Math.hypot(x - ela.rx * u, z - ela.rz * u) > meia + a.raio + TOCA_M || !ela.alcanca(a)) return;
       const dele = this.rumoAte(a, ela), dx = ela.rx + dele.x * PARA_O_LADO, dy = ela.rz + dele.y * PARA_O_LADO, l = Math.hypot(dx, dy) || 1;
-      a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, g.kg);
+      a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, this.deles.peso_kg);
       this.avisar(`golpe:acerto:${a.id}`);
       acertou = true;
     });

@@ -8,7 +8,7 @@ Arquivos: `sim/pedra_solta.ts`, `sim/fecho_convexo.ts`, `sistemas/pedras.ts`, `p
 
 - **Sai a de prefixo `PREFIXO_PEDRA.solta`.** Rocha de outra forma, e a encravada na parede (`solta` no plano), estão presas no chão. A [pedrinha da trilha](render.md#chão-de-pedras) é outra coisa: rola com o passo.
 - **O peso sai do tamanho** (`pesoDaPedra`). A mais leve que `SEIXO_KG`, boca nenhuma procura.
-- **Lobo** (`carrega`, em `golpes.json`): até `ergue_kg` ele a tira do chão e anda para a frente; até `maximo_kg`, [arrasta de costas](golpes.md#o-que-se-arrasta-de-costas); acima, puxa sem levar. Sem o dedo apontá-la, ela perde para bicho e tronco (`PEDRA_POR_ULTIMO`).
+- **Lobo** (`carrega`, em `golpes.json`): até `ergue` ele a tira do chão e anda para a frente; até `maximo`, [arrasta de costas](golpes.md#o-que-se-arrasta-de-costas); acima, puxa sem levar. Sem o dedo apontá-la, ela perde para bicho e tronco (`PEDRA_POR_ULTIMO`).
 - **Bisão** (`empurra.pedra_kg`, em `corpos.json`): da mais leve ele passa por cima; a mais pesada o para, como rocha.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO E PEDRAS PARA OS GOLPES**, que alterna o tronco e as três pedras, na medida da força do animal; testes `pedra_solta` e `arrasto_lobo`.

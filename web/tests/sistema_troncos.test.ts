@@ -14,7 +14,7 @@ import { criarTroncos } from '../src/sistemas/troncos';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, LEVA = golpesDe('lobo').carrega!.leva_kg;
+const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, { leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!;
 let flora: ReturnType<typeof criarFloraDeTeste>;
 beforeAll(() => { flora = criarFloraDeTeste(floraDoJogo()); });
 
@@ -49,7 +49,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
   };
   return { troncos, cena, olhar, palco, terra, janela, alvo, puxar, grupo: () => palco.getObjectByName('tronco-levado') };
 }
-const tronco = (r: Rng, escala = 0.8): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
+const tronco = (r: Rng, escala = 0.7): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
 const meio = (it: CaidaDoPlano) => { const e = eixoDaCaida(it); return { x: (it.x + e.x1) / 2, z: (it.z + e.z1) / 2 }; };
 
 describe('o tronco levado', () => {
@@ -175,7 +175,8 @@ describe('o tronco levado', () => {
     for (const f of [0.3, 1, 0.25, 1, 0.5]) {
       const foi = a.ceder!({ x: 0.6, y: 0.8 }, f), d = new THREE.Vector3(it0.x, 0, it0.z).applyMatrix4(j.grupo()!.matrixWorld);
       j.troncos.passo(q);
-      expect(foi).toBeCloseTo(0.1 * f, 9);
+      // O que pesa o dobro cede a metade.
+      expect(foi).toBeCloseTo(0.1 * f * Math.min(1, MAXIMO / a.kg), 9);
       expect([d.x - it0.x, d.z - it0.z]).toEqual([expect.closeTo(0.6 * foi, 5), expect.closeTo(0.8 * foi, 5)]);
       // Só cede: o que dá na casca dele fica.
       expect([...j.troncos.levados().celulas.values()]).toEqual([false]);

@@ -24,7 +24,7 @@ const ESCAPA_M = 0.9;
 const VAI_M_S = 5, VIRA_RAD_S = 2.5, VARRE_M_S = 2.5;
 /** A ponta que ela segura sai do chão até isto (m). */
 const ERGUE_M = 0.3;
-/** O pesado demais cede isto (m) a quem o puxa com toda a força. */
+/** O que mal passa da força de quem o puxa cede isto (m); o mais pesado, na proporção, menos. */
 const CEDE_M = 0.1;
 /** Na água ele boia, com esta parte do raio de fora. */
 const DE_FORA = 0.5;
@@ -192,7 +192,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       // (a recente segue as raízes e a copa: nela, só quem puxa se mexe)
       const m = !temCopa(this.it) && (forca > 0 || [...mudados.values()].some((o) => o.agora === this.it)) ? mudar(this.it) : null;
       if (!m) return 0;
-      const d = CEDE_M * forca;
+      const d = CEDE_M * forca * Math.min(1, (golpesDe(jogo.criatura.corpo.animal).carrega?.maximo_kg ?? 0) / this.kg);
       m.tela.por({ ...m.agora, x: m.agora.x + dir.x * d, z: m.agora.z + dir.y * d });
       if (m.cede === forca > 0) return d;
       m.cede = forca > 0;
