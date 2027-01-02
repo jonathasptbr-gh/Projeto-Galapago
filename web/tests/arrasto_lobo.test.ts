@@ -108,6 +108,50 @@ describe('o lobo arrasta de costas', () => {
     }
   });
 
+  it.each([17, 23, 29, 41, 52, 61, 73, 88])('com a parede perto, não treme, e ao longo dela não solta; semente %i', (s) => {
+    const agarrar = (parede: { x: number; z: number; raio: number; altura: number }[]) => { const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte: [0.02, 0.06], parede }); for (let i = 0; i < 25; i++) p.quadro(); return p; };
+    const livre = agarrar([]), o = livre.corpo.olhar, em = livre.aqui();
+    for (const longe of [1, 1.5]) {
+      const parede = Array.from({ length: 11 }, (_, k) => ({ x: em.x - o.x * longe - o.y * (k - 5) * 0.5, z: em.z - o.y * longe + o.x * (k - 5) * 0.5, raio: 0.3, altura: 8 }));
+      for (const graus of [110, 150, 180, -130, -110]) {
+        const { corpo, quadro } = agarrar(parede), como = `${longe} ${graus}`;
+        if (!corpo.golpes.arrasta) continue;
+        const rumo = Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x) + (graus * Math.PI) / 180;
+        let era = corpo.olhar, sinal = 0, trocas = 0;
+        for (let i = 0; i < 480 && corpo.golpes.preso; i++) {
+          quadro(rumo);
+          const g = Math.atan2(era.x * corpo.olhar.y - era.y * corpo.olhar.x, era.x * corpo.olhar.x + era.y * corpo.olhar.y);
+          if (Math.abs(g) > 0.003) { if (sinal && Math.sign(g) !== sinal) trocas++; sinal = Math.sign(g); }
+          era = corpo.olhar;
+        }
+        expect(trocas, `${como}: vai e vem`).toBeLessThan(20);
+        if (graus === 180) expect(!!corpo.golpes.preso, `${como}: soltou`).toBe(true);
+      }
+    }
+  });
+
+  it.each([23, 41, 61, 73])('pelo caminho que faz a volta, ele chega ao fim, sem ir e voltar; semente %i', (s) => {
+    for (const graus of [120, 150, 180]) {
+      const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA * 1.9, MAXIMO * 0.9), { relevo: 0, parte: [0.02, 0.06] }), { corpo } = p;
+      for (let i = 0; i < 25; i++) p.quadro();
+      expect(corpo.golpes.arrasta).toBe(true);
+      const atras = (): number => Math.atan2(-corpo.golpes.reboque!.y, -corpo.golpes.reboque!.x);
+      for (let i = 0; i < 30; i++) p.quadro(atras());
+      const g = atras() + (graus * Math.PI) / 180, de = { ...corpo.pos }, u = [[0, 0], [3, 0], [3.7, 0.4], [4, 1], [3.7, 1.6], [3, 2], [0, 2]].map(([a, b]) => ({ x: de.x + 32 * (a * Math.cos(g) - b * Math.sin(g)), y: de.y + 32 * (a * Math.sin(g) + b * Math.cos(g)) }));
+      p.m.comandos.seguir(u);
+      let era = corpo.olhar, sinal = 0, trocas = 0;
+      for (let i = 0; i < 1500 && corpo.emRota(); i++) {
+        p.quadro(null);
+        const d = Math.atan2(era.x * corpo.olhar.y - era.y * corpo.olhar.x, era.x * corpo.olhar.x + era.y * corpo.olhar.y);
+        if (Math.abs(d) > 0.003) { if (sinal && Math.sign(d) !== sinal) trocas++; sinal = Math.sign(d); }
+        era = corpo.olhar;
+      }
+      expect(!!corpo.golpes.preso, `${graus}`).toBe(true);
+      expect(trocas, `${graus}: vai e vem`).toBeLessThan(12);
+      expect(Math.hypot(corpo.pos.x - u[6].x, corpo.pos.y - u[6].y) / 32, `${graus}: falta (m)`).toBeLessThan(0.35);
+    }
+  });
+
   it('pela ponta, arrasta o que pelo meio só puxaria: ela sobe com a boca, sem salto nem vão', () => {
     let pelaPonta = 0;
     for (let s = 1; s <= 14; s++) {

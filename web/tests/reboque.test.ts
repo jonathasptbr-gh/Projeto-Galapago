@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { golpesDe } from '../src/sim/golpes';
-import { rebocar, virarSemCruzar } from '../src/sim/reboque';
+import { Manobra, rebocar, virarSemCruzar } from '../src/sim/reboque';
 import { Rng } from '../src/sim/rng';
 import { centroDoTronco, naVara, pontaNoChao, varaDe, type Vara } from '../src/sim/tronco_levado';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
@@ -81,6 +81,58 @@ describe('o corpo', () => {
   it('sem vara, vira pelo lado mais curto; e quem começa em cima dela sai dali', () => {
     expect(virarSemCruzar({ x: 1, y: 0 }, { x: 0, y: -1 }, 0.1, null, 0.4, 1).y).toBeCloseTo(-Math.sin(0.1), 9);
     expect(Math.abs(virarSemCruzar({ x: 1, y: 0 }, { x: 1, y: 0 }, 0.1, { x: -1, y: 0 }, 0.4, 1).y)).toBeCloseTo(Math.sin(0.4), 9);
+  });
+});
+
+describe('a manobra de quem arrasta de costas', () => {
+  const FOLGA = Math.PI / 4, RECUA = 2.1, NA_ROTA = 1, volta = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+  /** Vira ele por `n` quadros, com o rumo em `q(i)`; recuando, a vara gira `gira` e leva os dois. Devolve os sentidos do giro e onde parou. */
+  const fazer = (m: Manobra, a0: number, rumo: (i: number) => number, { folga = FOLGA, recua = RECUA, caminho = false, gira = 0, n = 400, preso = false } = {}): { trocas: number; a: number; fez: string[] } => {
+    let a = a0, trocas = 0, era = 0, andou = 0;
+    const fez: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const q = volta(rumo(i) + andou);
+      let falta = m.virar(a, q, folga, recua, caminho);
+      if (preso && (m.faz === 'recua' || m.faz === 'encostado')) falta = m.falhou(a, q, folga, recua, caminho, true);
+      const g = Math.max(-0.05, Math.min(0.05, falta)), puxa = m.faz === 'recua' || m.faz === 'encostado' ? gira * Math.sign(a) : 0;
+      if (Math.abs(g) > 1e-3) { if (era && Math.sign(g) !== era) trocas++; era = Math.sign(g); }
+      if (fez[fez.length - 1] !== String(m.faz)) fez.push(String(m.faz));
+      a = volta(a + g + puxa);
+      andou += puxa;
+    }
+    return { trocas, a, fez };
+  };
+  it('recuar que falha vira volta, e a volta vai até o outro lado: não desfaz um pelo outro', () => {
+    for (const lado of [1, -1]) for (const q of [0.2, 0.5, 0.9]) {
+      const f = fazer(new Manobra(), lado * 1.2, () => -lado * q, { preso: true });
+      expect(f.fez.slice(0, 1), `${q}`).toEqual(['volta']);
+      expect(f.trocas, `${q}`).toBe(0);
+      expect(Math.sign(f.a)).toBe(-lado);
+      expect(Math.abs(f.a)).toBeCloseTo(Math.max(FOLGA, q), 1);
+    }
+  });
+  it('a volta começada aguenta o rumo que treme em cima do limite', () => {
+    for (const lado of [1, -1]) {
+      const limite = RECUA - FOLGA, f = fazer(new Manobra(), lado * 1.2, (i) => -lado * (limite + (i % 2 ? 0.05 : -0.04) + (i ? 0 : 0.1)), { n: 70 });
+      expect(f.fez).toEqual(['volta']);
+      expect(f.trocas).toBe(0);
+    }
+  });
+  it('recuando, o rumo que passa do limite em que ele começaria pela volta o faz dar a volta; o que só cruza a vara, não', () => {
+    const perto = fazer(new Manobra(), -1, (i) => Math.min(0.9, -0.3 + i * 0.03)), longe = fazer(new Manobra(), -1, (i) => Math.min(2, -0.3 + i * 0.03));
+    expect(perto.fez).toEqual(['recua']);
+    expect(longe.fez.slice(0, 2)).toEqual(['recua', 'volta']);
+  });
+  it('no caminho, recuar com o rumo fugindo não rende, e ele dá a volta; com a vara girando, segue recuando', () => {
+    expect(fazer(new Manobra(), -1, (i) => 0.05 + i * 0.01, { caminho: true, recua: NA_ROTA + FOLGA, n: 60 }).fez).toEqual(['recua', 'volta']);
+    expect(fazer(new Manobra(), -1, () => 0.15, { caminho: true, recua: NA_ROTA, gira: 0.01 }).fez).toEqual(['recua', 'null']);
+  });
+  it('a vara puxada em linha não gira: o passo entorta para o lado do rumo; de lado, sai reto', () => {
+    for (const lado of [1, -1]) {
+      expect(Math.sign(Manobra.torto(lado * 1.8, lado * 0.3, lado * 1.7))).toBe(-lado);
+      expect(Manobra.torto(lado * 1.8, lado * 0.3, -lado * 0.5)).toBe(0);
+      expect(Manobra.torto(lado * 0.8, lado * 0.1, 0)).toBe(0);
+    }
   });
 });
 

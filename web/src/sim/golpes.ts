@@ -370,7 +370,7 @@ export class Golpes {
     this.pesado = null;
     a.prender(pega, arrasta);
     this.preso = a;
-    this.presoS = this.estica = this.esticaS = 0;
+    this.presoS = this.estica = this.esticaS = this.sobra.x = this.sobra.y = 0;
     this.braco = arrasta ? Math.hypot(pega.x - ela.x, pega.z - ela.z) : 0;
     this.deixaS = arrasta ? 0 : ERGUE_S;
     pega.firme = 1;

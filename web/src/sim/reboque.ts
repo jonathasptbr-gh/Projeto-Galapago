@@ -70,7 +70,7 @@ export class Manobra {
     if (this.faz === 'recua' || this.faz === 'encostado') {
       const falta = a * q < 0 ? Math.abs(q) : 0;
       // (o caminho que faz a curva leva o rumo embora mais depressa que a vara gira; o comando que gira, não: ele volta a pedir)
-      if (caminho && falta > Math.max(this.perto, NAO_RENDE) + NAO_RENDE) return this.darAVolta(a, q, folga, recua, caminho);
+      if ((caminho && falta > Math.max(this.perto, NAO_RENDE) + NAO_RENDE) || falta > recua - folga + VOLTA_ATRAS) return this.darAVolta(a, q, folga, recua, caminho);
       this.perto = Math.min(this.perto, falta);
     }
     return this.faz ? dele * folga - a : Math.atan2(Math.sin(q - a), Math.cos(q - a));
