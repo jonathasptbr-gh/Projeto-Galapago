@@ -22,7 +22,7 @@ describe('o peso', () => {
       expect(pesoDoTronco(tronco(r, m, 0.7 * s))).toBeLessThan(LEVA);
       expect(pesoDoTronco(tronco(r, m, 1.15 * s))).toBeGreaterThan(LEVA);
     }
-    for (const m of [`${PREFIXO_RECENTE}_0`, FORMA_CORTADA]) expect(pesoNaBoca(tronco(r, m, 0.65))).toBeGreaterThan(MAXIMO);
+    for (const m of [`${PREFIXO_RECENTE}_0`, FORMA_CORTADA]) expect(pesoNaBoca(tronco(r, m, 0.65), 0)).toBeGreaterThan(MAXIMO);
   });
   it('dobrar o tamanho pesa oito vezes', () => {
     const r = new Rng(2), a = tronco(r);

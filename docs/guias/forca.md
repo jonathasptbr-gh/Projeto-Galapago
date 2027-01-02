@@ -2,7 +2,7 @@
 
 O que um animal empurra, derruba, atira e não move, sem elemento (operador). É capacidade dele, nos dados; hoje só o bisão a tem. O golpe em si está nos [golpes](golpes.md); o lobo, que agarra, também.
 
-Arquivos: `sim/empurrao.ts`, `sim/corpo_forca.ts`
+Arquivos: `sim/empurrao.ts`, `sim/peso_sentido.ts`, `sim/corpo_forca.ts`
 
 Os números são as medidas `empurra`, `firma` e `sobe_no_baixo` do animal, em [`corpos.json`](fauna.md#o-corpo-de-cada-animal), e o bloco dele em [`golpes.json`](golpes.md#regra-e-dados).
 
@@ -10,7 +10,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 ## O que sai da frente
 
-- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
+- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa [menos](#o-peso-sentido) ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
 - **A [pedra solta](pedras.md)** de `pedra_kg`: arrasta a chata e rola a redonda, reto para a frente enquanto ela está na largura da testa (`reta`).
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
@@ -20,6 +20,15 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 - **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco.
 
 **Conferir:** testes `forca_bisao`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).
+
+## O peso sentido
+
+O que é comprido pesa pelo ponto em que se pega, com a outra ponta no chão ([`peso_sentido.ts`](../../web/src/sim/peso_sentido.ts), operador): no centro de massa, tudo; nas pontas, perto da metade, e as duas somam o todo. É uma conta só, para a boca do lobo, o empurrão e a cabeçada do bisão. A pedra pesa inteira.
+
+- **O centro de massa** sai do fuste desenhado (`centroDoTronco`): a ponta grossa pesa mais que a fina; a copa o puxa para ela, e as raízes, para o pé.
+- **Na cabeçada,** é a velocidade do ponto batido que sai dessa conta; a coisa anda e gira o que lhe cabe.
+
+**Conferir:** teste `peso_sentido`.
 
 ## O que cai e o que o para
 

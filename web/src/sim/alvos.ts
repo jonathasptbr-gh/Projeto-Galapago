@@ -105,6 +105,7 @@ export interface AlvoDeGolpe {
   /** O ponto dele mais perto de quem procura. */
   readonly pos: Vec2;
   readonly raio: number;
+  /** O que pesa a quem o pega em `pos`: o comprido, menos pela ponta. */
   readonly kg: number;
   /** Quanto está acima do chão (m). */
   readonly alto: number;

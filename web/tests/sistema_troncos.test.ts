@@ -8,7 +8,7 @@ import { chaveDe, type CaidaDoPlano } from '../src/sim/corte';
 import { floraTipada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { Golpes, golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
-import { FICAM } from '../src/sim/tronco_levado';
+import { FICAM, pesoDoTronco } from '../src/sim/tronco_levado';
 import type { Levados } from '../src/mundo_chunks';
 import { criarTroncos } from '../src/sistemas/troncos';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
@@ -166,6 +166,27 @@ describe('o tronco levado', () => {
     a.prender();
     expect(j.puxar(a, boca, rumo, 6)).toBe(true);
     expect(Math.hypot(boca.x - it0.x, boca.z - it0.z)).toBeGreaterThan(5);
+  });
+
+  it.each(SEMENTES)('o mesmo tronco: pela ponta ele leva, com a outra no chão, e pelo meio, só arrasta; semente %i', (s) => {
+    const r = new Rng(s), it0 = { ...tronco(r), malha: 'Troncos_caidos_1' }, k = Math.cbrt((LEVA * 1.45) / pesoDoTronco(it0)), it1 = { ...it0, escala: it0.escala.map((e) => e * k) as unknown as CaidaDoPlano['escala'] }, { dx, dz, L } = eixoDaCaida(it1);
+    for (const parte of [0.01, 0.42, 0.99]) {
+      const j = jogoCom([it1]), boca = { x: it1.x + dx * L * parte, z: it1.z + dz * L * parte }, a = j.alvo(boca.x, boca.z, 0.3)!, meio = parte === 0.42;
+      expect(a.kg > LEVA, `${parte}`).toBe(meio);
+      expect(a.kg).toBeLessThan(MAXIMO);
+      a.prender({ ...boca, y: 0.1 }, meio);
+      const caixa = (em: number): number => { const p = new THREE.Vector3(it1.x + dx * L * em, it1.y, it1.z + dz * L * em); return p.applyMatrix4(j.grupo()!.matrixWorld).y - it1.y; };
+      for (let n = 0; n < 60; n++) { j.troncos.passo(q); a.levar(boca, 0.5, 1); }
+      j.grupo()!.updateMatrixWorld(true);
+      // O peso é o do lugar mordido enquanto está na boca.
+      expect(a.kg > LEVA).toBe(meio);
+      const [raiz, ponta] = [caixa(0), caixa(1)];
+      if (meio) expect(Math.abs(raiz) + Math.abs(ponta)).toBeLessThan(0.1);
+      else {
+        expect(parte < 0.5 ? raiz : ponta).toBeGreaterThan(0.15);
+        expect(Math.abs(parte < 0.5 ? ponta : raiz)).toBeLessThan(0.05);
+      }
+    }
   });
 
   it.each(SEMENTES)('o pesado cede e volta, e nada muda no mapa; semente %i', (s) => {

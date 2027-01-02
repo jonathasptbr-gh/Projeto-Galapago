@@ -1,7 +1,8 @@
 /**
  * O QUE O CORPO EMPURRA (docs/guias/forca.md): uma coisa solta no chão, vista de cima como uma vara com raio. Ela anda e gira
- * pelo ponto em que o corpo encosta: pelo meio vai inteira; pela ponta, gira, e pesa menos. Lógica pura, em metros e quilos.
+ * pelo ponto em que o corpo encosta: pelo meio vai inteira; pela ponta, gira, e pesa menos (`peso_sentido`). Lógica pura, em metros e quilos.
  */
+import { pesoSentido } from './peso_sentido';
 import { clamp01 } from './rng';
 import type { Vara } from './tronco_levado';
 
@@ -28,6 +29,8 @@ export interface Solta {
   vara: Vara;
   readonly raio: number;
   readonly kg: number;
+  /** O centro de massa (m da raiz); sem ele, o meio. */
+  readonly centro?: number;
   /** As raízes de pé, atravessadas no pé da vara: onde ao longo dela, meio comprimento e raio (m). */
   readonly raizes?: { readonly x: number; readonly meio: number; readonly raio: number };
   vx: number;
@@ -59,15 +62,15 @@ export function andada(v: Vara, ax: number, az: number, a: number): Vara {
   return { x: m.x + ax - (dx * v.L) / (2 * l), z: m.z + az - (dz * v.L) / (2 * l), dx: dx / l, dz: dz / l, L: v.L };
 }
 
-/** Onde um círculo do corpo toca a coisa: quanto entrou nela (m), o rumo dele para ela e o braço até o meio dela (m, com sinal). */
-interface Toque { fundo: number; nx: number; nz: number; braco: number }
+/** Onde um círculo do corpo toca a coisa: quanto entrou nela (m), o rumo dele para ela, o braço até o meio dela (m, com sinal) e o ponto tocado. */
+interface Toque { fundo: number; nx: number; nz: number; braco: number; x: number; z: number }
 function tocarEm(ax: number, az: number, bx: number, bz: number, raio: number, m: Ponto, p: Ponto, r: number, melhor: Toque | null): Toque | null {
   const ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz, t = l2 > 1e-12 ? clamp01(((p.x - ax) * ux + (p.z - az) * uz) / l2) : 0;
   const qx = ax + ux * t, qz = az + uz * t, d = Math.hypot(qx - p.x, qz - p.z), fundo = r + raio - d;
   if (fundo <= (melhor?.fundo ?? 0)) return melhor;
   // Com o meio dele em cima do eixo, sai para o lado do meio dela.
   const nx = d > 1e-6 ? (qx - p.x) / d : -uz / Math.sqrt(l2 || 1), nz = d > 1e-6 ? (qz - p.z) / d : ux / Math.sqrt(l2 || 1);
-  return { fundo, nx, nz, braco: (qx - m.x) * nz - (qz - m.z) * nx };
+  return { fundo, nx, nz, braco: (qx - m.x) * nz - (qz - m.z) * nx, x: qx, z: qz };
 }
 function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | null {
   const { vara: v, raio, raizes: r } = s, m = meioDe(v), frente = quem.encosta_m - quem.meia_m, testa = { x: p.x + rumo.x * frente, z: p.z + rumo.z * frente };
@@ -76,7 +79,7 @@ function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | 
     const ox = m.x - p.x, oz = m.z - p.z;
     if (ox * rumo.x + oz * rumo.z > DIANTE_DA_TESTA * Math.hypot(ox, oz) && Math.abs(ox * rumo.z - oz * rumo.x) < quem.meia_m) {
       const fundo = s.reta(m, testa, quem.meia_m, rumo);
-      return fundo > 0 ? { fundo, nx: rumo.x, nz: rumo.z, braco: 0 } : null;
+      return fundo > 0 ? { fundo, nx: rumo.x, nz: rumo.z, braco: 0, x: m.x, z: m.z } : null;
     }
   }
   for (const c of [testa, p]) {
@@ -85,8 +88,8 @@ function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | 
   }
   return melhor;
 }
-/** O quanto ela pesa (kg) a quem a empurra com este braço: na ponta, um quarto. */
-export const pesoNoBraco = (s: Solta, braco: number): number => s.kg / (1 + (braco * braco) / giroDe(s));
+/** O quanto ela pesa (kg) a quem a empurra neste ponto. */
+export const pesoNoPonto = ({ kg, vara: v, centro }: Solta, p: Ponto): number => pesoSentido(kg, v.L, centro ?? v.L / 2, (p.x - v.x) * v.dx + (p.z - v.z) * v.dz);
 /** O que resta do passo de quem empurra este peso. */
 export const passoCom = (quem: DadosDoEmpurrao, kg: number, corre: boolean): number => Math.max(quem.minimo, 1 / (1 + kg / quem.meio_kg[corre ? 'corre' : 'anda']));
 
@@ -107,7 +110,7 @@ export function empurrar(s: Solta, quem: DadosDoEmpurrao, de: Ponto, ate: Ponto,
   let { x, z } = ate, preso = false;
   const antes = s.vara, anda = (x - de.x) * t.nx + (z - de.z) * t.nz;
   if (anda > 0) {
-    const perde = anda * (1 - passoCom(quem, pesoNoBraco(s, t.braco), corre));
+    const perde = anda * (1 - passoCom(quem, pesoNoPonto(s, t), corre));
     x -= t.nx * perde;
     z -= t.nz * perde;
   }
@@ -139,7 +142,9 @@ export function empurrar(s: Solta, quem: DadosDoEmpurrao, de: Ponto, ate: Ponto,
 
 /** Um golpe de quem pesa `kg`, a `forca` (m/s), no ponto `em` dela, para `dir` (unitário): a leve sai na velocidade dele, a pesada mal anda. */
 export function golpear(s: Solta, em: Ponto, dir: Ponto, forca: number, kg: number): void {
-  const m = meioDe(s.vara), braco = (em.x - m.x) * dir.z - (em.z - m.z) * dir.x, pesa = pesoNoBraco(s, braco), j = ((forca * kg) / (kg + pesa)) * pesa;
+  const m = meioDe(s.vara), braco = (em.x - m.x) * dir.z - (em.z - m.z) * dir.x, 
+    // O ponto sai nesta velocidade, e a coisa anda e gira o que lhe cabe para isso.
+    vai = (forca * kg) / (kg + pesoNoPonto(s, em)), j = (vai * s.kg) / (1 + (braco * braco) / giroDe(s));
   s.vx += (dir.x * j) / s.kg;
   s.vz += (dir.z * j) / s.kg;
   s.w += (j * braco) / (s.kg * giroDe(s));
