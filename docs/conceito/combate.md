@@ -20,6 +20,16 @@ A luta é o motor para voltar ao jogo. O marcado como proposta espera o operador
 - **Na toca, deitar é dormir;** fora dela, é só descanso. Proposta: cada animal se abaixa do seu jeito (o lobo agacha, a cobra se enrola, a garça fica imóvel).
 - **Etapas** (divisão do agente): poses e andar abaixado, na E6b (o lobo só tem o clipe `Idle_2_HeadLow`); o quanto os bichos notam, na E6c, a partir de `escondidaAgora`; o combate, na LU1.
 
+## Força de cada animal (decidido pelo operador)
+
+Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chão não sai.
+
+- **Bisão:** só empurra, andando (devagar) e correndo (com força). Move qualquer árvore caída; a de tamanho máximo, mais devagar ou uma ponta de cada vez.
+  - **Não desvia de quase nada:** correndo, derruba árvore pequena em pé e empurra o objeto médio; no grande demais ele bate, e tudo treme. Sobe no que é mais baixo que as pernas dele.
+- **Lobo:** agarra. Leva ou empurra o que é mais ou menos do tamanho dele; puxa até duas vezes o próprio tamanho, como árvore pequena.
+- **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
+- **Cobra:** não arrasta nem empurra. Com dois toques se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
+
 ## Motivo do conflito
 
 A luta vem de um desequilíbrio, e afastar ou acalmar basta ([perigo e combate](nucleo.md#perigo-e-combate-decidido-pelo-operador)). Propostas:
