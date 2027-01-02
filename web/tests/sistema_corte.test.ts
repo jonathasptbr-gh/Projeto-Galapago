@@ -14,8 +14,9 @@ import { naFaixa, sairDeLado, type Faixa, type Quem, type Vao } from '../src/sim
 import { Rng } from '../src/sim/rng';
 import type { FormaCaida } from '../src/sim/caidas';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDe, raioDoTroncoEmPe, type ColisorMundo } from '../src/sim/contato';
-import { medidasDe } from '../src/sim/animal';
+import { medidasDe, type Animal } from '../src/sim/animal';
 import { Corpo, type Defs } from '../src/sim/corpo';
+import { golpesDe } from '../src/sim/golpes';
 import { quandoGira, type Golpe, type Queda } from '../src/sim/corte';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { arvoreDesenhada, floraTipada, medidaCortada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
@@ -55,21 +56,21 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
     return h;
   };
   const apoio = { sobe: 0 }, palco = new THREE.Scene(), pedras: ColisorMundo[] = [], sustos: unknown[] = [], funda = { em: (_x: number, _z: number): boolean => false }, embaixo = { abrir: (_v: Vao): void => {}, ela: (_v: Vao): boolean => false }, tiradas: string[] = [], semCopa: string[] = [], batidas: unknown[] = [], queimadas = new Set<string>(), cortadas = { formas: [] as readonly FormaCaida[], colisores: [] as readonly ColisorMundo[], naAgua: [] as Cortadas['naAgua'], rocado: (_x: number, _z: number): boolean => false };
-  const janela = { mapa, mundo: { bloqueio: () => '', celulaDe: () => null, falesiaEm: () => false } }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
+  const janela = { mapa, mundo: { bloqueio: () => '', celulaDe: () => null, falesiaEm: () => false, andavel: () => true } }, lugar = (a: { x: number; z: number }): string => `${a.x},${a.z}`;
   const cena = {
     vegetacao: { ...veg, arvores: [...veg.arvores] }, colisoresCorpo: () => pedras, troncos: () => [],
     porCortadas: (novas: Cortadas) => void Object.assign(cortadas, novas),
     montarFlora: (itens: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(itens.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const elemento = { ligado: true, ativo(): boolean { return this.ligado; } };
-  const corpo = { x: 0, y: 0 }, corte = criarCorte({
+  const corpo = { x: 0, y: 0 }, quem = { pos: corpo, olhar: { x: 1, y: 0 }, animal: 'lobo' as Animal }, corte = criarCorte({
     palco, cena, janela, mudancas: { cortesDoSave: () => save }, vento: { bater: (...a: unknown[]) => void batidas.push(a) }, fogo: { derrubou: (a: ArvoreMapa) => void semCopa.push(lugar(a)), semCopa: (a: ArvoreMapa) => queimadas.has(lugar(a)) },
-    chao: { leito, doCorpo: (px: number, pz: number) => leito(px, pz) + apoio.sobe, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
+    chao: { leito, doCorpo: (px: number, pz: number) => leito(px, pz) + apoio.sobe, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, fundura: () => 0, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
     fauna: { abalar: (...a: unknown[]) => void sustos.push(a), abrirCaminho: (v: Vao) => embaixo.abrir(v) }, tempo: { estado: () => ({ posicaoEstacao: 1.5, estacao: 1, fracaoEstacao: 0.5 }) },
     elemento,
-    criatura: { corpo: { pos: corpo, olhar: { x: 1, y: 0 } }, abrirCaminho: (v: Vao) => embaixo.ela(v) },
+    criatura: { corpo: quem, abrirCaminho: (v: Vao) => embaixo.ela(v) },
   } as unknown as Jogo);
-  return { corpo, corte, elemento, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
+  return { corpo, quem, corte, elemento, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
 }
 type Cena = ReturnType<typeof jogoEm>;
 /** Uma adulta longe da borda e das outras; `torta`: a que o plano desenha curva. */
@@ -591,6 +592,22 @@ it('o golpe do teste sai à frente dela, corta o mato e deixa a pedra; várias �
   for (let n = 0; n < 600 && (caindo(j).length || j.cortadas.formas.length < 3); n++) j.corte.passo(q);
   expect(j.corte.derrubadas()).toHaveLength(3);
   expect(j.cortadas.formas).toHaveLength(3);
+});
+
+// O botão de ⚙ dos golpes: a pequena, a média e a grande são na medida de quem joga, e ela aparece virada para a árvore.
+it.each(JANELAS_4_SEMENTES)('o teste acha a pequena, a média e a grande na medida do animal; semente %i, janela %i,%i', (s, x, z) => {
+  const j = jogoEm(s, x, z), { leva_kg, maximo_kg } = golpesDe('lobo').carrega!, kg = (n: number): number => j.corte.testes.aoLado(x + 40, z + 40, n)?.kg ?? NaN;
+  const dele = [0, 1, 2].map(kg);
+  // O peso inteiro nunca é menor que o sentido pelo pé.
+  expect(dele[2]).toBeGreaterThan(maximo_kg);
+  expect(dele[1]).toBeGreaterThan(leva_kg);
+  expect(dele[0]).toBeLessThan(dele[1]);
+  const t = j.corte.testes.aoLado(x + 40, z + 40, 1)!, d = Math.hypot(t.a.x - t.x, t.a.z - t.z);
+  expect((t.olha.x * (t.a.x - t.x) + t.olha.y * (t.a.z - t.z)) / d).toBeCloseTo(1, 5);
+  j.corte.derrubar(t.a, t.olha.x, t.olha.y);
+  expect(j.corte.passo(q)).toBe(true);
+  j.quem.animal = 'bisao';
+  expect(kg(1)).toBeGreaterThan(dele[1]);
 });
 
 describe.each(JANELAS_4_SEMENTES)('o bote corta: semente %i, janela %i,%i', (s, x, z) => {

@@ -34,7 +34,7 @@ const QUINA_M = 0.04, LONGE_M = 5;
 /** Na boca, o chão embaixo dela passa do de quem a leva no máximo isto (m). */
 const SOBE_COM_ELA_M = 0.8;
 /** Solta, fica ao menos a isto (m) do paredão, olhado em volta. */
-const RENTE_M = 0.1, EM_VOLTA = Array.from({ length: 8 }, (_, k): readonly [number, number] => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
+const RENTE_M = 0.1, EM_VOLTA: Readonly<ReadonlyArray<readonly [number, number]>> = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** Solta há isto (s) sem o meio andar isto (m), fica, mesmo que ainda balance. */
 const BALANCA_S = 1.5, BALANCA_M = 0.03;
 /** O meio do corpo de quem joga, para a pedra que rola sozinha (m). */
