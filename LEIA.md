@@ -13,3 +13,5 @@ Filmado do jogo, no Natural, semente 7 (a árvore grande, semente 1), a 15 quadr
 | `firma` | dois toques parado: patas abertas, corpo baixo; no meio ele leva um golpe de teste e não sai do lugar |
 
 A água azul atrás dele é o rastro da corrida, que já existia.
+
+Em `tiras/`, quadros seguidos (60 por segundo) da batida: `cabecada_tronco` (o golpe é o 4º), `cabecada_bicho` (o 3º) e `tronco_corre` (o 3º).
