@@ -59,7 +59,8 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
 - **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): o animal liberado espera no recanto. O progresso não muda o corpo de quem observa.
   - **A silhueta do animal observado** (decidido pelo operador) aparece acima do jogador, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
-- **O corpo do jogador é sempre albino** (decidido pelo operador), no Anuaf e em todos os animais: só o elemento lhe dá cor. Branco de verdade, quase sem rosa, com olhos e focinho marcados, para se ler na neve. O selvagem da mesma espécie tem a cor natural; a garça selvagem é cinza-azulada.
+- **O corpo do jogador é sempre albino** (decidido pelo operador), no Anuaf e em todos os animais: só o elemento lhe dá cor e, no Anuaf, o chão que ele copia (operador). 
+  Branco de verdade, quase sem rosa, com olhos e focinho marcados, para se ler na neve. O selvagem tem a cor natural; a garça, cinza-azulada.
 - **Quem não se copia aparece menos** (decidido pelo operador): peixe, ave pequena e microfauna em cores próximas às do lugar; os que se copiam contrastam com ele.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
