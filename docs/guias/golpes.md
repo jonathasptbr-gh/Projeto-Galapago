@@ -17,15 +17,15 @@ O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca e
 - **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
 - **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `maximo_kg`, [puxa sem levar](#o-pesado-demais).
 - **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
-- **Correndo,** ele não derruba ninguém (operador); `corrida` fica pronta para outro animal.
-- **Anuaf, cobra, garça e bisão** ainda não golpeiam: o toque não faz nada.
+- **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba (operador).
+- **Cobra, garça e bisão** ainda não golpeiam: o toque não faz nada.
 - **O tiro** não se usa no jogo comum: volta ao toque por ⚙ › MEDIÇÃO E TESTES › **TOQUE**, até os elementos.
 
 **Golpe novo:**
 
 1. O bloco do animal em `golpes.json`: `toque`, `corrida` e `bote`, cada um só se ele tiver. Mesma forma, outros números: acaba aqui.
 2. A pose, com o nome de `toque.pose`, na peça do animal (`corpos/`), lida de `corpo.golpes.pose` e somada ao andar. Se ele segura, a peça diz onde fica a boca (`Ator.boca`).
-3. Efeito que não é segurar nem derrubar: um valor novo em `faz`, resolvido em `Golpes.acertar`, e o que o alvo sofre, em `AlvoDeGolpe`.
+3. Efeito que não é segurar nem derrubar: um valor novo em `faz`, resolvido em `Golpes.acertar`, e o que o alvo sofre, em `AlvoDeGolpe`. Sem alvo (`GestoDoToque`), o golpe só avisa, e outro sistema faz.
 4. Alvo de outro tipo: uma lista a mais em `cada`, no sistema.
 5. Testes em várias sementes, como em `golpes.test.ts`.
 

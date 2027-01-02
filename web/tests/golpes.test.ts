@@ -8,7 +8,7 @@ import type { AlvoDeGolpe } from '../src/sim/alvos';
 import type { Animal } from '../src/sim/animal';
 import { CenarioVivo, type MundoCena } from '../src/sim/cenario_vivo';
 import { AlvoBicho, defsDoBicho, passagem, passoDoGolpeado, type Atingido, type Barra } from '../src/sim/golpeado';
-import { Golpes, golpesDe, type QuemGolpeia } from '../src/sim/golpes';
+import { Golpes, golpesDe, type GolpeDoToque, type QuemGolpeia } from '../src/sim/golpes';
 import { criarJoystick } from '../src/sim/joystick';
 import { Microfauna, novoBicho, type Bicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { Rng } from '../src/sim/rng';
@@ -16,7 +16,7 @@ import { v2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
 const SEMENTES = [1, 7, 23, 42, 99, 314];
-const LOBO = golpesDe('lobo'), MORDIDA = LOBO.toque!, CORRIDA = { ...LOBO.bote!, alcance_m: 0.35, alto_m: 0.9 };
+const LOBO = golpesDe('lobo'), MORDIDA = LOBO.toque as GolpeDoToque, CORRIDA = { ...LOBO.bote!, alcance_m: 0.35, alto_m: 0.9 };
 /** Quem derruba correndo: no jogo, ninguém ainda; aqui, os dados do bote em quem não golpeia. */
 Object.assign(golpesDe('bisao'), { corrida: CORRIDA });
 const LIVRE: Barra = () => false;
@@ -158,7 +158,7 @@ describe('o toque', () => {
   });
 
   it('o animal sem golpe não faz nada: nem pose, nem evento, nem esbarrão', () => {
-    for (const animal of ['bola', 'cobra', 'garca'] as const) {
+    for (const animal of ['cobra', 'garca'] as const) {
       const c = new Campo([new Solto(0.8, 0)], animal);
       c.ela.corre = c.ela.bote = true;
       expect(c.tocar()).toBe('recusado: sem golpe');

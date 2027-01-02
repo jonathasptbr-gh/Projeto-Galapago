@@ -7,7 +7,7 @@ import { mul, ponto, soma, sub, unit, type V3 } from '../sim/v3';
 import { TAU } from '../sim/vec';
 import { bola, casca, dosDoisLados, type Molde, type Preso } from './molde';
 import { acaso, pelagem, type Couro, type Fio } from './pelo';
-import { onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
+import { misturarPoses, onda, porChaves, type Marcha, type NomePose, type Pose } from './pose';
 import type { Forma, Momento } from './forma';
 
 const R = 0.36, C: V3 = [0, R, 0];
@@ -146,9 +146,13 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
   }
 }
 
+/** Copiando o chão, ela se achata nele de orelhas baixas, onde quer que o pulinho a tenha. */
+const copia = (p: Pose, quanto: number): Pose => ({ ...misturarPoses(p, CARGA, 0.8 * smoothstep(0, 1, quanto)), raiz: p.raiz });
+
 export const BOLA = {
   juntas: { raiz: { pai: null, em: [0, 0, 0] }, corpo: { pai: 'raiz', em: C }, base: { pai: 'corpo', em: [0, 0, 0] }, orelhaE: { pai: 'corpo', em: [0.2, 0.61, 0.12] }, orelhaD: { pai: 'corpo', em: [-0.2, 0.61, 0.12] } },
   molde, pose, rola: true,
+  golpe: (p, qual, quanto) => (qual === 'copia' ? copia(p, quanto) : p),
   // Rolando ela não deixa o chão; pulando, está nele no começo e no fim do ciclo.
   noChao: (nome, f, { apoio }) => nome === 'correr' || f <= apoio / 2 || f >= 1 - apoio / 2,
 } as const satisfies Forma;

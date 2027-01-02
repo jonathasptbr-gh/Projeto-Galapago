@@ -6,6 +6,7 @@ import { E, F } from '../registro_desempenho';
 import type { Marcas, Nascimento } from '../nucleo';
 import { criarCaminho } from './caminho';
 import { criarCamera } from './camera';
+import { criarCamuflagem } from './camuflagem';
 import { criarChama } from './chama';
 import { criarChao } from './chao';
 import { criarCorte } from './corte';
@@ -36,12 +37,13 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const corte = criarCorte(jogo);
   const troncos = criarTroncos(jogo);
   const golpes = criarGolpes(jogo);
+  const camuflagem = criarCamuflagem(jogo);
   const noAr = criarNoAr(jogo);
   const terraSolta = criarTerraSolta(jogo);
   const chama = criarChama(jogo);
-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, noAr, terraSolta };
+  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, camuflagem, noAr, terraSolta };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, golpes, noAr, terraSolta, chama];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, golpes, camuflagem, noAr, terraSolta, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -68,6 +70,8 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     // Antes dos bichos: quem ela derruba já cai neste quadro, e o que leva na boca vai com ela.
     golpes.passo(q, fatos);
     troncos.passo(q);
+    // Depois do toque que copia e antes dos bichos: eles já a percebem como está.
+    camuflagem.passo(q, fatos);
     etapa(E.vida_eventos);
     r.fauna.micro(q, fatos);
     etapa(E.vida_micro);

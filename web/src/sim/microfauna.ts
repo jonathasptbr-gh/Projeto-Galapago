@@ -35,6 +35,7 @@ import type { CorpoNoFogo } from './queimadura';
 import type { AlvoDeGolpe } from './alvos';
 import { AlvoBicho, camaDe, caminhoLivreAte, defsDoBicho, passagem, passoDoGolpeado, saidaLivre, type Barra, type Golpeado, type VisitaCaido, type Passa } from './golpeado';
 import { MIUDO, sairDeLado, type Vao } from './baque';
+import { percebeA, type Percebido } from './percepcao';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -190,7 +191,7 @@ export const LAMA_SAPO = 0.5;
 export const LAMA_SAPO_FOLGA = 0.7;
 
 /** A criatura neste quadro (m, mundo). */
-export interface JogadorMicro {
+export interface JogadorMicro extends Percebido {
   x: number;
   z: number;
   /** Andando ou correndo (não parada). */
@@ -946,9 +947,9 @@ export class Microfauna {
         }
         // O susto: ela chega perto andando (parada, ou no ar do bote, não assusta). R18c: quem
         // ainda desconfia (longe de casa) assusta um pouco antes.
-        const susto = d.susto_m * (b.fora ? 1.3 : 1) * (b.esp === 'peixe' ? this.temperamento(b).susto : 1);
+        const susto = percebeA(j, d.susto_m) * (b.fora ? 1.3 : 1) * (b.esp === 'peixe' ? this.temperamento(b).susto : 1);
         if (b.esp === 'peixe') b.desviaS -= dt;
-        if (d.captura !== 'passar' && !(b.esp === 'peixe' && b.desviaS > 0) && dist < susto && !j.noAr && (j.movendo || dist < 1.2)) {
+        if (d.captura !== 'passar' && !(b.esp === 'peixe' && b.desviaS > 0) && dist < susto && !j.noAr && (j.movendo || dist < percebeA(j, 1.2))) {
           if (b.esp === 'passaro') this.voar(b, j.x, j.z, m);
           else {
             if (b.esp === 'peixe') this.assustarPeixe(b);
@@ -1015,7 +1016,7 @@ export class Microfauna {
       // Escondido: volta depois de `seguro_s` seguros (R18c: o lento espera mais e sai aos poucos; o clima segura).
       // (R25: o peixe se esconde longe de casa: ela também não pode estar lá)
       const longe = b.esp === 'peixe' ? Math.min(dist, Math.hypot(b.casaX - j.x, b.casaZ - j.z)) : dist;
-      const seguro = longe > V.longe_m || (!j.movendo && j.escondida);
+      const seguro = longe > percebeA(j, V.longe_m) || (!j.movendo && j.escondida);
       const brusco = j.correndo || j.noAr;
       b.seguroS = seguro && !brusco && !b.abrigo ? b.seguroS + dt : 0;
       if (b.seguroS >= (lenta ? V.lenta.seguro_s : V.seguro_s)) {
@@ -1306,7 +1307,7 @@ export class Microfauna {
 
   /** Parado à vista longe de casa: volta quando ela some de perto dos dois. */
   private esperarVolta(b: Bicho, dt: number, j: JogadorMicro, dist: number, m: MundoMicro): void {
-    const V = this.defs.volta, longe = Math.min(dist, Math.hypot(b.casaX - j.x, b.casaZ - j.z)) > V.longe_m;
+    const V = this.defs.volta, longe = Math.min(dist, Math.hypot(b.casaX - j.x, b.casaZ - j.z)) > percebeA(j, V.longe_m);
     b.seguroS = longe && !j.correndo && !j.noAr ? b.seguroS + dt : 0;
     if (b.seguroS < V.seguro_s || !this.lerFugaAosPoucos(this.mapaDaFuga(b, m))) return;
     b.fora = false;
@@ -1561,7 +1562,7 @@ export class Microfauna {
       return;
     }
     // A confiança: só cresce com ela longe (ou parada) e sem correr nem pular.
-    const calmo = (dist > d.susto_m * this.defs.volta.lenta.perto_x || !j.movendo) && !j.correndo && !j.noAr;
+    const calmo = (dist > percebeA(j, d.susto_m) * this.defs.volta.lenta.perto_x || !j.movendo) && !j.correndo && !j.noAr;
     b.confiaS = calmo ? b.confiaS + dt : 0;
     b.pausaS = Math.max(0, b.pausaS - dt);
     if (b.salto) {
@@ -1670,7 +1671,7 @@ export class Microfauna {
   private voltarAPe(b: Bicho, dt: number, j: JogadorMicro, dist: number): void {
     const L = this.defs.volta.lenta;
     const d = this.defs.especies[b.esp];
-    const calmo = (dist > d.susto_m * L.perto_x || !j.movendo) && !j.correndo && !j.noAr;
+    const calmo = (dist > percebeA(j, d.susto_m) * L.perto_x || !j.movendo) && !j.correndo && !j.noAr;
     b.confiaS = calmo ? b.confiaS + dt : 0;
     if (b.confiaS < L.confia_s) {
       b.passo = null;
