@@ -146,6 +146,20 @@ describe('o sulco da pata travada', () => {
       expect(c.lista.length - n).toBeLessThan(4);
     }
   });
+  it.each([false, true])('recuando além do começo, o que já riscou fica, e o de trás emenda nele; soltou antes: %s', (solta) => {
+    const c = new Cascos();
+    desliza(c, 0.8);
+    if (solta) c.soltar(0);
+    for (let x = 0.8; x > -0.45; x -= 0.05) c.deslizar(bisao, peso, 0, 'lama', 1, em(x));
+    for (let x = -0.4; x < 0.8; x += 0.05) c.deslizar(bisao, peso, 0, 'lama', 1, em(x));
+    expect(c.lista).toHaveLength(2);
+    const [ida, volta] = c.lista;
+    expect([ida.x - ida.longo / 2, ida.x + ida.longo / 2].map((v) => +v.toFixed(2))).toEqual([0, 0.8]);
+    expect(volta.x + volta.longo / 2).toBeCloseTo(0, 5);
+    expect(volta.longo).toBeGreaterThan(0.35);
+    expect([ida.sulco!.comeca, volta.sulco!.comeca]).toEqual([false, false]);
+    expect(volta.fundo).toBeCloseTo(ida.fundo, 4);
+  });
   it('a pata que aparece longe abre outro, em vez de riscar o caminho todo', () => {
     const c = new Cascos();
     desliza(c, 0.5);

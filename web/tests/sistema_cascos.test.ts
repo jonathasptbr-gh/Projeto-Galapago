@@ -77,8 +77,14 @@ describe('os cascos no jogo', () => {
     expect(j.marcas()[0].x).toBeCloseTo(2.9, 6);
     expect(j.marcas()[0].z).toBeCloseTo(2.04, 6);
   });
-  it.each(['relevo', 'lajes'] as const)('o aviso %s leva as marcas cujo chão mudou de altura, e só elas', (aviso) => {
-    const j = jogoCom(7), avisar = j.s.mudou[aviso] as () => void;
+  it('a cratera leva as marcas até a beira dela, e só elas', () => {
+    const j = jogoCom(7);
+    for (const x of [0, 2.5, 2.9, 3.4]) j.passo({ x, z: 0 });
+    (j.s.mudou.relevo as (a: unknown) => void)({ selo: { x: 0, z: 0, raio: 3, altura: -0.8 } });
+    expect(j.marcas().map((m) => m.x)).toEqual([3.4]);
+  });
+  it('a laje que muda leva as marcas cujo chão mudou de altura, e só elas', () => {
+    const j = jogoCom(7), avisar = j.s.mudou.lajes as () => void;
     j.passo({ x: 0, z: 0 });
     avisar();
     expect(j.marcas()).toHaveLength(1);

@@ -115,7 +115,9 @@ export class Cascos {
   deslizar(c: DadosDoCasco, kg: number, pata: number, chao: ChaoDoCasco | null, forca: number, em: LugarDoCasco): void {
     if (!chao) return this.soltar(pata);
     const vale = (o: Aberto | undefined): o is Aberto => !!o && this.vivas.includes(o.m), aberto = this.abertos.get(pata), a = vale(aberto) ? aberto : null;
-    const ja = a && riscado(a, em) && a.chao === chao ? a : !a || a.volta ? (this.feitos.get(pata) ?? []).find((o) => vale(o) && o.chao === chao && riscado(Object.assign(o, { volta: true }), em)) : null;
+    // Recuou além do começo.
+    const atras = !!a && (em.x - a.de.x) * (a.ate.x - a.de.x) + (em.z - a.de.z) * (a.ate.z - a.de.z) < 0;
+    const ja = a && riscado(a, em) && a.chao === chao ? a : !a || a.volta || atras ? (this.feitos.get(pata) ?? []).find((o) => vale(o) && o.chao === chao && riscado(Object.assign(o, { volta: true }), em)) : null;
     if (ja) {
       if (ja.m.forca < 0.98) this.versao++;
       ja.m.forca = 1;
@@ -123,6 +125,12 @@ export class Cascos {
       return;
     }
     if (!a) return this.abrir(c, kg, pata, chao, forca, em, em, 0);
+    if (atras) {
+      const perto = Math.hypot(em.x - a.de.x, em.z - a.de.z) < SALTA_M;
+      if (perto) a.m.sulco.comeca = false;
+      // Outro, do mesmo começo para trás, sem ponta na emenda.
+      return this.abrir(c, kg, pata, chao, forca, perto ? a.de : em, em, perto ? 1e-6 : 0);
+    }
     const dx = em.x - a.ate.x, dz = em.z - a.ate.z, passo = Math.hypot(dx, dz);
     if (passo < 0.01) return;
     const tx = em.x - a.de.x, tz = em.z - a.de.z, longo = Math.hypot(tx, tz), torto = Math.abs((a.ate.x - a.de.x) * tz - (a.ate.z - a.de.z) * tx) / (longo || 1), muda = chao !== a.chao || torto > ENTORTA_M;

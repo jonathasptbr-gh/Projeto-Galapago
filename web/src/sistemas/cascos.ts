@@ -72,15 +72,15 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     for (const pata of lida.keys()) marcas.soltar(pata);
     lida.clear();
   }
-  /** A cratera, ou a laje que mudou, leva as marcas de lá. */
-  function chaoNovo(): void {
+  /** A laje que mudou leva as marcas de lá. */
+  function lajeNova(): void {
     const { chao } = jogo;
     marcas.peneirar(({ x, z, y }) => !chao.dentro(x, z) || Math.abs(chao.comLaje(x, z) - y) < CHAO_MUDOU_M + LAMA_ALTA_M);
   }
 
   return {
     // As marcas ficam em metros de mundo, na altura do chão em que nasceram.
-    mudou: { janela: 'relê a cada uso', salto: largarTodas, relevo: chaoNovo, queimada: 'relê a cada uso', copas: 'não o afeta', lajes: chaoNovo },
+    mudou: { janela: 'relê a cada uso', salto: largarTodas, relevo: ({ selo }) => marcas.peneirar(({ x, z, longo }) => Math.hypot(x - selo.x, z - selo.z) > selo.raio + longo / 2), queimada: 'relê a cada uso', copas: 'não o afeta', lajes: lajeNova },
     aquecer(): void {
       desenho ??= new CascosView(jogo.palco, marcas.max, jogo.cena.nuvens);
     },
