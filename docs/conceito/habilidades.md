@@ -199,7 +199,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ## Garça
 
-**Proposta, espera o operador;** da Pluma, as três habilidades já são dele. **A ideia da garça:** agir do alto. O bico muda o que ela leva, e o que cai dele muda o chão. Sem nada ao alcance, o bico colhe um bocado do próprio elemento.
+**Proposta, espera o operador;** da Pluma, as três habilidades já são dele. **A ideia da garça:** agir do alto. O que ela faz no céu cai no chão, e a semente do bico nasce de um jeito em cada elemento. Sem nada ao alcance, o bico colhe um bocado do próprio elemento.
 
 ### Pluma (vento)
 
@@ -211,7 +211,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Puxão:** o bico puxa coisas leves de longe, e o que ela leva pesa menos: um filhote, um tronco leve. | **bico e rasante:** soltar no meio do rasante lança a coisa adiante, por cima de rio ou vala. |
 | dois toques | **Arrasto:** o rasante leva junto o que está embaixo. No chão, ela sobe numa coluna de ar, que fica um tempo e levanta quem entrar. | **rasante e subida:** passar planando pela coluna a leva ao ponto mais alto, acima até de paredão. |
 
-**Outro toque:** o que ela solta desce devagar, como pluma, e pousa inteiro.
+**Outro toque:** o que ela solta desce devagar, como pluma, e pousa inteiro. **Semente:** o vento a espalha, e nasce uma faixa de mata na direção em que ele sopra. **Na copa:** o rasante leva folha, fruto e semente.
 
 ### Fumaça (fogo)
 
@@ -221,9 +221,9 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 |---|---|---|
 | segurar correndo | **Véu de fumaça:** voa soltando fumaça, que desce como um véu. Esconde ela e quem estiver embaixo, até uma manada inteira. | **subida e bico:** a centelha solta dentro da fumaça forma um vulto dela voando, e o perseguidor vai atrás do vulto. |
 | um toque | **Centelha:** o que ela leva no bico se acende e chama a atenção dos animais. Serve para atrair, desviar ou guiar. | **bico e rasante:** passar rente pela centelha a estoura debaixo das asas: cega quem está perto e devolve a altura. |
-| dois toques | **Sopro quente:** ao abrir as asas perto do chão, o ar quente seca, atiça brasa e empurra. No chão, a explosão a joga para cima. | **rasante e subida:** subir de dentro do véu espalha a fumaça com o ar quente: o véu fica bem maior. |
+| dois toques | **Risco de fogo:** no rasante, as pontas das asas riscam duas linhas finas de fogo, com um corredor seguro no meio. No chão, uma explosão de ar quente a joga para cima. | **rasante e subida:** subir puxa a fumaça das linhas, e o véu fica bem maior e mais escuro. |
 
-**Outro toque:** a centelha cai devagar, brilhando, e acende o que for seco onde pousar.
+**Outro toque:** a centelha cai devagar, brilhando, e acende o que for seco onde pousar. **Semente:** cai na cinza, que a faz crescer depressa. **Na copa:** o véu esconde os ninhos; o risco acende a copa seca.
 
 ### Correnteza (água)
 
@@ -233,9 +233,9 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 |---|---|---|
 | segurar correndo | **Asas de chuva:** sobe com água nas asas, que cai fina por onde ela passa. Rega, apaga brasa e enche poça. | **subida e bico:** a gota solta no meio da chuva cresce na queda e abre uma poça grande. |
 | um toque | **Gota:** o que ela leva vai dentro de uma gota de água: o peixe chega vivo, a brasa apaga. Sem nada, colhe uma gota grande. | **bico e rasante:** a gota solta sobre a pista vira correnteza e leva o que está nela. |
-| dois toques | **Esteira:** na água, o rasante puxa o que boia. Em terra, deixa uma pista lisa, onde tudo escorrega, até o pesado. No chão, ela sobe num esguicho. | **rasante e subida:** passar rente à água enche as asas: a chuva seguinte cai forte. |
+| dois toques | **Lençol:** na água, o rasante ergue um lençol de água que a segue, com o que boia. Em terra, deixa uma pista lisa, onde até o pesado escorrega. No chão, ela sobe num esguicho. | **rasante e subida:** subir leva o lençol junto, e ele cai do alto de uma vez: apaga um incêndio ou enche uma lagoa. |
 
-**Outro toque:** a gota cai, molha em volta e deixa uma poça que fica.
+**Outro toque:** a gota cai, molha em volta e deixa uma poça que fica. **Semente:** germina onde a gota cai, até no seco. **Na copa:** a chuva a deixa molhada, sem pegar fogo, e traz fruto.
 
 ### Ilhas (terra)
 
@@ -247,4 +247,4 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Estaca:** o que ela leva no bico endurece como pedra. Sem nada, arranca do chão uma lasca. | **bico e rasante:** a estaca solta no rasante vai com toda a velocidade: fura barragem e gelo grosso. |
 | dois toques | **Arado:** o rasante abre uma vala rente ao chão. No chão, ela sobe de uma vez, leva um torrão e deixa um buraco. | **rasante e subida:** a terra da vala sobe com ela e cai num ponto só: nasce uma ilha grande, que fica. |
 
-**Outro toque:** a estaca cai e se crava, mais fundo quanto mais alto: racha gelo, prende o que está solto e serve de poleiro.
+**Outro toque:** a estaca cai e se crava, mais fundo quanto mais alto: racha gelo, prende o que está solto e serve de poleiro. **Semente:** vai dentro de um torrão e pega até em rocha ou ilha. **Na copa:** a estaca solta de cima derruba o galho e o fruto.
