@@ -1472,18 +1472,19 @@ export class Corpo {
     return this._correndo() && (!medidasDe(this.animal).inercia || this.peso.corre(this.velocidade / (this._mundoReal?.celulaPx ?? 32)));
   }
 
-  /** Os graus por segundo do arco de quem é pesado, a `vel` (px/s), de `base` para `alvo`; `null`, ele vira como os outros: no aperto, na ponte, no ar e contornando. */
-  private _arco(mundo: Mundo, base: Vec2, alvo: Vec2, vel: number, fecha: boolean): number | null {
+  /** O arco de quem é pesado, a `vel` (px/s), de `base` para `alvo`: os graus por segundo e, se ele só passa pelo lado mais comprido, o rumo a seguir (`para`). Sem `graus`, ele vira como os outros: no aperto, na ponte, no ar e contornando. */
+  private _arco(mundo: Mundo, base: Vec2, alvo: Vec2, vel: number, fecha: boolean): { graus: number | null; para: Vec2 | null } {
     const { curva } = medidasDe(this.animal), px = mundo.celulaPx;
-    if (curva && this._emVolta) return curva.parado_graus_s;
-    if (!curva || vel <= 0 || this._noAperto()) return null;
-    // A água funda também o segura, se ele não está nela nem vai a ela.
-    const seco = !mundo.sustentadoEm(base) && !mundo.sustentadoEm(alvo), em = (p: Vec2): Vec2 => add(base, mul(p, px));
+    if (curva && this._emVolta) return { graus: curva.parado_graus_s, para: null };
+    if (!curva || vel <= 0 || this._noAperto()) return { graus: null, para: null };
+    // A água funda também o segura, se ele não vai a ela.
+    const seco = !mundo.sustentadoEm(alvo), em = (p: Vec2): Vec2 => add(base, mul(p, px));
     const raio = raioQueCabe(curva, vel / px, this._dirSuave, mul(sub(alvo, base), 1 / px), fecha, (a, b) => {
       const de = em(a), ate = em(b);
       return distance(mundo.limitarSegmento(de, ate, SUPERFICIE), ate) < 0.01 && !(seco && mundo.sustentadoEm(ate));
     });
-    return raio > 0 ? (vel / px / raio) * (180 / Math.PI) : null;
+    if (!raio) return { graus: null, para: null };
+    return { graus: (vel / px / Math.abs(raio)) * (180 / Math.PI), para: raio > 0 ? null : fromAngle(angle(this._dirSuave) - (Math.sign(faltaVirar(this._dirSuave, base, alvo)) * Math.PI) / 2) };
   }
 
   /** A velocidade (px/s) deste passo para a que se `pede`: correndo, o pesado demora a chegar a ela e a perdê-la, freia na curva fechada e para no fim. `falta`: do rumo ao que se pede (rad); `resta`: de caminho (px). */
@@ -1505,7 +1506,7 @@ export class Corpo {
   /** O corpo se vira para onde andou (`real`, px): o pesado, com a garupa atrás da cabeça. */
   private _acompanhar(real: Vec2, dt: number, suavidade: number, maximo: number, px: number): Vec2 {
     const { curva } = medidasDe(this.animal);
-    return curva ? segueACabeca(curva, this._olharSuave, real, length(real) / px) : this._suavizarDirecao(this._olharSuave, normalized(real), dt, suavidade, maximo);
+    return curva ? segueACabeca(curva, this._olharSuave, real, length(real) / px, dt) : this._suavizarDirecao(this._olharSuave, normalized(real), dt, suavidade, maximo);
   }
 
   /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. Quem trota devagar acelera mais: a corrida é a mesma. */
@@ -3522,9 +3523,9 @@ export class Corpo {
     // DIREÇÃO ESTÁVEL: filtra o alvo e limita o giro por quadro
     if (length(this._dirSuave) < 0.01) this._dirSuave = desejado;
     const longe = !this._trilho && this.totalRota - this.rotaT > PERTO_DO_FIM_M * mundo.celulaPx;
-    const { ritmo: suavidade, maximo: giroMax } = this._giro(this._arco(mundo, base, destino, anda, !longe || this._semAvancoT > 0));
+    const arco = this._arco(mundo, base, destino, anda, !longe || this._semAvancoT > 0), { ritmo: suavidade, maximo: giroMax } = this._giro(arco.graus);
     this._faltaVirar = faltaVirar(this._dirSuave, base, destino);
-    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(desejado, mundo, distance(base, destino)), distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(desejado, mundo, distance(base, destino)), distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, arco.para ?? desejado, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
     if (length(this._olharSuave) < 0.01) {
       this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
     }
@@ -4481,7 +4482,7 @@ export class Corpo {
       return;
     }
     const real = sub(novo, this.pos), { curva } = medidasDe(this.animal);
-    this.olhar = curva ? segueACabeca(curva, this.olhar, real, length(real) / mundo.celulaPx) : normalized(real);
+    this.olhar = curva ? segueACabeca(curva, this.olhar, real, length(real) / mundo.celulaPx, dt) : normalized(real);
     if (curva) this._olharSuave = this.olhar;
     this.pos = novo;
   }
@@ -4602,10 +4603,10 @@ export class Corpo {
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
     const para = add(base, mul(this._direta, TRILHO_M * mundo.celulaPx));
     let passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._comPeso(this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo), faltaVirar(this._dirSuave, base, para), Infinity, dt, mundo.celulaPx));
-    const { ritmo: suavidade, maximo: giroMax } = this._giro(this._arco(mundo, base, para, passo / Math.max(dt, 1e-6), false));
+    const arco = this._arco(mundo, base, para, passo / Math.max(dt, 1e-6), false), { ritmo: suavidade, maximo: giroMax } = this._giro(arco.graus);
     const desvia = this.voando() ? null : this._desviar(mundo, passo / Math.max(dt, 1e-6), Infinity, (p) => ({ mira: add(p, mul(this._direta, mundo.celulaPx)), ao: this._direta }), false, this._direta);
     if (desvia) passo *= desvia.freio;
-    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(this._direta, mundo), Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, desvia ? sub(desvia.mira, base) : this._direta, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(this._direta, mundo), Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, desvia ? sub(desvia.mira, base) : arco.para ?? this._direta, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
     if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
       this.pos = this._voarPulo(dt, mundo);
       return;

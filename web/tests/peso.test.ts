@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest';
 import DADOS from '../../dados/corpos.json';
 import { AtorDeForma } from '../src/corpos/ator_forma';
 import { BISAO } from '../src/corpos/bisao';
+import { Passos } from '../src/corpos/passos';
 import { ANIMAIS, medidasDe, type Animal } from '../src/sim/animal';
-import { paraEm, raioDoArco } from '../src/sim/peso_corpo';
+import { PROF_NADO } from '../src/sim/agua';
+import { colisoresDe } from '../src/sim/contato';
+import { paraEm, raioDoArco, raioQueCabe } from '../src/sim/peso_corpo';
+import { Rng } from '../src/sim/rng';
 import { wrapPi, type Vec2 } from '../src/sim/vec';
 import { DT, Mesa } from './apoio/mesa';
 
@@ -26,8 +30,8 @@ const traco = (pontos: readonly Ponto[]): Vec2[] => {
 };
 const onde = ({ corpo: c }: Mesa): Quadro => ({ x: c.pos.x / P - 20, z: c.pos.y / P - 20, rumo: Math.atan2(c.olhar.y, c.olhar.x), v: c._vel / P, freia: c.peso.freia });
 /** Do começo ao fim de um traço. */
-function segue(pontos: readonly Ponto[], corre: boolean, animal: Animal = 'bisao'): Quadro[] {
-  const m = mesa(animal), saida: Quadro[] = [];
+function segue(pontos: readonly Ponto[], corre: boolean, m = mesa()): Quadro[] {
+  const saida: Quadro[] = [];
   m.comandos.seguir(traco(pontos));
   for (let t = 0; t < 30 && (m.corpo.emRota() || m.corpo.emInercia()); t += DT) {
     if (corre && m.corpo.emRota() && !m.corpo.correndo()) m.comandos.correr();
@@ -99,6 +103,52 @@ describe('a curva', () => {
       expect(q.reduce((s, p, i) => s + (i ? Math.hypot(p.x - q[i - 1].x, p.z - q[i - 1].z) : 0), 0), nome).toBeLessThan(1.4 * comprido + 2.5);
       const linha = [[0, 0] as Ponto, ...pontos], fora = (p: Quadro): number => Math.min(...linha.slice(1).map(([x, z], i) => { const [a, b] = linha[i], l2 = (x - a) ** 2 + (z - b) ** 2, t = Math.min(1, Math.max(0, ((p.x - a) * (x - a) + (p.z - b) * (z - b)) / l2)); return Math.hypot(p.x - a - t * (x - a), p.z - b - t * (z - b)); }));
       expect(Math.max(...q.map(fora)), nome).toBeLessThan(corre ? 3.5 : 2.6);
+    }
+  });
+});
+
+/** Água funda a mais de `beira` metros para o lado (z) do começo. */
+const comAgua = (m: Mesa, beira: number): Mesa => { m.mundo.agua = { lamina: (p) => (p.y / P - 20 > beira ? 3 : null), profNado: () => PROF_NADO }; return m; };
+const comArvores = (m: Mesa, arvores: readonly (readonly [number, number, number])[]): Mesa => { colisoresDe(m.mundo).definir('arvores', arvores.map(([x, z, r]) => ({ tipo: 'arvore' as const, a: { x: (20 + x) * P, y: (20 + z) * P }, b: { x: (20 + x) * P, y: (20 + z) * P }, raio: r * P, altura: 99 }))); return m; };
+
+describe('onde o arco não cabe', () => {
+  it('ele encolhe; se só passa pelo outro lado, vai por ele; e sem nenhum, vira como der', () => {
+    const atras = { x: -3, y: -0.2 }, leste = { x: 1, y: 0 }, cheio = raioDoArco(CURVA, 2);
+    expect(raioQueCabe(CURVA, 2, leste, atras, false, () => true)).toBeCloseTo(cheio, 5);
+    const perto = raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.x < 0.7 * cheio);
+    expect(perto).toBeGreaterThan(0);
+    expect(perto).toBeLessThan(0.7 * cheio);
+    expect(raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.y > -0.01)).toBeCloseTo(-cheio, 5);
+    expect(raioQueCabe(CURVA, 2, leste, atras, false, () => false)).toBe(0);
+  });
+
+  it.each([[0.5, false], [1, false], [0.5, true], [1, true]])('a %s m da água funda, a meia-volta não o põe nela (correndo: %s)', (beira, corre) => {
+    for (const graus of [165, 172, 179]) {
+      const a = (graus * Math.PI) / 180, q = segue([[6, 0], [6 + 5 * Math.cos(a), -5 * Math.sin(a)]], corre, comAgua(mesa(), beira));
+      // Para o lado da água ou para o outro, ele volta pelo seco.
+      expect(Math.max(...q.map((p) => p.z)), `${graus}°`).toBeLessThan(beira + 0.35);
+      expect(longe(q[q.length - 1], [6 + 5 * Math.cos(a), -5 * Math.sin(a)])).toBeLessThan(0.8);
+    }
+  });
+
+  it('solto o dedo na corrida de frente para a água funda, ele para antes dela', () => {
+    for (const folga of [1, 2]) {
+      const m = comAgua(mesa(), 8 + folga), q = [...joystick([[1.6, Math.PI / 2, true]], m)], de = q[q.length - 1].z;
+      m.mundo.agua = { lamina: (p) => (p.y / P - 20 > de + folga ? 3 : null), profNado: () => PROF_NADO };
+      expect(Math.max(...joystick([[2, null, false]], m).map((p) => p.z))).toBeLessThan(de + folga + 0.1);
+    }
+  });
+
+  it('correndo no meio das árvores, nunca se vira de estalo nem fica preso', () => {
+    for (let s = 1; s <= 12; s++) {
+      const r = new Rng(s), m = comArvores(mesa(), Array.from({ length: 30 }, () => [r.range(-10, 10), r.range(-10, 10), r.range(0.2, 0.7)] as const).filter(([x, z]) => Math.hypot(x, z) > 2));
+      const fases = Array.from({ length: 12 }, () => [1.5, r.range(0, 2 * Math.PI), true] as const), q = joystick(fases, m);
+      let parado = 0;
+      for (let i = 1; i < q.length; i++) {
+        expect(Math.abs(wrapPi(q[i].rumo - q[i - 1].rumo)), `semente ${s}, quadro ${i}`).toBeLessThan(0.08);
+        parado = Math.max(parado, q[i].v > 0.1 ? 0 : parado + DT);
+      }
+      expect(parado, `semente ${s}`).toBeLessThan(3);
     }
   });
 });
@@ -183,6 +233,44 @@ describe('as patas', () => {
     expect(cede[Math.floor(cede.length / 50)]).toBeLessThan(0.015);
     expect(cede[0]).toBeLessThan(0.035);
     expect(salta).toBeLessThan(0.35);
+  });
+
+  it('na curva, a pata que sobe pousa onde o corpo vai estar: no meio do apoio está no lugar dela', () => {
+    // Um corpo que gira 1 rad/s para a direita a 2 m/s, com uma pata à frente e outra atrás: cada uma pousa com meio apoio de antecedência.
+    const p = new Passos(), meios = [{ x: 0.2, z: 0.7 }, { x: 0.2, z: -0.7 }], APOIO = 0.4, VOO = 0.3, V = 2, G = 1;
+    let pior = 0, x = 0, z = 0, medidas = 0;
+    for (let i = 0; i < 240; i++) {
+      const rumo = G * i * DT, t = (i * DT) % (APOIO + VOO), noChao = t >= VOO, reto = V * (noChao ? VOO + APOIO / 2 - t : APOIO * (t / VOO - 0.5));
+      x += Math.cos(rumo) * V * DT;
+      z += Math.sin(rumo) * V * DT;
+      const em = { x, z, rumo, noPlano: 1 };
+      p.seguir(DT, em);
+      const { fora } = p.marcha(DT, em, meios.map((m) => ({ x: m.x, z: m.z + reto, voo: noChao ? null : t / VOO })), meios, APOIO);
+      if (i > 100 && noChao && Math.abs(t - VOO - APOIO / 2) < DT) { medidas++; pior = Math.max(pior, ...fora.map((f) => Math.hypot(f.x, f.z))); }
+    }
+    expect(medidas).toBeGreaterThan(3);
+    expect(pior).toBeLessThan(0.06);
+  });
+
+  it('a pata que o corpo deixou longe não o segue de arrasto: dá um passo e volta ao lugar', () => {
+    const p = new Passos(), pose = [{ x: 0.2, z: 0.5, voo: null }], em = (x: number): { x: number; z: number; rumo: number; noPlano: number } => ({ x, z: 0, rumo: 0, noPlano: 1 });
+    p.marcha(DT, em(0), pose, pose, 0.4);
+    let alto = 0, fora = { x: 0, z: 0, y: 0 };
+    for (let i = 0; i < 30; i++) { ({ fora: [fora] } = p.marcha(DT, em(0.3), pose, pose, 0.4)); alto = Math.max(alto, fora.y); if (i === 0) expect(fora.z).toBeLessThan(-0.25); }
+    expect(alto).toBeGreaterThan(0.05);
+    expect(Math.hypot(fora.x, fora.z, fora.y)).toBeLessThan(0.01);
+    // Parado, também não passa do alcance, para o lado que for.
+    const [longe] = p.parado(DT, em(3), pose);
+    expect(Math.hypot(longe.x, longe.z)).toBeLessThan(0.51);
+    expect(longe.z).toBeLessThan(-0.4);
+  });
+
+  it('na curva, a cabeça vira para dentro antes do corpo; freando, a garupa baixa', () => {
+    const a = new AtorDeForma('bisao', BISAO, DADOS.bisao), marcha = { passada: 1.2, apoio: 0.6, alto: 0.1 }, em = (n: string, q: object): THREE.Vector3 => { a.corpo.aplicar(BISAO.pose('andar', 0.3, { marcha, ...q })); a.root.updateMatrixWorld(true); return n === 'cabeca' ? a.corpo.juntas[n].localToWorld(new THREE.Vector3(0, 0, 0.5)) : a.corpo.juntas[n].getWorldPosition(new THREE.Vector3()); };
+    // O lado x que cresce é a esquerda dele.
+    expect(em('cabeca', { curva: 0.5 }).x).toBeGreaterThan(em('cabeca', {}).x + 0.1);
+    expect(em('cabeca', { curva: -0.5 }).x).toBeLessThan(em('cabeca', {}).x - 0.1);
+    expect(em('tronco', { freia: 1 }).y).toBeLessThan(em('tronco', {}).y - 0.06);
   });
 
   it('do passo ao galope e de volta, cada pata muda de vez sem salto', () => {

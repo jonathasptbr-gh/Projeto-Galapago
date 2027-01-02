@@ -23,6 +23,10 @@ export interface DadosDaInercia {
 const ENCOLHE = [1, 0.65, 0.4] as const;
 /** Em quantos pedaços o arco se confere, e o menor ângulo (rad) que é curva. */
 const PEDACOS = 4, CURVA = 0.25;
+/** Por virar mais que isto (rad), se o arco não passa por um lado, ele tenta o outro. */
+const OUTRO_LADO = 2.1;
+/** Andando, ele se vira até tantas vezes o que se vira parado. */
+const GIRA_MAIS = 1.6;
 /** Correndo, a curva fechada o freia: de que ângulo a que ângulo (rad) entre o rumo e o que se pede, e quanto lhe resta. */
 const FREIA_DE = 0.6, FREIA_ATE = 1.9, NA_CURVA = 0.5;
 /** Chegando ao fim do caminho ele não vai abaixo disto (m/s). */
@@ -39,28 +43,28 @@ export const paraEm = (i: DadosDaInercia, vel: number): number => (vel * vel) / 
 export const AINDA_VIRA = 0.9;
 export const passosEmVolta = (c: DadosDaCurva): number => c.parado_graus_s * GRAU * c.parado_m;
 
-/** O corpo vai atrás da cabeça: andando `andou` (m) para `rumo`, a garupa segue por onde ele passou. */
-export function segueACabeca(c: DadosDaCurva, olhar: Vec2, rumo: Vec2, andou: number): Vec2 {
-  const a = angle(olhar);
-  return fromAngle(a + wrapPi(angle(rumo) - a) * (1 - Math.exp(-andou / c.garupa_m)));
+/** O corpo vai atrás da cabeça: andando `andou` (m) para `rumo`, a garupa segue por onde ele passou, sem virar mais depressa do que o peso deixa. */
+export function segueACabeca(c: DadosDaCurva, olhar: Vec2, rumo: Vec2, andou: number, dt: number): Vec2 {
+  const a = angle(olhar), teto = GIRA_MAIS * c.parado_graus_s * GRAU * dt;
+  return fromAngle(a + clamp(wrapPi(angle(rumo) - a) * (1 - Math.exp(-andou / c.garupa_m)), -teto, teto));
 }
 
-/** O raio (m) com que ele vai de `rumo` a `alvo` (m, a partir dele): o do arco, ou menor se ele não passa (`livre`) ou se, `fecha`, o alvo está dentro dele. 0: vira como der. */
+/** O raio (m) com que ele vai de `rumo` a `alvo` (m, a partir dele): o do arco, ou menor se ele não passa (`livre`) ou se, `fecha`, o alvo está dentro dele. Negativo: pelo lado mais comprido, o único que passa. 0: vira como der. */
 export function raioQueCabe(c: DadosDaCurva, vel: number, rumo: Vec2, alvo: Vec2, fecha: boolean, livre: (de: Vec2, ate: Vec2) => boolean): number {
   const longe = Math.hypot(alvo.x, alvo.y), falta = wrapPi(angle(alvo) - angle(rumo)), a = Math.abs(falta), cheio = raioDoArco(c, vel);
   if (a < CURVA || longe < 1e-6) return cheio;
   // O círculo que toca o rumo e passa pelo alvo: menor que o dele, ele giraria em volta do alvo sem chegar.
-  const ate = fecha && a <= Math.PI / 2 + 0.05 ? Math.min(cheio, longe / (2 * Math.sin(a))) : cheio, lado = Math.sign(falta);
-  for (const k of ENCOLHE) {
+  const ate = fecha && a <= Math.PI / 2 + 0.05 ? Math.min(cheio, longe / (2 * Math.sin(a))) : cheio;
+  for (const vira of a > OUTRO_LADO ? [falta, falta - Math.sign(falta) * 2 * Math.PI] : [falta]) for (const k of ENCOLHE) {
     const r = ate * k;
     let p: Vec2 = { x: 0, y: 0 }, t = angle(rumo), passa = true;
     for (let i = 0; i < PEDACOS && passa; i++) {
-      const d = (falta / PEDACOS) / 2, corda = 2 * r * Math.sin(Math.abs(d)), q = { x: p.x + Math.cos(t + d) * corda, y: p.y + Math.sin(t + d) * corda };
+      const d = (vira / PEDACOS) / 2, corda = 2 * r * Math.sin(Math.abs(d)), q = { x: p.x + Math.cos(t + d) * corda, y: p.y + Math.sin(t + d) * corda };
       passa = livre(p, q);
       p = q;
-      t += 2 * lado * Math.abs(d);
+      t += 2 * d;
     }
-    if (passa) return r;
+    if (passa) return vira === falta ? r : -r;
   }
   return 0;
 }

@@ -11,9 +11,9 @@ Arquivos: `sim/peso_corpo.ts`
 - **Arco:** o raio é `raio_m` e mais `por_m_s` a cada m/s. Ele mira a linha mais adiante quanto maior o raio: abre na quina e volta a ela. Correndo, a curva fechada também o freia.
 - **A garupa vem atrás:** o corpo gira pelo que anda (`garupa_m`), então quem entra na curva primeiro é a cabeça.
 - **Parado,** para ir para outro lado, dá passos curtos em volta (`parado_m`, `parado_graus_s`).
-- **O arco cede:** encolhe até caber entre as árvores, na beira da água funda e no paredão; se nem o menor passa, ele vira como der. Na ponte, na travessia, a nado, no ar e enquanto contorna algo, vira como os outros. No aperto ele não passa do trote.
+- **O arco cede:** encolhe até caber entre as árvores, na beira da água funda e no paredão; na meia-volta que não passa por um lado, vai pelo outro; se nenhum passa, ele vira como der. Na ponte, na travessia, no ar e enquanto contorna algo, vira como os outros, mas o corpo nunca de estalo (`GIRA_MAIS`). No aperto ele não passa do trote.
 - **Inércia:** acima do trote, ganha `pega_m_s2` e perde `freia_m_s2`. Solto o dedo na corrida, anda ainda uns 3 m, com o corpo baixo (`freia`); andando, para logo. Antes da água funda ele para.
-- **Fim do caminho:** correndo, freia antes e para nele. Com uma quina fechada bem no fim, para a até 0,8 m dele, sem voltar.
+- **Fim do caminho:** correndo, freia antes e para nele. Com uma quina fechada bem no fim, para a até 0,8 m dele, sem voltar. Com o dedo ainda no traço ele não freia antes: o fim ainda pode andar.
 
 O `Corpo` liga as peças: `_arco` e `_acompanhar` no rumo, `_comPeso` na velocidade, `_noAperto` no que as desliga.
 
