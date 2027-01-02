@@ -191,6 +191,8 @@ export interface PularDef {
   altura?: number;
   recarga?: number;
   buffer_s?: number;
+  /** Do pouso do pulo pedido ao próximo que se pode pedir (s); `Medidas.pulo.pausa_s` troca a do animal. */
+  pausa_s?: number;
   auto_padrao?: boolean;
   sprint_fator?: number;
   /** O salto curto de quem corre encosta acima: tempo no ar (s), altura do arco (px) e fração da corrida, ao longo do chão. */
@@ -420,8 +422,10 @@ export class Corpo {
   _puloAltura = 0;
   /** B1: de onde o pulo saiu — o pouso é julgado contra este ponto. */
   _puloDecolagem: Vec2 = v2(0, 0);
-  /** PULO NA FILA (v0.11.4): pedido feito NO AR, executado no pouso. */
+  /** PULO NA FILA (v0.11.4): pedido feito no ar de um pulo AUTOMÁTICO, executado no pouso. */
   _puloFilaT = 0;
+  /** O pulo em curso foi pedido, e não automático: ao pousar, ele abre a pausa (`_recargas.pedido`). */
+  _puloPedido = false;
   ataque = ''; // "" = nenhum
   ataqueT = 0;
   ataqueDir: Vec2 = v2(1, 0);
@@ -898,6 +902,7 @@ export class Corpo {
     this.cancelarRota();
     this.golpes.parar();
     this._puloT = this.z = this._puloFilaT = 0;
+    this._puloPedido = false;
     this._voo.parar();
     this._bote = false;
     this._boteRotaS = -1;
@@ -1617,8 +1622,10 @@ export class Corpo {
     if (this.golpes.pesa) return 'recusado: peso na boca';
     if (!this._temEmbaloDePular()) return 'recusado: parado';
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
+    // Um pulo pedido não emenda noutro: o toque repetido não fica guardado.
+    if (this._puloPedido || (this._recargas['pedido'] ?? 0) > 0) return 'recusado: pausa do pulo';
     if (this.noAr()) {
-      // o pulo pedido NO AR é PERCEBIDO na hora e executado no fim do atual
+      // no ar do pulo AUTOMÁTICO, que ninguém pediu, ele é percebido na hora e sai no pouso
       const buffer = Math.max(this.defs.pular?.buffer_s ?? 0.6, 0);
       if (buffer <= 0) return 'recusado: já está no ar';
       if (this._puloFilaT > 0) return 'ok: pulo já na fila';
@@ -1642,6 +1649,7 @@ export class Corpo {
     this._puloT = this._puloDur;
     this._puloAltura = (d.altura ?? 26) * (medidasDe(this.animal).pulo?.alto ?? 1);
     this._puloDecolagem = { ...this.pos };
+    this._puloPedido = bote;
     this._bote = false;
     this._mergulha = false;
     this._puloEncosta = false;
@@ -4319,8 +4327,10 @@ export class Corpo {
       if (this._bote && mundo) this._pousarBote(mundo, alvos);
       this._bote = false;
       this._recargas['pular'] = this.defs.pular?.recarga ?? 0.08;
+      if (this._puloPedido) this._recargas['pedido'] = medidasDe(this.animal).pulo?.pausa_s ?? this.defs.pular?.pausa_s ?? 0;
+      this._puloPedido = false;
       this.eventos.push('pulo:off');
-      // o pulo PEDIDO durante o ar sai NESTE quadro (emenda o próximo bote)
+      // o pulo PEDIDO durante o automático sai NESTE quadro
       if (this._puloFilaT > 0) {
         this._puloFilaT = 0;
         if (this._temEmbaloDePular()) this._iniciarPulo(true);

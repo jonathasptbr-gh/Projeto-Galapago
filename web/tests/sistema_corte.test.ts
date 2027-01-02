@@ -620,7 +620,8 @@ describe.each(JANELAS_4_SEMENTES)('o bote corta: semente %i, janela %i,%i', (s, 
       corpo.cancelarRota();
       corpo.pos = { x: (pe.x - x) * 32, y: (pe.z - z) * 32 };
       corpo.olhar = { x: Math.cos(rumo + torto), y: Math.sin(rumo + torto) };
-      for (let n = 0; n < 12; n++) quadro();
+      // (até passar a pausa do bote anterior)
+      for (let n = 0; n < 40; n++) quadro();
       const olhar = { ...corpo.olhar };
       expect(pular()).toBe('ok: bote');
       const pegas: string[] = [];
@@ -651,7 +652,7 @@ describe.each(JANELAS_4_SEMENTES)('o bote corta: semente %i, janela %i,%i', (s, 
     expect(passou).toBeGreaterThan(0);
   });
 
-  it('o pulo emendado no ar dá o segundo golpe; o automático não corta', () => {
+  it('o segundo pulo, passada a pausa, dá o segundo golpe; o automático não corta', () => {
     const { j, corpo, quadro, pular } = comEla();
     corpo.pos = { x: 40 * 32, y: 40 * 32 };
     corpo._iniciarPulo();
@@ -660,8 +661,9 @@ describe.each(JANELAS_4_SEMENTES)('o bote corta: semente %i, janela %i,%i', (s, 
     const golpes: number[] = [];
     let versao = JSON.stringify([...j.corte.desenho().mato]);
     pular();
-    for (let n = 0; n < 120; n++) {
-      if (n === 12) expect(pular()).toBe('ok: pulo na fila');
+    for (let n = 0; n < 180; n++) {
+      if (n === 12) expect(pular()).toBe('recusado: pausa do pulo');
+      if (n === 80) expect(pular()).toBe('ok: bote');
       quadro();
       const agora = JSON.stringify([...j.corte.desenho().mato]);
       if (agora !== versao) golpes.push(n);

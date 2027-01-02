@@ -178,12 +178,12 @@ Arquivos: `sim/toque.ts`, `sim/alvos.ts`
   - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
   - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
   - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo) e [corta](arvores.md#corte-e-queda) por onde voa. O aviso (`bote:on`) sai no primeiro passo do voo, quando o pouso já está escolhido.
-- **Bote:** para cima e para a frente, também parada; vai mais longe correndo. Pedido no ar, espera o pouso (`buffer_s`).
+- **Bote:** para cima e para a frente, também parada; vai mais longe correndo. Do pouso ao próximo há uma pausa (`pausa_s`; operador): o que se pede no ar ou nela se perde, e andar, correr e golpear seguem. Só no ar de um pulo automático o pedido espera o pouso (`buffer_s`).
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima. Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto. A falésia e a altura se conferem na decolagem (`Mundo.alvoDoBote`): contra o paredão, o voo já vai ao pé dele.
 - **Levar golpe** (`levarGolpe`, `invencivel_s`): nada no mundo ainda bate nela. Um golpe pararia a corrida, soltaria o que ela segura e a derrubaria da pedra da travessia, para o lado em que bateu (`ponte:cai`).
 
-**Conferir:** testes `toque_atira_e_bote.test.ts` e `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts`, `camera_lenta_golpe.test.ts` e `corre_na_agua.test.ts`.
+**Conferir:** testes `toque_atira_e_bote.test.ts`, `pausa_do_pulo.test.ts`, `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts`, `camera_lenta_golpe.test.ts` e `corre_na_agua.test.ts`.
 
 **Armadilhas:**
 

@@ -317,8 +317,8 @@ describe('o peso', () => {
   it('pula mais baixo e mais curto que o lobo', () => {
     const b = pula('bisao'), l = pula('lobo');
     expect(l.alto).toBeGreaterThan(0.9 * ACOES.pular.altura);
-    expect(b.alto / l.alto).toBeCloseTo(M.pulo!.alto, 2);
-    expect(b.longe / l.longe).toBeCloseTo(M.pulo!.longo, 2);
+    expect(b.alto / l.alto).toBeCloseTo(M.pulo!.alto!, 2);
+    expect(b.longe / l.longe).toBeCloseTo(M.pulo!.longo!, 2);
   });
   it('dois toques parado não fazem nada; andando, correndo ou num caminho, ele pula', () => {
     const p = mesa('bisao');
@@ -332,10 +332,10 @@ describe('o peso', () => {
       expect(m.comandos.pular(), como).toMatch(/^ok/);
       expect(m.corpo.noAr(), como).toBe(true);
     }
-    // O pedido no ar, com ele já sem rumo ao pousar, também não vale.
+    // O pedido no ar de um pulo automático, com ele já sem rumo ao pousar, também não vale.
     const m = mesa('bisao');
     for (let i = 0; i < 30; i++) { m.comandos.dirigir({ x: 1, y: 0 }, 'livre'); m.corpo.passo(DT, m.mundo, []); }
-    m.comandos.pular();
+    m.corpo._iniciarPulo();
     for (let i = 0; i < 12; i++) m.corpo.passo(DT, m.mundo, []);
     expect(m.comandos.pular()).toBe('ok: pulo na fila');
     m.comandos.dirigir({ x: 0, y: 0 }, 'livre');

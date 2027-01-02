@@ -122,15 +122,14 @@ describe('o bote não quebra o jogo', () => {
     expect(m.andavel(m.celulaDe(c.pos), SUPERFICIE)).toBe(true);
   });
 
-  it('vários botes seguidos (o pedido no ar emenda o próximo), com trocas de janela no meio', () => {
+  it('vários botes seguidos (o pedido repetido só vale passada a pausa), com trocas de janela no meio', () => {
     const [m, c] = setup(Array.from({ length: 40 }, () => ','.repeat(90)), v2(200, 640));
     const L = c.comprimentoBote();
     const de = { ...c.pos };
     let deslocado = 0;
     const n = 6;
-    const evs = rodar(c, m, n * 0.55, montar([], [], m), (t) => {
-      if (t === 0 || c._puloT <= 0) pular(c, m);
-      else if (c._puloT < 0.2) pular(c, m); // na fila
+    const evs = rodar(c, m, n * 1, montar([], [], m), (t) => {
+      pular(c, m);
       // uma troca de janela a cada ~0,7 s, no meio do voo
       if (Math.abs((t % 0.7) - 0.2) < DT / 2) {
         c.rebasear(-64, 0);
