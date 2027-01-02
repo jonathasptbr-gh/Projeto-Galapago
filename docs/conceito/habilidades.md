@@ -28,7 +28,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | animal | temperamento | combina com | limite do corpo que ele vence |
 |---|---|---|---|
 | lobo | agressivo | fogo | só alcança o que está à frente: a chama se espalha por ele |
-| cobra | agressivo | água | exposta no terreno aberto: some em qualquer poça |
+| cobra | agressivo | água | exposta no terreno aberto: a poça a camufla, e no fundo da água ela some |
 | bisão | defensivo | terra | pesado, não sobe: a terra o ergue |
 | garça | evasivo | vento | voa baixo: o vento a leva acima de tudo |
 
@@ -103,9 +103,9 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Submersa:** some dentro de qualquer água, até poça rasa, e segue por ela sem ser vista. Em terra, deixa um fio de água atrás de si. | **corrida e enrolar:** o fio liga os poços por onde ela passou: quando um se solta, todos se soltam em sequência. |
+| segurar correndo | **Submersa:** mergulha e vai pelo fundo, onde fica invisível. Na água rasa ou na poça, sem fundo para descer, só se camufla mais. Em terra, deixa um fio de água atrás de si. | **corrida e enrolar:** o fio liga os poços por onde ela passou: quando um se solta, todos se soltam em sequência. |
 | um toque | **Poço falso:** enrolada, abre debaixo de si um poço que parece raso, e afunda nele o que prendeu. | **enrolar e bote:** saltar do poço o faz jorrar por baixo: ela sobe no jato e cai longe. Arrebenta barragem. |
-| dois toques | **Jato:** o bote sai num jato de água, alcança mais, empurra o alvo e apaga fogo. | **bote e corrida:** o jato deixa uma poça onde ela cai, e ela já some ali dentro, mesmo no terreno aberto. |
+| dois toques | **Jato:** o bote sai num jato de água, alcança mais, empurra o alvo e apaga fogo. | **bote e corrida:** o jato deixa uma poça onde ela cai, e ela já se camufla ali, mesmo no terreno aberto. |
 
 **Outro toque:** o poço fica armado e jorra quando algo pisa nele, mais forte quanto mais tempo ela passou enrolada. **Na árvore:** encharca do tronco à copa, que não pega fogo. O poço se abre ao pé, e o bote de cima traz a água da copa junto.
 
