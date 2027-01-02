@@ -1,6 +1,6 @@
 /**
  * O QUE ESTÁ SOLTO NA TERRA, EM MOVIMENTO (LC5b): quem passa espalha o cascalho, faz rolar a pedra pequena, empurra o graveto
- * leve e parte o que pisa; a onda do pulo e do bote joga o que é miúdo, e a rajada, o graveto leve. A pedra firme não se mexe.
+ * leve e parte o que pisa; a onda do pulo e do bote joga o que é miúdo, e a rajada, o graveto leve. A que está presa ao chão (`presaAoChao`) não se mexe.
  * Cada peça fica onde parou: a matriz dela no lote (`mapa/terra_solta`) muda de verdade, e volta assim quando o chunk volta.
  *
  * Quem se move sai do lote (tamanho zero) e é desenhado por `matrizes`, um buffer pequeno; ao parar volta ao lote. Puro e
@@ -10,7 +10,7 @@ import { MEDE } from './folhas_soltas';
 import { LotesVivos, chaveDoChunk, type LoteVivo } from './lotes_vivos';
 import { matrizDeitada } from './mapa/cartao_deitado';
 import { hash2 } from './mapa/ruido';
-import { DADOS_DA_PECA, GRAVETO, PEDRA_FIRME, type LoteTerra } from './mapa/terra_solta';
+import { DADOS_DA_PECA, GRAVETO, presaAoChao, type LoteTerra } from './mapa/terra_solta';
 import { chutarPedra, matrizGirada, rolarPedra, type PedraQueRola, type Quaternio } from './pedra_rola';
 import { TELEPORTE } from './pedras_soltas';
 import { Rng, clamp, distAoSegmento, naFaixa, smoothstep } from './rng';
@@ -187,7 +187,7 @@ export class TerraSolta {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
       // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
       const d = distAoSegmento(x, z, a.x, a.z, c.x, c.z);
-      if (oque === PEDRA_FIRME || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
+      if (presaAoChao(oque) || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
       const t = medidas(v.lote.matrizes, i);
       if (!(t.sx > 0)) return;
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }
@@ -245,7 +245,7 @@ export class TerraSolta {
     const [de, ate] = trecho, [ax, az, bx, bz] = [s[0], s[1], s[2], s[3]], f = Math.min(ate, ONDA.alcance), g = this.rng;
     this.lotes.perto(Math.min(ax, bx) - f, Math.min(az, bz) - f, Math.max(ax, bx) + f, Math.max(az, bz) + f, (v, i, x, z) => {
       const oque = v.lote.dados[i * DADOS_DA_PECA], t = medidas(v.lote.matrizes, i), d = distAoSegmento(x, z, ax, az, bx, bz);
-      if (oque === PEDRA_FIRME || !(t.sx > 0) || t.sz > (oque === GRAVETO ? E_LEVE : E_CASCALHO) || d < de || d >= f || g.next() >= ONDA.parte * solta) return;
+      if (presaAoChao(oque) || !(t.sx > 0) || t.sz > (oque === GRAVETO ? E_LEVE : E_CASCALHO) || d < de || d >= f || g.next() >= ONDA.parte * solta) return;
       const cai = (1 - d / ONDA.alcance) * Math.min(1, s[5]), rx = x - (ax + bx) / 2, rz = z - (az + bz) / 2;
       this.saltar(v, i, t, oque === GRAVETO ? LEVE : CASCALHO, rx, rz, ONDA.sai * cai * (0.6 + 0.6 * g.next()), ONDA.sobe * cai * (0.4 + 0.8 * g.next()), mundo);
     });
