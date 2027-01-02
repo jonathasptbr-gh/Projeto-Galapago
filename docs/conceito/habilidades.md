@@ -13,7 +13,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 - **Andar não ativa habilidade nem gasta carga** (operador), com ou sem elemento: é o corpo puro do animal. O poder começa ao segurar.
 - **Modo elemental** (operador): um toque no próprio animal o liga e desliga. Desligado, valem os golpes do corpo, sem gastar carga; ligado, os mesmos gestos são os poderes. Ao comer a planta, entra ligado. Depois ganha tecla e, talvez, toque na barra.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
-- **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
+- **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo. **Nenhum animal tem comando de toque para metralhar** (operador): repetidos, um e dois toques se confundem. O que se repete ou se mantém usa o segurar.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
 - **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
 - **Cada animal é bem diferente dos outros** (decidido pelo operador): tem uma ideia própria, que os seus quatro conjuntos seguem.
@@ -32,14 +32,14 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 | bisão | defensivo | terra | pesado, não sobe: a terra o ergue |
 | garça | evasivo | vento | voa baixo: o vento a leva acima de tudo |
 
-**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam (os do lobo já estão no jogo, menos o desvio da corrida):
+**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam ([quanto cada um move](combate.md#força-de-cada-animal-decidido-pelo-operador)). Os do lobo já estão no jogo, menos o desvio da corrida e o fruto:
 
 | animal | andar (sempre) | segurar correndo | um toque | dois toques |
 |---|---|---|---|---|
-| lobo | [no jogo](../guias/golpes.md) | dispara e se desvia sozinho de árvore, pedra, bicho e golpe, sem esbarrar em nada: é sagaz, não inabalável (operador); falta o desvio | [no jogo](../guias/golpes.md) | [no jogo](../guias/golpes.md) |
+| lobo | [no jogo](../guias/golpes.md) | dispara e se desvia sozinho de árvore, pedra, bicho e golpe, sem esbarrar em nada: é sagaz, não inabalável (operador); falta o desvio | [no jogo](../guias/golpes.md) | o bote, [no jogo](../guias/golpes.md), também derruba o fruto da árvore perto |
 | cobra | desliza por fresta e por baixo de tronco; no capim alto, some | dispara rente ao chão e surpreende quem não a viu | bote curto, que deixa o alvo lento por um tempo | enrola-se: prende um bicho ou sobe por tronco e pedra |
-| bisão | passo pesado: abre o mato e firma-se na correnteza | cabeça baixa, empurra tronco e pedra | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
-| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | voa depressa, ainda baixo | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, cada um é uma batida forte que a sobe, até pouco acima das árvores médias; sem eles, plana de volta |
+| bisão | passo pesado: abre o mato e firma-se na correnteza | cabeça baixa, não desvia: derruba árvore pequena, empurra tronco e pedra, bate no grande e tudo treme (operador) | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
+| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | bate as asas, sobe até o teto e se mantém lá; solta, plana de volta (operador) | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, rasante (operador): queda acelerada, de asas semidobradas, até a altura comum, sem pousar; já nela, uma investida |
 
 ## Lobo
 

@@ -21,6 +21,7 @@ import type { BichoQueSoa, DefVoz, TipoVoz, VozDeBicho } from '../sim/som_bichos
 import { tamanhoDoBaque, type Baque } from '../sim/baque';
 import type { VozDaQueda } from '../sim/mapa/traco_queda';
 import type { SoproDoBote } from '../sim/sopro';
+import type { Estalo } from '../sim/terra_solta_mov';
 import { MotorSom, type GolpeVivo, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
@@ -48,6 +49,8 @@ export interface EntradaSom {
   sopro: Readonly<SoproDoBote> | null;
   /** As árvores que bateram no chão neste quadro. */
   baques: readonly Baque[];
+  /** Os gravetos que se partiram neste quadro. */
+  estalos: readonly Estalo[];
   /** O brilho (0..1) do relâmpago. */
   clarao: number;
   aguaEm: (x: number, z: number) => number;
@@ -240,6 +243,12 @@ export class SomJogo {
     this.golpe(v, pos, v.volume * forca, 0.05);
   }
 
+  /** O graveto que se parte, quão grosso (0..1): o fino sai mais agudo e mais baixo. */
+  private estalar(pos: Ponto3, grosso: number, volume: number): void {
+    const d = DEFS_SOM.estalo;
+    this.golpe({ ...d, taxa: d.taxa * (1.3 - 0.45 * grosso) }, pos, d.volume * (0.55 + 0.45 * grosso) * volume, 0.1);
+  }
+
   /** A árvore que bate no chão, com a força dela (0..1) e quanta folha a copa tem; na água, espirra. */
   private baquear(pos: Ponto3, forca: number, folhas: number, naAgua: boolean): void {
     const { tronco, grave, folhas: copa } = DEFS_SOM.baque;
@@ -316,6 +325,10 @@ export class SomJogo {
       const D = DEFS_SOM.baque, x = (b.x + b.x1) / 2, z = (b.z + b.z1) / 2, longe = ganhoPorDistancia(Math.hypot(x - cri.x, z - cri.z), D.distancia);
       if (longe > 0) this.baquear({ x, y: e.chaoEm(x, z), z }, longe * Math.min(1, Math.max(D.piso, tamanhoDoBaque(b) / D.cheio_m)), b.copa?.folhas ?? 0, e.aguaEm(x, z) >= C.mergulho.prof);
     }
+    for (const g of e.estalos) {
+      const longe = ganhoPorDistancia(Math.hypot(g.x - cri.x, g.z - cri.z), this.dist);
+      if (longe > 0) this.estalar({ x: g.x, y: e.chaoEm(g.x, g.z), z: g.z }, g.grosso, longe);
+    }
     const trovao = this.trovao.quadro(e.dt, e.clarao, () => this.rnd());
     if (trovao > 0) this.trovejar(trovao);
     // --- fogo mais perto (procura espaçada; no teleporte, já no lugar novo).
@@ -373,6 +386,7 @@ export class SomJogo {
       case 'mergulho': return golpe(C.mergulho, () => this.mergulho(lado));
       case 'vento_pulo': return golpe(C.vento_pulo, () => this.soprar(lado, 1));
       case 'baque': return golpe(DEFS_SOM.baque.tronco, () => this.baquear(lado, 1, 1, false));
+      case 'estalo': return golpe(DEFS_SOM.estalo, (n) => this.estalar(lado, n / 3, 1));
       case 'trovao': return golpe(A.trovao, () => this.trovejar(1));
       case 'respiracao': return laco('respiracao', C.respiracao, C.respiracao.volume);
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);

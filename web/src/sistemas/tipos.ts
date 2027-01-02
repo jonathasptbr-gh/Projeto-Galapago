@@ -43,6 +43,7 @@ import type { Mundo } from '../sim/mundo';
 import type { PataNoChao } from '../sim/pegadas';
 import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
+import type { Estalo } from '../sim/terra_solta_mov';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Vec2 } from '../sim/vec';
@@ -412,6 +413,10 @@ export interface FaceDosTroncos {
   levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> };
   readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
 }
+export interface FaceDaTerraSolta {
+  /** Os gravetos que se partiram neste quadro, em metros de mundo. */
+  estalos(): readonly Estalo[];
+}
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
   abalar(tipo: TipoAbalo, x: number, z: number): void;
@@ -444,6 +449,7 @@ export interface Nascidos {
   readonly corte: FaceDoCorte;
   readonly troncos: FaceDosTroncos;
   readonly noAr: FaceDoNoAr;
+  readonly terraSolta: FaceDaTerraSolta;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {

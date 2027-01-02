@@ -22,9 +22,8 @@ import type { VegetacaoMapa } from './mapa/vegetacao';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
 import { coberturaDaSerra, umidoEm, urzeNaSerra } from './mapa/serra';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
-import estiloJson from '../../../dados/estilo.json';
 import fogoJson from '../../../dados/fogo.json';
-import { type ParamsEstiloGrama, estiloQuente, estiloRala, estiloTerra } from './grama_estilo';
+import { CHAO_DO_JOGO, estiloQuente, estiloTerra } from './grama_estilo';
 import { COPA_NO_AR } from './cobertura_copa';
 import { clamp01, smoothstep, sorteDoLugar, type Rng } from './rng';
 
@@ -55,12 +54,8 @@ export function serraDoFogo({ origem, largura, altura, semente, biomas, celulas 
   return out;
 }
 
-/** As manchas quentes e frias do capim e as clareiras de terra que o chão pinta. */
-const CHAO: ParamsEstiloGrama = { manchaEscala: estiloJson.chao.mancha_escala, terraEscala: estiloJson.chao.terra_escala, terraLimiar: estiloJson.chao.terra_limiar };
 /** Quanto (0 a 1) o ponto é clareira de terra, sem capim. */
-const naClareira = (x: number, z: number): number => estiloTerra(x, z, CHAO);
-/** Quanto (0 a 1) a clareira tira dos fios ali: só no miolo dela o chão fica limpo. */
-export const semFios = (x: number, z: number): number => estiloRala(x, z, CHAO);
+const naClareira = (x: number, z: number): number => estiloTerra(x, z, CHAO_DO_JOGO);
 /** Raio (células) da mata em volta e o da baixada, e a fundura (níveis do mapa) em que ela vale inteira. */
 const RAIO_MATA = 4, RAIO_BAIXADA = 9, FUNDURA = 0.8;
 /** Até onde (células) a água, a margem e o banhado deixam o mato verde. */
@@ -110,7 +105,7 @@ export function verdorDaJanela({ origem: [ox, oz], largura: L, altura: A, sement
     const x = i % L, z = Math.floor(i / L), wx = ox + x + 0.5, wz = oz + z + 0.5, naSerra = biomas[z]?.[x] === 'montanha';
     if (!naSerra && naClareira(wx, wz) > 0.5) return 1;
     const baixada = Math.max(clamp01((volta[i] - aqui[i]) / FUNDURA), naSerra ? umidoEm(wx, wz, semente) : 0);
-    return 1 - (1 - seco.copa * s) * (1 - seco.mata * mata[i]) * (1 - seco.baixada * baixada) * (1 - seco.agua * clamp01(2 * agua[i])) * (1 - seco.capim_frio * (1 - estiloQuente(wx, wz, CHAO)));
+    return 1 - (1 - seco.copa * s) * (1 - seco.mata * mata[i]) * (1 - seco.baixada * baixada) * (1 - seco.agua * clamp01(2 * agua[i])) * (1 - seco.capim_frio * (1 - estiloQuente(wx, wz, CHAO_DO_JOGO)));
   });
 }
 

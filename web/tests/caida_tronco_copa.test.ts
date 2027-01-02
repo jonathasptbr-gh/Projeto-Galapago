@@ -328,7 +328,8 @@ describe('a touceira com grama do jogo e a cova', () => {
     const p = { manchaEscala: 0.1, terraEscala: 0.1, terraLimiar: -1 };
     let ficaram = 0, esperados = 0;
     for (const { cx, cz, lote } of d.gramaChunks) {
-      const e = estilizarLote(structuredClone(lote), p);
+      // Sem a borda do gramado, que avança pela terra de propósito.
+      const e = estilizarLote({ ...structuredClone(lote), peNaLama: undefined }, p);
       const n = grama.filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === cx && Math.floor(t.z / TAMANHO_CHUNK) === cz).length;
       expect(!!lote.touceiras).toBe(n > 0);
       ficaram += e.tufos + e.cartoes;

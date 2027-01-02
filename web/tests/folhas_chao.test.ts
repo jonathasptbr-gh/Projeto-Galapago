@@ -10,9 +10,10 @@ import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 import { FOLHAGENS, folhagemDaArvore } from '../src/sim/folhas_especie';
 import { FORMAS_DE_FOLHA, GRUPINHOS, MEIA_NA_CELULA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
-import { ALCANCE_FOLHAS, alcanceDaFolha, coresDasFolhas, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
+import { ALCANCE_FOLHAS, SEMPRE_NO_CHAO, alcanceDaFolha, coresDasFolhas, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
 import { COPA_NO_AR } from '../src/sim/cobertura_copa';
 import { desfolhaGradual } from '../src/sim/folhagem';
+import { terraNua } from '../src/sim/mapa/terra_nua';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
@@ -139,7 +140,7 @@ describe('o lote de folhas', () => {
   }, 20_000);
 
   it('está na ordem da queda, na época da espécie, sobre o chão e fora da água', () => {
-    let total = 0;
+    let total = 0, naTerra = 0;
     for (const [s, x, z] of LUGARES) {
       const { mapa, veg } = janelaComVegetacao(s, x, z, DENSIDADE_ARVORES_JOGO);
       const c: [number, number] = [mapa.origem[0] / TAMANHO_CHUNK + 2, mapa.origem[1] / TAMANHO_CHUNK + 2];
@@ -150,14 +151,18 @@ describe('o lote de folhas', () => {
         const [desenho, quando, sobre] = l.dados.subarray(i * 3, i * 3 + 3), e = Math.floor(desenho / PUNHADOS), [px, py, pz] = l.matrizes.subarray(i * 16 + 12, i * 16 + 15);
         if (i > l.cortes[t]) expect(quando).toBeGreaterThanOrEqual(l.dados[i * 3 - 2]);
         const [de, ate] = FOLHAGENS[e].janela ?? [0.52, 0.74];
-        expect(quando).toBeGreaterThanOrEqual(Math.fround(de));
-        expect(quando).toBeLessThanOrEqual(Math.fround(ate));
+        // LC5b: a que está no chão o ano todo só fica na terra nua.
+        if (quando === SEMPRE_NO_CHAO) { naTerra++; expect(terraNua(px, pz, s)).toBeGreaterThan(0.3); } else {
+          expect(quando).toBeGreaterThanOrEqual(Math.fround(de));
+          expect(quando).toBeLessThanOrEqual(Math.fround(ate));
+        }
         expect(py - sobre).toBeCloseTo(alturaChao(mapa.relevo, px, pz, s), 2);
         expect(aguaComBordaEm(px, pz, s).borda).toBeLessThan(-0.1);
         expect(veg.arvores.some((a) => folhagemDaArvore(a).indice === e && Math.hypot(a.x - px, a.z - pz) < ALCANCE_FOLHAS)).toBe(true);
       }
     }
     expect(total).toBeGreaterThan(500);
+    expect(naTerra).toBeGreaterThan(10);
   });
 
   it('é o mesmo num chunk sozinho ou com os vizinhos, e a grama não muda', () => {

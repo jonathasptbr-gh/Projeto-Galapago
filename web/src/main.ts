@@ -22,6 +22,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, comidaAoAlcance, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
+import { AGUA_RASA } from './sim/lotes_vivos';
 import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -73,7 +74,8 @@ import { mataEm } from './sim/mapa/beira_plantas';
 import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
 import { ProcuraLugar } from './procura_lugar';
 import { pontoLivre } from './sim/saida_a_pe';
-import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type ParteDaMata, type ParteDaMontanha, type PedidoLugar } from './sim/mapa/lugares_bioma';
+import { NOME_DO_BIOMA, nomeDaParte } from './nomes_dos_lugares';
+import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type PedidoLugar } from './sim/mapa/lugares_bioma';
 import { v2, type Vec2 } from './sim/vec';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida, type EstadoTempo } from './sim/tempo';
@@ -282,7 +284,7 @@ function moverFolhas(dt: number): void {
   const g = world.grama.uniforms;
   const c = jogo.chao.cena(corpo.pos), s = superficie?.amostrar(c.x, c.z);
   moverFolhasDoChao(dt, {
-    x: c.x, z: c.z, noChao: !corpo.foraDoChao() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= 0,
+    x: c.x, z: c.z, noChao: !corpo.foraDoChao() && jogo.chao.ponte(c.x, c.z) === null && jogo.chao.fundura(c.x, c.z) <= AGUA_RASA,
     // Encharcada ou sob a neve, quase não se mexe.
     solta: (1 - 0.85 * (s?.umidade ?? 0)) * (1 - smoothstep(0.05, 0.3, s?.neve ?? 0)),
     vento: { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number, dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array },
@@ -1116,7 +1118,7 @@ const aguaMicro = consultasComSelos({
   junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => jogo.fogo.juncoDePe(p) && !jogo.corte.rocado(p.x, p.z) && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
-  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
+  lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z, mapaJanela) : 0),
   altura: jogo.chao.comLaje,
   leito: jogo.chao.leito,
   lamina: (x, z) => {
@@ -1625,10 +1627,6 @@ function janelaPronta(): boolean {
   return agora - filaVista.desde >= FILA_QUIETA_MS;
 }
 /** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
-const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA', cachoeira: 'CACHOEIRA',
-  pantano: 'PÂNTANO', rio: 'RIO', corredeira: 'CORREDEIRA', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
-const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
-const NOME_DA_MATA: Readonly<Record<ParteDaMata, string>> = { betulal: 'DE BÉTULAS', salgueiral: 'DE SALGUEIROS', encosta: 'DE PINHEIROS', castanhal: 'DE CASTANHEIROS', carvalhal: 'DE CARVALHOS' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   onde: () => (corpo ? jogo.chao.cena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
@@ -1652,8 +1650,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
       corpo.olhar = v2(...olhar);
       jogo.camera.olharPara(yawAtrasDe(olhar));
     }
-    if (!l.parte) return 'TOQUE DE NOVO PARA OUTRO';
-    return l.bioma === 'mata' ? NOME_DA_MATA[l.parte as ParteDaMata] : NOME_DA_PARTE[l.parte as ParteDaMontanha];
+    return nomeDaParte(l);
   },
   cobrir: (on) => {
     cobreBusca = on;
@@ -2601,7 +2598,7 @@ function quadroDoSom(dt: number, eventos: readonly string[]): void {
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
-    sopro: jogo.vento.sopro(), baques: jogo.corte.baques(),
+    sopro: jogo.vento.sopro(), baques: jogo.corte.baques(), estalos: jogo.terraSolta.estalos(),
     clarao: ceu?.relampago ?? 0,
     aguaEm: jogo.chao.fundura,
     aguaSom: aguaSomEm,
@@ -3144,7 +3141,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.
-    folhasNoAr: () => folhasSoltas.voando,
+    folhasNoAr: () => folhasSoltas.voando, terraMovendo: () => world?.grama?.terraSolta.soltas.movendo ?? 0,
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
     corteSombra: ultimoCorteSombra,
     // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.
@@ -3232,7 +3229,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     passagem,
     // R7: captura da beira viva — o relógio da maré fixo num instante (null solta).
     fixarTempoDaBeira,
-    lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z),
+    lamaEm: (x: number, z: number) => lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z, mapaJanela),
     // L17: o fator de crescer da grama da beira (`margemDaGramaNaArea`) no
     // ponto — abaixo de 0,45 (`GRAMA_SOME`) não nasce grama. A captura das
     // pegadas procura lama descoberta por ele.

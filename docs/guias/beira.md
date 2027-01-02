@@ -10,7 +10,7 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`); a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco.
 - A margem viva é calculada também nos vértices encostados na faixa (`conta`); sem eles a terra baixa acabava em dentes de triângulo. Teste `orla_sem_dentes.test.ts`.
 - **Lama de uma cor só**, com a mesma borda no chão e na casca de lama (`lamaBordaBeira`); a areia cede a ela onde a casca aparece (`areiaCede`), e à da chuva só rente à água. Rente à água, a do banhado e a da chuva têm a cor da beira.
-- Entre a grama, a casca tem a cor do piso molhada (`corDoPiso`): marrom só na beira, na clareira, na trilha e onde a pata bateu, e mais terrosa no alto da montanha.
+- **A casca da chuva não cobre o gramado nem a terra nua** (`relevoCoberto`): a chuva só os escurece, e na terra molhada aparece só a marca da pata. A da beira e a do banhado seguem inteiras, com a cor do piso molhada entre a grama (`corDoPiso`).
 - **Barranco:** camadas em tons próximos do próprio barro. Três camadas coloridas foram recusadas. As raízes são tufos 3D; pintadas, também foram recusadas.
 - **Sem verde pintado:** onde a beira é verde, é planta, e o chão só leva a cor da grama onde a máscara a tem. Exceções: o musgo rente à nascente, o limo sob a água e a faixa abaixo.
 - **Onde a grama se desfaz na lama,** o verde do chão se quebra em torrões (`lamaNua`), como na clareira de terra: degradê com fio por cima, não mancha lisa (operador).
@@ -21,9 +21,9 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - **Mais alta perto da água:** cresce de `CRESCE_LONGE` até ~1 u da linha (`CRESCE_MAX`). Nenhum fio nasce na água.
 - **A borda se desfaz, não é aparada** (operador; `sim/grama_borda.ts`): o gramado lê como cheio, empurrando a grama para fora. Aparada, alinhada ou deitada para dentro foi recusada, e canto de painel à vista também.
   - O painel da linha vira dois menores, de tamanho, altura e giro sorteados (`painelNaBorda`); painel e cerda tombam para fora, mais quanto mais perto dela. O pé fica em terra, e a ponta pode pender sobre a água.
-  - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha (a da laje e a da serra), no cascalho cheio, na trilha de bicho, sob a urze nem na cova. O passo neles soa a grama (`NOS_SOLTOS`).
+  - Fios soltos seguem além da linha, do denso ao ralo, finos e baixos sobre a lama e com o pé da cor dela (`fiosSoltos`). Não nascem na água, na rocha (a da laje e a da serra), no cascalho cheio, sob a urze nem na cova. O passo neles soa a grama (`NOS_SOLTOS`).
   - Cada um tem painel do carpete a menos de `TAPETE_FORA` (dentro do gramado, `TAPETE_DENTRO`): a margem deixa grama em ilhas que o semeio não planta. A crista da onda eles leem exata, não na grade de 1 u.
-  - **A trilha de bicho não é fim do gramado** (`linhaDaBeira`): o solto some na terra dela e onde o único painel por perto estava nela; painel e cerda se desfazem também na beira dela, senão o canto volta.
+  - **A [terra nua](arte.md#terra-nua) também é fim do gramado:** a trilha de bicho e a clareira têm a mesma borda, com o solto em moitinhas. Longe dela (`pertoDaTerra`) ninguém faz essa conta.
   - Na lama nua e no cascalho não nasce flor do cenário (`semGrama`): ficava solta, sem grama no pé.
 - **Bebedouro:** mancha de lama sem causa ganha um trilho de grama gasta que desce do campo até a água.
 - **Banco de cascalho:** a grama começa onde a praia pintada acaba (`meioDaPraia`), baixa na entrada.

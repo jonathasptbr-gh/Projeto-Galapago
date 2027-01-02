@@ -107,7 +107,7 @@ Arquivos: `sistemas/pegadas.ts`, `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_v
 - **Quando marca:** no pouso da pata do modelo. `patas_lobo.ts` lê os ossos dos pés depois do `mixer.update` e passa posição e altura ao `ToquePatas`, que decide: estava no ar, agora está baixa e quase parada. A trilha tem o passo, a curva e a parada do clipe.
 - Uma pata que só se ajeita não remarca; pulo e nado não marcam, o pouso do pulo sim.
 - **Trava da pata:** do pouso até subir, a pata fica presa no ponto, e a perna dobra até ela. O ritmo do clipe está na [criatura](criatura.md#a-pata-não-desliza-no-apoio-l17b30).
-- **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`). Lama mais mole, marca mais funda.
+- **Onde marca:** onde a casca desenha lama, pelo splat e pela beira da malha do chunk (`lamaNoPonto`); no gramado, só na beira e na terra nua molhada (`lamaNoGramado`). Lama mais mole, marca mais funda.
 - **Quanto dura:** meia-vida em horas de jogo, muito mais curta na chuva, que apaga a trilha em cerca de um minuto real. Passando do teto, sai a mais velha. Números em `PADRAO_PEGADAS`.
 - **Desenho:** as marcas vivas são pintadas numa textura que acompanha o animal (na tela larga do computador, o lado da área e o da textura dobram), repintada só quando a lista ou a área muda e para desbotar. A casca de lama a lê, escurece o fundo e o afunda pela normal.
 - **Outra espécie:** precisa de um leitor dos ossos dela, como `patas_lobo.ts`, e dá ao `ToquePatas` a altura de apoio e o tamanho da pata. Modelo sem ossos usa a `Passada`, uma marcha sintética pela distância andada; [corpo sem pés](fauna.md#corpos-em-formas-simples) deixa a marca redonda dele inteiro (`CORPO_INTEIRO`).
@@ -137,13 +137,13 @@ Dados: `folhagem.json`
 
 ## Folhas no chão
 
-Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/folhas_soltas.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
+Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, `sim/folhas_soltas.ts`, `sim/lotes_vivos.ts`, `sim/mapa/folhas_chao.ts`, `sim/mapa/cartao_deitado.ts`
 
 - **O que é:** folhas secas soltas e grupinhos de até quatro (`GRUPINHOS`), deitados entre a grama, que continua inteira. Tamanho, giro, tom e altura variam por peça.
 - **Onde:** cheia sob a copa que perde a folha, rareando em manchas até bem além dela (`alcanceDaFolha`), e amontoada contra o tronco e a moita (`MONTE`); nada na água, na cratera, na cova da árvore caída nem na encosta íngreme.
 - **Cratera:** a árvore que ela levou não solta mais; o chunk vizinho já na tela só a perde quando é refeito.
 - **Sorteio:** a célula de mundo sorteia as suas peças, com a cor e a forma da espécie (`folhagens`).
-- **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Fora da época não há malha desenhada.
+- **Quando:** `folhasNoChao` põe os cartões na ordem da queda da copa, apodrece-os no inverno e os some até o começo da primavera. Só a da [terra nua](arte.md#terra-nua) fica o ano todo (`SEMPRE_NO_CHAO`), pouca e parda.
 - **O que a move** (`sim/folhas_soltas.ts`): cada peça por si. O corpo a levanta para o lado em que ela está dele e um pouco para trás; ela gira, às vezes vira, plana balançando e **fica onde pousou**, até o chunk ser refeito. Andando quase nada, correndo mais.
 - **Também a levantam** o sopro do pulo e a rajada. Molhada, podre ou sob a neve, quase não se mexe. No chão, o vento só treme a ponta dela; a neve cobre e o fogo queima.
 - **No ar** ela sai do lote (tamanho zero) e é desenhada numa malha só (`folhas-chao:no-ar`, até `MAX_VOANDO`); ao pousar volta. O buffer do lote só é escrito nessas duas horas.

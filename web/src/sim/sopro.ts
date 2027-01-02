@@ -56,6 +56,11 @@ export function restoDoSopro(r: number): number {
 }
 /** Alcance (m) a partir da linha: nada além disto (começa a cair em 55%). */
 export const SOPRO_ALCANCE = 5.5;
+/** O trecho (m, a partir da linha) que a frente do `uSopro` passou desde `antes`; `null` se não andou. `[1]` é o `antes` da próxima vez. */
+export function trechoDoSopro(s: ArrayLike<number>, antes: number): [number, number] | null {
+  const frente = s[5] > 0 ? Math.min(SOPRO_ALCANCE, frenteDoSopro(s[4])) : 0;
+  return frente > 0 ? [frente < antes ? 0 : antes, frente] : null;
+}
 /** O balanço de volta atrás da crista (fração da crista) e a distância dele (m). */
 export const SOPRO_VOLTA = 0.35;
 export const SOPRO_VOLTA_ATRAS = 1.3;

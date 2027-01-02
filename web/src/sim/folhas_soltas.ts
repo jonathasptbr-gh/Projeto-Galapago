@@ -8,13 +8,13 @@
  * buffer pequeno; ao pousar volta ao lote. Assim o buffer grande só é escrito
  * duas vezes por voo. Puro e determinístico; só desenho. Unidades: u e s.
  */
-import { TAMANHO_CHUNK } from './mapa/campo';
+import { LotesVivos, type LoteVivo } from './lotes_vivos';
 import { matrizDeitada } from './mapa/cartao_deitado';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import { hash2 } from './mapa/ruido';
 import { TELEPORTE } from './pedras_soltas';
 import { Rng, clamp01, distAoSegmento, naFaixa, smoothstep } from './rng';
-import { SOPRO_ALCANCE, frenteDoSopro } from './sopro';
+import { SOPRO_ALCANCE, trechoDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import type { VentoDoQuadro } from './vento_visivel';
 
@@ -47,9 +47,7 @@ const SOPRO = { parte: 0.1, fora: 1.8, cima: 1.5 } as const;
 /** A rajada: força em que começa e em que é inteira, folhas por segundo, distância (u) e velocidades. */
 const RAJADA = { de: 0.35, ate: 0.95, por_s: 16, longe: 7, leva: 1.3, cima: 1.1 } as const;
 /** Tempo (s) em que se mede a velocidade: o corpo anda em passos de 1/60 s, e a tela pode ter 90 ou 120 quadros. */
-const MEDE = 0.08;
-/** Células de 1 u por chunk. */
-const CELULAS = TAMANHO_CHUNK * TAMANHO_CHUNK;
+export const MEDE = 0.08;
 
 export interface MundoDasFolhas {
   altura(x: number, z: number): number;
@@ -66,9 +64,9 @@ export interface PassoDasFolhas {
   vento: VentoDoQuadro | null;
 }
 
-interface LoteVivo { lote: LoteFolhas; x0: number; z0: number; mudou: (i: number) => void; celulas: number[][] | null }
+type Lote = LoteVivo<LoteFolhas>;
 interface Voo {
-  de: LoteVivo | null; i: number; lado: number; sobre: number;
+  de: Lote; i: number; lado: number; sobre: number;
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   piso: number; giro: number; gira: number; rola: number; rolaAte: number;
   gx: number; gz: number; fase: number; ritmo: number; rumo: number; queda: number;
@@ -81,8 +79,7 @@ export class FolhasSoltas {
   readonly matrizes = new Float32Array(MAX_VOANDO * 16);
   readonly dados = new Float32Array(MAX_VOANDO * 3);
   private readonly voos: Voo[] = [];
-  /** Os lotes de cada chunk, do mais velho ao mais novo: vale o primeiro, que é o que está na tela enquanto o refeito espera. */
-  private readonly porChunk = new Map<string, LoteVivo[]>();
+  private readonly lotes = new LotesVivos<LoteFolhas>();
   private readonly rng: Rng;
   private antes: { x: number; z: number } | null = null;
   private vel = 0;
@@ -95,16 +92,15 @@ export class FolhasSoltas {
 
   /** Um lote na tela; `mudou(i)` avisa que a matriz da folha `i` foi reescrita. */
   entrar(lote: LoteFolhas, x0: number, z0: number, mudou: (i: number) => void): void {
-    const k = chaveDoChunk(x0, z0), v: LoteVivo = { lote, x0, z0, mudou, celulas: null };
-    this.porChunk.set(k, [...(this.porChunk.get(k) ?? []), v]);
+    this.lotes.entrar(lote, x0, z0, mudou);
   }
 
   /** O lote saiu da tela: as folhas dele que voavam ficam pousadas onde estão. */
   sair(lote: LoteFolhas, x0: number, z0: number): void {
-    const k = chaveDoChunk(x0, z0), lista = this.porChunk.get(k), v = lista?.find((o) => o.lote === lote);
-    if (!lista || !v) return;
+    const v = this.lotes.achar(lote, x0, z0);
+    if (!v) return;
     for (let j = this.voos.length - 1; j >= 0; j--) if (this.voos[j].de === v) this.pousar(j);
-    if (lista.length > 1) this.porChunk.set(k, lista.filter((o) => o !== v)); else this.porChunk.delete(k);
+    this.lotes.sair(v);
   }
 
   passo(dt: number, p: PassoDasFolhas, mundo: MundoDasFolhas): void {
@@ -143,10 +139,10 @@ export class FolhasSoltas {
 
   /** O sopro do pulo: a frente da onda passa uma vez por cada folha. */
   private soprar(p: PassoDasFolhas, v: VentoDoQuadro, mundo: MundoDasFolhas): void {
-    const s = v.sopro, ax = s[0], az = s[1], bx = s[2], bz = s[3], idade = s[4], forca = s[5];
-    const frente = forca > 0 ? Math.min(SOPRO_ALCANCE, frenteDoSopro(idade)) : 0, de = frente < this.frente ? 0 : this.frente;
-    this.frente = frente;
-    if (frente <= de) return;
+    const s = v.sopro, ax = s[0], az = s[1], bx = s[2], bz = s[3], forca = s[5], trecho = trechoDoSopro(s, this.frente);
+    this.frente = trecho?.[1] ?? 0;
+    if (!trecho || trecho[1] <= trecho[0]) return;
+    const [de, frente] = trecho;
     this.perto(Math.min(ax, bx) - frente, Math.min(az, bz) - frente, Math.max(ax, bx) + frente, Math.max(az, bz) + frente, p.ate, (l, i, x, z) => {
       const d = distAoSegmento(x, z, ax, az, bx, bz);
       if (d < de || d >= frente || this.rng.next() >= SOPRO.parte * p.solta) return;
@@ -161,44 +157,28 @@ export class FolhasSoltas {
     this.sobra = Math.min(4, this.sobra + dt * RAJADA.por_s * forca);
     for (; this.sobra >= 1; this.sobra--) {
       const x = p.x + (r.next() * 2 - 1) * RAJADA.longe, z = p.z + (r.next() * 2 - 1) * RAJADA.longe;
-      let quem: [LoteVivo, number] | null = null, melhor = Infinity;
+      let quem: [Lote, number] | null = null, melhor = Infinity;
       this.perto(x - 0.5, z - 0.5, x + 0.5, z + 0.5, p.ate, (l, i, fx, fz) => {
         const d = Math.hypot(fx - x, fz - z);
         if (d < melhor) { melhor = d; quem = [l, i]; }
       });
       if (!quem) continue;
       const leva = RAJADA.leva * (0.5 + r.next()) * forca;
-      this.levantar(...(quem as [LoteVivo, number]), v.dirX * leva, RAJADA.cima * (0.4 + 0.8 * r.next()) * forca, v.dirZ * leva, mundo);
+      this.levantar(...(quem as [Lote, number]), v.dirX * leva, RAJADA.cima * (0.4 + 0.8 * r.next()) * forca, v.dirZ * leva, mundo);
     }
   }
 
-  /** Passa pelas folhas pousadas dentro do retângulo. */
-  private perto(x0: number, z0: number, x1: number, z1: number, ate: number, f: (v: LoteVivo, i: number, x: number, z: number) => void): void {
-    for (let cz = Math.floor(z0); cz <= Math.floor(z1); cz++) for (let cx = Math.floor(x0); cx <= Math.floor(x1); cx++) {
-      const v = this.porChunk.get(chaveDoChunk(cx, cz))?.[0];
-      if (!v) continue;
-      const lista = (v.celulas ??= celulasDoLote(v))[celulaEm(v, cx, cz)], m = v.lote.matrizes;
-      for (let k = lista.length - 1; k >= 0; k--) {
-        const i = lista[k];
-        if (v.lote.dados[i * 3 + 1] < ate) f(v, i, m[i * 16 + 12], m[i * 16 + 14]);
-      }
-    }
-    // As que pousaram além da divisa do seu chunk: poucas, em lista à parte.
-    for (const [v] of this.porChunk.values()) {
-      const fora = v.celulas?.[CELULAS], m = v.lote.matrizes;
-      for (let k = (fora?.length ?? 0) - 1; k >= 0; k--) {
-        const i = fora![k], x = m[i * 16 + 12], z = m[i * 16 + 14];
-        if (x >= x0 && x <= x1 && z >= z0 && z <= z1 && v.lote.dados[i * 3 + 1] < ate) f(v, i, x, z);
-      }
-    }
+  /** Passa pelas folhas já caídas, e pousadas, dentro do retângulo. */
+  private perto(x0: number, z0: number, x1: number, z1: number, ate: number, f: (v: Lote, i: number, x: number, z: number) => void): void {
+    this.lotes.perto(x0, z0, x1, z1, (v, i, x, z) => { if (v.lote.dados[i * 3 + 1] < ate) f(v, i, x, z); });
   }
 
-  private levantar(v: LoteVivo, i: number, vx: number, vy: number, vz: number, mundo: MundoDasFolhas): void {
+  private levantar(v: Lote, i: number, vx: number, vy: number, vz: number, mundo: MundoDasFolhas): void {
     if (this.voos.length >= MAX_VOANDO) return;
     const m = v.lote.matrizes, o = i * 16, r = this.rng, lado = Math.hypot(m[o], m[o + 1], m[o + 2]);
-    const x = m[o + 12], z = m[o + 14], lista = v.celulas![celulaEm(v, x, z)];
+    const x = m[o + 12], z = m[o + 14];
     if (!(lado > 0)) return;
-    lista.splice(lista.indexOf(i), 1);
+    this.lotes.tirar(v, i);
     // A que pousou do outro lado parte de lá.
     const ny = m[o + 5] || 1, rola = ny < 0 ? Math.PI : 0;
     this.voos.push({
@@ -250,14 +230,14 @@ export class FolhasSoltas {
 
   /** Volta ao lote, onde está. */
   private pousar(k: number): void {
-    const f = this.voos[k], v = f.de!, o = f.i * 16;
+    const f = this.voos[k], v = f.de, o = f.i * 16;
     // Na precisão do lote: a célula é a mesma quando ela for lida de volta.
     f.x = Math.fround(f.x);
     f.z = Math.fround(f.z);
     f.y = f.piso + f.sobre;
     f.rola = f.rolaAte;
     v.lote.matrizes.set(matrizDoVoo(f), o);
-    v.celulas![celulaEm(v, f.x, f.z)].push(f.i);
+    this.lotes.por(v, f.i);
     v.mudou(f.i);
     this.voos[k] = this.voos[this.voos.length - 1];
     this.voos.pop();
@@ -266,7 +246,7 @@ export class FolhasSoltas {
   private escrever(k: number): void {
     const f = this.voos[k];
     this.matrizes.set(matrizDoVoo(f), k * 16);
-    this.dados.set(f.de!.lote.dados.subarray(f.i * 3, f.i * 3 + 3), k * 3);
+    this.dados.set(f.de.lote.dados.subarray(f.i * 3, f.i * 3 + 3), k * 3);
   }
 }
 
@@ -282,18 +262,4 @@ function matrizDoVoo(f: Voo): number[] {
     m[8 + i] = (lado * c + cima * s) * f.lado;
   }
   return m;
-}
-
-const chaveDoChunk = (x: number, z: number): string => `${Math.floor(x / TAMANHO_CHUNK)},${Math.floor(z / TAMANHO_CHUNK)}`;
-
-/** A célula do chunk em que o ponto está; `CELULAS`, a lista a mais, se passou da divisa. */
-function celulaEm(v: LoteVivo, x: number, z: number): number {
-  const i = Math.floor(x - v.x0), j = Math.floor(z - v.z0);
-  return i < 0 || j < 0 || i >= TAMANHO_CHUNK || j >= TAMANHO_CHUNK ? CELULAS : j * TAMANHO_CHUNK + i;
-}
-
-function celulasDoLote(v: LoteVivo): number[][] {
-  const out: number[][] = Array.from({ length: CELULAS + 1 }, () => []), m = v.lote.matrizes;
-  for (let i = 0; i < v.lote.dados.length / 3; i++) out[celulaEm(v, m[i * 16 + 12], m[i * 16 + 14])].push(i);
-  return out;
 }
