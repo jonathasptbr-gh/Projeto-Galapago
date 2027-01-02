@@ -67,6 +67,12 @@ describe('o que a boca alcança', () => {
       j.mundo.falesiaEm = (p) => falesia && p.x / PX > ELA.x + 0.5 && p.x / PX < ELA.x + 0.9;
       expect(j.morde(), `falésia ${falesia}`).toBe(!falesia);
     }
+    // O canto fino, também.
+    for (let em = 0.3; em < 0.9; em += 0.07) {
+      const j = montar(a, (x) => (x - ELA.x) * 1.1);
+      j.mundo.falesiaEm = (p) => p.x / PX > ELA.x + em && p.x / PX < ELA.x + em + 0.12;
+      expect(j.morde(), `canto a ${em} m`).toBe(false);
+    }
     for (const [alto, pega] of [[1, true], [2, false]] as const) expect(montar(a, (x) => (x > ELA.x + 0.5 && x < ELA.x + 0.9 ? alto : 0)).morde(), `muro de ${alto} m`).toBe(pega);
   });
 

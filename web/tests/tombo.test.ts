@@ -96,8 +96,20 @@ describe('o corpo no tombo', () => {
       expect(b.golpe!.giro).toBeCloseTo(giro, 9);
       b.golpe!.alto = 0.5;
       soltar(b, { x: b.x, z: b.z });
-      tombo(b, () => expect(b.golpe!.bateu).toBe(0), () => 1);
+      // Levanta pelo lado mais perto: meia volta no máximo, e não as que faltavam do tombo.
+      let virou = 0, de0 = giro;
+      tombo(b, () => { const g = b.golpe!; expect(g.bateu).toBe(0); virou += Math.abs(g.giro - de0); de0 = g.giro; }, () => 1);
+      expect(virou, fase).toBeLessThan(Math.PI + 1e-6);
       expect(b.golpe).toBeNull();
+    }
+  });
+
+  it('pego já de pé, no fim do cambaleio, deita de lado como qualquer outro', () => {
+    for (const s of SEMENTES) {
+      const b = jogado(new Rng(s));
+      while (!(b.golpe!.fase === 'levanta' && b.golpe!.t > 0.5)) passoDoGolpeado(b, DT, () => 1);
+      prender(b, 0, LIVRE);
+      expect([b.golpe!.capota, b.golpe!.giro]).toEqual([false, 0]);
     }
   });
 });

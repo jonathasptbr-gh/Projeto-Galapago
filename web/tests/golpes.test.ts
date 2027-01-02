@@ -258,6 +258,16 @@ describe('o que ela leva na boca', () => {
     }
   });
 
+  it.each([10, 20, 60])('virada para outro lado, ela se vira, chega e puxa, também a %i quadros por segundo', (fps) => {
+    for (const s of SEMENTES) {
+      const a = new Rng(s).range(0.6, 1.3), puxou: number[] = [], t: AlvoDeGolpe = { id: 't', tipo: 'tronco', pos: v2(1.1 * Math.cos(a), 1.1 * Math.sin(a)), raio: 0.2, kg: Infinity, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {}, ceder: (_d, f) => (puxou.push(f), 0) };
+      const c = new Campo([], 'lobo', [t]);
+      c.tocar(t.pos.x, t.pos.y);
+      c.quadro(Math.round(2.5 * fps), 1 / fps);
+      expect(Math.max(0, ...puxou), `${s}`).toBeGreaterThan(0.5);
+    }
+  });
+
   it('o pesado a que ela não chega, larga: sem puxar e sem ficar presa', () => {
     const puxou: number[] = [], t: AlvoDeGolpe = { id: 't', tipo: 'tronco', pos: v2(1.4, 0), raio: 0.2, kg: Infinity, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {}, ceder: (_d, f) => (puxou.push(f), 0) };
     const c = new Campo([], 'lobo', [t]), { golpes, ela } = c, passo = golpes.passoAte.bind(golpes);
@@ -591,10 +601,24 @@ describe('do dedo ao golpe', () => {
       m.teclado.soltar('KeyD');
       return (m.corpo.pos.x - x) / 0.5;
     };
-    const solta = mede();
+    /** Quanto ela vira (rad) num instante, da direita para baixo. */
+    const gira = (): number => {
+      m.teclado.pressionar('KeyD');
+      m.rodar(1);
+      m.teclado.soltar('KeyD');
+      m.teclado.pressionar('KeyS');
+      const { x, y } = m.corpo.olhar;
+      m.rodar(0.1);
+      m.teclado.soltar('KeyS');
+      return Math.acos(Math.min(1, (x * m.corpo.olhar.x + y * m.corpo.olhar.y) / Math.hypot(x, y) / Math.hypot(m.corpo.olhar.x, m.corpo.olhar.y)));
+    };
+    const solta = mede(), giro = gira();
     m.corpo.golpes.preso = peso;
     m.quadro();
     expect(mede()).toBeLessThan(solta * 0.6);
+    const giroComPeso = gira();
+    expect(giroComPeso).toBeGreaterThan(0.05);
+    expect(giroComPeso).toBeLessThan(giro * 0.7);
     expect(m.comandos.pular()).toBe('recusado: peso na boca');
     expect(m.comandos.correr()).toBe('recusado: peso na boca');
     expect(m.corpo.puloAuto).toBe(false);

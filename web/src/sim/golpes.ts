@@ -71,7 +71,7 @@ const RAIO_MAIOR = 0.6;
 /** O pesado demais: a boca o pega por cima, do lado dela, a esta altura da curva da casca (rad). */
 const PEGA = 0.9, PEGA_LADO = Math.cos(PEGA), PEGA_ALTO = Math.sin(PEGA);
 /** A boca baixa alcança isto, em partes do que vai do meio dela ao focinho, e de pescoço esticado, isto: o tronco desenhado é torto, e o que a barra é reto. Ela chega até faltar só isto (m), de frente (cosseno); barrada tanto (s), ou ao fim de tanto, morde se alcança, ou desiste. */
-const MORDE = 0.62, ESTICADA = 1.3, NA_BOCA_M = 0.04, DE_FRENTE = 0.985, BARRADA_S = 0.1, DESISTE_S = 1.6;
+const MORDE = 0.62, ESTICADA = 1.3, NA_BOCA_M = 0.04, DE_FRENTE = 0.985, SEM_ANDAR_S = 0.1, DESISTE_S = 1.6;
 /** Os puxões, e quanto da força fica entre um e outro. */
 const PUXOES = 2, ENTRE = 0.25;
 /** A força (0 a 1) na parte `u` da puxada: cada puxão cresce, segura e afrouxa; o último solta. */
@@ -170,7 +170,7 @@ export class Golpes {
     if (!this.chegando || !this.curso) return 0;
     const d = Math.max(-1, Math.min(1, this.falta / (this.curso.chega_m_s * dt || 1))) * this.curso.chega_m_s * dt;
     this.falta -= d;
-    this.devia = this.falta + d / 2;
+    this.devia = d ? this.falta + d / 2 : NaN;
     return d;
   }
   /** A boca está cheia, ou no meio de um golpe? */
@@ -277,7 +277,7 @@ export class Golpes {
       const deFrente = dir.x * ela.rx + dir.y * ela.rz >= DE_FRENTE;
       // Andou menos de metade do passo que pediu.
       this.barradaS = deFrente && Math.abs(longe) > Math.abs(this.devia) ? this.barradaS + dt : 0;
-      desiste ||= this.barradaS >= BARRADA_S;
+      desiste ||= this.barradaS >= SEM_ANDAR_S;
       this.alvo = a;
       this.falta = deFrente ? longe : 0;
       if (deFrente && Math.abs(longe) <= (desiste ? ela.adiante * (ESTICADA - MORDE) : NA_BOCA_M)) {

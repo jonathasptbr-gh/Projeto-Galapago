@@ -6,7 +6,7 @@ import DADOS from '../../../dados/golpes.json';
 import type { AlvoDeGolpe } from './alvos';
 import { MOLHADO } from './agua_editada';
 import { clamp01 } from './rng';
-import type { Vec2 } from './vec';
+import { TAU, type Vec2 } from './vec';
 
 export interface DefsBicho {
   readonly kg: number;
@@ -102,8 +102,9 @@ export type VisitaCaido = (x: number, z: number, largura: number, bateu: number)
 export const camaDe = (g: Golpeado): number => CAMA * Math.max(0, 1 - g.alto / CAMA_ALTO_M) * caido(g);
 export function prender(b: Atingido, alto: number, passa: Passa): void {
   const g = b.golpe, n = (b.golpe = novo('preso', Math.max(alto, 0) + (g?.sobre ?? 0), passa));
-  // Pego no tombo, vai na boca virado como estava; já de pé, como qualquer outro.
-  if (g?.capota && g.giro !== g.dePe) Object.assign(n, { capota: true, giro: g.giro, deita: g.giro, dePe: g.dePe, eixoX: g.eixoX, eixoZ: g.eixoZ });
+  // Pego no tombo, vai na boca virado como estava, e dali se levanta pelo lado mais perto; já de pé, como qualquer outro.
+  const dePe = g?.capota ? TAU * Math.round(g.giro / TAU) : 0;
+  if (g?.capota && g.giro !== dePe) Object.assign(n, { capota: true, giro: g.giro, deita: g.giro, dePe, eixoX: g.eixoX, eixoZ: g.eixoZ });
 }
 /** Da boca ao chão. `de`: onde está quem o soltou. */
 export function soltar(b: Atingido, de: { x: number; z: number }): void {
