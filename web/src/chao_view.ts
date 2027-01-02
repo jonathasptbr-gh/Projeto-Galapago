@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import { GLSL_COR_DO_PISO } from './cor_grama';
+import { glslCor } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { LADO_RESTOS, RESTOS_U, TOM_TERRA, ladrilhoDosRestos } from './sim/chao_restos';
 import { numero, registro, secao, triplo } from './sim/cfg';
 import type { EstadoClima } from './sim/clima';
+import { MOLHA, TERRA_MOLHADA_X } from './sim/cor_do_chao';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { smoothstep, sorteio } from './sim/rng';
 import type { Superficie } from './sim/superficie';
@@ -408,10 +410,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 
       // 2) Umidade: escurece e esfria. O smoothstep faz a chuva LEVE aparecer
       //    (G=0,05 já pinta) sem transformar uma garoa em chão encharcado.
-      float umidChao = smoothstep(0.02, 0.35, sp.g) * uUmidadeForca;
+      float umidChao = smoothstep(${MOLHA.join(', ')}, sp.g) * uUmidadeForca;
       cor = mix(cor, cor * uUmidadeCor, umidChao);
       // LC5b: a terra nua escurece bem mais na chuva, e clareia quando seca.
-      cor *= mix(vec3(1.0), vec3(0.64, 0.61, 0.6), terraRota * smoothstep(0.02, 0.35, sp.g));
+      cor *= mix(vec3(1.0), ${glslCor(TERRA_MOLHADA_X)}, terraRota * smoothstep(${MOLHA.join(', ')}, sp.g));
 
       // 3) Serapilheira: folha seca com o grão do detalhe.
       float folhaChao = sp.b * uSerapilheiraForca * (0.55 + 0.45 * grao);

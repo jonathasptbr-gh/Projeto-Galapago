@@ -3,17 +3,18 @@ import { compactarGeometria } from './atributos_compactos';
 import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { GLSL_COR_DA_PEDRA, GLSL_SOLO_DA_PECA, LER_SOLO, uniformsDasPedras } from './pedra_cor_view';
+import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { encadearRemendo, remendar } from './remendo';
 import { malhaSolta, type FeitioDaPeca } from './sim/terra_solta_malha';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
-import { DADOS_DA_PECA, type LoteTerra } from './sim/mapa/terra_solta';
+import { DADOS_DA_PECA, GALHO_NO_CAPIM, type LoteTerra } from './sim/mapa/terra_solta';
 import { TerraSolta } from './sim/terra_solta_mov';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
- * AS PEÇAS SOLTAS DA TERRA NA TELA (LC5b): o cascalho, a pedra pequena e o graveto do lote (`sim/mapa/terra_solta`), no
- * grupo `terra-solta` dentro da grama do chunk. Uma malha por chunk: a instância diz se é pedra ou graveto. Não projetam
- * sombra: o pé, mais escuro e enterrado, as assenta na terra.
+ * AS PEÇAS DA TERRA NA TELA (LC5b): a pedra e o graveto, presos e soltos, e o galho pousado no capim do lote
+ * (`sim/mapa/terra_solta`), no grupo `terra-solta` dentro da grama do chunk. Uma malha por chunk: a instância diz qual é.
+ * Não projetam sombra: o pé, mais escuro, assenta a que está na terra.
  */
 export interface SistemaTerra {
   malhas(lote: LoteTerra, origem: readonly [number, number]): { malha: THREE.InstancedMesh; soltar(): void };
@@ -40,7 +41,7 @@ varying float vParte;
 varying float vGraveto;
 varying float vAlto;
 varying float vFofa;
-`;
+${GLSL_QUEIMA}`;
 /** Quanto (0..1) da terra fofa a pedra leva na cor: com ela inteira, na mata a pedra sumia no chão. */
 const SUJA = 0.3;
 const NORMAL = `#include <beginnormal_vertex>
@@ -58,6 +59,13 @@ const VERTICE = `#include <begin_vertex>
       vAlto = transformed.y;
       #ifdef USE_INSTANCING
         ${LER_SOLO}
+        #ifdef USE_INSTANCING_COLOR
+          // O galho pousado no capim desce com ele: o que o fogo ou o corte levou, e a neve e a chuva deitam.
+          if (instanceColor.x >= ${GALHO_NO_CAPIM.toFixed(1)}) {
+            float tsDeita = max(1.0 - sobraDaQueima((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz), max(0.7 * smoothstep(0.2, 0.6, vPedraSolo.r), 0.35 * vPedraSolo.g));
+            transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita / max(length(instanceMatrix[1].xyz), 1e-4);
+          }
+        #endif
       #endif`;
 const FRAGMENTO_DECL = `varying float vParte;
 varying float vGraveto;
@@ -68,8 +76,8 @@ ${GLSL_COR_DA_PEDRA}`;
 const FRAGMENTO = `float tsCima = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
       float tsMolha = 1.0 - 0.38 * vPedraSolo.g;
       vec3 tsPedra = corDaPedra(mix(0.5, 1.0, smoothstep(-0.5, 0.5, vAlto)) * 0.95, tsCima) * (1.0 + 1.1 * vFofa);
-      vec3 tsMadeira = mix(vec3(0.23, 0.15, 0.09), vec3(0.46, 0.35, 0.235), vPedra.y);
-      tsMadeira = mix(tsMadeira, vec3(0.52, 0.37, 0.21), step(0.5, vParte)) * mix(0.6, 1.0, smoothstep(-0.6, 0.8, vAlto)) * tsMolha * (1.0 + 2.4 * vFofa);
+      vec3 tsMadeira = mix(vec3(0.19, 0.11, 0.06), vec3(0.34, 0.215, 0.12), vPedra.y);
+      tsMadeira = mix(tsMadeira, vec3(0.44, 0.29, 0.16), step(0.5, vParte)) * mix(0.6, 1.0, smoothstep(-0.6, 0.8, vAlto)) * tsMolha * (1.0 + 0.9 * vFofa);
       tsMadeira = mix(tsMadeira, vec3(0.9, 0.94, 1.0), smoothstep(0.12, 0.4, vPedraSolo.r) * smoothstep(0.2, 0.6, tsCima));
       diffuseColor.rgb = mix(tsPedra, tsMadeira, step(0.5, vGraveto));`;
 
@@ -90,7 +98,7 @@ export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuven
   mat.name = 'terra-solta';
   if (nuvens) comSombraDeNuvens(mat, nuvens);
   encadearRemendo(mat, 'terra-solta', (shader) => remendar(shader, {
-    uniforms: uniformsDasPedras(daGrama),
+    uniforms: { ...uniformsDasPedras(daGrama), ...UNIFORMES_QUEIMA },
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <beginnormal_vertex>', NORMAL], ['#include <begin_vertex>', VERTICE]],
     fragmentoDecl: FRAGMENTO_DECL,
@@ -111,12 +119,16 @@ export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuven
     movendo,
     malhas(lote, [x0, z0]) {
       const { malha, caixa } = montar(lote, x0, z0), m = lote.matrizes;
-      // A que saiu do lugar ou parou: só a matriz dela sobe de novo.
+      // A que saiu do lugar ou parou: só ela sobe de novo.
       soltas.entrar(lote, x0, z0, (i) => {
         const o = i * 16;
         if (m[o] || m[o + 2]) caixa.expandByPoint(_ponto.set(m[o + 12], m[o + 13], m[o + 14]));
         malha.instanceMatrix.addUpdateRange(o, 16);
         malha.instanceMatrix.needsUpdate = true;
+        // O galho que foi parar na terra nua fica mais baixo, e o número dele diz isso.
+        if (lote.dados[i * DADOS_DA_PECA] < GALHO_NO_CAPIM) return;
+        malha.instanceColor!.addUpdateRange(i * DADOS_DA_PECA, DADOS_DA_PECA);
+        malha.instanceColor!.needsUpdate = true;
       });
       naTela.add(malha);
       return { malha, soltar: () => { soltas.sair(lote, x0, z0); naTela.delete(malha); malha.dispose(); } };

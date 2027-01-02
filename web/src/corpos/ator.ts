@@ -1,5 +1,6 @@
 /** O DESENHO de um animal, como os sistemas o veem: um por corpo, feito das peças dele (`atores.ts`). Quem o lê não sabe de que animal é. */
 import type * as THREE from 'three';
+import type { PeloTingido } from '../sim/camuflagem';
 import type { Corpo } from '../sim/corpo';
 import type { ChaoDasPatas } from '../sim/inclina_corpo';
 import type { PontoXZ } from '../sim/passagem';
@@ -78,4 +79,6 @@ export interface Ator {
   balanco?(): PontoXZ;
   /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1. */
   pelo(neve: number, noite: number): void;
+  /** As cores que ele copiou (`sim/camuflagem`), de quem as copia. */
+  tingir?(pelo: Readonly<PeloTingido>): void;
 }

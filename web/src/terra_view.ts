@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FECHADA, TERRA } from './sim/cor_do_chao';
 import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
 
 /**
@@ -7,11 +8,6 @@ import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
  * o tom do lugar, que são os mesmos dos dois lados de uma divisa: não há emenda de chunk nem de bioma.
  */
 const cor = (hex: string): string => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
-
-/** A terra de cada lugar. */
-const TERRA = { campo: '#8a7154', mata: '#a37e5b', fechada: '#b18f6d', rocha: '#7c7264' } as const;
-/** O tom da grama (negativo na sombra da copa) em que a mata é fechada. */
-const FECHADA = 1.15;
 
 /**
  * `terraDoLugar(pesos, tom)`: a cor em xyz, e em w quanto ela é fofa (1 na mata fechada, 0 no campo seco). `pesos`: os do

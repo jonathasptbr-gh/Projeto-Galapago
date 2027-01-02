@@ -21,7 +21,7 @@ Cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 | sapo | margem aberta | a água, onde mergulha |
 | peixe | raso do lago e do rio | juncos, quase sempre perto, o vão entre pedras grandes ou o fundo do lago |
 
-- **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta.
+- **Susto:** só ela andando perto (`susto_m`, vezes a [notoriedade](percepcao.md#notoriedade) do animal) ou quase encostada. Parada, ou no ar, não assusta.
 
 **Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie (mais a da água, onde ela chegou a um lugar seco), sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero.
 

@@ -3,6 +3,9 @@
  * dois remendos do mesmo programa não podem declarar a mesma função.
  */
 
+/** Uma cor linear em GLSL, sem arredondar. */
+export const glslCor = (c: readonly number[]): string => `vec3(${c.map((v) => (Number.isInteger(v) ? v.toFixed(1) : String(v))).join(', ')})`;
+
 /** Hash 0..1 de um ponto 2D, por seno: grão estável por folha, tufo ou pixel. */
 export const glslHash = (nome: string): string => `float ${nome}(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);

@@ -1226,7 +1226,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   else if (eventos.includes('pulo:off')) abalar('pouso', l.x, l.y);
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.foraDoChao(),
-    escondida: escondidaAgora,
+    escondida: escondidaAgora, notoriedade: jogo.camuflagem.notoriedade(),
   };
   microfauna.quadro(dt, microJogador, microCtx, mundoMicro, { abalos: abalosMicro, vento: jogo.vento.quemVoa(), adiar: quadrosDaTroca === 0 });
 }
@@ -1377,6 +1377,17 @@ function ligarBotoesCenario(): void {
     }
     document.getElementById('chamarMicro')?.click();
     golpes.textContent = `BICHOS E TRONCO PARA OS GOLPES (TESTE)${la ? '' : ': SEM TRONCO POR PERTO, VÁ A UMA MATA'}`;
+  });
+  const camuflagem = document.getElementById('testeCamuflagem');
+  camuflagem?.addEventListener('click', () => {
+    if (!corpo) return;
+    const la = jogo.camuflagem.testes.divisa(jogo.chao.cena(corpo.pos), 1);
+    if (la) {
+      porNoPonto(la.x, la.z);
+      corpo.olhar = la.olha;
+    }
+    document.getElementById('chamarMicro')?.click();
+    camuflagem.textContent = `BICHOS E CHÃO QUE MUDA DE COR (TESTE)${la ? '' : ': SÓ HÁ UM CHÃO POR PERTO, ANDE UM POUCO'}`;
   });
   const arvoreEmChamas = document.getElementById('testeArvoreEmChamas');
   arvoreEmChamas?.addEventListener('click', () => {
@@ -3138,6 +3149,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     som: () => som.resumo(),
     // R22: quanta poeira, quantos anéis do pulo, folhas e lâminas de grama no ar agora.
     noAr: jogo.noAr.quantos,
+    camuflagem: jogo.camuflagem,
+    bichos: () => microfauna?.sim,
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.

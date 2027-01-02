@@ -6,10 +6,12 @@ import * as THREE from 'three';
 import DADOS from '../../../dados/corpos.json';
 import { LUZ_DOS_ELEMENTOS } from '../luz_dos_elementos';
 import { encadearRemendo } from '../remendo';
+import type { PeloTingido } from '../sim/camuflagem';
 import { amaciarNormais } from '../sim/normal_macia';
 import type { V3 } from '../sim/v3';
 import type { Forma, Perna } from './forma';
 import { novoMolde, TONS, type Tom } from './molde';
+import { LUZ_DO_CHAO, porATinta, tinge, TINTA_FRAGMENTO, TINTA_VERTICE, uniformsDaTinta, type UniformsDaTinta } from './pelo_tingido';
 import type { Pose } from './pose';
 
 /** O que os dados trazem de quem tem a forma simples. */
@@ -18,6 +20,7 @@ export interface DadosDaForma {
   /** Quanto o molde recua do ponto do jogo (m do molde): o pesado gira em volta do peito, e a cabeça dele não entra no que o barra. */
   readonly recuo_m?: number;
   readonly dobra_macia: number;
+  readonly medidas?: { readonly nome: string; readonly camuflagem?: object };
   readonly peles: { readonly albino: Readonly<Partial<Record<Tom, string>> & { neve: string }> };
 }
 
@@ -26,7 +29,7 @@ const FACETA = 0.035;
 const ZERO = [0, 0, 0] as const, UM = [1, 1, 1] as const;
 
 /** A geometria do corpo na cor da pele. */
-function geometria(forma: Pick<Forma, 'molde'>, { peles: { albino: pele }, dobra_macia }: DadosDaForma, nomes: readonly string[]): THREE.BufferGeometry {
+function geometria(forma: Pick<Forma, 'molde'>, { peles: { albino: pele }, dobra_macia, medidas }: DadosDaForma, nomes: readonly string[]): THREE.BufferGeometry {
   const m = novoMolde();
   forma.molde(m);
   const n = m.tom.length, geo = new THREE.BufferGeometry(), cores = new Map(TONS.filter((t) => pele[t]).map((t) => [t, new THREE.Color(pele[t])]));
@@ -40,6 +43,7 @@ function geometria(forma: Pick<Forma, 'molde'>, { peles: { albino: pele }, dobra
   }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  if (medidas?.camuflagem) geo.setAttribute('aTinge', new THREE.Float32BufferAttribute(m.tom.map(tinge), 1));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(juntas, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(pesos, 4));
   geo.computeVertexNormals();
@@ -64,6 +68,8 @@ export class CorpoAnimal {
    */
   private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, shadowSide: THREE.FrontSide });
   private readonly realce = { value: DADOS.realce };
+  /** As cores copiadas, de quem se camufla. */
+  private tinta: UniformsDaTinta | null = null;
   private readonly pernas: readonly Perna[];
   private readonly quatro: boolean;
   private readonly semNeve = new THREE.Color('#ffffff');
@@ -93,6 +99,7 @@ export class CorpoAnimal {
         .replace('#include <color_fragment>', '#include <color_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCorpoRealce;');
     });
     const geo = geometria(forma, dados, nomes);
+    if (geo.hasAttribute('aTinge')) this.camuflavel(geo);
     this.triangulos = geo.getAttribute('position').count / 3;
     this.malha = new THREE.SkinnedMesh(geo, this.material);
     this.malha.name = `corpo-${codigo}`;
@@ -107,6 +114,21 @@ export class CorpoAnimal {
     this.root.userData.sombraDinamica = true;
     this.root.add(this.malha);
   }
+
+  /** As cores copiadas entram por cima da cor da pele, e a luz do céu não as realça: o chão que elas imitam não a recebe de novo. */
+  private camuflavel(geo: THREE.BufferGeometry): void {
+    geo.computeBoundingBox();
+    const tinta = (this.tinta = uniformsDaTinta(geo.boundingBox!.max.y));
+    encadearRemendo(this.material, 'pelo-tingido', (s) => {
+      Object.assign(s.uniforms, tinta);
+      s.vertexShader = s.vertexShader.replace('#include <common>', TINTA_VERTICE[0]).replace('#include <begin_vertex>', TINTA_VERTICE[1]);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINTA_FRAGMENTO}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\nvec4 tintaAqui = tintaDoPelo(diffuseColor.rgb, 0.82 + 0.18 * vColor.g);\ndiffuseColor.rgb = tintaAqui.rgb;')
+        .replace('* uCorpoRealce;', '* uCorpoRealce * (1.0 - tintaAqui.w);')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${LUZ_DO_CHAO}`);
+    });
+  }
+  tingir(pelo: Readonly<PeloTingido>): void { if (this.tinta) porATinta(this.tinta, pelo); }
 
   aplicar(p: Pose): void {
     for (const n of Object.keys(this.juntas)) {

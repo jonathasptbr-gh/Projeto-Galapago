@@ -28,7 +28,7 @@ Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chã
   - **Não desvia de quase nada:** correndo, derruba árvore pequena em pé e empurra o objeto médio; no grande demais ele bate, e tudo treme. Sobe no que é mais baixo que as pernas dele.
 - **Lobo:** agarra. Leva ou empurra o que é mais ou menos do tamanho dele; puxa até duas vezes o próprio tamanho, como árvore pequena.
 - **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
-- **Cobra:** não arrasta nem empurra. Com dois toques se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
+- **Cobra:** não arrasta nem empurra. Com um toque se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
 
 ## Motivo do conflito
 

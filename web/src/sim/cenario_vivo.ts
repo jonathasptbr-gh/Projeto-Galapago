@@ -33,6 +33,7 @@ import { ORCAMENTO } from './ritmo_quadros';
 import type { AlvoDeGolpe } from './alvos';
 import { AlvoBicho, camaDe, passoDoGolpeado, passagem, type Barra, type Golpeado, type VisitaCaido } from './golpeado';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
+import { percebeA } from './percepcao';
 
 /**
  * FL1: o teto da rasteira em volta dela — `max_plantas` × o fator do chão da
@@ -726,7 +727,7 @@ export class CenarioVivo {
       }
       const dist = Math.hypot(s.x - j.x, s.z - j.z);
       if (s.estado === 'livre') {
-        const susto = (dist < E.susto_m && j.movendo) || dist < 1.5 || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
+        const susto = (dist < percebeA(j, E.susto_m) && j.movendo) || dist < percebeA(j, 1.5) || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
         if (susto) {
           this.fugirAoTronco(s);
           continue;
@@ -801,7 +802,7 @@ export class CenarioVivo {
     }
     s.dentroS += dt;
     if (s.dentroS > B.some_s * 0.5) s.buraco = Math.max(0, s.buraco - dt / B.some_s);
-    const seguro = dist > E.longe_m && !j.correndo && !j.noAr && !s.abrigo;
+    const seguro = dist > percebeA(j, E.longe_m) && !j.correndo && !j.noAr && !s.abrigo;
     s.seguroS = seguro ? s.seguroS + dt : 0;
     if (s.seguroS >= E.seguro_s) s.saindo = true;
   }

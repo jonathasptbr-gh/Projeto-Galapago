@@ -7,15 +7,14 @@
 import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { ALFA_DO_KIT } from './sim/mapa/kit_rocha';
+import { COR_LAJE, COR_LAJE_ESCURA } from './sim/cor_do_chao';
 import { TOM_MEDIO } from './sim/pedra_peca';
 import { GRANITO_GLSL, type DivisaDasRochas } from './sim/mapa/rochas_montanha';
 
 /** O cosseno de um ângulo em graus, no formato do GLSL. */
 export const cosGraus = (g: number): string => Math.cos((g * Math.PI) / 180).toFixed(4);
 
-/** As duas cores da laje e a do granito. */
-export const COR_LAJE = '#a19f98';
-export const COR_LAJE_ESCURA = '#57565a';
+/** A cor do granito (as da laje: `sim/cor_do_chao`). */
 const COR_GRANITO = '#bcb4ab';
 
 /** MA4: a divisa das duas rochas: (x, z, nx, nz) e a fase (`rochas_montanha`), e o granito. Um só para todo material. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ESTILO_PADRAO, type EstiloChao } from './estilo';
-import { glslRuido } from './glsl_comum';
+import { glslCor, glslRuido } from './glsl_comum';
+import { CAMPINA } from './sim/cor_do_chao';
 import { CAMPO, FAIXA_RALA } from './sim/grama_estilo';
 
 /**
@@ -63,7 +64,7 @@ vec2 estiloTerraFaixas(vec2 xz) {
 }
 // O campo: a cor em manchas largas do mundo, o mesmo no chão e na lâmina.
 ${ruidoDoCampo()}
-vec3 corDoCampo(float campo) { return mix(vec3(0.72, 0.84, 1.05), vec3(1.12, 1.0, 0.95), campo); }
+vec3 corDoCampo(float campo) { return mix(${glslCor(CAMPINA[0])}, ${glslCor(CAMPINA[1])}, campo); }
 // Tinta multiplicativa da mancha.
 vec3 estiloTinta(float quente) {
   return mix(vec3(1.0), mix(uChaoFrio, uChaoQuente, quente), uChaoMancha);

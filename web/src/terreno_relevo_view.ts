@@ -38,11 +38,12 @@ import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { blocosAosPoucos } from './sim/mapa/relevo';
 
-import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
+import { ALTO_DA_MONTANHA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+import { COR_DA_SERRA, COR_LAJE, COR_LAJE_ESCURA, COR_LEITO, COR_PRAIA, COR_TERRA_MOLHADA } from './sim/cor_do_chao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
-import { COR_DA_TRILHA, COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NA_SERRA, NO_MONTE, NO_QUADRADO } from './relevo_view';
+import { COR_DA_TRILHA, LAMA_BEIRA_GLSL, NA_SERRA, NO_MONTE, NO_QUADRADO } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { encadearRemendo, remendar } from './remendo';
 import { AVANCO_MAX, RECUO_MAX } from './sim/beira_viva';
@@ -798,9 +799,6 @@ function texturaDaLaje(): THREE.DataTexture {
   return tex;
 }
 
-/** O chão de pedra da serra, quente e perto da terra: o cinza azulado de sempre, em mancha entre o capim, parecia água, e a tinta fria do gramado o fazia parecer de novo (`SEM_TINTA_NA_SERRA`). */
-const COR_DA_SERRA = ['#857f74', '#968c7c'] as const;
-
 /**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
  * materiais por peso. Malha sem o atributo `pesosBioma` não deve usar este
@@ -819,10 +817,10 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uBordaFaixa: { value: Math.max(0.01, borda.faixa) },
     uTerraMolhada: { value: new THREE.Color(COR_TERRA_MOLHADA) },
     // Leito sob a água (A2): cascalho claro e limo.
-    uLeito: { value: new THREE.Color('#9d9c8e') },
+    uLeito: { value: new THREE.Color(COR_LEITO) },
     uLeitoLimo: { value: new THREE.Color('#77784f') },
     // Margem viva (A8b): praia de cascalho, barranco de terra exposta, musgo.
-    uPraia: { value: new THREE.Color('#b3a07a') },
+    uPraia: { value: new THREE.Color(COR_PRAIA) },
     uBarranco: { value: new THREE.Color('#5e3f29') },
     uMusgo: { value: new THREE.Color('#41602a') },
     // R2: a faixa alternada da parede do barranco — terra um pouco mais

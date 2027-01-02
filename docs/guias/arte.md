@@ -66,9 +66,7 @@ O passe em meia resolução e o passe final são de [`render.ts`](../../web/src/
 - **Névoa baixa:** uma camada até perto da altura do foco, mais densa nos vales, com manchas lentas. Com névoa no ar, é cheia na hora dourada, rala com sol alto e à noite. A neblina do clima a engrossa. De perto ela [alivia](render.md#névoa-de-perto).
 - **Tilt-shift:** desfoca o que está longe do foco em profundidade, mais fraco no celular, em pé ou deitado. Vale em qualquer tempo: o operador o quis mantido, leve, quando tirou a névoa do tempo limpo.
 
-**Armadilhas:**
-
-- O feixe lê o mapa de sombra do quadro: quem mexe na sombra do sol mexe no feixe.
+**Armadilhas:** o feixe lê o mapa de sombra do quadro: quem mexe na sombra do sol mexe no feixe.
 
 **Conferir:** ⚙ › TELEPORTE › MOMENTOS › **PÔR DO SOL**; testes `estilo` (feixes por horário, leitura do bloco, névoa no ar), `clima` e `agua_ceu_estilo`.
 
@@ -98,8 +96,10 @@ Arquivos: `sim/mapa/terra_nua.ts`, `terra_view.ts`, `sim/chao_restos.ts`, `sim/m
 
 - A clareira de terra e a trilha de bicho são o mesmo chão (`terraNua`): grama, peças, passo e pegada leem dali. Na margem a grama baixa, rareia e avança em moitinhas (`tufoNaTerra`), pela [borda da beira](beira.md#grama-na-beira). Na montanha a clareira segue a da [rocha](render.md).
 - **A cor é a do lugar** (`terraDoLugar`; operador): marrom seco no campo, mais escura e fofa na mata fechada, sem esconder a pedra e o graveto, acinzentada perto da rocha. Sai dos pesos do bioma e do tom no vértice, sem emenda. Na chuva escurece, e clareia ao secar.
-- **Pintado** é só o que está preso: torrão, rachadura e raiz (operador). **Solto é peça em 3D:** cascalho, pedra pequena, pedra meio enterrada e graveto, no lote da grama; uma malha por chunk (de longe, mais simples), sem sombra; no pântano, nenhum. A folha vai com as [folhas no chão](clima.md#folhas-no-chão).
-- **Reage a todo corpo**, pelo porte (`TerraSolta`): espalha o cascalho, rola a pedra pequena, empurra o graveto fino e parte o grosso, com estalo; o sopro e a rajada levam o miúdo. A pedra maior não se mexe. Tudo fica onde parou. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
+- **Pintado** é só o que está preso: torrão, rachadura e raiz (operador). **Pedra e graveto são peças em 3D** no lote da grama: uma malha por chunk (de longe, mais simples), sem sombra; no pântano, nenhum. A folha vai com as [folhas no chão](clima.md#folhas-no-chão).
+- **A terra se lê primeiro** (operador): a pedra vem em grupinhos (`GRUPINHO`), mais na borda que no meio pisado. O graveto, marrom médio, cai das árvores (`GRAVETOS`); longe da copa, um ou outro. Sob ela há galho pousado no capim (`NO_CAPIM`), que desce com ele no fogo, no corte e na neve.
+- **A maioria está presa** (operador): cortada pelo chão, nada a move (`presaAoChao`). A solta (`SOLTAS`), pequena, **reage a todo corpo**, pelo porte: o cascalho se espalha, a pedra rola, o graveto fino anda e o grosso parte, com estalo. Tudo fica onde parou.
+- **O sopro leva pelo peso** (`SOPRA`), também o galho do capim, que o passo não empurra e que na terra nua pousa no chão; a rajada do clima mal mexe o graveto fino. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
 
 ## Pedras soltas
 
