@@ -5,13 +5,16 @@ import { criarChao } from '../src/chao_view';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
 import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
 import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
-import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, lamaDaBeiraNaFrente, tetoDaLamaDaBeira } from '../src/relevo_view';
+import { BANHADO, LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, lamaDaBeiraNaFrente, tetoDaLamaDaBeira } from '../src/relevo_view';
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
 import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import { estiloCampo, estiloQuente, estiloRala, estiloTerra } from '../src/sim/grama_estilo';
 import { aguaCobre } from '../src/sim/mapa/abrigo_junco';
 import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
+import { banhadoDosMateriais } from '../src/sim/mapa/campo';
+import { serraEm } from '../src/sim/mapa/serra';
+import { zonasDaSerra } from '../src/sim/mapa/zonas_serra';
 import { lamaDaBeira, lamaEntra, lamaNoGramado } from '../src/sim/pegadas';
 import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
 import { materiaisDaGrama } from './apoio/grama';
@@ -39,6 +42,26 @@ describe('a bicada do pássaro', () => {
 const sh = compilar(criarMaterialRelevo({} as never, superficieJson));
 
 describe('a lama e a casca do chão', () => {
+  it('o banhado é o mesmo na casca e na pata, e o húmus debaixo da urze da serra não é banhado', () => {
+    const g = new Glsl(`float banhado(vec4 p) { return ${BANHADO('p')}; }`).funcao<number>('banhado');
+    conferir(grade([0, 0.1, 0.32, 0.6, 1], [0, 0.03, 0.05, 0.12], [0, 0.4, 0.9]), (terra, rocha, campo) => g([terra, rocha, 0, campo]), banhadoDosMateriais, 1e-5);
+    // Nos chunks do jogo: no urzal o peso de terra vem do húmus.
+    let chunks = 0, humus = 0;
+    for (let cz = -40; cz < 40 && chunks < 4; cz++) for (let cx = -40; cx < 40 && chunks < 4; cx++) {
+      const x = cx * 16 + 8, z = cz * 16 + 8;
+      if (serraEm(x, z, 42) < 0.9 || zonasDaSerra(x, z, 42).urze < 0.9) continue;
+      chunks++;
+      const p = geometriaTerrenoRelevo(gerarChunkRelevo(cx, cz, 42)).getAttribute('pesosBioma');
+      for (let k = 0; k < p.count; k++) {
+        const q = [p.getX(k), p.getY(k), p.getZ(k), p.getW(k)], soma = q.reduce((a, b) => a + b);
+        if (soma < 0.5 || q[0] / soma < 0.1) continue;
+        humus++;
+        expect(g(q.map((v) => v / soma))).toBeLessThan(0.05);
+      }
+    }
+    expect(humus).toBeGreaterThan(300);
+  });
+
   it('a lama da beira onde a pata afunda é a que a casca desenha sem ruído', () => {
     const g = new Glsl(LAMA_BEIRA_GLSL);
     conferir(grade([-1, 0, 0.0005, 0.001, 0.2, 0.6, 0.9, 1, 1.12, 1.2, 1.3], [-0.1, 0.03, 0.05, 0.08, 0.13], [0.2, 0.33, 0.45, 0.6, 1]),

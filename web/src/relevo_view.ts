@@ -7,7 +7,7 @@ import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import type { ChaoUniforms } from './chao_view';
 import { GLSL_COR_DO_PISO, UNIFORMES_COR_MEDIA } from './cor_grama';
 import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
-import { TERRA_DA_MARGEM, TERRA_DO_PANTANO } from './sim/mapa/campo';
+import { MARCA_NA_SERRA, TERRA_DA_MARGEM, TERRA_DO_PANTANO } from './sim/mapa/campo';
 import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
 import { GLSL_TERRA_LUGAR } from './terra_view';
 import { SEM_FIO } from './sim/mapa/mata_zonas';
@@ -352,9 +352,9 @@ export const COR_DA_TRILHA = (trilha: string): string => `smoothstep(${(SEM_FIO[
 /** Quanto o vértice é de montanha: a soma dos pesos cai com ela (`SOMA_NA_MONTANHA`). */
 export const NO_MONTE = (pesos: string): string => `clamp((1.0 - dot(${pesos}, vec4(1.0))) * ${(255 / (255 - SOMA_NA_MONTANHA)).toFixed(4)}, 0.0, 1.0)`;
 /** A marca da serra no vértice: ali não há clareira de terra. */
-export const NA_SERRA = (pesos: string): string => `smoothstep(0.02, 0.07, ${pesos}.y)`;
+export const NA_SERRA = (pesos: string): string => `smoothstep(${MARCA_NA_SERRA[0]}, ${MARCA_NA_SERRA[1]}, ${pesos}.y)`;
 /** Quanto do chão é banhado, dos pesos somando 1 (`banhadoDosMateriais`). */
-export const BANHADO = (pesos: string): string => `clamp((${pesos}.x - ${(TERRA_DA_MARGEM / (1 - TERRA_DA_MARGEM)).toFixed(6)} * ${pesos}.w) / ${TERRA_DO_PANTANO.toFixed(4)}, 0.0, 1.0)`;
+export const BANHADO = (pesos: string): string => `clamp((${pesos}.x - ${(TERRA_DA_MARGEM / (1 - TERRA_DA_MARGEM)).toFixed(6)} * ${pesos}.w) / ${TERRA_DO_PANTANO.toFixed(4)}, 0.0, 1.0) * (1.0 - ${NA_SERRA(pesos)})`;
 /** Quanto a terra nua molhada é mais escura que a seca. */
 const TERRA_MOLHADA = 0.5;
 /** Quanto a lama sob a grama é mais escura que o piso seco. */

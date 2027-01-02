@@ -78,7 +78,7 @@ export function lamaNoPonto(
   let chove = 1;
   if (mapa && a.umidade > 0 && mapa.celulas[k]?.[i] === ',') {
     const peso = (q: number): number => mapa.pesos[indicePesoJanela(i, k, q)];
-    chove = lamaNoGramado(1 - banhadoDosMateriais(peso(0), peso(3)), terraNua(x, z, mapa.semente));
+    chove = lamaNoGramado(1 - banhadoDosMateriais(peso(0), peso(1), peso(3)), terraNua(x, z, mapa.semente));
   }
   return Math.max(cobreLama(a.umidade * entra * chove, a.neve, VOLUME), beira);
 }
