@@ -18,7 +18,7 @@ const BARRA_M = 0.25;
 /** A boca passa por cima do que é mais baixo que isto (m), por um barranco até isto (m), e na ladeira não chega mais alto nem mais baixo que isto (m). */
 const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2, LADEIRA_M = 1.6;
 /** De quanto em quanto (m) ela sente o chão até o alvo. */
-const SENTE_M = 0.2;
+const SENTE_M = 0.1;
 
 export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */

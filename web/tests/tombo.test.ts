@@ -82,6 +82,24 @@ describe('o corpo no tombo', () => {
     expect(giro).toBeCloseTo(1.35, 9);
     expect(t).toBeLessThan(1.2);
   });
+
+  it.each(SEMENTES)('pego no meio do tombo, vai na boca virado e na altura em que estava; solto, não levanta nada; semente %i', (s) => {
+    const r = new Rng(s);
+    for (const fase of ['caindo', 'zonzo', 'levanta'] as const) for (let k = 0; k < 6; k++) {
+      const b = jogado(r), de = r.range(0, 0.35);
+      while (!(b.golpe!.fase === fase && b.golpe!.t >= de)) passoDoGolpeado(b, DT, () => 1);
+      const { giro, sobre, alto } = b.golpe!, antes = sobeNoTombo(b.golpe);
+      prender(b, alto, LIVRE);
+      expect([b.golpe!.giro, sobeNoTombo(b.golpe)], fase).toEqual([giro, antes].map((v) => expect.closeTo(v, 9)));
+      expect(antes).toBeCloseTo(alto + sobre, 9);
+      for (let n = 0; n < 20; n++) passoDoGolpeado(b, DT, () => 1);
+      expect(b.golpe!.giro).toBeCloseTo(giro, 9);
+      b.golpe!.alto = 0.5;
+      soltar(b, { x: b.x, z: b.z });
+      tombo(b, () => expect(b.golpe!.bateu).toBe(0), () => 1);
+      expect(b.golpe).toBeNull();
+    }
+  });
 });
 
 describe('o que o tombo levanta', () => {

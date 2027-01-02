@@ -79,10 +79,13 @@ describe('o que a boca alcança', () => {
     expect(montar(a, () => -3, 'tronco', { y: 0.1 }).morde()).toBe(false);
   });
 
-  it('correndo, só os bichos são procurados: os troncos ficam para a mordida', () => {
+  it('correndo, o lobo não procura ninguém; no bote, só os bichos: os troncos ficam para a mordida', () => {
     const j = montar({ x: 50, z: 50 }, () => 0);
     j.corpo.correndo = () => true;
     j.corpo.emDeslocamento = () => true;
+    j.quadro(30);
+    expect(j.buscas).toEqual({ bicho: 0, tronco: 0 });
+    j.corpo.noBote = () => true;
     j.quadro(30);
     expect(j.buscas).toEqual({ bicho: 30, tronco: 0 });
     j.corpo.golpear(null);

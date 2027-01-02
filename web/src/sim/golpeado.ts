@@ -101,9 +101,9 @@ export type VisitaCaido = (x: number, z: number, largura: number, bateu: number)
 /** O mato aberto em volta de quem foi jogado: entra ao chegar ao chão e se fecha quando ele se firma. */
 export const camaDe = (g: Golpeado): number => CAMA * Math.max(0, 1 - g.alto / CAMA_ALTO_M) * caido(g);
 export function prender(b: Atingido, alto: number, passa: Passa): void {
-  const g = b.golpe, n = (b.golpe = novo('preso', Math.max(alto, 0), passa));
-  // Pego no chão, vai na boca como estava.
-  if (g?.capota) Object.assign(n, { capota: true, giro: g.deita, deita: g.deita, dePe: g.dePe, eixoX: g.eixoX, eixoZ: g.eixoZ });
+  const g = b.golpe, n = (b.golpe = novo('preso', Math.max(alto, 0) + (g?.sobre ?? 0), passa));
+  // Pego no tombo, vai na boca virado como estava; já de pé, como qualquer outro.
+  if (g?.capota && g.giro !== g.dePe) Object.assign(n, { capota: true, giro: g.giro, deita: g.giro, dePe: g.dePe, eixoX: g.eixoX, eixoZ: g.eixoZ });
 }
 /** Da boca ao chão. `de`: onde está quem o soltou. */
 export function soltar(b: Atingido, de: { x: number; z: number }): void {
@@ -140,8 +140,8 @@ export function passoDoGolpeado(b: Atingido, dt: number, capim?: (x: number, z: 
     const freia = Math.exp(-dt / FREIA_S);
     g.vx *= freia;
     g.vz *= freia;
-    // O que se deixou no chão não levanta nada.
-    if (g.capota && g.vy < -1) g.bateu = -g.vy;
+    // O que só caiu da boca não levanta nada.
+    if (g.gira > 0 && g.vy < -1) g.bateu = -g.vy;
     g.vy = g.vy < -1 ? -g.vy * QUICA : 0;
     if (g.vy > 0 || Math.hypot(g.vx, g.vz) > 0.15) return false;
     g.fase = 'zonzo';

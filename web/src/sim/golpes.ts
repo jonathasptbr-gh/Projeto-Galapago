@@ -70,8 +70,8 @@ const DE_LADO = 0.7;
 const RAIO_MAIOR = 0.6;
 /** O pesado demais: a boca o pega por cima, do lado dela, a esta altura da curva da casca (rad). */
 const PEGA = 0.9, PEGA_LADO = Math.cos(PEGA), PEGA_ALTO = Math.sin(PEGA);
-/** A boca baixa alcança isto, em partes do que vai do meio dela ao focinho; ela chega até faltar só isto (m), de frente (cosseno), e em tanto (s) desiste, se ainda está longe (m). */
-const MORDE = 0.62, NA_BOCA_M = 0.04, DE_FRENTE = 0.985, DESISTE_S = 1.6, LONGE_M = 0.12;
+/** A boca baixa alcança isto, em partes do que vai do meio dela ao focinho, e de pescoço esticado, isto: o tronco desenhado é torto, e o que a barra é reto. Ela chega até faltar só isto (m), de frente (cosseno); barrada tanto (s), ou ao fim de tanto, morde se alcança, ou desiste. */
+const MORDE = 0.62, ESTICADA = 1.3, NA_BOCA_M = 0.04, DE_FRENTE = 0.985, BARRADA_S = 0.1, DESISTE_S = 1.6;
 /** Os puxões, e quanto da força fica entre um e outro. */
 const PUXOES = 2, ENTRE = 0.25;
 /** A força (0 a 1) na parte `u` da puxada: cada puxão cresce, segura e afrouxa; o último solta. */
@@ -91,11 +91,13 @@ export class Golpes {
   private bateu = false;
   private pausa = 0;
   private puxa = 0;
-  /** O que ela puxa sem levar: para onde (unitário), quanto falta (m) para a boca chegar, e há quanto (s) tenta; `NaN`, já chegou. */
+  /** O que ela puxa sem levar: para onde (unitário), quanto falta (m) para a boca chegar, há quanto (s) tenta (`NaN`, já chegou), o que devia faltar agora se nada a barrasse e há quanto (s) algo a barra. */
   private pesado: AlvoDeGolpe | null = null;
   private readonly rumo: Vec2 = { x: 0, y: 0 };
   private falta = 0;
   private tentaS = NaN;
+  private devia = NaN;
+  private barradaS = 0;
   private cedeu = 0;
   private readonly pega: Puxada = { x: 0, y: 0, z: 0, forca: 0, firme: 0 };
   /** O que o dedo apontou (m), e o alvo do golpe em curso. */
@@ -168,6 +170,7 @@ export class Golpes {
     if (!this.chegando || !this.curso) return 0;
     const d = Math.max(-1, Math.min(1, this.falta / (this.curso.chega_m_s * dt || 1))) * this.curso.chega_m_s * dt;
     this.falta -= d;
+    this.devia = this.falta + d / 2;
     return d;
   }
   /** A boca está cheia, ou no meio de um golpe? */
@@ -253,7 +256,8 @@ export class Golpes {
   private irAoPesado(a: AlvoDeGolpe, g: Golpe): boolean {
     if (g.faz !== 'segura' || !a.segura || a.kg <= (this.deles.carrega?.maximo_kg ?? 0)) return false;
     this.pesado = a;
-    this.tentaS = this.falta = this.t = this.pega.firme = this.pega.forca = 0;
+    this.tentaS = this.barradaS = this.falta = this.t = this.pega.firme = this.pega.forca = 0;
+    this.devia = NaN;
     this.bateu = false;
     return true;
   }
@@ -261,6 +265,7 @@ export class Golpes {
   private chegou(dt: number, g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): boolean {
     const a = this.escolher(g, ela, cada, this.pesado, FOLGA_M);
     this.tentaS += dt;
+    let desiste = this.tentaS >= DESISTE_S;
     if (a) {
       const dir = this.rumoAte(a, ela), { pega } = this;
       if (!a.casca?.(ela, pega)) {
@@ -269,10 +274,13 @@ export class Golpes {
         pega.y = (a.y ?? 0) + a.raio * PEGA_ALTO;
       }
       const longe = (pega.x - ela.x) * dir.x + (pega.z - ela.z) * dir.y - ela.adiante * MORDE;
-      const deFrente = dir.x * ela.rx + dir.y * ela.rz >= DE_FRENTE, desiste = this.tentaS >= DESISTE_S;
+      const deFrente = dir.x * ela.rx + dir.y * ela.rz >= DE_FRENTE;
+      // Andou menos de metade do passo que pediu.
+      this.barradaS = deFrente && Math.abs(longe) > Math.abs(this.devia) ? this.barradaS + dt : 0;
+      desiste ||= this.barradaS >= BARRADA_S;
       this.alvo = a;
       this.falta = deFrente ? longe : 0;
-      if (deFrente && Math.abs(longe) <= (desiste ? LONGE_M : NA_BOCA_M)) {
+      if (deFrente && Math.abs(longe) <= (desiste ? ela.adiante * (ESTICADA - MORDE) : NA_BOCA_M)) {
         this.rumo.x = -dir.x;
         this.rumo.y = -dir.y;
         this.tentaS = NaN;
