@@ -10,7 +10,7 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, com quem tente derrubar o achado. Limpo: menos que 3 achados por mil linhas e nenhum tipo que o gate barra.
-- **Até 5 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes; cada lote é pedido por ele.
+- **Até 4 sessões de trabalho** ao mesmo tempo (operador), decisões fechadas antes; cada lote é pedido por ele. As montanhas cedem a vez.
 
 ## Decisões pendentes
 
