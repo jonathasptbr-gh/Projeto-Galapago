@@ -33,6 +33,17 @@ Cheiro e barulho entram como fatores na conta única que já diz de quão longe 
 - **Comida move a fauna:** fruto maduro no chão chama bichos; quando acaba, eles vão embora.
 - **Sol e sombra contam:** a encosta ao sol seca antes, a cobra procura pedra quente, e os bichos buscam sombra ao meio-dia.
 
+## O mundo que vive sem o jogador (aprovado pelo operador)
+
+- **Parado, o mundo chega perto:** os cantos voltam, e o pássaro pousa ao lado, até nas costas do bisão. A calma mostra o que a pressa não vê.
+- **Os bichos preveem o tempo:** antes da tempestade os pássaros se recolhem e os insetos somem; o plano do clima já é conhecido.
+- **Sinais de quem passou:** capim amassado onde dormiu, casca raspada, restos de fruto. Levam ao animal.
+- **Parcerias, com cautela** (operador): os animais principais são pouco simbióticos por natureza. Cabe harmonia entre bichos, não ajuda mútua como regra; o exemplo da garça que come o inseto que o bisão levanta é ocasional.
+- **Horário de cada um:** beber ao amanhecer, descansar ao meio-dia, caçar ao entardecer; o bebedouro é ponto de encontro.
+- **O depois das coisas:** a copa pinga quando a chuva para, o cogumelo surge dias depois, e o broto da queimada atrai o bisão.
+- **Curiosidade:** alguns bichos param, olham e seguem de longe, em vez de fugir.
+- **Galho que responde:** cede quando o pássaro pousa; solta neve ou gotas quando ele voa.
+
 ## Fora
 
 - Semente que viaja no pelo, no vento ou na água e brota dias depois: sem interesse (operador).
