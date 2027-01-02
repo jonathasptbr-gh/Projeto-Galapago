@@ -106,7 +106,7 @@ A ordem sai do teste. O detalhe dos R, no [Estacionamento](#estacionamento).
 |---|------|---------------|
 | OT | **Desempenho** | uma fila só, as linhas OT do [Estacionamento](conceito/README.md#estacionamento): DS54 e água (DS7) primeiro; a instância em 2 `vec4` (AC9b). A passada final vem com a fauna e a criatura na conta |
 | CA1 | **Caça a bugs** | desenho, água e som; o plano do mundo muda entre Node 22 e 24 (ponto flutuante): pesa no coop |
-| FB1 | **Sobras** | bisão: 15 a 40 ms por pequena caída; alcança tronco atrás de árvore; entre troncos, treme. Pedra e cortada movidas somam chamada; cortada sem apoio flutua; a pegada na lama sai até 10 cm à frente do pé; sobre pedra baixa, a marca do casco sai embaixo (lido) |
+| FB1 | **Sobras** | bisão: 15 a 40 ms por pequena caída; alcança tronco atrás de árvore; entre troncos, treme. Pedra e cortada movidas somam chamada; cortada sem apoio flutua; a pegada na lama sai até 10 cm à frente do pé; sobre pedra baixa, a marca do casco sai embaixo |
 
 ## Estacionamento
 
