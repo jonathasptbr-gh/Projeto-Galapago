@@ -340,7 +340,7 @@ export function materiaisDoBioma(pesos: ArrayLike<number>, saida = new Float32Ar
  * Quanto do chão é banhado (0..1), de volta dos pesos de material já somando 1: a terra que sobra da margem. Certo no pântano, na
  * margem e na mata; no campo, que também tem o material dela, só o banhado que domina. A casca de lama faz a mesma conta.
  */
-export const banhadoDosMateriais = (terra: number, campo: number): number => Math.min(1, Math.max(0, (terra - (TERRA_DA_MARGEM / (1 - TERRA_DA_MARGEM)) * campo) / TERRA_DO_PANTANO));
+export const banhadoDosMateriais = (terra: number, campo: number): number => clamp01((terra - (TERRA_DA_MARGEM / (1 - TERRA_DA_MARGEM)) * campo) / TERRA_DO_PANTANO);
 
 /**
  * Rótulo dominante: o maior dos pesos de terra. A água fixa é decidida antes,

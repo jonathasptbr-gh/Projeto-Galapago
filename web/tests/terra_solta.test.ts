@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { deUmaVez } from '../src/sim/aos_poucos';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { biomaDaCelula } from '../src/sim/mapa/habitat';
+import { candidatoDoBioma } from '../src/sim/mapa/lugares_bioma';
 import { terraDaTrilha } from '../src/sim/mapa/mata_zonas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { baixaNaMargem, pertoDaTerra, terraFofa, terraNua } from '../src/sim/mapa/terra_nua';
@@ -27,6 +29,19 @@ const lotesDe = (s: number): { cx: number; cz: number; l: LoteTerra }[] => {
 const lotes = new Map(SEMENTES.map((s) => [s, lotesDe(s)]));
 
 describe('o que está solto na terra nua', () => {
+  it('a trilha do pântano é lama: ali não há peça', () => {
+    let nua = 0;
+    for (const s of SEMENTES) {
+      const p = candidatoDoBioma('pantano', s, { x: 0, z: 0 })!, c = [Math.floor(p.x / TAMANHO_CHUNK), Math.floor(p.z / TAMANHO_CHUNK)];
+      for (let a = 0; a < 9; a++) {
+        const cx = c[0] + (a % 3) - 1, cz = c[1] + Math.floor(a / 3) - 1, l = doChunk(cx, cz, s);
+        for (let z = 0; z < TAMANHO_CHUNK; z++) for (let x = 0; x < TAMANHO_CHUNK; x++) if (biomaDaCelula(cx * TAMANHO_CHUNK + x, cz * TAMANHO_CHUNK + z, s) === 'pantano' && terraNua(cx * TAMANHO_CHUNK + x + 0.5, cz * TAMANHO_CHUNK + z + 0.5, s) > 0.9) nua++;
+        if (l) for (const q of pecas(l)) if (q.meio > 0) expect(biomaDaCelula(Math.floor(q.x), Math.floor(q.z), s)).not.toBe('pantano');
+      }
+    }
+    expect(nua).toBeGreaterThan(10);
+  });
+
   it.each(SEMENTES)('fica na terra, sobre o chão e fora da água, nos três portes e em graveto: semente %i', (s) => {
     const n = { firme: 0, pequena: 0, graveto: 0, cascalho: 0 };
     for (const { cx, cz, l } of lotes.get(s)!) for (const p of pecas(l)) {

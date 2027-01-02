@@ -15,6 +15,8 @@ import { TAMANHO_CHUNK } from './campo';
 import { matrizDeitada } from './cartao_deitado';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
 import { aguaComBordaEm } from './relevo';
+import { BIOMAS_TERRA } from './campo';
+import { pesosHabitat } from './habitat';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { pertoDaTerra, terraFofa, terraNua } from './terra_nua';
 
@@ -40,6 +42,8 @@ const PEDRA = { vagas: 2, chance: [0.5, 0.42], raio: [0.05, 0.1] } as const;
 const GRAVETOS = { vagas: 2, chance: [0.1, 0.5], meio: [0.13, 0.36], raio: [0.009, 0.019] } as const;
 /** A pedra maior: a chance por célula e a meia largura (u). Mais da metade dela fica na terra. */
 const MAIOR = { chance: 0.085, raio: [0.15, 0.29], pe: 0 } as const;
+/** Quanto do chão (0..1) é pântano para não haver peça solta. */
+const ENGOLE = 0.2, PANTANO = BIOMAS_TERRA.indexOf('pantano');
 /** O cascalho se junta em manchas deste tamanho (u). */
 const MANCHA = 0.9;
 /** Encosta (gradiente) em que a peça já não para. */
@@ -61,6 +65,8 @@ export function* terraDoChunkAosPoucos(
       let algum = false;
       for (let q = 0; q < 9 && !algum; q++) algum = terraNua(x + (q % 3) / 2, z + Math.floor(q / 3) / 2, semente) > 0.15;
       if (!algum || aguaComBordaEm(x + 0.5, z + 0.5, semente).borda > -0.9) continue;
+      // A lama do pântano, mais alta que a peça, a engole.
+      if (pesosHabitat(x, z, undefined, undefined, undefined, undefined, semente)[PANTANO] > ENGOLE) continue;
       const fofa = terraFofa(x + 0.5, z + 0.5, semente), e = 0.3;
       const gx = (chao(x + 0.5 + e, z + 0.5) - chao(x + 0.5 - e, z + 0.5)) / (2 * e), gz = (chao(x + 0.5, z + 0.5 + e) - chao(x + 0.5, z + 0.5 - e)) / (2 * e);
       const fica = 1 - smoothstep(ESCORRE[0], ESCORRE[1], Math.hypot(gx, gz)), entre = (p: readonly [number, number]): number => p[0] + (p[1] - p[0]) * fofa;
