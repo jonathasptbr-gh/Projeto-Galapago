@@ -276,6 +276,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     fim: (): Vec2 | null => pontos.at(-1) ?? null,
     /** O ângulo do dedo que a leva pela direção com o "para cima" da tela (rad, à direita positivo); `null` quando ele não a leva assim. */
     angulo: (): number | null => null,
+    /** A câmera girou sozinha `rad`: o traço é do chão, e não muda. */
+    girou: (_rad: number): void => undefined,
     perdidos: (): number => perdidos,
   };
 }

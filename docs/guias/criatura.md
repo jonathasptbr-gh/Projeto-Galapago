@@ -56,8 +56,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **O caminho é só trilha** (operador): passou de `desenho_min_px` do toque, o traço aparece e vale desde ali, saindo dela, onde ela está. Nenhum trecho do gesto a dirige direto.
 - **Rota:** o caminho curto anda, o longo trota (`rota.curto_px`). A saída tem rampa; no fim sobra um pouco de inércia.
 - **Com pouco caminho pela frente** (o mesmo `curto_px`, contado no que falta andar), o dedo que segura vale como o de quem está parada (operador): faz o do [ícone](#segurar-é-o-mundo) e não corre.
-  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`). Sem ícone, o traço segue aberto: mexer o dedo o alonga.
-  - A corrida já em curso não vira interação: vai até o fim.
+  - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`). Sem ícone, o traço segue aberto: mexer o dedo o alonga. A corrida já em curso não vira interação: vai até o fim.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`). **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade; na corrida, a água não.
@@ -128,9 +127,10 @@ Arquivos: `sim/joystick.ts`, `sim/trilho.ts`
 
 O outro jeito de jogar com os dedos (operador; CONTROLE, em ⚙, `galapago-controle`): os gestos e comandos do caminho, que é o padrão, com a direção no lugar do traço. Trocar larga o que os dedos faziam. **Conferir:** `joystick*`, `trilho*`, `travessia_pedras` e o e2e.
 
-- **Primeiro dedo:** dá a direção da tela a partir do centro, do passo (`passo`) ao trote (`raio_mm`), e vira com a câmera. O centro nasce onde ele tocou e o segue, a no máximo `raio_mm` (operador). Solto, ela para; correndo, desliza um pouco. Parado, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
+- **Primeiro dedo:** dá a direção na tela, do centro, do passo (`passo`) ao trote (`raio_mm`), e vira com a mão que gira a câmera. O centro nasce onde ele tocou e o segue, a no máximo `raio_mm` (operador). Solto, ela para (correndo, desliza). Parado, toca e segura o [ícone](#segurar-é-o-mundo) como no caminho.
 - **Em pé, o dedo anda menos** (operador): cada posição da tela tem as suas medidas (`em_pe` e `deitado`, em `gestos.json`): raio, virada e `ganho`, o que rende o arrasto que mira e o do segundo dedo que gira. Girar o aparelho as troca na hora (`medir`), e ela segue no rumo e no passo em que ia.
   - **Sensibilidade** (`galapago-sens-joystick`, `medidasCom`): divide o raio que passa da folga do toque (`toque_max_px`), e assim sobra passo lento até no máximo; a virada acompanha, e o `ganho` se multiplica. Abaixo de `virada_min`, o dedo que escorrega ao sair viraria. Mudá-la também não dá salto.
+- **Com a câmera que [gira sozinha](camera.md#câmera), o rumo fica preso ao mundo** (operador; `girou`): o centro dá a volta no dedo junto com ela. Com o dedo parado ela segue reto; o que ele anda daí vale na tela de agora, sem salto.
 - **Virada rápida** (operador, `recuo_mm` e `mm_s`): o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha; devagar, só reduz. De lado o rumo vira aos poucos: ali, gesto curto é pouco ângulo. A hora é a dos eventos; curva, tremor e escorregão curto ao sair, não.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.

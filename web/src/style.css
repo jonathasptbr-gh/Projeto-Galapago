@@ -194,23 +194,25 @@ body.teclado #tecladoDica { display: block; }
 #relevoInfo { padding: 0 6px; }
 #sementeInfo { padding: 2px 6px 0; color: var(--gold); user-select: text; }
 #versaoInfo { font-size: 12px; color: rgba(255,255,255,0.8); user-select: text; }
-#tempoBox label, #sensTracoBox label, #somVolumeBox label { display: block; padding: 4px 6px 0; }
-#tempoBox b, #sensTracoBox b, #somVolumeBox b { color: var(--gold); font-weight: 600; }
-#velocidade, #sensTraco, #somVolume {
+#tempoBox label, #sensTracoBox label, #giroAutoBox label, #somVolumeBox label { display: block; padding: 4px 6px 0; }
+#tempoBox b, #sensTracoBox b, #giroAutoBox b, #somVolumeBox b { color: var(--gold); font-weight: 600; }
+#velocidade, #sensTraco, #giroAuto, #somVolume {
   -webkit-appearance: none; appearance: none; width: calc(100% - 12px); height: 34px;
   margin: 0 6px; background: transparent; touch-action: pan-y;
 }
-#velocidade::-webkit-slider-runnable-track, #sensTraco::-webkit-slider-runnable-track, #somVolume::-webkit-slider-runnable-track {
+#velocidade::-webkit-slider-runnable-track, #sensTraco::-webkit-slider-runnable-track, #giroAuto::-webkit-slider-runnable-track, #somVolume::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28);
 }
-#velocidade::-webkit-slider-thumb, #sensTraco::-webkit-slider-thumb, #somVolume::-webkit-slider-thumb {
+#velocidade::-webkit-slider-thumb, #sensTraco::-webkit-slider-thumb, #giroAuto::-webkit-slider-thumb, #somVolume::-webkit-slider-thumb {
   -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px;
   border-radius: 50%; border: none; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.4);
 }
-#velocidade::-moz-range-track, #sensTraco::-moz-range-track, #somVolume::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
-#velocidade::-moz-range-thumb, #sensTraco::-moz-range-thumb, #somVolume::-moz-range-thumb {
+#velocidade::-moz-range-track, #sensTraco::-moz-range-track, #giroAuto::-moz-range-track, #somVolume::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+#velocidade::-moz-range-thumb, #sensTraco::-moz-range-thumb, #giroAuto::-moz-range-thumb, #somVolume::-moz-range-thumb {
   width: 24px; height: 24px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.4);
 }
+
+#giroAutoBox:has(:disabled) { opacity: 0.4; }
 
 /* FPS NA TELA: no canto. */
 #fpsTela {

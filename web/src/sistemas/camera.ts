@@ -3,7 +3,7 @@
  * muda; os outros o leem e pedem.
  */
 import * as THREE from 'three';
-import { lerPreferencia } from '../armazenamento';
+import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import { ateOPlano, raioDoCanto } from '../camera_vista';
 import { CameraRig, aproximacao, calmaDoGiro, vistaAMais, vistaDePerto } from '../controls';
 import type { Caixa } from '../coordenador_fila';
@@ -11,7 +11,7 @@ import type { Ator } from '../corpos/ator';
 import { caixaNaTela, desvioNaTela, eixosDoOlhar, parteDaVolta, pontosDoCorpo, type Olhar, type QuadroDoMenu, type TelaDoMenu } from '../enquadrar';
 import { naJanela } from '../sim/altura_da_rota';
 import {
-  ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao,
+  ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, giroAutomatico, type CaminhoAFrente, type OpcoesSemOclusao,
 } from '../sim/camera3d';
 import { eixoDaLinha, formaAMais, linhaDaVista, pitchComChao } from '../sim/camera_proxima';
 import { LARGURA_JANELA } from '../sim/mapa/campo';
@@ -21,8 +21,8 @@ import { VISTA_LARGA } from '../sim/vista_larga';
 import { PX_CELULA as PX } from '../streaming_comum';
 import type { FaceDaCamera, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
-/** Um ponto (px) no rumo do dedo, longe o bastante para a CÂMERA AUTO girar em qualquer zoom. */
-const LONGE_PX = 1000;
+/** O GIRO AUTOMÁTICO de ⚙. */
+const CHAVE_GIRO_AUTO = 'galapago-giro-automatico';
 /** O ritmo (1/s) com que a vista do menu sobe por cima do que taparia o animal naquele giro. */
 const INCLINA_RITMO = 8;
 /** O ritmo (1/s) com que a vista baixa para achar chão. */
@@ -53,6 +53,7 @@ const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -
 export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'caminho'>) {
   const rig = new CameraRig();
   const auto = new CameraAuto(lerPreferencia('galapago-camera-auto') !== '0');
+  auto.ritmo = giroAutomatico(lerPreferencia(CHAVE_GIRO_AUTO));
   /** R24: a velocidade medida da corrida e o foco à frente dela. */
   const frente = new FrenteDaCorrida();
   const livre = new PitchSemOclusaoMemo();
@@ -125,17 +126,18 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     rig.updatePosition();
   }
 
-  /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho, ou para onde o dedo do joystick a leva. */
+  /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho, ou para trás dela, no joystick. */
   function seguirOCaminho(dt: number): void {
     if (!auto.ligada) return;
     const { corpo } = jogo.criatura, { caminho } = jogo;
     const perto = vistaDePerto(rig.height);
     const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
     if (caminho.noJoystick()) {
-      const yaw = auto.rumoDoDedo(dt, caminho.gesto()?.angulo() ?? null, rig.yaw);
-      // A caminho de tronco ou pedra, e em cima, a vista espera: virá-la viraria o rumo do dedo, e a poria na água.
-      virar(yaw === null || corpo.emTravessia() ? auto.assentar(dt, perto, calma)
-        : auto.giro(dt, { dx: -Math.sin(yaw) * LONGE_PX, dz: -Math.cos(yaw) * LONGE_PX, ndcX: 0, desenhando: false, altura: rig.height, yaw: rig.yaw, perto, calma }));
+      const gesto = caminho.gesto();
+      // A caminho de tronco ou pedra, e em cima, a vista espera.
+      const passo = auto.noJoystick(dt, gesto?.angulo() ?? null, perto, calma, !corpo.emTravessia());
+      virar(passo);
+      gesto?.girou(passo);
       return;
     }
     let alvo: Vec2 | null = null;
@@ -161,6 +163,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       calma,
     }));
   }
+
+  /** Quanto (0 a 1) a vista vai à frente dela e com o passo dela (`FrenteDaCorrida`). No joystick não há caminho que a adiante: inteiro, em todo zoom. */
+  const adiante = (): number => (jogo.caminho.noJoystick() ? 1 : vistaDePerto(rig.height));
 
   function seguir(dela: VistaDela, dtReal: number): void {
     const { corpo } = jogo.criatura, { x, z, chao, acima, meio, ponto } = dela;
@@ -191,7 +196,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       }
     }
     // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
-    const perto = vistaDePerto(rig.height);
+    const perto = adiante();
     const vista = rig.vistaDaFrente();
     const junto = frente.junto(dtReal, vista);
     frente.rumo(aFrente, rig.height, dtReal);
@@ -240,10 +245,12 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     rig.manterNaJanela(origem, LARGURA_JANELA);
     // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
     // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
-    const falta = frente.falta, perto = vistaDePerto(rig.height);
+    const falta = frente.falta, perto = adiante();
     // Saindo do menu, o que se segura vai do meio do corpo ao ponto do jogo, e o aperto de lado chega aos poucos.
     const a = aberta(), sai = abre?.sai, px = x + (sai ? sai.x * (1 - a) : 0), py = meio + (sai ? sai.y * (1 - a) : 0), pz = z + (sai ? sai.z * (1 - a) : 0);
-    rig.manterNaVista(px - falta.x * perto, py, pz - falta.z * perto, 0, 0, 1 - perto * a * (1 - FRENTE_MAX));
+    // No joystick a vista gira depressa, e o aperto chega macio.
+    const macio = jogo.caminho.noJoystick() ? 1 : 0;
+    rig.manterNaVista(px - falta.x * perto, py, pz - falta.z * perto, dtReal, macio, 1 - perto * a * (1 - FRENTE_MAX));
     rig.manterNaVista(px, py, pz, dtReal, perto);
   }
 
@@ -347,6 +354,11 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     fecharNoVeu: (): void => rig.fecharNoVeu(jogo.janela.origem, LARGURA_JANELA),
     automatica: () => auto.ligada,
     ligarAutomatica: (on: boolean): void => auto.ligar(on),
+    giroAutomatico: () => auto.ritmo,
+    mudarGiroAutomatico(v: number): void {
+      auto.ritmo = giroAutomatico(v);
+      gravarPreferencia(CHAVE_GIRO_AUTO, String(auto.ritmo));
+    },
     esperarOTraco: (): void => auto.pausar(),
     esperar: (): void => auto.esperar(),
     tracoNovo: (): void => auto.tracoNovo(),

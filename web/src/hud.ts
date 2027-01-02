@@ -1,3 +1,4 @@
+import { GIRO_MAX } from './sim/camera3d';
 import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import { CHAVE_FPS_NA_TELA, FpsNaTela } from './fps_na_tela';
 import { PainelOpcoes } from './painel_opcoes';
@@ -11,6 +12,8 @@ export interface HudCallbacks {
   onVelocidade(v: number): void;
   /** SENSIBILIDADE do controle em uso (0,5× a 3×). */
   onSensTraco(v: number): void;
+  /** GIRO AUTOMÁTICO: quantas vezes a velocidade de fábrica (`GIRO_MIN` a `GIRO_MAX`). */
+  onGiroAuto(v: number): void;
   onClimaForcado(): void;
   /** BAIXAR REGISTRO. */
   onRecord(): void;
@@ -36,6 +39,8 @@ export class Hud {
   private readonly velocidadeValorEl = document.getElementById('velocidadeValor')!;
   private readonly sensTracoEl = document.getElementById('sensTraco') as HTMLInputElement | null;
   private readonly sensTracoValorEl = document.getElementById('sensTracoValor');
+  private readonly giroAutoEl = document.getElementById('giroAuto') as HTMLInputElement;
+  private readonly giroAutoValorEl = document.getElementById('giroAutoValor')!;
   private readonly climaForcadoBtn = document.getElementById('climaForcado') as HTMLButtonElement;
   private readonly relogioEl = document.getElementById('relogio')!;
   private readonly luaEl = document.getElementById('lua')!;
@@ -73,6 +78,12 @@ export class Hud {
       this.setSensTraco(v);
       cb.onSensTraco(v);
     });
+    this.giroAutoEl.addEventListener('input', () => {
+      // O padrão no meio: a cada passo, a velocidade cresce na mesma proporção.
+      const v = GIRO_MAX ** Number(this.giroAutoEl.value);
+      this.setGiroAuto(v);
+      cb.onGiroAuto(v);
+    });
     this.recordBtn.addEventListener('click', cb.onRecord);
     this.opcoes = new PainelOpcoes(
       this.configPanel,
@@ -99,6 +110,7 @@ export class Hud {
   setCameraAuto(on: boolean): void {
     this.cameraBtn.textContent = `CÂMERA AUTO: ${on ? 'ON' : 'OFF'}`;
     this.cameraBtn.classList.toggle('on', on);
+    this.giroAutoEl.disabled = !on;
   }
 
   setInverterGiro(on: boolean): void {
@@ -116,6 +128,12 @@ export class Hud {
   setSensTraco(v: number): void {
     if (this.sensTracoValorEl) this.sensTracoValorEl.textContent = `${v.toFixed(1).replace('.', ',')}×`;
     if (this.sensTracoEl && this.sensTracoEl.value !== v.toFixed(1)) this.sensTracoEl.value = v.toFixed(1);
+  }
+
+  setGiroAuto(v: number): void {
+    this.giroAutoValorEl.textContent = `${v.toFixed(v < 0.995 ? 2 : 1).replace('.', ',')}×`;
+    const pos = (Math.log(v) / Math.log(GIRO_MAX)).toFixed(1);
+    if (Number(this.giroAutoEl.value) !== Number(pos)) this.giroAutoEl.value = pos;
   }
 
   /** Item 5: `data` é "dia 10 · sem. 2" (contagem a partir de 1), embaixo da hora e da estação. */

@@ -270,6 +270,18 @@ export function criarJoystick(
       correr();
       if (anda.gestos.segurando() && !anda.gestos.desenhando()) le.mundo.segurar('dedo');
     },
+    /**
+     * A vista girou sozinha: o centro dá a volta no dedo junto com ela, e o rumo dela no mundo fica. Parado, o dedo acaba para cima
+     * do centro; o que ele anda daí vale na tela de agora, sem salto.
+     */
+    girou(rad: number): void {
+      const s = Math.sin(rad), c = Math.cos(rad), vira = (p: Vec2): Vec2 => {
+        const d = sub(p, onde);
+        return v2(onde.x + d.x * c - d.y * s, onde.y + d.x * s + d.y * c);
+      };
+      centro = vira(centro);
+      firme = vira(firme);
+    },
     desenhar: () => undefined,
     fixar: () => undefined,
     rebasear(dx, dy) {

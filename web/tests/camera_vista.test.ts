@@ -81,6 +81,26 @@ describe('o canto da vista fica dentro da janela', () => {
       }
     }
   });
+  it('no joystick também, com o adianto inteiro para onde ela vai, em todo giro', () => {
+    for (const [w, h] of [[360, 780], [390, 844], [780, 360], [915, 412]]) {
+      const rig = new CameraRig(), altura = ALTURA_CAMERA_MAX;
+      rig.setViewport(w, h);
+      rig.setHeight(altura);
+      const corpo = margemDaVista(rig.aspect, rig.escala) - 1;
+      for (let g = 0; g < 360; g += 5) for (let r = 180; r <= 270; r += 15) {
+        rig.yaw = (g * Math.PI) / 180;
+        const a = (r * Math.PI) / 180, f = new FrenteDaCorrida();
+        f.rumo({ dx: 9 * Math.cos(a), dz: 9 * Math.sin(a), arco: 9, total: 9 }, altura, 1e3);
+        const o = f.foco(rig.vistaDaFrente());
+        rig.focusOn(corpo + o.x, 0, corpo + o.z);
+        rig.camera.updateMatrixWorld();
+        for (const [cx, cy] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+          const p = rig.screenToGround(cx, cy, { left: 0, top: 0, width: w, height: h } as DOMRect)!;
+          expect(Math.min(p.x, p.z), `${w}x${h} giro ${g} rumo ${r}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
   it('na tela muito larga, o foco recua só o que falta para o canto não passar da janela', () => {
     for (const [w, h] of [[2560, 1080], [1920, 720], [3440, 1300]]) {
       const rig = new CameraRig();

@@ -3,6 +3,7 @@
  * pitch que não deixa o morro tapar a criatura. A câmera em si é a
  * `CameraRig` de `controls.ts`.
  */
+import { numero } from './cfg';
 import { clamp, clamp01 } from './rng';
 import { wrapPi } from './vec';
 import type { Vec3 } from './vec3';
@@ -42,15 +43,29 @@ const GIRO_PERTO = 1.5;
 /** Giro (px de dedo, ~2°) a partir do qual a mão manda: encostar na barra não cala a câmera. */
 export const GIRO_NA_MAO_PX = 6;
 
+/** GIRO AUTOMÁTICO (⚙): quantas vezes a velocidade de fábrica. No máximo, no joystick, a vista vai de trás para a frente em ~1 s. */
+export const GIRO_MIN = 0.25;
+export const GIRO_MAX = 4;
+/** O mais depressa (rad/s) que a vista gira sozinha, com a borda da tela e o GIRO AUTOMÁTICO somados. */
+const GIRO_TETO = 2 * Math.PI;
+
+/** O GIRO AUTOMÁTICO guardado, ou o de fábrica. */
+export function giroAutomatico(valor: unknown): number {
+  return clamp(numero(typeof valor === 'string' ? Number.parseFloat(valor) : valor, 1), GIRO_MIN, GIRO_MAX);
+}
+
 /** No joystick não há próximo traço: depois de a mão girar a vista, quanto tempo (s) a automática espera. */
 export const MAO_ESPERA_S = 3;
-/** Quanto o dedo do joystick muda de ângulo na tela para a vista ter um rumo novo a buscar. */
+/** A quanto do "para cima" da tela o rumo dela está para a vista ir atrás dele; e, depois da mão, quanto o dedo muda para ela voltar a ir. */
 export const DEDO_MUDA = (15 * Math.PI) / 180;
+/** A quanto do rumo a vista para. */
+const DEDO_CHEGOU = Math.PI / 180;
+/** Além deste ângulo os dois lados são quase iguais: fica o do giro em curso. */
+const DEDO_ATRAS = (150 * Math.PI) / 180;
 /** Parada por menos que isto (s), o dedo é o mesmo: o que treme na beira do centro liga e desliga a marcha. */
 const DEDO_PAROU_S = 0.5;
-/** Até este ângulo com o "para cima" a vista busca o rumo inteiro; daí a `DEDO_ATRAS`, cada vez menos, e dali para trás, nada. */
-const DEDO_LADO = (60 * Math.PI) / 180;
-const DEDO_ATRAS = (120 * Math.PI) / 180;
+/** O giro do joystick: o teto (rad/s), a suavização (s), do zero ao teto (s) e a espera (s). */
+const NO_JOYSTICK = { teto: (75 * Math.PI) / 180, tau: 0.6, arranco: 0.4, espera: 0.35 };
 
 /** O que a câmera automática precisa saber do quadro. */
 export interface QuadroCameraAuto {
@@ -83,17 +98,22 @@ const GIRO_ARRANCO_S = 0.8;
  *   o giro arranca e para aos poucos.
  * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho, ou toca de novo na tela, fica com
  *   ela até o próximo traço.
+ * - **No joystick** ela vai para trás dela, a qualquer lado (`noJoystick`), também aos poucos.
  */
 export class CameraAuto {
+  /** O GIRO AUTOMÁTICO de ⚙: multiplica a velocidade e encurta a espera. */
+  ritmo = 1;
   private espera = 0;
   private naMao = false;
   private girado = 0;
   /** O giro do último quadro (rad/s). */
   private vel = 0;
   private maoS = 0;
-  /** O ângulo do dedo do joystick que deu o rumo em curso, e o yaw que ele pede. */
-  private dedo: number | null = null;
-  private yawDoDedo = 0;
+  /** No joystick, a vista vai atrás do rumo dela, e por que lado (o sinal do que falta). */
+  private virando = false;
+  private lado = 0;
+  /** O ângulo do dedo que a mão deixou ao girar a vista: enquanto for esse, ela fica onde está. */
+  private calado: number | null = null;
   /** Há quanto tempo (s) o dedo não a leva. */
   private paradoS = 0;
   /** A mão acabou de girar a vista: o dedo como está já tem o rumo dele. */
@@ -133,36 +153,63 @@ export class CameraAuto {
   }
 
   /**
-   * No joystick: para que yaw a vista vai com o dedo a `angulo` do "para cima" da tela (à direita, positivo); `null`, solto.
-   * A direção do dedo é a da tela, e virar a vista vira o rumo dela junto: atrás dele o giro não acabaria. Por isso cada
-   * ângulo do dedo dá um rumo só, e o dedo parado de lado gira a vista uma vez. A mão que gira fica com a vista dela até o dedo mudar.
+   * No joystick: quanto girar o yaw neste quadro (rad), com o rumo dela a `angulo` do "para cima" da tela (à direita, positivo;
+   * `null`, parada). Quem chama passa o giro ao joystick (`Gesto.girou`), que guarda o rumo dela no mundo: assim o ângulo acaba, e
+   * o giro também. `livre` é falso onde a vista espera.
    */
-  rumoDoDedo(dt: number, angulo: number | null, yaw: number): number | null {
+  noJoystick(dt: number, angulo: number | null, perto: number, calma: number, livre = true): number {
+    if (!(dt > 0)) return 0;
     if (this.naMao && (this.maoS -= dt) <= 0) this.tracoNovo();
+    const falta = this.faltaAoRumo(dt, angulo);
+    if (!this.ligada || this.naMao) return (this.vel = 0);
+    const { teto: t, tau, arranco, espera } = NO_JOYSTICK, teto = this.teto(t, perto, calma);
+    let pedido = 0;
+    if (falta !== 0 && livre) {
+      this.espera = Math.max(0, this.espera - (dt * this.ritmo * CAMERA_AUTO_ESPERA_S) / espera);
+      if (this.espera === 0) pedido = clamp((-falta * (1 - Math.exp((-dt * this.ritmo) / tau))) / dt, -teto, teto);
+    }
+    const passo = (teto * dt * this.ritmo) / arranco;
+    this.vel = clamp(pedido, this.vel - passo, this.vel + passo);
+    return this.vel * dt;
+  }
+
+  /** Quanto (rad, à direita positivo) o rumo dela ainda está do "para cima", pelo lado do giro em curso; 0, nada a buscar. */
+  private faltaAoRumo(dt: number, angulo: number | null): number {
     const agora = this.dedoDeAgora;
     this.dedoDeAgora = false;
     this.paradoS = angulo === null ? this.paradoS + dt : 0;
-    if (this.paradoS > DEDO_PAROU_S) this.dedo = null;
-    if (angulo === null) return null;
-    if (this.dedo === null) this.esperar();
-    if (agora) {
-      this.dedo = angulo;
-      this.yawDoDedo = yaw;
-    } else if (!this.naMao && (this.dedo === null || Math.abs(wrapPi(angulo - this.dedo)) > DEDO_MUDA)) {
-      this.dedo = angulo;
-      this.yawDoDedo = wrapPi(yaw - angulo * clamp01((DEDO_ATRAS - Math.abs(angulo)) / (DEDO_ATRAS - DEDO_LADO)));
+    if (this.paradoS > DEDO_PAROU_S) {
+      this.virando = false;
+      this.calado = null;
     }
-    return this.yawDoDedo;
+    if (angulo === null) return 0;
+    if (agora) this.calado = angulo;
+    if (this.calado !== null && Math.abs(wrapPi(angulo - this.calado)) > DEDO_MUDA && !this.naMao) this.calado = null;
+    if (this.calado !== null || Math.abs(angulo) < DEDO_CHEGOU) this.virando = false;
+    else if (!this.virando && Math.abs(angulo) > DEDO_MUDA) {
+      this.virando = true;
+      this.lado = 0;
+      this.esperar();
+    }
+    if (!this.virando) return 0;
+    if (angulo * this.lado < 0 && Math.abs(angulo) > DEDO_ATRAS) return angulo + this.lado * 2 * Math.PI;
+    this.lado = Math.sign(angulo);
+    return angulo;
+  }
+
+  /** O teto (rad/s) do giro: o de longe, `t`, menor de perto, no GIRO AUTOMÁTICO do jogador. */
+  private teto(t: number, perto: number, calma: number): number {
+    return t * this.ritmo * Math.min(1, calma * (1 + (GIRO_PERTO - 1) * perto));
   }
 
   /** Quanto girar o yaw neste quadro (rad). */
   giro(dt: number, q: QuadroCameraAuto): number {
     if (!(dt > 0)) return 0;
     if (!this.ligada || this.naMao) return (this.vel = 0);
-    const teto = ((45 * Math.PI) / 180) * Math.min(1, q.calma * (1 + (GIRO_PERTO - 1) * q.perto));
+    const teto = this.teto((45 * Math.PI) / 180, q.perto, q.calma);
     const pedido = this.pedido(dt, q, teto) / dt;
     // Perto, a velocidade muda aos poucos; longe, na hora.
-    const passo = q.perto > 0 ? (teto * dt) / (GIRO_ARRANCO_S * q.perto) : Infinity;
+    const passo = q.perto > 0 ? (teto * dt * this.ritmo) / (GIRO_ARRANCO_S * q.perto) : Infinity;
     this.vel = clamp(pedido, this.vel - passo, this.vel + passo);
     return this.vel * dt;
   }
@@ -177,15 +224,15 @@ export class CameraAuto {
     const borda = clamp01((Math.abs(q.ndcX) - 0.45) / 0.5);
     const forca = borda * (q.desenhando ? 1 : 0.6) * (1 - q.perto);
     if (this.espera > 0) {
-      this.espera = Math.max(0, this.espera - (dt * (1 + 9 * forca)) / (1 - CAMERA_AUTO_ESPERA_PERTO * q.perto));
+      this.espera = Math.max(0, this.espera - (dt * this.ritmo * (1 + 9 * forca)) / (1 - CAMERA_AUTO_ESPERA_PERTO * q.perto));
       if (this.espera > 0) return 0;
     }
     // Perto, um caminho curto já justifica o giro; afastado, só um mais longo.
     if (Math.hypot(q.dx, q.dz) < distanciaMinimaCameraAuto(q.altura)) return 0;
     const delta = wrapPi(Math.atan2(-q.dx, -q.dz) - q.yaw);
     if (Math.abs(delta) < 0.0005) return 0;
-    const tau = 1.2 - 0.85 * forca; // 1,2 s → 0,35 s na borda
-    const teto = tetoCalmo * (1 + (170 / 45) * forca) * dt;
+    const tau = (1.2 - 0.85 * forca) / this.ritmo; // 1,2 s → 0,35 s na borda
+    const teto = Math.min(GIRO_TETO, tetoCalmo * (1 + (170 / 45) * forca)) * dt;
     return clamp(delta * (1 - Math.exp(-dt / tau)), -teto, teto);
   }
 }
