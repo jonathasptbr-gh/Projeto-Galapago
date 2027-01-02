@@ -3,7 +3,7 @@
  "mira_m": 0.9,
  "animais": {
   "lobo": {
-   "toque": { "pose": "mordida", "preparo_s": 0.1, "volta_s": 0.24, "pausa_s": 0.1, "alcance_m": 1.45, "alto_m": 1, "leque_graus": 160, "chega_m_s": 1.1, "puxa_s": 1.7, "atinge": ["bicho", "tronco", "pedra"], "faz": "segura", "forca_m_s": 2.4, "zonzo_s": 0.9 },
+   "toque": { "pose": "mordida", "preparo_s": 0.1, "volta_s": 0.24, "pausa_s": 0.1, "alcance_m": 1.45, "alto_m": 1, "leque_graus": 160, "chega_m_s": 1.1, "puxa_s": 1.7, "atinge": ["bicho", "tronco", "cortado", "pedra"], "faz": "segura", "forca_m_s": 2.4, "zonzo_s": 0.9 },
    "bote": { "alcance_m": 0.4, "pouso_m": 1, "alto_m": 1.2, "atinge": ["bicho"], "faz": "derruba", "forca_m_s": 3.2, "zonzo_s": 1.6 },
    "carrega": { "livre": 0.07, "ergue": 0.33, "leva": 1, "maximo": 2, "passo": [1, 0.88, 0.42, 0.26], "giro": [1, 0.85, 0.35, 0.3] }
   },

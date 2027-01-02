@@ -728,12 +728,12 @@ describe.each(JANELAS_4_SEMENTES)('a que um corpo derruba: semente %i, janela %i
     for (let n = 0; n < 300; n++) j.corte.passo(q);
     const [it] = j.corte.deitados(), tocos = (): number => j.cortadas.colisores.filter((c) => c.ax === c.bx && c.az === c.bz).length, antes = tocos(), versao = j.corte.desenho().versao;
     expect([j.corte.deitados().length, j.cortadas.formas.length]).toEqual([2, 2]);
-    expect(j.corte.levar(it).length, 'o que se desenha dela').toBeGreaterThan(0);
+    expect(j.corte.levar(it)!.itens.length, 'o que se desenha dela').toBeGreaterThan(0);
     j.corte.passo(q);
     expect([j.corte.deitados().length, j.cortadas.formas.length, tocos()]).toEqual([1, 1, antes]);
     expect(j.corte.deitados()).not.toContain(it);
     expect(j.corte.desenho().versao).toBeGreaterThan(versao);
-    expect(j.corte.levar({ x: x + 1, z: z + 1 })).toEqual([]);
+    expect(j.corte.levar({ x: x + 1, z: z + 1 })).toBeNull();
   });
 });
 

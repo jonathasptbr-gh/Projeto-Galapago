@@ -1,32 +1,42 @@
 /**
  * O TRONCO CAÍDO QUE SE ARRASTA (docs/guias/golpes.md): quanto pesa, como segue a boca de quem o puxa, onde não passa e como se
- * deita no chão em que fica. Na boca só o antigo sai do lugar; a recente, com raízes e copa, só a força de um corpo move (`empurrao`).
- * Metros de mundo.
+ * deita no chão em que fica. Na boca saem do lugar o antigo e a árvore cortada, com a copa; a recente, com raízes, só a força de um
+ * corpo move (`empurrao`). Metros de mundo.
  */
 import type { ObstaculoAgua } from './agua_fluidez';
 import { FORMA_CORTADA, PREFIXO_RECENTE } from './caidos_malha';
-import { RAIZES_CAIDO, eixoDaCaida, pertoDoEixo, type FormaCaida, type ItemCaida } from './caidas';
-import { formaDaCaida } from './arvore_deitada';
+import { RAIO_CAIDO, RAIZES_CAIDO, desceEm, eixoDaCaida, pertoDoEixo, type FormaCaida, type ItemCaida } from './caidas';
+import { DEITADA, eixoDeitadoEm, formaDaCaida } from './arvore_deitada';
+import { TOCO } from './arvore_cortada';
+import { pesoDaCortada } from './peso_cortada';
 import { pedacosDoTronco } from './agua_corte';
 import { centroDeMassa, pesoSentido } from './peso_sentido';
 import type { CaidaDoPlano } from './corte';
 import type { Solta } from './empurrao';
 import type { ColisorMundo } from './contato';
 import { difAngulo } from './angulos';
-import { clamp, distAoSegmento } from './rng';
+import { clamp, distAoSegmento, smoothstep } from './rng';
 
 /** Quilos por metro cúbico do tronco que já secou no chão, e do que ainda está verde. */
 const KG_M3 = 500, KG_M3_VERDE = 900;
-/** Quantas vezes o tronco pesa a que caiu com a copa, e a que tem também as raízes. */
-const COM_COPA = 1.5, COM_RAIZES = 1.8;
-type Caida = Pick<ItemCaida, 'malha' | 'x' | 'z' | 'giro' | 'escala' | 'inclina'>;
-/** Tem copa e, se não foi cortada, raízes: não é tronco que se arraste na boca. */
-export const temCopa = (it: Pick<ItemCaida, 'malha'>): boolean => it.malha.startsWith(PREFIXO_RECENTE);
+/** Quantas vezes o tronco pesa a que caiu com a copa e as raízes, e só a copa. */
+const COM_RAIZES = 1.8, COM_COPA = 1.5;
+type Caida = Pick<ItemCaida, 'malha' | 'x' | 'z' | 'giro' | 'escala' | 'inclina' | 'copaVista' | 'corte'>;
+/** Foi cortada: tem copa, e o pé é o do corte. */
+export const foiCortada = (it: Pick<ItemCaida, 'malha'>): boolean => it.malha.startsWith(FORMA_CORTADA);
+/** Caiu com a copa e as raízes de pé: não é tronco que se arraste na boca. */
+export const temRaizes = (it: Pick<ItemCaida, 'malha'>): boolean => it.malha.startsWith(PREFIXO_RECENTE) && !foiCortada(it);
+/** O raio (m) do tronco da cortada no corte. */
+const raioNoCorte = ({ corte, malha, escala }: Caida): number => corte ?? RAIO_CAIDO[formaDaCaida(malha)] * escala[0];
 export function pesoDoTronco(it: Caida): number {
+  if (foiCortada(it)) {
+    const { tronco, copa } = pesoDaCortada(it, raioNoCorte(it));
+    return tronco + copa;
+  }
   const { L, raio } = eixoDaCaida(it), m3 = Math.PI * raio * raio * L;
-  return temCopa(it) ? m3 * KG_M3_VERDE * (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : m3 * KG_M3;
+  return temRaizes(it) ? m3 * KG_M3_VERDE * COM_RAIZES : m3 * KG_M3;
 }
-/** O meio do peso da copa, em partes do comprimento; o das raízes fica no pé. */
+/** O meio do peso da copa da que tem raízes, em partes do comprimento; o das raízes fica no pé. */
 const MEIO_DA_COPA = 0.75;
 const centros = new Map<string, number>();
 /** O centro de massa dele (m da raiz): o fuste afina para a ponta, a copa puxa para ela, e as raízes, para o pé. */
@@ -34,14 +44,25 @@ export function centroDoTronco(it: Caida): number {
   let c = centros.get(it.malha);
   if (c === undefined) centros.set(it.malha, (c = centroDeMassa(pedacosDoTronco(it.malha))));
   const fuste = c * (Math.abs(it.escala[0]) || 1);
-  return temCopa(it) ? (fuste + (COM_COPA - 1) * MEIO_DA_COPA * eixoDaCaida(it).L) / (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : fuste;
+  if (foiCortada(it)) {
+    const { tronco, copa, meioDaCopa } = pesoDaCortada(it, raioNoCorte(it));
+    return (fuste * tronco + meioDaCopa * copa) / (tronco + copa);
+  }
+  return temRaizes(it) ? (fuste + (COM_COPA - 1) * MEIO_DA_COPA * eixoDaCaida(it).L) / COM_RAIZES : fuste;
 }
-/** O que ele pesa na boca que o pega a `s` (m) da raiz: com copa não há por onde o levar, só puxar. */
-export const pesoNaBoca = (it: Caida, s: number): number => (temCopa(it) ? Infinity : pesoSentido(pesoDoTronco(it), eixoDaCaida(it).L, centroDoTronco(it), s));
+/** O que ele pesa na boca que o pega a `s` (m) da raiz: o que tem raízes não sai do lugar, só se puxa. */
+export const pesoNaBoca = (it: Caida, s: number): number => (temRaizes(it) ? Infinity : pesoSentido(pesoDoTronco(it), eixoDaCaida(it).L, centroDoTronco(it), s));
+/** Da copa da cortada, a parte que barra: a meia largura dos galhos grossos, e até onde eles vão ao longo dela (partes da copa que se vê). Folha e ramo fino cedem. */
+const MIOLO = { largo: 0.35, longo: 0.8 } as const;
+function mioloDaCopa(it: Caida): Solta['copa'] | null {
+  if (!foiCortada(it) || !it.copaVista) return null;
+  const [centro, a, b] = it.copaVista, s = Math.abs(it.escala[0]) || 1, raio = MIOLO.largo * b, meia = Math.max(0, MIOLO.longo * a - raio);
+  return { x: (centro - meia) * s, L: 2 * meia * s, raio: raio * s };
+}
 /** O tronco como o corpo o empurra (`sim/empurrao`), parado onde está. */
 export function troncoSolto(it: Caida): Solta {
-  const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1;
-  return { vara: varaDe(it), raio: eixoDaCaida(it).raio, kg: pesoDoTronco(it), centro: centroDoTronco(it), ...(r ? { raizes: { x: r.x * s, meio: r.meio * s, raio: r.raio * s } } : {}), vx: 0, vz: 0, w: 0 };
+  const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1, copa = mioloDaCopa(it);
+  return { vara: varaDe(it), raio: eixoDaCaida(it).raio, kg: pesoDoTronco(it), centro: centroDoTronco(it), ...(copa ? { copa } : {}), ...(r ? { raizes: { x: r.x * s, meio: r.meio * s, raio: r.raio * s } } : {}), vx: 0, vz: 0, w: 0 };
 }
 
 /** A vara vista de cima: a ponta da raiz, o rumo (unitário) e o comprimento. */
@@ -107,6 +128,12 @@ export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly B
     return d < raio + b.raio && d <= era && era > 0;
   });
 
+/** O miolo da copa de uma solta, como vara. */
+export const varaDaCopa = (v: Vara, c: NonNullable<Solta['copa']>): Vara => ({ x: v.x + v.dx * c.x, z: v.z + v.dz * c.x, dx: v.dx, dz: v.dz, L: c.L });
+/** O mesmo que `bateEm`, com o que ela tem além do tronco: as raízes de pé e o miolo da copa. */
+export const bateInteira = (de: Vara, para: Vara, { raio, raizes: r, copa: c }: Pick<Solta, 'raio' | 'raizes' | 'copa'>, barreiras: readonly Barreira[]): boolean =>
+  bateEm(de, para, raio, barreiras) || (!!r && bateEm(varaDasRaizes(de, r), varaDasRaizes(para, r), r.raio, barreiras)) || (!!c && bateEm(varaDaCopa(de, c), varaDaCopa(para, c), c.raio, barreiras));
+
 /** A altura da raiz e a subida por metro. */
 export interface Apoio { y: number; sobe: number }
 /** Pego mais perto do centro de massa que isto (partes do comprimento), o tronco equilibra. */
@@ -149,6 +176,34 @@ export function itemEm<T extends ItemCaida>(it: T, v: Vara, apoio: { y: number; 
 export function apoioDe(it: CaidaDoPlano): Apoio {
   const [desce, x, z] = it.inclina ?? it.assenta ?? [0, 0, 0], { dx, dz } = varaDe(it);
   return { y: it.y + 0.02, sobe: -Math.tan(desce) * (x * dx + z * dz) };
+}
+
+/** A ponta da copa, que passa da do tronco, entra no barranco mais alto que isto (m). */
+const ENTRA_NO_BARRANCO = 0.6;
+/** Indo de um lugar a outro (`de`, `para`), a ponta da copa entra num paredão, ou entra mais nele? */
+export function paredeNaCopa({ copa: c }: Pick<Solta, 'copa'>, de: readonly [Vara, Apoio | null], para: readonly [Vara, Apoio], alto: (x: number, z: number) => number): boolean {
+  if (!c) return false;
+  const s = c.x + c.L + c.raio, passa = ([v, a]: readonly [Vara, Apoio | null]): number => (a ? alto(v.x + v.dx * s, v.z + v.dz * s) - a.y - a.sobe * s : Infinity), entra = passa(para);
+  return entra > ENTRA_NO_BARRANCO && entra > passa(de);
+}
+/** O meio do tronco acima da linha em que ele se apoia, a `s` (m) da raiz: o da cortada fica erguido nos galhos da copa. */
+export function alturaDoEixo(it: Caida & Pick<ItemCaida, 'baixa'>, s: number): number {
+  const e = Math.abs(it.escala[0]) || 1;
+  return foiCortada(it) ? eixoDeitadoEm(s / e) * e - desceEm(it.baixa ?? 0, s, e) : eixoDaCaida(it).raio;
+}
+/** Do meio do toco ao tronco, em raios do corte: de onde ele começa a escorregar dele, e onde já está no chão. */
+const SAI_DO_TOCO = [1, 2.2] as const;
+/** Quanto o pé da cortada que caiu em `toco` desceu (m), com a vara em `v`: em cima dele, nada; fora, a altura dele. */
+export function foraDoToco(toco: Caida, v: Vara): number {
+  if (!foiCortada(toco)) return 0;
+  const meio = (DEITADA.fim * toco.escala[0]) / 2, r = raioNoCorte(toco), d = distAoSegmento(toco.x, toco.z, v.x, v.z, v.x + v.dx * meio, v.z + v.dz * meio);
+  return TOCO * toco.escala[0] * smoothstep(SAI_DO_TOCO[0] * r, SAI_DO_TOCO[1] * r, d);
+}
+/** O item como se desenha: a cortada, com o pé já fora do toco. */
+export function comoSeVe<T extends CaidaDoPlano>(it: T): T {
+  if (!it.baixa) return it;
+  const { y, sobe } = apoioDe(it), e = it.escala[0];
+  return itemEm(it, varaDe(it), { y: y - desceEm(it.baixa, 0, e), sobe: sobe + desceEm(it.baixa, 0, e) - desceEm(it.baixa, 1, e) });
 }
 
 /** Do apoio de um lugar ao do outro, a `d` (m) dali, o meio dele sobe ou desce mais que isto por metro, e mais que isto (m): é parede. */

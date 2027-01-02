@@ -786,10 +786,12 @@ export interface PedrasLevadas { fora: ReadonlySet<string>; colisores: readonly 
 function comLevados<T, L extends { fora: ReadonlySet<string> } = Levados>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: L) => readonly T[]): (lista: readonly T[], l: L) => readonly T[] {
   let de: { lista: readonly T[]; l: L } | null = null, junta: readonly T[] = [];
   return (lista, l) => {
-    if (!l.fora.size) return lista;
+    const novos = chegam(l);
+    // A árvore cortada que mudou de lugar chega sem nada do mapa ter saído.
+    if (!l.fora.size && !novos.length) return lista;
     if (de?.lista !== lista || de.l !== l) {
       de = { lista, l };
-      junta = [...lista.filter((t) => fica(t, l.fora)), ...chegam(l)];
+      junta = [...lista.filter((t) => fica(t, l.fora)), ...novos];
     }
     return junta;
   };

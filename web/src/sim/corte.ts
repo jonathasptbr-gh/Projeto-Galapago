@@ -51,11 +51,17 @@ export interface Queda {
   /** O fogo já tinha levado a copa dela: cai só o tronco, carbonizado. */
   queimada?: true;
 }
+/** O que basta para desenhar o tronco e a copa da que caiu, sem a árvore por perto. */
+export type Deitada = Pick<Desenhada, 'tronco' | 'giro' | 'cor' | 'copa'>;
+/** Onde está a que alguém tirou de onde caiu: a raiz (m), o giro (rad) e a subida por metro. */
+export interface LugarDaLevada { x: number; y: number; z: number; giro: number; sobe: number }
+/** Uma que alguém tirou de onde caiu: no lugar dela resta o toco. */
+export interface Levada { readonly queda: Queda; readonly desenho: Deitada; lugar: LugarDaLevada }
 /** Quanto da cor resta no tronco carbonizado, como no de pé (`fogo_view`). */
 const CARVAO = 0.43;
 
 /** Um tronco caído como o plano o entrega: a recente na encosta se desenha assentada. */
-export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'> & Partial<Pick<ItemFlora, 'cor'>> & { /** A copa deitada da recente: vai com ela aonde for. */ readonly copa?: ItemFlora };
+export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'> & Partial<Pick<ItemFlora, 'cor'>> & { /** A copa deitada da recente: vai com ela aonde for. */ readonly copa?: ItemFlora; /** A malha com que a cortada se desenha, se não é a do nome. */ readonly peca?: string };
 
 /** Os troncos caídos de um plano, só com o que a queda lê, e a cor e a copa, com que o tronco levado se redesenha. */
 export const troncosNoChao = (itens: readonly ItemFlora[]): CaidaDoPlano[] => itens.flatMap(({ tipo, malha, x, y, z, giro, escala, inclina, assenta, cor, caida, copaVista }, i) => {
@@ -235,7 +241,7 @@ export function troncoCortado(q: Queda, tronco: string, copaVista?: ItemCaida['c
   const dx = Math.cos(q.rumo), dz = Math.sin(q.rumo);
   return {
     tipo: 'tronco_caido', malha: `${FORMA_CORTADA}${SEP}${tronco}`, caida: 'recente', x: q.x, y: q.y, z: q.z, giro: Math.atan2(-dz, dx),
-    escala: [q.escala, q.escala, q.escala], inclina: [q.desce, dx, dz], ...(copa !== undefined ? { copaVista: copa } : {}),
+    escala: [q.escala, q.escala, q.escala], inclina: [q.desce, dx, dz], corte: q.raio, ...(copa !== undefined ? { copaVista: copa } : {}),
   };
 }
 /** O toco para o contato: redondo e baixo, no lugar das raízes do tronco, para ela subir por ele na ponte. */
@@ -267,16 +273,20 @@ export const troncoDePeDe = (d: Desenhada): ItemFlora => ({
   ...(d.curva ? { curva: [d.curva.dx, d.curva.dz, d.curva.angulo, d.curva.comprimento] } : {}),
 });
 
-/** O que a cortada deixa para desenhar: o toco, o tronco e a copa deitada. */
-export function itensDaCortada(q: Queda, d: Desenhada): [toco: ItemFlora, tronco: ItemFlora] | [toco: ItemFlora, tronco: ItemFlora, copa: ItemFlora] {
+/** O que da cortada se deita: o tronco e a copa. Com a copa queimada, só ele. */
+export function itensDeitados(q: Queda, d: Deitada): [tronco: ItemFlora] | [tronco: ItemFlora, copa: ItemFlora] {
   const t = troncoCortado(q, d.tronco), { k } = giroCortado(d.giro, t.giro), c = q.escala * d.copa;
   const escala: [number, number, number] = [q.escala, q.escala, q.escala], inclina = t.inclina as [number, number, number];
-  const canal = (s: number): number => Math.round(((d.cor >> s) & 255) * CARVAO) << s, comum = { cor: q.queimada ? canal(16) | canal(8) | canal(0) : d.cor, sombra: true };
-  const tronco: [ItemFlora, ItemFlora] = [
-    { ...comum, tipo: 'tronco_caido', malha: nomeDoToco(d.tronco), x: d.x, y: d.y, z: d.z, giro: d.giro, escala: [d.largura, d.altura, d.largura] },
-    { ...comum, tipo: 'tronco_caido', malha: nomeDoTroncoCortado(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala, inclina },
-  ];
-  return q.queimada ? tronco : [...tronco, { ...comum, tipo: 'copa_caida', malha: nomeDaCopaCortada(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala: [c, c, c], inclina }];
+  const comum = { cor: corDaCortada(q, d), sombra: true }, tronco: ItemFlora = { ...comum, tipo: 'tronco_caido', malha: nomeDoTroncoCortado(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala, inclina };
+  return q.queimada ? [tronco] : [tronco, { ...comum, tipo: 'copa_caida', malha: nomeDaCopaCortada(d.tronco, k), x: q.x, y: q.y, z: q.z, giro: t.giro, escala: [c, c, c], inclina }];
+}
+function corDaCortada(q: Queda, { cor }: Pick<Desenhada, 'cor'>): number {
+  const canal = (s: number): number => Math.round(((cor >> s) & 255) * CARVAO) << s;
+  return q.queimada ? canal(16) | canal(8) | canal(0) : cor;
+}
+/** O que a cortada deixa para desenhar: o toco, o tronco e a copa deitada. */
+export function itensDaCortada(q: Queda, d: Desenhada): [toco: ItemFlora, tronco: ItemFlora] | [toco: ItemFlora, tronco: ItemFlora, copa: ItemFlora] {
+  return [{ cor: corDaCortada(q, d), sombra: true, tipo: 'tronco_caido', malha: nomeDoToco(d.tronco), x: d.x, y: d.y, z: d.z, giro: d.giro, escala: [d.largura, d.altura, d.largura] }, ...itensDeitados(q, d)];
 }
 
 /**
@@ -299,20 +309,25 @@ export const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor
 export class Cortes {
   private readonly arvores = new Map<string, Golpeada>();
   private readonly mato = new Set<string>();
-  /** As que alguém tirou de onde caíram, até o jogo fechar: aqui delas só resta o toco. */
-  private readonly levadas = new Set<Queda>();
+  /** As que alguém tirou de onde caíram: no lugar delas resta o toco. */
+  private readonly foram = new Map<Queda, Levada>();
   /** Muda a cada golpe que corta algo. */
   versao = 0;
 
-  /** O tronco que caiu deste lugar foi levado dali. */
-  levar(x: number, z: number): void {
+  /** O tronco que caiu deste lugar foi levado dali: quem o leva escreve em `lugar` onde ele está. */
+  levar(x: number, z: number, { tronco, giro, cor, copa }: Deitada): Levada | null {
     const q = this.quedaDe(x, z);
-    if (!q) return;
-    this.levadas.add(q);
+    if (!q) return null;
+    const l: Levada = this.foram.get(q) ?? { queda: q, desenho: { tronco, giro, cor, copa }, lugar: { x: q.x, y: q.y, z: q.z, giro: Math.atan2(-Math.sin(q.rumo), Math.cos(q.rumo)), sobe: -Math.tan(q.desce) } };
+    this.foram.set(q, l);
     this.versao++;
+    return l;
   }
   foiLevada(q: Queda): boolean {
-    return this.levadas.has(q);
+    return this.foram.has(q);
+  }
+  levadas(): readonly Levada[] {
+    return [...this.foram.values()];
   }
 
   /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda; golpe sem força ou sem rumo não corta. */
@@ -399,7 +414,7 @@ export class Cortes {
   quedasEm(x0: number, z0: number, x1: number, z1: number): Queda[] {
     const out: Queda[] = [];
     for (const { queda: q } of this.arvores.values()) {
-      if (!q || this.levadas.has(q)) continue;
+      if (!q || this.foram.has(q)) continue;
       const L = DEITADA.fim * q.escala * Math.cos(q.desce), px = q.x + Math.cos(q.rumo) * L, pz = q.z + Math.sin(q.rumo) * L, m = MEIA_COPA * q.escala;
       if (Math.max(q.x, px) + m >= x0 && Math.min(q.x, px) - m <= x1 && Math.max(q.z, pz) + m >= z0 && Math.min(q.z, pz) - m <= z1) out.push(q);
     }
@@ -410,6 +425,8 @@ export class Cortes {
   private aparar(): void {
     for (const [guardado, teto] of [[this.arvores, CORTE.guarda.arvores], [this.mato, CORTE.guarda.celulas]] as const) for (const k of guardado.keys()) {
       if (guardado.size <= teto) break;
+      const q = guardado === this.arvores && this.arvores.get(k)?.queda;
+      if (q) this.foram.delete(q);
       guardado.delete(k);
     }
   }
@@ -418,7 +435,11 @@ export class Cortes {
   texto(): string {
     if (!this.arvores.size && !this.mato.size) return '';
     return JSON.stringify({
-      arvores: [...this.arvores.values()].map(({ x, z, entalhes, queda: q }) => (q ? [x, z, q.raio, q.escala, q.rumo, q.desce, q.y, ...(q.queimada ? [1] : [])] : [x, z, entalhes])),
+      arvores: [...this.arvores.values()].map(({ x, z, entalhes, queda: q }) => {
+        if (!q) return [x, z, entalhes];
+        const l = this.foram.get(q), { lugar: a, desenho: d } = l ?? {};
+        return [x, z, q.raio, q.escala, q.rumo, q.desce, q.y, ...(q.queimada || l ? [q.queimada ? 1 : 0] : []), ...(a && d ? [[...[a.x, a.y, a.z, a.giro, a.sobe].map(milesimo), d.giro, d.cor, d.copa, d.tronco]] : [])];
+      }),
       mato: [...this.mato].join(' '),
     });
   }
@@ -427,15 +448,21 @@ export class Cortes {
   ler(texto: string | null | undefined): void {
     this.arvores.clear();
     this.mato.clear();
+    this.foram.clear();
     try {
       const d = JSON.parse(texto || '{}') as { arvores?: unknown; mato?: unknown };
       for (const v of Array.isArray(d.arvores) ? d.arvores : []) {
         if (!Array.isArray(v) || !finito(v[0]) || !finito(v[1])) continue;
-        const [x, z, ...resto] = v as [number, number, ...unknown[]];
+        const [x, z, ...resto] = v as [number, number, ...unknown[]], levada = resto.length === 7 && Array.isArray(resto[6]) ? resto.pop() as unknown[] : null;
         if ((resto.length === 5 || resto.length === 6) && resto.every(finito)) {
           const [raio, escala, rumo, desce, y, queimada] = resto as number[];
           if (!medida(raio, 0, 10) || !medida(escala, 0, 100) || !medida(rumo, -4, 4) || !medida(desce, -1.6, 1.6) || !medida(y, -1e4, 1e4)) continue;
-          this.arvores.set(chaveDe(x, z), { x, z, entalhes: [], queda: { x, z, raio, escala, rumo, desce, y, ...(queimada ? { queimada: true as const } : {}) } });
+          const queda: Queda = { x, z, raio, escala, rumo, desce, y, ...(queimada ? { queimada: true as const } : {}) };
+          this.arvores.set(chaveDe(x, z), { x, z, entalhes: [], queda });
+          const tronco = levada?.[8], n = levada?.slice(0, 8);
+          if (typeof tronco !== 'string' || !n || n.length < 8 || !n.every(finito)) continue;
+          const [lx, ly, lz, lgiro, sobe, giro, cor, copa] = n as number[];
+          this.foram.set(queda, { queda, desenho: { tronco, giro, cor, copa }, lugar: { x: lx, y: ly, z: lz, giro: lgiro, sobe } });
         } else if (Array.isArray(resto[0])) {
           const entalhes = resto[0].filter((e): e is [number, number] => Array.isArray(e) && e.length === 2 && medida(e[0], -4, 4) && medida(e[1], 0, 10));
           this.arvores.set(chaveDe(x, z), { x, z, entalhes, queda: null });

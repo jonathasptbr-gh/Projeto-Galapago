@@ -13,7 +13,7 @@ import type { ColisorMundo } from '../src/sim/contato';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { golpesDe, type GolpeDoToque } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
-import { bateEm, itemEm, pesoDoTronco, temCopa, troncoSolto, varaDasRaizes, varaDe } from '../src/sim/tronco_levado';
+import { bateEm, itemEm, pesoDoTronco, temRaizes, troncoSolto, varaDasRaizes, varaDe } from '../src/sim/tronco_levado';
 import { Dedos } from './apoio/dedos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { criarPalcoDaForca, type Arvore } from './apoio/forca';
@@ -29,8 +29,8 @@ beforeAll(() => {
     return troncosNoChao(planejarFlora(mapa, veg, resumoDaFlora(asset)).itens);
   });
   flora = criarFloraDeTeste(asset);
-  antigas = todas.filter((t) => !temCopa(t));
-  recentes = todas.filter(temCopa);
+  antigas = todas.filter((t) => !temRaizes(t));
+  recentes = todas.filter(temRaizes);
 }, 120_000);
 
 /** A caída deitada no plano, atravessada à frente dele, com o ponto `t` (0 a 1) dela em `(x, 20)`. */

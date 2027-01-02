@@ -13,16 +13,16 @@ import type { Baque, Barreira, Vao } from '../sim/baque';
 import { formasDeCaidas, type FormaCaida } from '../sim/caidas';
 import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contato';
 import {
-  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, girarNaQueda, itensDaCortada, quandoGira, tocoCortado, troncoCortado, type CaidaDoPlano, type Golpe, type Queda,
+  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, girarNaQueda, itensDaCortada, itensDeitados, quandoGira, tocoCortado, troncoCortado, type CaidaDoPlano, type Golpe, type Levada, type Queda,
 } from '../sim/corte';
-import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe, type ItemFlora } from '../sim/flora_plano';
+import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
 import { tetosDoEntalhe, type Entalhe } from '../sim/entalhe';
 import { folhaNaCopa, folhagemDaArvore } from '../sim/folhas_especie';
 import { fracaoDoAno } from '../sim/frutos';
 import type { ArvoreMapa } from '../sim/mapa/vegetacao';
 import { SUPERFICIE } from '../sim/mundo';
 import { distAoSegmento } from '../sim/rng';
-import type { FaceDoCorte, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema } from './tipos';
+import type { FaceDoCorte, FatosDoCorpo, ForaDoLugar, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
 /** O golpe dela: a quanto dela começa e a meia largura (m), com a força de uma lâmina fraca. */
 const GOLPE = { de: 0.3, meia: 0.4, forca: 1 } as const;
@@ -95,7 +95,12 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     return d && { queda, desenho: { ...d, x: a.x, z: a.z, giro: a.giro, copa: medidaCortada(asset, d.tronco)?.k ?? 1 } };
   }
 
-  const deitado = ({ queda, desenho: d }: Cortada) => troncoCortado(queda, d.tronco, copaCaidaDoTronco(assetFloraAtual()!, d.tronco) ?? undefined);
+  const deitado = ({ queda, desenho: d }: { readonly queda: Queda; readonly desenho: { readonly tronco: string } }) => troncoCortado(queda, d.tronco, copaCaidaDoTronco(assetFloraAtual()!, d.tronco) ?? undefined);
+
+  const comoEstava = (l: Levada): ForaDoLugar => {
+    const itens = itensDeitados(l.queda, l.desenho);
+    return { de: { ...deitado(l), cor: l.desenho.cor, peca: itens[0].malha }, itens, onde: l };
+  };
 
   /** O tronco que desce, para quem está embaixo; `atraso`: ele já pousou, e quem volta do ar sai em mais ou menos isto (s). */
   function vaoDe({ queda, forma, t, ritmo }: Tombando, dt: number, atraso?: number): Vao {
@@ -233,7 +238,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     if (outroDesenho) vista.deitadas(paradas, soTocos, montar);
     if (outroDesenho) {
       noChao = paradas.map((c): CaidaDoPlano => {
-        const it = { ...deitado(c), cor: c.desenho.cor };
+        const [{ malha }] = itensDeitados(c.queda, c.desenho), it = { ...deitado(c), cor: c.desenho.cor, peca: malha };
         cortadaDe.set(it, c);
         return it;
       });
@@ -329,12 +334,11 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       fila.push({ a, g: { x0: a.x - rx * antes, z0: a.z - rz * antes, x1: a.x + rx * antes, z1: a.z + rz * antes, meia, forca: (2 * t.raio) / CORTE.golpe.raio_por_golpe }, ritmo: LEVADA.ritmo });
     },
     deitados: () => noChao,
-    levar(p: Ponto): readonly ItemFlora[] {
-      const it = noChao.find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.01), c = it && cortadaDe.get(it);
-      if (!c) return [];
-      cortes.levar(c.queda.x, c.queda.z);
-      return itensDaCortada(c.queda, c.desenho).slice(1);
+    levar(p: Ponto): ForaDoLugar | null {
+      const it = noChao.find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.01), c = it && cortadaDe.get(it), l = c && cortes.levar(c.queda.x, c.queda.z, c.desenho);
+      return l ? comoEstava(l) : null;
     },
+    levadas: () => (assetFloraAtual() ? daqui().levadas().map(comoEstava) : null),
     desenho: () => desenho,
     guardar: () => daqui().texto(),
     testes: {

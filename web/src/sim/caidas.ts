@@ -97,7 +97,12 @@ export interface ItemCaida {
   caida?: TipoCaida;
   /** RT5b: a copa deitada da espécie vista de cima (escala 1); sem ela, a medida única de `COPA_CAIDA`. */
   copaVista?: CopaNoChao | null;
+  /** A árvore cortada: o raio do tronco no corte (u), e quanto o pé dele já desceu, por ter saído de cima do toco (u). */
+  corte?: number;
+  baixa?: number;
 }
+/** O quanto o tronco cujo pé desceu `baixa` desce a `s` da raiz (u): a copa, no chão, o segura, e a ponta além dela sobe. */
+export const desceEm = (baixa: number, s: number, escala: number): number => baixa * (1 - s / (RECENTE.centroCopa * escala));
 
 /** A forma de uma caída no mundo (u). */
 export interface FormaCaida {

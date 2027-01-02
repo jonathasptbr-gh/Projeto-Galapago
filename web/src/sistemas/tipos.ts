@@ -26,7 +26,7 @@ import type { Gesto, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
-import type { CaidaDoPlano, Golpe } from '../sim/corte';
+import type { CaidaDoPlano, Golpe, LugarDaLevada } from '../sim/corte';
 import type { DadosDoEmpurrao } from '../sim/empurrao';
 import type { ItemFlora } from '../sim/flora_plano';
 import type { Barra, VisitaCaido } from '../sim/golpeado';
@@ -402,6 +402,8 @@ export interface FaceDoFogo {
   copasPerdidas(janelas: number): void;
   readonly testes: { queimando(x: number, z: number): boolean; /** Para as capturas e os contadores. */ grade(): Fogo; /** O ensaio: reacende em volta dela quando o fogo míngua. */ manterAceso(): void; /** Acende o mato seco mais perto dela; `false` se não há. */ incendio(): boolean; /** Acende a árvore inteira mais perto dela; `false` se nenhuma pega. */ arvore(): boolean; /** Acende, perto dela, uma célula de cada combustível; devolve os que pegaram. */ cadaPlanta(): readonly Combustivel[]; /** O chão em volta dela já queimou, e `capim` (0..1) dele voltou; `false` se não há mato. */ queimada(capim: number): boolean };
 }
+/** Uma cortada que alguém tirou de onde caiu: como estava ali, o que se desenha dela e onde está. Quem a leva escreve o `lugar`, e o save o guarda. */
+export interface ForaDoLugar { readonly de: CaidaDoPlano; readonly itens: readonly ItemFlora[]; readonly onde: { lugar: LugarDaLevada } }
 /** O que foi cortado no mundo. Pontos em metros de mundo. */
 export interface FaceDoCorte {
   /** A lista sem as derrubadas (pelo lugar do tronco): é a que lê todo mundo, menos o plano da flora. A mesma, enquanto nada mudar. */
@@ -418,8 +420,10 @@ export interface FaceDoCorte {
   derrubar(p: Ponto, dx: number, dz: number): void;
   /** Os troncos das cortadas que estão onde caíram, na janela. A mesma lista, enquanto nada mudar. */
   deitados(): readonly CaidaDoPlano[];
-  /** Tira do lugar o tronco que caiu em `p`, com a copa: o toco fica, e quem o leva o desenha com isto. */
-  levar(p: Ponto): readonly ItemFlora[];
+  /** Tira do lugar o tronco que caiu em `p`, com a copa: o toco fica, e quem o leva o desenha. `null`, não há nenhum ali. */
+  levar(p: Ponto): ForaDoLugar | null;
+  /** As que já saíram de onde caíram, no mundo inteiro, também as do save. */
+  levadas(): readonly ForaDoLugar[] | null;
   /** O que a flora e a grama escondem, por célula de mundo (`x,z`). O objeto é o mesmo; a `versao` diz quando mudou. */
   desenho(): CorteNoDesenho;
   /** Tudo, para o save (vazio: nada). Volta por `jogo.mudancas.cortesDoSave`. */

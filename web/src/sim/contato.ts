@@ -40,7 +40,7 @@
 import { type Vec2, type Vec2i, add, distance, dot, length, mul, normalized, sub } from './vec';
 import acoesJson from '../../../dados/acoes.json';
 import { formaDaCaida } from './arvore_deitada';
-import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida, type FormaCaida } from './caidas';
+import { RAIZES_CAIDO, TOPOS_RECENTE, desceEm, eixoDaCaida, type FormaCaida } from './caidas';
 import { PREFIXO_RECENTE } from './caidos_malha';
 import { DA_AGUA, PREFIXO_PEDRA, TOPO_DAGUA } from './pedra_malha';
 import { MIUDA_UNICA, TOPO_UNICA, malhaUnica, sementeDoLugar } from './pedra_unica';
@@ -517,6 +517,8 @@ export interface ItemColisor {
   pes?: ReadonlyArray<{ x: number; z: number; raio: number; altura?: number }>;
   /** Tronco do rio: [ângulo, dx, dz] da ponta que desce (o eixo no chão encurta). */
   inclina?: readonly [number, number, number] | number[];
+  /** A cortada fora do toco: quanto o pé dela desceu (u). */
+  baixa?: number;
 }
 
 /**
@@ -556,7 +558,7 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
       const e = eixoDaCaida(it), forma = formaDaCaida(it.malha), raizes = RAIZES_CAIDO[forma];
       out.push({
         tipo: 'tronco', ax: it.x, az: it.z, bx: e.x1, bz: e.z1, raio: e.raio, altura: 2 * e.raio,
-        ...(forma.startsWith(PREFIXO_RECENTE) ? { topos: TOPOS_RECENTE.map((y) => y * sx) } : {}),
+        ...(forma.startsWith(PREFIXO_RECENTE) ? { topos: TOPOS_RECENTE.map((y, k) => y * sx - desceEm(it.baixa ?? 0, (k / (TOPOS_RECENTE.length - 1)) * e.L, sx)) } : {}),
       });
       if (raizes) {
         const x = it.x + e.dx * raizes.x * sx, z = it.z + e.dz * raizes.x * sx, m = raizes.meio * sx;

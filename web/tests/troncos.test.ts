@@ -1,7 +1,7 @@
 /** O TRONCO QUE SE ARRASTA (`sim/tronco_levado`): peso, como segue a boca, onde não passa e como se deita. Lugares sorteados por semente. */
 import { describe, expect, it } from 'vitest';
 import { eixoDaCaida, formasDeCaidas, ponteDeCaidas, type ItemCaida } from '../src/sim/caidas';
-import { FORMA_CORTADA, PREFIXO_RECENTE } from '../src/sim/caidos_malha';
+import { PREFIXO_RECENTE } from '../src/sim/caidos_malha';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { ESCALA_CAIDO } from '../src/sim/flora_plano';
 import { golpesDe } from '../src/sim/golpes';
@@ -15,14 +15,14 @@ const tronco = (r: Rng, malha = 'Troncos_caidos_2', escala = 1): ItemCaida =>
 const noPonto = (v: Vara, t: number) => ({ x: v.x + v.dx * v.L * t, z: v.z + v.dz * v.L * t });
 
 describe('o peso', () => {
-  it('os antigos pequenos ela leva; os maiores, a recente e a cortada, não', () => {
+  it('os antigos pequenos ela leva; os maiores, a recente, com raiz, não', () => {
     const r = new Rng(1);
     for (const m of ['Troncos_caidos', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3']) {
       const s = ESCALA_CAIDO[m] ?? 1;
       expect(pesoDoTronco(tronco(r, m, 0.7 * s))).toBeLessThan(LEVA);
       expect(pesoDoTronco(tronco(r, m, 1.15 * s))).toBeGreaterThan(LEVA);
     }
-    for (const m of [`${PREFIXO_RECENTE}_0`, FORMA_CORTADA]) expect(pesoNaBoca(tronco(r, m, 0.65), 0)).toBeGreaterThan(MAXIMO);
+    expect(pesoNaBoca(tronco(r, `${PREFIXO_RECENTE}_0`, 0.65), 0)).toBeGreaterThan(MAXIMO);
   });
   it('dobrar o tamanho pesa oito vezes', () => {
     const r = new Rng(2), a = tronco(r);

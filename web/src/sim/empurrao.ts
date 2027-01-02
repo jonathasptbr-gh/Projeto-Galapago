@@ -33,6 +33,8 @@ export interface Solta {
   readonly centro?: number;
   /** As raízes de pé, atravessadas no pé da vara: onde ao longo dela, meio comprimento e raio (m). */
   readonly raizes?: { readonly x: number; readonly meio: number; readonly raio: number };
+  /** O miolo da copa da cortada, ao longo da vara: de onde começa, o comprimento e o raio (m). O corpo passa por ela; o que barra a vara, não. */
+  readonly copa?: { readonly x: number; readonly L: number; readonly raio: number };
   vx: number;
   vz: number;
   w: number;

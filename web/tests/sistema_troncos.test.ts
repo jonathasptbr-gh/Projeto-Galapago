@@ -29,7 +29,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
     montarFlora: (lista: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...lista], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(lista.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const chao = { leito: (x: number, z: number) => terra.em(x, z), visivel: (x: number, z: number) => Math.max(terra.em(x, z), terra.agua(x, z)), comLaje: (x: number, z: number) => Math.max(terra.em(x, z), terra.laje), lajes: { topo: () => terra.laje }, aguaDoMapa: () => null, dentro: () => janela.aqui, cena: () => ({ x: 900, z: 900 }) };
-  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {}, pedras: { andando: () => [] } } as unknown as Jogo);
+  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [], levadas: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {}, pedras: { andando: () => [] } } as unknown as Jogo);
   const alvo = (x: number, z: number, raio = 2): AlvoDeGolpe | null => {
     let m: AlvoDeGolpe | null = null;
     troncos.alvos(x, z, raio, (a) => { m ??= a; });

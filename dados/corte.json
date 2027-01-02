@@ -40,5 +40,24 @@
     "_doc": "Quantas árvores golpeadas e quantas células de mato cortado o save guarda; passou disso, as mais antigas voltam.",
     "arvores": 2048,
     "celulas": 4096
+  },
+  "peso": {
+    "_doc": "Quanto pesa a árvore cortada (sim/peso_cortada.ts). forma: a parte do cilindro (o raio do tronco no corte, a altura acima dele) que a madeira enche. madeira, por espécie: o quilo do metro cúbico verde e o que a copa pesa sobre o tronco. outra: a espécie que não está na lista. queimada_kg_m3: a que o fogo secou, sem copa.",
+    "forma": 0.45,
+    "queimada_kg_m3": 550,
+    "outra": { "kg_m3": 950, "copa": 0.5 },
+    "madeira": {
+      "arvoreta": { "kg_m3": 950, "copa": 0.6 },
+      "betula": { "kg_m3": 950, "copa": 0.25 },
+      "carvalho": { "kg_m3": 1070, "copa": 0.55 },
+      "castanheiro": { "kg_m3": 1000, "copa": 0.5 },
+      "cerejeira": { "kg_m3": 950, "copa": 0.5 },
+      "conifera": { "kg_m3": 850, "copa": 0.3 },
+      "macieira": { "kg_m3": 1050, "copa": 0.7 },
+      "mata": { "kg_m3": 950, "copa": 0.35 },
+      "pereira": { "kg_m3": 1050, "copa": 0.6 },
+      "salgueiro": { "kg_m3": 850, "copa": 0.6 },
+      "tilia": { "kg_m3": 800, "copa": 0.45 }
+    }
   }
 }

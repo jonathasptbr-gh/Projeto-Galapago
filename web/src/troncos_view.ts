@@ -54,7 +54,7 @@ export function troncoNaTela(palco: THREE.Object3D, de: CaidaDoPlano, montar: (i
 
 /** Os triângulos do tronco como ele se vê no lugar dele (9 números cada, m de mundo). */
 export function triangulosDoTronco(it: CaidaDoPlano, montar: (itens: readonly ItemFlora[]) => CenaFlora | null): Float32Array {
-  const cena = montar([{ ...it, cor: it.cor ?? 1, sombra: true } as ItemFlora]), out: number[] = [];
+  const cena = montar([{ ...it, malha: it.peca ?? it.malha, cor: it.cor ?? 1, sombra: true } as ItemFlora]), out: number[] = [];
   if (!cena) return new Float32Array();
   const m = new THREE.Matrix4(), v = new THREE.Vector3();
   cena.grupo.updateMatrixWorld(true);
