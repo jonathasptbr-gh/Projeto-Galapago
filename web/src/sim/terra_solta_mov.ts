@@ -117,9 +117,11 @@ export class TerraSolta {
   sair(lote: LoteTerra, x0: number, z0: number): void {
     const v = this.lotes.achar(lote, x0, z0);
     if (!v) return;
+    this.aAssentar.delete(v);
+    // O refeito que nem chegou à tela (outra cratera) não sabe onde as peças estão: só sai.
+    if (this.lotes.naTela(x0, z0) !== v) { this.lotes.sair(v); return; }
     for (let k = this.soltas.length - 1; k >= 0; k--) if (this.soltas[k].de === v) this.parar(k);
     this.guardar(v);
-    this.aAssentar.delete(v);
     // O refeito que esperava assume como o velho ficou.
     for (const o of this.lotes.sair(v)) this.devolver(o);
   }
@@ -178,11 +180,14 @@ export class TerraSolta {
     if (!a || andou < 1e-4 || solta <= 0.02) return;
     const fx = (c.x - a.x) / andou, fz = (c.z - a.z) / andou, forca = smoothstep(FORCA[0], FORCA[1], vel), peso = doPorte(c), raio = naFaixa(CONTATO, forca) * peso;
     const folga = Math.max(0.5, raio + LARGA);
-    this.lotes.perto(Math.min(a.x, c.x) - folga, Math.min(a.z, c.z) - folga, Math.max(a.x, c.x) + folga, Math.max(a.z, c.z) + folga, (v, i, x, z) => {
+    // A pata de trás do bicho grande pisa longe do meio dele.
+    let x0 = Math.min(a.x, c.x), z0 = Math.min(a.z, c.z), x1 = Math.max(a.x, c.x), z1 = Math.max(a.z, c.z);
+    if (c.patas) for (const p of c.patas) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
+    this.lotes.perto(x0 - folga, z0 - folga, x1 + folga, z1 + folga, (v, i, x, z) => {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
       // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
       const d = distAoSegmento(x, z, a.x, a.z, c.x, c.z);
-      if (oque === PEDRA_FIRME || d >= (oque === GRAVETO ? folga : raio + LARGA)) return;
+      if (oque === PEDRA_FIRME || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
       const t = medidas(v.lote.matrizes, i);
       if (!(t.sx > 0)) return;
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }

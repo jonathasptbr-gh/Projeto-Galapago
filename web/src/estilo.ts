@@ -371,7 +371,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     terra: '#6b4e33',
     terraForca: 0.85,
     terraEscala: 0.3,
-    terraLimiar: 0.7,
+    terraLimiar: 0.715,
     gramaBase: 0.56,
     gramaPonta: 0.83,
     gramaBaseCor: '#4a7a4c',

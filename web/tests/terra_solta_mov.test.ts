@@ -178,6 +178,11 @@ describe('o graveto', () => {
     expect([0.4, 1, 1.7].map((porte) => atravessa(lote([[GRAVETO, 8, 8, 1.2, ...GROSSO]]), 1.5, { patas: noMeio, porte }).estalos.length)).toEqual([0, 1, 1]);
   });
 
+  it('a pata de trás do bisão parte o que pisa, longe do meio do corpo', () => {
+    const atras = (x: number): { x: number; z: number }[] => (Math.abs(x - 8.85) < 0.03 ? [{ x: 8, z: 8 }] : []);
+    expect(atravessa(lote([[GRAVETO, 8, 8, 1.2, ...GROSSO]]), 1.2, { patas: atras, porte: 1.7 }).estalos.length).toBe(1);
+  });
+
   it('o bicho sem patas à vista também parte alguns', () => {
     const l = lote(fileira(GRAVETO, 40, GROSSO)), n = atravessa(l, 4).estalos.length;
     expect(n).toBeGreaterThan(5);
@@ -202,7 +207,10 @@ describe('o que fica', () => {
     // A que ainda anda espera à vista, onde estava.
     for (let i = 0; i < 40; i++) expect(tam(c, i)[0]).toBeGreaterThan(0);
     for (let x = 3; x < 13; x += 5.5 * DT) s.passo(DT, [{ id: 3, x, z: 8, noChao: true }], 1, null, CHAO);
+    // Outra cratera antes da troca: o refeito que não chegou à tela se perde, e nada salta de volta nem aparece em dobro.
+    const antes = b.matrizes.slice();
     s.sair(perdido, 0, 0);
+    expect(b.matrizes).toEqual(antes);
     s.sair(b, 0, 0);
     expect(b.matrizes).not.toEqual(a.matrizes);
     expect(c.matrizes).toEqual(b.matrizes);
