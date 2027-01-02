@@ -10,7 +10,7 @@ import type { Caixa } from '../coordenador_fila';
 import type { Ator } from '../corpos/ator';
 import { caixaNaTela, desvioNaTela, eixosDoOlhar, parteDaVolta, pontosDoCorpo, type Olhar, type QuadroDoMenu, type TelaDoMenu } from '../enquadrar';
 import { naJanela } from '../sim/altura_da_rota';
-import { AlturaNaVista, NO_TETO } from '../sim/altura_na_vista';
+import { AlturaNaVista, NO_TETO, cresceNoTeto } from '../sim/altura_na_vista';
 import {
   ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, giroAutomatico, type CaminhoAFrente, type OpcoesSemOclusao,
 } from '../sim/camera3d';
@@ -231,7 +231,8 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   function crescer({ voo }: VistaDela): void {
     const { criatura } = jogo;
     if (!voo && rig.corpo === 1) return;
-    const ator = criatura.ator(), { x, y, z } = ator.root.position, meio = y + ator.foot + criatura.medidas().toque_m, quer = THREE.MathUtils.lerp(1, NO_TETO.cresce, naAltura.noAlto) * rig.aberta;
+    const ator = criatura.ator(), { x, y, z } = ator.root.position, meio = y + ator.foot + criatura.medidas().toque_m;
+    const noTeto = cresceNoTeto(aproximacao(rig.height), ator.comprimento() / (rig.height * rig.escala * rig.aspect)), quer = THREE.MathUtils.lerp(1, noTeto, naAltura.noAlto) * rig.aberta;
     rig.corpo = voo ? 1 + Math.max(0, quer / rig.aumentoNoPonto(x, meio, z) - 1) * voo.solta : 1;
     rig.corpo = criatura.crescer(rig.corpo);
   }

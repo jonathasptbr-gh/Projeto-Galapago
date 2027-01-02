@@ -8,8 +8,10 @@ import type { DadosDoVoo } from './voo';
 /** O que o voo dá à vista: quanto ela vai acima do voo comum (m), quanto está no alto, de 0 (no voo comum) a 1 (no teto), e quanto já saiu de rente ao chão (0 a 1). */
 export interface VooNaVista { readonly sobe: number; readonly noAlto: number; readonly solta: number }
 
-/** No teto: quantas vezes maior ela aparece, e quantas vezes mais mapa a vista mostra de ponta a ponta. */
-export const NO_TETO = { cresce: 1.4, abre: 1.15 };
+/** No teto: quantas vezes maior ela aparece, de longe e na pinça mais perto, e quantas vezes mais mapa a vista mostra de ponta a ponta. */
+export const NO_TETO = { longe: 1.6, perto: 1.4, abre: 1.05 };
+/** A asa aberta toma no máximo isto da largura da tela. */
+const ASA_NA_TELA = 0.96;
 
 /** Abaixo da primeira altura sobre o chão logo embaixo (m), conta o que houver de menos, ele ou a região; acima da segunda, só a região: o morro e a vala que passam lá embaixo não mudam nada. */
 const SO_REGIAO_M = [2.4, 5.5] as const;
@@ -29,6 +31,11 @@ export function alturaNaVista(altitude: number, chao: number, medio: () => numbe
 export function quantoNoAlto(altura: number, { cruza_m: [baixa], teto_m }: Pick<DadosDoVoo, 'cruza_m' | 'teto_m'>): number {
   const u = clamp01((altura - baixa) / (teto_m - baixa));
   return (u * u * (1 + PARTIDA)) / (u + PARTIDA);
+}
+
+/** Quantas vezes maior ela aparece no teto: pela pinça (`aproxima`, 0 a 1), e até a asa caber na tela, de que ela toma `asa` da largura no tamanho de verdade. */
+export function cresceNoTeto(aproxima: number, asa: number): number {
+  return Math.max(1, Math.min(NO_TETO.longe + (NO_TETO.perto - NO_TETO.longe) * aproxima, ASA_NA_TELA / asa));
 }
 
 /** O crescer e o abrir amaciam o degrau do chão neste tempo (s). */

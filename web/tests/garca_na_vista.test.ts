@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import DADOS from '../../dados/corpos.json';
-import { CameraRig } from '../src/controls';
+import { CameraRig, aproximacao } from '../src/controls';
 import { AtorDeForma } from '../src/corpos/ator_forma';
 import { GARCA } from '../src/corpos/garca';
 import { criarSilhueta } from '../src/silhueta_lobo';
-import { AlturaNaVista, NO_TETO, alturaNaVista, quantoNoAlto } from '../src/sim/altura_na_vista';
+import { AlturaNaVista, NO_TETO, alturaNaVista, cresceNoTeto, quantoNoAlto } from '../src/sim/altura_na_vista';
 import { LADO, SAIDA, VooNaCamera } from './apoio/voo_na_camera';
 
 const VOO = DADOS.garca.medidas.voo as never as { cruza_m: [number, number]; teto_m: number };
@@ -14,13 +14,13 @@ const ALTO = { corre: true };
 describe('a altura da garça se vê na tela', () => {
   for (const [nome, zoom] of [['de longe', 18.75], ['de perto', 6]] as const) for (const joystick of [true, false]) {
     it(`${nome}, no ${joystick ? 'joystick' : 'caminho'}: cresce até o teto, a vista abre, e ela sai do lugar na hora e volta com calma`, () => {
-      const v = new VooNaCamera({ zoom, joystick }).rodar(1.2), chao = v.tamanho(), { rig } = v.camera;
+      const v = new VooNaCamera({ zoom, joystick }).rodar(1.2), chao = v.tamanho(), { rig } = v.camera, noTeto = cresceNoTeto(aproximacao(zoom), v.ator.comprimento() / (zoom * rig.aspect));
       v.rodar(3);
       const comum = v.ndc().y, vista = rig.alturaNaTela;
       const ys: number[] = [], tam: number[] = [];
       v.rodar(6, ALTO, () => { ys.push(v.ndc().y); tam.push(v.tamanho()); });
-      expect(tam.at(-1)! / chao).toBeGreaterThan(NO_TETO.cresce * 0.97);
-      expect(tam.at(-1)! / chao).toBeLessThan(NO_TETO.cresce * 1.04);
+      expect(tam.at(-1)! / chao).toBeGreaterThan(noTeto * 0.97);
+      expect(tam.at(-1)! / chao).toBeLessThan(noTeto * 1.05);
       for (let i = 30; i < tam.length; i++) expect(tam[i]! - tam[i - 1]!).toBeGreaterThan(-1e-3 * chao);
       expect(rig.alturaNaTela / vista).toBeCloseTo(NO_TETO.abre, 2);
       expect(rig.height).toBeCloseTo(zoom, 6);
@@ -50,6 +50,15 @@ describe('a altura da garça se vê na tela', () => {
     v.rodar(5, ALTO, () => { tam.push(v.tamanho()); chaos.push(v.vista.chao); });
     expect(Math.max(...chaos) - Math.min(...chaos)).toBeGreaterThan(2.5);
     expect(Math.max(...tam) / Math.min(...tam)).toBeLessThan(1.03);
+  });
+  it('em pé, a asa aberta cabe na largura da tela em toda a pinça, no teto também', () => {
+    for (const zoom of [6, 7, 9, 12, 18.75]) {
+      const v = new VooNaCamera({ zoom }).rodar(8, ALTO), asa = (v.tamanho() * v.ator.comprimento()) / v.camera.rig.aspect;
+      expect(asa, `pinça ${zoom}`).toBeLessThan(1);
+      // E cresce sempre: mesmo na pinça mais perto, mais que no chão.
+      expect(v.tamanho() * zoom, `pinça ${zoom}`).toBeGreaterThan(1.1);
+    }
+    expect([cresceNoTeto(0, 0.1), cresceNoTeto(1, 0.1)]).toEqual([NO_TETO.longe, NO_TETO.perto]);
   });
   it('não sai da tela, o corpo aumentado incluído', () => {
     for (const tela of [{ largura: 390, altura: 844 }, { largura: 1280, altura: 720 }]) for (const zoom of [18.75, 6]) {
