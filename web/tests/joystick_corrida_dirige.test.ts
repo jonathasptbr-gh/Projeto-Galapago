@@ -4,6 +4,7 @@ import acoes from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import { ANIMAIS, type Animal } from '../src/sim/animal';
 import { PX_POR_MM } from '../src/sim/gestos';
+import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, v2, wrapPi } from '../src/sim/vec';
 import { NaMao } from './apoio/camera_joystick';
 import { Dedos } from './apoio/dedos';
@@ -193,6 +194,36 @@ describe('um dedo novo, com o segundo dirigindo', () => {
     m.rodar(2);
     expect(m.corpo.correndo()).toBe(true);
     expect(m.anda().v).toBeGreaterThan(TROTE * 1.4);
+  });
+  it('os toques dele na corrida tiram dela só o que o golpe e o salto já tiram: nem rumo nem velocidade a mais', () => {
+    for (const animal of ANIMAIS) for (const toques of [1, 2]) {
+      const m = new Tres(), n = new Tres(), pede = toques === 1 ? 'golpear' : 'pular', nome = `${animal} ${toques}`;
+      for (const q of [m, n]) { q.corpo.vestir(animal); q.corpo.tiroNoToque = false; q.correndo(); }
+      m.soltar();
+      /** Os dois no mesmo quadro: o de referência, com os dois dedos de sempre, recebe o pedido na hora em que o toque vira pedido. */
+      const juntos = (quadros: number): void => {
+        for (let k = 0; k < quadros; k++) {
+          const antes = pedidos(m, pede)[0];
+          m.quadro();
+          if (pedidos(m, pede)[0] > antes) n.comandos[pede](m.terceiro);
+          n.quadro();
+          expect(distance(m.corpo.pos, n.corpo.pos), nome).toBeLessThan(0.01);
+          expect(graus(m.corpo.olhar, n.corpo.olhar), nome).toBeLessThan(0.01);
+          expect(m.corpo.correndo(), nome).toBe(n.corpo.correndo());
+        }
+      };
+      for (let k = 0; k < toques; k++) { m.descerTerceiro(); juntos(3); m.soltarTerceiro(); if (pedidos(m, pede)[0]) n.comandos.pular(); juntos(3); }
+      juntos(150);
+      expect(pedidos(m, 'golpear', 'pular'), nome).toEqual(toques === 1 ? [1, 0] : [0, 1]);
+      expect([m.corpo.correndo(), m.corpo.dirigindo()], nome).toEqual([true, true]);
+    }
+  });
+  it('nela, um toque liga e desliga o elemento, e ela nem sente', () => {
+    const m = new (class extends Tres { override readonly caminho = criarJoystick(this.comandos, gestosJson, { ...this.le, nela: (p) => p.x === 300, yaw: () => 0, emPe: () => false }); })().assumiu(), { v } = m.anda(0.2);
+    m.tocarTerceiro();
+    m.rodar(DUPLO);
+    expect([m.trocas, ...pedidos(m, 'golpear', 'atirar')]).toEqual([1, 0, 0]);
+    expect(m.anda(0.2).v / v).toBeCloseTo(1, 2);
   });
   it('com o tiro ligado, o toque dele carrega e o arrasto mira; depois do tiro ela volta a correr sozinha', () => {
     for (const mira of [false, true]) {
