@@ -1,5 +1,5 @@
 /**
- * A FORÇA DO CORPO (docs/guias/golpes.md): correndo, quem empurra (`empurra`, em corpos.json) derruba a árvore pequena, empurra o
+ * A FORÇA DO CORPO (docs/guias/forca.md): correndo, quem empurra (`empurra`, em corpos.json) derruba a árvore pequena, empurra o
  * que está solto e para no que é grande demais. Aqui não se sabe que animal é; o que há no mundo, quem diz é `MundoQueCede`. Em px da sim.
  */
 import { distanciaAoEixo, tNoEixo, type Colisor } from './contato';
@@ -35,6 +35,10 @@ export class ForcaDoCorpo {
   firmeS = 0;
   private firma = 0;
   private empurra = 0;
+  /** Nem firme nem a empurrar: começa outra coisa. */
+  soltar(): void {
+    this.firmeS = this.firma = this.empurra = 0;
+  }
   /** Um passo das poses: `empurra`, algo sai da frente dele agora. */
   passo(dt: number, empurra: boolean): void {
     const vai = (v: number, on: boolean): number => (on ? Math.min(1, v + dt / FIRMA_S) : Math.max(0, v - dt / SOLTA_S));

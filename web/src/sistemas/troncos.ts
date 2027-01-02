@@ -7,7 +7,7 @@ import { formasDeCaidas, pertoDoEixo, type FormaCaida } from '../sim/caidas';
 import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contato';
 import { chaveDe, type CaidaDoPlano } from '../sim/corte';
 import { obstaculosNaAgua } from '../sim/agua_fluidez';
-import { apoiar, apoioDe, bateEm, chaveDoTronco, degrau, emCimaDe, itemEm, pesoDoTronco, seguirABoca, sobrePedras, temCopa, troncoSolto, varaDasRaizes, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
+import { apoiar, apoioDe, bateEm, chaveDoTronco, degrau, emCimaDe, itemEm, pesoNaBoca, seguirABoca, sobrePedras, temCopa, troncoSolto, varaDasRaizes, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
 import { anda, empurrar, encosta, escorregar, golpear, type Solta } from '../sim/empurrao';
 import { medidasDe } from '../sim/animal';
 import { pesDaTouceira } from '../sim/arvore_deitada';
@@ -39,7 +39,7 @@ const PEDRA_FOLGA_M = 0.08;
 const PERTO_M = 90, AO_LADO_M = 1.6;
 
 /** Um que não está como o mapa o pôs. */
-interface Mudado { readonly chave: string; readonly de: CaidaDoPlano; agora: CaidaDoPlano; readonly tela: TroncoNaTela; /** Alguém o puxa, e ele só cede. */ cede: boolean; /** É o de uma árvore cortada. */ readonly cortado: boolean; /** Os pés do capim que sai no torrão dele. */ readonly pes: readonly { x: number; z: number }[] }
+interface Mudado { readonly chave: string; readonly de: CaidaDoPlano; agora: CaidaDoPlano; readonly tela: TroncoNaTela; /** Alguém o puxa, e ele só cede. */ cede: boolean; /** É o de uma árvore cortada. */ readonly cortado: boolean; /** Ficou por cima das pedras baixas: foi empurrado, e não levado na boca. */ nasPedras: boolean; /** Os pés do capim que sai no torrão dele. */ readonly pes: readonly { x: number; z: number }[] }
 /** Um que anda empurrado: o item de que saiu, o apoio desenhado e o de agora, o que o barra, o chão dele e há quanto (s) está parado ou preso. */
 interface Movendo { readonly m: Mudado; readonly s: Solta; readonly raiz: CaidaDoPlano; readonly visto: Apoio; alvo: Apoio; barreiras: Barreira[]; alto: (x: number, z: number) => number; releS: number; paradoS: number; presoS: number; tocado: boolean }
 
@@ -94,7 +94,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     for (const m of mudados.values()) if (m.agora === it) return m;
     const cortado = jogo.corte.deitados().includes(it), tela = troncoNaTela(jogo.palco, it, (itens) => jogo.cena.montarFlora(itens), cortado ? jogo.corte.levar(it) : []);
     if (!tela) return null;
-    const m: Mudado = { chave: chaveDoTronco(it.x, it.z), de: it, agora: it, tela, cede: false, cortado, pes: it.copa && !cortado ? pesDaTouceira(it) : [] };
+    const m: Mudado = { chave: chaveDoTronco(it.x, it.z), de: it, agora: it, tela, cede: false, cortado, nasPedras: false, pes: it.copa && !cortado ? pesDaTouceira(it) : [] };
     tela.por(it);
     mudados.set(m.chave, m);
     return m;
@@ -118,8 +118,10 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     const todas = emVoltaDe(s.vara);
     b.barreiras = todas.filter((c) => !dele(c));
     b.releS = RELE_S;
-    b.alto = sobrePedras(apoio(s.raio), jogo.cena.colisoresCorpo().filter((c) => c.tipo === 'pedra' && c.altura <= PASSA_M && Math.hypot(c.ax - s.vara.x, c.az - s.vara.z) < s.vara.L + EM_VOLTA), PEDRA_FOLGA_M);
+    b.alto = comPedras(s.vara, s.raio);
   }
+  /** O chão dele, com as pedras baixas em volta. */
+  const comPedras = (v: Vara, raio: number): ((x: number, z: number) => number) => sobrePedras(apoio(raio), jogo.cena.colisoresCorpo().filter((c) => c.tipo === 'pedra' && c.altura <= PASSA_M && Math.hypot(c.ax - v.x, c.az - v.z) < v.L + EM_VOLTA), PEDRA_FOLGA_M);
   const cabe = (b: Movendo) => (v: Vara): boolean => {
     const { s, barreiras } = b, r = s.raizes;
     if (bateEm(s.vara, v, s.raio, barreiras) || (r && bateEm(varaDasRaizes(s.vara, r), varaDasRaizes(v, r), r.raio, barreiras)) || !cabeNaJanela(v)) return false;
@@ -136,6 +138,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   function assentar(b: Movendo): CaidaDoPlano {
     const { m, s } = b;
     soltos.delete(m);
+    m.nasPedras = true;
     m.agora = itemEm(m.de, s.vara, b.alvo);
     m.tela.por(m.agora);
     m.tela.solto(false);
@@ -174,7 +177,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     constructor(readonly it: CaidaDoPlano, readonly segura = true) {
       [this.forma] = formasDeCaidas([it]);
       this.id = `tronco:${chaveDoTronco(it.x, it.z)}`;
-      this.kg = pesoDoTronco(it);
+      this.kg = pesoNaBoca(it);
       this.raio = this.forma.raio;
     }
     /** O ponto dele mais perto dali. */
@@ -216,7 +219,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       const m = mudar(this.it);
       if (!m) return;
       const vara = varaDe(this.it), t = pertoDoEixo(this.forma, this.pos.x, this.pos.y).t;
-      m.cede = false;
+      m.cede = m.nasPedras = false;
       naBoca = { m, t, raio: this.raio, vara, barreiras: [], releS: 0 };
       m.tela.solto(true);
       entregar();
@@ -271,7 +274,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   function reapoiar(): void {
     for (const m of mudados.values()) {
       if (fora(m) || m.agora === m.de || !cabeNaJanela(varaDe(m.agora))) continue;
-      const v = varaDe(m.agora), a = apoiar(v, apoio(raioDe(m.agora)));
+      const v = varaDe(m.agora), raio = raioDe(m.agora), a = apoiar(v, m.nasPedras ? comPedras(v, raio) : apoio(raio));
       if (!a) continue;
       m.agora = itemEm(m.de, v, a);
       m.tela.por(m.agora);
@@ -320,7 +323,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
         const r = empurrar(b.s, quem, de, p, rumo, corre, dt, cabe(b));
         if (!r) return;
         p = r;
-        b.tocado = anda(b.s);
+        b.tocado = r.preso || anda(b.s);
         b.presoS = r.preso ? b.presoS + dt : 0;
       };
       for (const lista of [jogo.cena.troncos(), jogo.corte.deitados()]) {
@@ -350,7 +353,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
         let melhor: { x: number; z: number; olha: Vec2; d: number } | null = null;
         for (const it of jogo.cena.troncos()) {
           const { dx, dz, L } = varaDe(it), d = Math.hypot(it.x - x, it.z - z);
-          if (pesoDoTronco(it) > maximoKg || d > PERTO_M || d >= (melhor?.d ?? Infinity)) continue;
+          if (pesoNaBoca(it) > maximoKg || d > PERTO_M || d >= (melhor?.d ?? Infinity)) continue;
           for (const lado of [AO_LADO_M, -AO_LADO_M]) {
             const px = it.x + (dx * L) / 2 - dz * lado, pz = it.z + (dz * L) / 2 + dx * lado;
             if (jogo.chao.dentro(px, pz) && jogo.chao.fundura(px, pz) <= 0 && mundo.andavel(mundo.celulaDe(jogo.chao.px(px, pz)), SUPERFICIE)) melhor = { x: px, z: pz, olha: { x: dz * Math.sign(lado), y: -dx * Math.sign(lado) }, d };

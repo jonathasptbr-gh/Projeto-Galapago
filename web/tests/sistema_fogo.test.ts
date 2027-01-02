@@ -30,7 +30,7 @@ function montar(semente = 7) {
   const tempo = { velocidade: 1, estacao: 0, estado: () => ({ estacao: tempo.estacao, diaDaEstacao: 14, diasDaEstacao: 28 }) };
   const corpo = { pos: { x: 20 * PX, y: 20 * PX } }, cortadas: { x: number; z: number }[] = [];
   const fogo = criarFogo({
-    troncos: { levados: () => ({ versao: 0, celulas: new Map() }) },
+    troncos: { levados: () => ({ versao: 0, celulas: new Map(), copas: new Set() }) },
     corte: { derrubadas: () => cortadas, desenho: () => ({ versao: cortadas.length, derrubadas: new Set(), entalhadas: new Set(), mato: new Set() }) },
     palco, cena: { grupoChunks, vegetacao: primeira.vegetacao }, janela, mudancas, clima, tempo, criatura: { corpo },
     vento: { em: (x: number, z: number) => (lidos.push([x, z]), { x: 0, y: 0 }) },

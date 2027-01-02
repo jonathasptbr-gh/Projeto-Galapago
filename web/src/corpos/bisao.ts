@@ -216,7 +216,8 @@ function cabecada(p: Pose, quanto: number, indo: boolean): Pose {
   return volta < 0.35 ? porCima(porCima(p, BATE, 1), JOGA, smoothstep(0, 0.35, volta)) : porCima(p, JOGA, 1 - smoothstep(0.35, 1, volta));
 }
 /** De patas firmes ele as abre, baixa o corpo e põe a testa na frente; empurrando, baixa a testa e joga o peso nela. */
-const FINCA: Pose = { ...FIRMES, ...rabo(-0.05, 0), tronco: { d: [0, -0.15, 0.03], g: [0.04, 0, 0] }, peito: { g: [0.06, 0, 0] }, cabeca: { d: [0, -0.06, 0.02], g: [0.34, 0, 0] } };
+const ABERTAS = pes((n) => [Math.sign(PES[n][0]) * 0.1, 0, daFrente(n) ? 0.2 : -0.17]);
+const FINCA: Pose = { ...ABERTAS, ...rabo(-0.05, 0), tronco: { d: [0, -0.07, 0], g: [0.03, 0, 0] }, peito: { g: [0.06, 0, 0] }, cabeca: { d: [0, -0.06, 0.02], g: [0.34, 0, 0] } };
 const EMPURRA: Pose = { tronco: { d: [0, -0.06, 0.05], g: [0.05, 0, 0] }, peito: { g: [0.06, 0, 0] }, cabeca: { d: [0, -0.1, 0.04], g: [0.5, 0, 0] } };
 const postura = (p: Pose, qual: Postura, quanto: number): Pose => (qual === 'firma' ? misturarPoses(p, FINCA, quanto) : porCima(p, EMPURRA, quanto));
 

@@ -23,6 +23,8 @@ export function pesoDoTronco(it: Caida): number {
   const { L, raio } = eixoDaCaida(it), m3 = Math.PI * raio * raio * L;
   return temCopa(it) ? m3 * KG_M3_VERDE * (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : m3 * KG_M3;
 }
+/** O que ele pesa na boca: com copa não há por onde o levar, só puxar. */
+export const pesoNaBoca = (it: Caida): number => (temCopa(it) ? Infinity : pesoDoTronco(it));
 /** O tronco como o corpo o empurra (`sim/empurrao`), parado onde está. */
 export function troncoSolto(it: Caida): Solta {
   const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1;

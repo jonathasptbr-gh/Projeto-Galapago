@@ -928,7 +928,8 @@ export class Corpo {
     if (animal === this.animal) return;
     this.desistir();
     this.golpes.parar();
-    this.erguida = this.forca.firmeS = 0;
+    this.erguida = 0;
+    this.forca.soltar();
     this.animal = animal;
     this.porte = medidasDe(animal).porte;
     this.velocidade = (this.defs.mover?.velocidade ?? 110) * this._trote();
@@ -944,7 +945,8 @@ export class Corpo {
     this._bote = false;
     this._boteRotaS = -1;
     this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = this._recua = this._ondeCabe = null;
-    this.erguida = this._ficaT = this.forca.firmeS = 0;
+    this.erguida = this._ficaT = 0;
+    this.forca.soltar();
     this.desvio.largar();
     this.pos = { ...p };
   }
@@ -2204,7 +2206,7 @@ export class Corpo {
     this._empurrou = false;
     if (!cede || this.foraDoChao() || this._naPonte || distance(this.pos, this._antes) > SALTO_VISTA_PX) return;
     const px = mundo.celulaPx, rumo = normalized(this.olhar), base = { ...this._antes }, testaEm = (): Vec2 => add(this.pos, mul(rumo, quem.frente_m * px));
-    const perto = colisoresDe(mundo).perto(this.pos, testaEm(), px), lim = this.limitesContato(), corre = this._correndo() || this._inerciaCorrendo;
+    const perto = colisoresDe(mundo).perto(this.pos, testaEm(), px), lim = this.limitesContato(), corre = this._correndo() || (this._inerciaCorrendo && this.emInercia());
     if (corre) {
       const caiu = forca.derrubar(perto, this.pos, testaEm(), rumo, quem, px);
       if (caiu) {

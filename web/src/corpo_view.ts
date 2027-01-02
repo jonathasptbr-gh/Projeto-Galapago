@@ -137,8 +137,12 @@ export class CorpoView {
     // No salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
     const salto = corpo.saltoDePedra();
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
-    const sobeEm = corpo.foraDoChao() ? undefined : q.baixo;
-    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? altitude + erguido - acima : chao.doCorpo(x, z, prof) + (sobeEm?.(x, z) ?? 0);
+    const { baixo } = q, sobre = (h: number, px: number, pz: number): number => {
+      const sobe = corpo.foraDoChao() ? 0 : baixo?.(px, pz) ?? 0;
+      // A pedra se conta do leito: quem nada por cima dela não sai da água.
+      return sobe > 0 ? Math.max(h, chao.leito(px, pz) + sobe) : h;
+    };
+    const cai = corpo.mergulho(), voa = corpo.voando(), ali = altitude !== null ? altitude + erguido - acima : sobre(chao.doCorpo(x, z, prof), x, z);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
     this.solto = salto || cai ? Math.max(0, y - ali) : 0;
     const lamina = naLamina && !voa ? chao.lamina(x, z, true) : -Infinity;
@@ -146,7 +150,7 @@ export class CorpoView {
     const apoio: Apoio = voa ? 'voo' : lamina > y ? 'lamina' : salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.lajes.topo(x, z) ? laje : 'chao';
     // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
     const plano = this.plano = apoio === 'ponte' || apoio === 'lamina' || voa ? null
-      : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), chao.doCorpoSemApoio(px, pz, prof) + (sobeEm?.(px, pz) ?? 0));
+      : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : chao.lajes.topo(px, pz), sobre(chao.doCorpoSemApoio(px, pz, prof), px, pz));
     // Quem é leve anda por cima da neve, e pula da altura dela; quem voa a deixa embaixo. No que fica acima do chão e na água, não há neve sob ele.
     const { sobre_neve, apoios_m } = medidasDe(corpo.animal), neve = sobre_neve && (apoio === 'chao' || voa) ? sobre_neve * chao.neve(x, z) * (voa ? Math.max(0, 1 - acima) : 1) : 0;
     this.naNeve += (neve - this.naNeve) * (1 - Math.exp(-Math.max(dt, 0) / NEVE_S));

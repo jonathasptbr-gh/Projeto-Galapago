@@ -13,16 +13,16 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 - **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa (`frente_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
-- **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
+- **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
 - **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco.
 
 **Conferir:** testes `forca_bisao`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).
 
 ## O que cai e o que o para
 
-- **Árvore pequena,** correndo: tronco de até `raio_m` de raio na altura do corte **e** até `alto_m` de altura. Cai com a [queda](arvores.md#corte-e-queda) de sempre, mais depressa e para o lado (`LEVADA`), e ele perde o passo por um instante (`resta`). Andando, não cai.
+- **Árvore pequena,** correndo: tronco de até `raio_m` de raio na altura do corte **e** até `alto_m` de altura. Cai com a [queda](arvores.md#corte-e-queda) de sempre, mais depressa e para o lado (`LEVADA`), e ele perde o passo por um instante (`resta`). Andando, não cai, mesmo logo depois de correr.
 - **Árvore grande, rocha e tudo o que não cede:** correndo, ele bate de frente e para. A câmera treme; a árvore balança `abala` vezes o esbarrão do lobo, e o caminho acaba.
-- **Mais baixo que as pernas** (`contato.passaPorCima`): ele sobe, e o corpo acompanha (`sobreOBaixo`).
+- **Mais baixo que as pernas** (`contato.passaPorCima`): ele sobe, e o corpo acompanha (`sobreOBaixo`), contando do fundo: quem nada não sobe na pedra submersa.
 
 **Conferir:** ⚙ › TELEPORTE › **MATA**, correndo com o bisão; teste `forca_bisao`.
 
@@ -30,7 +30,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 - **Um toque:** recolhe, baixa a testa e avança. Tudo o que está no leque sai para a frente (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão.
 - **Correndo,** ele também derruba o bicho em que esbarra.
-- **Dois toques, parado:** as patas se firmam por `firma.dura_s`. Nenhum golpe o empurra; andar as solta. Firme, ele não golpeia. **Andando,** é o pulo baixo de sempre.
+- **Dois toques, parado:** as patas se firmam por `firma.dura_s`. Nenhum golpe o empurra (`levarGolpe`, que hoje ninguém usa); só a árvore que tomba em cima dele o tira dali. Andar as solta. Firme, ele não golpeia. **Andando,** é o pulo baixo de sempre.
 - **Toques metralhados** não golpeiam: na pausa do pulo, o toque é recusado.
 
 **Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS E TRONCO PARA OS GOLPES**, com o bisão; testes `forca_bisao` e `bisao`.

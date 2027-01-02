@@ -1,5 +1,5 @@
 /**
- * O QUE O CORPO EMPURRA (docs/guias/golpes.md): uma coisa solta no chão, vista de cima como uma vara com raio. Ela anda e gira
+ * O QUE O CORPO EMPURRA (docs/guias/forca.md): uma coisa solta no chão, vista de cima como uma vara com raio. Ela anda e gira
  * pelo ponto em que o corpo encosta: pelo meio vai inteira; pela ponta, gira, e pesa menos. Lógica pura, em metros e quilos.
  */
 import { clamp01 } from './rng';
