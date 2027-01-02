@@ -7,6 +7,8 @@ import { clamp, smoothstep } from '../sim/rng';
 import type { PontoXZ } from '../sim/passagem';
 import { CORPO_INTEIRO, type PataNoChao } from '../sim/pegadas';
 import { PX_CELULA as PX } from '../streaming_comum';
+import { GOLPE_NO_ALTO } from '../sim/voo';
+import { DESCE } from './asa';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
 import type { Forma, NoVoo, Pisa } from './forma';
@@ -35,7 +37,7 @@ export interface DadosDoAtor extends DadosDaForma {
   readonly tempos: Readonly<Record<NoTempo, number>>;
   /** Quem rema com os pés: quanto anda em cada volta deles, além da do tempo (m), e a que velocidade rema com toda a força (m/s). */
   readonly remo?: { readonly volta_m: number; readonly forte_m_s: number };
-  /** E os da batida das asas: no caminho, correndo (e na subida do pulo) e no pouso. */
+  /** E os da batida das asas: no caminho, correndo (e subindo) e no pouso. */
   readonly voo?: Readonly<Record<'bate' | 'corre' | 'freia', number>>;
   /** O som do passo ao lado do dos outros: abaixo de 1, mais grave; e quantas vezes mais alto. */
   readonly passo?: { readonly taxa: number; readonly ganho: number };
@@ -45,12 +47,18 @@ export interface DadosDoAtor extends DadosDaForma {
 
 /** O que muda no voo leva este tempo (s). */
 const NO_VOO_S = 0.17;
+/** Quanto as asas se recolhem no mergulho do pouso. */
+const NO_MERGULHO = 0.75;
+/** No rasante elas se fecham neste tempo (s), e no golpe da investida a batida ganha força neste. */
+const FECHA_S = 0.08, GOLPE_S = 0.03;
+/** A batida mais forte que há, a do golpe. */
+const GOLPE = 1.5;
 /** O salto da decolagem se gasta neste tempo (s), e a passada vira voo neste. */
 const SALTA_S = 0.2, SALTOU_S = 0.11;
 /** Parada a batida, ela recomeça deste ponto, com a asa a subir. */
 const RETOMA = 0.55;
 /** Como ele deixa o chão. */
-const PARTE: NoVoo = { f: RETOMA, bate: 0.6, freia: 0, pernas: 0, salta: 1, inclina: 0, sobe: 0 };
+const PARTE: NoVoo = { f: RETOMA, bate: 0.6, recolhe: 0, flecha: 0, freia: 0, pernas: 0, salta: 1, inclina: 0, sobe: 0 };
 /** A parte da volta em que `f` está (0 a 1). */
 const volta = (f: number): number => f - Math.floor(f);
 const _p = new THREE.Vector3();
@@ -176,14 +184,24 @@ export class AtorDeForma implements Ator {
     if (noChao) for (const z of noMato) { const d = (z - recuo) * escala; mato.push({ x: em.x + Math.cos(rumo) * d, z: em.z + Math.sin(rumo) * d }); }
   }
 
+  /** O ponto da batida em que o golpe da investida a apanhou; `null`, fora dele. */
+  private golpeDe: number | null = null;
+  /** O ponto da batida com `u` do golpe feito: a asa vai ao alto pelo lado mais curto, e desce de uma vez. */
+  private noGolpe(u: number): number {
+    const de = (this.golpeDe ??= this.ar.f), alto = de < DESCE ? 0 : 1;
+    return u < GOLPE_NO_ALTO ? de + (alto - de) * smoothstep(0, GOLPE_NO_ALTO, u) : (DESCE * (u - GOLPE_NO_ALTO)) / (1 - GOLPE_NO_ALTO);
+  }
+
   /** O voo deste quadro: bate, plana ou freia, e passa de um a outro aos poucos. */
-  private noAr({ dt, corpo }: Movimento, { quanto, jeito, inclina, sobe }: NonNullable<Movimento['voo']>): NoVoo {
-    const v = this.ar, { voo } = this.dados, k = 1 - Math.exp(-dt / NO_VOO_S), vai = (de: number, a: number): number => de + (a - de) * k;
+  private noAr({ dt, corpo }: Movimento, { quanto, jeito, golpe = null, inclina, sobe }: NonNullable<Movimento['voo']>): NoVoo {
+    const v = this.ar, { voo } = this.dados, em = (s: number) => (de: number, a: number): number => de + (a - de) * (1 - Math.exp(-dt / s)), vai = em(NO_VOO_S);
     const pousa = jeito === 'pousa', freia = pousa ? smoothstep(0.8, 0.25, quanto) : 0, forte = jeito === 'empina' || corpo.correndo();
-    const bate = jeito === 'plana' || jeito === 'mergulha' ? 0 : pousa ? 0.75 * freia : forte ? 1.25 : 1;
+    const bate = jeito === 'plana' || jeito === 'mergulha' || jeito === 'rasante' ? 0 : pousa ? 0.75 * freia : forte ? 1.25 : 1;
     const ciclo = pousa ? voo!.freia : forte || quanto < 1 ? voo!.corre : voo!.bate;
+    const f = golpe !== null ? this.noGolpe(golpe) : v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, flecha = jeito === 'rasante';
+    if (golpe === null) this.golpeDe = null;
     return {
-      f: v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, bate: vai(v.bate, bate), freia: vai(v.freia, freia),
+      f, bate: golpe !== null ? em(GOLPE_S)(v.bate, GOLPE) : vai(v.bate, bate), recolhe: vai(v.recolhe, jeito === 'mergulha' ? NO_MERGULHO : 0), flecha: em(flecha ? FECHA_S : NO_VOO_S)(v.flecha, flecha ? 1 : 0), freia: vai(v.freia, freia),
       pernas: vai(v.pernas, pousa ? smoothstep(0.3, 0.85, quanto) : 1), salta: v.salta * Math.exp(-dt / SALTA_S), inclina: vai(v.inclina, inclina), sobe: vai(v.sobe, sobe),
     };
   }
