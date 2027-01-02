@@ -1289,7 +1289,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(ex, ey, ez), raio);
       const inst = new THREE.InstancedMesh(geo, materiais.rochaMontanha, 1);
       inst.name = 'flora:Pedras_da_agua';
-      inst.userData = { malha: 'Pedras_da_agua', tipo: 'rocha', quantidade: 1, fl1: 0, pedras: p.quantas };
+      inst.userData = { malha: 'Pedras_da_agua', tipo: 'rocha', quantidade: 1, fl1: 0, pedras: p.quantas, inicios: p.inicios, lugares: p.lugares };
       inst.setMatrixAt(0, new THREE.Matrix4());
       // Manda o shader ler `aTinta` (`rocha_montanha_view`).
       inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([1, 0, TINTA_NO_VERTICE]), 3);

@@ -153,6 +153,10 @@ export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUnif
         mat4 rochaM = modelMatrix;
         #ifdef USE_INSTANCING
           rochaM = modelMatrix * instanceMatrix;
+          #ifdef USE_INSTANCING_COLOR
+            // Os pontos destas já estão no mundo: a que saiu do lugar leva consigo as camadas e a marca da água de onde nasceu.
+            if (instanceColor.z > ${(TINTA_NO_VERTICE - 1).toFixed(1)}) rochaM = mat4(1.0);
+          #endif
         #endif
         vRochaPos = (rochaM * vec4(position, 1.0)).xyz;
         mat3 rochaG = mat3(rochaM);

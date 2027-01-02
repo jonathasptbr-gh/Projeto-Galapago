@@ -2,7 +2,7 @@
 
 O que um animal empurra, derruba, atira e não move, sem elemento (operador). É capacidade dele, nos dados; hoje só o bisão a tem. O golpe em si está nos [golpes](golpes.md); o lobo, que agarra, também.
 
-Arquivos: `sim/empurrao.ts`, `sim/corpo_forca.ts`
+Arquivos: `sim/empurrao.ts`, `sim/peso_sentido.ts`, `sim/corpo_forca.ts`
 
 Os números são as medidas `empurra`, `firma` e `sobe_no_baixo` do animal, em [`corpos.json`](fauna.md#o-corpo-de-cada-animal), e o bloco dele em [`golpes.json`](golpes.md#regra-e-dados).
 
@@ -10,7 +10,8 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 ## O que sai da frente
 
-- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
+- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa [menos](#o-peso-sentido) ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
+- **A [pedra solta](pedras.md)** de `pedra_kg`: arrasta a chata e rola a redonda, reto para a frente enquanto ela está na largura da testa (`reta`).
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
 - **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
@@ -20,10 +21,19 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 **Conferir:** testes `forca_bisao`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).
 
+## O peso sentido
+
+O que é comprido pesa pelo ponto em que se pega, com a outra ponta no chão ([`peso_sentido.ts`](../../web/src/sim/peso_sentido.ts), operador): no centro de massa, tudo; nas pontas, perto da metade, e as duas somam o todo. É uma conta só, para a boca do lobo, o empurrão e a cabeçada do bisão. A pedra pesa inteira.
+
+- **O centro de massa** sai do fuste desenhado (`centroDoTronco`): a ponta grossa pesa mais que a fina; a copa o puxa para ela, e as raízes, para o pé.
+- **Na cabeçada,** é a velocidade do ponto batido que sai dessa conta; a coisa anda e gira o que lhe cabe.
+
+**Conferir:** teste `peso_sentido`.
+
 ## O que cai e o que o para
 
 - **Árvore pequena,** correndo: tronco de até `raio_m` de raio na altura do corte **e** até `alto_m` de altura. Cai com a [queda](arvores.md#corte-e-queda) de sempre, mais depressa e para o lado (`LEVADA`), e ele perde o passo por um instante (`resta`). Andando, não cai, mesmo logo depois de correr.
-- **Árvore grande, rocha e tudo o que não cede:** correndo, ele bate de frente e para. A câmera treme; a árvore balança `abala` vezes o esbarrão do lobo, e o caminho acaba.
+- **Árvore grande, rocha presa no chão e tudo o que não cede:** correndo, ele bate de frente e para. A câmera treme; a árvore balança `abala` vezes o esbarrão do lobo, e o caminho acaba.
 - **Mais baixo que as pernas** (`contato.passaPorCima`): ele sobe, e o corpo acompanha (`sobreOBaixo`), contando do fundo: quem nada não sobe na pedra submersa.
 
 **Conferir:** ⚙ › TELEPORTE › **MATA**, correndo com o bisão; teste `forca_bisao`.
@@ -32,13 +42,13 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 - **Um toque:** recolhe, baixa a testa e investe. Com alvo no leque, no preparo ele anda até a testa (`testa_m`) encostar, a até `chega_m_s`, ou recua se está perto demais. Chega `CHEGA_S` antes do golpe, porque o desenho vem um quadro atrás.
 - **De lado ou de costas** para o alvo, primeiro se vira. Na ponte ele bate sem andar. **Correndo,** ele não para: segue, e acerta o que a testa tocar.
-- **Só sai do lugar o que a testa toca** (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão, desde o quadro do golpe. O que ela não alcança, ou o que tem algo no meio, não se move.
+- **Só sai do lugar o que a testa toca** (`arremessa`): o bicho cai e capota, e o tronco e a pedra andam pelo peso contra `kg`, os do bisão, desde o quadro do golpe. O que ela não alcança, ou o que tem algo no meio, não se move.
 - **A testa segue o chão da frente** (`testa` e `baixo`, na [forma](../../web/src/corpos/forma.ts)): na descida ela baixa até ele, na subida ergue, na cabeçada e empurrando.
 - **Correndo,** ele também derruba o bicho em que esbarra.
 - **Dois toques, parado:** as patas se firmam por `firma.dura_s`. Nenhum golpe o empurra (`levarGolpe`, que hoje ninguém usa); só a árvore que tomba em cima dele o tira dali. Andar as solta. Firme, ele não golpeia. **Andando,** é o pulo baixo de sempre.
 - **Toques metralhados** não golpeiam: na pausa do pulo, o toque é recusado.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS E TRONCO PARA OS GOLPES**, com o bisão; testes `forca_bisao` e `bisao`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO E PEDRAS PARA OS GOLPES**, com o bisão; testes `forca_bisao` e `bisao`.
 
 ## Trocar
 

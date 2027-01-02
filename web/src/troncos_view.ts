@@ -76,12 +76,12 @@ export function triangulosDoTronco(it: CaidaDoPlano, montar: (itens: readonly It
 /** De onde ela o vê (m do eixo, para o lado dela e para cima), e as alturas (m) em que procura a casca. */
 const OLHA_M = 1.2, PROCURA = [0, 0.15, -0.15, 0.3, 0.45] as const;
 /** A casca do lado de quem está em `de`, na altura do `eixo`: por cima, onde a boca a pega. */
-export function cascaVista(tris: Float32Array, de: { x: number; z: number }, eixo: { x: number; y: number; z: number }, saida: { x: number; y: number; z: number }): boolean {
+export function cascaVista(tris: Float32Array, de: { x: number; z: number }, eixo: { x: number; y: number; z: number }, saida: { x: number; y: number; z: number }, procura: readonly number[] = PROCURA): boolean {
   const ox = de.x - eixo.x, oz = de.z - eixo.z, l = Math.hypot(ox, oz);
   if (!tris.length || l < 1e-3) return false;
   const raio = new THREE.Ray(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
   raio.direction.set(-ox / l, -1, -oz / l).normalize();
-  for (const sobe of PROCURA) {
+  for (const sobe of procura) {
     raio.origin.set(eixo.x, eixo.y + sobe, eixo.z).addScaledVector(raio.direction, -OLHA_M);
     let perto = Infinity;
     for (let i = 0; i < tris.length; i += 9) {

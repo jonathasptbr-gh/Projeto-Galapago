@@ -8,13 +8,13 @@ import { chaveDe, type CaidaDoPlano } from '../src/sim/corte';
 import { floraTipada, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { Golpes, golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
-import { FICAM } from '../src/sim/tronco_levado';
+import { FICAM, pesoDoTronco } from '../src/sim/tronco_levado';
 import type { Levados } from '../src/mundo_chunks';
 import { criarTroncos } from '../src/sistemas/troncos';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, MAXIMO = golpesDe('lobo').carrega!.maximo_kg;
+const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro, { leva_kg: LEVA, maximo_kg: MAXIMO } = golpesDe('lobo').carrega!;
 let flora: ReturnType<typeof criarFloraDeTeste>;
 beforeAll(() => { flora = criarFloraDeTeste(floraDoJogo()); });
 
@@ -29,7 +29,7 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
     montarFlora: (lista: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...lista], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(lista.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
   const chao = { leito: (x: number, z: number) => terra.em(x, z), visivel: (x: number, z: number) => Math.max(terra.em(x, z), terra.agua(x, z)), comLaje: (x: number, z: number) => Math.max(terra.em(x, z), terra.laje), lajes: { topo: () => terra.laje }, aguaDoMapa: () => null, dentro: () => janela.aqui, cena: () => ({ x: 900, z: 900 }) };
-  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {} } as unknown as Jogo);
+  const troncos = criarTroncos({ palco, cena, chao, janela: {}, corte: { dePe: (a: unknown) => a, deitados: () => [] }, criatura: { corpo: { pos: {}, olhar, animal: 'lobo' } }, fauna: {}, pedras: { andando: () => [] } } as unknown as Jogo);
   const alvo = (x: number, z: number, raio = 2): AlvoDeGolpe | null => {
     let m: AlvoDeGolpe | null = null;
     troncos.alvos(x, z, raio, (a) => { m ??= a; });
@@ -49,14 +49,14 @@ function jogoCom(itens: CaidaDoPlano[], arvores: { x: number; z: number; porte: 
   };
   return { troncos, cena, olhar, palco, terra, janela, alvo, puxar, grupo: () => palco.getObjectByName('tronco-levado') };
 }
-const tronco = (r: Rng, escala = 0.8): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
+const tronco = (r: Rng, escala = 0.7): CaidaDoPlano => ({ tipo: 'tronco_caido', malha: 'Troncos_caidos_2', x: r.range(-20, 20), y: 0, z: r.range(-20, 20), giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 0.9 });
 const meio = (it: CaidaDoPlano) => { const e = eixoDaCaida(it); return { x: (it.x + e.x1) / 2, z: (it.z + e.z1) / 2 }; };
 
 describe('o tronco levado', () => {
   it.each(SEMENTES)('sai do mapa na boca e volta às listas onde fica; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r), outro = { ...tronco(r), x: 60 }, j = jogoCom([it0, outro]), boca = { x: it0.x, z: it0.z };
     const a = j.alvo(it0.x, it0.z)!;
-    expect(a.kg).toBeLessThan(MAXIMO);
+    expect(a.kg).toBeLessThan(LEVA);
     a.prender();
     expect(j.cena.troncos()).toEqual([outro]);
     expect(j.cena.caidas()).toHaveLength(1);
@@ -168,14 +168,36 @@ describe('o tronco levado', () => {
     expect(Math.hypot(boca.x - it0.x, boca.z - it0.z)).toBeGreaterThan(5);
   });
 
+  it.each(SEMENTES)('o mesmo tronco: pela ponta ele leva, com a outra no chão, e pelo meio, só arrasta; semente %i', (s) => {
+    const r = new Rng(s), it0 = { ...tronco(r), malha: 'Troncos_caidos_1' }, k = Math.cbrt((LEVA * 1.45) / pesoDoTronco(it0)), it1 = { ...it0, escala: it0.escala.map((e) => e * k) as unknown as CaidaDoPlano['escala'] }, { dx, dz, L } = eixoDaCaida(it1);
+    for (const parte of [0.01, 0.42, 0.99]) {
+      const j = jogoCom([it1]), boca = { x: it1.x + dx * L * parte, z: it1.z + dz * L * parte }, a = j.alvo(boca.x, boca.z, 0.3)!, meio = parte === 0.42;
+      expect(a.kg > LEVA, `${parte}`).toBe(meio);
+      expect(a.kg).toBeLessThan(MAXIMO);
+      a.prender({ ...boca, y: 0.1 }, meio);
+      const caixa = (em: number): number => { const p = new THREE.Vector3(it1.x + dx * L * em, it1.y, it1.z + dz * L * em); return p.applyMatrix4(j.grupo()!.matrixWorld).y - it1.y; };
+      for (let n = 0; n < 60; n++) { j.troncos.passo(q); a.levar(boca, 0.5, 1); }
+      j.grupo()!.updateMatrixWorld(true);
+      // O peso é o do lugar mordido enquanto está na boca.
+      expect(a.kg > LEVA).toBe(meio);
+      const [raiz, ponta] = [caixa(0), caixa(1)];
+      if (meio) expect(Math.abs(raiz) + Math.abs(ponta)).toBeLessThan(0.1);
+      else {
+        expect(parte < 0.5 ? raiz : ponta).toBeGreaterThan(0.15);
+        expect(Math.abs(parte < 0.5 ? ponta : raiz)).toBeLessThan(0.05);
+      }
+    }
+  });
+
   it.each(SEMENTES)('o pesado cede e volta, e nada muda no mapa; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r, 1.15), j = jogoCom([it0]), a = j.alvo(it0.x, it0.z)!;
-    expect(a.kg).toBeGreaterThan(MAXIMO);
+    expect(a.kg).toBeGreaterThan(LEVA);
     // Vai tanto quanto diz que foi, no rumo de quem puxa, e volta com ela.
     for (const f of [0.3, 1, 0.25, 1, 0.5]) {
       const foi = a.ceder!({ x: 0.6, y: 0.8 }, f), d = new THREE.Vector3(it0.x, 0, it0.z).applyMatrix4(j.grupo()!.matrixWorld);
       j.troncos.passo(q);
-      expect(foi).toBeCloseTo(0.1 * f, 9);
+      // O que pesa o dobro cede a metade.
+      expect(foi).toBeCloseTo(0.1 * f * Math.min(1, MAXIMO / a.kg), 9);
       expect([d.x - it0.x, d.z - it0.z]).toEqual([expect.closeTo(0.6 * foi, 5), expect.closeTo(0.8 * foi, 5)]);
       // Só cede: o que dá na casca dele fica.
       expect([...j.troncos.levados().celulas.values()]).toEqual([false]);

@@ -15,7 +15,7 @@ import { criarTroncos } from '../src/sistemas/troncos';
 import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { DT, Mesa } from './apoio/mesa';
 
-const PX = 32, SEMENTES = [1, 7, 23, 42], MAXIMO = golpesDe('lobo').carrega!.maximo_kg, ADIANTE = 0.66;
+const PX = 32, SEMENTES = [1, 7, 23, 42], LEVA = golpesDe('lobo').carrega!.leva_kg, ADIANTE = 0.66;
 const MALHAS = ['Troncos_caidos', 'Troncos_caidos_2', 'Troncos_caidos_3', 'Troncos_caidos_recente_0', 'Troncos_caidos_recente_1'];
 let flora: ReturnType<typeof criarFloraDeTeste>;
 beforeAll(() => { flora = criarFloraDeTeste(floraDoJogo()); });
@@ -32,8 +32,8 @@ function palco(it0: CaidaDoPlano, t: number, lado: number, longe: number) {
     px: (x: number, z: number) => v2(x * PX, z * PX), cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }),
   };
   const jogo = {
-    palco: new THREE.Scene(), chao, janela: { mundo: m.mundo }, corte: { dePe: (a: unknown) => a, deitados: () => [] }, fauna: { alvos: () => {} },
-    criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5 }), ator: () => ({ adiante: () => ADIANTE }) },
+    palco: new THREE.Scene(), chao, janela: { mundo: m.mundo }, corte: { dePe: (a: unknown) => a, deitados: () => [] }, fauna: { alvos: () => {} }, pedras: { alvos: () => {}, andando: () => [] },
+    criatura: { corpo, sobra: () => 0, nado: () => 0.6, medidas: () => ({ meio_m: 0.5 }), ator: () => ({ adiante: () => ADIANTE }) },
     cena: {
       troncos: () => [it0], colisoresCorpo: () => colisoresDaFlora([it0]), vegetacao: { arvores: [] }, porLevados: () => {},
       montarFlora: (lista: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...lista], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(lista.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
@@ -53,7 +53,7 @@ describe('o tronco pesado, torto como se desenha', () => {
     const r = new Rng(s);
     for (const malha of MALHAS) for (const lado of [1, -1]) for (let k = 0; k < 4; k++) {
       const escala = r.range(1, 1.15), it0 = { tipo: 'tronco_caido', malha, x: 25, y: 0, z: 20, giro: r.range(0, 6.28), escala: [escala, escala, escala], cor: 1 } as CaidaDoPlano;
-      if (!(pesoDoTronco(it0) > MAXIMO)) continue;
+      if (!(pesoDoTronco(it0) > LEVA)) continue;
       const t = 0.2 + 0.2 * k + r.range(0, 0.06), p = palco(it0, t, lado, r.range(0.25, 1)), onde = `${malha} ${escala} ${t} ${lado}`, { golpes } = p.corpo;
       for (let i = 0; i < 20; i++) p.quadro();
       p.corpo.golpear(p.alvo);
