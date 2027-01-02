@@ -154,6 +154,15 @@ O teste "o rio não sobe", em várias sementes, passa a incluir bacias com maci�
 
 Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, abre um **entalhe** (garganta curta com saída) e o rio desce em duas ou três quedas.
 
+## Os rios levam às montanhas (decidido pelo operador)
+
+Subir um rio leva a uma montanha: é a geologia do lugar e serve de guia ao jogador. Vai junto da revisão das nascentes (R47).
+
+- **Montanhas:** uma a cada ~1500 u, no mundo todo (hoje há uma só por semente).
+- **Nascentes:** três em cada quatro ficam nas montanhas; as outras, na mata, no brejo ou na colina, dão riachos finos e curtos que deságuam num rio maior.
+- **Caminho:** os rios atravessam as regiões, e não acabam mais cada um na sua. Uns passam por lagos, entrando por um lado e saindo por outro; outros vão direto. Juntam afluentes até um grande lago ou pântano final.
+- **Pistas no encontro de dois rios:** o que vem da montanha é o mais largo, tem água clara, cascalho e pedra no leito, mais perto dela cada vez mais; o outro tem fundo de terra, folha e galho.
+
 ## Água de altitude
 
 - **Nascentes:** fonte de cada afluente; vazão sazonal quando o GL2 existir (cheia de degelo na primavera, fio no fim do verão).
