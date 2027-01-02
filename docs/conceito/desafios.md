@@ -37,7 +37,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **A fumaça sobe e vira nuvem** (decidido pelo operador; R66): bem menor junto do chão, e só focos pequenos depois do fogo; a área em que ela esconde e espanta encolhe junto.
   - Passa um tempo na altura que se vê, sem ficar na tela; a que dura fica acima da vista, escurece o lugar e faz sombra, amorfa e pouco precisa. De longe ela avisa (operador): falta a fauna grande reagir, na E6c.
 - **Etapas** (divisão do agente):
-  - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
+  - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção para um ponto, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
 
 ## Pontos de interesse
 

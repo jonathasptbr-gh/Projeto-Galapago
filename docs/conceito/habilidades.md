@@ -69,17 +69,17 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 **Outro toque:** o que ele solta se finca no chão e fica firme: nem a correnteza o leva.
 
-### Vácuo (vento)
+### Lâminas (vento)
 
-**O que liga as três:** o que foi sugado. **Ponto fraco:** não escolhe o que leva: vão junto semente, ninho e brasa. O que é pesado fica.
+**O que liga as três:** cortes de ar. **Ponto fraco:** pedra não se corta. E o bote não escolhe o que puxa: brasa, ninho e bicho bravo vêm para cima dele.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Vácuo:** suga o que está em volta e leva de arrasto, na direção do caminho. | **corrida e mordida:** morder no meio da corrida joga à frente tudo o que foi sugado, com a lâmina no meio. |
-| um toque | **Dente de vento:** o que ele segura fica leve. Sem presa, os dentes soltam um corte curto: cipó, galho e capim alto; árvore grande, em dois ou mais golpes. | **mordida e bote:** com algo leve na boca, o salto plana e vai bem mais longe, de uma margem à outra. |
-| dois toques | **Pancada de ar:** salta e bate o ar para baixo. A rajada achata tudo em volta e derruba árvore já inclinada. | **bote e corrida:** saltar durante a corrida joga para cima tudo o que foi sugado; depois o ar bate para baixo e achata tudo contra o chão. |
+| segurar correndo | **Lâminas de vento** (operador): um corte leve em tudo o que ele toca. Abre caminho no capim e no cipó. | **corrida e mordida** (operador): morder durante a corrida aumenta a meia-lua. |
+| um toque | **Meia-lua** (operador): a mordida corta o objeto em dois. Sem presa, dispara à frente um corte horizontal, em meia-lua. Árvore grande pede dois ou mais. | **mordida e bote:** o bote puxa a meia-lua de volta, e ela corta de novo a caminho do ponto. |
+| dois toques | **Vácuo** (operador): o bote suga o que está em volta para o ponto em que ele cai. O pesado fica. | **bote e corrida:** as lâminas da corrida giram em volta do ponto e picam tudo o que foi puxado. |
 
-**Outro toque:** o que ele solta é soprado para a frente, mais longe quanto mais leve.
+**Outro toque:** a metade que ficou na boca é soprada para a frente, mais longe quanto mais leve.
 
 ### Alcateia (água)
 
@@ -88,8 +88,8 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | comando | habilidade | combo |
 |---|---|---|
 | segurar correndo | **Alcateia:** lobos de água brotam e correm ao lado dele. Apagam o fogo por onde passam, e cada poça ou rio cruzado junta mais um. | **corrida e mordida:** morder no meio da corrida chama a alcateia inteira, que morde o mesmo alvo por todos os lados. |
-| um toque | **Batedor:** um lobo de água brota e morde junto com ele. Sem presa, salta logo à frente, empurra o que é leve e se desfaz em poça. | **mordida e bote:** saltar sobre a poça de um batedor o levanta de novo, com mais um ao lado. |
-| dois toques | **Estouro:** salta, cai à frente e se abre numa onda em anel, que empurra tudo para longe. | **bote e corrida:** a alcateia salta junto e cai com ele: os anéis viram uma onda só, que passa por cima de barragem. |
+| um toque | **Batedor:** um lobo de água brota e morde junto com ele. Sem presa, salta logo à frente, empurra o que é leve e se desfaz em poça. | **mordida e bote:** a poça do batedor vale como água: saltar dela faz o Lobo-onda maior, mesmo no seco. |
+| dois toques | **Lobo-onda** (operador): a água o reveste com a forma de um lobo maior, meio onda, e maior ainda se ele está na água. Ao cair, quebra para a frente e empurra tudo. | **bote e corrida:** a alcateia entra no Lobo-onda, e cada lobo o aumenta: com todos, passa por cima de barragem. |
 
 **Outro toque:** ele solta, e o batedor continua segurando o bicho ou o tronco por um tempo.
 
