@@ -65,7 +65,7 @@ export class VooNaCamera {
   private janela(): void {
     const { origem, corpo: { pos }, camera: { rig } } = this, x = pos.x / PX, z = pos.y / PX;
     if (this.anda) {
-      const d = deslizarJanela(origem.x, origem.y, x - origem.x, z - origem.y, margemDaVista(rig.aspect, rig.escala, rig.aberta));
+      const d = deslizarJanela(origem.x, origem.y, x - origem.x, z - origem.y, margemDaVista(rig.aspect, rig.escala));
       origem.x += d.dx;
       origem.y += d.dz;
     } else Object.assign(origem, { x: x - LADO / 2, y: z - LADO / 2 });

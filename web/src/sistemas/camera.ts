@@ -220,7 +220,12 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   /** O VOO ALTO: a vista abre e deixa ela subir e descer na tela. */
   function verAAltura({ voo, andou }: VistaDela, dtReal: number): void {
     naAltura.quadro(dtReal, voo, { metros: rig.alturaNaTela / 2 / Math.cos(rig.pitch + rig.ajustePitch), aproxima: aproximacao(rig.height) }, andou === null);
-    rig.abrir(THREE.MathUtils.lerp(1, NO_TETO.abre, naAltura.noAlto), LARGURA_JANELA);
+    rig.abrir(THREE.MathUtils.lerp(1, NO_TETO.abre, naAltura.noAlto));
+  }
+  /** O chão da região, tanto (m) abaixo do foco: no voo comum, nada a mais; no alto, a altura inteira, com o atraso da vista. */
+  function chaoAbaixo(meio: number): number {
+    const { voo, meio_m } = jogo.criatura.medidas(), { acima } = naAltura;
+    return voo ? acima + (voo.cruza_m[1] + meio_m + rig.focus.y - meio) * Math.min(1, acima) : 0;
   }
   /** E ela cresce na imagem: o corpo desenhado compensa a vista que abriu e o que a perspectiva já o aumenta. Rente ao chão, o de verdade. */
   function crescer({ voo }: VistaDela): void {
@@ -258,7 +263,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   /** Nem o vazio aparece, nem ela sai da tela. */
   function segurarNaTela({ x, z, meio }: VistaDela, dtReal: number): void {
     const { origem } = jogo.janela;
-    rig.manterNaJanela(origem, LARGURA_JANELA, naAltura.acima);
+    rig.manterNaJanela(origem, LARGURA_JANELA, chaoAbaixo(meio));
     // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
     // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
     const falta = frente.falta, perto = adiante();

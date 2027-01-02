@@ -2157,7 +2157,7 @@ function criarCoordenador(
     // O corpo nunca é trocado depois do boot; o rebase mexe na posição dele.
     corpo: () => c.pos,
     corpoAnterior: () => jogo.criatura.antes,
-    margem: () => margemDaVista(rig.aspect, rig.escala, rig.aberta),
+    margem: () => margemDaVista(rig.aspect, rig.escala),
     contarAlvos: () => alvos.length,
     edicoes: () => edicoesRelevo,
     // Registro detalhado: as etapas da troca e do preparo no quadro corrente.

@@ -152,11 +152,10 @@ export function vistaAMais(aspect: number, escala: number): number {
 /**
  * A que distância da borda (células) a janela anda, pelo aspecto da tela e pela
  * `escalaDaTela`: a de sempre no celular; no computador a vista é larga e o
- * canto dela alcança mais longe em qualquer giro. A CÂMERA PRÓXIMA vê mais chão à frente. `aberta`: no voo alto, mais ainda (`CameraRig.abrir`).
+ * canto dela alcança mais longe em qualquer giro. A CÂMERA PRÓXIMA vê mais chão à frente.
  */
-export function margemDaVista(aspect: number, escala = 1, aberta = 1): number {
-  const margem = Math.max(Math.ceil(alcanceDaVista(aspect, escala)), cameraProxima() ? MARGEM_PROXIMA : MARGEM_JANELA);
-  return Math.min(MARGEM_JANELA_MAX, margem + Math.ceil(ALTURA_CAMERA_MAX * escala * fundoDaVista(ALTURA_CAMERA_MAX) * (1 + FRENTE_MAX) * (aberta - 1)));
+export function margemDaVista(aspect: number, escala = 1): number {
+  return THREE.MathUtils.clamp(Math.ceil(alcanceDaVista(aspect, escala)), cameraProxima() ? MARGEM_PROXIMA : MARGEM_JANELA, MARGEM_JANELA_MAX);
 }
 
 export class CameraRig {
@@ -218,9 +217,9 @@ export class CameraRig {
     this.updateProjection();
   }
 
-  /** A câmera recua sem mudar o ângulo nem a pinça: a vista mostra `vezes` mais mapa de ponta a ponta, se couber na janela do mapa (`lado`). */
-  abrir(vezes: number, lado = Infinity): void {
-    const hh = (this.height * this.escala) / 2, cabe = (lado / 2 - FOLGA_CANTO) / Math.hypot(hh * this.aspect, hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch)));
+  /** A câmera recua sem mudar o ângulo nem a pinça: a vista mostra `vezes` mais mapa de ponta a ponta, até onde a janela do mapa dá com ela na margem. */
+  abrir(vezes: number): void {
+    const hh = (this.height * this.escala) / 2, cabe = MARGEM_JANELA_MAX / Math.hypot(hh * this.aspect, hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch)));
     vezes = Math.max(1, Math.min(vezes, cabe));
     if (vezes === this.aberta) return;
     this.aberta = vezes;

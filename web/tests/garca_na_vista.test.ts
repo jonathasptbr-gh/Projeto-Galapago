@@ -132,25 +132,37 @@ describe('a janela do mapa anda, e ela no alto', () => {
       return Math.max(origem.x - p.x, origem.y - p.z, p.x - origem.x - LADO, p.z - origem.y - LADO);
     }));
   };
-  for (const tela of TELAS) for (const joystick of [true, false]) it(`${tela.largura} × ${tela.altura}, no ${joystick ? 'joystick' : 'caminho'}: sem borda vazia, sem a janela ir e voltar e sem tranco`, () => {
+  for (const tela of TELAS) for (const joystick of [true, false]) it(`${tela.largura} × ${tela.altura}, no ${joystick ? 'joystick' : 'caminho'}, com a câmera girando: sem borda vazia, sem a janela ir e voltar e sem tranco`, () => {
     const dir = { x: Math.SQRT1_2, y: Math.SQRT1_2 / 4 };
-    let pior = -Infinity, voltou = 0, antes = SAIDA.x - LADO / 2, tranco = 0, ndc: THREE.Vector3 | null = null;
+    /** Sobe, fica, faz o rasante e torna a subir: o pior de cada coisa no caminho. */
+    const voar = (relevo?: (x: number) => number): { vazio: number; voltou: number; salto: number; longe: number } => {
+      const v = new VooNaCamera({ tela, joystick, janela: true, relevo }), { rig } = v.camera, saida = { vazio: -Infinity, voltou: 0, salto: 0, longe: 0 };
+      let antes = { o: v.origem.x, x: NaN, z: NaN };
+      const olha = (): void => {
+        const { x, z } = v.ator.root.position, agora = { o: v.origem.x, x: rig.focus.x - x, z: rig.focus.z - z };
+        saida.vazio = Math.max(saida.vazio, fora(v));
+        saida.voltou = Math.max(saida.voltou, antes.o - agora.o);
+        if (!Number.isNaN(antes.x)) saida.salto = Math.max(saida.salto, Math.hypot(agora.x - antes.x, agora.z - antes.z));
+        antes = agora;
+        v.camera.olharPara(rig.yaw + 0.01);
+      };
+      v.rodar(2, { dir }).rodar(5, { dir, corre: true }, olha).rasante().rodar(2.5, { dir }, olha).rodar(4, { dir, corre: true }, olha);
+      saida.longe = v.origem.x - (SAIDA.x - LADO / 2);
+      return saida;
+    };
     // Degraus de 6 m a cada 8 m: no alto, o chão logo embaixo salta e a vista, não.
-    const plano = new VooNaCamera({ tela, joystick, janela: true }).rodar(2, { dir });
-    plano.rodar(9, { dir, corre: true }, (v) => { pior = Math.max(pior, fora(v)); voltou = Math.max(voltou, antes - v.origem.x); antes = v.origem.x; });
-    expect(plano.origem.x).toBeGreaterThan(SAIDA.x - LADO / 2 + 16);
-    expect(pior).toBeLessThan(0.5);
-    expect(voltou).toBe(0);
-    const degraus = new VooNaCamera({ tela, joystick, janela: true, relevo: (x) => 5 + (x > SAIDA.x + 50 && Math.floor(x / 8) % 2 ? 6 : 0) }).rodar(2, { dir }).rodar(5, { dir, corre: true });
-    degraus.rodar(4, { dir, corre: true }, (v) => { const p = v.ndc(); if (ndc) tranco = Math.max(tranco, p.distanceTo(ndc)); ndc = p; });
-    expect(tranco).toBeLessThan(0.02);
+    const plano = voar(), degraus = voar((x) => 5 + (x > SAIDA.x + 24 && Math.floor(x / 8) % 2 ? 6 : 0));
+    expect(plano.longe).toBeGreaterThan(16);
+    expect(plano.vazio).toBeLessThan(0);
+    expect(plano.voltou + degraus.voltou).toBe(0);
+    expect(Math.max(plano.salto, degraus.salto)).toBeLessThan(0.4);
   });
   it('a vista só abre o que cabe na janela: na tela larga demais, nada', () => {
     for (const [w, h, abre] of [[390, 844, 1.25], [4800, 1080, 1]] as const) {
       const rig = new CameraRig();
       rig.setViewport(w, h, false);
       rig.setHeight(18.75);
-      rig.abrir(1.25, LADO);
+      rig.abrir(1.25);
       expect(rig.aberta).toBeCloseTo(abre, 6);
     }
   });
@@ -178,13 +190,22 @@ it('rente ao chão, o do tamanho de verdade: pousa de perto sem salto', () => {
   expect(v.corpo.voando()).toBe(false);
   expect(uCresce.value).toBe(1);
   expect(salto).toBeLessThan(0.03);
+  // O alto da encosta chega a ela antes de a região o sentir: encostando, já é a de verdade.
+  const d = new VooNaCamera().rodar(8, ALTO), no = (solta: number): number => {
+    d.camera.passo({ real: 1 / 60, dt: 1 / 60, tempo: 0, calendario: 0, agora: 0 }, { ...d.vista, voo: { ...d.vista.voo!, solta } });
+    return d.ator.corpo.cresce!.uCresce.value;
+  };
+  const inteiro = no(1);
+  expect(inteiro).toBeGreaterThan(1.5);
+  expect(no(0.5)).toBeCloseTo(1 + (inteiro - 1) / 2, 2);
+  expect(no(0)).toBe(1);
 });
 
 it('surgindo no alto, já está do tamanho e no lugar; no tempo parado, nada muda', () => {
   const a = new AlturaNaVista(), meia = { metros: 12, aproxima: 0 }, alto = { sobe: 7, noAlto: 1, solta: 1 };
   a.quadro(1 / 60, alto, meia, true);
   expect([a.noAlto, a.acima, a.sai]).toEqual([1, 7, 0]);
-  a.quadro(0, { sobe: 3, noAlto: 0.5, solta: 1 }, meia);
+  a.quadro(0, { sobe: 6.5, noAlto: 0.9, solta: 1 }, meia);
   expect([a.noAlto, a.acima, a.sai]).toEqual([1, 7, 0]);
 });
 

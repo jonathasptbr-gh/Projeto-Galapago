@@ -32,7 +32,7 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
 - **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
   - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
-- **Bordas, na tela larga do computador e no voo alto:** a janela do mapa troca mais cedo (`margemDaVista`). Se ainda falta, o foco recua até o canto caber no chão lá embaixo (`manterNaJanela`). O canto não mostra o vazio.
+- **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga e no voo alto, o foco ainda recua até o canto caber, pelo chão da região, lá embaixo (`manterNaJanela`). O canto não mostra o vazio.
 - **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor e bicho miúdo.
   Distância nova desse tipo soma também. As pegadas não somam: com ele acima de 0, o lado da área e o da textura delas dobram.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.
