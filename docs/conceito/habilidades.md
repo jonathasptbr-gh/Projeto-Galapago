@@ -2,7 +2,7 @@
 
 Estado: decidido-não-implementado
 
-O que cada elemento faz em cada animal. A regra do gesto é do operador; cada animal diz se o conjunto dele já foi aprovado. Gestos, formas e plantas no [núcleo](nucleo.md); a matéria, nos [desafios](desafios.md#base-das-mecânicas).
+O que cada elemento faz em cada animal. A regra do gesto é do operador; lobo, cobra e bisão estão fechados, e a garça espera revisão. Gestos, formas e plantas no [núcleo](nucleo.md); a matéria, nos [desafios](desafios.md#base-das-mecânicas).
 
 ## Regras
 
@@ -199,7 +199,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ## Garça
 
-**Proposta, espera o operador;** da Pluma, as três habilidades já são dele. **A ideia da garça:** agir do alto. O que ela faz no céu cai no chão, e a semente do bico nasce de um jeito em cada elemento. Sem nada ao alcance, o bico colhe um bocado do próprio elemento.
+**Registrada, não fechada: o operador quer rever, e é a última a ser feita. A ideia da garça:** agir do alto. O que ela faz no céu cai no chão, e a semente do bico nasce de um jeito em cada elemento. Sem nada ao alcance, o bico colhe um bocado do próprio elemento.
 
 ### Pluma (vento)
 
@@ -221,9 +221,9 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 |---|---|---|
 | segurar correndo | **Véu de fumaça:** voa soltando fumaça, que desce como um véu. Esconde ela e quem estiver embaixo, até uma manada inteira. | **subida e bico:** a centelha solta dentro da fumaça forma um vulto dela voando, e o perseguidor vai atrás do vulto. |
 | um toque | **Centelha:** o que ela leva no bico se acende e chama a atenção dos animais. Serve para atrair, desviar ou guiar. | **bico e rasante:** passar rente pela centelha a estoura debaixo das asas: cega quem está perto e devolve a altura. |
-| dois toques | **Risco de fogo:** no rasante, as pontas das asas riscam duas linhas finas de fogo, com um corredor seguro no meio. No chão, uma explosão de ar quente a joga para cima. | **rasante e subida:** subir puxa a fumaça das linhas, e o véu fica bem maior e mais escuro. |
+| dois toques | **Túnel de fogo** (operador): o rasante abre um caminho sem chamas. O fogo que há se afasta; sem fogo, nascem duas ondas, uma de cada lado, que se reviram como as folhas no sopro do bote. No chão, uma explosão quente a joga para cima. | **rasante e subida:** subir puxa a fumaça das ondas, e o véu fica bem maior e mais escuro. |
 
-**Outro toque:** a centelha cai devagar, brilhando, e acende o que for seco onde pousar. **Semente:** cai na cinza, que a faz crescer depressa. **Na copa:** o véu esconde os ninhos; o risco acende a copa seca.
+**Outro toque:** a centelha cai devagar, brilhando, e acende o que for seco onde pousar. **Semente:** cai na cinza, que a faz crescer depressa. **Na copa:** o véu esconde os ninhos; as ondas acendem a copa seca.
 
 ### Correnteza (água)
 
