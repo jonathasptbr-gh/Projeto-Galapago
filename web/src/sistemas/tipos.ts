@@ -17,6 +17,7 @@ import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
+import type { VooNaVista } from '../sim/altura_na_vista';
 import type { Barreira } from '../sim/tronco_levado';
 import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
@@ -156,6 +157,8 @@ export interface VistaDela {
   readonly acima: number;
   /** A altura do meio do corpo, a da vista. */
   readonly meio: number;
+  /** O que da altura do voo a tela mostra; `null`, fora dele. */
+  readonly voo: VooNaVista | null;
   /** Quanto andou desde o quadro anterior (m); `null` se apareceu em outro lugar. */
   readonly andou: Ponto | null;
   /** As patas que tocaram o chão neste quadro. */
@@ -315,6 +318,10 @@ export interface FaceDaCriatura {
   noMato(): readonly [number, readonly Ponto[] | undefined];
   /** O desenho dela: o nó da cena, os pés, o passo que soa e o pelo. */
   ator(): Ator;
+  /** Ela aparece `vezes` maior que o de verdade, só na imagem. Devolve quantas vezes: 1, se o desenho dela não cresce. */
+  crescer(vezes: number): number;
+  /** Quantas vezes maior que o de verdade ela aparece agora: o que se põe em volta do corpo que se vê o conta. */
+  crescida(): number;
   /** O que o animal que ela é mede. */
   medidas(): Medidas;
   /** A fundura (m) em que ela perde o pé. */

@@ -10,6 +10,7 @@ import type { Caixa } from '../coordenador_fila';
 import type { Ator } from '../corpos/ator';
 import { caixaNaTela, desvioNaTela, eixosDoOlhar, parteDaVolta, pontosDoCorpo, type Olhar, type QuadroDoMenu, type TelaDoMenu } from '../enquadrar';
 import { naJanela } from '../sim/altura_da_rota';
+import { AlturaNaVista, NO_TETO, cresceNoTeto } from '../sim/altura_na_vista';
 import {
   ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, giroAutomatico, type CaminhoAFrente, type OpcoesSemOclusao,
 } from '../sim/camera3d';
@@ -47,7 +48,6 @@ const DESCIDA_PEGADA = 3;
  * tela e a árvore surgir na borda de baixo.
  */
 const ALTURA_OBJETOS_PEGADA = 15;
-const PLANOS_PEGADA: readonly number[] = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
 const CANTOS_PEGADA: ReadonlyArray<readonly [number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
 export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'caminho'>) {
@@ -57,6 +57,8 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   /** R24: a velocidade medida da corrida e o foco à frente dela. */
   const frente = new FrenteDaCorrida();
   const livre = new PitchSemOclusaoMemo();
+  /** A altura do voo dela, na tela. */
+  const naAltura = new AlturaNaVista();
   const ela = { x: 0, y: 0, z: 0 };
   /** NDC do alvo (reutilizado; evita alocar um Vector3 por quadro). */
   const ndcAlvo = new THREE.Vector3();
@@ -181,7 +183,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       const adiante = pontoEm(corpo.traco, corpo.tracoT + arco) ?? ponto;
       aFrente = { dx: (adiante.x - ponto.x) / PX, dz: (adiante.y - ponto.y) / PX, arco: arco / PX, total: total / PX };
       if (restante > 8) {
-        const leadPx = Math.min(restante * 0.42, 10 * PX);
+        const leadPx = Math.min(restante * 0.42, 10 * PX * rig.aberta);
         const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
         if (ahead) {
           const al = jogo.chao.local(ahead);
@@ -212,7 +214,27 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     if (abre) abre.sai ??= rig.ela.clone().sub(eixo.set(x, meio, z));
     rig.ela.set(x, meio, z);
     if (abre?.sai) rig.ela.addScaledVector(abre.sai, 1 - aberta());
-    rig.elasticFollow(fx, fy, fz, dtReal, perto);
+    rig.elasticFollow(fx, fy - naAltura.sai, fz, dtReal, perto);
+  }
+
+  /** O VOO ALTO: a vista abre e deixa ela subir e descer na tela. */
+  function verAAltura({ voo, andou }: VistaDela, dtReal: number): void {
+    naAltura.quadro(dtReal, voo, { metros: rig.alturaNaTela / 2 / Math.cos(rig.pitch + rig.ajustePitch), aproxima: aproximacao(rig.height) }, andou === null);
+    rig.abrir(THREE.MathUtils.lerp(1, NO_TETO.abre, naAltura.noAlto));
+  }
+  /** O chão da região, tanto (m) abaixo do foco: no voo comum, nada a mais; no alto, a altura inteira, com o atraso da vista. */
+  function chaoAbaixo(meio: number): number {
+    const { voo, meio_m } = jogo.criatura.medidas(), { acima } = naAltura;
+    return voo ? acima + (voo.cruza_m[1] + meio_m + rig.focus.y - meio) * Math.min(1, acima) : 0;
+  }
+  /** E ela cresce na imagem: o corpo desenhado compensa a vista que abriu e o que a perspectiva já o aumenta. Rente ao chão, o de verdade. */
+  function crescer({ voo }: VistaDela): void {
+    const { criatura } = jogo;
+    if (!voo && rig.corpo === 1) return;
+    const ator = criatura.ator(), { x, y, z } = ator.root.position, meio = y + ator.foot + criatura.medidas().toque_m;
+    const noTeto = cresceNoTeto(aproximacao(rig.height), ator.comprimento() / (rig.height * rig.escala * rig.aspect)), quer = THREE.MathUtils.lerp(1, noTeto, naAltura.noAlto) * rig.aberta;
+    rig.corpo = voo ? 1 + Math.max(0, quer / rig.aumentoNoPonto(x, meio, z) - 1) * voo.solta : 1;
+    rig.corpo = criatura.crescer(rig.corpo);
   }
 
   /**
@@ -242,7 +264,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   /** Nem o vazio aparece, nem ela sai da tela. */
   function segurarNaTela({ x, z, meio }: VistaDela, dtReal: number): void {
     const { origem } = jogo.janela;
-    rig.manterNaJanela(origem, LARGURA_JANELA);
+    rig.manterNaJanela(origem, LARGURA_JANELA, chaoAbaixo(meio));
     // Zoom perto numa curva comprida: o adianto e a mola não a tiram da tela.
     // Com a vista girando, o adianto de lado não passa do dele; só o tranco dela (a falta) passa, macio.
     const falta = frente.falta, perto = adiante();
@@ -263,6 +285,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   /** DO1: a pegada sem a margem nem o sol: o que aparece na tela. */
   const naTela: Caixa = { x0: 0, z0: 0, x1: 0, z1: 0 };
   const canto = new THREE.Vector3(), rumo = new THREE.Vector3();
+  /** As alturas (a partir do foco) em que a pegada corta a vista, e o chão embaixo dela no último quadro. */
+  const planos = [0, -DESCIDA_PEGADA, ALTURA_OBJETOS_PEGADA];
+  let chaoDela = Infinity;
   /**
    * L4: a PEGADA DA CÂMERA — a caixa (células de MUNDO) que envolve os 4 cantos
    * da vista intersectados com o chão em `focus.y` e `focus.y − 3` (L7: e com
@@ -276,10 +301,12 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     camera.getWorldDirection(rumo);
     if (Math.abs(rumo.y) < 0.05) return null;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    // No voo alto o foco sobe com ela, e o chão que se vê fica mais abaixo dele.
+    planos[1] = Math.min(-DESCIDA_PEGADA, chaoDela - rig.focus.y);
     for (const [sx, sy] of CANTOS_PEGADA) {
       canto.set(sx, sy, -1).unproject(camera);
       raioDoCanto(camera, sx, sy, canto, rumo);
-      for (const plano of PLANOS_PEGADA) {
+      for (const plano of planos) {
         const y = rig.focus.y + plano;
         const t = ateOPlano(camera, canto, rumo, y);
         const x = canto.x + rumo.x * t;
@@ -319,6 +346,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       if (dela.andou) frente.medir(dela.andou.x, dela.andou.z, dt);
       viajar(real);
       abrir(real);
+      verAAltura(dela, real);
       if (menu) posar(menu, real);
       else {
         seguir(dela, real);
@@ -328,7 +356,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
       rig.passoTremor(real);
       rig.updatePosition();
       if (!menu) segurarNaTela(dela, real);
+      chaoDela = dela.chao;
       verOFundo();
+      crescer(dela);
       VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
     },
     rig, naTela, pegada,

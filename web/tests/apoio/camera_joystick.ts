@@ -64,7 +64,7 @@ export class NaMao {
       for (let t = this.dt; t > 1e-6; t -= DT) this.corpo.passo(Math.min(t, DT), mundo, []);
       const { x, z } = this.onde(), acima = this.corpo.altitude(1) ?? 0;
       this.camera.passo({ real: this.dt, dt: this.dt, tempo: 0, calendario: 0, agora: this.ms }, {
-        corpo: this.corpo, ponto: { ...this.corpo.pos }, x, z, chao: 0, acima, meio: 0.55, andou: { x: x - this.antes.x, z: z - this.antes.z }, pousos: [],
+        corpo: this.corpo, ponto: { ...this.corpo.pos }, x, z, chao: 0, acima, meio: 0.55, voo: null, andou: { x: x - this.antes.x, z: z - this.antes.z }, pousos: [],
       });
       this.antes = { x, z };
       olha?.(k);

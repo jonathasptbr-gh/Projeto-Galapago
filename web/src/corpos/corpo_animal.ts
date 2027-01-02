@@ -9,6 +9,7 @@ import { encadearRemendo } from '../remendo';
 import type { PeloTingido } from '../sim/camuflagem';
 import { amaciarNormais } from '../sim/normal_macia';
 import type { V3 } from '../sim/v3';
+import { crescerNaTela, MALHA_QUE_CRESCE, type Crescer } from './crescer';
 import type { Forma, Perna } from './forma';
 import { novoMolde, TONS, type Tom } from './molde';
 import { LUZ_DO_CHAO, porATinta, tinge, TINTA_FRAGMENTO, TINTA_VERTICE, uniformsDaTinta, type UniformsDaTinta } from './pelo_tingido';
@@ -20,7 +21,7 @@ export interface DadosDaForma {
   /** Quanto o molde recua do ponto do jogo (m do molde): o pesado gira em volta do peito, e a cabeça dele não entra no que o barra. */
   readonly recuo_m?: number;
   readonly dobra_macia: number;
-  readonly medidas?: { readonly nome: string; readonly camuflagem?: object };
+  readonly medidas?: { readonly nome: string; readonly camuflagem?: object; readonly voo?: object; readonly toque_m?: number };
   readonly peles: { readonly albino: Readonly<Partial<Record<Tom, string>> & { neve: string }> };
 }
 
@@ -70,6 +71,8 @@ export class CorpoAnimal {
   private readonly realce = { value: DADOS.realce };
   /** As cores copiadas, de quem se camufla. */
   private tinta: UniformsDaTinta | null = null;
+  /** De quem voa: quanto ele aparece maior na tela. */
+  readonly cresce: Crescer | null = null;
   private readonly pernas: readonly Perna[];
   private readonly quatro: boolean;
   private readonly semNeve = new THREE.Color('#ffffff');
@@ -98,6 +101,11 @@ export class CorpoAnimal {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCorpoRealce;\nuniform vec3 uElCeu;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCorpoRealce;');
     });
+    const { voo, toque_m = 0 } = dados.medidas ?? {}, recuo = dados.recuo_m ?? 0;
+    if (voo) {
+      this.cresce = { uCresce: { value: 1 }, uCresceEm: { value: new THREE.Vector3(0, toque_m / dados.escala, recuo) } };
+      crescerNaTela(this.material, this.cresce);
+    }
     const geo = geometria(forma, dados, nomes);
     if (geo.hasAttribute('aTinge')) this.camuflavel(geo);
     this.triangulos = geo.getAttribute('position').count / 3;
@@ -106,7 +114,8 @@ export class CorpoAnimal {
     this.malha.castShadow = this.malha.receiveShadow = true;
     this.malha.frustumCulled = false;
     this.malha.add(juntas[nomes[0]]);
-    this.malha.position.z = -(dados.recuo_m ?? 0);
+    this.malha.position.z = -recuo;
+    if (this.cresce) this.malha.userData[MALHA_QUE_CRESCE] = this.cresce;
     this.malha.bind(new THREE.Skeleton(nomes.map((n) => juntas[n])));
     this.root.name = `animal-${codigo}`;
     this.root.scale.setScalar(dados.escala);

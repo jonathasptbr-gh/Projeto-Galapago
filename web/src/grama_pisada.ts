@@ -10,7 +10,7 @@ type Lote = { readonly malhas: readonly THREE.InstancedMesh[] };
 interface Fio { readonly m: THREE.InstancedBufferAttribute; readonly i: number; readonly era: Float32Array; readonly pisam: Map<number, number> }
 
 /** O fio amassado guarda esta fração do tamanho (nunca zero: zerado é o arrancado, que não volta); até `BEIRA_M` do buraco, cresce até o inteiro. */
-const AMASSADO = 0.03, BEIRA_M = 0.3;
+const AMASSADO = 0.03, BEIRA_M = 0.42;
 /** Em quantos degraus o fio volta. */
 const VOLTA_EM = 8;
 
@@ -57,7 +57,7 @@ export class GramaPisada {
         const u = Math.max(0, Math.abs(dx * c + dz * s) - p.longo), v = Math.max(0, Math.abs(dz * c - dx * s) - p.largo), fora = Math.hypot(u, v) / BEIRA_M;
         if (fora >= 1) continue;
         const f = this.fioDe(m, i - 12);
-        f.pisam.set(p.id, 1 - (1 - AMASSADO) * (1 - fora * fora) * degrau);
+        f.pisam.set(p.id, 1 - (1 - AMASSADO) * (1 - fora ** 3) * degrau);
         fios.push(f);
         this.por(f);
       }

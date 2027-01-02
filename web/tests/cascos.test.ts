@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import dados from '../../dados/cascos.json';
 import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
-import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type SobOCasco } from '../src/sim/cascos';
+import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
 const sob = (m: Partial<SobOCasco>): SobOCasco => ({ lama: 0, laje: false, rocha: 0, solta: 0, areia: 0, capim: false, ...m });
@@ -18,13 +18,15 @@ describe('o chão que guarda a marca', () => {
     }
   });
   it('mais fundo na lama que na terra, e mais na terra que no cascalho', () => {
-    const f = (m: Partial<SobOCasco>): number => fundura(bisao, peso, chaoDoCasco(sob(m))!, false).fundo;
+    const f = (m: Partial<SobOCasco>): number => fundura(bisao, peso, chaoDoCasco(sob(m))!, 'corre').fundo;
     expect(f({ lama: 1 })).toBeGreaterThan(f({}));
     expect(f({})).toBeGreaterThan(f({ solta: 1 }));
   });
-  it('empurrando é mais fundo, e o mais pesado afunda mais', () => {
-    expect(fundura(bisao, peso, 'terra', true).fundo).toBeGreaterThan(fundura(bisao, peso, 'terra', false).fundo);
-    expect(fundura(bisao, peso * 2, 'terra', false).fundo).toBeGreaterThan(fundura(bisao, peso, 'terra', false).fundo);
+  it('leve andando, mais fundo correndo e mais ainda empurrando, e o mais pesado afunda mais', () => {
+    const f = (jeito: JeitoDePisar, kg = peso): number => fundura(bisao, kg, 'terra', jeito).fundo;
+    expect(f('anda')).toBeLessThan(f('corre'));
+    expect(f('corre')).toBeLessThan(f('empurra'));
+    expect(f('corre', peso * 2)).toBeGreaterThan(f('corre'));
   });
   it('só o bisão tem casco que marca', () => {
     expect(medidasDe('lobo').casco).toBeUndefined();
@@ -34,19 +36,36 @@ describe('o chão que guarda a marca', () => {
 describe('a vida da marca', () => {
   it('nunca passa do limite: sai a mais velha', () => {
     const c = new Cascos(4);
-    for (let i = 0; i < 9; i++) c.marcar(bisao, peso, 'terra', false, { ...onde, x: i });
+    for (let i = 0; i < 9; i++) c.marcar(bisao, peso, 'terra', 'corre', { ...onde, x: i });
     expect(c.lista.map((m) => m.x)).toEqual([5, 6, 7, 8]);
+  });
+  it('a de quem anda dá lugar primeiro, e a caminhada longa não apaga as fundas', () => {
+    const c = new Cascos(), pisa = (jeito: JeitoDePisar, vezes: number): void => { for (let i = 0; i < vezes; i++) c.marcar(bisao, peso, 'terra', jeito, onde); }, leves = (): number => c.lista.filter((m) => m.leve).length;
+    pisa('corre', dados.max);
+    pisa('anda', 1000);
+    expect(c.lista).toHaveLength(dados.max);
+    expect(leves()).toBe(dados.leves);
+    expect(c.lista.at(-1)!.leve).toBe(true);
+    pisa('corre', dados.leves);
+    expect(leves()).toBe(0);
+  });
+  it('a de quem anda some antes', () => {
+    const c = new Cascos();
+    c.marcar(bisao, peso, 'terra', 'anda', onde);
+    c.marcar(bisao, peso, 'terra', 'corre', onde);
+    while (c.lista.length > 1) c.passo(360, 0);
+    expect(c.lista[0].leve).toBe(false);
   });
   it('cai à metade na hora dela, e some bem antes na chuva', () => {
     const horas = (chuva: number): number => {
       const c = new Cascos();
-      c.marcar(bisao, peso, 'terra', false, onde);
+      c.marcar(bisao, peso, 'terra', 'corre', onde);
       let h = 0;
       while (c.lista.length && h < 999) { c.passo(360, chuva); h += 0.1; }
       return h;
     };
     const c = new Cascos();
-    c.marcar(bisao, peso, 'terra', false, onde);
+    c.marcar(bisao, peso, 'terra', 'corre', onde);
     c.passo(dados.chao.terra.dura_h * 3600, 0);
     expect(c.lista[0].forca).toBeCloseTo(0.5, 5);
     expect(horas(1)).toBeLessThan(horas(0) / 5);
@@ -55,7 +74,7 @@ describe('a vida da marca', () => {
 
 describe('o sulco da pata travada', () => {
   const em = (x: number, z = 0) => ({ ...onde, x, z });
-  const desliza = (c: Cascos, ate: number, pata = 0): void => { for (let x = 0; x <= ate + 1e-9; x += 0.1) c.deslizar(bisao, peso, pata, 'lama', 1, em(x)); };
+  const desliza = (c: Cascos, ate: number, pata = 0, z = 0): void => { for (let x = 0; x <= ate + 1e-9; x += 0.1) c.deslizar(bisao, peso, pata, 'lama', 1, em(x, z)); };
   it('um só cresce de onde travou até onde está, mais fundo no começo', () => {
     const c = new Cascos();
     desliza(c, 0.9);
@@ -88,8 +107,22 @@ describe('o sulco da pata travada', () => {
     c.soltar(0);
     c.deslizar(bisao, peso, 1, null, 1, em(0.6));
     expect(c.travadas).toEqual([]);
-    desliza(c, 0.3, 0);
+    desliza(c, 0.3, 0, 1);
     expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.5, 0.3]);
+  });
+  it('derrapando no lugar, a pata torna ao mesmo sulco, que volta a ficar novo', () => {
+    const c = new Cascos();
+    for (let vez = 0; vez < 50; vez++) {
+      const de = 0.06 * Math.sin(vez * 2.4);
+      for (let x = 0; x <= 0.4; x += 0.05) c.deslizar(bisao, peso, 0, 'terra', 1, em(de - x, 0.04 * Math.cos(vez)));
+      c.soltar(0);
+      c.passo(600, 0);
+    }
+    expect(c.lista.length).toBeLessThanOrEqual(2);
+    expect(c.lista[0].longo).toBeLessThan(0.6);
+    expect(c.lista[0].forca).toBeGreaterThan(0.9);
+    for (let x = 3; x <= 3.4; x += 0.05) c.deslizar(bisao, peso, 0, 'terra', 1, em(-x));
+    expect(c.lista.at(-1)!.x).toBeCloseTo(-3.2, 1);
   });
   it('conta no mesmo limite dos buracos', () => {
     const c = new Cascos(3);

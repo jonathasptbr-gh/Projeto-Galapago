@@ -6,13 +6,15 @@
 import * as THREE from 'three';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { encadearRemendo, remendar } from './remendo';
-import { LADO_CASCO, PATA, JEITOS_CASCO, PATA_ARRASTA, VARIANTES_CASCO, atlasDoCasco } from './sim/casco_relevo';
+import { LADO_CASCO, PATA, JEITOS_CASCO, VARIANTES_CASCO, atlasDoCasco } from './sim/casco_relevo';
 import type { Casco } from './sim/cascos';
 
 /** Quanto (m) a marca se adianta na linha da vista, para o chão não a cortar. */
 const ADIANTA_M = 0.045;
 /** Passos da vista até o relevo e dele até o sol. */
 const PASSOS = 12, PASSOS_SOL = 7;
+/** O relevo se desenha tantas linhas por quadro, para não atrasar a abertura. */
+const LINHAS_POR_QUADRO = 2;
 /** Na emenda de dois trechos do sulco, cada um passa isto (m) por cima do outro. */
 const EMENDA_M = 0.02;
 
@@ -20,7 +22,6 @@ const VERTICE_DECL = `attribute vec4 aOnde;
 attribute vec4 aChao;
 attribute vec4 aMede;
 attribute vec4 aCor;
-attribute vec2 aQual;
 attribute vec4 aSulco;
 varying vec4 vCascoSulco;
 varying vec2 vCasco;
@@ -46,7 +47,7 @@ const VERTICE = `#include <begin_vertex>
       vCascoSulco = aSulco;
       vCascoMede = aMede;
       vCascoCor = aCor;
-      vCascoQual = vec2(aQual.x, aChao.z);
+      vCascoQual = aChao.wz;
       vNormal = normalize(normalMatrix * cascoN);`;
 
 const FRAGMENTO_DECL = `uniform sampler2D tCasco;
@@ -98,7 +99,8 @@ const NORMAL = `#include <normal_fragment_begin>
       vec2 cascoInclina = vec2(cascoAlto(cascoP + vec2(cascoE.x, 0.0)) - cascoAlto(cascoP - vec2(cascoE.x, 0.0)), cascoAlto(cascoP + vec2(0.0, cascoE.y)) - cascoAlto(cascoP - vec2(0.0, cascoE.y))) / (2.0 * cascoE);
       vec3 cascoNv = normalize(vNormal), cascoTv = (viewMatrix * vec4(vCascoT, 0.0)).xyz, cascoBv = (viewMatrix * vec4(vCascoB, 0.0)).xyz;
       normal = normalize(cascoNv - cascoTv * cascoInclina.x - cascoBv * cascoInclina.y);
-      float cascoSol = 1.0;
+      // A lama já é escura: nela a sombra do próprio buraco pesa menos.
+      float cascoSol = 1.0, cascoCego = smoothstep(0.0, 0.35, vCascoQual.y);
       #if NUM_DIR_LIGHTS > 0
       {
         vec3 sol = directionalLights[0].direction;
@@ -107,7 +109,7 @@ const NORMAL = `#include <normal_fragment_begin>
         float sobe = (vCascoMede.w - cascoZ) / ${PASSOS_SOL.toFixed(1)}, tapa = 0.0;
         for (int i = 1; i <= ${PASSOS_SOL}; i++) { float z = sobe * float(i); tapa = max(tapa, cascoAlto(cascoP + vai * z) - cascoZ - z); }
         float folga = 0.05 * vCascoMede.z;
-        cascoSol = 1.0 - smoothstep(folga, folga + 0.008, tapa);
+        cascoSol = 1.0 - mix(0.55, 1.0, cascoCego) * smoothstep(folga, folga + 0.008, tapa);
       }
       #endif`;
 const COR = `#include <color_fragment>
@@ -118,27 +120,26 @@ const COR = `#include <color_fragment>
 export class CascosView {
   readonly malha: THREE.Mesh;
   private readonly geo = new THREE.InstancedBufferGeometry();
-  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aQual' | 'aSulco', THREE.InstancedBufferAttribute>;
+  private readonly partes: Record<'aOnde' | 'aChao' | 'aMede' | 'aCor' | 'aSulco', THREE.InstancedBufferAttribute>;
   private versao = -1;
+  private readonly relevo: { value: THREE.DataTexture | null } = { value: null };
+  private faz: ReturnType<typeof atlasDoCasco> | null = atlasDoCasco();
 
   constructor(pai: THREE.Object3D, private readonly max: number, nuvens: NuvensUniforms) {
     const { geo } = this, parte = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aQual: parte(2), aSulco: parte(4) };
+    this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aSulco: parte(4) };
     for (const [n, a] of Object.entries(this.partes)) geo.setAttribute(n, a);
     geo.instanceCount = 0;
-    const a = atlasDoCasco(), tCasco = new THREE.DataTexture(a.dados, a.largura, a.altura, THREE.RGBAFormat);
-    tCasco.magFilter = tCasco.minFilter = THREE.LinearFilter;
-    tCasco.needsUpdate = true;
     const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
     mat.name = 'cascos';
     comSombraDeNuvens(mat, nuvens);
     encadearRemendo(mat, 'cascos', (s) => remendar(s, {
-      uniforms: { tCasco: { value: tCasco } }, verticeDecl: VERTICE_DECL, vertice: [['#include <begin_vertex>', VERTICE]], fragmentoDecl: FRAGMENTO_DECL,
+      uniforms: { tCasco: this.relevo }, verticeDecl: VERTICE_DECL, vertice: [['#include <begin_vertex>', VERTICE]], fragmentoDecl: FRAGMENTO_DECL,
       fragmento: [['#include <clipping_planes_fragment>', FRAGMENTO], ['#include <normal_fragment_begin>', NORMAL], ['#include <color_fragment>', COR],
-        ['#include <lights_fragment_end>', '#include <lights_fragment_end>\n      reflectedLight.directDiffuse *= cascoSol;\n      reflectedLight.indirectDiffuse *= 1.0 - 0.6 * cascoFundo;']],
+        ['#include <lights_fragment_end>', '#include <lights_fragment_end>\n      reflectedLight.directDiffuse *= cascoSol;\n      reflectedLight.indirectDiffuse *= 1.0 - 0.6 * cascoCego * cascoFundo;']],
     }));
     this.malha = new THREE.Mesh(geo, mat);
     this.malha.name = 'cascos';
@@ -150,18 +151,31 @@ export class CascosView {
     pai.add(this.malha);
   }
 
+  /** Mais algumas linhas do relevo; sem ele pronto, nenhuma marca aparece. */
+  private desenhar(faz: NonNullable<typeof this.faz>): void {
+    for (let n = 0; n < LINHAS_POR_QUADRO; n++) {
+      const { done, value: a } = faz.next();
+      if (!done) continue;
+      const t = (this.relevo.value = new THREE.DataTexture(a.dados, a.largura, a.altura, THREE.RGBAFormat));
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      this.faz = null;
+      return;
+    }
+  }
+
   ver(marcas: readonly Casco[], versao: number): void {
+    if (this.faz) return this.desenhar(this.faz);
     if (versao === this.versao) return;
     this.versao = versao;
-    const { aOnde, aChao, aMede, aCor, aQual, aSulco } = this.partes, n = Math.min(this.max, marcas.length);
+    const { aOnde, aChao, aMede, aCor, aSulco } = this.partes, n = Math.min(this.max, marcas.length);
     for (let i = 0; i < n; i++) {
       const m = marcas[i], lado = m.largo / 2 / PATA, { sulco } = m, atras = sulco?.comeca ? lado : 0, frente = sulco?.termina ? lado : 0, antes = sulco && !sulco.comeca ? EMENDA_M : 0, depois = sulco && !sulco.termina ? EMENDA_M : 0;
-      const meiaL = sulco ? (m.longo + atras + frente + antes + depois) / 2 : m.arrasta ? (m.longo / 2) * 1.15 : m.longo / 2 / PATA, recua = sulco ? (atras + antes - frente - depois) / 2 : m.arrasta ? PATA_ARRASTA.meio * meiaL : 0;
+      const meiaL = sulco ? (m.longo + atras + frente + antes + depois) / 2 : m.longo / 2 / PATA, recua = sulco ? (atras + antes - frente - depois) / 2 : 0;
       aOnde.setXYZW(i, m.x - Math.cos(m.rumo) * recua, m.y - (m.sobe[0] * Math.cos(m.rumo) + m.sobe[1] * Math.sin(m.rumo)) * recua, m.z - Math.sin(m.rumo) * recua, m.rumo);
-      aChao.setXYZW(i, m.sobe[0], m.sobe[1], m.escuro, 0);
+      aChao.setXYZW(i, m.sobe[0], m.sobe[1], m.escuro, sulco ? VARIANTES_CASCO + (m.id % 2) : m.id % VARIANTES_CASCO);
       aMede.setXYZW(i, meiaL, lado, m.fundo * m.forca, m.borda * m.forca);
       aCor.setXYZW(i, m.cor[0], m.cor[1], m.cor[2], m.cobre * THREE.MathUtils.smoothstep(m.forca, 0, 0.4));
-      aQual.setXY(i, sulco ? 2 * VARIANTES_CASCO + (m.id % 2) : (m.id % VARIANTES_CASCO) + (m.arrasta ? VARIANTES_CASCO : 0), 0);
       aSulco.setXYZW(i, atras, frente, sulco?.fim ?? 1, sulco ? 1 : 0);
     }
     for (const a of Object.values(this.partes)) a.needsUpdate = true;

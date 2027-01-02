@@ -3,6 +3,7 @@
  * como pousa e como vira. O caminho é o mesmo do chão; a altura é a do mundo, e só o planeio, as asas e o pouso a mudam: o
  * terreno que desce não a leva junto. No ar ela vai sempre em frente: nunca paira. Lógica pura.
  */
+import { alturaNaVista, quantoNoAlto, type VooNaVista } from './altura_na_vista';
 import { clamp, smoothstep } from './rng';
 
 export interface DadosDoVoo {
@@ -112,6 +113,9 @@ const GANHA = 3.5;
 /** A aceleração que a inclinação da curva equilibra (m/s²), e a maior inclinação (rad). */
 const PESO = 14, INCLINA = 0.75;
 
+/** A tanto do chão (m) ela já aparece do tamanho que a altura lhe dá; rente a ele, do de verdade. */
+const RENTE_ATE_M = 0.5;
+
 const chega = (de: number, a: number, dt: number, s: number): number => de + (a - de) * (1 - Math.exp(-dt / s));
 
 export class Voo {
@@ -138,6 +142,8 @@ export class Voo {
   private parada = 0;
   /** A altitude do que a sustentaria embaixo (m). */
   private chao = 0;
+  /** A altura que se mostra dela (m). */
+  private mostra = 0;
   /** A altitude do chão do último voo comum: o da outra margem do vale que ela cruza planando (m). */
   private nivel = 0;
   private medio: () => number = () => 0;
@@ -182,6 +188,12 @@ export class Voo {
   get alcancaAte(): number { return this.nivel + this.alcanca; }
   /** Ela vai acima da altura normal? */
   get noAlto(): boolean { return this.acima > (this.d?.cruza_m[1] ?? Infinity); }
+  /** O que da altura dela se mostra na tela (`altura_na_vista`), `falta` metros antes de onde ela está agora. */
+  naVista(falta = 0): VooNaVista | null {
+    if (!this.voando) return null;
+    const h = Math.max(0, this.mostra - falta), d = this.d!;
+    return { sobe: Math.max(0, h - d.cruza_m[1]), noAlto: quantoNoAlto(h, d), solta: clamp(this.acima / RENTE_ATE_M, 0, 1) };
+  }
   /** Quanto a curva a inclina (rad): positivo para o lado em que o ângulo cresce. */
   get inclina(): number { return this.voando ? clamp(Math.atan((this.vel * this.gira) / PESO), -INCLINA, INCLINA) : 0; }
 
@@ -263,6 +275,7 @@ export class Voo {
     const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
+    if (this.voando) this.mostra = alturaNaVista(this.altitude, p.chao, p.medio, this.d);
   }
 
   private noChao(dt: number, p: PedidoDeVoo): void {

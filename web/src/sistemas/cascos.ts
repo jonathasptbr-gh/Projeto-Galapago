@@ -1,10 +1,10 @@
-/** OS CASCOS NO CHÃO: o pesado (`casco`, em corpos.json), correndo ou empurrando, deixa um buraco em cada pisada, e a pata travada que desliza, um sulco (`sim/cascos`). Cada um nasce onde a pata da marcha pousou. */
+/** OS CASCOS NO CHÃO: o pesado (`casco`, em corpos.json) deixa um buraco em cada pisada, e a pata que desliza, um sulco (`sim/cascos`). Cada um nasce onde a pata da marcha pousou. */
 import { CascosView } from '../cascos_view';
 import { criarChaoVisto } from '../chao_visto';
 import { VOLUME } from '../pegadas_lama';
 import { misturarRgb } from '../sim/cor';
 import { coresDoChao, type LugarDoChao } from '../sim/cor_do_chao';
-import { Cascos, chaoDoCasco, pisadasDe, type Apoio, type ChaoDoCasco, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
+import { Cascos, chaoDoCasco, pisadasDe, type Apoio, type ChaoDoCasco, type JeitoDePisar, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
 import { pedraSoltaEm } from '../sim/mapa/chao_pedras';
 import type { FaceDosCascos, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
@@ -12,6 +12,8 @@ import type { FaceDosCascos, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 const EM_VOLTA_M = 0.18;
 /** Se ali o chão já está a mais que isto (m) do meio, é a quina de uma pedra: o casco não crava. */
 const QUINA_M = 0.16;
+/** A cor da lama aberta é a de uma lama desta força (0 a 1): inteira, o buraco fica preto. */
+const LAMA_ABERTA = 0.4;
 /** Com tanta neve (0 a 1) ou tanta água (m) por cima, a pata não chega ao chão. */
 const SOB_NEVE = 0.25, SOB_AGUA_M = 0.04;
 /** O sulco só cresce quando a pata andou isto (m): o chão não se lê a cada quadro. */
@@ -43,15 +45,15 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     if (!l || !qual || l.neve > SOB_NEVE) return null;
     const y = alto(x, z), meio = [alto(x - e, z), alto(x + e, z), alto(x, z - e), alto(x, z + e)];
     if (meio.some((v) => Math.abs(v - y) > QUINA_M)) return null;
-    // A terra que se abre é a de baixo do capim.
-    const duas = coresDoChao({ ...l, capim: false }, capimDeAgora());
+    // A terra que se abre é a de baixo do capim, e a lama revolvida a mostra em parte.
+    const duas = coresDoChao({ ...l, capim: false, lama: Math.min(l.lama, LAMA_ABERTA) }, capimDeAgora());
     return { qual, onde: {
       x, z, y: y + LAMA_ALTA_M * l.lama, sobe: [(meio[1] - meio[0]) / (2 * e), (meio[3] - meio[2]) / (2 * e)], cor: misturarRgb(duas[0], duas[1], 0.5),
     } };
   }
-  function pisar({ x, z, rumo }: Pick<Apoio, 'x' | 'z' | 'rumo'>, empurra: boolean, forca = 1): void {
+  function pisar({ x, z, rumo }: Pick<Apoio, 'x' | 'z' | 'rumo'>, jeito: JeitoDePisar, forca = 1): void {
     const { casco, kg = 0 } = jogo.criatura.medidas(), em = casco && lugar(x, z);
-    if (casco && em) marcas.marcar(casco, kg, em.qual, empurra, { ...em.onde, rumo }, forca);
+    if (casco && em) marcas.marcar(casco, kg, em.qual, jeito, { ...em.onde, rumo }, forca);
   }
   function riscar({ pata, x, z, forca }: Apoio): void {
     const { casco, kg = 0 } = jogo.criatura.medidas(), la = lida.get(pata);
@@ -71,12 +73,12 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     },
     apoiar(a: Apoio): void { apoios.push(a); },
     passo({ dt, calendario }: Quadro, { corpo, pousos }: VistaDela): void {
-      for (const a of apoios) if (a.travada) riscar(a); else pisar(a, false, a.forca);
+      for (const a of apoios) if (a.travada) riscar(a); else pisar(a, 'corre', a.forca);
       for (const [pata, la] of lida) if ((la.sem += dt) > SOLTA_S) { lida.delete(pata); marcas.soltar(pata); }
       apoios = [];
       if (pousos.length && !lida.size && jogo.criatura.medidas().casco) {
-        const empurra = corpo.forca.postura()?.qual === 'empurra';
-        if (empurra || (corpo.emDeslocamento() && corpo.correndo()) || (corpo.peso?.freia ?? 0) > FREANDO) for (const p of pousos) pisar(p, empurra);
+        const jeito = corpo.forca.postura()?.qual === 'empurra' ? 'empurra' : corpo.correndo() || (corpo.peso?.freia ?? 0) > FREANDO ? 'corre' : 'anda';
+        for (const p of pousos) pisar(p, jeito);
       }
       marcas.passo(calendario, jogo.clima.chuva);
       desenho?.ver(marcas.lista, marcas.versao);

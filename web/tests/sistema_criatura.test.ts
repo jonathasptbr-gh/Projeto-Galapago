@@ -201,6 +201,17 @@ describe('trocar de animal', () => {
     expect(cena.children).toHaveLength(quantos);
   });
 
+  it('o tamanho em que ela aparece é do animal de agora: trocado no alto, o outro não cresce, e a garça volta ao de verdade', () => {
+    const { criatura, nascer } = montar();
+    nascer();
+    virar(criatura, 'GARÇA');
+    const garca = criatura.ator() as unknown as { corpo: { cresce: { uCresce: { value: number } } } };
+    expect([criatura.crescer(1.5), criatura.crescida(), garca.corpo.cresce.uCresce.value]).toEqual([1.5, 1.5, 1.5]);
+    virar(criatura, 'LOBO');
+    expect([criatura.crescida(), garca.corpo.cresce.uCresce.value]).toEqual([1, 1]);
+    expect([criatura.crescer(1.5), criatura.crescida()]).toEqual([1, 1]);
+  });
+
   it('quem passa por baixo do tronco é o animal de agora, e sem corpo, ninguém', () => {
     const { criatura, nascer } = montar();
     expect(criatura.sobTronco()).toBe(false);

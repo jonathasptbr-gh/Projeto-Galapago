@@ -173,6 +173,10 @@ export class CameraRig {
   height = ALTURA_CAMERA_MAX;
   /** `escalaDaTela` da tela de agora. */
   escala = 1;
+  /** Quantas vezes mais mapa a vista mostra que o da pinça: no voo alto ela abre (`abrir`). */
+  aberta = 1;
+  /** Quantas vezes maior que o de verdade o corpo dela é desenhado: o que não deixa ela sair da tela o conta. */
+  corpo = 1;
   /** A altura (px) da última tela em pé. */
   private emPe: number | undefined;
   /** Do foco à câmera. */
@@ -213,14 +217,27 @@ export class CameraRig {
     this.updateProjection();
   }
 
+  /** A câmera recua sem mudar o ângulo nem a pinça: a vista mostra `vezes` mais mapa de ponta a ponta, até onde a janela do mapa dá com ela na margem. */
+  abrir(vezes: number): void {
+    const hh = (this.height * this.escala) / 2, cabe = MARGEM_JANELA_MAX / Math.hypot(hh * this.aspect, hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch)));
+    vezes = Math.max(1, Math.min(vezes, cabe));
+    if (vezes === this.aberta) return;
+    this.aberta = vezes;
+    this.updateProjection();
+  }
+
   /** Quantas unidades a tela mostra de cima a baixo. */
   get alturaNaTela(): number {
-    return this.height * this.escala;
+    return this.height * this.escala * this.aberta;
+  }
+  /** `limitesDaVista` desta tela e deste corpo. */
+  private limites(): typeof LIMITE_VISTA {
+    return limitesDaVista(this.alturaNaTela / this.corpo, this.aspect);
   }
 
   /** A vista de agora para o adianto (`FrenteDaCorrida`). Na tela baixa ele para antes, com folga para o tranco dela. */
   vistaDaFrente(): VistaDaFrente {
-    const lim = limitesDaVista(this.alturaNaTela, this.aspect);
+    const lim = this.limites();
     return {
       altura: this.alturaNaTela, cima: Math.min(FRENTE_MAX, lim.baixo - FOLGA_DO_TRANCO), baixo: Math.min(FRENTE_MAX, lim.cima - FOLGA_DO_TRANCO),
       aspect: this.aspect, yaw: this.yaw, pitch: this.pitch + this.ajustePitch,
@@ -239,7 +256,7 @@ export class CameraRig {
     this.camera.top = hh;
     this.camera.bottom = -hh;
     this.proxima = cameraProxima();
-    this.camera.olho = olhoDaVista(aproximacao(this.height), ALTURA_CAMERA_MIN);
+    this.camera.olho = olhoDaVista(aproximacao(this.height), ALTURA_CAMERA_MIN) * this.aberta;
     this.distance = DISTANCIA_LONGE;
     this.camera.near = 1;
     this.camera.far = 200;
@@ -276,10 +293,17 @@ export class CameraRig {
     return out.set(x, y, z).sub(this.camera.position).normalize();
   }
 
+  private profundidade(x: number, y: number, z: number): number {
+    const p = this.camera.position, b = this.back;
+    return (p.x - x) * b.x + (p.y - y) * b.y + (p.z - z) * b.z;
+  }
   /** Quantas vezes menor que no plano dela o ponto (cena) aparece na tela. */
   folgaDoPonto(x: number, y: number, z: number): number {
-    const p = this.camera.position, b = this.back;
-    return folgaDoLonge((p.x - x) * b.x + (p.y - y) * b.y + (p.z - z) * b.z, this.camera.olho);
+    return folgaDoLonge(this.profundidade(x, y, z), this.camera.olho);
+  }
+  /** Quantas vezes maior que no plano dela o ponto (cena) aparece, pela perspectiva; 1, sem ela. */
+  aumentoNoPonto(x: number, y: number, z: number): number {
+    return Number.isFinite(this.camera.olho) ? this.camera.olho / Math.max(PERTO_MIN, this.profundidade(x, y, z)) : 1;
   }
 
   /**
@@ -288,8 +312,13 @@ export class CameraRig {
    */
   fecharNoVeu(origem: { x: number; y: number }, lado: number): void {
     const v = this.vistaProxima();
-    this.veu = v ? fimDoVeu(this.focus, origem, lado, v) - this.distance + Math.max(0, 1 - aproximacao(this.height) / VEU_FECHA) * VEU_LONGE : Infinity;
+    this.veu = v ? fimDoVeu(this.focus, origem, lado, v) - this.distance + this.semVeu() * VEU_LONGE : Infinity;
     this.updatePosition();
+  }
+
+  /** Quanto (0 a 1) falta para o véu fechar o mundo, no começo da pinça. */
+  private semVeu(): number {
+    return Number.isFinite(this.camera.olho) ? Math.max(0, 1 - aproximacao(this.height) / VEU_FECHA) : 1;
   }
 
   /** Lê no relevo o chão mais perto da câmera (`CameraVista.chaoPerto`); depois do último `updatePosition` do quadro. */
@@ -366,17 +395,20 @@ export class CameraRig {
 
   /**
    * O vazio não aparece: se um canto da tela passa da janela do mapa (o quadrado de `lado` a partir da `origem`, na
-   * cena), o foco recua só o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota.
+   * cena), o foco recua só o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota,
+   * e para o voo alto: com o chão `alto` mais embaixo do foco, a tela mostra o que está mais à frente.
    */
-  manterNaJanela(origem: { x: number; y: number }, lado: number): void {
+  manterNaJanela(origem: { x: number; y: number }, lado: number, alto = 0): void {
     const hh = this.alturaNaTela / 2;
     const hw = hh * this.aspect;
     const fundo = hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch));
+    // De perto, quem fecha a borda é o véu.
+    const avanca = Math.max(0, alto) / Math.max(0.1, Math.tan(-this.pitch - this.ajustePitch)) * this.semVeu();
     const sen = Math.abs(Math.sin(this.yaw));
     const cos = Math.abs(Math.cos(this.yaw));
     const recuo = (v: number, meia: number): number => (2 * meia >= lado ? 0 : THREE.MathUtils.clamp(v, meia, lado - meia) - v);
-    const dx = recuo(this.focus.x - origem.x, cos * hw + sen * fundo + FOLGA_CANTO);
-    const dz = recuo(this.focus.z - origem.y, sen * hw + cos * fundo + FOLGA_CANTO);
+    const dx = recuo(this.focus.x - origem.x - avanca * Math.sin(this.yaw), cos * hw + sen * fundo + FOLGA_CANTO);
+    const dz = recuo(this.focus.z - origem.y - avanca * Math.cos(this.yaw), sen * hw + cos * fundo + FOLGA_CANTO);
     if (!Number.isFinite(dx + dz) || (dx === 0 && dz === 0)) return;
     this.focus.x += dx;
     this.focus.z += dz;
@@ -402,7 +434,7 @@ export class CameraRig {
     const direita = dx * cos - dz * sen;
     const sobe = -Math.sin(p);
     const alto = (-dx * sen - dz * cos) * sobe + (y - this.focus.y) * Math.cos(p) - (this.camera.top + this.camera.bottom) / 2;
-    const lim = limitesDaVista(this.alturaNaTela, this.aspect);
+    const lim = this.limites();
     const limX = Math.min(lim.x, lado);
     // Passou do limite: `k` do que falta neste quadro, e tudo o que passar da folga.
     const k = 1 - perto * Math.exp(-Math.max(0, dt) / VISTA_TAU);

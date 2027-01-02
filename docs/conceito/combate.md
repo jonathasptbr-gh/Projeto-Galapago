@@ -40,7 +40,7 @@ O andar, a curva e a inércia estão no [jogo](../guias/peso.md). O resto muda o
 - **Correndo sem tração,** no que é mais alto que as patas ele bate e para; o tronco anda um pouco, só do tranco. Árvore pequena cai.
 - **Chifrada em árvore:** a pequena cai com uma, a média com duas ou três, inclinando a cada golpe; a grande também cai, mas com bem mais golpes do que o
   [corte](../guias/arvores.md#corte-e-queda) pede.
-- **Cascos no chão,** correndo e empurrando algo grande: buracos do tamanho do casco, fundos na lama, sutis no cascalho; na pedra e no chão de rocha, nenhum (operador). Travadas as patas, sulcos até onde ele para.
+- **Sulco dos cascos** (as [marcas](../guias/peso.md#cascos-no-chão) já o desenham), só quando a pata desliza: na **derrapagem** (empurra e não mexe) e na **frenagem** (4x4 ligado na corrida). Empurrando o que anda, a pata não desliza.
 
 ## Motivo do conflito
 

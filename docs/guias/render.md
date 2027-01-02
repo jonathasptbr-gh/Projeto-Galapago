@@ -152,7 +152,7 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 
 Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`, `folha_caida.ts`, `esfera_curvada.ts`, `limites_geometria.ts`
 
-- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0. A matriz do objeto congelado não se confere.
+- **Por chunk** (`recorte_chunks.ts`): chunk com a caixa fora da vista sai do percurso da câmera; a sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` tem de dar 0. Matriz congelada não se confere. Chão, casca e água também saem pela caixa (`recortarPelaCaixa`), não pela esfera.
 - **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista desenha só as instâncias cuja esfera, com folga, toca a vista. A sombra tem corte próprio, o contorno. Nos dois, a árvore curvada da beira usa a esfera dela (`esfera_curvada.ts`), não a do chunk.
   - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo pede revê-la. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda. A malha na borda sem nenhuma instância na vista sai da lista da tela (`trocarNoQuadro`).
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.

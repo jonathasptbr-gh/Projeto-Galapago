@@ -54,6 +54,16 @@ export function definirVolumeDeRecorte(objeto: THREE.Object3D, volume: VolumeDeR
   volumes.set(objeto, volume);
 }
 
+const _vista = new THREE.Box3();
+
+/** A malha some fora da tela pela `caixa` (local), e não pela esfera, que num pedaço de chão passa metros da beira dele. */
+export function recortarPelaCaixa(malha: THREE.Mesh, caixa: THREE.Box3): void {
+  malha.intersectsFrustum = function (this: THREE.Mesh, f: THREE.Frustum): boolean {
+    return f.intersectsBox(_vista.copy(caixa).applyMatrix4(this.matrixWorld));
+  };
+  definirVolumeDeRecorte(malha, { caixa: () => caixa, dono: malha });
+}
+
 /** O volume declarado de `objeto` (a gêmea de pré-passe da grama usa o da malha). */
 export function volumeDeRecorte(objeto: THREE.Object3D): VolumeDeRecorte | undefined {
   return volumes.get(objeto);

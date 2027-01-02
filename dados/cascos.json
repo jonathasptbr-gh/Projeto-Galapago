@@ -1,15 +1,16 @@
 {
-  "_leia": "Os buracos que o casco do animal pesado deixa no chão, correndo e empurrando (docs/guias/peso.md#cascos-no-chão). Na pedra e na rocha, nenhum. Por chão: `fundo_m` e `borda_m`, a fundura e a terra levantada em volta (m) do casco que pesa `base_kg_m2` no chão, correndo; `escuro`, quanto o fundo escurece (0 a 1); `cobre`, quanto a terra mexida tapa a cor do chão (0 a 1); `dura_h`, em quantas horas de jogo a marca cai à metade no seco. `empurra`: quantas vezes mais fundo ele pisa empurrando, e quanto (em comprimentos do casco) a pata arrasta para trás. `sulco`: o risco da pata que desliza travada: a fundura em partes da do buraco (`fundo`, vezes a de cada `chao`), que cai até `fim` conforme ele desliza (`larga_m`), em trechos de até `trecho_m`. `chuva`: quantas vezes mais depressa a marca some na chuva cheia. `max`: quantas cabem; passou, sai a mais velha.",
+  "_leia": "Os buracos que o casco do animal pesado deixa no chão (docs/guias/peso.md#cascos-no-chão). Na pedra e na rocha, nenhum. Por chão: `fundo_m` e `borda_m`, a fundura e a terra levantada em volta (m) do casco que pesa `base_kg_m2` no chão, correndo; `escuro`, quanto o fundo escurece (0 a 1); `cobre`, quanto a terra mexida tapa a cor do chão (0 a 1); `dura_h`, em quantas horas de jogo a marca cai à metade no seco. `jeitos`: andando, correndo e empurrando, a fundura, a terra mexida e o tempo no chão em partes dos da corrida. `sulco`: o risco da pata que desliza travada: a fundura em partes da do buraco (`fundo`, vezes a de cada `chao`), que cai até `fim` conforme ele desliza (`larga_m`), em trechos de até `trecho_m`. `chuva`: quantas vezes mais depressa a marca some na chuva cheia. `max`: quantas cabem, e `leves`, quantas das de quem anda ficam quando não cabe mais: passou disso, sai a leve mais velha.",
   "base_kg_m2": 16000,
   "chao": {
-    "lama": { "fundo_m": 0.085, "borda_m": 0.035, "escuro": 0.28, "cobre": 1, "dura_h": 10 },
+    "lama": { "fundo_m": 0.085, "borda_m": 0.035, "escuro": 0.15, "cobre": 1, "dura_h": 10 },
     "terra": { "fundo_m": 0.05, "borda_m": 0.028, "escuro": 0.42, "cobre": 1, "dura_h": 14 },
     "grama": { "fundo_m": 0.055, "borda_m": 0.03, "escuro": 0.42, "cobre": 1, "dura_h": 10 },
     "cascalho": { "fundo_m": 0.022, "borda_m": 0.014, "escuro": 0.35, "cobre": 0.85, "dura_h": 8 }
   },
-  "empurra": { "fundo": 1.4, "arrasta": 1.4 },
+  "jeitos": { "anda": { "fundo": 0.5, "cobre": 0.55, "dura": 0.4 }, "corre": { "fundo": 1, "cobre": 1, "dura": 1 }, "empurra": { "fundo": 1.4, "cobre": 1, "dura": 1 } },
   "sulco": { "fundo": 0.9, "fim": 0.45, "larga_m": 0.7, "trecho_m": 1.2, "chao": { "lama": 1, "terra": 0.6, "grama": 0.6, "cascalho": 0.5 } },
   "chuva": 9,
   "some_abaixo": 0.06,
-  "max": 128
+  "max": 128,
+  "leves": 40
 }
