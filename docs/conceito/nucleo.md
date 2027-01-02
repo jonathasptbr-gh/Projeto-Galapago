@@ -35,7 +35,7 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
 - **Em perigo** não há ícone.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
-- **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é o fim do caminho ([sem caminho](controles.md#mira), a mira), sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
+- **Um toque** é o golpe do corpo, e o elemento muda o que ele faz, no que está perto ou logo à frente, sem tiro nem trava em inimigo ([regra](habilidades.md#regras)). Outro toque solta ou desfaz.
 - **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
 
 ## Perigo e combate (decidido pelo operador)

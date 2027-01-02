@@ -55,9 +55,10 @@ A luta vem de um desequilíbrio, e afastar ou acalmar basta ([perigo e combate](
 
 - **Copiar o animal libera as habilidades dele** (decidido pelo operador). Lutar não é requisito para isso.
 - **A build se monta no recanto, com calma, e é de um elemento só** (decidido pelo operador): as habilidades daquele elemento juntadas nas espécies que o jogador aprendeu. Gostar de um animal não dispensa conhecer os outros.
+- **A habilidade copiada traz o efeito, e o gesto continua o do corpo** ([regra](habilidades.md#regras)): a mordida do lobo de fogo vira, no bisão, uma chifrada que incendeia.
 - Propostas:
   - três espaços, os três comandos; uma build salva por elemento, que entra quando se come a planta;
-  - a habilidade emprestada muda com o corpo (maior e mais lenta no grande); a que só um corpo faz não se empresta;
+  - a habilidade emprestada muda com o corpo: maior e mais lenta no grande;
   - o trio de um animal só mantém o combo; o misto ganha liberdade no lugar dele.
 
 ## Animal e recanto
@@ -76,4 +77,4 @@ A luta vem de um desequilíbrio, e afastar ou acalmar basta ([perigo e combate](
 1. O modo de combate entra sozinho ao ser atacado, ou o jogador escolhe? Como se sai?
 2. A carga do elemento se guarda ao trocar de animal no recanto?
 3. A variante rara serve a qualquer animal ou só à espécie de origem?
-4. A mira no fim do caminho, sem trava, basta na luta? Medir no primeiro protótipo.
+4. O golpe de perto, sem tiro nem trava, basta na luta? Medir no primeiro protótipo.
