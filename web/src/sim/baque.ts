@@ -88,8 +88,8 @@ export interface Baque extends Faixa {
 /** O comprimento da que caiu (m). */
 export const tamanhoDoBaque = (b: Faixa): number => Math.hypot(b.x1 - b.x, b.z1 - b.z);
 
-/** Uma folha ou um graveto que salta: o lugar, o chão ali e a velocidade (m/s). */
-export interface Salto { x: number; y: number; z: number; chao: number; vx: number; vy: number; vz: number }
+/** Uma folha, um graveto ou uma gota que salta: o lugar, o chão ali, a velocidade (m/s) e o tamanho (m), se não é o de sempre. */
+export interface Salto { x: number; y: number; z: number; chao: number; vx: number; vy: number; vz: number; tam?: number }
 /** Um tufo de poeira: de onde a onde o ar o leva, com o chão das duas pontas. */
 interface Tufo {
   x: number; y: number; z: number; x1: number; y1: number; z1: number;

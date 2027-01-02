@@ -82,9 +82,9 @@ export class Levantado {
     return this.graos.reduce((n, g) => n + (g.tipo === tipo ? 1 : 0), 0);
   }
 
-  /** O que saltou do baque de uma árvore (`sim/baque`). */
+  /** O que saltou do baque de uma árvore (`sim/baque`) ou do corpo dela (`sim/elemento`). */
   largar(tipo: 'graveto' | 'gota', saltos: readonly Salto[]): void {
-    for (const s of saltos) this.por(tipo, s.x, s.y, s.z, s.vx, s.vy, s.vz, s.chao);
+    for (const s of saltos) this.por(tipo, s.x, s.y, s.z, s.vx, s.vy, s.vz, s.chao, s.tam);
   }
 
   limpar(): void {
@@ -166,10 +166,10 @@ export class Levantado {
     this.por('pedrinha', x, y + 0.02, z, v.dx * vel - v.dz * lado, r.range(D.salto_ms[0], D.salto_ms[1]), v.dz * vel + v.dx * lado, y);
   }
 
-  private por(tipo: TipoGrao, x: number, y: number, z: number, vx: number, vy: number, vz: number, chao: number): void {
+  private por(tipo: TipoGrao, x: number, y: number, z: number, vx: number, vy: number, vz: number, chao: number, tam?: number): void {
     const r = this.rng, { max, tamanho } = DO_TIPO[tipo];
     if (this.quantosGraos(tipo) >= max) return;
-    this.graos.push({ tipo, x, y, z, vx, vy, vz, chao, leitura: 0, tam: r.range(tamanho[0], tamanho[1]), giro: r.range(0, 6.28), tom: r.range(0.8, 1.1), idade: 0, parou: -1 });
+    this.graos.push({ tipo, x, y, z, vx, vy, vz, chao, leitura: 0, tam: tam ?? r.range(tamanho[0], tamanho[1]), giro: r.range(0, 6.28), tom: r.range(0.8, 1.1), idade: 0, parou: -1 });
   }
 
   private andar(dt: number, chao: LeChao): void {
