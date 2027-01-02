@@ -60,7 +60,7 @@ function mioloDaCopa(it: Caida): Solta['copa'] | null {
   return { x: (centro - meia) * s, L: 2 * meia * s, raio: raio * s };
 }
 /** Até onde, na copa, a boca acha galho (partes da que se vê), a meia largura (m) da que já não cabe ao lado de quem a leva, e o que há do corpo à boca (m). */
-const GALHO = 0.8, LARGA_M = 0.6, ATE_A_BOCA_M = 0.5;
+const GALHO = 0.8, LARGA_M = 0.35, ATE_A_BOCA_M = 0.5;
 /** O galho da copa à frente de quem está em `x`, `z`, o da beira se ele está fora dela: a quanto da raiz e do eixo, para o lado (m). `null`: dali se pega o tronco, ou a copa é estreita. */
 export function galhoPerto(it: Caida, x: number, z: number): { s: number; lado: number } | null {
   if (!foiCortada(it) || !it.copaVista) return null;
