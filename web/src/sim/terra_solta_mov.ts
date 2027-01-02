@@ -1,6 +1,7 @@
 /**
  * O QUE ESTÁ SOLTO NA TERRA, EM MOVIMENTO (LC5b): quem passa espalha o cascalho, faz rolar a pedra pequena, empurra o graveto
- * leve e parte o que pisa; a onda do pulo e do bote joga o que é miúdo, e a rajada, o graveto leve. A pedra firme não se mexe.
+ * leve e parte o que pisa. O sopro do pulo e do bote leva cada uma pelo peso, também o galho pousado no capim, que o passo não
+ * empurra; a rajada do clima, só o graveto fino. A que está presa ao chão (`presaAoChao`) não se mexe.
  * Cada peça fica onde parou: a matriz dela no lote (`mapa/terra_solta`) muda de verdade, e volta assim quando o chunk volta.
  *
  * Quem se move sai do lote (tamanho zero) e é desenhado por `matrizes`, um buffer pequeno; ao parar volta ao lote. Puro e
@@ -10,7 +11,7 @@ import { MEDE } from './folhas_soltas';
 import { LotesVivos, chaveDoChunk, type LoteVivo } from './lotes_vivos';
 import { matrizDeitada } from './mapa/cartao_deitado';
 import { hash2 } from './mapa/ruido';
-import { DADOS_DA_PECA, GRAVETO, PEDRA_FIRME, type LoteTerra } from './mapa/terra_solta';
+import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, presaAoChao, sobreOChao, type LoteTerra } from './mapa/terra_solta';
 import { chutarPedra, matrizGirada, rolarPedra, type PedraQueRola, type Quaternio } from './pedra_rola';
 import { TELEPORTE } from './pedras_soltas';
 import { Rng, clamp, distAoSegmento, naFaixa, smoothstep } from './rng';
@@ -43,12 +44,19 @@ const METADE: Reage = { parte: [1, 1], sai: [0.3, 0.9], sobe: [0.35, 0.9], frent
 const PARTE = { meio: 0.12, pisa: 0.075, longe: 0.4 } as const;
 /** A meia grossura (u) até a qual o lobo adulto parte um graveto: todos. O leve demais não parte nenhum. */
 const AGUENTA = 0.022;
+/** O graveto solto da terra ou o galho pousado no capim. */
+const ehGalho = (oque: number): boolean => oque === GRAVETO || oque >= GALHO_NO_CAPIM;
 /** Quanto o porte vale na força e no alcance: o bisão, 1,4; a bola e a cobra, 0,6. */
 const doPorte = (c: QuemPisa): number => (c.porte ?? 1) ** 0.6;
-/** A onda do pulo e do bote: até onde (u) da linha ela joga o miúdo, a parte dele que salta e quanto (u/s) sai e sobe. */
-const ONDA = { alcance: 1.3, parte: 0.5, sai: 1.5, sobe: 0.9 } as const;
-/** A rajada: a força em que começa e em que é inteira, gravetos por segundo, a distância (u) do corpo e quanto (u/s) leva. */
-const RAJADA = { de: 0.55, ate: 1, por_s: 5, longe: 6, leva: 1.1, sobe: 0.5 } as const;
+/** O sopro do pulo e do bote, por peso: até onde (u) da linha ele leva a peça, a parte que sai do lugar e quanto (u/s) ela sai e sobe. O galho rola e para perto; a pedrinha anda pouco, e só onde ele é forte. */
+interface Sopra { alcance: number; parte: number; sai: number; sobe: number }
+const SOPRA: Readonly<Record<'leve' | 'galho' | 'pedrinha', Sopra>> = {
+  leve: { alcance: 3.4, parte: 0.75, sai: 2.3, sobe: 1 },
+  galho: { alcance: 2.6, parte: 0.6, sai: 1.9, sobe: 0.35 },
+  pedrinha: { alcance: 1.3, parte: 0.5, sai: 1.5, sobe: 0.3 },
+};
+/** A rajada do clima só mexe, e mal, o graveto fino: a força em que começa e em que é inteira, quantos por segundo, a distância (u) do corpo e quanto (u/s) leva. */
+const RAJADA = { de: 0.55, ate: 1, por_s: 5, longe: 6, leva: 0.75, sobe: 0.25 } as const;
 /** Tempo (s) em que a peça que parou se deita. */
 const ASSENTA = 0.16;
 /** De quantos chunks fora da tela se guarda onde as peças ficaram. */
@@ -56,8 +64,8 @@ const CHUNKS_GUARDADOS = 96;
 
 /** A peça parada a mais disto (u) do chão de agora volta a ele: a cratera ou o aterro o mudou. */
 const SOLTOU = 0.02;
-/** O chão de agora, e se ele se conhece no ponto: fora da janela não há as crateras. */
-export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: number, z: number): boolean }
+/** O chão de agora, e se ele se conhece no ponto: fora da janela não há as crateras. `capim`: quanto (0..1) dele há ali para segurar o galho acima do chão. */
+export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: number, z: number): boolean; capim(x: number, z: number): number }
 /** Quem pisa: a criatura do jogador ou um bicho grande. */
 export interface QuemPisa {
   id: number; x: number; z: number;
@@ -75,11 +83,15 @@ type Lote = LoteVivo<LoteTerra>;
 interface Solta extends PedraQueRola {
   de: Lote; i: number; graveto: boolean; atrito: number;
   sx: number; sy: number; sz: number;
+  /** Quanto (u) o capim o segura acima do chão onde está cheio. */
+  sobre: number;
   /** O graveto não rola: desliza, girado `giro`, na encosta `(gx, gz)`. */
   giro: number; gira: number; gx: number; gz: number;
   /** Tempo (s) desde que parou; < 0 andando. E o giro de quem está deitada ali. */
   assenta: number; deitada: Quaternio;
 }
+/** Onde a peça nasceu, que é o nome dela em qualquer lote do chunk, e quanto (u) o capim cheio a segura acima do chão. */
+interface Origem { nome: string; sobre: number }
 interface Rastro { x: number; z: number; vel: number; visto: number }
 
 export class TerraSolta {
@@ -90,8 +102,8 @@ export class TerraSolta {
   readonly estalos: Estalo[] = [];
   private readonly soltas: Solta[] = [];
   private readonly lotes = new LotesVivos<LoteTerra>();
-  /** O lugar de nascença de cada peça que já saiu dele, por lote; e, por chunk, a matriz em que ela ficou. */
-  private readonly origens = new WeakMap<LoteTerra, Map<number, string>>();
+  /** A nascença de cada peça que já saiu do lugar, por lote; e, por chunk, a matriz em que ela ficou. */
+  private readonly origens = new WeakMap<LoteTerra, Map<number, Origem>>();
   private readonly guardadas = new Map<string, Map<string, Float32Array>>();
   /** Os lotes que entraram com peças fora do lugar de nascença: falta pô-las no chão de agora. */
   private readonly aAssentar = new Set<Lote>();
@@ -105,7 +117,7 @@ export class TerraSolta {
 
   get movendo(): number { return this.soltas.length; }
 
-  /** Um lote na tela; `mudou(i)` avisa que a matriz da peça `i` foi reescrita. As que já tinham saído do lugar entram onde ficaram. */
+  /** Um lote na tela; `mudou(i)` avisa que a peça `i` foi reescrita, na matriz e nos dados. As que já tinham saído do lugar entram onde ficaram. */
   entrar(lote: LoteTerra, x0: number, z0: number, mudou: (i: number) => void): void {
     // O refeito aparece antes de o velho sair: já entra como ele está.
     const velho = this.lotes.naTela(x0, z0);
@@ -131,7 +143,7 @@ export class TerraSolta {
     const saidas = this.origens.get(lote), m = lote.matrizes;
     if (!saidas?.size) return;
     const k = chaveDoChunk(x0, z0), g = this.guardadas.get(k) ?? new Map<string, Float32Array>();
-    for (const [i, origem] of saidas) if (pousada(m, i)) g.set(origem, m.slice(i * 16, i * 16 + 16));
+    for (const [i, { nome }] of saidas) if (pousada(m, i)) g.set(nome, m.slice(i * 16, i * 16 + 16));
     this.guardadas.delete(k);
     this.guardadas.set(k, g);
     if (this.guardadas.size > CHUNKS_GUARDADOS) this.guardadas.delete(this.guardadas.keys().next().value!);
@@ -141,9 +153,10 @@ export class TerraSolta {
   private assentar(v: Lote, mundo: MundoDaTerra): boolean {
     const m = v.lote.matrizes, saidas = this.origens.get(v.lote)!;
     for (const i of saidas.keys()) if (!mundo.dentro(m[i * 16 + 12], m[i * 16 + 14])) return false;
-    for (const i of saidas.keys()) {
+    for (const [i, origem] of saidas) {
       if (!pousada(m, i)) continue;
-      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), y = mundo.altura(x, z) - PE_DA_PECA * t.sy;
+      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), sobre = noCapim(origem.sobre, x, z, mundo), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobre;
+      if (this.pousar(v, i, sobre)) v.mudou(i);
       if (Math.abs(y - m[o + 13]) < SOLTOU) continue;
       const [gx, gz] = encosta(mundo, x, z);
       porDeitada(m, o, x, y, z, Math.atan2(m[o + 2], m[o]), t, gx, gz);
@@ -187,7 +200,7 @@ export class TerraSolta {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
       // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
       const d = distAoSegmento(x, z, a.x, a.z, c.x, c.z);
-      if (oque === PEDRA_FIRME || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
+      if (presaAoChao(oque) || oque >= GALHO_NO_CAPIM || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
       const t = medidas(v.lote.matrizes, i);
       if (!(t.sx > 0)) return;
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }
@@ -215,10 +228,10 @@ export class TerraSolta {
       return;
     }
     if (this.soltas.length + 2 > MAX_MOVENDO) return;
-    const q = clamp(onde, -PARTE.longe, PARTE.longe), origem = this.origemDe(v, i), meios = [(1 + q) / 2, (1 - q) / 2], centros = [(q - 1) / 2, (q + 1) / 2];
+    const q = clamp(onde, -PARTE.longe, PARTE.longe), { nome } = this.origemDe(v, i), meios = [(1 + q) / 2, (1 - q) / 2], centros = [(q - 1) / 2, (q + 1) / 2];
     this.estalos.push({ x: x + ux * q * t.sx, z: z + uz * q * t.sx, grosso: smoothstep(E_LEVE, 0.02, t.sz) });
     this.lotes.tirar(v, i);
-    this.origens.get(v.lote)!.set(vaga, `${origem}|`);
+    this.origens.get(v.lote)!.set(vaga, { nome: `${nome}|`, sobre: 0 });
     const inteira = m.slice(o, o + 16);
     for (const [k, peca] of [i, vaga].entries()) {
       const f = inteira.slice(), lado = k ? 1 : -1;
@@ -237,17 +250,19 @@ export class TerraSolta {
     this.saltar(v, i, t, r, -fz * para * fora + fx * frente, fx * para * fora + fz * frente, sai, naFaixa(r.sobe, forca) * (0.4 + 0.8 * g.next()) * mole, mundo);
   }
 
-  /** A onda do pulo e do bote passa uma vez por cada peça miúda. */
+  /** A frente do sopro passa uma vez por cada peça solta. */
   private soprar(vento: VentoDoQuadro, solta: number, mundo: MundoDaTerra): void {
     const s = vento.sopro, trecho = trechoDoSopro(s, this.frente);
     this.frente = trecho?.[1] ?? 0;
-    if (!trecho || trecho[1] <= trecho[0] || trecho[0] >= ONDA.alcance) return;
-    const [de, ate] = trecho, [ax, az, bx, bz] = [s[0], s[1], s[2], s[3]], f = Math.min(ate, ONDA.alcance), g = this.rng;
+    if (!trecho || trecho[1] <= trecho[0] || trecho[0] >= SOPRA.leve.alcance) return;
+    const [de, ate] = trecho, [ax, az, bx, bz] = [s[0], s[1], s[2], s[3]], f = Math.min(ate, SOPRA.leve.alcance), g = this.rng;
     this.lotes.perto(Math.min(ax, bx) - f, Math.min(az, bz) - f, Math.max(ax, bx) + f, Math.max(az, bz) + f, (v, i, x, z) => {
-      const oque = v.lote.dados[i * DADOS_DA_PECA], t = medidas(v.lote.matrizes, i), d = distAoSegmento(x, z, ax, az, bx, bz);
-      if (oque === PEDRA_FIRME || !(t.sx > 0) || t.sz > (oque === GRAVETO ? E_LEVE : E_CASCALHO) || d < de || d >= f || g.next() >= ONDA.parte * solta) return;
-      const cai = (1 - d / ONDA.alcance) * Math.min(1, s[5]), rx = x - (ax + bx) / 2, rz = z - (az + bz) / 2;
-      this.saltar(v, i, t, oque === GRAVETO ? LEVE : CASCALHO, rx, rz, ONDA.sai * cai * (0.6 + 0.6 * g.next()), ONDA.sobe * cai * (0.4 + 0.8 * g.next()), mundo);
+      const oque = v.lote.dados[i * DADOS_DA_PECA], d = distAoSegmento(x, z, ax, az, bx, bz);
+      if (presaAoChao(oque) || d < de || d >= f) return;
+      const t = medidas(v.lote.matrizes, i), galho = ehGalho(oque), q = galho ? (t.sz <= E_LEVE ? SOPRA.leve : SOPRA.galho) : SOPRA.pedrinha;
+      if (!(t.sx > 0) || (!galho && t.sz > E_CASCALHO) || d >= q.alcance || g.next() >= q.parte * solta) return;
+      const cai = (1 - d / q.alcance) * Math.min(1, s[5]), rx = x - (ax + bx) / 2, rz = z - (az + bz) / 2;
+      this.saltar(v, i, t, galho ? LEVE : CASCALHO, rx, rz, q.sai * cai * (0.6 + 0.6 * g.next()), q.sobe * cai * (0.4 + 0.8 * g.next()), mundo);
     });
   }
 
@@ -259,7 +274,7 @@ export class TerraSolta {
       const x = c.x + (g.next() * 2 - 1) * RAJADA.longe, z = c.z + (g.next() * 2 - 1) * RAJADA.longe;
       let quem: [Lote, number, Medidas] | null = null, melhor = 1;
       this.lotes.perto(x - 1, z - 1, x + 1, z + 1, (v, i, px, pz) => {
-        if (v.lote.dados[i * DADOS_DA_PECA] !== GRAVETO) return;
+        if (!ehGalho(v.lote.dados[i * DADOS_DA_PECA])) return;
         const t = medidas(v.lote.matrizes, i), d = hipot(px - x, pz - z);
         if (t.sx > 0 && t.sz <= E_LEVE && d < melhor) { melhor = d; quem = [v, i, t]; }
       });
@@ -272,12 +287,11 @@ export class TerraSolta {
   /** Tira a peça do lote e a põe em movimento. */
   private saltar(v: Lote, i: number, t: Medidas, r: Reage, rx: number, rz: number, sai: number, sobe: number, mundo: MundoDaTerra): void {
     if (this.soltas.length >= MAX_MOVENDO) return;
-    const m = v.lote.matrizes, o = i * 16, graveto = v.lote.dados[i * DADOS_DA_PECA] === GRAVETO, x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
-    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = -PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
-    this.origemDe(v, i);
+    const m = v.lote.matrizes, o = i * 16, oque = v.lote.dados[i * DADOS_DA_PECA], graveto = ehGalho(oque), { sobre } = this.origemDe(v, i), x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
+    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = noCapim(sobre, x, z, mundo) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
     this.lotes.tirar(v, i);
     const p: Solta = {
-      de: v, i, graveto, atrito: r.atrito, ...t, x, y: m[o + 13], z, vx: 0, vy: 0, vz: 0, piso: mundo.altura(x, z) + meio, meio, raio: graveto ? 1 : t.sz, quiques: 0, parada: false, q,
+      de: v, i, graveto, atrito: r.atrito, ...t, sobre, x, y: m[o + 13], z, vx: 0, vy: 0, vz: 0, piso: mundo.altura(x, z) + meio, meio, raio: graveto ? 1 : t.sz, quiques: 0, parada: false, q,
       giro, gira: graveto ? (this.rng.next() - 0.5) * 9 * Math.min(1, sai + sobe) : 0, gx, gz, assenta: -1, deitada: q,
     };
     const l = hipot(rx, rz) || 1, e = 0.15, ex = (rx / l) * e, ez = (rz / l) * e;
@@ -291,6 +305,11 @@ export class TerraSolta {
   private andar(p: Solta, dt: number, n: number, mundo: MundoDaTerra): void {
     if (p.assenta >= 0) { p.assenta += dt; return; }
     const [gx, gz] = encosta(mundo, p.x, p.z);
+    if (p.sobre) {
+      const sobre = noCapim(p.sobre, p.x, p.z, mundo);
+      p.meio = sobre - PE_DA_PECA * p.sy;
+      this.pousar(p.de, p.i, sobre);
+    }
     p.piso = mundo.altura(p.x, p.z) + p.meio;
     for (let k = 0; k < n && !p.parada; k++) rolarPedra(p, dt / n, gx, gz, p.atrito, mundo.altura);
     if (p.graveto) {
@@ -318,6 +337,13 @@ export class TerraSolta {
     this.soltas.pop();
   }
 
+  /** O galho do capim fica mais baixo onde ele é ralo, e o número dele, que o desenho lê, diz quanto. Devolve se mudou. */
+  private pousar({ lote: { dados } }: Lote, i: number, sobre: number): boolean {
+    const o = i * DADOS_DA_PECA, antes = dados[o];
+    if (antes >= GALHO_NO_CAPIM) dados[o] = GALHO_NO_CAPIM + sobre;
+    return dados[o] !== antes;
+  }
+
   private escrever(k: number): void {
     const p = this.soltas[k], o = k * 16;
     if (p.graveto) porDeitada(this.matrizes, o, p.x, p.y, p.z, p.giro, p, p.gx, p.gz);
@@ -325,12 +351,12 @@ export class TerraSolta {
     for (let j = 0; j < DADOS_DA_PECA; j++) this.dados[k * DADOS_DA_PECA + j] = p.de.lote.dados[p.i * DADOS_DA_PECA + j];
   }
 
-  /** O lugar de nascença da peça, o nome dela em qualquer lote do chunk. */
-  private origemDe(v: Lote, i: number): string {
+  /** A nascença da peça, lida enquanto ela está no lugar. */
+  private origemDe(v: Lote, i: number): Origem {
     let g = this.origens.get(v.lote);
     if (!g) this.origens.set(v.lote, (g = new Map()));
     let k = g.get(i);
-    if (k === undefined) g.set(i, (k = `${v.lote.matrizes[i * 16 + 12]},${v.lote.matrizes[i * 16 + 14]}`));
+    if (!k) g.set(i, (k = nascida(v.lote, i)));
     return k;
   }
 
@@ -341,7 +367,7 @@ export class TerraSolta {
     this.aAssentar.add(v);
     let saidas = this.origens.get(v.lote);
     if (!saidas) this.origens.set(v.lote, (saidas = new Map()));
-    const por = (i: number, origem: string, onde: Float32Array): void => {
+    const por = (i: number, origem: Origem, onde: Float32Array): void => {
       saidas.set(i, origem);
       this.lotes.tirar(v, i);
       m.set(onde, i * 16);
@@ -351,11 +377,11 @@ export class TerraSolta {
     for (let i = 0; i < m.length / 16; i++) {
       if (i >= de + n && i < de + 2 * n) continue;
       // A que este lote já tinha posto fora do lugar se acha pelo nome: pode ter andado de novo no velho.
-      const origem = saidas.get(i) ?? `${m[i * 16 + 12]},${m[i * 16 + 14]}`, onde = g.get(origem);
+      const origem = saidas.get(i) ?? nascida(v.lote, i), onde = g.get(origem.nome);
       if (!onde) continue;
-      const metade = i >= de && i < de + n ? g.get(`${origem}|`) : undefined;
+      const metade = i >= de && i < de + n ? g.get(`${origem.nome}|`) : undefined;
       por(i, origem, onde);
-      if (metade) por(i + n, `${origem}|`, metade);
+      if (metade) por(i + n, { nome: `${origem.nome}|`, sobre: 0 }, metade);
     }
   }
 }
@@ -365,6 +391,9 @@ function encosta({ altura }: MundoDaTerra, x: number, z: number): [number, numbe
   const e = 0.15;
   return [(altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e)];
 }
+const nascida = ({ matrizes: m, dados }: LoteTerra, i: number): Origem => ({ nome: `${m[i * 16 + 12]},${m[i * 16 + 14]}`, sobre: sobreOChao(dados[i * DADOS_DA_PECA]) });
+/** Quanto (u) o capim do ponto segura o galho que ele, cheio, seguraria a `sobre`. */
+const noCapim = (sobre: number, x: number, z: number, mundo: MundoDaTerra): number => (sobre > 0 ? sobre * mundo.capim(x, z) : 0);
 /** A de tamanho zero não está pousada: anda, ou é só a vaga de uma metade. */
 const pousada = (m: Float32Array, i: number): boolean => m[i * 16] !== 0 || m[i * 16 + 1] !== 0 || m[i * 16 + 2] !== 0;
 const _deitada: number[] = [];
