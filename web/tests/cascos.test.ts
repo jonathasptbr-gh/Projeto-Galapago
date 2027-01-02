@@ -1,13 +1,12 @@
-/** OS CASCOS NO CHÃO: que chão guarda a marca, a fundura pelo peso e pelo chão, como elas somem e o capim que cede em volta. */
+/** OS CASCOS NO CHÃO: que chão guarda a marca, a fundura pelo peso e pelo chão, e como elas somem. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import dados from '../../dados/cascos.json';
 import { CascosView } from '../src/cascos_view';
-import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
 import { LADO_CASCO, atlasDoCasco } from '../src/sim/casco_relevo';
 import { Rng } from '../src/sim/rng';
-import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
+import { Cascos, chaoDoCasco, fundoDoSulco, fundura, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
 const sob = (m: Partial<SobOCasco>): SobOCasco => ({ lama: 0, laje: false, rocha: 0, solta: 0, areia: 0, capim: false, ...m });
@@ -178,15 +177,6 @@ describe('o sulco da pata travada', () => {
     desliza(c, 30);
     expect(c.lista).toHaveLength(3);
   });
-  it('o capim cede ao longo dele, e os lugares já abertos não mudam quando ele cresce', () => {
-    const c = new Cascos();
-    desliza(c, 0.5);
-    const antes = pisadasDe(c.lista[0]);
-    for (let x = 0.6; x < 1.1; x += 0.1) c.deslizar(bisao, peso, 0, 'lama', 1, em(x));
-    const depois = pisadasDe(c.lista[0]);
-    expect(depois.length).toBeGreaterThan(antes.length);
-    antes.forEach((p, i) => { expect(depois[i].id).toBe(p.id); expect(depois[i].x).toBeCloseTo(p.x, 5); });
-  });
 });
 
 describe('na tela', () => {
@@ -212,41 +202,5 @@ describe('na tela', () => {
     expect(x - meiaL).toBeCloseTo(5 - lado, 4);
     expect(x + meiaL).toBeCloseTo(6 + lado, 4);
     expect(z).toBeCloseTo(0, 5);
-  });
-});
-
-describe('o capim em volta', () => {
-  const lote = () => {
-    const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.Material(), 3), t = new THREE.Matrix4();
-    [0, 0.25, 2].forEach((x, i) => m.setMatrixAt(i, t.makeTranslation(x, 0, 0)));
-    return { m, tamanho: (i: number): number => m.instanceMatrix.array[i * 16], malhas: [m] };
-  };
-  const marca = { id: 1, x: 0, z: 0, rumo: 0, longo: 0.11, largo: 0.1, forca: 1 };
-  it('encolhe perto, não longe, e volta inteiro quando a marca sai', () => {
-    const l = lote(), g = new GramaPisada();
-    g.entra(l);
-    g.ver([marca]);
-    expect(l.tamanho(0)).toBeLessThan(0.1);
-    expect(l.tamanho(1)).toBeGreaterThan(l.tamanho(0));
-    expect(l.tamanho(1)).toBeLessThan(1);
-    expect(l.tamanho(2)).toBe(1);
-    g.ver([{ ...marca, forca: 0.3 }]);
-    expect(l.tamanho(0)).toBeGreaterThan(0.4);
-    g.ver([]);
-    expect([0, 1, 2].map(l.tamanho)).toEqual([1, 1, 1]);
-  });
-  it('o fio arrancado com o torrão não volta', () => {
-    const l = lote(), g = new GramaPisada();
-    g.entra(l);
-    g.ver([marca]);
-    l.m.instanceMatrix.array.fill(0, 0, 12);
-    g.ver([]);
-    expect(l.tamanho(0)).toBe(0);
-  });
-  it('o pedaço de mundo que chega depois já vem pisado', () => {
-    const l = lote(), g = new GramaPisada();
-    g.ver([marca]);
-    g.entra(l);
-    expect(l.tamanho(0)).toBeLessThan(0.1);
   });
 });

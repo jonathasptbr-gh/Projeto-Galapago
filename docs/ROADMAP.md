@@ -53,7 +53,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6b | **[Formas](conceito/nucleo.md#formas)** | o [bisão pesado](conceito/combate.md#o-bisão-é-pesado-decidido-pelo-operador); os golpes da cobra e da garça; o bisão pasta; abaixar-se |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | o [bisão pesado](conceito/combate.md#o-bisão-é-pesado-decidido-pelo-operador); os golpes da cobra e da garça; o bisão pasta; abaixar-se; depois, R73 |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
@@ -124,4 +124,4 @@ O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento
 - Cortados na revisão da lista: faixas quentes (deserto, savana, estepe), sol pela latitude, filhote e metamorfose (com o filhote órfão da história), grama com menos lâminas, um desenho por espécie na janela, `depth: false` no canvas.
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29).
 - Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho); aquarela e chão pintado; menos grama por qualidade (D-L1); drone.
-- Endereço de teste separado do jogo (DS15): não. O corte de serra de `Troncos_caidos_1` fica. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.
+- Endereço de teste separado do jogo (DS15): não. O corte de serra de `Troncos_caidos_1` fica. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame de um só): ideia de DLC.

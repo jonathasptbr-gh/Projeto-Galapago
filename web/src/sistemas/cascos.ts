@@ -4,7 +4,7 @@ import { criarChaoVisto } from '../chao_visto';
 import { VOLUME } from '../pegadas_lama';
 import { misturarRgb } from '../sim/cor';
 import { coresDoChao, type LugarDoChao } from '../sim/cor_do_chao';
-import { Cascos, chaoDoCasco, pisadasDe, type ChaoDoCasco, type DadosDoCasco, type Deslize, type JeitoDePisar, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
+import { Cascos, chaoDoCasco, type ChaoDoCasco, type DadosDoCasco, type Deslize, type JeitoDePisar, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
 import { PX_CELULA as PX } from '../streaming_comum';
 import { pedraSoltaEm } from '../sim/mapa/chao_pedras';
 import type { FaceDosCascos, Jogo, Quadro, Sistema, VistaDela } from './tipos';
@@ -29,7 +29,7 @@ const LAMA_ALTA_M = (VOLUME as { lama_altura?: number }).lama_altura ?? 0;
 
 export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte' | 'fogo' | 'tempo' | 'criatura' | 'clima' | 'palco'>) {
   const marcas = new Cascos(), { ler, capimDeAgora } = criarChaoVisto(jogo);
-  let desenho: CascosView | null = null, pisou = 0;
+  let desenho: CascosView | null = null;
   /** As patas que avisaram desde o último quadro, de quem é o sulco, e onde cada uma foi lida por último. */
   let deslizes: Deslize[] = [], dono: DadosDoCasco | undefined;
   const lida = new Map<number, { x: number; z: number; sem: number }>();
@@ -100,10 +100,6 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
       }
       marcas.passo(calendario, jogo.clima.chuva);
       desenho?.ver(marcas.lista, marcas.versao);
-      if (marcas.versao !== pisou) {
-        pisou = marcas.versao;
-        jogo.cena.grama.pisar(marcas.lista.flatMap(pisadasDe));
-      }
     },
     testes: { vivas: () => marcas.lista, chao: (x, z) => { const l = ler(x, z); return l && !l.agua ? oChao(l, x, z) : null; }, sob: (x, z) => { const l = ler(x, z); return l && sob(l, x, z); } },
   } satisfies Sistema & FaceDosCascos & Record<string, unknown>;

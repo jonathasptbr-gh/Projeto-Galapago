@@ -37,6 +37,7 @@ O andar, a curva e a inércia estão no [jogo](../guias/peso.md). O resto muda o
 
 - **Não pula.** Andando, passa por cima do que é mais baixo que as patas; não empurra nada.
 - **Tração ("4x4"), nos dois toques, que ligam e desligam:** cabeça baixa, devagar e de patas firmes, empurra tudo o que for maior que graveto. Ligada na corrida, trava as patas, desliza um pouco e para. Um toque segue sendo a chifrada.
+- **Ré:** parado, com o joystick puxado bem para trás do corpo, ele anda de costas em linha reta, sem se virar, para tomar distância e bater de novo. Só andando; fora dessa direção, faz a curva de sempre.
 - **Correndo sem tração,** no que é mais alto que as patas ele bate e para; o tronco anda um pouco, só do tranco. Árvore pequena cai.
 - **Chifrada em árvore:** a pequena cai com uma, a média com duas ou três, inclinando a cada golpe; a grande também cai, mas com bem mais golpes do que o
   [corte](../guias/arvores.md#corte-e-queda) pede.

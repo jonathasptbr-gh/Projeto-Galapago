@@ -303,8 +303,7 @@ describe('a touceira com grama do jogo e a cova', () => {
     expect(sumidos()).toBe(0);
     const pes = troncos.flatMap(pesDaTouceira), cs = new Set(lotes.map((l) => l.em.join()));
     grama.arrancar(pes);
-    // No mesmo quadro um casco pisa ali: o que sobe para a GPU leva os dois.
-    grama.pisar(pes.map(({ x, z }, id) => ({ id, x: x + 0.1, z, rumo: 0, longo: 0.11, largo: 0.1, forca: 1 })));
+    // O que sobe para a GPU leva todos.
     for (const { m, gpu } of naTela) {
       for (const { start, count } of m.updateRanges) gpu.set(m.array.subarray(start, start + count), start);
       expect(gpu).toEqual(Float32Array.from(m.array));

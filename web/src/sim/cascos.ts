@@ -45,14 +45,6 @@ export function chaoDoCasco(s: SobOCasco): ChaoDoCasco | null {
   return s.solta > 0.25 || s.areia > 0.4 ? 'cascalho' : 'terra';
 }
 
-/** Onde o capim cede por esta marca: no buraco, ou a cada pedaço do sulco. Cada lugar guarda o número dele enquanto o sulco cresce. */
-export function pisadasDe(m: Casco): { id: number; x: number; z: number; rumo: number; longo: number; largo: number; forca: number }[] {
-  const { id, rumo, forca } = m, largo = m.largo / 2;
-  if (!m.sulco) return [{ id, x: m.x, z: m.z, rumo, longo: m.longo / 2, largo, forca }];
-  const PASSO = 0.3, c = Math.cos(rumo), s = Math.sin(rumo);
-  return Array.from({ length: Math.floor(m.longo / PASSO) + 1 }, (_, i) => { const d = i * PASSO - m.longo / 2; return { id: id + (i + 1) / 64, x: m.x + c * d, z: m.z + s * d, rumo, longo: PASSO / 2, largo, forca }; });
-}
-
 /** Quanto da fundura resta ao sulco depois de deslizar `m` metros: crava ao travar e vai subindo. */
 export const fundoDoSulco = (m: number): number => dados.sulco.fim + (1 - dados.sulco.fim) * Math.exp(-m / dados.sulco.larga_m);
 

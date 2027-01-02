@@ -850,11 +850,11 @@ describe('o segundo dedo, com ela andando', () => {
     expect(m.arrastarOutro(60)).toBe(false);
     expect(m.corpo.correndo()).toBe(true);
   });
-  it('o primeiro sai antes: ela para, e com o dedo novo volta a correr enquanto o outro segura', () => {
+  it('o sistema tira o primeiro: ela para, e com o dedo novo volta a correr enquanto o outro segura', () => {
     const m = new Dedos().andando();
     m.descerOutro();
     m.rodar(SEGURAR);
-    m.soltar();
+    m.caminho.perder(1);
     m.quadro();
     expect(m.corpo.correndo()).toBe(false);
     m.rodar(1.5);
