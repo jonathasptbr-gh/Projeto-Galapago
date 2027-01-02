@@ -346,6 +346,8 @@ describe('a garça', () => {
 
   it('o reflexo na água a contém de asa aberta e fechada', () => {
     const a = nova(), centro = new THREE.Vector3(), c = a.comprimento();
+    // O toque nela e as gotas do elemento seguem o corpo, não a envergadura.
+    expect(a.espinha()).toBeLessThan(0.6 * c);
     tudo(a, (oque) => {
       a.meio.getWorldPosition(centro).y += CENTRO_DO_CORPO * c;
       expect(Math.max(...pele(a).map((v) => v.distanceTo(centro))), oque).toBeLessThan(RAIO_DO_CORPO * c);

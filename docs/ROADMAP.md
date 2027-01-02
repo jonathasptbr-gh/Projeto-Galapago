@@ -55,7 +55,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 |---|------|---------------|
 | E6b | **[Formas](conceito/nucleo.md#formas)** | a pedra solta e os limites do lobo; o [bisão pesado](conceito/combate.md#o-bisão-é-pesado-decidido-pelo-operador); os golpes da cobra e da garça; o bisão pasta; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
-| E6d | **[Elementos](conceito/nucleo.md#elementos)** | o toque que liga e desliga; as quatro plantas, barra em camadas, adereços |
+| E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como Anuaf |

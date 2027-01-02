@@ -88,6 +88,7 @@ export class AtorDeFio implements Ator {
     for (const [x, y, z] of this.pontos) longe = Math.max(longe, Math.hypot(x - _p.x, y - _p.y, z - _p.z));
     return (longe + BEIRA_M) / DO_MEIO;
   }
+  espinha(): number { return this.comprimento(); }
   adiante(): number { return this.forma.focinho * this.dados.escala; }
   recomecar(): void {
     this.fio.largar();

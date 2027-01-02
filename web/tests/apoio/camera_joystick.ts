@@ -47,7 +47,7 @@ export class NaMao {
     this.camera.tela({ modo: 'natural', ...tela, toque: true } as never);
     this.camera.zoom(altura);
     this.joystick = criarJoystick(comandos, gestosJson, {
-      chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => this.ms, yaw: () => this.camera.rig.yaw, emPe: () => emPe,
+      chao: (p) => ({ ...p }), animal: () => null, nela: () => false, sensibilidade: () => 1, agora: () => this.ms, yaw: () => this.camera.rig.yaw, emPe: () => emPe,
       mundo: { baixou: () => {}, segurar: () => false, soltar: () => {} },
     });
     this.antes = this.onde();

@@ -1,4 +1,4 @@
-import { clamp01 } from './rng';
+import { clamp01, distAoSegmento } from './rng';
 import { type Vec2, distance } from './vec';
 
 /**
@@ -7,7 +7,7 @@ import { type Vec2, distance } from './vec';
  *
  * - O toque atira para o destino do traço em curso (R42); sem traço, nada
  *   acontece. No joystick, o destino é a frente dela.
- * - O toque no próprio animal não atira.
+ * - O toque no próprio animal não atira: liga e desliga o elemento (`tocaNela`).
  */
 
 /** Folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
@@ -53,6 +53,25 @@ function distanciaVista(p: Vec2, t: Tocavel): number {
 export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null): destino is Vec2 {
   if (ponto && animal && distanciaVista(ponto, animal) - animal.raio <= folgaPx) return false;
   return destino !== null;
+}
+
+/** Folga do dedo em volta do corpo dela (px de CSS, ~3 mm): a mesma em qualquer zoom. */
+export const FOLGA_NELA_PX = 18;
+
+/** O corpo como aparece na tela (px de CSS): a linha dele, da cabeça à cauda, e a meia grossura. */
+export interface CorpoNaTela { linha: readonly Vec2[]; meia: number }
+
+/**
+ * O dedo está nela? Dentro do corpo, ou na folga em volta. `vizinho` é quanto falta (px) do dedo à beira do bicho mais perto
+ * dele: o dedo em cima do bicho é do bicho, mesmo colado nela, e na folga vale quem está mais perto.
+ */
+export function tocaNela(dedo: Vec2, { linha, meia }: CorpoNaTela, vizinho: number): boolean {
+  let d = Infinity;
+  linha.forEach((b, i) => {
+    const a = linha[Math.max(0, i - 1)];
+    d = Math.min(d, distAoSegmento(dedo.x, dedo.y, a.x, a.y, b.x, b.y));
+  });
+  return d - meia <= FOLGA_NELA_PX && vizinho > Math.max(0, d - meia);
 }
 
 // ------------------------------------------------------------- bote

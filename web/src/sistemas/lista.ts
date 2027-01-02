@@ -11,6 +11,7 @@ import { criarChama } from './chama';
 import { criarChao } from './chao';
 import { criarCorte } from './corte';
 import { criarCriatura } from './criatura';
+import { criarElemento } from './elemento';
 import { criarEntrada } from './entrada';
 import { criarFogo } from './fogo';
 import { criarGolpes } from './golpes';
@@ -26,6 +27,7 @@ import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
   const chao = criarChao(jogo);
   const criatura = criarCriatura(jogo);
+  const elemento = criarElemento(jogo);
   const camera = criarCamera(jogo);
   const caminho = criarCaminho(jogo);
   const entrada = criarEntrada(jogo);
@@ -41,9 +43,9 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const noAr = criarNoAr(jogo);
   const terraSolta = criarTerraSolta(jogo);
   const chama = criarChama(jogo);
-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, camuflagem, noAr, terraSolta };
+  const faces: Nascidos = { chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, camuflagem, noAr, terraSolta };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, golpes, camuflagem, noAr, terraSolta, chama];
+  const sistemas: readonly Sistema[] = [chao, criatura, elemento, camera, caminho, entrada, interacao, silhueta, pegadas, vento, fogo, corte, troncos, golpes, camuflagem, noAr, terraSolta, chama];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -116,7 +118,8 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.flora.grama(q, hora);
     caminho.marcas(q, dela);
     const ar = vento.passo(q);
-    noAr.passo(q, hora, ar);
+    const gotas = elemento.sinal(q);
+    noAr.passo(q, hora, ar, gotas);
     fase(F.vento);
     r.flora.passagem(q);
     r.montanha.pedras(q, dela);

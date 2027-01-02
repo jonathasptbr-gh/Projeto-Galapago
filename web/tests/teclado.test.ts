@@ -49,7 +49,8 @@ describe('teclado: mapeamento', () => {
     expect(teclaDeCodigo('Space')).toBe('pulo');
     expect(teclaDeCodigo('ShiftLeft')).toBe('corrida');
     expect(teclaDeCodigo('ShiftRight')).toBe('corrida');
-    expect(teclaDeCodigo('KeyQ')).toBeNull();
+    expect(teclaDeCodigo('KeyQ')).toBe('elemento');
+    expect(teclaDeCodigo('KeyP')).toBeNull();
   });
 
   it('W é o fundo da tela: yaw 0 → −z; D → +x', () => {

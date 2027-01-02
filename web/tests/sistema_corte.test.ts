@@ -61,13 +61,15 @@ function jogoEm(s: number, x: number, z: number, save?: string) {
     porCortadas: (novas: Cortadas) => void Object.assign(cortadas, novas),
     montarFlora: (itens: readonly ItemFlora[]) => flora.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas: [...new Set(itens.map((i) => i.malha))].sort(), triangulos: 0, frutos: [] })),
   };
+  const elemento = { ligado: true, ativo(): boolean { return this.ligado; } };
   const corpo = { x: 0, y: 0 }, corte = criarCorte({
     palco, cena, janela, mudancas: { cortesDoSave: () => save }, vento: { bater: (...a: unknown[]) => void batidas.push(a) }, fogo: { derrubou: (a: ArvoreMapa) => void semCopa.push(lugar(a)), semCopa: (a: ArvoreMapa) => queimadas.has(lugar(a)) },
     chao: { leito, doCorpo: (px: number, pz: number) => leito(px, pz) + apoio.sobe, aguaDoMapa: (px: number, pz: number) => aguaFixaEm(px, pz, s), tirarArvores: (l: readonly ArvoreMapa[]) => void tiradas.push(...l.map(lugar)), cena: (p: { x: number; y: number }) => ({ x: p.x / 32 + x, z: p.y / 32 + z }), px: (px: number, pz: number) => ({ x: (px - x) * 32, y: (pz - z) * 32 }), dentro: () => true, funduraSentida: (px: number, pz: number) => (funda.em(px, pz) ? 2 : 0) },
     fauna: { abalar: (...a: unknown[]) => void sustos.push(a), abrirCaminho: (v: Vao) => embaixo.abrir(v) }, tempo: { estado: () => ({ posicaoEstacao: 1.5, estacao: 1, fracaoEstacao: 0.5 }) },
+    elemento,
     criatura: { corpo: { pos: corpo, olhar: { x: 1, y: 0 } }, abrirCaminho: (v: Vao) => embaixo.ela(v) },
   } as unknown as Jogo);
-  return { corpo, corte, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
+  return { corpo, corte, elemento, palco, cena, janela, apoio, pedras, sustos, funda, embaixo, tiradas, semCopa, batidas, queimadas, cortadas, leito, s, x, z, lugar };
 }
 type Cena = ReturnType<typeof jogoEm>;
 /** Uma adulta longe da borda e das outras; `torta`: a que o plano desenha curva. */
@@ -680,6 +682,11 @@ it('o golpe guardado para o quadro seguinte ainda derruba a árvore na janela qu
   const fina = L.find((a) => a.faixaPorte === 0 && a.x > x + 12 && a.x < x + 68 && a.z > z + 12 && a.z < z + 68 && !L.some((o) => o !== a && Math.hypot(o.x - a.x, o.z - a.z) < 3))!;
   j.corte.passo(q);
   const px = (p: { x: number; z: number }) => ({ x: (p.x - x) * 32, y: (p.z - z) * 32 }), de = px({ x: fina.x - 1, z: fina.z });
+  // Sem o elemento, o mesmo bote não corta.
+  j.elemento.ligado = false;
+  j.corte.bote({ corpo: { _boteDe: de, _boteAte: px({ x: fina.x - 0.5, z: fina.z }), olhar: { x: 1, y: 0 } } as Corpo, eventos: ['pulo:on', 'bote:on'], impactos: [], crateras: [] });
+  expect([j.corte.passo(q), j.corte.derrubadas()]).toEqual([false, []]);
+  j.elemento.ligado = true;
   j.corte.bote({ corpo: { _boteDe: de, _boteAte: px({ x: fina.x - 0.5, z: fina.z }), olhar: { x: 1, y: 0 } } as Corpo, eventos: ['pulo:on', 'bote:on'], impactos: [], crateras: [] });
   Object.assign(j.janela, { mundo: {} });
   j.cena.vegetacao = { ...j.cena.vegetacao, arvores: j.cena.vegetacao.arvores.map((a) => ({ ...a })) };

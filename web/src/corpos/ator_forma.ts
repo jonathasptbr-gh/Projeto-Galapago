@@ -134,6 +134,7 @@ export class AtorDeForma implements Ator {
 
   /** De asa aberta, a envergadura. */
   comprimento(): number { return this.largo; }
+  espinha(): number { return this.longo; }
   recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, baixo: 0, emLinha: 0, firmes: 1, curva: 0, degraus: [], agora: this.forma.pose('parado', 0, {}) }); this.passos.largar(); }
   boca(saida: THREE.Vector3): boolean {
     const { boca } = this.forma;

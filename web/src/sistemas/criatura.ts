@@ -20,7 +20,7 @@ const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 /** Deitada, ela amassa o mato: a largura dele, em partes da do lobo de pé, e quanto cresce por metro dela; e onde, em partes do comprimento, do meio à frente. */
 const NINHO = 1.2, NINHO_POR_METRO = 3, AO_LONGO = [-0.36, -0.12, 0.12, 0.36] as const;
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima' | 'corte' | 'troncos'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima' | 'corte' | 'troncos' | 'elemento'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** O desenho de cada animal nasce uma vez e fica na cena, à vista só o de agora. */
@@ -51,11 +51,11 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
   let sobra = 0;
   /** Onde o corpo estava no quadro anterior (px). */
   const antes: Vec2 = { x: 0, y: 0 };
-  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos, naCena: jogo.chao.cena } : null));
+  const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos, naCena: jogo.chao.cena, elemento: jogo.elemento } : null));
 
   const correndo = (): boolean => !!corpo && corpo.correndo();
-  /** Parada com a corrida ligada (no tiro, ou barrada), ela cai na água. */
-  const correSobreAgua = (): boolean => correndo() && !corpo!.voando() && (corpo!.emDeslocamento() || corpo!.noAr());
+  /** Parada com a corrida ligada (no tiro, ou barrada), ou sem o elemento, ela cai na água. */
+  const correSobreAgua = (): boolean => jogo.elemento.ativo() && correndo() && !corpo!.voando() && (corpo!.emDeslocamento() || corpo!.noAr());
   function marcarAntes(): void {
     const { pos } = pronto(corpo, 'criatura');
     antes.x = pos.x;
@@ -90,8 +90,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
         fatorVelocidade(px, py) {
           const { origem, superficie } = jogo.janela, x = origem.x + px / PX, z = origem.y + py / PX;
           const chao = jogo.montanha.fatorPasso() * superficie.fatorVelocidade(x, z, novo.olhar), agua = fatorVau(jogo.chao.funduraSentida(x, z), novo.porte, medidasDe(novo.animal).nado);
-          // Correndo, a água não atrasa ninguém; a quem nada bem, ela apressa.
-          return agua > 1 ? Math.min(1, chao) * agua : chao * (correndo() ? 1 : agua);
+          // Correndo com o elemento, a água não atrasa ninguém; a quem nada bem, ela apressa.
+          return agua > 1 ? Math.min(1, chao) * agua : chao * (correndo() && jogo.elemento.ativo() ? 1 : agua);
         },
       };
       const { px, cena } = jogo.chao, emPx = (p: Ponto): Vec2 => px(p.x, p.z);
@@ -126,7 +126,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo), ...(medidasDe(corpo!.animal).sobe_no_baixo ? { baixo } : {}) });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, tomba: jogo.elemento.tomba(), naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo), ...(medidasDe(corpo!.animal).sobe_no_baixo ? { baixo } : {}) });
       surge = false;
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();
