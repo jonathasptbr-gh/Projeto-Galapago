@@ -9,7 +9,8 @@ Direção aprovada pelo operador; os detalhes marcados como proposta se fecham c
 ## Regra dos sentidos (decidida pelo operador)
 
 - **Influência modesta:** nenhum sentido impede uma caça. Quem ignora o vento e o barulho caça como hoje; quem sabe usá-los caça com mais facilidade.
-- Proposta: o ganho de usar bem é maior que a perda de usar mal, e a perda tem teto baixo. Os sentidos somados também têm teto.
+- **Quanto muda:** somados, cheiro e barulho bem usados deixam chegar até um terço mais perto; mal usados, o bicho nota no máximo um décimo mais longe.
+- **Valem para todos:** quem caça o jogador usa os mesmos sentidos contra ele; entrar no rio despista pelo cheiro.
 - **Sem interface:** cada regra se lê no mundo, num sinal do bicho ou do lugar.
 
 ## Percepção
@@ -65,8 +66,3 @@ Regras:
 
 - Semente que viaja no pelo, no vento ou na água e brota dias depois: sem interesse (operador).
 - Caro para o que dá: muitos objetos se chocando juntos, bando grande de corpo detalhado, mais fumaça e partícula transparente, guardar para sempre cada marca pequena.
-
-## Perguntas abertas
-
-1. Quanto cada sentido muda a distância, no melhor e no pior caso?
-2. Os bichos que caçam o jogador usam os mesmos sentidos contra ele?
