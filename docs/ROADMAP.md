@@ -6,10 +6,10 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 
 - **Ordem (operador):** o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
 - **A organização rendeu?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`: de 77 consertos, 27 de esquecimento ou dois donos (meta: metade) e 16 de pergunta repetida (meta: 1 em 20).
-- **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
+- **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto). **Objetivo final:** 60 reais o tempo todo, sem travada, e 100 de potencial em todo lugar. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
-- **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
+- **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, por inteiro, com quem tente derrubar cada achado. Limpo: menos que 3 achados por mil linhas e nenhum tipo que o gate barra.
 - **Até 5 sessões de trabalho** ao mesmo tempo (operador), com as decisões fechadas antes; cada lote é pedido por ele.
 
 ## Decisões pendentes
@@ -55,9 +55,9 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6b | **[Formas](conceito/nucleo.md#formas)** | os golpes da cobra e da garça; o bisão pasta; abaixar-se |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | o [bisão pesado](conceito/combate.md#o-bisão-é-pesado-decidido-pelo-operador); os golpes da cobra e da garça; o bisão pasta; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
-| E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
+| E6d | **[Elementos](conceito/nucleo.md#elementos)** | o toque que liga e desliga; as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como Anuaf |
