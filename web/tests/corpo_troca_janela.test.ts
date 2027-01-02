@@ -39,6 +39,8 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   _contornoPos: (c, p) => { c._contornoPos = p(); },
   _saida: (c, p) => { c._saida = [p(), p()]; },
   _saidaBarrada: (c, p) => { c._saidaBarrada = [p()]; },
+  _semVolta: (c, p) => { c['_semVolta'] = { de: p(), total: 1 }; },
+  desvio: (c, p) => { c.desvio.trilha = [p(), p()]; c.desvio.perigos = [{ p: p(), raio: 1, vai: { x: 1, y: 0 } }]; },
 };
 
 /** Vetores sem lugar: a troca não pode mexer neles. */

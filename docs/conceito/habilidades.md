@@ -32,11 +32,11 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 | bisão | defensivo | terra | pesado, não sobe: a terra o ergue |
 | garça | evasivo | vento | voa baixo: o vento a leva acima de tudo |
 
-**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam ([quanto cada um move](combate.md#força-de-cada-animal-decidido-pelo-operador)). Os do lobo já estão no jogo, menos o desvio da corrida e o fruto:
+**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam ([quanto cada um move](combate.md#força-de-cada-animal-decidido-pelo-operador)). Os do lobo já estão no jogo:
 
 | animal | andar (sempre) | segurar correndo | um toque | dois toques |
 |---|---|---|---|---|
-| lobo | [no jogo](../guias/golpes.md) | dispara e se desvia sozinho de árvore, pedra, bicho e golpe, sem esbarrar em nada: é sagaz, não inabalável (operador); falta o desvio | [no jogo](../guias/golpes.md) | o bote, [no jogo](../guias/golpes.md), também derruba o fruto da árvore perto |
+| lobo | [no jogo](../guias/golpes.md) | [no jogo](../guias/desvio.md): dispara e se desvia sozinho de tudo | [no jogo](../guias/golpes.md) | o bote, [no jogo](../guias/golpes.md), também derruba o fruto da árvore perto |
 | cobra | desliza por fresta e por baixo de tronco; no capim alto, some | dispara rente ao chão e surpreende quem não a viu | bote curto, que deixa o alvo lento por um tempo | enrola-se: prende um bicho ou sobe por tronco e pedra |
 | bisão | passo pesado: abre o mato e firma-se na correnteza | cabeça baixa, não desvia: derruba árvore pequena, empurra tronco e pedra, bate no grande e tudo treme (operador) | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
 | garça | voa baixo, sobre água, vala e capim; no traço curto, anda | sobe ao teto, [no jogo](../guias/fauna.md#voo-baixo) | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, o rasante, [no jogo](../guias/fauna.md#voo-baixo) |
