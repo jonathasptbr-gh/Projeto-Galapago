@@ -27,12 +27,12 @@ const fileira = (oque: number, n: number, [sx, sy, sz]: [number, number, number]
   Array.from({ length: n }, (_, i) => [oque, 4 + (i * 8) / n, 8 + ((i % 5) - 2) * 0.05, giro + i, sx, sy, sz]);
 
 /** O corpo atravessa em x a `v` u/s, com as patas em `patas`; depois fica parado. */
-function atravessa(l: LoteTerra, v: number, o: { s?: TerraSolta; patas?: (x: number) => QuemPisa['patas']; solta?: number; espera?: number; altura?: (x: number, z: number) => number; dt?: number } = {}) {
+function atravessa(l: LoteTerra, v: number, o: { s?: TerraSolta; patas?: (x: number) => QuemPisa['patas']; solta?: number; espera?: number; altura?: (x: number, z: number) => number; dt?: number; porte?: number } = {}) {
   const s = o.s ?? new TerraSolta(), antes = l.matrizes.slice(), dt = o.dt ?? DT, mundo = { ...CHAO, altura: o.altura ?? CHAO.altura }, estalos: { x: number; z: number }[] = [];
   let pico = 0, alto = 0;
   if (!o.s) s.entrar(l, 0, 0, () => {});
   const passo = (x: number, patas?: QuemPisa['patas']): void => {
-    s.passo(dt, [{ id: 0, x, z: 8, noChao: true, patas }], o.solta ?? 1, null, mundo);
+    s.passo(dt, [{ id: 0, x, z: 8, noChao: true, patas, porte: o.porte }], o.solta ?? 1, null, mundo);
     estalos.push(...s.estalos.map((q) => ({ ...q })));
     pico = Math.max(pico, s.movendo);
     for (let k = 0; k < s.movendo; k++) alto = Math.max(alto, s.matrizes[k * 16 + 13] - mundo.altura(s.matrizes[k * 16 + 12], s.matrizes[k * 16 + 14]));
@@ -114,6 +114,16 @@ describe('a pedra na terra', () => {
     expect(Math.max(...longe) / Math.min(...longe)).toBeLessThan(1.35);
   });
 
+  it('a força é a do porte: o bisão joga mais e mais longe que o lobo, e a cobra e a bola, menos', () => {
+    const [cobra, lobo, bisao] = [0.4, 1, 1.7].map((porte) => atravessa(lote(Array.from({ length: 300 }, (_, i): Peca => [PEDRA_SOLTA, 4 + i * 0.027, 8 + ((i * 7) % 13 - 6) * 0.08, i, ...MIUDA])), 4, { porte }).andou);
+    const longe = (a: typeof lobo): number => media(a.map((d) => Math.hypot(d.dx, d.dz)));
+    expect(cobra.length).toBeGreaterThan(5);
+    expect(lobo.length).toBeGreaterThan(1.3 * cobra.length);
+    expect(bisao.length).toBeGreaterThan(1.1 * lobo.length);
+    expect(longe(lobo)).toBeGreaterThan(1.3 * longe(cobra));
+    expect(longe(bisao)).toBeGreaterThan(1.15 * longe(lobo));
+  });
+
   it('dois corpos mexem cada um no seu rastro', () => {
     const l = lote([...fileira(PEDRA_SOLTA, 30, MIUDA), ...fileira(PEDRA_SOLTA, 30, MIUDA).map((p): Peca => [p[0], p[1], p[2] + 4, p[3], p[4], p[5], p[6]])]), antes = l.matrizes.slice(), s = new TerraSolta();
     s.entrar(l, 0, 0, () => {});
@@ -150,6 +160,10 @@ describe('o graveto', () => {
     const leve = atravessa(lote(fileira(GRAVETO, 40, FINO)), 4, { patas: (x) => [{ x, z: 8 }] });
     expect(leve.estalos).toEqual([]);
     expect(leve.andou.length).toBeGreaterThan(25);
+  });
+
+  it('o corpo leve não parte o graveto grosso; o lobo e o bisão partem', () => {
+    expect([0.4, 1, 1.7].map((porte) => atravessa(lote([[GRAVETO, 8, 8, 1.2, ...GROSSO]]), 1.5, { patas: noMeio, porte }).estalos.length)).toEqual([0, 1, 1]);
   });
 
   it('o bicho sem patas à vista também parte alguns', () => {

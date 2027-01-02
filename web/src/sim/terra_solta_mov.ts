@@ -41,6 +41,10 @@ const LEVE: Reage = { parte: [0.6, 1], sai: [0.4, 1.7], sobe: [0.1, 0.8], frente
 const METADE: Reage = { parte: [1, 1], sai: [0.3, 0.9], sobe: [0.35, 0.9], frente: 0.3, atrito: 6 };
 /** O graveto que se parte: o meio comprimento (u) mínimo, a distância (u) da pata ao eixo dele, e até onde da metade (fração) ele pode quebrar. */
 const PARTE = { meio: 0.12, pisa: 0.075, longe: 0.4 } as const;
+/** A meia grossura (u) até a qual o lobo adulto parte um graveto: todos. O leve demais não parte nenhum. */
+const AGUENTA = 0.022;
+/** Quanto o porte vale na força e no alcance: o bisão, 1,4; a bola e a cobra, 0,6. */
+const doPorte = (c: QuemPisa): number => (c.porte ?? 1) ** 0.6;
 /** A onda do pulo e do bote: até onde (u) da linha ela joga o miúdo, a parte dele que salta e quanto (u/s) sai e sobe. */
 const ONDA = { alcance: 1.3, parte: 0.5, sai: 1.5, sobe: 0.9 } as const;
 /** A rajada: a força em que começa e em que é inteira, gravetos por segundo, a distância (u) do corpo e quanto (u/s) leva. */
@@ -57,6 +61,8 @@ export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: 
 /** Quem pisa: a criatura do jogador ou um bicho grande. */
 export interface QuemPisa {
   id: number; x: number; z: number;
+  /** O porte do corpo (1: o lobo adulto): o pequeno mexe menos e de mais perto, e o grande, mais. */
+  porte?: number;
   /** No ar, na água ou em cima de algo: não toca nenhuma. */
   noChao: boolean;
   /** As patas que tocaram o chão neste quadro; sem isto, vale o rastro do corpo. */
@@ -171,8 +177,8 @@ export class TerraSolta {
     const andou = d <= TELEPORTE ? d : 0, vel = (a?.vel ?? 0) + (andou / dt - (a?.vel ?? 0)) * (1 - Math.exp(-dt / MEDE));
     this.rastros.set(c.id, { x: c.x, z: c.z, vel, visto: this.quadro });
     if (!a || andou < 1e-4 || solta <= 0.02) return;
-    const fx = (c.x - a.x) / andou, fz = (c.z - a.z) / andou, forca = smoothstep(FORCA[0], FORCA[1], vel), raio = naFaixa(CONTATO, forca);
-    const folga = 0.5;
+    const fx = (c.x - a.x) / andou, fz = (c.z - a.z) / andou, forca = smoothstep(FORCA[0], FORCA[1], vel), peso = doPorte(c), raio = naFaixa(CONTATO, forca) * peso;
+    const folga = Math.max(0.5, raio + LARGA);
     this.lotes.perto(Math.min(a.x, c.x) - folga, Math.min(a.z, c.z) - folga, Math.max(a.x, c.x) + folga, Math.max(a.z, c.z) + folga, (v, i, x, z) => {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
       // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
@@ -183,7 +189,7 @@ export class TerraSolta {
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }
       const r = oque === GRAVETO ? LEVE : t.sz <= E_CASCALHO ? CASCALHO : PEDRA;
       if (d >= raio + Math.min(t.sz, LARGA) || hash2(i, v.x0 + v.z0 * 31, 57) >= naFaixa(r.parte, forca)) return;
-      this.jogar(v, i, t, r, (x - c.x) * -fz + (z - c.z) * fx, fx, fz, forca, solta, mundo);
+      this.jogar(v, i, t, r, (x - c.x) * -fz + (z - c.z) * fx, fx, fz, forca, solta, peso, mundo);
     });
   }
 
@@ -199,9 +205,9 @@ export class TerraSolta {
     if (c.patas) for (const p of c.patas) onde ??= pega(p.x, p.z, PARTE.pisa);
     else if (hash2(i, v.x0 + v.z0 * 31, 58) < 0.5) onde = pega((a.x + c.x) / 2, (a.z + c.z) / 2, PARTE.pisa);
     if (onde === null) return;
-    const vaga = i + n, inteiro = i < de + n && t.sx >= PARTE.meio && !(medidas(m, vaga).sx > 0) && !this.origens.get(v.lote)?.has(vaga);
+    const peso = doPorte(c), vaga = i + n, inteiro = i < de + n && t.sz <= AGUENTA * peso && t.sx >= PARTE.meio && !(medidas(m, vaga).sx > 0) && !this.origens.get(v.lote)?.has(vaga);
     if (!inteiro) {
-      if (forca > 0.3 && distAoSegmento(x, z, a.x, a.z, c.x, c.z) < raio) this.jogar(v, i, t, METADE, (x - c.x) * -fz + (z - c.z) * fx, fx, fz, forca * 0.6, 1, mundo);
+      if (forca > 0.3 && distAoSegmento(x, z, a.x, a.z, c.x, c.z) < raio) this.jogar(v, i, t, METADE, (x - c.x) * -fz + (z - c.z) * fx, fx, fz, forca * 0.6, 1, peso, mundo);
       return;
     }
     if (this.soltas.length + 2 > MAX_MOVENDO) return;
@@ -216,14 +222,14 @@ export class TerraSolta {
       m.set(f, peca * 16);
       this.lotes.por(v, peca);
       // As duas pontas saltam cada uma para o seu lado.
-      this.saltar(v, peca, medidas(m, peca), METADE, lado * ux * 0.8 + fx * 0.3, lado * uz * 0.8 + fz * 0.3, naFaixa(METADE.sai, forca), naFaixa(METADE.sobe, forca), mundo);
+      this.saltar(v, peca, medidas(m, peca), METADE, lado * ux * 0.8 + fx * 0.3, lado * uz * 0.8 + fz * 0.3, naFaixa(METADE.sai, forca) * peso, naFaixa(METADE.sobe, forca) * peso, mundo);
     }
   }
 
   /** O corpo joga a peça para o lado em que ela está dele e para a frente. */
-  private jogar(v: Lote, i: number, t: Medidas, r: Reage, lado: number, fx: number, fz: number, forca: number, solta: number, mundo: MundoDaTerra): void {
+  private jogar(v: Lote, i: number, t: Medidas, r: Reage, lado: number, fx: number, fz: number, forca: number, solta: number, peso: number, mundo: MundoDaTerra): void {
     const g = this.rng, para = Math.abs(lado) < 0.015 ? (g.next() < 0.5 ? -1 : 1) : Math.sign(lado), frente = r.frente * (0.5 + g.next()), fora = 0.5 + 0.8 * g.next();
-    const mole = 0.35 + 0.65 * solta, sai = naFaixa(r.sai, forca) * (0.6 + 0.7 * g.next()) * mole;
+    const mole = (0.35 + 0.65 * solta) * peso, sai = naFaixa(r.sai, forca) * (0.6 + 0.7 * g.next()) * mole;
     this.saltar(v, i, t, r, -fz * para * fora + fx * frente, fx * para * fora + fz * frente, sai, naFaixa(r.sobe, forca) * (0.4 + 0.8 * g.next()) * mole, mundo);
   }
 

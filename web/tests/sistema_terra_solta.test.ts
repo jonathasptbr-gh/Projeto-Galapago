@@ -19,7 +19,7 @@ function montar() {
   m.push(...new Array<number>(16).fill(0));
   const lote: LoteTerra = { matrizes: Float32Array.from(m), dados: Float32Array.from(d), gravetos: [N, 1], baixo: 0, alto: 0 };
   expect(lote.dados.length / DADOS_DA_PECA).toBe(lote.matrizes.length / 16);
-  const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
+  const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { porte: 1, pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
   const sistema = criarTerraSolta({
     camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar } },
     chao: { dentro: () => true, cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
@@ -35,7 +35,7 @@ function montar() {
     for (let t = 0; t < 4; t += DT) passo(13);
     return { pico, estalos };
   };
-  return { lote, vista, lugar, camera, passo, atravessa };
+  return { lote, vista, lugar, camera, corpo, passo, atravessa };
 }
 
 describe('o que está solto na terra', () => {
@@ -50,6 +50,15 @@ describe('o que está solto na terra', () => {
       // Tudo parou: a malha das que se movem some.
       expect(vista.movendo.visible).toBe(false);
     }
+  });
+
+  it('vale para todo corpo, pelo porte dele: o leve mexe o cascalho, mas não parte o graveto', () => {
+    const { lote, vista, corpo, atravessa } = montar();
+    vista.malhas(lote, [0, 0]);
+    corpo.porte = 0.4;
+    const { pico, estalos } = atravessa();
+    expect(pico).toBeGreaterThan(0);
+    expect(estalos).toBe(0);
   });
 
   it.each([['nadando', { fundura: AGUA_RASA + 0.1 }], ['no ar', { noAr: true }], ['sob a neve', { neve: 0.5 }]])('%s, nada se mexe', (_, como) => {
