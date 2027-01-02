@@ -26,7 +26,10 @@ Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chã
 
 - **Bisão** (só empurra) e **lobo** (agarra): [força](../guias/forca.md), [golpes](../guias/golpes.md) e [pedra](../guias/pedras.md).
 - **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
-- **Cobra:** não arrasta nem empurra. Com um toque se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
+- **Cobra:** não arrasta nem empurra. Um toque a enrola, e outro, ou andar, a solta. O que está perto decide, nesta ordem:
+  - **alvo:** ela o agarra e imobiliza; nem a correnteza nem o vento levam o que ela prende;
+  - **árvore, sem alvo ao alcance:** enrosca-se e sobe; outro toque a desce. O bote, de cima, cai no animal mais próximo;
+  - **nada:** só se enrola e fica pronta. O bote dado assim alcança mais.
 
 ### O bisão é pesado (decidido pelo operador)
 
@@ -37,7 +40,8 @@ O andar, a curva e a inércia estão no [jogo](../guias/peso.md). O resto muda o
 - **Correndo sem tração,** no que é mais alto que as patas ele bate e para; o tronco anda um pouco, só do tranco. Árvore pequena cai.
 - **Chifrada em árvore:** a pequena cai com uma, a média com duas ou três, inclinando a cada golpe; a grande também cai, mas com bem mais golpes do que o
   [corte](../guias/arvores.md#corte-e-queda) pede.
-- **Cascos no chão,** correndo e empurrando algo grande: buracos do tamanho do casco, fundos na lama, sutis na pedra e no cascalho.
+- **Cascos no chão:** um buraco por pata, do tamanho do casco, leve andando, mais fundo correndo e mais ainda empurrando; fundo na lama, raso no cascalho, nenhum na pedra.
+  Trilho alongado só quando a pata desliza: na **derrapagem** (empurra e não mexe) e na **frenagem** (4x4 ligado na corrida). Empurrando o que anda, a pata não desliza.
 
 ## Motivo do conflito
 
