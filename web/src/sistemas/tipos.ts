@@ -52,6 +52,7 @@ import type { Estalo } from '../sim/terra_solta_mov';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Vec2 } from '../sim/vec';
+import type { Casco, ChaoDoCasco, Deslize, SobOCasco } from '../sim/cascos';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 
 // ------------------------------------------------------------------ o quadro
@@ -478,6 +479,14 @@ export interface FaceDaTerraSolta {
   /** Os gravetos que se partiram neste quadro, em metros de mundo. */
   estalos(): readonly Estalo[];
 }
+export interface FaceDosCascos {
+  /**
+   * Uma pata desliza, sem rolar: avise a cada quadro, antes do `passo` dos cascos. O sulco cresce até ela e se fecha 0,1 s
+   * depois do último aviso; enquanto isso, os pousos da marcha não deixam buraco.
+   */
+  deslizar(d: Deslize): void;
+  readonly testes: { /** As marcas no chão agora, da mais velha à mais nova. */ vivas(): readonly Casco[]; /** Que chão o casco encontra ali (m); `null` na água. */ chao(x: number, z: number): ChaoDoCasco | null; /** O que há sob o casco ali. */ sob(x: number, z: number): SobOCasco | null };
+}
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
   abalar(tipo: TipoAbalo, x: number, z: number): void;
@@ -514,6 +523,7 @@ export interface Nascidos {
   readonly camuflagem: FaceDaCamuflagem;
   readonly noAr: FaceDoNoAr;
   readonly terraSolta: FaceDaTerraSolta;
+  readonly cascos: FaceDosCascos;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {

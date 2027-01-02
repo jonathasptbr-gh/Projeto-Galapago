@@ -3,6 +3,7 @@
  * bloco nos dados e a peça do desenho (`corpos/atores.ts`). Lógica pura.
  */
 import DADOS from '../../../dados/corpos.json';
+import type { DadosDoCasco } from './cascos';
 import type { DadosDaCamuflagem } from './camuflagem';
 import type { Limites } from './contato';
 import type { DadosDoDesvio } from './desvio';
@@ -51,6 +52,8 @@ export interface Medidas {
   readonly empurra?: DadosDoEmpurrao;
   /** Parado, os dois toques firmam as patas por este tempo: nada o tira do lugar. */
   readonly firma?: { readonly dura_s: number };
+  /** A pata que abre buraco no chão (`cascos.ts`). */
+  readonly casco?: DadosDoCasco;
   /** Anda por cima do que é mais baixo que `contato.passaPorCima`, em vez de o atravessar. */
   readonly sobe_no_baixo?: boolean;
   /** Passa por baixo do tronco caído. */

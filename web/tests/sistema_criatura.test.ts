@@ -1012,6 +1012,22 @@ describe('o clipe e as patas dela', () => {
     expect(vistos).toBeGreaterThan(8);
   });
 
+  it.each([false, true])('o bisão pousa onde o pé dele se desenha, contado o atraso do desenho; correndo: %s', (correndo) => {
+    const { criatura, nascer, quadro } = montar(), corpo = nascer(), longe: number[] = [];
+    criatura.escolher('bisao');
+    criatura.comandos.seguir(rota(30));
+    if (correndo) criatura.comandos.correr();
+    for (let k = 0; k < 400; k++) {
+      const { pousos, ponto } = quadro(), ator = criatura.ator(), pes = [0, 1, 2, 3].map(() => new THREE.Vector3());
+      ator.root.updateMatrixWorld(true);
+      ator.pes(pes);
+      // (parando, as quatro se assentam de uma vez, fora da passada)
+      if (pousos.length <= 2) for (const { x, z } of pousos) longe.push(Math.min(...pes.map((p) => Math.hypot(p.x - x - (ponto.x - corpo.pos.x) / PX, p.z - z - (ponto.y - corpo.pos.y) / PX))));
+    }
+    expect(longe.length).toBeGreaterThan(20);
+    expect(Math.max(...longe)).toBeLessThan(0.05);
+  });
+
   it('sem esqueleto as patas são as da marcha, no trote e ao passo', () => {
     const { criatura, wolf, nascer, quadros } = montar(), corpo = nascer();
     wolf.patas = null;
