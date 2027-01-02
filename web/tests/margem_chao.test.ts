@@ -7,6 +7,7 @@ import { crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chun
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { COR_TERRA_MOLHADA, criarMaterialRelevo } from '../src/relevo_view';
+import { terraNua } from '../src/sim/mapa/terra_nua';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacaoDaJanela } from '../src/mundo_chunks';
 import type { FloraAsset } from '../src/flora_detalhada';
@@ -51,7 +52,7 @@ const TRECHOS: Array<[number, number, number]> = [[141, 203, S], pontoDeRio(7, 0
 describe('chão da beira — grama, lama e tufos', () => {
   for (const [px, pz, S] of TRECHOS) {
     it(`em ${px.toFixed(0)},${pz.toFixed(0)} (semente ${S}): nenhum fio nem cartão na água, e sem tapete em volta só o fio solto, na lama e perto do gramado`, () => {
-      let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0, soltos = 0;
+      let fios = 0, cartoesBeira = 0, naAgua = 0, isolados = 0, soltos = 0, naTerra = 0;
       const miolo = chunksEm(px, pz), [[cx, cz]] = miolo, lotes = gramaDosChunks(miolo, S);
       const naBeira = crescerDaGramaNaArea(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, 3 * TAMANHO_CHUNK, 3 * TAMANHO_CHUNK, S);
       // O tapete de um fio pode estar do outro lado da divisa: a grade é de todos os chunks, e a volta deles também entra.
@@ -88,9 +89,10 @@ describe('chão da beira — grama, lama e tufos', () => {
           if (tapete < 0.6) continue;
           // A exceção é desenho (operador): na lama, onde a margem não deixa grama, o gramado se desfaz em fios soltos
           // (o pé deles é 0,8 da cor da terra): o centro da touceira a até 1 u do pé de um painel (`grama_borda`), o fio a
-          // até 0,09 u do centro, e a borda ainda recua o painel um pouco. 1,2 u do painel desenhado.
+          // até 0,09 u do centro, e a borda ainda recua o painel um pouco. 1,2 u do painel desenhado. Na terra nua (LC5b), o
+          // tufo que avança por ela também é solto.
           const solto = Math.abs((lote.peNaLama?.get(chaveDoPe(x, z)) ?? 0) - 0.8) < 1e-6;
-          if (solto && tapete < 1.2 && margemVivaDoRelevo(x, z, S).lama > 0.1 && !naBeira.temGrama(x, z)) soltos++; else isolados++;
+          if (solto && tapete < 1.2 && margemVivaDoRelevo(x, z, S).lama > 0.1 && !naBeira.temGrama(x, z)) soltos++; else if (terraNua(x, z, S) > 0.4 && tapete < 1.65) naTerra++; else isolados++;
         }
       }
       // Há beira com grama (a água está nesses chunks)...
@@ -99,6 +101,7 @@ describe('chão da beira — grama, lama e tufos', () => {
       // ...e nada dela dentro d'água (antes: 390–550 fios por janela 5×5).
       expect(naAgua).toBe(0);
       expect(isolados).toBe(0);
+      expect(naTerra, 'na terra são poucos').toBeLessThan(soltos);
       expect(soltos, 'o gramado se desfaz na lama').toBeGreaterThan(10);
     });
   }
