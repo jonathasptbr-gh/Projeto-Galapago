@@ -17,7 +17,7 @@ import { DT, Mesa } from './apoio/mesa';
 
 const SEMENTES = [1, 7, 23, 42, 99, 314];
 const LOBO = golpesDe('lobo'), MORDIDA = LOBO.toque as GolpeDoToque, CORRIDA = { ...LOBO.bote!, alcance_m: 0.35, alto_m: 0.9 };
-/** Quem derruba correndo: no jogo, ninguém ainda; aqui, os dados do bote em quem não golpeia. */
+/** Quem derruba correndo sem ter toque: os dados do bote em quem não golpeia. */
 Object.assign(golpesDe('bisao'), { corrida: CORRIDA });
 const LIVRE: Barra = () => false;
 

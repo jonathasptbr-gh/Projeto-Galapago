@@ -146,8 +146,11 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: Momento): Pose {
   }
 }
 
-/** Copiando o chão, ela se achata nele de orelhas baixas, onde quer que o pulinho a tenha. */
-const copia = (p: Pose, quanto: number): Pose => ({ ...misturarPoses(p, CARGA, 0.8 * smoothstep(0, 1, quanto)), raiz: p.raiz });
+/** Copiando o chão, ela se achata nele de orelhas baixas, onde quer que o pulinho a tenha; se sai rolando no meio, o giro é o da rolagem. */
+function copia(p: Pose, quanto: number): Pose {
+  const m = misturarPoses(p, CARGA, 0.8 * smoothstep(0, 1, quanto));
+  return { ...m, raiz: p.raiz, corpo: { ...m.corpo, g: p.corpo.g } };
+}
 
 export const BOLA = {
   juntas: { raiz: { pai: null, em: [0, 0, 0] }, corpo: { pai: 'raiz', em: C }, base: { pai: 'corpo', em: [0, 0, 0] }, orelhaE: { pai: 'corpo', em: [0.2, 0.61, 0.12] }, orelhaD: { pai: 'corpo', em: [-0.2, 0.61, 0.12] } },

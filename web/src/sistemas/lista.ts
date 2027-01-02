@@ -70,7 +70,7 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     // Antes dos bichos: quem ela derruba já cai neste quadro, e o que leva na boca vai com ela.
     golpes.passo(q, fatos);
     troncos.passo(q);
-    // Depois do toque que copia e antes dos bichos: eles já a percebem como está.
+    // Antes dos bichos: eles já a percebem como está.
     camuflagem.passo(q, fatos);
     etapa(E.vida_eventos);
     r.fauna.micro(q, fatos);

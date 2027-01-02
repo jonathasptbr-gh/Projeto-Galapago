@@ -126,6 +126,7 @@ export class Golpes {
     }
     if (this.curso || this.pausa > 0) return 'recusado: golpe em curso';
     if (!podeAgora) return 'recusado: ocupada';
+    if (!procura(toque) && this.ela?.corre) return 'recusado: correndo';
     this.curso = toque;
     this.t = 0;
     this.bateu = false;

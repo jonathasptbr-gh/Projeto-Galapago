@@ -11,11 +11,11 @@ const TINGE: Readonly<Partial<Record<Tom, number>>> = { olho: 0, brilho: 0, foci
 export const tinge = (tom: Tom): number => TINGE[tom] ?? 0.94;
 /**
  * A luz de quem está camuflado. Um fio claro no contorno: o bicho não o vê, e quem joga não se perde dele. No capim
- * (`capimDaTinta`), a face recebe a luz de cima, como a grama: de lado, a mesma cor sairia apagada; e o fio é da cor dele.
+ * (`capimDaTinta`), a face recebe a luz de cima, como a grama: de lado, a mesma cor sairia apagada; e o fio é a cor dele, mais clara.
  */
 export const LUZ_DO_CHAO = `float tintaFio = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0) * tintaAqui.w;
 float tintaCapim = capimDaTinta(diffuseColor.rgb);
-totalEmissiveRadiance += mix(mix(vec3(0.85), diffuseColor.rgb * 0.85, 0.3), diffuseColor.rgb * 0.9 + 0.01, tintaCapim) * uElCeu * tintaFio;
+totalEmissiveRadiance += mix(mix(vec3(0.85), diffuseColor.rgb * 0.85, 0.3), diffuseColor.rgb * 1.8 + 0.06, tintaCapim) * uElCeu * tintaFio;
 normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.7 * tintaAqui.w * tintaCapim));`;
 
 const N = CORES_DA_PALETA;

@@ -26,6 +26,7 @@ const PONTOS: readonly (readonly [number, number])[] = [[0, 0], ...[0.5, 1].flat
   const a = ((i + k / 2) / 5) * Math.PI * 2;
   return [Math.cos(a) * r, Math.sin(a) * r];
 }))];
+const MEIO: readonly (readonly [number, number])[] = [[0, 0]];
 const TINTA = SUPERFICIE.visual.tinta;
 /** O teste: a divisa de dois chãos se procura até esta distância (m), com o outro chão a esta (m) e diferente de verdade (OKLab). */
 const DIVISA_ATE_M = 30, DIVISA_M = 4, DIVISA_COR = 0.1, RAIO_DO_TESTE_M = 1;
@@ -35,15 +36,15 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
   let animal: Animal | null = null, desdeLido = 0;
   const em = { x: 0, z: 0 };
   /** Reescrito a cada ponto. */
-  const lugar: LugarDoChao = { capim: false, quente: 0, campina: 0, terra: 0, rocha: 0, mata: 0, campo: 0, laje: false, umidade: 0, lama: 0, areia: 0, folhas: 0, podre: 0, queimado: 0, neve: 0, agua: false };
+  const lugar: LugarDoChao = { capim: false, quente: 0, campina: 0, terra: 0, rocha: 0, mata: 0, campo: 0, nua: 0, laje: false, umidade: 0, lama: 0, areia: 0, folhas: 0, podre: 0, queimado: 0, neve: 0, agua: false };
 
   function ler(x: number, z: number): LugarDoChao | null {
     const m = jogo.chao.materia(x, z);
     if (!m) return null;
-    const { mapa, superficie } = jogo.janela, { grama } = jogo.cena, s = superficie.amostrar(x, z), piso = pisoDaMata(x, z, mapa.semente);
+    const { mapa, superficie } = jogo.janela, { grama } = jogo.cena, s = superficie.amostrar(x, z), nua = terraNua(x, z, mapa.semente), piso = pisoDaMata(x, z, mapa.semente);
     return Object.assign(lugar, {
-      capim: grama.coberto(x, z) && terraNua(x, z, mapa.semente) < 0.5 && !jogo.corte.rocado(x, z), quente: grama.quenteEm(x, z) ?? estiloQuente(x, z, CHAO_DO_JOGO), campina: estiloCampo(x, z),
-      terra: m.terra, rocha: m.rocha, mata: m.mata, campo: m.campo, laje: jogo.chao.lajes.topo(x, z) > m.y, umidade: m.umidade,
+      capim: grama.coberto(x, z) && nua < 0.5 && !jogo.corte.rocado(x, z), quente: grama.quenteEm(x, z) ?? estiloQuente(x, z, CHAO_DO_JOGO), campina: estiloCampo(x, z),
+      terra: m.terra, rocha: m.rocha, mata: m.mata, campo: m.campo, nua, laje: jogo.chao.lajes.topo(x, z) > m.y, umidade: m.umidade,
       lama: lamaNoPonto(superficie, jogo.cena.conteudoAtual?.chunks, x, z, mapa), areia: praiaNoPonto(x, z, mapa.semente),
       folhas: Math.max(piso === 'folhas' ? 1 : 0, s.serapilheira * m.copa), podre: folhasDoChaoAgora().podre,
       queimado: 1 - jogo.fogo.miuda(x, z), neve: m.neve, agua: m.agua,
@@ -59,8 +60,8 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
       tinta: misturarRgb([1, 1, 1], misturarRgb(TINTA.estacoes[de] as Rgb, TINTA.estacoes[para] as Rgb, t), TINTA.forca),
     };
   }
-  function chaoEmVolta(raio: number, de: Ponto = em): Paleta | null {
-    const capim = capimDeAgora(), cores = PONTOS.flatMap(([x, z]) => {
+  function chaoEmVolta(raio: number, de: Ponto = em, pontos = PONTOS): Paleta | null {
+    const capim = capimDeAgora(), cores = pontos.flatMap(([x, z]) => {
       const l = ler(de.x + x * raio, de.z + z * raio);
       return l ? coresDoChao(l, capim) : [];
     });
@@ -74,24 +75,28 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
     const c = mundo.celulaDe(chao.px(x, z));
     return mundo.dentro(c) && mundo.caminhoLivre(chao.px(x - 0.5, z), chao.px(x + 0.5, z), SUPERFICIE_DO_MUNDO);
   }
-  /** O `n`-ésimo lugar perto de `de` em que o chão muda de cor logo à frente, e para onde olhar. */
+  /** O `n`-ésimo lugar perto de `de` (dos que há, em roda) em que o chão muda de cor logo à frente, e para onde olhar. */
   function divisa(de: Ponto, n: number): { x: number; z: number; olha: Vec2 } | null {
     const achados: { x: number; z: number; olha: Vec2 }[] = [];
     for (let r = 2; r <= DIVISA_ATE_M; r += 2) for (let k = 0; k < r * 2; k++) {
       const a = (k / (r * 2)) * Math.PI * 2, x = de.x + Math.cos(a) * r, z = de.z + Math.sin(a) * r;
       if (achados.some((p) => Math.hypot(p.x - x, p.z - z) < DIVISA_M * 2) || !livre(x, z)) continue;
-      const aqui = chaoEmVolta(RAIO_DO_TESTE_M, { x, z });
-      for (let o = 0; aqui && o < 8; o++) {
+      // O meio dos dois primeiro: ler tudo em volta, só onde ele já muda.
+      const meio = chaoEmVolta(0, { x, z }, MEIO);
+      let aqui: Paleta | null = null;
+      for (let o = 0; meio && o < 8; o++) {
         const olha = { x: Math.cos((o * Math.PI) / 4), y: Math.sin((o * Math.PI) / 4) }, la = { x: x + olha.x * DIVISA_M, z: z + olha.y * DIVISA_M };
-        if (!livre(la.x, la.z) || !livre((x + la.x) / 2, (z + la.z) / 2)) continue;
+        const la0 = chaoEmVolta(0, la, MEIO);
+        if (!la0 || diferenca(meio, la0) < DIVISA_COR || !livre(la.x, la.z) || !livre((x + la.x) / 2, (z + la.z) / 2)) continue;
         const outro = chaoEmVolta(RAIO_DO_TESTE_M, la);
-        if (!outro || diferenca(aqui, outro) < DIVISA_COR) continue;
+        aqui ??= chaoEmVolta(RAIO_DO_TESTE_M, { x, z });
+        if (!aqui || !outro || diferenca(aqui, outro) < DIVISA_COR) continue;
         if (achados.length === n) return { x, z, olha };
         achados.push({ x, z, olha });
         break;
       }
     }
-    return achados.length ? divisa(de, n % achados.length) : null;
+    return achados.length ? achados[n % achados.length] : null;
   }
 
   const dados = (): DadosDaCamuflagem | undefined => jogo.criatura.medidas().camuflagem;
@@ -106,7 +111,7 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
         jogo.criatura.ator().tingir?.(dela.pelo);
       }
       if (!d) return;
-      const mexe = corpo.correndo() || corpo.foraDoChao() || eventos.some((e) => e.startsWith('golpe:acerto:'));
+      const mexe = corpo.correndo() || corpo.foraDoChao();
       const copia = eventos.includes('golpe:camufla') && !mexe;
       if (!copia && !dela.tingido && !dela.forca) return;
       jogo.chao.cena(corpo.pos, em);

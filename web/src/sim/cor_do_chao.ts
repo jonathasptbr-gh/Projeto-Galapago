@@ -1,7 +1,7 @@
 /**
  * A COR DO CHÃO num ponto, como ela está agora: o que o capim, a terra, a areia, a pedra, a folha, a lama e a neve de lá mostram,
- * na média de um palmo. É a versão de processador das contas dos shaders do chão (`terra_view`, `cor_grama`, `chao_view`), e tira
- * as cores dos mesmos lugares. Serve a quem precisa saber que cor há no lugar, não pintá-lo. Cores em luz linear. Lógica pura.
+ * na média de um palmo. É a versão de processador das contas dos shaders do chão (`terra_view`, `cor_grama`, `chao_view`), e as
+ * cores que os dois usam moram aqui. Serve a quem precisa saber que cor há no lugar, não pintá-lo. Cores em luz linear. Lógica pura.
  */
 import SUPERFICIE from '../../../dados/superficie.json';
 import { hexParaRgb01, misturarRgb, paraLinear, type Rgb } from './cor';
@@ -21,6 +21,17 @@ export const COR_PRAIA = '#b3a07a', COR_LEITO = '#9d9c8e';
 /** O chão de pedra da serra, quente e perto da terra: o cinza azulado, em mancha entre o capim, parecia água, e a tinta fria do gramado também. No escuro e no claro. */
 export const COR_DA_SERRA = ['#857f74', '#968c7c'] as const;
 
+/** O que a sombra do bosque faz ao capim, e a mancha larga do campo, na funda e na clara. */
+export const BOSQUE: Rgb = [0.42, 0.52, 0.4], CAMPINA: readonly [Rgb, Rgb] = [[0.72, 0.84, 1.05], [1.12, 1, 0.95]];
+/** O tom do cartão pintado, na média: a cor sem lâmina o desconta; e quanto a variação dos fios ainda a escurece. */
+export const LAMINA_FUNDO_TOM = 0.85, LAMINA_VARIA_TOM = 0.93;
+/** A altura da lâmina em que o piso do gramado tira a cor. */
+export const PISO_DO_GRAMADO = 0.3;
+/** A folha podre. */
+export const COR_PODRE: Rgb = [0.075, 0.043, 0.022];
+/** O chão escurece entre estas umidades, e a terra nua, além disso, fica destas partes da cor. */
+export const MOLHA: readonly [number, number] = [0.02, 0.35], TERRA_MOLHADA_X: Rgb = [0.64, 0.61, 0.6];
+
 /** O que há num ponto do chão. Tudo de 0 a 1, menos onde se diz. */
 export interface LugarDoChao {
   /** Coberto de capim. */
@@ -33,6 +44,8 @@ export interface LugarDoChao {
   rocha: number;
   mata: number;
   campo: number;
+  /** Quanto é terra nua de trilha ou de clareira. */
+  nua: number;
   /** Laje de pedra por cima. */
   laje: boolean;
   umidade: number;
@@ -68,19 +81,25 @@ const linear = (hex: string): Rgb => hexParaRgb01(hex).map(paraLinear) as Rgb;
 const terra = { campo: linear(TERRA.campo), mata: linear(TERRA.mata), fechada: linear(TERRA.fechada), rocha: linear(TERRA.rocha) };
 const MOLHADA = linear(COR_TERRA_MOLHADA), PRAIA = linear(COR_PRAIA), LEITO = linear(COR_LEITO), LAJE = linear(COR_LAJE), FENDA = linear(COR_LAJE_ESCURA);
 const SERRA = COR_DA_SERRA.map(linear) as [Rgb, Rgb];
-/** A folha caída, a podre e a cinza da queimada. */
-const FOLHA: readonly [Rgb, Rgb] = [linear('#8a5f33'), linear('#6d4a2a')], PODRE: Rgb = [0.075, 0.043, 0.022], CINZA = linear('#231f1c');
+/** A folha caída e a cinza da queimada, na média do que se vê: cada uma tem muitas cores. */
+const FOLHA: readonly [Rgb, Rgb] = [linear('#8a5f33'), linear('#6d4a2a')], CINZA = linear('#231f1c');
 const NEVE = SUPERFICIE.visual.neve.cor as Rgb, UMIDA = SUPERFICIE.visual.umidade;
-const SEM_TINTA: Rgb = [1, 1, 1], BOSQUE: Rgb = [0.42, 0.52, 0.4], CAMPINA: readonly [Rgb, Rgb] = [[0.72, 0.84, 1.05], [1.12, 1, 0.95]];
+const SEM_TINTA: Rgb = [1, 1, 1];
 
 const vezes = (a: Readonly<Rgb>, b: Readonly<Rgb>): Rgb => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
 
 /** O capim no ponto `altura` (0 a 1) da lâmina: a conta de `corMediaDaGrama`. */
-function corDoCapim(l: Readonly<LugarDoChao>, g: CapimDeAgora, altura: number): Rgb {
+export function corDoCapim(l: Readonly<LugarDoChao>, g: CapimDeAgora, altura: number): Rgb {
   const mancha = misturarRgb(SEM_TINTA, misturarRgb(g.fria, g.morna, Math.max(0, l.quente)), g.mancha);
   let cor = vezes(vezes(misturarRgb(g.a, g.b, 0.5), misturarRgb(SEM_TINTA, mancha, g.matiz)), misturarRgb(SEM_TINTA, BOSQUE, clamp01(-l.quente)));
   cor = vezes(cor, misturarRgb(mul(misturarRgb(SEM_TINTA, g.baseCor, g.matiz), g.baseTom), [g.pontaTom, g.pontaTom, g.pontaTom], altura));
-  return mul(vezes(cor, misturarRgb(CAMPINA[0], CAMPINA[1], l.campina)), 0.85 * (1 - 0.07 * g.variacao) * (1 - g.molhado * l.umidade));
+  return mul(vezes(cor, misturarRgb(CAMPINA[0], CAMPINA[1], l.campina)), LAMINA_FUNDO_TOM * (1 + (LAMINA_VARIA_TOM - 1) * g.variacao) * (1 - g.molhado * l.umidade));
+}
+
+/** O que a umidade tira da cor do chão sem capim. */
+export function doMolhado(umidade: number, nua: number): Rgb {
+  const q = smoothstep(MOLHA[0], MOLHA[1], umidade);
+  return vezes(misturarRgb(SEM_TINTA, UMIDA.cor as Rgb, q * UMIDA.forca), misturarRgb(SEM_TINTA, TERRA_MOLHADA_X, nua * q));
 }
 
 /** Sem capim: a terra do lugar, e o que a cobre. */
@@ -90,8 +109,7 @@ function corNua(l: Readonly<LugarDoChao>, g: CapimDeAgora): Rgb {
   cor = misturarRgb(misturarRgb(cor, terra.rocha, smoothstep(0.03, 0.35, l.rocha)), misturarRgb(SERRA[0], SERRA[1], 0.5), smoothstep(0.35, 0.75, l.rocha));
   cor = misturarRgb(cor, PRAIA, l.areia);
   cor = misturarRgb(cor, MOLHADA, smoothstep(0.1, 0.7, l.lama));
-  cor = vezes(cor, misturarRgb(SEM_TINTA, UMIDA.cor as Rgb, l.umidade * UMIDA.forca));
-  return vezes(cor, g.tinta);
+  return vezes(vezes(cor, doMolhado(l.umidade, l.nua)), g.tinta);
 }
 
 /** As cores que se veem no ponto: o escuro e o claro do que há ali (o pé e a ponta do capim, as duas folhas, a pedra e a fenda). */
@@ -99,11 +117,11 @@ export function coresDoChao(l: Readonly<LugarDoChao>, g: CapimDeAgora): [Rgb, Rg
   let duas: [Rgb, Rgb];
   if (l.agua) duas = [mul(LEITO, 0.45), mul(LEITO, 0.75)];
   else if (l.laje) duas = [misturarRgb(FENDA, LAJE, 0.45), LAJE];
-  else if (l.capim) duas = [corDoCapim(l, g, 0.3), corDoCapim(l, g, 0.85)];
+  else if (l.capim) duas = [corDoCapim(l, g, PISO_DO_GRAMADO), corDoCapim(l, g, 0.85)];
   else {
     const nua = corNua(l, g), quanto = smoothstep(0.25, 0.8, l.folhas);
     duas = [mul(nua, 0.86), mul(nua, 1.1)];
-    if (quanto > 0) duas = duas.map((c, i) => misturarRgb(c, misturarRgb(FOLHA[1 - i], PODRE, l.podre * 0.8), quanto * 0.75)) as [Rgb, Rgb];
+    if (quanto > 0) duas = duas.map((c, i) => misturarRgb(c, misturarRgb(FOLHA[1 - i], COR_PODRE, l.podre * 0.8), quanto * 0.75)) as [Rgb, Rgb];
   }
   if (l.agua) return duas;
   const neve = smoothstep(0, 0.35, l.neve);

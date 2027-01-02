@@ -727,7 +727,7 @@ export class CenarioVivo {
       }
       const dist = Math.hypot(s.x - j.x, s.z - j.z);
       if (s.estado === 'livre') {
-        const susto = (dist < percebeA(j, E.susto_m) && j.movendo) || dist < percebeA(j, 1.5) || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < percebeA(j, E.susto_micro_m));
+        const susto = (dist < percebeA(j, E.susto_m) && j.movendo) || dist < percebeA(j, 1.5) || fugindo.some((f) => Math.hypot(f.x - s.x, f.z - s.z) < E.susto_micro_m);
         if (susto) {
           this.fugirAoTronco(s);
           continue;
