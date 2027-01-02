@@ -11,7 +11,7 @@ export const SACODE_S = 0.6;
 const SACODE_RAD = 0.42, SACODE_VEZES = 3;
 /** Quantas gotas, e com que velocidade para fora e para cima (m/s). */
 const LIGA = { gotas: 34, lado_ms: [0.9, 1.9], sobe_ms: [1.8, 3.6] } as const;
-const DESLIGA = { gotas: 24, lado_ms: [1.6, 2.8], sobe_ms: [0.3, 1.2] } as const;
+const DESLIGA = { gotas: 24, lado_ms: [1.6, 2.8], sobe_ms: [0.9, 1.8] } as const;
 /** Quanto do passo dela as gotas levam: andando, a roda a acompanha e fica um pouco para trás. */
 const LEVA = 0.8;
 
