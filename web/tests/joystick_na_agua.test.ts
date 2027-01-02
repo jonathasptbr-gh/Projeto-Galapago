@@ -31,7 +31,7 @@ function noLago(semente: number) {
       origem: { x: mapa.origem[0], y: mapa.origem[1] }, mapa, agua: campoAguaDaJanela(mapa, aguaJson),
       mundo: mundoDaJanela(mapa, terrenosJson as never, { arvores: [] } as never), superficie: { fatorVelocidade: () => 1 },
     },
-    mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], pontes: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [],
+    mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], pontes: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [], elemento: { ativo: () => true, tomba: () => 0, alternar: () => {} },
   };
   const troncos: FormaCaida[] = [];
   Object.assign(j.cena, { pontes: () => troncos, colisoresCorpo: () => troncos.map((t) => colisorDaForma(t)) });
@@ -41,7 +41,7 @@ function noLago(semente: number) {
   Object.assign(j, { criatura });
   chao.passo(Q);
   let ms = 0;
-  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => ms, yaw: () => 0, emPe: () => false, mundo: SEM_ICONE });
+  const dedo = criarJoystick(criatura.comandos, gestosJson, { chao: (p) => ({ ...p }), animal: () => null, nela: () => false, sensibilidade: () => 1, agora: () => ms, yaw: () => 0, emPe: () => false, mundo: SEM_ICONE });
   const fundura = (p: Vec2): number => { const l = chao.local(p); return chao.fundura(l.x, l.y); };
   // Do centro do lago para oeste, o primeiro seco: dali ela vai para leste.
   const meio = v2((b.lagoX - mapa.origem[0]) * PX, (b.lagoZ - mapa.origem[1]) * PX);

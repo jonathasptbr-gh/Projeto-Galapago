@@ -15,9 +15,9 @@ Alvo é quem cumpre `AlvoDeGolpe` (`sim/alvos.ts`).
 
 - **Um toque golpeia:** no que está a até `mira_m` do ponto tocado; sem nada ali, no mais perto à frente, dentro do leque. Ela se vira para ele, sem largar o caminho. Só anda até a pedra e o que não leva andando; o bisão investe até a testa encostar. Sem nada ao alcance, morde o ar.
 - **Alcança só o mesmo chão:** nem por cima ou por baixo do paredão (o barranco até `DEGRAU_M` não barra, nem a ladeira que se anda, até `LADEIRA_M` de desnível), nem por trás de árvore ou pedra alta (`BOCA_PASSA_M`). Vale para os três golpes.
-- **Com algo na boca,** outro toque solta. Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
+- **Com algo na boca,** outro toque solta, fora dela (nela é o [elemento](elemento.md#o-toque-nela)). Golpe levado, troca de animal e TELEPORTE também soltam. Ela não come nem derruba ninguém enquanto segura, nem come no meio da mordida.
 - **O peso** (`carrega`, em partes do peso dela, o `kg` de `corpos.json`): até `livre` ela corre e pula, pouco mais devagar; acima disso só anda (a corrida acaba), vira devagar e não pula nem sozinha; acima de `leva` (a pedra, de `ergue`), [arrasta de costas](#o-que-se-arrasta-de-costas); acima de `maximo`, [puxa sem levar](#o-pesado-demais).
-- **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
+- **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele ([elemento](elemento.md)) só espanta os bichos no pouso.
 - **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba: [desvia](desvio.md) (operador).
 - **Bisão:** a [cabeçada](forca.md#cabeçada-e-patas-firmes) joga o que a testa toca, e correndo ele derruba.
 - **Cobra e garça** ainda não golpeiam: o toque não faz nada.

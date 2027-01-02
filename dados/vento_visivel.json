@@ -18,6 +18,7 @@
  "graos": {
   "vida_max": 4,
   "gota": {"max": 60, "punhado": [2, 4], "leva": [0.4, 0.9], "abre": 0.25, "sobe_ms": [1.2, 2.4], "gravidade": 7, "tamanho": [0.03, 0.065], "alfa": 0.8, "cor": [0.86, 0.96, 1]},
+  "do_corpo": {"max": 72, "tamanho": [0.07, 0.15], "alfa": 1, "cor": [0.42, 0.8, 1.5]},
   "pedrinha": {"max": 40, "parte": 0.5, "leva": [0.35, 0.7], "abre": 0.3, "salto_ms": [0.5, 1.1], "gravidade": 9, "tamanho": [0.05, 0.09], "quica": 0.55, "para_ms": 0.25, "repouso_s": 0.7, "reler_chao": 0.1, "degrau": 0.35, "giro": 6, "cor": [0.36, 0.33, 0.29]}
  },
  "soltas": {

@@ -40,6 +40,7 @@ export class AtorLobo implements Ator {
     return comprimento && escalaNascenca ? comprimento * (root.scale.x / escalaNascenca) : 0;
   }
 
+  espinha(): number { return this.comprimento(); }
   adiante(): number { return this.comprimento() / 2; }
 
   recomecar(): void {

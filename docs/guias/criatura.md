@@ -6,6 +6,7 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 |---|---|
 | câmera e caminho desenhado | [câmera](camera.md) |
 | golpes do corpo | [golpes](golpes.md) |
+| água e vento dela, e o toque que os desliga | [elemento](elemento.md) |
 | bichos, e o corpo de cada animal | [fauna](fauna.md#o-corpo-de-cada-animal) |
 | modelo do lobo, pelo e som | [arte](arte.md) |
 | neve e lama | [clima](clima.md#superfície-do-chão) |
@@ -23,7 +24,7 @@ O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo d
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o joystick, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
 - **Andar:** `dirigir` (na direção, sem rota, a trote ou na marcha `livre`, no quanto do trote que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
-- **Agir:** `correr`, `pararDeCorrer`, `pular` (o bote), `golpear`, `atirar`, `segundoToque` (a cratera, no tiro já solto), a mira do tiro (`mirar`, `dispararNaMira`, `largarMira`) e `interromper` (corta a corrida, sem embalo).
+- **Agir:** `correr`, `pararDeCorrer`, `pular` (o bote), `golpear`, `alternarElemento`, `atirar`, `segundoToque` (a cratera, no tiro já solto), a mira do tiro (`mirar`, `dispararNaMira`, `largarMira`) e `interromper` (corta a corrida, sem embalo).
 - **Mexer no mundo:** `interagir` (o que fazer, hoje só comer, com o ponto do alvo) e `desistir` (largar antes de acabar). O corpo larga o caminho, vira-se, chega ao alvo e avisa `fez:comer` no fim; andar, pular ou levar golpe interrompe.
 - **Ela nunca anda sozinha** (operador): sem comando, fica onde está, por quanto tempo for. **Correr é de quem anda:** parada, ou com pouco caminho pela frente (`temRumo`), o pedido é recusado.
 - **Trocar de comando não dá tranco:** a direção e o caminho novos partem da velocidade em que ela está (`_vel`, `_rampaDe`).
@@ -44,7 +45,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | gesto | o que faz |
 |---|---|
 | arrastar um dedo | desenha o caminho no chão, desde o toque |
-| um toque | o [golpe do corpo](golpes.md) |
+| um toque | o [golpe do corpo](golpes.md); nela, liga e desliga o [elemento](elemento.md#o-toque-nela) |
 | um toque, com o TIRO ligado em ⚙ | no meio de um traço, o [tiro](#toque-tiro-e-bote); outro, com ele solto, a cratera |
 | dois toques | bote; o bisão, só em movimento: parado, [firma as patas](forca.md#cabeçada-e-patas-firmes) |
 | segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
@@ -59,7 +60,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
   - Vale também para o que acabou de desenhar e parou ali por `segurar_min_ms`, sem levantar (`segurarNoFim`). Sem ícone, o traço segue aberto: mexer o dedo o alonga. A corrida já em curso não vira interação: vai até o fim.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
 - **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`). **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
-- **O chão freia:** neve funda, lama e vau tiram velocidade; na corrida, a água não.
+- **O chão freia:** neve funda, lama e vau tiram velocidade; na corrida com o [elemento](elemento.md), a água não.
 - **Sensibilidade** (⚙ › CONTROLE E CÂMERA; operador): cada controle guarda a sua, e o slider é a do que está em uso. A do caminho (`galapago-sens-traco`) multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. Não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
 - **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, bichos, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
@@ -92,7 +93,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
-- **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **F** golpeia. **Shift** andando corre. Se a corrida para com ele apertado, volta assim que puder.
+- **E** segurada faz o do [ícone](#segurar-é-o-mundo). **Espaço** dá o bote. **F** golpeia. **Q** liga e desliga o [elemento](elemento.md). **Shift** andando corre. Se a corrida para com ele apertado, volta assim que puder.
 - **No teclado não há contorno, travessia nem pulo automático** de obstáculo ou degrau (no [joystick](#joystick-invisível), sim); só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correndo, o lobo [se desvia](desvio.md) como sempre; quem não se desvia balança a árvore e solta fruto, sem parar.
 - **Botão direito** arrastando gira a câmera; o **esquerdo** no canvas não faz nada, nem rota nem toque. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
@@ -134,7 +135,7 @@ O outro jeito de jogar com os dedos (operador; CONTROLE, em ⚙, `galapago-contr
 - **Virada rápida** (operador, `recuo_mm` e `mm_s`): o dedo que volta depressa, reto e contra o rumo troca o lado na hora, no passo em que vinha; devagar, só reduz. De lado o rumo vira aos poucos: ali, gesto curto é pouco ângulo. A hora é a dos eventos; curva, tremor e escorregão curto ao sair, não.
 - **Segundo dedo, com o primeiro andando:** um toque e dois toques fazem o de sempre; segurar corre até soltar; deslizar [gira a câmera](camera.md#câmera). O que ele faz se decide uma vez: quem já corre e desliza não gira, e quem já gira e para não corre.
 - **Quem sai primeiro:** se é o primeiro, ela para, e volta a correr com o dedo novo enquanto o outro segura. O terceiro dedo não faz nada. Dois dedos juntos, antes de ela andar, giram ou dão zoom.
-- **Um toque** [golpeia](golpes.md) o que está à frente dela. Com o tiro ligado em ⚙, começa a carga, e ele sai para a frente dela no tempo de sempre, também com ela parada. O segundo dedo que segura só corre depois dele.
+- **Um toque** [golpeia](golpes.md) o que está à frente dela; nela, muda o [elemento](elemento.md#o-toque-nela). Com o tiro ligado em ⚙, começa a carga, e ele sai para a frente dela no tempo de sempre, também com ela parada. O segundo dedo que segura só corre depois dele.
 - **Mira** (operador): o dedo que começa a arrastar com o tiro carregando, qualquer dos dois, leva um marcador no chão, em vez de andar ou girar a câmera. A carga o espera, e o tiro sai ao soltar e cai nele (no ar, ao pousar).
   - O marcador parte dela e anda como o traço do caminho, vezes o `ganho`, até o alcance do tiro. É ponto do chão, guardado no corpo (`Corpo.mira`): câmera que gira e troca de janela não o arrastam.
   - Arrastar logo depois do toque já mira: não há duplo a esperar (`Gestos.adiantar`). Dedo parado não segura a carga; passado o disparo, ele anda, corre ou gira. Mira interrompida desfaz o tiro.
@@ -166,24 +167,20 @@ Dados: `interagir.json`
 
 Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 
-**O toque não anda.** Andar é só pelo traço, pelo joystick ou pelo teclado. Um toque é o [golpe do corpo](golpes.md). Com o tiro ligado em ⚙ (`tiroNoToque`), é dele: no caminho, só no meio de um traço e fora dela (`toqueAtira`), ou com o tiro já solto.
+**O toque não anda.** Andar é só pelo traço, pelo joystick ou pelo teclado. Um toque é o [golpe do corpo](golpes.md) e, nela, o [elemento](elemento.md#o-toque-nela). Com o tiro ligado em ⚙ (`tiroNoToque`), é dele: no caminho, só no meio de um traço e fora dela (`toqueAtira`), ou com o tiro já solto.
 
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo.
-- **O toque nela é no desenho dela:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.
+- **O tiro não sai do toque junto dela:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.
 - **Mira do tiro:** o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); sem traço, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
 - **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. O traço novo a desfaz. Acende fogo onde cai, só em célula com combustível e seca.
 - **Segundo toque** (operador): do disparo até o tiro recarregar (`tiro_recarga_s`), um toque em qualquer lugar da tela o acaba onde ele está, ou onde caiu, e ali abre a [cratera](mundo.md#edições-do-relevo-e-save), uma por tiro.
   Vale onde ele está quando o toque se decide, passada a janela do duplo. Dois toques seguidos seguem sendo o bote.
-- **Água na corrida e vento no bote** (operador): sempre, até as habilidades de água e de vento.
-  - Correndo no seco, ela deixa um rastro de água (`rastroDeAgua`), que seca em poucos segundos (mais, onde ela passa de novo), apaga o fogo só onde passa e espanta os bichos. A poça dele não a ergue do chão nem a leva parede acima (`LAMINA_CORRENDO`, no [chão](../../web/src/sistemas/chao.ts)).
-  - Correndo na água, vai por cima dela (`correSobreAgua`), sem perder velocidade. Ao parar, também para atirar ou barrada, cai nela e segue a vau ou a nado.
-  - Todo bote solta o [sopro](clima.md#sopro-do-bote-e-do-pulo) e [corta](arvores.md#corte-e-queda) por onde voa. O aviso (`bote:on`) sai no primeiro passo do voo, quando o pouso já está escolhido.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo. Do pouso ao próximo há uma pausa (`pausa_s`; operador): o que se pede no ar ou nela se perde, e andar, correr e golpear seguem. Só no ar de um pulo automático o pedido espera o pouso (`buffer_s`).
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima. Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto. A falésia e a altura se conferem na decolagem (`Mundo.alvoDoBote`): contra o paredão, o voo já vai ao pé dele.
 - **Levar golpe** (`levarGolpe`, `invencivel_s`): nada no mundo ainda bate nela. Um golpe pararia a corrida, soltaria o que ela segura e a derrubaria da pedra da travessia, para o lado em que bateu (`ponte:cai`).
 
-**Conferir:** testes `toque_atira_e_bote.test.ts`, `pausa_do_pulo.test.ts`, `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts`, `camera_lenta_golpe.test.ts` e `corre_na_agua.test.ts`.
+**Conferir:** testes `toque_atira_e_bote.test.ts`, `pausa_do_pulo.test.ts`, `bote_no_caminho.test.ts`, `bote_no_paredao.test.ts`, `camera_lenta_golpe.test.ts`.
 
 **Armadilhas:**
 

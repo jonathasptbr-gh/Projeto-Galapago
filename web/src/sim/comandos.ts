@@ -20,6 +20,8 @@ export interface Comandado {
   alvos: readonly Alvo[];
   /** Um ponto da janela (px) em metros de mundo; sem ela, o golpe não sabe o que o dedo apontou. */
   naCena?(p: Vec2): { x: number; z: number };
+  /** O elemento dela; sem ele, não há o que ligar. */
+  elemento?: { alternar(): void };
 }
 
 /** O que quem pede pode perguntar ao corpo. */
@@ -58,6 +60,8 @@ export interface Comandos {
   pular(): string;
   /** O golpe do corpo, no que está no `ponto` (px) ou no mais perto à frente dela; com algo na boca, ela o solta. */
   golpear(ponto: Vec2 | null): string;
+  /** Liga ou desliga o elemento dela. */
+  alternarElemento(): string;
   /** O tiro, no ponto. */
   atirar(destino: Vec2): string;
   /** O marcador do tiro vai ao ponto (px), até onde ele alcança, e a carga espera o `dispararNaMira`. */
@@ -122,6 +126,11 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     golpear(ponto) {
       const q = quem();
       return q ? q.corpo.golpear((ponto && q.naCena?.(ponto)) ?? null) : SEM_CORPO;
+    },
+    alternarElemento() {
+      const elemento = quem()?.elemento;
+      elemento?.alternar();
+      return elemento ? 'ok' : 'recusado: sem elemento';
     },
     atirar: (destino) => pedir('tiro', { destino }),
     mirar: (ponto) => quem()?.corpo.mirar(ponto) ?? SEM_CORPO,

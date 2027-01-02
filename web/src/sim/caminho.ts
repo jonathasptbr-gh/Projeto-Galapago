@@ -16,8 +16,10 @@ import type { Vec2 } from './vec';
 export interface LeituraDoCaminho {
   /** O chão sob o ponto da tela, ou `null` quando ele não projeta no chão (acima do horizonte). */
   chao(tela: Vec2): Vec2 | null;
-  /** Ela, como o dedo a acerta agora. */
+  /** Ela, como o tiro a poupa: a folga é larga. */
   animal(): Tocavel | null;
+  /** O ponto da tela está em cima do corpo dela, e não do bicho ao lado (`tocaNela`)? */
+  nela(tela: Vec2): boolean;
   /** A SENSIBILIDADE que o jogador escolheu para este jeito de jogar. */
   sensibilidade(): number;
   /** ms, o mesmo relógio dos gestos. */
@@ -47,6 +49,8 @@ interface ToqueSolto {
   destino: Vec2 | null;
   /** O tiro dela já tinha saído: é o segundo toque. */
   segundo: boolean;
+  /** O dedo estava em cima dela. */
+  nela: boolean;
   t: number;
 }
 /** O retrato vale até isto (ms). */
@@ -147,18 +151,19 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     return pontos;
   }
 
-  const retrato = (ponto: Vec2 | null): ToqueSolto => {
+  const retrato = (ponto: Vec2 | null, tela: Vec2): ToqueSolto => {
     const corpo = comandos.corpo();
-    return { ponto, animal: le.animal(), destino: corpo?.destinoDoTraco() ?? null, segundo: corpo?.tiroSolto() ?? false, t: le.agora() };
+    return { ponto, animal: le.animal(), destino: corpo?.destinoDoTraco() ?? null, segundo: corpo?.tiroSolto() ?? false, nela: le.nela(tela), t: le.agora() };
   };
-  /** O TOQUE: o golpe do corpo, no que está sob o dedo. Com o tiro ligado, no meio de um traço, atira para o destino dele; nela e no vazio, nada. Com o tiro já solto, em qualquer lugar, abre a cratera nele. */
-  function tocar(noChao: Vec2 | null): void {
+  /** O TOQUE: nela, liga e desliga o elemento; fora dela, o golpe do corpo, no que está sob o dedo. Com o tiro ligado, no meio de um traço, atira para o destino dele; nela e no vazio, nada. Com o tiro já solto, em qualquer lugar, abre a cratera nele. */
+  function tocar(noChao: Vec2 | null, tela: Vec2): void {
     // o retrato do instante em que o dedo saiu, senão o de agora
     const solto = toqueSolto && le.agora() - toqueSolto.t < RETRATO_MS ? toqueSolto : null;
     toqueSolto = null;
-    const { ponto, animal, destino, segundo } = solto ?? retrato(noChao);
-    if (!comandos.corpo()?.tiroNoToque) comandos.golpear(ponto);
-    else if (segundo) comandos.segundoToque();
+    const { ponto, animal, destino, segundo, nela } = solto ?? retrato(noChao, tela), atira = comandos.corpo()?.tiroNoToque;
+    if (atira && segundo) comandos.segundoToque();
+    else if (nela) comandos.alternarElemento();
+    else if (!atira) comandos.golpear(ponto);
     else if (toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino)) comandos.atirar(destino);
   }
 
@@ -168,7 +173,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
         comandos.concluirTraco(lerTraco(), !pedido);
         pedido = false;
       } else if (ev.gesto === 'toque') {
-        tocar(ev.pontos.map((p) => le.chao(p)).filter((p) => p !== null).at(-1) ?? null);
+        tocar(ev.pontos.map((p) => le.chao(p)).filter((p) => p !== null).at(-1) ?? null, ev.fim);
       } else {
         const acao = acaoDoGesto(ev.gesto, cfg.mapa);
         if (acao && Object.hasOwn(pedir, acao)) pedir[acao]();
@@ -224,7 +229,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       // o toque anterior, vencido, sai com o retrato dele (o de baixo o trocaria); o segurar não nasce na subida
       tratar(gestos.tick(t, true));
       if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
-        toqueSolto = retrato(le.chao(sob));
+        toqueSolto = retrato(le.chao(sob), sob);
       }
       tratar(gestos.soltar(dedo, p, t));
       if (!gestos.ativo()) soltarOMundo();

@@ -30,13 +30,14 @@ function montar(mapa: ReturnType<typeof gerarJanela>) {
       mundo: mundoDaJanela(mapa, terrenosJson as never, { arvores: [] } as never), superficie: { fatorVelocidade: () => 1 },
     },
     mudancas: { edicoes: [] }, avisar: { lajes: () => {} }, cena: { caidas: () => [], pontes: () => [], colisoresCorpo: () => [] }, montanha: { fatorPasso: () => 1 }, alvos: [],
+    elemento: { ligado: true, ativo(): boolean { return this.ligado; }, tomba: () => 0, alternar(): void { this.ligado = !this.ligado; } },
   };
   const jogo = j as unknown as Jogo, chao = criarChao(jogo);
   Object.assign(j, { chao });
   const criatura = criarCriatura(jogo);
   Object.assign(j, { criatura });
   chao.passo(Q);
-  return { ...j.janela, chao, criatura };
+  return { ...j.janela, chao, criatura, elemento: j.elemento };
 }
 type Cena = ReturnType<typeof montar>;
 /** Ela segue a rota correndo; `antes` roda antes de cada quadro. Devolve os segundos até a rota acabar (`Infinity`: não acabou). */
@@ -107,6 +108,27 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
     expect(naAgua).toBeGreaterThan(10);
     expect(devagar).toBeGreaterThan(direto + 0.5);
     expect(Math.hypot(solta.criatura.corpo.pos.x - fim.x, solta.criatura.corpo.pos.y - fim.y)).toBeLessThan(PX);
+  });
+
+  it('sem o elemento, ela corre dentro da água, no ritmo do vau e do nado, e sai do outro lado; desligado no meio, afunda ali e segue', () => {
+    const ligada = lago(), { rota, meio } = peloLago(ligada), fim = rota[rota.length - 1], direto = correr(ligada, rota, () => {});
+    for (const desde of [-Infinity, meio]) {
+      const cena = lago();
+      let naAgua = 0;
+      const s = correr(cena, rota, () => {
+        const { corpo, comandos } = cena.criatura;
+        if (corpo.pos.x >= desde && cena.elemento.ligado) expect(comandos.alternarElemento()).toBe('ok');
+        const a = apoio(cena);
+        if (cena.elemento.ligado || !a.funda) return;
+        expect(cena.criatura.correSobreAgua()).toBe(false);
+        expect(a.y).toBeCloseTo(Math.max(a.leito, a.lamina - nadoDe(1)), 6);
+        if (corpo.correndo()) naAgua++;
+      });
+      expect(naAgua, `desde ${desde}`).toBeGreaterThan(10);
+      expect(s).toBeGreaterThan(direto + 0.2);
+      expect(s).toBeLessThan(25);
+      expect(Math.hypot(cena.criatura.corpo.pos.x - fim.x, cena.criatura.corpo.pos.y - fim.y)).toBeLessThan(PX);
+    }
   });
 
   it('o tiro no meio do lago a faz cair na água enquanto ela para, e depois ela segue por cima', () => {

@@ -8,7 +8,7 @@ import { ArVentoView, paletaLinear } from '../ar_vento_view';
 import { lerEstilo } from '../estilo';
 import { folhasDoChaoAgora } from '../folhas_chao_view';
 import { DO_BAQUE, FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from '../sim/ar_vento';
-import { sortearBaque, sortearTombo } from '../sim/baque';
+import { sortearBaque, sortearTombo, type Salto } from '../sim/baque';
 import type { VisitaCaido } from '../sim/golpeado';
 import { Rng } from '../sim/rng';
 import type { EstadoTempo } from '../sim/tempo';
@@ -48,12 +48,13 @@ export function criarNoAr(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'cena' | 'chao
     tela({ modo }): void {
       simples = modo === 'artistico';
     },
-    passo({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>, vento: VentoDoQuadro): void {
+    passo({ dt }: Quadro, { posicaoEstacao }: Readonly<EstadoTempo>, vento: VentoDoQuadro, gotas: readonly Salto[]): void {
       const foco = jogo.camera.rig.focus;
       view.levantado.atualizar({ dt, foco, vento, simples }, chao);
       view.anel.atualizar({ dt, sopro: vento.sopro, peca }, chao, altura);
       view.soltas.atualizar({ dt, foco, vento, posicaoEstacao, simples, lugar, ...jogo.flora.queda() }, chao, altura);
       view.poeira.passo(dt);
+      view.levantado.largar('doCorpo', gotas);
       jogo.fauna.caidos(tombou);
       for (const b of jogo.corte.baques()) {
         const sai = sortearBaque(b, sorteio, chao, altura, simples ? 0.5 : 1);

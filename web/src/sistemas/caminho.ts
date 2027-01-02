@@ -11,10 +11,10 @@ import { AlturaDaRota } from '../sim/altura_da_rota';
 import { criarCaminho as criarGesto, type Gesto, type LeituraDoCaminho } from '../sim/caminho';
 import { sensibilidadeTraco } from '../sim/gestos';
 import { criarJoystick, type LeituraDoJoystick } from '../sim/joystick';
-import { FOLGA_TOQUE_PX, pontoVisto, type Tocavel } from '../sim/toque';
+import { FOLGA_TOQUE_PX, pontoVisto, tocaNela, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
-import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+import type { FaceDoCaminho, Jogo, Ponto, Quadro, Sistema, VistaDela } from './tipos';
 
 /** A SENSIBILIDADE de cada controle. */
 const CHAVE_SENSIBILIDADE = 'galapago-sens-traco', CHAVE_SENSIBILIDADE_JOYSTICK = 'galapago-sens-joystick';
@@ -22,8 +22,11 @@ const CHAVE_SENSIBILIDADE = 'galapago-sens-traco', CHAVE_SENSIBILIDADE_JOYSTICK 
 const CHAVE_CONTROLE = 'galapago-controle';
 /** O raio (px da sim) do toque nela. */
 const RAIO_DELA = 12;
+/** A meia grossura do corpo na tela, em partes da altura em que o dedo o toca, e até onde (m) se procura o bicho que o dedo queria. */
+const GROSSO = 0.8, VIZINHO_M = 4;
+const semBarra = (): boolean => false;
 
-export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'criatura' | 'interacao' | 'alvos'>) {
+export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 'chao' | 'camera' | 'criatura' | 'interacao' | 'alvos' | 'fauna'>) {
   /** Nasce com a cena: o dedo na tela de carregar não é gesto. */
   let gesto: Gesto | null = null;
   let joystick = lerPreferencia(CHAVE_CONTROLE) === 'joystick';
@@ -64,10 +67,38 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
     // Voando, o pé não está no chão: só vale onde ela se vê.
     return voa === null ? { pos, visto, raio: r } : { pos: visto, raio: r };
   }
+  const naTela = new THREE.Vector3();
+  function projetar(x: number, y: number, z: number): Vec2 {
+    naTela.set(x, y, z).project(jogo.camera.rig.camera);
+    return { x: ((naTela.x + 1) / 2) * tela.width, y: ((1 - naTela.y) / 2) * tela.height };
+  }
+  /** Quantos px de tela vale 1 m ali. */
+  function escala(x: number, y: number, z: number): number {
+    const { yaw } = jogo.camera.rig, a = projetar(x, y, z), b = projetar(x + Math.cos(yaw), y, z - Math.sin(yaw));
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  /** O dedo está em cima dela, como o último quadro a mostrou? */
+  function nela(dedo: Vec2): boolean {
+    const ator = jogo.criatura.ator(), { corpo } = jogo.criatura, { x, y: raiz, z } = ator.root.position, { toque_m } = jogo.criatura.medidas(), y = raiz + ator.foot + toque_m;
+    const ate = ator.adiante(), l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, deita = ator.deitado?.() ?? [], grosso = toque_m * GROSSO;
+    /** O ponto a `d` m à frente dela e `lado` m ao lado. */
+    const em = (d: number, lado = 0): Ponto => ({ x: x + (corpo.olhar.x * d - corpo.olhar.y * lado) / l, z: z + (corpo.olhar.y * d + corpo.olhar.x * lado) / l });
+    // Da cabeça à cauda, menos a grossura, que já arredonda as pontas; o corpo comprido, por onde ele se curva; voando, também de asa a asa.
+    const linha = [em(Math.max(0, ate - grosso)), ...(deita.length > 1 ? deita : [em(Math.min(0, ate - ator.espinha() + grosso))])];
+    if (corpo.voando()) for (const lado of [0, 1, -1]) linha.push(em(0, lado * Math.max(0, ator.comprimento() / 2 - grosso)));
+    let vizinho = Infinity;
+    jogo.fauna.alvos(x, z, VIZINHO_M, semBarra, (a) => {
+      if (a.miudo) return;
+      const alto = (a.y ?? jogo.chao.comLaje(a.pos.x, a.pos.y)) + a.alto + a.raio, visto = projetar(a.pos.x, alto, a.pos.y);
+      vizinho = Math.min(vizinho, Math.hypot(visto.x - dedo.x, visto.y - dedo.y) - a.raio * escala(a.pos.x, alto, a.pos.y));
+    });
+    return tocaNela(dedo, { linha: linha.map((p) => projetar(p.x, y, p.z)), meia: grosso * escala(x, y, z) }, vizinho);
+  }
   const le: LeituraDoCaminho & LeituraDoJoystick = {
     chao: mundoDeTela,
     // O toque nela não atira, mesmo com caminho.
     animal: () => vistoEm({ ...jogo.criatura.corpo.pos }, RAIO_DELA),
+    nela,
     sensibilidade,
     agora: () => performance.now(),
     tracoNovo: () => jogo.camera.tracoNovo(),

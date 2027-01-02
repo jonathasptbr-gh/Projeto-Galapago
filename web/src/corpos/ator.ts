@@ -59,6 +59,8 @@ export interface Ator {
   readonly meio?: THREE.Object3D;
   /** O comprimento do corpo agora (m). */
   comprimento(): number;
+  /** Da cabeça à cauda (m): o de quem tem asa não conta a envergadura. */
+  espinha(): number;
   /** Quanto do corpo vai à frente do ponto do jogo (m). */
   adiante(): number;
   /** Ele volta a ser o de agora: nada do que fazia antes de sair conta. */

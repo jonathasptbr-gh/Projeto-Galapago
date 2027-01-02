@@ -30,13 +30,14 @@ const G = dados.graos;
 export const MAX_FIOS = P.max;
 /** Pontos por fio, da cabeça (0) ao rabo. */
 export const PONTOS_FIO = 6;
-type TipoGrao = 'gota' | 'pedrinha' | 'graveto';
+/** `doCorpo`: a gota do sinal do elemento, maior e azulada, para se ler de longe sobre o pelo branco e o capim. */
+type TipoGrao = 'gota' | 'doCorpo' | 'pedrinha' | 'graveto';
 const V = corteJson.baque.gravetos;
 /** O que cada grão tem de seu. */
 const DO_TIPO = {
-  gota: { ...G.gota, alfa: G.gota.alfa, repouso_s: 0 }, pedrinha: { ...G.pedrinha, alfa: 1 }, graveto: { ...V, max: 2 * V.teto, gravidade: G.pedrinha.gravidade, alfa: 1 },
+  gota: { ...G.gota, alfa: G.gota.alfa, repouso_s: 0 }, doCorpo: { ...G.gota, ...G.do_corpo, repouso_s: 0 }, pedrinha: { ...G.pedrinha, alfa: 1 }, graveto: { ...V, max: 2 * V.teto, gravidade: G.pedrinha.gravidade, alfa: 1 },
 } as const satisfies Record<TipoGrao, { max: number; tamanho: readonly number[]; gravidade: number; alfa: number; repouso_s: number; cor: readonly number[] }>;
-export const MAX_GRAOS = DO_TIPO.gota.max + DO_TIPO.pedrinha.max + DO_TIPO.graveto.max;
+export const MAX_GRAOS = DO_TIPO.gota.max + DO_TIPO.doCorpo.max + DO_TIPO.pedrinha.max + DO_TIPO.graveto.max;
 
 interface Fio {
   x: number; z: number; dx: number; dz: number;
@@ -74,16 +75,16 @@ export class Levantado {
     this.rng = new Rng(semente);
   }
 
-  get quantos(): { fios: number; gotas: number; pedrinhas: number; gravetos: number } {
-    return { fios: this.fios.length, gotas: this.quantosGraos('gota'), pedrinhas: this.quantosGraos('pedrinha'), gravetos: this.quantosGraos('graveto') };
+  get quantos(): { fios: number; gotas: number; doCorpo: number; pedrinhas: number; gravetos: number } {
+    return { fios: this.fios.length, gotas: this.quantosGraos('gota'), doCorpo: this.quantosGraos('doCorpo'), pedrinhas: this.quantosGraos('pedrinha'), gravetos: this.quantosGraos('graveto') };
   }
 
   private quantosGraos(tipo: TipoGrao): number {
     return this.graos.reduce((n, g) => n + (g.tipo === tipo ? 1 : 0), 0);
   }
 
-  /** O que saltou do baque de uma árvore (`sim/baque`). */
-  largar(tipo: 'graveto' | 'gota', saltos: readonly Salto[]): void {
+  /** O que saltou do baque de uma árvore (`sim/baque`) ou do corpo dela (`sim/elemento`). */
+  largar(tipo: 'graveto' | 'gota' | 'doCorpo', saltos: readonly Salto[]): void {
     for (const s of saltos) this.por(tipo, s.x, s.y, s.z, s.vx, s.vy, s.vz, s.chao);
   }
 
@@ -175,7 +176,7 @@ export class Levantado {
   private andar(dt: number, chao: LeChao): void {
     const D = G.pedrinha;
     for (let i = this.graos.length - 1; i >= 0; i--) {
-      const g = this.graos[i], gota = g.tipo === 'gota';
+      const g = this.graos[i], gota = g.tipo === 'gota' || g.tipo === 'doCorpo';
       g.idade += dt;
       if (g.parou >= 0) g.parou += dt;
       else {
@@ -251,7 +252,7 @@ export class Levantado {
       cor[n * 4 + 3] = alfa * (g.parou > 0 ? 1 - smoothstep(0.4, 1, g.parou / repouso_s) : 1);
       forma[n * 3] = g.tam;
       forma[n * 3 + 1] = g.giro;
-      forma[n * 3 + 2] = MODO_PECA[g.tipo];
+      forma[n * 3 + 2] = MODO_PECA[g.tipo === 'doCorpo' ? 'gota' : g.tipo];
     });
     return this.graos.length;
   }
