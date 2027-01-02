@@ -26,7 +26,10 @@ Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chã
 
 - **Bisão** (só empurra) e **lobo** (agarra): [força](../guias/forca.md), [golpes](../guias/golpes.md) e [pedra](../guias/pedras.md).
 - **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
-- **Cobra:** não arrasta nem empurra. Com um toque se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
+- **Cobra:** não arrasta nem empurra. Um toque a enrola, e outro, ou andar, a solta. O que está perto decide, nesta ordem:
+  - **alvo:** ela o agarra e imobiliza; nem a correnteza nem o vento levam o que ela prende;
+  - **árvore, sem alvo ao alcance:** enrosca-se e sobe; outro toque a desce. O bote, de cima, cai no animal mais próximo;
+  - **nada:** só se enrola e fica pronta. O bote dado assim alcança mais.
 
 ### O bisão é pesado (decidido pelo operador)
 
