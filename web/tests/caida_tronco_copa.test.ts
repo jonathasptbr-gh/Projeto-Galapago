@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
 import {
-  COVA, PRATO, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
+  COVA, PRATO, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira, pesDaTouceira,
   cartoesDaTouceira, recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
   centrosDosVertices,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
 import { RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
 import { deitarCopa } from '../src/sim/copa_deitada';
-import { copaCaidaDoTronco, faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
+import { criarSistemaGrama } from '../src/grama_view';
+import { troncosNoChao } from '../src/sim/corte';
+import { copaCaidaDoTronco, faixaYDaMalha, planejarFlora, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { estilizarLote, instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -285,6 +287,24 @@ describe('a touceira com grama do jogo e a cova', () => {
       expect((t.y - r.y) / r.escala).toBeGreaterThan(-0.2);
       expect((t.y - r.y) / r.escala).toBeLessThan(1.7);
     }
+  });
+
+  it.each(JANELAS)('semente %i, janela %i,%i: o tronco do plano acha, na grama do chunk, os pés do torrão dele, e só eles somem quando ele sai', (...j) => {
+    const d = janela(j), troncos = troncosNoChao(planejarFlora(d.mapa, d.vegetacao, RESUMO, { alturaChao: recentes(j).chao, crateras: [] }).itens).filter((t) => t.copa);
+    const grama = criarSistemaGrama({}, superficieJson);
+    const lotes = d.gramaChunks.map(({ cx, cz, lote }) => ({ lote: { ...lote, matrizesTufos: lote.matrizesTufos.slice(), matrizesCartoes: lote.matrizesCartoes.slice() }, em: [cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK] as [number, number] }));
+    const sumidos = (): number => lotes.reduce((n, { lote }) => n + [lote.matrizesTufos, lote.matrizesCartoes].reduce((s, m) => { let k = 0; for (let i = 0; i < m.length; i += 16) k += +(m[i + 5] === 0 && m[i] === 0); return s + k; }, 0), 0);
+    // Metade dos chunks já está na tela quando ele sai; a outra chega depois.
+    const meio = lotes.length >> 1;
+    for (const l of lotes.slice(0, meio)) grama.malhas(l.lote, l.em);
+    expect(sumidos()).toBe(0);
+    const pes = troncos.flatMap(pesDaTouceira), cs = new Set(lotes.map((l) => l.em.join()));
+    grama.arrancar(pes);
+    for (const l of lotes.slice(meio)) grama.malhas(l.lote, l.em);
+    const daqui = pes.filter((p) => cs.has([p.x, p.z].map((v) => Math.floor(v / TAMANHO_CHUNK) * TAMANHO_CHUNK).join())).length;
+    expect(daqui).toBeGreaterThan(0);
+    // (o pé rente à borda do chunk arredonda para um lado ou para o outro)
+    expect(Math.abs(sumidos() - daqui)).toBeLessThan(3);
   });
 
   it('a face da touceira que era o chão fica coberta pelo carpete do gramado', () => {

@@ -773,7 +773,7 @@ export function listaDosChunks<T>(campo: (c: ChunkCena) => readonly T[]): (chunk
 export interface Cortadas { formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[]; rocado: (x: number, z: number) => boolean }
 
 /** Os troncos que mudaram de lugar (`sistemas/troncos`): de onde saíram, e o que são onde estão. */
-export interface Levados { fora: ReadonlySet<string>; itens: readonly CaidaDoPlano[]; formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
+export interface Levados { fora: ReadonlySet<string>; /** Os pés da grama que saiu no torrão das recentes. */ pes?: readonly { x: number; z: number }[]; itens: readonly CaidaDoPlano[]; formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
 /** A lista sem os que saíram e com os que chegaram, a mesma enquanto nada mudar. */
 function comLevados<T>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: Levados) => readonly T[]): (lista: readonly T[], l: Levados) => readonly T[] {
   let de: { lista: readonly T[]; l: Levados } | null = null, junta: readonly T[] = [];
@@ -1632,7 +1632,10 @@ export async function construirCenaJanela(
     caidas: todasAsCaidas,
     troncos: () => troncosDeAgora(troncosDaJanela(conteudoAtual?.chunks), levados),
     porCortadas: (novas) => { cortadas = novas; },
-    porLevados: (novos) => { levados = novos; },
+    porLevados: (novos) => {
+      levados = novos;
+      sistemaGrama.arrancar(novos.pes ?? []);
+    },
     montarFlora: (itens) => {
       const malhas = [...new Set(itens.map((it) => it.malha))].sort();
       return sistemaFlora?.montarPreparada(floraTipada({ itens: [...itens], arvores: 0, subBosque: 0, contagens: {} as PlanoFlora['contagens'], malhas, triangulos: 0, frutos: [] })) ?? null;

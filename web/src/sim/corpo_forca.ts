@@ -21,8 +21,8 @@ export interface MundoQueCede {
 
 /** A testa no que não cede: a meia largura dela (m), e o quanto de frente (cosseno) a batida é batida. */
 const TESTA_M = 0.14, DE_FRENTE = 0.7;
-/** A árvore que cai sai do caminho quando o corpo chega a isto (m) da casca. */
-const TOCA_M = 0.1;
+/** A árvore que cai sai do caminho quando o meio dele, ou a testa, chega a isto (m) da casca: a largura do ombro. */
+const TOCA_M = 0.3;
 
 /** O que a força faz à pose: as patas firmes, ou o corpo que empurra. */
 export type Postura = 'firma' | 'empurra';

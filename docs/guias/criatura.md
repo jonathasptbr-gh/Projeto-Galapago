@@ -46,7 +46,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | arrastar um dedo | desenha o caminho no chão, desde o toque |
 | um toque | o [golpe do corpo](golpes.md) |
 | um toque, com o TIRO ligado em ⚙ | no meio de um traço, o [tiro](#toque-tiro-e-bote); outro, com ele solto, a cratera |
-| dois toques | bote; o bisão, só em movimento |
+| dois toques | bote; o bisão, só em movimento: parado, [firma as patas](forca.md#cabeçada-e-patas-firmes) |
 | segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
 | segurar com caminho pela frente, sem ícone | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |

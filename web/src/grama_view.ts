@@ -1496,6 +1496,8 @@ export interface MalhasGrama {
 /** O sistema compartilhado: um material/geometria por cena, N janelas. */
 export interface SistemaGrama {
   readonly uniforms: Record<string, THREE.IUniform>;
+  /** O fio com o pé num destes lugares (m, mundo) some, agora e no chunk que ainda vem. Não volta. */
+  arrancar(pes: readonly { x: number; z: number }[]): void;
   /**
    * Só as malhas de um lote, com a esfera de cada balde a partir de `origem`
    * (canto de mundo do lote). É o que o CHUNK usa (2026-12-03): a máscara do
@@ -1956,7 +1958,7 @@ export function criarSistemaGrama(
 
   // B100: os lotes na cena, com o canto deles, para `quenteEm`; a grade de
   // cada um nasce na primeira consulta.
-  const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; grade?: Float32Array; cobre?: Uint8Array; alturas?: Float32Array }>();
+  const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; malhas: readonly THREE.InstancedMesh[]; grade?: Float32Array; cobre?: Uint8Array; alturas?: Float32Array }>();
   const quenteEm = (x: number, z: number): number | undefined => {
     for (const c of carregados) {
       if (x < c.x || z < c.z || x >= c.x + c.lado || z >= c.z + c.lado) continue;
@@ -2237,7 +2239,8 @@ export function criarSistemaGrama(
     if (folhas) grupo.add(folhas.grupo);
     const terra = lote.terra ? sistemaTerra.malhas(lote.terra, origemLote) : null;
     if (terra) grupo.add(terra.malha);
-    const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote };
+    const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote, malhas: [...camadas.cartoes, ...camadas.tufos] };
+    arrancarDo(carregado, arrancados);
     carregados.add(carregado);
     return {
       grupo,
@@ -2285,8 +2288,32 @@ export function criarSistemaGrama(
     matFlor.visible = uniforms.uFlor.value === 1 || !florCompilada;
   };
 
+  /** Os pés que saíram do lugar com o torrão de uma caída. */
+  let arrancados: readonly { x: number; z: number }[] = [];
+  /** O fio de cada um destes pés fica sem tamanho, nas malhas deste chunk. */
+  function arrancarDo({ x, z, lado, malhas }: { x: number; z: number; lado: number; malhas: readonly THREE.InstancedMesh[] }, pes: typeof arrancados): void {
+    const aqui = pes.filter((p) => p.x > x - 1 && p.z > z - 1 && p.x < x + lado + 1 && p.z < z + lado + 1);
+    if (!aqui.length) return;
+    const x0 = Math.min(...aqui.map((p) => p.x)) - 0.01, x1 = Math.max(...aqui.map((p) => p.x)) + 0.01;
+    for (const { instanceMatrix: m } of malhas) {
+      const a = m.array;
+      let mudou = false;
+      for (let i = 0; i < a.length; i += 16) {
+        if (a[i + 12] < x0 || a[i + 12] > x1 || !aqui.some((p) => Math.abs(p.x - a[i + 12]) + Math.abs(p.z - a[i + 14]) < 1e-3)) continue;
+        a.fill(0, i, i + 12);
+        mudou = true;
+      }
+      if (mudou) m.needsUpdate = true;
+    }
+  }
+
   return {
     uniforms,
+    arrancar(pes) {
+      const novos = pes.filter((p) => !arrancados.some((a) => a.x === p.x && a.z === p.z));
+      arrancados = pes;
+      if (novos.length) for (const c of carregados) arrancarDo(c, novos);
+    },
     malhas: (lote, origem) => deUmaVez(malhasAosPoucos(lote, origem)),
     malhasAosPoucos,
     quenteEm,

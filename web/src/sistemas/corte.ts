@@ -30,7 +30,7 @@ const GOLPE = { de: 0.3, meia: 0.4, forca: 1 } as const;
 const TESTE_ATE = 3.2, ALEM_DO_POUSO = 0.5;
 
 /** A que o corpo de alguém leva: cai de uma vez, já inclinada disto (rad), neste ritmo, para o lado em que está dele, a isto (rad) do rumo. */
-const LEVADA = { de: 0.1, ritmo: 2.2, lado: 0.7 } as const;
+const LEVADA = { de: 0.15, ritmo: 5.5, lado: 0.7 } as const;
 
 /** Uma que tomba: nos primeiros quadros as malhas dela se fazem, e a de pé ainda aparece. */
 interface Tombando extends Cortada { /** Quantas vezes mais depressa que só pelo peso. */ ritmo: number; /** Os golpes que levou, com o último. */ golpes: readonly Entalhe[]; faltam: number; tombo: Tombo | null; t: number; /** A linha do tronco, como ele vai ficar. */ forma: FormaCaida; /** O que a copa tem de folha, se o fogo não a levou. */ copa: { folhagem: number; folhas: number } | null; /** Como balança depois da batida. */ balanco: Balanco }

@@ -10,6 +10,7 @@ import { obstaculosNaAgua } from '../sim/agua_fluidez';
 import { apoiar, apoioDe, bateEm, chaveDoTronco, degrau, emCimaDe, itemEm, pesoDoTronco, seguirABoca, sobrePedras, temCopa, troncoSolto, varaDasRaizes, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
 import { anda, empurrar, encosta, escorregar, golpear, type Solta } from '../sim/empurrao';
 import { medidasDe } from '../sim/animal';
+import { pesDaTouceira } from '../sim/arvore_deitada';
 import { golpesDe } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
@@ -38,7 +39,7 @@ const PEDRA_FOLGA_M = 0.08;
 const PERTO_M = 90, AO_LADO_M = 1.6;
 
 /** Um que não está como o mapa o pôs. */
-interface Mudado { readonly chave: string; readonly de: CaidaDoPlano; agora: CaidaDoPlano; readonly tela: TroncoNaTela; /** Alguém o puxa, e ele só cede. */ cede: boolean; /** É o de uma árvore cortada. */ readonly cortado: boolean }
+interface Mudado { readonly chave: string; readonly de: CaidaDoPlano; agora: CaidaDoPlano; readonly tela: TroncoNaTela; /** Alguém o puxa, e ele só cede. */ cede: boolean; /** É o de uma árvore cortada. */ readonly cortado: boolean; /** Os pés do capim que sai no torrão dele. */ readonly pes: readonly { x: number; z: number }[] }
 /** Um que anda empurrado: o item de que saiu, o apoio desenhado e o de agora, o que o barra, o chão dele e há quanto (s) está parado ou preso. */
 interface Movendo { readonly m: Mudado; readonly s: Solta; readonly raiz: CaidaDoPlano; readonly visto: Apoio; alvo: Apoio; barreiras: Barreira[]; alto: (x: number, z: number) => number; releS: number; paradoS: number; presoS: number; tocado: boolean }
 
@@ -86,14 +87,14 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     }
     // Boiando ou deitado no fundo, só é ponte enquanto passa da água.
     const formas = formasDeCaidas(parados).map((f) => ({ ...f, naAgua: true as const }));
-    jogo.cena.porLevados({ fora: new Set([...mudados.values()].filter((m) => !m.cortado).map((m) => m.chave)), itens: parados, formas, colisores: colisoresDaFlora(parados), naAgua: obstaculosNaAgua(parados, jogo.chao.aguaDoMapa) });
+    jogo.cena.porLevados({ fora: new Set([...mudados.values()].filter((m) => !m.cortado).map((m) => m.chave)), pes: [...mudados.values()].flatMap((m) => m.pes), itens: parados, formas, colisores: colisoresDaFlora(parados), naAgua: obstaculosNaAgua(parados, jogo.chao.aguaDoMapa) });
   }
   /** Tira o do mapa do lugar: daqui em diante é este que se vê. */
   function mudar(it: CaidaDoPlano): Mudado | null {
     for (const m of mudados.values()) if (m.agora === it) return m;
     const cortado = jogo.corte.deitados().includes(it), tela = troncoNaTela(jogo.palco, it, (itens) => jogo.cena.montarFlora(itens), cortado ? jogo.corte.levar(it) : []);
     if (!tela) return null;
-    const m: Mudado = { chave: chaveDoTronco(it.x, it.z), de: it, agora: it, tela, cede: false, cortado };
+    const m: Mudado = { chave: chaveDoTronco(it.x, it.z), de: it, agora: it, tela, cede: false, cortado, pes: it.copa && !cortado ? pesDaTouceira(it) : [] };
     tela.por(it);
     mudados.set(m.chave, m);
     return m;

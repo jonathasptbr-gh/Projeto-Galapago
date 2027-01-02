@@ -55,7 +55,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6b | **[Formas](conceito/nucleo.md#formas)** | os golpes do bisão, da cobra e da garça; o bisão pasta; abaixar-se |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | a pedra solta e os novos limites do lobo; os golpes da cobra e da garça; o bisão pasta; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |

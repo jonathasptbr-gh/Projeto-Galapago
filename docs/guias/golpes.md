@@ -1,6 +1,6 @@
 # Golpes do corpo
 
-O que cada animal faz sem elemento: o golpe de um toque, o da corrida e o do bote. Acertam bicho e tronco caído; pedra, não. Ninguém morre (operador). O que falta está nas [habilidades](../conceito/habilidades.md#primeiros-animais); o gesto, na [criatura](criatura.md#toque-tiro-e-bote).
+O que cada animal faz sem elemento: o golpe de um toque, o da corrida e o do bote. Acertam bicho e tronco caído; pedra, não. Ninguém morre (operador). O que o bisão empurra e derruba está na [força](forca.md); o que falta, nas [habilidades](../conceito/habilidades.md#primeiros-animais); o gesto, na [criatura](criatura.md#toque-tiro-e-bote).
 
 ## Regra e dados
 
@@ -18,7 +18,8 @@ O [sistema](../../web/src/sistemas/golpes.ts) põe no quadro onde ela e a boca e
 - **O peso** (`carrega`): até `livre_kg` ela corre e pula, um pouco mais devagar; acima disso só anda (pego correndo, a corrida acaba), vira devagar e não pula nem sozinha; acima de `maximo_kg`, [puxa sem levar](#o-pesado-demais).
 - **Lobo:** um toque morde e segura; o bote derruba quem está no salto e no pouso, e o vento dele só espanta os bichos no pouso.
 - **Anuaf:** um toque o [camufla](percepcao.md#camuflagem), sem procurar ninguém; correndo, rola e derruba quem está na frente, com menos força que o lobo. O lobo, correndo, não derruba: [desvia](desvio.md) (operador).
-- **Cobra, garça e bisão** ainda não golpeiam: o toque não faz nada.
+- **Bisão:** a [cabeçada](forca.md#cabeçada-e-patas-firmes) joga o que está à frente, e correndo ele derruba.
+- **Cobra e garça** ainda não golpeiam: o toque não faz nada.
 - **O tiro** não se usa no jogo comum: volta ao toque por ⚙ › MEDIÇÃO E TESTES › **TOQUE**, até os elementos.
 
 **Golpe novo:**
@@ -51,7 +52,7 @@ Cai, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpeado.ts`](
 
 Arquivos: `sim/tronco_levado.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
 
-O tronco [antigo](flora.md#árvores-caídas) de até `maximo_kg` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente tem raiz e copa e não sai do lugar. A árvore [cortada](arvores.md#corte-e-queda) não é alvo.
+O tronco [antigo](flora.md#árvores-caídas) de até `maximo_kg` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho. A caída recente tem raiz e copa e não sai do lugar na boca. A árvore [cortada](arvores.md#corte-e-queda) só é alvo de quem [empurra](forca.md).
 
 - **Segue a boca** pelo ponto mordido: a ponta comprida arrasta atrás, ao lado dela, sem entrar no corpo.
 - **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`) e fica ali. Passa por cima do que é baixo.
