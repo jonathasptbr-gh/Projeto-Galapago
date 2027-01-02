@@ -916,8 +916,8 @@ export class Corpo {
   }
 
   /** Como ela voa agora: quanto já subiu (0 a 1), o jeito, quanto foi do golpe da investida, e quanto a curva a inclina (rad, positivo para a direita dela). */
-  voo(): { quanto: number; jeito: JeitoDeVoar; golpe: number | null; inclina: number; sobe: number } | null {
-    return this.voando() ? { quanto: this._voo.quanto, jeito: this._voo.jeito, golpe: this._voo.golpe, inclina: this._voo.inclina, sobe: this._voo.sobe } : null;
+  voo(): { quanto: number; jeito: JeitoDeVoar; golpe: number | null; fecha: number; inclina: number; sobe: number } | null {
+    return this.voando() ? { quanto: this._voo.quanto, jeito: this._voo.jeito, golpe: this._voo.golpe, fecha: this._voo.fecha, inclina: this._voo.inclina, sobe: this._voo.sobe } : null;
   }
 
   /** A altitude (m) de quem voa, entre os dois últimos passos como a `vista`; `null`, fora do voo. */
