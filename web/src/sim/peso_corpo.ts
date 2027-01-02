@@ -78,6 +78,8 @@ export class Peso {
   private usou = false;
   /** Quanto ele freia agora (0 a 1): o corpo se baixa. */
   freia = 0;
+  /** O passo se inverteu contra o corpo, escorregando num tronco: ele quase para e se vira. */
+  deCostas = false;
 
   /** No fim do passo: quem não pediu velocidade a este peso recomeça da do corpo. `vel`: a de agora (m/s). */
   passo(dt: number, i: DadosDaInercia | undefined, vel: number, antes: number, trote: number, barrado: boolean, noAr: boolean): void {
@@ -96,6 +98,7 @@ export class Peso {
   largar(): void {
     this.vel = null;
     this.freia = 0;
+    this.deCostas = false;
   }
   /** A velocidade (m/s) deste passo para a que se `pede`: até o `trote`, na hora; acima dele, aos poucos. `tem`: a do corpo. */
   rumoA(i: DadosDaInercia, pede: number, tem: number, trote: number, dt: number): number {

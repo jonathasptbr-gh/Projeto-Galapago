@@ -12,6 +12,7 @@ Arquivos: `sim/peso_corpo.ts`
 - **A garupa vem atrás:** o corpo gira pelo que anda (`garupa_m`), então quem entra na curva primeiro é a cabeça.
 - **Parado,** para ir para outro lado, dá passos curtos em volta (`parado_m`, `parado_graus_s`).
 - **O arco cede:** encolhe até caber entre as árvores, na beira da água funda e no paredão; na meia-volta que a água funda barra de um lado, vai pelo outro; se nenhum passa, ele vira como der.
+- **Colado num tronco,** se escorregar o levaria de costas, ele quase para e se vira (`deCostas`).
 - **Sem arco:** na ponte, na travessia, no ar e enquanto contorna algo, vira como os outros, mas o corpo nunca de estalo (`GIRA_MAIS`). No aperto ele não passa do trote.
 - **Inércia:** acima do trote, ganha `pega_m_s2` e perde `freia_m_s2`. Solto o dedo na corrida, anda ainda uns 3 m, com o corpo baixo (`freia`); andando, para logo. Antes da água funda ele para.
 - **Fim do caminho:** correndo, freia antes e para nele. Com uma quina fechada bem no fim, para a até 0,8 m dele, sem voltar. Com o dedo ainda no traço ele não freia antes: o fim ainda pode andar.

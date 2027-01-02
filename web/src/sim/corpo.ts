@@ -165,7 +165,7 @@ const quadrosNoAr = (t: number, dt: number): number => Math.max(Math.ceil(t / Ma
 /** Em volta do que é baixo, ele sobe e desce aos poucos nesta distância (m) da beira. */
 const BEIRA_DO_BAIXO_M = 0.22;
 /** No arco, a que parte do raio o pesado mira à frente, a quanto do fim (m) ele o fecha para chegar, e a quanto da água funda (m) ele para. */
-const MIRA_DO_ARCO = 0.8, DOIS_RAIOS = 2, PERTO_DO_FIM_M = 2.5, ANTES_DA_AGUA_M = 0.3;
+const DE_COSTAS = 1.75, MIRA_DO_ARCO = 0.8, DOIS_RAIOS = 2, PERTO_DO_FIM_M = 2.5, ANTES_DA_AGUA_M = 0.3;
 /** O pesado chegou ao fim a menos disto (px), ou passado este tempo (s) a procurá-lo. */
 const PERTO_DO_FIM_PX = 10, FECHA_NO_FIM_S = 2;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -1493,6 +1493,10 @@ export class Corpo {
   private _comPeso(pede: number, falta: number, resta: number, dt: number, px: number): number {
     const { inercia, curva } = medidasDe(this.animal);
     if (curva && this._emVolta && (this._emVolta = Math.abs(falta) > AINDA_VIRA && !this.foraDoChao())) pede = Math.min(pede, passosEmVolta(curva) * px);
+    if (this.peso.deCostas && !this.foraDoChao()) {
+      this.peso.largar();
+      return Math.min(pede, passosEmVolta(curva!) * px);
+    }
     if (!inercia || this.foraDoChao()) return pede;
     // no aperto ele não corre; raspar num tronco não é aperto
     const aperto = this._barrado || this._rodeiaS >= 0 || this._quinaS >= 0 || this._esbarradas.size > 0 || this._contornoPx > px;
@@ -1508,7 +1512,8 @@ export class Corpo {
   /** O corpo se vira para onde andou (`real`, px): o pesado, com a garupa atrás da cabeça. */
   private _acompanhar(real: Vec2, dt: number, suavidade: number, maximo: number, px: number): Vec2 {
     const { curva } = medidasDe(this.animal);
-    return curva ? segueACabeca(curva, this._olharSuave, real, length(real) / px, dt) : this._suavizarDirecao(this._olharSuave, normalized(real), dt, suavidade, maximo);
+    if (curva) this.peso.deCostas = length(real) > 0.01 && Math.abs(wrapPi(angle(real) - angle(this._olharSuave))) > DE_COSTAS;
+    return curva ? segueACabeca(curva, this._olharSuave, real, this.peso.deCostas ? Infinity : length(real) / px, dt) : this._suavizarDirecao(this._olharSuave, normalized(real), dt, suavidade, maximo);
   }
 
   /** Quanto o SPRINT acelera AGORA (1 = normal), com a CAUDA caindo aos poucos. Quem trota devagar acelera mais: a corrida é a mesma. */

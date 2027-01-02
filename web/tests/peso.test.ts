@@ -149,6 +149,20 @@ describe('onde o arco não cabe', () => {
     }
   });
 
+  it('correndo colado nos troncos, a volta não o faz andar de costas: ele quase para e se vira', () => {
+    for (const lado of [0.8, 1.2, 1.6]) for (const graus of [110, 130, 150, 170]) {
+      const m = comArvores(mesa(), Array.from({ length: 24 }, (_, i) => [i - 3, lado, 0.4] as const));
+      const q = joystick([[1.5, 0, true], [3, (graus * Math.PI) / 180, true]], m);
+      let recuo = 0, pior = 0;
+      for (let i = 1; i < q.length; i++) {
+        const x = q[i].x - q[i - 1].x, z = q[i].z - q[i - 1].z, d = Math.hypot(x, z);
+        recuo = d > 0.005 && Math.abs(wrapPi(Math.atan2(z, x) - q[i].rumo)) > 1.75 ? recuo + d : 0;
+        pior = Math.max(pior, recuo);
+      }
+      expect(pior, `${lado} m, ${graus}°`).toBeLessThan(0.35);
+    }
+  });
+
   it('solto o dedo na corrida de frente para a água funda, ele para antes dela', () => {
     for (const folga of [1, 2]) {
       const m = comAgua(mesa(), 8 + folga), q = [...joystick([[1.6, Math.PI / 2, true]], m)], de = q[q.length - 1].z;
