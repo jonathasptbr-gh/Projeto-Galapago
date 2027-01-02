@@ -80,12 +80,13 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** O dedo está em cima dela, como o último quadro a mostrou? */
   function nela(dedo: Vec2): boolean {
     const ator = jogo.criatura.ator(), { corpo } = jogo.criatura, { x, y: raiz, z } = ator.root.position, { toque_m } = jogo.criatura.medidas(), y = raiz + ator.foot + toque_m;
-    const ate = ator.adiante(), l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, deita = ator.deitado?.() ?? [], grosso = toque_m * GROSSO;
+    // Do tamanho em que ela aparece.
+    const k = jogo.criatura.crescida(), ate = ator.adiante() * k, l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, deita = ator.deitado?.() ?? [], grosso = toque_m * GROSSO * k;
     /** O ponto a `d` m à frente dela e `lado` m ao lado. */
     const em = (d: number, lado = 0): Ponto => ({ x: x + (corpo.olhar.x * d - corpo.olhar.y * lado) / l, z: z + (corpo.olhar.y * d + corpo.olhar.x * lado) / l });
     // Da cabeça à cauda, menos a grossura, que já arredonda as pontas; o corpo comprido, por onde ele se curva; voando, também de asa a asa.
-    const linha = [em(Math.max(0, ate - grosso)), ...(deita.length > 1 ? deita : [em(Math.min(0, ate - ator.espinha() + grosso))])];
-    if (corpo.voando()) for (const lado of [0, 1, -1]) linha.push(em(0, lado * Math.max(0, ator.comprimento() / 2 - grosso)));
+    const linha = [em(Math.max(0, ate - grosso)), ...(deita.length > 1 ? deita : [em(Math.min(0, ate - ator.espinha() * k + grosso))])];
+    if (corpo.voando()) for (const lado of [0, 1, -1]) linha.push(em(0, lado * Math.max(0, (ator.comprimento() / 2) * k - grosso)));
     let vizinho = Infinity;
     jogo.fauna.alvos(x, z, VIZINHO_M, semBarra, (a) => {
       if (a.miudo) return;

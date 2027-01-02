@@ -4,7 +4,7 @@ O que mostra a criatura e o rumo dela. O gesto que gira, aproxima e desenha est�
 
 ## Câmera
 
-Arquivos: `sistemas/camera.ts`, `controls.ts`, `enquadrar.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
+Arquivos: `sistemas/camera.ts`, `controls.ts`, `enquadrar.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`, `sim/altura_na_vista.ts`
 
 O [sistema da câmera](../../web/src/sistemas/camera.ts) é o dono: a cada quadro segue a criatura, vira, sobe pelo morro e a segura na tela. Os outros leem `jogo.camera.rig` e pedem (`girar`, `zoom`, `focar`, `chacoalhar`).
 
@@ -27,12 +27,12 @@ A peça que ele move é a `CameraRig` ([`controls.ts`](../../web/src/controls.ts
   - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
 - **De perto a vista é elástica** (`FrenteDaCorrida.junto`): segue o passo dela por uma mola sem balanço, mais dura quando ela se afasta (`PASSO_FOLGA`). Arrancada, freada e pulo chegam macios. A outra mola só leva o adianto. O traço soma o deslocamento do dedo: a vista anda sem o entortar.
 - **Giro devagar de perto** (`calmaDoGiro`): inclinada, a vista varre mais tela por grau. O teto vai de 45°/s longe (75 no joystick) a 24°/s na mínima: a imagem passa até `GIRO_PERTO` vezes mais depressa (1,85 no caminho para cima). Meia espera; arranca e para aos poucos, sem reforço da borda.
-- **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move.
-- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom. De perto, só o tranco dela passa (`FOLGA_ELASTICA`): num tranco forte parte do corpo sai por um instante.
+- **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom. De perto, só o tranco dela passa um instante (`FOLGA_ELASTICA`). No esbarrão o quadro chacoalha (`chacoalhar`), e o foco não se move.
+- **O voo alto se vê** (operador; `AlturaNaVista`): até o teto (`NO_TETO`), o corpo [cresce na imagem](fauna.md#voo-baixo), de perto só até a asa caber, e a vista abre um pouco (`aberta`). Subindo, ela vai para cima na tela; descendo, para baixo (`SAI`); firme, volta. No planeio comum, quase nada.
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
 - **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
   - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
-- **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
+- **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga e no voo alto, o foco ainda recua até o canto caber, pelo chão da região, lá embaixo (`manterNaJanela`). O canto não mostra o vazio.
 - **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor e bicho miúdo.
   Distância nova desse tipo soma também. As pegadas não somam: com ele acima de 0, o lado da área e o da textura delas dobram.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.

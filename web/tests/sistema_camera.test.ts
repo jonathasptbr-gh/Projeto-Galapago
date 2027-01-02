@@ -42,7 +42,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
   const dela = (andou: VistaDela['andou'] = { x: 0, z: 0 }): VistaDela => {
     const l = jogo.chao.local(corpo.pos);
     const chao = estado.relevo(l.x, l.y);
-    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, acima: estado.acima, meio: chao + 0.55 + estado.acima, andou, pousos: [] };
+    return { corpo: corpo as never, ponto: { ...corpo.pos }, x: l.x, z: l.y, chao, acima: estado.acima, meio: chao + 0.55 + estado.acima, voo: null, andou, pousos: [] };
   };
   const q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
   function quadros(n: number, andou?: VistaDela['andou']): void {

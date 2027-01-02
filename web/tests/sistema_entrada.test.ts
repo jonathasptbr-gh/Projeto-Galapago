@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 /** O jogo sem desenho: a página, a câmera, o caminho, a entrada e o corpo de verdade num chão raso. */
-function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as Animal }: { cena?: boolean; neve?: number; alto?: number; ator?: object; animal?: Animal } = {}) {
+function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as Animal, crescida = 1 }: { crescida?: number; cena?: boolean; neve?: number; alto?: number; ator?: object; animal?: Animal } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
@@ -63,7 +63,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
     fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, y: p.y, raio: 0.16, alto: 0, miudo: p.miudo ?? false })) },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal) },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal), crescer: () => 1, crescida: () => crescida },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
@@ -88,7 +88,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
     naRota = true;
     caminho.passo(q);
     naRota = false;
-    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, acima: 0, meio: chao + 0.55, andou: null, pousos: [] };
+    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, acima: 0, meio: chao + 0.55, voo: null, andou: null, pousos: [] };
     camera.passo(q, dela);
     caminho.marcas(q, dela);
     return ritmo;
@@ -340,11 +340,11 @@ describe('um dedo', () => {
 
   it('voando alto, o toque nela é onde ela se vê, e no chão embaixo atira', () => {
     /** As alturas da tela (px) em que o toque é nela. */
-    const nela = (voa: number | null): number[] => {
+    const nela = (voa: number | null, crescida = 1): number[] => {
       const onde: number[] = [];
       for (let y = 60; y < 500; y += 10) {
         // Um tiro por vez: o segundo esperaria a recarga.
-        const { pagina, tela, corpo, quadro, arrastar, lerPedidos } = montar();
+        const { pagina, tela, corpo, quadro, arrastar, lerPedidos } = montar({ crescida });
         arrastar(1, 200, 400, 0, -300);
         pagina.dedo(tela, 'up', 1, 200, 100);
         lerPedidos();
@@ -361,6 +361,8 @@ describe('um dedo', () => {
     const baixa = nela(null), alta = nela(6), meio = (l: number[]): number => (l[0] + l.at(-1)!) / 2;
     expect(baixa).toContain(400);
     expect(alta).not.toContain(400);
+    // Aparecendo maior, o dedo a acha no tamanho que se vê.
+    expect(nela(6, 1.8).length).toBeGreaterThan(alta.length);
     expect(alta.length).toBeGreaterThan(2);
     expect(Math.abs(alta.length - baixa.length)).toBeLessThan(3);
     // 6 m para cima, na vista inclinada.
