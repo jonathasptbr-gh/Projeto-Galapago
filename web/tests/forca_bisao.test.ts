@@ -444,6 +444,22 @@ describe('a cabeçada', () => {
     }
   });
 
+  it('com o alvo quase debaixo dele, não há para onde se virar: ele não fica preso', () => {
+    for (const graus of [0, 90, 180]) for (const longe of [0.1, 0.2, 0.29]) {
+      const p = criarPalcoDaForca(flora, {}), a = (graus * Math.PI) / 180, { x, z } = p.aqui();
+      const bicho = { tipo: 'bicho', id: 'b', pos: { x: x + longe * Math.cos(a), y: z + longe * Math.sin(a) }, alto: 0, raio: 0.16, kg: 1, segura: false, miudo: false, caido: false, empurrar: () => {} } as unknown as AlvoDeGolpe;
+      p.corpo.golpear(null);
+      let s = 0;
+      p.andar(2, null, false, () => {
+        const ela = p.aqui();
+        p.corpo.golpes.passo(DT, 'bisao', { ...ela, rx: p.corpo.olhar.x, rz: p.corpo.olhar.y, adiante: 0.8, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: ela.x, z: ela.z, alto: 0.5 }, alcanca: () => true }, (_x, _z, _r, _a, ver) => ver(bicho));
+        if (p.corpo.golpes.encara(rumo)) p.corpo.encarar(rumo, DT);
+        s += +p.corpo.golpes.ocupa * DT;
+      });
+      expect(s, `a ${longe} m, ${graus}°`).toBeLessThan(toque.preparo_s + toque.volta_s + 0.4);
+    }
+  });
+
   it('correndo, com alvo na frente, a corrida não acaba nem para', () => {
     const p = criarPalcoDaForca(flora, {});
     p.andar(0.6, 0, true);

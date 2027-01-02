@@ -14,7 +14,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
 - **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
-- **O antigo nasce meio enterrado** e aflora no toque (`AFLORA_S`): mais devagar, parecia andar sozinho, longe da testa.
+- **No chão irregular, o antigo nasce em parte enterrado** e aflora no toque (`AFLORA_S`): mais devagar, parecia andar sozinho, longe da testa.
 - **A copa segue nos galhos:** a recente anda e fica com a ponta erguida como estava, até `GALHOS`.
 - **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco.
 
@@ -31,7 +31,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 ## Cabeçada e patas firmes
 
 - **Um toque:** recolhe, baixa a testa e investe. Com alvo no leque, no preparo ele anda até a testa (`testa_m`) encostar, a até `chega_m_s`, ou recua se está perto demais. Chega `CHEGA_S` antes do golpe, porque o desenho vem um quadro atrás.
-- **De lado ou de costas** para o alvo, primeiro se vira. **Correndo,** ele não para: segue, e acerta o que a testa tocar.
+- **De lado ou de costas** para o alvo, primeiro se vira. Na ponte ele bate sem andar. **Correndo,** ele não para: segue, e acerta o que a testa tocar.
 - **Só sai do lugar o que a testa toca** (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão, desde o quadro do golpe. O que ela não alcança, ou o que tem algo no meio, não se move.
 - **A testa segue o chão da frente** (`testa` e `baixo`, na [forma](../../web/src/corpos/forma.ts)): na descida ela baixa até ele, na subida ergue, na cabeçada e empurrando.
 - **Correndo,** ele também derruba o bicho em que esbarra.

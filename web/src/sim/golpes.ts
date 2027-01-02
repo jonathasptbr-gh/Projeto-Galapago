@@ -81,8 +81,10 @@ const DE_LADO = 0.7;
 const PARA_O_LADO = 0.5;
 /** Ele avança para a cabeçada quando falta esta parte do preparo, e chega isto (s) antes do golpe: o corpo que se vê vem um quadro atrás. A `TOCA_M` (m), a testa já encosta. */
 const INVESTE = 0.6, CHEGA_S = 0.04, TOCA_M = 0.08;
-/** E só com o alvo a menos disto (cosseno) do rumo dele. */
-const INVESTE_DE_FRENTE = 0.9;
+/** E só com o alvo a menos disto (cosseno) do rumo dele; até lá, se vira por no máximo isto (s). */
+const INVESTE_DE_FRENTE = 0.9, VIRA_S = 0.8;
+/** Mais perto que isto (m) do meio dela, o alvo não tem lado: ela não se vira. */
+const DEBAIXO_M = 0.3;
 /** O raio do bicho tem folga para a mordida: o corpo que se vê é esta parte dele. */
 const NO_BICHO = 0.3;
 /** Os alvos grandes se procuram com esta folga (m) a mais. */
@@ -228,7 +230,7 @@ export class Golpes {
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
     const { alvo, ela } = this;
-    if (!this.curso || this.bateu || !ela || !(ela.parado || this.finca) || !alvo || Math.hypot(alvo.pos.x - ela.x, alvo.pos.y - ela.z) < 0.3) return false;
+    if (!this.curso || this.bateu || !ela || !(ela.parado || this.finca) || !alvo || Math.hypot(alvo.pos.x - ela.x, alvo.pos.y - ela.z) < DEBAIXO_M) return false;
     saida.x = alvo.pos.x - ela.x;
     saida.y = alvo.pos.y - ela.z;
     return true;
@@ -279,7 +281,7 @@ export class Golpes {
       this.investe = g.faz === 'arremessa' && !ela.corre;
     }
     // De lado ou de costas para ele, primeiro se vira.
-    if (this.investindo && this.t === 0 && this.viraS < DESISTE_S && !this.mirarATesta(g, ela, cada) && this.alvo) {
+    if (this.investindo && this.t === 0 && this.viraS < VIRA_S && !this.mirarATesta(g, ela, cada) && this.alvo) {
       this.viraS += dt;
       return;
     }
@@ -385,12 +387,12 @@ export class Golpes {
     return melhor;
   }
 
-  /** Quanto falta (m) para a testa dar na casca do alvo, onde ele está agora. O que fugiu do alcance, ela larga; fora da frente dele, não se avança. Devolve se está de frente. */
+  /** Quanto falta (m) para a testa dar na casca do alvo, onde ele está agora. O que fugiu do alcance, ela larga; fora da frente dele, não se avança. Devolve se já pode bater. */
   private mirarATesta(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): boolean {
     this.alvo = this.escolher(g, ela, cada, this.alvo, FOLGA_M);
     const dir = this.alvo && this.rumoAte(this.alvo, ela), deFrente = !!dir && dir.x * ela.rx + dir.y * ela.rz >= INVESTE_DE_FRENTE;
     this.falta = this.alvo && deFrente ? Math.hypot(this.alvo.pos.x - ela.x, this.alvo.pos.y - ela.z) - this.alvo.raio * (this.alvo.tipo === 'bicho' ? NO_BICHO : 1) - (g.testa_m ?? 0) : 0;
-    return deFrente;
+    return deFrente || (!!this.alvo && Math.hypot(this.alvo.pos.x - ela.x, this.alvo.pos.y - ela.z) < DEBAIXO_M);
   }
   /** Tudo o que a testa toca, do peito dele à ponta dela, sai para a frente, e um pouco para o lado em que está. */
   private arremessar(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
