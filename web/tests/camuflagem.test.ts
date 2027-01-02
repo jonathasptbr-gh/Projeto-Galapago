@@ -8,6 +8,7 @@ import MICROFAUNA from '../../dados/microfauna.json';
 import SUPERFICIE from '../../dados/superficie.json';
 import { criarChao } from '../src/chao_view';
 import { BOLA } from '../src/corpos/bola';
+import { TINTA_FRAGMENTO, porATinta, uniformsDaTinta } from '../src/corpos/pelo_tingido';
 import { GLSL_COR_MEDIA_GRAMA } from '../src/cor_grama';
 import { GLSL_ESTILO_CHAO } from '../src/estilo_chao';
 import type { AlvoDeGolpe } from '../src/sim/alvos';
@@ -15,7 +16,7 @@ import { ANIMAIS, medidasDe, type Animal } from '../src/sim/animal';
 import { Camuflagem, CORES_DA_PALETA, diferenca, paletaDe, type DadosDaCamuflagem, type Paleta } from '../src/sim/camuflagem';
 import { CenarioVivo, DEFS_CENA, paradaNoTronco, type MundoCena } from '../src/sim/cenario_vivo';
 import type { Rgb } from '../src/sim/cor';
-import { corDoCapim, coresDoChao, doMolhado, type CapimDeAgora, type LugarDoChao } from '../src/sim/cor_do_chao';
+import { capimAVista, corDoCapim, coresDoChao, doMolhado, type CapimDeAgora, type LugarDoChao } from '../src/sim/cor_do_chao';
 import { Golpes, type QuemGolpeia } from '../src/sim/golpes';
 import { Microfauna, novoBicho, type Bicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { Rng } from '../src/sim/rng';
@@ -130,6 +131,25 @@ describe('a cor do chão é a dos shaders', () => {
     const g = new Glsl(`uniform vec4 sp; uniform float terraRota, uUmidadeForca; uniform vec3 uUmidadeCor; vec3 alvo() { vec3 cor = vec3(1.0); ${conta} return cor; }`);
     const { cor, forca } = SUPERFICIE.visual.umidade;
     conferir(grade([0, 0.05, 0.2, 0.35, 1], [0, 0.5, 1]), (umidade, nua) => g.por({ sp: [0, umidade, 0, 0], terraRota: nua, uUmidadeForca: forca, uUmidadeCor: cor }).funcao<number[]>('alvo')(), doMolhado, 1e-6);
+  });
+
+  it('a folha e a laje escurecem na chuva, como as desenhadas', () => {
+    const claro = (l: Partial<LugarDoChao>): number => coresDoChao({ ...NADA, ...l }, CAPIM).flat().reduce((a, b) => a + b);
+    for (const l of [{ mata: 1, campo: 0, folhas: 1 }, { laje: true }]) expect(claro({ ...l, umidade: 1 })).toBeLessThan(claro(l) * 0.85);
+  });
+
+  it('o pelo sabe que a cor é de capim pelo chão, e não pelo tom: no inverno também, e na folha, na areia e sob a neve, não', () => {
+    const inverno: CapimDeAgora = { ...CAPIM, a: [0.54, 0.43, 0.25], b: [0.64, 0.51, 0.3], matiz: 0.15 }, u = uniformsDaTinta(0.3);
+    const g = new Glsl(`${TINTA_FRAGMENTO}\nfloat alvo() { vec4 t = tintaDoPelo(vec3(0.9), 1.0); return tintaCapim; }`);
+    const capimNoPelo = (l: Partial<LugarDoChao>, estacao: CapimDeAgora): number => {
+      const lugar = { ...NADA, ...l }, c = new Camuflagem();
+      c.copiar(paletaDe(coresDoChao(lugar, estacao), [0, 1].map(() => capimAVista(lugar))));
+      andar(c, 3);
+      porATinta(u, c.pelo);
+      return g.por({ uTintaCores: u.uTintaCores.value.flatMap((v) => v.toArray()), uTinta: u.uTinta.value.toArray(), vTinge: [0.05, 0.1, 0.02, 0.94] }).funcao('alvo')() as number;
+    };
+    for (const estacao of [CAPIM, inverno]) expect(capimNoPelo({ capim: true }, estacao)).toBeCloseTo(1, 5);
+    for (const l of [{}, { mata: 1, campo: 0, folhas: 1 }, { areia: 1 }, { capim: true, neve: 1 }, { laje: true, capim: true }]) expect(capimNoPelo(l, CAPIM), JSON.stringify(l)).toBe(0);
   });
 
   it('a chuva sobre a terra já copiada a desmascara', () => {

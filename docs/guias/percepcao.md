@@ -21,7 +21,7 @@ Arquivos: `sim/camuflagem.ts`, `sim/cor_do_chao.ts`, `sistemas/camuflagem.ts`, `
 Um toque no Anuaf copia as cores do chão em volta (`camuflagem`, em `corpos.json`; o gesto é `copia`, em `golpes.json`), e a notoriedade dele cai. Outro toque copia o lugar de agora.
 
 - **A cor do chão** ([`cor_do_chao.ts`](../../web/src/sim/cor_do_chao.ts)) é a que se vê: capim da estação, terra, areia, pedra, folha, lama, cinza e neve, também molhados. É a conta dos shaders do chão feita no processador, e as cores que os dois usam moram ali; folha e cinza, que têm muitas, entram pela média.
-- **No pelo,** até quatro cores em manchas macias, que sobem do chão às costas. Olhos e boca não mudam, e um fio de luz no contorno fica: o jogador não o perde de vista, e os bichos não o veem. No capim a cor copiada recebe a luz de cima, como a grama (`capimDaTinta`); de lado, sairia apagada.
+- **No pelo,** até quatro cores em manchas macias, que sobem do chão às costas. Olhos e boca não mudam, e um fio de luz no contorno fica: o jogador não o perde de vista, e os bichos não o veem. No capim a cor copiada recebe a luz de cima, como a grama (`tintaCapim`); de lado, sairia apagada.
 - **A semelhança manda:** a cor copiada se compara com a do chão sob ele (`diferenca`), a cada pouco. Até o primeiro número de `igual`, ela serve inteira; do segundo em diante, nada. No meio, aos poucos, e a percepção nunca salta.
 - **Onde não serve,** ele volta a ser notado na hora, e a cor desbota devagar até o branco.
 - **Desfazem:** correr (e com isso rolar contra alguém), sair do chão e trocar de animal. Correndo, o toque não copia.

@@ -6,7 +6,7 @@ import { glslCor } from './glsl_comum';
 import { GLSL_QUEIMA } from './queima_grama';
 import { encadearRemendo, remendar } from './remendo';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
-import { COR_PODRE } from './sim/cor_do_chao';
+import { COR_PODRE, FOLHA_MOLHADA } from './sim/cor_do_chao';
 import { FolhasSoltas, type MundoDasFolhas, type PassoDasFolhas } from './sim/folhas_soltas';
 import { FORMAS_DE_FOLHA, PUNHADOS, atlasDasFolhas } from './sim/folha_cartao';
 import { FOLHAGENS } from './sim/folhas_especie';
@@ -156,7 +156,7 @@ export const GLSL_COR_FOLHA_CHAO = `vec3 corFolhaNoChao(vec3 a, vec3 b, float ve
   vec3 cor = mix(a, b, veio);
   // Podre: o marrom escuro da terra, umas folhas antes das outras.
   cor = mix(cor, ${glslCor(COR_PODRE)}, podre * (0.72 + 0.24 * veio));
-  return cor * (0.12 + 1.25 * claro) * (1.0 - 0.4 * umido);
+  return cor * (0.12 + 1.25 * claro) * (1.0 - ${FOLHA_MOLHADA.toFixed(1)} * umido);
 }
 `;
 

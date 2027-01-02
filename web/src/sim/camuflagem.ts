@@ -21,7 +21,12 @@ export interface DadosDaCamuflagem {
 }
 
 /** As cores copiadas (linear) e quanto do chão era de cada uma (somam 1). */
-export interface Paleta { readonly cores: readonly Rgb[]; readonly partes: readonly number[] }
+export interface Paleta {
+  readonly cores: readonly Rgb[];
+  readonly partes: readonly number[];
+  /** Quais delas são de capim. */
+  readonly capim: readonly boolean[];
+}
 export const CORES_DA_PALETA = 4;
 /** Quanto a percepção demora a acompanhar o chão (s). */
 const PERCEBE_S = 0.35;
@@ -37,8 +42,8 @@ function oklab([r, g, b]: Readonly<Rgb>): Rgb {
 const CLARO = 0.7;
 const dista = (a: Readonly<Rgb>, b: Readonly<Rgb>): number => Math.hypot((a[0] - b[0]) * CLARO, a[1] - b[1], a[2] - b[2]);
 
-/** As cores de `amostras` em poucas: as mais diferentes entre si, cada uma na média das que lhe são próximas. */
-export function paletaDe(amostras: readonly Rgb[]): Paleta {
+/** As cores de `amostras` em poucas: as mais diferentes entre si, cada uma na média das que lhe são próximas. `deCapim`: as que são dele. */
+export function paletaDe(amostras: readonly Rgb[], deCapim: readonly boolean[] = []): Paleta {
   const labs = amostras.map(oklab), n = amostras.length, centro: number[] = [0];
   while (centro.length < Math.min(CORES_DA_PALETA, n)) {
     let longe = -1, d = -1;
@@ -57,8 +62,9 @@ export function paletaDe(amostras: readonly Rgb[]): Paleta {
     if (volta < 3) meios = somas(labs);
   }
   const partes = meios.map((_, c) => grupo.filter((g) => g === c).length / n), cores = somas(amostras);
+  const capim = meios.map((_, c) => grupo.reduce((s, g, i) => s + (g === c ? (deCapim[i] ? 1 : -1) : 0), 0) > 0);
   const ficam = partes.map((p, c) => (p > 0 ? c : -1)).filter((c) => c >= 0);
-  return { cores: ficam.map((c) => cores[c]), partes: ficam.map((c) => partes[c]) };
+  return { cores: ficam.map((c) => cores[c]), partes: ficam.map((c) => partes[c]), capim: ficam.map((c) => capim[c]) };
 }
 
 /** Quanto (m OKLab) as duas paletas diferem: cada cor de uma procura a mais parecida da outra, nos dois sentidos. */

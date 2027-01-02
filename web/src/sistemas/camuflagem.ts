@@ -9,7 +9,7 @@ import { lamaNoPonto } from '../pegadas_lama';
 import type { Animal } from '../sim/animal';
 import { Camuflagem, diferenca, paletaDe, type DadosDaCamuflagem, type Paleta } from '../sim/camuflagem';
 import { misturarRgb, type Rgb } from '../sim/cor';
-import { coresDoChao, type CapimDeAgora, type LugarDoChao } from '../sim/cor_do_chao';
+import { capimAVista, coresDoChao, type CapimDeAgora, type LugarDoChao } from '../sim/cor_do_chao';
 import { CHAO_DO_JOGO, estiloCampo, estiloQuente } from '../sim/grama_estilo';
 import { praiaNoPonto } from '../sim/mapa/estatico_janela';
 import { pisoDaMata } from '../sim/mapa/mata_zonas';
@@ -61,11 +61,14 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
     };
   }
   function chaoEmVolta(raio: number, de: Ponto = em, pontos = PONTOS): Paleta | null {
-    const capim = capimDeAgora(), cores = pontos.flatMap(([x, z]) => {
+    const capim = capimDeAgora(), deCapim: boolean[] = [], cores = pontos.flatMap(([x, z]) => {
       const l = ler(de.x + x * raio, de.z + z * raio);
-      return l ? coresDoChao(l, capim) : [];
+      if (!l) return [];
+      const duas = coresDoChao(l, capim);
+      for (const _ of duas) deCapim.push(capimAVista(l));
+      return duas;
     });
-    return cores.length ? paletaDe(cores) : null;
+    return cores.length ? paletaDe(cores, deCapim) : null;
   }
 
   /** Ela anda ali: seco, plano e sem nada no lugar. */
@@ -111,7 +114,7 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
         jogo.criatura.ator().tingir?.(dela.pelo);
       }
       if (!d) return;
-      const mexe = corpo.correndo() || corpo.foraDoChao();
+      const mexe = (corpo.correndo() && corpo.emDeslocamento()) || corpo.foraDoChao();
       const copia = eventos.includes('golpe:camufla') && !mexe;
       if (!copia && !dela.tingido && !dela.forca) return;
       jogo.chao.cena(corpo.pos, em);

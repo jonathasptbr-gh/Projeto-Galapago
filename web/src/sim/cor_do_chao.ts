@@ -112,16 +112,21 @@ function corNua(l: Readonly<LugarDoChao>, g: CapimDeAgora): Rgb {
   return vezes(vezes(cor, doMolhado(l.umidade, l.nua)), g.tinta);
 }
 
+/** É o capim que se vê ali, e não a neve ou a cinza sobre ele? */
+export const capimAVista = (l: Readonly<LugarDoChao>): boolean => l.capim && !l.laje && !l.agua && l.neve < 0.15 && l.queimado < 0.5;
+/** A folha e a pedra no chão encharcado perdem esta parte da cor. */
+export const FOLHA_MOLHADA = 0.4, PEDRA_MOLHADA = 0.35;
+
 /** As cores que se veem no ponto: o escuro e o claro do que há ali (o pé e a ponta do capim, as duas folhas, a pedra e a fenda). */
 export function coresDoChao(l: Readonly<LugarDoChao>, g: CapimDeAgora): [Rgb, Rgb] {
   let duas: [Rgb, Rgb];
   if (l.agua) duas = [mul(LEITO, 0.45), mul(LEITO, 0.75)];
-  else if (l.laje) duas = [misturarRgb(FENDA, LAJE, 0.45), LAJE];
+  else if (l.laje) duas = [misturarRgb(FENDA, LAJE, 0.45), LAJE].map((c) => mul(c, 1 - PEDRA_MOLHADA * smoothstep(MOLHA[0], MOLHA[1], l.umidade))) as [Rgb, Rgb];
   else if (l.capim) duas = [corDoCapim(l, g, PISO_DO_GRAMADO), corDoCapim(l, g, 0.85)];
   else {
     const nua = corNua(l, g), quanto = smoothstep(0.25, 0.8, l.folhas);
     duas = [mul(nua, 0.86), mul(nua, 1.1)];
-    if (quanto > 0) duas = duas.map((c, i) => misturarRgb(c, misturarRgb(FOLHA[1 - i], COR_PODRE, l.podre * 0.8), quanto * 0.75)) as [Rgb, Rgb];
+    if (quanto > 0) duas = duas.map((c, i) => misturarRgb(c, mul(misturarRgb(FOLHA[1 - i], COR_PODRE, l.podre * 0.8), 1 - FOLHA_MOLHADA * l.umidade), quanto * 0.75)) as [Rgb, Rgb];
   }
   if (l.agua) return duas;
   const neve = smoothstep(0, 0.35, l.neve);

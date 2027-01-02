@@ -31,7 +31,7 @@ function jogoCom(semente: number, divisaX: number, umidade = { agora: 0 }) {
   const s = criarCamuflagem(jogo as unknown as Jogo);
   const passar = (segundos: number, eventos: string[] = []): void => {
     for (let t = 0; t < segundos; t += DT) {
-      s.passo(q, { corpo: { animal, pos, correndo: () => corre, foraDoChao: () => noAr }, eventos } as unknown as FatosDoCorpo);
+      s.passo(q, { corpo: { animal, pos, correndo: () => corre, emDeslocamento: () => true, foraDoChao: () => noAr }, eventos } as unknown as FatosDoCorpo);
       eventos = [];
     }
   };
