@@ -88,7 +88,7 @@ describe('no joystick a vista gira sozinha até ficar atrás dela', () => {
       m.descer().arrastar(graus);
       const rumo = m.pede(), de = { ...m.onde() };
       let antes = m.yaw(), girou = 0, lado = 0;
-      m.rodar(giro < 1 ? 40 : 8, () => {
+      m.rodar((giro < 1 ? 40 : 8) * (zoom === PERTO ? 2 : 1), () => {
         const passo = wrapPi((m.yaw() - antes) * GRAU) / GRAU;
         antes = m.yaw();
         girou += passo;
@@ -140,6 +140,31 @@ describe('no joystick a vista gira sozinha até ficar atrás dela', () => {
     expect(entre(m.pede(), yaw)).toBeGreaterThan(5);
     expect(m.yaw()).toBe(yaw);
   });
+  it('o polegar em arco, em volta de onde tocou, leva o rumo junto no ritmo dele: ela não para nem inverte', () => {
+    for (const zoom of [LONGE, PERTO]) for (const giro of [1, GIRO_MAX]) for (const volta of [90, 180, 360]) for (const s of [1, 2, 4]) {
+      const m = new NaMao('lobo', zoom), nome = `${zoom} ${giro} ${volta} ${s}`, n = Math.round(s * 60);
+      m.camera.mudarGiroAutomatico(giro);
+      const de = m.dedo;
+      m.descer().arrastar(0, 55).rodar(0.5);
+      let antes = m.pede(), andou = 0, pior = 0;
+      for (let k = 1; k <= n; k++) {
+        const a = (volta * GRAU * k) / n;
+        m.dedo = v2(de.x + 55 * Math.sin(a), de.y - 55 * Math.cos(a));
+        m.joystick.mover(1, m.dedo, m.ms);
+        m.quadros(1);
+        expect(m.corpo.dirigindo(), nome).toBe(true);
+        const passo = wrapPi((m.pede() - antes) * GRAU) / GRAU;
+        antes = m.pede();
+        andou -= passo;
+        pior = Math.max(pior, Math.abs(passo));
+      }
+      expect(pior, nome).toBeLessThan((1.2 * volta) / n + 0.5);
+      expect(Math.abs(andou - volta), nome).toBeLessThan(25);
+      // Parado o dedo, a vista vai para trás dela (o ângulo que ela lê tem a folga do fio).
+      m.rodar(giro === 1 ? 20 : 6);
+      expect(Math.abs(m.naTela()), nome).toBeLessThan(DEDO + 8.5);
+    }
+  });
   it('a mão que gira leva o rumo junto e fica com a vista dela até o dedo mudar', () => {
     const m = new NaMao();
     m.descer().arrastar(90).rodar(0.8);
@@ -173,11 +198,18 @@ describe('o slider GIRO AUTOMÁTICO', () => {
       expect(chega(GIRO_MIN, 180, LONGE, dt)).toBeGreaterThan(8);
       expect(chega(1, 180, LONGE, dt)).toBeGreaterThan(2);
       expect(chega(1, 180, LONGE, dt)).toBeLessThan(4);
-      for (const zoom of [LONGE, PERTO]) {
-        expect(chega(GIRO_MAX, 180, zoom, dt), `${zoom}`).toBeGreaterThan(0.5);
-        expect(chega(GIRO_MAX, 180, zoom, dt), `${zoom}`).toBeLessThan(1.25);
-      }
+      expect(chega(GIRO_MAX, 180, LONGE, dt)).toBeGreaterThan(0.5);
+      expect(chega(GIRO_MAX, 180, LONGE, dt)).toBeLessThan(1.25);
+      expect(chega(GIRO_MAX, 180, PERTO, dt)).toBeLessThan(2.5);
     }
+  });
+  it('de perto, no de fábrica, a vista não passa dos 24°/s do caminho: mais que isso dá tontura', () => {
+    const m = new NaMao('lobo', PERTO);
+    m.descer().arrastar(180);
+    let antes = m.yaw(), pior = 0;
+    m.rodar(8, () => { pior = Math.max(pior, entre(m.yaw(), antes) * 60); antes = m.yaw(); });
+    expect(pior).toBeGreaterThan(20);
+    expect(pior).toBeLessThan(24.5);
   });
   it('cada passo dele é mais depressa que o de antes, nos dois zooms', () => {
     for (const zoom of [LONGE, PERTO]) for (const graus of [45, 180]) {
@@ -186,6 +218,6 @@ describe('o slider GIRO AUTOMÁTICO', () => {
     }
   });
   it('o que se guardou de outro jeito vale o de fábrica, e fora da faixa, a ponta dela', () => {
-    expect([null, '', 'x', Number.NaN, '1.5', 0.01, 90].map(giroAutomatico)).toEqual([1, 1, 1, 1, 1.5, GIRO_MIN, GIRO_MAX]);
+    expect([null, '', 'x', Number.NaN, '1.5', 0.01, 90].map(giroAutomatico)).toEqual([1, 1, 1, 1, 1.5, 0.25, 4]);
   });
 });

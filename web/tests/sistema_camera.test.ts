@@ -34,7 +34,7 @@ function montar(chaoEm: (x: number, z: number) => number = () => 0, dela_?: Corp
       raio: { chao: (x: number, z: number) => { lidosNoRaio.push({ x, z }); return estado.relevo(x, z); }, nivel: () => null, teto: () => -Infinity },
     },
     criatura: { corpo, ator: () => ator, medidas: () => medidasDe('lobo') },
-    caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo, girou: (rad: number) => { estado.girado += rad; estado.angulo = estado.angulo && estado.angulo + rad; } }) },
+    caminho: { vale: () => estado.vale, desenhando: () => estado.desenhando, fim: () => corpo.traco.at(-1) ?? null, noJoystick: () => estado.joystick, gesto: () => ({ angulo: () => estado.angulo, sossegado: () => true, girou: (rad: number) => { estado.girado += rad; estado.angulo = estado.angulo && estado.angulo + rad; } }) },
   };
   const camera = criarCamera(jogo as unknown as Jogo);
   const silhueta = criarSilhueta({ ...jogo, camera } as unknown as Jogo);

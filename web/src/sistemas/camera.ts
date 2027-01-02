@@ -134,8 +134,8 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
     const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
     if (caminho.noJoystick()) {
       const gesto = caminho.gesto();
-      // A caminho de tronco ou pedra, e em cima, a vista espera.
-      const passo = auto.noJoystick(dt, gesto?.angulo() ?? null, perto, calma, !corpo.emTravessia());
+      // A caminho de tronco ou pedra, em cima, e com o dedo andando, a vista espera.
+      const passo = auto.noJoystick(dt, gesto?.angulo() ?? null, perto, calma, !corpo.emTravessia() && (gesto?.sossegado() ?? true));
       virar(passo);
       gesto?.girou(passo);
       return;

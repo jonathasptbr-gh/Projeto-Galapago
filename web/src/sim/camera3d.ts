@@ -64,7 +64,9 @@ const DEDO_CHEGOU = Math.PI / 180;
 const DEDO_ATRAS = (150 * Math.PI) / 180;
 /** Parada por menos que isto (s), o dedo é o mesmo: o que treme na beira do centro liga e desliga a marcha. */
 const DEDO_PAROU_S = 0.5;
-/** O giro do joystick: o teto (rad/s), a suavização (s), do zero ao teto (s) e a espera (s). */
+/** O teto (rad/s) do giro no caminho; de perto, também no joystick. */
+const GIRO_CAMINHO = (45 * Math.PI) / 180;
+/** O giro do joystick: o teto de longe (rad/s), a suavização (s), do zero ao teto (s) e a espera (s). */
 const NO_JOYSTICK = { teto: (75 * Math.PI) / 180, tau: 0.6, arranco: 0.4, espera: 0.35 };
 
 /** O que a câmera automática precisa saber do quadro. */
@@ -162,7 +164,7 @@ export class CameraAuto {
     if (this.naMao && (this.maoS -= dt) <= 0) this.tracoNovo();
     const falta = this.faltaAoRumo(dt, angulo);
     if (!this.ligada || this.naMao) return (this.vel = 0);
-    const { teto: t, tau, arranco, espera } = NO_JOYSTICK, teto = this.teto(t, perto, calma);
+    const { teto: longe, tau, arranco, espera } = NO_JOYSTICK, teto = this.teto(longe + (GIRO_CAMINHO - longe) * perto, perto, calma);
     let pedido = 0;
     if (falta !== 0 && livre) {
       this.espera = Math.max(0, this.espera - (dt * this.ritmo * CAMERA_AUTO_ESPERA_S) / espera);
@@ -206,7 +208,7 @@ export class CameraAuto {
   giro(dt: number, q: QuadroCameraAuto): number {
     if (!(dt > 0)) return 0;
     if (!this.ligada || this.naMao) return (this.vel = 0);
-    const teto = this.teto((45 * Math.PI) / 180, q.perto, q.calma);
+    const teto = this.teto(GIRO_CAMINHO, q.perto, q.calma);
     const pedido = this.pedido(dt, q, teto) / dt;
     // Perto, a velocidade muda aos poucos; longe, na hora.
     const passo = q.perto > 0 ? (teto * dt * this.ritmo) / (GIRO_ARRANCO_S * q.perto) : Infinity;
