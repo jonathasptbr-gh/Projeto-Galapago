@@ -9,7 +9,7 @@ import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
 const cor = (hex: string): string => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 
 /** A terra de cada lugar. */
-const TERRA = { campo: '#8a7154', mata: '#8c694a', fechada: '#7d5f46', rocha: '#7c7264' } as const;
+const TERRA = { campo: '#8a7154', mata: '#a37e5b', fechada: '#b18f6d', rocha: '#7c7264' } as const;
 /** O tom da grama (negativo na sombra da copa) em que a mata é fechada. */
 const FECHADA = 1.15;
 

@@ -71,9 +71,9 @@ ${GLSL_COR_DA_PEDRA}`;
 /** A casca do galho, a madeira da ponta quebrada e a terra escura no pé. */
 const FRAGMENTO = `float tsCima = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
       float tsMolha = 1.0 - 0.38 * vPedraSolo.g;
-      vec3 tsPedra = corDaPedra(mix(0.5, 1.0, smoothstep(-0.5, 0.5, vAlto)) * 0.95, tsCima) * (1.0 + 0.45 * vFofa);
+      vec3 tsPedra = corDaPedra(mix(0.5, 1.0, smoothstep(-0.5, 0.5, vAlto)) * 0.95, tsCima) * (1.0 + 0.85 * vFofa);
       vec3 tsMadeira = mix(vec3(0.23, 0.15, 0.09), vec3(0.46, 0.35, 0.235), vPedra.y);
-      tsMadeira = mix(tsMadeira, vec3(0.52, 0.37, 0.21), step(0.5, vParte)) * mix(0.6, 1.0, smoothstep(-0.6, 0.8, vAlto)) * tsMolha * (1.0 + 0.6 * vFofa);
+      tsMadeira = mix(tsMadeira, vec3(0.52, 0.37, 0.21), step(0.5, vParte)) * mix(0.6, 1.0, smoothstep(-0.6, 0.8, vAlto)) * tsMolha * (1.0 + 1.3 * vFofa);
       tsMadeira = mix(tsMadeira, vec3(0.9, 0.94, 1.0), smoothstep(0.12, 0.4, vPedraSolo.r) * smoothstep(0.2, 0.6, tsCima));
       vec3 tsPe = mix(vec3(0.115, 0.075, 0.042), vec3(0.03, 0.019, 0.011), vFofa) * tsMolha;
       tsPe = mix(tsPe, vec3(0.62, 0.68, 0.78), smoothstep(0.12, 0.4, vPedraSolo.r));
