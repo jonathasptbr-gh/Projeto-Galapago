@@ -11,7 +11,7 @@ import type { CaidaDoPlano } from './corte';
 import type { Solta } from './empurrao';
 import type { ColisorMundo } from './contato';
 import { difAngulo } from './angulos';
-import { distAoSegmento } from './rng';
+import { clamp, distAoSegmento } from './rng';
 
 /** Quilos por metro cúbico do tronco que já secou no chão, e do que ainda está verde. */
 const KG_M3 = 500, KG_M3_VERDE = 900;
@@ -62,15 +62,17 @@ const NA_FRENTE = (3 * Math.PI) / 4, CURTA_M = 0.35;
 export const naVara = (v: Vara, s: number, o: number): { x: number; z: number } => ({ x: v.x + v.dx * s - v.dz * o, z: v.z + v.dz * s + v.dx * o });
 /**
  * Quem puxa anda de costas, com a boca na casca (`s` da raiz, `o` para o lado): a ponta comprida vem atrás da boca, como um
- * reboque, e nenhuma entra no corpo de quem puxa, que está do outro lado de `rumo`.
+ * reboque, e nenhuma entra no corpo de quem puxa, que está do outro lado de `rumo`. Ela gira agora no máximo `vira` (rad), e a
+ * ponta comprida anda no máximo `varre` (m).
  */
-export function seguirDeCostas(v: Vara, s: number, o: number, boca: { x: number; z: number }, rumo: { x: number; z: number }, vira: number): Vara {
+export function seguirDeCostas(v: Vara, s: number, o: number, boca: { x: number; z: number }, rumo: { x: number; z: number }, vira: number, varre = Infinity): Vara {
   const pra = s < v.L / 2 ? 1 : -1, fim = pra > 0 ? v.L : 0;
   const frente = Math.atan2(rumo.z, rumo.x), era = Math.atan2(v.dz * pra, v.dx * pra);
-  let lado = difAngulo(Math.atan2(v.z + v.dz * fim - boca.z, v.x + v.dx * fim - boca.x), frente);
+  // A boca está na casca, e quem aponta é o eixo.
+  let lado = difAngulo(Math.atan2(v.z + v.dz * fim - boca.z + v.dx * o, v.x + v.dx * fim - boca.x - v.dz * o), frente);
   const min = Math.min(s, v.L - s) > CURTA_M ? Math.PI - NA_FRENTE : 0, de = Math.sign(difAngulo(era, frente)) || 1;
   lado = Math.abs(lado) < min ? de * min : Math.max(-NA_FRENTE, Math.min(NA_FRENTE, lado));
-  const ang = era + Math.max(-vira, Math.min(vira, difAngulo(frente + lado, era))), dx = Math.cos(ang) * pra, dz = Math.sin(ang) * pra;
+  const passo = Math.min(vira, varre / Math.max(s, v.L - s)), ang = era + clamp(difAngulo(frente + lado, era), -passo, passo), dx = Math.cos(ang) * pra, dz = Math.sin(ang) * pra;
   return { x: boca.x - dx * s + dz * o, z: boca.z - dz * s - dx * o, dx, dz, L: v.L };
 }
 

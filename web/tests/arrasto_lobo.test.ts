@@ -52,6 +52,22 @@ describe('o lobo arrasta de costas', () => {
     expect(Math.hypot(antes.puxada!.x - veio.x, antes.puxada!.z - veio.z)).toBeGreaterThan(1);
   });
 
+  it.each(SEMENTES)('o tronco não gira sozinho na boca, e a ponta dele varre devagar; semente %i', (s) => {
+    const r = new Rng(s), { p } = morder(r, 'tronco', r.range(LEVA + 5, MAXIMO - 5)), grupo = p.palco.children[0], rumo = r.range(0, 6.28);
+    const giro = (): THREE.Quaternion => grupo.getWorldQuaternion(new THREE.Quaternion());
+    for (let i = 0; i < 60; i++) p.quadro();
+    const parado = giro();
+    for (let i = 0; i < 60; i++) p.quadro();
+    expect(giro().angleTo(parado)).toBeLessThan(0.05);
+    let antes = giro();
+    for (let i = 0; i < 200 && p.corpo.golpes.preso; i++) {
+      p.quadro(rumo);
+      const q = giro();
+      expect(q.angleTo(antes), `${i}`).toBeLessThan(0.04);
+      antes = q;
+    }
+  });
+
   it.each(SEMENTES)('encurralado entre árvores, ele larga e segue: nunca fica preso ao que arrasta; semente %i', (s) => {
     const r = new Rng(s), { p, em } = morder(r, 'tronco', r.range(LEVA + 5, MAXIMO - 5), { arvores: 7 });
     for (let k = 0; k < 6; k++) {

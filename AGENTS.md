@@ -79,7 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 #### Guias
 
 - [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤105), [desenho](docs/guias/render.md) (≤225), [sombra](docs/guias/sombra.md) (≤85), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤290), [árvores](docs/guias/arvores.md) (≤125), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
-- [golpes do corpo](docs/guias/golpes.md) (≤75), [força do corpo](docs/guias/forca.md) (≤60), [percepção e camuflagem](docs/guias/percepcao.md) (≤45), [desvio na corrida](docs/guias/desvio.md) (≤50).
+- [golpes do corpo](docs/guias/golpes.md) (≤90), [força do corpo](docs/guias/forca.md) (≤60), [pedra solta](docs/guias/pedras.md) (≤50), [percepção e camuflagem](docs/guias/percepcao.md) (≤45), [desvio na corrida](docs/guias/desvio.md) (≤50).
 
 #### Conceito
 

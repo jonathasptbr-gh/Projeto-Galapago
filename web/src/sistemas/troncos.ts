@@ -21,7 +21,7 @@ import type { FaceDosTroncos, Jogo, Quadro, Sistema } from './tipos';
 /** Preso em alguma coisa, ele escapa da boca que foi além disto (m). */
 const ESCAPA_M = 0.9;
 /** O mais depressa que ele vai (m/s) e vira (rad/s): de uma vez, passaria por dentro do que o barra. */
-const VAI_M_S = 5, VIRA_RAD_S = 2.5;
+const VAI_M_S = 5, VIRA_RAD_S = 2.5, VARRE_M_S = 2.5;
 /** A ponta que ela segura sai do chão até isto (m). */
 const ERGUE_M = 0.3;
 /** O pesado demais cede isto (m) a quem o puxa com toda a força. */
@@ -266,7 +266,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     const { vara, raio } = b, s = b.t * vara.L, aqui = naVara(vara, s, a.lado), falta = k * Math.hypot(boca.x - aqui.x, boca.z - aqui.z);
     const ate = { x: aqui.x + (boca.x - aqui.x) * k, z: aqui.z + (boca.z - aqui.z) * k }, { olhar } = jogo.criatura.corpo, era = apoiar(vara, a.alto);
     let apoia = era;
-    for (const v of [seguirDeCostas(vara, s, a.lado, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS), { ...vara, x: vara.x + ate.x - aqui.x, z: vara.z + ate.z - aqui.z }]) {
+    for (const v of [seguirDeCostas(vara, s, a.lado, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS, VARRE_M_S * dtS), { ...vara, x: vara.x + ate.x - aqui.x, z: vara.z + ate.z - aqui.z }]) {
       const novo = bateEm(vara, v, raio, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, a.alto);
       if (!novo || (era && degrau(era, novo, v.L, falta + Math.abs(v.dx * vara.dz - v.dz * vara.dx) * v.L * 0.5))) continue;
       b.vara = v;
