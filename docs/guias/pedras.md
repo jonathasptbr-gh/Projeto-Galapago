@@ -4,7 +4,7 @@ A pedra que sai do lugar: o lobo a leva, arrasta ou só puxa, e o bisão a empur
 
 ## Qual sai e quanto pesa
 
-Arquivos: `sim/pedra_solta.ts`, `sistemas/pedras.ts`, `pedras_view.ts`, `barreiras.ts`
+Arquivos: `sim/pedra_solta.ts`, `sim/fecho_convexo.ts`, `sistemas/pedras.ts`, `pedras_view.ts`, `barreiras.ts`
 
 - **Sai a de prefixo `PREFIXO_PEDRA.solta`.** Rocha de outra forma, e a encravada na parede (`solta` no plano), estão presas no chão. A [pedrinha da trilha](render.md#chão-de-pedras) é outra coisa: rola com o passo.
 - **O peso sai do tamanho** (`pesoDaPedra`). A mais leve que `SEIXO_KG`, boca nenhuma procura.

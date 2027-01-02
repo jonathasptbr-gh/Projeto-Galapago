@@ -47,8 +47,8 @@ export interface Ponto { x: number; z: number }
 const ATRITO = 10, PARADA = 0.06;
 /** O mais que ela sai do caminho num passo, além do que o corpo andou (m): quem aparece dentro dela não a arremessa. */
 const SAI_M = 0.03;
-/** A coisa curta está na frente da testa (cosseno). */
-const DE_FRENTE = 0.7;
+/** A coisa curta está diante da testa (cosseno). */
+const DIANTE_DA_TESTA = 0.7;
 
 const meioDe = ({ x, z, dx, dz, L }: Vara): Ponto => ({ x: x + (dx * L) / 2, z: z + (dz * L) / 2 });
 /** O momento de inércia sobre o peso (m²). */
@@ -74,7 +74,7 @@ function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | 
   let melhor: Toque | null = null;
   if (s.reta) {
     const ox = m.x - p.x, oz = m.z - p.z;
-    if (ox * rumo.x + oz * rumo.z > DE_FRENTE * Math.hypot(ox, oz) && Math.abs(ox * rumo.z - oz * rumo.x) < quem.meia_m) {
+    if (ox * rumo.x + oz * rumo.z > DIANTE_DA_TESTA * Math.hypot(ox, oz) && Math.abs(ox * rumo.z - oz * rumo.x) < quem.meia_m) {
       const fundo = s.reta(m, testa, quem.meia_m, rumo);
       return fundo > 0 ? { fundo, nx: rumo.x, nz: rumo.z, braco: 0 } : null;
     }
