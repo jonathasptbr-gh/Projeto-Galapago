@@ -1,0 +1,5 @@
+import { beforeAll, it } from 'vitest';
+import { prep, tronco, copa, pedra, medir, atras, log, G, LEVA, MAXIMO, ALI } from './zz_lib';
+import { Rng } from '../src/sim/rng';
+beforeAll(prep); const S = [17, 29, 41, 4, 7, 19, 23, 52];
+it('joy', () => { const fim = Date.now() + 80000; for (const s of S) for (const modo of ['muda60', 'muda120', 'treme', 'inverte', 'roda']) for (const g of [60, 110, 150, 180, -110, -150]) { if (Date.now() > fim) return; const p = tronco(s, [0.02, 0.06]); if (!p.corpo.golpes.arrasta) break; const r0 = atras(p), r = new Rng(s * 7), R = r0 + g / G; let fr = R; const em = (i: number): number => { switch (modo) { case 'muda60': return i < 60 ? r0 - 0.6 : R; case 'muda120': return i < 120 ? r0 - (g / G) * 0.7 : R; case 'treme': return R + 0.17 * Math.sin(i * 0.9) + r.range(-0.05, 0.05); case 'inverte': return i < 200 ? R : R + Math.PI; default: return i < 240 ? R + i * 0.03 : R; } }; if (modo === 'inverte') fr = R + Math.PI; log('joy', { s, modo, g, ...medir(p, em, 600, fr) }); } }, 400000);

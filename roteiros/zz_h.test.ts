@@ -1,0 +1,11 @@
+import { beforeAll, it } from 'vitest';
+import { prep, tronco, copa, pedra, medir, atras, log, G, LEVA, MAXIMO, ALI } from './zz_lib';
+import { Rng } from '../src/sim/rng';
+beforeAll(prep); const S = [17, 29, 41, 4, 7, 19, 23, 52];
+const rel = (x: number, y: number, r: number) => Math.round((((Math.atan2(y, x) - r) * G) % 360 + 540) % 360 - 180);
+it('traco', () => { 
+ const tr = (nome: string, p: any, rumo: number | null, r: number, n: number, cada: number) => { const de = { ...p.corpo.pos }, l: string[] = []; for (let i = 0; i < n && p.corpo.golpes.preso && (rumo !== null || p.corpo.emRota()); i++) { p.quadro(rumo); if (i % cada === 0) { const rb = p.corpo.golpes.reboque; l.push(i + ':costas' + rel(-p.corpo.olhar.x, -p.corpo.olhar.y, r) + ' reb' + (rb ? rel(rb.x, rb.y, r) : '-') + ' p(' + (((p.corpo.pos.x - de.x) * Math.cos(r) + (p.corpo.pos.y - de.y) * Math.sin(r)) / 32).toFixed(1) + ',' + ((-(p.corpo.pos.x - de.x) * Math.sin(r) + (p.corpo.pos.y - de.y) * Math.cos(r)) / 32).toFixed(1) + ')'); } } log('traco', { nome, abre: p.corpo.golpes.reboque?.abre?.toFixed(2), l }); };
+ for (const [tn, s, parte, g] of [['Carvalho_1', 4, 0.7, -140], ['Macieira_0', 4, 0.9, -140], ['Macieira_0', 7, 0.8, 120], ['Carvalho_1', 7, 0.7, 160]] as const) { const p = copa(s, LEVA * 0.6, [parte, parte + 0.1], 'Troncos_' + tn), r = atras(p) + g / G; tr('copa ' + tn + ' ' + s + ' ' + parte + ' ' + g, p, r, r, 1500, 75); }
+ { const s = 23, l = tronco(s, [0.02, 0.06]), o = l.corpo.olhar, em = l.aqui(), at = (d: number, q: number) => ({ x: em.x - o.x * d - o.y * q, z: em.z - o.y * d + o.x * q }); const ar = Array.from({ length: 11 }, (_, k) => ({ ...at(1.2, (k - 5) * 0.5), raio: 0.3, altura: 8 })); const p = tronco(s, [0.02, 0.06], { arvores: ar }), r = atras(p) - 130 / G; tr('parede', p, r, r, 1500, 60); const q = tronco(s, [0.02, 0.06], { arvores: ar }); for (let i = 0; i < 200; i++) q.quadro(r); tr('parede fino', q, r, r, 14, 1); }
+ { const s = 41, p = tronco(s, [0.02, 0.06]), r0 = atras(p); for (let i = 0; i < 40; i++) p.quadro(r0 + 0.5); const r = atras(p) + Math.PI, d = { ...p.corpo.pos }, pt = (a: number, b: number) => ({ x: d.x + 32 * (a * Math.cos(r) - b * Math.sin(r)), y: d.y + 32 * (a * Math.sin(r) + b * Math.cos(r)) }); p.m.comandos.seguir([pt(0, 0), pt(3, 0), pt(3.3, 0.3), pt(3.3, 3.5)]); tr('rota L 180', p, null, r, 1000, 30); }
+}, 400000);

@@ -1,0 +1,4 @@
+import { beforeAll, it } from 'vitest';
+import { prep, tronco, copa, pedra, medir, atras, log, G, LEVA, MAXIMO } from './zz_lib';
+beforeAll(prep);
+it('copa', () => { const fim = Date.now() + 82000; for (const s of [4, 7, 17, 29, 41]) for (const parte of [[0.9, 1], [0.8, 0.9], [0.7, 0.8], [0.6, 0.7]] as const) for (const tr of ['Troncos_Carvalho_1', 'Troncos_Macieira_0', 'Troncos_Betula_0']) for (const g of [60, 120, 160, -90, -140, 180]) { if (Date.now() > fim) return; const p = copa(s, LEVA * (s % 2 ? 0.6 : 2.5), parte, tr); if (!p.corpo.golpes.arrasta) { log('copa', { tr, s, parte: parte[0], nao: 1 }); break; } const r = atras(p) + g / G; log('copa', { tr: tr.slice(8), s, parte: parte[0], abre: (p.corpo.golpes.reboque as any)?.abre?.toFixed(2), g, ...medir(p, () => r, 480, r) }); } }, 400000);

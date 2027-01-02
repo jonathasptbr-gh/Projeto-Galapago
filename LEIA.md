@@ -9,3 +9,7 @@
 - `empurra`: o bisão empurra uma grande, pelo meio e pela ponta.
 
 `leva`, `arrasta` e `antigo` são de antes da última correção do recuo (`d4d3529e`), que muda como ele se vira quando o tronco está entre ele e o rumo.
+
+## Roteiros
+
+`roteiros/`: os cenários da última revisão do arrasto de costas, para copiar em `web/tests/` e rodar com vitest. `zz_c` parede atrás, `zz_f` dois obstáculos, `zz_d` e `zz_n` caminho tocado, `zz_k1` e `zz_k2` copa larga, `zz_h` quadro a quadro.
