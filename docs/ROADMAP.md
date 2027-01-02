@@ -1,13 +1,13 @@
 # Roadmap
 
-Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no [contrato](../AGENTS.md#regras-do-produto); o feito, nos guias.
+Método no [protocolo](PROTOCOLO-AGENTES.md); regras no [contrato](../AGENTS.md#regras-do-produto); o feito, nos guias.
 
 ## Agora
 
 - **Ordem (operador):** o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
 - **A organização rendeu?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`: de 77 consertos, 27 de esquecimento ou dois donos (meta: metade) e 16 de pergunta repetida (meta: 1 em 20).
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto). **Objetivo final:** 60 reais sempre, sem travada, e 100 de potencial. S20: teste eventual.
-- **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
+- **S24 em economia de energia, quente e sem limite:** na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, com quem tente derrubar o achado. Limpo: menos que 3 achados por mil linhas e nenhum tipo que o gate barra.
 - **Até 4 sessões de trabalho** ao mesmo tempo (operador), decisões fechadas antes; cada lote é pedido por ele. As montanhas cedem a vez.
@@ -34,7 +34,7 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 | B114 | a sombra da samambaia e dos arbustos não segue o ângulo do sol (operador): causa não provada; suspeita, a sombra alargada em volta do pé. Também não segue a planta que dobra no esbarrão (até ~0,5 u): medir o custo antes | sombra, flora | **a seguir** |
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800; 2024, (-795, 172)) | água | aberto, sem pressa |
-| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura. Raro: na troca de janela falta uma sombra (e2e `sombra_teto`), causa não provada | sombra | a olhar no aparelho |
+| B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Raro: na troca de janela falta uma sombra (e2e `sombra_teto`), causa não provada | sombra | a olhar no aparelho |
 | B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e cai no rio antes da ponte; joystick: arco com pausa inverte; teclado: vista atrasa | criatura | aberto |
 | B145, B146 | lobo no desvio: parando na volta, pisa ~2 px na falésia (aceita passo miúdo); no beco, não vira ao dedo; nas teclas, no barranco, pisca: para/galopa. Andando: entre troncos cruzados só sai correndo; traço diagonal acaba 1,6 m antes | criatura | aberto, raro |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
@@ -84,7 +84,7 @@ A ordem sai do teste. O detalhe dos R, no [Estacionamento](#estacionamento).
 | # | item | o que entrega |
 |---|------|---------------|
 | R47 | **Água do mundo** | [os rios levam às montanhas](conceito/montanha.md#os-rios-levam-às-montanhas-decidido-pelo-operador), em cinco etapas; R44 |
-| R49 | **Montanha, o que falta** | quedas à vista da trilha, platôs com plantas e bichos por altura; do [plano](conceito/montanha.md#proposta-de-roadmap), já no jogo a forma, a água e as trilhas de uma por semente, faltam os maciços a mais, a flora alpina, o clima e o abrigo (M8 a M11); vida no cume (LC12). Raro: barranco de 69° (semente 300) |
+| R49 | **Montanha, o que falta** | quedas à vista da trilha, platôs com plantas e bichos por altura; do [plano](conceito/montanha.md#proposta-de-roadmap), já no jogo a forma, a água e as trilhas de uma por semente, faltam os maciços a mais, a flora alpina, o clima e o abrigo (M8 a M11); vida no cume (LC12). Raro: barranco de 69° (semente 300); na borda, degrau de até 0,6 u |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | GL2 a GL5 | **Mundo frio** ([biomas](conceito/biomas.md)) | nesta ordem: clima pelo lugar, bolsões frios (LC9), mata fria, taiga e turfeira (LC13 a LC15) com a flora por faixa, tundra, gelo, calota infinita, com a precisão longe da origem (DS8) antes |
 | LC16 | **Vale cárstico e cavernas** | com tocas e túneis (R38); conceito antes |
@@ -105,8 +105,8 @@ A ordem sai do teste. O detalhe dos R, no [Estacionamento](#estacionamento).
 | # | item | o que entrega |
 |---|------|---------------|
 | OT | **Desempenho** | uma fila só, as linhas OT do [Estacionamento](conceito/README.md#estacionamento): DS54 e água (DS7) primeiro; a instância em 2 `vec4` (AC9b). A passada final vem com a fauna e a criatura na conta |
-| CA1 | **Caça a bugs** | desenho, água e som |
-| FB1 | **Sobras do bisão** | pico de 15 a 40 ms por pequena derrubada; a cabeçada alcança tronco atrás de árvore; cada pedra movida soma uma chamada; entre troncos, treme |
+| CA1 | **Caça a bugs** | desenho, água e som; o plano do mundo muda entre Node 22 e 24 (ponto flutuante): pesa no coop |
+| FB1 | **Sobras do bisão** | pico de 15 a 40 ms por pequena derrubada; a cabeçada alcança tronco atrás de árvore; cada pedra movida soma uma chamada; entre troncos, treme; a pegada na lama sai até 10 cm à frente do pé; sobre pedra baixa, a marca do casco sai embaixo (lido) |
 
 ## Estacionamento
 
@@ -123,5 +123,5 @@ O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento
 
 - Cortados na revisão da lista: faixas quentes (deserto, savana, estepe), sol pela latitude, filhote e metamorfose (com o filhote órfão da história), grama com menos lâminas, um desenho por espécie na janela, `depth: false` no canvas.
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29).
-- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado; menos grama por qualidade (D-L1); drone.
-- Endereço de teste separado do jogo (DS15): não. O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.
+- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho); aquarela e chão pintado; menos grama por qualidade (D-L1); drone.
+- Endereço de teste separado do jogo (DS15): não. O corte de serra de `Troncos_caidos_1` fica. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.
