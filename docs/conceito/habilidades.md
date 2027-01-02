@@ -159,7 +159,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Muro:** a chifrada ergue uma parede de pedra à frente. Segura água, fogo e investida. | **chifrada e tração:** na tração ele empurra o muro inteiro. Encostados, os muros se soldam: viram represa ou abrigo. |
 | dois toques | **Trator:** a tração ergue o chão que ele empurra. Abre uma vala atrás e junta um monte à frente, que vira dique ou rampa por onde ele sobe. | **tração e corrida:** travar as patas de armadura solta as placas, que se cravam à frente em meia-lua, como abrigo. |
 
-**Outra chifrada no muro:** ele tomba para a frente e vira ponte. **Desligar a tração:** o monte endurece e fica.
+**Outra chifrada no muro:** ele tomba para a frente e vira ponte. **Desligar a tração:** o monte endurece e fica. **Na árvore:** a que ele derruba cai dura como pedra, e serve de ponte ou dique que não queima nem boia.
 
 ### Fornalha (fogo)
 
@@ -171,7 +171,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Transferir:** a chifrada passa o calor para o que a testa toca e o transforma: lama vira barro firme, gelo vira água, água vira vapor. | **chifrada e tração:** empurrar o que ele transformou espalha a mudança por tudo o que está encostado e é igual. |
 | dois toques | **Estrada quente:** na tração, o calor sai pelos cascos. Seca, derrete e endurece o chão por onde ele passa, e afasta inimigos. | **tração e corrida:** travar as patas correndo ergue um muro de calor ao longo da freada. |
 
-**Outra chifrada no mesmo ponto:** puxa o calor de volta, e a água congela. **Desligar a tração:** o calor que sobrou sai de uma vez, em volta.
+**Outra chifrada no mesmo ponto:** puxa o calor de volta, e a água congela. **Desligar a tração:** o calor que sobrou sai de uma vez, em volta. **Na árvore:** o calor a seca em pé, e ela cai com menos golpes.
 
 ### Jardim (água)
 
@@ -183,7 +183,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Nuvem:** a chifrada solta logo à frente uma nuvem pequena, que chove por um tempo. Enche poça e rega. | **chifrada e tração:** a bolha debaixo da nuvem enche até estourar e deixa uma lagoa pequena, que fica no mundo. |
 | dois toques | **Bolha:** na tração, uma bolha envolve ele e quem está perto e vai junto. Barra fogo, amortece golpe, e os pequenos atravessam o rio dentro dela. | **tração e corrida:** travar as patas correndo joga a água do rastro à frente, numa onda baixa que enche vala. |
 
-**Outra chifrada na nuvem:** ela despeja tudo de uma vez. **Desligar a tração:** a bolha estoura e rega em volta.
+**Outra chifrada na nuvem:** ela despeja tudo de uma vez. **Desligar a tração:** a bolha estoura e rega em volta. **Na árvore:** a chifrada não a derruba: rega, e ela dá fruto ou rebrota do toco.
 
 ### Calmaria (vento)
 
@@ -195,7 +195,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Corrente:** a chifrada deixa soprando à frente, por um tempo, um vento que empurra e leva semente, cheiro, fumaça e nuvem. | **chifrada e tração:** a corrente soprada na tração se soma ao quebra-vento, que passa a mover também o pesado. |
 | dois toques | **Quebra-vento:** na tração, uma parede de ar vai à frente e afasta fumaça, chama, neve e bicho. Atrás dele o ar fica parado, e a manada anda abrigada. | **tração e corrida:** travar as patas correndo solta o manto: vira um tornado em volta dele, maior quanto mais ele correu. |
 
-**Outra chifrada na corrente:** o vento inverte o sentido. **Desligar a tração:** a parede de ar segue sozinha para a frente e enfraquece.
+**Outra chifrada na corrente:** o vento inverte o sentido. **Desligar a tração:** a parede de ar segue sozinha para a frente e enfraquece. **Na árvore:** sacode a copa inteira, solta fruto e semente, que voam, e ela cai para o lado do vento.
 
 ## Garça
 
