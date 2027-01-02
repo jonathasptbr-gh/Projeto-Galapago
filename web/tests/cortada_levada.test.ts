@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { comLevados } from '../src/barreiras';
 import type { FloraAsset } from '../src/flora_detalhada';
 import { medidasDe } from '../src/sim/animal';
 import { TOCO } from '../src/sim/arvore_cortada';
+import { desceEm } from '../src/sim/caidas';
+import { pesoDaCortada } from '../src/sim/peso_cortada';
 import { golpesDe } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
 import { bateInteira, centroDoTronco, comoSeVe, foraDoToco, pesoDoTronco, pesoNaBoca, troncoSolto, varaDaCopa, varaDe, type Barreira } from '../src/sim/tronco_levado';
@@ -29,6 +32,14 @@ describe('o peso da cortada', () => {
     expect(pesoNaBoca(de, L)).toBeLessThan(meio);
     expect(pesoNaBoca({ ...de, malha: 'Troncos_caidos_recente_0@Troncos_Carvalho_1' }, 0)).toBe(Infinity);
   });
+  it('a madeira pesa pela espécie; a queimada, sem copa, pesa menos', () => {
+    const { de } = cortadaDe(new Rng(1), asset, 100, ALI, { tronco: 'Troncos_Carvalho_1' }), como = (e: string): number => pesoDoTronco({ ...de, malha: de.malha.replace('Carvalho', e) });
+    expect(new Set(['Carvalho', 'Betula', 'Salgueiro'].map(como)).size).toBe(3);
+    const { tronco, copa } = pesoDaCortada(de, de.corte!), nua = pesoDaCortada({ ...de, copaVista: null }, de.corte!);
+    expect(copa).toBeGreaterThan(0);
+    expect(nua.copa).toBe(0);
+    expect(nua.tronco).toBeLessThan(tronco);
+  });
   it('o miolo da copa barra; a folha e o ramo de fora dele, não', () => {
     for (const s of SEMENTES) {
       const r = new Rng(s), solta = troncoSolto(cortadaDe(r, asset, 100, ALI).de), { vara: v, copa } = solta, c = varaDaCopa(v, copa!), meio = copa!.x + copa!.L / 2, anda = { ...v, x: v.x - v.dz * 0.5, z: v.z + v.dx * 0.5 };
@@ -42,6 +53,10 @@ describe('o peso da cortada', () => {
     for (const s of SEMENTES) {
       const { de } = cortadaDe(new Rng(s), asset, 100, ALI), v = varaDe(de), longe = { ...v, x: v.x - v.dz * 3, z: v.z + v.dx * 3 };
       expect(foraDoToco(de, v)).toBe(0);
+      // A copa a segura: o pé desce, o meio dela não, e a ponta sobe.
+      expect([0, 0.5, 1].map((k) => Math.sign(Math.round((desceEm(1, k * v.L, de.escala[0]) - desceEm(1, v.L, de.escala[0])) * 100)))).toEqual([1, 1, 0]);
+      expect(desceEm(1, 0, de.escala[0])).toBe(1);
+      expect(desceEm(1, v.L, de.escala[0])).toBeLessThan(0.1);
       const baixa = foraDoToco(de, longe);
       expect(baixa).toBeCloseTo(TOCO * de.escala[0], 6);
       expect(de.y - comoSeVe({ ...de, baixa }).y).toBeCloseTo(baixa, 6);
@@ -109,6 +124,9 @@ describe('pela copa larga', () => {
   it.each(SEMENTES)('a boca pega um galho da beira, e mesmo a leve vem de costas, com o corpo fora da folha e o pé só pela linha dela; semente %i', (s) => {
     const r = new Rng(s), { p, cortada } = morder(r, LEVA * 0.6, [0.9, 1], [], 'Troncos_Carvalho_1', 2.6), { corpo } = p, [centro, a, b] = cortada.de.copaVista!, e = cortada.de.escala[0];
     expect(corpo.golpes.arrasta).toBe(true);
+    // Por leve que seja, de costas ele não corre, nem pula, nem passa do passo de quem leva o que pode.
+    expect(morder(new Rng(s), 3, [0.9, 1], [], 'Troncos_Carvalho_1', 2.6).p.corpo.golpes).toMatchObject({ arrasta: true, pesa: true });
+    expect(corpo.golpes.passoCom).toBeLessThanOrEqual(golpesDe('lobo').carrega!.passo[2] + 1e-9);
     const grupo = p.grupo()!, pe = new THREE.Vector3(cortada.de.x, 0, cortada.de.z).applyMatrix4(grupo.matrix.clone().invert()), rumo = r.range(0, 6.28);
     const onde = (q: ReturnType<typeof p.quadro>, v: ReturnType<typeof varaDe>): number => { const x = q.em.x - v.x, z = q.em.z - v.z; return Math.hypot((x * v.dx + z * v.dz - centro * e) / (a * e), (z * v.dx - x * v.dz) / (b * e)); };
     let era: THREE.Vector3 | null = null, andou = 0;
@@ -129,11 +147,63 @@ describe('pela copa larga', () => {
   });
 });
 
+/** Quanto (m) o miolo da copa, onde ela está agora, entra na árvore mais perto; e no paredão que fica para lá de `parede`, no eixo x. */
+function entrou({ de, onde }: ReturnType<typeof cortadaDe>, arvores: readonly { x: number; z: number; raio: number }[], parede = Infinity): number {
+  const { copa } = troncoSolto(de), { x, z, giro } = onde.lugar, c = varaDaCopa({ ...varaDe(de), x, z, dx: Math.cos(giro), dz: -Math.sin(giro) }, copa!);
+  const perto = (a: { x: number; z: number }): number => { const s = Math.max(0, Math.min(c.L, (a.x - c.x) * c.dx + (a.z - c.z) * c.dz)); return Math.hypot(a.x - c.x - c.dx * s, a.z - c.z - c.dz * s); };
+  return Math.max(Math.max(c.x, c.x + c.dx * c.L) + copa!.raio - parede, ...arvores.map((a) => copa!.raio + a.raio - perto(a)));
+}
+describe('a copa não atravessa', () => {
+  /** Troncos em pé em volta, fora do miolo de onde ela caiu e de quem a pega. */
+  const emVolta = (r: Rng, c: ReturnType<typeof cortadaDe>): { x: number; z: number; raio: number; altura: number }[] =>
+    Array.from({ length: 40 }, () => ({ x: ALI.x + r.range(-7, 7), z: ALI.z + r.range(-7, 7), raio: 0.15, altura: 9 })).filter((a) => entrou(c, [a]) < -0.3 && Math.hypot(a.x - ALI.x, a.z - ALI.z) > 2).slice(0, 14);
+  it.each(SEMENTES)('a árvore em pé, levada, arrastada ou empurrada; semente %i', (s) => {
+    for (const [quem, kg] of [['lobo', LEVA * 0.6], ['lobo', MAXIMO * 0.6], ['bisao', 120]] as const) for (const volta of [0, 1, 2]) {
+      const r = new Rng(s * 10 + volta), cortada = cortadaDe(r, asset, kg, ALI, { parte: quem === 'lobo' ? [0.02, 0.06] : [0.4, 0.7], tronco: 'Troncos_Carvalho_1' }), v = varaDe(cortada.de), para = Math.atan2(v.dx, -v.dz), arvores = emVolta(r, cortada);
+      let pior = -Infinity;
+      if (quem === 'bisao') {
+        const p = criarPalcoDaForca(flora, { cortadas: [cortada], arvores, rumo: para, de: { x: ALI.x - Math.cos(para) * 2.5, z: ALI.z - Math.sin(para) * 2.5 } });
+        p.andar(5, para, false, () => { pior = Math.max(pior, entrou(cortada, arvores)); });
+      } else {
+        const p = criarPalcoDoLobo(flora, lobo, { cortadas: [cortada], arvores, rumo: para, de: { x: ALI.x - Math.cos(para), z: ALI.z - Math.sin(para) } });
+        for (let i = 0; i < 20; i++) p.quadro();
+        p.corpo.golpear(ALI);
+        for (let i = 0; i < 400; i++) { p.quadro(i < 60 ? null : para + volta * 2 + (i > 200 ? 1.5 : 0)); pior = Math.max(pior, entrou(cortada, arvores)); }
+      }
+      expect(pior, `${quem} ${kg} ${volta}`).toBeLessThan(0.1);
+    }
+  });
+  it.each(SEMENTES)('o paredão, de ponta ou de lado; semente %i', (s) => {
+    // De ponta: o lobo a leva pelo pé, com a copa varrendo para a parede. De lado: o bisão a empurra contra ela.
+    const r = new Rng(s), parede = ALI.x + 2.4, chao = (x: number): number => (x > parede ? 3 : 0), dele = cortadaDe(r, asset, 120, ALI, { parte: [0.45, 0.6], tronco: 'Troncos_Carvalho_1', rumo: Math.PI / 2 + r.range(-0.2, 0.2) });
+    const b = criarPalcoDaForca(flora, { cortadas: [dele], chao, rumo: 0, de: { x: ALI.x - 2.5, z: ALI.z } });
+    let pior = -Infinity;
+    b.andar(4, 0, false, () => { pior = Math.max(pior, entrou(dele, [], parede)); });
+    expect(Math.hypot(dele.onde.lugar.x - dele.de.x, dele.onde.lugar.z - dele.de.z)).toBeGreaterThan(0.3);
+    expect(pior, 'de lado').toBeLessThan(0.1);
+    for (const kg of [LEVA * 0.6, MAXIMO * 0.6]) {
+      const c = cortadaDe(new Rng(s), asset, kg, { x: ALI.x - 4, z: ALI.z }, { parte: [0.02, 0.05], tronco: 'Troncos_Carvalho_1', rumo: 0, comprimento: 4 }), p = criarPalcoDoLobo(flora, lobo, { cortadas: [c], chao, rumo: Math.PI / 2, de: { x: ALI.x - 4, z: ALI.z - 1 } });
+      for (let i = 0; i < 20; i++) p.quadro();
+      p.corpo.golpear({ x: ALI.x - 4, z: ALI.z });
+      pior = -Infinity;
+      for (let i = 0; i < 300; i++) { p.quadro(i < 60 ? null : 0.5); pior = Math.max(pior, entrou(c, [], parede)); }
+      expect(pior, `de ponta, ${kg}`).toBeLessThan(0.1);
+    }
+  });
+});
+
 describe('a que o save guardou fora do lugar', () => {
   it.each(SEMENTES)('aparece onde ficou, barra ali e volta a ser empurrada; semente %i', (s) => {
     const r = new Rng(s), cortada = cortadaDe(r, asset, 90, ALI), lugar = { x: r.range(20, 40), y: 0, z: r.range(12, 28), giro: r.range(-3, 3), sobe: 0 };
     cortada.onde.lugar = lugar;
-    const p = criarPalcoDaForca(flora, { jaLevadas: [cortada] });
+    const longe = cortadaDe(r, asset, 90, { x: 31, z: 22 });
+    longe.onde.lugar = { ...lugar, x: 500 };
+    let pronto = false;
+    const p = criarPalcoDaForca(flora, { jaLevadas: () => (pronto ? [cortada, longe] : null) });
+    // Antes de haver malhas, ela ainda não vem; a de outra janela, nunca.
+    p.andar(0.1, null);
+    expect(p.cena.troncos()).toHaveLength(0);
+    pronto = true;
     p.andar(0.1, null);
     const la = p.cena.troncos();
     expect(la).toHaveLength(1);
@@ -144,6 +214,16 @@ describe('a que o save guardou fora do lugar', () => {
     const trocas = p.trocas();
     p.andar(0.5, null);
     expect(p.trocas()).toBe(trocas);
+  });
+});
+
+describe('as listas da janela', () => {
+  it('a que mudou de lugar entra, mesmo sem nada do mapa ter saído, e a lista só se refaz quando algo muda', () => {
+    const junta = comLevados<string, { fora: ReadonlySet<string>; itens: string[] }>((t, fora) => !fora.has(t), (l) => l.itens), mapa = ['a', 'b'], chegou = { fora: new Set<string>(), itens: ['c'] };
+    expect(junta(mapa, { fora: new Set(), itens: [] })).toBe(mapa);
+    expect(junta(mapa, chegou)).toEqual(['a', 'b', 'c']);
+    expect(junta(mapa, chegou)).toBe(junta(mapa, chegou));
+    expect(junta(mapa, { fora: new Set(['a']), itens: ['c'] })).toEqual(['b', 'c']);
   });
 });
 

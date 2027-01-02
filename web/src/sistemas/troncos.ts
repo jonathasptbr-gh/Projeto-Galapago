@@ -178,7 +178,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     if (bateInteira(s.vara, v, s, barreiras) || !cabeNaJanela(jogo, v)) return false;
     for (const o of soltos.values()) if (o !== b && bateEm(s.vara, v, s.raio, [varaComoBarreira(o.s.vara, o.s.raio)])) return false;
     const a = apoiar(v, b.alto), d = Math.hypot(v.x + (v.dx * v.L) / 2 - s.vara.x - (s.vara.dx * v.L) / 2, v.z + (v.dz * v.L) / 2 - s.vara.z - (s.vara.dz * v.L) / 2);
-    if (!a || degrau(b.alvo, a, v.L, d + Math.abs(v.dx * s.vara.dz - v.dz * s.vara.dx) * v.L * 0.5) || paredeNaCopa(s, [s.vara, b.alvo], [v, a], b.alto)) return false;
+    if (!a || degrau(b.alvo, a, v.L, d + Math.abs(v.dx * s.vara.dz - v.dz * s.vara.dx) * v.L * 0.5) || paredeNaCopa(s, () => [s.vara, b.alvo], [v, a], b.alto)) return false;
     b.alvo = a;
     return true;
   };
@@ -323,7 +323,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
         : [seguirABoca(vara, t, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS), { ...vara, x: vara.x + ate.x - px, z: vara.z + ate.z - pz }];
       for (const v of jeitos) {
         const a = !v || bateInteira(vara, v, b.s, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, apoio(raio));
-        if (!v || !a || paredeNaCopa(b.s, [vara, apoiar(vara, apoio(raio))], [v, a], apoio(raio))) continue;
+        if (!v || !a || paredeNaCopa(b.s, () => [vara, apoiar(vara, apoio(raio))], [v, a], apoio(raio))) continue;
         b.vara = v;
         b.salto ??= { y: b.estava.y - a.y, sobe: b.estava.sobe - a.sobe };
         const fica = Math.exp(-dtS / POUSA_S);
@@ -368,7 +368,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       : [seguirDeCostas(vara, s, a.lado, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS, VARRE_M_S * dtS), { ...vara, x: vara.x + ate.x - aqui.x, z: vara.z + ate.z - aqui.z }];
     for (const v of jeitos) {
       const novo = !v || bateInteira(vara, v, b.s, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, a.alto);
-      if (!v || !novo || paredeNaCopa(b.s, [vara, era], [v, novo], a.alto) || (era && degrau(era, novo, v.L, falta + Math.abs(v.dx * vara.dz - v.dz * vara.dx) * v.L * 0.5))) continue;
+      if (!v || !novo || paredeNaCopa(b.s, () => [vara, era], [v, novo], a.alto) || (era && degrau(era, novo, v.L, falta + Math.abs(v.dx * vara.dz - v.dz * vara.dx) * v.L * 0.5))) continue;
       b.vara = v;
       apoia = novo;
       break;

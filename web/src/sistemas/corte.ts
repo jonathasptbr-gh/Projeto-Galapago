@@ -103,10 +103,12 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
 
   const deitado = ({ queda, desenho: d }: { readonly queda: Queda; readonly desenho: { readonly tronco: string } }) => troncoCortado(queda, d.tronco, copaCaidaDoTronco(assetFloraAtual()!, d.tronco) ?? undefined);
 
-  const comoEstava = (l: Levada): ForaDoLugar => {
-    const itens = itensDeitados(l.queda, l.desenho);
-    return { de: { ...deitado(l), cor: l.desenho.cor, peca: itens[0].malha }, itens, onde: l };
+  /** A que está no chão, para quem a leva ou empurra, e o que dela se desenha. */
+  const noPlano = (c: Pick<Levada, 'queda' | 'desenho'>): { de: CaidaDoPlano; itens: ForaDoLugar['itens'] } => {
+    const itens = itensDeitados(c.queda, c.desenho);
+    return { de: { ...deitado(c), cor: c.desenho.cor, peca: itens[0].malha }, itens };
   };
+  const comoEstava = (l: Levada): ForaDoLugar => ({ ...noPlano(l), onde: l });
 
   /** O tronco que desce, para quem está embaixo; `atraso`: ele já pousou, e quem volta do ar sai em mais ou menos isto (s). */
   function vaoDe({ queda, forma, t, ritmo }: Tombando, dt: number, atraso?: number): Vao {
@@ -244,7 +246,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     if (outroDesenho) vista.deitadas(paradas, soTocos, montar);
     if (outroDesenho) {
       noChao = paradas.map((c): CaidaDoPlano => {
-        const [{ malha }] = itensDeitados(c.queda, c.desenho), it = { ...deitado(c), cor: c.desenho.cor, peca: malha };
+        const it = noPlano(c).de;
         cortadaDe.set(it, c);
         return it;
       });

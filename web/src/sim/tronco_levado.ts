@@ -133,18 +133,20 @@ function entre(v: Vara, b: Barreira): number {
   return Math.min(distAoSegmento(v.x, v.z, b.ax, b.az, b.bx, b.bz), distAoSegmento(x1, z1, b.ax, b.az, b.bx, b.bz),
     distAoSegmento(b.ax, b.az, v.x, v.z, x1, z1), distAoSegmento(b.bx, b.bz, v.x, v.z, x1, z1));
 }
-/** De `de` a `para` o tronco entra em alguma barreira? Da que já tocava, ele pode sair; da que já o cruzava, por onde for. */
-export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly Barreira[]): boolean =>
+/** De `de` a `para` o tronco entra em alguma barreira, mais que `raspa` (m)? Da que já tocava, ele pode sair; da que já o cruzava, por onde for. */
+export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly Barreira[], raspa = 0): boolean =>
   barreiras.some((b) => {
     const d = entre(para, b), era = entre(de, b);
-    return d < raio + b.raio && d <= era && era > 0;
+    return d < raio + b.raio && d <= era - raspa && era > 0;
   });
 
+/** O miolo da copa cede: ao lado de um tronco, ele ainda raspa isto (m) por vez. */
+const RASPA_M = 0.0005;
 /** O miolo da copa de uma solta, como vara. */
 export const varaDaCopa = (v: Vara, c: NonNullable<Solta['copa']>): Vara => ({ x: v.x + v.dx * c.x, z: v.z + v.dz * c.x, dx: v.dx, dz: v.dz, L: c.L });
 /** O mesmo que `bateEm`, com o que ela tem além do tronco: as raízes de pé e o miolo da copa. */
 export const bateInteira = (de: Vara, para: Vara, { raio, raizes: r, copa: c }: Pick<Solta, 'raio' | 'raizes' | 'copa'>, barreiras: readonly Barreira[]): boolean =>
-  bateEm(de, para, raio, barreiras) || (!!r && bateEm(varaDasRaizes(de, r), varaDasRaizes(para, r), r.raio, barreiras)) || (!!c && bateEm(varaDaCopa(de, c), varaDaCopa(para, c), c.raio, barreiras));
+  bateEm(de, para, raio, barreiras) || (!!r && bateEm(varaDasRaizes(de, r), varaDasRaizes(para, r), r.raio, barreiras)) || (!!c && bateEm(varaDaCopa(de, c), varaDaCopa(para, c), c.raio, barreiras, RASPA_M));
 
 /** A altura da raiz e a subida por metro. */
 export interface Apoio { y: number; sobe: number }
@@ -190,13 +192,16 @@ export function apoioDe(it: CaidaDoPlano): Apoio {
   return { y: it.y + 0.02, sobe: -Math.tan(desce) * (x * dx + z * dz) };
 }
 
-/** A ponta da copa, que passa da do tronco, entra no barranco mais alto que isto (m). */
+/** A copa entra no barranco mais alto que isto (m); de lado, a ladeira que sobe um metro por metro também passa. */
 const ENTRA_NO_BARRANCO = 0.6;
-/** Indo de um lugar a outro (`de`, `para`), a ponta da copa entra num paredão, ou entra mais nele? */
-export function paredeNaCopa({ copa: c }: Pick<Solta, 'copa'>, de: readonly [Vara, Apoio | null], para: readonly [Vara, Apoio], alto: (x: number, z: number) => number): boolean {
+/** Indo de um lugar (`de`, lido só se preciso) a outro, a ponta da copa ou um dos lados do miolo dela entra num paredão, ou entra mais nele? */
+export function paredeNaCopa({ copa: c }: Pick<Solta, 'copa'>, de: () => readonly [Vara, Apoio | null], para: readonly [Vara, Apoio], alto: (x: number, z: number) => number): boolean {
   if (!c) return false;
-  const s = c.x + c.L + c.raio, passa = ([v, a]: readonly [Vara, Apoio | null]): number => (a ? alto(v.x + v.dx * s, v.z + v.dz * s) - a.y - a.sobe * s : Infinity), entra = passa(para);
-  return entra > ENTRA_NO_BARRANCO && entra > passa(de);
+  const passa = ([v, a]: readonly [Vara, Apoio | null], s: number, u: number): number => (a ? alto(v.x + v.dx * s - v.dz * u, v.z + v.dz * s + v.dx * u) - a.y - a.sobe * s : Infinity), r = c.raio;
+  return [[c.x + c.L + r, 0], [c.x, r], [c.x, -r], [c.x + c.L, r], [c.x + c.L, -r]].some(([s, u]) => {
+    const entra = passa(para, s, u);
+    return entra > ENTRA_NO_BARRANCO + Math.abs(u) && entra > passa(de(), s, u);
+  });
 }
 /** O meio do tronco acima da linha em que ele se apoia, a `s` (m) da raiz: o da cortada fica erguido nos galhos da copa. */
 export function alturaDoEixo(it: Caida & Pick<ItemCaida, 'baixa'>, s: number): number {

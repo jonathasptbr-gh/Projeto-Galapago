@@ -245,7 +245,7 @@ export class Golpes {
   get ocupa(): boolean { return !!this.preso || !!this.curso; }
   /** Ela leva mais do que pode correr e pular levando, ou puxa o que nem sai do lugar? */
   get pesa(): boolean {
-    return this.finca || (!!this.preso && this.preso.kg > (this.deles.carrega?.livre_kg ?? 0));
+    return this.finca || this.arrasta || (!!this.preso && this.preso.kg > (this.deles.carrega?.livre_kg ?? 0));
   }
   private peso(qual: 'passo' | 'giro'): number {
     const c = this.deles.carrega, { preso } = this;

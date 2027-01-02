@@ -428,6 +428,19 @@ describe('o que fica', () => {
   });
 });
 
+describe('a que alguém levou', () => {
+  it('sai de onde caiu, e o save a esquece com ela quando passa do teto', () => {
+    const c = new Cortes(), a = arvore(8, 8, 0.1), desenho = { tronco: 'Troncos_Carvalho_1', giro: 0, cor: 1, copa: 1 };
+    c.golpear(a, golpeEm(a, 0, 9), VAZIO);
+    expect(c.levar(8, 8, desenho)).toBe(c.levar(8, 8, desenho));
+    // A próxima que cair ali não pousa nela.
+    expect(c.quedasEm(0, 0, 16, 16)).toHaveLength(0);
+    expect(c.levadas()).toHaveLength(1);
+    for (let i = 0; i < CORTE.guarda.arvores; i++) { const o = arvore(100 + i * 20, 0, 0.1); c.golpear(o, golpeEm(o, 0, 9), VAZIO); }
+    expect(c.levadas()).toHaveLength(0);
+  });
+});
+
 describe('o que o save guarda', () => {
   /** Metade da mata golpeada: umas de pé com entalhe, outras no chão. */
   function golpeada(s: number, x: number, z: number): { cortes: Cortes; m: Mata } {

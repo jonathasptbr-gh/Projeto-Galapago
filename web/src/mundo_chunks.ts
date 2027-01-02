@@ -31,6 +31,7 @@
  * câmera não precisa pular: só as posições locais são rebaseadas.
  */
 
+import { comLevados } from './barreiras';
 import * as THREE from 'three';
 import type { World } from './world';
 import {
@@ -782,20 +783,6 @@ export interface Cortadas { formas: readonly FormaCaida[]; colisores: readonly C
 export interface Levados { fora: ReadonlySet<string>; /** Os pés da grama que saiu no torrão das recentes. */ pes?: readonly { x: number; z: number }[]; itens: readonly CaidaDoPlano[]; formas: readonly FormaCaida[]; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
 /** As pedras soltas que mudaram de lugar (`sistemas/pedras`): de onde saíram, e o que as paradas barram e marcam na água. */
 export interface PedrasLevadas { fora: ReadonlySet<string>; colisores: readonly ColisorMundo[]; naAgua: readonly ObstaculoAgua[] }
-/** A lista sem os que saíram e com os que chegaram, a mesma enquanto nada mudar. */
-function comLevados<T, L extends { fora: ReadonlySet<string> } = Levados>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: L) => readonly T[]): (lista: readonly T[], l: L) => readonly T[] {
-  let de: { lista: readonly T[]; l: L } | null = null, junta: readonly T[] = [];
-  return (lista, l) => {
-    const novos = chegam(l);
-    // A árvore cortada que mudou de lugar chega sem nada do mapa ter saído.
-    if (!l.fora.size && !novos.length) return lista;
-    if (de?.lista !== lista || de.l !== l) {
-      de = { lista, l };
-      junta = [...lista.filter((t) => fica(t, l.fora)), ...novos];
-    }
-    return junta;
-  };
-}
 
 /** Junta duas listas numa, a mesma enquanto nenhuma das duas mudar. */
 export function duasListas<T>(): (a: readonly T[], b: readonly T[]) => readonly T[] {

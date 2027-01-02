@@ -33,8 +33,8 @@ const VIRA_RAD_S = 2.2, NA_FRENTE = 0.9;
 const QUINA_M = 0.04, LONGE_M = 5;
 /** Na boca, o chão embaixo dela passa do de quem a leva no máximo isto (m). */
 const SOBE_COM_ELA_M = 0.8;
-/** Solta, fica ao menos a isto (m) do paredão, olhado em volta. */
-const RENTE_M = 0.1, EM_VOLTA: Readonly<ReadonlyArray<readonly [number, number]>> = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
+/** Solta, fica ao menos a isto (m) do paredão, olhado em volta: o chão que sobe mais que isto por metro, e não a ladeira que se anda. */
+const RENTE_M = 0.1, PAREDE_SOBE = 3.5, EM_VOLTA: Readonly<ReadonlyArray<readonly [number, number]>> = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** Solta há isto (s) sem o meio andar isto (m), fica, mesmo que ainda balance. */
 const BALANCA_S = 1.5, BALANCA_M = 0.03;
 /** O meio do corpo de quem joga, para a pedra que rola sozinha (m). */
@@ -240,7 +240,11 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       const { vara, raio } = p.solta, teto = b.alto(de.x, de.z) + SOBE_COM_ELA_M, longe = raio + vara.L / 2 + RENTE_M;
       // Rente ao paredão, ao assentar ela encostaria nele e iria parar no alto: afasta-se antes.
       for (let k = 0; k < 6; k++) {
-        const alto = EM_VOLTA.filter(([cx, cz]) => b.alto(p.x + cx * longe, p.z + cz * longe) > teto), fx = alto.reduce((s, [cx]) => s - cx, 0), fz = alto.reduce((s, [, cz]) => s - cz, 0), f = Math.hypot(fx, fz);
+        const alto = EM_VOLTA.filter(([cx, cz]) => {
+          let antes = b.alto(p.x, p.z), sobe = 0;
+          for (let d = RENTE_M; d < longe + RENTE_M; d += RENTE_M) { const aqui = b.alto(p.x + cx * Math.min(d, longe), p.z + cz * Math.min(d, longe)); sobe = Math.max(sobe, aqui - antes); antes = aqui; }
+          return antes > teto && sobe > PAREDE_SOBE * RENTE_M;
+        }), fx = alto.reduce((s, [cx]) => s - cx, 0), fz = alto.reduce((s, [, cz]) => s - cz, 0), f = Math.hypot(fx, fz);
         if (f < 0.1) break;
         p.erguer(p.x + (fx / f) * RENTE_M, p.y, p.z + (fz / f) * RENTE_M, 0, b.alto);
       }

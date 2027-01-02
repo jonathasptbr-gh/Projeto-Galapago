@@ -1,6 +1,7 @@
 /** O que barra o que anda solto no chão (tronco e pedra): uma conta só, para os dois. */
 import { CONTATO_DADOS, raioDoTroncoEmPe } from './sim/contato';
 import { sobrePedras, type Barreira, type Vara } from './sim/tronco_levado';
+import type { Levados } from './mundo_chunks';
 import type { Jogo } from './sistemas/tipos';
 
 type DoJogo = Pick<Jogo, 'cena' | 'corte' | 'chao'>;
@@ -24,6 +25,20 @@ export function emVoltaDe(jogo: DoJogo, { x, z, dx, dz, L }: Vara, passa = PASSA
 /** O chão `alto`, com as pedras baixas em volta da vara. */
 export function comPedras(jogo: DoJogo, v: Vara, alto: (x: number, z: number) => number, passa = PASSA_M): (x: number, z: number) => number {
   return sobrePedras(alto, jogo.cena.colisoresCorpo().filter((c) => c.tipo === 'pedra' && c.altura <= passa && Math.hypot(c.ax - v.x, c.az - v.z) < v.L + EM_VOLTA), PEDRA_FOLGA_M);
+}
+/** A lista sem os que saíram e com os que chegaram, a mesma enquanto nada mudar. */
+export function comLevados<T, L extends { fora: ReadonlySet<string> } = Levados>(fica: (t: T, fora: ReadonlySet<string>) => boolean, chegam: (l: L) => readonly T[]): (lista: readonly T[], l: L) => readonly T[] {
+  let de: { lista: readonly T[]; l: L } | null = null, junta: readonly T[] = [];
+  return (lista, l) => {
+    const novos = chegam(l);
+    // A árvore cortada que mudou de lugar chega sem nada do mapa ter saído.
+    if (!l.fora.size && !novos.length) return lista;
+    if (de?.lista !== lista || de.l !== l) {
+      de = { lista, l };
+      junta = [...lista.filter((t) => fica(t, l.fora)), ...novos];
+    }
+    return junta;
+  };
 }
 /** A vara inteira está na janela? */
 export const cabeNaJanela = (jogo: DoJogo, { x, z, dx, dz, L }: Vara): boolean => jogo.chao.dentro(x, z) && jogo.chao.dentro(x + dx * L, z + dz * L);

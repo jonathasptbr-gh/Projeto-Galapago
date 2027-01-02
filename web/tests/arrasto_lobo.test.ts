@@ -216,6 +216,20 @@ describe('o que ele ergue e o que não sai do lugar', () => {
     for (let i = 0; i < 90; i++) p.quadro();
     expect(alto()).toBeLessThan(1);
   });
+  it.each(SEMENTES)('largada na ladeira que se anda, a pedra não salta de lado; semente %i', (s) => {
+    for (const graus of [40, 50, 60]) for (const kg of [15, 60, 110]) {
+      const r = new Rng(s), sobe = Math.tan((graus * Math.PI) / 180), chao = (x: number): number => (x - ALI.x) * sobe, p = criarPalcoDoLobo(flora, lobo, { soltas: [pedraDe(r, kg, ALI)], chao, rumo: 0, de: { x: ALI.x - 1, z: ALI.z } });
+      for (let i = 0; i < 20; i++) p.quadro();
+      p.corpo.golpear(ALI);
+      for (let i = 0; i < 200 && !p.corpo.golpes.preso; i++) p.quadro();
+      if (!p.corpo.golpes.preso) continue;
+      for (let i = 0; i < 20; i++) p.quadro();
+      const grupo = p.palco.children[0], onde = (): THREE.Vector3 => new THREE.Box3().setFromObject(grupo, true).getCenter(new THREE.Vector3()), de = onde();
+      p.corpo.golpear(null);
+      p.quadro();
+      expect(Math.hypot(onde().x - de.x, onde().z - de.z), `${graus} graus, ${kg} kg`).toBeLessThan(0.05);
+    }
+  });
   it.each(SEMENTES)('pula com a pedrinha, e ela não sai da boca; semente %i', (s) => {
     const { p } = morder(new Rng(s), 'pedra', LIVRE * 0.95), caixa = new THREE.Box3();
     for (let i = 0; i < 40; i++) p.quadro(0);
