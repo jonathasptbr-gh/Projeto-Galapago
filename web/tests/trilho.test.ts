@@ -110,13 +110,18 @@ describe('o pulo automático', () => {
   // Um tronco caído que atravessa o mapa: não há volta.
   const atravessado: Colisor = { tipo: 'tronco', a: m(14, -1), b: m(14, 41), raio: 0.15 * PX, altura: 0.3 };
   const comDegrau = (): Mundo => Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 5 }, () => ',,,,,^^^^^^^') }, terrenosJson as unknown as Terrenos);
-  it('passa o tronco baixo e sobe o degrau sozinha, inteira ou devagar, e segue; desligado, para neles', () => {
+  it('correndo passa o tronco baixo, e andando sobe o degrau, inteira ou devagar, e segue; desligado, para neles', () => {
     for (const quanto of [0.5, 1]) for (const [mundo, de, alem, oque] of [[plano([atravessado]), m(11, 20), 17, 'pulo:obstaculo:tronco'], [comDegrau(), m(2.5, 2.5), 6.5, 'pulo:degrau']] as const) {
-      const c = corpo(de), r = levar(c, mundo, v2(quanto, 0), 6, () => c.pos.x > alem * PX);
+      const c = corpo(de), corre = oque !== 'pulo:degrau';
+      c.dirigir(v2(quanto, 0), 'livre');
+      if (corre) c.comandar({ acao: 'segurar' }, mundo, []);
+      const r = levar(c, mundo, v2(quanto, 0), 6, () => c.pos.x > alem * PX);
       expect(r.eventos, oque).toEqual(expect.arrayContaining(['pulo:auto', oque]));
       expect(c.pos.x / PX, oque).toBeGreaterThan(alem);
       const d = corpo(de);
       d.puloAuto = false;
+      d.dirigir(v2(quanto, 0), 'livre');
+      if (corre) d.comandar({ acao: 'segurar' }, mundo, []);
       expect(levar(d, mundo, v2(quanto, 0), 4).eventos).not.toContain('pulo:auto');
       expect(d.pos.x / PX).toBeLessThan(alem);
     }
