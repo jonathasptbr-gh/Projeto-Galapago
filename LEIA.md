@@ -2,7 +2,9 @@
 
 Tirado do jogo, no Natural, com o código do ramo `claude/cascos-chao`, já na força escolhida. Nada disto está no ar.
 
-Em cada folha, uma linha por chão (capim, terra e lama): à esquerda a câmera comum, à direita de perto (câmera só do ensaio).
+**`resumo.jpg`:** as quatro de perto, na terra e na lama, numa folha pequena.
+
+Em cada folha, uma linha por chão (terra, capim e lama): à esquerda a câmera comum, à direita de perto (câmera só do ensaio).
 
 | folha | vídeo | o que mostra |
 |---|---|---|
@@ -22,7 +24,8 @@ Em cada folha, uma linha por chão (capim, terra e lama): à esquerda a câmera 
 | cascalho | 1,1 cm | 2,2 cm | 3,1 cm | 1 a 0,5 cm |
 
 - **Somem com o tempo:** caem à metade em 8 a 14 horas do jogo, as de quem anda em menos da metade disso, e até 10 vezes mais depressa na chuva cheia.
-- **Cabem 128.** Não cabendo mais, saem primeiro as de quem andava.
+- **Cabem 128 fundas e, à parte, 64 de quem anda:** andar muito não apaga as fundas.
+- **Cratera aberta em cima leva as marcas dali.**
 
 ## O que é de ensaio
 
