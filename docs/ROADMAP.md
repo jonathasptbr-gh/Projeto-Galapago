@@ -9,8 +9,8 @@ Método no [protocolo](PROTOCOLO-AGENTES.md); regras no [contrato](../AGENTS.md#
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto). **Objetivo final:** 60 reais sempre, sem travada, e 100 de potencial. S20: teste eventual.
 - **S24 em economia de energia, quente e sem limite:** na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Água nova, só o S24 responde:** `agua-traco` em `e-agua` e `e-montanha` (a memória da quarta cor) e a sombra dos troncos e pedras do fundo.
-- **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, com quem tente derrubar o achado. Limpo: menos que 3 achados por mil linhas e nenhum tipo que o gate barra.
-- **Até 4 sessões de trabalho** ao mesmo tempo (operador), decisões fechadas antes; cada lote é pedido por ele. As montanhas cedem a vez.
+- **Varredura de prova**, por volta de 22/01, até US$ 50: as áreas que mais mudaram, com quem tente derrubar o achado. Limpo: menos que 3 achados por mil linhas e nenhum tipo que o gate barra.
+- **Até 4 sessões de trabalho** (operador), com as decisões antes; cada lote é pedido por ele. **Parados até ele mandar:** E6b, pegadas (R74), montanhas.
 
 ## Decisões pendentes
 
