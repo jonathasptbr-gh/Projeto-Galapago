@@ -216,7 +216,7 @@ Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na som
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar. Quem tem quatro patas as [prende onde pousaram](peso.md#patas).
-- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, a `base` achata a barriga. Anda e trota aos pulos (carga, salto, pouso), e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
+- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, calombos e mechas grandes no pelo miúdo, para não ler como esfera. Parada, a `base` achata a barriga. Anda e trota aos pulos (carga, salto, pouso), e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
 - **Remo da garça:** na água funda, só a canela rema, uma de cada vez (`remo`, `remada`; operador), com a coxa deitada para trás sob as penas: o pé aberto empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.
