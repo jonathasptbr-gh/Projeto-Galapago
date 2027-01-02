@@ -99,7 +99,7 @@ Arquivos: `sim/mapa/terra_nua.ts`, `terra_view.ts`, `sim/chao_restos.ts`, `sim/m
 - **Pintado** é só o que está preso: torrão, rachadura e raiz (operador). **Pedra e graveto são peças em 3D** no lote da grama: uma malha por chunk (de longe, mais simples), sem sombra; no pântano, nenhum. A folha vai com as [folhas no chão](clima.md#folhas-no-chão).
 - **A terra se lê primeiro** (operador): a pedra vem em grupinhos (`GRUPINHO`), mais na borda que no meio pisado. O graveto, marrom médio, cai das árvores (`GRAVETOS`); longe da copa, um ou outro. Sob ela há galho pousado no capim (`NO_CAPIM`), que desce com ele no fogo, no corte e na neve.
 - **A maioria está presa** (operador): cortada pelo chão, nada a move (`presaAoChao`). A solta (`SOLTAS`), pequena, **reage a todo corpo**, pelo porte: o cascalho se espalha, a pedra rola, o graveto fino anda e o grosso parte, com estalo. Tudo fica onde parou.
-- **O sopro leva pelo peso** (`SOPRA`), também o galho do capim, que o passo não empurra; a rajada do clima mal mexe o graveto fino. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
+- **O sopro leva pelo peso** (`SOPRA`), também o galho do capim, que o passo não empurra e que na terra nua pousa no chão; a rajada do clima mal mexe o graveto fino. **Conferir:** testes `terra_solta*`, `terra_exposta` e `grama_borda`.
 
 ## Pedras soltas
 

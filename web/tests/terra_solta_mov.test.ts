@@ -7,7 +7,7 @@ import { PE_DA_PECA, malhaSolta } from '../src/sim/terra_solta_malha';
 import { MAX_MOVENDO, TerraSolta, type QuemPisa } from '../src/sim/terra_solta_mov';
 import type { VentoDoQuadro } from '../src/sim/vento_visivel';
 
-const DT = 1 / 60, CHAO = { altura: (): number => 0, dentro: (): boolean => true };
+const DT = 1 / 60, CHAO = { altura: (): number => 0, dentro: (): boolean => true, capim: (): number => 1 };
 type Peca = [oque: number, x: number, z: number, giro: number, sx: number, sy: number, sz: number];
 /** O lote do chunk (0, 0) com as peças pedidas, na ordem do jogo: presas, galhos do capim, pedras, gravetos, vagas. */
 function lote(pecas: Peca[], altura: (x: number, z: number) => number = CHAO.altura): LoteTerra {
@@ -233,10 +233,10 @@ describe('o que fica', () => {
     const fundo = (x: number, z: number): number => -0.8 + 0.1 * x + 0.05 * z, b = lote(pecas, fundo), mudou = new Set<number>();
     s.entrar(b, 0, 0, (i) => mudou.add(i));
     // Fora da janela não se sabe do buraco: esperam.
-    s.passo(DT, [], 1, null, { altura: () => 99, dentro: () => false });
+    s.passo(DT, [], 1, null, { ...CHAO, altura: () => 99, dentro: () => false });
     for (let i = 0; i < 42; i++) expect(em(b, i).y).toBeLessThan(1);
     mudou.clear();
-    s.passo(DT, [], 1, null, { altura: fundo, dentro: () => true });
+    s.passo(DT, [], 1, null, { ...CHAO, altura: fundo });
     expect(mudou.size).toBeGreaterThan(20);
     for (let i = 0; i < 42; i++) {
       const p = em(b, i), t = tam(b, i);
@@ -245,7 +245,7 @@ describe('o que fica', () => {
       expect(-b.matrizes[i * 16 + 4] / b.matrizes[i * 16 + 5]).toBeCloseTo(0.1, 3);
     }
     mudou.clear();
-    s.passo(DT, [], 1, null, { altura: fundo, dentro: () => true });
+    s.passo(DT, [], 1, null, { ...CHAO, altura: fundo });
     expect(mudou.size).toBe(0);
   });
 
@@ -326,6 +326,33 @@ describe('o vento e o pulo', () => {
     for (let i = 0; i < 80; i++) expect(em(l, i).y).toBeCloseTo(0.1 - PE_DA_PECA * tam(l, i)[1], 3);
   });
 
+  it('o galho do capim que o sopro leva para a terra nua para pousado nela, e fica assim quando o chunk volta', () => {
+    // A terra nua começa meio metro adiante do sopro.
+    const mundo = { ...CHAO, capim: (x: number): number => Math.min(1, Math.max(0, (8.8 - x) / 0.2)) }, pecas = roda(CAPIM, 0.6, FINO), a = lote(pecas), b = lote(pecas), s = new TerraSolta();
+    s.entrar(a, 0, 0, () => {});
+    for (let k = 0; k < 360; k++) s.passo(DT, [], 1, vento({ sopro: Float32Array.of(8, 8, 8, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) }), mundo);
+    const confere = (l: LoteTerra): number => {
+      let naTerra = 0;
+      for (let i = 0; i < 40; i++) {
+        const { x, y } = em(l, i), sobre = 0.1 * mundo.capim(x);
+        expect(y).toBeCloseTo(sobre - PE_DA_PECA * tam(l, i)[1], 2);
+        // O desenho desce o galho pelo número dele: na terra, nada a descer. O passo segue sem empurrá-lo.
+        expect(sobreOChao(l.dados[i * DADOS_DA_PECA])).toBeCloseTo(sobre, 2);
+        expect(l.dados[i * DADOS_DA_PECA]).toBeGreaterThanOrEqual(GALHO_NO_CAPIM);
+        if (sobre === 0) naTerra++;
+      }
+      return naTerra;
+    };
+    const naTerra = confere(a);
+    expect(naTerra).toBeGreaterThan(4);
+    s.sair(a, 0, 0);
+    const mudadas = new Set<number>();
+    s.entrar(b, 0, 0, (i) => mudadas.add(i));
+    s.passo(DT, [], 1, null, mundo);
+    expect(confere(b)).toBe(naTerra);
+    for (let i = 0; i < 40; i++) if (em(b, i).x > 8.8) expect(mudadas.has(i)).toBe(true);
+  });
+
   it('no sopro cada uma vai pelo peso: o graveto fino mais longe, o galho grosso perto, a pedrinha pouco e só junto dele', () => {
     const quanto = (oque: number, r: number, t: [number, number, number]): number => media(andam(lote(roda(oque, r, t)), 'sopro').slice(0, 40));
     for (const oque of [GRAVETO, CAPIM]) {
@@ -340,7 +367,8 @@ describe('o vento e o pulo', () => {
   it('a rajada do clima só mexe o graveto fino, e mal: o galho grosso e a pedra ficam', () => {
     const fino = andam(lote([1, 2, 3, 4, 5].flatMap((r) => [...roda(GRAVETO, r, FINO), ...roda(CAPIM, r + 0.5, FINO)])), 'rajada');
     expect(fino.filter((d) => d > 0.005).length).toBeGreaterThan(5);
-    expect(media(fino.filter((d) => d > 0.005))).toBeLessThan(0.35);
+    expect(media(fino.filter((d) => d > 0.005))).toBeLessThan(0.1);
+    expect(Math.max(...fino)).toBeLessThan(0.2);
     expect(Math.max(...andam(lote([1, 2, 3, 4, 5].flatMap((r) => [...roda(GRAVETO, r, GROSSO), ...roda(CAPIM, r + 0.5, GROSSO), ...roda(PEDRA_SOLTA, r, MIUDA)])), 'rajada'))).toBe(0);
   });
 
@@ -350,7 +378,7 @@ describe('o vento e o pulo', () => {
     for (let k = 0; k < 360; k++) s.passo(DT, [], 1, vento({ sopro: Float32Array.of(8, 8, 8, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) }), CHAO);
     s.sair(a, 0, 0);
     s.entrar(b, 0, 0, () => {});
-    s.passo(DT, [], 1, null, { altura: () => -0.5, dentro: () => true });
+    s.passo(DT, [], 1, null, { ...CHAO, altura: () => -0.5 });
     const mexidos = Array.from({ length: 40 }, (_, i) => i).filter((i) => em(b, i).y < 0);
     expect(mexidos.length).toBeGreaterThan(15);
     for (const i of mexidos) expect(em(b, i).y).toBeCloseTo(-0.5 + 0.1 - PE_DA_PECA * tam(b, i)[1], 4);

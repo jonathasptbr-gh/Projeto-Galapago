@@ -25,7 +25,7 @@ const doChunk = (cx: number, cz: number, s: number, arvores = arvoresDe(cx, cz, 
 const FLORA = { vegetacao: { arvores: [], pois: [] }, densidadeSub: 0, densidadeArvores: DENSIDADE_ARVORES_JOGO };
 const pecas = (l: LoteTerra) => Array.from({ length: l.dados.length / DADOS_DA_PECA }, (_, i) => {
   const m = l.matrizes.subarray(i * 16, i * 16 + 16);
-  return { i, x: m[12], y: m[13], z: m[14], meio: Math.hypot(m[0], m[1], m[2]), alto: Math.hypot(m[4], m[5], m[6]), larg: Math.hypot(m[8], m[9], m[10]), oque: l.dados[i * 3], tom: l.dados[i * 3 + 1], fofa: l.dados[i * 3 + 2] };
+  return { i, x: m[12], y: m[13], z: m[14], eixo: [m[0], m[1], m[2]], meio: Math.hypot(m[0], m[1], m[2]), alto: Math.hypot(m[4], m[5], m[6]), larg: Math.hypot(m[8], m[9], m[10]), oque: l.dados[i * 3], tom: l.dados[i * 3 + 1], fofa: l.dados[i * 3 + 2] };
 });
 /** Chunks com terra: os da trilha da mata e os primeiros do campo que têm clareira. */
 interface DoChunk { cx: number; cz: number; l: LoteTerra; arvores: ArvoreMapa[] }
@@ -120,9 +120,35 @@ describe('o que está solto na terra nua', () => {
       const sobre = p.y - alturaJogoEm(p.x, p.z, p.s);
       expect(sobre).toBeGreaterThan(0.05);
       expect(sobre).toBeLessThan(0.2);
-      // Nenhuma ponta passa do capim para o ar: ele pende menos do que está alto.
-      expect(p.meio).toBeLessThan(0.5);
+      // Nenhuma ponta fura o chão nem sai do capim para o ar: ele pende menos do que está alto.
+      for (const lado of [-1, 1]) {
+        const ponta = p.y + lado * p.eixo[1] - alturaJogoEm(p.x + lado * p.eixo[0], p.z + lado * p.eixo[2], p.s);
+        expect(ponta).toBeGreaterThan(-0.03);
+        expect(ponta).toBeLessThan(0.32);
+      }
+      for (const [a, b] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) expect(terraNua(p.x + a, p.z + b, p.s)).toBe(0);
     }
+  });
+
+  it('a árvore maior solta mais: com a copa pela metade caem menos por u²', () => {
+    const quantos = (k: number): number => {
+      let n = 0, a = 0;
+      for (const s of SEMENTES) for (const { cx, cz, arvores } of lotes.get(s)!) {
+        const menores = arvores.map((q) => ({ ...q, raio: q.raio * k })), l = doChunk(cx, cz, s, menores), sob = (x: number, z: number): boolean => daCopa(x, z, menores) < 0.7;
+        if (l) n += pecas(l).filter((p) => p.oque >= GALHO_NO_CAPIM && sob(p.x, p.z)).length;
+        for (let i = 0; i < LADO * LADO; i++) if (sob(cx * LADO + (i % LADO) + 0.5, cz * LADO + Math.floor(i / LADO) + 0.5)) a++;
+      }
+      return n / a;
+    };
+    const cheia = quantos(1), metade = quantos(0.5);
+    expect(cheia).toBeGreaterThan(1.3 * metade);
+  });
+
+  it('há pedra maior, pouca, e sempre presa', () => {
+    const maiores = daTerra.filter((p) => pedra(p) && p.larg > 0.145);
+    expect(maiores.length).toBeGreaterThan(5);
+    expect(maiores.length).toBeLessThan(0.1 * daTerra.length);
+    for (const p of maiores) expect(p.oque).toBe(PEDRA_FIRME);
   });
 
   it('cada graveto tem a vaga da outra metade, e nenhuma outra peça tem tamanho zero', () => {

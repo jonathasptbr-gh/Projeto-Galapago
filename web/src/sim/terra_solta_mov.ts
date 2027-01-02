@@ -64,8 +64,8 @@ const CHUNKS_GUARDADOS = 96;
 
 /** A peça parada a mais disto (u) do chão de agora volta a ele: a cratera ou o aterro o mudou. */
 const SOLTOU = 0.02;
-/** O chão de agora, e se ele se conhece no ponto: fora da janela não há as crateras. */
-export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: number, z: number): boolean }
+/** O chão de agora, e se ele se conhece no ponto: fora da janela não há as crateras. `capim`: quanto (0..1) dele há ali para segurar o galho acima do chão. */
+export interface MundoDaTerra { altura(x: number, z: number): number; dentro(x: number, z: number): boolean; capim(x: number, z: number): number }
 /** Quem pisa: a criatura do jogador ou um bicho grande. */
 export interface QuemPisa {
   id: number; x: number; z: number;
@@ -83,6 +83,8 @@ type Lote = LoteVivo<LoteTerra>;
 interface Solta extends PedraQueRola {
   de: Lote; i: number; graveto: boolean; atrito: number;
   sx: number; sy: number; sz: number;
+  /** Quanto (u) o capim o segura acima do chão onde está cheio. */
+  sobre: number;
   /** O graveto não rola: desliza, girado `giro`, na encosta `(gx, gz)`. */
   giro: number; gira: number; gx: number; gz: number;
   /** Tempo (s) desde que parou; < 0 andando. E o giro de quem está deitada ali. */
@@ -113,7 +115,7 @@ export class TerraSolta {
 
   get movendo(): number { return this.soltas.length; }
 
-  /** Um lote na tela; `mudou(i)` avisa que a matriz da peça `i` foi reescrita. As que já tinham saído do lugar entram onde ficaram. */
+  /** Um lote na tela; `mudou(i)` avisa que a peça `i` foi reescrita, na matriz e nos dados. As que já tinham saído do lugar entram onde ficaram. */
   entrar(lote: LoteTerra, x0: number, z0: number, mudou: (i: number) => void): void {
     // O refeito aparece antes de o velho sair: já entra como ele está.
     const velho = this.lotes.naTela(x0, z0);
@@ -151,7 +153,8 @@ export class TerraSolta {
     for (const i of saidas.keys()) if (!mundo.dentro(m[i * 16 + 12], m[i * 16 + 14])) return false;
     for (const i of saidas.keys()) {
       if (!pousada(m, i)) continue;
-      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobreOChao(v.lote.dados[i * DADOS_DA_PECA]);
+      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), sobre = noCapim(sobreOChao(v.lote.dados[i * DADOS_DA_PECA]), x, z, mundo), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobre;
+      if (this.pousar(v, i, sobre)) v.mudou(i);
       if (Math.abs(y - m[o + 13]) < SOLTOU) continue;
       const [gx, gz] = encosta(mundo, x, z);
       porDeitada(m, o, x, y, z, Math.atan2(m[o + 2], m[o]), t, gx, gz);
@@ -283,11 +286,11 @@ export class TerraSolta {
   private saltar(v: Lote, i: number, t: Medidas, r: Reage, rx: number, rz: number, sai: number, sobe: number, mundo: MundoDaTerra): void {
     if (this.soltas.length >= MAX_MOVENDO) return;
     const m = v.lote.matrizes, o = i * 16, oque = v.lote.dados[i * DADOS_DA_PECA], graveto = ehGalho(oque), x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
-    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = sobreOChao(oque) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
+    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, sobre = sobreOChao(oque), meio = noCapim(sobre, x, z, mundo) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
     this.origemDe(v, i);
     this.lotes.tirar(v, i);
     const p: Solta = {
-      de: v, i, graveto, atrito: r.atrito, ...t, x, y: m[o + 13], z, vx: 0, vy: 0, vz: 0, piso: mundo.altura(x, z) + meio, meio, raio: graveto ? 1 : t.sz, quiques: 0, parada: false, q,
+      de: v, i, graveto, atrito: r.atrito, ...t, sobre, x, y: m[o + 13], z, vx: 0, vy: 0, vz: 0, piso: mundo.altura(x, z) + meio, meio, raio: graveto ? 1 : t.sz, quiques: 0, parada: false, q,
       giro, gira: graveto ? (this.rng.next() - 0.5) * 9 * Math.min(1, sai + sobe) : 0, gx, gz, assenta: -1, deitada: q,
     };
     const l = hipot(rx, rz) || 1, e = 0.15, ex = (rx / l) * e, ez = (rz / l) * e;
@@ -301,6 +304,7 @@ export class TerraSolta {
   private andar(p: Solta, dt: number, n: number, mundo: MundoDaTerra): void {
     if (p.assenta >= 0) { p.assenta += dt; return; }
     const [gx, gz] = encosta(mundo, p.x, p.z);
+    if (p.sobre) p.meio = noCapim(p.sobre, p.x, p.z, mundo) - PE_DA_PECA * p.sy;
     p.piso = mundo.altura(p.x, p.z) + p.meio;
     for (let k = 0; k < n && !p.parada; k++) rolarPedra(p, dt / n, gx, gz, p.atrito, mundo.altura);
     if (p.graveto) {
@@ -322,10 +326,18 @@ export class TerraSolta {
     // A que o chunk leva consigo ainda andando para no chão.
     if (!p.parada) p.piso = Math.min(p.piso, p.y);
     porDeitada(v.lote.matrizes, p.i * 16, Math.fround(p.x), p.piso, Math.fround(p.z), p.giro, p, p.gx, p.gz);
+    this.pousar(v, p.i, p.meio + PE_DA_PECA * p.sy);
     this.lotes.por(v, p.i);
     v.mudou(p.i);
     this.soltas[k] = this.soltas[this.soltas.length - 1];
     this.soltas.pop();
+  }
+
+  /** O galho do capim que parou onde ele é ralo fica mais baixo: o número dele passa a dizer isso. Devolve se mudou. */
+  private pousar({ lote: { dados } }: Lote, i: number, sobre: number): boolean {
+    const o = i * DADOS_DA_PECA, antes = dados[o];
+    if (antes >= GALHO_NO_CAPIM) dados[o] = GALHO_NO_CAPIM + Math.max(0, sobre);
+    return dados[o] !== antes;
   }
 
   private escrever(k: number): void {
@@ -375,6 +387,8 @@ function encosta({ altura }: MundoDaTerra, x: number, z: number): [number, numbe
   const e = 0.15;
   return [(altura(x + e, z) - altura(x - e, z)) / (2 * e), (altura(x, z + e) - altura(x, z - e)) / (2 * e)];
 }
+/** Quanto (u) o capim do ponto segura o galho que ele, cheio, seguraria a `sobre`. */
+const noCapim = (sobre: number, x: number, z: number, mundo: MundoDaTerra): number => (sobre > 0 ? sobre * mundo.capim(x, z) : 0);
 /** A de tamanho zero não está pousada: anda, ou é só a vaga de uma metade. */
 const pousada = (m: Float32Array, i: number): boolean => m[i * 16] !== 0 || m[i * 16 + 1] !== 0 || m[i * 16 + 2] !== 0;
 const _deitada: number[] = [];

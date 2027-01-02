@@ -12,9 +12,9 @@ import { TerraSolta } from './sim/terra_solta_mov';
 import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
- * AS PEÇAS SOLTAS DA TERRA NA TELA (LC5b): o cascalho, a pedra pequena e o graveto do lote (`sim/mapa/terra_solta`), no
- * grupo `terra-solta` dentro da grama do chunk. Uma malha por chunk: a instância diz se é pedra ou graveto. Não projetam
- * sombra: o pé, mais escuro e enterrado, as assenta na terra.
+ * AS PEÇAS DA TERRA NA TELA (LC5b): a pedra e o graveto, presos e soltos, e o galho pousado no capim do lote
+ * (`sim/mapa/terra_solta`), no grupo `terra-solta` dentro da grama do chunk. Uma malha por chunk: a instância diz qual é.
+ * Não projetam sombra: o pé, mais escuro, assenta a que está na terra.
  */
 export interface SistemaTerra {
   malhas(lote: LoteTerra, origem: readonly [number, number]): { malha: THREE.InstancedMesh; soltar(): void };
@@ -63,7 +63,7 @@ const VERTICE = `#include <begin_vertex>
           // O galho pousado no capim desce com ele: o que o fogo ou o corte levou, e a neve e a chuva deitam.
           if (instanceColor.x >= ${GALHO_NO_CAPIM.toFixed(1)}) {
             float tsDeita = max(1.0 - sobraDaQueima((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz), max(0.7 * smoothstep(0.2, 0.6, vPedraSolo.r), 0.35 * vPedraSolo.g));
-            transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita / length(instanceMatrix[1].xyz);
+            transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita / max(length(instanceMatrix[1].xyz), 1e-4);
           }
         #endif
       #endif`;
@@ -119,12 +119,16 @@ export function criarSistemaTerra(daGrama: Record<string, THREE.IUniform>, nuven
     movendo,
     malhas(lote, [x0, z0]) {
       const { malha, caixa } = montar(lote, x0, z0), m = lote.matrizes;
-      // A que saiu do lugar ou parou: só a matriz dela sobe de novo.
+      // A que saiu do lugar ou parou: só ela sobe de novo.
       soltas.entrar(lote, x0, z0, (i) => {
         const o = i * 16;
         if (m[o] || m[o + 2]) caixa.expandByPoint(_ponto.set(m[o + 12], m[o + 13], m[o + 14]));
         malha.instanceMatrix.addUpdateRange(o, 16);
         malha.instanceMatrix.needsUpdate = true;
+        // O galho que foi parar na terra nua fica mais baixo, e o número dele diz isso.
+        if (lote.dados[i * DADOS_DA_PECA] < GALHO_NO_CAPIM) return;
+        malha.instanceColor!.addUpdateRange(i * DADOS_DA_PECA, DADOS_DA_PECA);
+        malha.instanceColor!.needsUpdate = true;
       });
       naTela.add(malha);
       return { malha, soltar: () => { soltas.sair(lote, x0, z0); naTela.delete(malha); malha.dispose(); } };

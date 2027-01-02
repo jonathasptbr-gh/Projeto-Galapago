@@ -51,7 +51,7 @@ const CASCALHO = { vagas: 16, chance: [0.72, 0.5], raio: [0.016, 0.046], presa: 
 const PEDRA = { vagas: 2, chance: [0.26, 0.24], raio: [0.05, 0.1], presa: [0.06, 0.125] } as const;
 /** A pedra maior: a chance por célula e a meia largura (u). */
 const MAIOR = { chance: 0.045, raio: [0.15, 0.29] } as const;
-/** O centro da presa em relação ao chão, na medida dela: mais da metade da pedra e quase todo o galho ficam na terra. */
+/** O centro da presa em relação ao chão, na medida dela: mais da metade da pedra fica na terra, e do galho, torto, as pontas e perto de metade dele. */
 const ENTERRADA = 0.12, GALHO_ENTERRADO = 0.5;
 /** Quanto (na grossura dele) o galho preso mergulha de uma ponta à outra. */
 const MERGULHA = 0.8;

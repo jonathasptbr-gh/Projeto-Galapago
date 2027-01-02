@@ -3,6 +3,8 @@ import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
 import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, PEDRA_SOLTA, type LoteTerra } from '../src/sim/mapa/terra_solta';
+import { terraNua } from '../src/sim/mapa/terra_nua';
+import { PE_DA_PECA } from '../src/sim/terra_solta_malha';
 import { AGUA_RASA } from '../src/sim/lotes_vivos';
 import { v2 } from '../src/sim/vec';
 import type { Jogo, VistaDela } from '../src/sistemas/tipos';
@@ -23,12 +25,12 @@ function montar() {
   expect(lote.dados.length / DADOS_DA_PECA).toBe(lote.matrizes.length / 16);
   const camera = { height: 6 }, vista = criarSistemaTerra({}), corpo = { porte: 1, pos: v2(0, 0), foraDoChao: () => lugar.noAr }, lugar = { fundura: 0, noAr: false, neve: 0, umidade: 0 };
   const sistema = criarTerraSolta({
-    camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar } },
+    camera: { rig: camera }, cena: { grama: { terraSolta: vista } }, janela: { superficie: { amostrar: () => lugar }, mapa: { semente: 42 } }, mudancas: { edicoes: [] },
     chao: { dentro: () => true, cena: (p: { x: number; y: number }) => ({ x: p.x, z: p.y }), leito: () => 0, lajes: { topo: () => -Infinity }, apoioAlto: () => null, fundura: () => lugar.fundura },
   } as unknown as Jogo);
-  const passo = (x: number): void => {
+  const passo = (x: number, ar = SEM_VENTO): void => {
     corpo.pos = v2(x, 8);
-    sistema.passo({ real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 }, { corpo, pousos: [{ x, z: 8 }] } as unknown as VistaDela, SEM_VENTO as never);
+    sistema.passo({ real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 }, { corpo, pousos: [{ x, z: 8 }] } as unknown as VistaDela, ar as never);
   };
   /** Atravessa a 5 u/s e espera tudo parar. */
   const atravessa = () => {
@@ -74,8 +76,25 @@ describe('o que está solto na terra', () => {
   it('o galho do capim desce com ele quando o fogo, o corte, a chuva ou a neve o baixam; as outras peças, não', () => {
     const { lote, vista } = montar(), v = compilar(vista.malhas(lote, [0, 0]).malha.material as THREE.Material);
     const trecho = v.vertexShader.slice(v.vertexShader.indexOf(`if (instanceColor.x >= ${GALHO_NO_CAPIM.toFixed(1)})`));
-    for (const t of ['sobraDaQueima((modelMatrix', 'vPedraSolo.r', 'vPedraSolo.g', `transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita`]) expect(trecho).toContain(t);
+    for (const t of ['sobraDaQueima((modelMatrix', 'vPedraSolo.r', 'vPedraSolo.g', `transformed.y -= (instanceColor.x - ${GALHO_NO_CAPIM.toFixed(1)}) * tsDeita / max(length(instanceMatrix[1].xyz), 1e-4)`]) expect(trecho).toContain(t);
     for (const u of ['tQueima', 'uQueimaCaixa', 'uQueimaSorteia']) expect(v.uniforms[u], u).toBeDefined();
+  });
+
+  it('o galho do capim que o sopro leva pousa baixo onde não há capim, e o número dele sobe à tela com a matriz', () => {
+    // Um lugar de grama cheia, e o mesmo com água funda.
+    expect(terraNua(8, 8, 42)).toBe(0);
+    for (const [fundura, sobre] of [[0, 0.1], [AGUA_RASA + 0.1, 0]]) {
+      const { lote, vista, lugar, passo } = montar(), i = 40;
+      lote.dados[i * DADOS_DA_PECA] = GALHO_NO_CAPIM + 0.1;
+      const { malha } = vista.malhas(lote, [0, 0]), x = lote.matrizes[i * 16 + 12];
+      lugar.fundura = fundura;
+      // Um sopro atrás do outro, até ele sair do lugar.
+      for (let n = 0; n < 20 && lote.matrizes[i * 16 + 12] === x; n++) for (let k = 0; k < 200; k++) passo(30, { ...SEM_VENTO, sopro: Float32Array.of(7.6, 8, 7.6, 8, k * DT, k < 60 ? 1 : 0, 5.5, 0) });
+      expect(lote.matrizes[i * 16 + 12]).not.toBe(x);
+      expect(lote.matrizes[i * 16 + 13]).toBeCloseTo(sobre - PE_DA_PECA * 0.02, 3);
+      expect(lote.dados[i * DADOS_DA_PECA]).toBeCloseTo(GALHO_NO_CAPIM + sobre, 3);
+      expect(malha.instanceColor!.updateRanges.some((r) => r.start === i * DADOS_DA_PECA && r.count === DADOS_DA_PECA)).toBe(true);
+    }
   });
 
   it('de longe a peça é mais simples, no mesmo lugar e numa chamada; quem entra depois também', () => {
