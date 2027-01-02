@@ -3121,7 +3121,7 @@ export class Corpo {
     this._checarMarcas(alvos);
   }
   /** O rumo em que ele fica enquanto arrasta, e quanto do passo lhe resta pelo lado para que vai. */
-  private _costas: Vec2 | null = null;
+  _costas: Vec2 | null = null;
   private _comoVai = 1;
   /** Arrastando o pesado, ele se vira de costas para onde vai; quem anda escolhe o rumo do passo, e não o do corpo. */
   private _deCostas(dt: number, de: Vec2, antes: Vec2): void {
