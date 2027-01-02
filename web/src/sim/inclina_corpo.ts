@@ -9,8 +9,12 @@
  */
 import { SALTO_U } from './altura_corpo';
 
-/** Do ponto do corpo às patas do `Lobo.glb` parado (u, no adulto): as da frente, as de trás e o lado (um pouco além delas: a passada abre). */
-const FRENTE = 0.31, TRAS = 0.18, LADO = 0.12;
+/** Do ponto do corpo às patas: as da frente, as de trás e as de lado. */
+export interface Apoios { readonly frente: number; readonly tras: number; readonly lado: number }
+/** As do `Lobo.glb` parado (u, no adulto), que o porte aumenta. */
+const DO_LOBO: Apoios = { frente: 0.31, tras: 0.18, lado: 0.083 };
+/** De lado o chão se lê um pouco além delas: a passada abre. */
+const ALEM = 0.037;
 /** Tempo (s) em que a diferença do plano do chão para o do corpo cai a ~37 %. */
 export const INCLINA_S = 0.07;
 /** A maior rampa (altura por distância) que o corpo acompanha: a do teto da subida, com folga. */
@@ -19,8 +23,6 @@ const RAMPA_MAX = 3;
 const VAO_DA_BARRIGA = 0.12;
 /** De lado, a parte da rampa que o corpo acompanha: quase a prumo. */
 const TOMBA = 0.15;
-/** Do meio do corpo às patas de cada lado no `Lobo.glb` (u, no adulto). */
-const PATA_DE_LADO = 0.083;
 /** O maior desnível (u, no adulto) entre a pata de cima e a de baixo que as pernas tiram: mais que isso, elas se juntam sob o corpo. */
 const DESNIVEL_MAX = 0.11;
 /** Quanto do desnível da pata de baixo o corpo desce para ela alcançar; o resto a perna estica. */
@@ -46,19 +48,21 @@ export class InclinacaoDoCorpo {
   /**
    * O quadro: `chao` dá a altura do apoio num ponto de mundo, ou `null` quando
    * ela se apoia num topo que não é o chão (tronco, pedra, lâmina): nivelada.
-   * `(fx, fz)`: para onde olha; `salto`: altura do pulo (u).
+   * `(fx, fz)`: para onde olha; `salto`: altura do pulo (u);
+   * `apoios`: as patas de quem não as tem onde o porte diz (u).
    */
-  quadro(dt: number, chao: ((x: number, z: number) => number) | null, x: number, z: number, fx: number, fz: number, porte: number, salto = 0): void {
+  quadro(dt: number, chao: ((x: number, z: number) => number) | null, x: number, z: number, fx: number, fz: number, porte: number, salto = 0, apoios?: Apoios): void {
+    const { frente, tras, lado } = apoios ? { frente: apoios.frente / porte, tras: apoios.tras / porte, lado: apoios.lado / porte } : DO_LOBO;
     const l = Math.hypot(fx, fz) || 1, ux = fx / l, uz = fz / l;
     let f = 0, d = 0, sobe = 0;
     if (chao) {
       // As patas ficam à distância delas ao longo do chão: no plano, mais perto.
-      const e = porte / Math.hypot(1, this.rampaF), b = LADO * porte;
+      const e = porte / Math.hypot(1, this.rampaF), b = (lado + ALEM) * porte;
       const em = (a: number, s: number): number => chao(x + ux * e * a - uz * b * s, z + uz * e * a + ux * b * s);
-      const fd = em(FRENTE, 1), fe = em(FRENTE, -1), td = em(-TRAS, 1), te = em(-TRAS, -1), peso = Math.max(0, 1 - salto / SALTO_NIVELA);
-      f = prende((fd + fe - td - te) / (2 * e * (FRENTE + TRAS))) * peso;
+      const fd = em(frente, 1), fe = em(frente, -1), td = em(-tras, 1), te = em(-tras, -1), peso = Math.max(0, 1 - salto / SALTO_NIVELA);
+      f = prende((fd + fe - td - te) / (2 * e * (frente + tras))) * peso;
       d = prende((fd + td - fe - te) / (4 * b)) * peso;
-      sobe = Math.max(((fd + fe) * TRAS + (td + te) * FRENTE) / (2 * (FRENTE + TRAS)) - chao(x, z), -VAO_DA_BARRIGA * porte) * peso;
+      sobe = Math.max(((fd + fe) * tras + (td + te) * frente) / (2 * (frente + tras)) - chao(x, z), -VAO_DA_BARRIGA * porte) * peso;
     }
     const corte = !this.antes || Math.hypot(x - this.antes.x, z - this.antes.z) > SALTO_U;
     const k = corte ? 1 : 1 - Math.exp(-Math.max(0, dt) / INCLINA_S);
@@ -70,8 +74,8 @@ export class InclinacaoDoCorpo {
     this.chao.z = this.rampaF * uz + this.rampaL * ux;
     // A rampa de lado que sobra para as pernas.
     const resta = Math.abs(this.rampaL) * (1 - TOMBA);
-    this.chao.afasta = Math.min(1, DESNIVEL_MAX / Math.max(1e-6, 2 * PATA_DE_LADO * resta * this.noPlano));
-    this.chao.acima = AGACHA * PATA_DE_LADO * porte * this.chao.afasta * resta;
+    this.chao.afasta = Math.min(1, DESNIVEL_MAX / Math.max(1e-6, 2 * lado * resta * this.noPlano));
+    this.chao.acima = AGACHA * lado * porte * this.chao.afasta * resta;
   }
 
   /** O que o apoio soma à altura do chão no meio do corpo (u): o plano das patas, menos o que ela agacha para a pata de baixo alcançar. */

@@ -37,7 +37,7 @@ const RAIO = 20;
 const LADOS = 16;
 /** A folga (u) de cada lado da vista: a boa e a que ainda serve. */
 const ABERTA = 1.5, APERTADA = 0.7;
-/** Quanto (rad) o focinho sai do rumo da câmera, e a que distância (u) do meio do corpo fica a cara do maior deles. */
+/** Quanto (rad) o focinho sai do rumo da câmera, e a que distância (u) do meio do corpo fica a cara do lobo. */
 const TRES_QUARTOS = 0.65, CARA = 0.55;
 /** Quanto desagrada: o capim que tapa a cara ou o corpo todo, a copa por cima, a vista apertada, o ponto mais longe, a câmera que sobe na volta, a cauda da cobra sem lugar e a janela que troca. */
 const PESA = { capim: 4, sombra: 0.8, apertada: 0.8, longe: 0.4, volta: 1, cauda: 2, troca: 2 } as const;

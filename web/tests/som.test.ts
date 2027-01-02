@@ -244,8 +244,8 @@ describe('sons mais sutis', () => {
     const som = new SomJogo((k) => m.get(k) ?? null, (k, v) => m.set(k, v));
     som.estado.toque();
     som.motor.destravar = () => {};
-    const golpes: { arquivo: string; volume: number; inicio: number }[] = [];
-    som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio }), true);
+    const golpes: { arquivo: string; volume: number; inicio: number; taxa?: number }[] = [];
+    som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio, taxa: g.taxa }), true);
     som.motor.cantar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio }), null);
     return { som, golpes, m };
   };
@@ -312,6 +312,23 @@ describe('sons mais sutis', () => {
     const sem = jogo();
     for (let i = 0; i <= 90; i++) sem.som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 } }));
     expect(sem.som.passos).toBe(16);
+  });
+
+  it('o passo de quem é pesado sai mais grave e mais forte, na grama e no arbusto', () => {
+    for (const onde of [chao({ grama: true }), chao({ arbusto: true })]) {
+      const [leve, pesado] = [{}, { taxa: 0.5, ganho: 2 }].map((peso) => {
+        const { som, golpes } = jogo();
+        for (let i = 0; i <= 60; i++) som.quadro(entrada({ chao: () => onde, passada: { clipe: 'Gallop', fase: (i / 30) % 1, ...peso } }));
+        return golpes;
+      });
+      expect(leve.length).toBeGreaterThan(0);
+      expect(pesado).toHaveLength(leve.length);
+      for (const [i, g] of pesado.entries()) {
+        expect(g.taxa! / leve[i].taxa!).toBeGreaterThan(0.4);
+        expect(g.taxa! / leve[i].taxa!).toBeLessThan(0.65);
+        expect(g.volume / leve[i].volume).toBeGreaterThan(1.3);
+      }
+    }
   });
 
   it('o roçar só dispara ao atravessar um arbusto ou no contato', () => {

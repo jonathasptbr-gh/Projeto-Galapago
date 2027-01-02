@@ -7,6 +7,7 @@ import type { Ator } from './ator';
 import { AtorDeFio } from './ator_fio';
 import { AtorDeForma } from './ator_forma';
 import { AtorLobo } from './ator_lobo';
+import { BISAO } from './bisao';
 import { BOLA } from './bola';
 import { COBRA } from './cobra';
 import { GARCA } from './garca';
@@ -19,6 +20,7 @@ const ATORES: Readonly<Record<Animal, (modelos: Modelos) => Ator>> = {
   bola: () => new AtorDeForma('bola', BOLA, DADOS.bola),
   cobra: () => new AtorDeFio('cobra', COBRA, DADOS.cobra),
   garca: () => new AtorDeForma('garca', GARCA, DADOS.garca),
+  bisao: () => new AtorDeForma('bisao', BISAO, DADOS.bisao),
 };
 
 /** O desenho do animal, já na cena: o que nasce agora entra escondido. */

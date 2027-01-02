@@ -696,9 +696,10 @@ describe('a travessia de pedras', () => {
     }
   });
 
-  it('com o dedo parado no meio da água, ela espera em terra; o dedo que segue a leva pelas pedras, e o que solta ali a leva a nado', () => {
-    for (const segue of [true, false]) {
+  it('com o dedo parado no meio da água, ela espera em terra; o dedo que segue a leva pelas pedras, e o que solta ali a leva a nado, também ao corpo largo, que não cabe entre a pedra e o fim', () => {
+    for (const animal of ['lobo', 'bisao'] as const) for (const segue of [true, false]) {
       const k = cena(42, 0), q = sorteio(0, 1, 0), pts = deDedo(k, false, 1, 0, 0.1, q.r)!, c = criatura(FASES[2], pts[0]), meio = Math.round(pts.length * 0.4);
+      c.vestir(animal);
       c.tracar(pts.slice(0, meio), k.m, true, []);
       c.dedoNoTraco = true;
       expect(k.naAgua(pts[meio - 1])).toBe(true);
@@ -709,6 +710,7 @@ describe('a travessia de pedras', () => {
       c.dedoNoTraco = false;
       c.finalizarRota([]);
       const v = andar(k, c);
+      expect(c.emRota(), animal).toBe(false);
       expect(v.pedras.size).toBe(segue ? k.t.pedras.length : 0);
       expect(v.molhou).toBe(!segue);
     }

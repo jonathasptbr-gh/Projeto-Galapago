@@ -131,7 +131,7 @@ describe('dormir e escolher o animal', () => {
     // O peso afunda a barriga e a coxa um pouco, sob o capim.
     expect(deitado[0]).toBeGreaterThan(-0.12);
     // A cobra já vive no chão, e a bola só assenta: quem tem pernas é que desce.
-    expect(deitado[1]).toBeLessThan((animal === 'lobo' || animal === 'garca' ? 0.7 : 1.02) * dePe[1]);
+    expect(deitado[1]).toBeLessThan((animal === 'cobra' || animal === 'bola' ? 1.02 : 0.7) * dePe[1]);
     // Já no primeiro quadro: o menu abre com ele dormindo, e não se deitando.
     expect(Math.abs(surgiu - deitado[1])).toBeLessThan(0.04);
     const [largura, onde] = criatura.noMato();
@@ -209,12 +209,14 @@ describe('trocar de animal', () => {
     criatura.aquecer();
     criatura.comandos.seguir(rota(30));
     let antes = quadros(30).at(-1)!;
+    // O do menor ao do maior, aos poucos: no primeiro quadro, um décimo do que falta.
+    const meios = ANIMAIS.map((a) => medidasDe(a).meio_m), salto = (Math.max(...meios) - Math.min(...meios)) * 0.11;
     for (let k = 0; k < 240; k++) {
       if (k === 90) criatura.comandos.correr();
       if (k === 150) criatura.comandos.pular();
       if (k % 23 === 0) criatura.testes.trocarAnimal();
       const agora = quadro();
-      expect(Math.abs(agora.meio - antes.meio)).toBeLessThan(0.045);
+      expect(Math.abs(agora.meio - antes.meio)).toBeLessThan(salto);
       expect(Math.hypot(agora.x - antes.x, agora.z - antes.z)).toBeLessThan(0.35);
       antes = agora;
     }
