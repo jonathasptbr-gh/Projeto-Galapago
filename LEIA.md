@@ -10,6 +10,8 @@ Em `60kg/`, de perto, na semente 42. Os dois primeiros são o **mesmo tronco**, 
 | `lobo_meio` | pego perto do meio, pesa quase tudo: ele só o **arrasta**, de costas, deitado no chão |
 | `lobo_pedra_media` | a pedra pesa inteira: 78 kg, arrastada de costas |
 
+**`lobo_reboque-cima`**, o último ajuste: visto de cima, sem capim, com uma marca vermelha no chão onde estava a ponta (as duas coisas **só no vídeo**). Primeiro a volta em torno da ponta, que não sai da marca; depois a curva em S, com o tronco vindo só pela própria linha e o lobo ao lado dele. Nos vídeos acima, o tronco ainda girava do jeito anterior.
+
 `lobo_leva` e `lobo_arrasta`, na mesma pasta, são de antes do peso sentido.
 
 Os dois de arrasto têm também `-sem-capim`, **só para o vídeo**: o capim alto esconde a peça.
