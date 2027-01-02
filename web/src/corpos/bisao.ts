@@ -2,10 +2,10 @@
 import type { Postura } from '../sim/corpo_forca';
 import { clamp01, smoothstep } from '../sim/rng';
 import { soma, unit, type V3 } from '../sim/v3';
-import type { Forma } from './forma';
+import type { Forma, Momento } from './forma';
 import { bola, casca, dosDoisLados, type Anel, type Molde, type Preso } from './molde';
 import { couroDosAneis, deCima, fiosDoTrecho, pelagem, type Trecho } from './pelo';
-import { misturarPoses, onda, pisada, porChaves, type Junta, type Marcha, type NomePose, type Pose } from './pose';
+import { entre, misturarPoses, onda, pisada, porChaves, somarPose, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 
 /** O tronco, da garupa ao pescoço: z, topo, ventre, meia-largura e a junta. */
 const TRONCO: readonly (readonly [number, number, number, number, Preso])[] = [
@@ -120,9 +120,11 @@ const rabo = (a: number, b: number): Record<string, Junta> => ({ rabo1: { g: [a,
 
 /** No fim do apoio o casco rola para a ponta (rad), e no ar a pata se dobra (rad). Cada radiano levanta a junta do pé isto (m). */
 const ROLA = 0.3, DOBRA = 0.45, ERGUE = 0.13;
-function marchando(nome: 'andar' | 'correr', f: number, marcha: Marcha, altoDaFrente = 1, atras = 0): Record<string, Junta> {
+/** As patas na marcha, do passo (`galopa` 0) ao galope (1): cada uma sai do tempo de uma para o da outra. */
+function marchando(f: number, marcha: Marcha, galopa: number): Record<string, Junta> {
+  const altoDaFrente = entre(PASSO_BAIXO, 1, galopa), atras = entre(ATRAS, 0, galopa);
   const ciclo = (n: Pata) => {
-    const u = f - FASES[nome][n], v = u - Math.floor(u), m = daFrente(n) ? { ...marcha, alto: marcha.alto * altoDaFrente } : marcha, p = pisada(v, m), ar = clamp01((v - m.apoio) / (1 - m.apoio));
+    const u = f - entre(FASES.andar[n], FASES.correr[n], galopa), v = u - Math.floor(u), m = daFrente(n) ? { ...marcha, alto: marcha.alto * altoDaFrente } : marcha, p = pisada(v, m), ar = clamp01((v - m.apoio) / (1 - m.apoio));
     const rola = ROLA * (p.noChao ? smoothstep(0.65, 1, v / m.apoio) : (1 - ar) ** 2);
     return { ...p, y: p.y + ERGUE * rola, ponta: rola + (p.noChao ? 0 : DOBRA * Math.sin(Math.PI * ar)) };
   };
@@ -137,21 +139,31 @@ const ENTRE_EIXOS = 1.18, NO_TRONCO = 0.27;
  * O passo: a perna da frente vai quase reta, e é o corpo que passa por cima dela. A corcova sobe no meio de cada apoio e
  * desce quando as duas estão no chão; a garupa, mais baixa, leva o jarrete dobrado.
  */
-function passo(f: number, marcha: Marcha): Pose {
+function passo(f: number, marcha: Marcha, patas: Pose): Pose {
   const alcance = (marcha.passada * marcha.apoio) / 2 - ATRAS, desce = PERNA - Math.sqrt(PERNA * PERNA - alcance * alcance);
-  const frente = -0.004 - desce * (0.55 + 0.45 * onda(2 * (f - 0.81), 0.25)), garupa = -0.055 + 0.008 * onda(2 * f);
+  const frente = -0.004 - desce * (0.1 + 0.9 * (0.5 + 0.5 * onda(2 * (f - 0.81), 0.25)) ** 1.5), garupa = -0.055 + 0.008 * onda(2 * f);
   return {
-    ...marchando('andar', f, marcha, PASSO_BAIXO, ATRAS), ...rabo(-0.1, 0.12 * onda(f)),
+    ...patas, ...rabo(-0.1, 0.12 * onda(f)),
     tronco: { d: [0.02 * onda(f), garupa + (frente - garupa) * NO_TRONCO, 0], g: [(garupa - frente) / ENTRE_EIXOS, 0, 0.025 * onda(f)] },
     cabeca: { g: [0.03 + 0.06 * onda(2 * f, 0.1), 0.03 * onda(f), 0] },
   };
 }
 
-const galope = (f: number, marcha: Marcha): Pose => ({
-  ...marchando('correr', f, marcha), ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
+const galope = (f: number, patas: Pose): Pose => ({
+  ...patas, ...rabo(0.9 + 0.2 * onda(f), 0.1 * onda(f)),
   tronco: { d: [0, -0.13 + 0.035 * onda(f, 0.42), 0], g: [0.05 * onda(f, 0.12), 0, 0] }, peito: { g: [0.03 * onda(f, 0.3), 0, 0] },
   cabeca: { d: [0, 0.03, 0.03], g: [-0.04 + 0.1 * onda(f, 0.5), 0, 0] },
 });
+
+/** Freando, ele senta na garupa, com o corpo baixo e a cabeça erguida. Na curva, a cabeça e o peito viram para dentro antes do resto, e ele se deita um pouco. */
+const FREIA: Pose = { tronco: { d: [0, -0.1, -0.05], g: [-0.05, 0, 0] }, cabeca: { d: [0, 0.02, -0.02], g: [0.08, 0, 0] }, rabo1: { g: [0.5, 0, 0] } };
+const NA_CURVA: Pose = { tronco: { g: [0, 0, -0.07] }, peito: { g: [0, 0.22, 0] }, cabeca: { g: [0, 0.5, -0.05] }, rabo1: { g: [0, 0, 0.25] } };
+const levado = (p: Pose, curva = 0, freia = 0): Pose => somarPose(somarPose(p, FREIA, freia), NA_CURVA, curva);
+
+function marcha(f: number, m: Marcha, galopa: number): Pose {
+  const patas = marchando(f, m, galopa);
+  return misturarPoses(passo(f, m, patas), galope(f, patas), galopa);
+}
 
 /** O pulo, curto e pesado: a frente se levanta, as patas se recolhem, e as da frente se esticam para o chão. */
 const SALTA: Pose = { ...pes((n) => (daFrente(n) ? [0, 0.1, 0.1] : [0, 0, -0.14]), (n) => (daFrente(n) ? 0.5 : 0.25)), ...rabo(0.7, 0), tronco: { d: [0, -0.05, 0.03], g: [-0.12, 0, 0] }, peito: { g: [-0.04, 0, 0] }, cabeca: { g: [-0.08, 0, 0] } };
@@ -191,16 +203,16 @@ const dorme = (f: number): Pose => ({
   tronco: { d: [0, -DEITA, 0], e: [1 + 0.014 * onda(f), 1 + 0.01 * onda(f), 1] }, cabeca: { d: [0, 0.01 * onda(f), 0.02], g: [-0.36, 0, 0] }, olhos: { e: [1, 0.2, 1] },
 });
 
-function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: { marcha?: Marcha; alvo?: number }): Pose {
+function pose(nome: NomePose, f: number, { marcha: m, alvo = 0, galopa, curva, freia }: Momento): Pose {
   switch (nome) {
-    case 'andar': return passo(f, marcha!);
-    case 'correr': return galope(f, marcha!);
+    case 'andar': return levado(marcha(f, m!, galopa ?? 0), curva, freia);
+    case 'correr': return levado(marcha(f, m!, galopa ?? 1), curva, freia);
     case 'pular': return porChaves([[0, SALTA], [0.35, NO_AR], [0.6, NO_AR], [1, DESCE]], f);
     case 'pousar': return porChaves([[0, DESCE], [0.35, POUSO], [1, QUIETO]], f);
     case 'nadar': return nado(f);
     case 'comer': return bocada(f, alvo);
     case 'dormir': return dorme(f);
-    case 'parado': return parado(f);
+    case 'parado': return levado(parado(f), curva, freia);
   }
 }
 

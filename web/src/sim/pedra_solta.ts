@@ -57,8 +57,8 @@ const DA_PEGADA = 12, TOMBA_PARA = Array.from({ length: 8 }, (_, k) => ({ x: Mat
 const GRADE = 7;
 /** O que ela perde (m/s²) arrastando e rolando; quanto da pancada ergue o que é jogado; e o mais depressa que rola (m/s). */
 const ARRASTA = 6, ROLA = 2.4, SALTA = 0.3, VEL_MAX = 6;
-/** Da energia do movimento, a parte que a faz passar por cima da própria beira; já rolando, só para abaixo disto (m/s). */
-const TOMBA_E = 0.6, ROLANDO_M_S = 0.35;
+/** Da energia do movimento, a parte que a faz passar por cima da própria beira, sozinha e com alguém ainda a empurrar; já rolando, só para abaixo disto (m/s). */
+const TOMBA_E = 0.6, EMPURRADA_E = 1.07, ROLANDO_M_S = 0.35;
 /** O mais depressa que ela gira (rad/s) e que a beira dela corre (m/s): daí em diante, rola e escorrega. */
 const GIRA_MAX = 11, BEIRA_M_S = 3.5;
 /** Caindo para o lado em que se deita, ganha isto (rad/s²), até isto (rad/s). O menor giro que se procura (rad), e o que tem de baixar para valer, em partes do giro (m). */
@@ -178,12 +178,12 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
   private porGiro(g: Giro): void { this.giro = this.virar(g); }
 
   /** A vara andou por causa de alguém, ou sozinha: ela vai junto, arrastada ou rolando. */
-  private seguirAVara(antes: Vara, dt: number, pode: boolean): number {
+  private seguirAVara(antes: Vara, dt: number, pode: boolean, energia = TOMBA_E): number {
     const { vara: v } = this.solta, dx = v.x + (v.dx * v.L) / 2 - this.x, dz = v.z + (v.dz * v.L) / 2 - this.z, d = Math.hypot(dx, dz), gira = Math.atan2(antes.dx * v.dz - antes.dz * v.dx, antes.dx * v.dx + antes.dz * v.dz);
     if (gira) this.porGiro(emVoltaDe(0, 1, 0, -gira));
     if (d > 1e-6) {
       const ux = dx / d, uz = dz / d;
-      this.rola = pode && !this.noAr ? this.tomba(ux, uz, d / dt) : this.rola && this.noAr;
+      this.rola = pode && !this.noAr ? this.tomba(ux, uz, d / dt, energia) : this.rola && this.noAr;
       if (this.rola) this.porGiro(emVoltaDe(uz, 0, -ux, Math.min(Math.min(GIRA_MAX, BEIRA_M_S / this.alcance) * dt, d / Math.max(0.3 * this.alcance, this.noAr ? this.alcance : this.y - this.em(this.x, this.z)))));
       this.x += dx;
       this.z += dz;
@@ -192,7 +192,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
     return d;
   }
   /** Indo para `(ux, uz)` a `vel`, ela passa por cima da beira em que se apoia? Conta a forma, e a ladeira. */
-  private tomba(ux: number, uz: number, vel: number): boolean {
+  private tomba(ux: number, uz: number, vel: number, energia: number): boolean {
     if (this.rola && vel > ROLANDO_M_S) return true;
     const aqui = this.em(this.x, this.z), h = Math.max(0.02, this.y - aqui);
     let beira = 0;
@@ -201,7 +201,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
       if (this.y + py - this.em(this.x + px, this.z + pz) < 0.15 * h) beira = Math.max(beira, px * ux + pz * uz);
     }
     const desce = aqui - this.em(this.x + ux * this.alcance, this.z + uz * this.alcance);
-    return 0.5 * vel * vel * TOMBA_E > G * (Math.hypot(beira, h) - h - (beira * desce) / this.alcance);
+    return 0.5 * vel * vel * energia > G * (Math.hypot(beira, h) - h - (beira * desce) / this.alcance);
   }
 
   /** Deita-se para onde o meio dela desce mais, até não haver para onde. `false`: já está deitada. */
@@ -233,7 +233,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
   passo(dt: number, antes: Vara | null, cabe: (v: Vara) => boolean, alto: (x: number, z: number) => number, puxada = false): boolean {
     const { solta: s } = this;
     let d = 0;
-    if (antes) d = this.seguirAVara(antes, dt, !puxada);
+    if (antes) d = this.seguirAVara(antes, dt, !puxada, EMPURRADA_E);
     else {
       const e = this.alcance, gx = (this.em(this.x - e, this.z) - this.em(this.x + e, this.z)) / (2 * e), gz = (this.em(this.x, this.z - e) - this.em(this.x, this.z + e)) / (2 * e);
       if (this.noAr) s.atrito = 0;

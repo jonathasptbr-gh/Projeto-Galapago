@@ -67,8 +67,8 @@ describe('trocar de animal', () => {
       const m = new Mesa(), rumo = { x: 1, y: 0 };
       m.corpo.vestir(animal);
       let pior = 0;
-      if (como === 'caminho') m.comandos.seguir([{ ...m.corpo.pos }, { x: 1700, y: 640 }]);
-      for (let i = 0; i < 90; i++) {
+      if (como === 'caminho') m.comandos.seguir([{ ...m.corpo.pos }, { x: 1900, y: 640 }]);
+      for (let i = 0; i < 140; i++) {
         if (como !== 'caminho') m.comandos.dirigir(rumo, como);
         if (corre && i === 20) m.comandos.correr();
         m.corpo.passo(DT, m.mundo, []);

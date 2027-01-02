@@ -13,6 +13,7 @@ import { DESCE } from './asa';
 import type { Ator, Movimento, PassoQueSoa } from './ator';
 import { CorpoAnimal, type DadosDaForma } from './corpo_animal';
 import type { Forma, NoVoo, Pisa } from './forma';
+import { Passos, type Posto } from './passos';
 import { RESPIRA_S, desvirada, misturarPoses, type Junta, type Marcha, type NomePose, type Pose } from './pose';
 
 /** Uma pose passa à outra neste tempo (s); deitar-se e levantar-se levam mais. */
@@ -25,6 +26,10 @@ const PATA_ALCANCA = 0.3;
 const NO_TRONCO = 0.6;
 /** Largada a corrida, o embalo dela dura enquanto ele vai acima de tantas vezes o trote dele. */
 const AINDA_EMBALADO = 1.15;
+/** A cabeça e o corpo entram na curva e saem dela neste tempo (s), até isto (rad). */
+const CURVA_S = 0.16, CURVA_MAX = 0.9;
+/** Parado, ele olha para onde vai estar virado daqui a isto (s). */
+const OLHA_S = 0.15;
 /** A bocada: a boca chega na metade do ciclo, e daí ele volta ao chão. Passada esta fase, quem parou já comeu. */
 const NA_BOCA = 0.5, QUASE_NA_BOCA = 0.4;
 
@@ -34,6 +39,8 @@ type NoTempo = 'parado' | 'pousar' | 'nadar' | 'comer';
 export interface DadosDoAtor extends DadosDaForma {
   /** `ciclo_s`: o ciclo mais longo da marcha; devagar, o passo encurta em vez de flutuar. `so_na_corrida`: no trote ele ainda anda. */
   readonly marchas: Readonly<Record<Andar, { readonly passada_m: number; readonly apoio: number; readonly alto_m: number; readonly ciclo_s?: number; readonly so_na_corrida?: boolean }>>;
+  /** De que a que velocidade (m/s) o passo vira galope, cada pata mudando de vez aos poucos; sem ela, uma pose troca pela outra. */
+  readonly passagem_m_s?: readonly number[];
   /** Os segundos de um ciclo das poses que não dependem do passo nem do pulo. */
   readonly tempos: Readonly<Record<NoTempo, number>>;
   /** Quem rema com os pés: quanto anda em cada volta deles, além da do tempo (m), e a que velocidade rema com toda a força (m/s). */
@@ -101,6 +108,9 @@ export class AtorDeForma implements Ator {
   private ar: NoVoo = PARTE;
   /** Ele anda ou nada: o ciclo de agora se ouve. */
   private soa = false;
+  /** As patas presas ao chão, de quem tem quatro, e quanto a curva o leva (rad). */
+  private readonly passos = new Passos();
+  private curva = 0;
   private readonly recuo: number;
   private readonly mato: { x: number; z: number }[] = [];
   /** O corpo comprido mantém o mato aberto em todo o comprimento dele; quem é curto, só no ponto do jogo. */
@@ -130,7 +140,7 @@ export class AtorDeForma implements Ator {
   /** De asa aberta, a envergadura. */
   comprimento(): number { return this.largo; }
   espinha(): number { return this.longo; }
-  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, baixo: 0, emLinha: 0, firmes: 1, degraus: [], agora: this.forma.pose('parado', 0, {}) }); }
+  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, baixo: 0, emLinha: 0, firmes: 1, curva: 0, degraus: [], agora: this.forma.pose('parado', 0, {}) }); this.passos.largar(); }
   boca(saida: THREE.Vector3): boolean {
     const { boca } = this.forma;
     if (!boca) return false;
@@ -146,9 +156,9 @@ export class AtorDeForma implements Ator {
     const { dados, forma } = this, antes = this.nome, faseAntes = this.fase, faz = m.corpo.fazendo();
     this.embalado = m.corpo.correndo() || (this.embalado && m.vel * PX > m.corpo.velocidade * AINDA_EMBALADO);
     const come = faz?.oque === 'comer' && faz.quanto > 0, nome = this.qual(m, come);
-    const marcha = naMarcha(nome) ? this.marcha(nome, m.vel / m.noPlano) : undefined;
+    const galopa = this.galopa(m.vel / m.noPlano), marcha = naMarcha(nome) ? this.marcha(nome, m.vel / m.noPlano, galopa) : undefined;
     // A bocada que recomeça também passa aos poucos da que acabou.
-    if (nome !== antes || (nome === 'comer' && this.fase >= 1)) {
+    if ((nome !== antes && !(dados.passagem_m_s && marcha && naMarcha(antes))) || (nome === 'comer' && this.fase >= 1)) {
       this.de = forma.rola ? desvirada(this.agora) : this.agora;
       this.troca = 0;
       this.leva = nome === 'dormir' || antes === 'dormir' ? DEITA_S : TROCA_S;
@@ -169,9 +179,12 @@ export class AtorDeForma implements Ator {
     if (come && faz.alto !== null) this.alvo = (faz.alto - this.root.position.y) / dados.escala;
     // Quem surge dormindo já surge deitado.
     this.troca = m.surgiu && m.dorme ? 1 : Math.min(1, this.troca + m.dt / (nome === 'voar' && antes !== 'pular' && this.ar.salta > 0.3 ? SALTOU_S : this.leva));
-    const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo, rema: dados.remo && Math.min(1, m.vel / dados.remo.forte_m_s) });
+    const posto: Posto = { x: this.root.position.x, z: this.root.position.z, rumo: m.rumo, noPlano: m.noPlano };
+    if (forma.quatro) { if (m.surgiu) this.passos.largar(); this.passos.seguir(m.dt, posto); this.curva += (clamp(marcha ? this.passos.desvia : -OLHA_S * this.passos.gira, -CURVA_MAX, CURVA_MAX) - this.curva) * (1 - Math.exp(-m.dt / CURVA_S)); }
+    const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo, rema: dados.remo && Math.min(1, m.vel / dados.remo.forte_m_s), galopa, curva: this.curva, freia: m.corpo.peso?.freia });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
-    this.posta = this.noChaoDelas(m);
+    const { presa, pousou } = forma.quatro ? this.presas(m, posto, marcha, galopa) : { presa: this.agora, pousou: [] };
+    this.posta = this.noChaoDelas(m, presa);
     const golpe = m.corpo.golpes.pose, postura = forma.postura && m.corpo.forca.postura();
     this.baixo += ((golpe || postura ? this.baixoNaTesta(m) : 0) - this.baixo) * (1 - Math.exp(-m.dt / TESTA_S));
     if (postura) this.posta = forma.postura!(this.posta, postura.qual, postura.quanto, this.baixo);
@@ -179,14 +192,31 @@ export class AtorDeForma implements Ator {
     this.corpo.aplicar(this.posta);
     this.abrirMato(m);
     if (!m.noChao) return [];
+    if (forma.quatro && marcha && naMarcha(antes)) return pousou.map((i) => this.marcaDoPe(m, forma.pisa![i]));
     if (forma.pisa && marcha && antes === nome) return forma.pisa.filter(({ fase }) => { const f = typeof fase === 'number' ? fase : fase[nome as Andar]; const [de, ate] = m.recua ? [this.fase, faseAntes] : [faseAntes, this.fase]; return volta(ate - f) < volta(de - f); }).map((p) => this.marcaDoPe(m, p));
     if (!this.pousou(m, antes, faseAntes, marcha)) return [];
     return forma.quatro ? forma.pisa!.map((p) => this.marcaDoPe(m, p)) : [this.marca(m)];
   }
 
-  /** A pose de agora com cada pata no chão que tem embaixo: o corpo se deita no plano das quatro, e o chão não é plano. Em cima do tronco, elas vão quase em linha. */
-  private noChaoDelas({ dt, chaoEm, ar, nada }: Movimento): Pose {
-    const { agora, forma, recuo, root, degraus, dados: { escala } } = this;
+  /** A pose de agora com cada pata onde pousou, e a que está no ar indo para onde o corpo vai estar. Diz quais pousaram. */
+  private presas({ dt, vel, recua, ar, nada, noPlano }: Movimento, posto: Posto, marcha: Marcha | undefined, galopa: number): { presa: Pose; pousou: readonly number[] } {
+    const { agora, forma, recuo, passos, nome, dados: { escala } } = this, pisa = forma.pisa!, pes = pisa.map((p) => p.pe!);
+    const lugar = ([x, , z]: readonly number[]) => ({ x: x * escala, z: (z - recuo) * escala }), em = pes.map((n) => agora[n]?.d ?? [0, 0, 0]);
+    let pousou: number[] = [], fora;
+    if (marcha && !nada && ar <= 0) {
+      const pose = pisa.map(({ fase }, i) => {
+        const u = volta(this.fase - (typeof fase === 'number' ? fase : fase.andar + (fase.correr - fase.andar) * galopa)), voo = u < marcha.apoio ? null : (u - marcha.apoio) / (1 - marcha.apoio);
+        return { ...lugar(em[i]), voo: voo === null ? null : recua ? 1 - voo : voo };
+      });
+      ({ fora, pousou } = passos.marcha(dt, posto, pose, pes.map((n) => lugar(forma.juntas[n].em)), (marcha.apoio * marcha.passada * escala * noPlano) / Math.max(vel, 0.3)));
+    } else fora = nome === 'parado' && !nada && ar <= 0 ? passos.parado(dt, posto, em.map(lugar)) : passos.soltas(dt, pes.length);
+    const presa = { ...agora, ...Object.fromEntries(pes.map((n, i): [string, Junta] => [n, { ...agora[n], d: [em[i][0] + fora[i].x / escala, em[i][1] + fora[i].y / escala, em[i][2] + fora[i].z / escala] }])) };
+    return { presa, pousou };
+  }
+
+  /** A pose `agora` com cada pata no chão que tem embaixo: o corpo se deita no plano das quatro, e o chão não é plano. Em cima do tronco, elas vão quase em linha. */
+  private noChaoDelas({ dt, chaoEm, ar, nada }: Movimento, agora: Pose): Pose {
+    const { forma, recuo, root, degraus, dados: { escala } } = this;
     if (!forma.quatro) return agora;
     const pisam = !!chaoEm && !nada && ar <= 0;
     this.firmes = clamp(this.firmes + (pisam ? dt : -dt) / TROCA_S, 0, 1);
@@ -258,14 +288,25 @@ export class AtorDeForma implements Ator {
     if (m.salto !== null) return 'pular';
     if (m.voo && this.forma.voo) return 'voar';
     if (m.nada) return 'nadar';
+    if (m.andando && this.dados.passagem_m_s) return this.galopa(m.vel / m.noPlano) > 0.5 ? 'correr' : 'andar';
     if (m.andando) return (this.dados.marchas.correr.so_na_corrida ? this.embalado : m.corpo.trotando()) ? 'correr' : 'andar';
     if (come || (this.nome === 'comer' && this.fase > QUASE_NA_BOCA && this.fase < 1)) return 'comer';
     return this.nome === 'pular' || (this.nome === 'pousar' && this.fase < 1) ? 'pousar' : 'parado';
   }
 
+  /** Quanto ele já galopa a `vel` (m/s), de quem passa de uma marcha à outra aos poucos. */
+  private galopa(vel: number): number {
+    const p = this.dados.passagem_m_s;
+    return p ? smoothstep(p[0], p[1], vel) : 0;
+  }
+
   /** A marcha a `vel` (m/s). */
-  private marcha(nome: Andar, vel: number): Marcha {
-    const { passada_m, apoio, alto_m, ciclo_s } = this.dados.marchas[nome];
+  private marcha(nome: Andar, vel: number, galopa: number): Marcha {
+    if (this.dados.passagem_m_s && galopa > 0) {
+      const { andar: a, correr: c } = this.dados.marchas, em = (x: number, y: number): number => x + (y - x) * galopa;
+      return { passada: em(a.passada_m, c.passada_m), apoio: em(a.apoio, c.apoio), alto: em(a.alto_m, c.alto_m) };
+    }
+    const { passada_m, apoio, alto_m, ciclo_s } = this.dados.marchas[this.dados.passagem_m_s ? 'andar' : nome];
     const k = ciclo_s ? Math.min(1, Math.max(PASSO_CURTO, (vel * ciclo_s) / (passada_m * this.dados.escala))) : 1;
     return { passada: passada_m * k, apoio, alto: alto_m * k };
   }

@@ -192,7 +192,7 @@ Dados: `corpos.json`
 Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo.animal`) está nos dados: a bola de pelo (na tela, **Anuaf**), o lobo, a cobra, a garça e o bisão. Contato, câmera, toque, água, grama, som e silhueta leem o corpo de agora, e nenhum pergunta qual é.
 
 - **Trote** (`trote`): a velocidade sem correr, em partes da do lobo. A bola e o bisão andam mais devagar e correm igual.
-- **Peso:** `vira` diz com que pressa ele muda de rumo, e `pulo`, quanto o dele é mais baixo e mais curto, em partes do do lobo, e a [pausa](criatura.md#toque-tiro-e-bote) dele (`pausa_s`), se não for a de todos.
+- **Peso:** `vira` diz com que pressa ele muda de rumo (o bisão faz [arco e tem inércia](peso.md)), e `pulo`, quanto o dele é mais baixo e mais curto, em partes do do lobo, e a [pausa](criatura.md#toque-tiro-e-bote) dele (`pausa_s`), se não for a de todos.
   - Com `so_andando`, os dois toques só o fazem pular em movimento: parado, não fazem nada (operador).
   - O porte maior perde o pé mais fundo e se atrasa menos na mesma água: é o que o firma no rio, que não empurra ninguém.
 - **Medidas** (`medidasDe`): o porte, a altura, o ponto que a câmera segue, o que o dedo toca, a que largura o mato abre (`abre`, também a força da pisada) e quanto a neve o ergue (`sobre_neve`: a bola e a cobra andam por cima). O que ele alcança com a boca fica em `corpos`, de `interagir.json`.
@@ -215,8 +215,8 @@ Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.t
 Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, contra quatro do lobo. Só o bisão, todo de pelo, passa dele em triângulos: 3,7 mil, quase o dobro.
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
-- **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
-- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, achata no chão. Anda e trota aos pulos (carga, salto, pouso), e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
+- **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar. Quem tem quatro patas as [prende onde pousaram](peso.md#patas).
+- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, a `base` achata a barriga. Anda e trota aos pulos (carga, salto, pouso), e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
 - **Remo da garça:** na água funda, só a canela rema, uma de cada vez (`remo`, `remada`; operador), com a coxa deitada para trás sob as penas: o pé aberto empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.

@@ -30,11 +30,8 @@ Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chã
 
 ### O bisão é pesado (decidido pelo operador)
 
-Muda o que está no [jogo](../guias/forca.md):
+O andar, a curva e a inércia estão no [jogo](../guias/peso.md). O resto muda o que há [hoje](../guias/forca.md):
 
-- **Andar:** patas alternadas, uma de cada vez; a caminhada lenta é o andar normal dele. Em pares, só correndo.
-- **Curva:** um arco, nunca no próprio eixo; maior correndo, só o bastante para não ficar estranho.
-- **Inércia correndo:** demora a frear.
 - **Não pula.** Andando, passa por cima do que é mais baixo que as patas; não empurra nada.
 - **Tração ("4x4"), nos dois toques, que ligam e desligam:** cabeça baixa, devagar e de patas firmes, empurra tudo o que for maior que graveto. Ligada na corrida, trava as patas, desliza um pouco e para. Um toque segue sendo a chifrada.
 - **Correndo sem tração,** no que é mais alto que as patas ele bate e para; o tronco anda um pouco, só do tranco. Árvore pequena cai.
