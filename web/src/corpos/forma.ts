@@ -43,6 +43,9 @@ export interface NoVoo {
   /** Quanto as asas estão recolhidas para descer (0 a 1), e quanto são flecha, coladas ao corpo, no rasante. */
   readonly recolhe: number;
   readonly flecha: number;
+  /** Quanto as asas abertas seguram a queda (0 a 1), e quanto as duas se erguem para as pontas não tocarem o que há dos lados (rad). */
+  readonly segura: number;
+  readonly ergue: number;
   /** Quanto ele passa rente, com a boca ao alcance do chão (0 a 1). */
   readonly rente: number;
   /** Quanto ele se ergue para deixar o chão ou freia para pousar (0 a 1). */
@@ -72,6 +75,8 @@ export interface Forma {
   pose(nome: NomePose, f: number, momento: Momento): Pose;
   /** Só de quem voa. */
   voo?(v: NoVoo): Pose;
+  /** A ponta da asa aberta, passando rente: a tanto de lado do meio e acima do pé (m do molde). */
+  readonly ponta?: { readonly lado: number; readonly alto: number };
   /** Onde a testa encosta (o z do molde): é ali que se mede o `baixo`, quanto o chão da frente fica abaixo do plano do corpo (m do molde; acima, negativo). */
   readonly testa?: number;
   /** A pose `p` com o golpe por cima, de 0 (sem ele) a 1, indo ou na volta. Só de quem golpeia com pose própria. */
