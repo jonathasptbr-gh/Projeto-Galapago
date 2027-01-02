@@ -148,7 +148,7 @@ export interface LoteGrama {
   pedras?: LotePedras;
   /** R32: as folhas que caem no chunk no outono (`sim/mapa/folhas_chao`). Ausente sem árvore que as perca. */
   folhas?: LoteFolhas;
-  /** LC5b: o que está solto na terra nua (`sim/mapa/terra_solta`). Ausente sem trilha nem clareira de terra. */
+  /** LC5b: a pedra e o graveto da terra nua e o galho do capim (`sim/mapa/terra_solta`). Ausente sem nenhum. */
   terra?: LoteTerra;
   baldes: BaldesGrama;
   /**

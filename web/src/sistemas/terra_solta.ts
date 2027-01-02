@@ -3,8 +3,10 @@
  * graveto (`sim/terra_solta_mov`). As peças moram no lote da grama de cada chunk, e a vista da grama as guarda e desenha.
  */
 import { AGUA_RASA } from '../sim/lotes_vivos';
+import { criarCraterasMemo, fundoDeCratera } from '../sim/mapa/edicao_relevo';
+import { terraNua } from '../sim/mapa/terra_nua';
 import { smoothstep } from '../sim/rng';
-import type { Estalo, QuemPisa } from '../sim/terra_solta_mov';
+import type { Estalo, MundoDaTerra, QuemPisa } from '../sim/terra_solta_mov';
 import type { VentoDoQuadro } from '../sim/vento_visivel';
 import type { FaceDaTerraSolta, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
@@ -13,11 +15,16 @@ const ENCHARCADA = 0.6;
 const SOB_NEVE: readonly [number, number] = [0.05, 0.25];
 const NENHUM: readonly Estalo[] = [];
 
-export function criarTerraSolta(jogo: Pick<Jogo, 'camera' | 'cena' | 'chao' | 'janela'>) {
+export function criarTerraSolta(jogo: Pick<Jogo, 'camera' | 'cena' | 'chao' | 'janela' | 'mudancas'>) {
   /** Quem pisa: o corpo que se controla, qualquer que seja, com o porte e as patas dele. A microfauna é leve demais. */
   const ela: { -readonly [K in keyof QuemPisa]: QuemPisa[K] } = { id: 0, x: 0, z: 0, noChao: false }, quem: readonly QuemPisa[] = [ela];
   // O leito, não a lâmina: a pedra que cai na água afunda.
-  const mundo = { altura: (x: number, z: number): number => Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)), dentro: (x: number, z: number): boolean => jogo.chao.dentro(x, z) };
+  const craterasDe = criarCraterasMemo(), mundo: MundoDaTerra = {
+    altura: (x, z) => Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)),
+    dentro: (x, z) => jogo.chao.dentro(x, z),
+    // Na terra nua, na cratera, na laje e na água funda não há capim que segure o galho.
+    capim: (x, z) => (fundoDeCratera(craterasDe(jogo.mudancas.edicoes), x, z) || jogo.chao.fundura(x, z) > AGUA_RASA || jogo.chao.lajes.topo(x, z) > jogo.chao.leito(x, z) ? 0 : 1 - terraNua(x, z, jogo.janela.mapa.semente)),
+  };
   let estalos = NENHUM;
 
   return {

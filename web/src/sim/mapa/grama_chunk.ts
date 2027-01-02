@@ -196,19 +196,19 @@ export function* gramaDosChunksAosPoucos(
     }
   }
   yield;
+  const arvores = flora?.densidadeArvores ? yield* arvoresNaAreaAosPoucos(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS) : [];
+  yield;
   // MA3b: o chão de pedra e de terra da montanha ganha pedra solta.
   for (const [i, g] of porChunk.entries()) {
     const p = yield* pedrasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, crs, undefined, lajes[i]);
     if (p) g.lote.pedras = p;
     yield;
-    // LC5b: o cascalho, a pedra e o graveto da trilha e da clareira de terra, onde a grama nasceria.
-    const t = yield* terraDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, (x, z) => regiao.celulas[z - regiao.origem[1]]?.[x - regiao.origem[0]] === ',', crs, tiraDaFolha(covas, lajes[i]));
+    // LC5b: o cascalho, a pedra e o graveto da trilha e da clareira de terra, onde a grama nasceria. O graveto da árvore que uma cratera levou fica.
+    const t = yield* terraDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, (x, z) => regiao.celulas[z - regiao.origem[1]]?.[x - regiao.origem[0]] === ',', crs, tiraDaFolha(covas, lajes[i]), arvores);
     if (t) g.lote.terra = t;
     yield;
   }
   if (flora?.densidadeArvores) {
-    const arvores = yield* arvoresNaAreaAosPoucos(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS);
-    yield;
     // A árvore que uma cratera levou não solta mais folha, nem no chunk vizinho (todas as crateras, não só as daqui).
     // O vizinho já montado que o selo não toca só muda quando for refeito.
     removerArvoresDasCrateras({ arvores }, (relevo as CampoEditavel | undefined)?.crateras ?? []);

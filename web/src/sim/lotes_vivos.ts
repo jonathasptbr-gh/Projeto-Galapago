@@ -25,7 +25,7 @@ export class LotesVivos<L extends LoteDePecas> {
   /** Os lotes de cada chunk, do mais velho ao mais novo: vale o primeiro, que é o que está na tela enquanto o refeito espera. */
   private readonly porChunk = new Map<string, LoteVivo<L>[]>();
 
-  /** Um lote na tela; `mudou(i)` avisa que a matriz da peça `i` foi reescrita. */
+  /** Um lote na tela; `mudou(i)` avisa que a peça `i` foi reescrita. */
   entrar(lote: L, x0: number, z0: number, mudou: (i: number) => void): LoteVivo<L> {
     const k = chaveDoChunk(x0, z0), v: LoteVivo<L> = { lote, x0, z0, mudou, celulas: null };
     this.porChunk.set(k, [...(this.porChunk.get(k) ?? []), v]);

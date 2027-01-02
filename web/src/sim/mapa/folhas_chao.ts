@@ -85,7 +85,7 @@ export function quandoCai(f: FolhagemDaEspecie, u: number): number {
 }
 
 /** O raio (u) da copa da árvore, o mesmo da chuva e da neve no ar. */
-const raioDaCopa = (a: ArvoreMapa): number => a.raio * COPA_NO_AR * (a.largura ?? 1);
+export const raioDaCopa = (a: ArvoreMapa): number => a.raio * COPA_NO_AR * (a.largura ?? 1);
 /** Até onde (u) a folha de uma copa de raio `r` chega. */
 export const alcanceDaFolha = (r: number): number => Math.min(r * ALCANCE.raios, r + ALCANCE.alem);
 
