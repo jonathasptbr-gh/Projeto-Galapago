@@ -1,14 +1,16 @@
 # A força sem elemento (etapa B): o lobo arrasta, e a pedra solta sai do lugar
 
-## O lobo com 60 kg: os vídeos que valem para o peso
+## O lobo com 60 kg e o peso sentido: os que valem
 
-Em `60kg/`, de perto:
+Em `60kg/`, de perto, na semente 42. Os dois primeiros são o **mesmo tronco**, de 109 kg no total:
 
-| vídeo | peso da peça | o que olhar |
-|---|---|---|
-| `lobo_leva` (semente 5) | 48 kg | morde e anda para a frente com o tronco |
-| `lobo_arrasta` (semente 42) | 111 kg | vai de costas, devagar; antes ele levava este mesmo tronco para a frente |
-| `lobo_pedra_media` (semente 42) | 78 kg | arrasta a pedra de costas |
+| vídeo | o que olhar |
+|---|---|
+| `lobo_ponta` | pego pela ponta fina, pesa menos da metade: ele o **leva** para a frente; a ponta sobe até a boca, e a outra risca o chão |
+| `lobo_meio` | pego perto do meio, pesa quase tudo: ele só o **arrasta**, de costas, deitado no chão |
+| `lobo_pedra_media` | a pedra pesa inteira: 78 kg, arrastada de costas |
+
+`lobo_leva` e `lobo_arrasta`, na mesma pasta, são de antes do peso sentido.
 
 Os dois de arrasto têm também `-sem-capim`, **só para o vídeo**: o capim alto esconde a peça.
 
