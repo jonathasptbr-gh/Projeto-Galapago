@@ -29,7 +29,8 @@ export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | '
       desenho.aquecer(jogo.pipeline.renderer);
     },
     passo({ dt, calendario }: Quadro, { corpo, pousos }: VistaDela): void {
-      for (const pata of pousos) pisar(pata);
+      // O buraco do casco já é a marca do pesado.
+      if (!jogo.criatura.medidas().casco) for (const pata of pousos) pisar(pata);
       marcas.passo(calendario, jogo.clima.chuva);
       const { x, z } = jogo.chao.cena(corpo.pos);
       desenho?.atualizar(jogo.pipeline.renderer, marcas.lista, marcas.versao, x, z, dt);

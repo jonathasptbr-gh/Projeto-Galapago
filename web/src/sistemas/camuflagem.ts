@@ -2,20 +2,11 @@
  * QUANTO ELA É PERCEBIDA AGORA: a notoriedade do animal, e a camuflagem (`sim/camuflagem`) de quem copia as cores do chão com um
  * toque (`golpe:camufla`). Aqui se lê o chão em volta e se vê o que a desfaz; quem pinta o pelo é o desenho dela (`Ator.tingir`).
  */
-import type * as THREE from 'three';
-import SUPERFICIE from '../../../dados/superficie.json';
-import { folhasDoChaoAgora } from '../folhas_chao_view';
-import { lamaNoPonto } from '../pegadas_lama';
+import { criarChaoVisto } from '../chao_visto';
 import type { Animal } from '../sim/animal';
 import { Camuflagem, diferenca, paletaDe, type DadosDaCamuflagem, type Paleta } from '../sim/camuflagem';
-import { misturarRgb, type Rgb } from '../sim/cor';
-import { capimAVista, coresDoChao, type CapimDeAgora, type LugarDoChao } from '../sim/cor_do_chao';
-import { CHAO_DO_JOGO, estiloCampo, estiloQuente } from '../sim/grama_estilo';
-import { praiaNoPonto } from '../sim/mapa/estatico_janela';
-import { pisoDaMata } from '../sim/mapa/mata_zonas';
-import { terraNua } from '../sim/mapa/terra_nua';
+import { capimAVista, coresDoChao } from '../sim/cor_do_chao';
 import { SUPERFICIE as SUPERFICIE_DO_MUNDO } from '../sim/mundo';
-import { misturaDeEstacao } from '../sim/tempo';
 import type { Vec2 } from '../sim/vec';
 import type { FaceDaCamuflagem, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
@@ -27,7 +18,6 @@ const PONTOS: readonly (readonly [number, number])[] = [[0, 0], ...[0.5, 1].flat
   return [Math.cos(a) * r, Math.sin(a) * r];
 }))];
 const MEIO: readonly (readonly [number, number])[] = [[0, 0]];
-const TINTA = SUPERFICIE.visual.tinta;
 /** O teste: a divisa de dois chãos se procura até esta distância (m), com o outro chão a esta (m) e diferente de verdade (OKLab). */
 const DIVISA_ATE_M = 30, DIVISA_M = 4, DIVISA_COR = 0.1, RAIO_DO_TESTE_M = 1;
 
@@ -35,31 +25,7 @@ export function criarCamuflagem(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'c
   const dela = new Camuflagem();
   let animal: Animal | null = null, desdeLido = 0;
   const em = { x: 0, z: 0 };
-  /** Reescrito a cada ponto. */
-  const lugar: LugarDoChao = { capim: false, quente: 0, campina: 0, terra: 0, rocha: 0, mata: 0, campo: 0, nua: 0, laje: false, umidade: 0, lama: 0, areia: 0, folhas: 0, podre: 0, queimado: 0, neve: 0, agua: false };
-
-  function ler(x: number, z: number): LugarDoChao | null {
-    const m = jogo.chao.materia(x, z);
-    if (!m) return null;
-    const { mapa, superficie } = jogo.janela, { grama } = jogo.cena, s = superficie.amostrar(x, z), nua = terraNua(x, z, mapa.semente), piso = pisoDaMata(x, z, mapa.semente);
-    return Object.assign(lugar, {
-      capim: grama.coberto(x, z) && nua < 0.5 && !jogo.corte.rocado(x, z), quente: grama.quenteEm(x, z) ?? estiloQuente(x, z, CHAO_DO_JOGO), campina: estiloCampo(x, z),
-      terra: m.terra, rocha: m.rocha, mata: m.mata, campo: m.campo, nua, laje: jogo.chao.lajes.topo(x, z) > m.y, umidade: m.umidade,
-      lama: lamaNoPonto(superficie, jogo.cena.conteudoAtual?.chunks, x, z, mapa), areia: praiaNoPonto(x, z, mapa.semente),
-      folhas: Math.max(piso === 'folhas' ? 1 : 0, s.serapilheira * m.copa), podre: folhasDoChaoAgora().podre,
-      queimado: 1 - jogo.fogo.miuda(x, z), neve: m.neve, agua: m.agua,
-    });
-  }
-  function capimDeAgora(): CapimDeAgora {
-    const u = jogo.cena.grama.uniforms, n = (k: string): number => u[k].value as number;
-    const cor = (k: string): Rgb => (u[k].value as THREE.Color | THREE.Vector3).toArray() as Rgb;
-    const { de, para, t } = misturaDeEstacao(jogo.tempo.estado().posicaoEstacao, TINTA.estacoes.length);
-    return {
-      a: cor('uGramaA'), b: cor('uGramaB'), variacao: n('uGramaVariacao'), matiz: n('uGramaMatiz'), baseTom: n('uGramaBaseTom'), baseCor: cor('uGramaBaseCor'), pontaTom: n('uGramaPontaTom'),
-      molhado: n('uGramaMolhado'), fria: cor('uChaoFrio'), morna: cor('uChaoQuente'), mancha: n('uChaoMancha'),
-      tinta: misturarRgb([1, 1, 1], misturarRgb(TINTA.estacoes[de] as Rgb, TINTA.estacoes[para] as Rgb, t), TINTA.forca),
-    };
-  }
+  const { ler, capimDeAgora } = criarChaoVisto(jogo);
   function chaoEmVolta(raio: number, de: Ponto = em, pontos = PONTOS): Paleta | null {
     const capim = capimDeAgora(), deCapim: boolean[] = [], cores = pontos.flatMap(([x, z]) => {
       const l = ler(de.x + x * raio, de.z + z * raio);

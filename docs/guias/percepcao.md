@@ -16,7 +16,7 @@ Um número por animal (`notoriedade`, em [`corpos.json`](../../dados/corpos.json
 
 ## Camuflagem
 
-Arquivos: `sim/camuflagem.ts`, `sim/cor_do_chao.ts`, `sistemas/camuflagem.ts`, `corpos/pelo_tingido.ts`
+Arquivos: `sim/camuflagem.ts`, `sim/cor_do_chao.ts`, `sistemas/camuflagem.ts`, `chao_visto.ts`, `corpos/pelo_tingido.ts`
 
 Com o Anuaf, um toque fora dele (nele é o [elemento](elemento.md#o-toque-nela)) copia as cores do chão em volta (`camuflagem`, em `corpos.json`; o gesto é `copia`, em `golpes.json`), e a notoriedade dele cai. Outro toque copia o lugar de agora.
 

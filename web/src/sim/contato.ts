@@ -22,6 +22,7 @@
  * 2. árvore ou obstáculo ESTREITO (meia-largura vista do caminho até
  *    `contorna_meia_largura_m`): CONTORNA;
  * 3. BAIXO (até `pulo_auto_sobe_m`) e largo: PULO AUTOMÁTICO (sem o bote);
+ *    o tronco e a pedra solta, só correndo (`sim/encostar.ts`);
  * 4. ALTO: contorna se der; senão para, e só o bote do jogador passa.
  *
  * O degrau do relevo segue a mesma régua: o pulo automático sobe até

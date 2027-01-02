@@ -421,8 +421,8 @@ describe('o rasante', () => {
     }
     expect(Math.min(deu, negou)).toBeGreaterThan(5);
   });
-  it('solta a direção no meio dele, ela pousa sem tornar a subir', () => {
-    for (const alto of [false, true]) for (const depois of [0.1, 0.3, 0.5, 0.8]) {
+  it('solta a direção no meio dele, ela pousa sem tornar a subir: caindo, segue a queda até o chão; já rente, pousa dali', () => {
+    for (const alto of [false, true]) for (const depois of [0.1, 0.3, 0.5, 0.8, 1, 1.4]) {
       const mundo = campo(() => 0), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
       for (let t = 0; t < 4; t += DT) { c.dirigir({ x: 1, y: 0 }, 'trote'); if (alto) c.correr(); q.passo(DT, mundo, []); }
       c.pararDeCorrer();
@@ -430,14 +430,15 @@ describe('o rasante', () => {
       expect(c.pular()).toBe('ok: rasante');
       for (let t = 0; t < depois; t += DT) { c.dirigir({ x: 1, y: 0 }, 'trote'); q.passo(DT, mundo, []); }
       c.dirigir({ x: 0, y: 0 }, 'trote');
+      const rente = q.aoAlcanceDoChao();
       q.passo(DT, mundo, []);
       for (let t = 0, y = q.altitude(1) ?? 0; q.voando(); t += DT) {
         q.passo(DT, mundo, []);
         if (!q.voando()) break;
-        expect(q.voo()!.jeito, `${depois} s, ${t.toFixed(2)}`).toMatch(/pousa|mergulha/);
+        expect(q.voo()!.jeito, `${depois} s, ${t.toFixed(2)}`).toMatch(rente ? /pousa/ : /golpe|rasante|rente|pousa/);
         expect(q.altitude(1)!, `${depois} s, ${t.toFixed(2)}`).toBeLessThan(y + 0.01);
         y = q.altitude(1)!;
-        expect(t).toBeLessThan(5);
+        expect(t).toBeLessThan(alto ? 2 : 1.3);
       }
     }
   });

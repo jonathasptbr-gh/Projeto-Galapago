@@ -4,6 +4,7 @@ import acoesJson from '../../../dados/acoes.json';
 import terrenosJson from '../../../dados/terrenos.json';
 import { type Colisor, colisoresDe, distanciaAoEixo } from '../../src/sim/contato';
 import { Corpo, type Defs } from '../../src/sim/corpo';
+import { sePega } from '../../src/sim/encostar';
 import { Mundo, SUPERFICIE, type Terrenos } from '../../src/sim/mundo';
 import { Rng } from '../../src/sim/rng';
 import { type Vec2, distance, dot, v2 } from '../../src/sim/vec';
@@ -56,7 +57,7 @@ export function levar(c: Corpo, mundo: Mundo, u: Vec2 | ((t: number) => Vec2), s
 }
 
 const livre = (w: Mundo, p: Vec2): boolean => w.bloqueio(w.celulaDe(p), SUPERFICIE) === '' && !w.falesiaEm(p) && !colisoresDe(w).perto(p, p, 64).some((c) => distanciaAoEixo(p, c) < c.raio + 0.5 * PX);
-/** 24 idas de 6 s na janela em volta de `(x, z)`, cada uma num rumo: para em até `para` delas, e quase não volta atrás. */
+/** 24 idas de 6 s na janela em volta de `(x, z)`, cada uma num rumo: para em até `para` delas, sem contar as que encostaram no que se pega, e quase não volta atrás. */
 export function paraPouco(x: number, z: number, semente: number, para: number): void {
   const { mundo } = chaoEmVolta(x, z, semente), r = new Rng(semente);
   let parou = 0, inverteu = 0;
@@ -64,7 +65,7 @@ export function paraPouco(x: number, z: number, semente: number, para: number): 
     let p = m(40, 40);
     for (let n = 0; n < 400; n++) if (livre(mundo, (p = m(r.range(18, 62), r.range(18, 62))))) break;
     const c = corpo(p, k), ida = levar(c, mundo, rumo(k * 30 + 7), 6, () => Math.min(c.pos.x, c.pos.y) < 2 * PX || Math.max(c.pos.x, c.pos.y) > 78 * PX);
-    if (ida.parada > 1) parou++;
+    if (ida.parada > 1 && !colisoresDe(mundo).perto(c.pos, c.pos, PX).some((k) => sePega(k) && distanciaAoEixo(c.pos, k) < k.raio + 0.3 * PX)) parou++;
     inverteu += ida.inverteu;
   }
   expect(parou / 24).toBeLessThanOrEqual(para);

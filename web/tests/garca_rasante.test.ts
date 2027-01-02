@@ -26,8 +26,8 @@ const formas: Record<string, (x: number, z: number) => number> = {
 };
 const LAMINA = -0.5;
 interface Quadro { t: number; jeito: string; acima: number; rente: boolean; abertas: number; inclina: number; quer: number; folga: number; bico: number; x: number }
-/** Um rasante inteiro: a corrida segurada até `sobe` (s), os dois toques em `cai` (s), por um caminho reto ou em curvas. */
-function rasante(h: (x: number, z: number) => number, sobe: number, cai: number, curva: boolean): Quadro[] {
+/** Um rasante inteiro: a corrida segurada até `sobe` (s), os dois toques em `cai` (s), por um caminho reto ou em curvas; ou levada pela direção e solta um pouco antes deles, até o chão. */
+function rasante(h: (x: number, z: number) => number, sobe: number, cai: number, curva: boolean, solta = false): Quadro[] {
   const mundo = campo(h), vista = new CorpoView(), q = new Corpo(ACOES as unknown as Defs), a = new AtorDeForma('garca', GARCA, DADOS.garca), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), l: Quadro[] = [];
   const molha = h === formas['água funda'];
   if (molha) mundo.agua = { lamina: (p: Vec2) => (p.x > 11 * PX ? LAMINA : null), profNado: () => 1 } as unknown as Mundo['agua'];
@@ -39,17 +39,19 @@ function rasante(h: (x: number, z: number) => number, sobe: number, cai: number,
   q.vestir('garca');
   q.pos = { x: 8 * PX, y: MEIO * PX };
   q.olhar = { x: 1, y: 0 };
-  c.seguir(Array.from({ length: 65 }, (_, i) => ({ x: (8 + i) * PX, y: (MEIO + (curva ? 3.5 * Math.sin(i / 2.6) * Math.min(1, i / 10) : 0)) * PX })));
+  if (!solta) c.seguir(Array.from({ length: 65 }, (_, i) => ({ x: (8 + i) * PX, y: (MEIO + (curva ? 3.5 * Math.sin(i / 2.6) * Math.min(1, i / 10) : 0)) * PX })));
   const { geometry } = a.corpo.malha, { skinIndex } = geometry.attributes, ossos = a.corpo.malha.skeleton.bones;
   const nomes = new Map(Object.entries(a.corpo.juntas).map(([n, j]) => [j as THREE.Object3D, n]));
   const daAsa = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => /^(pena|punho)/.test(nomes.get(ossos[skinIndex.getX(i)]) ?? '')), p = new THREE.Vector3(), o = new THREE.Vector3();
   let viu = false;
   for (let t = 0; t < 12; t += DT) {
+    if (solta) c.dirigir({ x: t < cai - 0.15 ? 1 : 0, y: 0 }, 'trote');
     q.comandar({ acao: t < sobe ? 'segurar' : 'soltar_segurar' }, mundo);
     if (q.voando() && t >= cai && t < cai + 2 * DT) q.comandar({ acao: 'pular' }, mundo);
     q.passo(DT, mundo, []);
     const voo = q.voo();
     vista.quadro({ dt: DT, corpo: q, ator: a, chao: face, fracao: 1, naLamina: false, folga: () => 1 });
+    if (solta && !voo && viu) break;
     if (!voo || t < cai) continue;
     viu ||= voo.jeito === 'rasante';
     a.root.updateMatrixWorld(true);
@@ -99,6 +101,20 @@ describe('as asas no rasante', () => {
       expect(fim.t).toBeCloseTo(t, 1);
       expect(Math.abs(fim.x - x)).toBeLessThan(0.1);
       expect(Math.min(...l.map((f) => f.acima))).toBeCloseTo(V.rasante.rente_m, 2);
+    }
+  });
+
+  it.each(Object.entries(formas))('solta, ela pousa pelo rasante: fecha as asas na queda, abre-as antes do chão, a ponta não entra nele e nada salta: %s', (_n, h) => {
+    for (const [de, sobe, cai] of DE) {
+      const l = rasante(h, sobe, cai, false, true), fim = l[l.length - 1];
+      expect(Math.min(...l.map((f) => f.abertas)), de).toBeLessThan(PLANANDO * 0.62);
+      expect(fim.abertas, de).toBeGreaterThan(PLANANDO * 0.75);
+      expect(fim.acima, de).toBeLessThan(0.05);
+      for (let k = 1; k < l.length; k++) {
+        const onde = `${de}, aos ${l[k].t.toFixed(2)} s, ${l[k].jeito}, a ${l[k].acima.toFixed(2)} m`;
+        expect(l[k].folga, onde).toBeGreaterThan(0);
+        expect(Math.abs(l[k].abertas - l[k - 1].abertas), onde).toBeLessThan(0.13);
+      }
     }
   });
 
