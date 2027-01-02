@@ -1,14 +1,17 @@
-/** As asas da garça no rasante, com o voo e o desenho de verdade juntos: fechadas só na queda, abertas no mais baixo e em toda curva nele, sem a ponta entrar no chão. */
+/** As asas da garça no rasante, com o voo e o desenho de verdade juntos (`CorpoView`): fechadas só na queda, abertas no mais baixo e em toda curva nele, sem a ponta entrar no chão. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import ACOES from '../../dados/acoes.json';
 import DADOS from '../../dados/corpos.json';
+import { CorpoView } from '../src/corpo_view';
 import { AtorDeForma } from '../src/corpos/ator_forma';
 import { GARCA } from '../src/corpos/garca';
 import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import type { Mundo } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
+import type { Vec2 } from '../src/sim/vec';
+import type { FaceDoChao } from '../src/sistemas/tipos';
 import { pedaco, PX } from './apoio/subida_barranco';
 
 const V = DADOS.garca.medidas.voo, DT = 1 / 60, LADO = 80, MEIO = LADO / 2;
@@ -19,11 +22,20 @@ const formas: Record<string, (x: number, z: number) => number> = {
   'ladeira que desce': (x) => 20 - 0.3 * Math.max(0, x - 20),
   'encosta ao lado': (_x, z) => 5 + 0.4 * z,
   ondas: (x) => 5 + 0.35 * Math.sin(x / 1.8),
+  'água funda': () => -6,
 };
-interface Quadro { t: number; jeito: string; acima: number; rente: boolean; abertas: number; inclina: number; quer: number; folga: number; sobe: number; x: number }
+const LAMINA = -0.5;
+interface Quadro { t: number; jeito: string; acima: number; rente: boolean; abertas: number; inclina: number; quer: number; folga: number; bico: number; x: number }
 /** Um rasante inteiro: a corrida segurada até `sobe` (s), os dois toques em `cai` (s), por um caminho reto ou em curvas. */
 function rasante(h: (x: number, z: number) => number, sobe: number, cai: number, curva: boolean): Quadro[] {
-  const mundo = campo(h), q = new Corpo(ACOES as unknown as Defs), a = new AtorDeForma('garca', GARCA, DADOS.garca), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), l: Quadro[] = [];
+  const mundo = campo(h), vista = new CorpoView(), q = new Corpo(ACOES as unknown as Defs), a = new AtorDeForma('garca', GARCA, DADOS.garca), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), l: Quadro[] = [];
+  const molha = h === formas['água funda'];
+  if (molha) mundo.agua = { lamina: (p: Vec2) => (p.x > 11 * PX ? LAMINA : null), profNado: () => 1 } as unknown as Mundo['agua'];
+  const fundo = (x: number, z: number): number => mundo.alturaEm({ x: x * PX, y: z * PX }), lamina = (x: number): number => (molha && x > 11 ? LAMINA : -Infinity), chao = (x: number, z: number): number => Math.max(fundo(x, z), lamina(x));
+  const face = {
+    local: (p: Vec2) => ({ x: p.x / PX, y: p.y / PX }), cena: (p: Vec2) => ({ x: p.x / PX, z: p.y / PX }), leito: fundo, lamina, neve: () => 0, funduraSentida: (x: number, z: number) => chao(x, z) - fundo(x, z),
+    doCorpo: (x: number, z: number, prof: number) => Math.max(fundo(x, z), lamina(x) - prof), doCorpoSemApoio: fundo, apoioAlto: () => null, lajes: { sob: () => null, topo: () => -Infinity },
+  } as unknown as FaceDoChao;
   q.vestir('garca');
   q.pos = { x: 8 * PX, y: MEIO * PX };
   q.olhar = { x: 1, y: 0 };
@@ -31,16 +43,13 @@ function rasante(h: (x: number, z: number) => number, sobe: number, cai: number,
   const { geometry } = a.corpo.malha, { skinIndex } = geometry.attributes, ossos = a.corpo.malha.skeleton.bones;
   const nomes = new Map(Object.entries(a.corpo.juntas).map(([n, j]) => [j as THREE.Object3D, n]));
   const daAsa = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => /^(pena|punho)/.test(nomes.get(ossos[skinIndex.getX(i)]) ?? '')), p = new THREE.Vector3(), o = new THREE.Vector3();
-  let antes = { ...q.pos }, viu = false;
+  let viu = false;
   for (let t = 0; t < 12; t += DT) {
     q.comandar({ acao: t < sobe ? 'segurar' : 'soltar_segurar' }, mundo);
     if (q.voando() && t >= cai && t < cai + 2 * DT) q.comandar({ acao: 'pular' }, mundo);
     q.passo(DT, mundo, []);
-    const voo = q.voo(), chao = (x: number, z: number): number => mundo.alturaEm({ x: x * PX, y: z * PX }), rumo = Math.atan2(q.olhar.y, q.olhar.x), andou = Math.hypot(q.pos.x - antes.x, q.pos.y - antes.y) / PX;
-    antes = { ...q.pos };
-    a.root.position.set(q.pos.x / PX, q.altitude(1) ?? chao(q.pos.x / PX, q.pos.y / PX), q.pos.y / PX);
-    a.root.rotation.set(0, Math.PI / 2 - rumo, 0);
-    a.mover({ dt: DT, corpo: q, andando: q.emDeslocamento(), andou, vel: andou / DT, recua: false, noPlano: 1, noChao: !voo, nada: false, salto: q.pulo(), voo, impulso: q.impulso(), ar: q.z / PX, chaoEm: null, embaixo: chao, surgiu: false, folga: () => 1, em: { x: q.pos.x / PX, z: q.pos.y / PX }, rumo, chao: { acima: 0, x: 0, z: 0 } as never });
+    const voo = q.voo();
+    vista.quadro({ dt: DT, corpo: q, ator: a, chao: face, fracao: 1, naLamina: false, folga: () => 1 });
     if (!voo || t < cai) continue;
     viu ||= voo.jeito === 'rasante';
     a.root.updateMatrixWorld(true);
@@ -48,7 +57,7 @@ function rasante(h: (x: number, z: number) => number, sobe: number, cai: number,
     const ponta = a.corpo.juntas.punhoE.getWorldPosition(p).distanceTo(a.corpo.juntas.punhoD.getWorldPosition(o));
     let folga = Infinity;
     if (q.z / PX < 1.3) for (const i of daAsa) { a.corpo.malha.getVertexPosition(i, p).applyMatrix4(a.corpo.malha.matrixWorld); folga = Math.min(folga, p.y - chao(p.x, p.z)); }
-    l.push({ t, jeito: voo.jeito, acima: q.z / PX, rente: q.aoAlcanceDoChao(), abertas: ponta, inclina: a['ar'].inclina, quer: voo.inclina, folga, sobe: voo.sobe, x: q.pos.x / PX });
+    l.push({ t, jeito: voo.jeito, acima: q.z / PX, rente: q.aoAlcanceDoChao(), abertas: ponta, inclina: a['ar'].inclina, quer: voo.inclina, folga, bico: a.boca(p) ? p.y - chao(p.x, p.z) : NaN, x: q.pos.x / PX });
     if (viu && !/rasante|rente|golpe/.test(voo.jeito) && q.z / PX > 1.2) break;
   }
   return l;
@@ -73,7 +82,7 @@ describe('as asas no rasante', () => {
 
   it('a altura que falta as abre, e não o tempo: do alto e do voo comum elas passam do meio à mesma altura', () => {
     const meio = DE.map(([, sobe, cai]) => { const l = rasante(formas.liso, sobe, cai, false), fundo = l.findIndex((f) => f.rente); let k = fundo; while (l[k].abertas > PLANANDO * 0.7) k--; return l[k].acima; });
-    for (const y of meio) { expect(y).toBeGreaterThan(0.6); expect(y).toBeLessThan(1); }
+    for (const y of meio) { expect(y).toBeGreaterThan(0.79); expect(y).toBeLessThan(1); }
     expect(Math.abs(meio[0] - meio[1])).toBeLessThan(0.15);
   });
 
@@ -91,5 +100,13 @@ describe('as asas no rasante', () => {
       expect(Math.abs(fim.x - x)).toBeLessThan(0.1);
       expect(Math.min(...l.map((f) => f.acima))).toBeCloseTo(V.rasante.rente_m, 2);
     }
+  });
+
+  it('abrir as asas não tira do bico o tempo ao alcance do chão', () => {
+    for (const [, sobe, cai] of DE) { const r = rasante(formas.liso, sobe, cai, false).filter((f) => f.rente); expect(r.filter((f) => f.bico < 0.25).length * DT).toBeGreaterThan(0.48); expect(r.filter((f) => f.bico < 0.2).length * DT).toBeGreaterThan(0.33); }
+  });
+
+  it.each(Object.entries(formas))('a inclinação não salta de um quadro ao outro: %s', (_n, h) => {
+    for (const [, sobe, cai] of DE) { const l = rasante(h, sobe, cai, true); for (let k = 1; k < l.length; k++) expect(Math.abs(l[k].inclina - l[k - 1].inclina), `aos ${l[k].t.toFixed(2)} s, a ${l[k].acima.toFixed(2)} m`).toBeLessThan(l[k].acima > 1.3 ? 0.035 : 0.07); }
   });
 });

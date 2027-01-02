@@ -159,7 +159,7 @@ const BALANCO = 0.1;
  * deita para dentro; descendo, recolhe as asas a meio, e no rasante as fecha em flecha; perto do chão as abre, e elas seguram a queda; rente a ele, plana, baixa o corpo e estende o pescoço, com o bico ao alcance dele; ao saltar do chão, vai esticada para cima e para a frente; ao pousar, ergue o peito e põe as pernas à frente.
  */
 function voo({ f, bate, recolhe, flecha, segura, ergue: sobeAsas, rente, freia, pernas, salta, inclina, sobe }: NoVoo): Pose {
-  const cede = segura * (1 - flecha), ergue = Math.max(-SOBE_ERGUE, Math.min(0, -0.1 * sobe)) * (1 - freia) - FREIA_ERGUE * cede, aponta = Math.max(-SOBE_ERGUE, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta - FREIA_ERGUE * cede, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
+  const cede = segura * (1 - flecha), peito = FREIA_ERGUE * cede * (1 - rente), ergue = Math.max(-SOBE_ERGUE, Math.min(0, -0.1 * sobe)) * (1 - freia) - peito, aponta = Math.max(-SOBE_ERGUE, Math.min(0.34 + APONTA * Math.max(recolhe, flecha), -0.1 * sobe)) * (1 - freia) - 0.55 * freia - 0.25 * salta - peito, corpo = NIVEL + aponta + 0.05 * bate * altoDaBatida(f - 0.1);
   const rumos = curva((g, i) => entre(entre(g, S_BAIXO[i], 0.75 * Math.max(freia, salta)), S_RENTE[i], rente) - (corpo / GRAU) * (i === 4 ? 1 : 0.7), S_RECOLHIDO);
   const y = -BALANCO * bate * altoDaBatida(f - 0.07) - ABAIXA * rente;
   // A curva gira em volta do corpo, e não dos pés.

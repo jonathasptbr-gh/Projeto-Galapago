@@ -52,10 +52,10 @@ const NO_VOO_S = 0.17;
 const NO_MERGULHO = 0.75;
 /** No rasante elas se fecham neste tempo (s), e no golpe da investida a batida ganha força neste. */
 const FECHA_S = 0.08, GOLPE_S = 0.03;
-/** Perto do chão elas se abrem, e o corpo nivela, neste tempo (s). A queda que perde tanto (m/s²) as enche de ar. */
-const ABRE_S = 0.035, NIVELA_S = 0.08, FREADA = 15;
-/** As pontas das asas passam a isto do chão (m), também do que há um pouco à frente (m); para isso ela se inclina até isto e as ergue até isto (rad), neste tempo (s). */
-const PONTA_FOLGA = 0.1, PONTA_VE = 0.35, PONTA_INCLINA = 0.75, PONTA_ERGUE = 0.7, PONTA_S = 0.05;
+/** Perto do chão elas se abrem, o corpo nivela e o pescoço se estende, nestes tempos (s). A queda que perde tanto (m/s²) as enche de ar. */
+const ABRE_S = 0.035, NIVELA_S = 0.08, ESTICA_S = 0.14, FREADA = 15;
+/** As pontas das asas passam a isto do chão (m), também do que há um pouco à frente (m); para isso ela se inclina até isto e as ergue até isto (rad), neste tempo (s). A regra some entre estas alturas (m): no voo comum, a curva é a dele. */
+const PONTA_FOLGA = 0.1, PONTA_VE = 0.35, PONTA_INCLINA = 0.75, PONTA_ERGUE = 0.7, PONTA_S = 0.05, PONTA_ATE = [0.9, 1.25] as const;
 /** A batida mais forte que há, a do golpe. */
 const GOLPE = 1.5;
 /** O salto da decolagem se gasta neste tempo (s), e a passada vira voo neste. */
@@ -227,24 +227,24 @@ export class AtorDeForma implements Ator {
     const pousa = jeito === 'pousa', freia = pousa ? smoothstep(0.8, 0.25, quanto) : 0, rente = jeito === 'rente', forte = jeito === 'empina' || corpo.correndo();
     const bate = jeito === 'plana' || jeito === 'mergulha' || jeito === 'rasante' || rente ? 0 : pousa ? 0.75 * freia : forte ? 1.25 : 1;
     const ciclo = pousa ? voo!.freia : forte || quanto < 1 ? voo!.corre : voo!.bate;
-    const f = golpe !== null ? this.noGolpe(golpe) : v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, flecha = jeito === 'rasante' || rente ? fecha : 0, nele = flecha > 0 || rente, lados = this.pontasLivres(m, inclina);
+    const f = golpe !== null ? this.noGolpe(golpe) : v.bate < 0.04 ? RETOMA : (v.f + dt / ciclo) % 1, flecha = jeito === 'rasante' || rente ? fecha : 0, nele = flecha > 0 || rente, [esq, dir, ergue] = this.pontasLivres(m), livre = v.inclina > esq - 1e-3 && v.inclina < dir + 1e-3;
     if (golpe === null) this.golpeDe = null;
     return {
       f, bate: golpe !== null ? em(GOLPE_S)(v.bate, GOLPE) : vai(v.bate, bate), recolhe: vai(v.recolhe, jeito === 'mergulha' ? NO_MERGULHO : 0), flecha: em(flecha > v.flecha ? FECHA_S : ABRE_S)(v.flecha, flecha),
-      segura: em(NIVELA_S)(v.segura, nele ? clamp((sobe - v.sobe) / (FREADA * NIVELA_S), 0, 1) : 0), ergue: em(PONTA_S)(v.ergue, lados.ergue), rente: vai(v.rente, rente ? 1 : 0), freia: vai(v.freia, freia),
-      pernas: vai(v.pernas, pousa ? smoothstep(0.3, 0.85, quanto) : 1), salta: v.salta * Math.exp(-dt / SALTA_S), inclina: em(lados.inclina === inclina ? NO_VOO_S : PONTA_S)(v.inclina, lados.inclina), sobe: em(nele ? NIVELA_S : NO_VOO_S)(v.sobe, sobe),
+      segura: em(NIVELA_S)(v.segura, nele ? clamp((sobe - v.sobe) / (FREADA * NIVELA_S), 0, 1) : 0), ergue: em(PONTA_S)(v.ergue, ergue), rente: em(rente ? ESTICA_S : NO_VOO_S)(v.rente, rente ? 1 : 0), freia: vai(v.freia, freia),
+      pernas: vai(v.pernas, pousa ? smoothstep(0.3, 0.85, quanto) : 1), salta: v.salta * Math.exp(-dt / SALTA_S), inclina: em(livre ? NO_VOO_S : PONTA_S)(v.inclina, clamp(inclina, esq, dir)), sobe: em(nele ? NIVELA_S : NO_VOO_S)(v.sobe, sobe),
     };
   }
 
-  /** Quanto ela se inclina, querendo `inclina`, e ergue as asas (rad), para as pontas não entrarem no chão nem na ladeira ao lado. */
-  private pontasLivres({ embaixo, rumo }: Movimento, inclina: number): { inclina: number; ergue: number } {
+  /** Entre que inclinações (rad) as pontas não entram no chão nem na ladeira ao lado, e quanto as asas se erguem onde nenhuma basta. */
+  private pontasLivres({ embaixo, rumo, ar }: Movimento): [number, number, number] {
     const { ponta } = this.forma, { escala } = this.dados, { x, y, z } = this.root.position;
-    if (!ponta || !embaixo) return { inclina, ergue: 0 };
-    const c = Math.cos(rumo), s = Math.sin(rumo), longe = ponta.lado * escala;
+    if (!ponta || !embaixo || ar >= PONTA_ATE[1]) return [-Infinity, Infinity, 0];
+    const solta = 2 * smoothstep(...PONTA_ATE, ar), c = Math.cos(rumo), s = Math.sin(rumo), longe = ponta.lado * escala;
     /** O mais que ela baixa a asa desse lado (1, a direita). */
     const baixa = (lado: 1 | -1): number => Math.min(...[0.6, 1].flatMap((k) => [0, PONTA_VE].map((f) => (y + ponta.alto * escala - PONTA_FOLGA - embaixo(x + c * f - s * lado * k * longe, z + s * f + c * lado * k * longe)) / (k * longe))));
-    const ate = (lado: 1 | -1): number => Math.asin(clamp(baixa(lado), -Math.sin(PONTA_ERGUE), Math.sin(PONTA_INCLINA))), d = ate(1), e = -ate(-1);
-    return e > d ? { inclina: (e + d) / 2, ergue: (e - d) / 2 } : { inclina: clamp(inclina, e, d), ergue: 0 };
+    const ate = (lado: 1 | -1): number => Math.asin(clamp(baixa(lado), -Math.sin(PONTA_ERGUE), Math.sin(PONTA_INCLINA))) + solta, d = ate(1), e = -ate(-1), meio = (e + d) / 2;
+    return e > d ? [meio, meio, (e - d) / 2] : [e, d, 0];
   }
 
   private qual(m: Movimento, come: boolean): Nome {
