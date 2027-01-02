@@ -162,6 +162,18 @@ Subir um rio leva a uma montanha: é a geologia do lugar e serve de guia ao joga
 - **Nascentes:** três em cada quatro ficam nas montanhas; as outras, na mata, no brejo ou na colina, dão riachos finos e curtos que deságuam num rio maior.
 - **Caminho:** os rios atravessam as regiões, e não acabam mais cada um na sua. Uns passam por lagos, entrando por um lado e saindo por outro; outros vão direto. Juntam afluentes até um grande lago ou pântano final.
 - **Pistas no encontro de dois rios:** o que vem da montanha é o mais largo, tem água clara, cascalho e pedra no leito, mais perto dela cada vez mais; o outro tem fundo de terra, folha e galho.
+- **Água por perto:** mais nascentes por montanha, não mais riachos de fora; os lagos parados, fora dos rios, ficam.
+- **Chão livre:** o sopé das montanhas novas encolhe, para montanha e sopé não tomarem os ~40% do mundo que o ensaio mediu. A primeira não muda.
+- **Fundura:** o lago grande do meio é fundo, de nadar; o rio se atravessa a pé.
+- **Gargantas raras** na montanha ficam como cânion, até 25 u de fundo.
+
+**Etapas,** cada uma publicada sozinha e, se muda a vista, com imagem de um lugar só antes:
+
+1. Várias montanhas, com cachoeiras e trilhas; os rios ainda como hoje. Primeiro, medir e baixar o tempo do plano de cada uma.
+2. Rios que atravessam as regiões e acabam num lago grande ou pântano.
+3. Lagos com entrada e saída.
+4. Água clara e pedra pela origem do rio.
+5. Nascente do tamanho do rio (R47).
 
 ## Água de altitude
 

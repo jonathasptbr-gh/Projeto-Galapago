@@ -9,7 +9,7 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 - **Arquétipos:** presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia) e oportunista (javali, opcional). Movimento sazonal entre vale e serra.
 - **A fauna reage** a água, comida, clima, fogo e predador: bebe, migra, caça, foge, disputa território.
 - **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador).
-- **O que os predadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. Cada espécie tem o seu ponto fraco de terreno: água funda, degrau alto, tronco-ponte.
+- **O que os predadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), o golpe com elemento nos que o têm, garra que aumenta o esbarrão e ninho. Cada espécie tem o seu ponto fraco de terreno: água funda, degrau alto, tronco-ponte.
 - **O selvagem também tem elemento, e o usa para viver** (decidido pelo operador): o poder é parte da natureza, não só arma. Alguns animais, não todos.
   - **O poder do selvagem se anuncia** (decidido pelo operador): a mesma habilidade do jogador, com mais tempo para ativar, para dar tempo de ler e planejar. Vale também num PvP.
     - **Três partes:** preparo (postura, e o elemento se junta no corpo), golpe e brecha, em que ele fica exposto.
