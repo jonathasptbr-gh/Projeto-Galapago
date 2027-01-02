@@ -118,8 +118,7 @@ export class TerraSolta {
     const v = this.lotes.achar(lote, x0, z0);
     if (!v) return;
     for (let k = this.soltas.length - 1; k >= 0; k--) if (this.soltas[k].de === v) this.parar(k);
-    // O que nunca chegou a valer não sabe onde as peças estão.
-    if (this.lotes.naTela(x0, z0) === v) this.guardar(v);
+    this.guardar(v);
     this.aAssentar.delete(v);
     // O refeito que esperava assume como o velho ficou.
     for (const o of this.lotes.sair(v)) this.devolver(o);

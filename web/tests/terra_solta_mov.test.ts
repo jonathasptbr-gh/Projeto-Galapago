@@ -124,6 +124,18 @@ describe('a pedra na terra', () => {
     expect(longe(bisao)).toBeGreaterThan(1.15 * longe(lobo));
   });
 
+  it('mexe nos dois lados da divisa de chunk, no mesmo passo', () => {
+    for (const ao of ['x', 'z'] as const) {
+      const borda = (de: number): Peca[] => Array.from({ length: 60 }, (_, i) => { const a = 1 + i * 0.23, b = de + 0.02 + (i % 5) * 0.03; return [PEDRA_SOLTA, ao === 'x' ? a : b, ao === 'x' ? b : a, i, ...MIUDA]; });
+      const la = lote(borda(16)), ca = lote(borda(15.8)), antes = [la.matrizes.slice(), ca.matrizes.slice()], s = new TerraSolta();
+      s.entrar(ca, 0, 0, () => {});
+      s.entrar(la, ao === 'x' ? 0 : 16, ao === 'x' ? 16 : 0, () => {});
+      for (let a = 0.5; a < 15.5; a += 5 * DT) s.passo(DT, [{ id: 0, x: ao === 'x' ? a : 15.98, z: ao === 'x' ? 15.98 : a, noChao: true }], 1, null, CHAO);
+      for (let k = 0; k < 200; k++) s.passo(DT, [], 1, null, CHAO);
+      for (const [k, l] of [la, ca].entries()) expect(Array.from({ length: 60 }, (_, i) => i).filter((i) => l.matrizes[i * 16 + 12] !== antes[k][i * 16 + 12]).length, `${ao} ${k}`).toBeGreaterThan(15);
+    }
+  });
+
   it('dois corpos mexem cada um no seu rastro', () => {
     const l = lote([...fileira(PEDRA_SOLTA, 30, MIUDA), ...fileira(PEDRA_SOLTA, 30, MIUDA).map((p): Peca => [p[0], p[1], p[2] + 4, p[3], p[4], p[5], p[6]])]), antes = l.matrizes.slice(), s = new TerraSolta();
     s.entrar(l, 0, 0, () => {});
@@ -187,6 +199,8 @@ describe('o que fica', () => {
     const paradas = Array.from({ length: 40 }, (_, i) => i).filter((i) => tam(b, i)[0] > 0);
     expect(s.movendo).toBeGreaterThan(0);
     for (const i of paradas) expect(em(c, i)).toEqual(em(b, i));
+    // A que ainda anda espera à vista, onde estava.
+    for (let i = 0; i < 40; i++) expect(tam(c, i)[0]).toBeGreaterThan(0);
     for (let x = 3; x < 13; x += 5.5 * DT) s.passo(DT, [{ id: 3, x, z: 8, noChao: true }], 1, null, CHAO);
     s.sair(perdido, 0, 0);
     s.sair(b, 0, 0);

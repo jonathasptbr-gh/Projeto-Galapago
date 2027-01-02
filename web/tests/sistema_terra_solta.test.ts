@@ -81,6 +81,19 @@ describe('o que está solto na terra', () => {
     expect(malha.geometry).toBe(perto);
   });
 
+  it('a peça que foi parar fora da caixa do chunk a estica: senão sumiria na borda da tela', () => {
+    const { lote, vista, corpo, passo } = montar();
+    // Até a divisa do chunk, e o maior corpo correndo para fora dele.
+    for (let i = 0; i < 41; i++) lote.matrizes[i * 16 + 12] += 4.1;
+    corpo.porte = 1.7;
+    const { malha } = vista.malhas(lote, [0, 0]), de = malha.boundingBox!.max.x;
+    for (let x = 9; x < 20; x += 6 * DT) passo(x);
+    for (let t = 0; t < 4; t += DT) passo(20);
+    const xs = Array.from({ length: 41 }, (_, i) => lote.matrizes[i * 16 + 12]);
+    expect(Math.max(...xs)).toBeGreaterThan(de);
+    expect(malha.boundingBox!.max.x).toBeGreaterThanOrEqual(Math.max(...xs));
+  });
+
   it('fica onde parou: sobem só as matrizes que mudaram, e o chunk que volta vem como ficou', () => {
     const { lote, vista, atravessa } = montar(), nascido = structuredClone(lote), { malha, soltar } = vista.malhas(lote, [0, 0]), versao = malha.instanceMatrix.version;
     atravessa();
@@ -88,8 +101,6 @@ describe('o que está solto na terra', () => {
     const mexidas = Array.from({ length: lote.matrizes.length / 16 }, (_, i) => i).filter((i) => lote.matrizes[i * 16 + 12] !== nascido.matrizes[i * 16 + 12]);
     expect(mexidas.length).toBeGreaterThan(3);
     for (const i of mexidas) expect(malha.instanceMatrix.updateRanges.some((r) => r.start === i * 16 && r.count === 16)).toBe(true);
-    // A peça que foi parar fora da caixa do chunk a estica: senão sumiria na borda da tela.
-    for (const i of mexidas) expect(malha.boundingBox!.min.x <= lote.matrizes[i * 16 + 12] && lote.matrizes[i * 16 + 12] <= malha.boundingBox!.max.x).toBe(true);
     const ficou = lote.matrizes.slice();
     soltar();
     vista.malhas(nascido, [0, 0]);
