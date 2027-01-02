@@ -313,6 +313,7 @@ const hud = new Hud({
   onInverterGiro: () => { jogo.entrada.inverterGiro(); hud.setInverterGiro(jogo.entrada.giroInvertido()); },
   onVelocidade: (v: number) => mudarVelocidade(v),
   onSensTraco: (v: number) => jogo.caminho.mudarSensibilidade(v),
+  onGiroAuto: (v: number) => jogo.camera.mudarGiroAutomatico(v),
   onClimaForcado: () => cicloClima(),
   onRecord: () => baixarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
@@ -3132,6 +3133,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   hud.setPuloAuto(corpo.puloAuto);
   hud.setAnimal(jogo.criatura.medidas().nome);
   hud.setCameraAuto(jogo.camera.automatica());
+  hud.setGiroAuto(jogo.camera.giroAutomatico());
   hud.setInverterGiro(jogo.entrada.giroInvertido());
   hud.setControle(jogo.caminho.noJoystick());
   hud.setVelocidade(velocidade);

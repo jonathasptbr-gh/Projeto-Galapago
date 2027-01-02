@@ -98,16 +98,20 @@ describe('em pé, o primeiro dedo', () => {
       m.descer();
       m.arrastar(Math.sin(a) * longe, -Math.cos(a) * longe);
       const no = { ...m.dedo };
-      let virou = 0, era: number | null = null, rumos = 0;
+      // A câmera e o joystick de verdade: cada giro dela vira o centro, e a direção é a da tela de então.
+      let voltou = 0, lado = 0;
       for (let k = 0; k < 600; k++) {
         m.dedo = v2(no.x + treme * Math.sin(k * 0.31), no.y + treme * Math.sin(k * 0.23 + 1));
         m.caminho.mover(1, m.dedo, m.ms);
         m.quadro();
-        const yaw = auto.rumoDoDedo(1 / 60, m.caminho.angulo(), virou);
-        if (yaw !== null && yaw !== era) rumos++;
-        virou = era = yaw ?? virou;
+        const passo = auto.noJoystick(1 / 60, m.caminho.angulo(), 0, 1);
+        m.yaw += passo;
+        m.caminho.girou(passo);
+        if (passo * lado < 0) voltou++;
+        if (passo !== 0) lado = Math.sign(passo);
       }
-      expect(rumos, `${longe} ${graus} ${treme}`).toBeLessThanOrEqual(3);
+      expect(voltou, `${longe} ${graus} ${treme}`).toBe(0);
+      expect(Math.abs(wrapPi(m.yaw + a)), `${longe} ${graus} ${treme}`).toBeLessThan(Math.PI / 6);
     }
   });
 });

@@ -243,6 +243,9 @@ export interface FaceDaCamera {
   fecharNoVeu(): void;
   automatica(): boolean;
   ligarAutomatica(on: boolean): void;
+  /** GIRO AUTOMÁTICO (⚙): quantas vezes a velocidade de fábrica, nos dois controles. */
+  giroAutomatico(): number;
+  mudarGiroAutomatico(v: number): void;
   /** A automática para até o próximo traço. */
   esperarOTraco(): void;
   /** Um dedo desceu para um gesto: a espera da automática recomeça. */

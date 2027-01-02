@@ -186,3 +186,21 @@ for (const [controle, lento] of [['joystick', 4], ['caminho', 1]]) test(`ANIMAL,
   }
   await toque('touchEnd', []);
 });
+
+test('GIRO AUTOMÁTICO: o slider vale na hora, e com o dedo parado para baixo a câmera vira para trás dela', async ({ page }) => {
+  await abrir(page, 360, 780, 'joystick');
+  const giro = page.locator('#giroAuto'), numero = page.locator('#giroAutoValor');
+  await expect(giro).toBeDisabled();
+  await expect(numero).toHaveText('1,0×');
+  await page.evaluate(() => document.getElementById('cameraAuto').click());
+  await expect(giro).toBeEnabled();
+  await page.evaluate(() => { const s = document.getElementById('giroAuto'); s.value = '1'; s.dispatchEvent(new Event('input')); });
+  await expect(numero).toHaveText('4,0×');
+  expect(await page.evaluate(() => localStorage.getItem('galapago-giro-automatico'))).toBe('4');
+  const antes = await ler(page);
+  await toque('touchStart', [[120, 520, 1]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[120, 520 + k * 10, 1]]);
+  await expect.poll(async () => Math.abs(voltas((await ler(page)).yaw - antes.yaw)), { message: 'a vista dá meia-volta' }).toBeGreaterThan(150 * GRAU);
+  expect((await ler(page)).dirigindo).toBe(true);
+  await toque('touchEnd', []);
+});

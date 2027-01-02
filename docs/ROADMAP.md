@@ -20,8 +20,6 @@ Lista única. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no
 
 ## Bugs
 
-Saem quando a correção publica.
-
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
@@ -37,7 +35,7 @@ Saem quando a correção publica.
 | B130 | onde uma lagoa de baixada sem saída encosta na de uma planície, a ponta de um braço de até 5 cm de fundo (~9 u²) fica seca (1 em 94 sementes; 25, (785, -1190)) | água | aberto, sem pressa |
 | B131 | dente seco de até ~1,2 × 0,4 u na beira do lago ou poço largo que deságua por uma saída estreita: o estreitamento da lâmina na borda da queda corta também a beira do lago (4 em ~800; 2024, (-795, 172)) | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa aparecia um pouco (1,26×), sem causa; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar a mistura. Raro: na troca de janela falta uma sombra (e2e `sombra_teto`), causa não provada | sombra | a olhar no aparelho |
-| B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e entra no rio antes da ponte | criatura | aberto |
+| B122, B125 | bote em pedra alta volta num quadro; rodear em campo denso pode não acabar; dedo lento corta a corrida e cai no rio antes da ponte; joystick: arco com pausa inverte; teclado: vista atrasa | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; pássaro do chão sem terra seca perto pousa na água; esquilo em buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
 | B140 | a árvore caída, do mapa ou cortada, não queima, e devia (operador): o fogo só tem capim, arbusto e árvore em pé (lido) | fogo, flora | aberto |
 | B141 | garça: dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe; vira bisão no alto: patas juntas | criatura | aberto |
@@ -68,7 +66,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 ## Mecânicas novas — depois do teste do esqueleto
 
-A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.md#estacionamento).
+A ordem sai do teste. O detalhe dos R, no [Estacionamento](#estacionamento).
 
 | # | item | o que entrega |
 |---|------|---------------|
