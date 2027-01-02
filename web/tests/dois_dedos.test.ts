@@ -210,6 +210,26 @@ describe('um desenhando, o outro girando', () => {
     expect(d.modo).toBe('livre');
   });
 
+  it('o que corria fica com a direção quando o primeiro sai: é o do gesto, o próximo é o segundo, e sem ele nada muda', () => {
+    const d = new DoisDedos();
+    d.baixar(1, { x: 200, y: 900 }, false, H);
+    d.baixar(2, { x: 600, y: 400 }, true, H);
+    d.passar(); // o primeiro ainda está na tela
+    expect([d.modo, d.segundo(2)]).toEqual(['giro_traco', true]);
+    d.soltar(1);
+    d.passar();
+    expect([d.modo, d.segundo(2)]).toEqual(['um', false]);
+    expect(d.mover(2, { x: 630, y: 400 })).toEqual({ altura: null, girarPx: 0, doGesto: true, doSegundo: false });
+    expect(d.baixar(1, { x: 100, y: 100 }, true, H)).toBe('giro_traco');
+    expect(d.mover(1, { x: 140, y: 100 })).toEqual({ altura: null, girarPx: 40, doGesto: false, doSegundo: true });
+    // Ele sai e o da câmera fica na câmera, até sair.
+    expect(d.soltar(2)).toBe(true);
+    expect(d.mover(1, { x: 150, y: 100 })).toEqual({ altura: null, girarPx: 10, doGesto: false, doSegundo: true });
+    expect(d.soltar(1)).toBe(false);
+    d.passar();
+    expect(d.modo).toBe('livre');
+  });
+
   it('um terceiro dedo no meio do desenho não faz nada', () => {
     const d = new DoisDedos();
     d.baixar(1, { x: 200, y: 900 }, false, H);

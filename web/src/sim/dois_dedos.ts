@@ -14,7 +14,8 @@
  * - **Um desenhando e o outro arrastando**: com o primeiro dedo já desenhando o
  *   caminho, o segundo só gira a câmera (no joystick, também toca, corre e mira); o primeiro continua no gesto e o
  *   caminho não é cancelado. O papel é do dedo, não da ordem: o da câmera fica
- *   nela até sair, e outro dedo que desça desenha um caminho novo.
+ *   nela até sair, e outro dedo que desça desenha um caminho novo. Só o que segurava a corrida do joystick passa
+ *   a ser o primeiro quando ele sai (`passar`).
  *
  * O giro é o da barra: o arraste LATERAL em px vai para `CameraRig.rotatePixels`
  * (0,35°/px, a mesma direção). No giro de dois dedos conta o ponto do meio
@@ -264,6 +265,14 @@ export class DoisDedos {
     if (this.modo !== 'decidindo' && this.modo !== 'pinca' && this.modo !== 'giro') return false;
     this.modo = 'resto';
     return true;
+  }
+
+  /** O primeiro saiu, e o que ficou no lugar do giro passa a ser ele: o próximo a descer é o segundo. */
+  passar(): void {
+    if (this.modo !== 'giro_traco' || this.primeiro !== -1) return;
+    this.primeiro = this.giroDedo;
+    this.giroDedo = -1;
+    this.modo = 'um';
   }
 
   /** Ele desceu com o primeiro já desenhando? */

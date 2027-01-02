@@ -68,7 +68,7 @@ function noLago(semente: number) {
 }
 
 describe.each([42, 7, 3])('o joystick no lago (semente %i)', (semente) => {
-  it('o segundo dedo segura e ela vai por cima; o primeiro sai e ela para dentro da água; dois toques, o bote; e ela segue a nado', () => {
+  it('o segundo dedo segura e ela vai por cima, também depois de o primeiro sair; sai ele, e ela para dentro da água; dois toques, o bote; e ela segue a nado', () => {
     const c = noLago(semente), { corpo, criatura, dedo } = c;
     dedo.baixar(1, v2(100, 600), c.agora());
     dedo.mover(1, v2(100 + RAIO, 600), c.agora());
@@ -83,11 +83,15 @@ describe.each([42, 7, 3])('o joystick no lago (semente %i)', (semente) => {
     }
     expect(porCima).toBe(25);
     dedo.soltar(1, v2(100 + RAIO, 600), v2(100 + RAIO, 600), c.agora());
+    for (let n = 0; n < 10; n++) {
+      c.quadro();
+      expect([corpo.correndo(), criatura.correSobreAgua()]).toEqual([true, true]);
+    }
+    dedo.soltar(2, v2(300, 600), v2(300, 600), c.agora());
     for (let n = 0; n < 2 / DT; n++) c.quadro();
     expect([corpo.emDeslocamento(), criatura.correSobreAgua()]).toEqual([false, false]);
     expect(c.fundura(corpo.pos)).toBeGreaterThan(0.2);
     expect(c.apoio().dentro).toBeCloseTo(0, 6);
-    dedo.segundo!.soltar(2, v2(300, 600), v2(300, 600), c.agora());
 
     const de = { ...corpo.pos };
     for (let k = 0; k < 2; k++) {

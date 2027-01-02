@@ -91,7 +91,10 @@ export function criarEntrada(jogo: Pick<Jogo, 'pipeline' | 'camera' | 'caminho' 
     const p = pontoDoDedo(e);
     dedosNoGiro.soltar(e.pointerId);
     if (dedos.segundo(e.pointerId)) jogo.caminho.gesto()?.segundo?.soltar(e.pointerId, p, naTela(e), quandoFoi(e));
-    if (dedos.soltar(e.pointerId)) jogo.caminho.gesto()?.soltar(e.pointerId, p, naTela(e), quandoFoi(e));
+    if (!dedos.soltar(e.pointerId)) return;
+    const gesto = jogo.caminho.gesto();
+    gesto?.soltar(e.pointerId, p, naTela(e), quandoFoi(e));
+    if (gesto?.segundo?.dirige()) dedos.passar();
   });
   // Ser cancelado NÃO é soltar: o que o toque começou é anulado.
   jogoNaTela.addEventListener('pointercancel', (e) => {

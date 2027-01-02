@@ -68,6 +68,41 @@ for (const [nome, l, a] of [['em pé', 360, 780], ['deitado', 780, 360]]) {
   });
 }
 
+test('o primeiro dedo sai e o que segura a corrida dirige; o de volta só gira a câmera; solto o que dirige, ela para', async ({ page }) => {
+  await abrir(page, 360, 780, 'joystick');
+  // Só os dedos estão em prova: o que houver no caminho não a para nem a desvia, e ela não sai da janela na máquina lenta.
+  await page.evaluate(() => { const c = window.__GALAPAGO__.corpo, passo = c.passo.bind(c); c.passo = (dt, m, alvos) => passo(dt / 10, m, alvos); });
+  const pedido = () => page.evaluate(() => { const { corpo: c, rig } = window.__GALAPAGO__; return { corre: c.correndo(), dirige: c.dirigindo(), x: c._direta.x, y: c._direta.y, yaw: rig.yaw }; });
+  await toque('touchStart', [[90, 560, 1]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[90 + k * 10, 560, 1]]);
+  await toque('touchStart', [[150, 560, 1], [260, 400, 2]]);
+  await expect.poll(async () => (await pedido()).corre, { message: 'o segundo dedo corre' }).toBe(true);
+  const antes = await pedido();
+  await page.evaluate(() => { const c = window.__GALAPAGO__.corpo, d = c.drenarEventos.bind(c); window.__parou = 0; c.drenarEventos = () => { const e = d(); window.__parou += e.filter((x) => x === 'sprint:off' || x === 'direta:off').length; return e; }; });
+  await toque('touchEnd', [[150, 560, 1]]);
+  await page.waitForTimeout(600);
+  let d = await pedido();
+  expect([d.corre, d.dirige, await page.evaluate(() => window.__parou)]).toEqual([true, true, 0]);
+  expect([d.x, d.y]).toEqual([expect.closeTo(antes.x, 3), expect.closeTo(antes.y, 3)]);
+  // Ele arrasta para baixo: ela vira, sem a vista girar.
+  for (let k = 1; k <= 10; k++) await toque('touchMove', [[260, 400 + k * 15, 2]]);
+  await expect.poll(async () => { const q = await pedido(); return q.x * antes.x + q.y * antes.y; }, { message: 'ela vira com o dedo que ficou' }).toBeLessThan(0.5);
+  d = await pedido();
+  expect([d.corre, d.yaw]).toEqual([true, antes.yaw]);
+  // O primeiro volta: só a câmera.
+  await toque('touchStart', [[260, 550, 2], [90, 500, 3]]);
+  for (let k = 1; k <= 6; k++) await toque('touchMove', [[260, 550, 2], [90 + k * 10, 500, 3]]);
+  await expect.poll(async () => Math.abs(voltas((await pedido()).yaw - antes.yaw)) / GRAU, { message: 'a vista gira' }).toBeGreaterThan(10);
+  expect((await pedido()).corre).toBe(true);
+  await toque('touchEnd', [[260, 550, 2]]);
+  await expect.poll(async () => { const q = await pedido(); return [q.corre, q.dirige]; }).toEqual([false, false]);
+  for (let k = 1; k <= 4; k++) await toque('touchMove', [[150 - k * 15, 500, 3]]);
+  await page.waitForTimeout(600);
+  d = await pedido();
+  expect([d.corre, d.dirige]).toEqual([false, false]);
+  await toque('touchEnd', []);
+});
+
 test('INVERTER GIRO troca o lado do segundo dedo, dos dois juntos e da barra, que no joystick é um só', async ({ page }) => {
   await abrir(page, 360, 780, 'joystick');
   const yaw = async () => (await ler(page)).yaw;

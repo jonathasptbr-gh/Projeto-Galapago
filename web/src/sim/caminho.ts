@@ -70,6 +70,8 @@ export interface SegundoDedo {
   mover(dedo: number, p: Vec2, t: number): number;
   soltar(dedo: number, p: Vec2, sob: Vec2, t: number): void;
   perder(dedo: number): void;
+  /** O primeiro saiu e ele ficou com a direção: daqui ele é o do gesto, e quem descer é o segundo. */
+  dirige(): boolean;
 }
 /** O que todo jeito de jogar com os dedos sabe fazer: o caminho e o joystick (`sim/joystick`). */
 export type Gesto = ReturnType<typeof criarCaminho>;
