@@ -61,6 +61,8 @@ export interface QuemGolpeia {
   alto: number;
   /** Não anda: pode virar-se para o alvo. */
   parado: boolean;
+  /** Quer andar, e o que está no caminho não deixa. */
+  barrado?: boolean;
   /** Corre de verdade; salta o bote; acabou de pousar dele. */
   corre: boolean;
   bote: boolean;
@@ -365,7 +367,7 @@ export class Golpes {
   private arrastar(dt: number, a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
     const { pega } = this, { boca } = ela, falta = Math.hypot(boca.x - pega.x, boca.z - pega.z), vai = a.levar(boca, boca.alto, Math.min(1, (VEM_M_S * dt) / (falta || 1))) && a.mordido?.(pega);
     this.estica = vai ? Math.max(0, Math.hypot(boca.x - pega.x, boca.z - pega.z) - 1e-3) : Infinity;
-    this.esticaS = this.estica > ESTICA_M && !ela.parado ? this.esticaS + dt : 0;
+    this.esticaS = ela.barrado || (this.estica > ESTICA_M && !ela.parado) ? this.esticaS + dt : 0;
     pega.firme = 1;
     pega.forca += ((ela.parado ? SEGURA : ARRASTA) - pega.forca) * (1 - Math.exp(-dt / A_BOCA_S));
     if (this.estica <= ESCAPA_M && this.esticaS < ESCAPA_S && ela.alto <= 0.3) return;

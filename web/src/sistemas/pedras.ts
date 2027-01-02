@@ -10,6 +10,7 @@ import { anda, empurrar, encosta, golpear, type DadosDoEmpurrao } from '../sim/e
 import { golpesDe } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
 import { PedraSolta, pesoDaPedra, pontosDaPedra, type PedraDoPlano } from '../sim/pedra_solta';
+import type { Circulo } from '../sim/mapa/lajes_montanha';
 import { bateEm, chaveDoTronco, type Barreira, type Vara } from '../sim/tronco_levado';
 import type { Vec2 } from '../sim/vec';
 import { esconderPedras, pedraNaTela, type PedraNaTela } from '../pedras_view';
@@ -29,13 +30,17 @@ const SOBE_ATE = 1.1, DESCE_ATE = 2.6, FOLGA_M = 0.05;
 const VIRA_RAD_S = 2.2, NA_FRENTE = 0.9;
 /** De quanto em quanto (m) a boca procura a quina dela, e de quão longe (m) a olha. */
 const QUINA_M = 0.04, LONGE_M = 5;
+/** Na boca, o chão embaixo dela passa do de quem a leva no máximo isto (m). */
+const SOBE_COM_ELA_M = 0.8;
+/** Solta há isto (s) sem o meio andar isto (m), fica, mesmo que ainda balance. */
+const BALANCA_S = 1.5, BALANCA_M = 0.03;
 /** O meio do corpo de quem joga, para a pedra que rola sozinha (m). */
 const CORPO_M = 0.25;
 /** TESTE: a que distância dela ele aparece (m). */
 const PEDRA_AO_LADO_M = 1.5;
 
 interface Mudada { readonly chave: string; readonly p: PedraSolta; readonly tela: PedraNaTela }
-interface Movendo { readonly m: Mudada; barreiras: Barreira[]; alto: (x: number, z: number) => number; releS: number; paradaS: number; presaS: number; tocada: boolean }
+interface Movendo { readonly m: Mudada; barreiras: Barreira[]; alto: (x: number, z: number) => number; releS: number; paradaS: number; presaS: number; tocada: boolean; visto: { x: number; y: number; z: number; s: number } }
 
 export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao' | 'corte' | 'criatura' | 'troncos'>) {
   const mudadas = new Map<string, Mudada>(), fora = new Set<string>();
@@ -61,7 +66,7 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
     jogo.cena.porPedras({ fora: new Set(fora), colisores: paradas.map((p) => p.colisor(leito(p.x, p.z))), naAgua: obstaculosNaAgua(paradas.map((p) => p.item()), jogo.chao.aguaDoMapa) });
   }
   /** Ela sai das listas e passa a andar. */
-  function soltar(qual: PedraDoPlano | PedraSolta): Movendo | null {
+  function soltar(qual: PedraDoPlano | PedraSolta, avisa = true): Movendo | null {
     let m: Mudada | undefined;
     if (qual instanceof PedraSolta) m = [...mudadas.values()].find((o) => o.p === qual);
     else {
@@ -74,12 +79,13 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
     if (!m) return null;
     const ja = soltas.get(m);
     if (ja) return ja;
-    const b: Movendo = { m, barreiras: [], alto: leito, releS: 0, paradaS: 0, presaS: 0, tocada: false }, { x, z } = m.p, r = m.p.solta.raio + m.p.solta.vara.L / 2;
+    const b: Movendo = { m, barreiras: [], alto: leito, releS: 0, paradaS: 0, presaS: 0, tocada: false, visto: { x: m.p.x, y: m.p.y, z: m.p.z, s: 0 } }, { x, z } = m.p, r = m.p.solta.raio + m.p.solta.vara.L / 2;
     soltas.set(m, b);
     olharEmVolta(b);
     m.p.lerChao(b.alto);
     m.tela.por(m.p);
     m.tela.solta(true);
+    if (!avisa) return b;
     entregar();
     // O que estava apoiado nela também se mexe.
     for (const o of mudadas.values()) if (!soltas.has(o) && Math.hypot(o.p.x - x, o.p.z - z) < r + o.p.solta.raio + o.p.solta.vara.L / 2 && o.p.y > m.p.y) soltar(o.p);
@@ -200,9 +206,15 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       if (b.releS <= 0) olharEmVolta(b);
       p.paraFora(local, q);
       if (!arrasta) {
-        const gira = difAngulo(rumo, naBoca.rumo), c = Math.cos(gira), s = Math.sin(gira), ox = p.x - q.x, oz = p.z - q.z, bx = q.x + (boca.x - q.x) * quanto, bz = q.z + (boca.z - q.z) * quanto, by = q.y + (jogo.chao.comLaje(boca.x, boca.z) + alto - q.y) * quanto;
+        const gira = difAngulo(rumo, naBoca.rumo), c = Math.cos(gira), s = Math.sin(gira), ox = p.x - q.x, oz = p.z - q.z, bx = q.x + (boca.x - q.x) * quanto, bz = q.z + (boca.z - q.z) * quanto, { x: ex, z: ez } = jogo.chao.cena(jogo.criatura.corpo.pos);
+        const teto = jogo.chao.comLaje(ex, ez) + SOBE_COM_ELA_M, by = q.y + (Math.min(teto, jogo.chao.comLaje(boca.x, boca.z)) + alto - q.y) * quanto, x = bx + ox * c - oz * s, y = by + p.y - q.y, z = bz + oz * c + ox * s, era = { x: p.x, y: p.y, z: p.z };
         naBoca.rumo = rumo;
-        p.erguer(bx + ox * c - oz * s, by + p.y - q.y, bz + oz * c + ox * s, gira, b.alto);
+        // Diante do paredão ela não sobe nele: recolhe-se para junto de quem a leva.
+        for (let k = 1; k > -0.1; k -= 0.25) {
+          p.erguer(ex + (x - ex) * k, y, ez + (z - ez) * k, k === 1 ? gira : 0, b.alto);
+          if (p.y - p.alto <= teto) break;
+          if (k <= 0) p.erguer(era.x, era.y, era.z, 0, b.alto);
+        }
         b.m.tela.por(p);
         return true;
       }
@@ -222,8 +234,8 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       naBoca = null;
       olharEmVolta(b);
       // Solta dentro do que a barra, parte de onde quem a levava está.
-      const { vara, raio } = p.solta, x = p.x, z = p.z, longe: Barreira = varaComoBarreira(vara, raio), livre = (v: Vara): boolean => cabeNaJanela(jogo, v) && !b.barreiras.some((o) => bateEm({ ...v, x: v.x + 1e4 }, v, raio, [o]));
-      if (longe.raio > 0 && !livre(vara)) for (let k = 0.2; k <= 1; k += 0.2) {
+      const { vara, raio } = p.solta, x = p.x, z = p.z, livre = (v: Vara): boolean => cabeNaJanela(jogo, v) && !b.barreiras.some((o) => bateEm({ ...v, x: v.x + 1e4 }, v, raio, [o]));
+      if (!livre(vara)) for (let k = 0.2; k <= 1; k += 0.2) {
         const v = p.varaCom((de.x - x) * k, (de.z - z) * k, 0);
         if (!livre(v) && k < 1) continue;
         p.erguer(x + (de.x - x) * k, p.y, z + (de.z - z) * k, 0, b.alto);
@@ -259,7 +271,7 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
   return {
     mudou: {
       // As listas são as da janela: as de fora não entram.
-      janela: () => { if (mudadas.size) entregar(); }, salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: reassentar, relevo: reassentar,
+      janela: () => { if (mudadas.size) entregar(); }, salto: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: ({ onde }) => reassentar(onde), relevo: () => reassentar(),
     },
     passo({ dt }: Quadro): void {
       dtS = dt;
@@ -273,7 +285,8 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
         // A que foi empurrada já andou neste quadro.
         b.paradaS = b.tocada || p.passo(dt, null, cabeSozinha(b), b.alto) ? 0 : b.paradaS + dt;
         b.tocada = false;
-        if (b.paradaS < FICA_S && b.presaS < PRENDE_S) b.m.tela.por(p);
+        b.visto = Math.hypot(p.x - b.visto.x, p.y - b.visto.y, p.z - b.visto.z) > BALANCA_M ? { x: p.x, y: p.y, z: p.z, s: 0 } : { ...b.visto, s: b.visto.s + dt };
+        if (b.paradaS < FICA_S && b.presaS < PRENDE_S && b.visto.s < BALANCA_S) b.m.tela.por(p);
         else {
           if (b.presaS >= PRENDE_S) presas.add(b.m.chave);
           assentar(b);
@@ -350,8 +363,10 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
     },
   } satisfies Sistema & FaceDasPedras & Record<string, unknown>;
 
-  /** O chão mudou debaixo das que ficaram: elas se apoiam no de agora. */
-  function reassentar(): void {
-    for (const m of [...mudadas.values()]) if (!soltas.has(m) && jogo.chao.dentro(m.p.x, m.p.z)) soltar(m.p);
+  /** O chão mudou (`onde`, ou em toda parte) debaixo das que ficaram: elas se apoiam no de agora. */
+  function reassentar(onde: readonly Circulo[] | null = null): void {
+    const estas = [...mudadas.values()].filter((m) => !soltas.has(m) && jogo.chao.dentro(m.p.x, m.p.z) && (!onde || onde.some((o) => Math.hypot(o.x - m.p.x, o.z - m.p.z) < o.raio + LARGA)));
+    for (const m of estas) soltar(m.p, false);
+    if (estas.length) entregar();
   }
 }

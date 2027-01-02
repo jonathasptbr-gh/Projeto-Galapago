@@ -126,6 +126,7 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
       ela.adiante = jogo.criatura.ator().adiante();
       ela.alto = corpo.z / PX;
       ela.parado = !corpo.emDeslocamento() && !corpo.noAr();
+      ela.barrado = corpo.barrado() && (corpo.dirigindo() || corpo.emRota());
       ela.corre = corpo.correndo() && corpo.emDeslocamento();
       ela.bote = corpo.noBote();
       ela.pousou = eventos.includes('bote:pouso');

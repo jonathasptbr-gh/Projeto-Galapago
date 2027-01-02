@@ -957,6 +957,9 @@ export class Corpo {
     this.erguida = this._ficaT = 0;
     this.forca.soltar();
     this.desvio.largar();
+    if (this._costas) this._dirSuave = this._olharSuave = this.olhar;
+    this._costas = null;
+    this._comoVai = 1;
     this.pos = { ...p };
   }
 
@@ -3134,7 +3137,7 @@ export class Corpo {
       const { solto, giroCom } = this.golpes, mais = VIRA_DE_COSTAS * giroCom * solto * dt, falta = Math.atan2(olhava.y * v.x - olhava.x * v.y, -(olhava.x * v.x + olhava.y * v.y)), gira = Math.max(-mais, Math.min(mais, falta)), c = Math.cos(gira), s = Math.sin(gira);
       this._costas = v2(olhava.x * c - olhava.y * s, olhava.x * s + olhava.y * c);
       this._comoVai = Math.max(1 - solto, DE_LADO_VAI + (1 - DE_LADO_VAI) * Math.max(0, -(this._costas.x * v.x + this._costas.y * v.y) / d));
-    } else this._dirSuave = v2(-olhava.x, -olhava.y);
+    } else if (!this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
     this.olhar = this._costas;
   }
 

@@ -1,5 +1,5 @@
 /** O que barra o que anda solto no chão (tronco e pedra): uma conta só, para os dois. */
-import { CONTATO_DADOS, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
+import { CONTATO_DADOS, raioDoTroncoEmPe } from './sim/contato';
 import { sobrePedras, type Barreira, type Vara } from './sim/tronco_levado';
 import type { Jogo } from './sistemas/tipos';
 
@@ -22,8 +22,8 @@ export function emVoltaDe(jogo: DoJogo, { x, z, dx, dz, L }: Vara, passa = PASSA
   ];
 }
 /** O chão `alto`, com as pedras baixas em volta da vara. */
-export function comPedras(jogo: DoJogo, v: Vara, alto: (x: number, z: number) => number, passa = PASSA_M, salvo: (c: ColisorMundo) => boolean = () => false): (x: number, z: number) => number {
-  return sobrePedras(alto, jogo.cena.colisoresCorpo().filter((c) => c.tipo === 'pedra' && c.altura <= passa && !salvo(c) && Math.hypot(c.ax - v.x, c.az - v.z) < v.L + EM_VOLTA), PEDRA_FOLGA_M);
+export function comPedras(jogo: DoJogo, v: Vara, alto: (x: number, z: number) => number, passa = PASSA_M): (x: number, z: number) => number {
+  return sobrePedras(alto, jogo.cena.colisoresCorpo().filter((c) => c.tipo === 'pedra' && c.altura <= passa && Math.hypot(c.ax - v.x, c.az - v.z) < v.L + EM_VOLTA), PEDRA_FOLGA_M);
 }
 /** A vara inteira está na janela? */
 export const cabeNaJanela = (jogo: DoJogo, { x, z, dx, dz, L }: Vara): boolean => jogo.chao.dentro(x, z) && jogo.chao.dentro(x + dx * L, z + dz * L);

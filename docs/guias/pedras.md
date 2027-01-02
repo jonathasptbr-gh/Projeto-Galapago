@@ -21,11 +21,13 @@ Arquivos: `sim/pedra_solta.ts`, `sistemas/pedras.ts`, `pedras_view.ts`, `barreir
 - **O que se apoiava nela** vem junto: outra pedra cai, e o tronco se deita de novo (`reapoiar`).
 - **Na água, afunda** até o leito. Quem nada larga a que arrasta.
 - **Fica até o jogo fechar.** Na edição do relevo, assenta no chão novo.
-- **O desenho** é a malha dela com a tinta dela, fechada por baixo. As do mapa são uma malha só por chunk, e a que saiu some dos índices (`esconderPedras`), de novo quando o chunk volta.
+- **O desenho** é a malha dela com a tinta dela, fechada por baixo; as camadas da rocha e a marca da água vão com ela, porque o shader as lê do lugar em que nasceu. As do mapa são uma malha só por chunk, e a que saiu some dos índices (`esconderPedras`), de novo quando o chunk volta.
 
 **Armadilhas:**
 
 - A lista das que mudaram vem antes da do mapa (`daqui`): na outra ordem, um golpe acertava a mesma pedra duas vezes.
+- Na boca, o chão embaixo dela passa do de quem a leva no máximo `SOBE_COM_ELA_M`: sem isso, ela subia o paredão sozinha.
+- A que só balança fica onde está (`BALANCA_S`).
 - A empurrada já andou no quadro (`tocada`); o passo livre não a move de novo.
 
 **Conferir:** testes `pedra_solta` e `sistema_troncos`.

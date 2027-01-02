@@ -68,6 +68,35 @@ describe('o lobo arrasta de costas', () => {
     }
   });
 
+  it.each(SEMENTES)('com uma árvore logo atrás, ele insiste, larga e sai dali, para qualquer lado; semente %i', (s) => {
+    const r = new Rng(s);
+    for (const qual of ['pedra', 'tronco'] as const) {
+      const kg = r.range(qual === 'pedra' ? ERGUE + 5 : LEVA + 5, MAXIMO - 5), rumo = r.range(0, 6.28), q = { x: ALI.x - Math.cos(rumo) * 2.2, z: ALI.z - Math.sin(rumo) * 2.2 };
+      const p = criarPalcoDoLobo(flora, lobo, { ...(qual === 'pedra' ? { soltas: [pedraDe(r, kg, ALI)] } : { troncos: [troncoDe(r, kg, ALI)] }), rumo, arvores: [{ ...q, raio: 0.2, altura: 8 }], de: { x: ALI.x - Math.cos(rumo) * 1.1, z: ALI.z - Math.sin(rumo) * 1.1 } });
+      for (let i = 0; i < 20; i++) p.quadro();
+      p.corpo.golpear(ALI);
+      for (let i = 0; i < 150 && !p.corpo.golpes.preso; i++) p.quadro();
+      for (let i = 0; i < 180; i++) p.quadro(rumo + Math.PI);
+      const de = p.quadro(rumo + Math.PI).em, lado = rumo + Math.PI + (r.next() < 0.5 ? 1.6 : -1.6);
+      let longe = 0;
+      // De um lado pode estar o que ele largou; do outro, não.
+      for (const para of [lado, lado + Math.PI]) for (let i = 0; i < 150; i++) { const { em } = p.quadro(para); longe = Math.max(longe, Math.hypot(em.x - de.x, em.z - de.z)); }
+      expect(longe, qual).toBeGreaterThan(0.8);
+    }
+  });
+
+  it.each(SEMENTES)('posto noutro lugar, olha para onde o puseram; semente %i', (s) => {
+    const r = new Rng(s), { p } = morder(r, 'pedra', r.range(ERGUE + 5, MAXIMO - 5)), para = r.range(0, 6.28);
+    for (let i = 0; i < 60; i++) p.quadro(para + 2);
+    p.parar();
+    for (let i = 0; i < 30; i++) p.quadro();
+    expect(p.corpo.golpes.arrasta).toBe(true);
+    p.corpo.porEm({ x: 320, y: 320 });
+    p.corpo.olhar = { x: Math.cos(para), y: Math.sin(para) };
+    const { olhar } = p.quadro();
+    expect(olhar.x * Math.cos(para) + olhar.y * Math.sin(para)).toBeGreaterThan(0.99);
+  });
+
   it.each(SEMENTES)('encurralado entre árvores, ele larga e segue: nunca fica preso ao que arrasta; semente %i', (s) => {
     const r = new Rng(s), { p, em } = morder(r, 'tronco', r.range(LEVA + 5, MAXIMO - 5), { arvores: 7 });
     for (let k = 0; k < 6; k++) {
@@ -128,6 +157,21 @@ describe('o que ele ergue e o que não sai do lugar', () => {
     expect(Math.hypot(levou.x - ALI.x, levou.z - ALI.z)).toBeGreaterThan(2);
     expect(Math.hypot((c.ax + c.bx) / 2 - levou.x, (c.az + c.bz) / 2 - levou.z)).toBeLessThan(2.5);
     expect(new THREE.Box3().setFromObject(grupo, true).min.y).toBeGreaterThan(Math.min(chao(c.ax, c.az), chao(c.bx, c.bz)) - 0.1);
+  });
+  it.each(SEMENTES.flatMap((s) => [[s, 30.9], [s, 31.3]]))('diante do paredão, a pedra na boca não sobe para o alto dele; semente %i, até %f', (s, ate) => {
+    const r = new Rng(s), chao = (x: number): number => (x > 32 ? 3 : 0), p = criarPalcoDoLobo(flora, lobo, { soltas: [pedraDe(r, r.range(10, ERGUE - 2), ALI)], chao, rumo: 0, de: { x: ALI.x - 1, z: ALI.z } });
+    for (let i = 0; i < 20; i++) p.quadro();
+    p.corpo.golpear(ALI);
+    for (let i = 0; i < 150 && !p.corpo.golpes.preso; i++) p.quadro();
+    for (let i = 0; i < 200 && p.aqui().x < ate; i++) p.quadro(0);
+    p.parar();
+    for (let i = 0; i < 20; i++) p.quadro();
+    expect(p.corpo.golpes.preso).not.toBeNull();
+    const grupo = p.palco.children[0], alto = (): number => new THREE.Box3().setFromObject(grupo, true).max.y;
+    expect(alto(), `parou em ${p.aqui().x}`).toBeLessThan(1.6);
+    p.corpo.golpear(null);
+    for (let i = 0; i < 90; i++) p.quadro();
+    expect(alto()).toBeLessThan(1);
   });
   it.each(SEMENTES)('acima do dobro do peso dele, puxa e nada vem; semente %i', (s) => {
     const r = new Rng(s);
