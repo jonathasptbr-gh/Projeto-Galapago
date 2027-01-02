@@ -5,6 +5,7 @@
 import DADOS from '../../../dados/golpes.json';
 import type { AlvoDeGolpe } from './alvos';
 import { MOLHADO } from './agua_editada';
+import { clamp01 } from './rng';
 import type { Vec2 } from './vec';
 
 export interface DefsBicho {
@@ -29,8 +30,20 @@ export interface Golpeado {
   vz: number;
   vy: number;
   alto: number;
-  /** Quanto está deitado de lado (0 a 1). */
-  tomba: number;
+  /** Quanto virou (rad), em que giro fica no chão e em que giro está de pé outra vez. */
+  giro: number;
+  deita: number;
+  dePe: number;
+  /** Jogado, capota no rumo em que vai, em volta deste eixo (unitário, mundo); só solto, deita de lado, em volta do comprimento dele. */
+  capota: boolean;
+  eixoX: number;
+  eixoZ: number;
+  /** Com que pressa capota (rad/s). */
+  gira: number;
+  /** Quanto (m) o capim amassado debaixo dele o sustenta acima do chão. */
+  sobre: number;
+  /** Com que força (m/s) bateu no chão neste quadro; 0: não bateu. */
+  bateu: number;
   zonzoS: number;
   /** Acabou de sair da boca de quem estava aqui: dentro de uma parede ou por cima da água, é daqui que ele parte. */
   solto: { x: number; z: number } | null;
@@ -55,23 +68,42 @@ export function passagem(esp: string, m: Aguas, barra: Barra): Passa {
 
 const QUEDA_M_S2 = 9.8;
 /** Para cima, em partes do empurrão (ele passa por cima do capim, e se vê); o que volta do chão; e em quanto tempo (s) ele para de deslizar (~63 %). */
-const JOGA_ALTO = 0.85, QUICA = 0.28, FREIA_S = 0.16;
-/** Em quanto tempo (s) ele tomba e se levanta, e o zonzo de quem só foi solto. */
-const TOMBA_S = 0.14, LEVANTA_S = 0.28, SOLTO_ZONZO_S = 0.25;
+const JOGA_ALTO = 1.05, QUICA = 0.28, FREIA_S = 0.16;
+/** O de quem só foi pego ou solto: quanto deita (rad), em quanto tempo (s) deita e se levanta, e o zonzo. */
+const DE_LADO = 1.35, TOMBA_S = 0.14, LEVANTA_S = 0.28, SOLTO_ZONZO_S = 0.25;
+/** O jogado: dá volta e meia, mais esta parte do tempo do primeiro voo no chão, e para de patas para cima; rola de volta em tanto (s), e de pé cambaleia mais tanto (s) antes de fugir. */
+const VOLTA_E_MEIA = 3 * Math.PI, ROLA_NO_CHAO = 1.35, ROLA_DE_VOLTA_S = 0.38, CAMBALEIA_S = 0.6;
 
-const novo = (fase: FaseDoGolpe, alto: number, passa: Passa): Golpeado => ({ fase, t: 0, vx: 0, vz: 0, vy: 0, alto, tomba: 0, zonzoS: 0, solto: null, daBoca: fase === 'preso', passa });
+const novo = (fase: FaseDoGolpe, alto: number, passa: Passa): Golpeado => ({ fase, t: 0, vx: 0, vz: 0, vy: 0, alto, giro: 0, deita: DE_LADO, dePe: 0, capota: false, eixoX: 1, eixoZ: 0, gira: 0, sobre: 0, bateu: 0, zonzoS: 0, solto: null, daBoca: fase === 'preso', passa });
 
-/** Sai voando no rumo `dir`, a `forca` (m/s), e fica `zonzoS` no chão. */
+/** Sai voando no rumo `dir`, a `forca` (m/s), capotando, e fica `zonzoS` de patas para cima. */
 export function derrubar(b: Atingido, dir: Vec2, forca: number, zonzoS: number, alto: number, passa: Passa): void {
-  const g = (b.golpe = { ...novo('caindo', Math.max(alto, 0), passa), tomba: b.golpe?.tomba ?? 0 });
+  const g = (b.golpe = { ...novo('caindo', Math.max(alto, 0), passa), deita: VOLTA_E_MEIA, dePe: VOLTA_E_MEIA + Math.PI, capota: true });
   const l = Math.hypot(dir.x, dir.y) || 1;
+  g.eixoX = dir.y / l;
+  g.eixoZ = -dir.x / l;
   g.vx = (dir.x / l) * forca;
   g.vz = (dir.y / l) * forca;
   g.vy = forca * JOGA_ALTO;
+  g.gira = VOLTA_E_MEIA / (ROLA_NO_CHAO * (2 * g.vy) / QUEDA_M_S2);
   g.zonzoS = zonzoS;
 }
+/** Quanto ele abre o mato onde está caído (em partes do que abre o lobo), e até que altura (m) ele ainda o toca. */
+const CAMA = 2.6, CAMA_ALTO_M = 0.4;
+/** A altura (m) do capim comum amassado, a que nem o alto passa, e a pressa (1/s) com que ele sobe e afunda nele. */
+const AMASSADO_M = 0.24, AMASSADO_TETO_M = 0.34, AFUNDA = 9;
+/** Em que parte do cambaleio ele já pisa firme: o capim se ergue e ele desce ao chão antes de correr. */
+const FIRMA = 0.6;
+/** De 1, no chão, a 0, firme nas patas outra vez. */
+const caido = (g: Golpeado): number => (!g.capota || g.fase === 'preso' ? 0 : g.fase === 'levanta' ? clamp01(1 - (g.t - ROLA_DE_VOLTA_S) / (FIRMA * CAMBALEIA_S)) : 1);
+/** Onde está quem um golpe derrubou, quanto abre o mato ali e com que força bateu no chão neste quadro (0: não bateu). */
+export type VisitaCaido = (x: number, z: number, largura: number, bateu: number) => void;
+/** O mato aberto em volta de quem foi jogado: entra ao chegar ao chão e se fecha quando ele se firma. */
+export const camaDe = (g: Golpeado): number => CAMA * Math.max(0, 1 - g.alto / CAMA_ALTO_M) * caido(g);
 export function prender(b: Atingido, alto: number, passa: Passa): void {
-  b.golpe = novo('preso', Math.max(alto, 0), passa);
+  const g = b.golpe, n = (b.golpe = novo('preso', Math.max(alto, 0), passa));
+  // Pego no chão, vai na boca como estava.
+  if (g?.capota) Object.assign(n, { capota: true, giro: g.deita, deita: g.deita, dePe: g.dePe, eixoX: g.eixoX, eixoZ: g.eixoZ });
 }
 /** Da boca ao chão. `de`: onde está quem o soltou. */
 export function soltar(b: Atingido, de: { x: number; z: number }): void {
@@ -79,14 +111,17 @@ export function soltar(b: Atingido, de: { x: number; z: number }): void {
   b.golpe = { ...b.golpe, fase: 'caindo', t: 0, vy: 0, zonzoS: SOLTO_ZONZO_S, solto: { x: de.x, z: de.z } };
 }
 
-/** Um quadro do tombo. `true`: está de pé, e foge. */
-export function passoDoGolpeado(b: Atingido, dt: number): boolean {
+/** Um quadro do tombo. `capim`: quantas vezes o comum é alto o do ponto (0: não há). `true`: está de pé, e foge. */
+export function passoDoGolpeado(b: Atingido, dt: number, capim?: (x: number, z: number) => number): boolean {
   const g = b.golpe;
   if (!g) return true;
   const { passa } = g;
   g.t += dt;
-  const ate = g.fase === 'levanta' ? 0 : 1;
-  g.tomba += Math.max(-dt / LEVANTA_S, Math.min(dt / TOMBA_S, ate - g.tomba));
+  g.bateu = 0;
+  const sobre = capim && g.capota ? Math.min(AMASSADO_TETO_M, AMASSADO_M * capim(b.x, b.z)) * caido(g) : 0;
+  g.sobre += (sobre - g.sobre) * (1 - Math.exp(-AFUNDA * dt));
+  const levanta = g.fase === 'levanta', ate = levanta ? g.dePe : g.deita, ritmo = levanta ? Math.abs(g.dePe - g.deita) / (g.capota ? ROLA_DE_VOLTA_S : LEVANTA_S) : g.capota ? g.gira : DE_LADO / TOMBA_S;
+  g.giro += Math.max(-ritmo * dt, Math.min(ritmo * dt, ate - g.giro));
   if (g.fase === 'preso') return false;
   if (g.solto) {
     if (!passa(g.solto.x, g.solto.z, b.x, b.z)) ({ x: b.x, z: b.z } = g.solto);
@@ -105,6 +140,8 @@ export function passoDoGolpeado(b: Atingido, dt: number): boolean {
     const freia = Math.exp(-dt / FREIA_S);
     g.vx *= freia;
     g.vz *= freia;
+    // O que se deixou no chão não levanta nada.
+    if (g.capota && g.vy < -1) g.bateu = -g.vy;
     g.vy = g.vy < -1 ? -g.vy * QUICA : 0;
     if (g.vy > 0 || Math.hypot(g.vx, g.vz) > 0.15) return false;
     g.fase = 'zonzo';
@@ -113,7 +150,7 @@ export function passoDoGolpeado(b: Atingido, dt: number): boolean {
     if (g.t < g.zonzoS) return false;
     g.fase = 'levanta';
     g.t = 0;
-  } else if (g.tomba <= 0) {
+  } else if (g.giro === g.dePe && (!g.capota || g.t >= ROLA_DE_VOLTA_S + CAMBALEIA_S)) {
     b.golpe = null;
     return true;
   }

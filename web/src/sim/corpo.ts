@@ -790,6 +790,7 @@ export class Corpo {
    */
   emDeslocamento(): boolean {
     if (this.segurada()) return false;
+    if (this.golpes.finca) return this.golpes.chegando;
     if (this._diretaAtiva || this.emRota()) return !this._barrado;
     if (this.emInercia() || (this._fazendo?.chegando && !this.erguida)) return true;
     return this._perseguindo && !this._barrado;
@@ -2779,6 +2780,13 @@ export class Corpo {
     // o pulo automático também se leva sozinho ao pouso
     if (this._puloAte) {
       this.pos = this._voarPulo(dt, mundo);
+      this._checarMarcas(alvos);
+      return;
+    }
+    // puxando o que não sai do lugar, ela só chega até ele; a rota espera
+    if (this.golpes.finca && !this.noAr()) {
+      const px = mundo.celulaPx, passo = this.golpes.passoAte(dt) * px;
+      if (passo) this.pos = this._rente(mul(normalized(this.olhar), passo), mundo);
       this._checarMarcas(alvos);
       return;
     }

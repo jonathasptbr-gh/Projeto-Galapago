@@ -24,7 +24,7 @@ import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Golpe } from '../sim/corte';
-import type { Barra } from '../sim/golpeado';
+import type { Barra, VisitaCaido } from '../sim/golpeado';
 import type { CorteNoDesenho } from '../fogo_view';
 import type { Fogo } from '../sim/fogo';
 import type { Combustivel } from '../sim/fogo_mostra';
@@ -404,6 +404,8 @@ export interface FaceDaFauna {
   abrirCaminho(v: Vao): void;
   /** Os bichos à vista a até `raio` (m), como alvo de golpe. `barra`: sempre a mesma função, que o que cai consulta depois. */
   alvos(x: number, z: number, raio: number, barra: Barra, visita: (a: AlvoDeGolpe) => void): void;
+  /** Os derrubados por um golpe: quanto cada um abre o mato onde está (em partes do que ela abre) e se bateu no chão neste quadro. */
+  caidos(visita: VisitaCaido): void;
 }
 
 export interface FaceDaMontanha {

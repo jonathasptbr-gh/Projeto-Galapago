@@ -46,8 +46,9 @@ export class AtorLobo implements Ator {
   }
   soltar(dt: number, corpo: Corpo): void {
     this.ossosFrescos = false;
-    this.lobo.patas?.soltar();
+    // Na ordem contrária à de `mover`: a puxada parte das patas já presas.
     this.mordida.soltar(this.root);
+    this.lobo.patas?.soltar();
     this.pose.soltar(this.root, dt, corpo);
   }
 
@@ -67,6 +68,7 @@ export class AtorLobo implements Ator {
     const toque = toqueDoLeitor(leitor), pousos = toque.amostrar(leitor.ler(this.amostras), dt, vel, rumo, noChao);
     // A pata no apoio fica presa na marca (a perna dobra até ela), e no chão da encosta.
     leitor.fixar(toque.desvio, chao, pose.maosNoAr);
+    this.mordida.puxar(this.root, dt, corpo.golpes);
     this.ossosFrescos = true;
     return pousosAVista(leitor, pousos);
   }

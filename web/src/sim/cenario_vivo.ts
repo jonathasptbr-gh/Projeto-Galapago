@@ -31,7 +31,7 @@ import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 import { ORCAMENTO } from './ritmo_quadros';
 import type { AlvoDeGolpe } from './alvos';
-import { AlvoBicho, passoDoGolpeado, passagem, type Barra, type Golpeado } from './golpeado';
+import { AlvoBicho, camaDe, passoDoGolpeado, passagem, type Barra, type Golpeado, type VisitaCaido } from './golpeado';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
 /**
@@ -697,7 +697,7 @@ export class CenarioVivo {
       }
       if (s.golpe) {
         // (no tombo ele é o sem árvore que cai: de pé, corre para a mais perto)
-        passoDoGolpeado(s, dt);
+        passoDoGolpeado(s, dt, m.capim);
         s.sobe = (s.golpe as Golpeado | null)?.alto ?? 0;
         continue;
       }
@@ -832,6 +832,11 @@ export class CenarioVivo {
       s.alvo = trechoParaLonge(m, s, j);
     }
     if (andar(s, s.alvo.x, s.alvo.z, this.defs.esquilo.fuga_ms * dt)) s.alvo = null;
+  }
+
+  /** Os que um golpe derrubou, como em `Microfauna.caidos`. */
+  caidos(visita: VisitaCaido): void {
+    for (const s of this.seres.values()) if (s.golpe) visita(s.x, s.z, camaDe(s.golpe), s.golpe.bateu);
   }
 
   /** Os seres à vista a até `raio` (m), como alvo de golpe. */

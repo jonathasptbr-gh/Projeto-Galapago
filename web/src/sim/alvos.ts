@@ -122,8 +122,10 @@ export interface AlvoDeGolpe {
   levar(boca: { readonly x: number; readonly z: number }, alto: number, quanto: number): boolean;
   /** `de`: onde está quem o solta. */
   soltar(de: { readonly x: number; readonly z: number }): void;
-  /** Pesado demais: cede um pouco a quem puxa e volta. */
-  ceder?(dir: Vec2): void;
+  /** Onde a boca de quem está em `de` pega o que não sai do lugar (m, mundo), em `saida`. Sem isto, a forma dele basta. */
+  casca?(de: { readonly x: number; readonly z: number }, saida: { x: number; y: number; z: number }): boolean;
+  /** Pesado demais: puxado para `dir` com tanto da força (0 a 1; 0 o deixa voltar), anda quanto (m)? */
+  ceder?(dir: Vec2, forca: number): number;
 }
 /** Chama `visita` para cada um dos tipos pedidos a até `raio` (m) do ponto. O alvo só vale com a `pos` de agora. */
 export type CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => void;

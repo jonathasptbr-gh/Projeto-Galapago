@@ -33,7 +33,7 @@ import { ORCAMENTO } from './ritmo_quadros';
 import { LEVE, sobraDoVento } from './peso_vento';
 import type { CorpoNoFogo } from './queimadura';
 import type { AlvoDeGolpe } from './alvos';
-import { AlvoBicho, caminhoLivreAte, defsDoBicho, passagem, passoDoGolpeado, saidaLivre, type Barra, type Golpeado, type Passa } from './golpeado';
+import { AlvoBicho, camaDe, caminhoLivreAte, defsDoBicho, passagem, passoDoGolpeado, saidaLivre, type Barra, type Golpeado, type VisitaCaido, type Passa } from './golpeado';
 import { MIUDO, sairDeLado, type Vao } from './baque';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
@@ -151,6 +151,8 @@ export interface MundoMicro {
   lago?(x: number, z: number): boolean;
   /** As pedras que barram a até `raio` m do ponto. */
   pedras?(x: number, z: number, raio: number): PedraNaAgua[];
+  /** Quantas vezes o capim comum é alto o que se vê no ponto (0: chão nu)? */
+  capim?(x: number, z: number): number;
   /** R6: o ponto está na casca de um tronco caído antigo (`sim/caidas.troncoAntigoEm`)? */
   troncoAntigo?(x: number, z: number): boolean;
   /** R18: o ponto é esconderijo (a consulta única de esconder-se: copa, caída, moita, junco)? */
@@ -891,7 +893,7 @@ export class Microfauna {
       if (queimados.includes(b.id)) continue;
       if (b.golpe) {
         const { passa } = b.golpe;
-        if (passoDoGolpeado(b, dt)) this.levantou(b, j, m, passa);
+        if (passoDoGolpeado(b, dt, m.capim)) this.levantou(b, j, m, passa);
         continue;
       }
       const d = this.defs.especies[b.esp];
@@ -1097,6 +1099,11 @@ export class Microfauna {
       b.fugaZ = f.z;
       b.fugaAberta = !f.abrigo;
     }
+  }
+
+  /** Os que um golpe derrubou: onde estão, quanto abrem o mato e se bateram agora no chão. */
+  caidos(visita: VisitaCaido): void {
+    for (const b of this.bichos.values()) if (b.golpe) visita(b.x, b.z, camaDe(b.golpe), b.golpe.bateu);
   }
 
   /** Os bichos à vista a até `raio` (m), como alvo de golpe. */

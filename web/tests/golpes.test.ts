@@ -35,6 +35,7 @@ class Campo {
   readonly eventos: string[] = [];
   readonly golpes = new Golpes((e) => void this.eventos.push(e));
   readonly ela: QuemGolpeia = { x: 0, z: 0, rx: 1, rz: 0, adiante: 0.6, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 0.9, z: 0, alto: 0.5 }, alcanca: (a) => !this.longe.has(a.id) };
+  private readonly vira = v2(0, 0);
   /** Os que têm um paredão no meio. */
   readonly longe = new Set<string>();
   constructor(readonly soltos: Solto[], readonly animal: Animal = 'lobo', readonly outros: AlvoDeGolpe[] = []) {}
@@ -48,6 +49,15 @@ class Campo {
         for (const s of this.soltos) if (s.golpe?.fase !== 'preso' && Math.hypot(s.x - x, s.z - z) <= raio) visita(s.alvo.aqui(s.golpe?.alto ?? 0));
       });
       for (const s of this.soltos) passoDoGolpeado(s, dt);
+      // O corpo obedece: vira-se para o alvo e vai até ele.
+      if (this.golpes.encara(this.vira)) {
+        const l = Math.hypot(this.vira.x, this.vira.y);
+        this.ela.rx = this.vira.x / l;
+        this.ela.rz = this.vira.y / l;
+      }
+      const anda = this.golpes.passoAte(dt);
+      this.ela.x += this.ela.rx * anda;
+      this.ela.z += this.ela.rz * anda;
     }
   }
   tocar(x?: number, z?: number): string {
@@ -188,10 +198,10 @@ describe('o que ela leva na boca', () => {
     expect(Math.hypot(b.x - onde.x, b.z - onde.z)).toBeLessThan(0.05);
   });
 
-  it('o leve mal a atrasa e a deixa correr; o pesado a prende; o pesado demais só cede', () => {
-    const tronco = (kg: number, puxoes: number[] = []): AlvoDeGolpe => ({
+  it('o leve mal a atrasa e a deixa correr; o pesado a prende', () => {
+    const tronco = (kg: number): AlvoDeGolpe => ({
       id: 't', tipo: 'tronco', pos: v2(1, 0), raio: 0.2, kg, alto: 0, segura: true, miudo: false, caido: false,
-      empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {}, ceder: (d) => void puxoes.push(d.x),
+      empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {},
     });
     const com = (kg: number): Golpes => {
       const c = new Campo([], 'lobo', [tronco(kg)]);
@@ -206,25 +216,58 @@ describe('o que ela leva na boca', () => {
     expect([pesado.pesa, cheio.pesa]).toEqual([true, true]);
     expect(cheio.passoCom).toBeLessThan(0.5);
     expect(cheio.giroCom).toBeLessThan(pesado.giroCom);
-    const puxoes: number[] = [], c = new Campo([], 'lobo', [tronco(maximo_kg + 1, puxoes)]);
-    c.tocar();
-    c.quadro(ACABA);
-    expect(c.golpes.preso).toBeNull();
-    expect(puxoes).toEqual([-1]);
-    expect(c.eventos).toContain('golpe:pesado');
   });
 
-  it('no pesado demais a cabeça dá dois puxões, e só nele a pose dura mais', () => {
-    const conta = (kg: number): { puxoes: number; quadros: number } => {
-      const t: AlvoDeGolpe = { id: 't', tipo: 'tronco', pos: v2(1, 0), raio: 0.2, kg, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {} };
-      const c = new Campo([], 'lobo', [t]), q: number[] = [];
+  it.each(SEMENTES)('no pesado demais ela vira, chega até a boca alcançar, dá dois puxões para trás e solta; semente %i', (s) => {
+    const r = new Rng(s);
+    for (let k = 0; k < 10; k++) {
+      const ang = r.range(-1.2, 1.2), d = r.range(0.35, 1.5), raio = r.range(0.15, 0.3), forcas: number[] = [], rumos: number[] = [], onde = `${ang} ${d} ${raio}`;
+      const pos = v2(Math.cos(ang) * d, Math.sin(ang) * d), casca = { x: pos.x, y: 0.2, z: pos.y };
+      const t: AlvoDeGolpe = {
+        id: 't', tipo: 'tronco', pos, raio, kg: LOBO.carrega!.maximo_kg + 1, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {},
+        ceder: (v, f) => { forcas.push(f); rumos.push(v.x * pos.x + v.y * pos.y); return 0.1 * f; }, casca: (_de, p) => !!Object.assign(p, casca),
+      };
+      const c = new Campo([], 'lobo', [t]), { ela } = c, falta = (): number => (casca.x - ela.x) * ela.rx + (casca.z - ela.z) * ela.rz - 0.62 * ela.adiante;
       c.tocar();
-      for (let k = 0; k < 120 && c.golpes.pose; k++) { q.push(c.golpes.pose.quanto); c.quadro(); }
-      return { puxoes: q.filter((v, k) => k > 0 && k < q.length - 1 && v < q[k - 1] && v < q[k + 1]).length, quadros: q.length };
-    };
-    const pesado = conta(Infinity), leve = conta(50);
-    expect([pesado.puxoes, leve.puxoes]).toEqual([2, 0]);
-    expect(pesado.quadros).toBeGreaterThan(leve.quadros + 20);
+      let n = 0;
+      for (; n < 120 && !forcas.length; n++) {
+        const de = { x: ela.x, z: ela.z };
+        c.quadro();
+        expect(Math.hypot(ela.x - de.x, ela.z - de.z), onde).toBeLessThanOrEqual(MORDIDA.chega_m_s * DT + 1e-9);
+      }
+      expect(forcas.length, onde).toBeGreaterThan(0);
+      expect(Math.abs(falta()), onde).toBeLessThan(0.05);
+      expect(ela.rx * pos.x + ela.rz * pos.y, onde).toBeGreaterThan(0);
+      const fincada = { x: ela.x, z: ela.z };
+      let maior = 0;
+      for (n = 0; n < 200 && c.golpes.puxada; n++) {
+        const { puxada } = c.golpes;
+        // A boca vai com o que o tronco cede, e volta com ele.
+        maior = Math.max(maior, Math.hypot(puxada.x - casca.x, puxada.z - casca.z));
+        c.quadro();
+      }
+      expect(maior, onde).toBeCloseTo(0.1, 3);
+      expect([ela.x, ela.z], onde).toEqual([fincada.x, fincada.z]);
+      expect(forcas.filter((f, i) => f === 1 && forcas[i - 1] < 1), onde).toHaveLength(2);
+      expect(forcas.at(-1), onde).toBe(0);
+      expect(Math.max(...rumos), onde).toBeLessThan(0);
+      expect(c.golpes.preso).toBeNull();
+      expect(c.eventos).toEqual(['golpe:mordida', 'golpe:pesado']);
+    }
+  });
+
+  it('o pesado a que ela não chega, larga: sem puxar e sem ficar presa', () => {
+    const puxou: number[] = [], t: AlvoDeGolpe = { id: 't', tipo: 'tronco', pos: v2(1.4, 0), raio: 0.2, kg: Infinity, alto: 0, segura: true, miudo: false, caido: false, empurrar: () => {}, prender: () => {}, levar: () => true, soltar: () => {}, ceder: (_d, f) => (puxou.push(f), 0) };
+    const c = new Campo([], 'lobo', [t]), { golpes, ela } = c, passo = golpes.passoAte.bind(golpes);
+    // Algo a segura no lugar.
+    golpes.passoAte = (dt) => passo(dt) * 0;
+    c.tocar();
+    c.quadro(60);
+    expect([golpes.chegando, golpes.pesa]).toEqual([true, true]);
+    c.quadro(60);
+    expect([golpes.chegando, golpes.pesa, golpes.ocupa, ela.x]).toEqual([false, false, false, 0]);
+    expect(puxou).toEqual([]);
+    expect(c.eventos).toEqual(['golpe:mordida', 'golpe:vazio']);
   });
 
   it('de boca cheia não derruba ninguém; e larga o que pesa quando salta', () => {
@@ -336,22 +379,30 @@ describe('quem leva o golpe', () => {
       const ela = jog(-Math.cos(a) * 1.5, -Math.sin(a) * 1.5), alvo = pega(mf, m, barra, b);
       alvo.empurrar(v2(Math.cos(a), Math.sin(a)), LOBO.corrida!.forca_m_s, LOBO.corrida!.zonzo_s);
       const fases = new Set<string>();
-      let deitou = 0, subiu = 0, t = 0;
+      let deitou = 0, subiu = 0, bateu = 0, zonzo = NaN, t = 0;
       for (; t < 4 && b.golpe; t += DT) {
         const de = { x: b.x, z: b.z };
         mf.passo(DT, ela, ctx, m);
         expect(barra(de.x, de.z, b.x, b.z)).toBe(false);
         if (esp !== 'sapo') expect(m.prof(b.x, b.z)).toBe(0);
         if (b.golpe) {
-          fases.add((b.golpe as NonNullable<Bicho['golpe']>).fase);
-          deitou = Math.max(deitou, (b.golpe as NonNullable<Bicho['golpe']>).tomba);
-          subiu = Math.max(subiu, (b.golpe as NonNullable<Bicho['golpe']>).alto);
+          const g = b.golpe as NonNullable<Bicho['golpe']>;
+          // Zonzo, está de patas para cima (volta e meia), e parado.
+          if (g.fase === 'zonzo' && g.t > 0.2) expect([Math.cos(g.giro), b.x, b.z], esp).toEqual([-1, de.x, de.z].map((v) => expect.closeTo(v, 2)));
+          if (g.fase === 'levanta' && !fases.has('levanta')) zonzo = t;
+          fases.add(g.fase);
+          deitou = Math.max(deitou, g.giro);
+          subiu = Math.max(subiu, g.alto);
+          bateu += +(g.bateu > 0);
         }
       }
       expect([...fases], esp).toEqual(['caindo', 'zonzo', 'levanta']);
       expect(t).toBeGreaterThan(LOBO.corrida!.zonzo_s);
-      expect(deitou).toBe(1);
-      expect(subiu).toBeGreaterThan(0.1);
+      // Duas voltas ao todo, e de pé ainda cambaleia antes de fugir.
+      expect(deitou).toBeCloseTo(4 * Math.PI, 9);
+      expect(t - zonzo).toBeGreaterThan(0.9);
+      expect(subiu).toBeGreaterThan(0.5);
+      expect(bateu).toBeGreaterThan(0);
       // De pé, foge: ou voa, ou corre.
       expect(b.estado === 'fugindo' || b.trajeto !== null, esp).toBe(true);
       const caiuEm = { x: b.x, z: b.z };

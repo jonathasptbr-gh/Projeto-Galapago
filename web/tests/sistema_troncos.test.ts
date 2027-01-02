@@ -171,16 +171,38 @@ describe('o tronco levado', () => {
   it.each(SEMENTES)('o pesado cede e volta, e nada muda no mapa; semente %i', (s) => {
     const r = new Rng(s), it0 = tronco(r, 1.15), j = jogoCom([it0]), a = j.alvo(it0.x, it0.z)!;
     expect(a.kg).toBeGreaterThan(MAXIMO);
-    a.ceder!({ x: 1, y: 0 });
-    // Só cede: o que dá na casca dele fica.
-    expect([...j.troncos.levados().celulas.values()]).toEqual([false]);
-    let longe = 0;
-    for (let k = 0; k < 60; k++) {
+    // Vai tanto quanto diz que foi, no rumo de quem puxa, e volta com ela.
+    for (const f of [0.3, 1, 0.25, 1, 0.5]) {
+      const foi = a.ceder!({ x: 0.6, y: 0.8 }, f), d = new THREE.Vector3(it0.x, 0, it0.z).applyMatrix4(j.grupo()!.matrixWorld);
       j.troncos.passo(q);
-      const g = j.grupo();
-      if (g) longe = Math.max(longe, new THREE.Vector3(it0.x, 0, it0.z).applyMatrix4(g.matrixWorld).x - it0.x);
+      expect(foi).toBeCloseTo(0.1 * f, 9);
+      expect([d.x - it0.x, d.z - it0.z]).toEqual([expect.closeTo(0.6 * foi, 5), expect.closeTo(0.8 * foi, 5)]);
+      // Só cede: o que dá na casca dele fica.
+      expect([...j.troncos.levados().celulas.values()]).toEqual([false]);
     }
-    expect(longe).toBeGreaterThan(0.04);
-    expect([j.cena.troncos(), j.grupo(), j.troncos.levados().celulas.size]).toEqual([[it0], undefined, 0]);
+    expect(a.ceder!({ x: 0.6, y: 0.8 }, 0)).toBe(0);
+    expect([j.cena.troncos(), j.grupo(), j.troncos.levados().celulas.size, j.palco.children.length]).toEqual([[it0], undefined, 0, 0]);
+  });
+
+  it.each(SEMENTES)('a boca encosta na casca que se vê, de qualquer lado, no antigo torto e no recente; e o recente não cede; semente %i', (s) => {
+    const r = new Rng(s);
+    for (const malha of ['Troncos_caidos', 'Troncos_caidos_1', 'Troncos_caidos_2', 'Troncos_caidos_3', 'Troncos_caidos_recente_0']) {
+      const it0 = { ...tronco(r, 1.1), malha }, j = jogoCom([it0]), e = eixoDaCaida(it0), cena = j.cena.montarFlora([{ ...it0, cor: 1, sombra: true } as ItemFlora])!;
+      cena.grupo.updateMatrixWorld(true);
+      for (const lado of [1, -1]) for (const t of [0.3, 0.5, 0.7]) {
+        const x = it0.x + (e.x1 - it0.x) * t, z = it0.z + (e.z1 - it0.z) * t, nx = (-(e.z1 - it0.z) / e.L) * lado, nz = ((e.x1 - it0.x) / e.L) * lado, de = { x: x + nx * 1.2, z: z + nz * 1.2 }, onde = `${malha} ${lado} ${t}`;
+        const a = j.alvo(de.x, de.z)!, p = { x: 0, y: 0, z: 0 };
+        expect(a.casca!(de, p), onde).toBe(true);
+        // Uma linha curta, dela para o tronco, cruza a malha ali mesmo.
+        const vai = new THREE.Vector3(-nx, -1, -nz).normalize(), raio = new THREE.Raycaster(new THREE.Vector3(p.x, p.y, p.z).addScaledVector(vai, -0.05), vai, 0, 0.1);
+        const [bate] = raio.intersectObject(cena.grupo, true);
+        expect(bate?.distance, onde).toBeCloseTo(0.05, 3);
+        // Do lado dela, e no tronco, não longe dele.
+        expect((p.x - a.pos.x) * nx + (p.z - a.pos.y) * nz, onde).toBeGreaterThan(-0.3);
+        expect(Math.hypot(p.x - a.pos.x, p.z - a.pos.y), onde).toBeLessThan(0.7);
+        if (malha.includes('recente')) expect([a.ceder!({ x: nx, y: nz }, 1), a.ceder!({ x: nx, y: nz }, 0), j.grupo(), j.cena.troncos()], onde).toEqual([0, 0, undefined, [it0]]);
+      }
+      cena.descartar();
+    }
   });
 });
