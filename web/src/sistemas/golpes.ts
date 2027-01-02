@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from '../sim/alvos';
 import { colisoresDe, cortar } from '../sim/contato';
+import type { Perigo } from '../sim/desvio';
 import type { QuemGolpeia } from '../sim/golpes';
 import { REGRA_RELEVO, SUPERFICIE } from '../sim/mundo';
 import type { Vec2 } from '../sim/vec';
@@ -19,6 +20,8 @@ const BARRA_M = 0.25;
 const BOCA_PASSA_M = 0.6, DEGRAU_M = 1.2, LADEIRA_M = 1.6;
 /** De quanto em quanto (m) ela sente o chão até o alvo. */
 const SENTE_M = 0.1;
+/** Correndo, quem se desvia vê os bichos a até isto (m); não conta o que está mais alto (m) nem o que nada mais fundo (m): ela passa por baixo ou por cima. */
+const VE_M = 7, BAIXO_M = 0.9, NADA_M = 0.25;
 
 export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'fauna' | 'troncos'>) {
   /** Reescrita a cada quadro. */
@@ -31,6 +34,21 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
     if (atinge.includes('bicho')) jogo.fauna.alvos(x, z, raio, barra, visita);
     if (atinge.includes('tronco')) jogo.troncos.alvos(x, z, raio, visita);
   };
+
+  /** Onde cada bicho estava no último quadro em que ela o viu: daí sai para onde ele vai. */
+  const visto = new WeakMap<AlvoDeGolpe, { x: number; z: number; quando: number }>();
+  /** Os bichos do chão por perto, para o desvio do passo seguinte (`sim/desvio`). */
+  function quemVem({ dt, tempo }: Quadro): Perigo[] {
+    const vem: Perigo[] = [], px = PX;
+    jogo.fauna.alvos(ela.x, ela.z, VE_M, barra, (a) => {
+      const { x, y: z } = a.pos, antes = visto.get(a), segue = !!antes && dt > 0 && tempo - antes.quando < 2 * dt;
+      const vai = segue ? { x: ((x - antes.x) / dt) * px, y: ((z - antes.z) / dt) * px } : { x: 0, y: 0 };
+      if (antes) Object.assign(antes, { x, z, quando: tempo });
+      else visto.set(a, { x, z, quando: tempo });
+      if (!a.miudo && a.alto < BAIXO_M && jogo.chao.fundura(x, z) < NADA_M) vem.push({ p: jogo.chao.px(x, z), raio: a.raio * px, vai });
+    });
+    return vem;
+  }
 
   /** Algo mais alto que `alto` (m) no meio: árvore, pedra, tronco. Em px da sim. */
   function coisaNoMeio(alto: number, a: Vec2, b: Vec2): boolean {
@@ -88,8 +106,8 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
   return {
     // Tudo em metros de mundo, lido a cada uso.
     mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso' },
-    passo({ dt }: Quadro, { corpo, eventos }: FatosDoCorpo): void {
-      const { golpes } = corpo;
+    passo(q: Quadro, { corpo, eventos }: FatosDoCorpo): void {
+      const { dt } = q, { golpes } = corpo;
       jogo.chao.cena(corpo.pos, em);
       ela.x = em.x;
       ela.z = em.z;
@@ -105,6 +123,7 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
       if (golpes.preso || golpes.pose) porABoca();
       golpes.passo(dt, corpo.animal, ela, cada);
       if (golpes.encara(dir)) corpo.encarar(dir, dt);
+      if (jogo.criatura.medidas().desvia) corpo.desvio.perigos.set('bichos', ela.corre ? quemVem(q) : []);
     },
   } satisfies Sistema & Record<string, unknown>;
 }

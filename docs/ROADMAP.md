@@ -43,6 +43,7 @@ Saem quando a correção publica.
 | B141 | garça: dedo lento, paradinhas; dedo que treme parado: passa ~2 m do fim (o fim anda junto); na árvore, traçando, pousa; raro: pousa onde não cabe; vira bisão no alto: patas juntas | criatura | aberto |
 | B143 | menu (lido): o animal pode dormir dentro do tronco cortado e salvo; pinça logo após JOGAR salta ~13%; toque no fim da carga aciona botão invisível; erro logo após a carga não avisa; virar o aparelho arrastando salta a vista; Enter no arrasto o deixa girando | menu | aberto |
 | B136, B139, B144 | urze dentro da pedra, no pé das formações; faixa verde lisa, sem grama, em barranco de lago (42, (157, -72)); nenúfar sobre a pedra | flora | aberto |
+| B145 | lobo que se desvia: se para de correr no meio da volta, pisa até ~2 px na falésia (a conferência do chão aceita passo miúdo); parado no beco, não vira para o dedo; nas teclas, raspando no barranco, raro, pisca entre parar e galopar | criatura | aberto, raro |
 | B137 | o fruto da árvore cortada some se o relógio volta no menu; sem visita por mais de um ano, pode voltar ao chão (lido) | flora | aberto, raro |
 | B134 | a folha do pulo fura o barranco a prumo; o vento tira folha do capim queimado; na corrida, a lâmina do lago atravessa o tronco que sai da água; brasa apagada pode voltar longe; a giesta da serra queima como mato baixo; a árvore já queimada segue na conta da chama: cratera até ~370 ms | vento, água | aberto |
 

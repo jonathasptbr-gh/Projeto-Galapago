@@ -4,7 +4,7 @@
  */
 import { hipot } from './vec';
 
-const GRAVIDADE = 9.8;
+export const GRAVIDADE = 9.8;
 /** Quiques de uma pedra, quanto da queda cada um devolve e quanto do andar ele deixa. */
 const QUIQUES = 2;
 const DEVOLVE = 0.32;

@@ -157,8 +157,9 @@ test('com o dedo da câmera na tela, o outro desenha de novo; parado no fim do t
 });
 
 // B71: ela bate na árvore com o dedo ainda desenhando. O traço em curso não
-// a põe de novo a andar; o toque novo, sim.
+// a põe de novo a andar; o toque novo, sim. Com o bisão: o lobo se desvia.
 test('a batida na árvore encerra o traço em curso; um traço novo a leva', async ({ page }) => {
+  await page.evaluate(() => window.__GALAPAGO__.corpo.vestir('bisao'));
   await toque('touchStart', [[150, 560, 1]]);
   for (let k = 1; k <= 5; k++) await toque('touchMove', [[150 + k * 12, 560 - k * 10, 1]]);
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2)).toBe(true);
@@ -197,6 +198,7 @@ test('a batida na árvore encerra o traço em curso; um traço novo a leva', asy
   for (let k = 1; k <= 5; k++) await toque('touchMove', [[150 - k * 12, 560 - k * 10, 1]]);
   await expect.poll(async () => (await parada()).emRota).toBe(true);
   await toque('touchEnd', []);
+  await page.evaluate(() => window.__GALAPAGO__.corpo.vestir('lobo'));
 });
 
 // CF2: com a CÂMERA AUTO, o giro da mão vale até o próximo traço (regras: tests/camera_vista.test.ts).

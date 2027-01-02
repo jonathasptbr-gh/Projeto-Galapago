@@ -55,12 +55,14 @@ import {
   comprimento,
   descontarInicio,
   limparAmontoados,
+  pontoEm,
   simplificar,
 } from './trajetoria';
 import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvos';
 import { medidasDe, type Animal } from './animal';
 import { FOLGA_M, RENTE_M, SUBIDA, Voo, type JeitoDeVoar, type Relevo } from './voo';
 import { Golpes } from './golpes';
+import { Desvio, type Desviado, type NoCaminho, type PedidoDeDesvio } from './desvio';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
 import {
@@ -108,6 +110,20 @@ const RECUA_S = 0.15, RECUA_VEL = 2.2;
 const VOO_APERTA_M = 1.2;
 /** Ela desvia no ar do que a barra: os giros que tenta (graus), até onde olha (m, e s do voo dela), e quanto vale seguir para o mesmo lado (graus). */
 const DESVIO_GIROS = [20, 40, 60, 80, 100, 125, 150, 180] as const, DESVIO_M = 1.6, DESVIO_S = 0.6, DESVIO_LADO = 45;
+/** No desvio da corrida: até onde de lado ele procura o que barra (m), quanto da linha vai além do fim do caminho (o embalo, m), o degrau mais comprido (m) e quanto mais depressa o corpo se vira para onde vai, e o rumo para a trilha. */
+const VE_DE_LADO_M = 3.2, ALEM_DO_FIM_M = 0.8, DEGRAU_ATE_M = 1.5, OLHA_NA_CURVA = 2.5, SEGUE_A_TRILHA = 1.8;
+/** A esta distância (m) do que não tem passagem, ele procura a volta; a esta do fim dela, já está na rota. */
+const PROCURA_A_M = 1.3, CHEGA_DA_VOLTA_M = 0.6;
+/** No canto apertado da volta ele guarda ao menos tanto da velocidade. */
+const NO_CANTO = 0.45;
+/** Sem volta, ele encosta a tanto da velocidade. */
+const ENCOSTA = 0.22;
+/** O embalo da corrida de quem se desvia acaba a tanto (m) do que está na frente. */
+const ANTES_DO_FIM_M = 0.06;
+/** Sem avançar isto (m) no caminho por este tempo (s), o desvio não serve ali, e o contato de sempre decide. */
+const AVANCO_M = 0.3, SEM_AVANCO_S = 0.8;
+/** No caminho, a trilha se refaz só pelo tempo: o rumo dele muda a cada curva. */
+const RUMO_DA_ROTA: Vec2 = { x: 1, y: 0 };
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
 const PASSO_PAREDE_PX = 1.5;
 /** A que distância (m) além do contato o traço já largou o tronco caído: mais perto que isto, ele segue ao longo dele. */
@@ -585,6 +601,16 @@ export class Corpo {
   _saida: Vec2[] | null = null;
   /** O ponto do traço (px de arco) a que a saída leva; vazia, o fim que o traço tinha na busca. */
   _saidaS = 0;
+  /** Qual `_rodeiaS` a volta achada correndo serve (−1: nenhuma), e de onde ela foi procurada à toa. */
+  private _voltaS = -1;
+  /** Ele anda ao lado da volta, e não em cima: a reta até o ponto seguinte pode não passar. */
+  private _foraDaVolta = false;
+  /** Até onde ele avançou no caminho (px), e há quanto tempo está ali. */
+  private _avancoS = 0;
+  private _semAvancoT = 0;
+  /** Onde do caminho (px), parado, ele já procurou a volta. */
+  private _procurouS = -Infinity;
+  private _semVolta: { de: Vec2; total: number } | null = null;
   /** Onde o caminho achado foi barrado: a busca seguinte passa longe dali. */
   _saidaBarrada: Vec2[] = [];
   /** B76: os colisores da `Mundo` e a versão deles a que os guardados aqui já foram religados. */
@@ -648,6 +674,8 @@ export class Corpo {
   eventos: string[] = [];
   /** Os golpes do corpo dela, e o que ela leva na boca. */
   readonly golpes = new Golpes((evento) => void this.eventos.push(evento));
+  /** Correndo, o que vem pela frente e a trilha que o contorna; só de quem se desvia. */
+  readonly desvio = new Desvio();
   /** O toque atira em vez de golpear: só pelo botão de ⚙, até os elementos chegarem. */
   tiroNoToque = false;
 
@@ -915,6 +943,7 @@ export class Corpo {
     this._boteRotaS = -1;
     this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = this._recua = this._ondeCabe = null;
     this.erguida = this._ficaT = 0;
+    this.desvio.largar();
     this.pos = { ...p };
   }
 
@@ -987,6 +1016,8 @@ export class Corpo {
     mexer(this._contornoPos);
     for (const p of this._saida ?? []) mexer(p);
     for (const p of this._saidaBarrada) mexer(p);
+    if (this._semVolta) mexer(this._semVolta.de);
+    this.desvio.rebasear(dxPx, dzPx);
     // A batida na árvore é lida depois da troca de janela, no mesmo quadro.
     if (this.esbarraoEm) {
       mexer(this.esbarraoEm.de);
@@ -1248,6 +1279,8 @@ export class Corpo {
     if (reiniciar) {
       this.rotaT = 0;
       this._largarDesvio();
+      this.desvio.largar();
+      this._procurouS = -Infinity;
       this._deslizeC = null;
       this._largarSaida();
       this._contornoS = 0;
@@ -2748,13 +2781,107 @@ export class Corpo {
     return true;
   }
 
+  /** Correndo por um caminho: a linha é a da rota (ou a do dedo, no trilho), com a onda da estrada. */
+  private _desviarNaRota(mundo: Mundo, vel: number): Desviado | null {
+    const olhar = Math.max(this.rotaCfg.olhar_px ?? 22, 1), resta = this.totalRota - this.rotaT, fim = this.rota[this.rota.length - 1];
+    // O fim coberto por alguma coisa: até onde dá, sem rodear o que o cobre.
+    const alem = this._trilho || this._ocupado(fim, mundo) ? 0 : ALEM_DO_FIM_M * mundo.celulaPx;
+    return this._desviar(mundo, vel, resta + alem, (_, s) => {
+      const em = this.rotaT + s, sobra = Math.max(0, em + olhar - this.totalRota), t = this._tangenteEmRota(em);
+      const p = add(this._pontoEmRota(em + olhar), mul(t, sobra));
+      return { mira: this._trilho ? p : add(p, mul(orthogonalGodot(t), this._desvioOrganico(em + olhar))), ao: t };
+    }, true, this._trilho ? this._direta : undefined);
+  }
+
+  /** Correndo, ele se desvia do que vem? */
+  private _sagaz(): boolean {
+    return !!medidasDe(this.animal).desvia && this._correndo();
+  }
+
+  /** Acha de longe a saída que `_rodear` acharia depois de encostar; `false`, não há, e ela segue até onde dá. */
+  private _procurarAntes(base: Vec2, mundo: Mundo): boolean {
+    // sem volta, só procura de novo mais adiante, ou se o traço crescer
+    if (this._saida || (this._semVolta && distance(base, this._semVolta.de) < mundo.celulaPx && this.totalRota < this._semVolta.total + 2 * mundo.celulaPx)) return false;
+    this._contornoS = this.rotaT;
+    this._rodeiaS = this._depoisDoObstaculo(mundo);
+    this._saida = this._procurarSaida(base, mundo, true);
+    this._semVolta = this._saida.length ? null : { de: { ...base }, total: this.totalRota };
+    if (this._saida.length) {
+      this._voltaS = this._rodeiaS;
+      return true;
+    }
+    this._rodeiaS = -1;
+    this._saida = null;
+    return false;
+  }
+
+  /** Correndo pela volta achada antes de encostar: a linha é ela, e depois a rota. `null`, não está nela. */
+  private _voltaCorrendo(base: Vec2, mundo: Mundo, vel: number): Desviado | null {
+    const saida = this._saida, px = mundo.celulaPx;
+    if (!saida?.length || this._voltaS !== this._rodeiaS || !this._correndo()) return null;
+    // o que já passou: o ponto alcançado, ou o trecho seguinte mais perto que ele
+    while (saida.length > 1) {
+      const d = distance(base, saida[0]), t = distanciaAoEixo(base, { a: saida[0], b: saida[1] });
+      if (d > px * 0.3 && (t > d - 0.1 || t > px * CHEGA_DA_VOLTA_M)) break;
+      saida.shift();
+    }
+    if (saida.length === 1 && distance(base, saida[0]) < CHEGA_DA_VOLTA_M * px) {
+      this.rotaT = Math.max(this.rotaT, this._saidaS);
+      this._acharTraco();
+      return this._desviarNaRota(mundo, vel);
+    }
+    const linha = [base, ...saida], total = comprimento(linha), olhar = Math.max(this.rotaCfg.olhar_px ?? 22, 1);
+    const em = (s: number): Vec2 => s <= total ? pontoEm(linha, s) ?? saida[saida.length - 1] : this._pontoEmRota(this._saidaS + s - total);
+    const segue = (_: Vec2, s: number): { mira: Vec2; ao: Vec2 } => ({ mira: em(s + olhar), ao: normalized(sub(em(s + olhar), em(s + olhar * 0.5))) });
+    const r = this._desviar(mundo, vel, total + this.totalRota - this._saidaS, segue, true);
+    // a trilha não cabe ao lado da volta (um canto apertado, a meia-volta): o passo é em cima dela
+    this._foraDaVolta ||= !this.desvio.semSaida;
+    if (this.desvio.semSaida) return { mira: saida[0], freio: clamp(dot(normalized(this._dirSuave), normalized(sub(saida[0], base))), NO_CANTO, 1) };
+    return r ?? { mira: em(olhar), freio: 1 };
+  }
+
+  /** O que vem pela frente na corrida, e por onde o contornar; `null`, nada, ou ele não se desvia. `segue`: a linha em que ele ia. */
+  private _desviar(mundo: Mundo, vel: number, ate: number, segue: PedidoDeDesvio['segue'], pula: boolean, quer = RUMO_DA_ROTA): Desviado | null {
+    const { desvia } = medidasDe(this.animal), real = this._mundoReal ?? mundo;
+    if (!desvia || !this._correndo() || this.foraDoChao() || this._naPonte || vel < 1) {
+      this.desvio.largar();
+      return null;
+    }
+    const base = this.pos, px = mundo.celulaPx, lim = this.limitesContato(), rumo = normalized(this._dirSuave), { ritmo, maximo } = this._giro();
+    const longe = add(base, mul(rumo, Math.min(ate, desvia.olha_s * vel)));
+    const obstaculos = (m = VE_DE_LADO_M): NoCaminho[] => colisoresDe(real).perto(base, longe, m * px).flatMap((c) => {
+      const raio = this._raioContato(real, c, lim, true);
+      if (!(raio > 0)) return [];
+      const salta = pula && this.puloAuto && c !== this._deslizeC && alturaEm(c, base) <= lim.sobe && decidir(c, rumo, lim, px, base) === 'pula' && (c.tipo !== 'tronco' || this._cruzaTronco(c, base, px));
+      return [{ a: c.a, b: c.b, raio, pula: salta }];
+    });
+    return this.desvio.passo(base, rumo, quer, px, () => ({
+      de: base, rumo, vel, pxPorM: px, ate, segue, obstaculos, rodeia: this._diretaAtiva && (!this._trilho || !!this._semVolta),
+      vira: (de, para, dt) => this._suavizarDirecao(de, para, dt, ritmo, maximo),
+      barra: (p) => mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) !== '' || mundo.falesiaEm(p),
+      degrau: (a, b) => pula && this.puloAuto && this._degrauDoPulo(mundo, a, b),
+      perigos: [...this.desvio.perigos.values()].flat().map((v) => ({ ...v, raio: v.raio + lim.raioCorpo * px })),
+    }), desvia);
+  }
+
+  /** O relevo que barra de `a` para `b` é um degrau que o pulo automático vence? */
+  private _degrauDoPulo(mundo: Mundo, a: Vec2, b: Vec2): boolean {
+    const lim = this.limitesContato(), d = normalized(sub(b, a)), px = mundo.celulaPx, h = mundo.alturaEm(a);
+    for (let m = 0.5; m <= DEGRAU_ATE_M; m += 0.25) {
+      const p = add(a, mul(d, m * px)), sobe = mundo.alturaEm(p) - h;
+      if (mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' && !mundo.falesiaEm(p)) return sobe <= lim.sobe && sobe >= -lim.desce;
+    }
+    return false;
+  }
+
   /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
   _checarEsbarrao(base: Vec2, correndo = this._correndo()): boolean {
     const c = this._tocado;
     for (const a of this._esbarradas) {
       if (distanciaAoEixo(base, a) > a.raio + 48) this._esbarradas.delete(a);
     }
-    if (!c || c.tipo !== 'arvore' || !correndo || this._esbarradas.has(c)) return false;
+    // quem se desvia não bate: o que ainda encosta escorrega, como andando
+    if (!c || c.tipo !== 'arvore' || !correndo || medidasDe(this.animal).desvia || this._esbarradas.has(c)) return false;
     this._esbarradas.add(c);
     if (!this.voando() || this._esbarraoT <= 0) this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
     this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
@@ -3168,11 +3295,45 @@ export class Corpo {
     }
     let para = sub(destino, base);
     if (length(para) < 0.01) para = tang;
-    const desejado = normalized(para);
+    let desejado = normalized(para);
+    const ali = Math.abs(this.rotaT - this._avancoS) < AVANCO_M * mundo.celulaPx;
+    this._semAvancoT = ali && !this._trilho && this._rodeiaS < 0 ? this._semAvancoT + dt : 0;
+    if (!ali) this._avancoS = this.rotaT;
+    const parou = this._semAvancoT > SEM_AVANCO_S;
+    if (parou) this.desvio.largar();
+    // nem o contato o tirou dali: procura a volta, uma vez por lugar do traço
+    if (parou && this._barrado && !this._deslizeC && this._sagaz() && Math.abs(this.rotaT - this._procurouS) >= AVANCO_M * mundo.celulaPx) {
+      this._procurouS = this.rotaT;
+      this._procurarAntes(base, mundo);
+    }
+    let desvia = this._quinaS >= 0 || parou ? null : this._rodeiaS < 0 ? this._desviarNaRota(mundo, anda) : this._voltaCorrendo(base, mundo, anda);
+    // O que barra a linha não tem passagem ao lado: antes de encostar, procura a volta até o traço depois dele.
+    if (desvia && this._rodeiaS < 0 && this.desvio.semSaida && (!this.desvio.relevo || this._barrado) && distance(base, this.desvio.trilha[this.desvio.trilha.length - 1]) < PROCURA_A_M * mundo.celulaPx && this._procurarAntes(base, mundo)) {
+      this.desvio.largar();
+      desvia = this._voltaCorrendo(base, mundo, anda) ?? desvia;
+    }
+    if (desvia?.freio === 0 && (!this._trilho || this.desvio.relevo)) {
+      // sem volta nenhuma: encosta devagar, e o contato de sempre decide (no trilho, ele espera o dedo)
+      desvia = null;
+      if (!this._deslizeC && !this._barrado && !this._desvios) passo *= ENCOSTA;
+    }
+    // barrado nela (o relevo que a grade não viu): daqui em diante, o passo exato
+    if (this._barrado && this._rodeiaS >= 0) this._voltaS = -1;
+    const naVolta = !!desvia && this._rodeiaS >= 0 && !this.desvio.semSaida && !this._barrado;
+    // a trilha vale: o que ele raspou não conta como contorno
+    if (desvia && !naVolta && !this.desvio.semSaida && !this._barrado) {
+      this._deslizeC = null;
+      this._contornoPx = this._desvios = 0;
+    }
+    if (desvia) {
+      destino = desvia.mira;
+      desejado = normalized(sub(destino, base));
+      passo *= desvia.freio;
+    }
     // DIREÇÃO ESTÁVEL: filtra o alvo e limita o giro por quadro
     const { ritmo: suavidade, maximo: giroMax } = this._giro();
     if (length(this._dirSuave) < 0.01) this._dirSuave = desejado;
-    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(desejado, mundo, distance(base, destino)), distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade, giroMax);
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(desejado, mundo, distance(base, destino)), distance(base, destino), dt, mundo) : this._suavizarDirecao(this._dirSuave, desejado, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
     if (length(this._olharSuave) < 0.01) {
       this._olharSuave = length(this.olhar) > 0.01 ? this.olhar : desejado;
     }
@@ -3190,7 +3351,7 @@ export class Corpo {
     }
     this._contornoPos = base;
     if (this._rodeiaS < 0 && (this._deslizeC || this._trilho) && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
-    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo)
+    let novo = this._rodeiaS >= 0 && !naVolta && !this.noAr() ? this._rodear(base, passo, mundo)
       : this._quinaS >= 0 ? this._irAQuina(base, passo, mundo)
       : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
     const esbarrou = this._checarEsbarrao(base);
@@ -3223,7 +3384,7 @@ export class Corpo {
     if (this._deslizeC) this._contornoPx += distance(novo, base);
     this._contornoPos = novo;
     const real = normalized(sub(novo, base));
-    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
+    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade * (desvia ? OLHA_NA_CURVA : 1), giroMax);
     this.olhar = this._olharSuave;
     this._atualizarTracoT(dt, novo);
     if (this._passouDoFimCoberto(base, novo, mundo)) {
@@ -3684,15 +3845,16 @@ export class Corpo {
    */
   _rodear(base: Vec2, passo: number, mundo: Mundo): Vec2 {
     // o primeiro à vista: o logo depois da primeira pedra pode ficar num vão fechado do grupo
-    // (no trilho, a saída achada vai até o fim: trocar por ele no meio era um vaivém)
-    if (!(this._trilho && this._saida?.length)) for (let s = this._rodeiaS; s < Math.min(this._rodeiaS + this._contato.rodeia_m * mundo.celulaPx, this.totalRota) || s === this._rodeiaS; s += mundo.celulaPx / 2) {
+    // (no trilho, ou se ele se desvia, a saída achada vai até o fim: trocar por ele no meio era um vaivém)
+    if (!((this._trilho || this._sagaz()) && this._saida?.length)) for (let s = this._rodeiaS; s < Math.min(this._rodeiaS + this._contato.rodeia_m * mundo.celulaPx, this.totalRota) || s === this._rodeiaS; s += mundo.celulaPx / 2) {
       const alvo = this._pontoEmRota(s);
       if (distance(mundo.limitarSegmento(base, alvo, SUPERFICIE), alvo) >= 0.01) continue;
-      if (distance(alvo, base) > passo) return add(base, mul(normalized(sub(alvo, base)), passo));
-      this._acharTraco();
-      return alvo;
+      const p = this._sagaz() ? this._porCimaDaLasca(base, alvo, passo, mundo) : distance(alvo, base) > passo ? add(base, mul(normalized(sub(alvo, base)), passo)) : alvo;
+      if (!p) continue;
+      if (p === alvo) this._acharTraco();
+      return p;
     }
-    if (this._trilho || this._saida?.length || this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return this._irASaida(base, passo, mundo);
+    if (this._trilho || this._saida?.length || !this._deslizeC || this._contornoPx > this._contato.desiste_volta_m * mundo.celulaPx) return this._irASaida(base, passo, mundo);
     // em passos curtos: o do quadro, correndo, é maior que o vão estreito por onde ela entrou
     const n = Math.max(1, Math.ceil(passo / PASSO_PAREDE_PX));
     let p = base;
@@ -3709,7 +3871,10 @@ export class Corpo {
   }
 
   _largarSaida(): void {
+    this._semAvancoT = 0;
+    this._semVolta = null;
     this._saida = null;
+    this._foraDaVolta = false;
     this._saidaBarrada = [];
   }
 
@@ -3733,6 +3898,13 @@ export class Corpo {
         const d = distance(saida[0], p), chega = d <= falta;
         const q = chega ? saida[0] : add(p, mul(normalized(sub(saida[0], p)), falta));
         if (distance(mundo.limitarSegmento(p, q, SUPERFICIE), q) >= 0.01) {
+          if (this._foraDaVolta) {
+            // (daqui a volta é em cima dos pontos: esta busca é uma só)
+            this._foraDaVolta = false;
+            this._voltaS = -1;
+            this._saida = this._procurarSaida(base, mundo, true);
+            return base;
+          }
           this._saidaBarrada.push(q);
           break;
         }
@@ -3745,6 +3917,8 @@ export class Corpo {
           return p;
         }
         saida.shift();
+        // (o resto miúdo passaria sem ser conferido)
+        if (falta < 0.01 && this._sagaz()) return p;
       }
       // barrada no meio (o chão entre dois pontos da grade): procura outro caminho, umas poucas vezes
       this._saida = this._saidaBarrada.length < SAIDAS_BARRADAS_MAX ? null : [];
@@ -3755,7 +3929,7 @@ export class Corpo {
     }
   }
 
-  _procurarSaida(base: Vec2, mundo: Mundo): Vec2[] {
+  _procurarSaida(base: Vec2, mundo: Mundo, fino = false): Vec2[] {
     const real = this._mundoReal ?? mundo, px = mundo.celulaPx, lim = this.limitesContato(), volta = this._trilho ? VOLTA_MAX_M * px : Infinity;
     // o traço logo depois do obstáculo; se nada dele se alcança (um bolso fechado), o primeiro ponto adiante
     const pontos: { s: number; p: Vec2 }[] = [];
@@ -3765,7 +3939,7 @@ export class Corpo {
     const barreiras = colisoresDe(real).perto(base, base, ALCANCE_SAIDA + 2 * px).flatMap((c) => {
       const raio = this._raioContato(real, c, lim, true);
       // correndo o corpo é mais fino, mas ela pode deixar de correr no meio do caminho
-      return raio > 0 ? [{ a: c.a, b: c.b, raio: Math.max(raio, c.raio + lim.raioCorpo * px) }] : [];
+      return raio > 0 ? [{ a: c.a, b: c.b, raio: fino ? raio : Math.max(raio, c.raio + lim.raioCorpo * px) }] : [];
     });
     for (const b of this._saidaBarrada) barreiras.push({ a: b, b, raio: px / 5 });
     const saida = acharSaida(base, alvos, barreiras, (p) => mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) === '' && !mundo.falesiaEm(p), depois, volta) ?? [];
@@ -3899,24 +4073,26 @@ export class Corpo {
   }
 
   /**
-   * Um passo na reta até o ponto da quina. A reta se confere de 4 em 4 px e passa
+   * Um passo na reta livre até `alvo`; `null`, não passa. A reta se confere de 4 em 4 px e passa
    * por cima da lasca de falésia mais fina que isso, em que o passo miúdo pararia:
-   * aí ele cresce o bastante para passá-la. Chegando, o avanço no traço passa para lá.
+   * aí ele cresce o bastante para passá-la.
    */
-  _irAQuina(base: Vec2, passo: number, mundo: Mundo): Vec2 {
-    const alvo = this._pontoEmRota(this._quinaS), l = distance(alvo, base), rumo = normalized(sub(alvo, base));
+  private _porCimaDaLasca(base: Vec2, alvo: Vec2, passo: number, mundo: Mundo): Vec2 | null {
+    const l = distance(alvo, base), rumo = normalized(sub(alvo, base));
     for (let d = passo; d <= Math.max(passo, 2 * PASSO_TERRENO); d++) {
       const p = d >= l ? alvo : add(base, mul(rumo, d));
-      if (!mundo.caminhoLivre(base, p, SUPERFICIE)) continue;
-      if (p === alvo) {
-        this.rotaT = Math.max(this.rotaT, this._quinaS);
-        this._quinaS = -1;
-        this._largarDesvio();
-      }
-      return p;
+      if (mundo.caminhoLivre(base, p, SUPERFICIE)) return p;
     }
-    this._quinaS = -1;
-    return base;
+    return null;
+  }
+
+  /** Um passo na reta até o ponto da quina. Chegando, o avanço no traço passa para lá. */
+  _irAQuina(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    const alvo = this._pontoEmRota(this._quinaS), p = this._porCimaDaLasca(base, alvo, passo, mundo);
+    if (p === alvo) this.rotaT = Math.max(this.rotaT, this._quinaS);
+    if (!p || p === alvo) this._quinaS = -1;
+    if (p === alvo) this._largarDesvio();
+    return p ?? base;
   }
 
   /**
@@ -4060,6 +4236,13 @@ export class Corpo {
     if (length(d) < 0.01) d = this.olhar;
     if (length(d) < 0.01) return;
     this._inerciaCorrendo = correndo;
+    if (correndo && this._mc && medidasDe(this.animal).desvia) {
+      // No meio de uma volta o embalo segue por ela; e acaba antes do que está na frente.
+      if (this.desvio.trilha.length && length(this._dirSuave) > 0.01) d = this._dirSuave;
+      const { m } = this._mc, vai = distancia + ANTES_DO_FIM_M * m.celulaPx;
+      distancia = Math.min(distancia, distance(m.limitarSegmento(this.pos, add(this.pos, mul(normalized(d), vai)), SUPERFICIE), this.pos) - ANTES_DO_FIM_M * m.celulaPx);
+      if (distancia <= 0.5) return;
+    }
     this._inerciaDir = normalized(d);
     this._dirSuave = this._inerciaDir;
     this._olharSuave = this._inerciaDir;
@@ -4212,9 +4395,11 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo));
+    let passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this._velNoVoo(dt, this.velocidade * this._quantoPede() * fatorChao * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa(), mundo));
     const { ritmo: suavidade, maximo: giroMax } = this._giro();
-    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(this._direta, mundo), Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    const desvia = this.voando() ? null : this._desviar(mundo, passo / Math.max(dt, 1e-6), Infinity, (p) => ({ mira: add(p, mul(this._direta, mundo.celulaPx)), ao: this._direta }), false, this._direta);
+    if (desvia) passo *= desvia.freio;
+    this._dirSuave = this.voando() ? this._virarNoVoo(this._desvioNoVoo(this._direta, mundo), Infinity, dt, mundo) : this._suavizarDirecao(this._dirSuave, desvia ? sub(desvia.mira, base) : this._direta, dt, suavidade * (desvia ? SEGUE_A_TRILHA : 1), giroMax);
     if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
       this.pos = this._voarPulo(dt, mundo);
       return;
@@ -4236,13 +4421,13 @@ export class Corpo {
       }
       novo = melhor;
     }
-    if (distance(novo, base) < Math.min(0.001, passo * 0.01)) {
+    if (desvia?.freio === 0 || distance(novo, base) < Math.min(0.001, passo * 0.01)) {
       this._barrado = true;
       return;
     }
     this._barrado = false;
     const real = normalized(sub(novo, base));
-    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade, giroMax);
+    this._olharSuave = this._suavizarDirecao(this._olharSuave, real, dt, suavidade * (desvia ? OLHA_NA_CURVA : 1), giroMax);
     this.olhar = this._olharSuave;
     this.pos = novo;
   }
