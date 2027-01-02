@@ -95,7 +95,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ## Cobra
 
-**Proposta, espera o operador;** do Remanso, as três habilidades já são dele. **A ideia da cobra:** emboscada, armadilha e truque (decidido pelo operador). O elemento age no que ela prende e embaixo dela; desfeita, a armadilha fica. Enroscada na árvore, ele age nela (operador).
+**Os quatro conjuntos, decididos pelo operador. A ideia da cobra:** emboscada, armadilha e truque. O elemento age no que ela prende e embaixo dela; desfeita, a armadilha fica. Enroscada na árvore, ele age nela.
 
 ### Remanso (água)
 
@@ -123,7 +123,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ### Brasa (fogo)
 
-**O que liga as três:** brasas que se acumulam (operador): demoram a pegar fogo, mas, quando a primeira queima, todas queimam, e mais forte que a chama comum. **Ponto fraco:** outro fogo que toque uma acende todas antes da hora, e a chuva as apaga.
+**O que liga as três:** brasas que se acumulam: demoram a pegar fogo, mas, quando a primeira queima, todas queimam, e mais forte que a chama comum. **Ponto fraco:** outro fogo que toque uma acende todas antes da hora, e a chuva as apaga.
 
 | comando | habilidade | combo |
 |---|---|---|
@@ -135,11 +135,11 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ### Chocalho (vento)
 
-**O que liga as três:** som, que atrai e espanta (operador): baixo, chama; alto, afasta. **Ponto fraco:** não move o que é pesado, e o canto chama também o caçador. Quem ouve sempre o mesmo som deixa de ligar, e na tempestade ninguém ouve.
+**O que liga as três:** som, que atrai e espanta: baixo, chama; alto, afasta. **Ponto fraco:** não move o que é pesado, e o canto chama também o caçador. Quem ouve sempre o mesmo som deixa de ligar, e na tempestade ninguém ouve.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Barreira do som** (operador): acelera aos poucos até um estrondo, que abre o capim em anel e fica para trás. Daí em diante ela vai sem som. Parar ou virar fechado perde o embalo. | **corrida e enrolar:** depois do silêncio, o canto imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
+| segurar correndo | **Barreira do som:** acelera aos poucos até um estrondo, que abre o capim em anel e fica para trás. Daí em diante ela vai sem som. Parar ou virar fechado perde o embalo. | **corrida e enrolar:** depois do silêncio, o canto imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
 | um toque | **Canto:** enrolada sem alvo, a cauda treme baixo e atrai os animais. Com um alvo preso, chacoalha alto, e os outros fogem. | **enrolar e bote:** saltar no meio de quem o canto juntou os espanta todos para o mesmo lado, à frente do bote. |
 | dois toques | **Estalo:** o bote estala onde cai. Os animais fogem dali, e cai o que estava por um fio: pedra, neve, galho. | **bote e corrida:** o som guardado durante o silêncio sai de uma vez no estalo e atordoa quem está perto. |
 
