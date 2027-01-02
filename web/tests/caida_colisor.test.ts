@@ -36,13 +36,14 @@ function barra(c: Colisor, a: Vec2, b: Vec2): boolean {
   return cortar(v2(a.x * PX, a.y * PX), v2(b.x * PX, b.y * PX), [c], (k) => k.raio + lim.raioCorpo * PX).c !== null;
 }
 
-function andar(m: Mundo, de: Vec2, ate: Vec2, seg = 12): { eventos: string[]; passou: boolean; c: Corpo } {
+function andar(m: Mundo, de: Vec2, ate: Vec2, corre = false, seg = 12): { eventos: string[]; passou: boolean; c: Corpo } {
   const c = new Corpo(acoes);
   c.rng = new Rng(5);
   c.pos = v2(de.x * PX, de.y * PX);
   const pts: Vec2[] = [];
   for (let i = 1; i <= 30; i++) pts.push(v2((de.x + ((ate.x - de.x) * i) / 30) * PX, (de.y + ((ate.y - de.y) * i) / 30) * PX));
   c.comandar({ acao: 'mover', pontos: pts }, m, []);
+  if (corre) c.comandar({ acao: 'segurar' }, m, []);
   const eventos: string[] = [];
   for (let t = 0; t < seg && c.emRota(); t += DT) {
     c.passo(DT, m, []);
@@ -96,9 +97,9 @@ describe('o colisor sai da forma da caída', () => {
       // o adulto pula todas (a `Troncos_caidos` vem sempre × 0,62, `ESCALA_CAIDO`)
       if (malha !== 'Troncos_caidos') expect(c.altura).toBeLessThanOrEqual(lim.sobe);
     }
-    // a antiga do chão da mata (0,62) segue pulada andando
+    // a antiga do chão da mata (0,62) segue pulada correndo
     const velha = colisor(caida('Troncos_caidos', 10, 1, 0.62));
-    const r = andar(mapaCom([velha]), v2(4, 2), v2(18, 2));
+    const r = andar(mapaCom([velha]), v2(4, 2), v2(18, 2), true);
     expect(r.eventos).toContain('pulo:obstaculo:tronco');
     expect(r.passou).toBe(true);
   });
@@ -111,8 +112,8 @@ describe('a recente no corpo', () => {
     for (const z of [1.2, 3, 5, 6, 6.3]) expect(barra(tronco, v2(6, z), v2(14, z))).toBe(true);
     // além da ponta (6,4 + raio + corpo ≈ 6,75) passa
     expect(barra(tronco, v2(6, 6.9), v2(14, 6.9))).toBe(false);
-    // e no corpo: atravessando a 6 u, onde só a recente chega, ela pula sozinha
-    const r = andar(mapaCom([tronco]), v2(4, 6), v2(18, 6));
+    // e no corpo: atravessando a 6 u, onde só a recente chega, correndo ela pula sozinha
+    const r = andar(mapaCom([tronco]), v2(4, 6), v2(18, 6), true);
     expect(r.eventos).toContain('pulo:auto');
     expect(r.eventos).toContain('pulo:obstaculo:tronco');
     expect(r.passou).toBe(true);

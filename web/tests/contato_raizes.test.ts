@@ -14,6 +14,7 @@ import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { floraDoJogo } from './apoio/flora';
+import { semDesvio } from './apoio/sem_desvio';
 
 /** CB7 — as raízes da árvore caída barram, e o tronco só se pula no ponto baixo, uma vez, quando o traço o cruza. */
 const PX = 32, DT = 1 / 30;
@@ -142,23 +143,23 @@ describe('ela e a árvore caída', () => {
     }
   });
 
-  it('cruzando no alto da recente, a adulta vai ao ponto baixo ou à ponta; no baixo, pula ali', () => {
+  it('correndo e cruzando no alto da recente, a adulta vai ao ponto baixo ou à ponta; no baixo, pula ali', () => semDesvio(() => {
     const { cols, noMapa } = caida(REC, 1, 0.7);
-    expect(andar(cols, v2(4.8, -3), v2(4.8, 3), noMapa, 1, false, false).pulos).toBe(1);
+    expect(andar(cols, v2(4.8, -3), v2(4.8, 3), noMapa, 1, true, false).pulos).toBe(1);
     // a 3 m do pé o tronco é alto demais: ela segue até onde ele baixa, e pula lá
-    const alto = andar(cols, v2(3, -3), v2(3, 3), noMapa, 1, false, false);
+    const alto = andar(cols, v2(3, -3), v2(3, 3), noMapa, 1, true, false);
     expect({ chegou: alto.chegou, pulos: alto.pulos }).toEqual({ chegou: true, pulos: 1 });
     expect(alto.altoDoPulo).toBeGreaterThan(0.4);
     expect(alto.altoDoPulo).toBeLessThanOrEqual(0.48);
     // a 1,4 e a 2 m do pé o trecho baixo ainda fica mais perto que a volta pelas raízes, que são largas
-    for (const x of [1.4, 2]) expect(andar(cols, v2(x, -3), v2(x, 3), noMapa, 1, false, false).pulos).toBe(1);
+    for (const x of [1.4, 2]) expect(andar(cols, v2(x, -3), v2(x, 3), noMapa, 1, true, false).pulos).toBe(1);
     // perto do pé, a volta pela frente das raízes é mais curta
-    expect(andar(cols, v2(0.8, -3), v2(0.8, 3), noMapa, 1, false, false).pulos).toBe(0);
-  });
+    expect(andar(cols, v2(0.8, -3), v2(0.8, 3), noMapa, 1, true, false).pulos).toBe(0);
+  }));
 
-  it('o tronco baixo, com o traço saindo rente ao pé para o outro lado: ela pula, sem percorrê-lo', () => {
+  it('correndo, o tronco baixo, com o traço saindo rente ao pé para o outro lado: ela pula, sem percorrê-lo', () => {
     const { cols, noMapa } = caida('Troncos_caidos_1', 1, 0.7);
-    const r = andar(cols, v2(3.5, -1.5), v2(-2, 1.2), noMapa, 1, false, false);
+    const r = andar(cols, v2(3.5, -1.5), v2(-2, 1.2), noMapa, 1, true, false);
     expect({ chegou: r.chegou, pulos: r.pulos }).toEqual({ chegou: true, pulos: 1 });
   });
 

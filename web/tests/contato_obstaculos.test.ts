@@ -108,13 +108,21 @@ describe('pulo automático no obstáculo', () => {
   // um tronco caído atravessando o mapa inteiro (não dá para contornar)
   const atravessado = (alturaM: number): Colisor => tronco(v2(10 * PX, -PX), v2(10 * PX, 10 * PX), alturaM / 2, alturaM);
 
-  it('pula sozinha o tronco baixo, sem gastar o bote, e o caminho segue', () => {
+  it('andando, não pula o mesmo tronco: fica do lado de cá', () => {
+    const m = mapa(), log = atravessado(0.3), c = corpo(v2(4 * PX, 4.5 * PX));
+    colisoresDe(m).definir('flora', [log]);
+    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 6, log);
+    expect(r.eventos).not.toContain('pulo:auto');
+    expect(c.pos.x).toBeLessThan(10 * PX);
+  });
+
+  it('correndo, pula sozinha o tronco baixo, sem gastar o bote, e o caminho segue', () => {
     const m = mapa();
     const log = atravessado(0.3);
     colisoresDe(m).definir('flora', [log]);
     const c = corpo(v2(4 * PX, 4.5 * PX));
     expect(c.puloAuto).toBe(true); // R7: o padrão volta a ser ligado
-    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 12, log);
+    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 12, log, true);
     expect(r.eventos).toContain('pulo:auto');
     expect(r.eventos).toContain('pulo:obstaculo:tronco');
     expect(r.boteNoAr).toBe(false);
@@ -143,7 +151,7 @@ describe('pulo automático no obstáculo', () => {
     colisoresDe(m).definir('flora', [log]);
     const c = corpo(v2(4 * PX, 4.5 * PX));
     c.puloAuto = false;
-    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 5, log);
+    const r = andar(m, c, v2(18 * PX, 4.5 * PX), 5, log, true);
     expect(r.eventos).not.toContain('pulo:auto');
     expect(c.pos.x).toBeLessThan(10 * PX);
   });
@@ -153,11 +161,11 @@ describe('pulo automático no obstáculo', () => {
     const log = atravessado(0.3);
     colisoresDe(m).definir('flora', [log]);
     const bola = corpo(v2(4 * PX, 4.5 * PX), 0.5);
-    const r = andar(m, bola, v2(18 * PX, 4.5 * PX), 6, log);
+    const r = andar(m, bola, v2(18 * PX, 4.5 * PX), 6, log, true);
     expect(r.eventos).not.toContain('pulo:auto');
     expect(bola.pos.x).toBeLessThan(10 * PX);
     const filhote = corpo(v2(4 * PX, 4.5 * PX), 0.75);
-    const r2 = andar(m, filhote, v2(18 * PX, 4.5 * PX), 12, log);
+    const r2 = andar(m, filhote, v2(18 * PX, 4.5 * PX), 12, log, true);
     expect(r2.eventos).toContain('pulo:auto');
     expect(r2.passou).toBe(true);
   });
