@@ -11,7 +11,7 @@ const SEMENTES = [1, 7, 23, 42, 99, 314], DT = 1 / 60, q = { dt: DT } as Quadro;
 const v = (...n: number[]): { toArray(): number[] } => ({ toArray: () => n });
 /** O capim até `divisaX` (m) e a pedra dali em diante; chove `umidade`. */
 function jogoCom(semente: number, divisaX: number, umidade = { agora: 0 }) {
-  let animal: Animal = 'bola', corre = false, noAr = false, lidos = 0, pelo: Readonly<PeloTingido> | null = null;
+  let animal: Animal = 'bola', corre = false, barrada = false, noAr = false, lidos = 0, pelo: Readonly<PeloTingido> | null = null;
   const pos = { x: 0, y: 0 };
   const uniforms = Object.fromEntries(Object.entries({
     uGramaA: v(0.55, 0.64, 0.2), uGramaB: v(0.64, 0.71, 0.24), uGramaVariacao: 0.05, uGramaMatiz: 1, uGramaBaseTom: 0.56, uGramaBaseCor: v(0.43, 1.22, 0.45), uGramaPontaTom: 0.83,
@@ -31,11 +31,11 @@ function jogoCom(semente: number, divisaX: number, umidade = { agora: 0 }) {
   const s = criarCamuflagem(jogo as unknown as Jogo);
   const passar = (segundos: number, eventos: string[] = []): void => {
     for (let t = 0; t < segundos; t += DT) {
-      s.passo(q, { corpo: { animal, pos, correndo: () => corre, emDeslocamento: () => true, foraDoChao: () => noAr }, eventos } as unknown as FatosDoCorpo);
+      s.passo(q, { corpo: { animal, pos, correndo: () => corre, emDeslocamento: () => !barrada, foraDoChao: () => noAr }, eventos } as unknown as FatosDoCorpo);
       eventos = [];
     }
   };
-  return { s, pos, passar, copiar: () => passar(3, ['golpe:camufla']), pelo: () => pelo!, lidos: () => lidos, ser: (a: Animal) => { animal = a; }, correr: (c: boolean) => { corre = c; }, pular: (c: boolean) => { noAr = c; } };
+  return { s, pos, passar, copiar: () => passar(3, ['golpe:camufla']), pelo: () => pelo!, lidos: () => lidos, ser: (a: Animal) => { animal = a; }, correr: (c: boolean) => { corre = c; }, barrar: (c: boolean) => { barrada = c; }, pular: (c: boolean) => { noAr = c; } };
 }
 const D = medidasDe('bola').camuflagem!, SUA = medidasDe('bola').notoriedade;
 
@@ -77,6 +77,12 @@ describe('a camuflagem no jogo', () => {
       j.copiar();
       expect(j.s.notoriedade(), faz).toBe(SUA);
     }
+    // Correndo contra um obstáculo ela não sai do lugar: aí copia.
+    const parada = jogoCom(42, 50);
+    parada.correr(true);
+    parada.barrar(true);
+    parada.copiar();
+    expect(parada.s.testes.forca()).toBeGreaterThan(0.9);
     const j = jogoCom(42, 50);
     j.copiar();
     j.ser('lobo');
