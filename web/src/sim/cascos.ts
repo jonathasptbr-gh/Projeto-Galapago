@@ -4,6 +4,7 @@
  */
 import dados from '../../../dados/cascos.json';
 import type { Rgb } from './cor';
+import type { FundoDaAgua } from './cor_do_chao';
 import { clamp, clamp01 } from './rng';
 
 export type ChaoDoCasco = keyof typeof dados.chao;
@@ -35,6 +36,15 @@ export interface Casco {
   readonly id: number;
   /** De 1 a 0, conforme se desfaz. */
   forca: number;
+}
+
+/** O que há sob a pata quando a água cobre o chão: o da margem vira o fundo aos poucos. O lodo e a folha podre são lama; a areia e a terra das plantas, terra; o do rio e o de pedra, cascalho. */
+export function comFundo(s: SobOCasco, f: FundoDaAgua): SobOCasco {
+  const vira = (seco: number, fundo: number): number => seco + (fundo - seco) * f.quanto;
+  return {
+    lama: vira(s.lama, Math.min(1, f.lama + f.folhas)), laje: s.laje || f.laje > 0.5, rocha: vira(s.rocha, 0),
+    solta: vira(s.solta, clamp01(1 - f.lama - f.folhas - f.plantas - f.areia)), areia: vira(s.areia, 0), capim: s.capim && f.quanto < 0.5,
+  };
 }
 
 /** O chão que o casco abre; `null` na pedra e na rocha, que não guardam marca (regra do operador). */
@@ -162,16 +172,16 @@ export class Cascos {
     this.versao++;
   }
 
-  /** `s`: segundos do calendário; `chuva`: a de agora (0 a 1). */
-  passo(s: number, chuva: number): void {
+  /** `s`: segundos do calendário; `chuva`: a de agora (0 a 1), que não alcança a marca `submersa`. */
+  passo(s: number, chuva: number, submersa: (m: Casco) => boolean): void {
     if (!(s > 0) || !this.vivas.length) return;
-    const horas = (s / 3600) * (1 + dados.chuva * clamp01(chuva));
+    const seca = s / 3600, chove = seca * (1 + dados.chuva * clamp01(chuva));
     let n = 0;
     for (const m of this.vivas) {
-      m.forca *= 0.5 ** (horas / m.meiaVidaH);
+      m.forca *= 0.5 ** ((chove > seca && !submersa(m) ? chove : seca) / m.meiaVidaH);
       if (m.forca >= dados.some_abaixo) this.vivas[n++] = m;
     }
-    this.desbotou += horas;
+    this.desbotou += chove;
     if (n === this.vivas.length && this.desbotou < 0.1) return;
     this.vivas.length = n;
     this.desbotou = 0;

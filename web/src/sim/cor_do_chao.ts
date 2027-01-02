@@ -17,7 +17,11 @@ export const COR_TERRA_MOLHADA = '#5b4733';
 /** A rocha lavada, e a da fenda ou molhada. */
 export const COR_LAJE = '#a19f98', COR_LAJE_ESCURA = '#57565a';
 /** O cascalho e a areia da praia, e o fundo sob a água. */
-export const COR_PRAIA = '#b3a07a', COR_LEITO = '#9d9c8e';
+export const COR_PRAIA = '#b3a07a', COR_LEITO = '#9d9c8e', COR_LIMO = '#77784f';
+/** As duas cores (luz linear) de cada fundo de lago; a areia tem uma só. */
+export const COR_DO_FUNDO = {
+  folhas: [[0.09, 0.06, 0.03], [0.24, 0.17, 0.08]], plantas: [[0.42, 0.37, 0.22], [0.16, 0.2, 0.08]], pedra: [[0.3, 0.3, 0.26], [0.4, 0.38, 0.3]], areia: [[0.62, 0.53, 0.34], [0.62, 0.53, 0.34]],
+} as const satisfies Record<string, readonly [Rgb, Rgb]>;
 /** O chão de pedra da serra, quente e perto da terra: o cinza azulado, em mancha entre o capim, parecia água, e a tinta fria do gramado também. No escuro e no claro. */
 export const COR_DA_SERRA = ['#857f74', '#968c7c'] as const;
 
@@ -60,6 +64,10 @@ export interface LugarDoChao {
   agua: boolean;
 }
 
+/** O fundo da água num ponto, de 0 a 1: `quanto` dele já tomou o lugar do chão da margem, e o que há nele. O que sobra é o cascalho do rio. */
+export interface FundoDaAgua { readonly quanto: number; /** Lodo e brejo. */ readonly lama: number; readonly folhas: number; readonly plantas: number; readonly pedra: number; readonly areia: number; /** Rocha rachada, na margem também. */ readonly laje: number }
+export const SEM_FUNDO: FundoDaAgua = { quanto: 0, lama: 0, folhas: 0, plantas: 0, pedra: 0, areia: 0, laje: 0 };
+
 /** O capim da estação: os números que o desenho dele usa agora. */
 export interface CapimDeAgora {
   readonly a: Readonly<Rgb>;
@@ -79,7 +87,7 @@ export interface CapimDeAgora {
 
 const linear = (hex: string): Rgb => hexParaRgb01(hex).map(paraLinear) as Rgb;
 const terra = { campo: linear(TERRA.campo), mata: linear(TERRA.mata), fechada: linear(TERRA.fechada), rocha: linear(TERRA.rocha) };
-const MOLHADA = linear(COR_TERRA_MOLHADA), PRAIA = linear(COR_PRAIA), LEITO = linear(COR_LEITO), LAJE = linear(COR_LAJE), FENDA = linear(COR_LAJE_ESCURA);
+const MOLHADA = linear(COR_TERRA_MOLHADA), PRAIA = linear(COR_PRAIA), LEITO = linear(COR_LEITO), LIMO = linear(COR_LIMO), LAJE = linear(COR_LAJE), FENDA = linear(COR_LAJE_ESCURA);
 const SERRA = COR_DA_SERRA.map(linear) as [Rgb, Rgb];
 /** A folha caída e a cinza da queimada, na média do que se vê: cada uma tem muitas cores. */
 const FOLHA: readonly [Rgb, Rgb] = [linear('#8a5f33'), linear('#6d4a2a')], CINZA = linear('#231f1c');
@@ -110,6 +118,14 @@ function corNua(l: Readonly<LugarDoChao>, g: CapimDeAgora): Rgb {
   cor = misturarRgb(cor, PRAIA, l.areia);
   cor = misturarRgb(cor, MOLHADA, smoothstep(0.1, 0.7, l.lama));
   return vezes(vezes(cor, doMolhado(l.umidade, l.nua)), g.tinta);
+}
+
+/** A terra do fundo, sem a água por cima: a média do que `terreno_relevo_view` pinta ali. */
+export function corDoFundo(f: FundoDaAgua): Rgb {
+  const doLago = (['folhas', 'plantas', 'pedra', 'areia'] as const).map((n) => [f[n], misturarRgb(COR_DO_FUNDO[n][0], COR_DO_FUNDO[n][1], 0.5)] as const);
+  const cor = mul(misturarRgb(LEITO, LIMO, 0.1), 1 - Math.min(1, doLago.reduce((s, [q]) => s + q, 0)));
+  for (const [q, c] of doLago) for (let i = 0; i < 3; i++) cor[i] += q * c[i];
+  return misturarRgb(cor, misturarRgb(mul(MOLHADA, 0.65), mul(LIMO, 0.7), 0.15), f.lama * 0.75);
 }
 
 /** É o capim que se vê ali, e não a neve ou a cinza sobre ele? */

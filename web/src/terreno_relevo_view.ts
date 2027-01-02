@@ -40,7 +40,7 @@ import { blocosAosPoucos } from './sim/mapa/relevo';
 
 import { ALTO_DA_MONTANHA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
-import { COR_DA_SERRA, COR_LAJE, COR_LAJE_ESCURA, COR_LEITO, COR_PRAIA, COR_TERRA_MOLHADA } from './sim/cor_do_chao';
+import { COR_DA_SERRA, COR_LAJE, COR_LAJE_ESCURA, COR_DO_FUNDO, COR_LEITO, COR_LIMO, COR_PRAIA, COR_TERRA_MOLHADA } from './sim/cor_do_chao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
 import { coresDe } from './world_gen';
 import { COR_DA_TRILHA, LAMA_BEIRA_GLSL, NA_SERRA, NO_MONTE, NO_QUADRADO } from './relevo_view';
@@ -338,14 +338,15 @@ varying float vMargemLaje;
 varying float vChaoY;
 `;
 
+const duasCores = (f: keyof typeof COR_DO_FUNDO): string => COR_DO_FUNDO[f].map((c) => `vec3(${c.join(', ')})`).join(', ');
 /** O leito de cada fundo do lago, por cima do cascalho do rio. A laje rachada da pedra e a lama do lodo entram depois, com a laje e a várzea. */
 const LEITO_DO_FUNDO = `if (NO_QUADRADO(vFundoLago.x + vFundoLago.y + vFundoLago.z + vFundoLago.w) > 0.0) {
-          vec3 leitoFundo = mix(vec3(0.09, 0.06, 0.03), vec3(0.24, 0.17, 0.08), smoothstep(0.3, 0.7, rb1)) * (0.75 + 0.5 * seixo) * vFundoLago.x;
-          leitoFundo += mix(vec3(0.42, 0.37, 0.22), vec3(0.16, 0.2, 0.08), smoothstep(0.42, 0.62, rb1)) * (0.85 + 0.25 * seixo) * vFundoLago.y;
-          leitoFundo += mix(vec3(0.3, 0.3, 0.26), vec3(0.4, 0.38, 0.3), seixo) * vFundoLago.z;
+          vec3 leitoFundo = mix(${duasCores('folhas')}, smoothstep(0.3, 0.7, rb1)) * (0.75 + 0.5 * seixo) * vFundoLago.x;
+          leitoFundo += mix(${duasCores('plantas')}, smoothstep(0.42, 0.62, rb1)) * (0.85 + 0.25 * seixo) * vFundoLago.y;
+          leitoFundo += mix(${duasCores('pedra')}, seixo) * vFundoLago.z;
           // A areia faz ondas miúdas.
           float dunas = sin(vChaoXZ.x * 9.0 + vChaoXZ.y * 14.0 + 5.0 * rb1 + 3.0 * rb2);
-          leitoFundo += vec3(0.62, 0.53, 0.34) * (0.9 + 0.1 * smoothstep(-0.4, 0.6, dunas) + 0.12 * (rb1 - 0.5)) * vFundoLago.w;
+          leitoFundo += vec3(${COR_DO_FUNDO.areia[0].join(', ')}) * (0.9 + 0.1 * smoothstep(-0.4, 0.6, dunas) + 0.12 * (rb1 - 0.5)) * vFundoLago.w;
           corLeito = mix(corLeito, vec3(0.0), min(1.0, vFundoLago.x + vFundoLago.y + vFundoLago.z + vFundoLago.w)) + leitoFundo * luzBioma;
         }`;
 
@@ -818,7 +819,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     uTerraMolhada: { value: new THREE.Color(COR_TERRA_MOLHADA) },
     // Leito sob a água (A2): cascalho claro e limo.
     uLeito: { value: new THREE.Color(COR_LEITO) },
-    uLeitoLimo: { value: new THREE.Color('#77784f') },
+    uLeitoLimo: { value: new THREE.Color(COR_LIMO) },
     // Margem viva (A8b): praia de cascalho, barranco de terra exposta, musgo.
     uPraia: { value: new THREE.Color(COR_PRAIA) },
     uBarranco: { value: new THREE.Color('#5e3f29') },

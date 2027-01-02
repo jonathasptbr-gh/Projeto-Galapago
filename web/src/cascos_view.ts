@@ -134,7 +134,11 @@ export class CascosView {
     this.partes = { aOnde: parte(4), aChao: parte(4), aMede: parte(4), aCor: parte(4), aCorFim: parte(3), aSulco: parte(4) };
     for (const [n, a] of Object.entries(this.partes)) geo.setAttribute(n, a);
     geo.instanceCount = 0;
-    const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      // O alfa da cena diz à água o que é leito (`agua_fundura`): a marca do fundo o deixa como estava.
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    });
     mat.name = 'cascos';
     comSombraDeNuvens(mat, nuvens);
     encadearRemendo(mat, 'cascos', (s) => remendar(s, {

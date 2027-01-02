@@ -6,10 +6,12 @@ import { CascosView } from '../src/cascos_view';
 import { medidasDe } from '../src/sim/animal';
 import { LADO_CASCO, atlasDoCasco } from '../src/sim/casco_relevo';
 import { Rng } from '../src/sim/rng';
-import { Cascos, chaoDoCasco, fundoDoSulco, fundura, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
+import { SEM_FUNDO, corDoFundo, type FundoDaAgua } from '../src/sim/cor_do_chao';
+import { Cascos, chaoDoCasco, comFundo, fundoDoSulco, fundura, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
 const sob = (m: Partial<SobOCasco>): SobOCasco => ({ lama: 0, laje: false, rocha: 0, solta: 0, areia: 0, capim: false, ...m });
+const seca = (): boolean => false;
 const onde = { x: 0, y: 0, z: 0, rumo: 0, sobe: [0, 0] as const, cor: [0.3, 0.2, 0.1] as const };
 
 describe('o chão que guarda a marca', () => {
@@ -18,6 +20,20 @@ describe('o chão que guarda a marca', () => {
       expect(chaoDoCasco(sob({ laje: true, ...por }))).toBeNull();
       expect(chaoDoCasco(sob({ rocha: 1, ...por }))).toBeNull();
     }
+  });
+  it('debaixo d\'água, o do fundo: lama no lodo e na folha, terra na areia e nas plantas, cascalho no rio e no de pedra, nada na rocha', () => {
+    const fundo = (m: Partial<FundoDaAgua>): FundoDaAgua => ({ ...SEM_FUNDO, quanto: 1, ...m });
+    // O que há em volta, na margem, não conta lá dentro.
+    for (const margem of [{}, { capim: true }, { rocha: 1 }, { areia: 1 }, { solta: 1 }, { lama: 1 }].map(sob)) {
+      const abre = (m: Partial<FundoDaAgua>) => chaoDoCasco(comFundo(margem, fundo(m)));
+      expect([abre({ lama: 1 }), abre({ folhas: 1 }), abre({ areia: 1 }), abre({ plantas: 1 }), abre({}), abre({ pedra: 1 }), abre({ laje: 1, lama: 1 })]).toEqual(['lama', 'lama', 'terra', 'terra', 'cascalho', 'cascalho', null]);
+      expect(comFundo(margem, SEM_FUNDO)).toEqual(margem);
+    }
+    expect(chaoDoCasco(comFundo(sob({ laje: true }), fundo({ lama: 1 })))).toBeNull();
+    const claro = (m: Partial<FundoDaAgua>): number => corDoFundo(fundo(m)).reduce((s, c) => s + c, 0);
+    expect(claro({ lama: 1 })).toBeLessThan(claro({}));
+    expect(claro({ folhas: 1 })).toBeLessThan(claro({ plantas: 1 }));
+    expect(claro({ plantas: 1 })).toBeLessThan(claro({ areia: 1 }));
   });
   it('mais fundo na lama que na terra, e mais na terra que no cascalho', () => {
     const f = (m: Partial<SobOCasco>): number => fundura(bisao, peso, chaoDoCasco(sob(m))!, 'corre').fundo;
@@ -51,22 +67,24 @@ describe('a vida da marca', () => {
     const c = new Cascos();
     c.marcar(bisao, peso, 'terra', 'anda', onde);
     c.marcar(bisao, peso, 'terra', 'corre', onde);
-    while (c.lista.length > 1) c.passo(360, 0);
+    while (c.lista.length > 1) c.passo(360, 0, seca);
     expect(c.lista[0].leve).toBe(false);
   });
   it('cai à metade na hora dela, e some bem antes na chuva', () => {
-    const horas = (chuva: number): number => {
+    const horas = (chuva: number, naAgua = seca): number => {
       const c = new Cascos();
       c.marcar(bisao, peso, 'terra', 'corre', onde);
       let h = 0;
-      while (c.lista.length && h < 999) { c.passo(360, chuva); h += 0.1; }
+      while (c.lista.length && h < 999) { c.passo(360, chuva, naAgua); h += 0.1; }
       return h;
     };
     const c = new Cascos();
     c.marcar(bisao, peso, 'terra', 'corre', onde);
-    c.passo(dados.chao.terra.dura_h * 3600, 0);
+    c.passo(dados.chao.terra.dura_h * 3600, 0, seca);
     expect(c.lista[0].forca).toBeCloseTo(0.5, 5);
     expect(horas(1)).toBeLessThan(horas(0) / 5);
+    // Debaixo d'água a chuva não a alcança: dura o de sempre.
+    expect(horas(1, () => true)).toBe(horas(0));
   });
 });
 
@@ -122,7 +140,7 @@ describe('o sulco da pata travada', () => {
       const de = 0.06 * Math.sin(vez * 2.4);
       for (let x = 0; x <= 0.4; x += 0.05) c.deslizar(bisao, peso, 0, 'terra', 1, em(de - x, 0.04 * Math.cos(vez)));
       c.soltar(0);
-      c.passo(600, 0);
+      c.passo(600, 0, seca);
     }
     expect(c.lista.length).toBeLessThanOrEqual(2);
     expect(c.lista[0].longo).toBeLessThan(0.6);
@@ -196,6 +214,8 @@ describe('na tela', () => {
     for (let x = 0; x < 1.01; x += 0.1) c.deslizar(bisao, peso, 0, 'terra', 1, { ...onde, x: 5 + x });
     v.ver(c.lista, c.versao);
     expect(v.malha.visible).toBe(false);
+    // O alfa da cena, em que a água lê o que é leito, fica como estava.
+    expect(v.malha.material).toMatchObject({ blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     for (let n = 0; n < 2000 && !v.malha.visible; n++) v.ver(c.lista, c.versao);
     const g = (v.malha as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, [x, , z] = g.getAttribute('aOnde').array, [meiaL] = g.getAttribute('aMede').array, lado = bisao.largo_m;
     expect(g.instanceCount).toBe(1);

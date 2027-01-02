@@ -39,9 +39,9 @@ Arquivos: `sim/cascos.ts`, `sim/casco_relevo.ts`, `sistemas/cascos.ts`, `cascos_
 Dados: `cascos.json`
 
 - **Cada pata que pousa** deixa um buraco do tamanho do `casco` (`corpos.json`), fundo pelo peso e pelo chão: leve andando, mais fundo correndo ou freando e mais ainda empurrando (`jeitos`, operador).
-- **Na pedra e no chão de rocha, nenhum** (operador), nem encostado (`chaoDoCasco`, `QUINA_M`); sob neve ou água também não.
+- **Na pedra e no chão de rocha, nenhum** (operador), nem encostado (`chaoDoCasco`); sob neve também não. **No fundo da água, o do que se vê lá** (operador; `comFundo`): lama no lodo e na folha, terra na areia e nas plantas, cascalho no rio.
 - **Sulco, só da pata que desliza** (operador): quem a faz deslizar avisa `cascos.deslizar` ([`Deslize`](../../web/src/sim/cascos.ts)) a cada quadro, na derrapagem e na frenagem. Derrapando no lugar, ela torna ao mesmo. Ainda ninguém avisa: falta a [tração](../conceito/combate.md#o-bisão-é-pesado-decidido-pelo-operador).
-- **O chão não muda:** um quadrado por marca, numa chamada, e o relevo sai no fragmento. Some com as horas, antes na chuva. Cabem `max`, e à parte `leves` de quem anda. **A grama fica inteira** (operador): o cartão dela passa de 1 m, e tirar só o que nasce no buraco já abre falha.
+- **O chão não muda:** um quadrado por marca, numa chamada, e o relevo sai no fragmento. Some com as horas, antes na chuva (submerso, não). Cabem `max`, e à parte `leves` de quem anda. **A grama fica inteira** (operador): o cartão dela passa de 1 m, e tirar o que nasce no buraco abre falha.
 
 **Conferir:** testes `cascos` e `sistema_cascos`.
 

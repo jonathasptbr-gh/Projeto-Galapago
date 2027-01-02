@@ -485,7 +485,7 @@ export interface FaceDosCascos {
    * depois do último aviso; enquanto isso, os pousos da marcha não deixam buraco.
    */
   deslizar(d: Deslize): void;
-  readonly testes: { /** As marcas no chão agora, da mais velha à mais nova. */ vivas(): readonly Casco[]; /** Que chão o casco encontra ali (m); `null` na água. */ chao(x: number, z: number): ChaoDoCasco | null; /** O que há sob o casco ali. */ sob(x: number, z: number): SobOCasco | null };
+  readonly testes: { /** As marcas no chão agora, da mais velha à mais nova. */ vivas(): readonly Casco[]; /** Que chão o casco encontra ali (m), no fundo da água também; `null` na pedra. */ chao(x: number, z: number): ChaoDoCasco | null; /** O que há sob o casco ali. */ sob(x: number, z: number): SobOCasco | null };
 }
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
