@@ -25,7 +25,7 @@ const GRAU = Math.PI / 180;
 const V = DADOS.garca.medidas.voo, DT = 1 / 60;
 const pede = (p: Partial<PedidoDeVoo> = {}): PedidoDeVoo => ({ falta: null, dirigida: false, paraPouso: false, traco: null, corre: false, vel: 3.4, vento: 0, livre: true, pousa: () => true, chao: 0, fim: () => 0, medio: () => 0, relevo: () => plano(0), ...p });
 /** O chão liso nesta altitude, com isto de alto logo à frente. */
-const plano = (chao: number, topo = chao): Relevo => { const minima = Math.max(chao + V.cruza_m[0], topo + 0.25); return { minima, sobe: -9, topo, rente: chao + V.rasante.rente_m, segue: -9 }; };
+const plano = (chao: number, topo = chao): Relevo => { const minima = Math.max(chao + V.cruza_m[0], topo + 0.25); return { minima, sobe: -9, topo, rente: chao + V.rasante.rente_m, segue: -9, copa: false }; };
 const por = (v: Voo, s: number, p: PedidoDeVoo): void => { for (let t = 0; t < s; t += DT) { v.passo(DT, V, p); v.velocidade(DT, p.vel, p.falta); } };
 
 const D = DADOS.garca, nova = (): AtorDeForma => new AtorDeForma('garca', GARCA, D);

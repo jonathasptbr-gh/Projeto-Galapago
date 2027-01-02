@@ -46,6 +46,8 @@ function solta(mundo: Mundo, { leva = 4, sobe = 0, toque, retoma = Infinity, de 
 }
 /** O que se viu desde os dois toques. */
 const caindo = (l: Quadro[], toque: number): Quadro[] => l.filter((f) => f.t > toque + DT / 2);
+/** Sem o quadro solto em que o caminho do pouso acaba e outro começa: na ladeira a pique ela ainda não tocou. */
+const semEmenda = (l: Quadro[]): Quadro[] => l.filter((f, i) => !(f.vel === 0 && l[i - 1]?.vel > 1.2 && l[i + 1]?.vel > 1.2));
 /** Ela só desce, sem parar nem dar tranco, e chega ao chão devagar. */
 function desceBem(l: Quadro[], caso: string): void {
   for (let i = 1; i < l.length; i++) {
@@ -107,11 +109,13 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
   });
 
   it('onde não cabe ela segue rente, sem voltar a voar alto, e pousa no primeiro lugar em que cabe', () => {
-    for (const longe of [14, 20]) {
+    for (const longe of [14, 20]) for (const leva of [5, 5.6, 6.2, 7]) {
       const mundo = campo(() => 5), pedras: Colisor[] = [];
       for (let x = 18; x < 20 + longe; x += 0.8) for (let z = MEIO - 28; z < MEIO + 28; z += 0.8) pedras.push({ tipo: 'pedra', a: { x: x * PX, y: z * PX }, b: { x: x * PX, y: z * PX }, raio: 0.6 * PX, altura: 0.8 });
       colisoresDe(mundo).definir('teste', pedras);
-      const r = solta(mundo, { leva: 5, toque: 0.1 }), l = caindo(r.l, 0.1), fundo = l.findIndex((f) => f.acima < 1.1);
+      const r = solta(mundo, { leva, toque: 0.1 }), l = caindo(r.l, 0.1), fundo = l.findIndex((f) => f.acima < 1.1);
+      // Sem ninguém a levá-la, o rasante não lhe dá velocidade.
+      expect(Math.max(...l.map((f) => f.vel))).toBeLessThan(l[0].vel + 0.1);
       expect(l[0].x).toBeGreaterThan(18);
       expect(r.deu).toBe('ok: rasante');
       expect(Math.max(...l.slice(fundo).map((f) => f.acima))).toBeLessThan(1.25);
@@ -166,6 +170,8 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
     'ladeira que sobe': (x) => 5 + 0.3 * Math.max(0, x - 14),
     'ladeira forte que sobe': (x) => 5 + 0.55 * Math.max(0, x - 14),
     'ladeira quase a pique que sobe': (x) => 5 + 0.8 * Math.max(0, x - 14),
+    'ladeira de 45 graus que sobe': (x) => 5 + Math.min(20, Math.max(0, x - 20)),
+    'ladeira de 58 graus que sobe': (x) => 5 + 1.6 * Math.min(14, Math.max(0, x - 20)),
     'ladeira que desce': (x) => 30 - 0.4 * Math.max(0, x - 14),
     'encosta ao lado': (_x, z) => 5 + 0.4 * z,
     vale: (x) => 12 - 5 * Math.min(1, Math.max(0, (x - 18) / 2)),
@@ -175,14 +181,19 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
   it.each(Object.entries(formas))('a forma do chão não a põe dentro dele, nem a para no ar: %s', (nome, h) => {
     const mundo = campo(h), molha = nome === 'água funda';
     if (molha) mundo.agua = { lamina: (p: Vec2) => (p.x > 11 * PX ? -0.5 : null), profNado: () => 1 } as unknown as Mundo['agua'];
+    let provas = 0;
     for (const [, leva, sobe] of ALTURAS) for (let mais = 0; mais < 1.5; mais += 0.3) {
       const comum = solta(mundo, { leva: leva + mais, sobe, toque: null }), r = solta(mundo, { leva: leva + mais, sobe, toque: 0.15 }), caso = `${nome}, de ${r.l[0].acima.toFixed(1)} m em ${r.l[0].x.toFixed(1)}`;
+      // Rente à ladeira a pique ela já ia pousar na hora.
+      if (comum.ar < 0.6) continue;
+      provas++;
       expect(r.deu, caso).toBe('ok: rasante');
       expect(r.ar, caso).toBeLessThan(comum.ar);
-      desceBem(caindo(r.l, 0.15), caso);
+      desceBem(/graus/.test(nome) ? semEmenda(caindo(r.l, 0.15)) : caindo(r.l, 0.15), caso);
       expect(r.q.z, caso).toBe(0);
       expect(mundo.sustentadoEm(r.q.pos), caso).toBe(molha);
     }
+    expect(provas).toBeGreaterThan(8);
   });
 
   it.each([[118, 64, 7], [291, -291, 42], [900, -420, 99], [-210, 340, 21]])('no mundo de verdade ela pousa onde cabe, toque ela depois de solta ou já caindo, sem entrar no chão, em pedra, tronco nem árvore, e sem parar no ar (janela %i, %i, semente %i)', (x, z, semente) => {

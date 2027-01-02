@@ -25,8 +25,8 @@ export interface DadosDoVoo {
   readonly vento: readonly number[];
 }
 
-/** O relevo à frente: a menor altitude (m) em que ela passa pelo que está perto, a que velocidade (m/s) tem de subir para passar pelo que vem, e o mais alto do que está logo ali (m). Para o rasante: a altitude mais baixa a que ele já pode ir (m), e a que velocidade (m/s) tem de subir já para passar pelo íngreme que vem. */
-export interface Relevo { readonly minima: number; readonly sobe: number; readonly topo: number; readonly rente: number; readonly segue: number }
+/** O relevo à frente: a menor altitude (m) em que ela passa pelo que está perto, a que velocidade (m/s) tem de subir para passar pelo que vem, e o mais alto do que está logo ali (m). Para o rasante: a altitude mais baixa a que ele já pode ir (m), e a que velocidade (m/s) tem de subir já para passar pelo íngreme que vem; e se há copa de árvore logo ali, embaixo dela. */
+export interface Relevo { readonly minima: number; readonly sobe: number; readonly topo: number; readonly rente: number; readonly segue: number; readonly copa: boolean }
 
 /** O que o corpo pede agora. */
 export interface PedidoDeVoo {
@@ -294,7 +294,7 @@ export class Voo {
     this.solta = pode && !p.dirigida && (p.falta === null || p.paraPouso);
     this.encurtou = false;
     // O rasante já é a descida: caindo num caminho, ela não precisa da diagonal.
-    const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
+    const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && !this.pousaCaindo && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
     if (this.voando) this.mostra = alturaNaVista(this.altitude, p.chao, p.medio, this.d);
@@ -408,9 +408,11 @@ export class Voo {
     this.embalo = Math.max(0, this.embalo - (this.d!.rasante.ganha_m_s * dt) / PASSA_NO_POUSO_S);
     this.ritmo = Math.max(Math.min(vel, Math.sqrt(TOCA_VEL ** 2 + 2 * FREIA_CAINDO * Math.max(0, o.resta - TOCA_M))), vel - 2 * GANHA * dt);
     // Em cima da copa ela ainda não desce: a árvore não entra no que `pousa` vê.
-    const relevo = p.relevo(), toca = (o.resta < CHEGANDO_M || p.vel < PARADA) && relevo.topo <= p.chao + this.d!.cruza_m[0] && p.pousa();
+    const relevo = p.relevo(), toca = (o.resta < CHEGANDO_M || p.vel < PARADA) && !relevo.copa && p.pousa();
+    // Na ladeira a pique o chão já a encostou, e a queda deste passo a ergueria dele.
+    const encostou = this.acima < TOCOU_M;
     this.cair(dt, this.d!, relevo, toca);
-    if (toca && this.acima < TOCOU_M) this.tocou();
+    if (toca && (encostou || this.acima < TOCOU_M)) this.tocou();
   }
 
   private tocou(): void {

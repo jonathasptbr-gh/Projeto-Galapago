@@ -3448,7 +3448,7 @@ export class Corpo {
   private _relevoAdiante(mundo: Mundo): Relevo {
     const px = mundo.celulaPx, real = this._mundoReal ?? mundo, { altitude: y } = this._voo, { cruza_m: [baixa], rasante: { rente_m } } = medidasDe(this.animal).voo ?? { cruza_m: [RENTE_M], rasante: { rente_m: RENTE_M } }, vel = Math.max(this._vel / px, 1);
     const perto = Math.min(RENTE_SOBE_MAX, RENTE_SOBE / vel), rota = this.emRota(), falta = rota ? (this.totalRota - this.rotaT) / px : Infinity, ate = Math.min(falta, Math.max(VE_MINIMO_M, vel * VE_ADIANTE_S));
-    let minima = -Infinity, sobe = -Infinity, topo = -Infinity, rente = -Infinity, segue = -Infinity, aqui = 0, atras = 0, degrau = false, antes = this.pos;
+    let minima = -Infinity, sobe = -Infinity, topo = -Infinity, rente = -Infinity, segue = -Infinity, aqui = 0, atras = 0, degrau = false, copa = false, antes = this.pos;
     for (let m = 0; m <= ate; m += VE_CADA_M) {
       const p = rota && m > VE_ALI_M ? this._pontoEmRota(this.rotaT + m * px) : add(this.pos, mul(this.olhar, m * px)), chao = this._altitudeDoApoio(mundo, p);
       // O paredão a barra: o que há além dele não é caminho.
@@ -3466,6 +3466,7 @@ export class Corpo {
         // A árvore ela não sobe para passar: só não afunda na que já está embaixo.
         if (c.tipo === 'arvore' ? alto > y + FOLGA_M : c.altura > this._voo.alcanca) continue;
         solido = Math.max(solido, alto);
+        copa ||= c.tipo === 'arvore' && m <= VE_ALI_M;
         // Sobre a copa não há descer antes: abaixo dela, a árvore a barra.
         if (c.tipo === 'arvore' && m < vel * VE_CAINDO_S) rente = Math.max(rente, alto + FOLGA_M);
       }
@@ -3477,7 +3478,7 @@ export class Corpo {
       if (m <= VE_ALI_M) topo = Math.max(topo, solido);
       if (m > 0) sobe = Math.max(sobe, ((quer - y) * vel) / m);
     }
-    return { minima, sobe, topo, rente, segue };
+    return { minima, sobe, topo, rente, segue, copa };
   }
 
   /**
