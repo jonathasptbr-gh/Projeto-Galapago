@@ -2,7 +2,15 @@
 
 Código no ramo `claude/garca-altura`. Filmado no jogo, na semente 42, em pé (390 × 844), com o dedo do joystick (círculo da esquerda) e o segundo dedo, que segura para subir e toca duas vezes para o rasante. Em todos, **antes** à esquerda e **depois** à direita, no mesmo instante e com os mesmos dedos.
 
-Duas forças, para escolher:
+**A ESCOLHIDA (vídeos 7, 8 e 9):** 60% maior na câmera comum, até 40% de perto (a asa não sai da tela), e a tela mostra 5% mais mapa.
+
+| arquivo | o que mostra |
+|---|---|
+| `7-subir-escolhida.mp4` | câmera comum: decola, sobe ao teto, fica, solta e plana de volta |
+| `8-rasante-escolhida.mp4` | câmera comum: já no teto, o rasante até o chão e a volta |
+| `9-perto-escolhida.mp4` | com a câmera perto: decola, sobe ao teto, fica, solta e plana |
+
+Antes da escolha, as duas forças mostradas (vídeos 1 a 6):
 
 - **pedida (40 + 15):** no teto, a garça aparece 40% maior, e a tela mostra 15% mais mapa;
 - **forte (60 + 25):** 60% maior, e 25% mais mapa.
