@@ -32,7 +32,7 @@ function palco(it0: CaidaDoPlano, t: number, lado: number, longe: number) {
     px: (x: number, z: number) => v2(x * PX, z * PX), cena: (p: Vec2, s = { x: 0, z: 0 }) => Object.assign(s, { x: p.x / PX, z: p.y / PX }),
   };
   const jogo = {
-    palco: new THREE.Scene(), chao, janela: { mundo: m.mundo }, corte: { dePe: (a: unknown) => a }, fauna: { alvos: () => {} },
+    palco: new THREE.Scene(), chao, janela: { mundo: m.mundo }, corte: { dePe: (a: unknown) => a, deitados: () => [] }, fauna: { alvos: () => {} },
     criatura: { corpo, sobra: () => 0, medidas: () => ({ meio_m: 0.5 }), ator: () => ({ adiante: () => ADIANTE }) },
     cena: {
       troncos: () => [it0], colisoresCorpo: () => colisoresDaFlora([it0]), vegetacao: { arvores: [] }, porLevados: () => {},

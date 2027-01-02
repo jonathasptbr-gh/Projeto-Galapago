@@ -20,7 +20,7 @@ const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 /** Deitada, ela amassa o mato: a largura dele, em partes da do lobo de pé, e quanto cresce por metro dela; e onde, em partes do comprimento, do meio à frente. */
 const NINHO = 1.2, NINHO_POR_METRO = 3, AO_LONGO = [-0.36, -0.12, 0.12, 0.36] as const;
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha' | 'clima' | 'corte' | 'troncos'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** O desenho de cada animal nasce uma vez e fica na cena, à vista só o de agora. */
@@ -62,6 +62,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     antes.y = pos.y;
   }
 
+  const baixo = (x: number, z: number): number => corpo!.sobreOBaixo(jogo.chao.px(x, z), jogo.janela.mundo);
+
   return {
     mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'relê a cada uso' },
     rebase(dx: number, dz: number): void {
@@ -92,6 +94,17 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
           return agua > 1 ? Math.min(1, chao) * agua : chao * (correndo() ? 1 : agua);
         },
       };
+      const { px, cena } = jogo.chao, emPx = (p: Ponto): Vec2 => px(p.x, p.z);
+      novo.forca.mundo = {
+        arvore: (p) => jogo.corte.tronco(cena(p)),
+        derrubar: (p, rumo) => jogo.corte.derrubar(cena(p), rumo.x, rumo.y),
+        solto: (p) => jogo.troncos.solto(cena(p)),
+        versao: () => jogo.troncos.versaoDosSoltos(),
+        empurrar: (quem, de, ate, rumo, corre, dt, salvo) => {
+          const la = cena(ate), vai = jogo.troncos.empurrar(quem, cena(de), la, { x: rumo.x, z: rumo.y }, corre, dt, salvo && cena(salvo));
+          return vai === la ? ate : emPx(vai);
+        },
+      };
       corpo = novo;
       return novo;
     },
@@ -113,7 +126,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       };
     },
     vista({ dt }: Quadro): VistaDela {
-      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo) });
+      const vista = desenho.quadro({ dt, corpo: pronto(corpo, 'criatura'), ator: atorDela(), chao: jogo.chao, fracao: sobra / PASSO_S, dorme, surge, naLamina: correSobreAgua() || corpo!.voando(), folga: () => corpo!.folga(jogo.janela.mundo), ...(medidasDe(corpo!.animal).sobe_no_baixo ? { baixo } : {}) });
       surge = false;
       if (vista.andou) jogo.medicao.andou(Math.hypot(vista.andou.x, vista.andou.z));
       marcarAntes();

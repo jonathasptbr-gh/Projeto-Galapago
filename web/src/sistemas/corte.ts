@@ -13,9 +13,9 @@ import type { Baque, Barreira, Vao } from '../sim/baque';
 import { formasDeCaidas, type FormaCaida } from '../sim/caidas';
 import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contato';
 import {
-  Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, girarNaQueda, itensDaCortada, quandoGira, tocoCortado, troncoCortado, type Golpe, type Queda,
+  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, girarNaQueda, itensDaCortada, quandoGira, tocoCortado, troncoCortado, type CaidaDoPlano, type Golpe, type Queda,
 } from '../sim/corte';
-import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
+import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe, type ItemFlora } from '../sim/flora_plano';
 import { tetosDoEntalhe, type Entalhe } from '../sim/entalhe';
 import { folhaNaCopa, folhagemDaArvore } from '../sim/folhas_especie';
 import { fracaoDoAno } from '../sim/frutos';
@@ -29,8 +29,11 @@ const GOLPE = { de: 0.3, meia: 0.4, forca: 1 } as const;
 /** Até onde (m) vai o do teste; e quanto o do bote passa do pouso, para pegar o tronco diante do qual o voo para. */
 const TESTE_ATE = 3.2, ALEM_DO_POUSO = 0.5;
 
+/** A que o corpo de alguém leva: cai de uma vez, já inclinada disto (rad), neste ritmo, para o lado em que está dele, a isto (rad) do rumo. */
+const LEVADA = { de: 0.1, ritmo: 2.2, lado: 0.7 } as const;
+
 /** Uma que tomba: nos primeiros quadros as malhas dela se fazem, e a de pé ainda aparece. */
-interface Tombando extends Cortada { /** Os golpes que levou, com o último. */ golpes: readonly Entalhe[]; faltam: number; tombo: Tombo | null; t: number; /** A linha do tronco, como ele vai ficar. */ forma: FormaCaida; /** O que a copa tem de folha, se o fogo não a levou. */ copa: { folhagem: number; folhas: number } | null; /** Como balança depois da batida. */ balanco: Balanco }
+interface Tombando extends Cortada { /** Quantas vezes mais depressa que só pelo peso. */ ritmo: number; /** Os golpes que levou, com o último. */ golpes: readonly Entalhe[]; faltam: number; tombo: Tombo | null; t: number; /** A linha do tronco, como ele vai ficar. */ forma: FormaCaida; /** O que a copa tem de folha, se o fogo não a levou. */ copa: { folhagem: number; folhas: number } | null; /** Como balança depois da batida. */ balanco: Balanco }
 /** O giro (rad) em que o tronco ainda está alto para todos, e em quanto tempo (s) sai de cima dele quem pousou ali. */
 const PERTO_DO_CHAO = 0.3, SAI_DEPOIS_S = 0.1;
 /** Até onde (m), do tronco que desce, se olha o que barra quem sai. */
@@ -41,7 +44,7 @@ const SUSTOS = [0.25, 0.65, 1] as const;
 export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'chao' | 'criatura' | 'vento' | 'fogo' | 'fauna' | 'tempo'>) {
   const cortes = new Cortes(), vista = criarCorteView(jogo.palco);
   let lido = false;
-  const fila: { a: ArvoreMapa; g: Golpe }[] = [];
+  const fila: { a: ArvoreMapa; g: Golpe; ritmo?: number }[] = [];
   let tombando: Tombando[] = [];
   /** As que já bateram e ainda balançam (`t` desde a batida): no contato estão deitadas; no desenho, com a malha própria. */
   let assentando: Tombando[] = [];
@@ -52,6 +55,12 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
   const posto = { mundo: null as unknown, arvores: null as unknown, versao: -1, sujo: false, mudou: false, desenho: [null] as (Queda | null)[], contato: [null] as (Queda | null)[] };
   /** O tronco e o toco das que estão no chão, para o contato e a água. */
   let deitados: Omit<Parameters<typeof jogo.cena.porCortadas>[0], 'rocado'> = { formas: [], colisores: [], naAgua: [] };
+  /** Os troncos das que já assentaram, e de que cada um é. */
+  let noChao: CaidaDoPlano[] = [];
+  const cortadaDe = new WeakMap<CaidaDoPlano, Cortada>();
+  /** O tronco das árvores de pé, por célula, enquanto a janela e o chão forem os mesmos. */
+  const troncos = new Map<string, { raio: number; altura: number } | null>();
+  let porCelula: { arvores: unknown; de: Map<string, ArvoreMapa> } = { arvores: null, de: new Map() };
   const desenho = { versao: 0, derrubadas: new Set<string>(), entalhadas: new Set<string>(), mato: cortes.matoCortadoEm() };
   /** A última resposta de `dePe` por lista: quem pergunta a cada quadro compara a identidade. */
   const respostas = new WeakMap<object, { n: number; versao: number; lista: readonly Ponto[] }>();
@@ -70,6 +79,14 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     respostas.set(arvores, { n: arvores.length, versao, lista });
     return lista;
   }
+  function arvoreEm({ x, z }: Ponto): ArvoreMapa | undefined {
+    const { arvores } = jogo.cena.vegetacao;
+    if (porCelula.arvores !== arvores) {
+      porCelula = { arvores, de: new Map(arvores.map((a) => [chaveDe(a.x, a.z), a])) };
+      troncos.clear();
+    }
+    return porCelula.de.get(chaveDe(x, z));
+  }
   const montar: Parameters<typeof vista.deitadas>[2] = (itens) => jogo.cena.montarFlora(itens);
   const raioEmPe = (a: ArvoreMapa): number => raioDoTroncoEmPe(a.porte, CONTATO_DADOS.raio_arvore_m);
 
@@ -81,14 +98,14 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
   const deitado = ({ queda, desenho: d }: Cortada) => troncoCortado(queda, d.tronco, copaCaidaDoTronco(assetFloraAtual()!, d.tronco) ?? undefined);
 
   /** O tronco que desce, para quem está embaixo; `atraso`: ele já pousou, e quem volta do ar sai em mais ou menos isto (s). */
-  function vaoDe({ queda, forma, t }: Tombando, dt: number, atraso?: number): Vao {
+  function vaoDe({ queda, forma, t, ritmo }: Tombando, dt: number, atraso?: number): Vao {
     const { x0, z0, x1, z1, raio } = forma, { mundo } = jogo.janela, perto = (x: number, z: number, r: number): boolean => distAoSegmento(x, z, x0, z0, x1, z1) < r + EM_VOLTA;
     const L = Math.hypot(x1 - x0, z1 - z0) || 1, ex = (x1 - x0) / L, ez = (z1 - z0) / L;
     const tronco = (f: FormaCaida): Barreira => ({ ax: f.x0, az: f.z0, bx: f.x1, bz: f.z1, raio: f.raio, altura: f.altura });
     return {
       faixa: { x: x0, z: z0, x1, z1, raio }, dt,
       // O chão dali, a ponte ou a laje o deixam mais perto do tronco, ou mais longe, que o chão do pé.
-      falta: (s, alto) => atraso ?? quandoGira(queda, Math.atan2(s, alto + jogo.chao.doCorpo(x0 + ex * s, z0 + ez * s, 0) - queda.y)) - t,
+      falta: (s, alto) => atraso ?? (quandoGira(queda, Math.atan2(s, alto + jogo.chao.doCorpo(x0 + ex * s, z0 + ez * s, 0) - queda.y)) - t) / ritmo,
       barra: [
         ...jogo.cena.colisoresCorpo().filter((c) => c.tipo !== 'travessia' && perto((c.ax + c.bx) / 2, (c.az + c.bz) / 2, c.raio + Math.hypot(c.bx - c.ax, c.bz - c.az) / 2)),
         ...dePe(jogo.cena.vegetacao.arvores).filter((a) => perto(a.x, a.z, 1)).map((a) => ({ ax: a.x, az: a.z, bx: a.x, bz: a.z, raio: raioEmPe(a), altura: Infinity })),
@@ -110,8 +127,8 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     for (const k of SUSTOS) jogo.fauna.abalar('baque', x0 + (x1 - x0) * k, z0 + (z1 - z0) * k);
   }
 
-  /** Um golpe numa árvore: `true` se ela caiu. */
-  function bater(a: ArvoreMapa, g: Golpe): boolean {
+  /** Um golpe numa árvore: `true` se ela caiu. `ritmo`: levada por um corpo, e não só pelo peso. */
+  function bater(a: ArvoreMapa, g: Golpe, ritmo = 1): boolean {
     const asset = assetFloraAtual(), { leito } = jogo.chao, viva = asset && troncoDePe(asset, a, jogo.janela.mapa.semente, leito, alturaDoCorte);
     if (!viva || daqui().caiu(a.x, a.z)) return false;
     const perto = jogo.cena.vegetacao.arvores.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) < 2 * viva.altura).map((o) => ({ x: o.x, z: o.z, raio: raioEmPe(o) }));
@@ -124,7 +141,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     const c = cortada(a, queda);
     if (c) {
       const [forma] = formasDeCaidas([deitado(c)]), folhagem = folhagemDaArvore(a);
-      tombando.push({ ...c, golpes, tetos: tetosDoEntalhe(golpes, viva.raio, a.giro, medidaCortada(asset, c.desenho.tronco)!.discos, true), faltam: 2, tombo: null, t: 0, forma, balanco: balancoDe(queda, cortes.embaixo(queda, emVolta)), copa: queda.queimada ? null : { folhagem: folhagem.indice, folhas: folhaNaCopa(folhagem, a.porte ?? 1, fracaoDoAno(jogo.tempo.estado())) } });
+      tombando.push({ ...c, ritmo, golpes, tetos: tetosDoEntalhe(golpes, viva.raio, a.giro, medidaCortada(asset, c.desenho.tronco)!.discos, true), faltam: 2, tombo: null, t: ritmo > 1 ? quandoGira(queda, LEVADA.de) : 0, forma, balanco: balancoDe(queda, cortes.embaixo(queda, emVolta)), copa: queda.queimada ? null : { folhagem: folhagem.indice, folhas: folhaNaCopa(folhagem, a.porte ?? 1, fracaoDoAno(jogo.tempo.estado())) } });
     }
     jogo.chao.tirarArvores([a]);
     jogo.fogo.derrubou(a);
@@ -149,7 +166,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
   function tombar(dt: number, prepara: boolean): void {
     for (const c of tombando) {
       if (c.tombo) {
-        c.t += dt;
+        c.t += dt * c.ritmo;
         const caminho = girarNaQueda(c.queda, c.t);
         c.tombo.por(caminho);
         // Antes disso ninguém está ao alcance dele, nem rente ao pé.
@@ -173,7 +190,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       } else {
         const asset = assetFloraAtual()!;
         c.tombo = vista.tombar(c, medidaCortada(asset, c.desenho.tronco)!, montar);
-        c.tombo?.por(girarNaQueda(c.queda, 0));
+        c.tombo?.por(girarNaQueda(c.queda, c.t));
         if (!c.tombo) tombando = tombando.filter((o) => o !== c);
         posto.sujo = true;
         return;
@@ -201,9 +218,11 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       if (!c) continue;
       if (assenta) balancam.add(assenta);
       desenho.derrubadas.add(chaveDe(a.x, a.z));
-      (agora ? tocos : caidas).push(c);
+      // A que alguém levou dali é só o toco.
+      const foi = !agora && !assenta && cortes.foiLevada(queda);
+      (agora || foi ? tocos : caidas).push(c);
       // No desenho, a que balança é só o toco: o resto é a malha própria dela.
-      (agora || assenta ? soTocos : paradas).push(c);
+      (agora || assenta || foi ? soTocos : paradas).push(c);
     }
     // A que balançava e saiu da janela, ou foi com a cratera, não tem mais o que assentar.
     for (const c of assentando) if (!balancam.has(c)) c.tombo!.soltar();
@@ -212,6 +231,13 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     const outra = (antes: readonly unknown[], agora: readonly unknown[]): boolean => sujo || agora.length !== antes.length || agora.some((q, i) => q !== antes[i]);
     const noDesenho = lista(paradas, soTocos), noContato = lista(caidas, tocos), outroDesenho = outra(posto.desenho, noDesenho);
     if (outroDesenho) vista.deitadas(paradas, soTocos, montar);
+    if (outroDesenho) {
+      noChao = paradas.map((c): CaidaDoPlano => {
+        const it = { ...deitado(c), cor: c.desenho.cor };
+        cortadaDe.set(it, c);
+        return it;
+      });
+    }
     // O golpe que só cortou mato não mexe no que está deitado: as mesmas listas, e ninguém refaz o contato nem a água.
     if (outra(posto.contato, noContato)) {
       const troncos = caidas.map(deitado);
@@ -251,7 +277,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
 
   return {
     mudou: {
-      janela: 'relê a cada uso', salto: 'não o afeta', relevo: () => { posto.sujo = true; }, queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
+      janela: 'relê a cada uso', salto: 'não o afeta', relevo: () => { posto.sujo = true; troncos.clear(); }, queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
     },
     /** O bote corta por onde ela voa; o pulo automático, não. */
     bote({ corpo, eventos }: FatosDoCorpo): void {
@@ -272,7 +298,7 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
       }
       baques.length = 0;
       pousando = pousando.filter((c) => jogo.criatura.abrirCaminho(vaoDe(c, dt, SAI_DEPOIS_S)));
-      const vez = fila.shift(), caiu = !!vez && bater(vez.a, vez.g);
+      const vez = fila.shift(), caiu = !!vez && bater(vez.a, vez.g, vez.ritmo);
       assentar(dt);
       tombar(dt, !caiu);
       if (posto.sujo || posto.mudou || posto.arvores !== arvores || posto.versao !== versao) {
@@ -287,6 +313,28 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     rocado: (x: number, z: number) => daqui().matoCortado(x, z),
     derrubadas: () => daqui().derrubadas(),
     baques: () => baques,
+    tronco(p: Ponto) {
+      const a = arvoreEm(p), asset = assetFloraAtual();
+      if (!a || !asset || daqui().caiu(a.x, a.z)) return null;
+      const chave = chaveDe(a.x, a.z);
+      let t = troncos.get(chave);
+      if (t === undefined) troncos.set(chave, (t = troncoDePe(asset, a, jogo.janela.mapa.semente, jogo.chao.leito, alturaDoCorte)));
+      return t;
+    },
+    derrubar(p: Ponto, dx: number, dz: number): void {
+      const a = arvoreEm(p), t = a && this.tronco(p);
+      if (!a || !t) return;
+      const de = jogo.chao.cena(jogo.criatura.corpo.pos), lado = (a.z - de.z) * dx - (a.x - de.x) * dz >= 0 ? 1 : -1, c = Math.cos(LEVADA.lado), s = Math.sin(LEVADA.lado) * lado;
+      const rx = dx * c - dz * s, rz = dz * c + dx * s, { de: antes, meia } = GOLPE;
+      fila.push({ a, g: { x0: a.x - rx * antes, z0: a.z - rz * antes, x1: a.x + rx * antes, z1: a.z + rz * antes, meia, forca: (2 * t.raio) / CORTE.golpe.raio_por_golpe }, ritmo: LEVADA.ritmo });
+    },
+    deitados: () => noChao,
+    levar(p: Ponto): readonly ItemFlora[] {
+      const it = noChao.find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.01), c = it && cortadaDe.get(it);
+      if (!c) return [];
+      cortes.levar(c.queda.x, c.queda.z);
+      return itensDaCortada(c.queda, c.desenho).slice(1);
+    },
     desenho: () => desenho,
     guardar: () => daqui().texto(),
     testes: {

@@ -33,6 +33,7 @@ export function criarGolpes(jogo: Pick<Jogo, 'chao' | 'janela' | 'criatura' | 'f
   const cada: CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => {
     if (atinge.includes('bicho')) jogo.fauna.alvos(x, z, raio, barra, visita);
     if (atinge.includes('tronco')) jogo.troncos.alvos(x, z, raio, visita);
+    if (atinge.includes('cortado')) jogo.troncos.cortados(x, z, raio, visita);
   };
 
   /** Onde cada bicho estava no último quadro em que ela o viu: daí sai para onde ele vai. */

@@ -61,7 +61,9 @@
   "bisao": {
     "medidas": {
       "nome": "BISÃO", "porte": 1.7, "trote": 0.8, "vira": 0.5, "pulo": { "alto": 0.6, "longo": 0.7, "so_andando": true },
-      "contato": { "sobe": 0.4, "desce": 0.8 },
+      "contato": { "passaPorCima": 0.5, "sobe": 0.4, "desce": 0.8 }, "sobe_no_baixo": true,
+      "empurra": { "frente_m": 0.78, "meia_m": 0.32, "meio_kg": { "anda": 450, "corre": 1400 }, "minimo": 0.1, "derruba": { "raio_m": 0.12, "alto_m": 5, "resta": 0.7 }, "abala": 1.5 },
+      "firma": { "dura_s": 1.6 },
       "alto_m": 1.55, "meio_m": 0.85, "toque_m": 0.8, "abre": 1.6, "sobre_neve": 0, "notoriedade": 1.5,
       "apoios_m": { "frente": 0.13, "tras": 1.05, "lado": 0.22 }
     },

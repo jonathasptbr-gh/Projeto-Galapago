@@ -1,20 +1,32 @@
 /**
  * O TRONCO CAÍDO QUE SE ARRASTA (docs/guias/golpes.md): quanto pesa, como segue a boca de quem o puxa, onde não passa e como se
- * deita no chão em que fica. Só o antigo sai do lugar: a recente tem raízes e copa, e pesa demais. Metros de mundo.
+ * deita no chão em que fica. Na boca só o antigo sai do lugar; a recente, com raízes e copa, só a força de um corpo move (`empurrao`).
+ * Metros de mundo.
  */
 import type { ObstaculoAgua } from './agua_fluidez';
 import { FORMA_CORTADA, PREFIXO_RECENTE } from './caidos_malha';
-import { eixoDaCaida, pertoDoEixo, type FormaCaida, type ItemCaida } from './caidas';
+import { RAIZES_CAIDO, eixoDaCaida, pertoDoEixo, type FormaCaida, type ItemCaida } from './caidas';
+import { formaDaCaida } from './arvore_deitada';
+import type { CaidaDoPlano } from './corte';
+import type { Solta } from './empurrao';
 import type { ColisorMundo } from './contato';
 import { distAoSegmento } from './rng';
 
-/** Quilos por metro cúbico do tronco que já secou no chão. */
-const KG_M3 = 500;
-/** A recente sai do chão com raízes e copa, e a cortada, com a copa: não são tronco que se arraste. */
-export function pesoDoTronco(it: Pick<ItemCaida, 'malha' | 'x' | 'z' | 'giro' | 'escala' | 'inclina'>): number {
-  if (it.malha.startsWith(PREFIXO_RECENTE) || it.malha.startsWith(FORMA_CORTADA)) return Infinity;
-  const { L, raio } = eixoDaCaida(it);
-  return Math.PI * raio * raio * L * KG_M3;
+/** Quilos por metro cúbico do tronco que já secou no chão, e do que ainda está verde. */
+const KG_M3 = 500, KG_M3_VERDE = 900;
+/** Quantas vezes o tronco pesa a que caiu com a copa, e a que tem também as raízes. */
+const COM_COPA = 1.5, COM_RAIZES = 1.8;
+type Caida = Pick<ItemCaida, 'malha' | 'x' | 'z' | 'giro' | 'escala' | 'inclina'>;
+/** Tem copa e, se não foi cortada, raízes: não é tronco que se arraste na boca. */
+export const temCopa = (it: Pick<ItemCaida, 'malha'>): boolean => it.malha.startsWith(PREFIXO_RECENTE);
+export function pesoDoTronco(it: Caida): number {
+  const { L, raio } = eixoDaCaida(it), m3 = Math.PI * raio * raio * L;
+  return temCopa(it) ? m3 * KG_M3_VERDE * (it.malha.startsWith(FORMA_CORTADA) ? COM_COPA : COM_RAIZES) : m3 * KG_M3;
+}
+/** O tronco como o corpo o empurra (`sim/empurrao`), parado onde está. */
+export function troncoSolto(it: Caida): Solta {
+  const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1;
+  return { vara: varaDe(it), raio: eixoDaCaida(it).raio, kg: pesoDoTronco(it), ...(r ? { raizes: { x: r.x * s, meio: r.meio * s, raio: r.raio * s } } : {}), vx: 0, vz: 0, w: 0 };
 }
 
 /** A vara vista de cima: a ponta da raiz, o rumo (unitário) e o comprimento. */
@@ -60,6 +72,8 @@ export const bateEm = (de: Vara, para: Vara, raio: number, barreiras: readonly B
     return d < raio + b.raio && d <= era && era > 0;
   });
 
+/** A altura da raiz e a subida por metro. */
+export interface Apoio { y: number; sobe: number }
 /** Os pontos em que o chão se lê, da raiz à ponta; nenhum no meio. */
 const LIDOS = 10, hs = new Float64Array(LIDOS);
 /** Mais inclinado que isto (tangente) ele não se deita: é parede. */
@@ -68,7 +82,7 @@ const INGREME = 0.75;
  * Como a vara se apoia: a altura da raiz e a subida por metro, na linha que passa por cima de todo o chão (`alto`) e mais baixa no
  * meio. Com o meio sobre um vão, são as duas beiras que a seguram. `null`: íngreme demais.
  */
-export function apoiar(v: Vara, alto: (x: number, z: number) => number): { y: number; sobe: number } | null {
+export function apoiar(v: Vara, alto: (x: number, z: number) => number): Apoio | null {
   for (let k = 0; k < LIDOS; k++) hs[k] = alto(v.x + (v.dx * v.L * k) / (LIDOS - 1), v.z + (v.dz * v.L * k) / (LIDOS - 1));
   const meio = (LIDOS - 1) / 2;
   let y = -Infinity, sobe = 0;
@@ -85,6 +99,28 @@ export function itemEm<T extends ItemCaida>(it: T, v: Vara, apoio: { y: number; 
   const desce = -Math.atan(apoio.sobe);
   return { ...it, x: v.x, y: apoio.y - 0.02, z: v.z, giro: Math.atan2(-v.dz, v.dx), inclina: [desce, v.dx, v.dz], assenta: undefined };
 }
+/** O apoio que o desenho dele mostra agora. */
+export function apoioDe(it: CaidaDoPlano): Apoio {
+  const [desce] = it.assenta ?? it.inclina ?? [0];
+  return { y: it.y + 0.02, sobe: -Math.tan(desce) };
+}
+
+/** Do apoio de um lugar ao do outro, a `d` (m) dali, o meio dele sobe ou desce mais que isto por metro, e mais que isto (m): é parede. */
+const DEGRAU = 1, FOLGA_DEGRAU = 0.06;
+export const degrau = (de: Apoio, para: Apoio, L: number, d: number): boolean => Math.abs(para.y - de.y + ((para.sobe - de.sobe) * L) / 2) > FOLGA_DEGRAU + DEGRAU * d;
+
+/** Uma pedra baixa, em cima da qual ele se apoia: o chão sobe até o alto dela. */
+export const sobrePedras = (alto: (x: number, z: number) => number, pedras: readonly ColisorMundo[], folga: number) => (x: number, z: number): number => {
+  let sobe = 0;
+  for (const p of pedras) {
+    const d = distAoSegmento(x, z, p.ax, p.az, p.bx, p.bz) / (p.raio + folga);
+    if (d < 1) sobe = Math.max(sobe, p.altura * Math.sqrt(1 - d * d));
+  }
+  return alto(x, z) + sobe;
+};
+
+/** As raízes de pé de uma solta, como vara. */
+export const varaDasRaizes = (v: Vara, r: NonNullable<Solta['raizes']>): Vara => ({ x: v.x + v.dx * r.x - v.dz * r.meio, z: v.z + v.dz * r.x + v.dx * r.meio, dx: v.dz, dz: -v.dx, L: 2 * r.meio });
 
 /** O lugar de onde um tronco do mapa saiu: dois não nascem no mesmo. */
 export const chaveDoTronco = (x: number, z: number): string => `${x.toFixed(3)},${z.toFixed(3)}`;

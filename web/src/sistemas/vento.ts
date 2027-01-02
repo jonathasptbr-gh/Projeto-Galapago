@@ -7,7 +7,7 @@ import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from '../flora_vento';
 import { OTIM } from '../otim';
 import type { VentoMicro } from '../sim/abalo';
 import { UNIFORME_RAJADAS_ARVORE } from '../sim/dobra_arvore';
-import { UNIFORME_BATIDA, baterArvore, dadosDaBatida, passoDasBatidas, type Batida } from '../sim/sopro';
+import { BATIDA_FORCA, UNIFORME_BATIDA, baterArvore, dadosDaBatida, passoDasBatidas, type Batida } from '../sim/sopro';
 import type { Vec2 } from '../sim/vec';
 import { Vento } from '../sim/vento';
 import type { VentoDoQuadro } from '../sim/vento_visivel';
@@ -78,7 +78,7 @@ export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatu
       };
     },
     sopro: () => campo.local.anel,
-    bater: (de: Ponto, arvore: Ponto) => void baterArvore(batidas, de, arvore),
+    bater: (de: Ponto, arvore: Ponto, vezes = 1) => void baterArvore(batidas, de, arvore, BATIDA_FORCA * vezes),
 
     testes: {
       rajada(): void {

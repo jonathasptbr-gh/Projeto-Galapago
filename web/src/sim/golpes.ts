@@ -9,14 +9,16 @@ import type { Animal } from './animal';
 import { clamp01, smoothstep } from './rng';
 import type { Vec2 } from './vec';
 
-export type PoseDeGolpe = 'mordida' | 'copia';
+export type PoseDeGolpe = 'mordida' | 'copia' | 'cabecada';
 interface Golpe {
   readonly alcance_m: number;
   readonly alto_m: number;
   readonly atinge: readonly TipoDeAlvo[];
-  readonly faz: 'segura' | 'derruba';
+  /** `arremessa`: tudo o que está à frente, de uma vez; o que é de arrastar, pela força (`kg`, o peso de quem bate). */
+  readonly faz: 'segura' | 'derruba' | 'arremessa';
   readonly forca_m_s: number;
   readonly zonzo_s: number;
+  readonly kg?: number;
 }
 /** O gesto de um toque: a pose e os tempos dela. */
 interface Gesto {
@@ -72,6 +74,8 @@ const FOLGA_M = 0.35;
 const A_BOCA_S = 0.12;
 /** Quanto o esbarrão joga para o lado, em partes do que joga para a frente. */
 const DE_LADO = 0.7;
+/** Na cabeçada, quanto do lado em que o alvo está entra no rumo em que ele sai. */
+const PARA_O_LADO = 0.5;
 /** Os alvos grandes se procuram com esta folga (m) a mais. */
 const RAIO_MAIOR = 0.6;
 /** O pesado demais: a boca o pega por cima, do lado dela, a esta altura da curva da casca (rad). */
@@ -256,6 +260,10 @@ export class Golpes {
         this.avisar('golpe:pesado');
         return;
       }
+      if (g.faz === 'arremessa') {
+        this.arremessar(g, ela, cada);
+        return;
+      }
       // Ele se mexeu: vale onde está agora. Sem alvo no começo, o que apareceu.
       this.alvo = this.escolher(g, ela, cada, this.alvo, FOLGA_M) ?? null;
       if (this.alvo) this.acertar(this.alvo, g, this.rumoAte(this.alvo, ela));
@@ -344,6 +352,20 @@ export class Golpes {
     return melhor;
   }
 
+  /** Tudo o que está no leque sai para a frente, e um pouco para o lado em que está. */
+  private arremessar(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
+    const meio = Math.cos(((g.leque_graus / 2) * Math.PI) / 180);
+    let acertou = false;
+    cada(ela.x, ela.z, g.alcance_m + FOLGA_M + RAIO_MAIOR, g.atinge, (a) => {
+      const x = a.pos.x - ela.x, z = a.pos.y - ela.z, d = Math.hypot(x, z);
+      if (a.alto > g.alto_m || d - a.raio > g.alcance_m + FOLGA_M || (d >= 0.3 && (x * ela.rx + z * ela.rz) / d < meio) || !ela.alcanca(a)) return;
+      const dele = this.rumoAte(a, ela), dx = ela.rx + dele.x * PARA_O_LADO, dy = ela.rz + dele.y * PARA_O_LADO, l = Math.hypot(dx, dy) || 1;
+      a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, g.kg);
+      this.avisar(`golpe:acerto:${a.id}`);
+      acertou = true;
+    });
+    if (!acertou) this.avisar('golpe:vazio');
+  }
   private acertar(a: AlvoDeGolpe, g: Golpe, dir: Vec2): void {
     if (g.faz === 'derruba' || !a.segura) {
       // O que é de arrastar só se move na boca.

@@ -152,8 +152,9 @@ export class AtorDeForma implements Ator {
     const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo, rema: dados.remo && Math.min(1, m.vel / dados.remo.forte_m_s) });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
     this.posta = this.noChaoDelas(m);
-    const golpe = m.corpo.golpes.pose;
-    if (golpe && forma.golpe) this.posta = forma.golpe(this.posta, golpe.qual, golpe.quanto);
+    const golpe = m.corpo.golpes.pose, postura = forma.postura && m.corpo.forca.postura();
+    if (postura) this.posta = forma.postura!(this.posta, postura.qual, postura.quanto);
+    if (golpe && forma.golpe) this.posta = forma.golpe(this.posta, golpe.qual, golpe.quanto, golpe.indo);
     this.corpo.aplicar(this.posta);
     this.abrirMato(m);
     if (!m.noChao) return [];

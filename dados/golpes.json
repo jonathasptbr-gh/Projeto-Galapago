@@ -13,7 +13,10 @@
   },
   "cobra": {},
   "garca": {},
-  "bisao": {}
+  "bisao": {
+   "toque": { "pose": "cabecada", "preparo_s": 0.32, "volta_s": 0.42, "pausa_s": 0.35, "alcance_m": 1.5, "alto_m": 1.5, "leque_graus": 110, "atinge": ["bicho", "tronco", "cortado"], "faz": "arremessa", "forca_m_s": 5, "zonzo_s": 1.8, "kg": 700 },
+   "corrida": { "alcance_m": 0.35, "alto_m": 1, "atinge": ["bicho"], "faz": "derruba", "forca_m_s": 3.6, "zonzo_s": 1.4 }
+  }
  },
  "tombo": {
   "cheio_m_s": 3.4, "capim": 14, "gotas": 10, "lado_ms": [0.5, 2], "sobe_ms": [1.6, 3.2], "tamanho": [0.13, 0.22], "queda": [0.9, 1.5],

@@ -62,6 +62,8 @@ import { type Alvo, empurrar as empurrarAlvo, porId, posDe, reage } from './alvo
 import { medidasDe, type Animal } from './animal';
 import { FOLGA_M, RENTE_M, SUBIDA, Voo, type JeitoDeVoar, type Relevo } from './voo';
 import { Golpes } from './golpes';
+import { ForcaDoCorpo } from './corpo_forca';
+import type { DadosDoEmpurrao } from './empurrao';
 import { Desvio, type Desviado, type NoCaminho, type PedidoDeDesvio } from './desvio';
 import { bocaNo, type AlvoDeFazer, type DefsFazer, type Fazer } from './interagir';
 import { destinoDoBote } from './toque';
@@ -157,6 +159,8 @@ type PontoDeFazer = Pick<AlvoDeFazer, 'x' | 'y' | 'noAlto'>;
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
 const quadrosNoAr = (t: number, dt: number): number => Math.max(Math.ceil(t / Math.max(dt, 1e-6) - 1e-6), 1);
+/** Em volta do que é baixo, ele sobe e desce aos poucos nesta distância (m) da beira. */
+const BEIRA_DO_BAIXO_M = 0.22;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -570,6 +574,11 @@ export class Corpo {
   _inerciaPasso = false;
   /** Esbarrão na árvore (corrida): o tempo que falta do tranco. */
   _esbarraoT = 0;
+  /** O que resta do passo neste tranco. */
+  private _esbarraoF = 1;
+
+  /** O que ele empurra, derruba e o que o para (`empurra`, nos dados do animal). */
+  readonly forca = new ForcaDoCorpo();
   /** Árvores já esbarradas (rearmam quando ela se afasta). */
   _esbarradas = new Set<Colisor>();
   /**
@@ -919,7 +928,7 @@ export class Corpo {
     if (animal === this.animal) return;
     this.desistir();
     this.golpes.parar();
-    this.erguida = 0;
+    this.erguida = this.forca.firmeS = 0;
     this.animal = animal;
     this.porte = medidasDe(animal).porte;
     this.velocidade = (this.defs.mover?.velocidade ?? 110) * this._trote();
@@ -935,7 +944,7 @@ export class Corpo {
     this._bote = false;
     this._boteRotaS = -1;
     this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = this._fazendo = this._recua = this._ondeCabe = null;
-    this.erguida = this._ficaT = 0;
+    this.erguida = this._ficaT = this.forca.firmeS = 0;
     this.desvio.largar();
     this.pos = { ...p };
   }
@@ -1081,6 +1090,10 @@ export class Corpo {
    */
   levarGolpe(dir: Vec2, forcaPx: number, atordoamentoS: number): boolean {
     if (this.atordoadoT > 0 || this._invencivelT > 0) return false;
+    if (this.firme()) {
+      this.eventos.push('firma:aguenta');
+      return false;
+    }
     let d = dir;
     if (length(d) < 0.001) d = length(this.olhar) > 0.01 ? mul(this.olhar, -1) : RIGHT();
     this._empurraoExt = add(this._empurraoExt, mul(normalized(d), Math.max(forcaPx, 0)));
@@ -1618,6 +1631,9 @@ export class Corpo {
   /** O golpe do toque, no que está em `ponto` (m de mundo) ou no mais perto à frente; com algo na boca, solta. */
   golpear(ponto: { x: number; z: number } | null): string {
     if (this.atordoado()) return 'recusado: atordoado';
+    if (this.firme()) return 'recusado: firme';
+    // Quem bate o dedo sem parar pediu o pulo ou as patas firmes: o toque que sobra não golpeia.
+    if (medidasDe(this.animal).firma && (this._recargas['pedido'] ?? 0) > 0) return 'recusado: pausa do pulo';
     return this.golpes.pedir(this.animal, ponto, !this.foraDoChao() && !this.segurada() && !this._fazendo);
   }
   /** Parada, ela se vira para o que golpeia (`dir`), no ritmo de sempre. */
@@ -1653,7 +1669,7 @@ export class Corpo {
   _cmdPular(): string {
     if (this.voando()) return this._voo.rasante() ? 'ok: rasante' : 'recusado: voando';
     if (this.golpes.pesa) return 'recusado: peso na boca';
-    if (!this._temEmbaloDePular()) return 'recusado: parado';
+    if (!this._temEmbaloDePular()) return this._firmar();
     if ((this._recargas['pular'] ?? 0) > 0) return 'recusado: recarga';
     // Um pulo pedido não emenda noutro: o toque repetido não fica guardado.
     if (this._puloPedido || (this._recargas['pedido'] ?? 0) > 0) return 'recusado: pausa do pulo';
@@ -1668,6 +1684,22 @@ export class Corpo {
     }
     this._iniciarPulo(true);
     return this._bote ? 'ok: bote' : 'ok: pulando';
+  }
+
+  /** Parado, quem sabe firma as patas; pedido de novo, não recomeça. */
+  private _firmar(): string {
+    const { firma } = medidasDe(this.animal);
+    if (!firma) return 'recusado: parado';
+    if (this.firme()) return 'ok: firme';
+    if (this.golpes.ocupa || this._fazendo || this.foraDoChao() || this.atordoado() || (this._recargas['pedido'] ?? 0) > 0) return 'recusado: ocupada';
+    this.forca.firmeS = firma.dura_s;
+    this._empurraoExt = ZERO();
+    this.eventos.push('firma:on');
+    return 'ok: firmou';
+  }
+  /** De patas firmes, nada o tira do lugar. */
+  firme(): boolean {
+    return this.forca.firmeS > 0;
   }
 
   /**
@@ -2124,6 +2156,7 @@ export class Corpo {
     const d = Number.isFinite(dt) ? Math.max(dt, 0) : 0;
     this._esbarraoT = Math.max(0, this._esbarraoT - d);
     this._passoCorpo(d, this._mundoDoPasso(mundo), alvos);
+    this._usarAForca(d, mundo);
     this._sanear();
     if (this.voando()) {
       this._voo.sobre(this._altitudeDoApoio(mundo, this.pos));
@@ -2139,9 +2172,73 @@ export class Corpo {
     return { ...limitesDoPorte(this._contato, this.porte), ...medidasDe(this.animal).contato };
   }
 
+  /** Quanto (m) o que é baixo ergue quem passa por cima dele neste lugar; quem não sobe o atravessa, como sempre. */
+  sobreOBaixo(p: Vec2, mundo: Mundo): number {
+    if (!medidasDe(this.animal).sobe_no_baixo) return 0;
+    const px = mundo.celulaPx, { passaPorCima } = this.limitesContato();
+    let sobe = 0;
+    for (const c of colisoresDe(mundo).perto(p, p, BEIRA_DO_BAIXO_M * px)) {
+      if (c.tipo === 'arvore' || c.tipo === 'travessia' || c.altura > passaPorCima || this.forca.solto(c)) continue;
+      const d = (distanciaAoEixo(p, c) - c.raio) / px;
+      if (d < BEIRA_DO_BAIXO_M) sobe = Math.max(sobe, c.altura * (1 - smoothstep(-Math.min(c.raio / px, BEIRA_DO_BAIXO_M), BEIRA_DO_BAIXO_M, d)));
+    }
+    return sobe;
+  }
+
   /** Passa por baixo do tronco caído? */
   sobTronco(): boolean {
     return !!medidasDe(this.animal).sob_tronco;
+  }
+
+  /** Depois do passo: o que a testa dele derruba, no que ela bate e o que ela empurra. */
+  private _usarAForca(dt: number, mundo: Mundo): void {
+    const quem = medidasDe(this.animal).empurra, { forca } = this;
+    if (!quem || dt <= 0) return;
+    if (forca.firmeS > 0) forca.firmeS = this.emDeslocamento() || this.foraDoChao() ? 0 : Math.max(0, forca.firmeS - dt);
+    this._encontrar(quem, dt, mundo);
+    forca.passo(dt, this._empurrou);
+  }
+  private _empurrou = false;
+  private _encontrar(quem: DadosDoEmpurrao, dt: number, mundo: Mundo): void {
+    const { forca } = this, { mundo: cede } = forca;
+    this._empurrou = false;
+    if (!cede || this.foraDoChao() || this._naPonte || distance(this.pos, this._antes) > SALTO_VISTA_PX) return;
+    const px = mundo.celulaPx, rumo = normalized(this.olhar), base = { ...this._antes }, testaEm = (): Vec2 => add(this.pos, mul(rumo, quem.frente_m * px));
+    const perto = colisoresDe(mundo).perto(this.pos, testaEm(), px), lim = this.limitesContato(), corre = this._correndo() || this._inerciaCorrendo;
+    if (corre) {
+      const caiu = forca.derrubar(perto, this.pos, testaEm(), rumo, quem, px);
+      if (caiu) {
+        this._tranco(quem.derruba.resta);
+        this.esbarraoEm = { de: base, arvore: { ...caiu.a } };
+        this.eventos.push('derruba:arvore');
+      }
+    }
+    // Andando sem caminho, a testa também não entra no que ele não atravessa: encosta e para. No caminho, quem dá a volta é ele.
+    const b = !corre && this.emRota() ? null : forca.bate(perto, testaEm(), rumo, px, (c) => !this._emCimaDe(c) && this._raioContato(mundo, c, lim, true) > 0);
+    if (b) {
+      const { fundo, nx, ny } = b, volta = Math.min(fundo, Math.max(0, (this.pos.x - base.x) * nx + (this.pos.y - base.y) * ny));
+      this.pos = mundo.limitarSegmento(base, { x: this.pos.x - nx * volta, y: this.pos.y - ny * volta }, SUPERFICIE);
+      if (corre && !this._esbarradas.has(b.c)) this._baterDeTesta(b.c, base);
+    }
+    const sobe = perto.find((c) => c.ponte && this._podePonte(c, px));
+    const ate = cede.empurrar(quem, base, this.pos, rumo, corre, dt, sobe ? sobe.pe ?? sobe.a : null);
+    if (ate === this.pos) return;
+    this._empurrou = true;
+    this.pos = mundo.limitarSegmento(base, ate, SUPERFICIE);
+  }
+  /** Correndo, o que é grande demais o para, e o caminho se desfaz, como no esbarrão da árvore. */
+  private _baterDeTesta(c: Colisor, base: Vec2): void {
+    this._esbarradas.add(c);
+    this._tranco(this._contato.esbarrao_fator);
+    const t = tNoEixo(base, c);
+    this.esbarraoEm = { de: base, arvore: c.tipo === 'arvore' ? { ...c.a } : lerp(c.a, c.b, t) };
+    this.eventos.push(c.tipo === 'arvore' ? 'esbarrao:arvore' : 'esbarrao:pedra');
+    if (!this._trilho && this.emRota()) this.cancelarRota();
+    this._inerciaT = 0;
+  }
+  private _tranco(resta: number): void {
+    this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    this._esbarraoF = clamp(resta, 0, 1);
   }
 
   /** Correndo acelerado (sprint ou a cauda dele)? */
@@ -2245,12 +2342,19 @@ export class Corpo {
       if (c.celula && mundo.bloqueio(c.celula, SUPERFICIE) !== 'objeto') return 0;
       // R31: correndo, o corpo conta mais fino: raspar no tronco não é esbarrão
       if (this.voando() && this._passaVoando(mundo, c)) return 0;
+      const quem = medidasDe(this.animal).empurra;
+      if (quem && (this._correndo() || this._inerciaPasso)) {
+        if (this.forca.derruba(c, quem)) return 0;
+        // Na que já o parou ele não torna a pôr a testa: dá a volta, como andando.
+        if (this._esbarradas.has(c)) return c.raio + (lim.raioCorpo + lim.folgaArvore) * px;
+      }
       const corpo = this._correndo() || this._inerciaPasso ? lim.raioCorrendo : lim.raioCorpo;
       return c.raio + (corpo + (semFolga ? 0 : lim.folgaArvore)) * px;
     }
     if (c.altura <= lim.passaPorCima || (this.voando() && this._passaVoando(mundo, c)) || (c.tipo === 'tronco' && this.sobTronco())) return 0;
     if (this._emCimaDe(c)) return 0;
     if (c.passo && this._pedraDoCaminho(mundo, c)) return 0;
+    if (medidasDe(this.animal).empurra && this.forca.solto(c)) return 0;
     // B44b: a ponte em que ela anda, ou a que o traço segue, não barra
     if (c.ponte && this._podePonte(c, px)) return 0;
     return c.raio + lim.raioCorpo * px;
@@ -2876,7 +2980,7 @@ export class Corpo {
     // quem se desvia não bate: o que ainda encosta escorrega, como andando
     if (!c || c.tipo !== 'arvore' || !correndo || medidasDe(this.animal).desvia || this._esbarradas.has(c)) return false;
     this._esbarradas.add(c);
-    if (!this.voando() || this._esbarraoT <= 0) this._esbarraoT = Math.max(this._contato.esbarrao_s, 0);
+    if (!this.voando() || this._esbarraoT <= 0) this._tranco(this._contato.esbarrao_fator);
     this.esbarraoEm = { de: { ...base }, arvore: { ...c.a } };
     this.eventos.push('esbarrao:arvore');
     return true;
@@ -3235,7 +3339,7 @@ export class Corpo {
     // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a velocidade
     // que a leva ao tronco; depois de um golpe no ar, a que o pulo tinha.
     // No ar ele vem e passa aos poucos.
-    if (this._esbarraoT > 0 && !this._trilho) passo *= 1 - (1 - clamp(this._contato.esbarrao_fator, 0, 1)) * (this.voando() ? Math.sin((Math.PI * this._esbarraoT) / this._contato.esbarrao_s) : 1);
+    if (this._esbarraoT > 0 && !this._trilho) passo *= 1 - (1 - this._esbarraoF) * (this.voando() ? Math.sin((Math.PI * this._esbarraoT) / this._contato.esbarrao_s) : 1);
     if (!this.noAr()) this._puloAutoVel = 0;
     else if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);

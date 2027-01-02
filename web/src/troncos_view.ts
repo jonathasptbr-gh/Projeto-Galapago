@@ -20,8 +20,9 @@ export interface TroncoNaTela {
   solto(mexe: boolean): void;
   soltar(): void;
 }
-export function troncoNaTela(palco: THREE.Object3D, de: CaidaDoPlano, montar: (itens: readonly ItemFlora[]) => CenaFlora | null): TroncoNaTela | null {
-  const cena = montar([{ ...de, cor: de.cor ?? 1, sombra: true } as ItemFlora]);
+/** `itens`: o que se desenha dele, se não é só o tronco (a copa, e a árvore cortada). */
+export function troncoNaTela(palco: THREE.Object3D, de: CaidaDoPlano, montar: (itens: readonly ItemFlora[]) => CenaFlora | null, itens: readonly ItemFlora[] = []): TroncoNaTela | null {
+  const cena = montar(itens.length ? itens : [{ ...de, cor: de.cor ?? 1, sombra: true } as ItemFlora, ...(de.copa ? [de.copa] : [])]);
   if (!cena) return null;
   const { grupo } = cena, volta = matriz(de, new THREE.Matrix4()).invert();
   grupo.name = 'tronco-levado';
