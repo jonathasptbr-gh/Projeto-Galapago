@@ -4,8 +4,9 @@ import DADOS from '../../dados/corpos.json';
 import { CameraRig } from '../src/controls';
 import { AtorDeForma } from '../src/corpos/ator_forma';
 import { GARCA } from '../src/corpos/garca';
-import { NO_TETO, alturaNaVista, quantoNoAlto } from '../src/sim/altura_na_vista';
-import { VooNaCamera } from './apoio/voo_na_camera';
+import { criarSilhueta } from '../src/silhueta_lobo';
+import { AlturaNaVista, NO_TETO, alturaNaVista, quantoNoAlto } from '../src/sim/altura_na_vista';
+import { LADO, SAIDA, VooNaCamera } from './apoio/voo_na_camera';
 
 const VOO = DADOS.garca.medidas.voo as never as { cruza_m: [number, number]; teto_m: number };
 const ALTO = { corre: true };
@@ -103,7 +104,7 @@ describe('a regra da altura', () => {
 });
 
 it('no alto, a borda vazia não aparece: o foco recua com o chão lá embaixo', () => {
-  const LADO = 80, ALTO_M = 9;
+  const ALTO_M = 9;
   let recuou = 0;
   for (const abre of [1, NO_TETO.abre, 1.25]) for (const [w, h] of [[390, 844], [844, 390]] as const) for (let g = 0; g < 360; g += 15) {
     const rig = new CameraRig();
@@ -118,4 +119,82 @@ it('no alto, a borda vazia não aparece: o foco recua com o chão lá embaixo', 
     }
   }
   expect(recuou).toBeGreaterThan(1);
+});
+
+describe('a janela do mapa anda, e ela no alto', () => {
+  const TELAS = [{ largura: 390, altura: 844 }, { largura: 844, altura: 390 }, { largura: 1920, altura: 1080 }, { largura: 2560, altura: 1080 }];
+  /** O canto do chão dela mais fora da janela (m): negativo, dentro. */
+  const fora = (v: VooNaCamera): number => {
+    const { rig } = v.camera, { origem } = v, [w, h] = [rig.aspect * 1000, 1000];
+    rig.camera.updateMatrixWorld();
+    return Math.max(...([[0, 0], [w, 0], [0, h], [w, h]] as const).map(([x, y]) => {
+      const p = rig.screenToGround(x, y, { left: 0, top: 0, width: w, height: h } as DOMRect, v.vista.chao)!;
+      return Math.max(origem.x - p.x, origem.y - p.z, p.x - origem.x - LADO, p.z - origem.y - LADO);
+    }));
+  };
+  for (const tela of TELAS) for (const joystick of [true, false]) it(`${tela.largura} × ${tela.altura}, no ${joystick ? 'joystick' : 'caminho'}: sem borda vazia, sem a janela ir e voltar e sem tranco`, () => {
+    const dir = { x: Math.SQRT1_2, y: Math.SQRT1_2 / 4 };
+    let pior = -Infinity, voltou = 0, antes = SAIDA.x - LADO / 2, tranco = 0, ndc: THREE.Vector3 | null = null;
+    // Degraus de 6 m a cada 8 m: no alto, o chão logo embaixo salta e a vista, não.
+    const plano = new VooNaCamera({ tela, joystick, janela: true }).rodar(2, { dir });
+    plano.rodar(9, { dir, corre: true }, (v) => { pior = Math.max(pior, fora(v)); voltou = Math.max(voltou, antes - v.origem.x); antes = v.origem.x; });
+    expect(plano.origem.x).toBeGreaterThan(SAIDA.x - LADO / 2 + 16);
+    expect(pior).toBeLessThan(0.5);
+    expect(voltou).toBe(0);
+    const degraus = new VooNaCamera({ tela, joystick, janela: true, relevo: (x) => 5 + (x > SAIDA.x + 50 && Math.floor(x / 8) % 2 ? 6 : 0) }).rodar(2, { dir }).rodar(5, { dir, corre: true });
+    degraus.rodar(4, { dir, corre: true }, (v) => { const p = v.ndc(); if (ndc) tranco = Math.max(tranco, p.distanceTo(ndc)); ndc = p; });
+    expect(tranco).toBeLessThan(0.02);
+  });
+  it('a vista só abre o que cabe na janela: na tela larga demais, nada', () => {
+    for (const [w, h, abre] of [[390, 844, 1.25], [4800, 1080, 1]] as const) {
+      const rig = new CameraRig();
+      rig.setViewport(w, h, false);
+      rig.setHeight(18.75);
+      rig.abrir(1.25, LADO);
+      expect(rig.aberta).toBeCloseTo(abre, 6);
+    }
+  });
+});
+
+it('o corpo aumentado também cabe: o limite da tela aperta com ele', () => {
+  const borda = (corpo: number): number => {
+    const rig = new CameraRig();
+    rig.setViewport(390, 844, true);
+    rig.setHeight(6);
+    rig.corpo = corpo;
+    rig.focusOn(0, 0, 0);
+    rig.manterNaVista(20, 0, 0);
+    rig.updatePosition();
+    rig.camera.updateMatrixWorld();
+    return new THREE.Vector3(20, 0, 0).project(rig.camera).x;
+  };
+  expect(borda(1)).toBeGreaterThan(borda(1.6) + 0.1);
+});
+
+it('rente ao chão, o do tamanho de verdade: pousa de perto sem salto', () => {
+  const v = new VooNaCamera({ zoom: 6 }).rodar(4), { uCresce } = v.ator.corpo.cresce!;
+  let antes = uCresce.value, salto = 0;
+  v.rodar(5, { dir: null }, () => { salto = Math.max(salto, Math.abs(uCresce.value - antes)); antes = uCresce.value; });
+  expect(v.corpo.voando()).toBe(false);
+  expect(uCresce.value).toBe(1);
+  expect(salto).toBeLessThan(0.03);
+});
+
+it('surgindo no alto, já está do tamanho e no lugar; no tempo parado, nada muda', () => {
+  const a = new AlturaNaVista(), meia = { metros: 12, aproxima: 0 }, alto = { sobe: 7, noAlto: 1, solta: 1 };
+  a.quadro(1 / 60, alto, meia, true);
+  expect([a.noAlto, a.acima, a.sai]).toEqual([1, 7, 0]);
+  a.quadro(0, { sobe: 3, noAlto: 0.5, solta: 1 }, meia);
+  expect([a.noAlto, a.acima, a.sai]).toEqual([1, 7, 0]);
+});
+
+it('a silhueta atrás do relevo tem o tamanho em que ela aparece, e a folga também', () => {
+  const ator = new AtorDeForma('garca', GARCA, DADOS.garca);
+  criarSilhueta(ator.root);
+  let copia: THREE.Mesh | undefined;
+  ator.root.traverse((o) => { if (o.name === 'silhueta_lobo') copia = o as THREE.Mesh; });
+  const s = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '' };
+  (copia!.material as THREE.Material).onBeforeCompile(s as never, null as never);
+  expect(s.uniforms.uCresce).toBe(ator.corpo.cresce!.uCresce);
+  expect(s.vertexShader).toContain('* uParaACamera * uCresce');
 });

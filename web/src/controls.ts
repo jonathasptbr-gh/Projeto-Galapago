@@ -218,8 +218,10 @@ export class CameraRig {
     this.updateProjection();
   }
 
-  /** A câmera recua sem mudar o ângulo nem a pinça: a vista mostra `vezes` mais mapa de ponta a ponta. */
-  abrir(vezes: number): void {
+  /** A câmera recua sem mudar o ângulo nem a pinça: a vista mostra `vezes` mais mapa de ponta a ponta, se couber na janela do mapa (`lado`). */
+  abrir(vezes: number, lado = Infinity): void {
+    const hh = (this.height * this.escala) / 2, cabe = (lado / 2 - FOLGA_CANTO) / Math.hypot(hh * this.aspect, hh / Math.max(0.1, -Math.sin(this.pitch + this.ajustePitch)));
+    vezes = Math.max(1, Math.min(vezes, cabe));
     if (vezes === this.aberta) return;
     this.aberta = vezes;
     this.updateProjection();
@@ -395,7 +397,7 @@ export class CameraRig {
   /**
    * O vazio não aparece: se um canto da tela passa da janela do mapa (o quadrado de `lado` a partir da `origem`, na
    * cena), o foco recua só o que falta. É para a tela muito larga, que `margemDaVista` não cobre com a vista adiantada na rota,
-   * e para o voo alto: com o foco a `alto` do chão, a tela mostra o que está mais à frente.
+   * e para o voo alto: com o chão `alto` mais embaixo do foco, a tela mostra o que está mais à frente.
    */
   manterNaJanela(origem: { x: number; y: number }, lado: number, alto = 0): void {
     const hh = this.alturaNaTela / 2;

@@ -48,6 +48,8 @@ export class AlturaNaVista {
   noAlto = 0;
   /** Quanto a vista a deixa ir acima (positivo) ou abaixo do lugar dela (m). */
   sai = 0;
+  /** Quanto ela vai acima do voo comum, amaciado (m): o chão da região fica isso mais longe da vista. */
+  acima = 0;
   private sobe = 0;
 
   /** `voo` nulo: no chão. `surgiu`: ela apareceu ali agora. */
@@ -55,9 +57,11 @@ export class AlturaNaVista {
     // Só acima do voo comum a câmera sobe com ela: o planeio dele não a tira do lugar.
     const { sobe, noAlto: alvo } = voo ?? { sobe: 0, noAlto: 0 }, andou = sobe - this.sobe;
     this.sobe = sobe;
-    if (surgiu) { this.noAlto = alvo; this.sai = 0; return; }
+    if (surgiu) { this.noAlto = alvo; this.acima = sobe; this.sai = 0; return; }
     if (!(dt > 0)) return;
-    this.noAlto += (alvo - this.noAlto) * (1 - Math.exp(-dt / MACIA_S));
+    const k = 1 - Math.exp(-dt / MACIA_S);
+    this.noAlto += (alvo - this.noAlto) * k;
+    this.acima += (sobe - this.acima) * k;
     if (this.noAlto < 1e-4 && !alvo) this.noAlto = 0;
     const vel = Math.abs(andou) < SALTO_M ? andou / dt : 0;
     this.sai *= Math.exp(-dt / (VOLTA_S * (1 + Math.abs(vel) / FIRME_M_S)));
