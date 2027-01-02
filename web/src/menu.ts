@@ -37,7 +37,7 @@ export function deitarNoMenu(jogo: JogoDoMenu, copas: readonly CopaParticula[]):
   // As pedras e os troncos da cena só entram no mundo no primeiro quadro, e o lugar se escolhe antes dele.
   chao.contato();
   const lugar = lugarDeDormir({
-    mundo: janela.mundo, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
+    semente: janela.mapa.semente, mundo: janela.mundo, agua: chao.fundura, plantas: cena.abrigosPlantas(), arvores: copas, altura: chao.visivel, capim: cena.grama.alturaEm,
   }, { x: janela.origem.x + meia, z: janela.origem.y + meia });
   if (lugar) corpo.porEm(chao.px(lugar.x, lugar.z));
   const giro = lugar?.giro ?? 0, rumo = lugar?.rumo ?? giro;
