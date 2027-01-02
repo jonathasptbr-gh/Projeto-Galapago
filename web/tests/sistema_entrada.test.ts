@@ -63,7 +63,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
     fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, y: p.y, raio: 0.16, alto: 0, miudo: p.miudo ?? false })) },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal) },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal), crescer: () => 1, crescida: () => 1 },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
@@ -88,7 +88,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
     naRota = true;
     caminho.passo(q);
     naRota = false;
-    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, acima: 0, meio: chao + 0.55, andou: null, pousos: [] };
+    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, acima: 0, meio: chao + 0.55, voo: null, andou: null, pousos: [] };
     camera.passo(q, dela);
     caminho.marcas(q, dela);
     return ritmo;

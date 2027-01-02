@@ -108,12 +108,17 @@ export class AtorDeForma implements Ator {
   private readonly longo: number;
   private readonly largo: number;
 
+  /** Só de quem voa. */
+  readonly crescer?: (vezes: number) => void;
+
   constructor(private readonly codigo: string, private readonly forma: Forma, private readonly dados: DadosDoAtor) {
     this.corpo = new CorpoAnimal(codigo, forma, dados);
     this.root = this.corpo.root;
     this.meio = this.corpo.juntas.raiz;
     this.recuo = dados.recuo_m ?? 0;
     if (forma.quatro) this.deitado = () => this.mato;
+    const { cresce } = this.corpo;
+    if (cresce) this.crescer = (vezes) => { cresce.uCresce.value = vezes; };
     this.de = this.agora = this.posta = forma.pose('parado', 0, {});
     this.corpo.aplicar(this.agora);
     const geo = this.corpo.malha.geometry;

@@ -36,6 +36,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     const dela = pronto(corpo, 'criatura');
     if (animal === dela.animal) return;
     const de = atorDela().root;
+    crescer(1);
     dela.vestir(animal);
     atorDela().recomecar();
     surge = dorme;
@@ -44,6 +45,13 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
     ate.rotation.copy(de.rotation);
     de.visible = false;
     ate.visible = true;
+  }
+  /** Quantas vezes maior que o de verdade ela aparece. */
+  let crescida = 1;
+  function crescer(vezes: number): number {
+    const ator = atorDela();
+    if (ator.crescer) ator.crescer(vezes);
+    return (crescida = ator.crescer ? vezes : 1);
   }
   /** Deitada, dormindo; e se surge assim no próximo quadro. */
   let dorme = false, surge = false;
@@ -151,6 +159,8 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
       return [largura, onde ?? AO_LONGO.map((k) => ({ x: x + olhar.x * k * longo, z: z + olhar.y * k * longo }))];
     },
     ator: atorDela,
+    crescer,
+    crescida: () => crescida,
     medidas: () => medidasDe(pronto(corpo, 'criatura').animal),
     nado: () => nadoDe(corpo?.porte ?? 1),
     correndo,

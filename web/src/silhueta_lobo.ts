@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { chaoTapa, pedraTapa } from './sim/camera3d';
 import type { PedraAlta } from './sim/mapa/formacoes_montanha';
 import { clamp01 } from './sim/rng';
+import { crescerNaTela, MALHA_QUE_CRESCE, type Crescer } from './corpos/crescer';
 
 /** Maior que meia largura do lobo adulto e menor que o seu comprimento (u). */
 const PARA_A_CAMERA = 0.9;
@@ -49,6 +50,9 @@ export function criarSilhueta(root: THREE.Object3D, porte = 1): SilhuetaDoLobo {
   };
   const originais: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) originais.push(o as THREE.Mesh); });
+  // Quem aparece maior na tela tem a silhueta do tamanho em que aparece, e folga na mesma medida.
+  const cresce = originais.map((m) => m.userData[MALHA_QUE_CRESCE] as Crescer | undefined).find(Boolean);
+  if (cresce) crescerNaTela(material, cresce);
   const copias = originais.map((m) => {
     const pele = m as THREE.SkinnedMesh;
     let c: THREE.Mesh;

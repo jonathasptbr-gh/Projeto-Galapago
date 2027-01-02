@@ -210,14 +210,13 @@ Um corpo só serve ao jogador e, adiante, à fauna; de que animal ele é (`Corpo
 
 ## Corpos em formas simples
 
-Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`, `corpos/bisao.ts`
+Arquivos: `corpos/molde.ts`, `corpos/pelo.ts`, `corpos/pose.ts`, `corpos/forma.ts`, `corpos/crescer.ts`, `corpos/corpo_animal.ts`, `corpos/bola.ts`, `corpos/garca.ts`, `corpos/asa.ts`, `corpos/bisao.ts`
 
 Cada `CorpoAnimal` é uma malha só com juntas: uma chamada na tela e uma na sombra, contra quatro do lobo. Só o bisão, todo de pelo, passa dele em triângulos: 3,7 mil, quase o dobro.
 
 - **Forma:** as juntas, o molde e as poses de um animal, num arquivo. O `AtorDeForma` escolhe a pose pelo que o corpo faz e passa de uma a outra aos poucos.
 - **A fase da marcha é a distância andada** sobre a `passada_m`: o que toca o chão não desliza. Devagar, o passo encurta (`ciclo_s`) em vez de flutuar.
-- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, a junta `base` achata a barriga no chão.
-- **A bola** anda aos pulos (carga, salto, pouso), também no trote, e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
+- **A forma da bola** (`torta`, `mechas`): bochechas e garupa largas, um calombo ou outro e mechas grandes sobre o pelo miúdo, para não ler como esfera. Parada, achata no chão. Anda e trota aos pulos (carga, salto, pouso), e só na corrida rola (`so_na_corrida`; operador), até o embalo dela acabar.
 - **Pernas** (`Forma.pernas`): a pose diz onde o pé pousa, e a coxa e a canela dobram até ele. Com `pisa`, cada pé marca a lama na sua vez.
 - **A garça:** o pescoço é uma fila de gomos curtos numa curva só, sem quina; a asa tem três segmentos e dobra em Z junto ao corpo.
 - **Remo da garça:** na água funda, só a canela rema, uma de cada vez (`remo`, `remada`; operador), com a coxa deitada para trás sob as penas: o pé aberto empurra para trás; fechado, volta. O ritmo é o da distância; parada, remam de leve, e o corpo só balança com a água.
@@ -254,10 +253,11 @@ A garça voa como quem anda (regra do operador), pelos dados (`medidas.voo`): o 
 - **O teto** (regra do operador) conta do chão médio da região (`chaoMedio`, raio `REGIAO_M`), que vala e barranco quase não movem. Acima dele ela só desce, suave. Mais que ele vale a folga do que vem à frente: ao pé do paredão, a média já conta o alto dele, e correndo ela passa o de até uns 13 m.
 - **Mergulho:** alta e perto do fim do caminho, recolhe as asas, desce na diagonal (`DIAGONAL`) e freia junto ao chão. Com pouco caminho, mais fechado e mais devagar, sem parar; se o fim está quase embaixo dela, passa dele e pousa adiante.
 - **Por cima do quê:** de tudo o que desce, da água, e do que sobe até `teto_m` acima do chão do último voo normal (`alcancaAte`): a margem de lá do vale conta como a de cá. Da árvore, só já acima da copa (`Colisor.copa`); a mais alta ela contorna, e o paredão a barra.
-- **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe e desce com ela, que volta ao meio da tela; a mola da câmera tira o tranco. A laje da montanha, que a simulação não conhece, a ergue aos poucos desde antes da beira (`lajeNoVoo`).
+- **A vista** (`chaoParaAVista`) segue o chão embaixo dela aos poucos, e acima da altura normal sobe e desce com ela. A laje da montanha, que a simulação não conhece, a ergue aos poucos desde antes da beira (`lajeNoVoo`).
+- **No alto ela cresce só na imagem** (operador; `crescerNaTela`), pela altura sobre a região (`alturaNaVista`), que morro e vala não mexem: sombra, contato e alcance são os do tamanho de verdade; o toque nela vale o que [se vê](camera.md#câmera).
 - **A pose** (`voo`, em `corpos/garca.ts`) é contínua: força da batida, freio, pernas, inclinação, subida e asa recolhida, a meio no mergulho (`CAINDO`) e toda no rasante (`FLECHA`). O corpo sobe quando a asa desce. O molde descansa de peito erguido: o voo o deita, e a asa desfaz o mesmo giro.
 
-**Conferir:** testes `garca`, `garca_altitude` e `garca_rasante`.
+**Conferir:** testes `garca`, `garca_altitude`, `garca_rasante` e `garca_na_vista`.
 
 ## Corpo comprido
 

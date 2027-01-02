@@ -106,7 +106,7 @@ export class CorpoView {
       noPlano: inclinacao.noPlano, noChao, nada: !noChao && !corpo.foraDoChao() && !q.naLamina, dorme: q.dorme, salto: corpo.pulo(), voo: corpo.voo(), impulso: corpo.impulso(), ar: visto.z / PX + this.solto, chaoEm: this.plano, embaixo: (x, z) => chao.doCorpo(x, z, 0), surgiu: andou === null || !!q.surge, folga: q.folga,
       em, rumo: Math.atan2(corpo.olhar.y, corpo.olhar.x), chao: inclinacao.chao,
     });
-    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, acima: altitude === null ? 0 : visto.z / PX, meio: this.chaoParaAVista(dt, chaoY, altitude, andou === null) + this.meio, andou, pousos };
+    return { corpo, ponto: visto, x: local.x, z: local.y, chao: chaoY, acima: altitude === null ? 0 : visto.z / PX, meio: this.chaoParaAVista(dt, chaoY, altitude, andou === null) + this.meio, voo: corpo.vooNaVista(q.fracao), andou, pousos };
   }
 
   /** De onde a câmera conta o meio dele: o chão; no voo, o de baixo aos poucos, sem o perder no alto nem descer com o vale. */
