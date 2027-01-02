@@ -237,7 +237,7 @@ describe.each(SEMENTES)('a borda do gramado no mundo, semente %i', (semente) => 
         soltos++;
         const longe = -aguaComBordaEm(p.x, p.z, semente).borda;
         if (longe < AVANCO_MAX) expect(longe - Math.max(0, ondaAltaEm(p.x, p.z, semente, baseJogo)), `sob a crista da onda em ${p.x},${p.z}`).toBeGreaterThan(0);
-        if (gramaDaCena(() => area).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;
+        if (gramaDaCena(() => area, () => true).semGrama(p.x, p.z) !== gramaNaBorda(p.m.perto(p.x, p.z), p.x, p.z)) comoAMargem++;
         if (!passo(p.x, p.z)) mudos++;
         let perto = false;
         for (let a = 0; a < 24 && !perto; a++) for (const d of [0.2, 0.5, 0.8, 1.1, 1.35]) perto ||= nasce(p.x + d * Math.cos(a * Math.PI / 12), p.z + d * Math.sin(a * Math.PI / 12));

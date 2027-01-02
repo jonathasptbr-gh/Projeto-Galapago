@@ -72,7 +72,6 @@ Seis tipos, cada um com nascimento e morte; o fechamento do lote está em [§Doc
 Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bug relatado pelo operador vai para [Bugs](docs/ROADMAP.md#bugs).
 
 ### Mapa documental
-
 #### Método, máquina e roadmap
 
 - [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤205), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
@@ -80,6 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 #### Guias
 
 - [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤105), [desenho](docs/guias/render.md) (≤225), [sombra](docs/guias/sombra.md) (≤85), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤290), [árvores](docs/guias/arvores.md) (≤125), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
+- [golpes do corpo](docs/guias/golpes.md) (≤70).
 
 #### Conceito
 

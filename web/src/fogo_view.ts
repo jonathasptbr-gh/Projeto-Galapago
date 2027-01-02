@@ -48,6 +48,9 @@ export interface FogoView {
 
 /** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada, de árvore de pé com o tronco entalhado e de mato cortado. */
 export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; entalhadas: ReadonlySet<string>; mato: ReadonlySet<string> }
+/** As células de onde saíram os troncos caídos que alguém levou. */
+export interface LevadosNoDesenho { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> }
+const SEM_LEVADOS: LevadosNoDesenho = { versao: 0, celulas: new Map() };
 const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), entalhadas: new Set(), mato: new Set() };
 
 interface Original {
@@ -63,6 +66,8 @@ interface EstadoCelula {
   entalhada?: boolean;
   /** O mato foi cortado: vai também o que o fogo não leva (a taboa e o galho). */
   rocada?: boolean;
+  /** O tronco caído daqui foi levado, e os cogumelos da casca se soltaram. */
+  levado?: boolean;
   copa: number;
   arbusto: number;
   queimando: boolean;
@@ -138,10 +143,12 @@ interface IndiceMalha {
   tipo: string;
   /** O tronco com o corte aberto, que aparece no lugar do da espécie. */
   doCorte: boolean;
+  /** A de um tronco levado: está no lugar novo. */
+  doLevado: boolean;
 }
 
 /** `corte`: as matrizes de instância da flora têm um dono só, e o que o corte tirou se esconde por aqui também. */
-export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho = () => SEM_CORTE): FogoView {
+export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho = () => SEM_CORTE, levados: () => LevadosNoDesenho = () => SEM_LEVADOS): FogoView {
   const grupo = new THREE.Group();
   grupo.name = 'fogo';
   raiz.add(grupo);
@@ -172,12 +179,12 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   let houveFogo = false;
   /** Pode haver marca do fogo em malha da cena: a passada sem nada queimado a tira e para a procura, e o chunk que entra a retoma. */
   let procurar = false;
-  let versaoCorte = -1;
+  let versaoCorte = -1, versaoLevados = 0;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
     let idx = indices.get(inst);
     if (idx) return idx;
-    idx = { celulas: new Map(), originais: new Map(), aplicadas: new Map(), tipo: String(inst.userData?.tipo ?? ''), doCorte: !!inst.userData?.entalhada };
+    idx = { celulas: new Map(), originais: new Map(), aplicadas: new Map(), tipo: String(inst.userData?.tipo ?? ''), doCorte: !!inst.userData?.entalhada, doLevado: !!inst.userData?.levado };
     for (let i = 0; i < inst.count; i++) {
       inst.getMatrixAt(i, m);
       const chave = `${Math.floor(m.elements[12])},${Math.floor(m.elements[14])}`;
@@ -236,7 +243,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
   };
 
   /** O estado de uma célula queimada nas instâncias do `tipo`; `null` = o fogo não mexe neste tipo. */
-  const aparenciaDe = ({ tipo, doCorte }: IndiceMalha, e: EstadoCelula): Aparencia | null => {
+  const aparenciaDe = ({ tipo, doCorte, doLevado }: IndiceMalha, e: EstadoCelula): Aparencia | null => {
     let s = 1;
     let tom = 1;
     if (tipo === 'copa') {
@@ -248,6 +255,8 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     } else if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'arbusto' || tipo === 'urze') {
       s = e.folhaArbusto?.s ?? e.arbusto;
       tom = e.folhaArbusto?.tom ?? (e.queimando && comFacetada ? 0.4 : 1);
+    } else if (tipo === 'tronco_caido') {
+      s = e.levado && !doLevado ? 0 : 1;
     } else if (e.rocada && (tipo === 'beira' || tipo === 'galho')) {
       s = 0;
     } else if (tipo === 'beira' || tipo === 'galho') {
@@ -376,13 +385,18 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       alvo.set(chave, e);
     }
     folhas = agora;
-    const { versao, derrubadas, entalhadas, mato } = corte(), haFogo = alvo.size > 0;
+    const { versao, derrubadas, entalhadas, mato } = corte(), { versao: vLevados, celulas: fora } = levados(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
-    if (!haFogo && !procurar && versao === versaoCorte && (derrubadas.size || entalhadas.size || mato.size)) return;
+    if (!haFogo && !procurar && versao === versaoCorte && vLevados === versaoLevados && (derrubadas.size || entalhadas.size || mato.size || fora.size)) return;
+    // O último a voltar ao lugar não deixa célula: a passada que o devolve é esta.
+    if (vLevados !== versaoLevados) procurar = true;
     versaoCorte = versao;
+    versaoLevados = vLevados;
     for (const c of mato) alvo.set(c, { ...(alvo.get(c) ?? VIVA), arbusto: 0, folhaArbusto: undefined, rocada: true });
     for (const c of entalhadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), entalhada: true });
     for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, folhaCopa: undefined, derrubada: true });
+    // A copa da árvore da mesma célula fica: é só o que dava na casca que se perde.
+    for (const [c, saiu] of fora) { const e = alvo.get(c) ?? VIVA; alvo.set(c, saiu ? { ...e, copa: 0, folhaCopa: e.folhaCopa ?? { s: e.copa, tom: 1 }, levado: true } : { ...e, levado: true }); }
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;
@@ -435,6 +449,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       const trocou = fogo !== fogoChao;
       // A árvore de pé some no quadro em que a que tomba aparece.
       if (corte().versao !== versaoCorte) tFlora = tGrama = 0;
+      if (levados().versao !== versaoLevados) tFlora = 0;
       tChao -= dt;
       tBrasa -= dt;
       // A marca que se abre com a chama, a brasa que esfria e a célula apagada no meio andam sem mudar a versão do fogo.

@@ -18,6 +18,7 @@
  * Coordenadas: as da cena (x, z), as mesmas de `jogo.chao.cena`.
  */
 
+import type { VisitaCaido } from './golpeado';
 import { smoothstep } from './rng';
 import { hipot } from './vec';
 
@@ -83,6 +84,9 @@ export function contato(d: number): number {
 
 export interface PontoXZ { readonly x: number; readonly z: number }
 const SO_O_PONTO: readonly PontoXZ[] = [];
+/** Onde outro bicho está caído: o mato fica aberto em volta dele. `largura`: como a de quem passa. */
+interface Cama { x: number; z: number; largura: number }
+export type Caidos = (visita: VisitaCaido) => void;
 
 export class Passagem {
   /** x, z, idade (s) e largura por amostra (1: a do lobo; 0: morta): o uniforme `uPassagem`. */
@@ -106,6 +110,8 @@ export class Passagem {
   private animal: PontoXZ | null = null;
   /** O resto do corpo no chão, de quem é comprido. */
   private corpo = SO_O_PONTO;
+  private readonly camas: Cama[] = [];
+  private readonly deitou = (x: number, z: number, largura: number): void => { if (largura > 0) this.camas.push({ x, z, largura }); };
   /** Quantas vezes mais depressa o mato se fecha atrás do corpo comprido. */
   private pressa = 1;
   private largura = 1;
@@ -115,12 +121,15 @@ export class Passagem {
    * falso (no ar, na água funda, fora da superfície) não toca a vegetação.
    * `largura`: a do corpo, em partes da do lobo; multiplica os raios do contato.
    * `corpo`: onde mais o corpo comprido encosta, da cabeça à cauda: ali o mato fica aberto até a cauda sair.
+   * `caidos`: os outros que estão no chão; tomam o lugar do fim do rastro.
    */
-  atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1, corpo = SO_O_PONTO): void {
+  atualizar(tempo: number, x: number, z: number, noChao: boolean, largura = 1, corpo = SO_O_PONTO, caidos?: Caidos): void {
     const dt = Math.max(0, tempo - this.agora);
     this.agora = tempo;
     this.largura = largura;
     this.corpo = corpo;
+    this.camas.length = 0;
+    caidos?.(this.deitou);
     const aqui = noChao && Number.isFinite(x) && Number.isFinite(z), fim = corpo.length ? corpo[corpo.length - 1] : aqui ? { x, z } : null;
     if (fim) {
       const n = this.hx.length;
@@ -218,6 +227,14 @@ export class Passagem {
       vivas++;
       k++;
     }
+    for (const c of this.camas) {
+      if (k >= PASSAGEM_AMOSTRAS) break;
+      d.set([c.x, c.z, 0, c.largura], k * 4);
+      cx += c.x;
+      cz += c.z;
+      vivas++;
+      k++;
+    }
     const doCorpo = k;
     for (let i = this.hx.length - 1; i >= 0 && k < PASSAGEM_AMOSTRAS; i--) {
       const idade = (this.agora - this.ht[i]) * (this.corpo.length ? this.pressa : 1);
@@ -242,6 +259,7 @@ export class Passagem {
     cz /= vivas;
     let r = this.animal ? hipot(this.animal.x - cx, this.animal.z - cz) + PASSAGEM_RAIO[1] * this.largura : 0;
     for (const p of this.corpo) r = Math.max(r, hipot(p.x - cx, p.z - cz) + PASSAGEM_RAIO[1] * this.largura);
+    for (const c of this.camas) r = Math.max(r, hipot(c.x - cx, c.z - cz) + PASSAGEM_RAIO[1] * c.largura);
     // As mesmas pisadas de cima, as mais novas.
     for (let i = this.hx.length - 1, q = doCorpo; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz) + PASSAGEM_RAIO[1] * this.hl[i]);
     this.caixa[0] = cx;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import gestosJson from '../../dados/gestos.json';
 import { acaoDoGesto } from '../src/sim/caminho';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
-import { DT, Mesa } from './apoio/mesa';
+import { DT, Mesa, MesaDoTiro } from './apoio/mesa';
 
 /** O jeito de jogar com um dedo: o que ele faz na tela vira pedido aos comandos. */
 
@@ -49,14 +49,14 @@ describe('o segurar', () => {
 
 describe('o toque', () => {
   it('no meio do traço, atira para o fim dele; sem traço, nada', () => {
-    const m = new Mesa(), para = tiros(m);
+    const m = new MesaDoTiro(), para = tiros(m);
     m.tracoComum(500, 80);
     m.tocar(v2(20, 20));
     m.rodar(DUPLO);
     const fim = m.corpo.rota.at(-1)!;
     expect(para).toEqual([{ x: fim.x, y: fim.y }]);
     expect(m.corpo.carregando()).toBe(true);
-    const q = new Mesa();
+    const q = new MesaDoTiro();
     q.tocar(v2(20, 20));
     q.rodar(DUPLO);
     expect(q.corpo.carregando()).toBe(false);
@@ -64,7 +64,7 @@ describe('o toque', () => {
   describe('o segundo toque, com o tiro solto', () => {
     /** Atira e espera o tiro sair. */
     const atirou = (le: object = {}): Mesa => {
-      const m = new Mesa({ le });
+      const m = new MesaDoTiro({ le });
       m.tracoComum(300);
       m.tocar(v2(20, 20));
       for (let k = 0; k < 90 && !m.corpo.tiroSolto(); k++) m.quadro();
@@ -93,7 +93,7 @@ describe('o toque', () => {
       expect([m.pedidos.includes('pular'), m.pedidos.includes('segundoToque'), m.corpo.drenarCrateras()]).toEqual([true, false, []]);
     });
     it('enquanto ela ainda carrega, nada', () => {
-      const m = new Mesa();
+      const m = new MesaDoTiro();
       m.tracoComum(500);
       m.tocar(v2(20, 20));
       m.rodar(DUPLO);
@@ -106,7 +106,7 @@ describe('o toque', () => {
   it('vale o que estava sob o dedo ao soltar, não quando o toque se decide', () => {
     for (const [soltando, depois, atira] of [[true, false, false], [false, true, true]] as const) {
       let nela = soltando;
-      const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
+      const m = new MesaDoTiro({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
       m.tracoComum(500);
       m.tocar(v2(300, 300));
       nela = depois;
@@ -116,7 +116,7 @@ describe('o toque', () => {
   });
   it('com a tela girada no meio do toque, vale o ponto da tela de agora', () => {
     for (const [sob, atira] of [[v2(20, 20), true], [v2(300, 300), false]] as const) {
-      const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
+      const m = new MesaDoTiro({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
       m.tracoComum(500);
       m.descer(v2(atira ? 300 : 20, atira ? 300 : 20));
       m.quadro(3);
@@ -128,7 +128,7 @@ describe('o toque', () => {
   it('decidido mais de um segundo depois, vale o que está sob o dedo agora', () => {
     for (const [idade, atira] of [[900, false], [1100, true]] as const) {
       let nela = true;
-      const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
+      const m = new MesaDoTiro({ le: { animal: () => ({ pos: nela ? v2(300, 300) : v2(9e3, 9e3), raio: 12 }) } });
       m.tracoComum(500);
       m.tocar(v2(300, 300));
       nela = false;
@@ -138,7 +138,7 @@ describe('o toque', () => {
     }
   });
   it('decidido tarde e ela ainda sob o dedo, não atira', () => {
-    const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
+    const m = new MesaDoTiro({ le: { animal: () => ({ pos: v2(300, 300), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.ms += 1100;
@@ -147,7 +147,7 @@ describe('o toque', () => {
   });
   it('vencido só na soltura do toque seguinte, vale o que estava sob ele, não o que está sob o novo', () => {
     let nela = false;
-    const m = new Mesa({ le: { animal: () => ({ pos: nela ? v2(600, 300) : v2(9e3, 9e3), raio: 12 }) } });
+    const m = new MesaDoTiro({ le: { animal: () => ({ pos: nela ? v2(600, 300) : v2(9e3, 9e3), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(20, 20));
     nela = true;
@@ -159,7 +159,7 @@ describe('o toque', () => {
     expect(m.pedidos.filter((p) => p === 'atirar')).toHaveLength(1);
   });
   it('um traço novo antes de o toque se decidir: ele já não atira para o caminho velho', () => {
-    const m = new Mesa();
+    const m = new MesaDoTiro();
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.descer(v2(60, 60)); // longe do toque: os dois não são um duplo
@@ -168,7 +168,7 @@ describe('o toque', () => {
     expect(m.pedidos).not.toContain('atirar');
   });
   it('um toque e, no mesmo lugar, um traço rápido: o traço que se solta não é o segundo toque nem atira', () => {
-    const m = new Mesa();
+    const m = new MesaDoTiro();
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.quadro(2);
@@ -179,7 +179,7 @@ describe('o toque', () => {
     expect(m.pedidos.filter((p) => p === 'atirar' || p === 'pular')).toEqual([]);
   });
   it('o que espera anda com a janela: o tiro vai ao mesmo lugar do mundo', () => {
-    const m = new Mesa({ le: { animal: () => ({ pos: v2(900, 900), visto: v2(900, 890), raio: 12 }) } }), para = tiros(m);
+    const m = new MesaDoTiro({ le: { animal: () => ({ pos: v2(900, 900), visto: v2(900, 890), raio: 12 }) } }), para = tiros(m);
     m.tracoComum(500);
     m.tocar(v2(20, 20));
     const fim = { ...m.corpo.rota.at(-1)! }; // cópia: a rota também anda com a janela
@@ -190,7 +190,7 @@ describe('o toque', () => {
     expect(distance(para[0], v2(fim.x - 64, fim.y + 32))).toBeLessThan(1e-9);
   });
   it('o toque nela segue sendo nela depois que a janela anda', () => {
-    const m = new Mesa({ le: { animal: () => ({ pos: v2(300, 330), visto: v2(300, 300), raio: 12 }) } });
+    const m = new MesaDoTiro({ le: { animal: () => ({ pos: v2(300, 330), visto: v2(300, 300), raio: 12 }) } });
     m.tracoComum(500);
     m.tocar(v2(300, 300));
     m.corpo.rebasear(200, 0);

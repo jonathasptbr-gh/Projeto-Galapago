@@ -1,0 +1,362 @@
+/**
+ * OS GOLPES DO CORPO (docs/guias/golpes.md): o que um toque, a corrida e o bote fazem a quem está perto, pelos dados do
+ * animal (`dados/golpes.json`). Aqui não se sabe que animal é, nem o que é o alvo. Lógica pura, em metros de mundo; quem põe
+ * os alvos e a boca no lugar é `sistemas/golpes`.
+ */
+import DADOS from '../../../dados/golpes.json';
+import type { AlvoDeGolpe, CadaAlvo, TipoDeAlvo } from './alvos';
+import type { Animal } from './animal';
+import { clamp01, smoothstep } from './rng';
+import type { Vec2 } from './vec';
+
+export type PoseDeGolpe = 'mordida';
+interface Golpe {
+  readonly alcance_m: number;
+  readonly alto_m: number;
+  readonly atinge: readonly TipoDeAlvo[];
+  readonly faz: 'segura' | 'derruba';
+  readonly forca_m_s: number;
+  readonly zonzo_s: number;
+}
+export interface GolpeDoToque extends Golpe {
+  readonly pose: PoseDeGolpe;
+  readonly preparo_s: number;
+  readonly volta_s: number;
+  readonly pausa_s: number;
+  readonly leque_graus: number;
+  /** O que não sai do lugar: com que passo ela chega a boca até ele, e por quanto tempo puxa. */
+  readonly chega_m_s: number;
+  readonly puxa_s: number;
+}
+export interface GolpesDoAnimal {
+  readonly toque?: GolpeDoToque;
+  readonly corrida?: Golpe;
+  readonly bote?: Golpe & { readonly pouso_m: number };
+  /** Com nada, com `livre_kg` e com `maximo_kg`. */
+  readonly carrega?: { readonly livre_kg: number; readonly maximo_kg: number; readonly passo: readonly [number, number, number]; readonly giro: readonly [number, number, number] };
+}
+const SEM_GOLPES: GolpesDoAnimal = {};
+export const golpesDe = (animal: Animal): GolpesDoAnimal => (DADOS.animais as unknown as Partial<Record<Animal, GolpesDoAnimal>>)[animal] ?? SEM_GOLPES;
+
+/** Quem golpeia, neste quadro. */
+export interface QuemGolpeia {
+  x: number;
+  z: number;
+  /** Para onde olha (unitário). */
+  rx: number;
+  rz: number;
+  /** Do meio dele ao focinho (m), e quanto está acima do chão (m). */
+  adiante: number;
+  alto: number;
+  /** Não anda: pode virar-se para o alvo. */
+  parado: boolean;
+  /** Corre de verdade; salta o bote; acabou de pousar dele. */
+  corre: boolean;
+  bote: boolean;
+  pousou: boolean;
+  /** Onde a boca está agora, e a que altura do chão. */
+  boca: { x: number; z: number; alto: number };
+  /** Está no mesmo chão que ela, sem nada entre os dois? */
+  alcanca(a: AlvoDeGolpe): boolean;
+}
+
+/** O alvo andou enquanto o golpe saía: até isto (m) além do alcance ele ainda pega. */
+const FOLGA_M = 0.35;
+/** Em quanto tempo (s) quem é pego chega à boca. */
+const A_BOCA_S = 0.12;
+/** Quanto o esbarrão joga para o lado, em partes do que joga para a frente. */
+const DE_LADO = 0.7;
+/** Os alvos grandes se procuram com esta folga (m) a mais. */
+const RAIO_MAIOR = 0.6;
+/** O pesado demais: a boca o pega por cima, do lado dela, a esta altura da curva da casca (rad). */
+const PEGA = 0.9, PEGA_LADO = Math.cos(PEGA), PEGA_ALTO = Math.sin(PEGA);
+/** A boca baixa alcança isto, em partes do que vai do meio dela ao focinho, e de pescoço esticado, isto: o tronco desenhado é torto, e o que a barra é reto. Ela chega até faltar só isto (m), de frente (cosseno); barrada tanto (s), ou ao fim de tanto, morde se alcança, ou desiste. */
+const MORDE = 0.62, ESTICADA = 1.3, NA_BOCA_M = 0.04, DE_FRENTE = 0.985, SEM_ANDAR_S = 0.1, DESISTE_S = 1.6;
+/** Os puxões, e quanto da força fica entre um e outro. */
+const PUXOES = 2, ENTRE = 0.25;
+/** A força (0 a 1) na parte `u` da puxada: cada puxão cresce, segura e afrouxa; o último solta. */
+function forcaDoPuxao(u: number): number {
+  const n = Math.min(PUXOES - 1, Math.floor(u * PUXOES)), v = u * PUXOES - n, de = n > 0 ? ENTRE : 0, ate = n < PUXOES - 1 ? ENTRE : 0;
+  return v < 0.7 ? de + (1 - de) * smoothstep(0, 0.4, v) : ate + (1 - ate) * (1 - smoothstep(0.7, 1, v));
+}
+/** A boca presa no que não sai do lugar: onde (m, mundo), com quanta força puxa e quanto ela já pegou (0 a 1). */
+export interface Puxada { x: number; y: number; z: number; forca: number; firme: number }
+
+export class Golpes {
+  /** O que ela leva na boca. */
+  preso: AlvoDeGolpe | null = null;
+  private presoS = 0;
+  private curso: GolpeDoToque | null = null;
+  private t = 0;
+  private bateu = false;
+  private pausa = 0;
+  private puxa = 0;
+  /** O que ela puxa sem levar: para onde (unitário), quanto falta (m) para a boca chegar, há quanto (s) tenta (`NaN`, já chegou), o que devia faltar agora se nada a barrasse e há quanto (s) algo a barra. */
+  private pesado: AlvoDeGolpe | null = null;
+  private readonly rumo: Vec2 = { x: 0, y: 0 };
+  private falta = 0;
+  private tentaS = NaN;
+  private devia = NaN;
+  private barradaS = 0;
+  private cedeu = 0;
+  private readonly pega: Puxada = { x: 0, y: 0, z: 0, forca: 0, firme: 0 };
+  /** O que o dedo apontou (m), e o alvo do golpe em curso. */
+  private ponto: { x: number; z: number } | null = null;
+  private alvo: AlvoDeGolpe | null = null;
+  private ela: Readonly<QuemGolpeia> | null = null;
+  private antes = { x: NaN, z: NaN };
+  private deles: GolpesDoAnimal = SEM_GOLPES;
+
+  /** `avisar`: os eventos do corpo. */
+  constructor(private readonly avisar: (evento: string) => void) {}
+
+  /** O toque. `ponto`: o chão sob o dedo (m), ou `null`. */
+  pedir(animal: Animal, ponto: { x: number; z: number } | null, podeAgora: boolean): string {
+    const { toque } = golpesDe(animal);
+    if (!toque) return 'recusado: sem golpe';
+    if (this.preso) {
+      this.largar();
+      return 'ok: soltou';
+    }
+    if (this.curso || this.pausa > 0) return 'recusado: golpe em curso';
+    if (!podeAgora) return 'recusado: ocupada';
+    this.curso = toque;
+    this.t = 0;
+    this.bateu = false;
+    this.ponto = ponto && { ...ponto };
+    this.alvo = null;
+    this.desprender();
+    this.avisar(`golpe:${toque.pose}`);
+    return 'ok: golpe';
+  }
+  /** O que ela leva cai onde está. */
+  largar(): void {
+    const { preso } = this;
+    if (!preso) return;
+    this.preso = null;
+    preso.soltar(this.ela ?? { x: preso.pos.x, z: preso.pos.y });
+    this.avisar('golpe:solta');
+  }
+  private desprender(): void {
+    if (this.puxa) this.pesado?.ceder?.(this.rumo, 0);
+    this.pesado = null;
+    this.puxa = this.falta = this.cedeu = 0;
+    this.tentaS = NaN;
+  }
+  /** Ela mudou de corpo ou de lugar: nada do que fazia continua. */
+  parar(): void {
+    this.largar();
+    this.desprender();
+    this.curso = this.alvo = null;
+    this.pausa = 0;
+    this.antes.x = NaN;
+  }
+
+  /** A pose do golpe, de 0 (repouso) a 1 (o bote da cabeça), e se ainda vai. */
+  get pose(): { readonly qual: PoseDeGolpe; readonly quanto: number; readonly indo: boolean } | null {
+    const { curso, puxa } = this;
+    if (!curso) return null;
+    const t = this.t - curso.preparo_s;
+    if (t < 0) return { qual: curso.pose, quanto: this.t / curso.preparo_s, indo: true };
+    return { qual: curso.pose, quanto: clamp01(1 - (t - puxa) / curso.volta_s), indo: false };
+  }
+  /** A boca no que não sai do lugar, de quando desce até ele a quando volta. */
+  get puxada(): Readonly<Puxada> | null { return this.pesado && !this.chegando && this.pega.firme > 0 ? this.pega : null; }
+  /** Ela vai até o que não sai do lugar, para a boca chegar; e dali até soltar, não sai de onde está. */
+  get chegando(): boolean { return !!this.pesado && !Number.isNaN(this.tentaS); }
+  get finca(): boolean { return !!this.pesado && !!this.curso && (!this.bateu || this.t < this.curso.preparo_s + this.puxa); }
+  /** O passo (m; para trás, negativo) que ela dá até ele, de no máximo o que anda em `dt`. */
+  passoAte(dt: number): number {
+    if (!this.chegando || !this.curso) return 0;
+    const d = Math.max(-1, Math.min(1, this.falta / (this.curso.chega_m_s * dt || 1))) * this.curso.chega_m_s * dt;
+    this.falta -= d;
+    this.devia = d ? this.falta + d / 2 : NaN;
+    return d;
+  }
+  /** A boca está cheia, ou no meio de um golpe? */
+  get ocupa(): boolean { return !!this.preso || !!this.curso; }
+  /** Ela leva mais do que pode correr e pular levando, ou puxa o que nem sai do lugar? */
+  get pesa(): boolean {
+    return this.finca || (!!this.preso && this.preso.kg > (this.deles.carrega?.livre_kg ?? 0));
+  }
+  private peso(qual: 'passo' | 'giro'): number {
+    const c = this.deles.carrega, kg = this.preso?.kg;
+    if (!c || kg === undefined) return 1;
+    const [nada, livre, cheio] = c[qual];
+    return kg <= c.livre_kg ? nada + (livre - nada) * (kg / c.livre_kg) : livre + (cheio - livre) * clamp01((kg - c.livre_kg) / (c.maximo_kg - c.livre_kg));
+  }
+  /** Quanto lhe resta da velocidade e da curva com o que leva. */
+  get passoCom(): number { return this.peso('passo'); }
+  get giroCom(): number { return this.peso('giro'); }
+  /** Para onde ela se vira enquanto o golpe sai, se está parada. */
+  encara(saida: Vec2): boolean {
+    const { alvo, ela } = this;
+    if (!this.curso || this.bateu || !ela || !(ela.parado || this.finca) || !alvo || Math.hypot(alvo.pos.x - ela.x, alvo.pos.y - ela.z) < 0.3) return false;
+    saida.x = alvo.pos.x - ela.x;
+    saida.y = alvo.pos.y - ela.z;
+    return true;
+  }
+
+  passo(dt: number, animal: Animal, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
+    this.ela = ela;
+    const { toque, corrida, bote } = (this.deles = golpesDe(animal));
+    this.pausa = Math.max(0, this.pausa - dt);
+    if (this.preso) {
+      this.presoS += dt;
+      const { boca } = ela;
+      if (!this.preso.levar(boca, boca.alto, this.presoS >= A_BOCA_S ? 1 : 1 - Math.exp((-3 * dt) / A_BOCA_S))) {
+        this.largar();
+      } else if (this.pesa && ela.alto > 0.3) this.largar();
+    }
+    if (toque && this.curso) this.passoDoToque(dt, this.curso, ela, cada);
+    const { antes } = this;
+    if (!(Math.hypot(ela.x - antes.x, ela.z - antes.z) < 3)) {
+      antes.x = ela.x;
+      antes.z = ela.z;
+    }
+    // De boca cheia ela não derruba ninguém.
+    if (!this.preso) {
+      if (bote && ela.pousou) this.esbarrar(bote, bote.pouso_m, ela, cada);
+      else if (bote && ela.bote) this.esbarrar(bote, bote.alcance_m, ela, cada);
+      else if (corrida && ela.corre) this.esbarrar(corrida, corrida.alcance_m, ela, cada);
+    }
+    antes.x = ela.x;
+    antes.z = ela.z;
+  }
+
+  private passoDoToque(dt: number, g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
+    if (this.t === 0 && !this.pesado) {
+      this.alvo = this.escolher(g, ela, cada);
+      if (this.alvo) this.irAoPesado(this.alvo, g);
+    }
+    if (this.chegando && !this.chegou(dt, g, ela, cada)) return;
+    this.t += dt;
+    if (!this.bateu && this.t >= g.preparo_s) {
+      this.bateu = true;
+      if (this.pesado) {
+        this.puxa = g.puxa_s;
+        this.avisar('golpe:pesado');
+        return;
+      }
+      // Ele se mexeu: vale onde está agora. Sem alvo no começo, o que apareceu.
+      this.alvo = this.escolher(g, ela, cada, this.alvo, FOLGA_M) ?? null;
+      if (this.alvo) this.acertar(this.alvo, g, this.rumoAte(this.alvo, ela));
+      else this.avisar('golpe:vazio');
+    }
+    if (this.pesado) this.puxar(this.pesado, g);
+    if (this.t < g.preparo_s + this.puxa + g.volta_s) return;
+    this.acabar(g);
+  }
+  private acabar(g: GolpeDoToque): void {
+    this.desprender();
+    this.curso = this.alvo = null;
+    this.pausa = g.pausa_s;
+  }
+  /** Mais do que ela arrasta: antes de morder, chega a boca até ele. */
+  private irAoPesado(a: AlvoDeGolpe, g: Golpe): boolean {
+    if (g.faz !== 'segura' || !a.segura || a.kg <= (this.deles.carrega?.maximo_kg ?? 0)) return false;
+    this.pesado = a;
+    this.tentaS = this.barradaS = this.falta = this.t = this.pega.firme = this.pega.forca = 0;
+    this.devia = NaN;
+    this.bateu = false;
+    return true;
+  }
+  /** Virada para ele e a um passo da boca? O que não dá para alcançar ela larga. */
+  private chegou(dt: number, g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): boolean {
+    const a = this.escolher(g, ela, cada, this.pesado, FOLGA_M);
+    this.tentaS += dt;
+    let desiste = this.tentaS >= DESISTE_S;
+    if (a) {
+      const dir = this.rumoAte(a, ela), { pega } = this;
+      if (!a.casca?.(ela, pega)) {
+        pega.x = a.pos.x - dir.x * a.raio * PEGA_LADO;
+        pega.z = a.pos.y - dir.y * a.raio * PEGA_LADO;
+        pega.y = (a.y ?? 0) + a.raio * PEGA_ALTO;
+      }
+      const longe = (pega.x - ela.x) * dir.x + (pega.z - ela.z) * dir.y - ela.adiante * MORDE;
+      const deFrente = dir.x * ela.rx + dir.y * ela.rz >= DE_FRENTE;
+      // Andou menos de metade do passo que pediu.
+      this.barradaS = deFrente && Math.abs(longe) > Math.abs(this.devia) ? this.barradaS + dt : 0;
+      desiste ||= this.barradaS >= SEM_ANDAR_S;
+      this.alvo = a;
+      this.falta = deFrente ? longe : 0;
+      if (deFrente && Math.abs(longe) <= (desiste ? ela.adiante * (ESTICADA - MORDE) : NA_BOCA_M)) {
+        this.rumo.x = -dir.x;
+        this.rumo.y = -dir.y;
+        this.tentaS = NaN;
+        return true;
+      }
+      if (!desiste) return false;
+    }
+    this.avisar('golpe:vazio');
+    this.acabar(g);
+    return false;
+  }
+  /** A força do puxão agora, e o quanto ele cede a ela: a boca vai junto. */
+  private puxar(a: AlvoDeGolpe, g: GolpeDoToque): void {
+    const { pega, rumo } = this, t = this.t - g.preparo_s, antes = this.cedeu;
+    pega.firme = t < 0 ? this.t / g.preparo_s : clamp01(1 - (t - this.puxa) / g.volta_s);
+    pega.forca = t > 0 && t < this.puxa ? forcaDoPuxao(t / this.puxa) : 0;
+    this.cedeu = (t > 0 && a.ceder?.(rumo, pega.forca)) || 0;
+    pega.x += rumo.x * (this.cedeu - antes);
+    pega.z += rumo.y * (this.cedeu - antes);
+  }
+  private rumoAte(a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): Vec2 {
+    const x = a.pos.x - ela.x, y = a.pos.y - ela.z, l = Math.hypot(x, y);
+    return l > 0.05 ? { x: x / l, y: y / l } : { x: ela.rx, y: ela.rz };
+  }
+
+  /** O que o dedo apontou; sem ele, o mais perto à frente. `so`: só este. */
+  private escolher(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo, so: AlvoDeGolpe | null = null, folga = 0): AlvoDeGolpe | null {
+    const meio = Math.cos(((g.leque_graus / 2) * Math.PI) / 180), { ponto } = this, alcance = g.alcance_m + folga;
+    let melhor: AlvoDeGolpe | null = null, nota = Infinity;
+    cada(ela.x, ela.z, alcance + RAIO_MAIOR, g.atinge, (a) => {
+      if (a.alto > g.alto_m || (so && a.id !== so.id)) return;
+      const x = a.pos.x - ela.x, z = a.pos.y - ela.z, d = Math.hypot(x, z), perto = Math.max(0, d - a.raio);
+      if (perto > alcance) return;
+      const aFrente = d < 0.3 || (x * ela.rx + z * ela.rz) / d >= meio;
+      const doDedo = ponto ? Math.hypot(a.pos.x - ponto.x, a.pos.y - ponto.z) - a.raio : Infinity;
+      const apontado = doDedo <= DADOS.mira_m && (aFrente || ela.parado);
+      if (!apontado && !aFrente && !so) return;
+      const n = (apontado ? doDedo : 10 + perto) + (a.miudo ? 100 : 0);
+      if (n >= nota || !ela.alcanca(a)) return;
+      nota = n;
+      melhor = a;
+    });
+    return melhor;
+  }
+
+  private acertar(a: AlvoDeGolpe, g: Golpe, dir: Vec2): void {
+    if (g.faz === 'derruba' || !a.segura) {
+      // O que é de arrastar só se move na boca.
+      if (a.tipo === 'bicho') a.empurrar(dir, g.forca_m_s, g.zonzo_s);
+      this.avisar(`golpe:acerto:${a.id}`);
+    } else if (!this.irAoPesado(a, g)) {
+      a.prender();
+      this.preso = a;
+      this.presoS = 0;
+      this.avisar(`golpe:segura:${a.id}`);
+    }
+  }
+
+  /** O corpo que passa: do meio dele no quadro anterior ao focinho de agora. */
+  private esbarrar(g: Golpe, raio: number, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
+    const { antes, trecho: v } = this;
+    v.x = ela.x + ela.rx * ela.adiante - antes.x;
+    v.z = ela.z + ela.rz * ela.adiante - antes.z;
+    v.raio = raio;
+    v.golpe = g;
+    cada(antes.x + v.x / 2, antes.z + v.z / 2, Math.hypot(v.x, v.z) / 2 + raio + RAIO_MAIOR, g.atinge, this.aoPassar);
+  }
+  /** O trecho de agora: roda todo quadro da corrida, sem objeto novo. */
+  private readonly trecho: { x: number; z: number; raio: number; golpe: Golpe | null } = { x: 0, z: 0, raio: 0, golpe: null };
+  private readonly aoPassar = (a: AlvoDeGolpe): void => {
+    const { antes, ela, trecho: v } = this, g = v.golpe;
+    // Quem já está no chão não cai de novo.
+    if (!g || !ela || a.caido || Math.abs(a.alto - ela.alto) > g.alto_m) return;
+    const dx = a.pos.x - antes.x, dz = a.pos.y - antes.z, l2 = v.x * v.x + v.z * v.z, u = l2 > 0 ? clamp01((dx * v.x + dz * v.z) / l2) : 0;
+    if (Math.hypot(dx - v.x * u, dz - v.z * u) > v.raio + a.raio || !ela.alcanca(a)) return;
+    const lado = Math.sign((a.pos.y - ela.z) * ela.rx - (a.pos.x - ela.x) * ela.rz) || 1, k = Math.hypot(1, DE_LADO);
+    this.acertar(a, g, { x: (ela.rx - ela.rz * lado * DE_LADO) / k, y: (ela.rz + ela.rx * lado * DE_LADO) / k });
+  };
+}

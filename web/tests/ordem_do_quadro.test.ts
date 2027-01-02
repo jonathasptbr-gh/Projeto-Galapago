@@ -9,7 +9,7 @@ const ORDEM = `
 chao.passo criatura.passo =corpo
 streaming.trocar =janela streaming.descartar =descarte streaming.refazer =refeitos streaming.preparar =preparo
 streaming.refazerDeNovo =refeitos streaming.descartarDeNovo =descarte
-criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou) interacao.passo(fatos) +vida_eventos
+criatura.fatos vento.bote(fatos) flora.batida(fatos) frutos.passo(batida,soprou) interacao.passo(fatos) golpes.passo(fatos) troncos.passo +vida_eventos
 fauna.micro(fatos) +vida_micro fauna.cenario +vida_cenario =vida
 relevo.cratera(fatos) fogo.impactos(fatos) corte.bote(fatos) corte.passo copas.cortadas(caiu) =acoes
 agua.corrida agua.passo +agua_passo agua.pocas +agua_pocas =agua

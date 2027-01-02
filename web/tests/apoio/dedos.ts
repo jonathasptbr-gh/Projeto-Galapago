@@ -4,11 +4,11 @@ import gestosJson from '../../../dados/gestos.json';
 import { PX_POR_MM } from '../../src/sim/gestos';
 import { criarJoystick } from '../../src/sim/joystick';
 import { type Vec2, distance, sub, v2 } from '../../src/sim/vec';
-import { Mesa } from './mesa';
+import { Mesa, MesaDoTiro } from './mesa';
 
 const J = gestosJson.joystick, M = PX_POR_MM;
 
-export class Dedos extends Mesa {
+export class Dedos extends MesaDoTiro {
   yaw = 0;
   /** A tela em pé; muda no meio do gesto quando o aparelho gira. */
   emPe = false;

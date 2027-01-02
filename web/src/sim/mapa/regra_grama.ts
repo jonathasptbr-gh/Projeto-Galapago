@@ -259,8 +259,9 @@ export function crescerDaGramaNaArea(
   return { ...daqui, temGrama: (x, z) => gramaNaBorda(daqui.perto(x, z), x, z) };
 }
 
-/** A grama como o cenário vivo a lê (`MundoCena`): quanto cresce no ponto, e onde a margem não deixa nenhuma. `margem`: a da área do ponto. */
-export const gramaDaCena = (margem: (x: number, z: number) => CrescerDaGrama): { grama: Ponto; semGrama: (x: number, z: number) => boolean } => ({
+/** A grama como a fauna e o cenário vivo a leem: quanto cresce no ponto, onde a margem não deixa nenhuma e o `capim` que se vê (0 onde não se `pisa` nele). `margem`: a da área do ponto. */
+export const gramaDaCena = (margem: (x: number, z: number) => CrescerDaGrama, pisa: (x: number, z: number) => boolean): { grama: Ponto; semGrama: (x: number, z: number) => boolean; capim: Ponto } => ({
+  capim: (x, z) => (pisa(x, z) ? margem(x, z).crescer(x, z) : 0),
   grama: (x, z) => margem(x, z).crescer(x, z), semGrama: (x, z) => !margem(x, z).temGrama(x, z),
 });
 

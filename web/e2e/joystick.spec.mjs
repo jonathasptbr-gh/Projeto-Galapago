@@ -96,8 +96,14 @@ test('INVERTER GIRO troca o lado do segundo dedo, dos dois juntos e da barra, qu
   expect(await todos()).toEqual([1, 1, 1]);
 });
 
-test('com o tiro carregando, o dedo posto de novo leva o marcador, e o tiro sai ao soltar', async ({ page }) => {
+test('o toque morde o tronco e outro o solta; com o TIRO ligado, o dedo posto de novo leva o marcador, e o tiro sai ao soltar', async ({ page }) => {
   await abrir(page, 360, 780, 'joystick');
+  const tocar = async () => { await toque('touchStart', [[60, 600, 1]]); await toque('touchEnd', []); }, naBoca = () => page.evaluate(() => window.__GALAPAGO__.corpo.golpes.preso?.id ?? '');
+  await page.evaluate(() => document.getElementById('testeGolpes').click());
+  await expect(async () => { await tocar(); await expect.poll(naBoca, { timeout: 3_000 }).toMatch(/^tronco:/); }).toPass({ timeout: 120_000 });
+  await expect(async () => { await tocar(); await expect.poll(naBoca, { timeout: 3_000 }).toBe(''); }).toPass({ timeout: 120_000 });
+  await page.evaluate(() => document.getElementById('testeToque').click());
+  await expect(page.locator('#testeToque')).toContainText('TIRO');
   // A carga é longa para a máquina lenta: o tiro que sair saiu por soltar.
   const estado = () => page.evaluate(() => {
     const { corpo: c } = window.__GALAPAGO__, m = c.mira();
