@@ -25,7 +25,7 @@ function rente(m: Mundo, p: Vec2, r: Rng, n: number): Vec2[] {
 it.each([5, 99, 3, 2, 7].flatMap((s) => [[s, 'no trote'], [s, 'correndo']] as const))('semente %i, %s: parada, não há reta livre até o traço logo adiante', (s, marcha) => {
   const mt = primeiraMontanha(s), m = chaoDoLugar(mt.x - 200, mt.z + 120, 48, s), r = new Rng(s), presas: string[] = [];
   let tracos = 0, paradas = 0, furou = 0;
-  for (let k = 0; k < 6000 && tracos < 120; k++) {
+  for (let k = 0; k < 6000 && tracos < 160; k++) {
     const p = v2(r.range(8, 40) * PX, r.range(8, 40) * PX);
     const borda = [0, 1, 2, 3].some((q) => m.falesiaEm(add(p, mul(fromAngle(q * 1.571), 14))));
     if (!borda || m.falesiaEm(p) || !m.andavel(m.celulaDe(p), SUPERFICIE)) continue;

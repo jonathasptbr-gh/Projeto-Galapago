@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ObjetoMapa } from '../src/sim/mundo';
 import { v2 } from '../src/sim/vec';
 import { Mesa } from './apoio/mesa';
+import { semDesvio } from './apoio/sem_desvio';
 
 /**
  * LR2 — a CORRIDA TRAVADA (docs/guias/criatura.md#gestos-e-traço), função aprovada pelo operador: correndo pelo
@@ -106,9 +107,12 @@ describe('corrida travada — o que a para', () => {
     expect(correndo(j)).toBe(false);
   });
 
-  it('o esbarrão na árvore', () => {
-    const j = travada([{ tipo: 'arvore', celula: [22, 7] } as ObjetoMapa], 900);
-    j.rodar(6);
+  it('o esbarrão na árvore, de quem não se desvia; o lobo a contorna e segue correndo', () => {
+    const ir = (): ReturnType<typeof travada> => { const j = travada([{ tipo: 'arvore', celula: [22, 7] } as ObjetoMapa], 900); j.rodar(6); return j; };
+    const lobo = ir();
+    expect(lobo.eventos).not.toContain('esbarrao:arvore');
+    expect(lobo.corpo.pos.x).toBeGreaterThan(24 * 32);
+    const j = semDesvio(ir);
     expect(j.eventos).toContain('esbarrao:arvore');
     expect(correndo(j)).toBe(false);
     expect(j.corpo.pos.x).toBeLessThan(22.5 * 32);

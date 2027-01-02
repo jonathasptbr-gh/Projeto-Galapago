@@ -8,6 +8,7 @@ import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { Mundo, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { add, distance, dot, fromAngle, mul, sub, type Vec2, v2 } from '../src/sim/vec';
+import { oLoboNaoSeDesvia } from './apoio/sem_desvio';
 import { chaoDoLugar, PX } from './apoio/subida_barranco';
 
 const DT = 1 / 60;
@@ -107,6 +108,8 @@ describe('no degrau da falésia', () => {
 });
 
 describe('por cima da pedra baixa e larga', () => {
+  // O lobo correndo a contorna quando sai mais barato: o pulo é o de quem vai reto.
+  oLoboNaoSeDesvia();
   const pedra = (p: Vec2, raio: number, altura = 0.35): Colisor => ({ tipo: 'pedra', a: p, b: { ...p }, raio: raio * PX, altura });
   const centro = v2(20 * PX, 20 * PX);
   /** Um campo raso com a pedra do sorteio `s` no meio, e ela a 3,5 u, com o traço por cima da pedra. */

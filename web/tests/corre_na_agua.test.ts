@@ -14,6 +14,7 @@ import { criarChao } from '../src/sistemas/chao';
 import { criarCriatura } from '../src/sistemas/criatura';
 import type { Jogo, Quadro } from '../src/sistemas/tipos';
 import { armazenamentoFalso } from './apoio/navegador';
+import { semDesvio } from './apoio/sem_desvio';
 
 const PX = 32, DT = 1 / 60;
 const Q: Quadro = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
@@ -134,12 +135,13 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
       return { tipo: 'pedra', a: p, b: { ...p }, raio: 0.5 * PX, altura: 3 };
     }));
     let presa = 0;
-    correr(cena, [v2(meio, y), ...rota.filter((p) => p.x > meio + PX)], () => {
+    // (sem o desvio: com ele, o lobo para em outro canto do cerco, às vezes no raso)
+    semDesvio(() => correr(cena, [v2(meio, y), ...rota.filter((p) => p.x > meio + PX)], () => {
       const { corpo } = cena.criatura, a = apoio(cena);
       if (!corpo.correndo() || !corpo.barrado()) return;
       expect(a.y).toBeCloseTo(Math.max(a.leito, a.lamina - nadoDe(1)), 6);
       if (a.funda) presa++;
-    }, 6);
+    }, 6));
     expect(presa).toBeGreaterThan(30);
   });
 

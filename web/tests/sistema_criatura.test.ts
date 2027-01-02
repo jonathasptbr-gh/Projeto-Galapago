@@ -632,6 +632,21 @@ describe('onde ela aparece', () => {
     expect(Math.cos(wolf.root.rotation.y)).toBeCloseTo(0, 10);
   });
 
+  it.each([1, -1])('correndo na curva, ele se deita para dentro dela (lado %i)', (lado) => {
+    const { criatura, wolf, nascer, quadro } = montar(), corpo = nascer(), raio = 3 * PX;
+    // do norte, um círculo para a direita (1) ou a esquerda (−1)
+    criatura.comandos.seguir(Array.from({ length: 60 }, (_, k) => v2((40 * PX) + lado * raio * (1 - Math.cos(k * 0.08)), 40 * PX - raio * Math.sin(k * 0.08))));
+    let deita = 0, n = 0;
+    for (let k = 0; k < 90; k++) {
+      if (!corpo.correndo()) criatura.comandos.correr();
+      quadro();
+      const cima = new THREE.Vector3(0, 1, 0).applyQuaternion(wolf.root.quaternion);
+      if (k > 45 && corpo.emRota()) { deita += lado * (cima.x * -corpo.olhar.y + cima.z * corpo.olhar.x); n++; }
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(deita / n).toBeGreaterThan(0.03);
+  });
+
   it('na encosta ela se deita; na ponte e na lâmina fica a prumo; na laje segue o topo dela', () => {
     const { lugar, wolf, nascer, quadros } = montar();
     nascer();

@@ -8,6 +8,7 @@ import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { VOLTA_MAX_M } from '../src/sim/trilho';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
+import { semDesvio } from './apoio/sem_desvio';
 import { lugares } from './apoio/subida_barranco';
 import { DT, LESTE, PX, arvore, corpo, levar, m, paraPouco, pedra, plano, rumo } from './apoio/trilho';
 
@@ -58,7 +59,7 @@ describe('o contorno', () => {
     levar(c, mundo, v2(-1, 0), 2);
     expect(parada.x - c.pos.x).toBeGreaterThan(3 * PX);
   });
-  it('correndo, a batida na árvore a balança e não a para: ela contorna e segue', () => {
+  it('correndo, a batida de quem não se desvia balança a árvore e não o para: ele contorna e segue', () => semDesvio(() => {
     for (const fora of [-0.1, 0, 0.1]) {
       const mundo = plano([arvore(16, 20 + fora)]), c = corpo(m(10, 20));
       levar(c, mundo, LESTE, 0.5);
@@ -74,7 +75,7 @@ describe('o contorno', () => {
       expect(menor).toBeGreaterThan(0.1 * acoesJson.mover.velocidade);
       expect(r.fim.x / PX).toBeGreaterThan(21.9);
     }
-  });
+  }));
   it('soltar no meio do contorno a para na hora, e o dedo que gira é seguido', () => {
     const mundo = plano([arvore(14, 20)]), c = corpo(m(12, 20));
     levar(c, mundo, LESTE, 0.5);
