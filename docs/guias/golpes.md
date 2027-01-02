@@ -68,14 +68,14 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica o
 
 De qualquer espécie, derrubada por quem for, depois que para de balançar. O [peso](forca.md#o-peso-sentido) é o da madeira e da copa dela.
 - **Pelo corte ou pelo tronco,** é como o antigo, com a copa atrás. Puxado de cima do toco, o pé desce a `CAI_DO_TOCO_M_S` (`foraDoToco`); o toco fica.
-- **Pela copa,** a boca pega um galho da beira virada para ela (`galhoPerto`). A larga (`LARGA_M`) não cabe ao lado do corpo: por leve que seja, vem de costas (`soPuxado`), e o corpo dá a volta nela toda e no tronco (`DA_COPA`, `DO_TRONCO`).
+- **Pela copa,** a boca pega um galho da beira virada para ela (`galhoPerto`). A larga (`LARGA_M`) não cabe ao lado do corpo: por leve que seja, vem de costas (`soPuxado`), e o corpo dá a volta nela toda e no tronco (`DA_COPA`, `DO_TRONCO`). Puxada em linha com o pé ela não gira: o passo entorta (`torto`).
 - **O miolo da copa barra** em árvore, pedra e paredão (`MIOLO`, `paredeNaCopa`); folha e ramo fino cedem, e moita não a prende.
 - **O lugar novo vai ao save** (`ForaDoLugar`), e quem volta a acha ali (`trazer`).
 ### O que se arrasta de costas
 De `leva` a `maximo`, tronco, árvore cortada ou pedra. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
 
 - **A boca não sai da casca:** o alvo dela é o ponto mordido, e o que vem a segue a até `VEM_M_S`. O tronco vai deitado no chão; pego pela ponta, ela sobe `ERGUE_PESADO_M`.
-- **Vira-se de uma vez** para o rumo pedido ou o caminho adiante. Com o tronco entre os dois, escolhe uma manobra (`Manobra`): recua para onde já está de costas até ele girar, ou dá a volta com a boca no lugar, se o rumo está longe demais (`RECUA_ATE`, `RECUA_NA_ROTA`), falta chão ou o que ele traz não vem. As duas viram para lados opostos: a escolhida vale até acabar ou falhar. Na copa larga, puxada em linha com o pé, o passo entorta para o lado do rumo (`torto`).
+- **Vira-se de uma vez** para o rumo pedido ou o caminho adiante. Com o tronco entre os dois (`Manobra`), recua para onde já está de costas até ele girar; longe demais (`RECUA_ATE`, `RECUA_NA_ROTA`), sem chão ou se ele não vem, dá a volta com a boca no lugar. A escolhida vale até acabar ou falhar.
 - **Pego pelo meio,** vem atravessado (`seguirDeCostas`), com a ponta a até `VARRE_M_S`, sem girar sozinho nem entrar no corpo dela.
 - **Barrado,** ela estica e para; insistindo por `ESCAPA_S`, larga. Nunca fica presa. Em água funda, larga também.
 
