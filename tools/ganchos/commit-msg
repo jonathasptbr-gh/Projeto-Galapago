@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# Cobra `Causa:` e `Conteúdo:` antes de o commit existir: nada a reescrever depois, e a publicação não depende disto.
-# Quem liga é o SessionStart do .claude/settings.json (`core.hooksPath`).
-command -v node >/dev/null || exit 0
-[ -f tools/registro.mjs ] || exit 0
-exec node tools/registro.mjs --mensagem "$1"
