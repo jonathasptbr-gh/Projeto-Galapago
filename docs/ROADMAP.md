@@ -108,6 +108,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 |---|------|---------------|
 | OT | **Desempenho** | uma fila só, as linhas OT do [Estacionamento](conceito/README.md#estacionamento): DS54 e água (DS7) primeiro; a instância em 2 `vec4` (AC9b). A passada final vem com a fauna e a criatura na conta |
 | CA1 | **Caça a bugs** | desenho, água e som |
+| FB1 | **Sobras da força do bisão** | derrubar pequenas em série: picos de 15 a 40 ms por árvore (na nuvem, sem desenho), por refazer a lista das cortadas; a cabeçada alcança tronco atrás de árvore; o capim do torrão some num quadro |
 
 ## Estacionamento
 
