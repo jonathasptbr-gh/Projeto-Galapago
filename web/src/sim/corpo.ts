@@ -48,7 +48,7 @@ import {
   TAU,
   wrapPi,
 } from './vec';
-import { varaNoCaminho, virarSemCruzar } from './reboque';
+import { Manobra, virarSemCruzar } from './reboque';
 import { clamp01, Rng, smoothstep } from './rng';
 import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
@@ -169,7 +169,7 @@ const BEIRA_DO_BAIXO_M = 0.22;
 /** No arco, a que parte do raio o pesado mira à frente, a quanto do fim (m) ele o fecha para chegar, e a quanto da água funda (m) ele para. */
 const INVERTEU = 1.75, MIRA_DO_ARCO = 0.8, DOIS_RAIOS = 2, PERTO_DO_FIM_M = 2.5, ANTES_DA_AGUA_M = 0.3;
 /** O pesado chegou ao fim a menos disto (px), ou passado este tempo (s) a procurá-lo. */
-const PERTO_DO_FIM_PX = 10, FECHA_NO_FIM_S = 2;
+const PERTO_DO_FIM_PX = 10, FECHA_NO_FIM_S = 2, FECHA_ARRASTANDO_S = 4;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -291,10 +291,14 @@ export interface GestoDoTiro {
 const VIRA_DE_COSTAS = 4.5, DE_LADO_VAI = 0.12;
 /** Com um reboque na boca, o corpo fica pelo menos a isto (rad) dele, levando e de costas, e sai de cima dele a até isto (rad/s). */
 const AO_LADO_DELE = 0.42, DE_COSTAS_A_ELE = Math.PI / 4, SAI_DE_CIMA = 6;
-/** Arrastando, até quanto (rad) o rumo do outro lado do reboque o faz recuar em vez de dar a volta; e quanto adiante (m), no caminho, ele olha para se virar. */
-const RECUA_ATE = 2.1, RECUA_NA_ROTA = 1, OLHA_ADIANTE_M = 2;
+/** No caminho, quanto adiante (m) ele olha para se virar; e em quanto tempo (s) o recuo pega o passo. */
+const OLHA_ADIANTE_M = 2, RECUA_EM_S = 0.15;
 /** Dando a volta nele, a boca é o pé do giro, e o peso não o prende mais que isto (partes do giro de boca vazia). */
 const VOLTA_NELE = 0.6;
+/** Manobrando, o que arrasta vem enquanto está solto mais que isto. */
+const SOLTO = 0.85;
+/** A isto (m) do fim do caminho, quem arrasta já não se vira mais que isto (rad) para chegar nele. */
+const CHEGA_DE_LADO_M = 1.3, DE_LADO_RAD = 0.6;
 /** Levando, encostado no reboque à espera de ele se alinhar, anda de lado a esta parte do passo. */
 const ENCOSTADO_VAI = 0.5;
 /** O tiro dela: o único que há. */
@@ -1525,9 +1529,9 @@ export class Corpo {
     return this.peso.rumoA(inercia, Math.min(v > trote ? Math.max(trote, v * naCurva(falta)) : v, atePararEm(inercia, resta / px)), this._vel / px, trote, dt) * px;
   }
 
-  /** Quanto falta (px), em linha reta, do pesado ao fim do caminho; dos outros, e no trilho, 0. */
+  /** Quanto falta (px), em linha reta, do pesado, e de quem arrasta, ao fim do caminho; dos outros, e no trilho, 0. */
   private _longeDoFim(base: Vec2): number {
-    return !medidasDe(this.animal).curva || this._trilho || !this.rota.length ? 0 : distance(base, this.rota[this.rota.length - 1]);
+    return (!medidasDe(this.animal).curva && !this.golpes.arrasta) || this._trilho || !this.rota.length ? 0 : distance(base, this.rota[this.rota.length - 1]);
   }
 
   /** O corpo se vira para onde andou (`real`, px): o pesado, com a garupa atrás da cabeça. */
@@ -3234,36 +3238,50 @@ export class Corpo {
     }
     const olhava = (this._costas ??= normalized(antes)), folga = Math.max(arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE, reboque?.abre ?? 0);
     let v = v2(this.pos.x - de.x, this.pos.y - de.y);
-    const d = length(v);
-    if (d > 1e-4) {
-      const pede = this._rumoPedido(mundo.celulaPx) ?? mul(v, 1 / d), foi = this.pos;
-      // O reboque está entre ele e o rumo: recua para onde já está de costas até o reboque girar. Sem chão para isso, dá a volta.
-      let recua = !!arrasta && !!reboque && varaNoCaminho(olhava, v2(-pede.x, -pede.y), reboque, folga, this.emRota() ? RECUA_NA_ROTA : RECUA_ATE);
-      if (recua) {
-        const para = v2(-olhava.x * d, -olhava.y * d);
-        this.pos = de;
-        this.pos = this._rente(para, mundo);
-        recua = (this.pos.x - de.x) * para.x + (this.pos.y - de.y) * para.y > (d * d) / 2;
-        if (recua) v = para;
-        else this.pos = foi;
-      }
+    const d = length(v), pedido = arrasta && reboque ? this._rumoPedido(mundo.celulaPx) : null;
+    // A um passo do fim do caminho não se começa outra volta: ele chega de lado.
+    const chega = !!pedido && !this._diretaAtiva && this._longeDoFim(de) < CHEGA_DE_LADO_M * mundo.celulaPx && -(olhava.x * pedido.x + olhava.y * pedido.y) < Math.cos(DE_LADO_RAD);
+    const manobra = pedido && !chega ? this._manobra.passo(olhava, v2(-pedido.x, -pedido.y), reboque!, folga) : null;
+    if (!pedido || chega) this._manobra.parar();
+    if (manobra && manobra.como !== 'rumo') this._manobrar(dt, de, olhava, manobra, folga, mundo);
+    else if (d > 1e-4) {
+      const pede = pedido ?? mul(v, 1 / d);
+      if (manobra) this._manobra.saiu(this.golpes.solto > SOLTO && d > (this.velocidadeBase() * this._fatorTerreno() * dt) / 2, dt);
       // Preso em alguma coisa, virar-se não o solta: ele anda.
-      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-pede.x, -pede.y) : this.olhar;
-      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta || recua);
+      const { solto, giroCom } = this.golpes, quer = chega ? olhava : manobra ? manobra.olha : arrasta ? v2(-pede.x, -pede.y) : this.olhar;
+      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta);
       const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
       // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.
       if (reboque && volta > 0) this.pos = this._rente(v2((olhava.x - this._costas.x) * volta, (olhava.y - this._costas.y) * volta), mundo);
-      const encostado = !arrasta && reboque && -(this._costas.x * reboque.x + this._costas.y * reboque.y) > Math.cos(folga + 0.02), menos = encostado ? ENCOSTADO_VAI : DE_LADO_VAI;
+      const encostado = !arrasta && reboque && -(this._costas.x * reboque.x + this._costas.y * reboque.y) > Math.cos(folga + 0.02), menos = encostado || chega ? ENCOSTADO_VAI : DE_LADO_VAI;
       this._comoVai = Math.max(1 - solto, menos + (1 - menos) * clamp01(praOnde));
     } else if (arrasta && !this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
     this.olhar = this._costas;
+  }
+
+  private readonly _manobra = new Manobra();
+  /** O rumo passa por cima do que ele arrasta: encosta de um lado, com a boca no lugar, e recua por ali até o reboque girar. */
+  private _manobrar(dt: number, de: Vec2, olhava: Vec2, { olha, como }: NonNullable<ReturnType<Manobra['passo']>>, folga: number, mundo: Mundo): void {
+    const { golpes } = this, px = mundo.celulaPx, recua = como === 'recua';
+    this.pos = de;
+    this._barrado = como === 'quieto';
+    if (this.rotaT < this.totalRota - (this.rotaCfg.parada_px ?? 4)) this._semAvancoT = 0;
+    if (como === 'quieto') return;
+    this._comoVai = recua ? this._comoVai + (1 - this._comoVai) * (1 - Math.exp(-dt / RECUA_EM_S)) : DE_LADO_VAI;
+    const costas = virarSemCruzar(olhava, olha, VIRA_DE_COSTAS * Math.max(golpes.giroCom, VOLTA_NELE) * dt, golpes.reboque, folga, SAI_DE_CIMA * dt), passo = recua ? this.velocidadeBase() * this._fatorTerreno() * dt : 0;
+    // A boca fica onde está, e é o corpo que anda em volta dela; virando-se, ela volta ao que ficou para trás.
+    const braco = golpes.ateABoca * px, { x, z } = recua ? { x: 0, z: 0 } : golpes.ficouPraTras, ate = v2(de.x + (olhava.x - costas.x) * braco - costas.x * passo + x * px, de.y + (olhava.y - costas.y) * braco - costas.y * passo + z * px);
+    const foi = this._rente(sub(ate, de), mundo), saiu = distance(foi, ate) <= Math.max(passo / 2, NA_BOCA_M * px);
+    if (saiu || recua) this.pos = foi;
+    if (saiu) this._costas = costas;
+    this._manobra.saiu(saiu && (!recua || golpes.solto > SOLTO), dt);
   }
 
   /** O rumo que se pede, e não o do passo, que só chega lá aos poucos: o do comando, ou o do caminho um pouco adiante. */
   private _rumoPedido(px: number): Vec2 | null {
     if (this._diretaAtiva) return this._direta;
     if (!this.emRota()) return null;
-    const em = this.rotaT + OLHA_ADIANTE_M * px, sobra = Math.max(0, em - this.totalRota), a = add(this._pontoEmRota(em), mul(this._tangenteEmRota(em), sobra)), v = sub(a, this.pos);
+    const em = this.rotaT + OLHA_ADIANTE_M * px, sobra = clamp(px - this._longeDoFim(this.pos), 0, Math.max(0, em - this.totalRota)), a = add(this._pontoEmRota(em), mul(this._tangenteEmRota(em), sobra)), v = sub(a, this.pos);
     return length(v) > 1e-3 ? normalized(v) : null;
   }
 
@@ -3500,7 +3518,7 @@ export class Corpo {
     // saltava para a perna já andada, e ela refazia a ponta sem fim.
     this.rotaT = clamp(proj.s, this.rotaT, this.rotaT + Math.max(esperado * 4, 24));
     // (o pesado que passou ao lado do fim ainda fecha o arco até ele)
-    if (this.rotaT >= this.totalRota - (this.rotaCfg.parada_px ?? 4) && (this._barrado || this._semAvancoT > FECHA_NO_FIM_S || this._longeDoFim(base) < PERTO_DO_FIM_PX)) {
+    if (this.rotaT >= this.totalRota - (this.rotaCfg.parada_px ?? 4) && (this._barrado || this._semAvancoT > (this.golpes.arrasta ? FECHA_ARRASTANDO_S : FECHA_NO_FIM_S) || this._longeDoFim(base) < PERTO_DO_FIM_PX)) {
       return this._terminarRota(alvos);
     }
     // EMBALO CURTO da marcação: acelera para o golpe, uma vez por marca

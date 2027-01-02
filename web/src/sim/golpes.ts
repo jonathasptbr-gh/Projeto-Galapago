@@ -260,6 +260,11 @@ export class Golpes {
   get solto(): number { return clamp01(1 - this.estica / ESCAPA_M); }
   /** Do corpo à boca que segura (m). */
   get ateABoca(): number { return this.braco || (this.ela ? Math.hypot(this.ela.boca.x - this.ela.x, this.ela.boca.z - this.ela.z) : 0); }
+  /** Da boca ao ponto em que o que ela arrasta ficou preso (m). */
+  get ficouPraTras(): { x: number; z: number } {
+    const { ela, pega, braco } = this;
+    return ela && braco ? { x: pega.x - ela.boca.x, z: pega.z - ela.boca.z } : { x: 0, z: 0 };
+  }
   /** Para onde, da boca, vai o que ela reboca. */
   get reboque(): (Vec2 & { readonly abre?: number }) | null { return this.preso?.atras?.() ?? null; }
   get giroCom(): number { return this.peso('giro'); }

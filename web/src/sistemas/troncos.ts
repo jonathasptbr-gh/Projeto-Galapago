@@ -16,7 +16,7 @@ import { pesDaTouceira } from '../sim/arvore_deitada';
 import { golpesDe } from '../sim/golpes';
 import { SUPERFICIE } from '../sim/mundo';
 import { clamp } from '../sim/rng';
-import type { Vec2 } from '../sim/vec';
+import { wrapPi, type Vec2 } from '../sim/vec';
 import { cascaVista, triangulosDoTronco, troncoNaTela, type TroncoNaTela } from '../troncos_view';
 import { PERTO_M, PRENDE_S, RELE_S, cabeNaJanela, comPedras as chaoComPedras, emVoltaDe, varaComoBarreira } from '../barreiras';
 import type { FaceDosTroncos, ForaDoLugar, Jogo, Quadro, Sistema } from './tipos';
@@ -39,8 +39,8 @@ const ASSENTA_S = 0.05, AFLORA_S = 0.02, FICA_S = 0.2, LARGA_M = 1.6;
 const POUSA_S = 0.12;
 /** O pé da cortada, puxado de cima do toco, desce a isto (m/s). */
 const CAI_DO_TOCO_M_S = 1.6;
-/** Quem puxa pela copa fica a isto (rad) ou mais do meio dela, visto da boca, e a isto do tronco. */
-const DA_COPA = 1.4, DO_TRONCO = 0.6;
+/** Quem puxa pela copa fica a isto (rad) ou mais do meio dela, visto da boca, e a isto do tronco; e a folha cede o que for preciso para ele caber, com esta folga (rad), onde o pé vem reto atrás dele. */
+const DA_COPA = 1.4, DO_TRONCO = 0.6, CEDE_A_COPA = 0.3;
 /** O galho da beira da copa que a boca pega está a isto do chão (m). */
 const GALHO_ALTO_M = 0.4;
 /** O mais que os galhos da copa erguem a ponta (subida por metro). */
@@ -292,7 +292,8 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       // Pela copa, o que está diante da boca é ela toda, e o tronco até o pé.
       if (naBoca.pelaCopa && naBoca.arrasta && naBoca.s.copa) {
         const { vara: o, s: { copa: c }, t, arrasta: { lado } } = naBoca, s = t * o.L;
-        const { meio, abre } = lequeDosDois(Math.atan2(lado, c.x + c.L / 2 - s), DA_COPA, Math.atan2(lado, chao - s), DO_TRONCO), x = Math.cos(meio), z = Math.sin(meio);
+        const daCopa = Math.atan2(lado, c.x + c.L / 2 - s), doPe = Math.atan2(lado, chao - s);
+        const { meio, abre } = lequeDosDois(daCopa, Math.min(DA_COPA, Math.PI - Math.abs(wrapPi(doPe - daCopa)) - CEDE_A_COPA), doPe, DO_TRONCO), x = Math.cos(meio), z = Math.sin(meio);
         return { x: o.dx * x + o.dz * z, y: o.dz * x - o.dx * z, abre };
       }
       const { vara: v, t } = naBoca, pra = chao > t * v.L ? 1 : -1;
