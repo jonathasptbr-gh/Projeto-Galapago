@@ -49,9 +49,9 @@ describe('o peso da cortada', () => {
   });
 });
 
-/** Ele diante da cortada que pesa `kg`, e a mordida até a boca a ter. */
-function morder(r: Rng, kg: number, parte: readonly [number, number], arvores: { x: number; z: number; raio: number; altura: number }[] = []) {
-  const cortada = cortadaDe(r, asset, kg, ALI, { parte }), v = varaDe(cortada.de), lado = r.next() < 0.5 ? 1 : -1, d = r.range(0.8, 1.2), para = Math.atan2(-v.dx * lado, v.dz * lado);
+/** Ele diante da cortada que pesa `kg`, a `longe` m do eixo dela, e a mordida até a boca a ter. */
+function morder(r: Rng, kg: number, parte: readonly [number, number], arvores: { x: number; z: number; raio: number; altura: number }[] = [], tronco?: string, longe?: number) {
+  const cortada = cortadaDe(r, asset, kg, ALI, { parte, ...(tronco ? { tronco } : {}) }), v = varaDe(cortada.de), lado = r.next() < 0.5 ? 1 : -1, d = longe ?? r.range(0.8, 1.2), para = Math.atan2(-v.dx * lado, v.dz * lado);
   const p = criarPalcoDoLobo(flora, lobo, { cortadas: [cortada], arvores, rumo: para, de: { x: ALI.x - Math.cos(para) * d, z: ALI.z - Math.sin(para) * d } });
   for (let i = 0; i < 20; i++) p.quadro();
   p.corpo.golpear(ALI);
@@ -102,6 +102,48 @@ describe('o lobo e a cortada', () => {
     const la = [...q.jogo.corte.deitados(), ...q.cena.troncos()];
     expect(la).toHaveLength(1);
     expect(Math.hypot(la[0].x - cortada.de.x, la[0].z - cortada.de.z)).toBeLessThan(0.01);
+  });
+});
+
+describe('pela copa larga', () => {
+  it.each(SEMENTES)('a boca pega um galho da beira, e mesmo a leve vem de costas, com o corpo fora da folha e o pé só pela linha dela; semente %i', (s) => {
+    const r = new Rng(s), { p, cortada } = morder(r, LEVA * 0.6, [0.9, 1], [], 'Troncos_Carvalho_1', 2.6), { corpo } = p, [centro, a, b] = cortada.de.copaVista!, e = cortada.de.escala[0];
+    expect(corpo.golpes.arrasta).toBe(true);
+    const grupo = p.grupo()!, pe = new THREE.Vector3(cortada.de.x, 0, cortada.de.z).applyMatrix4(grupo.matrix.clone().invert()), rumo = r.range(0, 6.28);
+    const onde = (q: ReturnType<typeof p.quadro>, v: ReturnType<typeof varaDe>): number => { const x = q.em.x - v.x, z = q.em.z - v.z; return Math.hypot((x * v.dx + z * v.dz - centro * e) / (a * e), (z * v.dx - x * v.dz) / (b * e)); };
+    let era: THREE.Vector3 | null = null, andou = 0;
+    for (let i = 0; i < 240; i++) {
+      const q = p.quadro(i < 30 ? null : rumo), agora = pe.clone().applyMatrix4(grupo.matrix), eixo = new THREE.Vector3(1, 0, 0).transformDirection(grupo.matrix), g = Math.atan2(-eixo.z, eixo.x), giro = cortada.de.giro + g, v = { x: agora.x, z: agora.z, dx: Math.cos(giro), dz: -Math.sin(giro), L: 0 };
+      if (era) {
+        const x = agora.x - era.x, z = agora.z - era.z;
+        expect(Math.abs(z * v.dx - x * v.dz), `de lado, ${i}`).toBeLessThan(0.004);
+        andou += Math.hypot(x, z);
+      }
+      era = agora;
+      expect(onde(q, v), `o corpo na copa, ${i}`).toBeGreaterThan(0.7);
+    }
+    expect(andou).toBeGreaterThan(0.5);
+  });
+  it.each(SEMENTES)('de dentro da folha também se pega; semente %i', (s) => {
+    for (const longe of [0.7, 1.2]) expect(morder(new Rng(s), LEVA * 0.6, [0.8, 1], [], 'Troncos_Carvalho_1', longe).p.corpo.golpes.arrasta, `${longe}`).toBe(true);
+  });
+});
+
+describe('a que o save guardou fora do lugar', () => {
+  it.each(SEMENTES)('aparece onde ficou, barra ali e volta a ser empurrada; semente %i', (s) => {
+    const r = new Rng(s), cortada = cortadaDe(r, asset, 90, ALI), lugar = { x: r.range(20, 40), y: 0, z: r.range(12, 28), giro: r.range(-3, 3), sobe: 0 };
+    cortada.onde.lugar = lugar;
+    const p = criarPalcoDaForca(flora, { jaLevadas: [cortada] });
+    p.andar(0.1, null);
+    const la = p.cena.troncos();
+    expect(la).toHaveLength(1);
+    expect(la[0]).toMatchObject({ x: lugar.x, z: lugar.z, malha: cortada.de.malha });
+    expect(Math.cos(la[0].giro - lugar.giro)).toBeCloseTo(1, 6);
+    expect(p.grupo()).toBeTruthy();
+    expect(p.troncos.solto(la[0])).toBe(true);
+    const trocas = p.trocas();
+    p.andar(0.5, null);
+    expect(p.trocas()).toBe(trocas);
   });
 });
 

@@ -8,7 +8,7 @@ import { desceEm, formasDeCaidas, pertoDoEixo, type FormaCaida } from '../sim/ca
 import { colisoresDaFlora } from '../sim/contato';
 import { chaveDe, type CaidaDoPlano } from '../sim/corte';
 import { obstaculosNaAgua } from '../sim/agua_fluidez';
-import { alturaDoEixo, apoiar, apoioDe, bateEm, bateInteira, chaveDoTronco, comoSeVe, degrau, emCimaDe, centroDoTronco, equilibra, erguido, foraDoToco, itemEm, paredeNaCopa, pesoNaBoca, pontaNoChao, naVara, seguirABoca, seguirDeCostas, temRaizes, troncoSolto, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
+import { alturaDoEixo, apoiar, apoioDe, bateEm, bateInteira, chaveDoTronco, comoSeVe, degrau, emCimaDe, centroDoTronco, equilibra, erguido, foraDoToco, galhoPerto, itemEm, paredeNaCopa, pesoNaBoca, pontaNoChao, naVara, seguirABoca, seguirDeCostas, temRaizes, troncoSolto, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
 import { anda, empurrar, encosta, escorregar, golpear, type Solta } from '../sim/empurrao';
 import { rebocar } from '../sim/reboque';
 import { medidasDe } from '../sim/animal';
@@ -39,6 +39,10 @@ const ASSENTA_S = 0.05, AFLORA_S = 0.02, FICA_S = 0.2, LARGA_M = 1.6;
 const POUSA_S = 0.12;
 /** O pé da cortada, puxado de cima do toco, desce a isto (m/s). */
 const CAI_DO_TOCO_M_S = 1.6;
+/** Quem puxa pela copa fica a isto (rad) ou mais do meio dela, visto da boca. */
+const DA_COPA = 1.4;
+/** O galho da beira da copa que a boca pega está a isto do chão (m). */
+const GALHO_ALTO_M = 0.4;
 /** O mais que os galhos da copa erguem a ponta (subida por metro). */
 const GALHOS = 0.4;
 /** TESTE: a que distância dele ela aparece (m). */
@@ -54,7 +58,7 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   /** O que o mapa não desenha mais, por célula, e se saiu mesmo dali (o que só cede volta já). */
   const levados = { versao: 0, celulas: new Map<string, boolean>(), copas: new Set<string>() };
   /** O da boca: por onde, em partes do comprimento, e o que o barra. */
-  let naBoca: { m: Mudado; t: number; raio: number; vara: Vara; /** O que ele é além da vara: as medidas dele, paradas. */ readonly s: Solta; barreiras: Barreira[]; releS: number; /** Como estava deitado, e quanto disso ainda falta perder. */ readonly estava: Apoio; salto: Apoio | null; /** De costas: quanto (m) o ponto mordido fica para o lado do eixo e acima do apoio (com o pé no toco), o chão dele, com as pedras baixas, o apoio desenhado e quanto (m) ele o ergueu. */ arrasta: { lado: number; acima: number; alto: (x: number, z: number) => number; visto: Apoio; ergue: number } | null } | null = null;
+  let naBoca: { m: Mudado; t: number; /** Num galho da copa: a ponta do chão é sempre o pé. */ readonly pelaCopa: boolean; raio: number; vara: Vara; /** O que ele é além da vara: as medidas dele, paradas. */ readonly s: Solta; barreiras: Barreira[]; releS: number; /** Como estava deitado, e quanto disso ainda falta perder. */ readonly estava: Apoio; salto: Apoio | null; /** De costas: quanto (m) o ponto mordido fica para o lado do eixo e acima do apoio (com o pé no toco), o chão dele, com as pedras baixas, o apoio desenhado e quanto (m) ele o ergueu. */ arrasta: { lado: number; acima: number; alto: (x: number, z: number) => number; visto: Apoio; ergue: number } | null } | null = null;
   const alvos = new WeakMap<CaidaDoPlano, Tronco>();
   /** Os que andam empurrados: fora das listas da janela até pararem. */
   const soltos = new Map<Mudado, Movendo>();
@@ -208,6 +212,9 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     kg = 0;
     readonly raio: number;
     readonly forma: FormaCaida;
+    /** O galho da copa em que a boca pega, se não é o tronco. */
+    private galho: ReturnType<typeof galhoPerto> = null;
+    get soPuxado(): boolean { return !!this.galho; }
     /** A malha dele, lida na primeira mordida. */
     private malha: Float32Array | null = null;
     constructor(readonly it: CaidaDoPlano, readonly segura = true) {
@@ -221,12 +228,26 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       this.pos.x = x0 + (x1 - x0) * t;
       this.pos.y = z0 + (z1 - z0) * t;
       this.y = y0 + (y1 - y0) * t;
-      this.pesar(t);
+      // Só quem morde procura o galho: a testa vai ao tronco, e a folha cede.
+      this.galho = golpesDe(jogo.criatura.corpo.animal).carrega ? galhoPerto(this.it, x, z) : null;
+      if (this.galho) {
+        const { s, lado } = this.galho, v = varaDe(this.it), p = naVara(v, s, lado);
+        this.pos.x = p.x;
+        this.pos.y = p.z;
+        this.y = leito(p.x, p.z) + GALHO_ALTO_M;
+        this.pesar(s / v.L);
+      } else this.pesar(t);
       return this;
     }
     private pesar(t: number): void { this.kg = pesoNaBoca(this.it, t * varaDe(this.it).L); }
     /** O desenhado é torto, e o recente fica erguido nos galhos: vale a malha, não a forma. */
     casca(de: { x: number; z: number }, saida: { x: number; y: number; z: number }): boolean {
+      if (this.galho) {
+        saida.x = this.pos.x;
+        saida.y = this.y;
+        saida.z = this.pos.y;
+        return true;
+      }
       this.malha ??= triangulosDoTronco(comoSeVe(this.it), (itens) => jogo.cena.montarFlora(itens));
       return cascaVista(this.malha, de, { x: this.pos.x, y: this.y, z: this.pos.y }, saida);
     }
@@ -256,18 +277,23 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     prender(onde?: { x: number; y: number; z: number }, arrasta = false): void {
       const m = mudar(this.it);
       if (!m) return;
-      const vara = varaDe(this.it), t = pertoDoEixo(this.forma, onde?.x ?? this.pos.x, onde?.z ?? this.pos.y).t, visto = apoioDe(this.it), p = naVara(vara, t * vara.L, 0), desceu = desceEm(this.it.baixa ?? 0, t * vara.L, this.it.escala[0]);
+      const vara = varaDe(this.it), t = this.galho ? this.galho.s / vara.L : pertoDoEixo(this.forma, onde?.x ?? this.pos.x, onde?.z ?? this.pos.y).t, visto = apoioDe(this.it), p = naVara(vara, t * vara.L, 0), desceu = desceEm(this.it.baixa ?? 0, t * vara.L, this.it.escala[0]);
       // Na boca, o peso é o do ponto mordido, até ele a largar.
       this.pesar(t);
       m.cede = false;
       m.nasPedras = arrasta;
-      naBoca = { m, t, raio: this.raio, vara, s: troncoSolto(this.it), barreiras: [], releS: 0, estava: { ...visto }, salto: null, arrasta: arrasta && onde ? { lado: (onde.z - p.z) * vara.dx - (onde.x - p.x) * vara.dz, acima: onde.y - visto.y - visto.sobe * t * vara.L + desceu, alto: apoio(this.raio), visto, ergue: 0 } : null };
+      naBoca = { m, t, pelaCopa: !!this.galho, raio: this.raio, vara, s: troncoSolto(this.it), barreiras: [], releS: 0, estava: { ...visto }, salto: null, arrasta: arrasta && onde ? { lado: (onde.z - p.z) * vara.dx - (onde.x - p.x) * vara.dz, acima: onde.y - visto.y - visto.sobe * t * vara.L + desceu, alto: apoio(this.raio), visto, ergue: 0 } : null };
       m.tela.solto(true);
       entregar();
     }
-    atras(): Vec2 | null {
+    atras(): (Vec2 & { abre?: number }) | null {
       const chao = naBoca && noChao(naBoca);
       if (!naBoca || chao === null) return null;
+      // Pela copa, o que está diante da boca é ela toda.
+      if (naBoca.pelaCopa && naBoca.arrasta && naBoca.s.copa) {
+        const { vara: o, s: { copa: c }, t, arrasta: { lado } } = naBoca, x = c.x + c.L / 2 - t * o.L, l = Math.hypot(x, lado);
+        if (l > 1e-3) return { x: (o.dx * x + o.dz * lado) / l, y: (o.dz * x - o.dx * lado) / l, abre: DA_COPA };
+      }
       const { vara: v, t } = naBoca, pra = chao > t * v.L ? 1 : -1;
       return { x: v.dx * pra, y: v.dz * pra };
     }
@@ -322,14 +348,16 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     }
   }
   /** A ponta do que está na boca que fica no chão (m da raiz); `null`, ele equilibra nela. */
-  const noChao = ({ m, t, vara: { L } }: NonNullable<typeof naBoca>): number | null => {
+  const noChao = ({ m, t, pelaCopa, vara: { L } }: NonNullable<typeof naBoca>): number | null => {
+    if (pelaCopa) return 0;
     const centro = centroDoTronco(m.de);
     return equilibra(L, centro, t * L) ? null : pontaNoChao(L, centro, t * L);
   };
   /** O pesado como se vê: pego pela ponta, ela sobe um pouco, e a outra risca o chão; pelo meio, ele não o tira do chão. */
-  const desenhado = ({ m, t, vara: { L } }: NonNullable<typeof naBoca>, a: NonNullable<NonNullable<typeof naBoca>['arrasta']>): Apoio => {
-    const centro = centroDoTronco(m.de), s = t * L;
-    return equilibra(L, centro, s) ? a.visto : erguido(a.visto, L, centro, s, a.ergue);
+  const desenhado = (b: NonNullable<typeof naBoca>, a: NonNullable<NonNullable<typeof naBoca>['arrasta']>): Apoio => {
+    const { L } = b.vara;
+    // (o galho está sempre além do meio do peso, ou quase: quem fica no chão é o pé)
+    return noChao(b) === null ? a.visto : erguido(a.visto, L, b.pelaCopa ? 0 : centroDoTronco(b.m.de), b.t * L, a.ergue);
   };
   /** O pesado vem com a boca de quem anda de costas, deitado no chão; barrado, tenta sem virar, e fica. */
   function deCostas(b: NonNullable<typeof naBoca>, a: NonNullable<NonNullable<typeof naBoca>['arrasta']>, boca: { x: number; z: number }, k: number): true {

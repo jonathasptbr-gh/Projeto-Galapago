@@ -109,7 +109,7 @@ export function celulasNoGolpe(g: Golpe): [number, number][] {
 }
 
 /** A escala do tronco deitado de uma árvore desta altura: o que ela tinha acima do toco. */
-const escalaDaDeitada = (altura: number): number => altura / (DEITADA.fim + TOCO);
+export const escalaDaDeitada = (altura: number): number => altura / (DEITADA.fim + TOCO);
 /** A altura (u) em que se corta uma árvore desta altura. */
 export const alturaDoCorte = (altura: number): number => TOCO * escalaDaDeitada(altura);
 const comprimentoDe = (escala: number): number => RECENTE.comprimento * escala;

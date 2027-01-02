@@ -431,6 +431,8 @@ export interface FaceDoCorte {
   readonly testes: {
     /** Um golpe (sem dizer qual, à frente dela): corta o mato por onde passa e acerta as árvores, que respondem nos quadros seguintes. Quantas ele toca. */
     golpe(g?: Golpe): number;
+    /** A árvore de pé mais perto que, cortada, ela leva (`n` 0), arrasta (1) ou só puxa (2): onde ficar ao lado dela (m), para onde olhar dali, e quanto pesa. */
+    aoLado(x: number, z: number, n: number): { x: number; z: number; olha: Vec2; kg: number; a: Ponto } | null;
   };
 }
 /** Os troncos caídos que saíram do lugar. */

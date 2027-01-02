@@ -2,7 +2,7 @@
 
 O que um animal empurra, derruba, atira e não move, sem elemento (operador). É capacidade dele, nos dados; hoje só o bisão a tem. O golpe em si está nos [golpes](golpes.md); o lobo, que agarra, também.
 
-Arquivos: `sim/empurrao.ts`, `sim/peso_sentido.ts`, `sim/corpo_forca.ts`
+Arquivos: `sim/empurrao.ts`, `sim/peso_sentido.ts`, `sim/peso_cortada.ts`, `sim/corpo_forca.ts`
 
 Os números são as medidas `empurra`, `firma` e `sobe_no_baixo` do animal, em [`corpos.json`](fauna.md#o-corpo-de-cada-animal), e o bloco dele em [`golpes.json`](golpes.md#regra-e-dados).
 
@@ -12,20 +12,23 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 - **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa [menos](#o-peso-sentido) ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
 - **A [pedra solta](pedras.md)** de `pedra_kg`: arrasta a chata e rola a redonda, reto para a frente enquanto ela está na largura da testa (`reta`).
-- **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
+- **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. O da cortada é o da grossura no corte e o da [espécie](#o-peso-sentido). `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
-- **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
+- **Fica onde parou,** até o jogo fechar (a cortada, também no save): escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo.
+- **A copa da cortada** cede ao corpo; o miolo dela barra no que está no caminho. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
 - **No chão irregular, o antigo nasce em parte enterrado** e aflora no toque (`AFLORA_S`): mais devagar, parecia andar sozinho, longe da testa.
 - **A copa segue nos galhos:** a recente anda e fica com a ponta erguida como estava, até `GALHOS`.
-- **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco.
+- **Da recente** ficam a cova e a terra, sem o capim do torrão, que some da grama (`arrancar`, pelos pés de `pesDaTouceira`). Da cortada fica o toco, e o pé dela desce dele.
 
-**Conferir:** testes `forca_bisao`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).
+**Conferir:** testes `forca_bisao`, `cortada_levada`, `sistema_troncos` e `caida_tronco_copa` (o capim do torrão).
 
 ## O peso sentido
 
 O que é comprido pesa pelo ponto em que se pega, com a outra ponta no chão ([`peso_sentido.ts`](../../web/src/sim/peso_sentido.ts), operador): no centro de massa, tudo; nas pontas, perto da metade, e as duas somam o todo. É uma conta só, para a boca do lobo, o empurrão e a cabeçada do bisão. A pedra pesa inteira.
 
 - **O centro de massa** sai do fuste desenhado (`centroDoTronco`): a ponta grossa pesa mais que a fina; a copa o puxa para ela, e as raízes, para o pé.
+- **A árvore cortada** ([`peso_cortada.ts`](../../web/src/sim/peso_cortada.ts)): o raio do tronco no corte, a madeira verde da espécie e o que a copa pesa em partes do tronco (`peso`, em `corte.json`). Queimada, é só o tronco, mais leve.
+- **Num mapa comum** o lobo leva quatro em dez, as de até uns 4 m; arrasta uma ou duas em dez; as outras só puxa.
 - **Na cabeçada,** é a velocidade do ponto batido que sai dessa conta; a coisa anda e gira o que lhe cabe.
 
 **Conferir:** teste `peso_sentido`.
@@ -48,7 +51,7 @@ O que é comprido pesa pelo ponto em que se pega, com a outra ponta no chão ([`
 - **Dois toques, parado:** as patas se firmam por `firma.dura_s`. Nenhum golpe o empurra (`levarGolpe`, que hoje ninguém usa); só a árvore que tomba em cima dele o tira dali. Andar as solta. Firme, ele não golpeia. **Andando,** é o pulo baixo de sempre.
 - **Toques metralhados** não golpeiam: na pausa do pulo, o toque é recusado.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO E PEDRAS PARA OS GOLPES**, com o bisão; testes `forca_bisao` e `bisao`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO, ÁRVORES E PEDRAS PARA OS GOLPES**, com o bisão; testes `forca_bisao` e `bisao`.
 
 ## Trocar
 

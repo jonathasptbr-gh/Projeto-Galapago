@@ -250,7 +250,7 @@ export class Golpes {
   private peso(qual: 'passo' | 'giro'): number {
     const c = this.deles.carrega, { preso } = this;
     if (!c || !preso) return 1;
-    const [nada, livre, leva, cheio] = c[qual], { kg } = preso, ate = preso.inteiro ? c.ergue_kg : c.leva_kg;
+    const [nada, livre, leva, cheio] = c[qual], ate = preso.inteiro ? c.ergue_kg : c.leva_kg, kg = this.arrasta ? Math.max(preso.kg, ate) : preso.kg;
     if (kg <= c.livre_kg) return nada + (livre - nada) * (kg / c.livre_kg);
     return kg <= ate ? livre + (leva - livre) * clamp01((kg - c.livre_kg) / (ate - c.livre_kg)) : leva + (cheio - leva) * clamp01((kg - ate) / (c.maximo_kg - ate));
   }
@@ -261,7 +261,7 @@ export class Golpes {
   /** Do corpo à boca que segura (m). */
   get ateABoca(): number { return this.braco || (this.ela ? Math.hypot(this.ela.boca.x - this.ela.x, this.ela.boca.z - this.ela.z) : 0); }
   /** Para onde, da boca, vai o que ela reboca. */
-  get reboque(): Vec2 | null { return this.preso?.atras?.() ?? null; }
+  get reboque(): (Vec2 & { readonly abre?: number }) | null { return this.preso?.atras?.() ?? null; }
   get giroCom(): number { return this.peso('giro'); }
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
@@ -362,7 +362,7 @@ export class Golpes {
   }
   /** A boca já está nele: o que se ergue sai do chão com ela; o mais pesado, daqui em diante ela arrasta. */
   private levarOPesado(a: AlvoDeGolpe, ela: Readonly<QuemGolpeia>): void {
-    const { pega, deles } = this, arrasta = a.kg > ((a.inteiro ? deles.carrega?.ergue_kg : deles.carrega?.leva_kg) ?? 0);
+    const { pega, deles } = this, arrasta = !!a.soPuxado || a.kg > ((a.inteiro ? deles.carrega?.ergue_kg : deles.carrega?.leva_kg) ?? 0);
     this.pesado = null;
     a.prender(pega, arrasta);
     this.preso = a;
@@ -386,7 +386,7 @@ export class Golpes {
   }
   /** O que não se leva de um bote: antes de morder, chega a boca até ele. */
   private irAoPesado(a: AlvoDeGolpe, g: Golpe): boolean {
-    if (g.faz !== 'segura' || !a.segura || (!a.inteiro && a.kg <= (this.deles.carrega?.leva_kg ?? 0))) return false;
+    if (g.faz !== 'segura' || !a.segura || (!a.inteiro && !a.soPuxado && a.kg <= (this.deles.carrega?.leva_kg ?? 0))) return false;
     this.deixaS = 0;
     this.pesado = a;
     this.tentaS = this.barradaS = this.falta = this.t = this.pega.firme = this.pega.forca = 0;

@@ -3227,7 +3227,7 @@ export class Corpo {
     const olhava = (this._costas ??= normalized(antes)), v = v2(this.pos.x - de.x, this.pos.y - de.y), d = length(v);
     if (d > 1e-4) {
       // Preso em alguma coisa, virar-se não o solta: ele anda.
-      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-v.x / d, -v.y / d) : this.olhar, folga = arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE;
+      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-v.x / d, -v.y / d) : this.olhar, folga = Math.max(arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE, reboque?.abre ?? 0);
       this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta);
       const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
       // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.

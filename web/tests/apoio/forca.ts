@@ -16,8 +16,8 @@ import { DT, Mesa } from './mesa';
 const PX = 32;
 export interface Arvore extends Ponto { raio: number; altura: number; porte?: number }
 /** O corpo de verdade num chão plano de 60 m por 40, com troncos, árvores e pedras, na ordem do quadro do jogo. */
-export function criarPalcoDaForca(flora: ReturnType<typeof criarFloraDeTeste>, { animal = 'bisao', troncos: itens = [], arvores = [], pedras = [], soltas = [], cortadas = [], chao = () => 0, agua = () => -9, de = { x: 10, z: 20 }, rumo = 0 }: {
-  animal?: Animal; troncos?: CaidaDoPlano[]; arvores?: Arvore[]; pedras?: ColisorMundo[]; soltas?: PedraDoPlano[]; /** As que alguém cortou, onde caíram. */ cortadas?: ForaDoLugar[]; chao?: (x: number, z: number) => number; agua?: (x: number, z: number) => number; de?: Ponto; rumo?: number;
+export function criarPalcoDaForca(flora: ReturnType<typeof criarFloraDeTeste>, { animal = 'bisao', troncos: itens = [], arvores = [], pedras = [], soltas = [], cortadas = [], jaLevadas = [], chao = () => 0, agua = () => -9, de = { x: 10, z: 20 }, rumo = 0 }: {
+  animal?: Animal; troncos?: CaidaDoPlano[]; arvores?: Arvore[]; pedras?: ColisorMundo[]; soltas?: PedraDoPlano[]; /** As que alguém cortou, onde caíram. */ cortadas?: ForaDoLugar[]; /** E as que o save diz que já saíram dali. */ jaLevadas?: ForaDoLugar[]; chao?: (x: number, z: number) => number; agua?: (x: number, z: number) => number; de?: Ponto; rumo?: number;
 }) {
   const m = new Mesa(), { corpo, mundo } = m, palco = new THREE.Scene(), eventos: string[] = [], caidas: { p: Ponto; rumo: Ponto }[] = [];
   let l: Levados = { fora: new Set(), itens: [], formas: [], colisores: [], naAgua: [] }, trocas = 0, corteMudou = 0, deitadas = cortadas.map((c) => c.de), dePe = arvores, lp: PedrasLevadas = { fora: new Set(), colisores: [], naAgua: [] };
@@ -36,7 +36,7 @@ export function criarPalcoDaForca(flora: ReturnType<typeof criarFloraDeTeste>, {
       cena, px: (x: number, z: number) => v2(x * PX, z * PX), leito: chao, visivel: (x: number, z: number) => Math.max(chao(x, z), agua(x, z)), comLaje: chao, apoioAlto: () => null, lajes: { topo: () => -Infinity },
       aguaDoMapa: () => null, dentro: (x: number, z: number) => x > 0.5 && z > 0.5 && x < 59.5 && z < 39.5, fundura: () => 0,
     },
-    corte: { dePe: () => dePe.map((a) => ({ ...a, porte: a.porte ?? 1 })), deitados: () => deitadas, levadas: () => [], desenho: () => ({ versao: corteMudou }),
+    corte: { dePe: () => dePe.map((a) => ({ ...a, porte: a.porte ?? 1 })), deitados: () => deitadas, levadas: () => jaLevadas, desenho: () => ({ versao: corteMudou }),
       levar: (it: Ponto) => {
         const c = cortadas.find(({ de }) => de.x === it.x && de.z === it.z) ?? null;
         deitadas = deitadas.filter((d) => d !== c?.de);

@@ -59,6 +59,18 @@ function mioloDaCopa(it: Caida): Solta['copa'] | null {
   const [centro, a, b] = it.copaVista, s = Math.abs(it.escala[0]) || 1, raio = MIOLO.largo * b, meia = Math.max(0, MIOLO.longo * a - raio);
   return { x: (centro - meia) * s, L: 2 * meia * s, raio: raio * s };
 }
+/** Até onde, na copa, a boca acha galho (partes da que se vê), a meia largura (m) da que já não cabe ao lado de quem a leva, e o que há do corpo à boca (m). */
+const GALHO = 0.8, LARGA_M = 0.6, ATE_A_BOCA_M = 0.5;
+/** O galho da copa à frente de quem está em `x`, `z`, o da beira se ele está fora dela: a quanto da raiz e do eixo, para o lado (m). `null`: dali se pega o tronco, ou a copa é estreita. */
+export function galhoPerto(it: Caida, x: number, z: number): { s: number; lado: number } | null {
+  if (!foiCortada(it) || !it.copaVista) return null;
+  const e = Math.abs(it.escala[0]) || 1, [centro, a, b] = it.copaVista, v = varaDe(it), c = centro * e, ra = a * e * GALHO, rb = b * e * GALHO;
+  if (b * e < LARGA_M) return null;
+  const s = (x - v.x) * v.dx + (z - v.z) * v.dz, lado = (z - v.z) * v.dx - (x - v.x) * v.dz;
+  if (clamp(s, 0, v.L) < c - ra) return null;
+  const longe = Math.hypot(s - c, lado) || 1, k = Math.max(0, Math.min(1 / (Math.hypot((s - c) / ra, lado / rb) || 1), 1 - ATE_A_BOCA_M / longe));
+  return { s: c + (s - c) * k, lado: lado * k };
+}
 /** O tronco como o corpo o empurra (`sim/empurrao`), parado onde está. */
 export function troncoSolto(it: Caida): Solta {
   const r = RAIZES_CAIDO[formaDaCaida(it.malha)], s = Math.abs(it.escala[0]) || 1, copa = mioloDaCopa(it);

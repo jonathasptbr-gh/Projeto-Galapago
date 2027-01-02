@@ -31,7 +31,7 @@ Alvo é quem cumpre `AlvoDeGolpe` (`sim/alvos.ts`).
 4. Alvo de outro tipo: uma lista a mais em `cada`, no sistema.
 5. Testes em várias sementes, como em `golpes.test.ts`.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO E PEDRAS PARA OS GOLPES**. Testes `golpes` e `sistema_golpes`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **BICHOS, TRONCO, ÁRVORES E PEDRAS PARA OS GOLPES**. Testes `golpes` e `sistema_golpes`.
 
 ## O bicho que leva o golpe
 
@@ -53,7 +53,7 @@ Cai, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpeado.ts`](
 
 Arquivos: `sim/tronco_levado.ts`, `sim/reboque.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
 
-O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho e de [onde ela morde](forca.md#o-peso-sentido): o mesmo tronco ela leva pela ponta e só arrasta pelo meio. A caída recente tem raiz e copa e não sai do lugar na boca. A árvore [cortada](arvores.md#corte-e-queda) só é alvo de quem [empurra](forca.md).
+O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho e de [onde ela morde](forca.md#o-peso-sentido): o mesmo tronco ela leva pela ponta e só arrasta pelo meio. A árvore [cortada](#a-árvore-cortada-na-boca) segue a mesma regra, com a copa. A caída recente, com raiz, não sai do lugar na boca.
 
 - **Pela ponta,** essa sobe até a boca e a outra risca o chão; perto do centro de massa (`EQUILIBRA`), sobe inteiro (`erguido`).
 - **É reboque** ([`reboque.ts`](../../web/src/sim/reboque.ts), operador), levando e de costas: a ponta do chão só anda pela linha do tronco, nunca de lado. Em volta dela, ela não sai do lugar; contra ela, ele recua pela própria linha.
@@ -64,6 +64,13 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica o
 - **Solto, volta a ser tudo o que era:** obstáculo, ponte, abrigo, marca na água e sombra. Na boca, sai das listas da janela (`porLevados`), que só mudam ao pegar e ao soltar.
 - **O desenho é o mesmo:** a malha do item com o grupo levado. O do mapa some por célula ([`fogo_view.ts`](../../web/src/fogo_view.ts), dono das instâncias da flora), e os cogumelos da casca somem com ele (no que só cede, ficam).
 
+### A árvore cortada na boca
+
+De qualquer espécie, derrubada por quem for, depois que para de balançar. O [peso](forca.md#o-peso-sentido) é o da madeira e da copa dela.
+- **Pelo corte ou pelo tronco,** é como o antigo, com a copa atrás. Puxado de cima do toco, o pé desce a `CAI_DO_TOCO_M_S` (`foraDoToco`); o toco fica.
+- **Pela copa,** a boca pega um galho da beira virada para ela (`galhoPerto`). A larga (`LARGA_M`) não cabe ao lado do corpo: por leve que seja, vem de costas (`soPuxado`), e o corpo dá a volta nela toda (`DA_COPA`).
+- **O miolo da copa barra** em árvore, pedra e paredão (`MIOLO`, `paredeNaCopa`); folha e ramo fino cedem, e moita não a prende.
+- **O lugar novo vai ao save** (`ForaDoLugar`), e quem volta a acha ali (`trazer`).
 ### O que se arrasta de costas
 
 De `leva` a `maximo`, e a pedra desde `ergue`. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
@@ -80,4 +87,4 @@ Acima de `maximo`, e a caída recente: ela se vira, anda até a boca alcançar a
 - **O ponto da casca** sai da malha desenhada (`cascaVista`), não da forma do contato: o tronco é torto, e a recente fica erguida.
 - **O antigo cede** até `CEDE_M` com a força do puxão, menos quanto mais pesa, e volta; a recente não se mexe.
 
-**Conferir:** testes `troncos`, `sistema_troncos`, `reboque`, `arrasto_lobo`, `pesado_torto` e `puxada_lobo`.
+**Conferir:** testes `troncos`, `sistema_troncos`, `cortada_levada`, `reboque`, `arrasto_lobo`, `pesado_torto` e `puxada_lobo`.

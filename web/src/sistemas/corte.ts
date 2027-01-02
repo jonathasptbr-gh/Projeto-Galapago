@@ -13,7 +13,7 @@ import type { Baque, Barreira, Vao } from '../sim/baque';
 import { formasDeCaidas, type FormaCaida } from '../sim/caidas';
 import { CONTATO_DADOS, colisoresDaFlora, raioDoTroncoEmPe } from '../sim/contato';
 import {
-  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, girarNaQueda, itensDaCortada, itensDeitados, quandoGira, tocoCortado, troncoCortado, type CaidaDoPlano, type Golpe, type Levada, type Queda,
+  CORTE, Cortes, alturaDoCorte, arvoresNoGolpe, chaveDe, entalheDe, escalaDaDeitada, girarNaQueda, itensDaCortada, itensDeitados, quandoGira, tocoCortado, troncoCortado, type CaidaDoPlano, type Golpe, type Levada, type Queda,
 } from '../sim/corte';
 import { arvoreDesenhada, copaCaidaDoTronco, medidaCortada, troncoDePe } from '../sim/flora_plano';
 import { tetosDoEntalhe, type Entalhe } from '../sim/entalhe';
@@ -22,12 +22,18 @@ import { fracaoDoAno } from '../sim/frutos';
 import type { ArvoreMapa } from '../sim/mapa/vegetacao';
 import { SUPERFICIE } from '../sim/mundo';
 import { distAoSegmento } from '../sim/rng';
+import { medidasDe } from '../sim/animal';
+import { golpesDe } from '../sim/golpes';
+import { pesoDoTronco, pesoNaBoca } from '../sim/tronco_levado';
+import { PERTO_M } from '../barreiras';
 import type { FaceDoCorte, FatosDoCorpo, ForaDoLugar, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
 /** O golpe dela: a quanto dela começa e a meia largura (m), com a força de uma lâmina fraca. */
 const GOLPE = { de: 0.3, meia: 0.4, forca: 1 } as const;
 /** Até onde (m) vai o do teste; e quanto o do bote passa do pouso, para pegar o tronco diante do qual o voo para. */
 const TESTE_ATE = 3.2, ALEM_DO_POUSO = 0.5;
+/** TESTE: a que distância do tronco que vai cair ela aparece (m). */
+const AO_LADO_M = 1.1;
 
 /** A que o corpo de alguém leva: cai de uma vez, já inclinada disto (rad), neste ritmo, para o lado em que está dele, a isto (rad) do rumo. */
 const LEVADA = { de: 0.15, ritmo: 5.5, lado: 0.7 } as const;
@@ -280,6 +286,14 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
     return golpear({ x0: p.x + dx * de, z0: p.z + dz * de, x1: p.x + dx * ate, z1: p.z + dz * ate, meia, forca });
   }
 
+  /** O raio dela de pé, e o peso que teria cortada: todo, e para quem a pega pelo pé. */
+  function seCair(a: ArvoreMapa): { raio: number; kg: number; pe: number } | null {
+    const asset = assetFloraAtual(), d = asset && arvoreDesenhada(asset, a, jogo.janela.mapa.semente, jogo.chao.leito), t = d && troncoDePe(asset, a, jogo.janela.mapa.semente, jogo.chao.leito, alturaDoCorte);
+    if (!d || !t) return null;
+    const it = deitado({ queda: { x: a.x, z: a.z, y: 0, raio: t.raio, escala: escalaDaDeitada(t.altura), rumo: 0, desce: 0 }, desenho: d });
+    return { raio: t.raio, kg: pesoDoTronco(it), pe: pesoNaBoca(it, 0) };
+  }
+
   return {
     mudou: {
       janela: 'relê a cada uso', salto: 'não o afeta', relevo: () => { posto.sujo = true; troncos.clear(); }, queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta',
@@ -346,6 +360,23 @@ export function criarCorte(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudan
         if (g) return golpear(g);
         const { pos, olhar } = jogo.criatura.corpo;
         return golpearDaqui(jogo.chao.cena(pos), olhar.x, olhar.y, TESTE_ATE);
+      },
+      aoLado(x: number, z: number, n: number) {
+        const { mundo } = jogo.janela, { animal } = jogo.criatura.corpo, c = golpesDe(animal).carrega, p = medidasDe(animal).empurra?.meio_kg;
+        // A pequena, a média e a grande, na medida da força dele.
+        const faixas = p ? [[p.anda * 0.1, p.anda * 0.4], [p.anda * 0.5, p.anda * 0.9], [p.anda * 1.1, p.corre]] : c ? [[c.livre_kg, c.leva_kg * 0.8], [c.leva_kg * 1.1, c.maximo_kg * 0.9], [c.maximo_kg * 1.2, 800]] : [[8, 800]];
+        const [min, max] = faixas[n % faixas.length];
+        const longe = (a: Ponto): number => Math.hypot(a.x - x, a.z - z);
+        for (const a of dePe(jogo.cena.vegetacao.arvores).filter((o) => longe(o) < PERTO_M).sort((o, b) => longe(o) - longe(b))) {
+          const t = seCair(a);
+          if (!t || t.pe < min || t.pe > max) continue;
+          for (let k = 0; k < 8; k++) {
+            const r = (k * Math.PI) / 4, px = a.x + (t.raio + AO_LADO_M) * Math.cos(r), pz = a.z + (t.raio + AO_LADO_M) * Math.sin(r);
+            if (!jogo.chao.dentro(px, pz) || jogo.chao.fundura(px, pz) > 0 || !mundo.andavel(mundo.celulaDe(jogo.chao.px(px, pz)), SUPERFICIE)) continue;
+            return { x: px, z: pz, olha: { x: -Math.cos(r), y: -Math.sin(r) }, kg: t.kg, a };
+          }
+        }
+        return null;
       },
     },
   } satisfies Sistema & FaceDoCorte & Record<string, unknown>;

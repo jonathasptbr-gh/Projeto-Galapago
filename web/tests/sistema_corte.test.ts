@@ -734,6 +734,18 @@ describe.each(JANELAS_4_SEMENTES)('a que um corpo derruba: semente %i, janela %i
     expect(j.corte.deitados()).not.toContain(it);
     expect(j.corte.desenho().versao).toBeGreaterThan(versao);
     expect(j.corte.levar({ x: x + 1, z: z + 1 })).toBeNull();
+    // O lugar novo vai no save: ela não volta para cima do toco, e o que se desenha é o mesmo.
+    const [fora] = j.corte.levadas()!, lugar = { x: it.x + 3.25, y: it.y - 0.5, z: it.z - 2.5, giro: 1.25, sobe: 0.125 };
+    fora.onde.lugar = lugar;
+    const k = jogoEm(s, x, z, j.corte.guardar()!);
+    k.corte.passo(q);
+    const [volta] = k.corte.levadas()!;
+    expect(k.corte.levadas()).toHaveLength(1);
+    for (const [qual, v] of Object.entries(lugar)) expect(volta.onde.lugar[qual as keyof typeof lugar], qual).toBeCloseTo(v, 2);
+    expect([volta.de.malha, volta.itens.map((i) => i.malha)]).toEqual([fora.de.malha, fora.itens.map((i) => i.malha)]);
+    expect(volta.de.corte).toBeCloseTo(fora.de.corte!, 2);
+    expect(k.corte.deitados()).toHaveLength(1);
+    expect(k.cortadas.colisores.filter((c) => c.ax === c.bx && c.az === c.bz)).toHaveLength(antes);
   });
 });
 
