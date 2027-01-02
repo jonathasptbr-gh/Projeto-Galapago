@@ -29,6 +29,20 @@ Vale para bicho, árvore caída e pedra solta, sem elemento; rocha presa no chã
 - **Garça:** leva só o muito pequeno: galho, pedra miúda, peixe, esquilo.
 - **Cobra:** não arrasta nem empurra. Com um toque se enrola e prende o que segura: nem a correnteza nem o vento o levam, até outro toque ou ela andar.
 
+### O bisão é pesado (decidido pelo operador)
+
+Muda o que está no [jogo](../guias/forca.md):
+
+- **Andar:** patas alternadas, uma de cada vez; a caminhada lenta é o andar normal dele. Em pares, só correndo.
+- **Curva:** um arco, nunca no próprio eixo; maior correndo, só o bastante para não ficar estranho.
+- **Inércia correndo:** demora a frear.
+- **Não pula.** Andando, passa por cima do que é mais baixo que as patas; não empurra nada.
+- **Tração ("4x4"), nos dois toques, que ligam e desligam:** cabeça baixa, devagar e de patas firmes, empurra tudo o que for maior que graveto. Ligada na corrida, trava as patas, desliza um pouco e para. Um toque segue sendo a chifrada.
+- **Correndo sem tração,** no que é mais alto que as patas ele bate e para; o tronco anda um pouco, só do tranco. Árvore pequena cai.
+- **Chifrada em árvore:** a pequena cai com uma, a média com duas ou três, inclinando a cada golpe; a grande também cai, mas com bem mais golpes do que o
+  [corte](../guias/arvores.md#corte-e-queda) pede.
+- **Cascos no chão,** correndo e empurrando algo grande: buracos do tamanho do casco, fundos na lama, sutis na pedra e no cascalho.
+
 ## Motivo do conflito
 
 A luta vem de um desequilíbrio, e afastar ou acalmar basta ([perigo e combate](nucleo.md#perigo-e-combate-decidido-pelo-operador)). Propostas:

@@ -83,6 +83,8 @@ const VOLTA_AO_TETO = 0.5, DESCE_AO_TETO = 1.4;
 const DIAGONAL = 1.1, MERGULHA = 6, MERGULHO_LENTO = 0.8, FREIA = 1, FREIA_POR_M = 2.5;
 /** O rasante: a queda ganha velocidade a tanto (m/s²), até isto (m/s) sobre o chão que há embaixo, e as asas a seguram a tanto (m/s²). A menos disto acima da altura comum (m), ele começa pela batida. A isto do rente ela já estende o pescoço, e a isto está nele, se vai abaixo desta parte da altura mínima do voo. A queda não passa deste tempo (s), nem a volta deste. */
 const CAI = 15, CAI_MAX = 8, SEGURA = 15, COMUM_M = 0.9, ESTENDE_M = 0.6, NIVELOU_M = 0.12, RENTE_ATE = 0.72, CAINDO_MAX_S = 3, VOLTA_MAX_S = 2.5;
+/** Caindo nele, as asas vão fechadas acima disto do rente (m), e já de todo abertas a isto. */
+const ABRE_M = [0.3, 1] as const;
 /** Abaixo do rente ela sobe a tanto por segundo de cada metro, e de cima chega a ele a tanto; sente a ladeira neste tempo (s). Passado ele, volta à altura comum ganhando tanto (m/s²) até isto (m/s), se lhe sobram tantos segundos de caminho até o pouso; senão, segue rente até pousar. */
 const DEVOLVE = 9, ENCOSTA = 14, LADEIRA_S = 0.06, VOLTA = 5, VOLTA_MAX = 2.2, VOLTA_S = 1.2;
 /** O relevo que aparece de repente não para a queda de uma vez (m/s²). O rasante só se dá com caminho para a queda e ao menos tanto de rente (s). */
@@ -202,6 +204,7 @@ export class Voo {
     const { cruza_m, rasante: r } = this.d!, leva = (this.acima - cruza_m[1] < COMUM_M ? r.golpe_s : 0) + queda(this.acima - r.rente_m) + RENTE_MIN_S;
     if (this.resta < this.rampa(this.vel, r.rente_m) + (this.vel + r.ganha_m_s) * leva) return false;
     this.cai = 0;
+    this.baixo = null;
     return true;
   }
   /** O rasante acaba, ou o pouso o corta. */
@@ -212,6 +215,8 @@ export class Voo {
   /** No rasante, o que está no chão embaixo dela está ao alcance do bico, e o mato se abre à passagem dela. */
   get aoAlcance(): boolean { return this.rente !== null && this.volta === null && this.baixa; }
   private get baixa(): boolean { return this.acima < RENTE_ATE * this.d!.cruza_m[0]; }
+  /** Quanto as asas vão fechadas no rasante (0 a 1): só na queda, e a altura que falta as abre, para que no mais baixo ela já plane. */
+  get fecha(): number { return this.cai === null || this.rente !== null || this.volta !== null || this.baixo === null ? 0 : smoothstep(...ABRE_M, this.altitude - this.baixo); }
   /** Quanto já foi da batida forte que abre a investida (0 a 1); `null`, fora dela. */
   get golpe(): number | null { return this.cai !== null && this.cai < this.bateu ? this.cai / this.bateu : null; }
 
@@ -303,7 +308,6 @@ export class Voo {
     // Caindo do alto, a queda basta; já na altura comum, a velocidade vem das asas.
     if (this.cai === 0) {
       this.bateu = this.acima < d.cruza_m[1] + COMUM_M ? golpe_s : 0;
-      this.baixo = null;
       this.ladeira = 0;
     }
     this.ladeira = chega(this.ladeira, clamp((rente - (this.baixo ?? rente)) / dt, -EMPINA, EMPINA), dt, LADEIRA_S);

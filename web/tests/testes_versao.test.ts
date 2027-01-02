@@ -83,8 +83,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
     // puladas no ensaio (save), ou não mudam o quadro (som).
     const permitidas = new Set([
-      // O ensaio desliga a CÂMERA AUTO.
-      'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')",
+      // O ensaio desliga a CÂMERA AUTO, e com ela o GIRO AUTOMÁTICO.
+      'main.ts: lerPreferencia(CHAVE_MODO)', "sistemas/camera.ts: lerPreferencia('galapago-camera-auto')", 'sistemas/camera.ts: lerPreferencia(CHAVE_GIRO_AUTO)',
       "main.ts: lerPreferencia('galapago-velocidade')", 'sistemas/caminho.ts: lerPreferencia(CHAVE_SENSIBILIDADE)',
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
       // Com que dedo se joga: o ensaio a leva pelos comandos, sem dedo.

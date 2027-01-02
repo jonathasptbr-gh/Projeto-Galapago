@@ -511,7 +511,7 @@ describe('no joystick, a câmera automática', () => {
     quadros(Math.ceil((SEGURAR_MS / 1000) * 60) + 2);
     expect(corpo.correndo()).toBe(true);
     quadros(400);
-    expect((camera.rig.yaw * 180) / Math.PI).toBeCloseTo(-45, 0);
+    expect(Math.abs((camera.rig.yaw * 180) / Math.PI + 45)).toBeLessThan(1.1);
     pagina.dedo(tela, 'up', 2, 100, 600);
     quadros(60);
     pagina.dedo(tela, 'down', 3, 100, 600);

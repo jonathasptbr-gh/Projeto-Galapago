@@ -45,6 +45,9 @@ export type LeituraDoJoystick = Pick<LeituraDoCaminho, 'chao' | 'animal' | 'sens
 
 /** O `angulo` lê um ponto que o dedo puxa por um fio deste comprimento (px): o tremor dele, perto do centro, não é um rumo novo. */
 const FIO_PX = 8;
+/** O dedo sossegou: por este tempo (ms), o ponto do fio não andou mais que isto (px). Um arco devagar do polegar (~20 px/s) ainda é dedo andando. */
+const SOSSEGO_MS = 200;
+const SOSSEGO_PX = 2;
 
 /** O tiro sem caminho sai para a frente dela, até onde ele alcança: isto (px) é mais longe que qualquer um. */
 const A_FRENTE_PX = 4096;
@@ -90,6 +93,8 @@ export function criarJoystick(
   let dirigia = false, corria = false;
   /** O ponto que o dedo que anda puxa pelo fio. */
   let firme: Vec2 = v2(0, 0);
+  /** Onde esse ponto estava quando andou pela última vez, e a hora. */
+  let pouso: Vec2 = v2(0, 0), pousoEm = -Infinity;
   /** O dedo que leva o marcador do tiro, até sair, e o ponto da tela de onde ele ainda não o levou. */
   let mira: Dedo | null = null, miraDe: Vec2 = v2(0, 0);
 
@@ -177,7 +182,12 @@ export function criarJoystick(
     const k = (b + ((longe - b) * (raio - b)) / (antes - b)) / longe;
     centro = sub(onde, mul(sub(onde, centro), k));
     // Junto com o centro: o ângulo que a câmera lê não muda.
-    firme = sub(onde, mul(sub(onde, firme), k));
+    firme = pouso = sub(onde, mul(sub(onde, firme), k));
+  }
+  /** O dedo foi a `p` e puxa o fio. */
+  function puxar(p: Vec2): void {
+    firme = puxado(firme, p, FIO_PX);
+    if (distance(firme, pouso) > SOSSEGO_PX) [pouso, pousoEm] = [firme, le.agora()];
   }
   /** O centro e o rastro, com o dedo em `p`. */
   function seguir(p: Vec2, t: number): void {
@@ -191,7 +201,7 @@ export function criarJoystick(
     while (rastro.length > 1 && t - rastro[1].t > RASTRO_MS) rastro.shift();
     rastro.push({ p: { ...p }, t });
     // Com ela andando, junto do centro: a câmera lê o ângulo também no quadro lento, antes do `decidir`.
-    if (dirigia) firme = puxado(firme, p, FIO_PX);
+    if (dirigia) puxar(p);
   }
 
   /** A direção é a da tela, na câmera de agora; de volta ao centro, ou sem dedo, ela para. */
@@ -200,7 +210,7 @@ export function criarJoystick(
     const b = beira(), longe = distance(onde, centro);
     if (anda.gestos.desenhando() && mira !== anda && longe > b) {
       const { passo } = cfg.joystick, quanto = Math.min(1, (longe - b) / (raio - b));
-      firme = puxado(firme, onde, FIO_PX);
+      puxar(onde);
       dirigia = comandos.dirigir(mul(direcaoNoChao(onde.x - centro.x, centro.y - onde.y, le.yaw()), passo + (1 - passo) * quanto), 'livre');
     } else if (dirigia) dirigia = comandos.dirigir(v2(0, 0), 'livre');
   }
@@ -231,7 +241,7 @@ export function criarJoystick(
       if (!anda.gestos.ativo()) le.mundo.baixou(p);
       medir();
       anda.gestos.iniciar(id, p, t);
-      onde = firme = centro = { ...p };
+      onde = firme = pouso = centro = { ...p };
       rastro = [{ p: onde, t }];
     },
     mover(id, p, t) {
@@ -270,6 +280,19 @@ export function criarJoystick(
       correr();
       if (anda.gestos.segurando() && !anda.gestos.desenhando()) le.mundo.segurar('dedo');
     },
+    /**
+     * A vista girou sozinha: o centro dá a volta no dedo junto com ela, e o rumo dela no mundo fica. Parado, o dedo acaba para cima
+     * do centro; o que ele anda daí vale na tela de agora, sem salto.
+     */
+    girou(rad: number): void {
+      const s = Math.sin(rad), c = Math.cos(rad), vira = (p: Vec2): Vec2 => {
+        const d = sub(p, onde);
+        return v2(onde.x + d.x * c - d.y * s, onde.y + d.x * s + d.y * c);
+      };
+      centro = vira(centro);
+      firme = vira(firme);
+      pouso = vira(pouso);
+    },
     desenhar: () => undefined,
     fixar: () => undefined,
     rebasear(dx, dy) {
@@ -287,6 +310,8 @@ export function criarJoystick(
     fim: () => null,
     /** O do dedo que anda com o "para cima" da tela, à direita positivo; parado o tremor. */
     angulo: () => dirigia ? Math.atan2(firme.x - centro.x, centro.y - firme.y) : null,
+    /** Com o dedo andando a vista não gira: o centro daria a volta nele, e um arco do polegar o cruzaria. */
+    sossegado: () => le.agora() - pousoEm >= SOSSEGO_MS,
     perdidos: () => 0,
   };
 }
