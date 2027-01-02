@@ -58,6 +58,7 @@ Regras:
 - **Nos dados, quem apaga é o mundo:** o tempo, a chuva, o vento, a neve e os bichos que passam por cima. Marca pequena some cedo, e isso é natural; quanto maior a mudança, mais ela dura.
 - Proposta: aparecem primeiro as mais perto do animal, as mais novas e as mais fundas; a que entra ou sai da vista o faz aos poucos, sem piscar.
 - Proposta: o que muda o chão ou barra o corpo (cratera, tronco caído) nunca se esconde, porque o animal esbarraria no que não se vê; o detalhe em volta, sim.
+- **Só durante a partida, por ora** (operador): as memórias recente e média não se gravam ao fechar o jogo. O save do mundo vem perto da versão final; antes disso o mundo muda demais, e armazenar é trabalho perdido.
 - **Os bichos usam a mesma memória:** o rastro leva ao animal, e a trilha gasta, ao bebedouro. Longe do jogador nada anda passo a passo: o rastro nasce quando ele chega, pela rotina do bicho.
 
 ## Fora
@@ -69,4 +70,3 @@ Regras:
 
 1. Quanto cada sentido muda a distância, no melhor e no pior caso?
 2. Os bichos que caçam o jogador usam os mesmos sentidos contra ele?
-3. Fechado o jogo, o que fica das memórias recente e média, se cada visita recomeça na mesma hora?
