@@ -340,9 +340,9 @@ describe('o rasante', () => {
       expect(Math.min(...l.map((f) => f.acima)), `desde ${cai}`).toBeLessThan(0.25);
     }
   });
-  it('rente, ela acompanha a vala, a lombada e a ladeira, e o bico não entra no chão que sobe', () => {
-    const formas = { vala: (x: number) => -0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 30) / 6))) ** 2, lombada: (x: number) => 0.7 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 32) / 5))) ** 2, sobe: (x: number) => rampa(x, 20, 60, 10), desce: (x: number) => 12 - rampa(x, 20, 60, 12) };
-    for (const [nome, h] of Object.entries(formas)) for (let cai = 2.6; cai < 7; cai += 0.4) for (const sobe of [0, cai]) {
+  const formas = { vala: (x: number) => -0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 30) / 6))) ** 2, lombada: (x: number) => 0.7 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 32) / 5))) ** 2, sobe: (x: number) => rampa(x, 20, 60, 10), desce: (x: number) => 12 - rampa(x, 20, 60, 12) };
+  it.each(Object.entries(formas))('rente, ela acompanha a forma do chão, e o bico não entra no que sobe: %s', (nome, h) => {
+    for (let cai = 2.6; cai < 7; cai += 0.4) for (const sobe of [0, cai]) {
       const l = noVoo(voa(campo(h), nova(), reta(8, 74), { alto: [0, sobe], cai })), rente = l.filter((f) => f.jeito === 'rente'), caso = `${nome}, desde ${cai}`;
       expect(Math.min(...rente.map((f) => f.acima)), caso).toBeLessThan(0.5);
       for (const f of rente) { expect(f.acima, `${caso}, em ${f.x}`).toBeGreaterThan(0.05); expect(f.y, `${caso}, em ${f.x}`).toBeGreaterThan(h(f.x + 0.75) - 0.05); }
@@ -381,9 +381,9 @@ describe('o rasante', () => {
       for (const f of noVoo(l)) { expect(f.acima, `desde ${cai}, em ${f.x}`).toBeGreaterThan(0.02); expect(f.sobe, `desde ${cai}, em ${f.x}`).toBeLessThan(3); }
     }
   });
-  it('perto do fim do caminho ele ainda cabe inteiro, ou não vem: começado o pouso, ela não torna a voar', () => {
+  it.each([['do voo comum', 0], ['do alto', 3.5]])('perto do fim do caminho ele ainda cabe inteiro, ou não vem: começado o pouso, ela não torna a voar (%s)', (_, sobe) => {
     let deu = 0, negou = 0;
-    for (const sobe of [0, 3.5]) for (let resta = 4; resta < 26; resta += 0.5) {
+    for (let resta = 4; resta < 26; resta += 0.5) {
       const mundo = campo(() => 0), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), jeitos: string[] = [];
       c.seguir(reta(8, 70));
       let pediu = false, baixou = Infinity;
@@ -401,7 +401,7 @@ describe('o rasante', () => {
       // Do alto, ele chega rente: não vira mergulho no meio.
       if (jeitos[0] === 'rasante') expect(jeitos[1], caso).toBe('rente');
     }
-    expect(Math.min(deu, negou)).toBeGreaterThan(10);
+    expect(Math.min(deu, negou)).toBeGreaterThan(5);
   });
   it('solta a direção no meio dele, ela pousa sem tornar a subir', () => {
     for (const alto of [false, true]) for (const depois of [0.1, 0.3, 0.5, 0.8]) {
