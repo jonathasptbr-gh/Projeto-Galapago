@@ -28,6 +28,7 @@ import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import { registrarRecorteGrama } from './recorte_grama';
 import type { LoteGrama } from './sim/grama_lote';
+import { GramaPisada, type Pisada } from './grama_pisada';
 import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
 import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
 import { criarSistemaTerra, type SistemaTerra } from './terra_solta_view';
@@ -164,6 +165,8 @@ export interface Grama {
   alturaEm(x: number, z: number): number;
   /** `SistemaGrama.terraSolta`. */
   terraSolta: SistemaTerra;
+  /** `SistemaGrama.pisar`. */
+  pisar: SistemaGrama['pisar'];
   /** Quantos tufos de cerda foram semeados (orçamento/relatório). */
   tufos: number;
   /** Quantos cartões do carpete foram semeados (orçamento/relatório). */
@@ -1498,6 +1501,8 @@ export interface SistemaGrama {
   readonly uniforms: Record<string, THREE.IUniform>;
   /** O fio com o pé num destes lugares (m, mundo) some, agora e no chunk que ainda vem. Não volta. */
   arrancar(pes: readonly { x: number; z: number }[]): void;
+  /** O capim em volta destas pisadas encolhe, e volta quando elas saem. */
+  readonly pisar: (pisadas: readonly Pisada[]) => void;
   /**
    * Só as malhas de um lote, com a esfera de cada balde a partir de `origem`
    * (canto de mundo do lote). É o que o CHUNK usa (2026-12-03): a máscara do
@@ -1959,6 +1964,7 @@ export function criarSistemaGrama(
   // B100: os lotes na cena, com o canto deles, para `quenteEm`; a grade de
   // cada um nasce na primeira consulta.
   const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; malhas: readonly THREE.InstancedMesh[]; grade?: Float32Array; cobre?: Uint8Array; alturas?: Float32Array }>();
+  const pisada = new GramaPisada();
   const quenteEm = (x: number, z: number): number | undefined => {
     for (const c of carregados) {
       if (x < c.x || z < c.z || x >= c.x + c.lado || z >= c.z + c.lado) continue;
@@ -2242,6 +2248,7 @@ export function criarSistemaGrama(
     const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote, malhas: [...camadas.cartoes, ...camadas.tufos] };
     arrancarDo(carregado, arrancados);
     carregados.add(carregado);
+    pisada.entra(carregado);
     return {
       grupo,
       pedras: pedras?.grupo ?? null,
@@ -2252,6 +2259,7 @@ export function criarSistemaGrama(
       beira: lote.beira ?? 0,
       dispose: (): void => {
         carregados.delete(carregado);
+        pisada.sai(carregado);
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
         sombra?.geometry.dispose();
         pedras?.soltar();
@@ -2303,7 +2311,9 @@ export function criarSistemaGrama(
         a.fill(0, i, i + 12);
         mudou = true;
       }
-      if (mudou) m.needsUpdate = true;
+      if (!mudou) continue;
+      m.clearUpdateRanges();
+      m.needsUpdate = true;
     }
   }
 
@@ -2314,6 +2324,7 @@ export function criarSistemaGrama(
       arrancados = pes;
       if (novos.length) for (const c of carregados) arrancarDo(c, novos);
     },
+    pisar: (pisadas) => pisada.ver(pisadas),
     malhas: (lote, origem) => deUmaVez(malhasAosPoucos(lote, origem)),
     malhasAosPoucos,
     quenteEm,

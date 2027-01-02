@@ -19,7 +19,7 @@ camera.passo(dela) interacao.icone flora.clareira(dela) silhueta.passo(dela) tel
 tempo.passo clima.passo(hora) ceu.passo(hora) flora.folhagem(hora) =ceu
 superficie.passo(hora) =superficie
 flora.grama(hora) caminho.marcas(dela) vento.passo elemento.sinal noAr.passo(hora,ar,gotas) =vento
-flora.passagem montanha.pedras(dela) flora.folhasDoChao terraSolta.passo(dela,ar) pegadas.passo(dela) =pegadas
+flora.passagem montanha.pedras(dela) flora.folhasDoChao terraSolta.passo(dela,ar) pegadas.passo(dela) cascos.passo(dela) =pegadas
 clima.particulas(hora) noAr.desenho chama.passo =particulas
 ceu.nuvens agua.luz +agua_luz agua.fluidez(fatos) +agua_fluidez =luz_agua
 tela.estilo som.passo(fatos) =estilo

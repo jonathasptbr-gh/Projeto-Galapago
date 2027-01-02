@@ -1,0 +1,14 @@
+{
+  "_leia": "Os buracos que o casco do animal pesado deixa no chão, correndo e empurrando (docs/guias/peso.md#cascos-no-chão). Na pedra e na rocha, nenhum. Por chão: `fundo_m` e `borda_m`, a fundura e a terra levantada em volta (m) do casco que pesa `base_kg_m2` no chão, correndo; `escuro`, quanto o fundo escurece (0 a 1); `cobre`, quanto a terra mexida tapa a cor do chão (0 a 1); `dura_h`, em quantas horas de jogo a marca cai à metade no seco. `empurra`: quantas vezes mais fundo ele pisa empurrando, e quanto (em comprimentos do casco) a pata arrasta para trás. `chuva`: quantas vezes mais depressa a marca some na chuva cheia. `max`: quantas cabem; passou, sai a mais velha.",
+  "base_kg_m2": 16000,
+  "chao": {
+    "lama": { "fundo_m": 0.085, "borda_m": 0.035, "escuro": 0.28, "cobre": 1, "dura_h": 10 },
+    "terra": { "fundo_m": 0.05, "borda_m": 0.028, "escuro": 0.42, "cobre": 1, "dura_h": 14 },
+    "grama": { "fundo_m": 0.055, "borda_m": 0.03, "escuro": 0.42, "cobre": 1, "dura_h": 10 },
+    "cascalho": { "fundo_m": 0.022, "borda_m": 0.014, "escuro": 0.35, "cobre": 0.85, "dura_h": 8 }
+  },
+  "empurra": { "fundo": 1.4, "arrasta": 1.4 },
+  "chuva": 9,
+  "some_abaixo": 0.06,
+  "max": 128
+}

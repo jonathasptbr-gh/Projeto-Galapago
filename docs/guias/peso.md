@@ -33,6 +33,17 @@ Arquivos: `corpos/passos.ts`
 
 **Conferir:** `peso` e `bisao`.
 
+## Cascos no chão
+
+Arquivos: `sim/cascos.ts`, `sim/casco_relevo.ts`, `sistemas/cascos.ts`, `cascos_view.ts`, `grama_pisada.ts`
+Dados: `cascos.json`
+
+- **Cada pata que pousa** correndo, freando ou empurrando deixa um buraco do tamanho do `casco` (`corpos.json`), fundo pelo peso e pelo chão; empurrando, mais fundo e arrastado para trás. Andando, nada.
+- **Na pedra e no chão de rocha, nenhum** (operador), nem encostado (`chaoDoCasco`, `QUINA_M`); sob neve ou água também não.
+- **O chão não muda:** um quadrado por marca, todos numa chamada, e o relevo sai no fragmento. O capim em volta encolhe (`GramaPisada`) e volta quando ela some, com as horas e mais depressa na chuva. Passou de `max`, sai a mais velha.
+
+**Conferir:** teste `cascos`.
+
 ## Trocar
 
 - **Curva mais aberta:** `por_m_s`, correndo; `raio_m`, andando. **Frenagem mais longa:** `freia_m_s2` menor.
