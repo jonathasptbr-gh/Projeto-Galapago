@@ -75,8 +75,8 @@ export class Levantado {
     this.rng = new Rng(semente);
   }
 
-  get quantos(): { fios: number; gotas: number; pedrinhas: number; gravetos: number } {
-    return { fios: this.fios.length, gotas: this.quantosGraos('gota'), pedrinhas: this.quantosGraos('pedrinha'), gravetos: this.quantosGraos('graveto') };
+  get quantos(): { fios: number; gotas: number; doCorpo: number; pedrinhas: number; gravetos: number } {
+    return { fios: this.fios.length, gotas: this.quantosGraos('gota'), doCorpo: this.quantosGraos('doCorpo'), pedrinhas: this.quantosGraos('pedrinha'), gravetos: this.quantosGraos('graveto') };
   }
 
   private quantosGraos(tipo: TipoGrao): number {

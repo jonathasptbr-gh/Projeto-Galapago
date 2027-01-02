@@ -119,6 +119,20 @@ function alturas(root: THREE.Object3D): [number, number] {
   return [baixo, alto];
 }
 
+it.each(ANIMAIS)('%s: a sacudida do elemento tomba o corpo de lado, e acaba com ela', (animal) => {
+  const { criatura, jogo, nascer, quadro, quadros } = montar();
+  nascer();
+  criatura.escolher(animal);
+  quadros(5);
+  const { root } = criatura.ator(), reto = root.rotation.z;
+  jogo.elemento.tomba = () => 0.3;
+  quadro();
+  expect(root.rotation.z - reto).toBeCloseTo(0.3, 3);
+  jogo.elemento.tomba = () => 0;
+  quadro();
+  expect(root.rotation.z).toBeCloseTo(reto, 3);
+});
+
 describe('dormir e escolher o animal', () => {
   it.each(ANIMAIS)('%s: deita-se baixo, sem entrar no chão nem marcar nele, amassa o mato em volta e se levanta como era', (animal) => {
     const { criatura, nascer, quadros } = montar(), corpo = nascer(), de = { ...corpo.pos };

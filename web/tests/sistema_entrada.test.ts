@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import terrenosJson from '../../dados/terrenos.json';
-import { medidasDe } from '../src/sim/animal';
+import { medidasDe, type Animal } from '../src/sim/animal';
 import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
@@ -27,14 +27,14 @@ afterEach(() => {
 });
 
 /** O jogo sem desenho: a página, a câmera, o caminho, a entrada e o corpo de verdade num chão raso. */
-function montar({ cena = true, neve = 0, alto = 0 } = {}) {
+function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as Animal }: { cena?: boolean; neve?: number; alto?: number; ator?: object; animal?: Animal } = {}) {
   const pagina = abrirPagina(), tela = pagina.elemento('game'), barra = pagina.elemento('bar');
   const mundo = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: LADO }, () => ','.repeat(LADO)) }, terrenosJson as unknown as Terrenos);
   const corpo = new Corpo(structuredClone(acoesJson) as unknown as Defs);
   Object.assign(corpo, { tiroNoToque: true, rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
   const pedidos: string[] = [];
   /** Os bichos em volta (m). */
-  const bichos: { x: number; z: number }[] = [];
+  const bichos: { x: number; z: number; miudo?: boolean }[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];
   let naRota = false, tempo = 0, chao = alto;
@@ -62,8 +62,8 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
       lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, raio: 0.16, alto: 0, miudo: false })) },
-    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64 }), medidas: () => medidasDe('lobo') },
+    fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, raio: 0.16, alto: 0, miudo: p.miudo ?? false })) },
+    criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal) },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
   // Como em `ligar`: todos no mesmo objeto, que os sistemas leem quando precisam.
@@ -306,6 +306,34 @@ describe('um dedo', () => {
       expect(tocar(naTela(x + 0.55, 0.16, z)), `${caso}, no rato`).toBe('golpe');
       expect(tocar(naTela(x - 0.1, 0.45, z)), `${caso}, nela com o rato ao lado`).toBe('elemento');
     }
+  });
+
+  /** Onde o toque, com o dedo no corpo de `animal` a `d` m à frente e `lado` m à direita, dá no elemento. */
+  const noElemento = (animal: Animal, ator: object, [d, lado]: readonly [number, number], o: { voa?: boolean; miudo?: boolean } = {}): boolean => {
+    const { pagina, tela, corpo, camera, quadros, lerPedidos, bichos, noMundo } = montar({ ator, animal });
+    corpo.tiroNoToque = false;
+    corpo.golpear = () => 'ok';
+    if (o.voa) corpo.voando = () => true;
+    camera.zoom(4);
+    quadros(90);
+    const { x, y: z } = noMundo(corpo.pos), v = new THREE.Vector3(x + lado, medidasDe(animal).toque_m, z - d).project(camera.rig.camera), px = ((v.x + 1) / 2) * 400, py = ((1 - v.y) / 2) * 800;
+    if (o.miudo) bichos.push({ x: x + lado, z: z - d, miudo: true });
+    lerPedidos();
+    pagina.dedo(tela, 'down', 1, px, py);
+    quadros(2);
+    pagina.dedo(tela, 'up', 1, px, py);
+    quadros(40);
+    return lerPedidos().includes('elemento');
+  };
+  it('o alvo é o corpo de cada um: a garça no chão não conta a envergadura, e voando conta a asa; o bisão vai até o focinho; a cobra, por onde se curva; inseto não o rouba', () => {
+    const garca = { comprimento: () => 2.3, espinha: () => 1.04, adiante: () => 0.52 };
+    expect([0.4, 0, -0.4, -1.6].map((d) => noElemento('garca', garca, [d, 0]))).toEqual([true, true, true, false]);
+    expect([noElemento('garca', garca, [0, 1.05]), noElemento('garca', garca, [0, 1.05], { voa: true }), noElemento('garca', garca, [0, -1.05], { voa: true })]).toEqual([false, true, true]);
+    const pontos = (...l: [number, number][]) => () => l.map(([d, lado]) => ({ x: 200 + lado, z: -280 - d }));
+    expect(noElemento('bisao', { espinha: () => 2, adiante: () => 0.91, deitado: pontos([0, 0], [-0.9, 0]) }, [0.88, 0])).toBe(true);
+    const cobra = { espinha: () => 1.6, adiante: () => 0.1, deitado: pontos([0, 0], [-0.3, 0.7], [-0.9, 0.7]) };
+    expect([noElemento('cobra', cobra, [-0.6, 0.7]), noElemento('cobra', cobra, [-1, -0.3])]).toEqual([true, false]);
+    expect(noElemento('lobo', {}, [0, 0], { miudo: true })).toBe(true);
   });
 
   it('voando alto, o toque nela é onde ela se vê, e no chão embaixo atira', () => {

@@ -119,7 +119,7 @@ describe('o dono', () => {
   function montar() {
     const root = { position: new THREE.Vector3(10, 2, 20) };
     return criarElemento({
-      criatura: { ator: () => ({ root, foot: 0, comprimento: () => 1.2, adiante: () => 0.6 }), corpo: { olhar: { x: 0, y: 1 }, _vel: 0, emDeslocamento: () => false }, medidas: () => ({ toque_m: 0.45 }) }, chao: { comLaje: () => 2 },
+      criatura: { ator: () => ({ root, foot: 0, comprimento: () => 9, espinha: () => 1.2, adiante: () => 0.6 }), corpo: { olhar: { x: 0, y: 1 }, _vel: 0, emDeslocamento: () => false }, medidas: () => ({ toque_m: 0.45 }) }, chao: { comLaje: () => 2 },
     } as unknown as Jogo);
   }
   const q = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };

@@ -14,7 +14,7 @@ import { criarJoystick, type LeituraDoJoystick } from '../sim/joystick';
 import { FOLGA_TOQUE_PX, pontoVisto, tocaNela, type Tocavel } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import { PX_CELULA as PX } from '../streaming_comum';
-import type { FaceDoCaminho, Jogo, Quadro, Sistema, VistaDela } from './tipos';
+import type { FaceDoCaminho, Jogo, Ponto, Quadro, Sistema, VistaDela } from './tipos';
 
 /** A SENSIBILIDADE de cada controle. */
 const CHAVE_SENSIBILIDADE = 'galapago-sens-traco', CHAVE_SENSIBILIDADE_JOYSTICK = 'galapago-sens-joystick';
@@ -81,15 +81,18 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   function nela(dedo: Vec2): boolean {
     const ator = jogo.criatura.ator(), { corpo } = jogo.criatura, { x, y: raiz, z } = ator.root.position, { toque_m } = jogo.criatura.medidas(), y = raiz + ator.foot + toque_m;
     const ate = ator.adiante(), l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, deita = ator.deitado?.() ?? [], grosso = toque_m * GROSSO;
-    // Da cabeça à cauda, menos a grossura, que já arredonda as pontas.
-    const pontas = [Math.max(0, ate - grosso), Math.min(0, ate - ator.comprimento() + grosso)].map((d) => ({ x: x + (corpo.olhar.x / l) * d, z: z + (corpo.olhar.y / l) * d }));
+    /** O ponto a `d` m à frente dela e `lado` m ao lado. */
+    const em = (d: number, lado = 0): Ponto => ({ x: x + (corpo.olhar.x * d - corpo.olhar.y * lado) / l, z: z + (corpo.olhar.y * d + corpo.olhar.x * lado) / l });
+    // Da cabeça à cauda, menos a grossura, que já arredonda as pontas; o corpo comprido, por onde ele se curva; voando, também de asa a asa.
+    const linha = [em(Math.max(0, ate - grosso)), ...(deita.length > 1 ? deita : [em(Math.min(0, ate - ator.espinha() + grosso))])];
+    if (corpo.voando()) for (const lado of [0, 0.5, -0.5]) linha.push(em(0, lado * ator.comprimento()));
     let vizinho = Infinity;
     jogo.fauna.alvos(x, z, VIZINHO_M, semBarra, (a) => {
       if (a.miudo) return;
-      const alto = (a.y ?? jogo.chao.comLaje(a.pos.x, a.pos.y)) + a.alto + a.raio, em = projetar(a.pos.x, alto, a.pos.y);
-      vizinho = Math.min(vizinho, Math.hypot(em.x - dedo.x, em.y - dedo.y) - a.raio * escala(a.pos.x, alto, a.pos.y));
+      const alto = (a.y ?? jogo.chao.comLaje(a.pos.x, a.pos.y)) + a.alto + a.raio, visto = projetar(a.pos.x, alto, a.pos.y);
+      vizinho = Math.min(vizinho, Math.hypot(visto.x - dedo.x, visto.y - dedo.y) - a.raio * escala(a.pos.x, alto, a.pos.y));
     });
-    return tocaNela(dedo, { linha: (deita.length > 1 ? deita : pontas).map((p) => projetar(p.x, y, p.z)), meia: grosso * escala(x, y, z) }, vizinho);
+    return tocaNela(dedo, { linha: linha.map((p) => projetar(p.x, y, p.z)), meia: grosso * escala(x, y, z) }, vizinho);
   }
   const le: LeituraDoCaminho & LeituraDoJoystick = {
     chao: mundoDeTela,

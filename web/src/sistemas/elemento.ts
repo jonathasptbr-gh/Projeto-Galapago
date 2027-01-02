@@ -20,7 +20,7 @@ export function criarElemento(jogo: Pick<Jogo, 'criatura' | 'chao'>) {
   /** O meio do corpo como apareceu no último quadro. */
   function gotas(): Salto[] {
     const ator = jogo.criatura.ator(), { corpo } = jogo.criatura, { x, y, z } = ator.root.position, { toque_m } = jogo.criatura.medidas();
-    const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, longo = ator.comprimento(), recuo = ator.adiante() - longo / 2, rx = corpo.olhar.x / l, rz = corpo.olhar.y / l;
+    const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1, longo = ator.espinha(), recuo = ator.adiante() - longo / 2, rx = corpo.olhar.x / l, rz = corpo.olhar.y / l;
     return gotasDoSinal(ativo, { x: x + rx * recuo, y: y + ator.foot + toque_m, z: z + rz * recuo, chao: jogo.chao.comLaje(x, z), rx, rz, meio: longo * 0.4, grosso: toque_m * 0.6, passo: corpo.emDeslocamento() ? corpo._vel / PX : 0 }, sorteio);
   }
 

@@ -10,7 +10,7 @@ Arquivos: `sistemas/elemento.ts`, `sim/elemento.ts`
 
 ## O toque nela
 
-- **Onde:** no corpo como aparece na tela, da cabeça à cauda, com `FOLGA_NELA_PX` de folga em volta, em qualquer zoom (`tocaNela`). O dedo em cima de outro bicho é do [golpe](golpes.md), mesmo colado nela; na folga, vale quem está mais perto do dedo. Inseto não conta.
+- **Onde:** no corpo como aparece na tela, da cabeça à cauda (voando, também de asa a asa), com `FOLGA_NELA_PX` de folga em volta, em qualquer zoom (`tocaNela`). O dedo em cima de outro bicho é do [golpe](golpes.md), mesmo colado nela; na folga, vale quem está mais perto do dedo. Inseto não conta.
 - **Quando:** depois da janela do toque duplo, com o que estava sob o dedo ao soltar. Dois toques nela são o bote, e arrastar a partir dela traça o caminho, sem mexer no elemento.
 - **Com algo na boca** também liga e desliga; para soltar, toca-se fora dela.
 - No teclado, **Q**.

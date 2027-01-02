@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { criarNoAr } from '../src/sistemas/no_ar';
 import type { Jogo } from '../src/sistemas/tipos';
-import type { Baque } from '../src/sim/baque';
+import type { Baque, Salto } from '../src/sim/baque';
 import type { VisitaCaido } from '../src/sim/golpeado';
 import { chaoDoVento } from './apoio/chao_do_vento';
 
@@ -34,6 +34,13 @@ describe('o que o vento leva do chão do jogo', () => {
     expect(montar().passo(4).fios).toBeGreaterThan(3);
     expect(montar({ grama: true }).passo(4).fios).toBe(0);
     expect(montar({ grama: true }).passo(4).capim).toBeGreaterThan(10);
+  });
+  it('as gotas do sinal do elemento saem no quadro em que chegam, todas, caem e somem', () => {
+    const { noAr } = montar(), passo = (gotas: Salto[]) => noAr.passo({ real: 1 / 60, dt: 1 / 60, tempo: 0, calendario: 0, agora: 0 }, { posicaoEstacao: 1 } as never, FORTE, gotas);
+    passo(Array.from({ length: 34 }, () => ({ x: 0, y: 1, z: 0, chao: 0, vx: 1, vy: 2, vz: 0 })));
+    expect(noAr.quantos().doCorpo).toBe(34);
+    for (let k = 0; k < 120; k++) passo([]);
+    expect(noAr.quantos().doCorpo).toBe(0);
   });
   it('o baque de uma árvore solta folhas, gravetos e poeira uma vez; no Artístico, metade; na água, gotas e nenhuma poeira', () => {
     const baque: Baque = { x: -4, z: 0, x1: 4, z1: 0, raio: 0.3, copa: { x: 2, z: 0, a: 2, b: 1, folhagem: 0, folhas: 1 } };
