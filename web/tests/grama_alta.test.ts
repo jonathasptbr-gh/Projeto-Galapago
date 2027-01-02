@@ -14,6 +14,7 @@ import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flor
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { PASSO_ESTILO, estiloQuente } from '../src/sim/grama_estilo';
 import { tomNaMata } from '../src/sim/mapa/mata_zonas';
+import { baixaNaMargem } from '../src/sim/mapa/terra_nua';
 import { monteMaisPerto } from './apoio/lugares_mata';
 
 /** R27: a grama do lugar cresce em tufos e montes longe da água, e a moita pequena solta. */
@@ -159,7 +160,7 @@ describe('a grama alta', () => {
       let alto = 0, nAlto = 0, baixo = 0, nBaixo = 0;
       for (let i = 0; i < lote.tufos; i++) {
         const m = lote.matrizesTufos.subarray(i * 16, i * 16 + 16), k = campo(m[12], m[14]);
-        if (k > 1.8) { alto += m[5]; nAlto++; expect(area.crescer(m[12], m[14])).toBeGreaterThanOrEqual(k); } else if (k === 1) { baixo += m[5]; nBaixo++; }
+        if (k > 1.8) { alto += m[5]; nAlto++; expect(area.crescer(m[12], m[14])).toBeGreaterThanOrEqual(k * baixaNaMargem(m[12], m[14], s) - 1e-9); } else if (k === 1) { baixo += m[5]; nBaixo++; }
       }
       expect(nAlto).toBeGreaterThan(20);
       expect(alto / nAlto).toBeGreaterThan((baixo / nBaixo) * 1.5);

@@ -175,7 +175,7 @@ function texturaDetalhe(): THREE.DataTexture {
 
 /** LC10: o ladrilho da terra exposta (`sim/chao_restos`). */
 function texturaRestos(): THREE.DataTexture {
-  const tex = new THREE.DataTexture(ladrilhoDosRestos(), LADO_RESTOS, LADO_RESTOS, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(ladrilhoDosRestos(), LADO_RESTOS, LADO_RESTOS, THREE.RGFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -379,10 +379,10 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       vec3 corSemVerde = cor;
       float verdeChao = smoothstep(0.1, 0.9, gramaNaBorda + (grao - 0.5) * 0.3) * faceUp * pisoVerde;
       if (verdeChao > 0.0) cor = mix(cor, corDoPiso(quenteGrama, vChaoXZ), verdeChao);
-      // LC10: a terra da clareira, com torrão, pedrinha, graveto, raiz e folha
-      // seca (\`sim/chao_restos\`), úmida e escura junto da grama. A folha
-      // cresce com a serapilheira da estação, e a pata a varre e bate a terra.
-      vec3 terraSolta = uChaoTerra;
+      // LC10: a terra da clareira, com torrão, rachadura e raiz (\`sim/chao_restos\`), na cor do lugar (LC5b), mais escura junto
+      // da grama e onde a pata bate. Pedra, graveto e folha são peças de verdade (\`terra_solta_view\`, \`folhas_chao_view\`).
+      vec4 terraLugar = vec4(uChaoTerra, 0.5);
+      vec3 terraSolta = terraLugar.rgb;
       float terraRota = terraChao;
       float luzResto = 1.0;
       // As derivadas saem fora do if: dentro dele as implícitas são indefinidas na divisa.
@@ -390,15 +390,14 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       if (terraChao > 0.0) {
         vec4 resto = textureGrad(tRestos, restoUv, restoDx, restoDy);
         float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;
-        float folhaSolta = smoothstep(0.0, 0.12, resto.b - mix(0.7, 0.2, smoothstep(0.1, 0.5, sp.b))) * (1.0 - 0.85 * batida);
-        float restoDuro = smoothstep(0.35, 0.65, resto.g) * (1.0 - 0.6 * batida);
+        float raiz = smoothstep(0.35, 0.65, resto.g) * (1.0 - 0.6 * batida);
         // Do verde do piso à terra em degradê, com o torrão furando antes; onde a grama acaba, só terra.
         float terraCor = terraFaixas.y;
         terraRota = max(uChaoTerraForca, terraChao) * smoothstep(0.0, 0.85, terraCor + (resto.r - ${TOM_TERRA.toFixed(2)}) * 3.9 * terraCor * max(0.0, uChaoTerraForca - terraCor));
-        terraSolta = uChaoTerra * mix(0.74, 1.12, smoothstep(0.25, 0.8, terraChao)) * (1.0 - 0.22 * batida);
-        terraSolta = mix(terraSolta, mix(vec3(0.33, 0.31, 0.27), vec3(0.22, 0.14, 0.08), resto.a), restoDuro);
-        terraSolta = mix(terraSolta, uSerapilheiraCor, folhaSolta);
-        luzResto = mix(1.0, resto.r * ${(1 / TOM_TERRA).toFixed(4)}, 0.9);
+        terraSolta = terraLugar.rgb * mix(0.8, 1.1, smoothstep(0.25, 0.8, terraChao)) * (1.0 - 0.2 * batida);
+        terraSolta = mix(terraSolta, terraLugar.rgb * vec3(0.62, 0.55, 0.5), raiz);
+        // A terra seca racha e esfarela; a fofa da mata é mais lisa.
+        luzResto = mix(1.0, resto.r * ${(1 / TOM_TERRA).toFixed(4)}, mix(0.95, 0.6, terraLugar.w * (1.0 - raiz)));
         terraSolta *= luzResto;
       }
       // O miolo da clareira é a terra sobre o chão do bioma, e não sobre o verde do piso.
@@ -411,6 +410,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    (G=0,05 já pinta) sem transformar uma garoa em chão encharcado.
       float umidChao = smoothstep(0.02, 0.35, sp.g) * uUmidadeForca;
       cor = mix(cor, cor * uUmidadeCor, umidChao);
+      // LC5b: a terra nua escurece bem mais na chuva, e clareia quando seca.
+      cor *= mix(vec3(1.0), vec3(0.64, 0.61, 0.6), terraRota * smoothstep(0.02, 0.35, sp.g));
 
       // 3) Serapilheira: folha seca com o grão do detalhe.
       float folhaChao = sp.b * uSerapilheiraForca * (0.55 + 0.45 * grao);

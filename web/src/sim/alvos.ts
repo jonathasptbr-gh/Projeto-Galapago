@@ -95,3 +95,37 @@ export function reage(a: Alvo): boolean {
   if (typeof dados.alvoVisivel === 'function') return dados.alvoVisivel();
   return true;
 }
+
+/** O que um golpe do corpo pode acertar. */
+export type TipoDeAlvo = 'bicho' | 'tronco';
+/** O alvo vivo do golpe do corpo (`sim/golpes`): quem o lista o põe no lugar de agora. A `pos` é em metros de mundo, e a força, em m/s. */
+export interface AlvoDeGolpe {
+  readonly id: string;
+  readonly tipo: TipoDeAlvo;
+  /** O ponto dele mais perto de quem procura. */
+  readonly pos: Vec2;
+  readonly raio: number;
+  readonly kg: number;
+  /** Quanto está acima do chão (m). */
+  readonly alto: number;
+  /** A altura em que está no mundo (m), se não é a do chão dali. */
+  readonly y?: number;
+  /** Dá para segurar na boca? O que não dá é derrubado. */
+  readonly segura: boolean;
+  /** Pequeno demais para se mirar com outro por perto. */
+  readonly miudo: boolean;
+  /** Já no chão, ou já soprado, de outro golpe. */
+  readonly caido: boolean;
+  empurrar(dir: Vec2, forca: number, zonzoS?: number): void;
+  prender(): void;
+  /** Um quadro na boca, que está em `boca`, a `alto` do chão; `quanto` (0 a 1) do que falta até ela. `false`: escapou, ou não existe mais. */
+  levar(boca: { readonly x: number; readonly z: number }, alto: number, quanto: number): boolean;
+  /** `de`: onde está quem o solta. */
+  soltar(de: { readonly x: number; readonly z: number }): void;
+  /** Onde a boca de quem está em `de` pega o que não sai do lugar (m, mundo), em `saida`. Sem isto, a forma dele basta. */
+  casca?(de: { readonly x: number; readonly z: number }, saida: { x: number; y: number; z: number }): boolean;
+  /** Pesado demais: puxado para `dir` com tanto da força (0 a 1; 0 o deixa voltar), anda quanto (m)? */
+  ceder?(dir: Vec2, forca: number): number;
+}
+/** Chama `visita` para cada um dos tipos pedidos a até `raio` (m) do ponto. O alvo só vale com a `pos` de agora. */
+export type CadaAlvo = (x: number, z: number, raio: number, atinge: readonly TipoDeAlvo[], visita: (a: AlvoDeGolpe) => void) => void;

@@ -18,7 +18,7 @@ export function criarPegadas(jogo: Pick<Jogo, 'pipeline' | 'janela' | 'cena' | '
 
   /** A lama do ponto decide se marca; `true` se marcou. */
   const pisar = (pata: PataNoChao): boolean =>
-    marcas.marcar(pata, lamaNoPonto(jogo.janela.superficie, jogo.cena.conteudoAtual?.chunks, pata.x, pata.z));
+    marcas.marcar(pata, lamaNoPonto(jogo.janela.superficie, jogo.cena.conteudoAtual?.chunks, pata.x, pata.z, jogo.janela.mapa));
 
   return {
     // As marcas feitas ficam em metros de mundo e não mudam; a lama se lê a cada pouso, na janela e na malha de agora.

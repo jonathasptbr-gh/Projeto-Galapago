@@ -131,6 +131,9 @@ if __name__ == '__main__':
         n, b, c = medir(d, volume, posicional)
         print(FORMA.format(nome, np.mean(n), min(n), max(n), b, c))
     # A árvore de `cheio_m` que cai ao lado dela, com a copa cheia e sem copa.
+    if 'estalo' in j:
+        n, b, c = medir_junto([j['estalo']])
+        print(FORMA.format('graveto que parte', n[0], n[0], n[0], b, c))
     if 'baque' in j:
         B = j['baque']
         for nome, partes in (('árvore que cai', ('tronco', 'grave', 'folhas')), ('árvore que cai, sem copa', ('tronco', 'grave'))):

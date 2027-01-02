@@ -64,7 +64,7 @@ export function criarInteracao(jogo: Pick<Jogo, 'chao' | 'camera' | 'criatura' |
     return { x: ((naTela.x + 1) / 2) * tela.largura, y: ((1 - naTela.y) / 2) * tela.altura };
   }
   /** Com o dedo parado no fim do traço, também. */
-  const pode = (): boolean => !jogo.caminho.gesto()?.planejando() && atenta(jogo.criatura.corpo);
+  const pode = (): boolean => !jogo.caminho.gesto()?.planejando() && !jogo.criatura.corpo.golpes.ocupa && atenta(jogo.criatura.corpo);
   /** O que o corpo dela alcança fazendo isto. */
   const dela = (oque: Fazer): DefsFazer => FAZER[jogo.criatura.corpo.animal][oque];
   /** Os que ela alcança, ou, com `ate`, os que estão até essa distância (m). */

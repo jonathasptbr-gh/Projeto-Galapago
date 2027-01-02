@@ -221,7 +221,7 @@ describe('arquivos e créditos', () => {
     };
     const { passos, criatura, ambiente } = DEFS_SOM;
     const golpes = [
-      ...Object.values(passos.tipos), passos.rocar, criatura.comer, criatura.beber, criatura.mergulho, criatura.vento_pulo, ambiente.sapos,
+      ...Object.values(passos.tipos), passos.rocar, criatura.comer, criatura.beber, criatura.mergulho, criatura.vento_pulo, DEFS_SOM.estalo, ambiente.sapos,
       { ...ambiente.trovao, cortes: [0] },
       ...[ambiente.passaros, ambiente.insetos, ambiente.cigarra].flatMap((v) => v.cortes.map((c, i) => ({ arquivo: v.arquivo, cortes: [c], golpe: v.golpes[i] }))),
     ];
@@ -252,7 +252,7 @@ describe('sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, chao: () => chao({ campo: 0.8 }),
-    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, baques: [], clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
+    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, baques: [], estalos: [], clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 
@@ -277,6 +277,20 @@ describe('sons mais sutis', () => {
     expect(bate(distancia.max + 1, 1).nomes).toEqual([]);
     expect(bate(0, 0).nomes).toEqual([tronco, grave].map((d) => d.arquivo));
     expect(bate(0, 1, { aguaEm: () => 1 }).espirra).toBe(true);
+  });
+
+  it('o graveto que parte estala uma vez: o fino mais agudo e mais baixo que o grosso, e de longe menos', () => {
+    const parte = (x: number, grosso: number) => {
+      const { som, golpes } = jogo();
+      som.quadro(entrada({ estalos: [{ x, z: 0, grosso }] }));
+      som.quadro(entrada({}));
+      return golpes.filter((g) => g.arquivo === DEFS_SOM.estalo.arquivo);
+    };
+    const [fino, grosso, longe] = [parte(0, 0), parte(0, 1), parte(20, 1)];
+    for (const g of [fino, grosso, longe]) expect(g).toHaveLength(1);
+    expect(fino[0].volume).toBeLessThan(grosso[0].volume);
+    expect(fino[0].taxa!).toBeGreaterThan(grosso[0].taxa!);
+    expect(longe[0].volume).toBeLessThan(grosso[0].volume);
   });
 
   it('o passo dispara uma vez por ciclo de passada do trote', () => {

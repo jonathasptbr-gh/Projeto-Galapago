@@ -31,10 +31,13 @@ export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatu
 
     /** O bote solta o vento: a linha dele (m), que derruba frutos, ou `null`. */
     bote({ corpo, eventos }: FatosDoCorpo): { readonly de: Ponto; readonly ate: Ponto } | null {
+      // O bicho só o sente no pouso: na saída, ele espantaria quem o bote vai derrubar.
+      if (eventos.includes('bote:pouso')) {
+        const c = aqui();
+        jogo.fauna.abalar('vento', c.x, c.y);
+      }
       if (!eventos.includes('bote:on')) return null;
       soltarAnel(corpo._boteDe, corpo._boteAte);
-      const c = aqui();
-      jogo.fauna.abalar('vento', c.x, c.y);
       return { de: jogo.chao.cena(corpo._boteDe), ate: jogo.chao.cena(corpo._boteAte) };
     },
 

@@ -23,7 +23,9 @@
  * mudam.
  */
 
+import estiloJson from '../../../dados/estilo.json';
 import type { AosPoucos } from './aos_poucos';
+import { chaveDoPe } from './grama_borda';
 import type { LoteGrama } from './grama_lote';
 import { clamp01 } from './rng';
 
@@ -33,6 +35,11 @@ export interface ParamsEstiloGrama {
   terraEscala: number;
   terraLimiar: number;
 }
+
+/** Os do jogo: as manchas quentes e frias do capim e as clareiras de terra que o chão pinta. */
+export const CHAO_DO_JOGO: ParamsEstiloGrama = { manchaEscala: estiloJson.chao.mancha_escala, terraEscala: estiloJson.chao.terra_escala, terraLimiar: estiloJson.chao.terra_limiar };
+/** Quanto (0 a 1) a clareira tira dos fios ali: só no miolo dela o chão fica limpo. */
+export const semFios = (x: number, z: number): number => estiloRala(x, z, CHAO_DO_JOGO);
 
 /** Números por instância no `aEstilo`: quente, terra (negativa na beira da trilha de bicho, que só pinta o pé: `mapa/estilo_no_lugar`), campo. */
 export const PASSO_ESTILO = 3;
@@ -257,7 +264,7 @@ export const FIOS_POR_PASSO = 512;
  * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
 export function* estilizarCamadaAosPoucos(
-  matrizes: Float32Array, n: number, cortes: Uint32Array, p: ParamsEstiloGrama, salvos?: ReadonlySet<string>, cheio?: (x: number, z: number) => boolean,
+  matrizes: Float32Array, n: number, cortes: Uint32Array, p: ParamsEstiloGrama, salvos?: ReadonlySet<string>, cheio?: (x: number, z: number) => boolean, daBorda?: ReadonlyMap<number, number>,
 ): AosPoucos<{ matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number }> {
   const fica = new Uint8Array(n);
   const q = new Float32Array(n);
@@ -270,7 +277,8 @@ export function* estilizarCamadaAosPoucos(
     const z = matrizes[i * 16 + 14];
     const salvo = !!salvos?.has(`${x},${z}`) || !!cheio?.(x, z);
     const terra = salvo ? 0 : estiloTerra(x, z, p);
-    if (terra > 0 && estiloSome(x, z, estiloRala(x, z, p))) continue;
+    // O fio solto e o painel já desfeito na margem da terra (`grama_borda`) são os que avançam por ela.
+    if (terra > 0 && estiloSome(x, z, estiloRala(x, z, p)) && !daBorda?.has(chaveDoPe(x, z))) continue;
     fica[i] = 1;
     q[i] = estiloQuente(x, z, p);
     t[i] = terra;
@@ -302,9 +310,9 @@ export function* estilizarCamadaAosPoucos(
  * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
 export function* estilizarLoteAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama, cheio?: (x: number, z: number) => boolean): AosPoucos<LoteGrama> {
-  const c = yield* estilizarCamadaAosPoucos(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, lote.touceiras, cheio);
+  const c = yield* estilizarCamadaAosPoucos(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, lote.touceiras, cheio, lote.peNaLama);
   yield;
-  const t = yield* estilizarCamadaAosPoucos(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio);
+  const t = yield* estilizarCamadaAosPoucos(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio, lote.peNaLama);
   lote.matrizesCartoes = c.matrizes;
   lote.cartoes = c.n;
   lote.baldes.cortesCartoes = c.cortes;

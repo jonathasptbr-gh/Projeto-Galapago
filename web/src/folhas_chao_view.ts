@@ -106,9 +106,10 @@ varying vec2 vFolhaUv;
 varying vec3 vFolhaA;
 varying vec3 vFolhaB;
 varying vec4 vFolhaSolo;
+varying float vFolhaVelha;
 ${GLSL_QUEIMA}${GLSL_VENTO_PORTE}`;
 const VERTICE = `#include <begin_vertex>
-      vFolhaUv = vec2(0.0); vFolhaA = vec3(0.0); vFolhaB = vec3(0.0); vFolhaSolo = vec4(0.0);
+      vFolhaUv = vec2(0.0); vFolhaA = vec3(0.0); vFolhaB = vec3(0.0); vFolhaSolo = vec4(0.0); vFolhaVelha = 0.0;
       #if defined(USE_INSTANCING) && defined(USE_INSTANCING_COLOR)
       {
         vec3 flPonto = instanceMatrix[3].xyz;
@@ -120,6 +121,8 @@ const VERTICE = `#include <begin_vertex>
         float flTom = 0.72 + 0.5 * fract(flSorte * 13.0);
         vFolhaA = uFolhaSeca[flQual * 2] * flTom;
         vFolhaB = uFolhaSeca[flQual * 2 + 1] * flTom;
+        // LC5b: a que fica na terra o ano todo (SEMPRE_NO_CHAO) é velha: umas ainda claras, as outras já pardas.
+        vFolhaVelha = step(instanceColor.y, -0.5) * (0.68 + 0.32 * fract(flSorte * 29.0));
         vFolhaUv = vec2((float(flDesenho - flQual * ${PUNHADOS}) + uv.x) / ${PUNHADOS.toFixed(1)}, (uFolhaForma[flQual] + uv.y) / ${FORMAS_DE_FOLHA.length.toFixed(1)});
         vec2 flUv = (flMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001));
         vFolhaSolo = texture2D(tSplat, flUv);
@@ -161,10 +164,11 @@ varying vec2 vFolhaUv;
 varying vec3 vFolhaA;
 varying vec3 vFolhaB;
 varying vec4 vFolhaSolo;
+varying float vFolhaVelha;
 ${GLSL_COR_FOLHA_CHAO}`;
 const FRAGMENTO = `vec4 flTexel = texture2D(tFolhas, vFolhaUv, -0.5);
       if (flTexel.a < ${ALFA.toFixed(2)}) discard;
-      vec3 flCor = corFolhaNoChao(vFolhaA, vFolhaB, flTexel.g, flTexel.r, uFolhas.y, vFolhaSolo.g);
+      vec3 flCor = corFolhaNoChao(vFolhaA, vFolhaB, flTexel.g, flTexel.r, max(uFolhas.y, vFolhaVelha), vFolhaSolo.g);
       diffuseColor.rgb = mix(flCor, vec3(0.9, 0.94, 1.0), 0.92 * smoothstep(0.12, 0.45, vFolhaSolo.r));`;
 /** A luz do chão, igual nas duas faces: a mesma da grama. */
 const NORMAL = `vec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

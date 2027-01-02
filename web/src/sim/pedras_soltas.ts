@@ -9,6 +9,7 @@
  * Unidades de mundo (u, s). Um número fixo de pedras: a nova toma o lugar da
  * mais antiga. A que assentou fica um tempo e some encolhendo no meio das outras.
  */
+import { chutarPedra, matrizGirada, rolarPedra, type PedraQueRola } from './pedra_rola';
 import { Rng, clamp01, naFaixa, smoothstep } from './rng';
 import { hipot } from './vec';
 
@@ -39,17 +40,8 @@ const PEDRAS_DESLIZE: readonly [number, number] = [5, 8];
 /** Quanto do passo o deslizamento tira no pior momento, e quanto (s) ele leva para passar. */
 export const ATRASO_DESLIZE = 0.35;
 export const DURA_DESLIZE = 0.7;
-const GRAVIDADE = 9.8;
 /** Atrito (u/s²) da pedra no cascalho: maior que a queda da encosta mais íngreme em que se anda, então toda pedra para. */
 const ATRITO = 8;
-/** Quiques de uma pedra, quanto da queda cada um devolve e quanto do andar ele deixa. */
-const QUIQUES = 2;
-const DEVOLVE = 0.32;
-const DEIXA = 0.6;
-/** Degrau (u) que ela não sobe rolando nem voando mais baixo que ele. */
-const BEIRA = 0.22;
-/** O quanto (u/s), no máximo, o chão que sobe sob a pedra a levanta: no degrau ela bate, não voa. */
-const LEVANTA = 1.2;
 /** Vida (s) no chão e tempo (s) de sumir. */
 export const VIDA_SOLTA = 16;
 const SOME = 0.8;
@@ -60,15 +52,10 @@ export interface PassoDaCriatura { x: number; z: number; /** No ar, na água ou 
 /** Altura do chão (u) e quanto dele é pedra solta (0..1). */
 export interface ChaoDasPedras { altura(x: number, z: number): number; solta(x: number, z: number): number }
 
-interface Solta {
-  x: number; y: number; z: number; vx: number; vy: number; vz: number;
-  /** Altura (u) do meio dela quando encosta no chão. */
-  piso: number;
+interface Solta extends PedraQueRola {
   /** O canto de meia unidade em que está, e se ali o chão é de pedra solta. */
   onde: number; solta: boolean;
-  raio: number; idade: number; quiques: number; parada: boolean; viva: boolean;
-  /** Giro acumulado (quatérnio). */
-  q: [number, number, number, number];
+  idade: number; viva: boolean;
 }
 
 export class PedrasSoltas {
@@ -78,7 +65,7 @@ export class PedrasSoltas {
   mudou = false;
   /** Deslizamentos até agora. */
   deslizes = 0;
-  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, piso: 0, onde: NaN, solta: true, raio: 0, idade: 0, quiques: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
+  private readonly pedras: Solta[] = Array.from({ length: MAX_SOLTAS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, piso: 0, meio: 0, onde: NaN, solta: true, raio: 0, idade: 0, quiques: 0, parada: true, viva: false, q: [0, 0, 0, 1] }));
   private readonly rng: Rng;
   private proxima = 0;
   private vez = 0;
@@ -125,8 +112,9 @@ export class PedrasSoltas {
         // O freio muda onde acaba a pedra solta: basta ver ao mudar de meia unidade.
         const onde = Math.floor(p.x * 2) * 65536 + Math.floor(p.z * 2);
         if (onde !== p.onde) { p.onde = onde; p.solta = chao.solta(p.x, p.z) > 0; }
-        p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
-        for (let k = 0; k < n && !p.parada; k++) this.rolar(p, dt / n, gx, gz, chao);
+        p.piso = chao.altura(p.x, p.z) + p.meio;
+        // Na água e no gramado ela freia mais que na pedra solta.
+        for (let k = 0; k < n && !p.parada; k++) rolarPedra(p, dt / n, gx, gz, ATRITO * (p.solta ? 1 : 1.8), chao.altura);
       }
       p.idade += dt;
       if (p.idade >= VIDA_SOLTA) p.viva = false;
@@ -190,7 +178,7 @@ export class PedrasSoltas {
     this.proxima = (this.proxima + 1) % MAX_SOLTAS;
     const antiga = this.pedras[(this.proxima + FOLGA_SOLTAS) % MAX_SOLTAS];
     if (antiga.viva) antiga.idade = Math.max(antiga.idade, VIDA_SOLTA - SOME);
-    p.x = x; p.z = z; p.raio = raio; p.y = chao.altura(x, z) + raio * 0.5;
+    p.x = x; p.z = z; p.raio = raio; p.meio = raio * 0.5; p.y = chao.altura(x, z) + p.meio;
     p.vx = p.vy = p.vz = 0;
     p.idade = 0; p.viva = true;
     const q = [r.next() - 0.5, r.next() - 0.5, r.next() - 0.5, r.next() - 0.5], l = Math.hypot(...q) || 1;
@@ -200,72 +188,14 @@ export class PedrasSoltas {
 
   /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s acima do chão, que nesse rumo sobe `ladeira`. */
   private chutar(p: Solta, x: number, z: number, forca: number, sobe: number, ladeira = 0): void {
-    const l = hipot(x, z) || 1;
-    p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + Math.min(LEVANTA, ladeira * forca);
-    p.parada = false;
+    chutarPedra(p, x, z, forca, sobe, ladeira);
     p.idade = 0;
-    p.quiques = 0;
-  }
-
-  /** Um passo de física de uma pedra: voa, quica no máximo `QUIQUES` vezes, raspa no chão e para. */
-  private rolar(p: Solta, dt: number, gx: number, gz: number, chao: ChaoDasPedras): void {
-    // O chão sobe ou desce sob ela a esta velocidade: o voo e o quique se medem em relação a ele.
-    const chaoSobe = p.vx * gx + p.vz * gz;
-    if (p.vy <= chaoSobe + 0.01 && p.y <= p.piso + 0.01) {
-      // A queda ao longo da encosta contra o atrito, que na água e no gramado é maior.
-      const k = GRAVIDADE / (1 + gx * gx + gz * gz);
-      p.vx -= gx * k * dt; p.vz -= gz * k * dt;
-      const agora = hipot(p.vx, p.vz), sobra = agora - ATRITO * (p.solta ? 1 : 1.8) * dt;
-      if (sobra < 0.05) {
-        p.parada = true;
-        p.y = p.piso;
-        return;
-      }
-      p.vx *= sobra / agora; p.vz *= sobra / agora;
-    }
-    p.vy -= GRAVIDADE * dt;
-    const dx = p.vx * dt, dz = p.vz * dt;
-    p.x += dx; p.z += dz; p.y += p.vy * dt;
-    const antes = p.piso;
-    p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
-    if (p.piso - antes > BEIRA && p.piso - p.y > BEIRA) {
-      // A beira de uma laje, mais alta que ela: bate e cai ali, em vez de subir.
-      p.x -= dx; p.z -= dz; p.piso = antes;
-      p.y = Math.max(p.y, antes);
-      p.vx = p.vz = p.vy = 0;
-      return;
-    }
-    if (p.y < p.piso) {
-      p.y = p.piso;
-      const bate = p.vy - chaoSobe, quica = bate < -0.5 && p.quiques < QUIQUES;
-      if (quica) { p.quiques++; p.vx *= DEIXA; p.vz *= DEIXA; }
-      p.vy = Math.min(LEVANTA, p.vx * gx + p.vz * gz) - (quica ? DEVOLVE * bate : 0);
-    }
-    girar(p.q, dz, -dx, hipot(dx, dz) / Math.max(p.raio, 0.02));
   }
 
   private escrever(i: number): void {
-    const p = this.pedras[i], q = p.q, x = q[0], y = q[1], z = q[2], w = q[3], o = i * 16, m = this.matrizes;
-    const s = p.viva ? p.raio * (1 - smoothstep(VIDA_SOLTA - SOME, VIDA_SOLTA, p.idade)) : 0;
+    const p = this.pedras[i], s = p.viva ? p.raio * (1 - smoothstep(VIDA_SOLTA - SOME, VIDA_SOLTA, p.idade)) : 0;
     // Achatada e estreita: nenhuma é uma bola.
-    const sy = s * 0.75, sz = s * 0.85;
-    m[o] = (1 - 2 * (y * y + z * z)) * s; m[o + 1] = 2 * (x * y + z * w) * s; m[o + 2] = 2 * (x * z - y * w) * s;
-    m[o + 4] = 2 * (x * y - z * w) * sy; m[o + 5] = (1 - 2 * (x * x + z * z)) * sy; m[o + 6] = 2 * (y * z + x * w) * sy;
-    m[o + 8] = 2 * (x * z + y * w) * sz; m[o + 9] = 2 * (y * z - x * w) * sz; m[o + 10] = (1 - 2 * (x * x + y * y)) * sz;
-    m[o + 12] = p.x; m[o + 13] = p.y; m[o + 14] = p.z; m[o + 15] = 1;
+    matrizGirada(this.matrizes, i * 16, p.q, s, s * 0.75, s * 0.85, p.x, p.y, p.z);
     this.mudou = true;
   }
-}
-
-/** Gira `q` por `angulo` em volta do eixo horizontal `(ex, 0, ez)`. */
-function girar(q: [number, number, number, number], ex: number, ez: number, angulo: number): void {
-  const l = hipot(ex, ez);
-  if (l < 1e-9) return;
-  const s = Math.sin(angulo / 2) / l, a = ex * s, c = ez * s, w = Math.cos(angulo / 2), x = q[0], y = q[1], z = q[2], k = q[3];
-  q[0] = w * x + a * k - c * y;
-  q[1] = w * y - a * z + c * x;
-  q[2] = w * z + a * y + c * k;
-  q[3] = w * k - a * x - c * z;
-  const n = Math.hypot(...q) || 1;
-  for (let i = 0; i < 4; i++) q[i] /= n;
 }

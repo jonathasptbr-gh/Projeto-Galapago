@@ -16,7 +16,7 @@ import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
 import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
-import type { Alvo } from '../sim/alvos';
+import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
 import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
@@ -25,6 +25,7 @@ import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
 import type { Golpe } from '../sim/corte';
+import type { Barra, VisitaCaido } from '../sim/golpeado';
 import type { CorteNoDesenho } from '../fogo_view';
 import type { Fogo } from '../sim/fogo';
 import type { Combustivel } from '../sim/fogo_mostra';
@@ -42,6 +43,7 @@ import type { Mundo } from '../sim/mundo';
 import type { PataNoChao } from '../sim/pegadas';
 import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
+import type { Estalo } from '../sim/terra_solta_mov';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Vec2 } from '../sim/vec';
@@ -302,7 +304,7 @@ export interface FaceDaCriatura {
   /** Surge dormindo onde está, ou acorda e se levanta. */
   dormir(on: boolean): void;
   /** Como ela abre o mato: a largura, em partes da do lobo, e, se o corpo encosta em mais de um ponto, onde. */
-  noMato(): readonly [number, (readonly Ponto[])?];
+  noMato(): readonly [number, readonly Ponto[] | undefined];
   /** O desenho dela: o nó da cena, os pés, o passo que soa e o pelo. */
   ator(): Ator;
   /** O que o animal que ela é mede. */
@@ -403,11 +405,27 @@ export interface FaceDoCorte {
     golpe(g?: Golpe): number;
   };
 }
+/** Os troncos caídos que saíram do lugar. */
+export interface FaceDosTroncos {
+  /** Os troncos caídos a até `raio` (m), como alvo de golpe. */
+  alvos(x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void): void;
+  /** As células de onde saíram, e se de vez (o que só cede volta já): o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
+  levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> };
+  readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
+}
+export interface FaceDaTerraSolta {
+  /** Os gravetos que se partiram neste quadro, em metros de mundo. */
+  estalos(): readonly Estalo[];
+}
 export interface FaceDaFauna {
   /** O que assusta e o que fere os bichos dali: eles leem no quadro. */
   abalar(tipo: TipoAbalo, x: number, z: number): void;
   /** Um tronco desce: o bicho do chão que está embaixo sai de lado, sem se ferir. */
   abrirCaminho(v: Vao): void;
+  /** Os bichos à vista a até `raio` (m), como alvo de golpe. `barra`: sempre a mesma função, que o que cai consulta depois. */
+  alvos(x: number, z: number, raio: number, barra: Barra, visita: (a: AlvoDeGolpe) => void): void;
+  /** Os derrubados por um golpe: quanto cada um abre o mato onde está (em partes do que ela abre) e se bateu no chão neste quadro. */
+  caidos(visita: VisitaCaido): void;
 }
 
 export interface FaceDaMontanha {
@@ -429,7 +447,9 @@ export interface Nascidos {
   readonly vento: FaceDoVento;
   readonly fogo: FaceDoFogo;
   readonly corte: FaceDoCorte;
+  readonly troncos: FaceDosTroncos;
   readonly noAr: FaceDoNoAr;
+  readonly terraSolta: FaceDaTerraSolta;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {

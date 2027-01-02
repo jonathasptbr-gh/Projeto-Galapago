@@ -30,6 +30,7 @@ import { limitarGeometria } from './limites_geometria';
 import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
 import { indiceNivel, normaisDaFileira } from './sim/niveis';
 import { TOM_MAXIMO } from './sim/mapa/estilo_no_lugar';
+import { GLSL_TERRA_LUGAR } from './terra_view';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, CANAL_DO_FUNDO, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
@@ -327,7 +328,7 @@ uniform vec3 uLajeEscura;
 varying float vTrilhaChao;
 varying vec2 vTomChao;
 varying vec4 vPesosBioma;
-varying float vBeiraAgua;
+${GLSL_TERRA_LUGAR}varying float vBeiraAgua;
 varying vec4 vMargemViva;
 varying float vMargemCorte;
 varying float vMargemVarzea;
@@ -691,6 +692,8 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           }
         }`;
 
+/** LC5b: a terra nua tem a cor do lugar. */
+const TERRA_DO_LUGAR = ['vec4 terraLugar = vec4(uChaoTerra, 0.5);', 'vec4 terraLugar = terraDoLugar(vPesosBioma, vTomChao);'] as const;
 /** LC5: a trilha de bicho da mata é a terra da clareira (`chao_view`), mais batida, com a beira roída pelo grão. */
 const TERRA_NA_TRILHA = [
   ['float terraCor = terraFaixas.y;', `float terraCor = max(terraFaixas.y, ${COR_DA_TRILHA('vTrilhaChao')} * faceUp);`],
@@ -846,7 +849,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmentoDecl: NO_QUADRADO + (MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL),
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
-      ...TERRA_NA_TRILHA,
+      TERRA_DO_LUGAR, ...TERRA_NA_TRILHA,
       ...JA_LIDOS,
       CLAREIRA_NA_SERRA,
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),

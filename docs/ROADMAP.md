@@ -25,7 +25,6 @@ Saem quando a correção publica.
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B103 | a perna da filhote estica ao andar, mais na encosta: o ritmo do clipe e `trava_max` não seguem o porte. No adulto, só em parede de ~70° | criatura | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo e a haste do sub-bosque trocam de lado. A taboa (`macio`) só salta na decolagem e no pouso | passagem | a olhar no aparelho |
 | B84 | sobram pontos raros de rio em crista na coroa da montanha: rente a uma lagoa, até 0,5 u (64, (-1075, 612)); e de 455 a 480 u do cume, onde a correção ainda está entrando, até 1,2 u (30, (920, 983)) | água, relevo | aberto, sem pressa |
@@ -55,7 +54,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6b | **[Formas](conceito/nucleo.md#formas)** | os golpes; o bisão pasta; abaixar-se |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | os golpes do bisão, da cobra e da garça; o bisão pasta; abaixar-se |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **[Vento e fogo, o resto](conceito/desafios.md#vento-e-fogo-vf1)** (operador) | fumaça em nuvem (R66), sem a mancha quadriculada que a de noite tem perto do fogo; copa cortada conta verde |
@@ -95,7 +94,6 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, escura só na chuva (com o B99); pedrinha em 3D e folhas de verdade, pela estação; a raiz segue desenho (operador); imagem antes |
 | RT8b | **Barrancos com volume** | imagem antes |
 | LC17 | **Água** | cor própria de rio, lago e pântano; respingos (R51) e som (R52) ao andar |
 | FM2 | **Flora macia, o resto** (operador) | o desenho das plantas baixas em toda a flora, uma publicação por assunto e cada planta com a cor dela: copas; plantas da serra; cenoura, morango, flores, cogumelos e folhas no chão |

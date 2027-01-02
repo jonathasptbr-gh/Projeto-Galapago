@@ -15,13 +15,14 @@ import { mataEm, type Mata } from './mata_zonas';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
+import { terraNua } from './terra_nua';
 import { pesDasTrilhas } from './trilhas_montanha';
 import { hash2 } from './ruido';
 import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo, lagoDoRelevo } from './relevo';
 import type { PontoXZ } from '../saida_a_pe';
 
 /** Os biomas e regiões, na ordem dos botões. */
-export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'corredeira', 'lago', 'colina', 'ravina'] as const;
+export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'corredeira', 'lago', 'colina', 'ravina', 'terra'] as const;
 export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
 /** As partes da montanha, uma por toque. */
 export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
@@ -29,11 +30,14 @@ export type ParteDaMontanha = (typeof PARTES_DA_MONTANHA)[number];
 /** As matas da floresta longa, uma por toque. */
 export const PARTES_DA_MATA = ['betulal', 'salgueiral', 'encosta', 'castanhal', 'carvalhal'] as const satisfies readonly Mata['nome'][];
 export type ParteDaMata = (typeof PARTES_DA_MATA)[number];
+/** A terra nua, uma por toque: a trilha de bicho da mata e a clareira de terra do campo. */
+export const PARTES_DA_TERRA = ['trilha_da_mata', 'clareira_do_campo'] as const;
+export type ParteDaTerra = (typeof PARTES_DA_TERRA)[number];
 
 export interface LugarDoBioma extends PontoXZ {
   bioma: BiomaDoTeleporte;
-  /** Da montanha, qual parte dela; da mata, qual delas. */
-  parte?: ParteDaMontanha | ParteDaMata;
+  /** Da montanha, qual parte dela; da mata e da terra, qual delas. */
+  parte?: ParteDaMontanha | ParteDaMata | ParteDaTerra;
   /** O que ela e a câmera olham dali. */
   mira?: PontoXZ;
   /** Até onde (u) do ponto o lugar ainda é ele: é onde se procura o chão livre. */
@@ -135,6 +139,8 @@ export function ehDoBioma(l: Pick<LugarDoBioma, 'bioma' | 'parte'>, x: number, z
   }
   if (l.bioma === 'cachoeira') return noPeDaCachoeira(x, z, semente);
   if (l.bioma === 'corredeira') return aguaDaBeira('corredeira', x, z, semente) !== null;
+  if (l.bioma === 'terra') return terraNua(x, z, semente) > 0.9 && biomaDaCelula(Math.floor(x), Math.floor(z), semente) === (l.parte === 'clareira_do_campo' ? 'planicie' : 'floresta')
+    && distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) >= LONGE_DA_AGUA;
   if (pesoDaMontanha(x, z, semente) > 0 || (l.bioma === 'mata' && l.parte && mataEm(x, z, semente) !== l.parte)) return false;
   switch (l.bioma) {
     case 'rio': case 'lago': case 'pantano': return aguaDaBeira(l.bioma, x, z, semente) !== null;
@@ -218,10 +224,19 @@ function daMata(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: n
   return null;
 }
 
+/** A próxima terra nua, da vez da `vez`; a outra só entra se não há dessa por perto. */
+function daTerra(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
+  for (let i = 0; i < PARTES_DA_TERRA.length; i++) {
+    const l = maisPerto('terra', semente, de, vistos, undefined, PARTES_DA_TERRA[(vez + i) % PARTES_DA_TERRA.length]);
+    if (l) return l;
+  }
+  return null;
+}
+
 /**
  * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
  * mais dela e dos `vistos`; `null` se não sobrou nenhum (a montanha repete o mais antigo). `vez`: quantas vezes ela já foi ao
- * bioma, que na montanha e na mata escolhe a parte e na cachoeira, a coluna ou a de degraus.
+ * bioma, que na montanha, na mata e na terra escolhe a parte e na cachoeira, a coluna ou a de degraus.
  */
 export function candidatoDoBioma(
   bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
@@ -229,6 +244,7 @@ export function candidatoDoBioma(
   if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
   if (bioma === 'mata') return daMata(semente, de, vistos, vez);
   if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos, vez);
+  if (bioma === 'terra') return daTerra(semente, de, vistos, vez);
   if (bioma === 'colina' || bioma === 'ravina') {
     const p = lugarDoRelevo(bioma, semente, de, [de, ...vistos], OUTRO_LUGAR);
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };
@@ -238,13 +254,13 @@ export function candidatoDoBioma(
 
 /** O ponto do bioma mais perto de `de`, longe dela e dos `vistos`, em que `filtro` vale. */
 function maisPerto(
-  bioma: Exclude<BiomaDoTeleporte, 'montanha' | 'cachoeira' | 'colina' | 'ravina'>, semente: number, de: PontoXZ, vistos: readonly PontoXZ[], filtro: (x: number, z: number) => boolean = () => true,
+  bioma: Exclude<BiomaDoTeleporte, 'montanha' | 'cachoeira' | 'colina' | 'ravina'>, semente: number, de: PontoXZ, vistos: readonly PontoXZ[], filtro: (x: number, z: number) => boolean = () => true, parte?: ParteDaTerra,
 ): LugarDoBioma | null {
   const fora = [de, ...vistos];
-  // Na beira o candidato é um ponto só; nos outros, o meio do bioma.
-  const beira = bioma === 'rio' || bioma === 'corredeira' || bioma === 'lago' || bioma === 'pantano';
-  const serve = (x: number, z: number): boolean => filtro(x, z) && ehDoBioma({ bioma }, x, z, semente)
-    && (beira || LADOS.every(([a, b]) => ehDoBioma({ bioma }, x + a * DENTRO, z + b * DENTRO, semente)));
+  // Na beira e na terra o candidato é um ponto só; nos outros, o meio do bioma.
+  const beira = bioma === 'rio' || bioma === 'corredeira' || bioma === 'lago' || bioma === 'pantano', um = beira || bioma === 'terra';
+  const serve = (x: number, z: number): boolean => filtro(x, z) && ehDoBioma({ bioma, parte }, x, z, semente)
+    && (um || LADOS.every(([a, b]) => ehDoBioma({ bioma }, x + a * DENTRO, z + b * DENTRO, semente)));
   const ci = Math.round(de.x / PASSO), ck = Math.round(de.z / PASSO);
   for (let anel = Math.floor(OUTRO_LUGAR / PASSO); anel * PASSO <= ALCANCE; anel++) {
     let melhor: PontoXZ | null = null, dm = Infinity;
@@ -252,7 +268,7 @@ function maisPerto(
       const p = { x: (ci + i) * PASSO, z: (ck + j) * PASSO }, d = Math.hypot(p.x - de.x, p.z - de.z);
       if (d < dm && longe(p, fora) && serve(p.x, p.z)) { melhor = p; dm = d; }
     }
-    if (melhor) return { ...melhor, bioma, mira: beira ? aguaDaBeira(bioma, melhor.x, melhor.z, semente) ?? undefined : undefined, raio: beira ? 12 : 20 };
+    if (melhor) return { ...melhor, bioma, parte, mira: beira ? aguaDaBeira(bioma, melhor.x, melhor.z, semente) ?? undefined : undefined, raio: um ? 12 : 20 };
   }
   return null;
 }

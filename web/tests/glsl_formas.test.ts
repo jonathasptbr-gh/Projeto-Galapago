@@ -5,14 +5,17 @@ import { criarChao } from '../src/chao_view';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
 import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
 import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
-import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, lamaDaBeiraNaFrente, tetoDaLamaDaBeira } from '../src/relevo_view';
+import { BANHADO, LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, lamaDaBeiraNaFrente, tetoDaLamaDaBeira } from '../src/relevo_view';
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
 import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import { estiloCampo, estiloQuente, estiloRala, estiloTerra } from '../src/sim/grama_estilo';
 import { aguaCobre } from '../src/sim/mapa/abrigo_junco';
 import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
-import { lamaDaBeira, lamaEntra } from '../src/sim/pegadas';
+import { banhadoDosMateriais } from '../src/sim/mapa/campo';
+import { serraEm } from '../src/sim/mapa/serra';
+import { zonasDaSerra } from '../src/sim/mapa/zonas_serra';
+import { lamaDaBeira, lamaEntra, lamaNoGramado } from '../src/sim/pegadas';
 import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
 import { materiaisDaGrama } from './apoio/grama';
 import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
@@ -39,6 +42,26 @@ describe('a bicada do pássaro', () => {
 const sh = compilar(criarMaterialRelevo({} as never, superficieJson));
 
 describe('a lama e a casca do chão', () => {
+  it('o banhado é o mesmo na casca e na pata, e o húmus debaixo da urze da serra não é banhado', () => {
+    const g = new Glsl(`float banhado(vec4 p) { return ${BANHADO('p')}; }`).funcao<number>('banhado');
+    conferir(grade([0, 0.1, 0.32, 0.6, 1], [0, 0.03, 0.05, 0.12], [0, 0.4, 0.9]), (terra, rocha, campo) => g([terra, rocha, 0, campo]), banhadoDosMateriais, 1e-5);
+    // Nos chunks do jogo: no urzal o peso de terra vem do húmus.
+    let chunks = 0, humus = 0;
+    for (let cz = -40; cz < 40 && chunks < 4; cz++) for (let cx = -40; cx < 40 && chunks < 4; cx++) {
+      const x = cx * 16 + 8, z = cz * 16 + 8;
+      if (serraEm(x, z, 42) < 0.9 || zonasDaSerra(x, z, 42).urze < 0.9) continue;
+      chunks++;
+      const p = geometriaTerrenoRelevo(gerarChunkRelevo(cx, cz, 42)).getAttribute('pesosBioma');
+      for (let k = 0; k < p.count; k++) {
+        const q = [p.getX(k), p.getY(k), p.getZ(k), p.getW(k)], soma = q.reduce((a, b) => a + b);
+        if (soma < 0.5 || q[0] / soma < 0.1) continue;
+        humus++;
+        expect(g(q.map((v) => v / soma))).toBeLessThan(0.05);
+      }
+    }
+    expect(humus).toBeGreaterThan(300);
+  });
+
   it('a lama da beira onde a pata afunda é a que a casca desenha sem ruído', () => {
     const g = new Glsl(LAMA_BEIRA_GLSL);
     conferir(grade([-1, 0, 0.0005, 0.001, 0.2, 0.6, 0.9, 1, 1.12, 1.2, 1.3], [-0.1, 0.03, 0.05, 0.08, 0.13], [0.2, 0.33, 0.45, 0.6, 1]),
@@ -47,10 +70,12 @@ describe('a lama e a casca do chão', () => {
 
   describe('a lama do banhado e a da chuva param na beira da água', () => {
     // O G do splat depois do corte, com o ruído da mancha dado. Num ponto só não há derivada de tela.
-    const g = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; ${LAMA_BEIRA_GLSL}
+    // Sem gramado por cima: o que ele tira é o do B99, abaixo.
+    const g = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; varying vec4 vRelevoPiso, vRelevoNua; varying float vRelevoSeca; uniform vec2 relevoUv, uRelevoBordaL, marca; uniform float gramado, rala;
+      ${LAMA_BEIRA_GLSL} float relevoGramaEm(vec2 uv) { return gramado; } vec2 pegadaEm(vec2 xz) { return marca; } vec2 estiloTerraFaixas(vec2 xz) { return vec2(rala, rala); }
       float alvo(float umidade, float vRelevoBeira, float vRelevoCausa, vec2 relevoBA) { vec4 relevoSp = vec4(0.0, umidade, 0.0, 0.0);
         ${trecho(sh.fragmentShader, 'float relevoBeiraL =', 'float relevoGrao =').replace(/ - abs\(dFd[xy]\(relevoBA\.x\)\)/g, '').replaceAll('NO_QUADRADO', '')} return relevoSp.g; }`);
-    g.por({ vRelevoXZ: [0, 0] });
+    g.por({ vRelevoXZ: [0, 0], relevoUv: [0, 0], uRelevoBordaL: [0.3, 0.6], vRelevoPiso: [0, 0, 1, 1], vRelevoNua: [0, 0, 0, 0], vRelevoSeca: 1, gramado: 0, rala: 0, marca: [0, 0] });
     const umidade = (beira: number, mancha: number, causa = 0, g0 = 1): number =>
       g.por({ tDetalhe: { em: () => [mancha, 0, 0, 0] } }).funcao<number>('alvo')(g0, beira, causa, [beira, 0]);
 
@@ -68,6 +93,28 @@ describe('a lama e a casca do chão', () => {
 
     it('a pata lê o mesmo corte', () => {
       conferir(grade([0, 0.5, 1, 1.03, 1.05, 1.08, 1.1, 1.13, 1.17, 1.19, 1.3, 2]), (beira) => umidade(beira, 0.5), lamaEntra, 1e-6);
+    });
+
+    it('a da chuva não cobre o gramado nem a terra nua, onde só a marca da pata a mostra; a da beira segue', () => {
+      const em = (gramado: number, trilha: number, rala: number, marca: number, beira = 0, causa = 0): number => {
+        g.por({ gramado, rala, marca: [marca, 0], vRelevoPiso: [0, 0, 1 - trilha, 1], vRelevoNua: [0, 0, 0, trilha] });
+        return umidade(beira, 0.5, causa);
+      };
+      // Chão sem grama (areia, rocha): como sempre, com ou sem marca.
+      expect(em(0, 0, 0, 0)).toBe(1);
+      // O banhado tem gramado por cima e é lama mesmo assim; entre ele e a mata, aos poucos.
+      for (const [seca, lama] of [[0, 1], [0.5, 0.5], [1, 0]]) {
+        g.por({ vRelevoSeca: seca });
+        expect(em(1, 0, 0, 0)).toBeCloseTo(lama, 6);
+      }
+      // No gramado nenhuma, nem com a marca; na trilha e na clareira, só a da marca.
+      for (const marca of [0, 1]) expect(em(1, 0, 0, marca)).toBe(0);
+      for (const [trilha, rala] of [[1, 0], [0, 1]]) { expect(em(1, trilha, rala, 0)).toBe(0); expect(em(1, trilha, rala, 1)).toBe(1); }
+      // A margem do rio dentro do gramado tem a lama dela.
+      expect(em(1, 0, 0, 0, 1.02, 1)).toBeCloseTo(0.85, 6);
+      // A pata marca onde a casca mostra.
+      conferir(grade([0, 0.5, 1], [0, 0.3, 0.6, 1]), (gramado, terra) => em(gramado, terra, 0, 1), (gramado, terra) => lamaNoGramado(gramado, terra), 1e-6);
+      g.por({ gramado: 0, rala: 0, marca: [0, 0] });
     });
   });
 
@@ -259,7 +306,7 @@ describe('o estilo da grama na base', () => {
   it('no miolo da clareira o chão é só terra, em qualquer torrão; na borda o torrão fura o verde', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
-    const conta = trecho(compilar(mat).fragmentShader, 'terraRota = max(uChaoTerraForca', 'terraSolta = uChaoTerra');
+    const conta = trecho(compilar(mat).fragmentShader, 'terraRota = max(uChaoTerraForca', 'terraSolta = terraLugar.rgb *');
     const g = new Glsl(`uniform float uChaoTerraForca, terraChao, terraCor; uniform vec4 resto; float alvo() { float terraRota; ${conta} return terraRota; }`);
     const peso = (terraCor: number, torrao: number): number => g.por({ uChaoTerraForca: 0.85, terraChao: 0.85, terraCor, resto: [torrao, 0, 0, 0] }).funcao('alvo')() / 0.85;
     for (const torrao of [0, 0.3, 0.6, 1]) {
@@ -272,7 +319,7 @@ describe('o estilo da grama na base', () => {
 
   it('na montanha a lama leva menos verde, como o piso, e na serra ela não abre clareira', () => {
     const v = compilar(criarMaterialRelevo({} as never, superficieJson)).vertexShader;
-    const g = new Glsl(`uniform float trilhaChao; uniform vec4 relevoMundo; uniform vec2 tomChao; uniform vec4 pesosBioma; vec4 alvo() { vec4 vRelevoPiso; ${trecho(v, 'vRelevoPiso = vec4(', '// N1: altura')} return vRelevoPiso; }`);
+    const g = new Glsl(`uniform float trilhaChao; uniform vec4 relevoMundo; uniform vec2 tomChao; uniform vec4 pesosBioma; vec4 alvo() { vec4 vRelevoPiso; ${trecho(v, 'vRelevoPiso = vec4(', '// A terra da trilha')} return vRelevoPiso; }`);
     const piso = (y: number, ...pesosBioma: number[]): number[] => g.por({ trilhaChao: 0, relevoMundo: [0, y, 0, 1], tomChao: [0, 0], pesosBioma: pesosBioma.map((x) => x / 255) }).funcao<number[]>('alvo')();
     expect(piso(0, 0, 0, 255, 0).slice(2)).toEqual([1, 1]);
     expect(piso(0, 0, 0, SOMA_NA_MONTANHA, 0)[2]).toBeCloseTo(0.7, 5);

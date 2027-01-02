@@ -3,7 +3,7 @@
  *
  * W A S D andam a criatura DIRETO, sem rota, na direção relativa à câmera
  * (W = para o fundo da tela); Espaço pula; Shift segurado é a corrida
- * acelerada (o sprint do segurar); E segurado faz o que o ícone mostra. Tudo
+ * acelerada (o sprint do segurar); F é o golpe do corpo; E segurado faz o que o ícone mostra. Tudo
  * vira pedido aos mesmos comandos do caminho (`sim/comandos`): não há física paralela. A escuta do DOM mora em
  * `src/teclado.ts`.
  */
@@ -11,7 +11,7 @@ import type { Segurar } from './caminho';
 import type { Comandos } from './comandos';
 import { type Vec2, v2 } from './vec';
 
-export type Tecla = 'frente' | 'tras' | 'esquerda' | 'direita' | 'pulo' | 'corrida' | 'interagir';
+export type Tecla = 'frente' | 'tras' | 'esquerda' | 'direita' | 'pulo' | 'corrida' | 'interagir' | 'golpe';
 
 /** `KeyboardEvent.code` → tecla do jogo (posição física: ZQSD do AZERTY vale). */
 export function teclaDeCodigo(code: string): Tecla | null {
@@ -26,6 +26,8 @@ export function teclaDeCodigo(code: string): Tecla | null {
       return 'direita';
     case 'KeyE':
       return 'interagir';
+    case 'KeyF':
+      return 'golpe';
     case 'Space':
       return 'pulo';
     case 'ShiftLeft':
@@ -60,11 +62,12 @@ export function direcaoTeclado(
 
 /**
  * Estado das teclas e tradução para os comandos, uma vez por quadro (`aplicar`).
- * O pulo é por BORDA (uma tecla, um pulo; a repetição do SO é ignorada).
+ * O pulo e o golpe são por BORDA (uma tecla, um; a repetição do SO é ignorada).
  */
 export class ControleTeclado {
   private readonly baixas = new Set<Tecla>();
   private puloPedido = false;
+  private golpePedido = false;
   private sprintPedido = false;
   private dirigia = false;
   private segurava = false;
@@ -74,6 +77,7 @@ export class ControleTeclado {
     const t = teclaDeCodigo(code);
     if (!t) return false;
     if (t === 'pulo' && !repeticao && !this.baixas.has('pulo')) this.puloPedido = true;
+    if (t === 'golpe' && !repeticao && !this.baixas.has('golpe')) this.golpePedido = true;
     this.baixas.add(t);
     return true;
   }
@@ -88,7 +92,7 @@ export class ControleTeclado {
   /** Perdeu o foco (`blur`, aba oculta): nenhuma tecla fica presa. */
   soltarTudo(): void {
     this.baixas.clear();
-    this.puloPedido = false;
+    this.puloPedido = this.golpePedido = false;
   }
 
   direcao(yaw: number): Vec2 {
@@ -135,6 +139,10 @@ export class ControleTeclado {
     if (this.puloPedido) {
       this.puloPedido = false;
       saida.push(comandos.pular());
+    }
+    if (this.golpePedido) {
+      this.golpePedido = false;
+      saida.push(comandos.golpear(null));
     }
     return saida;
   }

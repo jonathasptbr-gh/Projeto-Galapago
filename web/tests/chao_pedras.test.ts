@@ -67,17 +67,15 @@ describe('chão de pedras', () => {
     }
   });
 
-  it('há pedra solta entre os blocos em toda semente, e a mesma célula dá as mesmas pedras em qualquer pedido', () => {
-    for (const s of SEMENTES) {
-      const total = lotes.get(s)!.reduce((t, l) => t + (l.p ? l.p.tonsCartoes.length / 3 : 0), 0);
-      expect(total, `semente ${s}`).toBeGreaterThan(400);
-      const [{ cx, cz }] = lotes.get(s)!, p = gramaDoChunk(cx, cz, s).pedras;
-      const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
-      // Na divisa o chão é lido da grade ou da regra, conforme o pedido: igual até o último bit do Float32.
-      for (const k of ['matrizesCartoes', 'tonsCartoes', 'cortesCartoes', 'matrizesPedras', 'tonsPedras', 'alturas'] as const) {
-        expect(juntos![k].length, k).toBe(p![k].length);
-        expect(Math.max(...Array.from(p![k], (v, i) => Math.abs(v - juntos![k][i]))), k).toBeLessThan(1e-4);
-      }
+  it.each(SEMENTES)('há pedra solta entre os blocos, e a mesma célula dá as mesmas pedras em qualquer pedido: semente %i', (s) => {
+    const total = lotes.get(s)!.reduce((t, l) => t + (l.p ? l.p.tonsCartoes.length / 3 : 0), 0);
+    expect(total).toBeGreaterThan(400);
+    const [{ cx, cz }] = lotes.get(s)!, p = gramaDoChunk(cx, cz, s).pedras;
+    const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
+    // Na divisa o chão é lido da grade ou da regra, conforme o pedido: igual até o último bit do Float32.
+    for (const k of ['matrizesCartoes', 'tonsCartoes', 'cortesCartoes', 'matrizesPedras', 'tonsPedras', 'alturas'] as const) {
+      expect(juntos![k].length, k).toBe(p![k].length);
+      expect(Math.max(...Array.from(p![k], (v, i) => Math.abs(v - juntos![k][i]))), k).toBeLessThan(1e-4);
     }
   });
 

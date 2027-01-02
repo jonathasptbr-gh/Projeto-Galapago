@@ -31,9 +31,10 @@ import { quandoCai } from './mapa/folhas_chao';
 import { soltaFolha, type CopaDaFolha } from './folhas_queda';
 import type { Salto } from './baque';
 import corteJson from '../../../dados/corte.json';
+import golpesJson from '../../../dados/golpes.json';
 import dados from '../../../dados/vento_visivel.json';
 
-const S = dados.soltas, BAQUE = corteJson.baque.folhas;
+const S = dados.soltas, BAQUE = corteJson.baque.folhas, TOMBO = golpesJson.tombo;
 
 export type LeChao = (x: number, z: number) => AmostraChao | null;
 /** Só a altura do que se vê (chão ou lâmina); `null` fora da janela. Bem mais barata que `LeChao`. */
@@ -207,6 +208,15 @@ export class SoltasNoVento {
     const [, verde] = this.coresFolha, { seca } = FOLHAGENS[folhagem], velha = seca.length ? seca : verde, cores = [verde, verde, velha, velha];
     for (const s of saltos.slice(0, Math.max(0, MAX_DO_BAQUE - this.quantas(DO_BAQUE)))) {
       this.por({ tipo: DO_BAQUE, modo: MODO_PECA.folhaNoAr, x: s.x, y: s.y, z: s.z, chao: s.chao, sobe: Infinity, teto: Infinity, desloca: this.deslocar(), umido: 0 }, BAQUE, corDaEstacao(cores, posicaoEstacao, this.rng.next()));
+      Object.assign(this.lista[this.lista.length - 1], { vx: s.vx, vy: s.vy, vz: s.vz });
+    }
+  }
+
+  /** As lâminas que o bicho derrubado arranca onde bate no chão (`sortearTombo`), cada uma na cor do lugar. */
+  arrancarCapim(saltos: readonly Salto[], lugar: (x: number, z: number) => LugarDaPeca): void {
+    for (const s of saltos.slice(0, Math.max(0, MAX_DO_BAQUE - this.quantas(DO_BAQUE)))) {
+      const { modo, umido, cor } = this.pecaDoRolo(s.x, s.z, this.rng.next(), lugar(s.x, s.z));
+      this.por({ tipo: DO_BAQUE, modo, x: s.x, y: s.y, z: s.z, chao: s.chao, sobe: Infinity, teto: Infinity, desloca: this.deslocar(), umido }, TOMBO, cor);
       Object.assign(this.lista[this.lista.length - 1], { vx: s.vx, vy: s.vy, vz: s.vz });
     }
   }

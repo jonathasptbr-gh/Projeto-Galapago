@@ -1,28 +1,19 @@
 /**
- * LC10: a terra exposta da clareira, o ladrilho dos restos (`sim/chao_restos`).
+ * LC10 e LC5b: a terra exposta da clareira e da trilha, o ladrilho dela (`sim/chao_restos`).
  */
 import { describe, expect, it } from 'vitest';
 import { LADO_RESTOS, TOM_TERRA, ladrilhoDosRestos } from '../src/sim/chao_restos';
 
-const d = ladrilhoDosRestos(), n = LADO_RESTOS, canal = (c: number, x: number, y: number) => d[(((y + n) % n) * n + ((x + n) % n)) * 4 + c];
+const d = ladrilhoDosRestos(), n = LADO_RESTOS, canal = (c: number, x: number, y: number) => d[(((y + n) % n) * n + ((x + n) % n)) * 2 + c];
 
 describe('o ladrilho dos restos', () => {
-  it('a mesma pintura sempre, com pedra, madeira e folha, e a terra ainda é a maior parte', () => {
+  it('a mesma pintura sempre, só com terra e raiz: a pedra, o graveto e a folha são peças de verdade', () => {
     expect(ladrilhoDosRestos()).toEqual(d);
-    let pedra = 0, madeira = 0, sempre = 0, outono = 0, luz = 0;
-    for (let k = 0; k < n * n; k++) {
-      const [r, g, b, a] = d.subarray(k * 4, k * 4 + 4);
-      luz += r;
-      if (g > 128) { if (a > 128) madeira++; else pedra++; }
-      if (b > 190) sempre++;
-      if (b > 90) outono++;
-    }
-    const f = (v: number) => v / (n * n);
-    expect(f(pedra)).toBeGreaterThan(0.01);
-    expect(f(madeira)).toBeGreaterThan(0.01);
-    expect(f(outono)).toBeGreaterThan(2 * f(sempre));
-    expect(f(sempre)).toBeGreaterThan(0.005);
-    expect(f(pedra + madeira + outono)).toBeLessThan(0.35);
+    expect(d.length).toBe(n * n * 2);
+    let raiz = 0, luz = 0;
+    for (let k = 0; k < n * n; k++) { luz += d[k * 2]; if (d[k * 2 + 1] > 128) raiz++; }
+    expect(raiz / (n * n)).toBeGreaterThan(0.005);
+    expect(raiz / (n * n)).toBeLessThan(0.12);
     // O brilho médio é o da terra: a clareira não clareia nem escurece no conjunto.
     expect(Math.abs(luz / (n * n) / 255 - TOM_TERRA)).toBeLessThan(0.12);
   });

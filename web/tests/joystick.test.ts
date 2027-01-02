@@ -9,7 +9,7 @@ import { PX_POR_MM } from '../src/sim/gestos';
 import { criarJoystick } from '../src/sim/joystick';
 import { type Vec2, distance, sub, v2, wrapPi } from '../src/sim/vec';
 import { Dedos, type Evento, espera, foi, mao, ordens, soma } from './apoio/dedos';
-import { Mesa } from './apoio/mesa';
+import { Mesa, MesaDoTiro } from './apoio/mesa';
 
 /** As medidas da tela deitada; as da tela em pé, em joystick_em_pe.test.ts. */
 const { limiares: L } = gestosJson, J = { ...gestosJson.joystick, ...gestosJson.joystick.deitado };
@@ -392,7 +392,7 @@ describe('o toque', () => {
   });
   it('repetidos sem parar, no joystick, no segundo dedo e no caminho, são só dois toques de cada vez: o que sobra não atira', () => {
     for (const n of [3, 4, 5, 7]) for (const vao of [5, 10, 15]) for (const onde of ['joystick', 'segundo dedo', 'caminho']) {
-      const d = onde === 'caminho' ? null : new Dedos(), m = d ?? new Mesa(), caso = `${n} toques a ${vao} quadros, ${onde}`;
+      const d = onde === 'caminho' ? null : new Dedos(), m = d ?? new MesaDoTiro(), caso = `${n} toques a ${vao} quadros, ${onde}`;
       if (onde === 'segundo dedo') d!.andando();
       if (!d) { m.tracoComum(1100); m.rodar(0.3); }
       for (let k = 0; k < n; k++) { if (onde === 'segundo dedo') d!.tocarOutro(); else m.tocar(v2(600, 400)); m.quadro(vao); }
@@ -771,7 +771,7 @@ describe('a mira do tiro', () => {
   });
 
   it('no caminho e no teclado não há mira: o traço feito na carga é outro caminho e desfaz o tiro, e a tecla só anda', () => {
-    const m = new Mesa();
+    const m = new MesaDoTiro();
     m.tracoComum(300);
     m.tocar(v2(20, 20));
     m.rodar(DUPLO);

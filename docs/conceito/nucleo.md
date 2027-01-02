@@ -65,12 +65,12 @@ O [caminho](../guias/criatura.md#gestos-e-traço), o ícone e comer ([segurar é
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
 - **O começo é o Anuaf, a bola de pelo** (nome do operador; na tela, só "Anuaf"; no menu, a primeira e a escolhida ao abrir): um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): já [no jogo](../guias/fauna.md#corpos-em-formas-simples), pelo botão de teste. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
-- **Golpes do slime** (decidido pelo operador): correndo, rola com esbarrão em quem estiver na frente. Um toque copia as cores do lugar e o camufla: os outros o notam menos e ele chega mais perto, até andar para onde a cor é outra.
-- **Notoriedade** (decidido pelo operador): um número por animal diz de quão longe os outros o notam e se assustam. Do maior ao menor: bisão, lobo, garça, Anuaf e cobra, a mais sorrateira.
+- **Golpes do slime** (decidido pelo operador): correndo, rola com esbarrão em quem estiver na frente; dois toques pulam. Um toque copia as cores do lugar e o camufla: os outros o notam menos e ele chega mais perto, até andar para onde a cor é outra.
+- **Notoriedade** (decidido pelo operador): um número por animal diz de quão longe os outros o notam e se assustam. Multiplica a distância do susto: bisão 1,5; lobo 1; garça 0,8; Anuaf 0,6; cobra 0,35; Anuaf camuflado 0,2, que se perde aos poucos conforme a cor do chão se afasta da copiada.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
-- **Etapas da E6b** (divisão do agente): (1) e (2), feitas; (3) os golpes do lobo e do bisão, e o peso no vento; (4) os golpes da cobra e da garça, que já andam no jogo ([uma](../guias/fauna.md#corpo-comprido), [outra](../guias/fauna.md#voo-baixo)); (5) abaixar-se.
+- **Etapas da E6b** (divisão do agente): (1) e (2), feitas; (3) os do [lobo](../guias/golpes.md), feitos, e os do bisão, com o peso no vento; (4) os golpes da cobra e da garça, que já andam no jogo ([uma](../guias/fauna.md#corpo-comprido), [outra](../guias/fauna.md#voo-baixo)); (5) abaixar-se.
   - **O bisão** já [anda no jogo](../guias/fauna.md#corpos-em-formas-simples), com a cabeça que baixa e as patas que se firmam. Falta o que ele come: o capim pede uma fonte própria.
-- **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`). Para a E6c, no git:
+- **Código que serve:** para a E6b, a [base dos golpes](../guias/golpes.md#regra-e-dados). Para a E6c, no git:
   - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
   - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
 

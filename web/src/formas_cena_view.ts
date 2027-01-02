@@ -9,6 +9,7 @@ import { CASCA_M, meiaLarguraNaCasca, pontoNaCasca, type Ser } from './sim/cenar
 import type { ChaoLembrado, LeituraDoChao } from './sim/chao_lembrado';
 import { smoothstep } from './sim/rng';
 import { subirAte } from './subir_atributo';
+import { debate, sobeNoTombo, virarNoTombo } from './tombo_view';
 
 /**
  * AS FORMAS do cenário vivo: uma malha de instâncias com três desenhos (R18e): o icosaedro (de perto, o corpo da libélula e da
@@ -213,11 +214,13 @@ export function criarFormasDaCena(maxFormas: number, chao: Pick<ChaoLembrado, 'd
     if (or.noTronco) ({ x, z } = pontoNaCasca(s, Math.min(h, s.trG), CASCA_M + (0.012 - CASCA_M) * naArvore));
     // (fora do tronco, o chão que a cratera baixou de uma vez: ele cai até o de agora)
     e.y = or.noTronco ? yChao + h : Math.max(yChao + h, e.y - QUEDA_MS * dt);
-    o.position.set(x, e.y, z);
+    o.position.set(x, s.golpe ? yChao + sobeNoTombo(s.golpe) : e.y, z);
     o.rotation.set(0, -e.rumo, Math.max(minimo, e.incl + p.incl * (1 - 0.6 * naArvore)));
     o.scale.setScalar(k);
     // (no tronco o salto é curto: ele não larga a casca)
     o.translateY(p.pula * k * (1 - 0.7 * naArvore));
+    virarNoTombo(o, s.golpe, t, e.rumo, PISO_ESQUILO);
+    if (debate(s.golpe)) p.frente = -(p.tras = 0.8 * Math.sin(t * 24));
     o.updateMatrix();
     malha.setMatrixAt(nf, o.matrix);
     malha.setColorAt(nf, c.setHex(COR.esquilo));
