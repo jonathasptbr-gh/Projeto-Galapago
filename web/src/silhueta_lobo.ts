@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { chaoTapa, pedraTapa } from './sim/camera3d';
 import type { PedraAlta } from './sim/mapa/formacoes_montanha';
 import { clamp01 } from './sim/rng';
+import { crescerNaTela, MALHA_QUE_CRESCE, type Crescer } from './corpos/crescer';
 
 /** Maior que meia largura do lobo adulto e menor que o seu comprimento (u). */
 const PARA_A_CAMERA = 0.9;
@@ -44,11 +45,14 @@ export function criarSilhueta(root: THREE.Object3D, porte = 1): SilhuetaDoLobo {
     shader.uniforms.uParaACamera = { value: PARA_A_CAMERA * porte };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uParaACamera;').replace('#include <project_vertex>',
       `#include <project_vertex>\n  // Na perspectiva, rumo ao olho: a cópia não sai de cima do corpo.
-  mvPosition.xyz -= (isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(mvPosition.xyz)) * uParaACamera;
+  mvPosition.xyz -= (isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(mvPosition.xyz)) * uParaACamera${cresce ? ' * uCresce' : ''};
   gl_Position = projectionMatrix * mvPosition;`);
   };
   const originais: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) originais.push(o as THREE.Mesh); });
+  // Quem aparece maior na tela tem a silhueta do tamanho em que aparece, e folga na mesma medida.
+  const cresce = originais.map((m) => m.userData[MALHA_QUE_CRESCE] as Crescer | undefined).find(Boolean);
+  if (cresce) crescerNaTela(material, cresce);
   const copias = originais.map((m) => {
     const pele = m as THREE.SkinnedMesh;
     let c: THREE.Mesh;

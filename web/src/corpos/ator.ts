@@ -83,6 +83,8 @@ export interface Ator {
   balanco?(): PontoXZ;
   /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1. */
   pelo(neve: number, noite: number): void;
+  /** Aparece `vezes` maior que o de verdade na tela, em volta do meio do corpo; a sombra e tudo o que se mede nele ficam. Só quem voa o tem. */
+  crescer?(vezes: number): void;
   /** As cores que ele copiou (`sim/camuflagem`), de quem as copia. */
   tingir?(pelo: Readonly<PeloTingido>): void;
 }

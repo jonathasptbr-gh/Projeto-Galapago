@@ -87,6 +87,7 @@ import {
   tNoEixo,
 } from './contato';
 import { ESPERA_M, atrair } from './atracao_travessia';
+import type { VooNaVista } from './altura_na_vista';
 import { chaoMedio } from './chao_medio';
 import { ALCANCE_SAIDA, acharSaida } from './saida_rota';
 import { DE_LADO_S, PROCURA_M, TRILHO_M, type Trilho, VIRA, VOLTA_MAX_M, pelaPonte, reto } from './trilho';
@@ -953,6 +954,11 @@ export class Corpo {
     if (!this.voando()) return null;
     const y = this._voo.altitude, de = this._antesY;
     return de === null ? y : de + (y - de) * clamp(alfa, 0, 1);
+  }
+
+  /** Quanto da altura do voo a tela mostra, no mesmo ponto da `altitude`; `null`, fora dele. */
+  vooNaVista(alfa: number): VooNaVista | null {
+    return this._voo.naVista(this._voo.altitude - (this.altitude(alfa) ?? 0));
   }
 
   /** O impulso de quem vai levantar voo: agachando (até 1) e esticando as pernas (até −0,5); 0, nenhum. */

@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { definirVolumeDeRecorte } from './recorte_chunks';
-
-const _caixa = new THREE.Box3();
+import { recortarPelaCaixa } from './recorte_chunks';
 
 /**
  * CARTÕES SOLTOS SOBRE O CHÃO: a malha instanciada de um pedaço do lote de um
@@ -24,9 +22,6 @@ export function malhaDeCartoes(
   m.updateMatrix();
   m.boundingBox = caixa;
   m.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
-  m.intersectsFrustum = function (this: THREE.InstancedMesh, f: THREE.Frustum): boolean {
-    return f.intersectsBox(_caixa.copy(caixa).applyMatrix4(this.matrixWorld));
-  };
-  definirVolumeDeRecorte(m, { caixa: () => caixa, dono: m });
+  recortarPelaCaixa(m, caixa);
   return m;
 }

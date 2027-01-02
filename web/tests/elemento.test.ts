@@ -116,10 +116,10 @@ describe('o dedo está nela', () => {
 });
 
 describe('o dono', () => {
-  function montar() {
+  function montar(crescida = 1) {
     const root = { position: new THREE.Vector3(10, 2, 20) };
     return criarElemento({
-      criatura: { ator: () => ({ root, foot: 0, comprimento: () => 9, espinha: () => 1.2, adiante: () => 0.6 }), corpo: { olhar: { x: 0, y: 1 }, _vel: 0, emDeslocamento: () => false }, medidas: () => ({ toque_m: 0.45 }) }, chao: { comLaje: () => 2 },
+      criatura: { ator: () => ({ root, foot: 0, comprimento: () => 9, espinha: () => 1.2, adiante: () => 0.6 }), corpo: { olhar: { x: 0, y: 1 }, _vel: 0, emDeslocamento: () => false }, medidas: () => ({ toque_m: 0.45 }), crescida: () => crescida }, chao: { comLaje: () => 2 },
     } as unknown as Jogo);
   }
   const q = { real: DT, dt: DT, tempo: 0, calendario: 0, agora: 0 };
@@ -148,6 +148,13 @@ describe('o dono', () => {
       expect(tomba > 0.1).toBe(!liga);
       expect(e.tomba()).toBe(0);
     }
+  });
+  it('com ela maior na tela, no voo alto, as gotas saem do corpo que se vê', () => {
+    const z = (crescida: number): number[] => { const e = montar(crescida); e.alternar(); return e.sinal(q).map((g) => g.z - 20); };
+    // Da mesma semente, cada gota se afasta na mesma proporção, a partir de onde o corpo está.
+    const um = z(1), dois = z(2);
+    expect(Math.max(...um.map(Math.abs))).toBeGreaterThan(0.2);
+    um.forEach((d, i) => expect(dois[i]).toBeCloseTo(2 * d, 5));
   });
   it('as gotas saem do corpo para fora, com números finitos', () => {
     for (const liga of [true, false]) for (const p of gotasDoSinal(liga, { x: 3, y: 1, z: 4, chao: 0.5, rx: 0, rz: 1, meio: 0.5, grosso: 0.3, passo: 0 }, new Rng(4))) {
