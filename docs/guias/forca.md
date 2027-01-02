@@ -30,7 +30,8 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 ## Cabeçada e patas firmes
 
-- **Um toque:** recolhe, baixa a testa e investe. Com alvo no leque, no preparo ele anda até a testa (`testa_m`) encostar, a até `chega_m_s`, ou recua se está perto demais. Chega `CHEGA_S` antes do golpe, porque o desenho vem um quadro atrás. De lado ou de costas, primeiro se vira. Correndo, ele não para: segue, e acerta o que a testa tocar.
+- **Um toque:** recolhe, baixa a testa e investe. Com alvo no leque, no preparo ele anda até a testa (`testa_m`) encostar, a até `chega_m_s`, ou recua se está perto demais. Chega `CHEGA_S` antes do golpe, porque o desenho vem um quadro atrás.
+- **De lado ou de costas** para o alvo, primeiro se vira. **Correndo,** ele não para: segue, e acerta o que a testa tocar.
 - **Só sai do lugar o que a testa toca** (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão, desde o quadro do golpe. O que ela não alcança, ou o que tem algo no meio, não se move.
 - **A testa segue o chão da frente** (`testa` e `baixo`, na [forma](../../web/src/corpos/forma.ts)): na descida ela baixa até ele, na subida ergue, na cabeçada e empurrando.
 - **Correndo,** ele também derruba o bicho em que esbarra.
