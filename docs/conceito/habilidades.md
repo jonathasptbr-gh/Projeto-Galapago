@@ -95,7 +95,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ## Cobra
 
-**Proposta, espera o operador;** do Remanso, as três habilidades já são dele. **A ideia da cobra:** emboscada, armadilha e truque (decidido pelo operador). Enrolada, o elemento age no que ela prende e embaixo dela; desfeita, a armadilha fica. Na árvore, ele a molha, firma, seca ou sacode.
+**Proposta, espera o operador;** do Remanso, as três habilidades já são dele. **A ideia da cobra:** emboscada, armadilha e truque (decidido pelo operador). O elemento age no que ela prende e embaixo dela; desfeita, a armadilha fica. Enroscada na árvore, ele age nela (operador).
 
 ### Remanso (água)
 
@@ -107,7 +107,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Poço falso:** enrolada, abre debaixo de si um poço que parece raso, e afunda nele o que prendeu. | **enrolar e bote:** saltar do poço o faz jorrar por baixo: ela sobe no jato e cai longe. Arrebenta barragem. |
 | dois toques | **Jato:** o bote sai num jato de água, alcança mais, empurra o alvo e apaga fogo. | **bote e corrida:** o jato deixa uma poça onde ela cai, e ela já some ali dentro, mesmo no terreno aberto. |
 
-**Outro toque:** o poço fica armado e jorra quando algo pisa nele, mais forte quanto mais tempo ela passou enrolada.
+**Outro toque:** o poço fica armado e jorra quando algo pisa nele, mais forte quanto mais tempo ela passou enrolada. **Na árvore:** encharca do tronco à copa, que não pega fogo. O poço se abre ao pé, e o bote de cima traz a água da copa junto.
 
 ### Toca (terra)
 
@@ -119,31 +119,31 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 | um toque | **Toca:** o chão endurece em volta do que ela prendeu. Sem alvo, ela afunda enrolada, e uma casca de terra a esconde. | **enrolar e bote:** de dentro de uma toca, o bote sai pela mais próxima do lado para onde ela salta. |
 | dois toques | **Finta:** salta e deixa no lugar uma cobra de barro. O golpe acerta o barro. | **bote e corrida:** usado debaixo da terra, o bote sai com uma chuva de terra que cega quem está em volta. |
 
-**Outro toque:** o que ela prendeu segue preso na terra por um tempo. Sem alvo, a toca fica aberta sob a casca, e quem pisa cai.
+**Outro toque:** o que ela prendeu segue preso na terra por um tempo. Sem alvo, a toca fica aberta sob a casca, e quem pisa cai. **Na árvore:** o tronco ganha uma casca de pedra por um tempo: não tomba nem queima. No bote de cima, a cobra de barro fica no galho.
 
 ### Brasa (fogo)
 
-**O que liga as três:** fogo que espera. **Ponto fraco:** demora para fazer efeito, e a chuva apaga a brasa antes da hora. A esquecida acende sem ela por perto.
+**O que liga as três:** brasas que se acumulam (operador): demoram a pegar fogo, mas, quando a primeira queima, todas queimam, e mais forte que a chama comum. **Ponto fraco:** outro fogo que toque uma acende todas antes da hora, e a chuva as apaga.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Rastro de brasa:** desliza e enterra brasas, sem chama à vista. Cada uma acende quando algo pesado pisa nela. | **corrida e enrolar:** enrolar-se na ponta do rastro o acende todo em fila, até a outra ponta, como pavio. |
-| um toque | **Forno:** enrolada, aquece o que está no meio. Derrete gelo, endurece lama e mantém vivos ovos e filhotes no frio. | **enrolar e bote:** o calor guardado vai no bote: quanto mais tempo enrolada, mais forte a brasa que ele gruda. |
-| dois toques | **Bote de brasa:** gruda uma brasa no que acerta. Ela esquenta devagar, seca o que está molhado e só então pega fogo. | **bote e corrida:** sair correndo da brasa grudada puxa dela um pavio: ela acende quando a cobra acender o rastro. |
+| segurar correndo | **Rastro de brasa:** desliza e enterra brasas em fila, sem chama à vista. | **corrida e enrolar:** enrolar-se no rastro junta as brasas dele numa só, tão forte quanto todas. |
+| um toque | **Forno:** enrolada, aquece o que está no meio. Derrete gelo, endurece lama e mantém vivos ovos e filhotes no frio. | **enrolar e bote:** saltar sobre uma brasa a acende na hora, e todas queimam com ela. |
+| dois toques | **Bote de brasa:** gruda uma brasa no que acerta. Enquanto espera, ela seca o que está molhado. | **bote e corrida:** correr em volta do que levou a brasa fecha um círculo, que vira cerco de fogo quando tudo acende. |
 
-**Outro toque:** fica no lugar uma brasa, que demora a acender e vai mais longe quanto mais tempo ela passou enrolada.
+**Outro toque:** fica no lugar uma brasa, que vale por várias quanto mais tempo ela passou enrolada. **Na árvore:** seca o tronco e deixa nele a brasa. Com uma em cada árvore, todas queimam juntas.
 
 ### Chocalho (vento)
 
-**O que liga as três:** som. **Ponto fraco:** não move nem quebra o que é pesado. O animal que ouve sempre o mesmo som deixa de ligar, e na tempestade ninguém ouve.
+**O que liga as três:** som, que atrai e espanta (operador): baixo, chama; alto, afasta. **Ponto fraco:** não move o que é pesado, e o canto chama também o caçador. Quem ouve sempre o mesmo som deixa de ligar, e na tempestade ninguém ouve.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Silêncio:** desliza sem som nem cheiro. Só a percebe quem olhar para ela. | **corrida e enrolar:** o som que ela deixa depois do silêncio imita o último animal por que passou, e os da mesma espécie vêm ver. |
-| um toque | **Chocalho:** enrolada, a cauda treme. Os animais em volta recuam, e cai o que estava por um fio: pedra, neve, galho. | **enrolar e bote:** saltar sobre o som que ela deixou passa o medo para ele: o lugar deixa de atrair e espanta. |
-| dois toques | **Estalo:** o bote corta o ar e o mato por onde passa e estala onde cai. Os animais fogem para o outro lado. | **bote e corrida:** o som guardado durante o silêncio sai de uma vez no estalo e atordoa quem está perto. |
+| segurar correndo | **Silêncio:** desliza sem som nem cheiro. Só a percebe quem olhar para ela. | **corrida e enrolar:** depois do silêncio, o canto imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
+| um toque | **Canto:** enrolada sem alvo, a cauda treme baixo e atrai os animais. Com um alvo preso, chacoalha alto, e os outros fogem. | **enrolar e bote:** saltar no meio de quem o canto juntou os espanta todos para o mesmo lado, à frente do bote. |
+| dois toques | **Estalo:** o bote estala onde cai. Os animais fogem dali, e cai o que estava por um fio: pedra, neve, galho. | **bote e corrida:** o som guardado durante o silêncio sai de uma vez no estalo e atordoa quem está perto. |
 
-**Outro toque:** fica no lugar um assobio, que toca por um tempo e atrai os animais, tanto a presa como o caçador.
+**Outro toque:** o canto fica tocando ali por um tempo e continua a atrair, sem ela. **Na árvore:** do alto, o canto chama de mais longe, também as aves, e quem vem se junta embaixo, ao alcance do bote.
 
 ## Bisão
 
