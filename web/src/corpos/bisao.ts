@@ -208,18 +208,25 @@ function pose(nome: NomePose, f: number, { marcha, alvo = 0 }: { marcha?: Marcha
 const porCima = (p: Pose, q: Pose, quanto: number): Pose => ({ ...p, ...misturarPoses(Object.fromEntries(Object.keys(q).map((n) => [n, p[n] ?? {}])), q, quanto) });
 /** A cabeçada: recolhe o corpo e baixa a testa; avança de uma vez, com os chifres na frente; e joga a cabeça para o alto. */
 const RECOLHE: Pose = { tronco: { d: [0, -0.07, -0.13], g: [0.05, 0, 0] }, peito: { g: [0.07, 0, 0] }, cabeca: { d: [0, -0.1, -0.05], g: [0.62, 0, 0] } };
-const BATE: Pose = { tronco: { d: [0, -0.04, 0.16], g: [0.03, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.06, 0.14], g: [0.4, 0, 0] } };
+const BATE: Pose = { tronco: { d: [0, -0.07, 0.16], g: [0.03, 0, 0] }, peito: { g: [0.02, 0, 0] }, cabeca: { d: [0, -0.16, 0.14], g: [0.32, 0, 0] } };
+/** A testa `h` (m) mais baixa: o corpo se inclina para a frente e a cabeça desce. */
+const abaixar = (q: Pose, h: number): Pose => {
+  const { tronco: { d: [x, y, z] = [0, 0, 0], g: [a] = [0] } = {}, peito: { g: [b] = [0] } = {}, cabeca: { d: [u, v, w] = [0, 0, 0], g: [c] = [0] } = {} } = q;
+  return { ...q, tronco: { d: [x, y - 0.1 * h, z], g: [a + 0.3 * h, 0, 0] }, peito: { g: [b + 0.3 * h, 0, 0] }, cabeca: { d: [u, v - 0.35 * h, w + 0.1 * h], g: [c - 0.3 * h, 0, 0] } };
+};
 const JOGA: Pose = { tronco: { d: [0, 0, 0.12], g: [-0.06, 0, 0] }, peito: { g: [-0.1, 0, 0] }, cabeca: { d: [0, 0.08, 0.1], g: [-0.42, 0, 0] } };
-function cabecada(p: Pose, quanto: number, indo: boolean): Pose {
-  if (indo) return quanto < 0.72 ? porCima(p, RECOLHE, smoothstep(0, 0.6, quanto)) : porCima(porCima(p, RECOLHE, 1), BATE, smoothstep(0.72, 1, quanto));
+function cabecada(p: Pose, quanto: number, indo: boolean, baixo: number): Pose {
+  const bate = abaixar(BATE, baixo);
+  // A testa já está na frente um pouco antes do golpe: o que se vê vem um quadro atrás da regra.
+  if (indo) return quanto < 0.6 ? porCima(p, RECOLHE, smoothstep(0, 0.55, quanto)) : porCima(porCima(p, RECOLHE, 1), bate, smoothstep(0.6, 0.86, quanto));
   const volta = 1 - quanto;
-  return volta < 0.35 ? porCima(porCima(p, BATE, 1), JOGA, smoothstep(0, 0.35, volta)) : porCima(p, JOGA, 1 - smoothstep(0.35, 1, volta));
+  return volta < 0.35 ? porCima(porCima(p, bate, 1), JOGA, smoothstep(0, 0.35, volta)) : porCima(p, JOGA, 1 - smoothstep(0.35, 1, volta));
 }
 /** De patas firmes ele as abre, baixa o corpo e põe a testa na frente; empurrando, baixa a testa e joga o peso nela. */
 const ABERTAS = pes((n) => [Math.sign(PES[n][0]) * 0.1, 0, daFrente(n) ? 0.2 : -0.17]);
 const FINCA: Pose = { ...ABERTAS, ...rabo(-0.05, 0), tronco: { d: [0, -0.07, 0], g: [0.03, 0, 0] }, peito: { g: [0.06, 0, 0] }, cabeca: { d: [0, -0.06, 0.02], g: [0.34, 0, 0] } };
 const EMPURRA: Pose = { tronco: { d: [0, -0.06, 0.05], g: [0.05, 0, 0] }, peito: { g: [0.06, 0, 0] }, cabeca: { d: [0, -0.1, 0.04], g: [0.5, 0, 0] } };
-const postura = (p: Pose, qual: Postura, quanto: number): Pose => (qual === 'firma' ? misturarPoses(p, FINCA, quanto) : porCima(p, EMPURRA, quanto));
+const postura = (p: Pose, qual: Postura, quanto: number, baixo: number): Pose => (qual === 'firma' ? misturarPoses(p, FINCA, quanto) : porCima(p, abaixar(EMPURRA, baixo), quanto));
 
 const daPerna = (l: Pata, topo: number, joelhoY: number, quadril = 0, recua = 0): Forma['juntas'] => {
   const [x, , z] = PES[l];
@@ -236,7 +243,8 @@ export const BISAO: Forma = {
   pisa: PATAS.map((l) => ({ fase: { andar: FASES.andar[l], correr: FASES.correr[l] }, pe: `pe${l}` })),
   quatro: { sola: SOLA, barriga: ['peito', 0.49], noMato: [0.4, -0.25, -0.9] },
   molde, pose, postura,
-  golpe: (p, qual, quanto, indo) => (qual === 'cabecada' ? cabecada(p, quanto, indo) : p),
+  testa: 1.2,
+  golpe: (p, qual, quanto, indo, baixo) => (qual === 'cabecada' ? cabecada(p, quanto, indo, baixo) : p),
   // Sempre há uma pata no chão, e cada uma marca na sua vez.
   noChao: () => true,
 };

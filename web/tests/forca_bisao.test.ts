@@ -5,11 +5,12 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ANIMAIS, medidasDe } from '../src/sim/animal';
+import { assentar } from '../src/sim/arvore_deitada';
 import { eixoDaCaida } from '../src/sim/caidas';
 import { troncosNoChao, type CaidaDoPlano } from '../src/sim/corte';
 import type { ColisorMundo } from '../src/sim/contato';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
-import { golpesDe } from '../src/sim/golpes';
+import { golpesDe, type GolpeDoToque } from '../src/sim/golpes';
 import { Rng } from '../src/sim/rng';
 import { bateEm, itemEm, pesoDoTronco, temCopa, troncoSolto, varaDasRaizes, varaDe } from '../src/sim/tronco_levado';
 import { Dedos } from './apoio/dedos';
@@ -123,7 +124,7 @@ describe('o que está solto', () => {
 
   it('a que não tem para onde ir prende uma vez só, e ele passa; longe dela, ela se solta', () => {
     for (const de of [...antigas.slice(0, 3), ...recentes.slice(0, 2)]) for (const corre of [false, true]) {
-      const it0 = atravessada(de), { L } = varaDe(it0), c = meio(it0), p = criarPalcoDaForca(flora, { troncos: [it0], arvores: [-0.35, 0, 0.35].map((k) => ({ x: c.x + 0.6, z: c.z + k * L, raio: 0.3, altura: 12 })) });
+      const it0 = atravessada(de), { L } = varaDe(it0), c = meio(it0), p = criarPalcoDaForca(flora, { troncos: [it0], arvores: [-0.35, 0, 0.35].map((k) => ({ x: c.x + 1, z: c.z + k * L, raio: 0.3, altura: 12 })) });
       const rota = [{ ...p.corpo.pos }, { x: 17 * 32, y: 640 }, { x: 24 * 32, y: 640 }];
       let presa = 0;
       p.m.comandos.tracar(rota, true);
@@ -185,6 +186,32 @@ describe('o que está solto', () => {
     expect(alto).toBeGreaterThan(0.05);
     p.troncos.mudou.lajes();
     expect(p.cena.troncos()[0].y).toBeCloseTo(alto, 2);
+    // Empurrada de novo, passa por cima e desce do outro lado.
+    for (let k = 0; k < 12; k++) {
+      p.andar(0.4, 0);
+      p.parar();
+      p.andar(1.2, null);
+      expect(p.troncos.solto(varaDe(p.cena.troncos()[0])), 'presa na pedra').toBe(true);
+    }
+    expect(meio(p.cena.troncos()[0]).x).toBeGreaterThan(17.5);
+    expect(p.cena.troncos()[0].y).toBeLessThan(0.02);
+  });
+
+  it('na encosta, a recente do mapa sai do lugar sem desabar, com a ponta para cima, para baixo ou de lado', () => {
+    for (const de of recentes.slice(0, 3)) for (const [gx, gz] of [[0, 0.2], [0, -0.2], [-0.2, 0], [0.12, 0.12]]) for (const giro of [Math.PI / 2, -Math.PI / 2]) {
+      const chao = (x: number, z: number): number => 5 + gx * (x - 10) + gz * (z - 20), plano = atravessada(de, 16, 0.5, giro), v = varaDe(plano);
+      const it0 = { ...plano, y: chao(plano.x, plano.z) - 0.02, assenta: assentar(plano.x, plano.z, giro, plano.escala[0], chao) ?? undefined }, p = criarPalcoDaForca(flora, { troncos: [it0], chao }), x = v.x + v.dx * v.L, z = v.z + v.dz * v.L;
+      let pior = 0, viu = 0;
+      p.andar(4, 0, false, () => {
+        const g = p.grupo();
+        if (!g) return;
+        const ponta = new Vector3(x, chao(x, z), z).applyMatrix4(g.matrix);
+        viu++;
+        pior = Math.max(pior, Math.abs(ponta.y - chao(ponta.x, ponta.z)));
+      });
+      expect(viu).toBeGreaterThan(10);
+      expect(pior, `a ponta saiu do chão (${gx}, ${gz})`).toBeLessThan(0.12);
+    }
   });
 
   it('empurrada para a água, boia, e serve de ponte onde passa dela', () => {
@@ -236,8 +263,10 @@ describe('o que está de pé', () => {
     for (const raio of [0.1, 0.3]) {
       const p = criarPalcoDaForca(flora, { arvores: [{ x: 26, z: 20.05, raio, altura: raio < 0.2 ? 4 : 12 }] });
       p.andar(1, 0, true);
-      p.parar();
+      // Só o dedo solta: ele ainda anda no embalo, e é dele que a corrida não pode sobrar.
+      p.m.comandos.dirigir({ x: 0, y: 0 }, 'trote');
       p.andar(3, null);
+      expect(p.corpo._inerciaCorrendo, 'parou no embalo da corrida').toBe(true);
       expect(p.aqui().x).toBeLessThan(24);
       expect(p.corpo.correndo()).toBe(false);
       p.andar(5, 0);
@@ -333,22 +362,61 @@ describe('dois toques, parado: as patas firmes', () => {
 });
 
 describe('a cabeçada', () => {
-  const toque = golpesDe('bisao').toque!;
+  const toque = golpesDe('bisao').toque as GolpeDoToque;
+  /** Um toque diante da caída, com a regra lendo o corpo a cada `quadros` passos dele: o vão da testa à casca no golpe (m), o que ela andou até ali e no passo seguinte, e os passos dele. */
+  function cabecear(p: ReturnType<typeof criarPalcoDaForca>, quadros = 1) {
+    const meioX = (): number => { const g = p.grupo(), it = p.cena.troncos()[0]; return g ? new Vector3(...emRepouso).applyMatrix4(g.matrix).x : meio(it).x; };
+    const ini = meio(p.cena.troncos()[0]), emRepouso = [ini.x, 0, ini.z] as const, raio = troncoSolto(p.cena.troncos()[0]).raio, passos: number[] = [];
+    let vao = NaN, antes = NaN, depois = NaN, n = 0, x = p.aqui().x;
+    p.m.comandos.golpear(null);
+    p.andar(3, null, false, () => {
+      const ela = p.aqui();
+      passos.push(Math.abs(ela.x - x));
+      x = ela.x;
+      if (!Number.isNaN(antes) && Number.isNaN(depois)) depois = meioX() - ini.x;
+      if (++n % quadros) return;
+      const ja = p.corpo.drenarEventos().length, la = meioX();
+      p.corpo.golpes.passo(DT * quadros, 'bisao', { ...ela, rx: p.corpo.olhar.x, rz: p.corpo.olhar.y, adiante: 0.8, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: ela.x + 1, z: ela.z, alto: 0.5 }, alcanca: () => true }, (cx, cz, r, _a, v) => p.troncos.alvos(cx, cz, r, v));
+      const novos = p.corpo.drenarEventos();
+      p.eventos.push(...novos);
+      if (ja || !novos.some((e) => e.startsWith('golpe:acerto'))) return;
+      vao = la - raio - ela.x - toque.testa_m!;
+      antes = Math.abs(la - ini.x);
+    });
+    return { acertos: p.eventos.filter((e) => e.startsWith('golpe:acerto')), vao, antes, depois, passos, it0: ini.x, fim: meio(p.cena.troncos()[0]).x };
+  }
   it('tem preparo que se lê, e joga a caída à frente, a leve mais longe', () => {
     expect(toque.preparo_s).toBeGreaterThanOrEqual(0.25);
     const jogou = (de: CaidaDoPlano): number => {
-      const it0 = atravessada(de, 11.3), p = criarPalcoDaForca(flora, { troncos: [it0] }), ela = { x: 10, z: 20, rx: 1, rz: 0, adiante: 0.8, alto: 0, parado: true, corre: false, bote: false, pousou: false, boca: { x: 11, z: 20, alto: 0.5 }, alcanca: () => true };
-      p.m.comandos.golpear(null);
-      p.andar(3, null, false, () => p.corpo.golpes.passo(DT, 'bisao', ela, (x, z, r, _a, v) => p.troncos.alvos(x, z, r, v)));
-      expect(p.eventos.filter((e) => e.startsWith('golpe:acerto'))).toHaveLength(1);
-      expect(p.aqui()).toEqual({ x: 10, z: 20 });
-      return meio(p.cena.troncos()[0]).x - meio(it0).x;
+      const p = criarPalcoDaForca(flora, { troncos: [atravessada(de, 11.3)] }), { it0, acertos, fim } = cabecear(p);
+      expect(acertos).toHaveLength(1);
+      return fim - it0;
     };
     const leve = [...antigas].sort((a, b) => pesoDoTronco(a) - pesoDoTronco(b))[0], pesada = [...recentes].sort((a, b) => pesoDoTronco(b) - pesoDoTronco(a))[0];
     const a = jogou(leve), b = jogou(pesada);
     expect(a).toBeGreaterThan(0.6);
     expect(b).toBeGreaterThan(0.02);
     expect(a).toBeGreaterThan(b + 0.3);
+  });
+
+  it('a testa encosta na casca no quadro do golpe, de longe e de perto, e é nele que a caída começa a andar', () => {
+    for (const de of [...antigas.slice(0, 4), ...recentes.slice(0, 2)]) for (const longe of [0.8, 1.1, 1.45]) for (const quadros of [1, 2]) {
+      const x = 10 + longe + troncoSolto(de).raio, p = criarPalcoDaForca(flora, { troncos: [atravessada(de, x)] }), { acertos, vao, antes, depois, passos } = cabecear(p, quadros);
+      expect(acertos, `a ${x}`).toHaveLength(1);
+      expect(Math.abs(vao), `o vão, a ${x}`).toBeLessThan(0.05);
+      expect(antes, 'andou sozinha').toBeLessThan(1e-6);
+      expect(depois).toBeGreaterThan(0.001);
+      expect(Math.max(...passos), 'o corpo saltou').toBeLessThanOrEqual(toque.chega_m_s / 60 + 1e-6);
+    }
+  });
+
+  it('o que ela não alcança não se move: longe demais, atrás dele, ou com uma pedra na frente da investida', () => {
+    const de = [...antigas].sort((a, b) => pesoDoTronco(a) - pesoDoTronco(b))[0];
+    for (const [x, pedras] of [[12.2, []], [8.9, []], [11.6, [pedra(10.75, 20, 0.35, 0.55)]]] as const) {
+      const { acertos, it0, fim } = cabecear(criarPalcoDaForca(flora, { troncos: [atravessada(de, x)], pedras: [...pedras] }));
+      expect(acertos, `a ${x}`).toEqual([]);
+      expect(fim - it0).toBeCloseTo(0, 6);
+    }
   });
 });
 

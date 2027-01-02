@@ -44,7 +44,7 @@ function quadro(a: AtorDeForma, q: Partial<Movimento> & Pede = {}): PataNoChao[]
   return a.mover({
     dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, chaoEm: () => 0, noChao: q.salto === undefined, nada: false, salto: null, voo: null, ar: 0, surgiu: false, folga: () => 1,
     em: { x: 0, z: r.z }, rumo: Math.PI / 2, chao: { acima: 0, x: 0, z: 0 } as never, ...q,
-    corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => false, trotando: () => !!q.trota, velocidade: TROTE * 32, golpes: { pose: null }, forca: { postura: () => null } } as never,
+    corpo: q.corpo ?? { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => false, trotando: () => !!q.trota, velocidade: TROTE * 32, golpes: { pose: null }, forca: { postura: () => null } } as never,
   });
 }
 
@@ -132,6 +132,18 @@ describe('a forma', () => {
     let perto = Infinity;
     for (let i = 1; i <= 60; i++) { quadro(a, { come: { quanto: Math.min(1, i / 24), alto } }); a.root.updateMatrixWorld(true); perto = Math.min(perto, Math.abs(boca(a).y - alto)); }
     expect(perto).toBeLessThan(0.12);
+  });
+
+  it('na cabeçada e empurrando, a testa vai até o chão da frente, que desce ou sobe, sem entrar nele', () => {
+    for (const ladeira of [-0.25, -0.1, 0, 0.1]) for (const qual of ['cabecada', 'empurra'] as const) {
+      const a = nova(), golpes = { pose: qual === 'cabecada' ? { qual, quanto: 1, indo: true } : null }, forca = { postura: () => (qual === 'empurra' ? { qual, quanto: 1 } : null) };
+      // O corpo ainda no plano, e a ladeira só na frente dele.
+      const chao = (_x: number, z: number): number => ladeira * Math.max(0, z);
+      for (let k = 0; k < 40; k++) quadro(a, { chaoEm: chao, corpo: { fazendo: () => null, correndo: () => false, trotando: () => false, velocidade: TROTE * 32, golpes, forca } as never });
+      const frente = pele(a).filter((p) => p.z > 0.6), vao = Math.min(...frente.map((p) => p.y - chao(0, p.z)));
+      expect(vao, `${qual}, ladeira ${ladeira}`).toBeLessThan(0.16);
+      expect(vao, `${qual}, ladeira ${ladeira}`).toBeGreaterThan(-0.06);
+    }
   });
 
   it('o reflexo na água o contém em toda pose', () => {

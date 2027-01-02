@@ -10,7 +10,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 ## O que sai da frente
 
-- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa (`frente_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
+- **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
 - **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.
@@ -29,7 +29,9 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 
 ## Cabeçada e patas firmes
 
-- **Um toque:** recolhe, baixa a testa e avança. Tudo o que está no leque sai para a frente (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão.
+- **Um toque:** recolhe, baixa a testa e investe. Com alvo no leque, no preparo ele anda até a testa (`testa_m`) encostar, a até `chega_m_s`, ou recua se está perto demais. Chega `CHEGA_S` antes do golpe, porque o desenho vem um quadro atrás.
+- **Só sai do lugar o que a testa toca** (`arremessa`): o bicho cai e capota, e o tronco anda pelo peso contra `kg`, os do bisão, desde o quadro do golpe. O que ela não alcança, ou o que tem algo no meio, não se move.
+- **A testa segue o chão da frente** (`testa` e `baixo`, na [forma](../../web/src/corpos/forma.ts)): na descida ela baixa até ele, na subida ergue, na cabeçada e empurrando.
 - **Correndo,** ele também derruba o bicho em que esbarra.
 - **Dois toques, parado:** as patas se firmam por `firma.dura_s`. Nenhum golpe o empurra (`levarGolpe`, que hoje ninguém usa); só a árvore que tomba em cima dele o tira dali. Andar as solta. Firme, ele não golpeia. **Andando,** é o pulo baixo de sempre.
 - **Toques metralhados** não golpeiam: na pausa do pulo, o toque é recusado.

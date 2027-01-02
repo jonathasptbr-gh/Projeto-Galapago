@@ -101,10 +101,10 @@ export function itemEm<T extends ItemCaida>(it: T, v: Vara, apoio: { y: number; 
   const desce = -Math.atan(apoio.sobe);
   return { ...it, x: v.x, y: apoio.y - 0.02, z: v.z, giro: Math.atan2(-v.dz, v.dx), inclina: [desce, v.dx, v.dz], assenta: undefined };
 }
-/** O apoio que o desenho dele mostra agora. */
+/** O apoio que o desenho dele mostra agora. A inclinação dos dados é para o rumo dela, que na encosta não é o do tronco. */
 export function apoioDe(it: CaidaDoPlano): Apoio {
-  const [desce] = it.assenta ?? it.inclina ?? [0];
-  return { y: it.y + 0.02, sobe: -Math.tan(desce) };
+  const [desce, x, z] = it.inclina ?? it.assenta ?? [0, 0, 0], { dx, dz } = varaDe(it);
+  return { y: it.y + 0.02, sobe: -Math.tan(desce) * (x * dx + z * dz) };
 }
 
 /** Do apoio de um lugar ao do outro, a `d` (m) dali, o meio dele sobe ou desce mais que isto por metro, e mais que isto (m): é parede. */

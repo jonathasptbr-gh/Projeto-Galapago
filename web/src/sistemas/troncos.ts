@@ -62,8 +62,9 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   let dtS = 0;
 
   /** O chão em que ele se apoia: o de sempre, ou a água, que o segura. */
+  const leito = (x: number, z: number): number => Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z));
   const apoio = (raio: number) => (x: number, z: number): number => {
-    const chao = Math.max(jogo.chao.leito(x, z), jogo.chao.lajes.topo(x, z)), nivel = jogo.chao.visivel(x, z);
+    const chao = leito(x, z), nivel = jogo.chao.visivel(x, z);
     return nivel > chao + 0.02 ? Math.max(chao, nivel - (2 - DE_FORA) * raio) : chao;
   };
   const fora = (m: Mudado): boolean => m === naBoca?.m || soltos.has(m);
@@ -108,8 +109,9 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
   function soltar(it: CaidaDoPlano): Movendo | null {
     const m = mudar(it);
     if (!m) return null;
-    const s = troncoSolto(it), a = apoioDe(it), alvo = apoiar(s.vara, apoio(s.raio)) ?? a, b: Movendo = { m, s, raiz: it, visto: a, alvo, barreiras: [], alto: apoio(s.raio), releS: 0, paradoS: 0, presoS: 0, tocado: false };
-    m.galhos = temCopa(it) ? Math.min(GALHOS, Math.max(0, a.sobe - alvo.sobe)) : 0;
+    const s = troncoSolto(it), a = apoioDe(it), alto = m.nasPedras ? comPedras(s.vara, s.raio) : apoio(s.raio), b: Movendo = { m, s, raiz: it, visto: a, alvo: apoiar(s.vara, alto) ?? a, barreiras: [], alto, releS: 0, paradoS: 0, presoS: 0, tocado: false };
+    // Só de onde ela caiu se sabe quanto os galhos a erguem do chão.
+    if (it === m.de && temCopa(it)) m.galhos = Math.min(GALHOS, Math.max(0, a.sobe - (apoiar(s.vara, leito) ?? a).sobe));
     soltos.set(m, b);
     m.tela.solto(true);
     entregar();

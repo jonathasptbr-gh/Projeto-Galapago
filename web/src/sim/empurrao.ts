@@ -10,6 +10,8 @@ export interface DadosDoEmpurrao {
   /** Do ponto do jogo ao ponto da testa em que ele empurra, e meia largura dele (m). */
   readonly frente_m: number;
   readonly meia_m: number;
+  /** Do ponto do jogo à testa baixa, a que encosta no que ele empurra (m). */
+  readonly encosta_m: number;
   /** O peso (kg) que lhe tira metade do passo, andando e correndo, e o menos que lhe resta dele. */
   readonly meio_kg: { readonly anda: number; readonly corre: number };
   readonly minimo: number;
@@ -57,7 +59,7 @@ function tocarEm(ax: number, az: number, bx: number, bz: number, raio: number, m
   return { fundo, nx, nz, braco: (qx - m.x) * nz - (qz - m.z) * nx };
 }
 function tocar(s: Solta, p: Ponto, rumo: Ponto, quem: DadosDoEmpurrao): Toque | null {
-  const { vara: v, raio, raizes: r } = s, m = meioDe(v), testa = { x: p.x + rumo.x * quem.frente_m, z: p.z + rumo.z * quem.frente_m };
+  const { vara: v, raio, raizes: r } = s, m = meioDe(v), frente = quem.encosta_m - quem.meia_m, testa = { x: p.x + rumo.x * frente, z: p.z + rumo.z * frente };
   let melhor: Toque | null = null;
   for (const c of [testa, p]) {
     melhor = tocarEm(v.x, v.z, v.x + v.dx * v.L, v.z + v.dz * v.L, raio, m, c, quem.meia_m, melhor);

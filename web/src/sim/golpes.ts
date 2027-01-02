@@ -32,6 +32,9 @@ export interface GolpeDoToque extends Golpe, Gesto {
   /** O que não sai do lugar: com que passo ela chega a boca até ele, e por quanto tempo puxa. */
   readonly chega_m_s: number;
   readonly puxa_s: number;
+  /** `arremessa`: do meio dele à testa no golpe, e a meia largura dela (m). Só voa o que ela toca: no preparo ele avança (ou recua), com passo de até `chega_m_s`, até ela chegar. */
+  readonly testa_m?: number;
+  readonly meia_testa_m?: number;
 }
 /** O toque que não procura ninguém: no fim do preparo sai o evento `golpe:<faz>`, e quem o lê faz o resto. */
 export interface GestoDoToque extends Gesto { readonly faz: 'camufla' }
@@ -76,6 +79,10 @@ const A_BOCA_S = 0.12;
 const DE_LADO = 0.7;
 /** Na cabeçada, quanto do lado em que o alvo está entra no rumo em que ele sai. */
 const PARA_O_LADO = 0.5;
+/** Ele avança para a cabeçada quando falta esta parte do preparo, e chega isto (s) antes do golpe: o corpo que se vê vem um quadro atrás. A `TOCA_M` (m), a testa já encosta. */
+const INVESTE = 0.6, CHEGA_S = 0.04, TOCA_M = 0.08;
+/** O raio do bicho tem folga para a mordida: o corpo que se vê é esta parte dele. */
+const NO_BICHO = 0.3;
 /** Os alvos grandes se procuram com esta folga (m) a mais. */
 const RAIO_MAIOR = 0.6;
 /** O pesado demais: a boca o pega por cima, do lado dela, a esta altura da curva da casca (rad). */
@@ -105,6 +112,8 @@ export class Golpes {
   private pesado: AlvoDeGolpe | null = null;
   private readonly rumo: Vec2 = { x: 0, y: 0 };
   private falta = 0;
+  /** Quanto (s) o corpo já andou desde a última vez que `falta` se mediu: num quadro cabem vários passos dele. */
+  private andouS = 0;
   private tentaS = NaN;
   private devia = NaN;
   private barradaS = 0;
@@ -174,11 +183,23 @@ export class Golpes {
   /** A boca no que não sai do lugar, de quando desce até ele a quando volta. */
   get puxada(): Readonly<Puxada> | null { return this.pesado && !this.chegando && this.pega.firme > 0 ? this.pega : null; }
   /** Ela vai até o que não sai do lugar, para a boca chegar; e dali até soltar, não sai de onde está. */
-  get chegando(): boolean { return !!this.pesado && !Number.isNaN(this.tentaS); }
-  get finca(): boolean { return !!this.pesado && !!this.curso && (!this.bateu || this.t < this.curso.preparo_s + this.puxa); }
+  get chegando(): boolean { return this.indoAoPesado || (this.investindo && Math.abs(this.falta) > NA_BOCA_M); }
+  private get indoAoPesado(): boolean { return !!this.pesado && !Number.isNaN(this.tentaS); }
+  /** No preparo de um golpe que atinge com a testa, com alvo: é ele que leva o corpo até lá. */
+  private get investindo(): boolean { return this.curso?.faz === 'arremessa' && !!this.alvo && !this.bateu; }
+  get finca(): boolean { return this.investindo || (!!this.pesado && !!this.curso && (!this.bateu || this.t < this.curso.preparo_s + this.puxa)); }
   /** O passo (m; para trás, negativo) que ela dá até ele, de no máximo o que anda em `dt`. */
   passoAte(dt: number): number {
     if (!this.chegando || !this.curso || !procura(this.curso)) return 0;
+    if (this.investindo) {
+      // Recolhido, ele ainda não avança; daí em diante, o que falta se divide pelos quadros até o golpe.
+      const resta = this.curso.preparo_s - this.t - this.andouS, mais = this.curso.chega_m_s * dt;
+      this.andouS += dt;
+      if (this.falta > 0 && resta > this.curso.preparo_s * INVESTE) return 0;
+      const passo = Math.max(-mais, Math.min(mais, this.falta / Math.max(1, Math.ceil((resta - CHEGA_S) / dt - 1e-6))));
+      this.falta -= passo;
+      return passo;
+    }
     const d = Math.max(-1, Math.min(1, this.falta / (this.curso.chega_m_s * dt || 1))) * this.curso.chega_m_s * dt;
     this.falta -= d;
     this.devia = d ? this.falta + d / 2 : NaN;
@@ -251,8 +272,9 @@ export class Golpes {
       this.alvo = this.escolher(g, ela, cada);
       if (this.alvo) this.irAoPesado(this.alvo, g);
     }
-    if (this.chegando && !this.chegou(dt, g, ela, cada)) return;
+    if (this.indoAoPesado && !this.chegou(dt, g, ela, cada)) return;
     this.t += dt;
+    if (this.investindo) this.mirarATesta(g, ela, cada);
     if (!this.bateu && this.t >= g.preparo_s) {
       this.bateu = true;
       if (this.pesado) {
@@ -352,13 +374,19 @@ export class Golpes {
     return melhor;
   }
 
-  /** Tudo o que está no leque sai para a frente, e um pouco para o lado em que está. */
+  /** Quanto falta (m) para a testa dar na casca do alvo, onde ele está agora. O que fugiu do alcance, ela larga. */
+  private mirarATesta(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
+    this.andouS = 0;
+    this.alvo = this.escolher(g, ela, cada, this.alvo, FOLGA_M);
+    this.falta = this.alvo ? Math.hypot(this.alvo.pos.x - ela.x, this.alvo.pos.y - ela.z) - this.alvo.raio * (this.alvo.tipo === 'bicho' ? NO_BICHO : 1) - (g.testa_m ?? 0) : 0;
+  }
+  /** Tudo o que a testa toca, do peito dele à ponta dela, sai para a frente, e um pouco para o lado em que está. */
   private arremessar(g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
-    const meio = Math.cos(((g.leque_graus / 2) * Math.PI) / 180);
+    const meia = g.meia_testa_m ?? 0, longe = (g.testa_m ?? g.alcance_m) - meia, x0 = ela.x + ela.rx * longe, z0 = ela.z + ela.rz * longe;
     let acertou = false;
-    cada(ela.x, ela.z, g.alcance_m + FOLGA_M + RAIO_MAIOR, g.atinge, (a) => {
-      const x = a.pos.x - ela.x, z = a.pos.y - ela.z, d = Math.hypot(x, z);
-      if (a.alto > g.alto_m || d - a.raio > g.alcance_m + FOLGA_M || (d >= 0.3 && (x * ela.rx + z * ela.rz) / d < meio) || !ela.alcanca(a)) return;
+    cada(x0, z0, longe + meia + RAIO_MAIOR, g.atinge, (a) => {
+      const x = a.pos.x - ela.x, z = a.pos.y - ela.z, frente = x * ela.rx + z * ela.rz, u = Math.max(0, Math.min(longe, frente));
+      if (a.alto > g.alto_m || frente < 0 || Math.hypot(x - ela.rx * u, z - ela.rz * u) > meia + a.raio + TOCA_M || !ela.alcanca(a)) return;
       const dele = this.rumoAte(a, ela), dx = ela.rx + dele.x * PARA_O_LADO, dy = ela.rz + dele.y * PARA_O_LADO, l = Math.hypot(dx, dy) || 1;
       a.empurrar({ x: dx / l, y: dy / l }, g.forca_m_s, g.zonzo_s, g.kg);
       this.avisar(`golpe:acerto:${a.id}`);
