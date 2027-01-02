@@ -1,4 +1,5 @@
 /** O que um animal de formas simples traz para virar corpo: as juntas, o molde e as poses. Um arquivo por animal, e o índice em `atores.ts`. */
+import type { PoseDeGolpe } from '../sim/golpes';
 import type { V3 } from '../sim/v3';
 import type { Molde } from './molde';
 import type { Marcha, NomePose, Pose } from './pose';
@@ -66,6 +67,8 @@ export interface Forma {
   pose(nome: NomePose, f: number, momento: Momento): Pose;
   /** Só de quem voa. */
   voo?(v: NoVoo): Pose;
+  /** A pose `p` com o golpe por cima, de 0 (sem ele) a 1. Só de quem golpeia com pose própria. */
+  golpe?(p: Pose, qual: PoseDeGolpe, quanto: number): Pose;
   /** A pose `p` do chão, no impulso de levantar voo: os pés ficam onde estão. */
   impulso?(p: Pose, quanto: number): Pose;
   /** Na fase `f` da marcha `nome`, ele está no chão? Ao voltar a ele, marca a lama e soa. */

@@ -20,6 +20,7 @@ import type { Alvo, AlvoDeGolpe } from '../sim/alvos';
 import type { Animal, Medidas } from '../sim/animal';
 import type { FormaCaida } from '../sim/caidas';
 import type { AlturasSeparadas } from '../sim/camera3d';
+import type { Paleta, PeloTingido } from '../sim/camuflagem';
 import type { Gesto, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
@@ -413,6 +414,12 @@ export interface FaceDosTroncos {
   levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> };
   readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
 }
+/** Quanto ela é percebida. */
+export interface FaceDaCamuflagem {
+  /** A notoriedade de agora: a do animal, menor camuflado. */
+  notoriedade(): number;
+  readonly testes: { /** Quanto ela engana (0 a 1), e o que o pelo mostra. */ forca(): number; pelo(): Readonly<PeloTingido>; /** As cores do chão em volta de `de` (m), ou dela. */ chao(de?: Ponto): Paleta | null; /** O `n`-ésimo lugar perto de `de` (m) em que o chão muda de cor à frente, e para onde olhar. */ divisa(de: Ponto, n: number): { x: number; z: number; olha: Vec2 } | null };
+}
 export interface FaceDaTerraSolta {
   /** Os gravetos que se partiram neste quadro, em metros de mundo. */
   estalos(): readonly Estalo[];
@@ -448,6 +455,7 @@ export interface Nascidos {
   readonly fogo: FaceDoFogo;
   readonly corte: FaceDoCorte;
   readonly troncos: FaceDosTroncos;
+  readonly camuflagem: FaceDaCamuflagem;
   readonly noAr: FaceDoNoAr;
   readonly terraSolta: FaceDaTerraSolta;
 }

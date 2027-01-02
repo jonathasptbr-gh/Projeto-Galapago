@@ -9,7 +9,7 @@ import type { Animal } from './animal';
 import { clamp01, smoothstep } from './rng';
 import type { Vec2 } from './vec';
 
-export type PoseDeGolpe = 'mordida';
+export type PoseDeGolpe = 'mordida' | 'copia';
 interface Golpe {
   readonly alcance_m: number;
   readonly alto_m: number;
@@ -18,18 +18,24 @@ interface Golpe {
   readonly forca_m_s: number;
   readonly zonzo_s: number;
 }
-export interface GolpeDoToque extends Golpe {
+/** O gesto de um toque: a pose e os tempos dela. */
+interface Gesto {
   readonly pose: PoseDeGolpe;
   readonly preparo_s: number;
   readonly volta_s: number;
   readonly pausa_s: number;
+}
+export interface GolpeDoToque extends Golpe, Gesto {
   readonly leque_graus: number;
   /** O que não sai do lugar: com que passo ela chega a boca até ele, e por quanto tempo puxa. */
   readonly chega_m_s: number;
   readonly puxa_s: number;
 }
+/** O toque que não procura ninguém: no fim do preparo sai o evento `golpe:<faz>`, e quem o lê faz o resto. */
+export interface GestoDoToque extends Gesto { readonly faz: 'camufla' }
+const procura = (g: GolpeDoToque | GestoDoToque): g is GolpeDoToque => g.faz !== 'camufla';
 export interface GolpesDoAnimal {
-  readonly toque?: GolpeDoToque;
+  readonly toque?: GolpeDoToque | GestoDoToque;
   readonly corrida?: Golpe;
   readonly bote?: Golpe & { readonly pouso_m: number };
   /** Com nada, com `livre_kg` e com `maximo_kg`. */
@@ -86,7 +92,7 @@ export class Golpes {
   /** O que ela leva na boca. */
   preso: AlvoDeGolpe | null = null;
   private presoS = 0;
-  private curso: GolpeDoToque | null = null;
+  private curso: GolpeDoToque | GestoDoToque | null = null;
   private t = 0;
   private bateu = false;
   private pausa = 0;
@@ -120,6 +126,7 @@ export class Golpes {
     }
     if (this.curso || this.pausa > 0) return 'recusado: golpe em curso';
     if (!podeAgora) return 'recusado: ocupada';
+    if (!procura(toque) && this.ela?.corre) return 'recusado: correndo';
     this.curso = toque;
     this.t = 0;
     this.bateu = false;
@@ -167,7 +174,7 @@ export class Golpes {
   get finca(): boolean { return !!this.pesado && !!this.curso && (!this.bateu || this.t < this.curso.preparo_s + this.puxa); }
   /** O passo (m; para trás, negativo) que ela dá até ele, de no máximo o que anda em `dt`. */
   passoAte(dt: number): number {
-    if (!this.chegando || !this.curso) return 0;
+    if (!this.chegando || !this.curso || !procura(this.curso)) return 0;
     const d = Math.max(-1, Math.min(1, this.falta / (this.curso.chega_m_s * dt || 1))) * this.curso.chega_m_s * dt;
     this.falta -= d;
     this.devia = d ? this.falta + d / 2 : NaN;
@@ -208,7 +215,10 @@ export class Golpes {
         this.largar();
       } else if (this.pesa && ela.alto > 0.3) this.largar();
     }
-    if (toque && this.curso) this.passoDoToque(dt, this.curso, ela, cada);
+    if (toque && this.curso) {
+      if (procura(this.curso)) this.passoDoToque(dt, this.curso, ela, cada);
+      else this.passoDoGesto(dt, this.curso);
+    }
     const { antes } = this;
     if (!(Math.hypot(ela.x - antes.x, ela.z - antes.z) < 3)) {
       antes.x = ela.x;
@@ -224,6 +234,14 @@ export class Golpes {
     antes.z = ela.z;
   }
 
+  private passoDoGesto(dt: number, g: GestoDoToque): void {
+    this.t += dt;
+    if (!this.bateu && this.t >= g.preparo_s) {
+      this.bateu = true;
+      this.avisar(`golpe:${g.faz}`);
+    }
+    if (this.t >= g.preparo_s + g.volta_s) this.acabar(g);
+  }
   private passoDoToque(dt: number, g: GolpeDoToque, ela: Readonly<QuemGolpeia>, cada: CadaAlvo): void {
     if (this.t === 0 && !this.pesado) {
       this.alvo = this.escolher(g, ela, cada);
@@ -247,7 +265,7 @@ export class Golpes {
     if (this.t < g.preparo_s + this.puxa + g.volta_s) return;
     this.acabar(g);
   }
-  private acabar(g: GolpeDoToque): void {
+  private acabar(g: Gesto): void {
     this.desprender();
     this.curso = this.alvo = null;
     this.pausa = g.pausa_s;

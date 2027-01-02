@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
+import { MOLHA, PEDRA_MOLHADA } from './sim/cor_do_chao';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 
 
@@ -82,7 +83,7 @@ const VARRIDA = `float neveVento = 0.62 * texture2D(tDetalhe, vec2(0.0869 * vNev
       neveSp.r *= 0.12 + 0.88 * smoothstep(0.39, 0.5, neveVento);`;
 
 /** O molhado na rocha: a umidade do splat escurece, como no cascalho em volta. */
-const MOLHADA = `diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.02, 0.35, neveSp.g);
+const MOLHADA = `diffuseColor.rgb *= 1.0 - ${PEDRA_MOLHADA} * smoothstep(${MOLHA.join(', ')}, neveSp.g);
       `;
 
 /** O chão da parede é íngreme demais para a neve, mas o topo do bloco não: ele lê a do chão em volta. Só nos blocos (`kit_rocha.ALFA_DO_KIT`). */

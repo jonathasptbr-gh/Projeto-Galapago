@@ -37,7 +37,7 @@ function quadro(a: AtorDeForma, q: Partial<Movimento> & Pede = {}): PataNoChao[]
   const andou = q.andou ?? 0, z = (a.root.position.z += andou);
   return a.mover({
     dt: DT, andando: andou > 0, andou, vel: andou / DT, recua: false, noPlano: 1, chaoEm: null, noChao: true, nada: false, salto: null, voo: null, ar: 0, surgiu: false, folga: () => 1, em: { x: 0, z }, rumo: Math.PI / 2, chao: null as never,
-    ...q, corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => !!q.corre, velocidade: TROTE * 32 } as never,
+    ...q, corpo: { fazendo: () => (q.come ? { oque: 'comer', ...q.come, noAlto: false } : null), correndo: () => !!q.corre, velocidade: TROTE * 32, golpes: { pose: null } } as never,
   });
 }
 const anda = (a: AtorDeForma, metros: number, vel: number, q: Pede = {}): PataNoChao[] => Array.from({ length: Math.round(metros / vel / DT) }, () => quadro(a, { ...q, andou: vel * DT })).flat();

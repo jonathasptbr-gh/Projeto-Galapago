@@ -14,6 +14,7 @@ import { SEM_FIO } from './sim/mapa/mata_zonas';
 import { SOMA_NA_MONTANHA } from './sim/mapa/relevo_chunk';
 import { encadearRemendo, remendar } from './remendo';
 import { secao } from './sim/cfg';
+import { COR_TERRA_MOLHADA } from './sim/cor_do_chao';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 import { lerVolume, type Volume } from './sim/relevo';
 import { smoothstep } from './sim/rng';
@@ -71,12 +72,6 @@ import { smoothstep } from './sim/rng';
  * Números de desenho: `dados/superficie.json` → `visual.volume`; a reserva mora em `sim/relevo.ts` (`PADRAO`).
  */
 
-/**
- * A terra molhada da beira (sRGB): a lama do chão do relevo
- * (`terreno_relevo_view`, `uTerraMolhada`) e a da casca na beira usam a
- * mesma — chão da beira (2026-12-13): a lama é de uma cor só.
- */
-export const COR_TERRA_MOLHADA = '#5b4733';
 
 /** A casca de um chunk. O splat sobe pelo chão (uniformes compartilhados): nada aqui a atualizar. */
 export interface Relevo {

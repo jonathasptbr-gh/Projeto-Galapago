@@ -3,6 +3,7 @@
  * bloco nos dados e a peça do desenho (`corpos/atores.ts`). Lógica pura.
  */
 import DADOS from '../../../dados/corpos.json';
+import type { DadosDaCamuflagem } from './camuflagem';
 import type { Limites } from './contato';
 import type { Apoios } from './inclina_corpo';
 import type { DadosDoVoo } from './voo';
@@ -25,6 +26,10 @@ export interface Medidas {
   readonly abre: number;
   /** Quanto da neve do lugar o ergue (0: pisa na terra). */
   readonly sobre_neve: number;
+  /** Quanto ele é percebido (1: o lobo): multiplica as distâncias do susto (`percepcao.ts`). */
+  readonly notoriedade: number;
+  /** Quem copia as cores do chão (`camuflagem.ts`). */
+  readonly camuflagem?: DadosDaCamuflagem;
   /** A velocidade dele sem correr, em partes da do lobo; a corrida é a mesma. Sem ela, 1. */
   readonly trote?: number;
   /** O ritmo com que ele vira, e a altura e o comprimento do pulo, em partes dos do lobo. Sem eles, 1. Com `so_andando`, os dois toques parado não o fazem pular; `pausa_s`, quanto ele espera entre um pulo pedido e outro (sem ela, a de acoes.json). */
@@ -39,4 +44,4 @@ export interface Medidas {
   /** Quem voa, baixo e pelo caminho do chão (`voo.ts`). */
   readonly voo?: DadosDoVoo;
 }
-export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas;
+export const medidasDe = (animal: Animal): Medidas => DADOS[animal].medidas as Medidas;
