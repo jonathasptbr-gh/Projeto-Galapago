@@ -16,14 +16,9 @@ await build({
   entryPoints: [resolve(aqui, script)], outfile: saida, bundle: true, format: 'esm', platform: 'node', logLevel: 'warning',
   plugins: [{
     name: 'abre', setup(b) {
-      b.onLoad({ filter: /sim\/mapa\/montanha\.ts$/ }, async (a) => {
-        const jogo = await readFile(a.path, 'utf8'), conta = '(0.35 + 0.65 * smoothstep(0.2, 0.9, t))';
-        if (!jogo.includes(conta)) throw new Error('montanha.ts mudou: a tigela da bacia não está mais em calcularSoma');
-        // TIGELA: quanto o sítio de cada bacia afunda a montanha em volta dele (1: como no jogo; 0: encosta inteira).
-        return { loader: 'ts', contents: `${jogo.replace(conta, '(1 - TIGELA.quanto + TIGELA.quanto * (0.35 + 0.65 * smoothstep(0.2, 0.9, t)))')}
-export const TIGELA = { quanto: 1 };
-export { cume, calcularSoma, encontroDeDivisores, longeDoInicio, vagas };` };
-      });
+      b.onLoad({ filter: /sim\/mapa\/montanha\.ts$/ }, async (a) => ({
+        loader: 'ts', contents: `${await readFile(a.path, 'utf8')}\nexport { cume, calcularSoma, encontroDeDivisores, longeDoInicio, vagas };`,
+      }));
     },
   }],
 });

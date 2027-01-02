@@ -88,18 +88,19 @@ function hoje(): { svg: string; n: number; m: number } {
   return { svg: quadro(relevo((x, z) => baseJogo(x, z, semente), 900), rios + lagos + monte(m0.x, m0.z) + inicio(ix, iz)), n, m };
 }
 const regioes = regioesNaArea(MEIO, semente);
-function nova(): { svg: string; n: number; m: number } {
-  let finos = '', grossos = '', lagos = '', montes = '', n = 0, m = 0;
+function nova(): { svg: string; n: number; m: number; nq: number; mq: number } {
+  let finos = '', grossos = '', lagos = '', montes = '', n = 0, m = 0, nq = 0, mq = 0;
   for (const g of regioes) {
     for (const r of g.rios) {
       n++; if (r.soma >= NA_MONTANHA) m++;
+      if (Math.abs(r.x[0]) < MEIO && Math.abs(r.z[0]) < MEIO) { nq++; if (r.soma >= NA_MONTANHA) mq++; }
       const s = fio(r.x, r.z, (k) => r.raio[k], r.deMontanha ? AZUL : LARANJA);
       if (r.deMontanha) grossos = s + grossos; else finos += s;
     }
     for (const l of [...g.lagos, g.fim]) lagos += poca(l.x, l.z, l.raio, l.pantano);
   }
   for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const k = monteEm(i, j, semente); montes += monte(k.x, k.z); }
-  return { svg: quadro(relevo((x, z) => baseNova(x, z, semente), 900), finos + grossos + lagos + montes + inicio(ix, iz)), n, m };
+  return { svg: quadro(relevo((x, z) => baseNova(x, z, semente), 900), finos + grossos + lagos + montes + inicio(ix, iz)), n, m, nq, mq };
 }
 
 const ESTILO = `<meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}body{width:${W}px;background:#fbfaf6;color:#1c1a17;font-family:"DejaVu Sans",Arial,sans-serif}svg{display:block}
@@ -110,8 +111,8 @@ const legenda = `<div class="leg"><div>${sinal(`<path d="M2 28Q18 6 32 20T60 14"
 <div>${sinal(`<path d="M2 28Q18 6 32 20T60 14" stroke="${LARANJA}" stroke-width="5" fill="none" stroke-linecap="round"/>`)}riacho que nasce fora</div>
 <div>${sinal('<path d="M5 34L25 4L34 16L40 9L57 34Z" fill="#2b2320"/>')}montanha</div><div>${sinal('<circle cx="30" cy="20" r="12" fill="#d5126b"/>')}início do jogo</div>
 <div>${sinal(`<circle cx="30" cy="20" r="14" fill="${LAGO}" stroke="#14508c" stroke-width="2"/>`)}lago</div><div>${sinal(`<circle cx="30" cy="20" r="14" fill="${PANTANO}" stroke="#2f3d18" stroke-width="2.5" stroke-dasharray="4 3"/>`)}pântano</div></div>`;
-const H = hoje(), N = nova(), em = (m: number, n: number): string => `${Math.round((100 * m) / n)} de cada 100 nascentes ficam na montanha`;
-writeFileSync(`${pasta}/mapa_${semente}.html`, `${ESTILO}<h2>Hoje · semente ${semente}</h2><p>${em(H.m, H.n)}.</p>${H.svg}${legenda}<h2>Regra nova · mesma semente</h2><p>${em(N.m, N.n)}. Suba qualquer rio azul: acaba numa montanha.</p>${N.svg}<p style="padding-top:18px;font-size:26px">4000 × 4000 u. A largura dos rios está certa entre eles, ampliada 3 vezes para se ver.</p>`);
+const H = hoje(), N = nova(), pct = (m: number, n: number): number => Math.round((100 * m) / n);
+writeFileSync(`${pasta}/mapa_${semente}.html`, `${ESTILO}<h2>Hoje · semente ${semente}</h2><p>${pct(H.m, H.n)}% das nascentes ficam na montanha.</p>${H.svg}${legenda}<h2>Regra nova · mesma semente</h2><p>${pct(N.m, N.n)}% das nascentes ficam na montanha (neste quadro, ${pct(N.mq, N.nq)}%). Subindo sempre pelo rio mais largo, chega-se a uma; só o riacho laranja acaba antes.</p>${N.svg}<p style="padding-top:18px;font-size:26px">4000 × 4000 u. A largura dos rios está certa entre eles, ampliada 3 vezes para se ver.</p>`);
 
 /** Um pedaço do mundo novo de perto, em largura certa, com o vale aberto no chão. */
 function recorte(cx: number, cz: number, lado: number, alto: number): string {

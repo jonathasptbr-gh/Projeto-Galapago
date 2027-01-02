@@ -1,11 +1,8 @@
 /** As provas da regra nova: as medidas de hoje, e o que não pode acontecer (cruzar, subir, morrer no seco, mudar com a ordem). */
 import { createHash } from 'node:crypto';
 import { PASSO_BACIA, baciaEm } from '../../src/sim/mapa/bacia';
-// @ts-expect-error `junta.mjs` a abre só no pacote do ensaio.
-import { TIGELA } from '../../src/sim/mapa/montanha';
 import { NA_MONTANHA, cruzamentos, esquecer, fimDaRegiao, somaEm, monteEm, regiao, regiaoEm, regioesNaArea, type Trecho } from './regra';
 
-TIGELA.quanto = Number(process.env.TIGELA ?? 1);
 const MEIO = 2000, dentro = (x: number, z: number): boolean => Math.abs(x) < MEIO && Math.abs(z) < MEIO;
 const pct = (a: number, b: number): number => +((100 * a) / b).toFixed(1);
 const q = (v: number[], p: number): number => v[Math.min(v.length - 1, Math.floor(p * v.length))] ?? 0;
@@ -17,7 +14,7 @@ function sobe(rios: Trecho[], r: number, k: number): number {
     rios.forEach((o, i) => { if (o.em === r && o.no <= k && o.no > no) { no = o.no; melhor = i; } });
     if (melhor < 0) return r;
     const juntos = rios.flatMap((o, i) => (o.em === r && o.no === no ? [i] : []));
-    const meu = no > 0 ? rios[r].raio[no - 1] : -1; // raio logo acima do encontro
+    const meu = no > 0 ? rios[r].raio[Math.max(0, no - 4)] : -1; // acima do encontro: nos 4 pontos antes dele a largura já cresce para a de depois
     const largo = juntos.reduce((a, b) => (rios[b].raio.at(-1)! > rios[a].raio.at(-1)! ? b : a));
     if (rios[largo].raio.at(-1)! > meu) { r = largo; k = rios[r].x.length - 1; } else k = no - 1;
   }

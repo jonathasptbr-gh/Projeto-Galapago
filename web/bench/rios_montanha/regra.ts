@@ -12,7 +12,7 @@
 import { PASSO_BACIA, baciaEm, sitioBacia } from '../../src/sim/mapa/bacia';
 import { sal } from '../../src/sim/mapa/campo';
 // @ts-expect-error `junta.mjs` abre estas funções só no pacote do ensaio.
-import { RAIO_MACICO, TIGELA, cume, calcularSoma, encontroDeDivisores, longeDoInicio, primeiraMontanha, vagas } from '../../src/sim/mapa/montanha';
+import { RAIO_MACICO, cume, calcularSoma, encontroDeDivisores, longeDoInicio, primeiraMontanha, vagas } from '../../src/sim/mapa/montanha';
 import { alturaDoPerfil, elevacaoRelevo } from '../../src/sim/mapa/relevo';
 import { fbm, hash2, ruidoValor, smoothstep } from '../../src/sim/mapa/ruido';
 import { hipot } from '../../src/sim/vec';
@@ -28,7 +28,7 @@ const TORCE = 70;
 const TORCE_ESCALA = 260;
 
 export const PASSO = 16;
-/** O rio fica a pelo menos isto (u) da divisa da região. */
+/** A célula do rio fica a pelo menos isto (u) da divisa da região; a linha final, entortada, pode chegar um pouco mais perto. */
 const LONGE_DA_DIVISA = 36;
 const DISCO = 40;
 const CHANCE_ATRAVESSA = 0.5;
@@ -40,7 +40,7 @@ const DESCE = 0.0022;
 
 const S_NO = 90001, S_FORMA = 90011, S_FOZ = 90023, S_BACIA = 90031, S_FONTE = 90053, S_FORA = 90071, S_TORCE = 90089, S_VOLTA = 90107, S_ONDA = 90121;
 
-export interface Monte { i: number; j: number; x: number; z: number; cumes: unknown[] }
+export interface Monte { i: number; j: number; x: number; z: number; cumes: Array<{ x: number; z: number }> }
 export interface Lago { x: number; z: number; raio: number; pantano: boolean; tipo: 'atravessa' | 'largo' | 'fim' | 'longe'; nivel: number; molhado: boolean }
 export interface Trecho {
   /** Pontos finais (x, z) da nascente à foz, e por ponto: nível, raio, chão antes do vale. */
@@ -162,7 +162,7 @@ const VOLTA = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1,
 
 /** O fim das águas da região: o fundo de uma bacia perto do meio; na do começo do jogo, o lago do começo. */
 export function fimDaRegiao(i: number, j: number, semente: number): Lago {
-  const g = malha(semente), s = sal(S_FOZ, semente);
+  const s = sal(S_FOZ, semente);
   const b0 = baciaEm(0, 0, semente), [ox, oz] = sitioBacia(b0.gx, b0.gz, semente), r0 = regiaoEm(ox, oz, semente);
   const doInicio = r0.i === i && r0.j === j;
   let x = ox, z = oz;
@@ -173,7 +173,6 @@ export function fimDaRegiao(i: number, j: number, semente: number): Lago {
     const b = baciaEm(px, pz, semente);
     [x, z] = sitioBacia(b.gx, b.gz, semente);
   }
-  void g;
   const pantano = !doInicio && hash2(i, j, s + 2) < CHANCE_PANTANO;
   return { x, z, pantano, tipo: 'fim', nivel: 0, molhado: true, raio: doInicio ? 24 : pantano ? 42 : 28 + 14 * hash2(i, j, s + 3) };
 }
@@ -186,7 +185,7 @@ export function baseNova(x: number, z: number, semente: number, reg = regiaoEm(x
 }
 const fins = new Map<string, Lago>();
 const fimGuardado = (i: number, j: number, semente: number): Lago => {
-  const k = `${semente}:${TIGELA.quanto}:${i},${j}`;
+  const k = `${semente}:${i},${j}`;
   let f = fins.get(k);
   if (!f) { if (fins.size > 400) fins.clear(); fins.set(k, f = fimDaRegiao(i, j, semente)); }
   return f;
@@ -238,14 +237,21 @@ export function regiao(i: number, j: number, semente: number): Regiao {
   const cx0 = Math.floor((Math.min(...xs) - F) / PASSO), cz0 = Math.floor((Math.min(...zs) - F) / PASSO);
   const nx = Math.ceil((Math.max(...xs) + F) / PASSO) - cx0 + 1, nz = Math.ceil((Math.max(...zs) + F) / PASSO) - cz0 + 1, N = nx * nz;
   const X = (c: number): number => (cx0 + (c % nx)) * PASSO, Z = (c: number): number => (cz0 + Math.floor(c / nx)) * PASSO;
-  const h = new Float64Array(N).fill(Number.NaN), divisa = new Float64Array(N), volta = new Float64Array(N);
+  const h = new Float64Array(N).fill(Number.NaN), divisa = new Float64Array(N), volta = new Float64Array(N), somas = new Float64Array(N), junto = new Uint8Array(N);
   const sv = sal(S_VOLTA, semente);
   for (let c = 0; c < N; c++) {
     const x = X(c), z = Z(c), r = regiaoEm(x, z, semente);
     if (r.i !== i || r.j !== j || r.divisa < LONGE_DA_DIVISA) continue;
     h[c] = baseNova(x, z, semente, r);
     divisa[c] = r.divisa;
+    somas[c] = somaEm(x, z, semente).soma;
     volta[c] = 1 + 3 * smoothstep(0.35, 0.65, ruidoValor(x / 150, z / 150, sv + 2)) + 2.6 * smoothstep(0.35, 0.65, ruidoValor(x / 70, z / 70, sv)) + 1.2 * smoothstep(0.35, 0.65, ruidoValor(x / 31, z / 31, sv + 1)) + 1.5 * (1 - smoothstep(LONGE_DA_DIVISA, 90, r.divisa));
+  }
+
+  // Na encosta, andar por cima de um espigão custa caro: o rio procura a dobra.
+  for (let c = 0; c < N; c++) if (somas[c] > 5 && !Number.isNaN(h[c])) {
+    const viz = [c - 2, c + 2, c - 2 * nx, c + 2 * nx].filter((v) => h[v] === h[v] && h[v] !== undefined);
+    if (viz.length) volta[c] += 0.7 * Math.max(0, h[c] - viz.reduce((a, v) => a + h[v], 0) / viz.length);
   }
 
   // Os lagos das bacias de dentro. Na encosta da montanha não há: lá são os lagos do alto.
@@ -274,7 +280,7 @@ export function regiao(i: number, j: number, semente: number): Regiao {
     if (k >= 0 && k < 9999 && portaDe[c] < 0) { portaDe[c] = k; portas[k].push(c); }
   }
   const T = N + nos.length, desce = new Int32Array(T).fill(-2); // −2: sem rio; −1: o fim
-  const custoAteFim = new Float64Array(T), caminho: number[][] = [], donos = new Int16Array(T).fill(-1), fora = new Uint8Array(T), nasce = new Uint8Array(T), junto = new Uint8Array(N);
+  const custoAteFim = new Float64Array(T), caminho: number[][] = [], donos = new Int16Array(T).fill(-1), fora = new Uint8Array(T), nasce = new Uint8Array(T);
   const px = (c: number): number => (c < N ? X(c) : nos[c - N].x), pz = (c: number): number => (c < N ? Z(c) : nos[c - N].z);
   desce[N] = -1;
 
@@ -284,10 +290,17 @@ export function regiao(i: number, j: number, semente: number): Regiao {
     custo.fill(Infinity); para.fill(-2); feito.fill(0);
     const monte = new Monte2();
     for (let c = 0; c < T; c++) if (desce[c] !== -2 && !nasce[c] && !(fino && (c >= N || fora[c] || portaDe[c] >= 0))) { custo[c] = 0.3 * custoAteFim[c]; monte.push(custo[c], c); }
-    const tentar = (u: number, v: number, len: number, hu: number, hv: number, fator: number): void => {
+    const tentar = (u: number, v: number, len: number, hu: number, hv: number, fator: number, extra = 0): void => {
       if (feito[v] || desce[v] !== -2) return;
-      const c = custo[u] + len * fator * (1 + 0.05 * Math.max(0, hv - 1)) + 45 * Math.max(0, hu - hv);
+      const c = custo[u] + len * fator * (1 + 0.05 * Math.max(0, hv - 1)) + 70 * Math.max(0, hu - hv) + extra;
       if (c < custo[v]) { custo[v] = c; para[v] = u; monte.push(c, v); }
+    };
+    // Quem chega a um rio chega no sentido dele: entrar contra a corrente custa caro.
+    const contra = (u: number, dx: number, dz: number): number => {
+      const d = desce[u];
+      if (d < 0) return 0;
+      const fx = px(d) - px(u), fz = pz(d) - pz(u);
+      return 260 * Math.max(0, 0.35 + (dx * fx + dz * fz) / (hipot(dx, dz) * hipot(fx, fz)));
     };
     while (!monte.vazio) {
       const u = monte.pop();
@@ -295,7 +308,9 @@ export function regiao(i: number, j: number, semente: number): Regiao {
       feito[u] = 1;
       if (u >= N) {
         const l = nos[u - N];
-        for (const v of portas[u - N]) tentar(u, v, hipot(X(v) - l.x, Z(v) - l.z), 0, h[v], 1);
+        // O rio não entra no lago pelo lado por onde sai dele.
+        const s = desce[u] === -2 ? para[u] : desce[u], sx = s < 0 ? 0 : px(s) - l.x, sz = s < 0 ? 0 : pz(s) - l.z, sd = hipot(sx, sz) || 1;
+        for (const v of portas[u - N]) if (((X(v) - l.x) * sx + (Z(v) - l.z) * sz) / (sd * hipot(X(v) - l.x, Z(v) - l.z)) < 0.1) tentar(u, v, hipot(X(v) - l.x, Z(v) - l.z), 0, h[v], 1);
         continue;
       }
       if (!fino && portaDe[u] > 0) {
@@ -308,7 +323,7 @@ export function regiao(i: number, j: number, semente: number): Regiao {
         if (Number.isNaN(h[v]) || disco[v] >= 0) continue;
         // Na diagonal, entre duas células de rio, o novo cruzaria o antigo.
         if (dx && dz && desce[u + dx] !== -2 && desce[u + dz * nx] !== -2) continue;
-        tentar(u, v, PASSO * (dx && dz ? Math.SQRT2 : 1), h[u], h[v], volta[v] * (junto[v] ? 2.5 : 1));
+        tentar(u, v, PASSO * (dx && dz ? Math.SQRT2 : 1), h[u], h[v], volta[v] * (junto[v] === 2 ? 10 : junto[v] ? 2.5 : 1), contra(u, dx, dz));
       }
     }
   };
@@ -319,132 +334,166 @@ export function regiao(i: number, j: number, semente: number): Regiao {
     while (desce[u] === -2) { const p = para[u]; desce[u] = p; donos[u] = k; fora[u] = deFora ? 1 : 0; out.push(p); u = p; }
     for (let q = out.length - 2; q >= 0; q--) custoAteFim[out[q]] = custoAteFim[out[q + 1]] + hipot(px(out[q]) - px(out[q + 1]), pz(out[q]) - pz(out[q + 1]));
     // Dali em diante, correr ao lado deste rio custa caro: o que chega perto deságua.
-    for (const c of out) if (c < N) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const v = c + dx + dz * nx; if (v >= 0 && v < N) junto[v] = 1; }
+    for (const c of out) if (c < N) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const v = c + dx + dz * nx; if (v >= 0 && v < N) junto[v] = Math.max(junto[v], c === out[0] ? 2 : 1); }
     caminho.push(out);
   };
-  const celula = (x: number, z: number): number => Math.round(x / PASSO) - cx0 + nx * (Math.round(z / PASSO) - cz0);
   const livre = (c: number): boolean => c >= 0 && c < N && !Number.isNaN(h[c]) && disco[c] < 0 && desce[c] === -2;
 
-  // As nascentes da montanha: 3 a 5 em cada canto, nas dobras da encosta. Primeiro a principal de cada canto.
-  const fontes: Array<{ c: number; ordem: number }> = [];
-  cantos.forEach((m, q) => {
+  /** O caminho (u) da célula até o primeiro rio, na última espalhada. */
+  const ateRio = (c: number): number => { let d = 0; for (let u = c; desce[u] === -2; u = para[u]) d += hipot(px(u) - px(para[u]), pz(u) - pz(para[u])); return d; };
+
+  // As nascentes da montanha: 3 a 5 em cada canto, nas dobras da encosta, longe de todo cume e de outro rio. Primeiro a principal de cada canto.
+  const listas = cantos.map((m, q) => {
     const s = (sal(S_FONTE, semente) + Math.floor(hash2(m.i, m.j, S_FONTE) * 2 ** 30) + q) | 0, cand: Array<{ c: number; nota: number }> = [];
-    for (let k = 0; k < 160; k++) {
-      const dx = (hash2(k, 0, s) - 0.5) * 460, dz = (hash2(k, 1, s) - 0.5) * 460, r = hipot(dx, dz);
-      if (r < 75 || r > 230) continue;
-      const c = celula(m.x + dx, m.z + dz);
-      if (!livre(c) || cand.some((o) => o.c === c) || somaEm(X(c), Z(c), semente).soma < 22) continue;
+    for (let c = 0; c < N; c++) {
+      const x = X(c), z = Z(c);
+      if (somas[c] < 16 || hipot(x - m.x, z - m.z) > 300 || !livre(c) || m.cumes.some((o) => hipot(o.x - x, o.z - z) < 48)) continue;
       const viz = [c - 2, c + 2, c - 2 * nx, c + 2 * nx].filter((v) => !Number.isNaN(h[v]));
-      cand.push({ c, nota: viz.reduce((a, v) => a + h[v], 0) / viz.length - h[c] });
+      // Quanto mais funda a dobra, melhor; nunca numa crista. O sorteio espalha entre as parecidas.
+      const dobra = viz.reduce((a, v) => a + h[v], 0) / viz.length - h[c];
+      if (dobra > -1.2) cand.push({ c, nota: Math.min(dobra, 3) + 3 * hash2(cx0 + (c % nx), cz0 + Math.floor(c / nx), s) + 0.02 * Math.min(60, somas[c]) });
     }
     cand.sort((a, b) => b.nota - a.nota || a.c - b.c);
-    const quantas = 3 + Math.floor(3 * hash2(0, 2, s)), boas: number[] = [];
-    for (const o of cand) {
-      if (boas.length >= quantas) break;
-      if (boas.every((b) => hipot(X(b) - X(o.c), Z(b) - Z(o.c)) >= 62)) { fontes.push({ c: o.c, ordem: boas.length }); boas.push(o.c); }
-    }
+    return { cand, postas: [] as number[], quantas: 3 + Math.floor(3 * hash2(0, 2, s)) };
   });
-  fontes.sort((a, b) => a.ordem - b.ordem);
   let daMontanha = 0;
-  for (const f of fontes) {
-    if (!livre(f.c)) continue;
+  for (let volta_ = 0; volta_ < 5; volta_++) for (const l of listas) {
+    if (volta_ >= l.quantas) continue;
     espalhar(false);
-    if (para[f.c] === -2) continue;
-    nascer(f.c, false);
+    const o = l.cand.find(({ c }) => livre(c) && !junto[c] && para[c] !== -2 && l.postas.every((b) => hipot(X(b) - X(c), Z(b) - Z(c)) >= 62) && ateRio(c) >= 90);
+    if (!o) continue;
+    nascer(o.c, false);
+    l.postas.push(o.c);
     daMontanha++;
   }
-  // As de fora: uma para cada três da montanha, riacho curto que só deságua em rio de montanha.
-  const querFora = Math.floor(daMontanha / 3), sf = (sal(S_FORA, semente) + Math.floor(hash2(i, j, S_FORA) * 2 ** 30)) | 0, postas: number[] = [];
-  for (let k = 0, suja = true; k < 1500 && postas.length < querFora; k++) {
+  const desenho = (): { rios: Trecho[]; calma: number; nivelDe: Map<number, number> } => desenhar(caminho, fora, donos);
+  // As de fora: uma para cada três da montanha, riacho curto que só deságua em rio de montanha, e desce até ele.
+  const querFora = Math.floor(daMontanha / 3), sf = (sal(S_FORA, semente) + Math.floor(hash2(i, j, S_FORA) * 2 ** 30)) | 0, postas: number[] = [], { nivelDe } = desenho();
+  for (let k = 0, suja = true; k < 2500 && postas.length < querFora; k++) {
     const c = Math.floor(hash2(k, 0, sf) * nx) + nx * Math.floor(hash2(k, 1, sf) * nz);
-    if (!livre(c) || divisa[c] < 60 || postas.some((p) => hipot(X(p) - X(c), Z(p) - Z(c)) < 200)) continue;
+    if (!livre(c) || divisa[c] < 60 || junto[c] || somas[c] > 2 || postas.some((p) => hipot(X(p) - X(c), Z(p) - Z(c)) < 200)) continue;
     if (suja) { espalhar(true); suja = false; }
-    if (para[c] === -2 || somaEm(X(c), Z(c), semente).soma > 2) continue;
-    let comp = 0;
-    for (let u = c; desce[u] === -2; u = para[u]) comp += hipot(px(u) - px(para[u]), pz(u) - pz(para[u]));
-    if (comp < 80 || comp > 260) continue;
+    if (para[c] === -2) continue;
+    const comp = ateRio(c);
+    let u = c, baixo = Infinity;
+    for (; desce[u] === -2; u = para[u]) baixo = Math.min(baixo, h[u]);
+    if (comp < 80 || comp > 260 || baixo < (nivelDe.get(u) ?? 0) + 0.1) continue;
     nascer(c, true);
     postas.push(c);
     suja = true;
   }
+  const { rios, calma } = desenho();
+  fim.nivel = rios.find((r) => r.em < 0)?.nivel.at(-1) ?? 0;
+  for (const r of rios) for (const k of r.lagos) for (const l of nos) if (l !== fim && hipot(r.x[k] - l.x, r.z[k] - l.z) < 0.01) { l.nivel = r.nivel[k]; l.molhado = true; }
+  for (const l of lagos) if (l.tipo === 'atravessa' && !l.molhado) { l.tipo = 'longe'; l.raio = l.pantano ? 6 : Math.min(l.raio, 12); }
+  const out: Regiao = { i, j, fim, lagos, rios, calma, ms: performance.now() - t0 };
+  regioes.set(chave, out);
+  return out;
 
-  // Quanta água passa: nascentes de montanha e de fora acima de cada ponto, e o caminho mais comprido.
-  const qm = new Float64Array(T), qf = new Float64Array(T), longo = new Float64Array(T), minimo = new Float64Array(T).fill(Infinity), filhos = new Int16Array(T);
-  for (let c = 0; c < T; c++) if (desce[c] >= 0) filhos[desce[c]]++;
-  const fila: number[] = [];
-  for (const q of caminho) { if (fora[q[0]]) qf[q[0]]++; else qm[q[0]]++; fila.push(q[0]); }
-  const chaoDe = (c: number): number => (c < N ? h[c] : baseNova(nos[c - N].x, nos[c - N].z, semente));
-  const ordem: number[] = [];
-  while (fila.length) {
-    const u = fila.pop()!, v = desce[u];
-    ordem.push(u);
-    minimo[u] = Math.min(minimo[u], chaoDe(u));
-    if (v < 0) continue;
-    qm[v] += qm[u]; qf[v] += qf[u];
-    longo[v] = Math.max(longo[v], longo[u] + hipot(px(u) - px(v), pz(u) - pz(v)));
-    // O vale corta o morro que o rio acha no caminho; o riacho de fora não manda no nível do rio dele.
-    if (!(fora[u] && !fora[v])) minimo[v] = Math.min(minimo[v], minimo[u]);
-    if (--filhos[v] === 0) fila.push(v);
-  }
-  if (ordem.length !== caminho.reduce((a, q) => a + q.length - 1, 0) + 1) throw new Error(`região ${chave}: ciclo`);
-  // O nível sobe do fim às nascentes, nunca menos que `DESCE`: a água não tem como subir rio abaixo.
-  const nivel = new Float64Array(T);
-  for (let k = ordem.length - 1; k >= 0; k--) {
-    const u = ordem[k], v = desce[u];
-    if (v < 0) { nivel[u] = Math.min(minimo[u], chaoDe(u)) - 0.15; continue; }
-    nivel[u] = Math.max(nivel[v] + DESCE * hipot(px(u) - px(v), pz(u) - pz(v)), minimo[u] - 0.15);
-  }
-  const raio = (c: number): number => (fora[c] ? 0.6 + Math.min(0.25, 0.001 * longo[c]) : 0.55 + 0.75 * Math.sqrt(qm[c]) + 0.1 * qf[c] + Math.min(0.6, 0.0005 * longo[c]));
-
-  // A linha final: a média móvel tira os degraus da grade e a onda do lugar entorta. A de cada rio acaba na do rio em que deságua.
-  const fx = new Float64Array(T).fill(Number.NaN), fz = new Float64Array(T);
-  const so = sal(S_ONDA, semente);
-  const rios: Trecho[] = caminho.map((q) => {
-    const n = q.length;
-    let x = q.map(px), z = q.map(pz);
-    const ultimo = q[n - 1], preso = q.map((c, k) => c >= N || (k === n - 1 && n > 1));
-    if (!Number.isNaN(fx[ultimo])) { x[n - 1] = fx[ultimo]; z[n - 1] = fz[ultimo]; }
-    for (let p = 0; p < 3; p++) {
-      const a = x.slice(), b = z.slice();
-      for (let k = 1; k < n - 1; k++) if (!preso[k]) { a[k] = 0.25 * x[k - 1] + 0.5 * x[k] + 0.25 * x[k + 1]; b[k] = 0.25 * z[k - 1] + 0.5 * z[k] + 0.25 * z[k + 1]; }
-      x = a; z = b;
-    }
-    q.forEach((c, k) => { if (Number.isNaN(fx[c])) { fx[c] = x[k]; fz[c] = z[k]; } });
-    return {
-      x, z, nivel: q.map((c) => nivel[c]), raio: q.map((c, k) => (k === n - 1 ? raio(q[Math.max(0, n - 2)]) : raio(c))), chao: q.map(chaoDe), deMontanha: !fora[q[0]],
-      em: ultimo === N ? -1 : donos[ultimo], no: ultimo === N ? -1 : caminho[donos[ultimo]].indexOf(ultimo), soma: somaEm(X(q[0]), Z(q[0]), semente).soma,
-      lagos: q.flatMap((c, k) => (c > N && k < n - 1 ? [k] : [])),
-    };
-  });
-  const onda = (x: number, z: number, forca: number): [number, number] => {
-    let f = forca;
-    for (const l of nos) f = Math.min(f, forca * smoothstep(0, l.tipo === 'fim' ? 50 : 40, hipot(x - l.x, z - l.z) - 0.4 * l.raio));
-    const w = (q: number): number => 40 * (ruidoValor(x / 62 + 60 * q, z / 62, so + q) - 0.5) + 10 * (ruidoValor(x / 23 + 60 * q, z / 23, so + 5 + q) - 0.5);
-    return [x + f * w(0), z + f * w(1)];
-  };
-  // Em ponto fino antes da onda: a curva é do lugar, igual para quem se junta.
-  const entortar = (forca: number): Array<{ o: Trecho; de: number[] }> => rios.map((r) => {
-    const o: Trecho = { ...r, x: [], z: [], nivel: [], raio: [], chao: [], lagos: [] }, de: number[] = [];
-    for (let k = 0; k < r.x.length; k++) {
-      if (r.lagos.includes(k)) o.lagos.push(o.x.length);
-      de.push(o.x.length);
-      const P = k + 1 < r.x.length ? 4 : 1;
-      for (let s = 0; s < P; s++) {
-        const t = s / P, e = (a: number[]): number => (P === 1 ? a[k] : a[k] + (a[k + 1] - a[k]) * t), [x, z] = onda(e(r.x), e(r.z), forca);
-        o.x.push(x); o.z.push(z); o.nivel.push(e(r.nivel)); o.raio.push(e(r.raio)); o.chao.push(e(r.chao));
+  /** Dos caminhos na grade à água final: quanta passa, a linha alisada e entortada e, por último, o nível, lido no chão onde a linha de fato passa. */
+  function desenhar(caminho: number[][], fora: Uint8Array, donos: Int16Array): { rios: Trecho[]; calma: number; nivelDe: Map<number, number> } {
+    const qm = new Float64Array(T), qf = new Float64Array(T), longo = new Float64Array(T);
+    // Quem deságua nasceu depois do rio que o recebe: de trás para a frente, cada um já vem com tudo o que juntou.
+    for (let k = caminho.length - 1; k >= 0; k--) {
+      const q = caminho[k];
+      if (fora[q[0]]) qf[q[0]]++; else qm[q[0]]++;
+      for (let a = 1; a < q.length; a++) {
+        qm[q[a]] += qm[q[a - 1]]; qf[q[a]] += qf[q[a - 1]];
+        longo[q[a]] = Math.max(longo[q[a]], longo[q[a - 1]] + hipot(px(q[a]) - px(q[a - 1]), pz(q[a]) - pz(q[a - 1])));
       }
     }
-    return { o, de };
-  });
-  // A onda que faria um rio cruzar outro (ou a si mesmo) se acalma até não cruzar.
-  let fios = entortar(1), calma = 1;
-  while (calma > 0.05 && cruzamentos(fios.map((f) => f.o)).length) fios = entortar(calma -= 0.1);
-  const finais = fios.map(({ o }) => ({ ...o, no: o.em < 0 ? -1 : fios[o.em].de[o.no] }));
-  fim.nivel = nivel[N];
-  nos.forEach((l, k) => { if (k && desce[N + k] !== -2) { l.nivel = nivel[N + k]; l.molhado = true; } });
-  for (const l of lagos) if (l.tipo === 'atravessa' && !l.molhado) { l.tipo = 'longe'; l.raio = l.pantano ? 6 : Math.min(l.raio, 12); }
-  const out: Regiao = { i, j, fim, lagos, rios: finais, calma, ms: performance.now() - t0 };
-  regioes.set(chave, out);
+    const raio = (c: number): number => (fora[c] ? 0.6 + Math.min(0.25, 0.001 * longo[c]) : 0.55 + 0.75 * Math.sqrt(qm[c]) + 0.1 * qf[c] + Math.min(0.6, 0.0005 * longo[c]));
+    const so = sal(S_ONDA, semente), P = 4;
+    const onda = (x: number, z: number, forca: number, k: number): [number, number] => {
+      let f = forca * smoothstep(0, 40, k) * (1 - 0.7 * smoothstep(6, 30, somaEm(x, z, semente).soma)) * smoothstep(20, 80, regiaoEm(x, z, semente).divisa);
+      for (const l of nos) f = Math.min(f, forca * smoothstep(0, l.tipo === 'fim' ? 50 : 40, hipot(x - l.x, z - l.z) - 0.4 * l.raio));
+      const w = (q: number): number => 40 * (ruidoValor(x / 62 + 60 * q, z / 62, so + q) - 0.5) + 10 * (ruidoValor(x / 23 + 60 * q, z / 23, so + 5 + q) - 0.5);
+      return [x + f * w(0), z + f * w(1)];
+    };
+    /** As linhas finais, `P` pontos por célula. A ponta de cada uma é o ponto já pronto do rio em que deságua. */
+    const linhas = (forca: number, liso = 1): Array<{ x: number[]; z: number[] }> => {
+      const prontas: Array<{ x: number[]; z: number[] }> = [];
+      for (const q of caminho) {
+        const n = q.length, ultimo = q[n - 1];
+        let gx = q.map(px), gz = q.map(pz);
+        for (let p = 0; p < Math.round(3 * liso); p++) {
+          const a = gx.slice(), b = gz.slice();
+          for (let k = 1; k < n - 1; k++) if (q[k] < N) { a[k] = 0.25 * gx[k - 1] + 0.5 * gx[k] + 0.25 * gx[k + 1]; b[k] = 0.25 * gz[k - 1] + 0.5 * gz[k] + 0.25 * gz[k + 1]; }
+          gx = a; gz = b;
+        }
+        let x: number[] = [], z: number[] = [];
+        for (let k = 0; k < n - 1; k++) for (let s = 0; s < P; s++) { const e = onda(gx[k] + ((gx[k + 1] - gx[k]) * s) / P, gz[k] + ((gz[k + 1] - gz[k]) * s) / P, forca, k * P + s); x.push(e[0]); z.push(e[1]); }
+        const dono = prontas[donos[ultimo]], no = ultimo === N ? -1 : caminho[donos[ultimo]].indexOf(ultimo) * P;
+        x.push(ultimo === N ? fim.x : dono.x[no]); z.push(ultimo === N ? fim.z : dono.z[no]);
+        // Alisa depois de entortar: sem bico nem dobra miúda. Só as pontas e o meio dos lagos ficam onde estão.
+        for (let p = 0; p < Math.round(10 * liso); p++) {
+          const a = x.slice(), b = z.slice();
+          for (let k = 1; k < x.length - 1; k++) if (k % P || q[k / P] < N) { a[k] = 0.25 * x[k - 1] + 0.5 * x[k] + 0.25 * x[k + 1]; b[k] = 0.25 * z[k - 1] + 0.5 * z[k] + 0.25 * z[k + 1]; }
+          x = a; z = b;
+        }
+        // A dobra que sobrar se abre no lugar dela, sem mexer no resto do rio.
+        const nova = { x, z }, presos = new Set(q.flatMap((c, k) => (c >= N ? [k * P] : [])));
+        for (let p = 0; p < 60 * liso; p++) {
+          const d = dobras(nova, 75).filter((k) => !presos.has(k));
+          if (!d.length) break;
+          const perto = new Set(d.flatMap((k) => [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((e) => k + e))), a = x.slice(), b = z.slice();
+          for (const k of perto) if (k > 0 && k < x.length - 1 && !presos.has(k)) { a[k] = 0.25 * x[k - 1] + 0.5 * x[k] + 0.25 * x[k + 1]; b[k] = 0.25 * z[k - 1] + 0.5 * z[k] + 0.25 * z[k + 1]; }
+          for (const k of perto) if (a[k] !== undefined) { x[k] = a[k]; z[k] = b[k]; }
+        }
+        prontas.push(nova);
+      }
+      return prontas;
+    };
+    // A onda que faria um rio cruzar outro ou a si mesmo se acalma até não fazer.
+    let fios = linhas(1), calma = 1;
+    while (calma > 0.05 && cruzamentos(fios).length) fios = linhas(calma -= 0.1);
+    // Raro (1 região em milhares): o próprio alisamento junta dois rios vizinhos. Alisa menos, até a linha da grade, que não cruza.
+    for (const liso of [0.5, 0.2, 0]) if (cruzamentos(fios).length) fios = linhas(0, liso);
+
+    const rios: Trecho[] = caminho.map((q, k) => {
+      const { x, z } = fios[k], n = q.length, ultimo = q[n - 1], r = q.map((c, a) => raio(a === n - 1 ? q[Math.max(0, n - 2)] : c));
+      return {
+        x, z, nivel: [], raio: x.map((_, a) => { const g = Math.floor(a / P), t = (a % P) / P; return g + 1 < n ? r[g] + (r[g + 1] - r[g]) * t : r[g]; }), chao: x.map((v, a) => baseNova(v, z[a], semente)),
+        deMontanha: !fora[q[0]], em: ultimo === N ? -1 : donos[ultimo], no: ultimo === N ? -1 : caminho[donos[ultimo]].indexOf(ultimo) * P, soma: somaEm(x[0], z[0], semente).soma,
+        lagos: q.flatMap((c, a) => (c > N && a < n - 1 ? [a * P] : [])),
+      };
+    });
+    // O lago em que cada ponto está (o nível é um só dentro dele).
+    const noLago = rios.map((r) => r.x.map((x, k) => nos.findIndex((l) => hipot(x - l.x, r.z[k] - l.z) < l.raio)));
+    // O chão mais baixo por onde a água já passou: o vale corta o morro, a água não sobe nele. O riacho de fora não manda no rio dele.
+    const minimo = rios.map((r) => r.chao.slice()), doLago = nos.map(() => Infinity);
+    for (let k = rios.length - 1; k >= 0; k--) {
+      const r = rios[k], m = minimo[k];
+      for (let a = 1; a < m.length; a++) m[a] = Math.min(m[a], m[a - 1]);
+      if (r.em >= 0 && r.deMontanha) minimo[r.em][r.no] = Math.min(minimo[r.em][r.no], m[m.length - 1]);
+      noLago[k].forEach((l, a) => { if (l >= 0 && r.deMontanha) doLago[l] = Math.min(doLago[l], m[a]); });
+    }
+    // Da foz para cima: nunca desce menos que `DESCE`, nem mais depressa do que a encosta deixa.
+    const nivelDoLago = nos.map(() => Number.NaN), nivelDe = new Map<number, number>();
+    rios.forEach((r, k) => {
+      const n = r.x.length;
+      r.nivel = new Array<number>(n);
+      for (let a = n - 1; a >= 0; a--) {
+        const l = noLago[k][a], baixo = a === n - 1 ? (r.em < 0 ? -Infinity : rios[r.em].nivel[r.no]) : r.nivel[a + 1];
+        const d = a === n - 1 ? 0 : hipot(r.x[a + 1] - r.x[a], r.z[a + 1] - r.z[a]);
+        if (a === n - 1 && r.em >= 0) { r.nivel[a] = baixo; continue; }
+        if (l >= 0) { if (Number.isNaN(nivelDoLago[l])) nivelDoLago[l] = Math.max(baixo, doLago[l] - 0.15); r.nivel[a] = Math.max(baixo, nivelDoLago[l]); continue; }
+        const teto = baixo + d * (0.06 + 0.035 * Math.min(40, somaEm(r.x[a], r.z[a], semente).soma));
+        r.nivel[a] = Math.min(teto, Math.max(baixo + DESCE * d, minimo[k][a] - 0.15));
+      }
+      caminho[k].forEach((c, a) => { if (!nivelDe.has(c)) nivelDe.set(c, r.nivel[a * P]); });
+    });
+    return { rios, calma, nivelDe };
+  }
+}
+
+/** Os pontos em que a linha vira mais que `graus` entre um passo de ~8 u e o seguinte. */
+export function dobras(r: { x: number[]; z: number[] }, graus: number): number[] {
+  const out: number[] = [], menor = Math.cos((graus * Math.PI) / 180);
+  for (let k = 2; k < r.x.length - 2; k++) {
+    const a = r.x[k] - r.x[k - 2], b = r.z[k] - r.z[k - 2], c = r.x[k + 2] - r.x[k], d = r.z[k + 2] - r.z[k];
+    if ((a * c + b * d) / (hipot(a, b) * hipot(c, d) || 1) < menor) out.push(k);
+  }
   return out;
 }
 
