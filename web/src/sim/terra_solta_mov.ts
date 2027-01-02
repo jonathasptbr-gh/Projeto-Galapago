@@ -1,6 +1,7 @@
 /**
  * O QUE ESTÁ SOLTO NA TERRA, EM MOVIMENTO (LC5b): quem passa espalha o cascalho, faz rolar a pedra pequena, empurra o graveto
- * leve e parte o que pisa; a onda do pulo e do bote joga o que é miúdo, e a rajada, o graveto leve. A que está presa ao chão (`presaAoChao`) não se mexe.
+ * leve e parte o que pisa. O sopro do pulo e do bote leva cada uma pelo peso, também o galho pousado no capim, que o passo não
+ * empurra; a rajada do clima, só o graveto fino. A que está presa ao chão (`presaAoChao`) não se mexe.
  * Cada peça fica onde parou: a matriz dela no lote (`mapa/terra_solta`) muda de verdade, e volta assim quando o chunk volta.
  *
  * Quem se move sai do lote (tamanho zero) e é desenhado por `matrizes`, um buffer pequeno; ao parar volta ao lote. Puro e
@@ -10,7 +11,7 @@ import { MEDE } from './folhas_soltas';
 import { LotesVivos, chaveDoChunk, type LoteVivo } from './lotes_vivos';
 import { matrizDeitada } from './mapa/cartao_deitado';
 import { hash2 } from './mapa/ruido';
-import { DADOS_DA_PECA, GRAVETO, presaAoChao, type LoteTerra } from './mapa/terra_solta';
+import { DADOS_DA_PECA, GALHO_NO_CAPIM, GRAVETO, presaAoChao, sobreOChao, type LoteTerra } from './mapa/terra_solta';
 import { chutarPedra, matrizGirada, rolarPedra, type PedraQueRola, type Quaternio } from './pedra_rola';
 import { TELEPORTE } from './pedras_soltas';
 import { Rng, clamp, distAoSegmento, naFaixa, smoothstep } from './rng';
@@ -43,12 +44,19 @@ const METADE: Reage = { parte: [1, 1], sai: [0.3, 0.9], sobe: [0.35, 0.9], frent
 const PARTE = { meio: 0.12, pisa: 0.075, longe: 0.4 } as const;
 /** A meia grossura (u) até a qual o lobo adulto parte um graveto: todos. O leve demais não parte nenhum. */
 const AGUENTA = 0.022;
+/** O graveto solto da terra ou o galho pousado no capim. */
+const ehGalho = (oque: number): boolean => oque === GRAVETO || oque >= GALHO_NO_CAPIM;
 /** Quanto o porte vale na força e no alcance: o bisão, 1,4; a bola e a cobra, 0,6. */
 const doPorte = (c: QuemPisa): number => (c.porte ?? 1) ** 0.6;
-/** A onda do pulo e do bote: até onde (u) da linha ela joga o miúdo, a parte dele que salta e quanto (u/s) sai e sobe. */
-const ONDA = { alcance: 1.3, parte: 0.5, sai: 1.5, sobe: 0.9 } as const;
-/** A rajada: a força em que começa e em que é inteira, gravetos por segundo, a distância (u) do corpo e quanto (u/s) leva. */
-const RAJADA = { de: 0.55, ate: 1, por_s: 5, longe: 6, leva: 1.1, sobe: 0.5 } as const;
+/** O sopro do pulo e do bote, por peso: até onde (u) da linha ele leva a peça, a parte que sai do lugar e quanto (u/s) ela sai e sobe. O galho rola e para perto; a pedrinha anda pouco, e só onde ele é forte. */
+interface Sopra { alcance: number; parte: number; sai: number; sobe: number }
+const SOPRA: Readonly<Record<'leve' | 'galho' | 'pedrinha', Sopra>> = {
+  leve: { alcance: 3.4, parte: 0.75, sai: 2.3, sobe: 1 },
+  galho: { alcance: 2.6, parte: 0.6, sai: 1.9, sobe: 0.35 },
+  pedrinha: { alcance: 1.3, parte: 0.5, sai: 1.5, sobe: 0.3 },
+};
+/** A rajada do clima só mexe, e mal, o graveto fino: a força em que começa e em que é inteira, quantos por segundo, a distância (u) do corpo e quanto (u/s) leva. */
+const RAJADA = { de: 0.55, ate: 1, por_s: 5, longe: 6, leva: 0.75, sobe: 0.25 } as const;
 /** Tempo (s) em que a peça que parou se deita. */
 const ASSENTA = 0.16;
 /** De quantos chunks fora da tela se guarda onde as peças ficaram. */
@@ -143,7 +151,7 @@ export class TerraSolta {
     for (const i of saidas.keys()) if (!mundo.dentro(m[i * 16 + 12], m[i * 16 + 14])) return false;
     for (const i of saidas.keys()) {
       if (!pousada(m, i)) continue;
-      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), y = mundo.altura(x, z) - PE_DA_PECA * t.sy;
+      const o = i * 16, x = m[o + 12], z = m[o + 14], t = medidas(m, i), y = mundo.altura(x, z) - PE_DA_PECA * t.sy + sobreOChao(v.lote.dados[i * DADOS_DA_PECA]);
       if (Math.abs(y - m[o + 13]) < SOLTOU) continue;
       const [gx, gz] = encosta(mundo, x, z);
       porDeitada(m, o, x, y, z, Math.atan2(m[o + 2], m[o]), t, gx, gz);
@@ -187,7 +195,7 @@ export class TerraSolta {
       const oque = v.lote.dados[i * DADOS_DA_PECA];
       // Longe do corpo, nem se mede; o graveto é comprido, e o pé pode pegar a ponta dele.
       const d = distAoSegmento(x, z, a.x, a.z, c.x, c.z);
-      if (presaAoChao(oque) || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
+      if (presaAoChao(oque) || oque >= GALHO_NO_CAPIM || (oque === GRAVETO ? d >= folga && !c.patas?.some((p) => hipot(x - p.x, z - p.z) < folga) : d >= raio + LARGA)) return;
       const t = medidas(v.lote.matrizes, i);
       if (!(t.sx > 0)) return;
       if (oque === GRAVETO && t.sz > E_LEVE) { this.pisarGraveto(v, i, t, a, c, fx, fz, forca, raio, mundo); return; }
@@ -237,17 +245,19 @@ export class TerraSolta {
     this.saltar(v, i, t, r, -fz * para * fora + fx * frente, fx * para * fora + fz * frente, sai, naFaixa(r.sobe, forca) * (0.4 + 0.8 * g.next()) * mole, mundo);
   }
 
-  /** A onda do pulo e do bote passa uma vez por cada peça miúda. */
+  /** A frente do sopro passa uma vez por cada peça solta. */
   private soprar(vento: VentoDoQuadro, solta: number, mundo: MundoDaTerra): void {
     const s = vento.sopro, trecho = trechoDoSopro(s, this.frente);
     this.frente = trecho?.[1] ?? 0;
-    if (!trecho || trecho[1] <= trecho[0] || trecho[0] >= ONDA.alcance) return;
-    const [de, ate] = trecho, [ax, az, bx, bz] = [s[0], s[1], s[2], s[3]], f = Math.min(ate, ONDA.alcance), g = this.rng;
+    if (!trecho || trecho[1] <= trecho[0] || trecho[0] >= SOPRA.leve.alcance) return;
+    const [de, ate] = trecho, [ax, az, bx, bz] = [s[0], s[1], s[2], s[3]], f = Math.min(ate, SOPRA.leve.alcance), g = this.rng;
     this.lotes.perto(Math.min(ax, bx) - f, Math.min(az, bz) - f, Math.max(ax, bx) + f, Math.max(az, bz) + f, (v, i, x, z) => {
-      const oque = v.lote.dados[i * DADOS_DA_PECA], t = medidas(v.lote.matrizes, i), d = distAoSegmento(x, z, ax, az, bx, bz);
-      if (presaAoChao(oque) || !(t.sx > 0) || t.sz > (oque === GRAVETO ? E_LEVE : E_CASCALHO) || d < de || d >= f || g.next() >= ONDA.parte * solta) return;
-      const cai = (1 - d / ONDA.alcance) * Math.min(1, s[5]), rx = x - (ax + bx) / 2, rz = z - (az + bz) / 2;
-      this.saltar(v, i, t, oque === GRAVETO ? LEVE : CASCALHO, rx, rz, ONDA.sai * cai * (0.6 + 0.6 * g.next()), ONDA.sobe * cai * (0.4 + 0.8 * g.next()), mundo);
+      const oque = v.lote.dados[i * DADOS_DA_PECA], d = distAoSegmento(x, z, ax, az, bx, bz);
+      if (presaAoChao(oque) || d < de || d >= f) return;
+      const t = medidas(v.lote.matrizes, i), galho = ehGalho(oque), q = galho ? (t.sz <= E_LEVE ? SOPRA.leve : SOPRA.galho) : SOPRA.pedrinha;
+      if (!(t.sx > 0) || (!galho && t.sz > E_CASCALHO) || d >= q.alcance || g.next() >= q.parte * solta) return;
+      const cai = (1 - d / q.alcance) * Math.min(1, s[5]), rx = x - (ax + bx) / 2, rz = z - (az + bz) / 2;
+      this.saltar(v, i, t, galho ? LEVE : CASCALHO, rx, rz, q.sai * cai * (0.6 + 0.6 * g.next()), q.sobe * cai * (0.4 + 0.8 * g.next()), mundo);
     });
   }
 
@@ -259,7 +269,7 @@ export class TerraSolta {
       const x = c.x + (g.next() * 2 - 1) * RAJADA.longe, z = c.z + (g.next() * 2 - 1) * RAJADA.longe;
       let quem: [Lote, number, Medidas] | null = null, melhor = 1;
       this.lotes.perto(x - 1, z - 1, x + 1, z + 1, (v, i, px, pz) => {
-        if (v.lote.dados[i * DADOS_DA_PECA] !== GRAVETO) return;
+        if (!ehGalho(v.lote.dados[i * DADOS_DA_PECA])) return;
         const t = medidas(v.lote.matrizes, i), d = hipot(px - x, pz - z);
         if (t.sx > 0 && t.sz <= E_LEVE && d < melhor) { melhor = d; quem = [v, i, t]; }
       });
@@ -272,8 +282,8 @@ export class TerraSolta {
   /** Tira a peça do lote e a põe em movimento. */
   private saltar(v: Lote, i: number, t: Medidas, r: Reage, rx: number, rz: number, sai: number, sobe: number, mundo: MundoDaTerra): void {
     if (this.soltas.length >= MAX_MOVENDO) return;
-    const m = v.lote.matrizes, o = i * 16, graveto = v.lote.dados[i * DADOS_DA_PECA] === GRAVETO, x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
-    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = -PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
+    const m = v.lote.matrizes, o = i * 16, oque = v.lote.dados[i * DADOS_DA_PECA], graveto = ehGalho(oque), x = m[o + 12], z = m[o + 14], ny = m[o + 5] || t.sy;
+    const giro = Math.atan2(m[o + 2], m[o]), gx = -m[o + 4] / ny, gz = -m[o + 6] / ny, meio = sobreOChao(oque) - PE_DA_PECA * t.sy, q = deitado(giro, gx, gz);
     this.origemDe(v, i);
     this.lotes.tirar(v, i);
     const p: Solta = {
