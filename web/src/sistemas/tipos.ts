@@ -145,7 +145,9 @@ export interface VistaDela {
   readonly x: number;
   readonly z: number;
   readonly chao: number;
-  /** A altura do meio do corpo. */
+  /** Quanto ela voa acima do chão (m); 0, sem voar. */
+  readonly acima: number;
+  /** A altura do meio do corpo, a da vista. */
   readonly meio: number;
   /** Quanto andou desde o quadro anterior (m); `null` se apareceu em outro lugar. */
   readonly andou: Ponto | null;

@@ -163,7 +163,7 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
   }
 
   function seguir(dela: VistaDela, dtReal: number): void {
-    const { corpo } = jogo.criatura, { x, z, meio, ponto } = dela;
+    const { corpo } = jogo.criatura, { x, z, chao, acima, meio, ponto } = dela;
     // Eixo da câmera: no animal, mas ADIANTADO ao longo do caminho conforme o
     // trecho que falta. Caminhos longos mostram o destino; a mola abaixo evita
     // que arrancadas/recuos sacudam a vista.
@@ -181,7 +181,9 @@ export function criarCamera(jogo: Pick<Jogo, 'janela' | 'chao' | 'criatura' | 'c
         if (ahead) {
           const al = jogo.chao.local(ahead);
           // O meio dela, que a vista segue também mais à frente no caminho.
-          const ah = jogo.chao.visivel(al.x, al.y) + jogo.criatura.medidas().meio_m;
+          const { meio_m } = jogo.criatura.medidas(), ali = jogo.chao.visivel(al.x, al.y) + meio_m;
+          // Voando alto, o que a vista subiu com ela não se perde no chão de lá.
+          const ah = acima > 0 ? ali + (meio - ali) * THREE.MathUtils.clamp(meio - chao - meio_m, 0, 1) : ali;
           fx = x + (al.x - x) * ADIANTO_CAMINHO;
           fz = z + (al.y - z) * ADIANTO_CAMINHO;
           fy = fy + (ah - fy) * ADIANTO_CAMINHO;

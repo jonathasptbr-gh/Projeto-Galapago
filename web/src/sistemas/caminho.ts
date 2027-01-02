@@ -56,11 +56,13 @@ export function criarCaminho(jogo: Pick<Jogo, 'palco' | 'pipeline' | 'janela' | 
   /** O pé (px da sim), onde o meio do corpo aparece no plano em que o dedo é lido, e o raio do toque, que na CÂMERA PRÓXIMA cresce para o que está longe. */
   function vistoEm(pos: Vec2, raio: number): Tocavel {
     const { rig } = jogo.camera, { x, z } = jogo.chao.cena(pos), chao = planoDela();
-    const meio = jogo.chao.doCorpo(x, z, jogo.criatura.nado()) + jogo.criatura.medidas().toque_m;
+    const voa = jogo.criatura.corpo.altitude(1), meio = (voa ?? jogo.chao.doCorpo(x, z, jogo.criatura.nado())) + jogo.criatura.medidas().toque_m;
     rig.rumoDoOlhar(x, meio, z, rumo);
     // A folga do dedo, fixa no chão, vale `k` vezes mais.
     const k = rig.folgaDoPonto(x, meio, z);
-    return { pos, visto: pontoVisto(pos, meio - chao, rumo, PX), raio: (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX };
+    const visto = pontoVisto(pos, meio - chao, rumo, PX), r = (raio + FOLGA_TOQUE_PX) * k - FOLGA_TOQUE_PX;
+    // Voando, o pé não está no chão: só vale onde ela se vê.
+    return voa === null ? { pos, visto, raio: r } : { pos: visto, raio: r };
   }
   const le: LeituraDoCaminho & LeituraDoJoystick = {
     chao: mundoDeTela,

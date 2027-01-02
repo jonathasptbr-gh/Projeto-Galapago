@@ -9,8 +9,8 @@ export interface Osso {
   readonly em: V3;
 }
 
-/** O que a pose sabe do momento: a marcha (só as de andar) e a altura do que ele come (m do molde, do chão). */
-export interface Momento { readonly marcha?: Marcha; readonly alvo?: number }
+/** O que a pose sabe do momento: a marcha (só as de andar), a altura do que ele come (m do molde, do chão) e, a nado, a força da remada (0 parado, 1 indo depressa). */
+export interface Momento { readonly marcha?: Marcha; readonly alvo?: number; readonly rema?: number }
 
 /** Uma perna de dois ossos: a pose diz onde o pé pousa (o `d` da junta `pe`, no espaço do corpo) e quanto a ponta dele baixa (o `g[0]`), e a coxa e a canela dobram até ele. */
 export interface Perna {

@@ -85,7 +85,7 @@ function montar({ cena = true, neve = 0, alto = 0 } = {}) {
     naRota = true;
     caminho.passo(q);
     naRota = false;
-    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, meio: chao + 0.55, andou: null, pousos: [] };
+    const dela: VistaDela = { corpo, ponto: corpo.pos, x, z, chao, acima: 0, meio: chao + 0.55, andou: null, pousos: [] };
     camera.passo(q, dela);
     caminho.marcas(q, dela);
     return ritmo;
@@ -272,6 +272,35 @@ describe('um dedo', () => {
       quadros(40);
       expect(lerPedidos(), nela ? 'nela' : 'no chão').toEqual(nela ? [] : ['tiro']);
     }
+  });
+
+  it('voando alto, o toque nela é onde ela se vê, e no chão embaixo atira', () => {
+    /** As alturas da tela (px) em que o toque é nela. */
+    const nela = (voa: number | null): number[] => {
+      const onde: number[] = [];
+      for (let y = 60; y < 500; y += 10) {
+        // Um tiro por vez: o segundo esperaria a recarga.
+        const { pagina, tela, corpo, quadro, arrastar, lerPedidos } = montar();
+        arrastar(1, 200, 400, 0, -300);
+        pagina.dedo(tela, 'up', 1, 200, 100);
+        lerPedidos();
+        corpo.altitude = () => voa;
+        corpo.pos = v2(40 * PX, 40 * PX);
+        pagina.dedo(tela, 'down', 1, 200, y);
+        pagina.dedo(tela, 'up', 1, 200, y);
+        pagina.relogio.ms += 1000;
+        quadro();
+        if (!lerPedidos().includes('tiro')) onde.push(y);
+      }
+      return onde;
+    };
+    const baixa = nela(null), alta = nela(6), meio = (l: number[]): number => (l[0] + l.at(-1)!) / 2;
+    expect(baixa).toContain(400);
+    expect(alta).not.toContain(400);
+    expect(alta.length).toBeGreaterThan(2);
+    expect(Math.abs(alta.length - baixa.length)).toBeLessThan(3);
+    // 6 m para cima, na vista inclinada.
+    expect(meio(baixa) - meio(alta)).toBeGreaterThan(80);
   });
 
   it('o toque nela vale a folga do dedo em volta do pé, e mais para cima, onde o corpo se vê', () => {
