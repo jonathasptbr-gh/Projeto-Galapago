@@ -3345,10 +3345,11 @@ export class Corpo {
     }
     const olhava = (this._costas ??= normalized(antes)), folga = Math.max(arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE, reboque?.abre ?? 0);
     let v = v2(this.pos.x - de.x, this.pos.y - de.y);
-    const andou = length(v), manobra = arrasta && reboque, d = manobra ? Math.max(andou, this._passoQuis) : andou;
+    const andou = length(v), manobra = arrasta && reboque;
+    // Dando a volta, o que fica no lugar é a boca: visto do corpo, que anda em volta dela, o rumo de um ponto perto trocaria de lado.
+    const pedido = this._rumoPedido(mundo.celulaPx, manobra ? add(de, mul(olhava, this.golpes.ateABoca * mundo.celulaPx)) : this.pos), d = manobra && pedido ? Math.max(andou, this._passoQuis) : andou;
     if (d > 1e-4) {
-      // Dando a volta, o que fica no lugar é a boca: visto do corpo, que anda em volta dela, o rumo de um ponto perto trocaria de lado.
-      const pede = this._rumoPedido(mundo.celulaPx, manobra ? add(de, mul(olhava, this.golpes.ateABoca * mundo.celulaPx)) : this.pos) ?? mul(v, 1 / andou);
+      const pede = pedido ?? mul(v, 1 / andou);
       // Preso em alguma coisa, virar-se não o solta: ele anda.
       const { solto, giroCom } = this.golpes, vira = VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt;
       if (manobra) {
