@@ -68,7 +68,7 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica o
 
 De qualquer espécie, derrubada por quem for, depois que para de balançar. O [peso](forca.md#o-peso-sentido) é o da madeira e da copa dela.
 - **Pelo corte ou pelo tronco,** é como o antigo, com a copa atrás. Puxado de cima do toco, o pé desce a `CAI_DO_TOCO_M_S` (`foraDoToco`); o toco fica.
-- **Pela copa,** a boca pega um galho da beira virada para ela (`galhoPerto`). A larga (`LARGA_M`) não cabe ao lado do corpo: por leve que seja, vem de costas (`soPuxado`), e o corpo dá a volta nela toda e no tronco (`DA_COPA`, `DO_TRONCO`). Puxada em linha com o pé ela não gira: o passo entorta (`torto`).
+- **Pela copa,** a boca pega um galho da beira (`galhoPerto`). A larga (`LARGA_M`) não cabe ao lado do corpo: por leve que seja, vem de costas (`soPuxado`), e o corpo dá a volta nela toda e no tronco (`DA_COPA`, `DO_TRONCO`). Em linha com o pé, o passo entorta (`torto`), senão ela não gira.
 - **O miolo da copa barra** em árvore, pedra e paredão (`MIOLO`, `paredeNaCopa`); folha e ramo fino cedem, e moita não a prende.
 - **O lugar novo vai ao save** (`ForaDoLugar`), e quem volta a acha ali (`trazer`).
 ### O que se arrasta de costas
