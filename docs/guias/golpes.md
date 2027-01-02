@@ -57,7 +57,7 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica o
 
 - **Pela ponta,** essa sobe até a boca e a outra risca o chão; perto do centro de massa (`EQUILIBRA`), sobe inteiro (`erguido`).
 - **É reboque** ([`reboque.ts`](../../web/src/sim/reboque.ts), operador), levando e de costas: a ponta do chão só anda pela linha do tronco, nunca de lado. Em volta dela, ela não sai do lugar; contra ela, ele recua pela própria linha.
-- **Quem se acomoda é o corpo:** fica a `AO_LADO_DELE` dele (`DE_COSTAS_A_ELE`, arrastando) e não passa por cima: dá a volta pelo lado livre, com a boca no lugar (`virarSemCruzar`).
+- **Quem se acomoda é o corpo:** fica a `AO_LADO_DELE` dele (`DE_COSTAS_A_ELE`, arrastando) e não passa por cima: virando contra ele, dá a volta pelo lado livre, com a boca no lugar; levando, se o rumo passa para o outro lado, espera encostado até ele se alinhar (`virarSemCruzar`).
 - **Pelo meio,** sobe inteiro e segue a boca, ao lado do corpo (`seguirABoca`).
 - **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`) e fica ali. Passa por cima do que é baixo.
 - **Deita na linha mais baixa que não fura o chão** nem a laje. Com as pontas nas duas margens, é ponte; na água, boia com parte de fora.

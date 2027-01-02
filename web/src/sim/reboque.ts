@@ -20,16 +20,17 @@ export function rebocar(v: Vara, s: number, o: number, chao: number, boca: { x: 
 
 /**
  * Quem olha para `olha` e quer olhar para `quer` (unitários), virando no máximo `mais` (rad) agora. `atras`: para onde vai da boca a vara
- * que segura; o corpo, que fica atrás da boca, não passa por cima dela: dá a volta pelo outro lado, a `folga` (rad) ou mais dela, e
- * sai dali a até `sai` (rad) por vez.
+ * que segura; o corpo, que fica atrás da boca, não passa por cima dela: dá a volta pelo outro lado, a `folga` (rad) ou mais dela.
+ * `espera`: se o caminho mais curto passa por ela, fica encostado deste lado, até ela se alinhar. De cima dela, sai a até `sai` (rad) por vez.
  */
-export function virarSemCruzar(olha: Vec2, quer: Vec2, mais: number, atras: Vec2 | null, folga: number, sai: number): Vec2 {
+export function virarSemCruzar(olha: Vec2, quer: Vec2, mais: number, atras: Vec2 | null, folga: number, sai: number, espera = false): Vec2 {
   const era = Math.atan2(olha.y, olha.x), vai = Math.atan2(quer.y, quer.x), volta = 2 * Math.PI, de = (a: number, b: number): number => (((a - b) % volta) + volta) % volta;
   let gira: number, limite = mais;
   if (atras) {
     // Contados do rumo em que o corpo estaria em cima da vara.
     const nela = Math.atan2(-atras.y, -atras.x), a = de(era, nela), q = de(vai, nela), beira = a < Math.PI ? folga : volta - folga;
-    gira = (q < folga || q > volta - folga ? beira : q) - a;
+    const cruza = espera && Math.abs(q - a) > Math.PI;
+    gira = (cruza || q < folga || q > volta - folga ? beira : q) - a;
     if (a < folga || a > volta - folga) limite = Math.max(mais, sai);
   } else gira = ((de(vai, era) + Math.PI) % volta) - Math.PI;
   const r = era + clamp(gira, -limite, limite);

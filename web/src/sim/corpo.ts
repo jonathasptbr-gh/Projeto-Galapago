@@ -287,6 +287,8 @@ const VIRA_DE_COSTAS = 4.5, DE_LADO_VAI = 0.12;
 const AO_LADO_DELE = 0.42, DE_COSTAS_A_ELE = Math.PI / 4, SAI_DE_CIMA = 6;
 /** Dando a volta nele, a boca é o pé do giro, e o peso não o prende mais que isto (partes do giro de boca vazia). */
 const VOLTA_NELE = 0.6;
+/** Levando, encostado no reboque à espera de ele se alinhar, anda de lado a esta parte do passo. */
+const ENCOSTADO_VAI = 0.5;
 /** O tiro dela: o único que há. */
 const TIRO_DELA = 'fogo';
 const GESTO_DO_TIRO: GestoDoTiro = { mira_na_carga: true, segundo_toque: true, mira_depois: false, seguidos: 1 };
@@ -3141,11 +3143,12 @@ export class Corpo {
     if (d > 1e-4) {
       // Preso em alguma coisa, virar-se não o solta: ele anda.
       const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-v.x / d, -v.y / d) : this.olhar, folga = arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE;
-      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt);
+      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt, !arrasta);
       const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
       // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.
       if (reboque && volta > 0) this.pos = this._rente(v2((olhava.x - this._costas.x) * volta, (olhava.y - this._costas.y) * volta), mundo);
-      this._comoVai = Math.max(1 - solto, DE_LADO_VAI + (1 - DE_LADO_VAI) * clamp01(praOnde));
+      const encostado = !arrasta && reboque && -(this._costas.x * reboque.x + this._costas.y * reboque.y) > Math.cos(folga + 0.02), menos = encostado ? ENCOSTADO_VAI : DE_LADO_VAI;
+      this._comoVai = Math.max(1 - solto, menos + (1 - menos) * clamp01(praOnde));
     } else if (arrasta && !this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
     this.olhar = this._costas;
   }

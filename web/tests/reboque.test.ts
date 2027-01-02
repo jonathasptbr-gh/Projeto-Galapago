@@ -62,6 +62,22 @@ describe('o corpo', () => {
       expect(ang(olha, quer)).toBeLessThan(ang({ x: -quer.x, y: -quer.y }, vara) >= folga ? 1e-6 : 2 * folga + 1e-6);
     }
   });
+  it.each(SEMENTES)('levando, não dá a volta à toa: espera encostado, e a vara que se alinha atrás da boca o solta; semente %i', (sem) => {
+    const r = new Rng(sem), lado = r.next() < 0.5 ? 1 : -1, quer = { x: 1, y: 0 };
+    let v: Vara = { x: 0, z: 0, dx: Math.cos(lado * r.range(0.5, 1.2)), dz: 0, L: 4 }, girou = 0;
+    v.dz = -lado * Math.sqrt(1 - v.dx * v.dx);
+    // O corpo encostado do outro lado do rumo.
+    let olha = { x: v.dx * Math.cos(0.42) + lado * v.dz * Math.sin(0.42), y: v.dz * Math.cos(0.42) - lado * v.dx * Math.sin(0.42) };
+    for (let i = 0; i < 1500; i++) {
+      const era = olha, m = naVara(v, 4, 0);
+      v = rebocar(v, 4, 0, 0, { x: m.x + 0.01, z: m.z })!;
+      olha = virarSemCruzar(olha, quer, 0.05, { x: -v.dx, y: -v.dz }, 0.42, 0.1, true);
+      girou += Math.acos(Math.min(1, olha.x * era.x + olha.y * era.y));
+      expect(olha.x * v.dx + olha.y * v.dz).toBeLessThan(Math.cos(0.42) + 1e-6);
+    }
+    expect(girou).toBeLessThan(2);
+    expect(olha.x).toBeGreaterThan(Math.cos(0.45));
+  });
   it('sem vara, vira pelo lado mais curto; e quem começa em cima dela sai dali', () => {
     expect(virarSemCruzar({ x: 1, y: 0 }, { x: 0, y: -1 }, 0.1, null, 0.4, 1).y).toBeCloseTo(-Math.sin(0.1), 9);
     expect(Math.abs(virarSemCruzar({ x: 1, y: 0 }, { x: 1, y: 0 }, 0.1, { x: -1, y: 0 }, 0.4, 1).y)).toBeCloseTo(Math.sin(0.4), 9);
