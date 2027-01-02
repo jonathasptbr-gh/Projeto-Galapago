@@ -165,7 +165,7 @@ const quadrosNoAr = (t: number, dt: number): number => Math.max(Math.ceil(t / Ma
 /** Em volta do que é baixo, ele sobe e desce aos poucos nesta distância (m) da beira. */
 const BEIRA_DO_BAIXO_M = 0.22;
 /** No arco, a que parte do raio o pesado mira à frente, a quanto do fim (m) ele o fecha para chegar, e a quanto da água funda (m) ele para. */
-const MIRA_DO_ARCO = 0.8, PERTO_DO_FIM_M = 2.5, ANTES_DA_AGUA_M = 0.3;
+const MIRA_DO_ARCO = 0.8, DOIS_RAIOS = 2, PERTO_DO_FIM_M = 2.5, ANTES_DA_AGUA_M = 0.3;
 /** O pesado chegou ao fim a menos disto (px), ou passado este tempo (s) a procurá-lo. */
 const PERTO_DO_FIM_PX = 10, FECHA_NO_FIM_S = 2;
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -1477,12 +1477,14 @@ export class Corpo {
     const { curva } = medidasDe(this.animal), px = mundo.celulaPx;
     if (curva && this._emVolta) return { graus: curva.parado_graus_s, para: null };
     if (!curva || vel <= 0 || this._noAperto()) return { graus: null, para: null };
-    // A água funda também o segura, se ele não vai a ela.
-    const seco = !mundo.sustentadoEm(alvo), em = (p: Vec2): Vec2 => add(base, mul(p, px));
+    // A água funda também o segura, se ele não está nela nem vai a ela: o rumo direto mira longe, e o que conta é logo ali.
+    const ali = DOIS_RAIOS * raioDoArco(curva, vel / px) * px, longe = distance(base, alvo), seco = !mundo.sustentadoEm(base) && !mundo.sustentadoEm(longe > ali ? add(base, mul(sub(alvo, base), ali / longe)) : alvo), em = (p: Vec2): Vec2 => add(base, mul(p, px));
+    let molha = false;
     const raio = raioQueCabe(curva, vel / px, this._dirSuave, mul(sub(alvo, base), 1 / px), fecha, (a, b) => {
       const de = em(a), ate = em(b);
-      return distance(mundo.limitarSegmento(de, ate, SUPERFICIE), ate) < 0.01 && !(seco && mundo.sustentadoEm(ate));
-    });
+      molha = seco && mundo.sustentadoEm(ate);
+      return !molha && distance(mundo.limitarSegmento(de, ate, SUPERFICIE), ate) < 0.01;
+    }, () => molha);
     if (!raio) return { graus: null, para: null };
     return { graus: (vel / px / Math.abs(raio)) * (180 / Math.PI), para: raio > 0 ? null : fromAngle(angle(this._dirSuave) - (Math.sign(faltaVirar(this._dirSuave, base, alvo)) * Math.PI) / 2) };
   }

@@ -23,10 +23,10 @@ export interface DadosDaInercia {
 const ENCOLHE = [1, 0.65, 0.4] as const;
 /** Em quantos pedaços o arco se confere, e o menor ângulo (rad) que é curva. */
 const PEDACOS = 4, CURVA = 0.25;
-/** Por virar mais que isto (rad), se o arco não passa por um lado, ele tenta o outro. */
+/** Por virar mais que isto (rad), se a água funda não deixa o arco passar por um lado, ele tenta o outro. */
 const OUTRO_LADO = 2.1;
 /** Andando, ele se vira até tantas vezes o que se vira parado. */
-const GIRA_MAIS = 1.6;
+const GIRA_MAIS = 3;
 /** Correndo, a curva fechada o freia: de que ângulo a que ângulo (rad) entre o rumo e o que se pede, e quanto lhe resta. */
 const FREIA_DE = 0.6, FREIA_ATE = 1.9, NA_CURVA = 0.5;
 /** Chegando ao fim do caminho ele não vai abaixo disto (m/s). */
@@ -49,23 +49,25 @@ export function segueACabeca(c: DadosDaCurva, olhar: Vec2, rumo: Vec2, andou: nu
   return fromAngle(a + clamp(wrapPi(angle(rumo) - a) * (1 - Math.exp(-andou / c.garupa_m)), -teto, teto));
 }
 
-/** O raio (m) com que ele vai de `rumo` a `alvo` (m, a partir dele): o do arco, ou menor se ele não passa (`livre`) ou se, `fecha`, o alvo está dentro dele. Negativo: pelo lado mais comprido, o único que passa. 0: vira como der. */
-export function raioQueCabe(c: DadosDaCurva, vel: number, rumo: Vec2, alvo: Vec2, fecha: boolean, livre: (de: Vec2, ate: Vec2) => boolean): number {
+/** O raio (m) com que ele vai de `rumo` a `alvo` (m, a partir dele): o do arco, ou menor se ele não passa (`livre`) ou se, `fecha`, o alvo está dentro dele. Negativo: pelo lado mais comprido, se o outro não passa e é caso disso (`outro`). 0: vira como der. */
+export function raioQueCabe(c: DadosDaCurva, vel: number, rumo: Vec2, alvo: Vec2, fecha: boolean, livre: (de: Vec2, ate: Vec2) => boolean, outro: () => boolean = () => false): number {
   const longe = Math.hypot(alvo.x, alvo.y), falta = wrapPi(angle(alvo) - angle(rumo)), a = Math.abs(falta), cheio = raioDoArco(c, vel);
   if (a < CURVA || longe < 1e-6) return cheio;
   // O círculo que toca o rumo e passa pelo alvo: menor que o dele, ele giraria em volta do alvo sem chegar.
   const ate = fecha && a <= Math.PI / 2 + 0.05 ? Math.min(cheio, longe / (2 * Math.sin(a))) : cheio;
-  for (const vira of a > OUTRO_LADO ? [falta, falta - Math.sign(falta) * 2 * Math.PI] : [falta]) for (const k of ENCOLHE) {
-    const r = ate * k;
-    let p: Vec2 = { x: 0, y: 0 }, t = angle(rumo), passa = true;
-    for (let i = 0; i < PEDACOS && passa; i++) {
+  const passa = (vira: number, r: number): boolean => {
+    let p: Vec2 = { x: 0, y: 0 }, t = angle(rumo);
+    for (let i = 0; i < PEDACOS; i++) {
       const d = (vira / PEDACOS) / 2, corda = 2 * r * Math.sin(Math.abs(d)), q = { x: p.x + Math.cos(t + d) * corda, y: p.y + Math.sin(t + d) * corda };
-      passa = livre(p, q);
+      if (!livre(p, q)) return false;
       p = q;
       t += 2 * d;
     }
-    if (passa) return vira === falta ? r : -r;
-  }
+    return true;
+  };
+  for (const k of ENCOLHE) if (passa(falta, ate * k)) return ate * k;
+  // Junto da árvore ele não troca de lado: a cada passo o outro voltaria a caber.
+  if (a > OUTRO_LADO && outro()) for (const k of ENCOLHE) if (passa(falta - Math.sign(falta) * 2 * Math.PI, ate * k)) return -ate * k;
   return 0;
 }
 

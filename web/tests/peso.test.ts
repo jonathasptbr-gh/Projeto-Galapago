@@ -112,13 +112,14 @@ const comAgua = (m: Mesa, beira: number): Mesa => { m.mundo.agua = { lamina: (p)
 const comArvores = (m: Mesa, arvores: readonly (readonly [number, number, number])[]): Mesa => { colisoresDe(m.mundo).definir('arvores', arvores.map(([x, z, r]) => ({ tipo: 'arvore' as const, a: { x: (20 + x) * P, y: (20 + z) * P }, b: { x: (20 + x) * P, y: (20 + z) * P }, raio: r * P, altura: 99 }))); return m; };
 
 describe('onde o arco não cabe', () => {
-  it('ele encolhe; se só passa pelo outro lado, vai por ele; e sem nenhum, vira como der', () => {
+  it('ele encolhe; se só passa pelo outro lado e é a água que o barra, vai por ele; e sem nenhum, vira como der', () => {
     const atras = { x: -3, y: -0.2 }, leste = { x: 1, y: 0 }, cheio = raioDoArco(CURVA, 2);
     expect(raioQueCabe(CURVA, 2, leste, atras, false, () => true)).toBeCloseTo(cheio, 5);
     const perto = raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.x < 0.7 * cheio);
     expect(perto).toBeGreaterThan(0);
     expect(perto).toBeLessThan(0.7 * cheio);
-    expect(raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.y > -0.01)).toBeCloseTo(-cheio, 5);
+    expect(raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.y > -0.01, () => true)).toBeCloseTo(-cheio, 5);
+    expect(raioQueCabe(CURVA, 2, leste, atras, false, (_, q) => q.y > -0.01)).toBe(0);
     expect(raioQueCabe(CURVA, 2, leste, atras, false, () => false)).toBe(0);
   });
 
@@ -128,6 +129,23 @@ describe('onde o arco não cabe', () => {
       // Para o lado da água ou para o outro, ele volta pelo seco.
       expect(Math.max(...q.map((p) => p.z)), `${graus}°`).toBeLessThan(beira + 0.35);
       expect(longe(q[q.length - 1], [6 + 5 * Math.cos(a), -5 * Math.sin(a)])).toBeLessThan(0.8);
+    }
+  });
+
+  it('nas teclas, voltando um pouco para o lado da água, ela o segura', () => {
+    const m = comAgua(mesa(), 1), dir = (a: number, s: number, corre: boolean): number => { let z = -9; for (let t = 0; t < s; t += DT) { m.comandos.dirigir({ x: Math.cos(a), y: Math.sin(a) }, 'trote'); if (corre && !m.corpo.correndo()) m.comandos.correr(); m.corpo.passo(DT, m.mundo, []); z = Math.max(z, onde(m).z); } return z; };
+    dir(0, 1.5, true);
+    expect(dir((175 * Math.PI) / 180, 1.2, true)).toBeLessThan(1.35);
+  });
+
+  it.each([[2, 150, false], [1, 130, true], [1.5, 170, false], [1.5, 170, true]])('junto de uma fileira de troncos a %s m, ele se vira logo para %s°, sem ziguezague (correndo: %s)', (lado, graus, corre) => {
+    for (const s of [-1, 1]) {
+      const m = comArvores(mesa(), Array.from({ length: 24 }, (_, i) => [i - 3, s * lado, 0.4] as const)), a = (s * graus * Math.PI) / 180;
+      joystick([[1.5, 0, corre]], m);
+      const q = joystick([[1.5, a, corre]], m);
+      const vira = q.findIndex((p) => Math.abs(p.rumo) > 1.7);
+      expect(vira * DT, `lado ${s}`).toBeGreaterThan(0);
+      expect(vira * DT, `lado ${s}`).toBeLessThan(1.1);
     }
   });
 
@@ -145,7 +163,7 @@ describe('onde o arco não cabe', () => {
       const fases = Array.from({ length: 12 }, () => [1.5, r.range(0, 2 * Math.PI), true] as const), q = joystick(fases, m);
       let parado = 0;
       for (let i = 1; i < q.length; i++) {
-        expect(Math.abs(wrapPi(q[i].rumo - q[i - 1].rumo)), `semente ${s}, quadro ${i}`).toBeLessThan(0.08);
+        expect(Math.abs(wrapPi(q[i].rumo - q[i - 1].rumo)), `semente ${s}, quadro ${i}`).toBeLessThan(0.14);
         parado = Math.max(parado, q[i].v > 0.1 ? 0 : parado + DT);
       }
       expect(parado, `semente ${s}`).toBeLessThan(3);
