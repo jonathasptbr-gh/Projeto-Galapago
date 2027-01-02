@@ -139,7 +139,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Silêncio:** desliza sem som nem cheiro. Só a percebe quem olhar para ela. | **corrida e enrolar:** depois do silêncio, o canto imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
+| segurar correndo | **Barreira do som** (operador): acelera aos poucos até um estrondo, que abre o capim em anel e fica para trás. Daí em diante ela vai sem som. Parar ou virar fechado perde o embalo. | **corrida e enrolar:** depois do silêncio, o canto imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
 | um toque | **Canto:** enrolada sem alvo, a cauda treme baixo e atrai os animais. Com um alvo preso, chacoalha alto, e os outros fogem. | **enrolar e bote:** saltar no meio de quem o canto juntou os espanta todos para o mesmo lado, à frente do bote. |
 | dois toques | **Estalo:** o bote estala onde cai. Os animais fogem dali, e cai o que estava por um fio: pedra, neve, galho. | **bote e corrida:** o som guardado durante o silêncio sai de uma vez no estalo e atordoa quem está perto. |
 
