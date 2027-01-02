@@ -117,7 +117,7 @@ export class Cascos {
     const vale = (o: Aberto | undefined): o is Aberto => !!o && this.vivas.includes(o.m), aberto = this.abertos.get(pata), a = vale(aberto) ? aberto : null;
     // Recuou além do começo.
     const atras = !!a && (em.x - a.de.x) * (a.ate.x - a.de.x) + (em.z - a.de.z) * (a.ate.z - a.de.z) < 0;
-    const ja = a && riscado(a, em) && a.chao === chao ? a : !a || a.volta || atras ? (this.feitos.get(pata) ?? []).find((o) => vale(o) && o.chao === chao && riscado(Object.assign(o, { volta: true }), em)) : null;
+    const ja = a && riscado(a, em) && a.chao === chao ? a : !a || a.volta || atras || a.chao !== chao ? (this.feitos.get(pata) ?? []).find((o) => vale(o) && o.chao === chao && riscado(Object.assign(o, { volta: true }), em)) : null;
     if (ja) {
       if (ja.m.forca < 0.98) this.versao++;
       ja.m.forca = 1;

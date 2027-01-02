@@ -160,6 +160,12 @@ describe('o sulco da pata travada', () => {
     expect([ida.sulco!.comeca, volta.sulco!.comeca]).toEqual([false, false]);
     expect(volta.fundo).toBeCloseTo(ida.fundo, 4);
   });
+  it('indo e recuando entre dois chãos sem soltar, cada um fica com o seu sulco, e eles não empilham', () => {
+    const c = new Cascos(), vai = (de: number, ate: number): void => { const n = Math.round(Math.abs(ate - de) / 0.05); for (let i = 1; i <= n; i++) { const x = de + ((ate - de) * i) / n; c.deslizar(bisao, peso, 0, x < 0 ? 'grama' : 'lama', 1, em(x)); } };
+    for (let k = 0; k < 30; k++) { vai(0, 0.8); vai(0.8, -0.45); vai(-0.45, 0); }
+    expect(c.lista.length).toBeLessThan(4);
+    for (const m of c.lista) expect(m.longo).toBeLessThan(0.9);
+  });
   it('a pata que aparece longe abre outro, em vez de riscar o caminho todo', () => {
     const c = new Cascos();
     desliza(c, 0.5);
