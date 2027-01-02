@@ -10,7 +10,7 @@ Filmado do jogo, no Natural, a 15 quadros por segundo de vídeo. `comum` é a c�
 | `devagar_lado`, `normal_lado` | o passo, no dedo leve e no normal |
 | `galope_lado`, `galope_comum` | do passo ao galope |
 | `freia_lado`, `freia_comum` | correndo num caminho: freia antes do fim e para nele |
-| `solta_lado`, `solta_comum` | correndo no joystick, o dedo solta: ele ainda vai uns 3,5 m, com a garupa baixa |
+| `solta_lado`, `solta_comum` | correndo no joystick, o dedo solta: ele ainda vai uns 2 m no capim alto (3,5 m no chão limpo), com a garupa baixa |
 | `zig_comum` | o traço em zigue-zague |
 | `mata_comum` | a mata no joystick, andando e correndo |
 
