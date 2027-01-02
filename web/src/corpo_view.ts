@@ -7,7 +7,7 @@ import { PROF_NADO } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { medidasDe } from './sim/animal';
 import type { Corpo } from './sim/corpo';
-import { InclinacaoDoCorpo } from './sim/inclina_corpo';
+import { DeitaNaCurva, InclinacaoDoCorpo } from './sim/inclina_corpo';
 import { patasNoChao } from './sim/pegadas';
 import type { Vec2 } from './sim/vec';
 import type { FaceDoChao, VistaDela } from './sistemas/tipos';
@@ -52,6 +52,7 @@ export class CorpoView {
   private readonly altura = new AlturaDoCorpo();
   private naLaje: number | null = null;
   private readonly inclinacao = new InclinacaoDoCorpo();
+  private readonly curva = new DeitaNaCurva();
   /** Onde ele foi desenhado no quadro anterior: a velocidade da marcha que se vê. */
   private readonly antes: Vec2 = { x: 0, y: 0 };
   /** A velocidade da marcha suavizada (px/s). */
@@ -76,10 +77,12 @@ export class CorpoView {
     const visto = corpo.vista(q.fracao);
     const local = chao.local(visto);
     const altitude = corpo.altitude(q.fracao), chaoY = this.alturaDoApoio(q, local.x, local.y, visto.z / PX, altitude);
-    const { meio_m } = medidasDe(corpo.animal);
+    const { meio_m, desvia } = medidasDe(corpo.animal);
+    // Só quem se desvia correndo: dos outros, a curva é a da forma deles.
+    const naCurva = this.curva.quadro(dt, Math.atan2(corpo.olhar.y, corpo.olhar.x), this.marcha / PX, desvia && corpo.correndo() && !corpo.noAr() ? desvia.deita : 0, desvia?.deita_ate ?? 0);
     this.meio = (this.meio ?? meio_m) + (meio_m - (this.meio ?? meio_m)) * (1 - Math.exp(-Math.max(dt, 0) / MEIO_S));
     ator.root.position.set(local.x, chaoY + this.naNeve + inclinacao.sobe + visto.z / PX - ator.foot, local.y);
-    ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacao.lado, 'YXZ');
+    ator.root.rotation.set(-inclinacao.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), naCurva - inclinacao.lado, 'YXZ');
     // A velocidade sai do deslocamento do quadro: vale para qualquer causa (neve, rampa, inércia, corrida).
     const passoPx = Math.hypot(visto.x - antes.x, visto.y - antes.y);
     const velPx = dt > 0 ? passoPx / dt : 0;

@@ -8,6 +8,8 @@
  * Puro: sem DOM, `three` nem `Math.random`.
  */
 import { SALTO_U } from './altura_corpo';
+import { GRAVIDADE } from './pedra_rola';
+import { wrapPi } from './vec';
 
 /** Do ponto do corpo às patas: as da frente, as de trás e as de lado. */
 export interface Apoios { readonly frente: number; readonly tras: number; readonly lado: number }
@@ -29,6 +31,26 @@ const DESNIVEL_MAX = 0.11;
 const AGACHA = 0.88;
 /** Altura do salto (u) em que ela já não acompanha o chão. */
 const SALTO_NIVELA = 1.2;
+
+/** Em quanto tempo (s) o corpo se deita na curva, ou volta dela (~63 %). */
+const CURVA_S = 0.06;
+
+/** O CORPO NA CURVA: depressa, ele se deita para o lado de dentro. Puro. */
+export class DeitaNaCurva {
+  private antes: number | null = null;
+  /** O giro (rad/s) sem os saltos do quadro: o rumo só muda no passo da simulação. */
+  private gira = 0;
+  /** Quanto está deitado (rad, positivo para a direita). */
+  agora = 0;
+  /** `rumo` (rad) e velocidade (m/s) deste quadro; `quanto`, em partes da inclinação que segura a curva, até `ate` graus. */
+  quadro(dt: number, rumo: number, vel: number, quanto: number, ate: number): number {
+    const gira = this.antes === null || dt <= 0 ? 0 : wrapPi(rumo - this.antes) / dt, teto = (ate * Math.PI) / 180, k = 1 - Math.exp(-Math.max(0, dt) / CURVA_S);
+    this.antes = rumo;
+    this.gira += (gira - this.gira) * k;
+    const pede = Math.max(-teto, Math.min(teto, Math.atan((vel * this.gira) / GRAVIDADE) * quanto));
+    return (this.agora += (pede - this.agora) * k);
+  }
+}
 
 const prende = (v: number): number => Math.max(-RAMPA_MAX, Math.min(RAMPA_MAX, v));
 

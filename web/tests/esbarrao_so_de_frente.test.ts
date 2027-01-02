@@ -15,6 +15,10 @@ import { CampoVentoArvores } from '../src/sim/vento_arvores';
 import { ondasParadas } from './apoio/vento';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { JANELAS_4_SEMENTES, janelaComVegetacao } from './apoio/janelas_flora';
+import { oLoboNaoSeDesvia } from './apoio/sem_desvio';
+
+// O lobo correndo não bate (`desvio.test.ts`): aqui, o corpo de quem não se desvia.
+oLoboNaoSeDesvia();
 
 // B70: só a árvore tocada de verdade causa esbarrão, e só ela balança e solta
 // fruto. B71: o traço em curso acaba na batida.
