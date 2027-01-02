@@ -5,6 +5,7 @@ import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { campoGramaAlta, tomDosMontes } from '../src/sim/mapa/grama_alta';
+import { baixaNaMargem } from '../src/sim/mapa/terra_nua';
 import { ALTURA_MAX_INSTANCIA } from '../src/grama_view';
 
 /**
@@ -77,9 +78,10 @@ describe('beira exuberante: grama alta e descidas de lama', () => {
       return d > 0.8 && d < 1.5 && margem.perto(x, z) > 0.95;
     });
     expect(beira.length).toBeGreaterThan(200);
+    // Rente à trilha e à clareira toda grama é baixa (LC5b), e não conta.
     for (const semente of [42, 7, 1234, 99, 2024]) {
       const tom = tomDosMontes(semente);
-      const monte = alturas([[4, 8], [5, 8], [6, 8], [4, 9], [5, 9], [6, 9]], semente, (x, z) => tom(x, z) > 0.8);
+      const monte = alturas([[4, 8], [5, 8], [6, 8], [4, 9], [5, 9], [6, 9]], semente, (x, z) => tom(x, z) > 0.8 && baixaNaMargem(x, z, semente) === 1);
       expect(monte.length, `semente ${semente}`).toBeGreaterThan(30);
       expect(em(monte, 0.5) / em(beira, 0.5), `semente ${semente}`).toBeGreaterThan(0.85);
       expect(em(monte, 0.5) / em(beira, 0.5), `semente ${semente}`).toBeLessThan(1.18);
