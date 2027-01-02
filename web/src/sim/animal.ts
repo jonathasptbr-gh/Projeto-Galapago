@@ -4,6 +4,7 @@
  */
 import DADOS from '../../../dados/corpos.json';
 import type { Limites } from './contato';
+import type { DadosDoDesvio } from './desvio';
 import type { Apoios } from './inclina_corpo';
 import type { DadosDoVoo } from './voo';
 
@@ -32,6 +33,8 @@ export interface Medidas {
   readonly pulo?: { readonly alto: number; readonly longo: number; readonly so_andando?: boolean };
   /** Do ponto do jogo às patas da frente, às de trás e às de lado (m), de quem não as tem onde o porte diz. */
   readonly apoios_m?: Apoios;
+  /** Correndo, contorna o que vem pela frente (`desvio.ts`); sem ele, bate. */
+  readonly desvia?: DadosDoDesvio;
   /** Passa por baixo do tronco caído. */
   readonly sob_tronco?: boolean;
   /** O que lhe resta da marcha a nado (acima de 1, ele nada mais depressa do que anda); sem ele, o de todos. */

@@ -138,7 +138,8 @@ describe.each([42, 7, 3])('correr até o lago (semente %i)', (semente) => {
       const { corpo } = cena.criatura, a = apoio(cena);
       if (!corpo.correndo() || !corpo.barrado()) return;
       expect(a.y).toBeCloseTo(Math.max(a.leito, a.lamina - nadoDe(1)), 6);
-      if (a.funda) presa++;
+      // (onde ela para no cerco, a água pode ser rasa)
+      if (a.lamina > a.leito + 0.05) presa++;
     }, 6);
     expect(presa).toBeGreaterThan(30);
   });

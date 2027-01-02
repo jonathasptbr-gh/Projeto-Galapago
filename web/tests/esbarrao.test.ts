@@ -13,6 +13,10 @@ import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { ventoNoPonto } from '../src/sim/vento_visivel';
+import { oLoboNaoSeDesvia } from './apoio/sem_desvio';
+
+// O lobo correndo não bate (`desvio.test.ts`): aqui, o corpo de quem não se desvia.
+oLoboNaoSeDesvia();
 
 // B48 (operador, 2026-12-17, sobre a 0.1.122): a batida na árvore na corrida
 // não gera vento; só aquela árvore balança; o esbarrão para e desfaz o caminho.
