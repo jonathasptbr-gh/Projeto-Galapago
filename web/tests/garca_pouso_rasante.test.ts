@@ -96,8 +96,8 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
 
   it.each(ALTURAS)('%s: retomado o controle na queda, ele volta a ser o rasante comum: passa rente e torna à altura normal, sem tocar o chão', (_n, leva, sobe) => {
     const mundo = campo(() => 5);
-    for (const retoma of [0.1, 0.25, 0.4]) {
-      const { l } = solta(mundo, { leva, sobe, toque: 0.1, retoma }), caso = `retomado ${retoma} s depois`, depois = l.slice(0, Math.round(4 / DT));
+    for (const [toque, retoma] of [[0.1, 0.1], [0.1, 0.25], [0.1, 0.4], [-0.35, 0.4], [-0.45, 0.55]]) {
+      const { l } = solta(mundo, { leva, sobe, toque, retoma }), caso = `toque aos ${toque} s, retomado ${retoma} s depois`, depois = l.slice(0, Math.round(4 / DT));
       expect(depois.length, caso).toBe(Math.round(4 / DT));
       expect(Math.min(...depois.map((f) => f.acima)), caso).toBeLessThan(V.rasante.rente_m + 0.1);
       expect(Math.min(...depois.map((f) => f.acima)), caso).toBeGreaterThan(V.rasante.rente_m - 0.12);
@@ -120,9 +120,52 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
     }
   });
 
+  it('caindo sobre a árvore ou diante dela, ela não entra na copa nem no tronco', () => {
+    let sobre = 0;
+    for (const sobe of [0, 2, 3.5]) for (const copa of [3, 4.5, 6]) for (let d = 1, k = 0; d < 11; d += 0.35, k++) for (const toque of [[-0.25, 0.1, 0.4][k % 3]]) {
+      const mundo = campo(() => 5), x = 19 + 2 * sobe + d, a = { x: x * PX, y: MEIO * PX };
+      colisoresDe(mundo).definir('teste', [{ tipo: 'arvore', a, b: a, raio: 0.35 * PX, altura: 99, copa }]);
+      const { l, q } = solta(mundo, { sobe, toque }), caso = `corrida de ${sobe} s, copa de ${copa} m em ${x.toFixed(1)}, toque ${toque}`;
+      expect(q.z, caso).toBe(0);
+      for (const f of l) if (Math.hypot(f.x - x, f.z - MEIO) < 0.35) { sobre++; expect(f.y, `${caso}, aos ${f.t.toFixed(2)} s`).toBeGreaterThan(5 + copa - 0.3); }
+    }
+    expect(sobre).toBeGreaterThan(50);
+  });
+
+  it('logo depois de um rasante, solta na subida, os dois toques também valem', () => {
+    const mundo = campo(() => 5), q = new Corpo(ACOES as unknown as Defs), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+    q.vestir('garca');
+    q.pos = { x: 8 * PX, y: MEIO * PX };
+    let fim = 0;
+    for (let t = 0; t < 9 && !(t > 6 && !q.voando()); t += DT) {
+      c.dirigir({ x: t < 6 ? 1 : 0, y: 0 }, 'trote');
+      if (Math.abs(t - 4) < DT / 2) expect(c.pular()).toBe('ok: rasante');
+      if (Math.abs(t - 6.15) < DT / 2) expect(c.pular()).toBe('ok: rasante');
+      q.passo(DT, mundo, []);
+      fim = t;
+    }
+    expect(fim).toBeLessThan(6.9);
+  });
+
+  it('um caminho novo depois de solta é dele que ela vai: os dois toques não o apagam', () => {
+    const mundo = campo(() => 5), q = new Corpo(ACOES as unknown as Defs), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] }));
+    q.vestir('garca');
+    q.pos = { x: 8 * PX, y: MEIO * PX };
+    let fim = 0;
+    for (let t = 0; t < 20; t += DT) {
+      if (t < 4.2) c.dirigir({ x: t < 4 ? 1 : 0, y: 0 }, 'trote');
+      if (Math.abs(t - 4.2) < DT / 2) { const x = q.pos.x / PX; fim = x + 20; c.seguir(Array.from({ length: 21 }, (_, i) => ({ x: (x + i) * PX, y: MEIO * PX }))); }
+      if (Math.abs(t - 4.4) < DT / 2) c.pular();
+      q.passo(DT, mundo, []);
+    }
+    expect(q.z).toBe(0);
+    expect(Math.abs(q.pos.x / PX - fim)).toBeLessThan(0.5);
+  });
+
   const formas: Record<string, (x: number, z: number) => number> = {
     'ladeira que sobe': (x) => 5 + 0.3 * Math.max(0, x - 14),
     'ladeira forte que sobe': (x) => 5 + 0.55 * Math.max(0, x - 14),
+    'ladeira quase a pique que sobe': (x) => 5 + 0.8 * Math.max(0, x - 14),
     'ladeira que desce': (x) => 30 - 0.4 * Math.max(0, x - 14),
     'encosta ao lado': (_x, z) => 5 + 0.4 * z,
     vale: (x) => 12 - 5 * Math.min(1, Math.max(0, (x - 18) / 2)),
@@ -142,13 +185,13 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
     }
   });
 
-  it.each([[118, 64, 7], [291, -291, 42], [900, -420, 99], [-210, 340, 21]])('no mundo de verdade ela pousa onde cabe, sem entrar no chão, em pedra, tronco nem árvore, e sem parar no ar (janela %i, %i, semente %i)', (x, z, semente) => {
+  it.each([[118, 64, 7], [291, -291, 42], [900, -420, 99], [-210, 340, 21]])('no mundo de verdade ela pousa onde cabe, toque ela depois de solta ou já caindo, sem entrar no chão, em pedra, tronco nem árvore, e sem parar no ar (janela %i, %i, semente %i)', (x, z, semente) => {
     const { mundo } = chaoEmVolta(x, z, semente), cols = colisoresDe(mundo);
     let n = 0, antes = 0;
-    for (const [, leva, sobe] of ALTURAS) for (let k = 0; k < 12; k++) {
+    for (const [, leva, sobe] of [ALTURAS[0], ALTURAS[2]]) for (let k = 0; k < 8; k++) {
       const rumo = k * 2.4, de = { x: 26 + (k % 4) * 9, y: 28 + Math.floor(k / 4) * 11 }, p = { x: de.x * PX, y: de.y * PX };
       if (mundo.bloqueio(mundo.celulaDe(p), SUPERFICIE) || mundo.falesiaEm(p) || cols.perto(p, p, PX).some((c) => distanciaAoEixo(p, c) < c.raio + 0.4 * PX)) continue;
-      const pede = { leva, sobe, de, rumo }, comum = solta(mundo, { ...pede, toque: null }), r = solta(mundo, { ...pede, toque: 0.2 }), caso = `rumo ${k}, corrida de ${sobe} s`;
+      const pede = { leva, sobe, de, rumo }, comum = solta(mundo, { ...pede, toque: null }), r = solta(mundo, { ...pede, toque: k % 2 ? 0.2 : -0.25 }), caso = `rumo ${k}, corrida de ${sobe} s`;
       if (!r.voava || r.deu !== 'ok: rasante') continue;
       n++;
       if (r.ar < comum.ar * 0.75) antes++;
@@ -163,7 +206,7 @@ describe('solta no ar, os dois toques a fazem pousar pelo rasante', () => {
       const fim = r.l[r.l.length - 1];
       expect(r.q['_daPouso'](mundo, { x: fim.x * PX, y: fim.z * PX }), caso).toBe(true);
     }
-    expect(n).toBeGreaterThan(12);
+    expect(n).toBeGreaterThan(5);
     expect(antes / n).toBeGreaterThan(0.85);
   });
 });

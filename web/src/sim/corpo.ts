@@ -3357,6 +3357,7 @@ export class Corpo {
       medio: () => chaoMedio(mundo, this.pos),
       falta: this._faltaNoVoo(px),
       dirigida: this._diretaAtiva,
+      paraPouso: this._rotaDePouso,
       traco: this.dedoNoTraco ? this.totalRota / px : null,
       corre: this._sprint,
       vel: this._vel / px,

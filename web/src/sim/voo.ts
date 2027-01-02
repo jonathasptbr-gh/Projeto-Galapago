@@ -39,6 +39,8 @@ export interface PedidoDeVoo {
   readonly falta: number | null;
   /** Ela é levada pela direção. */
   readonly dirigida: boolean;
+  /** O caminho é o que ela mesma escolheu para pousar, e não um pedido. */
+  readonly paraPouso: boolean;
   /** O comprimento do caminho que o dedo ainda desenha (m); `null`, sem dedo. */
   readonly traco: number | null;
   /** A corrida segurada: ela bate as asas até o teto, e fica nele. */
@@ -223,7 +225,8 @@ export class Voo {
 
   /** O rasante: cai de asas recolhidas até rente ao chão, segue assim um pouco e volta à altura do voo comum; já nela, começa por uma batida forte. Em curso, não recomeça, e há uma pausa até o outro; sem caminho para ele antes do pouso, não o dá. Solta, a queda acaba no chão. Devolve se ela o dá. */
   rasante(): boolean {
-    if (this.solta && this.cai === null && this.pausa <= 0) {
+    // A pausa é de quem voa: o pouso não espera por ela.
+    if (this.solta && this.cai === null) {
       this.cai = 0;
       this.baixo = null;
       return true;
@@ -288,10 +291,10 @@ export class Voo {
     }
     const acimaDoFim = this.altitude - p.fim(), desenha = p.traco !== null && this.parado < CRESCE_S;
     this.resta = p.falta === null || desenha ? Infinity : p.falta;
-    this.solta = pode && (p.falta === null ? !p.dirigida : this.solta && p.traco === null);
+    this.solta = pode && !p.dirigida && (p.falta === null || p.paraPouso);
     this.encurtou = false;
     // O rasante já é a descida: caindo num caminho, ela não precisa da diagonal.
-    const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && !this.pousaCaindo && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
+    const longo = this.cai === null || p.falta === null ? this.paraPousar(p.vel, acimaDoFim) : this.rampa(p.vel, acimaDoFim), fica = pode && p.vento <= this.d.vento[1] && (p.falta === null ? p.dirigida : desenha || p.falta > (this.pouso ? Math.max(longo, this.pouso.resta) + SEGUE_M : longo));
     if (fica) this.noAr(dt, this.d, p);
     else this.pousar(dt, p, longo);
     if (this.voando) this.mostra = alturaNaVista(this.altitude, p.chao, p.medio, this.d);
@@ -404,8 +407,9 @@ export class Voo {
     o.resta = p.falta === null || this.encurtou ? Math.max(0, o.resta - p.vel * dt) : p.falta;
     this.embalo = Math.max(0, this.embalo - (this.d!.rasante.ganha_m_s * dt) / PASSA_NO_POUSO_S);
     this.ritmo = Math.max(Math.min(vel, Math.sqrt(TOCA_VEL ** 2 + 2 * FREIA_CAINDO * Math.max(0, o.resta - TOCA_M))), vel - 2 * GANHA * dt);
-    const toca = (o.resta < CHEGANDO_M || p.vel < PARADA) && p.pousa();
-    this.cair(dt, this.d!, p.relevo(), toca);
+    // Em cima da copa ela ainda não desce: a árvore não entra no que `pousa` vê.
+    const relevo = p.relevo(), toca = (o.resta < CHEGANDO_M || p.vel < PARADA) && relevo.topo <= p.chao + this.d!.cruza_m[0] && p.pousa();
+    this.cair(dt, this.d!, relevo, toca);
     if (toca && this.acima < TOCOU_M) this.tocou();
   }
 
