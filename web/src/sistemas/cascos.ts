@@ -4,7 +4,8 @@ import { criarChaoVisto } from '../chao_visto';
 import { VOLUME } from '../pegadas_lama';
 import { misturarRgb } from '../sim/cor';
 import { coresDoChao, type LugarDoChao } from '../sim/cor_do_chao';
-import { Cascos, chaoDoCasco, pisadasDe, type Apoio, type ChaoDoCasco, type JeitoDePisar, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
+import { Cascos, chaoDoCasco, pisadasDe, type ChaoDoCasco, type DadosDoCasco, type Deslize, type JeitoDePisar, type LugarDoCasco, type SobOCasco } from '../sim/cascos';
+import { PX_CELULA as PX } from '../streaming_comum';
 import { pedraSoltaEm } from '../sim/mapa/chao_pedras';
 import type { FaceDosCascos, Jogo, Quadro, Sistema, VistaDela } from './tipos';
 
@@ -18,6 +19,8 @@ const LAMA_ABERTA = 0.4;
 const SOB_NEVE = 0.25, SOB_AGUA_M = 0.04;
 /** O sulco só cresce quando a pata andou isto (m): o chão não se lê a cada quadro. */
 const RISCA_A_CADA_M = 0.05;
+/** O chão mudou mais que isto (m) embaixo da marca: ela se foi com ele. */
+const CHAO_MUDOU_M = 0.1;
 /** Sem aviso por tanto tempo (s), a pata soltou. */
 const SOLTA_S = 0.1;
 /** Largada a corrida, a freada ainda crava os cascos acima disto (0 a 1). */
@@ -27,8 +30,8 @@ const LAMA_ALTA_M = (VOLUME as { lama_altura?: number }).lama_altura ?? 0;
 export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte' | 'fogo' | 'tempo' | 'criatura' | 'clima' | 'palco'>) {
   const marcas = new Cascos(), { ler, capimDeAgora } = criarChaoVisto(jogo);
   let desenho: CascosView | null = null, pisou = 0;
-  /** As patas que avisaram desde o último quadro, e onde cada travada foi lida por último. */
-  let apoios: Apoio[] = [];
+  /** As patas que avisaram desde o último quadro, de quem é o sulco, e onde cada uma foi lida por último. */
+  let deslizes: Deslize[] = [], dono: DadosDoCasco | undefined;
   const lida = new Map<number, { x: number; z: number; sem: number }>();
 
   const sob = (l: LugarDoChao, x: number, z: number): SobOCasco => ({ lama: l.lama, laje: l.laje, rocha: l.rocha, solta: l.laje ? 0 : pedraSoltaEm(x, z, jogo.janela.mapa.semente, jogo.chao.leito), areia: l.areia, capim: l.capim });
@@ -51,11 +54,11 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
       x, z, y: y + LAMA_ALTA_M * l.lama, sobe: [(meio[1] - meio[0]) / (2 * e), (meio[3] - meio[2]) / (2 * e)], cor: misturarRgb(duas[0], duas[1], 0.5),
     } };
   }
-  function pisar({ x, z, rumo }: Pick<Apoio, 'x' | 'z' | 'rumo'>, jeito: JeitoDePisar, forca = 1): void {
+  function pisar(x: number, z: number, rumo: number, jeito: JeitoDePisar): void {
     const { casco, kg = 0 } = jogo.criatura.medidas(), em = casco && lugar(x, z);
-    if (casco && em) marcas.marcar(casco, kg, em.qual, jeito, { ...em.onde, rumo }, forca);
+    if (casco && em) marcas.marcar(casco, kg, em.qual, jeito, { ...em.onde, rumo });
   }
-  function riscar({ pata, x, z, forca }: Apoio): void {
+  function riscar({ pata, x, z, forca }: Deslize): void {
     const { casco, kg = 0 } = jogo.criatura.medidas(), la = lida.get(pata);
     if (la) la.sem = 0;
     if (!casco || (la && Math.hypot(x - la.x, z - la.z) < RISCA_A_CADA_M)) return;
@@ -65,20 +68,35 @@ export function criarCascos(jogo: Pick<Jogo, 'chao' | 'janela' | 'cena' | 'corte
     else marcas.soltar(pata);
   }
 
+  function largarTodas(): void {
+    for (const pata of lida.keys()) marcas.soltar(pata);
+    lida.clear();
+  }
+  /** A cratera, ou a laje que mudou, leva as marcas de lá. */
+  function chaoNovo(): void {
+    const { chao } = jogo;
+    marcas.peneirar(({ x, z, y }) => !chao.dentro(x, z) || Math.abs(chao.comLaje(x, z) - y) < CHAO_MUDOU_M + LAMA_ALTA_M);
+  }
+
   return {
-    // As marcas ficam em metros de mundo; o chão que mudou embaixo delas as leva só quando é refeito inteiro.
-    mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'relê a cada uso', queimada: 'relê a cada uso', copas: 'não o afeta', lajes: 'relê a cada uso' },
+    // As marcas ficam em metros de mundo, na altura do chão em que nasceram.
+    mudou: { janela: 'relê a cada uso', salto: largarTodas, relevo: chaoNovo, queimada: 'relê a cada uso', copas: 'não o afeta', lajes: chaoNovo },
     aquecer(): void {
       desenho ??= new CascosView(jogo.palco, marcas.max, jogo.cena.nuvens);
     },
-    apoiar(a: Apoio): void { apoios.push(a); },
-    passo({ dt, calendario }: Quadro, { corpo, pousos }: VistaDela): void {
-      for (const a of apoios) if (a.travada) riscar(a); else pisar(a, 'corre', a.forca);
+    deslizar(d: Deslize): void { deslizes.push(d); },
+    passo({ dt, calendario }: Quadro, { corpo, ponto, pousos }: VistaDela): void {
+      const { casco } = jogo.criatura.medidas();
+      if (casco !== dono) largarTodas();
+      dono = casco;
+      for (const d of deslizes) riscar(d);
       for (const [pata, la] of lida) if ((la.sem += dt) > SOLTA_S) { lida.delete(pata); marcas.soltar(pata); }
-      apoios = [];
-      if (pousos.length && !lida.size && jogo.criatura.medidas().casco) {
+      deslizes = [];
+      if (pousos.length && !lida.size && casco) {
         const jeito = corpo.forca.postura()?.qual === 'empurra' ? 'empurra' : corpo.correndo() || (corpo.peso?.freia ?? 0) > FREANDO ? 'corre' : 'anda';
-        for (const p of pousos) pisar(p, jeito);
+        // O pouso conta do passo já dado; a pata se vê onde o corpo é desenhado, um pouco atrás.
+        const atrasX = (ponto.x - corpo.pos.x) / PX, atrasZ = (ponto.y - corpo.pos.y) / PX;
+        for (const { x, z, rumo } of pousos) pisar(x + atrasX, z + atrasZ, rumo, jeito);
       }
       marcas.passo(calendario, jogo.clima.chuva);
       desenho?.ver(marcas.lista, marcas.versao);

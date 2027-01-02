@@ -52,7 +52,7 @@ import type { Estalo } from '../sim/terra_solta_mov';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Vec2 } from '../sim/vec';
-import type { Apoio, Casco, ChaoDoCasco, SobOCasco } from '../sim/cascos';
+import type { Casco, ChaoDoCasco, Deslize, SobOCasco } from '../sim/cascos';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 
 // ------------------------------------------------------------------ o quadro
@@ -481,10 +481,10 @@ export interface FaceDaTerraSolta {
 }
 export interface FaceDosCascos {
   /**
-   * Uma pata no chão, avisada antes do `passo` dos cascos. Travada, avise a cada quadro: o sulco cresce até ela e se fecha
-   * 0,1 s depois do último aviso. Enquanto houver travada, os pousos da marcha não deixam buraco.
+   * Uma pata desliza, sem rolar: avise a cada quadro, antes do `passo` dos cascos. O sulco cresce até ela e se fecha 0,1 s
+   * depois do último aviso; enquanto isso, os pousos da marcha não deixam buraco.
    */
-  apoiar(a: Apoio): void;
+  deslizar(d: Deslize): void;
   readonly testes: { /** As marcas no chão agora, da mais velha à mais nova. */ vivas(): readonly Casco[]; /** Que chão o casco encontra ali (m); `null` na água. */ chao(x: number, z: number): ChaoDoCasco | null; /** O que há sob o casco ali. */ sob(x: number, z: number): SobOCasco | null };
 }
 export interface FaceDaFauna {

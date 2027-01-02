@@ -3155,7 +3155,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // R22: quanta poeira, quantos anéis do pulo, folhas e lâminas de grama no ar agora.
     noAr: jogo.noAr.quantos,
     camuflagem: jogo.camuflagem,
-    cascos: { ...jogo.cascos.testes, apoiar: jogo.cascos.apoiar },
+    cascos: { ...jogo.cascos.testes, deslizar: jogo.cascos.deslizar },
     bichos: () => microfauna?.sim,
     // MA3b: pedras soltas no chão, as que ainda rolam e os deslizamentos até agora.
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),

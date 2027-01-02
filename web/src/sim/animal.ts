@@ -52,7 +52,7 @@ export interface Medidas {
   readonly empurra?: DadosDoEmpurrao;
   /** Parado, os dois toques firmam as patas por este tempo: nada o tira do lugar. */
   readonly firma?: { readonly dura_s: number };
-  /** A pata que abre buraco no chão, correndo e empurrando (`cascos.ts`). */
+  /** A pata que abre buraco no chão (`cascos.ts`). */
   readonly casco?: DadosDoCasco;
   /** Anda por cima do que é mais baixo que `contato.passaPorCima`, em vez de o atravessar. */
   readonly sobe_no_baixo?: boolean;

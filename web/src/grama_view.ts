@@ -2305,15 +2305,13 @@ export function criarSistemaGrama(
     const x0 = Math.min(...aqui.map((p) => p.x)) - 0.01, x1 = Math.max(...aqui.map((p) => p.x)) + 0.01;
     for (const { instanceMatrix: m } of malhas) {
       const a = m.array;
-      let mudou = false;
       for (let i = 0; i < a.length; i += 16) {
         if (a[i + 12] < x0 || a[i + 12] > x1 || !aqui.some((p) => Math.abs(p.x - a[i + 12]) + Math.abs(p.z - a[i + 14]) < 1e-3)) continue;
         a.fill(0, i, i + 12);
-        mudou = true;
+        // Só o trecho: o capim pisado também sobe os dele, e quem limpasse a lista do outro o deixaria velho na tela.
+        m.addUpdateRange(i, 12);
+        m.needsUpdate = true;
       }
-      if (!mudou) continue;
-      m.clearUpdateRanges();
-      m.needsUpdate = true;
     }
   }
 

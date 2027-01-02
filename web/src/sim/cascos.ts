@@ -1,16 +1,16 @@
 /**
- * OS CASCOS NO CHÃO (docs/guias/peso.md#cascos-no-chão): correndo ou empurrando, o pesado deixa um buraco do tamanho da pata em
- * cada pisada; a pata travada que desliza risca um sulco. A fundura sai do peso sobre a área da pata e do chão; some com o tempo, e mais depressa na chuva. Em metros.
+ * OS CASCOS NO CHÃO (docs/guias/peso.md#cascos-no-chão): o pesado deixa um buraco do tamanho da pata em
+ * cada pisada; a que desliza risca um sulco. A fundura sai do peso sobre a área da pata e do chão; some com o tempo, e mais depressa na chuva. Em metros.
  */
 import dados from '../../../dados/cascos.json';
 import type { Rgb } from './cor';
-import { clamp01 } from './rng';
+import { clamp, clamp01 } from './rng';
 
 export type ChaoDoCasco = keyof typeof dados.chao;
 /** A pata de quem afunda o chão (`casco`, em corpos.json), em metros; o peso é o `kg` do animal. */
 export interface DadosDoCasco { readonly largo_m: number; readonly longo_m: number }
-/** Uma pata no chão agora. `travada`: escorrega cravada, e risca; senão, pousou ali, e deixa um buraco. */
-export interface Apoio { /** Sempre o mesmo número para a mesma pata. */ readonly pata: number; /** Metros de mundo. */ readonly x: number; readonly z: number; /** Para onde a pata aponta; no sulco, quem manda é o caminho dela. */ readonly rumo: number; /** Quanto ela carrega, de 0 a 1. */ readonly forca: number; readonly travada: boolean }
+/** Uma pata que desliza no chão agora. */
+export interface Deslize { /** Sempre o mesmo número para a mesma pata. */ readonly pata: number; /** Onde ela está: metros de mundo. */ readonly x: number; readonly z: number; /** Quanto ela carrega, de 0 a 1. */ readonly forca: number }
 /** Como ele vinha quando pisou. */
 export type JeitoDePisar = keyof typeof dados.jeitos;
 /** O que há sob a pata, de 0 a 1. */
@@ -26,7 +26,7 @@ export interface Casco {
   readonly fundo: number; readonly borda: number; readonly escuro: number;
   /** Quanto a terra mexida cobre a cor do chão. */
   readonly cobre: number;
-  /** A de quem anda: é a primeira a dar lugar a outra. */
+  /** A de quem anda: conta à parte, para não tomar o lugar das fundas. */
   readonly leve: boolean;
   /** É um sulco: `longo` vai do meio da pata onde travou ao meio dela onde está, e `x`, `z` é o meio dele. */
   readonly sulco?: { /** A fundura no fim, em partes da do começo, e a cor de lá. */ readonly fim: number; readonly cor: Readonly<Rgb>; /** A ponta é a da pata, e não a emenda com outro trecho. */ readonly comeca: boolean; readonly termina: boolean };
@@ -66,61 +66,69 @@ export function fundura(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, jeito: J
 export type LugarDoCasco = Pick<Casco, 'x' | 'y' | 'z' | 'sobe' | 'cor'>;
 type Trecho = { -readonly [k in keyof Casco]: Casco[k] } & { sulco: { fim: number; cor: Readonly<Rgb>; comeca: boolean; termina: boolean } };
 /** O sulco de uma pata: `de` onde começou, `ate` a ponta a que chegou. */
-interface Aberto { m: Trecho; readonly chao: ChaoDoCasco; readonly de: LugarDoCasco; ate: LugarDoCasco; /** Quanto já deslizou (m) desde que travou. */ anda: number; readonly cheio: number; /** A pata tornou a ele: passar um pouco da ponta ainda não o faz crescer. */ volta: boolean }
-/** Este ponto já está riscado por ele? */
-function dentro({ m, de, ate, volta }: Aberto, { x, z }: LugarDoCasco): boolean {
-  const dx = ate.x - de.x, dz = ate.z - de.z, l = Math.hypot(dx, dz), c = l ? dx / l : 1, s = l ? dz / l : 0, ao = (x - de.x) * c + (z - de.z) * s, lado = Math.abs((z - de.z) * c - (x - de.x) * s), folga = m.largo / 2;
-  // Recuando ou no meio dele; passar da ponta é crescer.
-  return l > folga && lado < folga && ao > -folga && ao < l + (volta ? folga : 0);
+interface Aberto { m: Trecho; readonly chao: ChaoDoCasco; readonly de: LugarDoCasco; ate: LugarDoCasco; /** Quanto já deslizou (m) desde que travou. */ anda: number; readonly cheio: number; /** A pata tornou a ele, em vez de o estar abrindo. */ volta: boolean }
+/** Este ponto já está riscado por ele? No que a pata abre agora, passar da ponta é crescer; naquele a que ela tornou, ainda não. */
+function riscado({ m, de, ate, volta }: Aberto, { x, z }: LugarDoCasco): boolean {
+  const dx = ate.x - de.x, dz = ate.z - de.z, l = Math.hypot(dx, dz), c = l ? dx / l : 1, s = l ? dz / l : 0, ao = (x - de.x) * c + (z - de.z) * s, lado = (z - de.z) * c - (x - de.x) * s, folga = m.largo / 2;
+  return (volta || (l > folga && ao < l)) && Math.hypot(ao - clamp(ao, 0, l), lado) < folga;
 }
 /** O trecho se fecha e outro continua quando o caminho entorta mais que isto (m). */
 const ENTORTA_M = 0.03;
+/** Mais longe que isto (m) num passo, a pata não deslizou: apareceu lá. */
+const SALTA_M = 1;
+/** Os sulcos de cada pata a que ela pode tornar. */
+const LEMBRA = 12;
 
 export class Cascos {
   private readonly vivas: Casco[] = [];
   private readonly abertos = new Map<number, Aberto>();
-  /** O último de cada pata: quem derrapa no lugar torna a passar nele. */
-  private readonly ultimos = new Map<number, Aberto>();
+  /** Os de cada pata, do mais novo ao mais velho: quem derrapa no lugar torna a passar neles. */
+  private readonly feitos = new Map<number, readonly Aberto[]>();
   private proximo = 0;
   /** Sobe a cada marca que entra ou sai, ou que desbotou o bastante para se ver. */
   versao = 0;
   private desbotou = 0;
-  constructor(readonly max = dados.max) {}
+  constructor(private readonly fundas = dados.max, private readonly leves = dados.leves) {}
+  /** Quantas há, no máximo. */
+  get max(): number { return this.fundas + this.leves; }
   /** Da mais velha à mais nova. */
   get lista(): readonly Casco[] { return this.vivas; }
 
-  marcar(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, jeito: JeitoDePisar, onde: LugarDoCasco & Pick<Casco, 'rumo'>, carga = 1): void {
+  marcar(c: DadosDoCasco, kg: number, chao: ChaoDoCasco, jeito: JeitoDePisar, onde: LugarDoCasco & Pick<Casco, 'rumo'>): void {
     const { escuro, cobre, dura_h } = dados.chao[chao];
-    const f = fundura(c, kg, chao, jeito);
-    this.entrar({ ...onde, fundo: f.fundo * carga, borda: f.borda * carga, escuro, cobre: cobre * dados.jeitos[jeito].cobre, largo: c.largo_m, longo: c.longo_m, leve: jeito === 'anda', meiaVidaH: dura_h * dados.jeitos[jeito].dura, id: this.proximo++, forca: 1 });
+    this.entrar({ ...onde, ...fundura(c, kg, chao, jeito), escuro, cobre: cobre * dados.jeitos[jeito].cobre, largo: c.largo_m, longo: c.longo_m, leve: jeito === 'anda', meiaVidaH: dura_h * dados.jeitos[jeito].dura, id: this.proximo++, forca: 1 });
   }
   private entrar(m: Casco): void {
-    if (this.vivas.length >= this.max) this.vivas.splice(this.quemSai(m.leve), 1);
+    const destas = this.vivas.filter((o) => o.leve === m.leve);
+    if (destas.length >= (m.leve ? this.leves : this.fundas)) this.vivas.splice(this.vivas.indexOf(destas[0]), 1);
     this.vivas.push(m);
     this.versao++;
   }
-  /** Sai a leve mais velha; só se são poucas, e a que entra também é leve, a mais velha das outras. */
-  private quemSai(entraLeve: boolean): number {
-    const leves = this.vivas.reduce((n, m) => n + +m.leve, 0);
-    return Math.max(0, this.vivas.findIndex((m) => m.leve === (leves > 0 && (!entraLeve || leves >= dados.leves))));
+  /** Saem as que não `ficam`. */
+  peneirar(ficam: (m: Casco) => boolean): void {
+    const n = this.vivas.length;
+    this.vivas.splice(0, n, ...this.vivas.filter(ficam));
+    if (this.vivas.length < n) this.versao++;
   }
 
-  /** A `pata` travada está `em`: abre o sulco dela, ou o leva até ali. `forca`: quanto ela carrega (0 a 1). Em `chao` nulo, fecha. */
+  /** A `pata` que desliza está `em`: abre o sulco dela, ou o leva até ali. `forca`: quanto ela carrega (0 a 1). Em `chao` nulo, fecha. */
   deslizar(c: DadosDoCasco, kg: number, pata: number, chao: ChaoDoCasco | null, forca: number, em: LugarDoCasco): void {
     if (!chao) return this.soltar(pata);
-    const aberto = this.abertos.get(pata), a = aberto ?? this.ultimos.get(pata);
-    if (a && !aberto) a.volta = true;
-    if (a && chao === a.chao && this.vivas.includes(a.m) && dentro(a, em)) {
-      if (a.m.forca < 0.98) this.versao++;
-      a.m.forca = 1;
-      this.abertos.set(pata, a);
+    const vale = (o: Aberto | undefined): o is Aberto => !!o && this.vivas.includes(o.m), aberto = this.abertos.get(pata), a = vale(aberto) ? aberto : null;
+    const ja = a && riscado(a, em) && a.chao === chao ? a : !a || a.volta ? (this.feitos.get(pata) ?? []).find((o) => vale(o) && o.chao === chao && riscado(Object.assign(o, { volta: true }), em)) : null;
+    if (ja) {
+      if (ja.m.forca < 0.98) this.versao++;
+      ja.m.forca = 1;
+      this.abertos.set(pata, ja);
       return;
     }
-    if (!aberto || !a) return this.abrir(c, kg, pata, chao, forca, em, em, 0);
+    if (!a) return this.abrir(c, kg, pata, chao, forca, em, em, 0);
     const dx = em.x - a.ate.x, dz = em.z - a.ate.z, passo = Math.hypot(dx, dz);
     if (passo < 0.01) return;
-    const tx = em.x - a.de.x, tz = em.z - a.de.z, longo = Math.hypot(tx, tz), torto = Math.abs((a.ate.x - a.de.x) * tz - (a.ate.z - a.de.z) * tx) / (longo || 1);
-    if (chao !== a.chao || longo > dados.sulco.trecho_m || torto > ENTORTA_M) {
+    const tx = em.x - a.de.x, tz = em.z - a.de.z, longo = Math.hypot(tx, tz), torto = Math.abs((a.ate.x - a.de.x) * tz - (a.ate.z - a.de.z) * tx) / (longo || 1), muda = chao !== a.chao || torto > ENTORTA_M;
+    // Saiu de lado de um a que tinha tornado, ou apareceu longe: é outro, e não a continuação.
+    if (passo > SALTA_M || (a.volta && muda)) return this.abrir(c, kg, pata, chao, forca, em, em, 0);
+    if (muda || longo > dados.sulco.trecho_m) {
       a.m.sulco.termina = false;
       return this.abrir(c, kg, pata, chao, forca, a.ate, em, a.anda);
     }
@@ -128,8 +136,6 @@ export class Cascos {
   }
   /** A pata soltou: o sulco fica como está. */
   soltar(pata: number): void { this.abertos.delete(pata); }
-  /** As patas que riscam agora. */
-  get travadas(): readonly number[] { return [...this.abertos.keys()]; }
 
   private abrir(c: DadosDoCasco, kg: number, pata: number, chao: ChaoDoCasco, forca: number, de: LugarDoCasco, em: LugarDoCasco, anda: number): void {
     const { escuro, cobre, dura_h } = dados.chao[chao], f = fundura(c, kg, chao, 'corre'), k = dados.sulco.fundo * dados.sulco.chao[chao];
@@ -139,7 +145,7 @@ export class Cascos {
     };
     const a: Aberto = { m, chao, de, ate: de, anda, cheio: f.fundo * k, volta: false };
     this.abertos.set(pata, a);
-    this.ultimos.set(pata, a);
+    this.feitos.set(pata, [a, ...(this.feitos.get(pata) ?? [])].slice(0, LEMBRA));
     this.entrar(m);
     if (em !== de) this.levar(a, forca, em, Math.hypot(em.x - de.x, em.z - de.z));
   }

@@ -6,6 +6,7 @@ import { CascosView } from '../src/cascos_view';
 import { GramaPisada } from '../src/grama_pisada';
 import { medidasDe } from '../src/sim/animal';
 import { LADO_CASCO, atlasDoCasco } from '../src/sim/casco_relevo';
+import { Rng } from '../src/sim/rng';
 import { Cascos, chaoDoCasco, fundoDoSulco, fundura, pisadasDe, type JeitoDePisar, type SobOCasco } from '../src/sim/cascos';
 
 const { casco, kg } = medidasDe('bisao'), bisao = casco!, peso = kg!;
@@ -41,15 +42,11 @@ describe('a vida da marca', () => {
     for (let i = 0; i < 9; i++) c.marcar(bisao, peso, 'terra', 'corre', { ...onde, x: i });
     expect(c.lista.map((m) => m.x)).toEqual([5, 6, 7, 8]);
   });
-  it('a de quem anda dá lugar primeiro, e a caminhada longa não apaga as fundas', () => {
+  it('a de quem anda conta à parte: a caminhada longa não apaga as fundas, nem elas a apagam', () => {
     const c = new Cascos(), pisa = (jeito: JeitoDePisar, vezes: number): void => { for (let i = 0; i < vezes; i++) c.marcar(bisao, peso, 'terra', jeito, onde); }, leves = (): number => c.lista.filter((m) => m.leve).length;
-    pisa('corre', dados.max);
-    pisa('anda', 1000);
-    expect(c.lista).toHaveLength(dados.max);
-    expect(leves()).toBe(dados.leves);
-    expect(c.lista.at(-1)!.leve).toBe(true);
-    pisa('corre', dados.leves);
-    expect(leves()).toBe(0);
+    for (const jeito of ['corre', 'anda', 'empurra'] as const) pisa(jeito, 1000);
+    expect([c.lista.length, leves()]).toEqual([c.max, dados.leves]);
+    expect(c.max).toBe(dados.max + dados.leves);
   });
   it('a de quem anda some antes', () => {
     const c = new Cascos();
@@ -109,9 +106,8 @@ describe('o sulco da pata travada', () => {
     expect(c.lista).toHaveLength(2);
     c.soltar(0);
     c.deslizar(bisao, peso, 1, null, 1, em(0.6));
-    expect(c.travadas).toEqual([]);
-    desliza(c, 0.3, 0, 1);
-    expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.5, 0.3]);
+    for (const pata of [0, 1]) desliza(c, 0.3, pata, pata + 1);
+    expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.5, 0.3, 0.3]);
   });
   it('na ladeira, ele se deita nela', () => {
     for (const rumo of [0, 0.7, 2.4, -1.9]) {
@@ -135,8 +131,30 @@ describe('o sulco da pata travada', () => {
     for (let x = 3; x <= 3.4; x += 0.05) c.deslizar(bisao, peso, 0, 'terra', 1, em(-x));
     expect(c.lista.at(-1)!.x).toBeCloseTo(-3.2, 1);
   });
+  it.each([1, 7, 42, 314])('no lugar, também em arco, curto ou de um chão a outro, as marcas não empilham; semente %i', (semente) => {
+    const r = new Rng(semente), arco = r.range(0.05, 0.14), divisa = r.range(0.1, 0.3);
+    for (const [longo, curva, chaos] of [[0.4, arco, ['terra', 'terra']], [0.4, 0, ['terra', 'grama']], [0.4, arco, ['lama', 'terra']], [0.05, 0, ['terra', 'terra']]] as const) {
+      const c = new Cascos(), golpe = (): void => {
+        const fora = r.range(-0.04, 0.04);
+        for (let t = 0; t <= 1.001; t += 0.1) c.deslizar(bisao, peso, 0, chaos[+(longo * t > divisa)], 1, em(longo * t + fora, curva * 4 * t * (1 - t) + fora / 2));
+        c.soltar(0);
+      };
+      for (let k = 0; k < 20; k++) golpe();
+      const n = c.lista.length;
+      for (let k = 0; k < 200; k++) golpe();
+      expect(n).toBeLessThan(10);
+      expect(c.lista.length - n).toBeLessThan(4);
+    }
+  });
+  it('a pata que aparece longe abre outro, em vez de riscar o caminho todo', () => {
+    const c = new Cascos();
+    desliza(c, 0.5);
+    c.deslizar(bisao, peso, 0, 'lama', 1, em(60));
+    c.deslizar(bisao, peso, 0, 'lama', 1, em(60.3));
+    expect(c.lista.map((m) => +m.longo.toFixed(2))).toEqual([0.5, 0.3]);
+  });
   it('conta no mesmo limite dos buracos', () => {
-    const c = new Cascos(3);
+    const c = new Cascos(3, 0);
     desliza(c, 30);
     expect(c.lista).toHaveLength(3);
   });

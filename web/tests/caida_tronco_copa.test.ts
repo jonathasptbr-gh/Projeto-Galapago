@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
 import {
@@ -296,10 +297,18 @@ describe('a touceira com grama do jogo e a cova', () => {
     const sumidos = (): number => lotes.reduce((n, { lote }) => n + [lote.matrizesTufos, lote.matrizesCartoes].reduce((s, m) => { let k = 0; for (let i = 0; i < m.length; i += 16) k += +(m[i + 5] === 0 && m[i] === 0); return s + k; }, 0), 0);
     // Metade dos chunks já está na tela quando ele sai; a outra chega depois.
     const meio = lotes.length >> 1;
-    for (const l of lotes.slice(0, meio)) grama.malhas(l.lote, l.em);
+    const malhas: THREE.InstancedMesh[] = [];
+    for (const l of lotes.slice(0, meio)) grama.malhas(l.lote, l.em).grupo.traverse((o) => { if (o instanceof THREE.InstancedMesh) malhas.push(o); });
+    const naTela = malhas.map(({ instanceMatrix: m }) => ({ m, gpu: Float32Array.from(m.array) }));
     expect(sumidos()).toBe(0);
     const pes = troncos.flatMap(pesDaTouceira), cs = new Set(lotes.map((l) => l.em.join()));
     grama.arrancar(pes);
+    // No mesmo quadro um casco pisa ali: o que sobe para a GPU leva os dois.
+    grama.pisar(pes.map(({ x, z }, id) => ({ id, x: x + 0.1, z, rumo: 0, longo: 0.11, largo: 0.1, forca: 1 })));
+    for (const { m, gpu } of naTela) {
+      for (const { start, count } of m.updateRanges) gpu.set(m.array.subarray(start, start + count), start);
+      expect(gpu).toEqual(Float32Array.from(m.array));
+    }
     for (const l of lotes.slice(meio)) grama.malhas(l.lote, l.em);
     const daqui = pes.filter((p) => cs.has([p.x, p.z].map((v) => Math.floor(v / TAMANHO_CHUNK) * TAMANHO_CHUNK).join())).length;
     expect(daqui).toBeGreaterThan(0);

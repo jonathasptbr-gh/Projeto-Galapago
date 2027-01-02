@@ -1,5 +1,5 @@
 {
-  "_leia": "Os buracos que o casco do animal pesado deixa no chão (docs/guias/peso.md#cascos-no-chão). Na pedra e na rocha, nenhum. Por chão: `fundo_m` e `borda_m`, a fundura e a terra levantada em volta (m) do casco que pesa `base_kg_m2` no chão, correndo; `escuro`, quanto o fundo escurece (0 a 1); `cobre`, quanto a terra mexida tapa a cor do chão (0 a 1); `dura_h`, em quantas horas de jogo a marca cai à metade no seco. `jeitos`: andando, correndo e empurrando, a fundura, a terra mexida e o tempo no chão em partes dos da corrida. `sulco`: o risco da pata que desliza travada: a fundura em partes da do buraco (`fundo`, vezes a de cada `chao`), que cai até `fim` conforme ele desliza (`larga_m`), em trechos de até `trecho_m`. `chuva`: quantas vezes mais depressa a marca some na chuva cheia. `max`: quantas cabem, e `leves`, quantas das de quem anda ficam quando não cabe mais: passou disso, sai a leve mais velha.",
+  "_leia": "Os buracos que o casco do animal pesado deixa no chão (docs/guias/peso.md#cascos-no-chão). Na pedra e na rocha, nenhum. Por chão: `fundo_m` e `borda_m`, a fundura e a terra levantada em volta (m) do casco que pesa `base_kg_m2` no chão, correndo; `escuro`, quanto o fundo escurece (0 a 1); `cobre`, quanto a terra mexida tapa a cor do chão (0 a 1); `dura_h`, em quantas horas de jogo a marca cai à metade no seco. `jeitos`: andando, correndo e empurrando, a fundura, a terra mexida e o tempo no chão em partes dos da corrida. `sulco`: o risco da pata que desliza: a fundura em partes da do buraco (`fundo`, vezes a de cada `chao`), que cai até `fim` conforme ele desliza (`larga_m`), em trechos de até `trecho_m`. `chuva`: quantas vezes mais depressa a marca some na chuva cheia. `max`: quantas cabem, e `leves`, quantas das de quem anda, à parte; passou, sai a mais velha delas.",
   "base_kg_m2": 16000,
   "chao": {
     "lama": { "fundo_m": 0.085, "borda_m": 0.035, "escuro": 0.15, "cobre": 1, "dura_h": 10 },
@@ -12,5 +12,5 @@
   "chuva": 9,
   "some_abaixo": 0.06,
   "max": 128,
-  "leves": 40
+  "leves": 64
 }
