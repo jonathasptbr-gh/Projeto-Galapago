@@ -2724,14 +2724,15 @@ function linhasDoCentral(): Restos {
       // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
       // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
       batida({ corpo: c, eventos }) {
-        const batidaArvore = eventos.includes('esbarrao:arvore') ? c.esbarraoEm : null;
-        if (!batidaArvore) return null;
-        const arvore = jogo.chao.cena(batidaArvore.arvore);
-        jogo.vento.bater(jogo.chao.cena(batidaArvore.de), arvore);
+        const naArvore = eventos.includes('esbarrao:arvore'), parou = naArvore || eventos.includes('esbarrao:pedra');
+        if (!parou && !eventos.includes('derruba:arvore')) return null;
         jogo.camera.chacoalhar();
         // B71: o traço em curso acaba na batida; senão o `caminho.passo` deste
         // mesmo quadro refaria a rota. O dedo só volta a valer num toque novo.
-        if (jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();
+        if (parou && jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();
+        if (!naArvore || !c.esbarraoEm) return null;
+        const arvore = jogo.chao.cena(c.esbarraoEm.arvore);
+        jogo.vento.bater(jogo.chao.cena(c.esbarraoEm.de), arvore, jogo.criatura.medidas().empurra?.abala);
         return arvore;
       },
       folhagem({ dt, calendario }, et) {

@@ -65,6 +65,8 @@ const PARTE: NoVoo = { f: RETOMA, bate: 0.6, recolhe: 0, flecha: 0, rente: 0, fr
 /** A parte da volta em que `f` está (0 a 1). */
 const volta = (f: number): number => f - Math.floor(f);
 const _p = new THREE.Vector3();
+/** A testa acompanha o chão da frente em torno deste tempo (s), e sobe e desce até isto (m do molde). */
+const TESTA_S = 0.06, TESTA_SOBE = 0.2, TESTA_DESCE = 0.45;
 const naMarcha = (n: Nome): n is Andar => n === 'andar' || n === 'correr';
 
 export class AtorDeForma implements Ator {
@@ -120,7 +122,7 @@ export class AtorDeForma implements Ator {
 
   /** De asa aberta, a envergadura. */
   comprimento(): number { return this.largo; }
-  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, emLinha: 0, firmes: 1, degraus: [], agora: this.forma.pose('parado', 0, {}) }); }
+  recomecar(): void { Object.assign(this, { nome: 'parado', fase: 0, troca: 1, semMarca: 0, embalado: false, baixo: 0, emLinha: 0, firmes: 1, degraus: [], agora: this.forma.pose('parado', 0, {}) }); }
   boca(saida: THREE.Vector3): boolean {
     const { boca } = this.forma;
     if (!boca) return false;
@@ -162,8 +164,10 @@ export class AtorDeForma implements Ator {
     const pose = nome === 'voar' ? forma.voo!(this.ar) : forma.pose(nome, this.fase, { marcha, alvo: this.alvo, rema: dados.remo && Math.min(1, m.vel / dados.remo.forte_m_s) });
     this.agora = misturarPoses(this.de, marcha && m.impulso && forma.impulso ? forma.impulso(pose, m.impulso) : pose, this.troca);
     this.posta = this.noChaoDelas(m);
-    const golpe = m.corpo.golpes.pose;
-    if (golpe && forma.golpe) this.posta = forma.golpe(this.posta, golpe.qual, golpe.quanto);
+    const golpe = m.corpo.golpes.pose, postura = forma.postura && m.corpo.forca.postura();
+    this.baixo += ((golpe || postura ? this.baixoNaTesta(m) : 0) - this.baixo) * (1 - Math.exp(-m.dt / TESTA_S));
+    if (postura) this.posta = forma.postura!(this.posta, postura.qual, postura.quanto, this.baixo);
+    if (golpe && forma.golpe) this.posta = forma.golpe(this.posta, golpe.qual, golpe.quanto, golpe.indo, this.baixo);
     this.corpo.aplicar(this.posta);
     this.abrirMato(m);
     if (!m.noChao) return [];
@@ -188,6 +192,16 @@ export class AtorDeForma implements Ator {
       return [pe, { g, d: [lado, d[1] + (degraus[i] ?? 0) * this.firmes, d[2]] }];
     });
     return { ...agora, ...Object.fromEntries(patas) };
+  }
+
+  /** Quanto o chão onde a testa encosta fica abaixo do plano em que o corpo se deita (m do molde). */
+  private baixo = 0;
+  private baixoNaTesta({ chaoEm, nada, ar }: Movimento): number {
+    const { forma: { testa }, recuo, root, dados: { escala } } = this;
+    if (testa === undefined || !chaoEm || nada || ar > 0) return 0;
+    root.updateMatrixWorld(true);
+    const { x, y, z } = root.localToWorld(_p.set(0, 0, testa - recuo));
+    return clamp((y - chaoEm(x, z)) / escala, -TESTA_SOBE, TESTA_DESCE);
   }
 
   private abrirMato({ noChao, em, rumo }: Movimento): void {

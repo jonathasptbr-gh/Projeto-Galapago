@@ -6,6 +6,7 @@ import DADOS from '../../../dados/corpos.json';
 import type { DadosDaCamuflagem } from './camuflagem';
 import type { Limites } from './contato';
 import type { DadosDoDesvio } from './desvio';
+import type { DadosDoEmpurrao } from './empurrao';
 import type { Apoios } from './inclina_corpo';
 import type { DadosDoVoo } from './voo';
 
@@ -40,6 +41,12 @@ export interface Medidas {
   readonly apoios_m?: Apoios;
   /** Correndo, contorna o que vem pela frente (`desvio.ts`); sem ele, bate. */
   readonly desvia?: DadosDoDesvio;
+  /** Empurra o que está solto e, correndo, derruba a árvore pequena e bate no que é grande demais (`corpo_forca.ts`). */
+  readonly empurra?: DadosDoEmpurrao;
+  /** Parado, os dois toques firmam as patas por este tempo: nada o tira do lugar. */
+  readonly firma?: { readonly dura_s: number };
+  /** Anda por cima do que é mais baixo que `contato.passaPorCima`, em vez de o atravessar. */
+  readonly sobe_no_baixo?: boolean;
   /** Passa por baixo do tronco caído. */
   readonly sob_tronco?: boolean;
   /** O que lhe resta da marcha a nado (acima de 1, ele nada mais depressa do que anda); sem ele, o de todos. */

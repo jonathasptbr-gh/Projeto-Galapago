@@ -55,11 +55,14 @@ export interface Queda {
 const CARVAO = 0.43;
 
 /** Um tronco caído como o plano o entrega: a recente na encosta se desenha assentada. */
-export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'> & Partial<Pick<ItemFlora, 'cor'>>;
+export type CaidaDoPlano = ItemCaida & Pick<ItemFlora, 'assenta'> & Partial<Pick<ItemFlora, 'cor'>> & { /** A copa deitada da recente: vai com ela aonde for. */ readonly copa?: ItemFlora };
 
-/** Os troncos caídos de um plano, só com o que a queda lê e a cor, com que o tronco levado se redesenha. */
-export const troncosNoChao = (itens: readonly ItemFlora[]): CaidaDoPlano[] => itens.filter((it) => it.tipo === 'tronco_caido')
-  .map(({ tipo, malha, x, y, z, giro, escala, inclina, assenta, cor }) => ({ tipo, malha, x, y, z, giro, escala, cor, ...(inclina ? { inclina } : {}), ...(assenta ? { assenta } : {}) }));
+/** Os troncos caídos de um plano, só com o que a queda lê, e a cor e a copa, com que o tronco levado se redesenha. */
+export const troncosNoChao = (itens: readonly ItemFlora[]): CaidaDoPlano[] => itens.flatMap(({ tipo, malha, x, y, z, giro, escala, inclina, assenta, cor, caida, copaVista }, i) => {
+  // O plano põe a copa logo depois do tronco dela.
+  const copa = itens[i + 1];
+  return tipo !== 'tronco_caido' ? [] : [{ tipo, malha, x, y, z, giro, escala, cor, ...(inclina ? { inclina } : {}), ...(assenta ? { assenta } : {}), ...(caida === 'recente' ? { caida, copaVista } : {}), ...(copa?.tipo === 'copa_caida' ? { copa } : {}) }];
+});
 
 /** O que há em volta da árvore que cai. */
 export interface EmVolta {
@@ -296,8 +299,21 @@ export const chaveDe = (x: number, z: number): string => cellKey({ x: Math.floor
 export class Cortes {
   private readonly arvores = new Map<string, Golpeada>();
   private readonly mato = new Set<string>();
+  /** As que alguém tirou de onde caíram, até o jogo fechar: aqui delas só resta o toco. */
+  private readonly levadas = new Set<Queda>();
   /** Muda a cada golpe que corta algo. */
   versao = 0;
+
+  /** O tronco que caiu deste lugar foi levado dali. */
+  levar(x: number, z: number): void {
+    const q = this.quedaDe(x, z);
+    if (!q) return;
+    this.levadas.add(q);
+    this.versao++;
+  }
+  foiLevada(q: Queda): boolean {
+    return this.levadas.has(q);
+  }
 
   /** O golpe chega à árvore: devolve a queda, se foi o último que ela aguentava. A que já caiu não muda; golpe sem força ou sem rumo não corta. */
   golpear(a: ArvoreDePe, g: Golpe, emVolta: EmVolta): Queda | null {
@@ -383,7 +399,7 @@ export class Cortes {
   quedasEm(x0: number, z0: number, x1: number, z1: number): Queda[] {
     const out: Queda[] = [];
     for (const { queda: q } of this.arvores.values()) {
-      if (!q) continue;
+      if (!q || this.levadas.has(q)) continue;
       const L = DEITADA.fim * q.escala * Math.cos(q.desce), px = q.x + Math.cos(q.rumo) * L, pz = q.z + Math.sin(q.rumo) * L, m = MEIA_COPA * q.escala;
       if (Math.max(q.x, px) + m >= x0 && Math.min(q.x, px) - m <= x1 && Math.max(q.z, pz) + m >= z0 && Math.min(q.z, pz) - m <= z1) out.push(q);
     }

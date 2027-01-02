@@ -49,8 +49,8 @@ export interface FogoView {
 /** O que o corte tirou (`sistemas/corte`): as células de mundo (`x,z`) de árvore derrubada, de árvore de pé com o tronco entalhado e de mato cortado. */
 export interface CorteNoDesenho { versao: number; derrubadas: ReadonlySet<string>; entalhadas: ReadonlySet<string>; mato: ReadonlySet<string> }
 /** As células de onde saíram os troncos caídos que alguém levou. */
-export interface LevadosNoDesenho { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> }
-const SEM_LEVADOS: LevadosNoDesenho = { versao: 0, celulas: new Map() };
+export interface LevadosNoDesenho { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean>; readonly copas: ReadonlySet<string> }
+const SEM_LEVADOS: LevadosNoDesenho = { versao: 0, celulas: new Map(), copas: new Set() };
 const SEM_CORTE: CorteNoDesenho = { versao: 0, derrubadas: new Set(), entalhadas: new Set(), mato: new Set() };
 
 interface Original {
@@ -68,6 +68,8 @@ interface EstadoCelula {
   rocada?: boolean;
   /** O tronco caído daqui foi levado, e os cogumelos da casca se soltaram. */
   levado?: boolean;
+  /** A copa deitada daqui foi com o tronco dela. */
+  copaLevada?: boolean;
   copa: number;
   arbusto: number;
   queimando: boolean;
@@ -257,6 +259,8 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       tom = e.folhaArbusto?.tom ?? (e.queimando && comFacetada ? 0.4 : 1);
     } else if (tipo === 'tronco_caido') {
       s = e.levado && !doLevado ? 0 : 1;
+    } else if (tipo === 'copa_caida') {
+      s = e.copaLevada && !doLevado ? 0 : 1;
     } else if (e.rocada && (tipo === 'beira' || tipo === 'galho')) {
       s = 0;
     } else if (tipo === 'beira' || tipo === 'galho') {
@@ -385,7 +389,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
       alvo.set(chave, e);
     }
     folhas = agora;
-    const { versao, derrubadas, entalhadas, mato } = corte(), { versao: vLevados, celulas: fora } = levados(), haFogo = alvo.size > 0;
+    const { versao, derrubadas, entalhadas, mato } = corte(), { versao: vLevados, celulas: fora, copas } = levados(), haFogo = alvo.size > 0;
     // Só cortada, a mata passa dias igual: sem fogo nem malha nova, nada a conferir.
     if (!haFogo && !procurar && versao === versaoCorte && vLevados === versaoLevados && (derrubadas.size || entalhadas.size || mato.size || fora.size)) return;
     // O último a voltar ao lugar não deixa célula: a passada que o devolve é esta.
@@ -397,6 +401,7 @@ export function criarFogoView(raiz: THREE.Object3D, corte: () => CorteNoDesenho 
     for (const c of derrubadas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copa: 0, folhaCopa: undefined, derrubada: true });
     // A copa da árvore da mesma célula fica: é só o que dava na casca que se perde.
     for (const [c, saiu] of fora) { const e = alvo.get(c) ?? VIVA; alvo.set(c, saiu ? { ...e, copa: 0, folhaCopa: e.folhaCopa ?? { s: e.copa, tom: 1 }, levado: true } : { ...e, levado: true }); }
+    for (const c of copas) alvo.set(c, { ...(alvo.get(c) ?? VIVA), copaLevada: true });
     queimarFrutos(alvo);
     if (alvo.size) houveFogo = procurar = true;
     if (!procurar) return;

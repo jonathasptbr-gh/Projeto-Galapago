@@ -220,8 +220,8 @@ describe('a ligação no main (o toque de verdade está em e2e/dois_dedos)', () 
   it('a batida balança a árvore e, com o dedo desenhando, encerra o gesto; o sopro do bote e ela derrubam fruto', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const batida = main.slice(main.indexOf('      batida({ corpo: c, eventos }) {'), main.indexOf('      folhagem({ dt, calendario }, et) {'));
-    expect(batida).toContain('if (jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();');
-    expect(batida).toContain('jogo.vento.bater(jogo.chao.cena(batidaArvore.de), arvore);');
+    expect(batida).toContain('if (parou && jogo.caminho.desenhando()) jogo.caminho.gesto()!.cancelar();');
+    expect(batida).toContain('jogo.vento.bater(jogo.chao.cena(c.esbarraoEm.de), arvore, jogo.criatura.medidas().empurra?.abala);');
     expect(main).toMatch(/passo\(\{ dt \}, batida, soprou\) \{\s+if \(soprou\) quedaFrutos\.bote\(soprou\.de, soprou\.ate\);\s+quedaFrutos\.quadro\(dt, batida\);/);
   });
 });

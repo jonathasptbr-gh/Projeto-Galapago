@@ -173,7 +173,7 @@ describe('flora cortada', () => {
 
 describe('o tronco levado', () => {
   it.each([['Artístico', true], ['Natural', false]] as const)('no %s, o do mapa some da célula de onde saiu e volta inteiro quando ele volta, sem fogo nem malha nova', (_modo, facetada) => {
-    const cena = new THREE.Scene(), malhas = plantar(cena), fogo = new Fogo(9, 9, [0, 0], 5), levados = { versao: 0, celulas: new Map<string, boolean>() };
+    const cena = new THREE.Scene(), malhas = plantar(cena), fogo = new Fogo(9, 9, [0, 0], 5), levados = { versao: 0, celulas: new Map<string, boolean>(), copas: new Set<string>() };
     for (const m of malhas) m.userData.tipo = 'tronco_caido';
     const view = criarFogoView(cena, undefined, () => levados), antes = malhas.map((m) => [...m.instanceMatrix.array]);
     view.facetada(facetada);

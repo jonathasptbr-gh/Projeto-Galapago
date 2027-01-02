@@ -19,6 +19,7 @@ import { type Vec2, v2 } from '../src/sim/vec';
 import { criarCriatura } from '../src/sistemas/criatura';
 import { criarPegadas } from '../src/sistemas/pegadas';
 import type { Jogo, Quadro, VistaDela } from '../src/sistemas/tipos';
+import { colisoresDe } from '../src/sim/contato';
 import type { WolfActor } from '../src/world';
 import { montarLobo } from '../src/world_gen';
 import { armazenamentoFalso } from './apoio/navegador';
@@ -64,13 +65,15 @@ function montar() {
   const jogo = {
     pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, group: wolf.root.parent, conteudoAtual: null }, alvos: [],
     montanha: { fatorPasso: () => lugar.passo },
+    troncos: { empurrar: (_q: unknown, _de: unknown, ate: unknown) => ate, solto: () => false, versaoDosSoltos: () => 0 }, corte: { tronco: () => null },
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
-      doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
+      leito: () => 0, doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
       neve: () => 0.2, funduraSentida: () => lugar.fundura, lamina: () => lugar.lamina, apoioAlto: () => lugar.ponte,
       lajes: { topo: (x: number, z: number) => lugar.topoEm?.(x, z) ?? lugar.topo, sob: () => lugar.laje },
       local: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, y: janela.origem.y + p.y / PX }),
       cena: (p: Vec2) => ({ x: janela.origem.x + p.x / PX, z: janela.origem.y + p.y / PX }),
+      px: (x: number, z: number) => v2((x - janela.origem.x) * PX, (z - janela.origem.y) * PX),
     },
   };
   const criatura = criarCriatura(jogo as unknown as Jogo);
@@ -142,6 +145,19 @@ describe('dormir e escolher o animal', () => {
     quadros(150);
     expect(Math.abs(alturas(criatura.ator().root)[1] - dePe[1])).toBeLessThan(0.06);
     expect(criatura.noMato()[0]).toBe(abre);
+  });
+
+  it('o bisão sobe na pedra baixa, e a que está no fundo não o tira da água em que nada', () => {
+    const { criatura, janela, lugar, nascer, quadros } = montar(), corpo = nascer(), pe = { ...corpo.pos };
+    criatura.escolher('bisao');
+    colisoresDe(janela.mundo).definir('flora', [{ tipo: 'pedra', a: pe, b: pe, raio: 0.6 * PX, altura: 0.4 }]);
+    quadros(60);
+    expect(criatura.ator().root.position.y).toBeCloseTo(0.4, 1);
+    // A água sobe: o chão em que ele se apoia passa a ser a lâmina, a 1,5 m do fundo.
+    lugar.chao = () => 1.5;
+    lugar.semApoio = () => 1.5;
+    quadros(60);
+    expect(criatura.ator().root.position.y).toBeCloseTo(1.5, 1);
   });
 
   it('nasce com o animal pedido, e sem pedido com o lobo, também depois de outro ter sido escolhido', () => {

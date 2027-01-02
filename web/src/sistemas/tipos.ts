@@ -25,7 +25,9 @@ import type { Gesto, Segurar } from '../sim/caminho';
 import type { EstadoClima } from '../sim/clima';
 import type { Comandos } from '../sim/comandos';
 import type { Corpo } from '../sim/corpo';
-import type { Golpe } from '../sim/corte';
+import type { CaidaDoPlano, Golpe } from '../sim/corte';
+import type { DadosDoEmpurrao } from '../sim/empurrao';
+import type { ItemFlora } from '../sim/flora_plano';
 import type { Barra, VisitaCaido } from '../sim/golpeado';
 import type { CorteNoDesenho } from '../fogo_view';
 import type { Fogo } from '../sim/fogo';
@@ -337,7 +339,7 @@ export interface FaceDoVento {
   /** O sopro do bote que ainda corre. */
   sopro(): Readonly<SoproDoBote> | null;
   /** Alguém que vinha de `de` esbarrou na árvore: só ela balança. */
-  bater(de: Ponto, arvore: Ponto): void;
+  bater(de: Ponto, arvore: Ponto, vezes?: number): void;
   readonly testes: { /** Uma faixa forte logo atrás dela. */ rajada(): void; /** O sopro para a frente do olhar, sem pular. */ sopro(): void };
 }
 export interface FaceDoNoAr {
@@ -397,6 +399,14 @@ export interface FaceDoCorte {
   derrubadas(): readonly Ponto[];
   /** As árvores que bateram no chão neste quadro. */
   baques(): readonly Baque[];
+  /** O tronco da árvore de pé na célula de `p` (m): o raio na altura do corte e a altura até o topo da copa (m). `null`, sem árvore ali. */
+  tronco(p: Ponto): { readonly raio: number; readonly altura: number } | null;
+  /** A árvore da célula de `p` cai inteira, de uma vez, para o rumo `(dx, dz)`: é o corpo de alguém que a leva. */
+  derrubar(p: Ponto, dx: number, dz: number): void;
+  /** Os troncos das cortadas que estão onde caíram, na janela. A mesma lista, enquanto nada mudar. */
+  deitados(): readonly CaidaDoPlano[];
+  /** Tira do lugar o tronco que caiu em `p`, com a copa: o toco fica, e quem o leva o desenha com isto. */
+  levar(p: Ponto): readonly ItemFlora[];
   /** O que a flora e a grama escondem, por célula de mundo (`x,z`). O objeto é o mesmo; a `versao` diz quando mudou. */
   desenho(): CorteNoDesenho;
   /** Tudo, para o save (vazio: nada). Volta por `jogo.mudancas.cortesDoSave`. */
@@ -410,8 +420,16 @@ export interface FaceDoCorte {
 export interface FaceDosTroncos {
   /** Os troncos caídos a até `raio` (m), como alvo de golpe. */
   alvos(x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void): void;
-  /** As células de onde saíram, e se de vez (o que só cede volta já): o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
-  levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean> };
+  /** E os que uma árvore cortada deixou e ninguém tirou dali. */
+  cortados(x: number, z: number, raio: number, visita: (a: AlvoDeGolpe) => void): void;
+  /** Um passo do corpo que empurra, de `de` a `ate` (m), olhando para `rumo`: o que está solto sai da frente. Até onde ele vai. `salvo`: o pé do tronco em que ele vai subir. */
+  empurrar(quem: DadosDoEmpurrao, de: Ponto, ate: Ponto, rumo: Ponto, corre: boolean, dt: number, salvo: Ponto | null): Ponto;
+  /** O tronco com o pé em `p` (m) sai da frente de quem empurra? O que está preso, não. */
+  solto(p: Ponto): boolean;
+  /** Muda quando muda o que `solto` responde. */
+  versaoDosSoltos(): number;
+  /** As células de onde saíram, e se de vez (o que só cede volta já), e as das copas deles: o desenho do mapa os esconde ali. O objeto é o mesmo; a `versao` diz quando mudou. */
+  levados(): { readonly versao: number; readonly celulas: ReadonlyMap<string, boolean>; readonly copas: ReadonlySet<string> };
   readonly testes: { /** Um lugar de pé (m) ao lado do tronco mais perto que ela arrasta, e para onde olhar dali; `null` sem nenhum por perto. */ aoLado(x: number, z: number): { x: number; z: number; olha: Vec2 } | null };
 }
 /** Quanto ela é percebida. */

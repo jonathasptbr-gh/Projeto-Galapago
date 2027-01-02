@@ -527,6 +527,12 @@ export interface TufoSolto { x: number; y: number; z: number; giro: number; tomb
 /** Um cartão do carpete fora do semeio (`CartaoTouceira`). */
 export interface CartaoSolto extends TufoSolto { alto: number }
 
+/** Os pés da grama que cresce no torrão desta recente: saem com ela, quando alguém a empurra. */
+export function pesDaTouceira({ x, y, z, giro, escala, assenta }: { x: number; y: number; z: number; giro: number; escala: readonly number[]; assenta?: readonly [number, number, number] | null }): { x: number; z: number }[] {
+  const { tufos, cartoes } = gramaDasRecentes([{ x, y, z, giro, escala: escala[0], assenta: assenta ? [...assenta] : null, cova: null }]);
+  return [...tufos, ...cartoes].map((t) => ({ x: t.x, z: t.z }));
+}
+
 /** R36: a grama em volta das recentes: onde a cova a tira (`folga` = meio cartão) e os tufos e cartões das touceiras. */
 export function gramaDasRecentes(recentes: readonly RecenteNoChao[]): {
   tira: (x: number, z: number, folga: number) => boolean;

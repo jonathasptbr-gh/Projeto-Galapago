@@ -97,7 +97,7 @@ export function reage(a: Alvo): boolean {
 }
 
 /** O que um golpe do corpo pode acertar. */
-export type TipoDeAlvo = 'bicho' | 'tronco';
+export type TipoDeAlvo = 'bicho' | 'tronco' | 'cortado';
 /** O alvo vivo do golpe do corpo (`sim/golpes`): quem o lista o põe no lugar de agora. A `pos` é em metros de mundo, e a força, em m/s. */
 export interface AlvoDeGolpe {
   readonly id: string;
@@ -116,7 +116,8 @@ export interface AlvoDeGolpe {
   readonly miudo: boolean;
   /** Já no chão, ou já soprado, de outro golpe. */
   readonly caido: boolean;
-  empurrar(dir: Vec2, forca: number, zonzoS?: number): void;
+  /** `kg`: o peso de quem bate, para o que é de arrastar. */
+  empurrar(dir: Vec2, forca: number, zonzoS?: number, kg?: number): void;
   prender(): void;
   /** Um quadro na boca, que está em `boca`, a `alto` do chão; `quanto` (0 a 1) do que falta até ela. `false`: escapou, ou não existe mais. */
   levar(boca: { readonly x: number; readonly z: number }, alto: number, quanto: number): boolean;
