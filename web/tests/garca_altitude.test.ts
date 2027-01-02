@@ -348,6 +348,22 @@ describe('o rasante', () => {
       for (const f of rente) { expect(f.acima, `${caso}, em ${f.x}`).toBeGreaterThan(0.05); expect(f.y, `${caso}, em ${f.x}`).toBeGreaterThan(h(f.x + 0.75) - 0.05); }
     }
   });
+  it.each([0.2, 0.3, 0.4, 0.45, 0.5, 0.57, 0.7])('na ladeira comprida que sobe %f por metro ela também chega rente, decole antes dela ou já nela', (s) => {
+    for (const x0 of [4, 26]) for (const cai of [3.6, 4.4]) {
+      const h = (x: number): number => Math.max(0, x - x0) * s, mundo = campo(h), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), caso = `desde ${x0} m, aos ${cai} s`;
+      let deu = 0, rente = 0;
+      for (let t = 0; t < 8; t += DT) {
+        c.dirigir({ x: 1, y: 0 }, 'trote');
+        if (t > cai && !deu && q.voando() && c.pular().startsWith('ok')) deu = t;
+        q.passo(DT, mundo, []);
+        if (!deu || t > deu + 2.5) continue;
+        expect(q.z / PX, caso).toBeGreaterThan(0.1);
+        if (q.aoAlcanceDoChao()) { rente += DT; expect(q.altitude(1)! - h(q.pos.x / PX + 0.75), caso).toBeLessThan(0.6); }
+      }
+      expect(deu, caso).toBeLessThan(cai + 0.1);
+      expect(rente, caso).toBeGreaterThan(0.6);
+    }
+  });
   it('por cima da pedra e do tronco baixos ela passa com pouca folga, e a árvore ela contorna', () => {
     for (const altura of [0.2, 0.5, 1]) for (let x = 24; x < 34; x++) {
       const m = campo(() => 0), a = { x: x * PX, y: MEIO * PX };

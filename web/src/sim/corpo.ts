@@ -94,8 +94,8 @@ const ENCOSTA_AMACIA_S = 0.08;
 const SALTO_VISTA_PX = 32;
 /** Voando, ela olha o relevo a cada tanto (m), tantos segundos à frente; e até onde ele já conta como embaixo dela, e como logo ali (m). */
 const VE_CADA_M = 0.6, VE_ADIANTE_S = 2.2, VE_MINIMO_M = 2.4, VE_EMBAIXO_M = 1.8, VE_ALI_M = 1.2;
-/** Rente, até onde vai o bico dela (m), a que velocidade (m/s) ela já sobe para o que vem depois dele, e no máximo quanto por metro, a inclinação em que a folga cresce, e quanto passa por cima da pedra e do tronco baixos, que contam a partir desta altura (m). */
-const BICO_M = 1.2, RENTE_SOBE = 2.7, RENTE_SOBE_MAX = 0.8, RENTE_INGREME = [0.35, 0.9] as const, RENTE_FOLGA_M = 0.2, RENTE_BAIXO_M = 0.06;
+/** Rente, até onde vai o bico dela (m), a que velocidade (m/s) ela já sobe para o que vem depois dele, até que distância (m) e, daí em diante, quanto por metro: a ladeira comprida ela acompanha, não salta, a inclinação em que a folga cresce, e quanto passa por cima da pedra e do tronco baixos, que contam a partir desta altura (m). */
+const BICO_M = 1.2, RENTE_SOBE = 2.7, RENTE_PERTO_M = 3, RENTE_SOBE_MAX = 0.8, RENTE_INGREME = [0.35, 0.9] as const, RENTE_FOLGA_M = 0.2, RENTE_BAIXO_M = 0.06;
 /** Caindo no rasante, a árvore a menos que isto (s) ela ainda passa por cima; da mais longe, desvia. */
 const VE_CAINDO_S = 0.8;
 /** Os rumos em que ela procura onde pousar (graus), até que distância (m), e quanto da rampa vale um grau a mais de giro (m). */
@@ -871,7 +871,7 @@ export class Corpo {
     return this.noAr() || this.voando();
   }
 
-  /** No rasante, ela passa rente: o que está no chão está ao alcance do bico (`Ator.boca`). */
+  /** No rasante, ela passa rente: o que está no chão está ao alcance do bico. Quem pega mede o chão da ponta dele (`Ator.boca`): na ladeira ela vai um pouco mais alta. */
   aoAlcanceDoChao(): boolean {
     return this._voo.aoAlcance;
   }
@@ -2977,7 +2977,7 @@ export class Corpo {
   /** O relevo em que ela tem de pensar: o que passa embaixo dela e o que vem pelo caminho, até onde ele a deixa ir. */
   private _relevoAdiante(mundo: Mundo): Relevo {
     const px = mundo.celulaPx, real = this._mundoReal ?? mundo, { altitude: y } = this._voo, { cruza_m: [baixa], rasante: { rente_m } } = medidasDe(this.animal).voo ?? { cruza_m: [RENTE_M], rasante: { rente_m: RENTE_M } }, vel = Math.max(this._vel / px, 1);
-    const ergue = Math.min(RENTE_SOBE_MAX, RENTE_SOBE / vel), rota = this.emRota(), falta = rota ? (this.totalRota - this.rotaT) / px : Infinity, ate = Math.min(falta, Math.max(VE_MINIMO_M, vel * VE_ADIANTE_S));
+    const perto = Math.min(RENTE_SOBE_MAX, RENTE_SOBE / vel), rota = this.emRota(), falta = rota ? (this.totalRota - this.rotaT) / px : Infinity, ate = Math.min(falta, Math.max(VE_MINIMO_M, vel * VE_ADIANTE_S));
     let minima = -Infinity, sobe = -Infinity, topo = -Infinity, rente = -Infinity, segue = -Infinity, aqui = 0, antes = this.pos;
     for (let m = 0; m <= ate; m += VE_CADA_M) {
       const p = rota && m > VE_ALI_M ? this._pontoEmRota(this.rotaT + m * px) : add(this.pos, mul(this.olhar, m * px)), chao = this._altitudeDoApoio(mundo, p);
@@ -2997,6 +2997,7 @@ export class Corpo {
         // Sobre a copa não há descer antes: abaixo dela, a árvore a barra.
         if (c.tipo === 'arvore' && m < vel * VE_CAINDO_S) rente = Math.max(rente, alto + FOLGA_M);
       }
+      const ergue = m > RENTE_PERTO_M ? RENTE_SOBE_MAX : perto;
       rente = Math.max(rente, raso - ergue * Math.max(0, m - BICO_M));
       if (raso - y > ergue * m && m > 0) segue = Math.max(segue, ((raso - y) * vel) / m);
       quer = Math.max(quer, solido > chao ? solido + FOLGA_M : -Infinity);

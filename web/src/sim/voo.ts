@@ -81,8 +81,8 @@ const SOBE_CORRENDO = 2.5, CHEGA_AO_TETO_M = 1.1, JUNTO_DO_TETO_M = 0.35;
 const VOLTA_AO_TETO = 0.5, DESCE_AO_TETO = 1.4;
 /** O mergulho: cada metro acima do voo comum toma tantos do caminho, e ela não cai mais depressa que isto (m/s), nem que `FREIA` e mais `FREIA_POR_M` por metro até o chão: as asas a freiam. Sem caminho para tanto, vai mais devagar, até esta (m/s). */
 const DIAGONAL = 1.1, MERGULHA = 6, MERGULHO_LENTO = 0.8, FREIA = 1, FREIA_POR_M = 2.5;
-/** O rasante: a queda ganha velocidade a tanto (m/s²), até isto (m/s), e as asas a seguram a tanto (m/s²). A menos disto acima da altura comum (m), ele começa pela batida. A isto do rente ela já estende o pescoço, e a isto está nele, se vai abaixo desta parte da altura mínima do voo. A queda não passa deste tempo (s), nem a volta deste. */
-const CAI = 15, CAI_MAX = 8, SEGURA = 15, COMUM_M = 0.9, ESTENDE_M = 0.6, NIVELOU_M = 0.12, RENTE_ATE = 0.6, CAINDO_MAX_S = 3, VOLTA_MAX_S = 2.5;
+/** O rasante: a queda ganha velocidade a tanto (m/s²), até isto (m/s) sobre o chão que há embaixo, e as asas a seguram a tanto (m/s²). A menos disto acima da altura comum (m), ele começa pela batida. A isto do rente ela já estende o pescoço, e a isto está nele, se vai abaixo desta parte da altura mínima do voo. A queda não passa deste tempo (s), nem a volta deste. */
+const CAI = 15, CAI_MAX = 8, SEGURA = 15, COMUM_M = 0.9, ESTENDE_M = 0.6, NIVELOU_M = 0.12, RENTE_ATE = 0.72, CAINDO_MAX_S = 3, VOLTA_MAX_S = 2.5;
 /** Abaixo do rente ela sobe a tanto por segundo de cada metro, e de cima chega a ele a tanto; sente a ladeira neste tempo (s). Passado ele, volta à altura comum ganhando tanto (m/s²) até isto (m/s), se lhe sobram tantos segundos de caminho até o pouso; senão, segue rente até pousar. */
 const DEVOLVE = 9, ENCOSTA = 14, LADEIRA_S = 0.06, VOLTA = 5, VOLTA_MAX = 2.2, VOLTA_S = 1.2;
 /** O relevo que aparece de repente não para a queda de uma vez (m/s²). O rasante só se dá com caminho para a queda e ao menos tanto de rente (s). */
@@ -197,7 +197,8 @@ export class Voo {
 
   /** O rasante: cai de asas recolhidas até rente ao chão, segue assim um pouco e volta à altura do voo comum; já nela, começa por uma batida forte. Em curso, não recomeça, e há uma pausa até o outro; sem caminho para ele antes do pouso, não o dá. Devolve se ela o dá. */
   rasante(): boolean {
-    if (!this.voando || this.pouso || !this.alta || this.cai !== null || this.pausa > 0) return false;
+    // Decolando ladeira acima ela demora a passar do que vem à frente, mas já tem altura para ele.
+    if (!this.voando || this.pouso || !(this.alta || this.acima >= this.d!.cruza_m[0]) || this.cai !== null || this.pausa > 0) return false;
     const { cruza_m, rasante: r } = this.d!, leva = (this.acima - cruza_m[1] < COMUM_M ? r.golpe_s : 0) + queda(this.acima - r.rente_m) + RENTE_MIN_S;
     if (this.resta < this.rampa(this.vel, r.rente_m) + (this.vel + r.ganha_m_s) * leva) return false;
     this.cai = 0;
