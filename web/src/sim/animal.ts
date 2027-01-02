@@ -8,6 +8,7 @@ import type { Limites } from './contato';
 import type { DadosDoDesvio } from './desvio';
 import type { DadosDoEmpurrao } from './empurrao';
 import type { Apoios } from './inclina_corpo';
+import type { DadosDaCurva, DadosDaInercia } from './peso_corpo';
 import type { DadosDoVoo } from './voo';
 
 export type Animal = Exclude<keyof typeof DADOS, '_leia' | 'realce'>;
@@ -39,6 +40,9 @@ export interface Medidas {
   /** O ritmo com que ele vira, e a altura e o comprimento do pulo, em partes dos do lobo. Sem eles, 1. Com `so_andando`, os dois toques parado não o fazem pular; `pausa_s`, quanto ele espera entre um pulo pedido e outro (sem ela, a de acoes.json). */
   readonly vira?: number;
   readonly pulo?: { readonly alto?: number; readonly longo?: number; readonly so_andando?: boolean; readonly pausa_s?: number };
+  /** O pesado não gira no próprio eixo: faz um arco, e correndo demora a pegar e a frear (`peso_corpo.ts`). */
+  readonly curva?: DadosDaCurva;
+  readonly inercia?: DadosDaInercia;
   /** Do ponto do jogo às patas da frente, às de trás e às de lado (m), de quem não as tem onde o porte diz. */
   readonly apoios_m?: Apoios;
   /** Correndo, contorna o que vem pela frente (`desvio.ts`); sem ele, bate. */

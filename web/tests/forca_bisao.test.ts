@@ -54,7 +54,7 @@ describe('o que está solto', () => {
       const foi: number[] = [];
       for (const corre of [false, true]) {
         const it0 = atravessada(de), p = criarPalcoDaForca(flora, { troncos: [it0] });
-        p.andar(3, 0, corre);
+        p.andar(4, 0, corre);
         p.parar();
         p.andar(2, null);
         const a = p.cena.troncos()[0];
@@ -64,7 +64,7 @@ describe('o que está solto', () => {
         // Ao se virar, ainda encosta; depois ela fica.
         const la = meio(a);
         p.andar(3, Math.PI);
-        expect(Math.hypot(meio(p.cena.troncos()[0]).x - la.x, meio(p.cena.troncos()[0]).z - la.z)).toBeLessThan(0.15);
+        expect(Math.hypot(meio(p.cena.troncos()[0]).x - la.x, meio(p.cena.troncos()[0]).z - la.z)).toBeLessThan(0.25);
       }
       expect(foi[0]).toBeGreaterThan(0.8);
       expect(foi[1]).toBeGreaterThan(foi[0]);
@@ -290,12 +290,12 @@ describe('o que está de pé', () => {
   });
   it('na rocha alta também; a mais baixa que as pernas ele passa por cima, e sobe nela', () => {
     const alta = criarPalcoDaForca(flora, { pedras: [pedra(16, 20, 0.8, 1.2)] });
-    alta.andar(1.6, 0, true);
+    alta.andar(2, 0, true);
     expect(alta.eventos).toContain('esbarrao:pedra');
     expect(alta.aqui().x).toBeLessThan(15.2);
     const baixa = criarPalcoDaForca(flora, { pedras: [pedra(16, 20, 0.6, 0.4)] });
     let alto = 0, antes = 0, salto = 0;
-    baixa.andar(3, 0, false, () => {
+    baixa.andar(4, 0, false, () => {
       const y = baixa.corpo.sobreOBaixo(baixa.corpo.pos, baixa.mundo);
       salto = Math.max(salto, Math.abs(y - antes));
       alto = Math.max(alto, (antes = y));

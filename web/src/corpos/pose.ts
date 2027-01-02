@@ -39,6 +39,12 @@ export function misturarPoses(a: Pose, b: Pose, t: number): Pose {
   return saida;
 }
 
+/** A pose `p` com mais `quanto` da `q`, que só anda e gira. */
+export function somarPose(p: Pose, q: Pose, quanto: number): Pose {
+  if (!quanto) return p;
+  return { ...p, ...Object.fromEntries(Object.entries(q).map(([n, { d = ZERO, g = ZERO }]): [string, Junta] => [n, { ...p[n], d: soma(p[n]?.d ?? ZERO, mul(d, quanto)), g: soma(p[n]?.g ?? ZERO, mul(g, quanto)) }])) };
+}
+
 /** A mesma pose com os giros a um passo do descanso: quem passou de um quarto de volta à frente segue para a frente, em vez de desvirar tudo. */
 export function desvirada(p: Pose): Pose {
   return Object.fromEntries(Object.entries(p).map(([n, j]) => [n, j.g ? { ...j, g: [j.g[0] - TAU * Math.ceil(j.g[0] / TAU - 0.25), j.g[1], j.g[2]] as V3 } : j]));
