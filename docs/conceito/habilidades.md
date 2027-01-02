@@ -147,7 +147,7 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ## Bisão
 
-**Proposta, com os ajustes do operador; espera o fechamento. A ideia do bisão:** uma força da natureza que ele conduz. Move o que os outros não movem (chão, rocha, lago, tufão), devagar, e abriga quem anda com ele. A árvore e a pedra que ele empurra também mudam com o elemento (operador).
+**Os quatro conjuntos, decididos pelo operador. A ideia do bisão:** uma força da natureza que ele conduz. Move o que os outros não movem (chão, rocha, lago, tufão), devagar, e abriga quem anda com ele. A árvore e a pedra que ele empurra também mudam com o elemento.
 
 ### Muralha (terra)
 
@@ -163,11 +163,11 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 ### Fornalha (fogo)
 
-**O que liga as três:** calor sem chama (operador), guardado no corpo: pouco, seca e derrete gelo; muito, evapora água e faz carvão; cheio, derrete pedra. **Ponto fraco:** sem fogo por perto, enche devagar; na neve, quase nada. Derreter o esfria. Cheio, não chega perto de quem protege.
+**O que liga as três:** calor sem chama, guardado no corpo: pouco, seca e derrete gelo; muito, evapora água e faz carvão; cheio, derrete pedra. **Ponto fraco:** sem fogo por perto, enche devagar; na neve, quase nada. Derreter o esfria. Cheio, não chega perto de quem protege.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Absorver** (operador): puxa o calor de tudo em volta, sem precisar de fogo. O chão cobre-se de geada, a água cria uma casca fina de gelo, a chama se apaga, e o corpo fica incandescente. O incêndio não cruza a faixa fria. | **corrida e chifrada:** quanto mais calor guardou na corrida, mais duro é o que a testa derrete, e maior a área. |
+| segurar correndo | **Absorver:** puxa o calor de tudo em volta, sem precisar de fogo. O chão cobre-se de geada, a água cria uma casca fina de gelo, a chama se apaga, e o corpo fica incandescente. O incêndio não cruza a faixa fria. | **corrida e chifrada:** quanto mais calor guardou na corrida, mais duro é o que a testa derrete, e maior a área. |
 | um toque | **Fusão:** a testa em brasa derrete o que toca. A rocha escorre como lava, a água vira vapor na hora, e a madeira, carvão. | **chifrada e tração:** ele empurra a lava que abriu e a molda: dique, rampa ou ponte de rocha nova. |
 | dois toques | **Derretimento:** na tração, tudo cede ao calor do corpo. Ele atravessa rocha e gelo, anda pelo fundo do rio que evapora em volta e empurra a lava à frente. | **tração e corrida:** travar as patas correndo joga todo o calor à frente, numa onda que evapora e derrete em linha. |
 
@@ -179,21 +179,21 @@ O que cada elemento faz em cada animal. A regra do gesto é do operador; cada an
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Lamaçal** (operador): a terra por onde passa vira lama grossa. Apaga fogo e atola quem vem atrás; depois, brota. | **corrida e chifrada:** a chuva da nuvem sobre a lama a deixa funda: vira um atoleiro que prende até bicho grande. |
+| segurar correndo | **Lamaçal:** a terra por onde passa vira lama grossa. Apaga fogo e atola quem vem atrás; depois, brota. | **corrida e chifrada:** a chuva da nuvem sobre a lama a deixa funda: vira um atoleiro que prende até bicho grande. |
 | um toque | **Nuvem:** a chifrada solta logo à frente uma nuvem carregada, de chuva grossa num ponto só. Abre poça onde não há água. | **chifrada e tração:** chifrar com a água que arrasta a joga inteira à frente, numa enxurrada que leva barragem. |
-| dois toques | **Arrasto** (operador): na tração, puxa consigo a poça, a lagoa ou o trecho de rio, com os peixes. A água sai de onde estava e vai com ele. | **tração e corrida:** travar as patas correndo joga a lama do rastro à frente, numa onda grossa que soterra fogo e fecha brecha. |
+| dois toques | **Arrasto:** na tração, puxa consigo a poça, a lagoa ou o trecho de rio, com os peixes. A água sai de onde estava e vai com ele. | **tração e corrida:** travar as patas correndo joga a lama do rastro à frente, numa onda grossa que soterra fogo e fecha brecha. |
 
 **Outra chifrada na nuvem:** despeja tudo de uma vez. **Desligar a tração:** a água fica ali, vira lagoa ou desce a ladeira. **Empurrando:** tronco e pedra vão dentro da água, mais pesados do que ele moveria; a árvore de raiz encharcada tomba fácil.
 
 ### Tufão (vento)
 
-**O que liga as três:** o tufão em volta dele (operador). **Ponto fraco:** destrói também o que ele queria salvar, e espalha brasa e fumaça. Fora do olho, ninguém está seguro.
+**O que liga as três:** o tufão em volta dele. **Ponto fraco:** destrói também o que ele queria salvar, e espalha brasa e fumaça. Fora do olho, ninguém está seguro.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Tufão** (operador): corre com o vento girando em volta. Arranca mato, derruba árvore e joga tronco, pedra e bicho para os lados. | **corrida e chifrada:** o que girava no tufão vai todo com a onda: tronco e pedra saem arremessados. |
-| um toque | **Onda de ar** (operador): a chifrada empurra o ar numa onda larga. Joga longe o que é solto e tomba árvore; perde força com a distância. | **chifrada e tração:** de dentro do olho, a onda sai em anel, para todos os lados. |
-| dois toques | **Olho do furacão** (operador): na tração, o vento gira longe do corpo, e no meio o ar fica parado. A manada anda segura ali, sem chuva, fumaça nem golpe. | **tração e corrida:** travar as patas correndo abre o olho de uma vez, maior quanto mais ele correu. |
+| segurar correndo | **Tufão:** corre com o vento girando em volta. Arranca mato, derruba árvore e joga tronco, pedra e bicho para os lados. | **corrida e chifrada:** o que girava no tufão vai todo com a onda: tronco e pedra saem arremessados. |
+| um toque | **Onda de ar:** a chifrada empurra o ar numa onda larga. Joga longe o que é solto e tomba árvore; perde força com a distância. | **chifrada e tração:** de dentro do olho, a onda sai em anel, para todos os lados. |
+| dois toques | **Olho do furacão:** na tração, o vento gira longe do corpo, e no meio o ar fica parado. A manada anda segura ali, sem chuva, fumaça nem golpe. | **tração e corrida:** travar as patas correndo abre o olho de uma vez, maior quanto mais ele correu. |
 
 **Desligar a tração:** o tufão se solta, segue sozinho para a frente e enfraquece. **Empurrando:** ele move sem encostar: tronco e pedra solta rolam à frente do vento, e a árvore se inclina para fora do olho até tombar.
 
