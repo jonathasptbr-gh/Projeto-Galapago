@@ -31,7 +31,7 @@ export class NaMao {
   constructor(animal: Animal = 'lobo', altura = 18.75, tela = { largura: 390, altura: 844 }) {
     const { corpo } = this;
     corpo.rng = new Rng(5);
-    corpo.animal = animal;
+    corpo.vestir(animal);
     corpo.pos = v2((LADO / 2) * PX, (LADO / 2) * PX);
     corpo.olhar = v2(0, -1);
     const origem = { x: 0, y: 0 }, emPe = tela.altura > tela.largura;
