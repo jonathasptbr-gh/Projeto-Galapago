@@ -181,7 +181,7 @@ describe('o que ele ergue e o que não sai do lugar', () => {
     expect(Math.hypot((c.ax + c.bx) / 2 - levou.x, (c.az + c.bz) / 2 - levou.z)).toBeLessThan(2.5);
     expect(new THREE.Box3().setFromObject(grupo, true).min.y).toBeGreaterThan(Math.min(chao(c.ax, c.az), chao(c.bx, c.bz)) - 0.1);
   });
-  it.each(SEMENTES.flatMap((s) => [[s, 30.9], [s, 31.3]]))('diante do paredão, a pedra na boca não sobe para o alto dele; semente %i, até %f', (s, ate) => {
+  it.each(SEMENTES.flatMap((s) => [[s, 30.9], [s + 12, 30.9], [s, 31.3]]))('diante do paredão, a pedra na boca não sobe para o alto dele; semente %i, até %f', (s, ate) => {
     const r = new Rng(s), chao = (x: number): number => (x > 32 ? 3 : 0), p = criarPalcoDoLobo(flora, lobo, { soltas: [pedraDe(r, r.range(10, ERGUE - 2), ALI)], chao, rumo: 0, de: { x: ALI.x - 1, z: ALI.z } });
     for (let i = 0; i < 20; i++) p.quadro();
     p.corpo.golpear(ALI);

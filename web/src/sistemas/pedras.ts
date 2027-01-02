@@ -33,6 +33,8 @@ const VIRA_RAD_S = 2.2, NA_FRENTE = 0.9;
 const QUINA_M = 0.04, LONGE_M = 5;
 /** Na boca, o chão embaixo dela passa do de quem a leva no máximo isto (m). */
 const SOBE_COM_ELA_M = 0.8;
+/** Solta, fica ao menos a isto (m) do paredão, olhado em volta. */
+const RENTE_M = 0.1, EM_VOLTA = Array.from({ length: 8 }, (_, k): readonly [number, number] => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** Solta há isto (s) sem o meio andar isto (m), fica, mesmo que ainda balance. */
 const BALANCA_S = 1.5, BALANCA_M = 0.03;
 /** O meio do corpo de quem joga, para a pedra que rola sozinha (m). */
@@ -235,8 +237,15 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
       naBoca = null;
       olharEmVolta(b);
       // Solta dentro do que a barra, parte de onde quem a levava está.
-      const { vara, raio } = p.solta, x = p.x, z = p.z, livre = (v: Vara): boolean => cabeNaJanela(jogo, v) && !b.barreiras.some((o) => bateEm({ ...v, x: v.x + 1e4 }, v, raio, [o]));
-      if (!livre(vara)) for (let k = 0.2; k <= 1; k += 0.2) {
+      const { vara, raio } = p.solta, teto = b.alto(de.x, de.z) + SOBE_COM_ELA_M, longe = raio + vara.L / 2 + RENTE_M;
+      // Rente ao paredão, ao assentar ela encostaria nele e iria parar no alto: afasta-se antes.
+      for (let k = 0; k < 6; k++) {
+        const alto = EM_VOLTA.filter(([cx, cz]) => b.alto(p.x + cx * longe, p.z + cz * longe) > teto), fx = alto.reduce((s, [cx]) => s - cx, 0), fz = alto.reduce((s, [, cz]) => s - cz, 0), f = Math.hypot(fx, fz);
+        if (f < 0.1) break;
+        p.erguer(p.x + (fx / f) * RENTE_M, p.y, p.z + (fz / f) * RENTE_M, 0, b.alto);
+      }
+      const x = p.x, z = p.z, livre = (v: Vara): boolean => cabeNaJanela(jogo, v) && !b.barreiras.some((o) => bateEm({ ...v, x: v.x + 1e4 }, v, raio, [o]));
+      if (!livre(p.solta.vara)) for (let k = 0.2; k <= 1; k += 0.2) {
         const v = p.varaCom((de.x - x) * k, (de.z - z) * k, 0);
         if (!livre(v) && k < 1) continue;
         p.erguer(x + (de.x - x) * k, p.y, z + (de.z - z) * k, 0, b.alto);
