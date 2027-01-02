@@ -1,39 +1,39 @@
-# Garça: sobe na corrida, rasante e investida
+# Garça: a batida antes da investida, e as asas em flecha
 
-Filmado no jogo, na semente 42, no ramo `claude/garca-rasante`, ainda não publicado. O relógio andou passo a passo, então a velocidade é a certa. A câmera foi fixada para a filmagem. Este ramo só guarda imagens.
+Segunda rodada, com o pedido do operador. Filmado no jogo, na semente 42, no ramo `claude/garca-rasante`, ainda não publicado. O relógio andou passo a passo, então a velocidade é a certa. A câmera foi fixada para a filmagem. Este ramo só guarda imagens.
 
-## (a) Segurar a corrida sobe até o teto; solta, plana
+## Antes e depois da asa recolhida
 
-Ela voa no comum, segura a corrida, sobe batendo as asas até 9 m (antes, 6,5), segue nele por cima das árvores e, solta aos 8,5 s, plana.
+![antes e depois](antes-depois.jpg)
 
-![corrida](a-corrida.gif)
+## Investida, na altura comum
 
-[vídeo](a-corrida.mp4) · [quadros](a-quadros.jpg)
-
-## (b) Dois toques no alto: o rasante
-
-Do teto à altura comum em pouco mais de 1 s, de asas semidobradas. Ela nivela sem pousar, e a velocidade a mais passa.
-
-![rasante](b-rasante.gif)
-
-[vídeo](b-rasante.mp4)
-
-De perto:
-
-![rasante de perto](b-rasante-de-perto.gif)
-
-[vídeo](b-rasante-de-perto.mp4) · [quadros](b-quadros.jpg)
-
-## (c) Dois toques na altura comum: a investida
-
-Meio segundo de asas recolhidas e um impulso para a frente, sem mudar de altura.
-
-![investida](c-investida.gif)
-
-[vídeo](c-investida.mp4)
-
-De perto:
+Dois toques: as asas sobem e descem com força em 0,2 s, a velocidade nasce quando elas descem, e só então elas se fecham.
 
 ![investida de perto](c-investida-de-perto.gif)
 
-[vídeo](c-investida-de-perto.mp4) · [quadros](c-quadros.jpg)
+Em câmera lenta (1/3):
+
+![investida lenta](c-investida-lenta.gif)
+
+Na câmera comum:
+
+![investida](c-investida.gif)
+
+[de perto](c-investida-de-perto.mp4) · [lenta](c-investida-lenta.mp4) · [comum](c-investida.mp4)
+
+## Rasante, do teto à altura comum
+
+Sem batida: ela fecha as asas, cai em flecha e as abre para nivelar.
+
+![rasante de perto](b-rasante-de-perto.gif)
+
+Na câmera comum:
+
+![rasante](b-rasante.gif)
+
+[de perto](b-rasante-de-perto.mp4) · [comum](b-rasante.mp4)
+
+## Segurar a corrida (sem mudança)
+
+[gif](a-corrida.gif) · [vídeo](a-corrida.mp4)
