@@ -139,7 +139,10 @@ describe('o dono', () => {
     expect([e.sinal(q).length, e.tomba()]).toEqual([0, 0]);
     for (const liga of [false, true]) {
       e.alternar();
-      expect(e.sinal(q).length).toBeGreaterThan(10);
+      const gotas = e.sinal(q), ao_longo = gotas.map((g) => Math.abs(g.z - 20));
+      expect(gotas.length).toBeGreaterThan(10);
+      // Da cabeça à cauda (1,2 m), não na largura das asas (9 m).
+      expect(Math.max(...ao_longo)).toBeLessThan(1);
       let tomba = 0;
       for (let k = 0; k < SACODE_S / DT + 2; k++) { expect(e.sinal(q)).toEqual([]); tomba = Math.max(tomba, Math.abs(e.tomba())); }
       expect(tomba > 0.1).toBe(!liga);

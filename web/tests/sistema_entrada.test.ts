@@ -34,7 +34,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
   Object.assign(corpo, { tiroNoToque: true, rng: new Rng(5), pos: v2(40 * PX, 40 * PX), olhar: v2(0, -1) });
   const pedidos: string[] = [];
   /** Os bichos em volta (m). */
-  const bichos: { x: number; z: number; miudo?: boolean }[] = [];
+  const bichos: { x: number; z: number; y?: number; miudo?: boolean }[] = [];
   /** Onde a rota leu o chão. */
   const lidos: { x: number; z: number }[] = [];
   let naRota = false, tempo = 0, chao = alto;
@@ -62,7 +62,7 @@ function montar({ cena = true, neve = 0, alto = 0, ator = {}, animal = 'lobo' as
       lajes: { topo: () => -Infinity, versao: () => 0, desde: () => [] },
       raio: { chao: () => 0, nivel: () => null, teto: () => -Infinity },
     },
-    fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, raio: 0.16, alto: 0, miudo: p.miudo ?? false })) },
+    fauna: { alvos: (_x: number, _z: number, _r: number, _b: unknown, visita: (a: unknown) => void) => bichos.forEach((p) => visita({ pos: { x: p.x, y: p.z }, y: p.y, raio: 0.16, alto: 0, miudo: p.miudo ?? false })) },
     criatura: { corpo, comandos: criarComandos(() => ({ corpo, mundo, alvos: [], elemento: { alternar: () => void pedidos.push('elemento') } })), nado: () => 1, ator: () => ({ root: { position: new THREE.Vector3(cenaDe(corpo.pos).x, corpo.altitude(1) ?? chao, cenaDe(corpo.pos).z) }, foot: 0, comprimento: () => CORPO_PX / 32, espinha: () => CORPO_PX / 32, adiante: () => CORPO_PX / 64, ...ator }), medidas: () => medidasDe(animal) },
   } as unknown as Record<string, unknown>;
   const camera = criarCamera(jogo as unknown as Jogo);
@@ -309,7 +309,7 @@ describe('um dedo', () => {
   });
 
   /** Onde o toque, com o dedo no corpo de `animal` a `d` m à frente e `lado` m à direita, dá no elemento. */
-  const noElemento = (animal: Animal, ator: object, [d, lado]: readonly [number, number], o: { voa?: boolean; miudo?: boolean } = {}): boolean => {
+  const noElemento = (animal: Animal, ator: object, [d, lado]: readonly [number, number], o: { voa?: boolean; bicho?: 'inseto' | 'rato' } = {}): boolean => {
     const { pagina, tela, corpo, camera, quadros, lerPedidos, bichos, noMundo } = montar({ ator, animal });
     corpo.tiroNoToque = false;
     corpo.golpear = () => 'ok';
@@ -317,7 +317,8 @@ describe('um dedo', () => {
     camera.zoom(4);
     quadros(90);
     const { x, y: z } = noMundo(corpo.pos), v = new THREE.Vector3(x + lado, medidasDe(animal).toque_m, z - d).project(camera.rig.camera), px = ((v.x + 1) / 2) * 400, py = ((1 - v.y) / 2) * 800;
-    if (o.miudo) bichos.push({ x: x + lado, z: z - d, miudo: true });
+    // Bem embaixo do dedo: o alvo é o alto dele, o raio acima do pé.
+    if (o.bicho) bichos.push({ x: x + lado, z: z - d, y: medidasDe(animal).toque_m - 0.16, miudo: o.bicho === 'inseto' });
     lerPedidos();
     pagina.dedo(tela, 'down', 1, px, py);
     quadros(2);
@@ -329,11 +330,12 @@ describe('um dedo', () => {
     const garca = { comprimento: () => 2.3, espinha: () => 1.04, adiante: () => 0.52 };
     expect([0.4, 0, -0.4, -1.6].map((d) => noElemento('garca', garca, [d, 0]))).toEqual([true, true, true, false]);
     expect([noElemento('garca', garca, [0, 1.05]), noElemento('garca', garca, [0, 1.05], { voa: true }), noElemento('garca', garca, [0, -1.05], { voa: true })]).toEqual([false, true, true]);
+    expect([1.5, -1.5].map((lado) => noElemento('garca', garca, [0, lado], { voa: true }))).toEqual([false, false]);
     const pontos = (...l: [number, number][]) => () => l.map(([d, lado]) => ({ x: 200 + lado, z: -280 - d }));
-    expect(noElemento('bisao', { espinha: () => 2, adiante: () => 0.91, deitado: pontos([0, 0], [-0.9, 0]) }, [0.88, 0])).toBe(true);
+    expect(noElemento('bisao', { espinha: () => 2, adiante: () => 3, deitado: pontos([0, 0], [-0.9, 0]) }, [2.8, 0])).toBe(true);
     const cobra = { espinha: () => 1.6, adiante: () => 0.1, deitado: pontos([0, 0], [-0.3, 0.7], [-0.9, 0.7]) };
     expect([noElemento('cobra', cobra, [-0.6, 0.7]), noElemento('cobra', cobra, [-1, -0.3])]).toEqual([true, false]);
-    expect(noElemento('lobo', {}, [0, 0], { miudo: true })).toBe(true);
+    expect([noElemento('lobo', {}, [0, 0], { bicho: 'inseto' }), noElemento('lobo', {}, [0, 0], { bicho: 'rato' })]).toEqual([true, false]);
   });
 
   it('voando alto, o toque nela é onde ela se vê, e no chão embaixo atira', () => {
