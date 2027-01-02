@@ -364,6 +364,24 @@ describe('o rasante', () => {
       expect(rente, caso).toBeGreaterThan(0.6);
     }
   });
+  it.each([['rampa de 1,85 m', 1.85, 1.5], ['degrau de 1,85 m', 1.85, 4], ['rampa de 3 m', 3, 1], ['pedra de 1,85 m', 0, 1]] as const)('correndo ou a toda, rumo ao que sobe de repente, ela sobe a tempo e não para no ar: %s', (nome, alto, s) => {
+    const pedra: Colisor = { tipo: 'pedra', a: { x: 34 * PX, y: MEIO * PX }, b: { x: 34 * PX, y: MEIO * PX }, raio: 0.8 * PX, altura: 1.85 };
+    for (const corre of [false, true]) for (let cai = 2.4; cai < 5.4; cai += 0.15) {
+      const mundo = campo((x) => rampa(x, 34, 34 + Math.max(alto, 0.1) / s, alto)), q = nova(), c = criarComandos(() => ({ corpo: q, mundo, alvos: [] })), caso = `${nome}, aos ${cai.toFixed(2)} s, corre ${corre}`;
+      if (!alto) colisoresDe(mundo).definir('teste', [pedra]);
+      for (let t = 0; t < 9 && q.pos.x / PX < 42; t += DT) {
+        const x = q.pos.x;
+        c.dirigir({ x: 1, y: 0 }, 'livre');
+        if (corre) c.correr();
+        if (t > cai && q.voando()) c.pular();
+        q.passo(DT, mundo, []);
+        if (t < cai) continue;
+        expect(q.z / PX, caso).toBeGreaterThan(0.05);
+        expect((q.pos.x - x) / PX / DT, caso).toBeGreaterThan(0.5);
+      }
+      expect(q.pos.x / PX, caso).toBeGreaterThan(41);
+    }
+  });
   it('por cima da pedra e do tronco baixos ela passa com pouca folga, e a árvore ela contorna', () => {
     for (const altura of [0.2, 0.5, 1]) for (let x = 24; x < 34; x++) {
       const m = campo(() => 0), a = { x: x * PX, y: MEIO * PX };
