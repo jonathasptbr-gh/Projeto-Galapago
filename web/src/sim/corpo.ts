@@ -48,7 +48,8 @@ import {
   TAU,
   wrapPi,
 } from './vec';
-import { Rng, smoothstep } from './rng';
+import { virarSemCruzar } from './reboque';
+import { clamp01, Rng, smoothstep } from './rng';
 import { type Camada, Mundo, REGRA_RELEVO, SUPERFICIE } from './mundo';
 import {
   arcosPontos,
@@ -282,6 +283,10 @@ export interface GestoDoTiro {
 }
 /** Arrastando de costas: quanto (rad/s), com a boca vazia, ele se viraria, e o que resta do passo enquanto não está de costas para onde vai: primeiro se vira. */
 const VIRA_DE_COSTAS = 4.5, DE_LADO_VAI = 0.12;
+/** Com um reboque na boca, o corpo fica pelo menos a isto (rad) dele, levando e de costas, e sai de cima dele a até isto (rad/s). */
+const AO_LADO_DELE = 0.42, DE_COSTAS_A_ELE = Math.PI / 4, SAI_DE_CIMA = 6;
+/** Dando a volta nele, a boca é o pé do giro, e o peso não o prende mais que isto (partes do giro de boca vazia). */
+const VOLTA_NELE = 0.6;
 /** O tiro dela: o único que há. */
 const TIRO_DELA = 'fogo';
 const GESTO_DO_TIRO: GestoDoTiro = { mira_na_carga: true, segundo_toque: true, mira_depois: false, seguidos: 1 };
@@ -3117,15 +3122,16 @@ export class Corpo {
     else if (this.emInercia()) this._avancarInercia(dt, mundo);
     else if (this._perseguindo) this._perseguir(dt, mundo, alvos);
     else this._ficar();
-    this._deCostas(dt, de, olhava);
+    this._deCostas(dt, de, olhava, mundo);
     this._checarMarcas(alvos);
   }
   /** O rumo em que ele fica enquanto arrasta, e quanto do passo lhe resta pelo lado para que vai. */
   _costas: Vec2 | null = null;
   private _comoVai = 1;
-  /** Arrastando o pesado, ele se vira de costas para onde vai; quem anda escolhe o rumo do passo, e não o do corpo. */
-  private _deCostas(dt: number, de: Vec2, antes: Vec2): void {
-    if (!this.golpes.arrasta) {
+  /** Arrastando o pesado, ele se vira de costas para onde vai; quem anda escolhe o rumo do passo, e não o do corpo. Com um reboque na boca, o corpo dá a volta e não passa por cima dele. */
+  private _deCostas(dt: number, de: Vec2, antes: Vec2, mundo: Mundo): void {
+    const { arrasta, reboque } = this.golpes;
+    if (!arrasta && !reboque) {
       if (this._costas) this._dirSuave = this._olharSuave = this.olhar = this._costas;
       this._costas = null;
       this._comoVai = 1;
@@ -3134,10 +3140,13 @@ export class Corpo {
     const olhava = (this._costas ??= normalized(antes)), v = v2(this.pos.x - de.x, this.pos.y - de.y), d = length(v);
     if (d > 1e-4) {
       // Preso em alguma coisa, virar-se não o solta: ele anda.
-      const { solto, giroCom } = this.golpes, mais = VIRA_DE_COSTAS * giroCom * solto * dt, falta = Math.atan2(olhava.y * v.x - olhava.x * v.y, -(olhava.x * v.x + olhava.y * v.y)), gira = Math.max(-mais, Math.min(mais, falta)), c = Math.cos(gira), s = Math.sin(gira);
-      this._costas = v2(olhava.x * c - olhava.y * s, olhava.x * s + olhava.y * c);
-      this._comoVai = Math.max(1 - solto, DE_LADO_VAI + (1 - DE_LADO_VAI) * Math.max(0, -(this._costas.x * v.x + this._costas.y * v.y) / d));
-    } else if (!this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
+      const { solto, giroCom } = this.golpes, quer = arrasta ? v2(-v.x / d, -v.y / d) : this.olhar, folga = arrasta ? DE_COSTAS_A_ELE : AO_LADO_DELE;
+      this._costas = virarSemCruzar(olhava, quer, VIRA_DE_COSTAS * (reboque ? Math.max(giroCom, VOLTA_NELE) : giroCom) * solto * dt, reboque, folga, SAI_DE_CIMA * dt);
+      const praOnde = ((this._costas.x * v.x + this._costas.y * v.y) / d) * (arrasta ? -1 : 1 / Math.cos(AO_LADO_DELE)), volta = (1 - clamp01(praOnde)) * this.golpes.ateABoca * mundo.celulaPx;
+      // Enquanto se vira, a boca fica onde está, e é o corpo que anda em volta dela.
+      if (reboque && volta > 0) this.pos = this._rente(v2((olhava.x - this._costas.x) * volta, (olhava.y - this._costas.y) * volta), mundo);
+      this._comoVai = Math.max(1 - solto, DE_LADO_VAI + (1 - DE_LADO_VAI) * clamp01(praOnde));
+    } else if (arrasta && !this._diretaAtiva && !this.emRota()) this._dirSuave = v2(-olhava.x, -olhava.y);
     this.olhar = this._costas;
   }
 

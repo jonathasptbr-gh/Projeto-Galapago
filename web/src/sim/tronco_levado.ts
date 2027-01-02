@@ -112,10 +112,12 @@ export interface Apoio { y: number; sobe: number }
 /** Pego mais perto do centro de massa que isto (partes do comprimento), o tronco equilibra. */
 const EQUILIBRA = 0.1;
 export const equilibra = (L: number, centro: number, s: number): boolean => Math.abs(s - centro) <= EQUILIBRA * L;
+/** Pego a `s` (m) da raiz, a ponta que fica no chão (m da raiz): a do lado do centro de massa. */
+export const pontaNoChao = (L: number, centro: number, s: number): number => (s < centro ? L : 0);
 /** Pego a `s` (m) da raiz e erguido ali de `ergue` (m): perto do centro de massa ele sobe inteiro; fora dele, a outra ponta fica no chão. */
 export function erguido(a: Apoio, L: number, centro: number, s: number, ergue: number): Apoio {
   if (equilibra(L, centro, s)) return { y: a.y + ergue, sobe: a.sobe };
-  const longe = s < centro ? L : 0, sobe = a.sobe + ergue / (s - longe);
+  const longe = pontaNoChao(L, centro, s), sobe = a.sobe + ergue / (s - longe);
   return { y: a.y + (a.sobe - sobe) * longe, sobe };
 }
 /** Os pontos em que o chão se lê, da raiz à ponta; nenhum no meio. */

@@ -7,8 +7,9 @@ import { formasDeCaidas, pertoDoEixo, type FormaCaida } from '../sim/caidas';
 import { colisoresDaFlora } from '../sim/contato';
 import { chaveDe, type CaidaDoPlano } from '../sim/corte';
 import { obstaculosNaAgua } from '../sim/agua_fluidez';
-import { apoiar, apoioDe, bateEm, chaveDoTronco, degrau, emCimaDe, centroDoTronco, equilibra, erguido, itemEm, pesoNaBoca, naVara, seguirABoca, seguirDeCostas, temCopa, troncoSolto, varaDasRaizes, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
+import { apoiar, apoioDe, bateEm, chaveDoTronco, degrau, emCimaDe, centroDoTronco, equilibra, erguido, itemEm, pesoNaBoca, pontaNoChao, naVara, seguirABoca, seguirDeCostas, temCopa, troncoSolto, varaDasRaizes, varaDe, type Apoio, type Barreira, type Vara } from '../sim/tronco_levado';
 import { anda, empurrar, encosta, escorregar, golpear, type Solta } from '../sim/empurrao';
+import { rebocar } from '../sim/reboque';
 import { medidasDe } from '../sim/animal';
 import { pesDaTouceira } from '../sim/arvore_deitada';
 import { golpesDe } from '../sim/golpes';
@@ -219,6 +220,12 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       m.tela.solto(true);
       entregar();
     }
+    atras(): Vec2 | null {
+      const chao = naBoca && noChao(naBoca);
+      if (!naBoca || chao === null) return null;
+      const { vara: v, t } = naBoca, pra = chao > t * v.L ? 1 : -1;
+      return { x: v.dx * pra, y: v.dz * pra };
+    }
     mordido(saida: { x: number; y: number; z: number }): boolean {
       const b = naBoca, a = b?.arrasta;
       if (!b || !a) return false;
@@ -239,15 +246,16 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       if (b.arrasta) return deCostas(b, b.arrasta, boca, quanto);
       const { vara, t, raio } = b, px = vara.x + vara.dx * vara.L * t, pz = vara.z + vara.dz * vara.L * t, falta = Math.hypot(boca.x - px, boca.z - pz);
       const vai = Math.min(quanto, (VAI_M_S * dtS) / (falta || 1)), ate = { x: px + (boca.x - px) * vai, z: pz + (boca.z - pz) * vai }, { olhar } = jogo.criatura.corpo;
-      const nova = seguirABoca(vara, t, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS);
-      // Barrado de atravessado, ainda pode ir sem virar.
-      const reta: Vara = { ...vara, x: vara.x + ate.x - px, z: vara.z + ate.z - pz };
-      for (const v of [nova, reta]) {
-        const a = bateEm(vara, v, raio, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, apoio(raio));
-        if (!a) continue;
+      const s = vara.L * t, chao = noChao(b);
+      // O equilibrado vai inteiro com ela e, barrado de atravessado, ainda pode ir sem virar. O outro é reboque.
+      const jeitos = chao !== null ? [rebocar(vara, s, 0, chao, ate)]
+        : [seguirABoca(vara, t, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS), { ...vara, x: vara.x + ate.x - px, z: vara.z + ate.z - pz }];
+      for (const v of jeitos) {
+        const a = !v || bateEm(vara, v, raio, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, apoio(raio));
+        if (!v || !a) continue;
         b.vara = v;
         // A ponta que ela segura sobe até a boca; a outra arrasta.
-        const s = vara.L * t, ergue = Math.max(0, Math.min(ERGUE_M, jogo.chao.comLaje(ate.x, ate.z) + alto - raio - (a.y + a.sobe * s)));
+        const ergue = Math.max(0, Math.min(ERGUE_M, jogo.chao.comLaje(ate.x, ate.z) + alto - raio - (a.y + a.sobe * s)));
         b.m.agora = itemEm(b.m.de, v, erguido(a, vara.L, centroDoTronco(b.m.de), s, ergue));
         b.m.tela.por(b.m.agora);
         return true;
@@ -265,6 +273,11 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
       entregar();
     }
   }
+  /** A ponta do que está na boca que fica no chão (m da raiz); `null`, ele equilibra nela. */
+  const noChao = ({ m, t, vara: { L } }: NonNullable<typeof naBoca>): number | null => {
+    const centro = centroDoTronco(m.de);
+    return equilibra(L, centro, t * L) ? null : pontaNoChao(L, centro, t * L);
+  };
   /** O pesado como se vê: pego pela ponta, ela sobe um pouco, e a outra risca o chão; pelo meio, ele não o tira do chão. */
   const desenhado = ({ m, t, vara: { L } }: NonNullable<typeof naBoca>, a: NonNullable<NonNullable<typeof naBoca>['arrasta']>): Apoio => {
     const centro = centroDoTronco(m.de), s = t * L;
@@ -275,9 +288,11 @@ export function criarTroncos(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'cha
     const { vara, raio } = b, s = b.t * vara.L, aqui = naVara(vara, s, a.lado), falta = k * Math.hypot(boca.x - aqui.x, boca.z - aqui.z);
     const ate = { x: aqui.x + (boca.x - aqui.x) * k, z: aqui.z + (boca.z - aqui.z) * k }, { olhar } = jogo.criatura.corpo, era = apoiar(vara, a.alto);
     let apoia = era;
-    for (const v of [seguirDeCostas(vara, s, a.lado, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS, VARRE_M_S * dtS), { ...vara, x: vara.x + ate.x - aqui.x, z: vara.z + ate.z - aqui.z }]) {
-      const novo = bateEm(vara, v, raio, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, a.alto);
-      if (!novo || (era && degrau(era, novo, v.L, falta + Math.abs(v.dx * vara.dz - v.dz * vara.dx) * v.L * 0.5))) continue;
+    const chao = noChao(b), jeitos = chao !== null ? [rebocar(vara, s, a.lado, chao, ate)]
+      : [seguirDeCostas(vara, s, a.lado, ate, { x: olhar.x, z: olhar.y }, VIRA_RAD_S * dtS, VARRE_M_S * dtS), { ...vara, x: vara.x + ate.x - aqui.x, z: vara.z + ate.z - aqui.z }];
+    for (const v of jeitos) {
+      const novo = !v || bateEm(vara, v, raio, b.barreiras) || !cabeNaJanela(jogo, v) ? null : apoiar(v, a.alto);
+      if (!v || !novo || (era && degrau(era, novo, v.L, falta + Math.abs(v.dx * vara.dz - v.dz * vara.dx) * v.L * 0.5))) continue;
       b.vara = v;
       apoia = novo;
       break;

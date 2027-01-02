@@ -51,12 +51,14 @@ Cai, fica `zonzo_s` no chão, levanta e foge, igual para todos ([`golpeado.ts`](
 
 ## Tronco que se arrasta
 
-Arquivos: `sim/tronco_levado.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
+Arquivos: `sim/tronco_levado.ts`, `sim/reboque.ts`, `sistemas/troncos.ts`, `troncos_view.ts`
 
 O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica onde ela o soltar, até o jogo fechar. O peso sai do tamanho e de [onde ela morde](forca.md#o-peso-sentido): o mesmo tronco ela leva pela ponta e só arrasta pelo meio. A caída recente tem raiz e copa e não sai do lugar na boca. A árvore [cortada](arvores.md#corte-e-queda) só é alvo de quem [empurra](forca.md).
 
 - **Pela ponta,** essa sobe até a boca e a outra risca o chão; perto do centro de massa (`EQUILIBRA`), sobe inteiro (`erguido`).
-- **Segue a boca** pelo ponto mordido: a ponta comprida arrasta atrás, ao lado dela, sem entrar no corpo.
+- **É reboque** ([`reboque.ts`](../../web/src/sim/reboque.ts), operador), levando e de costas: a ponta do chão só anda pela linha do tronco, nunca de lado. Em volta dela, ela não sai do lugar; contra ela, ele recua pela própria linha.
+- **Quem se acomoda é o corpo:** fica a `AO_LADO_DELE` dele (`DE_COSTAS_A_ELE`, arrastando) e não passa por cima: dá a volta pelo lado livre, com a boca no lugar (`virarSemCruzar`).
+- **Pelo meio,** sobe inteiro e segue a boca, ao lado do corpo (`seguirABoca`).
 - **Não passa** por árvore, pedra alta, outro tronco, paredão e borda da janela: trava, e escapa se ela insiste (`ESCAPA_M`) e fica ali. Passa por cima do que é baixo.
 - **Deita na linha mais baixa que não fura o chão** nem a laje. Com as pontas nas duas margens, é ponte; na água, boia com parte de fora.
 - **Solto, volta a ser tudo o que era:** obstáculo, ponte, abrigo, marca na água e sombra. Na boca, sai das listas da janela (`porLevados`), que só mudam ao pegar e ao soltar.
@@ -67,7 +69,7 @@ O tronco [antigo](flora.md#árvores-caídas) de até `leva` vai com ela e fica o
 De `leva` a `maximo`, e a pedra desde `ergue`. Ela anda até a boca encostar, morde e dá as costas para onde vai (`VIRA_DE_COSTAS`); enquanto não se vira, quase não sai do lugar (`DE_LADO_VAI`).
 
 - **A boca não sai da casca:** o alvo dela é o ponto mordido, e o que vem a segue a até `VEM_M_S`. O tronco vai deitado no chão; pego pela ponta, ela sobe `ERGUE_PESADO_M`.
-- **Segue como reboque** (`seguirDeCostas`), com a ponta a até `VARRE_M_S`, sem girar sozinho nem entrar no corpo dela.
+- **Pego pelo meio,** vem atravessado (`seguirDeCostas`), com a ponta a até `VARRE_M_S`, sem girar sozinho nem entrar no corpo dela.
 - **Barrado,** ela estica e para; insistindo por `ESCAPA_S`, larga. Nunca fica presa. Em água funda, larga também.
 
 ### O pesado demais
@@ -78,4 +80,4 @@ Acima de `maximo`, e a caída recente: ela se vira, anda até a boca alcançar a
 - **O ponto da casca** sai da malha desenhada (`cascaVista`), não da forma do contato: o tronco é torto, e a recente fica erguida.
 - **O antigo cede** até `CEDE_M` com a força do puxão, menos quanto mais pesa, e volta; a recente não se mexe.
 
-**Conferir:** testes `troncos`, `sistema_troncos`, `arrasto_lobo`, `pesado_torto` e `puxada_lobo`.
+**Conferir:** testes `troncos`, `sistema_troncos`, `reboque`, `arrasto_lobo`, `pesado_torto` e `puxada_lobo`.

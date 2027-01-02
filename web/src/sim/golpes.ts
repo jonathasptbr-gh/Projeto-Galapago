@@ -258,6 +258,10 @@ export class Golpes {
   get passoCom(): number { return this.peso('passo') * Math.max(PASSO_PRESA, this.solto); }
   /** O que ela arrasta vem (1), ou ficou preso, e a boca está quase a largá-lo (0)? */
   get solto(): number { return clamp01(1 - this.estica / ESCAPA_M); }
+  /** Do corpo à boca que segura (m). */
+  get ateABoca(): number { return this.braco || (this.ela ? Math.hypot(this.ela.boca.x - this.ela.x, this.ela.boca.z - this.ela.z) : 0); }
+  /** Para onde, da boca, vai o que ela reboca. */
+  get reboque(): Vec2 | null { return this.preso?.atras?.() ?? null; }
   get giroCom(): number { return this.peso('giro'); }
   /** Para onde ela se vira enquanto o golpe sai, se está parada. */
   encara(saida: Vec2): boolean {
