@@ -110,7 +110,7 @@ export class PedraSolta implements Pick<Solta, 'kg'> {
     let longe = 0;
     for (let i = 0; i < this.casco.length; i += 3) longe = Math.max(longe, Math.hypot(this.casco[i], this.casco[i + 1], this.casco[i + 2]));
     this.alcance = longe;
-    this.solta = { vara: { x: 0, z: 0, dx: 1, dz: 0, L: 0 }, raio: 0, kg: this.kg, vx: 0, vz: 0, w: 0, atrito: ARRASTA };
+    this.solta = { vara: { x: 0, z: 0, dx: 1, dz: 0, L: 0 }, raio: 0, kg: this.kg, vx: 0, vz: 0, w: 0, atrito: ARRASTA, reta: true };
     this.medir();
   }
 

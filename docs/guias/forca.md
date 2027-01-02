@@ -11,7 +11,7 @@ O `Corpo` faz o passo de sempre e então pergunta a `MundoQueCede` o que há na 
 ## O que sai da frente
 
 - **Todo tronco caído,** do antigo ao recente com raiz e copa e o da árvore cortada. Ele encosta a testa baixa (`encosta_m`, `meia_m`) ou o corpo; pelo meio, o tronco vai inteiro; pela ponta, gira e pesa menos ([`empurrao.ts`](../../web/src/sim/empurrao.ts)).
-- **A [pedra solta](pedras.md)** de `pedra_kg`: arrasta a chata e rola a redonda.
+- **A [pedra solta](pedras.md)** de `pedra_kg`: arrasta a chata e rola a redonda, reto para a frente enquanto ela está na largura da testa (`reta`).
 - **O peso sai do tamanho:** a madeira seca pesa `KG_M3` por metro cúbico, e a verde, com a raiz e a copa, bem mais. `meio_kg` é o que tira metade do passo, andando e correndo; `minimo`, o que sempre lhe resta.
 - **Nada atravessa nada:** árvore, pedra alta, outro tronco, paredão e borda da janela o barram. Barrado de um jeito, ainda vai sem virar ou só gira; sem saída, prende (`PRENDE_S`), e o bisão o contorna ou passa por cima. Afastando-se, ele se solta.
 - **Fica onde parou,** até o jogo fechar: escorrega um pouco, assenta no chão dali e volta a ser obstáculo, ponte e abrigo. O que tem copa segue pesado demais para a boca de quem morde. Na água, boia. Enquanto anda, está fora das listas da janela, que só mudam ao soltar e ao parar.

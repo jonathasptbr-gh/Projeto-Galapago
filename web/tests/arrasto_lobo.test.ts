@@ -92,6 +92,25 @@ describe('o lobo arrasta de costas', () => {
 });
 
 describe('o que ele ergue e o que não sai do lugar', () => {
+  it.each(SEMENTES)('na pedra larga, ele morde a quina: a cabeça não entra nela; semente %i', (s) => {
+    const r = new Rng(s), cima = new THREE.Raycaster(undefined, undefined, 0, 5);
+    for (const kg of [60, 180, 400, 750]) {
+      const { p } = morder(r, 'pedra', kg, { relevo: 0 });
+      let presa = 0;
+      for (let i = 0; i < 90; i++) {
+        const q = p.quadro();
+        if (!q.puxada || q.puxada.firme < 0.99) continue;
+        presa++;
+        // Nem no pé dela, e nada da pedra por cima da base da cabeça.
+        cima.set(q.testa.clone().setY(q.testa.y + 5), new THREE.Vector3(0, -1, 0));
+        p.palco.updateMatrixWorld(true);
+        const em = cima.intersectObjects(p.palco.children, true)[0], { min, max } = new THREE.Box3().setFromObject(p.palco, true);
+        expect(q.puxada.y, `${kg} ${i}`).toBeGreaterThan(Math.max(min.y, 0) + (max.y - Math.max(min.y, 0)) / 4);
+        expect(em ? em.point.y - q.testa.y : 0, `${kg} ${i}`).toBeLessThan(0.02);
+      }
+      if (kg < MAXIMO) expect(presa).toBeGreaterThan(20);
+    }
+  });
   it.each(SEMENTES)('a pedra pequena sai do chão com a boca, sem salto, vai com ele e fica onde ele a solta; semente %i', (s) => {
     const r = new Rng(s), { p, chao } = morder(r, 'pedra', r.range(5, ERGUE - 2));
     const { golpes } = p.corpo, rumo = r.range(0, 6.28), grupo = p.palco.children[0], antes = grupo.position.clone();

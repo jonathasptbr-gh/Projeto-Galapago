@@ -27,6 +27,8 @@ const FICA_S = 0.15, LARGA_M = 1.2;
 const SOBE_ATE = 1.1, DESCE_ATE = 2.6, FOLGA_M = 0.05;
 /** Na boca, gira no máximo isto (rad/s), e não vai para o lado de quem a puxa: até isto (rad) do rumo dele. */
 const VIRA_RAD_S = 2.2, NA_FRENTE = 0.9;
+/** De quanto em quanto (m) a boca procura a quina dela, e de quão longe (m) a olha. */
+const QUINA_M = 0.04, LONGE_M = 5;
 /** O meio do corpo de quem joga, para a pedra que rola sozinha (m). */
 const CORPO_M = 0.25;
 /** TESTE: a que distância dela ele aparece (m). */
@@ -145,12 +147,23 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
     casca(de: Ponto, saida: { x: number; y: number; z: number }): boolean {
       const p = this.viva;
       this.malha ??= Float32Array.from(pontosDaPedra(p.it));
+      const ox = de.x - this.pos.x, oz = de.z - this.pos.y, l = Math.hypot(ox, oz) || 1, [dx, dz] = [ox / l, oz / l];
+      // A quina de cima do lado de quem morde: no meio do topo de uma larga, a cabeça entraria nela.
+      const naQuina = (malha: Float32Array, m: { x: number; y: number; z: number }): boolean => {
+        const longe = { x: m.x + dx * LONGE_M, z: m.z + dz * LONGE_M }, q = { x: 0, y: 0, z: 0 };
+        let melhor = -Infinity;
+        for (let k = this.raio; k > -this.raio; k -= QUINA_M) {
+          if (!cascaVista(malha, longe, { x: m.x + dx * k, y: m.y, z: m.z + dz * k }, q, [0])) continue;
+          const fora = (q.x - m.x) * dx + (q.z - m.z) * dz + q.y;
+          if (fora > melhor) { melhor = fora; Object.assign(saida, q); }
+        }
+        return melhor > -Infinity;
+      };
       // A malha é a de onde ela nasceu: quem olha vai até lá.
-      const [ox, oy, oz] = [de.x - this.pos.x, 0, de.z - this.pos.y], a = p.paraDentro({ x: this.pos.x, y: p.y, z: this.pos.y });
       if (p.giro[3] === 1) {
-        const eixo = { x: p.de.x + a[0], y: p.de.y + a[1], z: p.de.z + a[2] };
-        if (!cascaVista(this.malha, { x: eixo.x + ox, z: eixo.z + oz }, eixo, saida)) return false;
-        saida.x += p.x - p.de.x; saida.y += p.y - p.de.y + oy; saida.z += p.z - p.de.z;
+        const a = p.paraDentro({ x: this.pos.x, y: p.y, z: this.pos.y });
+        if (!naQuina(this.malha, { x: p.de.x + a[0], y: p.de.y + a[1], z: p.de.z + a[2] })) return false;
+        saida.x += p.x - p.de.x; saida.y += p.y - p.de.y; saida.z += p.z - p.de.z;
         return true;
       }
       const virada = new Float32Array(this.malha.length), q = { x: 0, y: 0, z: 0 };
@@ -158,7 +171,7 @@ export function criarPedras(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'chao
         p.paraFora([this.malha[i] - p.de.x, this.malha[i + 1] - p.de.y, this.malha[i + 2] - p.de.z], q);
         virada.set([q.x, q.y, q.z], i);
       }
-      return cascaVista(virada, de, { x: this.pos.x, y: p.y, z: this.pos.y }, saida);
+      return naQuina(virada, { x: this.pos.x, y: p.y, z: this.pos.y });
     }
     empurrar(dir: Vec2, forca: number, _zonzoS = 0, kg = 0): void {
       const pode = medidasDe(jogo.criatura.corpo.animal).empurra?.pedra_kg;

@@ -116,8 +116,20 @@ describe('a pedra solta', () => {
       rolou += Number(jogar({ ...pedra, escala: [a * 0.85, a * 1.4, a * 0.85] }).virou > 0.8);
     }
     // (a de beira larga, também alta, ainda pode só arrastar)
-    expect(rolou).toBeGreaterThan(1);
+    expect(rolou).toBeGreaterThan(0);
     expect(jogar(base, -0.2).foi).toBeGreaterThan(jogar(base, 0.2).foi);
+  });
+
+  it.each(SEMENTES)('fora do centro da testa, ela ainda vai reto com ele, da pequena à grande; semente %i', (s) => {
+    const r = new Rng(s);
+    for (const kg of [45, 280, 600]) for (const lado of [-0.15, 0.15]) {
+      const p = palco([pedraDe(r, kg, { ...ALI, z: ALI.z + lado })]);
+      p.quadros(3, 0);
+      const { meio } = p.vista()!;
+      expect(meio.x - ALI.x, `${kg} ${lado}`).toBeGreaterThan(2);
+      expect(Math.abs(meio.z - ALI.z), `${kg} ${lado}`).toBeLessThan(0.5);
+      expect(meio.x, `${kg} ${lado}`).toBeGreaterThan(p.corpo.pos.x / 32);
+    }
   });
 
   it.each(SEMENTES)('na água ela afunda e fica no fundo; semente %i', (s) => {

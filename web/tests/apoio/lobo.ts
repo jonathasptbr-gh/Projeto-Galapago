@@ -17,7 +17,7 @@ export async function lerLobo(): Promise<GLTF> {
   const b = readFileSync(new URL('../../public/models/Lobo.glb', import.meta.url));
   return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, '');
 }
-export type QuadroDoLobo = { boca: THREE.Vector3; pes: THREE.Vector3[]; puxada: { x: number; y: number; z: number; firme: number } | null; em: { x: number; z: number }; olhar: Vec2 };
+export type QuadroDoLobo = { boca: THREE.Vector3; testa: THREE.Vector3; pes: THREE.Vector3[]; puxada: { x: number; y: number; z: number; firme: number } | null; em: { x: number; z: number }; olhar: Vec2 };
 
 export function criarPalcoDoLobo(flora: Parameters<typeof criarPalcoDaForca>[0], lobo: GLTF, opcoes: Parameters<typeof criarPalcoDaForca>[1]) {
   const p = criarPalcoDaForca(flora, { ...opcoes, animal: 'lobo' }), { m, corpo, jogo } = p, alto = opcoes.chao ?? (() => 0), vista = new CorpoView(), local = (q: Vec2): { x: number; z: number } => ({ x: q.x / PX, z: q.y / PX });
@@ -37,7 +37,7 @@ export function criarPalcoDoLobo(flora: Parameters<typeof criarPalcoDaForca>[0],
     golpes.passo({ dt: DT, tempo: 0 } as Quadro, { corpo, eventos: [] } as unknown as FatosDoCorpo);
     vista.quadro({ dt: DT, corpo, ator, chao: face, fracao: 1, naLamina: false, folga: () => 1 });
     wolf.root.updateMatrixWorld(true);
-    return { boca: osso('Head_end'), pes: PES.map(osso), puxada: corpo.golpes.puxada && { ...corpo.golpes.puxada }, em: local(corpo.pos), olhar: { ...corpo.olhar } };
+    return { boca: osso('Head_end'), testa: osso('Head'), pes: PES.map(osso), puxada: corpo.golpes.puxada && { ...corpo.golpes.puxada }, em: local(corpo.pos), olhar: { ...corpo.olhar } };
   }
   return { ...p, ator, quadro };
 }
